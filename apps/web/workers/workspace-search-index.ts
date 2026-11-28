@@ -350,14 +350,14 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
     )
   }
   async search(input: IndexSearchInput): Promise<IndexSearchResult> {
-    if (input.visibility && input.visibility.protocol !== 1)
+    if (input.visibility && input.visibility.protocol !== 2)
       return { error: { code: 'search_capacity_exceeded' } }
     const incomplete = await this.visibilityPending(input)
     if (!this.#schemaReady)
       return {
         items: [],
         nextCursor: null,
-        visibilityProtocol: 1,
+        visibilityProtocol: 2,
         incomplete,
       }
     try {
@@ -396,7 +396,7 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
         : []
     const rows = titles.length > limit ? titles : read(false)
     return {
-      visibilityProtocol: 1 as const,
+      visibilityProtocol: 2 as const,
       items: rows.slice(0, limit),
       nextCursor: rows.length > limit ? cursor + limit : null,
       ...(input.includeActiveDocumentCount
@@ -413,14 +413,14 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
     input: IndexSearchInput,
     keys: string[],
   ): Promise<IndexSearchResult> {
-    if (input.visibility && input.visibility.protocol !== 1)
+    if (input.visibility && input.visibility.protocol !== 2)
       return { error: { code: 'search_capacity_exceeded' } }
     const incomplete = await this.visibilityPending(input)
     if (!this.#schemaReady)
       return {
         items: [],
         nextCursor: null,
-        visibilityProtocol: 1,
+        visibilityProtocol: 2,
         incomplete,
       }
     try {
@@ -443,7 +443,7 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
         )
         .toArray()
       return {
-        visibilityProtocol: 1 as const,
+        visibilityProtocol: 2 as const,
         incomplete,
         items: rows
           .filter((row) => row.groupRank <= end)

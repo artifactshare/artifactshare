@@ -2,6 +2,8 @@ import { sql } from 'kysely'
 import type { Db } from './db.server'
 import { grantMatchEmail } from './access.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
+import { planTier } from '~/lib/plan-tier'
+import { visibleShareables } from '~/modules/access'
 import {
   loadDiscoveryViewer,
   type DiscoveryFilters,
@@ -22,57 +24,65 @@ export async function searchVisibilitySources(
     email: viewer.email,
     emailVerified: viewer.email_verified === 1,
   })
-  const [owned, grants, defaults, memberships, recency, identityRows] =
-    await Promise.all([
-      db
-        .selectFrom('search_owner_workspaces')
-        .select('workspace_id')
-        .where('actor_id', '=', actor)
-        .where('file_count', '>', 0)
-        .execute(),
-      db
-        .selectFrom('shareable_grants as g')
-        .innerJoin('shareables as s', 's.id', 'g.shareable_id')
-        .select(['s.workspace_id', 's.id'])
-        .where(sql<boolean>`${lowerEmail('g.granted_email')}=${email}`)
-        .execute(),
-      db
-        .selectFrom('project_share_defaults as d')
-        .innerJoin('artifact_containers as c', 'c.id', 'd.project_container_id')
-        .select(['c.workspace_id', 'c.id'])
-        .where(sql<boolean>`${lowerEmail('d.email')}=${email}`)
-        .execute(),
-      db
-        .selectFrom('project_members as m')
-        .innerJoin('artifact_containers as c', 'c.id', 'm.container_id')
-        .select(['c.workspace_id', 'c.id'])
-        .where('m.user_id', '=', actor)
-        .where('c.created_by_id', '=', actor)
-        .where('c.workspace_id', '=', viewer.workspace_id)
-        .execute(),
-      db
-        .selectFrom('shareable_viewer_recency as r')
-        .innerJoin('shareables as s', 's.id', 'r.shareable_id')
-        .select([
-          's.workspace_id',
-          's.id',
-          sql<
-            string | null
-          >`strftime('%Y-%m-%dT%H:%M:%fZ',r.last_viewed_at)`.as('viewed_at'),
-        ])
-        .where('r.viewer_user_id', '=', actor)
-        .execute(),
-      db
-        .selectFrom('users as u')
-        .leftJoin('workspace_members as m', 'm.user_id', 'u.id')
-        .select(['u.kind', 'u.bot_stopped_at', 'm.workspace_id', 'm.status'])
-        .where('u.id', '=', actor)
-        .execute(),
-    ])
+  const [owned, grants, defaults, recency, identityRows] = await Promise.all([
+    db
+      .selectFrom('search_owner_workspaces')
+      .select('workspace_id')
+      .where('actor_id', '=', actor)
+      .where('file_count', '>', 0)
+      .execute(),
+    visibleShareables(db, { kind: 'discoverable', viewerUserId: actor }, now)
+      .innerJoin('shareable_grants as g', 'g.shareable_id', 'shareables.id')
+      .select(['shareables.workspace_id', 'shareables.id'])
+      .where(sql<boolean>`${lowerEmail('g.granted_email')}=${email}`)
+      .execute(),
+    db
+      .selectFrom('project_share_defaults as d')
+      .innerJoin('artifact_containers as c', 'c.id', 'd.project_container_id')
+      .select(['c.workspace_id', 'c.id'])
+      .where(sql<boolean>`${lowerEmail('d.email')}=${email}`)
+      .execute(),
+    visibleShareables(db, { kind: 'viewed', viewerUserId: actor }, now)
+      .innerJoin(
+        'shareable_viewer_recency as r',
+        'r.shareable_id',
+        'shareables.id',
+      )
+      .select([
+        'shareables.workspace_id',
+        'shareables.id',
+        sql<string | null>`strftime('%Y-%m-%dT%H:%M:%fZ',r.last_viewed_at)`.as(
+          'viewed_at',
+        ),
+      ])
+      .where('r.viewer_user_id', '=', actor)
+      .execute(),
+    db
+      .selectFrom('users as u')
+      .leftJoin('workspace_members as m', 'm.user_id', 'u.id')
+      .leftJoin('workspaces as w', 'w.id', 'm.workspace_id')
+      .select([
+        'u.kind',
+        'u.bot_stopped_at',
+        'm.workspace_id',
+        'm.status',
+        'm.role',
+        'w.plan',
+      ])
+      .where('u.id', '=', actor)
+      .execute(),
+  ])
+  const teamAdmin = identityRows.some(
+    (row) =>
+      row.workspace_id === viewer.workspace_id &&
+      row.status === 'active' &&
+      (row.role === 'owner' || row.role === 'admin') &&
+      planTier(row.plan) === 'team',
+  )
   const workspaces = [
     ...new Set([
       viewer.workspace_id,
-      ...[owned, grants, defaults, memberships, recency].flatMap((rows) =>
+      ...[owned, grants, defaults, recency].flatMap((rows) =>
         rows.map((r) => r.workspace_id),
       ),
     ]),
@@ -93,17 +103,15 @@ export async function searchVisibilitySources(
           (row.workspace_id === workspaceId && row.status === 'removed'),
       )
     const visibility: SearchVisibility = {
-      protocol: 1,
+      protocol: 2,
       actor,
       identity,
       ownWorkspace: viewer.workspace_id === workspaceId,
+      teamAdmin: teamAdmin && viewer.workspace_id === workspaceId,
       grants: grants
         .filter((r) => r.workspace_id === workspaceId)
         .map((r) => r.id),
       defaults: defaults
-        .filter((r) => r.workspace_id === workspaceId)
-        .map((r) => r.id),
-      memberships: memberships
         .filter((r) => r.workspace_id === workspaceId)
         .map((r) => r.id),
       recency: recency

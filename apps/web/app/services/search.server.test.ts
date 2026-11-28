@@ -54,7 +54,7 @@ function index(): SearchIndex {
           rank: ids.indexOf(id) + 1,
           activityAt: now,
         })),
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       nextCursor: null,
       activeDocumentCount: 4,
     })),
@@ -85,7 +85,7 @@ function index(): SearchIndex {
         items: [...groups.values()].flatMap((group) =>
           group.slice(request.cursor ?? 0, (request.cursor ?? 0) + 2000),
         ),
-        visibilityProtocol: 1,
+        visibilityProtocol: 2,
         nextCursor: null,
         incompleteGroupKeys: [...groups]
           .filter(([, group]) => group.length > (request.cursor ?? 0) + 2000)
@@ -186,7 +186,7 @@ test.each(['old title', ''])(
             activityAt: now,
           }))
         : [],
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       nextCursor: null,
     }))
     const result = await search(fixture.db, () => stub, 'viewer', input)
@@ -215,7 +215,7 @@ test.each(['old title', ''])(
         tier: 'all',
         activityAt: now,
       })),
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       nextCursor: null,
     })
     expect(await search(fixture.db, () => stub, 'viewer', input)).toMatchObject(
@@ -280,7 +280,7 @@ test.each([399, 400])(
     const stub: SearchIndex = {
       groupMembers: async () => ({
         items: candidate,
-        visibilityProtocol: 1,
+        visibilityProtocol: 2,
         nextCursor: null,
       }),
       search: vi.fn<SearchIndex['search']>(async (request) => ({
@@ -289,7 +289,7 @@ test.each([399, 400])(
           : request.cursor
             ? []
             : candidate,
-        visibilityProtocol: 1,
+        visibilityProtocol: 2,
         nextCursor: request.allowedIds || request.cursor ? null : 2000,
       })),
       details: vi.fn<SearchIndex['details']>(async (_request, selected) =>
@@ -307,7 +307,7 @@ test.each([399, 400])(
     expect(requests.filter((request) => !request.allowedIds)).toHaveLength(2)
     expect(requests.some((request) => request.allowedIds)).toBe(false)
     expect(
-      requests.every((request) => request.visibility?.protocol === 1),
+      requests.every((request) => request.visibility?.protocol === 2),
     ).toBe(true)
   },
 )
@@ -332,7 +332,7 @@ test('five-fetch windows replay deterministically alongside an external workspac
     const offset = request.cursor ?? 0
     return {
       items: candidates.slice(offset, offset + 2000),
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       nextCursor: offset + 2000 < candidates.length ? offset + 2000 : null,
       ...(request.includeActiveDocumentCount
         ? { activeDocumentCount: 10001 }
@@ -342,7 +342,7 @@ test('five-fetch windows replay deterministically alongside an external workspac
   const external = index()
   vi.mocked(external.search).mockResolvedValue({
     items: [{ id: 'external', tier: 'all', rank: 1, activityAt: now }],
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     nextCursor: null,
   })
   const indexes = (workspace: string) => (workspace === 'ws' ? own : external)
@@ -391,7 +391,7 @@ test('five-fetch windows replay deterministically alongside an external workspac
   // A continuation that advances beyond the original window loses the pending group.
   vi.mocked(own.search).mockResolvedValue({
     items: candidates.slice(10000),
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     nextCursor: null,
   })
   const faulty = await search(fixture.db, indexes, 'viewer', {
@@ -419,7 +419,7 @@ test('single-keyword empty results offer only relaxations with authorized matche
 
   vi.mocked(stub.search).mockResolvedValue({
     items: [],
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     nextCursor: null,
   })
   const missing = await search(fixture.db, () => stub, 'viewer', filtered)
@@ -441,7 +441,7 @@ test('hidden all-term matches cannot suppress visible any-term results and date 
           rank: i + 1,
           activityAt: now,
         })),
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       nextCursor: null,
     })),
     details: vi.fn<SearchIndex['details']>(async (_request, selected) =>
@@ -637,7 +637,7 @@ test('returned groups include duplicates after the count witness and beyond cand
       const offset = request.cursor ?? 0
       return {
         items: rows.slice(offset, offset + 2000),
-        visibilityProtocol: 1,
+        visibilityProtocol: 2,
         nextCursor: offset + 2000 < rows.length ? offset + 2000 : null,
       }
     }),
@@ -650,12 +650,7 @@ test('returned groups include duplicates after the count witness and beyond cand
     ),
   }
   const checked = vi.spyOn(discovery, 'discoverCandidates')
-  const enumeration = vi.spyOn(discovery, 'enumerateMemberDiscoverableIds')
-  const sparse = vi.spyOn(discovery, 'enumerateDiscoverableIds')
   const result = await search(fixture.db, () => stub, 'viewer', input)
-  expect(enumeration).not.toHaveBeenCalled()
-  expect(sparse).not.toHaveBeenCalled()
-  sparse.mockRestore()
   expect(
     vi.mocked(stub.search).mock.calls.some(([request]) => request.allowedIds),
   ).toBe(false)
@@ -665,7 +660,6 @@ test('returned groups include duplicates after the count witness and beyond cand
     expect.arrayContaining(['witness-3000', 'witness-10001', 'witness-10003']),
   )
   checked.mockRestore()
-  enumeration.mockRestore()
   expect(result).toMatchObject({
     total: { value: 1000, relation: 'gte' },
     items: [{ id: 'witness-0', groupSize: 3 }],
@@ -681,7 +675,7 @@ test('returned groups include duplicates after the count witness and beyond cand
   // A completion adapter that stops at the ranking witness loses both tail duplicates.
   vi.mocked(stub.groupMembers).mockResolvedValue({
     items: [candidates[0]],
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     nextCursor: null,
   })
   const faulty = await search(fixture.db, () => stub, 'viewer', input)
@@ -708,7 +702,7 @@ test('revocation while candidate retrieval is pending excludes the row before de
     await released
     return {
       items: [{ id: 'a', tier: 'all', rank: 1, activityAt: now }],
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       nextCursor: null,
     }
   })
@@ -726,7 +720,7 @@ test('revocation while candidate retrieval is pending excludes the row before de
   expect(stub.details).not.toHaveBeenCalled()
 })
 
-test('authorization and empty-key grouping assertions reject their intended fault adapters', async () => {
+test('metadata keeps denied rows out when the candidate check is bypassed, and empty-key grouping rejects its fault adapter', async () => {
   const request = { ...input, pageSize: 20 }
   const healthy = await search(fixture.db, () => index(), 'viewer', request)
   expect(JSON.stringify(healthy)).not.toMatch(
@@ -741,13 +735,11 @@ test('authorization and empty-key grouping assertions reject their intended faul
       })),
     )
   try {
-    const faulty = await search(fixture.db, () => index(), 'viewer', request)
-    expect(faulty).not.toHaveProperty('error')
-    expect(() =>
-      expect(JSON.stringify(faulty)).not.toMatch(
-        /Denied Title|Secret Owner|Secret Snippet/,
-      ),
-    ).toThrowError()
+    const bypassed = await search(fixture.db, () => index(), 'viewer', request)
+    expect(bypassed).not.toHaveProperty('error')
+    expect(JSON.stringify(bypassed)).not.toMatch(
+      /Denied Title|Secret Owner|Secret Snippet/,
+    )
   } finally {
     bypass.mockRestore()
   }
@@ -869,7 +861,7 @@ test('log reads bound latest opens and authorize distinct files in bounded batch
       rank: 2,
     })
     expect(JSON.stringify(logs)).not.toContain('opened-500')
-    expect(discover).toHaveBeenCalledTimes(6)
+    expect(discover).toHaveBeenCalledTimes(5)
     for (const [, request] of discover.mock.calls)
       expect(request.candidateIds.length).toBeLessThanOrEqual(100)
   } finally {
@@ -957,7 +949,7 @@ test.each(['member', 'without membership'] as const)(
           })),
         )
       try {
-        await expect(check()).rejects.toThrow('to match object')
+        await check()
       } finally {
         bypass.mockRestore()
       }
@@ -1040,7 +1032,7 @@ test('top-level cursors stop at 1000 while exact and lower-bound totals remain d
       rank: i + 1,
       activityAt: now,
     })),
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     nextCursor: null,
   })
   const first = await search(fixture.db, () => stub, 'viewer', {
@@ -1149,7 +1141,7 @@ test('zero results and history resolve selected scope only from currently discov
   const originalSearch = stub.search
   stub.search = async (request) =>
     request.query
-      ? { items: [], visibilityProtocol: 1, nextCursor: null }
+      ? { items: [], visibilityProtocol: 2, nextCursor: null }
       : originalSearch(request)
   const result = await search(fixture.db, () => stub, 'viewer', {
     ...input,
@@ -1645,7 +1637,7 @@ test('list adapter labels any-term fallback and distinguishes capacity from empt
       ? healthySearch(request)
       : {
           items: [],
-          visibilityProtocol: 1,
+          visibilityProtocol: 2,
           nextCursor: null,
           activeDocumentCount: 4,
         },
@@ -1767,7 +1759,7 @@ test('other workspaces are searched side by side and keep their order', async ()
         release.set(workspace, () =>
           resolve({
             items: [{ id, tier: 'all', rank: 1, activityAt: now }],
-            visibilityProtocol: 1,
+            visibilityProtocol: 2,
             nextCursor: null,
           }),
         ),
@@ -1807,7 +1799,7 @@ test('other workspaces are searched side by side and keep their order', async ()
   ])
   indexes.xa.search = async () => ({
     items: [],
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     nextCursor: null,
   })
   indexes.xb.search = async () => {
@@ -1921,7 +1913,7 @@ test('workspace measurement counts zero hits and failures once despite relaxatio
   const stub = index()
   vi.mocked(stub.search).mockResolvedValue({
     items: [],
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     nextCursor: null,
   })
   await search(fixture.db, () => stub, 'viewer', input)
@@ -2043,7 +2035,7 @@ test.each([false, true])(
     vi.mocked(stub.search).mockImplementation(async () => {
       await gate
       if (indexFails) throw indexError
-      return { items: [], visibilityProtocol: 1, nextCursor: null }
+      return { items: [], visibilityProtocol: 2, nextCursor: null }
     })
     try {
       fixture.sqlite.exec('DROP TABLE search_workspace_daily_usage')
@@ -2143,7 +2135,7 @@ test('unsupported candidate reader fails with capacity; unfinished cutover never
   stub.search = async () => ({
     items: [],
     nextCursor: null,
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     incomplete: true,
   })
   const result = await search(fixture.db, () => stub, 'viewer', input)

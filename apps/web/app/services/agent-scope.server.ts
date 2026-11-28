@@ -18,7 +18,7 @@ export function agentReadableShareableSql(
   return sql<boolean>`(
     ${viewer('id')} IS NOT NULL
     AND ${viewer('workspace_id')} = ${authority.workspaceId}
-    AND ${shareable('workspace_id')} = ${authority.workspaceId}
+    AND +${shareable('workspace_id')} = ${authority.workspaceId}
     AND NOT ${workspaceAccessRevokedSql(authority.workspaceId, viewer('id'))}
     AND EXISTS (
       SELECT 1 FROM artifact_containers agent_ac

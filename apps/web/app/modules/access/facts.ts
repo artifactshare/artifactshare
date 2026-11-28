@@ -354,6 +354,10 @@ function openOrListSql(
         FROM users list_viewer
         WHERE list_viewer.id = ${input.viewerUserId}
           AND list_viewer.workspace_id = shareables.workspace_id
+          AND NOT ${workspaceAccessRevokedSql(
+            sql.ref('shareables.workspace_id'),
+            sql.ref('list_viewer.id'),
+          )}
       )`
     : sql<boolean>`1 = 1`
   const teamAdmin = (

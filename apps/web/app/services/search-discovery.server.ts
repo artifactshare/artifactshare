@@ -1,13 +1,13 @@
-import { SearchCapacityError } from './search-index/query'
 import {
   sql,
   type Kysely,
   type SelectQueryBuilder,
-  type Nullable,
   type CompiledQuery,
+  type Nullable,
+  type Selectable,
 } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { activeLinkExpiry, workspaceAccessRevokedSql } from '~/modules/access'
+import { visibleShareables } from '~/modules/access'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from './cli-authority.server'
 import { agentReadableShareableSql } from './agent-scope.server'
@@ -26,7 +26,6 @@ export type DiscoveryInput = DiscoveryFilters & {
   viewerUserId: string
   viewer?: DiscoveryViewer
   now?: string
-  excludeWorkspaceId?: string
 }
 export type CandidateDiscoveryInput = DiscoveryInput & {
   workspaceId: string
@@ -34,7 +33,10 @@ export type CandidateDiscoveryInput = DiscoveryInput & {
 }
 export type DiscoveredId = { id: string; workspaceId: string }
 type DiscoveryQuery = SelectQueryBuilder<
-  DB & { s: DB['shareables']; c: Nullable<DB['artifact_containers']> },
+  DB & {
+    s: Selectable<DB['shareables']>
+    c: Nullable<DB['artifact_containers']>
+  },
   's' | 'c',
   DiscoveredId
 >
@@ -81,61 +83,24 @@ function inputViewer(
     : loadDiscoveryViewer(db, input.viewerUserId)
 }
 
-function discoveryEligibility(
-  viewer: DiscoveryViewer,
-  now: string,
-  current = false,
-) {
-  const email = grantMatchEmail({
-    email: viewer.email,
-    emailVerified: viewer.email_verified === 1,
-  })
-  // Keep the existing JS email normalization, while fencing a snapshot that
-  // changed during an index await. In particular SQLite lower() is ASCII-only.
-  const matchEmail = current
-    ? sql<string>`(SELECT CASE WHEN email_verified=1 AND email=${viewer.email} THEN ${viewer.email.toLowerCase()} ELSE NULL END FROM users WHERE id=${viewer.id})`
-    : sql`${email}`
-  const workspace = current
-    ? sql<string>`(SELECT workspace_id FROM users WHERE id=${viewer.id})`
-    : sql`${viewer.workspace_id}`
-  const live = sql<boolean>`NOT ${workspaceAccessRevokedSql(sql.ref('s.workspace_id'), viewer.id)}`
-  return sql<boolean>`(
-    (s.owner_user_id = ${viewer.id} AND ${live})
-    OR EXISTS (SELECT 1 FROM shareable_grants g
-      WHERE ${lowerEmail('g.granted_email')} = ${matchEmail} AND g.shareable_id = s.id)
-    OR (s.visibility = 'workspace' AND s.workspace_id = ${workspace} AND ${live})
-    OR (s.visibility = 'project' AND c.kind = 'project' AND (
-      EXISTS (SELECT 1 FROM project_share_defaults d
-        WHERE ${lowerEmail('d.email')} = ${matchEmail} AND d.project_container_id = c.id)
-      OR (c.base_visibility = 'workspace' AND s.workspace_id = ${workspace} AND ${live})
-      OR (c.created_by_id = ${viewer.id} AND c.workspace_id = ${workspace} AND ${live} AND EXISTS (
-        SELECT 1 FROM project_members m WHERE m.container_id = c.id AND m.user_id = ${viewer.id}
-      ))
-    ))
-    OR (s.visibility = 'link' AND s.link_suspended_at IS NULL
-      AND ${activeLinkExpiry(now, sql.ref('s.link_expires_at'))}
-      AND EXISTS (SELECT 1 FROM shareable_viewer_recency r
-        WHERE r.shareable_id = s.id AND r.viewer_user_id = ${viewer.id})
-      AND EXISTS (SELECT 1 FROM workspaces w WHERE w.id = s.workspace_id AND w.link_sharing_enabled = 1))
-  )`
-}
-
 function discoveryQuery(
   db: Kysely<DB>,
-  viewer: DiscoveryViewer,
+  viewerUserId: string,
   filters: DiscoveryFilters,
   now: string,
-  current = false,
 ): DiscoveryQuery {
   let query = db
-    .selectFrom('shareables as s')
+    .selectFrom(
+      visibleShareables(db, { kind: 'discoverable', viewerUserId }, now)
+        .selectAll()
+        .as('s'),
+    )
     .leftJoin('artifact_containers as c', 'c.id', 's.container_id')
     .select(['s.id', 's.workspace_id as workspaceId'])
-    .where(discoveryEligibility(viewer, now, current))
   if (filters.credentialScope)
     query = query.where(sql<boolean>`EXISTS (
       SELECT 1 FROM users AS search_viewer
-      WHERE search_viewer.id = ${viewer.id}
+      WHERE search_viewer.id = ${viewerUserId}
         AND ${agentReadableShareableSql('search_viewer', filters.credentialScope, 's')}
     )`)
   if (!filters.includeArchived)
@@ -161,7 +126,7 @@ function discoveryQuery(
         ? sql.ref('s.activity_at')
         : sql<string>`(
       SELECT r.last_viewed_at FROM shareable_viewer_recency r
-      WHERE r.shareable_id = s.id AND r.viewer_user_id = ${viewer.id}
+      WHERE r.shareable_id = s.id AND r.viewer_user_id = ${viewerUserId}
     )`
     const canonicalValue = sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ', ${value})`
     if (date.from !== undefined)
@@ -178,12 +143,12 @@ function discoveryQuery(
 
 export function buildCandidateDiscoveryQuery(
   db: Kysely<DB>,
-  viewer: DiscoveryViewer,
+  viewerUserId: string,
   input: CandidateDiscoveryInput,
   now: string,
 ): DiscoveryQuery {
   return (
-    discoveryQuery(db, viewer, input, now, true)
+    discoveryQuery(db, viewerUserId, input, now)
       .where(
         sql<boolean>`s.id IN (SELECT value FROM json_each(${JSON.stringify(input.candidateIds)}))`,
       )
@@ -192,91 +157,23 @@ export function buildCandidateDiscoveryQuery(
   )
 }
 
-export async function discoverCandidates(
+export function discoverCandidates(
   db: Kysely<DB>,
   input: CandidateDiscoveryInput,
 ): Promise<DiscoveredId[]> {
-  const now = input.now ?? new Date().toISOString()
-  if (!input.candidateIds.length) return []
-  let viewer = await inputViewer(db, input)
-  if (!viewer) return []
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const query = buildCandidateDiscoveryQuery(db, viewer, input, now)
-    const result = await sql<{
-      id: string | null
-      workspaceId: string | null
-      viewer_json: string | null
-    }>`
-      SELECT candidates.id,candidates.workspaceId,NULL AS viewer_json FROM (${query}) candidates
-      UNION ALL SELECT NULL,NULL,json_object(
-        'id',identity.id,'workspace_id',identity.workspace_id,'email',identity.email,
-        'email_verified',identity.email_verified,'member_status',identity.member_status)
-      FROM (${viewerQuery(db, input.viewerUserId)}) identity
-    `.execute(db)
-    const encoded = result.rows.find(
-      (row) => row.viewer_json !== null,
-    )?.viewer_json
-    if (!encoded) return []
-    const current = JSON.parse(encoded) as DiscoveryViewer
-    if (
-      current.id === viewer.id &&
-      current.email === viewer.email &&
-      current.email_verified === viewer.email_verified &&
-      current.workspace_id === viewer.workspace_id
-    )
-      return result.rows.flatMap((row) =>
-        row.id !== null && row.workspaceId !== null
-          ? [{ id: row.id, workspaceId: row.workspaceId }]
-          : [],
-      )
-    viewer = current
-  }
-  throw new SearchCapacityError()
-}
-
-export function buildSparseDiscoveryQuery(
-  db: Kysely<DB>,
-  viewer: DiscoveryViewer,
-  input: DiscoveryFilters & { excludeWorkspaceId?: string },
-  now: string,
-): DiscoveryQuery {
-  const email = grantMatchEmail({
-    email: viewer.email,
-    emailVerified: viewer.email_verified === 1,
-  })
-  const external = input.excludeWorkspaceId
-  return discoveryQuery(db, viewer, input, now).where(sql<boolean>`s.id IN (
-    SELECT id FROM shareables WHERE owner_user_id = ${viewer.id} AND (${external ?? null} IS NULL OR workspace_id <> ${external ?? null})
-    UNION SELECT g.shareable_id FROM shareable_grants g JOIN shareables files ON files.id=g.shareable_id WHERE ${lowerEmail('g.granted_email')} = ${email} AND (${external ?? null} IS NULL OR files.workspace_id <> ${external ?? null})
-    UNION SELECT files.id FROM project_members m JOIN shareables files ON files.container_id = m.container_id WHERE m.user_id = ${viewer.id} AND (${external ?? null} IS NULL OR files.workspace_id <> ${external ?? null})
-    UNION SELECT files.id FROM project_share_defaults d JOIN shareables files ON files.container_id = d.project_container_id WHERE ${lowerEmail('d.email')} = ${email} AND files.visibility = 'project' AND (${external ?? null} IS NULL OR files.workspace_id <> ${external ?? null})
-    UNION SELECT r.shareable_id FROM shareable_viewer_recency r JOIN shareables files ON files.id=r.shareable_id WHERE r.viewer_user_id = ${viewer.id} AND (${external ?? null} IS NULL OR files.workspace_id <> ${external ?? null})
-  )`)
-}
-
-export async function enumerateDiscoverableIds(
-  db: Kysely<DB>,
-  input: DiscoveryInput,
-): Promise<Array<{ workspaceId: string; ids: string[] }>> {
-  const now = input.now ?? new Date().toISOString()
-  const viewer = await inputViewer(db, input)
-  if (!viewer) return []
-  const rows = await drainDiscoveryIds(
-    buildSparseDiscoveryQuery(db, viewer, input, now),
-  )
-  const groups = new Map<string, string[]>()
-  for (const row of rows) {
-    const ids = groups.get(row.workspaceId) ?? []
-    ids.push(row.id)
-    groups.set(row.workspaceId, ids)
-  }
-  return Array.from(groups, ([workspaceId, ids]) => ({ workspaceId, ids }))
+  if (!input.candidateIds.length) return Promise.resolve([])
+  return buildCandidateDiscoveryQuery(
+    db,
+    input.viewerUserId,
+    input,
+    input.now ?? new Date().toISOString(),
+  ).execute()
 }
 
 export const SUGGESTION_SOURCE_LIMIT = 2000
 type SuggestionSourceQuery = {
-  execute(): Promise<Array<{ id: string }>>
-  compile(): CompiledQuery<{ id: string }>
+  execute(): Promise<DiscoveredId[]>
+  compile(): CompiledQuery<DiscoveredId>
   clearLimit(): SuggestionSourceQuery
 }
 export function buildSuggestionSourceQueries(
@@ -289,9 +186,7 @@ export function buildSuggestionSourceQueries(
     email: viewer.email,
     emailVerified: viewer.email_verified === 1,
   })
-  const base = discoveryQuery(db, viewer, filters, now)
-    .clearSelect()
-    .select('s.id')
+  const base = discoveryQuery(db, viewer.id, filters, now)
   return [
     base
       .where('s.owner_user_id', '=', viewer.id)
@@ -349,24 +244,15 @@ export async function enumerateSuggestionIds(
       query.execute(),
     ),
   )
-  const ids = [...new Set(sources.flat().map((row) => row.id))]
-  const groups = new Map<string, string[]>()
-  for (let offset = 0; offset < ids.length; offset += SUGGESTION_SOURCE_LIMIT) {
-    const rows = await db
-      .selectFrom('shareables')
-      .select(['id', 'workspace_id'])
-      .where(
-        sql<boolean>`id IN (SELECT value FROM json_each(${JSON.stringify(ids.slice(offset, offset + SUGGESTION_SOURCE_LIMIT))}))`,
-      )
-      .execute()
-    for (const row of rows) {
-      const group = groups.get(row.workspace_id) ?? []
-      group.push(row.id)
-      groups.set(row.workspace_id, group)
-    }
+  const groups = new Map<string, Set<string>>()
+  for (const row of sources.flat()) {
+    const group = groups.get(row.workspaceId) ?? new Set<string>()
+    group.add(row.id)
+    groups.set(row.workspaceId, group)
   }
   const domain: Array<{ workspaceId: string; ids: string[] }> = []
-  for (const [workspaceId, candidates] of groups) {
+  for (const [workspaceId, group] of groups) {
+    const candidates = [...group]
     const accepted: string[] = []
     for (
       let offset = 0;
@@ -388,51 +274,6 @@ export async function enumerateSuggestionIds(
   return domain
 }
 
-export function buildMemberDiscoveryQuery(
-  db: Kysely<DB>,
-  viewer: DiscoveryViewer,
-  input: DiscoveryFilters,
-  now: string,
-): DiscoveryQuery {
-  return discoveryQuery(db, viewer, input, now).where(
-    's.workspace_id',
-    '=',
-    viewer.workspace_id,
-  )
-}
-export async function enumerateMemberDiscoverableIds(
-  db: Kysely<DB>,
-  input: DiscoveryInput,
-): Promise<DiscoveredId[]> {
-  const viewer = await inputViewer(db, input)
-  if (viewer?.member_status !== 'active') return []
-  return drainDiscoveryIds(
-    buildMemberDiscoveryQuery(
-      db,
-      viewer,
-      input,
-      input.now ?? new Date().toISOString(),
-    ),
-  )
-}
-
-async function drainDiscoveryIds(
-  query: DiscoveryQuery,
-): Promise<DiscoveredId[]> {
-  const rows: DiscoveredId[] = []
-  let cursor: string | undefined
-  for (;;) {
-    const page = await query
-      .$if(cursor !== undefined, (q) => q.where('s.id', '>', cursor!))
-      .orderBy('s.id')
-      .limit(2000)
-      .execute()
-    rows.push(...page)
-    if (page.length < 2000) return rows
-    cursor = page[page.length - 1].id
-  }
-}
-
 export async function discoverSuggestionCandidates(
   db: Kysely<DB>,
   input: CandidateDiscoveryInput,
@@ -441,7 +282,7 @@ export async function discoverSuggestionCandidates(
   if (!viewer || !input.candidateIds.length) return []
   return buildCandidateDiscoveryQuery(
     db,
-    viewer,
+    viewer.id,
     input,
     input.now ?? new Date().toISOString(),
   )
@@ -483,7 +324,7 @@ export function buildSuggestionOwnersQuery(
 > {
   const eligible = discoveryQuery(
     db,
-    viewer,
+    viewer.id,
     input,
     input.now ?? new Date().toISOString(),
   )
@@ -515,7 +356,7 @@ export async function resolveSearchSelections(
   if (!viewer) return { owners: [], projects: [] }
   const eligible = discoveryQuery(
     db,
-    viewer,
+    viewer.id,
     { includeArchived: true, credentialScope },
     new Date().toISOString(),
   )

@@ -12,7 +12,6 @@ import { viewerAccessAllowed } from './access.server'
 import {
   buildCandidateDiscoveryQuery,
   discoverCandidates,
-  enumerateDiscoverableIds,
   discoverSuggestionCandidates,
   loadDiscoveryViewer,
   suggestionOwners,
@@ -85,7 +84,7 @@ test.each([
   [
     'creator alone',
     "UPDATE shareables SET visibility='project'; UPDATE artifact_containers SET created_by_id='viewer';",
-    false,
+    true,
   ],
   [
     'creator member',
@@ -140,11 +139,32 @@ test.each([
     "UPDATE shareables SET visibility='project'; UPDATE artifact_containers SET base_visibility='workspace'; UPDATE users SET workspace_id='external' WHERE id='viewer';",
     false,
   ],
-  ['unseen link', "UPDATE shareables SET visibility='link';", false],
+  ['unseen link', "UPDATE shareables SET visibility='link';", true],
   ['seen link', "UPDATE shareables SET visibility='link';" + seen, true],
   [
-    'other viewer link',
-    "UPDATE shareables SET visibility='link';" +
+    'removed unseen link',
+    "UPDATE shareables SET visibility='link';" + removed,
+    false,
+  ],
+  [
+    'removed seen link',
+    "UPDATE shareables SET visibility='link';" + removed + seen,
+    true,
+  ],
+  [
+    'foreign unseen link',
+    "UPDATE shareables SET visibility='link'; UPDATE users SET workspace_id='external' WHERE id='viewer';",
+    false,
+  ],
+  [
+    'foreign seen link',
+    "UPDATE shareables SET visibility='link'; UPDATE users SET workspace_id='external' WHERE id='viewer';" +
+      seen,
+    true,
+  ],
+  [
+    'foreign other viewer link',
+    "UPDATE shareables SET visibility='link'; UPDATE users SET workspace_id='external' WHERE id='viewer';" +
       seen.replace("'viewer'", "'owner'"),
     false,
   ],
@@ -213,12 +233,6 @@ test.each([
         }),
       ).toBe(true)
     }
-    // Enumeration intentionally does not seed workspace-wide visibility/base.
-    if (!['workspace', 'base'].includes(_name)) {
-      expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual(
-        allowed ? [{ workspaceId: 'source', ids: ['file'] }] : [],
-      )
-    }
     // The same identity matrix also crosses the orchestration boundary.
     fixture.sqlite.exec(`
       INSERT OR IGNORE INTO workspace_members(workspace_id,user_id,role,status,created_at,updated_at) VALUES('source','viewer','member','active','${now}','${now}');
@@ -237,7 +251,7 @@ test.each([
             activityAt: now,
           },
         ],
-        visibilityProtocol: 1,
+        visibilityProtocol: 2,
         nextCursor: null,
       }),
       groupMembers: async (request) => indexes(workspace).search(request),
@@ -276,9 +290,9 @@ test.each([
 )
 
 test.each(['owner', 'admin'] as const)(
-  'joined Team %s requires an independent opening ground',
+  'Team %s discovers the private project files it can open',
   async (role) => {
-    fixture.sqlite.exec(`UPDATE shareables SET visibility='project'; ${join}
+    fixture.sqlite.exec(`UPDATE shareables SET visibility='project';
     INSERT INTO workspace_members (workspace_id,user_id,role,status,created_at,updated_at) VALUES ('source','viewer','${role}','active','${now}','${now}');`)
     const access = await facts(fixture.db, {
       shareableId: 'file',
@@ -286,48 +300,11 @@ test.each(['owner', 'admin'] as const)(
       now,
     })
     expect(viewerAccessAllowed(access!)).toBe(true)
-    expect(
-      viewerAccessAllowed({
-        ...access!,
-        isTeamAdmin: false,
-        isProjectAdmin: false,
-      }),
-    ).toBe(false)
-    expect(await discoverCandidates(fixture.db, input)).toEqual([])
-    expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual([])
-    // Fault control: normal opening wrongly used as the membership ceiling.
-    const viewer = (await loadDiscoveryViewer(fixture.db, 'viewer'))!
-    const compiled = buildCandidateDiscoveryQuery(
-      fixture.db,
-      viewer,
-      input,
-      now,
-    ).compile()
-    const faultySql = compiled.sql.replace(
-      'c.created_by_id = ?',
-      `${Number(viewerAccessAllowed(access!))} = (? IS NOT NULL)`,
-    )
-    const faultyRows = fixture.sqlite
-      .prepare(faultySql)
-      .all(...(compiled.parameters as string[]))
-    expect(() => expect(faultyRows).toEqual([])).toThrow()
-    fixture.sqlite.exec(defaults)
-    expect(
-      fixture.sqlite
-        .prepare(faultySql)
-        .all(...(compiled.parameters as string[])),
-    ).toEqual([{ id: 'file', workspaceId: 'source' }])
     expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
-    expect(await enumerateDiscoverableIds(fixture.db, input)).toHaveLength(1)
-    fixture.sqlite.exec(
-      "DELETE FROM project_share_defaults; UPDATE artifact_containers SET created_by_id='viewer';",
-    )
-    expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
-    fixture.sqlite.exec('DELETE FROM project_members;')
+    fixture.sqlite.exec("UPDATE workspaces SET plan='free' WHERE id='source';")
     expect(await discoverCandidates(fixture.db, input)).toEqual([])
     fixture.sqlite.exec(
-      join +
-        "UPDATE artifact_containers SET created_by_id='owner'; UPDATE workspace_members SET role='member';",
+      "UPDATE workspaces SET plan='team' WHERE id='source'; UPDATE workspace_members SET role='member';",
     )
     expect(await discoverCandidates(fixture.db, input)).toEqual([])
   },
@@ -369,21 +346,23 @@ test('live permission changes revoke grants, defaults, membership and seen links
       defaults +
       join,
   )
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toHaveLength(1)
+  expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
   fixture.sqlite.exec('DELETE FROM project_share_defaults;')
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual([])
+  expect(await discoverCandidates(fixture.db, input)).toEqual([])
   fixture.sqlite.exec("UPDATE artifact_containers SET created_by_id='viewer';")
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toHaveLength(1)
-  fixture.sqlite.exec('DELETE FROM project_members;')
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual([])
+  expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
+  fixture.sqlite.exec(
+    "UPDATE users SET workspace_id='external' WHERE id='viewer';",
+  )
+  expect(await discoverCandidates(fixture.db, input)).toEqual([])
   fixture.sqlite.exec("UPDATE shareables SET visibility='link';" + seen)
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toHaveLength(1)
+  expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
   fixture.sqlite.exec(`UPDATE shareables SET link_suspended_at='${now}';`)
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual([])
+  expect(await discoverCandidates(fixture.db, input)).toEqual([])
   fixture.sqlite.exec(
     "UPDATE shareables SET link_suspended_at=NULL, visibility='private';",
   )
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual([])
+  expect(await discoverCandidates(fixture.db, input)).toEqual([])
 })
 
 test.each([
@@ -465,12 +444,6 @@ test('owner/container filters intersect and candidate identity is not authority'
   expect(
     await discoverCandidates(fixture.db, { ...input, viewerUserId: 'missing' }),
   ).toEqual([])
-  expect(
-    await enumerateDiscoverableIds(fixture.db, {
-      ...input,
-      viewerUserId: 'missing',
-    }),
-  ).toEqual([])
 })
 
 test.each(['updated', 'viewed'] as const)(
@@ -514,51 +487,21 @@ test.each(['updated', 'viewed'] as const)(
   },
 )
 
-test('sparse sources deduplicate and group across workspaces, agreeing with candidate filters', async () => {
-  fixture.sqlite
-    .exec(`UPDATE users SET workspace_id='external' WHERE id='viewer'; ${grant} ${defaults} ${join} ${seen}
-    UPDATE shareables SET visibility='project';
-    INSERT INTO artifact_containers (id,workspace_id,kind,name,base_visibility,created_at,updated_at) VALUES ('external-project','external','project','External','private','${now}','${now}');
-    INSERT INTO shareables (id,workspace_id,owner_user_id,name,artifact_kind,visibility,container_id,created_at,updated_at,activity_at)
-    VALUES ('own','external','viewer','Own','html_page','private','external-project','${now}','${now}','${now}');`)
-  const groups = await enumerateDiscoverableIds(fixture.db, input)
-  expect(
-    groups.sort((a, b) => a.workspaceId.localeCompare(b.workspaceId)),
-  ).toEqual([
-    { workspaceId: 'external', ids: ['own'] },
-    { workspaceId: 'source', ids: ['file'] },
-  ])
-  for (const group of groups) {
-    const rows = await discoverCandidates(fixture.db, {
-      ...input,
-      workspaceId: group.workspaceId,
-      candidateIds: ['file', 'own'],
-    })
-    expect(rows.map((row) => row.id)).toEqual(group.ids)
-  }
-  expect(
-    await enumerateDiscoverableIds(fixture.db, {
-      ...input,
-      ownerUserId: 'owner',
-      containerId: 'project',
-      date: { field: 'viewed', from: new Date(now) },
-    }),
-  ).toEqual([{ workspaceId: 'source', ids: ['file'] }])
-})
-
 test('unseen-link fault fails the exclusion while the seen control remains discoverable', async () => {
-  fixture.sqlite.exec("UPDATE shareables SET visibility='link';")
-  const viewer = (await loadDiscoveryViewer(fixture.db, 'viewer'))!
+  fixture.sqlite.exec(
+    "UPDATE shareables SET visibility='link'; UPDATE users SET workspace_id='external' WHERE id='viewer';",
+  )
   const query = buildCandidateDiscoveryQuery(
     fixture.db,
-    viewer,
+    'viewer',
     input,
     now,
   ).compile()
   const faultySql = query.sql.replace(
-    /EXISTS \(SELECT 1 FROM shareable_viewer_recency r\s+WHERE r.shareable_id = s.id AND r.viewer_user_id = \?\)/,
+    /EXISTS \(\s*SELECT 1\s+FROM shareable_viewer_recency viewed\s+WHERE viewed.shareable_id = shareables.id\s+AND viewed.viewer_user_id = \?\s*\)/,
     '(? IS NOT NULL)',
   )
+  expect(faultySql).not.toEqual(query.sql)
   const faulty = fixture.sqlite
     .prepare(faultySql)
     .all(...(query.parameters as string[]))
@@ -579,7 +522,6 @@ test('stopped bot and removed membership revoke identity on the next call', asyn
     `UPDATE users SET bot_stopped_at='${now}' WHERE id='bot';`,
   )
   expect(await discoverCandidates(fixture.db, botInput)).toEqual([])
-  expect(await enumerateDiscoverableIds(fixture.db, botInput)).toEqual([])
   fixture.sqlite.exec("UPDATE shareables SET owner_user_id='viewer';")
   expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
   fixture.sqlite.exec(removed)
@@ -623,35 +565,26 @@ test('mixed candidates return only qualifying IDs and omit unrelated workspace g
       candidateIds: ['file', 'denied', 'foreign', 'missing'],
     }),
   ).toEqual([{ id: 'file', workspaceId: 'source' }])
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual([
-    { workspaceId: 'source', ids: ['file'] },
-  ])
   fixture.sqlite.exec(
     `UPDATE shareables SET visibility='link' WHERE id='file'; DELETE FROM shareable_grants; ${seen}`,
   )
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual([
-    { workspaceId: 'source', ids: ['file'] },
+  expect(await discoverCandidates(fixture.db, input)).toEqual([
+    { id: 'file', workspaceId: 'source' },
   ])
   fixture.sqlite.exec(
     `UPDATE shareables SET link_expires_at='${now}' WHERE id='file';`,
   )
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual([])
+  expect(await discoverCandidates(fixture.db, input)).toEqual([])
 })
 
 test.each([
-  ['unseen link', "UPDATE shareables SET visibility='link';"],
   [
-    'creator only',
-    "UPDATE shareables SET visibility='project'; UPDATE artifact_containers SET created_by_id='viewer';",
+    'foreign unseen link',
+    "UPDATE shareables SET visibility='link'; UPDATE users SET workspace_id='external' WHERE id='viewer';",
   ],
   [
     'archived owner',
     `UPDATE shareables SET owner_user_id='viewer'; UPDATE artifact_containers SET archived_at='${now}';`,
-  ],
-  [
-    'link administrator',
-    `UPDATE shareables SET visibility='link'; UPDATE workspaces SET link_sharing_enabled=0;
-    INSERT INTO workspace_members (workspace_id,user_id,role,status,created_at,updated_at) VALUES ('source','viewer','admin','active','${now}','${now}');`,
   ],
 ])('%s can open but is not discoverable', async (_name, setup) => {
   fixture.sqlite.exec(setup)
@@ -662,7 +595,6 @@ test.each([
   })
   expect(viewerAccessAllowed(access!)).toBe(true)
   expect(await discoverCandidates(fixture.db, input)).toEqual([])
-  expect(await enumerateDiscoverableIds(fixture.db, input)).toEqual([])
 })
 
 test.each(['updated', 'viewed'] as const)(
@@ -695,10 +627,6 @@ test.each(['updated', 'viewed'] as const)(
             await discoverCandidates(fixture.db, filtered),
             context,
           ).toEqual(allowed ? [{ id: 'file', workspaceId: 'source' }] : [])
-          expect(
-            await enumerateDiscoverableIds(fixture.db, filtered),
-            context,
-          ).toEqual(allowed ? [{ workspaceId: 'source', ids: ['file'] }] : [])
         }
       }
     }
@@ -805,34 +733,42 @@ test('owner suggestions require currently discoverable files and omit counts', a
   expect(await read()).toEqual([])
 })
 
-test('candidate authority refreshes a changed email snapshot with the existing normalization', async () => {
+test('candidate authority reads the current email with the same normalization as opening', async () => {
   fixture.sqlite.exec(
     grant +
       `
     INSERT INTO shareables(id,workspace_id,owner_user_id,name,artifact_kind,visibility,container_id,created_at,updated_at,activity_at)
-    VALUES('healthy','source','owner','Healthy','html_page','private','project','${now}','${now}','${now}');
-    INSERT INTO shareable_grants VALUES('healthy','ö@example.test','${now}','owner');
+    VALUES('healthy','source','owner','Healthy','html_page','private','project','${now}','${now}','${now}'),
+      ('accented','source','owner','Accented','html_page','private','project','${now}','${now}','${now}');
+    INSERT INTO shareable_grants VALUES('healthy','renamed@example.test','${now}','owner'),('accented','ö@example.test','${now}','owner');
   `,
   )
   const viewer = await loadDiscoveryViewer(fixture.db, 'viewer')
+  const candidates = {
+    ...input,
+    viewer,
+    candidateIds: ['file', 'healthy', 'accented'],
+  }
+  fixture.sqlite.exec(
+    "UPDATE users SET email='Renamed@Example.test' WHERE id='viewer'",
+  )
+  expect(await discoverCandidates(fixture.db, candidates)).toEqual([
+    { id: 'healthy', workspaceId: 'source' },
+  ])
   fixture.sqlite.exec(
     "UPDATE users SET email='Ö@example.test' WHERE id='viewer'",
   )
-  expect(
-    await discoverCandidates(fixture.db, {
-      ...input,
-      viewer,
-      candidateIds: ['file', 'healthy'],
-    }),
-  ).toEqual([{ id: 'healthy', workspaceId: 'source' }])
-  fixture.sqlite.exec("UPDATE users SET email_verified=0 WHERE id='viewer'")
-  expect(
-    await discoverCandidates(fixture.db, {
-      ...input,
-      viewer,
-      candidateIds: ['file', 'healthy'],
-    }),
-  ).toEqual([])
+  const accented = await facts(fixture.db, {
+    shareableId: 'accented',
+    viewerUserId: 'viewer',
+    now,
+  })
+  expect(accented?.hasShareableGrant).toBe(false)
+  expect(await discoverCandidates(fixture.db, candidates)).toEqual([])
+  fixture.sqlite.exec(
+    "UPDATE users SET email='Renamed@Example.test', email_verified=0 WHERE id='viewer'",
+  )
+  expect(await discoverCandidates(fixture.db, candidates)).toEqual([])
 })
 
 test('historical ownership routes through keyed counts without enumerating 100,000 revoked files', async () => {

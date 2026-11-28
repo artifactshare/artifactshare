@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import { canListSql, canOpenSql } from './facts'
 
@@ -19,8 +19,12 @@ export type ShareableScope =
   | { kind: 'workspace'; viewerUserId: string; workspaceId: string }
   | { kind: 'everywhere'; viewerUserId: string }
   | { kind: 'viewed'; viewerUserId: string }
+  | { kind: 'discoverable'; viewerUserId: string }
 
-export function visibleShareableSql(scope: ShareableScope, now: string) {
+export function visibleShareableSql(
+  scope: ShareableScope,
+  now: string,
+): RawBuilder<boolean> {
   switch (scope.kind) {
     case 'project':
       return sql<boolean>`(
@@ -48,6 +52,11 @@ export function visibleShareableSql(scope: ShareableScope, now: string) {
             AND viewed.viewer_user_id = ${scope.viewerUserId}
         )
         AND ${canOpenSql({ viewerUserId: scope.viewerUserId, now })}
+      )`
+    case 'discoverable':
+      return sql<boolean>`(
+        ${canListSql({ viewerUserId: scope.viewerUserId, now })}
+        OR ${visibleShareableSql({ ...scope, kind: 'viewed' }, now)}
       )`
   }
 }

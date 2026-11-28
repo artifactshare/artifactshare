@@ -3979,18 +3979,18 @@ test('workspace search RPC ranks active pages, cross-chunk evidence and literal 
   ).toEqual(['title'])
 })
 
-test('cold workspace search and group pages are exhausted with visibility protocol 1', async () => {
+test('cold workspace search and group pages are exhausted with visibility protocol 2', async () => {
   const probe = searchProbe(`cold-visibility-${crypto.randomUUID()}`)
   const input: IndexSearchInput = {
     query: 'alpha',
     visibility: {
-      protocol: 1,
+      protocol: 2,
       actor: 'reader',
       ownWorkspace: true,
+      teamAdmin: false,
       identity: true,
       grants: [],
       defaults: [],
-      memberships: [],
       recency: [],
       now: '2026-11-20T00:00:00.000Z',
     },
@@ -4002,7 +4002,7 @@ test('cold workspace search and group pages are exhausted with visibility protoc
     expect(page).toEqual({
       items: [],
       nextCursor: null,
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       incomplete: false,
     })
   }
@@ -4525,13 +4525,13 @@ test('caller policy preserves the allowed-ID ranking and group oracle, with cons
     },
   ])
   const visibility: NonNullable<IndexSearchInput['visibility']> = {
-    protocol: 1,
+    protocol: 2,
     actor: 'reader',
     ownWorkspace: true,
+    teamAdmin: false,
     identity: true,
     grants: [],
     defaults: [],
-    memberships: [],
     recency: [],
     now: '2026-09-15T00:00:00.000Z',
   }
@@ -4568,7 +4568,7 @@ test('caller policy preserves the allowed-ID ranking and group oracle, with cons
   expect(
     await probe.searchResult({
       query: 'alpha',
-      visibility: { ...visibility, protocol: 2 as 1 },
+      visibility: { ...visibility, protocol: 3 as 2 },
     }),
   ).toEqual({ error: { code: 'search_capacity_exceeded' } })
 })

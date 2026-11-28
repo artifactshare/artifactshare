@@ -11,6 +11,7 @@ import {
   readSearchToken,
 } from './search-logs.server'
 import { sql } from 'kysely'
+import { visibleShareables } from '~/modules/access'
 import type { Db } from './db.server'
 import { isArtifactKind } from '~/lib/shareable-types'
 import type { SessionUser } from '~/lib/user'
@@ -66,7 +67,7 @@ async function indexPage(
   const result = await index.search(input)
   if (
     'error' in result ||
-    (input.visibility && result.visibilityProtocol !== 1)
+    (input.visibility && result.visibilityProtocol !== 2)
   )
     throw new SearchCapacityError()
   return result
@@ -134,10 +135,15 @@ async function metadata(
   db: Db,
   ids: string[],
   actor: string,
+  now: string,
 ): Promise<Metadata[]> {
   if (!ids.length) return []
   const rows = await db
-    .selectFrom('shareables as s')
+    .selectFrom(
+      visibleShareables(db, { kind: 'discoverable', viewerUserId: actor }, now)
+        .selectAll()
+        .as('s'),
+    )
     .innerJoin('users as u', 'u.id', 's.owner_user_id')
     .leftJoin('artifact_containers as c', 'c.id', 's.container_id')
     .leftJoin('shareable_viewer_recency as r', (join) =>
@@ -254,6 +260,7 @@ async function collect(
         db,
         rows.map((hit) => hit.id),
         actor.id,
+        now,
       ),
     ])
     return { visible, rowsMetadata }
@@ -366,7 +373,7 @@ async function completePageGroups(
         { ...request, visibility, workspaceId: workspace, cursor },
         pending,
       )
-      if ('error' in page || page.visibilityProtocol !== 1)
+      if ('error' in page || page.visibilityProtocol !== 2)
         throw new SearchCapacityError()
       if (page.incomplete) for (const key of pending) incomplete.add(key)
       for (let offset = 0; offset < page.items.length; offset += 2000) {
@@ -379,6 +386,7 @@ async function completePageGroups(
             db,
             rows.map((row) => row.id),
             actor.id,
+            now,
           ),
         ])
         const ids = new Set(visible.map((row) => row.id))
@@ -491,7 +499,7 @@ function selectionWitnesses(
             })),
           )
           for (const candidate of candidates) {
-            const rows = await metadata(db, [candidate.id], actor.id)
+            const rows = await metadata(db, [candidate.id], actor.id, now)
             const live = await finalVisibleIds(
               db,
               actor,
@@ -684,7 +692,7 @@ export async function search(
           const ids = visible.map((row) => row.id)
           const [details, current] = await Promise.all([
             indexes(workspace).details(indexInput(input, any), ids),
-            metadata(db, ids, actor),
+            metadata(db, ids, actor, now),
           ])
           return {
             workspace,
@@ -962,7 +970,7 @@ export async function searchSuggestions(
                 workspaceId,
                 candidateIds,
               }),
-              metadata(db, candidateIds, user.id),
+              metadata(db, candidateIds, user.id, now),
             ])
             const allowed = new Set(discovered.map((row) => row.id))
             for (const row of rowsMetadata)
@@ -1025,15 +1033,27 @@ async function recentSuggestions(
     'workspaceId' | 'candidateIds'
   >,
 ) {
+  const now = discoveryInput.now ?? new Date().toISOString()
   const recent: Metadata[] = []
   for (let offset = 0; offset < 500 && recent.length < 6; offset += 50) {
-    const candidates = await db
-      .selectFrom('shareable_viewer_recency as r')
-      .innerJoin('shareables as s', 's.id', 'r.shareable_id')
-      .select(['s.id', 's.workspace_id as workspaceId', 'r.last_viewed_at'])
+    const candidates = await visibleShareables(
+      db,
+      { kind: 'viewed', viewerUserId: viewerId },
+      now,
+    )
+      .innerJoin(
+        'shareable_viewer_recency as r',
+        'r.shareable_id',
+        'shareables.id',
+      )
+      .select([
+        'shareables.id',
+        'shareables.workspace_id as workspaceId',
+        'r.last_viewed_at',
+      ])
       .where('r.viewer_user_id', '=', viewerId)
       .orderBy('r.last_viewed_at', 'desc')
-      .orderBy('s.id')
+      .orderBy('shareables.id')
       .limit(50)
       .offset(offset)
       .execute()
@@ -1057,6 +1077,7 @@ async function recentSuggestions(
           db,
           visible.map((row) => row.id),
           viewerId,
+          now,
         )
       ).map((row) => [row.id, row]),
     )
@@ -1147,8 +1168,11 @@ export async function searchGroup(
     new Date(handle.log.created_at),
   )
   if ('error' in input) return input
-  const representative = await db
-    .selectFrom('shareables')
+  const representative = await visibleShareables(
+    db,
+    { kind: 'discoverable', viewerUserId: actor },
+    now,
+  )
     .select(['id', 'workspace_id'])
     .where('id', '=', handle.payload.file)
     .executeTakeFirst()
@@ -1161,7 +1185,7 @@ export async function searchGroup(
     candidateIds: [representative.id],
   })
   if (!visible.length) return invalidCursor
-  const [meta] = await metadata(db, [representative.id], actor)
+  const [meta] = await metadata(db, [representative.id], actor, now)
   const key = groupKey(meta.title)
   const digest = createHash('sha256').update(key).digest('base64url')
   if (continuation && continuation.payload.group !== digest)
@@ -1194,7 +1218,7 @@ export async function searchGroup(
         },
         [key],
       )
-      if ('error' in page || page.visibilityProtocol !== 1)
+      if ('error' in page || page.visibilityProtocol !== 2)
         throw new SearchCapacityError()
       incomplete ||= Boolean(page.incomplete)
       const acceptedRows = await accepted(
@@ -1210,6 +1234,7 @@ export async function searchGroup(
         db,
         acceptedRows.map((candidate) => candidate.id),
         actor,
+        now,
       ))
         if (groupKey(row.title) === key) members.set(row.id, row)
       if (!page.incompleteGroupKeys?.includes(key)) break
