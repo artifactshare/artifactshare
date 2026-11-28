@@ -457,24 +457,31 @@ export async function searchCliArtifacts(
   return {
     kind: 'ok',
     data: {
-      artifacts: result.items.map((item) => ({
-        id: item.id,
-        title: item.title,
-        share_url: shareUrl(args.baseUrl, item.id, item.visibility),
-        visibility: item.visibility,
-        link_expires_at: metadata.get(item.id)?.link_expires_at ?? null,
-        updated_at: metadata.get(item.id)!.updated_at,
-        owner_user_id: item.ownerId,
-        project_id: item.project?.id ?? null,
-        ...(args.authority || args.project_id
-          ? { owner_email: metadata.get(item.id)?.email }
-          : {}),
-        ...summaries.get(item.id),
-        artifact_kind: item.artifactKind ?? undefined,
-        excerpt: item.excerpt,
-        group_size: item.groupSize,
-        group_size_relation: item.groupSizeRelation,
-      })),
+      artifacts: result.items.flatMap((item) => {
+        const row = metadata.get(item.id)
+        return row
+          ? [
+              {
+                id: item.id,
+                title: item.title,
+                share_url: shareUrl(args.baseUrl, item.id, item.visibility),
+                visibility: item.visibility,
+                link_expires_at: row.link_expires_at,
+                updated_at: row.updated_at,
+                owner_user_id: item.ownerId,
+                project_id: item.project?.id ?? null,
+                ...(args.authority || args.project_id
+                  ? { owner_email: row.email }
+                  : {}),
+                ...summaries.get(item.id),
+                artifact_kind: item.artifactKind ?? undefined,
+                excerpt: item.excerpt,
+                group_size: item.groupSize,
+                group_size_relation: item.groupSizeRelation,
+              },
+            ]
+          : []
+      }),
       total: result.total,
       ...(result.total.value === 0
         ? {
