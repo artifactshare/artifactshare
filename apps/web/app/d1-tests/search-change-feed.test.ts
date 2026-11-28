@@ -873,6 +873,10 @@ test('visibility and project policy converge from durable events without child f
   await run(
     `DELETE FROM project_members WHERE container_id='${workspace}-project'`,
   )
+  expect(await ids()).toEqual([`${workspace}-000`])
+  await run(
+    `UPDATE artifact_containers SET created_by_id='${workspace}-user' WHERE id='${workspace}-project'`,
+  )
   expect(await ids()).toEqual([])
   await run(
     `INSERT INTO project_share_defaults(id,project_container_id,email,created_at,updated_at) VALUES('visibility-default','${workspace}-project','READER@example.test','${now}','${now}')`,

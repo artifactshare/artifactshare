@@ -159,7 +159,7 @@ function seedProjectActivity(
   `)
 }
 
-test('every project list and count shows the files canOpenSql opens in that project, except link files an outsider only holds the link to', async () => {
+test('every project list and count shows the files canOpenSql opens in that project, except link files an outsider or a revoked member only holds the link to', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(NOW))
   const { db, sqlite } = createMigratedInMemoryDb()
@@ -209,9 +209,11 @@ test('every project list and count shows the files canOpenSql opens in that proj
       .where(
         sql<boolean>`(
           shareables.visibility <> 'link'
-          OR shareables.workspace_id = ${row.workspace_id}
           OR (
-            shareables.owner_user_id = ${id}
+            (
+              shareables.workspace_id = ${row.workspace_id}
+              OR shareables.owner_user_id = ${id}
+            )
             AND NOT ${workspaceAccessRevokedSql(sql.ref('shareables.workspace_id'), sql`${id}`)}
           )
           OR (

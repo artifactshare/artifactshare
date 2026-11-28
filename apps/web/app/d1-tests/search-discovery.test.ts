@@ -10,10 +10,10 @@ import {
   buildSuggestionSourceQueries,
   buildSuggestionOwnersQuery,
   SUGGESTION_SOURCE_LIMIT,
-  buildSparseDiscoveryQuery,
-  buildMemberDiscoveryQuery,
   loadDiscoveryViewer,
 } from '~/services/search-discovery.server'
+import { searchVisibilitySources } from '~/services/search-visibility.server'
+import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 const server = createTestHarness({
@@ -60,8 +60,7 @@ afterAll(async () => {
   await server.close()
 })
 
-it('uses ID lookups with all filters and five indexed sparse sources', async () => {
-  const viewer = (await loadDiscoveryViewer(db, 'viewer'))!
+it('uses ID lookups with all filters', async () => {
   for (const filters of [
     {},
     { ownerUserId: 'viewer' },
@@ -78,7 +77,7 @@ it('uses ID lookups with all filters and five indexed sparse sources', async () 
   ]) {
     const query = buildCandidateDiscoveryQuery(
       db,
-      viewer,
+      'viewer',
       { ...input, ...filters },
       now,
     ).compile()
@@ -91,37 +90,18 @@ it('uses ID lookups with all filters and five indexed sparse sources', async () 
       .bind(...query.parameters)
       .all<{ detail: string }>()
     const access = plan.results
-      .filter((row) => /(?:SEARCH|SCAN) s\b/.test(row.detail))
+      .filter((row) => /(?:SEARCH|SCAN) shareables\b/.test(row.detail))
       .map((row) => row.detail)
     expect(access).toHaveLength(1)
     expect(access[0]).toMatch(
-      /SEARCH s USING INDEX sqlite_autoindex_shareables_1 \(id=\?\)/,
+      /SEARCH shareables USING INDEX sqlite_autoindex_shareables_1 \(id=\?\)/,
     )
     expect(access[0]).not.toMatch(/SCAN|workspace/)
   }
-  const sparse = buildSparseDiscoveryQuery(db, viewer, {}, now).compile()
-  expect(sparse.sql.match(/\bunion\b/gi)).toHaveLength(4)
-  expect(sparse.parameters.length).toBeLessThanOrEqual(100)
-  const plan = await binding
-    .prepare(`EXPLAIN QUERY PLAN ${sparse.sql}`)
-    .bind(...sparse.parameters)
-    .all<{ detail: string }>()
-  // No sparse source may scan a table. SQLite can fall back to another index
-  // when one of the 0126 indexes is missing, so the rows_read bounds below are
-  // what catch a dropped index.
-  expect(
-    plan.results
-      .map((row) => row.detail)
-      .filter((detail) => /^SCAN\b/.test(detail)),
-  ).toEqual([])
-  expect(
-    await buildSparseDiscoveryQuery(db, viewer, {}, now).execute(),
-  ).toHaveLength(2000)
 })
 
 it('bounds real D1 reads for 2000 ownership, direct/project, link and denied candidates despite unrelated rows', async () => {
-  const viewer = (await loadDiscoveryViewer(db, 'viewer'))!
-  const query = buildCandidateDiscoveryQuery(db, viewer, input, now).compile()
+  const query = buildCandidateDiscoveryQuery(db, 'viewer', input, now).compile()
   const baseline = await binding
     .prepare(query.sql)
     .bind(...query.parameters)
@@ -193,7 +173,12 @@ it('bounds real D1 reads for 2000 ownership, direct/project, link and denied can
         ),
       ])
     } else if (workload === 'denied') {
-      await binding.prepare('DELETE FROM shareable_viewer_recency').run()
+      await binding.batch([
+        binding.prepare('DELETE FROM shareable_viewer_recency'),
+        binding.prepare(
+          `UPDATE shareables SET link_suspended_at='${now}' WHERE id LIKE 'candidate-%'`,
+        ),
+      ])
     }
     const result = await binding
       .prepare(query.sql)
@@ -211,8 +196,8 @@ it('bounds real D1 reads for 2000 ownership, direct/project, link and denied can
   // An executable workspace-first fault must fail the same ID-plan witness.
   const faultySql = query.sql
     .replace(
-      '"shareables" as "s"',
-      '"shareables" as "s" INDEXED BY shareables_workspace_visibility',
+      'from "shareables" where',
+      'from "shareables" INDEXED BY shareables_workspace_visibility where',
     )
     .replace('+s.workspace_id', 's.workspace_id')
   const faultPlan = await binding
@@ -220,11 +205,11 @@ it('bounds real D1 reads for 2000 ownership, direct/project, link and denied can
     .bind(...query.parameters)
     .all<{ detail: string }>()
   const faultAccess = faultPlan.results.find((row) =>
-    /SEARCH s\b/.test(row.detail),
+    /SEARCH shareables\b/.test(row.detail),
   )!.detail
   expect(() =>
     expect(faultAccess).toMatch(
-      /SEARCH s USING INDEX sqlite_autoindex_shareables_1 \(id=\?\)/,
+      /SEARCH shareables USING INDEX sqlite_autoindex_shareables_1 \(id=\?\)/,
     ),
   ).toThrow()
   const fault = await binding
@@ -232,33 +217,6 @@ it('bounds real D1 reads for 2000 ownership, direct/project, link and denied can
     .bind(...query.parameters)
     .all()
   expect(fault.results).toEqual([])
-})
-
-it('complete member enumeration uses the same eligibility without sparse-source omissions', async () => {
-  const viewer = (await loadDiscoveryViewer(db, 'viewer'))!
-  await binding
-    .prepare(
-      "UPDATE shareables SET visibility='workspace',owner_user_id='owner' WHERE id='candidate-1'",
-    )
-    .run()
-  const query = buildMemberDiscoveryQuery(
-    db,
-    viewer,
-    { ownerUserIds: ['owner'], location: { kind: 'project', id: 'project' } },
-    now,
-  )
-  expect((await query.execute()).map((row) => row.id)).toContain('candidate-1')
-  const compiled = query.compile()
-  expect(compiled.parameters.length).toBeLessThanOrEqual(100)
-  const plan = await binding
-    .prepare(`EXPLAIN QUERY PLAN ${compiled.sql}`)
-    .bind(...compiled.parameters)
-    .all<{ detail: string }>()
-  expect(
-    plan.results.some((row) =>
-      /SEARCH s USING INDEX .*workspace/.test(row.detail),
-    ),
-  ).toBe(true)
 })
 
 it('retains cutoff logs and cascades more than one bounded deletion batch', async () => {
@@ -455,7 +413,7 @@ it('search presentation joins keep actor recency and authorized facet counts on 
     db,
     () => ({
       search: async () => ({
-        visibilityProtocol: 1,
+        visibilityProtocol: 2,
         items: [
           { id: 'presentation-healthy', tier: 'all', rank: 1, activityAt: now },
           { id: 'presentation-denied', tier: 'all', rank: 2, activityAt: now },
@@ -463,7 +421,7 @@ it('search presentation joins keep actor recency and authorized facet counts on 
         nextCursor: null,
       }),
       groupMembers: async () => ({
-        visibilityProtocol: 1,
+        visibilityProtocol: 2,
         items: [],
         nextCursor: null,
       }),
@@ -569,4 +527,109 @@ it('daily admission is atomic on D1 and cleanup batches use day indexes', async 
   expect(
     await db.selectFrom('search_actor_daily_usage').selectAll().execute(),
   ).toEqual([{ actor_id: 'viewer', day: '2026-11-21', requests: 1 }])
+})
+
+it('every search path reads shareables through an id, container or owner index search on D1', async () => {
+  const { search, searchSuggestions } = await import('~/services/search.server')
+  const { readSearchLogs } = await import('~/services/search-logs.server')
+  const { resolveSearchSelections } =
+    await import('~/services/search-discovery.server')
+  await binding.prepare("DELETE FROM search_logs WHERE id='cutoff'").run()
+  const { database, statements } = recording(binding)
+  const recorded = new Kysely<DB>({
+    dialect: new D1Dialect({ database }),
+    plugins: [d1CompatibilityPlugin],
+  })
+  const index = {
+    search: async () => ({
+      visibilityProtocol: 2,
+      items: ids.slice(0, 20).map((id, rank) => ({
+        id,
+        tier: 'all' as const,
+        rank,
+        activityAt: now,
+      })),
+      nextCursor: null,
+    }),
+    groupMembers: async () => ({
+      visibilityProtocol: 2,
+      items: [],
+      nextCursor: null,
+    }),
+    details: async (_input: unknown, selected: string[]) =>
+      selected.map((id) => ({ id, path: 'index.html', excerpt: '' })),
+  }
+  const clock = () => new Date(now)
+  const query = { query: 'file', sort: 'relevance' as const, pageSize: 20 }
+  await searchVisibilitySources(recorded, 'viewer', {}, now)
+  await search(
+    recorded,
+    () => index,
+    'viewer',
+    { ...query, filters: {} },
+    'screen',
+    clock,
+  )
+  await search(
+    recorded,
+    () => index,
+    'viewer',
+    {
+      ...query,
+      filters: {
+        credentialScope: {
+          kind: 'agent',
+          familyId: 'family',
+          workspaceId: 'source',
+          projectId: 'project',
+          projectNameSnapshot: 'Project',
+          agentProfileId: 'profile',
+        },
+      },
+    },
+    'mcp',
+    clock,
+  )
+  await searchSuggestions(
+    recorded,
+    () => index,
+    { id: 'viewer' },
+    { ...query, filters: {} },
+    now,
+  )
+  await searchSuggestions(
+    recorded,
+    () => index,
+    { id: 'viewer' },
+    { ...query, query: '', filters: {} },
+    now,
+  )
+  await readSearchLogs(recorded, 'viewer', now)
+  await resolveSearchSelections(
+    recorded,
+    'viewer',
+    ['viewer', 'owner'],
+    ['project'],
+  )
+  const bounded =
+    /^SEARCH \w+ USING (?:COVERING )?INDEX (?:shareables_container_\w+ \(container_id=|sqlite_autoindex_shareables_1 \(id=|shareables_owner_(?:activity|user_id) \(owner_user_id=)/u
+  const perProject = statements.filter(({ sql }) =>
+    sql.includes('json_group_array'),
+  )
+  const plan = await unboundedShareableReads(
+    binding,
+    statements.filter((statement) => !perProject.includes(statement)),
+    bounded,
+  )
+  expect(plan.reads).toBeGreaterThan(10)
+  expect(plan.unbounded).toEqual([])
+  const projectSources = await unboundedShareableReads(
+    binding,
+    perProject,
+    bounded,
+  )
+  expect(perProject).toHaveLength(2)
+  expect(
+    projectSources.unbounded.filter((line) => !/^CO-ROUTINE/u.test(line)),
+  ).toEqual([])
 })

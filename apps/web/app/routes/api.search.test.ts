@@ -109,7 +109,7 @@ beforeEach(() => {
         (row) => !request.allowedIds || request.allowedIds.includes(row.id),
       )
       .slice(0, request.limit ?? 2000),
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     nextCursor: null,
   }))
   rpc.groupMembers.mockImplementation(async (request) => rpc.search(request))
@@ -259,7 +259,7 @@ test.each(['owned', 'shared'])(
         !request.allowedIds || request.allowedIds.includes('file-0')
           ? [{ id: 'file-0', rank: 1, tier: 'all', activityAt: now }]
           : [],
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       nextCursor: null,
     }))
     const url = new URL('https://example.com/api/search-suggestions?q=' + term)
@@ -355,7 +355,7 @@ test('suggestions rank within the eligible domain so denied and unseen prefixes 
         request.cursor ?? 0,
         (request.cursor ?? 0) + (request.limit ?? 2000),
       ),
-    visibilityProtocol: 1,
+    visibilityProtocol: 2,
     nextCursor:
       (request.cursor ?? 0) + (request.limit ?? 2000) < ranked.length
         ? (request.cursor ?? 0) + (request.limit ?? 2000)
@@ -405,7 +405,6 @@ test('typeahead bounds ranked candidate checks without enumerating the current w
     .exec(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<12000)
     INSERT INTO shareables(id,workspace_id,owner_user_id,name,artifact_kind,visibility,container_id,created_at,updated_at,activity_at)
     SELECT 'owned-growth-'||x,'ws','viewer','alpha extra','html_page','private','home','${now}','${now}','${now}' FROM n`)
-  const enumerate = vi.spyOn(discovery, 'enumerateDiscoverableIds')
   const owners = vi.spyOn(discovery, 'suggestionOwners')
   try {
     const url = new URL('https://example.com/api/search-suggestions?q=alpha')
@@ -419,7 +418,6 @@ test('typeahead bounds ranked candidate checks without enumerating the current w
     const body =
       await response.json<Awaited<ReturnType<typeof searchSuggestions>>>()
     expect(body.files.map((row) => row.id)).toContain('file-0')
-    expect(enumerate).not.toHaveBeenCalled()
     expect(owners).toHaveBeenCalledTimes(1)
     expect(owners.mock.calls[0][1]).toMatchObject({ viewerUserId: 'viewer' })
     for (const [request] of rpc.search.mock.calls) {
@@ -427,7 +425,6 @@ test('typeahead bounds ranked candidate checks without enumerating the current w
       expect(request.limit).toBe(6)
     }
   } finally {
-    enumerate.mockRestore()
     owners.mockRestore()
   }
 })

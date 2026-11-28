@@ -14,12 +14,15 @@ Each rule is an INVARIANT in `model/ArtifactAccess.tla`. "Open" means `viewerAcc
 | Rule | Plain sentence | Harm if broken |
 | --- | --- | --- |
 | `WorkspaceListOpens` | An artifact that `visibleShareables` with scope `workspace` lists opens for the viewer. | Titles and owners of artifacts the viewer may not see appear in the home, files page, activity feed, CLI resolve, and MCP lists. |
-| `WorkspaceOpenIsListed` | An artifact in the viewer's workspace that the viewer can open is in those lists. | A live artifact disappears from lists, as a live link with an unusual expiry format did. |
+| `WorkspaceOpenIsListed` | An artifact in the viewer's workspace that the viewer can open is in those lists, except a link file a revoked viewer opens only by holding the link. | A live artifact disappears from lists, as a live link with an unusual expiry format did. |
 | `SharedProjectFilesOpen` | Each file on a project page opened by an audience member from another workspace opens for them. | The shared project page leaks files outside the audience's reach. |
 | `ProjectFileCountOpens` | The file count on the projects page counts only files that open for the viewer. | The count reveals that hidden files exist. |
 | `ActivityFeedOpens` | Each artifact in the activity feed (`listFeedEvents`, slice `mine`) opens for the viewer. | The feed shows titles, and comment text, of artifacts the viewer may not see. |
 | `ProjectActivityOpens` | Each artifact in a project page's activity and view ranking (`listFeedEvents` slice `project`, `listProjectViewRanking`) opens for the viewer. | The project page shows titles, comment text and view counts of files the viewer may not open, including an outside audience member seeing the host workspace's own files. |
-| `SearchOpens` | Each artifact that search (`discoveryEligibility`) returns opens for the viewer. | Search shows hidden artifacts. |
+| `SearchOpens` | Each artifact that search (scope `discoverable`) returns opens for the viewer. | Search shows hidden artifacts. |
+| `SearchLinkNeedsGrantOrView` | Search finds a link file outside the viewer's workspace only for its owner, a grantee, or a viewer with a recency row. | Search hands out the URLs of every live link file the viewer could open by URL. |
+| `RevokedLinkListNeedsGrant` | A viewer whose workspace access is revoked is listed a link file only through a grant or an active admin row. | A removed member keeps finding every live link file of the workspace. |
+| `WorkspaceListIsSearched` | Every unarchived file the workspace lists show is found by search. | A file the files page shows cannot be searched. |
 | `RecentOpens` | Each artifact in recents and the search palette (scope `viewed` and `recentShownSql`) opens for the viewer. | Recents show a live row (current title, owner, version and unread counts) for an artifact the viewer may not open, and the search palette matches its current title. |
 | `ListedLinkNeedsGrant` | A project list or count, the project activity, or the activity feed shows a link file to a viewer from another workspace only when they own it or were sent it. | Holding a link is not being sent it: the list would hand out the URLs of every live link file in a shared project. |
 | `ProjectFileOpenMatchesProjectPage` | A project-visibility file that opens through its project opens only for a viewer whose project page opens. | A creator outside the project's workspace opens files the project page denies. |
@@ -43,7 +46,7 @@ Run the check when a change touches any of these. The model describes them as of
 | `visibleShareables` with scope `workspace`: `services/home.server.ts` `artifactSelectQuery`, `routes/_home/_protected/files.tsx` `loader`, `services/cli-resolve.server.ts` `artifactCandidates` and `versionCandidates`, `services/events.server.ts` `listFeedEvents` slice `all`. Scope `everywhere`: `services/mcp/artifact-resource.server.ts` `list` and the own files of `services/search-palette.server.ts` `searchPalette`, each with its own narrowing | `WorkspaceList` |
 | same file, `projectSummaryQuery` via `findWorkspaceProject`, and `sharedProjectSummaryQuery` via `findSharedProjectForViewer` and `listSharedProjects` | `WorkspaceProjectFound`, `SharedProjectFound`, `SharedListed` |
 | `modules/access/facts.ts` `canOpenSql` (equal to `viewerAccessAllowed` on every row of `can-open-sql.test.ts`) | `CanOpenSql` |
-| same file, `canListSql`: `canOpenSql` with the link holder branch limited to the artifact workspace | `CanListSql` |
+| same file, `canListSql`: `canOpenSql` with the link holder branch limited to the artifact workspace and to viewers whose access is not revoked | `CanListSql` |
 | `services/projects.server.ts` `projectContainerEditAuthoritySql`, creator and manager branches | `ProjectManage` |
 | `modules/access/visible-shareables.ts` `visibleShareables` with scope `project`, and the `ProjectAccess` from `services/projects.server.ts` `findProjectPage`: `routes/_protected/projects.$id.tsx` `loader` and `loadSharedProject`, `routes/_protected/+lib/project-subpage.server.ts` `projectFileRowsQuery`, `services/project-pins.server.ts` `listProjectPins`, `services/cli-artifacts.server.ts` `listCliArtifacts` with a project | `ProjectOpen`, `ProjectPageFiles`, `SharedProjectFiles` |
 | `visibleShareables` with scope `listedProject`: the file and new counts of `services/project-membership.server.ts` `listProjectsForIndex` and `listJoinedProjectsForDropdown`, and of `services/projects.server.ts` `listWorkspaceProjects` and `listSharedProjects` | `IndexListed`, `ProjectFileCount` |
@@ -51,7 +54,7 @@ Run the check when a change touches any of these. The model describes them as of
 | same file, `joinProject`, `leaveProject` | `JoinProject`, `LeaveProject` |
 | `services/events.server.ts` `listFeedEvents`, slice `mine` and its recounts: the scope filter `mineScopeSql` and `visibleShareables` with scope `everywhere` | `ActivityFeed` |
 | same file, `listFeedEvents` slice `project` and `listProjectViewRanking`, which take the `ProjectAccess` and read `visibleShareables` | `ProjectActivity` |
-| `services/search-discovery.server.ts` `discoveryEligibility` and the `includeArchived` filter in `discoveryQuery`, and the creator memberships of `services/search-visibility.server.ts` `searchVisibilitySources` | `Search` |
+| `visibleShareables` with scope `discoverable` (`canListSql`, or scope `viewed`): `services/search-discovery.server.ts` `discoveryQuery` with its `includeArchived` filter, `services/search.server.ts` `metadata` and `searchGroup`, `services/search-logs.server.ts`, and the grants of `services/search-visibility.server.ts` `searchVisibilitySources`. The index prefilter `services/search-index/visibility.ts` `visibilityPredicate` is checked against it by the search-lists unit test, not by the model | `Search` |
 | `services/home.server.ts` `recentShareableAccessPredicate` and `recentShownSql`, and the recents of `services/search-palette.server.ts` `searchPalette`: scope `viewed` (`modules/access/visible-shareables.ts`) | `Recent` |
 | `services/views.server.ts` `recordViewerRecency` (a row when the viewer opens the page) | `ViewArtifact` |
 

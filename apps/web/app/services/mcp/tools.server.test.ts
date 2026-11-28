@@ -2707,13 +2707,13 @@ describe('headless publish wiring', () => {
         },
       ],
       nextCursor: null,
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       activeDocumentCount: 1,
     })
     searchIndexMock.groupMembers.mockResolvedValue({
       items: [],
       nextCursor: null,
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
     })
     searchIndexMock.details.mockResolvedValue([
       { id: artifact.id, path: 'index.html', excerpt: 'body needle' },
@@ -2748,7 +2748,7 @@ describe('headless publish wiring', () => {
     searchIndexMock.search.mockResolvedValue({
       items: [],
       nextCursor: null,
-      visibilityProtocol: 1,
+      visibilityProtocol: 2,
       activeDocumentCount: 1,
     })
     const empty = await callTool(db, 'list_artifacts', { q: 'absent' })

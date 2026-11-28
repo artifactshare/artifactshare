@@ -2,12 +2,17 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 import { sql } from 'kysely'
 import { searchHistoryParams } from '~/lib/search-query'
 import type { Db } from './db.server'
+import { visibleShareables } from '~/modules/access'
 import {
   discoverCandidates,
   resolveSearchSelections,
 } from './search-discovery.server'
 
-export async function readSearchLogs(db: Db, actorId: string) {
+export async function readSearchLogs(
+  db: Db,
+  actorId: string,
+  now = new Date().toISOString(),
+) {
   const logs = await db
     .selectFrom('search_logs')
     .selectAll()
@@ -32,7 +37,17 @@ export async function readSearchLogs(db: Db, actorId: string) {
         )
         .as('o'),
     )
-    .innerJoin('shareables as s', 's.id', 'o.shareable_id')
+    .innerJoin(
+      visibleShareables(
+        db,
+        { kind: 'discoverable', viewerUserId: actorId },
+        now,
+      )
+        .select(['shareables.id', 'shareables.workspace_id'])
+        .as('s'),
+      's.id',
+      'o.shareable_id',
+    )
     .select([
       'o.search_id',
       'o.shareable_id',
@@ -60,6 +75,7 @@ export async function readSearchLogs(db: Db, actorId: string) {
         workspaceId,
         candidateIds: ids.slice(offset, offset + 100),
         includeArchived: true,
+        now,
       }))
         allowed.add(row.id)
     }
@@ -108,8 +124,11 @@ export async function recordSearchOpen(
     token.payload.rank <= 0
   )
     return false
-  const row = await db
-    .selectFrom('shareables')
+  const row = await visibleShareables(
+    db,
+    { kind: 'discoverable', viewerUserId: actorId },
+    now,
+  )
     .select(['id as shareable_id', 'workspace_id'])
     .where('id', '=', token.payload.file)
     .executeTakeFirst()

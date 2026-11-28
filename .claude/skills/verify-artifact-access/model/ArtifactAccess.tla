@@ -15,7 +15,7 @@
 (*   ProjectFileCount   visibleShareables, scope listedProject            *)
 (*   ActivityFeed       visibleShareables, scope everywhere ('mine')      *)
 (*   ProjectActivity    visibleShareables, scope project                  *)
-(*   Search             search-discovery.server.ts discoveryEligibility   *)
+(*   Search             visibleShareables, scope discoverable (search)    *)
 (*   Recent             visibleShareableSql, scope viewed (recents)       *)
 (* Projects: projectAccessAllowed, findWorkspaceProject,                  *)
 (*   findSharedProjectForViewer, listSharedProjects, suggestProjects,     *)
@@ -110,7 +110,7 @@ IsProjectCreator == kind = "project" /\ creator /\ sameWs
 IsProjectAdmin == kind = "project" /\ sameWs /\ ActiveAdminRow
 
 (* canOpenSql passes TRUE for the link holder; canListSql passes the viewer's
-   home workspace being the artifact workspace. *)
+   home workspace being the artifact workspace, with access not revoked. *)
 OpenWith(linkHolder) ==
     \/ vis = "link" /\ AnonymousLinkAllowed /\ linkHolder
     \/ owner /\ ~Revoked
@@ -146,8 +146,8 @@ ProjectOpen == WorkspaceProjectFound \/ SharedProjectFound
    every enumerated row the way viewerAccessAllowed does. *)
 CanOpenSql == Open
 (* modules/access/facts.ts canListSql: a link holder outside the artifact
-   workspace is not listed. *)
-CanListSql == OpenWith(sameWs)
+   workspace, or whose access to it is revoked, is not listed. *)
+CanListSql == OpenWith(sameWs /\ ~Revoked)
 
 (* modules/access/visible-shareables.ts visibleShareables, scope workspace:
    canListSql with shareables.workspace_id = the viewer's workspace. The home
@@ -181,19 +181,17 @@ ActivityFeed ==
    take the ProjectAccess and read visibleShareables. *)
 ProjectActivity == ProjectPageFiles
 
-(* search-discovery.server.ts discoveryEligibility, with the
-   includeArchived = false filter (c.kind IS NOT 'project' OR c.archived_at IS NULL). *)
+(* search-discovery.server.ts discoveryQuery and the search metadata read
+   visibleShareables with scope discoverable: canListSql, or scope viewed (a
+   shareable_viewer_recency row AND canOpenSql), so a link file outside the
+   viewer's workspace needs a recency row. The includeArchived = false filter
+   (c.kind IS NOT 'project' OR c.archived_at IS NULL) narrows it. The search
+   index predicate (search-index/visibility.ts) is a prefilter that
+   search-lists.server.test.ts checks against this set. *)
 Search ==
     /\ kind # "project" \/ ~archived
-    /\ \/ owner /\ ~Revoked
-       \/ shareGrant /\ verified
-       \/ vis = "workspace" /\ sameWs /\ ~Revoked
-       \/ vis = "project" /\ kind = "project" /\
-            \/ projectGrant /\ verified
-            \/ baseVis = "workspace" /\ sameWs /\ ~Revoked
-            \/ creator /\ sameWs /\ ~Revoked /\ joined
-       \/ vis = "link" /\ ~suspended /\ ActiveLinkExpiry(expiry)
-            /\ recency /\ linkSharing
+    /\ \/ CanListSql
+       \/ recency /\ CanOpenSql
 
 (* home.server.ts recentShareableAccessPredicate (recent page, home recents)
    and the search palette: visibleShareableSql scope viewed, which is a
@@ -264,6 +262,22 @@ ListedLinkNeedsGrant ==
         /\ vis = "link" /\ ~sameWs)
         => owner \/ (verified /\ shareGrant)
 
+(* Search shows a link file outside the viewer's workspace only to its owner,
+   a grantee, or a viewer who already opened it. *)
+SearchLinkNeedsGrantOrView ==
+    (Search /\ vis = "link" /\ ~sameWs)
+        => owner \/ (verified /\ shareGrant) \/ recency
+
+(* A viewer whose workspace access is revoked is listed a link file only
+   through a grant or an active admin row, never by holding the link. *)
+RevokedLinkListNeedsGrant ==
+    (CanListSql /\ vis = "link" /\ Revoked)
+        => (verified /\ shareGrant) \/ IsTeamAdmin
+
+(* Whatever the workspace lists show, search finds, unless archived. *)
+WorkspaceListIsSearched ==
+    (WorkspaceList /\ (kind # "project" \/ ~archived)) => Search
+
 (* Opening a project-visibility file through the project agrees with the
    project page. *)
 ProjectFileOpenMatchesProjectPage ==
@@ -271,8 +285,10 @@ ProjectFileOpenMatchesProjectPage ==
         /\ ~owner /\ ~(verified /\ shareGrant))
         => ProjectAccessAllowed
 
-(* Whatever the viewer can open in their own workspace, the workspace lists show. *)
-WorkspaceOpenIsListed == (sameWs /\ Open) => WorkspaceList
+(* Whatever the viewer can open in their own workspace, the workspace lists
+   show, except a link file a revoked viewer opens only by holding the link. *)
+WorkspaceOpenIsListed ==
+    (sameWs /\ Open) => WorkspaceList \/ (Revoked /\ vis = "link")
 
 (* Every project list links only to projects whose page opens, and every
    project whose page opens is on the projects page. *)

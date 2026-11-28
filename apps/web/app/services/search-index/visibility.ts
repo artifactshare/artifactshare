@@ -1,13 +1,13 @@
 import { bindAllowedIds, SearchCapacityError } from './query'
 
 export type SearchVisibility = {
-  protocol: 1
+  protocol: 2
   actor: string
   ownWorkspace: boolean
+  teamAdmin: boolean
   identity: boolean
   grants: string[]
   defaults: string[]
-  memberships: string[]
   recency: Array<{ id: string; at: string | null }>
   now: string
   includeArchived?: boolean
@@ -17,7 +17,7 @@ export type SearchVisibility = {
 }
 
 export function visibilityPredicate(input: SearchVisibility) {
-  if (input.protocol !== 1) throw new SearchCapacityError()
+  if (input.protocol !== 2) throw new SearchCapacityError()
   const bindings: Array<string | number> = []
   const value = (v: string | number) => {
     bindings.push(v)
@@ -31,25 +31,28 @@ export function visibilityPredicate(input: SearchVisibility) {
       )
       .join(' OR ') +
     ')'
+  const identity = () => value(Number(input.identity))
+  const ownWorkspace = () => value(Number(input.ownWorkspace))
+  const teamAdmin = () => value(Number(input.teamAdmin))
   let predicate = `(${member('p.id', input.grants)}
-    OR (${value(Number(input.identity))}=1 AND (p.owner=${value(input.actor)} OR (${value(Number(input.ownWorkspace))}=1 AND p.visibility='workspace')))
+    OR (${identity()}=1 AND (p.owner=${value(input.actor)} OR (${ownWorkspace()}=1 AND p.visibility='workspace')))
     OR (p.visibility='project' AND c.kind='project' AND (${member('c.id', input.defaults)}
-      OR (${value(Number(input.identity))}=1 AND ((c.base='workspace' AND ${value(Number(input.ownWorkspace))}=1)
-        OR (c.creator=${value(input.actor)} AND ${member('c.id', input.memberships)})))))
-    OR (p.visibility='link' AND ${member(
+      OR ${teamAdmin()}=1
+      OR (${identity()}=1 AND ${ownWorkspace()}=1 AND (c.base='workspace' OR c.creator=${value(input.actor)}))))
+    OR (p.visibility='link' AND (${teamAdmin()}=1 OR (((${identity()}=1 AND ${ownWorkspace()}=1) OR ${member(
       'p.id',
       input.recency.map((r) => r.id),
-    )} AND p.suspended IS NULL
+    )}) AND p.suspended IS NULL
       AND (p.expires IS NULL OR (
         strftime('%Y-%m-%dT%H:%M:%S',p.expires)=substr(p.expires,1,19) AND substr(p.expires,-1)='Z'
         AND substr(p.expires,12,2) BETWEEN '00' AND '23'
         AND (length(p.expires)=20 OR (length(p.expires)>21 AND substr(p.expires,20,1)='.' AND substr(p.expires,21,length(p.expires)-21) NOT GLOB '*[^0-9]*'))
-        AND julianday(p.expires)>julianday(${value(input.now)}))) AND w.links=1))`
+        AND julianday(p.expires)>julianday(${value(input.now)}))) AND w.links=1))))`
   if (!input.includeArchived)
     predicate += " AND (c.kind IS NOT 'project' OR c.archived IS NULL)"
   if (input.home) predicate += " AND c.kind='inbox'"
   if (input.agent)
-    predicate += ` AND ${value(Number(input.ownWorkspace))}=1 AND c.kind='project' AND c.archived IS NULL AND
+    predicate += ` AND ${ownWorkspace()}=1 AND c.kind='project' AND c.archived IS NULL AND
     (p.visibility='workspace' OR (p.visibility='project' AND (c.base='workspace' OR ${member('c.id', input.defaults)})))`
   if (input.viewed) {
     const eligible = input.recency.filter(
