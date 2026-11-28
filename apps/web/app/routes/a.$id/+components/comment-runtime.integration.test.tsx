@@ -3,7 +3,7 @@ import { act, createElement, useEffect } from 'react'
 import { renderToString } from 'react-dom/server'
 import * as runtimeBrowser from './comment-runtime-browser'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { useViewerComments } from './viewer-shell'
+import { useViewerComments } from '../+hooks/use-viewer-comments'
 import { acquireCommentRuntime } from './comment-runtime-browser'
 import {
   commentFixture,

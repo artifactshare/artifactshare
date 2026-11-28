@@ -12,7 +12,7 @@ import en from '~/i18n/en.json'
 import { CommentPanel } from './a.$id/+components/comment-panel'
 import { SandboxFrame } from './a.$id/+components/sandbox-frame'
 import { completeSandboxHandshake } from '~/test/sandbox-handshake'
-import { useViewerComments } from './a.$id/+components/viewer-shell'
+import { useViewerComments } from './a.$id/+hooks/use-viewer-comments'
 
 // Keep the actual panel, frame controller, and comment state. Only the route
 // context and transport are supplied by the fixture.

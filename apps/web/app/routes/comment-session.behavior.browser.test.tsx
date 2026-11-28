@@ -16,9 +16,9 @@ import { waitForRealTaskCondition } from '~/test/wait-for-real-task-condition'
 import { commentFixture } from '~/test/comment-fixtures'
 import {
   ViewerShell,
-  useViewerComments,
   type ViewerShellArtifact,
 } from './a.$id/+components/viewer-shell'
+import { useViewerComments } from './a.$id/+hooks/use-viewer-comments'
 import { hasPendingCommentMutation } from '~/test/comment-runtime-driver'
 
 vi.mock('~/hooks/use-t', async () => {

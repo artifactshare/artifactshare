@@ -9,16 +9,19 @@ import {
   createCommentRefreshScheduler,
   runCommentRefreshWithAuthRecovery,
 } from './comment-refresh'
+import { mergeLiveViewCount, viewerTextAnchorsEnabled } from './viewer-shell'
 import {
   classifyLiveRecoveryResponse,
-  createViewerCommentState,
-  viewerCommentReducer,
-  mergeLiveViewCount,
   parseLiveMessage,
+} from '../+hooks/use-live-comment-connection'
+import {
   shouldClearLatestVersionRetryOnLiveAvailable,
   shouldPromoteLatestVersionRetry,
-  viewerTextAnchorsEnabled,
-} from './viewer-shell'
+} from '../+hooks/use-latest-version-notice'
+import {
+  createViewerCommentState,
+  viewerCommentReducer,
+} from '../+hooks/use-viewer-comments'
 import {
   createViewerShellState,
   viewerShellReducer,

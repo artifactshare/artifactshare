@@ -5,10 +5,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { server } from 'vitest/browser'
 import { toast } from 'sonner'
 import { VIOLATION_REPORTER_SCRIPT_BODY } from '~/lib/csp-reporter'
-import {
-  SandboxFrame,
-  refreshSandboxFrameUrl,
-} from './+components/sandbox-frame'
+import { SandboxFrame } from './+components/sandbox-frame'
+import { refreshSandboxFrameUrl } from './+components/sandbox-frame-url'
 import { AnonymousViewerSignInControl } from './+components/anonymous-viewer-sign-in'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })

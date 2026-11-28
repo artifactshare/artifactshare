@@ -45,3 +45,10 @@ export function classifySandboxProbeResponse(
     return 'reachable'
   return status === 403 ? 'forbidden' : 'network-error'
 }
+
+export type SandboxLoadState =
+  | 'loading'
+  | 'ready'
+  | 'resuming'
+  | 'blocked'
+  | 'paused'
