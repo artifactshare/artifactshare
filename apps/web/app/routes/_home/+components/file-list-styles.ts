@@ -1,5 +1,3 @@
-import { cn } from '~/lib/utils'
-
 export const homeSectionClassName = 'mb-4.5'
 export const homeHeadClassName =
   'flex items-center justify-between gap-3 max-stack:flex-col max-stack:items-start'

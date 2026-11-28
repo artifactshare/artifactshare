@@ -28,7 +28,7 @@ export function combine(left, right) {
   return left.flatMap((prefix) => right.map((suffix) => prefix + suffix))
 }
 
-function patternNames(node, names) {
+export function patternNames(node, names) {
   if (!node || typeof node !== 'object') return names
   if (Array.isArray(node)) {
     for (const child of node) patternNames(child, names)

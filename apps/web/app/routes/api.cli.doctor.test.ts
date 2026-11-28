@@ -26,7 +26,7 @@ vi.mock('~/services/upload-access.server', () => ({
   checkUploadAccess: checkUploadAccessMock,
 }))
 
-import { loader, middleware } from './api.cli.doctor'
+import { loader } from './api.cli.doctor'
 
 describe('/api/cli/doctor', () => {
   beforeEach(() => {

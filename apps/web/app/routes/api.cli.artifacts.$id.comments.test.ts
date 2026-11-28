@@ -42,7 +42,7 @@ vi.mock('~/services/comments.server', () => ({
   postArtifactComment: postArtifactCommentMock,
 }))
 
-import { action, loader, middleware } from './api.cli.artifacts.$id.comments'
+import { action, loader } from './api.cli.artifacts.$id.comments'
 
 const THREAD = {
   messageCount: 1,

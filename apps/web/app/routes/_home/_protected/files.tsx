@@ -38,7 +38,6 @@ import { createDb } from '~/services/db.server'
 import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
 import { recentQuery } from '~/lib/recent-query'
 import { Button } from '~/components/ui/button'
-import { cn } from '~/lib/utils'
 import { IconPlus } from '@tabler/icons-react'
 import {
   AppPageHeader,

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useFetcher } from 'react-router'
+import { useFetcher } from 'react-router'
 import { IconStack2 as Layers } from '@tabler/icons-react'
 import type { Route } from './+types/projects.$id.files'
 import type { AppShellHandle } from './+components/app-shell'

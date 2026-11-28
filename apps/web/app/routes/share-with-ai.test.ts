@@ -1,12 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement, type ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
-import {
-  loader,
-  shareWithAiMeta,
-  SHARE_WITH_AI_EN_PATH,
-  SHARE_WITH_AI_JA_PATH,
-} from './_public/($locale)/share-with-ai'
+import { loader, shareWithAiMeta } from './_public/($locale)/share-with-ai'
 import { shareWithAiContent } from '~/lib/share-with-ai-content'
 import { withLang } from '~/lib/connect-link'
 import { expectLocalePair } from '~/test/locale-documents'

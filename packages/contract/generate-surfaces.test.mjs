@@ -25,7 +25,6 @@ import {
   compareSurfaceSnapshots,
   isRealIsoDate,
   utcDate,
-  executableCommandPaths,
   agentSurfaceKeys,
   validateCapabilityMatrix,
   validateLiteralDuplication,

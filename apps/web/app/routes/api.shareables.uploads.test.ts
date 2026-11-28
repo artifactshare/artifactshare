@@ -90,7 +90,6 @@ vi.mock('~/lib/upload-permission-response.server', () => ({
 import {
   action,
   LEGACY_MULTIPART_UPLOAD_ENVELOPE,
-  middleware,
 } from './api.shareables.uploads'
 
 function actionArgs(form: FormData) {

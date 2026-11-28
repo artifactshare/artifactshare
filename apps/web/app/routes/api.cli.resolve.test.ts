@@ -22,7 +22,7 @@ vi.mock('~/services/cli-resolve.server', () => ({
   resolveCliCandidates: resolveCliCandidatesMock,
 }))
 
-import { loader, middleware } from './api.cli.resolve'
+import { loader } from './api.cli.resolve'
 
 describe('/api/cli/resolve', () => {
   beforeEach(() => {

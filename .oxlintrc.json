@@ -7,7 +7,8 @@
     "./scripts/test-reliability-lint-plugin.mjs",
     "./scripts/plan-tier-lint-plugin.mjs",
     "./scripts/file-url-path-lint-plugin.mjs",
-    "./scripts/access-lint-plugin.mjs"
+    "./scripts/access-lint-plugin.mjs",
+    "./scripts/unused-import-lint-plugin.mjs"
   ],
   "categories": {
     "correctness": "error"
@@ -25,9 +26,16 @@
     "test-reliability/observed-waits": "error",
     "plan-tier/no-plan-name-comparison": "error",
     "file-url-path/no-url-pathname": "error",
-    "access/no-direct-shareable-read": "error"
+    "access/no-direct-shareable-read": "error",
+    "unused-import/no-unused-imports": "error"
   },
   "overrides": [
+    {
+      "files": ["scripts/fixtures/**"],
+      "rules": {
+        "unused-import/no-unused-imports": "off"
+      }
+    },
     {
       "files": [
         "**/*.test.ts",

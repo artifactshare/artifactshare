@@ -2,10 +2,7 @@ import {
   ArtifactsListQuerySchema,
   CLI_STATIC_METADATA_HEADER,
 } from '@artifactshare/contract'
-import type {
-  ArtifactGetResponse,
-  ArtifactReadResponse,
-} from '@artifactshare/contract'
+import type { ArtifactGetResponse } from '@artifactshare/contract'
 import type { CliError, OutputMode, ParsedArgs } from '../types.js'
 import { apiUrl, baseUrlOf, cliFetch, readJson, requestConfig } from '../api.js'
 import type { CredentialResolution } from '../credentials.js'

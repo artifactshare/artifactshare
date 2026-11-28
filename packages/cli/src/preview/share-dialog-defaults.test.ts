@@ -9,14 +9,9 @@ import { createShareDialogHandler } from './share-dialog.js'
 import { resolveCredential } from '../credentials.js'
 import { resolveDefaultVisibility } from '../destination.js'
 import {
-  requestDeviceCode,
-  exchangeDeviceTokenOnce,
-} from '../command-runners/login.js'
-import {
   PREVIEW_MUTATION_HEADER,
   PREVIEW_MUTATION_HEADER_VALUE,
 } from './contract.js'
-import { refreshAuthenticatedCredential } from '../command-runners/auto-login.js'
 import { fetchProjects } from '../command-runners/projects.js'
 import { readGlobalConfig } from '../token-store.js'
 import { validationError } from '../errors.js'

@@ -33,7 +33,7 @@ vi.mock('~/modules/access', async (original) => ({
   authorizeAgentArtifactRead: authorizeAgentArtifactReadMock,
 }))
 
-import { action, loader, middleware } from './api.cli.artifacts.$id'
+import { action, loader } from './api.cli.artifacts.$id'
 
 describe('/api/cli/artifacts/:id', () => {
   beforeEach(() => {

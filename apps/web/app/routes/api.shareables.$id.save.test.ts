@@ -17,7 +17,7 @@ vi.mock('~/services/shareables.server', () => ({
   commitDialogChanges: commitDialogChangesMock,
 }))
 
-import { action, loader, middleware } from './api.shareables.$id.save'
+import { action, loader } from './api.shareables.$id.save'
 
 const GRANTS = [
   {

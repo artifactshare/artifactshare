@@ -4,14 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname } from 'node:path'
 import { mutationOriginAllowed } from './request-origin.js'
 import { resolveAccountHomeVisibility } from '../home-visibility.js'
-import {
-  apiUrl,
-  baseUrlOf,
-  cliFetch,
-  isLocalHostname,
-  readJson,
-  requestConfig,
-} from '../api.js'
+import { apiUrl, baseUrlOf, isLocalHostname, requestConfig } from '../api.js'
 import {
   resolveCredential,
   resolveEffectiveDefaultProfile,

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import {
   captureAuthAttempt,
   clearAllAuthAttempts,
-  clearAuthAttempt,
   markAuthCompleted,
   readAuthAttempt,
 } from './auth-attempt.client'

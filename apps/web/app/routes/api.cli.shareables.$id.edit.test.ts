@@ -33,7 +33,7 @@ vi.mock('~/services/shareables.server', () => ({
   editShareableSettings: editShareableSettingsMock,
 }))
 
-import { action, middleware } from './api.cli.shareables.$id.edit'
+import { action } from './api.cli.shareables.$id.edit'
 
 describe('/api/cli/shareables/:id/edit', () => {
   beforeEach(() => {

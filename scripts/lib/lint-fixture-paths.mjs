@@ -12,6 +12,7 @@ const PLUGINS = [
   'plan-tier',
   'file-url-path',
   'access',
+  'unused-import',
 ]
 
 function assertPlugin(plugin) {

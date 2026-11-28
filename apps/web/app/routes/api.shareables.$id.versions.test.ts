@@ -60,7 +60,7 @@ vi.mock('~/lib/upload-permission-response.server', () => ({
     ),
 }))
 
-import { action, loader, middleware } from './api.shareables.$id.versions'
+import { action, loader } from './api.shareables.$id.versions'
 
 function actionArgs(form: FormData) {
   return actionArgsFor(
