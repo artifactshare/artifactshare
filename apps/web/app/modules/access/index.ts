@@ -1,4 +1,5 @@
 export {
+  anonymousLinkAllowedSql,
   canListSql,
   canOpenSql,
   facts,

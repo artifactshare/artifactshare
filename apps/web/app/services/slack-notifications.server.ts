@@ -4,7 +4,7 @@ import type { Visibility } from '~/lib/shareable-types'
 import { DEFAULT_LOCALE, isSupportedLocale, MESSAGES } from '~/i18n/messages'
 import type { DB } from '~/types/db'
 import { escapeSlackText } from '~/lib/slack-escape'
-import { shareableLinkAccessToViewer } from './projects.server'
+import { anonymousLinkAllowedSql } from '~/modules/access'
 
 export async function getContainerSlackChannel(
   db: Kysely<DB>,
@@ -219,7 +219,7 @@ export async function processSlackNotificationOutbox(
     .where((eb) =>
       eb.or([
         eb('shareables.visibility', 'in', ['workspace', 'project']),
-        shareableLinkAccessToViewer(eb, now),
+        anonymousLinkAllowedSql(now),
       ]),
     )
     .execute()

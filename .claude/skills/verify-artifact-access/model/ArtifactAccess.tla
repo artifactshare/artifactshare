@@ -10,13 +10,13 @@
 (*   apps/web/app/services/access.server.ts      viewerAccessAllowed      *)
 (*   apps/web/app/modules/access/facts.ts        facts                    *)
 (* Lists, one operator each (the code is quoted next to each):            *)
-(*   WorkspaceList      projects.server.ts visibleShareableToViewer       *)
+(*   WorkspaceList      visibleShareables, scope workspace                *)
 (*   SharedProjectFiles visible-shareables.ts visibleShareables         *)
 (*   ProjectFileCount   visibleShareables, scope listedProject            *)
-(*   ActivityFeed       events.server.ts, slice 'mine'                    *)
+(*   ActivityFeed       visibleShareables, scope everywhere ('mine')      *)
 (*   ProjectActivity    visibleShareables, scope project                  *)
 (*   Search             search-discovery.server.ts discoveryEligibility   *)
-(*   Recent             home.server.ts recentShareableAccessPredicate     *)
+(*   Recent             visibleShareableSql, scope viewed (recents)       *)
 (* Projects: projectAccessAllowed, findWorkspaceProject,                  *)
 (*   findSharedProjectForViewer, listSharedProjects, suggestProjects,     *)
 (*   listJoinedProjectsForDropdown, visibleProjectContainerToViewerSql.   *)
@@ -95,17 +95,11 @@ Revoked == member = "removed" \/ botStopped
    AND planInTierSql(plan, ['team']), in the artifact workspace. *)
 ActiveAdminRow == member = "admin" /\ teamPlan
 
-(* projects.server.ts shareableLinkAccessToViewer *)
-ListLinkAccess ==
-    /\ vis = "link"
-    /\ ~suspended                          \* link_suspended_at IS NULL
-    /\ linkSharing                         \* link_sharing_enabled = 1
-    /\ ActiveLinkExpiry(expiry)            \* activeLinkExpiry(now)
-
 -----------------------------------------------------------------------------
 (* Opening the artifact. facts.ts facts -> access.server.ts viewerAccessAllowed *)
 
-(* facts: anonymous_link_allowed *)
+(* facts.ts anonymousLinkAllowedSql: facts' anonymous_link_allowed, the link
+   holder branch of canOpenSql and canListSql, and the recents link rule. *)
 AnonymousLinkAllowed ==
     vis = "link" /\ ~suspended /\ ActiveLinkExpiry(expiry) /\ linkSharing
 (* facts: is_team_admin also requires access_viewer.workspace_id = shareables.workspace_id *)
@@ -133,23 +127,6 @@ Open == OpenWith(TRUE)
 -----------------------------------------------------------------------------
 (* Lists of artifacts. *)
 
-(* projects.server.ts visibleShareableToViewer, under the caller's
-   shareables.workspace_id = user.workspaceId (home, CLI list and resolve,
-   MCP, activity feed 'all'). *)
-WorkspaceListPredicate ==
-    \/ ListLinkAccess
-    \/ vis = "workspace" /\ ~Revoked
-    \/ owner /\ ~Revoked
-    \/ shareGrant /\ verified                                  \* grantMatchEmail(viewer)
-    \/ vis = "project" /\                                      \* workspaceScopedProjectVisibility
-         \/ kind = "project" /\
-              \/ ~Revoked /\ baseVis = "workspace"
-              \/ ~Revoked /\ creator
-              \/ ActiveAdminRow
-         \/ projectGrant /\ verified
-    \/ vis = "link" /\ ActiveAdminRow
-WorkspaceList == sameWs /\ WorkspaceListPredicate
-
 (* Project lookups. modules/access/facts.ts projectAccessAllowed / projectAccessAllowedSql *)
 ProjectAccessAllowed ==
     /\ kind = "project"
@@ -172,7 +149,13 @@ CanOpenSql == Open
    workspace is not listed. *)
 CanListSql == OpenWith(sameWs)
 
-(* modules/access/visible-shareables.ts visibleShareables: canListSql in the
+(* modules/access/visible-shareables.ts visibleShareables, scope workspace:
+   canListSql with shareables.workspace_id = the viewer's workspace. The home
+   own files, the files page, the activity feed 'all' and its recounts, and
+   CLI resolve start from it; the own-file lists add owner = viewer. *)
+WorkspaceList == sameWs /\ CanListSql
+
+(* visibleShareables, scope project: canListSql in the
    project's container. Every list of one project's files starts from it with
    the ProjectAccess that projects.server.ts findProjectPage returns: the
    project page files, the files tab, pins, the activity slice 'project', the
@@ -187,24 +170,12 @@ SharedProjectFiles ==
    listedProject, under each list's own project filter. *)
 ProjectFileCount == ProjectAccessAllowed /\ CanListSql
 
-(* events.server.ts listFeedEvents slice 'mine', outside the viewer's workspace:
-   visibleSharedProjectShareableToViewerSql. A 'project' artifact needs a
-   current audience entry: the project_members row stays after the viewer
-   leaves the audience, so it is not enough. *)
-SharedVisible ==
-    \/ vis = "project" /\ verified /\ projectGrant
-    \/ shareGrant /\ verified
-
-(* events.server.ts listFeedEvents, slice 'mine': the scope
-   (shareables.workspace_id = user.workspaceId OR a project_members row), then
-   visibleShareableToViewerSql in the workspace, and outside it
-   (mineFeedVisibleSql) a project_members row AND either
-   visibleSharedProjectShareableToViewerSql, which asks a 'project' artifact
-   for a current audience entry, or the viewer's own artifact. *)
+(* events.server.ts listFeedEvents, slice 'mine', and its add recount:
+   visibleShareables with scope everywhere (canListSql), under the slice's own
+   scope shareables.workspace_id = user.workspaceId OR a project_members row. *)
 ActivityFeed ==
     /\ sameWs \/ joined
-    /\ \/ sameWs /\ WorkspaceListPredicate
-       \/ ~sameWs /\ joined /\ (SharedVisible \/ (owner /\ ~Revoked))
+    /\ CanListSql
 
 (* events.server.ts listFeedEvents slice 'project' and listProjectViewRanking
    take the ProjectAccess and read visibleShareables. *)
@@ -224,21 +195,20 @@ Search ==
        \/ vis = "link" /\ ~suspended /\ ActiveLinkExpiry(expiry)
             /\ recency /\ linkSharing
 
-(* home.server.ts recentShareableAccessPredicate (recent page, home recents,
-   search palette). The callers join shareable_viewer_recency, so a row is needed. *)
+(* home.server.ts recentShareableAccessPredicate (recent page, home recents)
+   and the search palette: visibleShareableSql scope viewed, which is a
+   shareable_viewer_recency row AND canOpenSql (the viewer already held the
+   link), then recentShownSql: an archived project hides workspace and project
+   files, and a link that does not open anonymously shows only to its owner or
+   grantee. *)
 ArchivedContainer == kind = "project" /\ archived
 Recent ==
     /\ recency
+    /\ CanOpenSql
     /\ \/ owner /\ ~Revoked
-       \/ shareGrant /\ verified                                     \* direct
-       \/ sameWs /\ WorkspaceListPredicate /\                        \* sameWorkspaceAccess
-            \/ vis = "workspace" /\ ~ArchivedContainer
-            \/ vis = "private"
-            \/ ListLinkAccess
-            \/ vis = "project" /\ ~ArchivedContainer
-       \/ ~sameWs /\                                                 \* crossProject / activeLink
-            \/ ~ArchivedContainer /\ vis = "project" /\ projectGrant /\ verified
-            \/ ListLinkAccess
+       \/ shareGrant /\ verified
+       \/ /\ vis \in {"private", "link"} \/ ~ArchivedContainer
+          /\ vis # "link" \/ AnonymousLinkAllowed
 
 -----------------------------------------------------------------------------
 (* Lists of projects. *)
@@ -287,10 +257,11 @@ ProjectActivityOpens == ProjectActivity => Open
 SearchOpens == Search => Open
 RecentOpens == Recent => Open
 
-(* A project list shows a link file outside the viewer's workspace only to its
-   owner or a grantee: holding the link is not being sent it. *)
+(* A list shows a link file outside the viewer's workspace only to its owner
+   or a grantee: holding the link is not being sent it. *)
 ListedLinkNeedsGrant ==
-    ((ProjectPageFiles \/ ProjectFileCount) /\ vis = "link" /\ ~sameWs)
+    ((ProjectPageFiles \/ ProjectFileCount \/ ProjectActivity \/ ActivityFeed)
+        /\ vis = "link" /\ ~sameWs)
         => owner \/ (verified /\ shareGrant)
 
 (* Opening a project-visibility file through the project agrees with the

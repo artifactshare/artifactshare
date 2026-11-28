@@ -1,11 +1,10 @@
-import { sql, type ExpressionBuilder, type Kysely } from 'kysely'
+import type { Kysely } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { ARTIFACT_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import type { ProjectBaseVisibility, Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
 import {
   isWorkspaceAccessRevoked,
-  workspaceAccessRevokedSql,
   type ViewerAccessFacts,
 } from '~/modules/access'
 import { checkAnonymousLinkAccess } from './link-sharing.server'
@@ -88,78 +87,6 @@ export function grantMatchEmail(viewer: {
   emailVerified: boolean
 }): string | null {
   return viewer.emailVerified ? viewer.email.toLowerCase() : null
-}
-
-export function workspaceScopedProjectVisibility(
-  eb: ExpressionBuilder<DB, 'shareables'>,
-  viewer: {
-    id: string
-    email: string
-    emailVerified: boolean
-  },
-) {
-  const workspaceAccessRevoked = workspaceAccessRevokedSql(
-    sql.ref('shareables.workspace_id'),
-    viewer.id,
-  )
-  return eb.and([
-    eb('shareables.visibility', '=', 'project'),
-    eb.or([
-      eb.exists(
-        eb
-          .selectFrom('artifact_containers')
-          .select('artifact_containers.id')
-          .whereRef('artifact_containers.id', '=', 'shareables.container_id')
-          .where('artifact_containers.kind', '=', 'project')
-          .where(({ or, exists, eb: subEb }) =>
-            or([
-              subEb.and([
-                sql<boolean>`NOT ${workspaceAccessRevoked}`,
-                subEb('artifact_containers.base_visibility', '=', 'workspace'),
-              ]),
-              subEb.and([
-                sql<boolean>`NOT ${workspaceAccessRevoked}`,
-                subEb('artifact_containers.created_by_id', '=', viewer.id),
-              ]),
-              exists(
-                eb
-                  .selectFrom('workspace_members')
-                  .innerJoin(
-                    'workspaces',
-                    'workspaces.id',
-                    'workspace_members.workspace_id',
-                  )
-                  .select('workspace_members.user_id')
-                  .where(
-                    sql.ref('workspace_members.workspace_id'),
-                    '=',
-                    sql.ref('artifact_containers.workspace_id'),
-                  )
-                  .where('workspace_members.user_id', '=', viewer.id)
-                  .where('workspace_members.role', 'in', ['owner', 'admin'])
-                  .where('workspace_members.status', '=', 'active')
-                  .where(planInTierSql('workspaces.plan', ['team'])),
-              ),
-            ]),
-          ),
-      ),
-      eb.exists(
-        eb
-          .selectFrom('project_share_defaults')
-          .select('project_share_defaults.project_container_id')
-          .whereRef(
-            'project_share_defaults.project_container_id',
-            '=',
-            'shareables.container_id',
-          )
-          .where(
-            lowerEmail('project_share_defaults.email'),
-            '=',
-            grantMatchEmail(viewer),
-          ),
-      ),
-    ]),
-  ])
 }
 
 async function canViewerAccessProjectVisibility(

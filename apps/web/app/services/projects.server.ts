@@ -1,12 +1,5 @@
 import { scheduleWorkspaceSearch } from './search-index/schedule.server'
-import {
-  expressionBuilder,
-  sql,
-  type Compilable,
-  type ExpressionBuilder,
-  type Kysely,
-  type RawBuilder,
-} from 'kysely'
+import { sql, type Compilable, type Kysely, type RawBuilder } from 'kysely'
 import { nanoid } from 'nanoid'
 import {
   isExternalEmail,
@@ -23,13 +16,8 @@ import type {
   ProjectBaseVisibility,
   ProjectShareRole,
 } from '~/lib/shareable-types'
+import { grantMatchEmail, isTeamWorkspaceAdmin } from '~/services/access.server'
 import {
-  grantMatchEmail,
-  isTeamWorkspaceAdmin,
-  workspaceScopedProjectVisibility,
-} from '~/services/access.server'
-import {
-  activeLinkExpiry,
   isWorkspaceAccessRevoked,
   projectAccessAllowedSql,
   visibleShareables,
@@ -158,131 +146,6 @@ export type ShareableViewer = {
   id: string
   email: string
   emailVerified: boolean
-}
-
-export function shareableLinkAccessToViewer(
-  eb: ExpressionBuilder<DB, 'shareables'>,
-  now = nowIso(),
-) {
-  return eb.and([
-    eb('shareables.visibility', '=', 'link'),
-    eb('shareables.link_suspended_at', 'is', null),
-    eb.exists(
-      eb
-        .selectFrom('workspaces')
-        .select('workspaces.id')
-        .whereRef('workspaces.id', '=', 'shareables.workspace_id')
-        .where('workspaces.link_sharing_enabled', '=', 1),
-    ),
-    activeLinkExpiry(now),
-  ])
-}
-
-export function visibleShareableToViewer(
-  eb: ExpressionBuilder<DB, 'shareables'>,
-  viewer: ShareableViewer,
-  now = nowIso(),
-) {
-  const workspaceAccessRevoked = workspaceAccessRevokedSql(
-    sql.ref('shareables.workspace_id'),
-    viewer.id,
-  )
-  return eb.or([
-    shareableLinkAccessToViewer(eb, now),
-    eb.and([
-      eb('shareables.visibility', '=', 'workspace'),
-      sql<boolean>`NOT ${workspaceAccessRevoked}`,
-    ]),
-    eb.and([
-      eb('shareables.owner_user_id', '=', viewer.id),
-      sql<boolean>`NOT ${workspaceAccessRevoked}`,
-    ]),
-    eb.exists(
-      eb
-        .selectFrom('shareable_grants')
-        .select('shareable_grants.shareable_id')
-        .whereRef('shareable_grants.shareable_id', '=', 'shareables.id')
-        .where(
-          lowerEmail('shareable_grants.granted_email'),
-          '=',
-          grantMatchEmail(viewer),
-        ),
-    ),
-    workspaceScopedProjectVisibility(eb, viewer),
-    eb.and([
-      eb('shareables.visibility', '=', 'link'),
-      eb.exists(
-        eb
-          .selectFrom('workspace_members')
-          .innerJoin(
-            'workspaces',
-            'workspaces.id',
-            'workspace_members.workspace_id',
-          )
-          .select('workspace_members.user_id')
-          .whereRef(
-            'workspace_members.workspace_id',
-            '=',
-            'shareables.workspace_id',
-          )
-          .where('workspace_members.user_id', '=', viewer.id)
-          .where('workspace_members.role', 'in', ['owner', 'admin'])
-          .where('workspace_members.status', '=', 'active')
-          .where(planInTierSql('workspaces.plan', ['team'])),
-      ),
-    ]),
-  ])
-}
-
-export function visibleShareableToViewerSql(
-  viewer: ShareableViewer,
-  now = nowIso(),
-) {
-  const expression = visibleShareableToViewer(
-    expressionBuilder<DB, 'shareables'>(),
-    viewer,
-    now,
-  )
-  return sql<boolean>`${expression}`
-}
-
-export function visibleSharedProjectShareableToViewerSql(viewer: {
-  email: string
-  emailVerified: boolean
-}) {
-  const eb = expressionBuilder<DB, 'shareables'>()
-  const expression = eb.or([
-    eb.and([
-      eb('shareables.visibility', '=', 'project'),
-      eb.exists(
-        eb
-          .selectFrom('project_share_defaults')
-          .select('project_share_defaults.id')
-          .whereRef(
-            'project_share_defaults.project_container_id',
-            '=',
-            'shareables.container_id',
-          )
-          .where(
-            lowerEmail('project_share_defaults.email'),
-            '=',
-            grantMatchEmail(viewer),
-          ),
-      ),
-    ]),
-    eb.exists(
-      eb
-        .selectFrom('shareable_grants')
-        .select('shareable_grants.shareable_id')
-        .whereRef('shareable_grants.shareable_id', '=', 'shareables.id')
-        .where(
-          lowerEmail('shareable_grants.granted_email'),
-          '=',
-          grantMatchEmail(viewer),
-        ),
-    ),
-  ])
-  return sql<boolean>`${expression}`
 }
 
 export function normalizeProjectName(value: unknown): string | null {

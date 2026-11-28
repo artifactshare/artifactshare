@@ -19,6 +19,7 @@ import {
   listProjectsForIndex,
 } from '../services/project-membership.server'
 import { listProjectPins } from '../services/project-pins.server'
+import { recording, unboundedShareableReads } from './shareable-read-plan'
 import {
   findProjectPage,
   listSharedProjects,
@@ -131,32 +132,6 @@ afterAll(async () => {
   await server.close()
 })
 
-function recording(source: D1Database) {
-  const statements: { sql: string; params: unknown[] }[] = []
-  const proxy = new Proxy(source, {
-    get(target, property) {
-      if (property === 'prepare')
-        return (sql: string) => {
-          const statement = target.prepare(sql)
-          return new Proxy(statement, {
-            get(inner, key) {
-              if (key === 'bind')
-                return (...params: unknown[]) => {
-                  statements.push({ sql, params })
-                  return inner.bind(...params)
-                }
-              const value = Reflect.get(inner, key)
-              return typeof value === 'function' ? value.bind(inner) : value
-            },
-          })
-        }
-      const value = Reflect.get(target, property)
-      return typeof value === 'function' ? value.bind(target) : value
-    },
-  })
-  return { database: proxy, statements }
-}
-
 async function projectLists(user: SessionUser) {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(now))
@@ -226,51 +201,6 @@ async function projectLists(user: SessionUser) {
   }
 }
 
-async function unboundedShareableReads(
-  statements: { sql: string; params: unknown[] }[],
-) {
-  const lines: string[] = []
-  const reads: string[] = []
-  for (const { sql, params } of statements) {
-    if (!/\bshareables\b/u.test(sql) || !/^\s*(?:select|with)\b/iu.test(sql))
-      continue
-    const names = new Set(['shareables'])
-    for (const [, alias] of sql.matchAll(
-      /\bshareables"?\s+(?:as\s+)?"?(\w+)"?/giu,
-    ))
-      if (
-        !/^(?:where|on|join|inner|left|cross|order|group|limit|union|set)$/iu.test(
-          alias,
-        )
-      )
-        names.add(alias)
-    const { results } = await database
-      .prepare(`EXPLAIN QUERY PLAN ${sql}`)
-      .bind(...params)
-      .all<{ detail: string }>()
-    const details = results.map((row) => row.detail)
-    lines.push(...details)
-    reads.push(
-      ...details.filter((line) => {
-        const table = /^(?:SCAN|SEARCH) (\w+)\b/u.exec(line)?.[1]
-        return table !== undefined && names.has(table)
-      }),
-    )
-  }
-  return {
-    reads: reads.length,
-    unbounded: [
-      ...reads.filter(
-        (line) =>
-          !/^SEARCH \w+ USING (?:COVERING )?INDEX (?:shareables_container_\w+ \(container_id=|sqlite_autoindex_shareables_1 \(id=)/u.test(
-            line,
-          ),
-      ),
-      ...lines.filter((line) => /MATERIALIZE|CO-ROUTINE/u.test(line)),
-    ],
-  }
-}
-
 describe('project lists on D1', () => {
   it.each([
     ['member', member],
@@ -297,7 +227,7 @@ describe('project lists on D1', () => {
         ],
       })
 
-      const plan = await unboundedShareableReads(statements)
+      const plan = await unboundedShareableReads(database, statements)
       expect(plan.reads).toBeGreaterThan(0)
       expect(plan.unbounded).toEqual([])
     },
@@ -309,7 +239,7 @@ describe('project lists on D1', () => {
       .select('s.id')
       .where('s.visibility', '=', 'link')
       .compile()
-    const plan = await unboundedShareableReads([
+    const plan = await unboundedShareableReads(database, [
       {
         sql: 'SELECT id FROM shareables WHERE visibility = ?',
         params: ['link'],

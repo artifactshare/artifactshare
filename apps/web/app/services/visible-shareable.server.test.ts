@@ -5,14 +5,12 @@ import type { DB } from '~/types/db'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
-import { facts } from '~/modules/access'
+import { facts, visibleShareables } from '~/modules/access'
 import { viewerAccessAllowed } from './access.server'
-import { visibleShareableToViewer } from './projects.server'
 
 const TS = '2026-06-14T00:00:00.000Z'
 const OWNER = { id: 'u-owner', email: 'owner@example.com', emailVerified: true }
 
-// Runs the predicate exactly the way every caller must: scoped to one workspace.
 async function visibleIds(
   db: Kysely<DB>,
   workspaceId: string,
@@ -23,17 +21,18 @@ async function visibleIds(
   },
   now = TS,
 ) {
-  const rows = await db
-    .selectFrom('shareables')
+  const rows = await visibleShareables(
+    db,
+    { kind: 'workspace', viewerUserId: viewer.id, workspaceId },
+    now,
+  )
     .select('shareables.id')
-    .where('shareables.workspace_id', '=', workspaceId)
-    .where((eb) => visibleShareableToViewer(eb, viewer, now))
     .orderBy('shareables.id', 'asc')
     .execute()
   return rows.map((r) => r.id)
 }
 
-describe('visibleShareableToViewer', () => {
+describe('visibleShareables in a workspace', () => {
   let db: Kysely<DB>
   beforeEach(async () => {
     ;({ db } = createMigratedInMemoryDb())
@@ -79,11 +78,16 @@ describe('visibleShareableToViewer', () => {
       })
       .execute()
 
-    const unverified = { ...OWNER, emailVerified: false }
-    expect(await visibleIds(db, 'ws-a', unverified)).not.toContain(
-      's-other-private',
-    )
+    const verify = (value: number) =>
+      db
+        .updateTable('users')
+        .set({ email_verified: value })
+        .where('id', '=', OWNER.id)
+        .execute()
+    await verify(0)
+    expect(await visibleIds(db, 'ws-a', OWNER)).not.toContain('s-other-private')
     // The grant still works once the same email is verified.
+    await verify(1)
     expect(await visibleIds(db, 'ws-a', OWNER)).toContain('s-other-private')
   })
 
@@ -124,21 +128,11 @@ describe('visibleShareableToViewer', () => {
     expect(visible).not.toContain('s-project-elsewhere')
   })
 
-  test('requires callers to apply the workspace boundary separately', async () => {
-    const unscoped = await db
-      .selectFrom('shareables')
-      .select('shareables.id')
-      .where((eb) => visibleShareableToViewer(eb, OWNER))
-      .orderBy('shareables.id', 'asc')
-      .execute()
-
-    expect(unscoped.map((row) => row.id)).toEqual(
-      expect.arrayContaining(['s-elsewhere-workspace']),
-    )
-    expect(unscoped.map((row) => row.id)).not.toContain('s-elsewhere-link')
+  test('the workspace scope keeps files of other workspaces out', async () => {
     const scoped = await visibleIds(db, 'ws-a', OWNER)
     expect(scoped).not.toContain('s-elsewhere-workspace')
     expect(scoped).not.toContain('s-elsewhere-link')
+    expect(await visibleIds(db, 'ws-b', OWNER)).toEqual([])
   })
 
   test('link access requires an enabled workspace and a valid expiry', async () => {

@@ -9,13 +9,10 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { displayTitle } from '~/lib/display-title'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { grantMatchEmail, isTeamWorkspaceAdmin } from '~/services/access.server'
-import { workspaceAccessRevokedSql } from '~/modules/access'
+import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
+import { nowIso } from '~/lib/datetime'
 import { MAX_ARTIFACT_SOURCE_CHARS } from '~/services/artifact-readback.server'
 import { getArtifactReadback } from '~/services/artifact-readback-service.server'
-import {
-  visibleShareableToViewerSql,
-  visibleSharedProjectShareableToViewerSql,
-} from '~/services/projects.server'
 import {
   loadMcpUser,
   mcpUserAsSessionUser,
@@ -112,8 +109,11 @@ export function registerArtifactResource(
           resources.length < ARTIFACT_RESOURCE_LIST_LIMIT &&
           scannedCount < ARTIFACT_RESOURCE_SCAN_LIMIT
         ) {
-          let query = ctx.db
-            .selectFrom('shareables')
+          let query = visibleShareables(
+            ctx.db,
+            { kind: 'everywhere', viewerUserId: viewer.id },
+            nowIso(),
+          )
             .innerJoin('versions', (join) =>
               join
                 .onRef('versions.id', '=', 'shareables.current_version_id')
@@ -165,40 +165,21 @@ export function registerArtifactResource(
                     ),
                 ),
                 eb.and([
-                  eb('shareables.workspace_id', '=', viewer.workspaceId),
                   eb('shareables.visibility', '!=', 'link'),
-                  visibleShareableToViewerSql(viewer),
-                ]),
-                eb.and([
-                  eb('shareables.workspace_id', '!=', viewer.workspaceId),
-                  eb('shareables.visibility', '!=', 'link'),
-                  eb.exists(
-                    eb
-                      .selectFrom('project_members')
-                      .select('project_members.user_id')
-                      .whereRef(
-                        'project_members.container_id',
-                        '=',
-                        'shareables.container_id',
-                      )
-                      .where('project_members.user_id', '=', viewer.id),
-                  ),
-                  eb.exists(
-                    eb
-                      .selectFrom('project_share_defaults')
-                      .select('project_share_defaults.id')
-                      .whereRef(
-                        'project_share_defaults.project_container_id',
-                        '=',
-                        'shareables.container_id',
-                      )
-                      .where(
-                        lowerEmail('project_share_defaults.email'),
-                        '=',
-                        grantMatchEmail(viewer),
-                      ),
-                  ),
-                  visibleSharedProjectShareableToViewerSql(viewer),
+                  eb.or([
+                    eb('shareables.workspace_id', '=', viewer.workspaceId),
+                    eb.exists(
+                      eb
+                        .selectFrom('project_members')
+                        .select('project_members.user_id')
+                        .whereRef(
+                          'project_members.container_id',
+                          '=',
+                          'shareables.container_id',
+                        )
+                        .where('project_members.user_id', '=', viewer.id),
+                    ),
+                  ]),
                 ]),
                 ...(isWorkspaceAdmin
                   ? [

@@ -3,10 +3,9 @@ import { sandboxVersionIdentityFromHostname } from '~/lib/hosts'
 import { sql, type Kysely } from 'kysely'
 import { displayTitle } from '~/lib/display-title'
 import type { ArtifactKind, Visibility } from '~/lib/shareable-types'
-import {
-  listWorkspaceProjects,
-  visibleShareableToViewer,
-} from './projects.server'
+import { listWorkspaceProjects } from './projects.server'
+import { nowIso } from '~/lib/datetime'
+import { visibleShareables } from '~/modules/access'
 import type { DB } from '~/types/db'
 
 const RESOLVE_LIMIT = 10
@@ -186,6 +185,14 @@ export async function resolveCliCandidates(
   }
 }
 
+function workspaceShareables(db: Kysely<DB>, user: UserContext) {
+  return visibleShareables(
+    db,
+    { kind: 'workspace', viewerUserId: user.id, workspaceId: user.workspaceId },
+    nowIso(),
+  )
+}
+
 async function artifactCandidates(
   db: Kysely<DB>,
   user: UserContext,
@@ -195,8 +202,7 @@ async function artifactCandidates(
     match: Match
   },
 ): Promise<ArtifactCandidate[]> {
-  let query = db
-    .selectFrom('shareables')
+  let query = workspaceShareables(db, user)
     .innerJoin('users', 'users.id', 'shareables.owner_user_id')
     .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
     .select([
@@ -214,8 +220,6 @@ async function artifactCandidates(
       'users.id as owner_id',
       'users.email as owner_email',
     ])
-    .where('shareables.workspace_id', '=', user.workspaceId)
-    .where((eb) => visibleShareableToViewer(eb, user))
 
   if (filter.kind === 'id') {
     query = query.where('shareables.id', '=', filter.value)
@@ -238,9 +242,8 @@ async function versionCandidates(
   user: UserContext,
   versionId: string,
 ): Promise<VersionCandidate[]> {
-  const rows = await db
-    .selectFrom('versions')
-    .innerJoin('shareables', 'shareables.id', 'versions.shareable_id')
+  const rows = await workspaceShareables(db, user)
+    .innerJoin('versions', 'versions.shareable_id', 'shareables.id')
     .select([
       'versions.id as id',
       'versions.shareable_id as shareable_id',
@@ -255,8 +258,6 @@ async function versionCandidates(
       ))`.as('ordinal'),
     ])
     .where('versions.id', '=', versionId)
-    .where('shareables.workspace_id', '=', user.workspaceId)
-    .where((eb) => visibleShareableToViewer(eb, user))
     .limit(RESOLVE_LIMIT + 1)
     .execute()
 
