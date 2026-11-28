@@ -2,14 +2,14 @@ import { installHashTracking } from './hash.js'
 import { installCspViolations } from './csp-violations.js'
 import { installCodeCopy, updateMarkdownToc } from './toc.js'
 import { installMarkdownOutline } from './outline.js'
-import { installMessageListener, readEventValue, ready } from './messaging.js'
+import {
+  announce,
+  installMessageListener,
+  readEventValue,
+} from './messaging.js'
 import { installAnchorObserver } from './mutations.js'
 import { capturePrimordials, type ReporterWindow } from './primordials.js'
 import { createReporterState } from './state.js'
-import {
-  READY_MESSAGE_REPEAT_COUNT,
-  READY_MESSAGE_REPEAT_INTERVAL_MS,
-} from '../reporter-constants.js'
 import { anchorRoot, sendSelection } from './selection.js'
 import {
   schedulePositionBadges,
@@ -158,11 +158,6 @@ export function installReporter(win: ReporterWindow) {
   if (ctx.doc.fonts && ctx.doc.fonts.ready) {
     ctx.doc.fonts.ready.then(() => schedulePositionBadges(ctx))
   }
-  ctx.readyInterval = ctx.win.setInterval(function () {
-    ready(ctx)
-    if (++ctx.readyCount >= READY_MESSAGE_REPEAT_COUNT)
-      ctx.win.clearInterval(ctx.readyInterval)
-  }, READY_MESSAGE_REPEAT_INTERVAL_MS)
-  ready(ctx)
+  announce(ctx)
   return ctx
 }

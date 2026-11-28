@@ -1,5 +1,6 @@
 import { VIOLATION_REPORTER_SCRIPT_BODY } from './reporter.generated.js'
 import {
+  HELLO_MESSAGE_KIND,
   READY_CHECK_MESSAGE_SOURCE,
   READY_CHECK_MESSAGE_KIND,
 } from './reporter-constants.js'
@@ -11,8 +12,7 @@ export {
 } from './reporter.generated.js'
 export {
   VIOLATION_REPORTER_MARKER,
-  READY_MESSAGE_REPEAT_COUNT,
-  READY_MESSAGE_REPEAT_INTERVAL_MS,
+  HELLO_MESSAGE_KIND,
   READY_CHECK_MESSAGE_SOURCE,
   READY_CHECK_MESSAGE_KIND,
 } from './reporter-constants.js'
@@ -20,6 +20,10 @@ export {
 export const SANDBOX_READY_CHECK_MESSAGE = {
   source: READY_CHECK_MESSAGE_SOURCE,
   kind: READY_CHECK_MESSAGE_KIND,
+} as const
+export const SANDBOX_HELLO_MESSAGE = {
+  source: READY_CHECK_MESSAGE_SOURCE,
+  kind: HELLO_MESSAGE_KIND,
 } as const
 export const SANDBOX_EXTERNAL_LINK_POLICY_MESSAGE = {
   source: READY_CHECK_MESSAGE_SOURCE,

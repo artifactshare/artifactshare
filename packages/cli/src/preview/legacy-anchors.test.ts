@@ -23,6 +23,16 @@ function adoptStyles(shell: Document): void {
   }
 }
 
+function announceFrame(frame: HTMLIFrameElement) {
+  window.dispatchEvent(
+    new MessageEvent('message', {
+      source: frame.contentWindow,
+      origin: 'null',
+      data: { source: 'artifactshare', kind: 'ready' },
+    }),
+  )
+}
+
 const onScreen = (element: Element | null) =>
   element !== null &&
   getComputedStyle(element as HTMLElement).display !== 'none'
@@ -190,7 +200,7 @@ test('an unchanged page keeps saved legacy annotations attached without offering
     const executable = document.createElement('script')
     executable.textContent = script
     document.body.appendChild(executable)
-    frame.dispatchEvent(new Event('load'))
+    announceFrame(frame)
     await vi.waitFor(() =>
       expect(
         post.mock.calls.some(([message]) => message.kind === 'verify-anchors'),
@@ -215,7 +225,6 @@ test('an unchanged page keeps saved legacy annotations attached without offering
     )
     expect(window.location.href).toBe(previewUrl)
     expect(frame.src).toBe(frameUrl)
-    await vi.advanceTimersByTimeAsync(400)
     const request = post.mock.calls.findLast(
       ([message]) => message.kind === 'verify-anchors',
     )![0]
@@ -412,9 +421,10 @@ test.each([
       const executable = document.createElement('script')
       executable.textContent = script
       document.body.appendChild(executable)
-      frame.dispatchEvent(new Event('load'))
-      await vi.waitFor(() => expect(post.mock.calls.length).toBeGreaterThan(0))
-      const handshake = post.mock.calls[0]![0]
+      announceFrame(frame)
+      const handshake = post.mock.calls
+        .map(([message]) => message)
+        .findLast((message) => message.kind === 'ready-check')
       const popover = document.querySelector<HTMLElement>('#popover')!
       vi.spyOn(popover, 'getBoundingClientRect').mockImplementation(
         () =>
@@ -752,7 +762,7 @@ test.each([
         document.querySelector<HTMLButtonElement>('#popCancel')!.disabled,
       ).toBe(false)
       expect(frame.src).toContain('latest-revision')
-      frame.dispatchEvent(new Event('load'))
+      announceFrame(frame)
       document.querySelector<HTMLButtonElement>('#modeToggle')!.click()
       const currentHandshake = post.mock.calls
         .map(([message]) => message)
@@ -801,7 +811,7 @@ test.each([
       document.querySelector<HTMLButtonElement>('#popCancel')!.click()
       expect(frame.src).toContain('cancel-revision')
       expect(onScreen(popover)).toBe(false)
-      frame.dispatchEvent(new Event('load'))
+      announceFrame(frame)
       const toggle = document.querySelector<HTMLButtonElement>('#modeToggle')!
       if (toggle.getAttribute('aria-checked') === 'false') toggle.click()
       const finalHandshake = post.mock.calls

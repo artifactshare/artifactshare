@@ -162,10 +162,8 @@ export function createReporterState(
     badgePositionFrame: 0,
     annotateModeEnabled: false,
     annotateHoverElement: null as Element | null,
-    readyCount: 0,
     observedAnchorRoot: win.document.body as Element,
     anchorObserver: null as MutationObserver | null,
-    readyInterval: 0,
   }
 }
 export type ReporterState = ReturnType<typeof createReporterState>

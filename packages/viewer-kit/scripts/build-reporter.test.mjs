@@ -96,7 +96,7 @@ test('a changed reporter source fails check without writing tracked or temporary
   const constants = join(directory, 'reporter-constants.ts')
   await writeFile(
     constants,
-    (await readFile(constants, 'utf8')).replace('= 20', '= 21'),
+    (await readFile(constants, 'utf8')).replace("= 'hello'", "= 'greet'"),
   )
   await assert.rejects(
     generateReporter({ entry, output, check: true }),

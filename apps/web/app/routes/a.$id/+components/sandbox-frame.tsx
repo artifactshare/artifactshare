@@ -31,6 +31,7 @@ import {
 import { useViewTransitionState } from 'react-router'
 import { useT } from '~/hooks/use-t'
 import {
+  SANDBOX_HELLO_MESSAGE,
   SANDBOX_READY_CHECK_MESSAGE,
   acceptSandboxToken,
   canUseOsHandler,
@@ -213,8 +214,6 @@ export const SANDBOX_FRAME_ALLOW =
 
 const SANDBOX_FRAME_BASE_CLASS_NAME = 'block h-full w-full border-0'
 const AUTOMATIC_RECOVERY_ATTEMPT_LIMIT = 1
-
-export const FRAME_READY_CHECK_INTERVAL_MS = 250
 
 export function sandboxFrameSurfaceClassName(followsAppTheme: boolean) {
   return followsAppTheme
@@ -565,6 +564,7 @@ function useSandboxFrameController({
   const primaryActionRef = useRef<HTMLButtonElement>(null)
   const focusRetryFailureRef = useRef(false)
   const securityChallengeRef = useRef<string | null>(null)
+  const acknowledgedChallengeRef = useRef<string | null>(null)
   const securityTokenRef = useRef<string | null>(null)
   const [hashSync] = useState(createViewerHashSync)
   useEffect(() => () => hashSync.clear(), [hashSync])
@@ -808,6 +808,8 @@ function useSandboxFrameController({
           )
             return
           if (next) {
+            securityTokenRef.current = null
+            securityChallengeRef.current = createSandboxChallenge()
             dispatchFrame({ type: 'reload', url: next })
             restartFrameInstance()
           } else {
@@ -1000,12 +1002,15 @@ function useSandboxFrameController({
     },
   )
 
-  const requestFrameReady = useCallback(() => {
+  const greetFrame = useCallback(() => {
+    frameRef.current?.contentWindow?.postMessage(SANDBOX_HELLO_MESSAGE, '*')
+  }, [])
+
+  const acknowledgeFrame = useCallback(() => {
     const challenge = ensureSandboxChallenge(securityChallengeRef.current)
     securityChallengeRef.current = challenge
-    // ready-check response は表示監視の liveness signal でもある。ready-check は非機密の確認メッセージ。soft navigation 直後の初期
-    // about:blank に sandbox origin 指定で送ると Chrome が mismatch を
-    // console に出すため、親から子への送信だけ targetOrigin を広くする。
+    if (acknowledgedChallengeRef.current === challenge) return
+    acknowledgedChallengeRef.current = challenge
     frameRef.current?.contentWindow?.postMessage(
       {
         ...SANDBOX_READY_CHECK_MESSAGE,
@@ -1017,11 +1022,12 @@ function useSandboxFrameController({
         textAnchorsEnabled,
         commentLabels,
       },
-      '*',
+      trustedMessageOrigin,
     )
   }, [
     commentLabels,
     textAnchorsEnabled,
+    trustedMessageOrigin,
     versionId,
     commentLocation,
     locationScoped,
@@ -1124,9 +1130,9 @@ function useSandboxFrameController({
     hashSync.flush()
     setPendingExternalNavigation(null)
     mermaidRenderChallengeRef.current = null
-    requestFrameReady()
+    acknowledgeFrame()
     sendHighlights()
-  }, [hashSync, requestFrameReady, sendHighlights, setPdfPage])
+  }, [acknowledgeFrame, hashSync, sendHighlights, setPdfPage])
 
   const handleFrameMessage = useEffectEvent((event: MessageEvent) => {
     const message = sandboxMessageFromFrame(
@@ -1155,6 +1161,13 @@ function useSandboxFrameController({
           retainCspViolation(current, entry, trustedMessageOrigin, renderType),
       })
     } else if (message.kind === 'ready') {
+      if (
+        !message.challenge ||
+        message.challenge !== securityChallengeRef.current
+      ) {
+        acknowledgeFrame()
+        return
+      }
       securityTokenRef.current = acceptSandboxToken(
         securityTokenRef.current,
         securityChallengeRef.current,
@@ -1406,11 +1419,7 @@ function useSandboxFrameController({
 
   useEffect(() => {
     if (loadState !== 'loading') return
-    requestFrameReady()
-    const interval = window.setInterval(
-      requestFrameReady,
-      FRAME_READY_CHECK_INTERVAL_MS,
-    )
+    greetFrame()
     const generation = frameNavigationIdRef.current
     // The ready fallback: a document that never answers a ready-check is
     // probed instead of waiting forever. The timer belongs to this effect, so
@@ -1418,11 +1427,8 @@ function useSandboxFrameController({
     const fallback = window.setTimeout(() => {
       void probe(generation)
     }, 3000)
-    return () => {
-      window.clearInterval(interval)
-      window.clearTimeout(fallback)
-    }
-  }, [loadState, probeCycle, requestFrameReady, probe])
+    return () => window.clearTimeout(fallback)
+  }, [loadState, probeCycle, greetFrame, probe])
 
   useEffect(() => {
     const resume = (
@@ -1438,7 +1444,7 @@ function useSandboxFrameController({
       )
         return
       const generation = frameNavigationIdRef.current
-      requestFrameReady()
+      greetFrame()
       window.setTimeout(() => {
         if (!shouldStartLivenessProbe(generation, frameNavigationIdRef.current))
           return
@@ -1458,7 +1464,7 @@ function useSandboxFrameController({
       document.removeEventListener('visibilitychange', onVisibilityChange)
       window.removeEventListener('pageshow', onPageShow)
     }
-  }, [requestFrameReady])
+  }, [greetFrame])
 
   useEffect(() => {
     if (wasTransitioningRef.current && !isTransitioning) {
@@ -1496,6 +1502,8 @@ function useSandboxFrameController({
             dispatchFrame({ type: 'load-state', loadState: 'paused' })
             return
           }
+          securityTokenRef.current = null
+          securityChallengeRef.current = createSandboxChallenge()
           dispatchFrame({ type: 'reload', url: nextFrameUrl })
           restartFrameInstance()
         },

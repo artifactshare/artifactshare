@@ -11,6 +11,7 @@ import type { CommentThreadView } from '~/lib/comments'
 import en from '~/i18n/en.json'
 import { CommentPanel } from './a.$id/+components/comment-panel'
 import { SandboxFrame } from './a.$id/+components/sandbox-frame'
+import { completeSandboxHandshake } from '~/test/sandbox-handshake'
 import { useViewerComments } from './a.$id/+components/viewer-shell'
 
 // Keep the actual panel, frame controller, and comment state. Only the route
@@ -216,22 +217,8 @@ async function ready(host: HTMLElement) {
   const frame = host.querySelector('iframe')!
   const sent = vi.spyOn(frame.contentWindow!, 'postMessage')
   await act(async () => frame.dispatchEvent(new Event('load')))
-  const check = sent.mock.calls.find(
-    ([message]) => message.kind === 'ready-check',
-  )![0]
   await act(async () => {
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        source: frame.contentWindow,
-        data: {
-          source: 'artifactshare',
-          kind: 'ready',
-          challenge: check.challenge,
-          token: 'a'.repeat(64),
-        },
-      }),
-    )
+    completeSandboxHandshake(frame, sent)
   })
   sent.mockRestore()
   expect(state(host)).toBe('ready')

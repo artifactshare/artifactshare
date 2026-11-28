@@ -1,5 +1,6 @@
 import { reportHash } from './hash.js'
 import {
+  HELLO_MESSAGE_KIND,
   READY_CHECK_MESSAGE_KIND,
   READY_CHECK_MESSAGE_SOURCE,
 } from '../reporter-constants.js'
@@ -56,6 +57,11 @@ export function ready(ctx: ReporterState) {
     reportScreen(ctx, true)
     sendInlineEditText(ctx)
   }
+}
+
+export function announce(ctx: ReporterState) {
+  if (ctx.readyChallenge && ctx.documentToken) ready(ctx)
+  else send(ctx, { kind: 'ready' })
 }
 
 export function onReadyCheck(ctx: ReporterState, event: MessageEvent) {
@@ -153,6 +159,8 @@ export function installMessageListener(ctx: ReporterState) {
       ctx.displayedPath = data.targetPath || ctx.displayedPath
       ctx.textAnchorsEnabled = data.textAnchorsEnabled === true
       setCommentLabels(ctx, data.commentLabels)
+    } else if (data.kind === HELLO_MESSAGE_KIND) {
+      announce(ctx)
     } else if (
       data.kind === 'external-link-policy' &&
       (data.mode === 'parent' || data.mode === 'direct')
