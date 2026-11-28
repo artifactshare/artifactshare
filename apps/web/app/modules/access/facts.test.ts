@@ -2,8 +2,12 @@ import { sql, type Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import { viewerAccessAllowed } from '~/services/access.server'
 import {
+  viewerAccessAllowed,
+  viewerDisplayCheck,
+} from '~/services/access.server'
+import {
+  canOpenSql,
   facts,
   projectAccessAllowed,
   projectAccessAllowedSql,
@@ -13,6 +17,13 @@ import {
 } from './facts'
 
 const NOW = '2026-09-15T00:00:00.000Z'
+const META = {
+  id: 'share-1',
+  modifiedTime: NOW,
+  name: 'artifact.html',
+  mimeType: 'text/html',
+  ownerEmail: 'owner@example.com',
+}
 
 describe('access facts', () => {
   let db: Kysely<DB>
@@ -158,10 +169,88 @@ describe('access facts', () => {
       hasShareableGrant: true,
       containerKind: 'project',
       containerBaseVisibility: 'private',
-      isProjectCreator: true,
+      isProjectCreator: false,
       hasProjectGrant: true,
     })
     expect(result && viewerAccessAllowed(result)).toBe(true)
+  })
+
+  test('a project creator outside the project workspace opens neither the project page nor its project files', async () => {
+    await db
+      .updateTable('shareables')
+      .set({ visibility: 'project' })
+      .where('id', '=', 'share-1')
+      .execute()
+    const decisions = async () => {
+      const loaded = await facts(db, {
+        shareableId: 'share-1',
+        viewerUserId: 'viewer-1',
+        now: NOW,
+      })
+      const row = await db
+        .selectFrom('shareables')
+        .innerJoin(
+          'artifact_containers as c',
+          'c.id',
+          'shareables.container_id',
+        )
+        .innerJoin(
+          'users as access_viewer',
+          'access_viewer.id',
+          'c.created_by_id',
+        )
+        .select([
+          canOpenSql({ viewerUserId: 'viewer-1', now: NOW }).as('can_open'),
+          sql<number>`${projectAccessAllowedSql('c', 'access_viewer')}`.as(
+            'project_page',
+          ),
+        ])
+        .where('shareables.id', '=', 'share-1')
+        .executeTakeFirstOrThrow()
+      const display = await viewerDisplayCheck(
+        db,
+        'project',
+        'viewer-1',
+        META,
+        {
+          shareableId: 'share-1',
+          ownerUserId: 'owner-1',
+          artifactWorkspaceId: 'artifact-workspace',
+          viewerWorkspaceId: loaded?.viewerWorkspaceId ?? null,
+          viewerEmail: 'viewer@example.com',
+          viewerEmailVerified: true,
+          containerId: 'project-1',
+          containerKind: 'project',
+          containerBaseVisibility: 'private',
+          now: NOW,
+        },
+      )
+      return {
+        open: Boolean(loaded && viewerAccessAllowed(loaded)),
+        canOpenSql: Boolean(row.can_open),
+        projectPage: Boolean(row.project_page),
+        display: display.kind,
+      }
+    }
+
+    await expect(decisions()).resolves.toEqual({
+      open: false,
+      canOpenSql: false,
+      projectPage: false,
+      display: 'access-denied',
+    })
+
+    await db
+      .updateTable('users')
+      .set({ workspace_id: 'artifact-workspace' })
+      .where('id', '=', 'viewer-1')
+      .execute()
+    await expect(decisions()).resolves.toEqual({
+      open: true,
+      canOpenSql: true,
+      projectPage: true,
+      display: 'access-granted',
+    })
   })
 
   test('revoked creator and owner facts deny id access but preserve grants and restoration', async () => {

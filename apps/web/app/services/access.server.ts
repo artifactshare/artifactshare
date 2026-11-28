@@ -186,7 +186,11 @@ async function canViewerAccessProjectVisibility(
     .where('kind', '=', 'project')
     .executeTakeFirst()
   if (container) {
-    if (!workspaceAccessRevoked && container.created_by_id === viewerUserId)
+    if (
+      !workspaceAccessRevoked &&
+      container.created_by_id === viewerUserId &&
+      container.workspace_id === context.viewerWorkspaceId
+    )
       return true
     if (
       await isTeamWorkspaceAdmin(

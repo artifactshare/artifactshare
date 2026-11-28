@@ -164,6 +164,7 @@ export function projectAccessFactSelections(
     ),
     sql<number>`CASE WHEN ${container('kind')} = 'project'
       AND ${container('created_by_id')} = ${viewer('id')}
+      AND ${viewer('workspace_id')} = ${container('workspace_id')}
       THEN 1 ELSE 0 END`.as('access_is_project_creator'),
     sql<number>`CASE WHEN ${workspaceAccessRevokedSql(
       accessWorkspace('workspace_id'),
@@ -377,6 +378,7 @@ export function canOpenSql(input: {
               OR (
                 shareables.visibility = 'project'
                 AND open_container.created_by_id = open_viewer.id
+                AND open_container.workspace_id = open_viewer.workspace_id
               )
             )
           )
