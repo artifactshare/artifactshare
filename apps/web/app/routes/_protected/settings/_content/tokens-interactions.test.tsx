@@ -228,6 +228,7 @@ test('create then revoke replaces the success notice and keeps the created crede
     const notices = () =>
       container.querySelectorAll('[data-settings-status="ok"]')
     await vi.waitFor(() => expect(notices()).toHaveLength(1))
+    expect(input.value).toBe('')
     const createdNotice = notices()[0]
     expect(container.textContent).toContain('example-token-value')
     // The secret is marked so capture diagnostics never copy it.
