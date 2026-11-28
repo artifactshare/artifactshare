@@ -120,6 +120,17 @@ const settled: PreviewAnnotation[] = [
   footer,
 ]
 
+function parts(thread: string) {
+  const root = document.querySelector<HTMLElement>(
+    '.thread[data-thread="' + thread + '"]',
+  )!
+  return {
+    root,
+    head: root.querySelector('.head'),
+    message: root.querySelector('.msg'),
+  }
+}
+
 test.each([
   ['a comment arrives from elsewhere', [heading, paragraph, footer]],
   ['an answer is added to another thread', [answered, paragraph]],
@@ -127,18 +138,112 @@ test.each([
     'another thread is resolved',
     [{ ...heading, status: 'resolved' }, paragraph],
   ],
+  ['another thread is removed', [paragraph]],
   ['all three land at once', settled],
-])('the control a reader is on stays theirs when %s', async (_change, next) => {
+])('a thread keeps its own elements when %s', async (_change, next) => {
   const shell = await mountPanel([heading, paragraph])
+  const before = parts('beta')
   document
     .querySelector<HTMLButtonElement>('.thread[data-thread="beta"] .draft-del')!
     .focus()
 
   await shell.arrive(next as PreviewAnnotation[])
 
+  const after = parts('beta')
+  expect(after.root).toBe(before.root)
+  expect(after.head).toBe(before.head)
+  expect(after.message).toBe(before.message)
   const active = document.activeElement
   expect(active?.className).toBe('draft-del')
   expect(active?.closest('.thread')?.getAttribute('data-thread')).toBe('beta')
+})
+
+test('a thread keeps the message it still has when another is removed', async () => {
+  const shell = await mountPanel([answered, paragraph])
+  const before = parts('alpha')
+  expect(
+    document.querySelectorAll('.thread[data-thread="alpha"] .msg'),
+  ).toHaveLength(2)
+
+  await shell.arrive([heading, paragraph])
+
+  const after = parts('alpha')
+  expect(after.root).toBe(before.root)
+  expect(after.message).toBe(before.message)
+  expect(
+    Array.from(
+      document.querySelectorAll('.thread[data-thread="alpha"] .msg'),
+    ).map((message) => message.textContent),
+  ).toEqual(['YouMake this heading shorter'])
+})
+
+test('the head action swaps in place when a draft is resolved and drafted again', async () => {
+  const shell = await mountPanel([paragraph])
+  const before = parts('beta')
+  const draft = before.head!.querySelector('.draft-del')
+
+  await shell.arrive([{ ...paragraph, status: 'resolved' }])
+  expect(parts('beta').root).toBe(before.root)
+  expect(before.head!.querySelector('.draft-del')).toBe(null)
+  expect(before.head!.querySelector('.reopen-btn')).not.toBe(null)
+
+  await shell.arrive([paragraph])
+  const after = parts('beta')
+  expect(after.root).toBe(before.root)
+  expect(after.head).toBe(before.head)
+  expect(after.message).toBe(before.message)
+  expect(before.head!.querySelector('.reopen-btn')).toBe(null)
+  expect(before.head!.querySelector('.draft-del')).not.toBe(draft)
+  expect(
+    Array.from(before.head!.children).map((part) => part.className),
+  ).toEqual(['num', 'anchor-label', 'state', 'draft-del'])
+})
+
+test('two messages sharing an id show once, as the first of them', async () => {
+  const twinned = {
+    ...paragraph,
+    messages: [
+      note('beta', 0, 'The body it was saved with'),
+      note('beta', 0, 'The body edited in behind it'),
+    ],
+  }
+  const shell = await mountPanel([twinned])
+  const shown = () =>
+    Array.from(
+      document.querySelectorAll('.thread[data-thread="beta"] .msg'),
+    ).map((message) => message.textContent)
+  expect(shown()).toEqual(['YouThe body it was saved with'])
+  const before = parts('beta')
+
+  await shell.arrive([twinned])
+
+  expect(parts('beta').message).toBe(before.message)
+  expect(shown()).toEqual(['YouThe body it was saved with'])
+})
+
+test('two comments sharing a thread id show once, as the first of them', async () => {
+  const twin = {
+    ...paragraph,
+    comment: 'A second row for one thread',
+    messages: [note('beta', 1, 'A second row for one thread')],
+  }
+  const shell = await mountPanel([paragraph, twin])
+  expect(document.querySelectorAll('.thread[data-thread="beta"]')).toHaveLength(
+    1,
+  )
+  expect(
+    document.querySelector('.thread[data-thread="beta"] .msg')?.textContent,
+  ).toBe('YouA second row for one thread')
+  document
+    .querySelector<HTMLButtonElement>('.thread[data-thread="beta"] .draft-del')!
+    .focus()
+
+  await shell.arrive([paragraph, twin])
+
+  expect(document.activeElement?.className).toBe('draft-del')
+  expect(document.querySelectorAll('.thread[data-thread="beta"]')).toHaveLength(
+    1,
+  )
 })
 
 test('an update shows the resolve and the added answer', async () => {

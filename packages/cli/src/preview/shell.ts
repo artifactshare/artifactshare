@@ -854,6 +854,15 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
   function setClass(element, name) {
     if (element.className !== name) element.className = name;
   }
+  function firstByKey(items, keyOf) {
+    const seen = new Set();
+    return items.filter((item) => {
+      const key = keyOf(item);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   function placeChildren(parent, nodes) {
     const wanted = new Set(nodes);
     let child = parent.firstChild;
@@ -983,7 +992,7 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
   }
   function renderPanel() {
     if (ended) return;
-    const ordered = annotations.slice().reverse();
+    const ordered = firstByKey(annotations.slice().reverse(), (annotation) => annotation.thread);
     const live = new Set(ordered.map((annotation) => annotation.thread));
     threadViews.forEach((view, threadId) => {
       if (!live.has(threadId)) threadViews.delete(threadId);
@@ -996,7 +1005,7 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
         (annotation.status === 'resolved' ? ' resolved' : '') +
         (annotation.status === 'dismissed' ? ' dismissed' : '') +
         (needsCheck ? ' orphaned' : ''));
-      setText(view.num, String(annotations.length - index));
+      setText(view.num, String(ordered.length - index));
       let label = anchorLabel(annotation.anchor);
       if (checkingThreads.has(annotation.thread)) label += ' · ' + t('preview.positionChecking');
       else if (needsCheck) label += ' · ' + t('preview.positionNeedsCheck');
@@ -1006,7 +1015,7 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
       const children = [view.head];
       if (onOtherScreen(annotation)) children.push(screenLinkOf(view, annotation.thread));
       if (annotation.rewrite) children.push(rewriteOf(view, annotation.rewrite));
-      const messages = annotation.messages || [];
+      const messages = firstByKey(annotation.messages || [], (message) => message.id);
       const liveMessages = new Set(messages.map((message) => message.id));
       view.messages.forEach((node, id) => {
         if (!liveMessages.has(id)) view.messages.delete(id);
