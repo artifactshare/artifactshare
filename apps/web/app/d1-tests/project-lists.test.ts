@@ -19,7 +19,7 @@ import {
   listProjectsForIndex,
 } from '../services/project-membership.server'
 import { listProjectPins } from '../services/project-pins.server'
-import { recording, unboundedShareableReads } from './shareable-read-plan'
+import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
 import {
   findProjectPage,
   listSharedProjects,

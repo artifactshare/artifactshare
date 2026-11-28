@@ -19,7 +19,7 @@ import {
 } from '../services/home.server'
 import { registerArtifactResource } from '../services/mcp/artifact-resource.server'
 import { searchPalette } from '../services/search-palette.server'
-import { recording, unboundedShareableReads } from './shareable-read-plan'
+import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),
