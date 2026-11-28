@@ -2,6 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
+import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useT } from '~/hooks/use-t'
 import { PROJECT_CANDIDATE_SEARCH_THRESHOLD } from '~/lib/project-candidates'
@@ -565,13 +566,14 @@ function useFirstPage(
   generation: { current: number },
   handlers: { onResult: (page: Page) => void; onError: () => void },
 ) {
+  const key = JSON.stringify([purpose, userCode, query, retryVersion])
+  useAdjustOnChange(key, () => {
+    generation.current += 1
+  })
   useDebouncedRequest(
-    JSON.stringify([purpose, userCode, query, retryVersion]),
+    key,
     query ? 250 : 0,
-    (signal) => {
-      generation.current += 1
-      return fetchPage({ purpose, userCode, query, signal })
-    },
+    (signal) => fetchPage({ purpose, userCode, query, signal }),
     handlers,
   )
 }

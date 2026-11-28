@@ -94,6 +94,7 @@ function ProjectSlackDialogContent({
               <Button
                 type="button"
                 variant="outline"
+                disabled={busy}
                 onClick={() => onOpenChange(false)}
               >
                 {t('project.slack.close')}

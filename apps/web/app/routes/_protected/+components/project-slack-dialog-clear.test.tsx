@@ -24,7 +24,7 @@ function Host() {
   )
 }
 
-test('clearing the channel closes the dialog once the clear finishes', async () => {
+test('clearing the channel keeps the dialog open and closable only by the clear until it finishes', async () => {
   let finishClear!: () => void
   const action = vi.fn(
     () =>
@@ -66,6 +66,12 @@ test('clearing the channel closes the dialog once the clear finishes', async () 
 
     await act(async () => clearButton()!.click())
     await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1))
+    expect(open()).toBe('true')
+    const closeButton = [
+      ...document.querySelectorAll<HTMLButtonElement>('button'),
+    ].find((button) => button.textContent === 'project.slack.close')!
+    expect(closeButton.disabled).toBe(true)
+    await act(async () => closeButton.click())
     expect(open()).toBe('true')
 
     await act(async () => finishClear())

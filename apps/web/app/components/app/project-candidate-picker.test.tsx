@@ -164,6 +164,92 @@ describe('ProjectCandidatePicker', () => {
     },
   )
 
+  test('drops a load-more from the previous scope while the new scope is debouncing', async () => {
+    vi.useFakeTimers()
+    const responses = new Map<string, (value: Response) => void>()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (input: RequestInfo | URL) =>
+          new Promise<Response>((resolve) => {
+            const url = new URL(String(input), 'https://artifactshare.test')
+            const { searchParams: p } = url
+            responses.set(
+              `${p.get('user_code')}|${p.get('q')}|${p.get('cursor') ?? ''}`,
+              resolve,
+            )
+          }),
+      ),
+    )
+    const project = (id: string) => ({
+      id,
+      name: id,
+      baseVisibility: 'workspace',
+      updatedAt: '2026-08-22T00:00:00.000Z',
+    })
+    const page = (ids: string[], nextCursor: string | null) =>
+      Response.json({
+        projects: ids.map(project),
+        preferredProject: null,
+        nextCursor,
+      })
+    const render = (userCode: string) =>
+      React.act(async () =>
+        root.render(
+          <ProjectCandidatePicker
+            id="project"
+            purpose="agent-approval"
+            userCode={userCode}
+            value={null}
+            onChange={vi.fn()}
+          />,
+        ),
+      )
+    const settle = async (key: string, response: Response) => {
+      await React.act(async () => {
+        responses.get(key)!(response)
+        await vi.advanceTimersByTimeAsync(0)
+      })
+    }
+
+    await render('code-a')
+    await React.act(async () => vi.advanceTimersByTimeAsync(0))
+    await settle(
+      'code-a||',
+      page(
+        Array.from({ length: 9 }, (_, index) => `unfiltered-${index}`),
+        'c1',
+      ),
+    )
+    const input = container.querySelector('input')!
+    await React.act(async () => {
+      input.focus()
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )?.set?.call(input, 'x')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await React.act(async () => vi.advanceTimersByTimeAsync(250))
+    await settle('code-a|x|', page(['match-a'], 'c2'))
+    expect(container.textContent).toContain('match-a')
+
+    const more = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent === 'projectPicker.more',
+    )!
+    await React.act(async () => more.click())
+    expect(responses.has('code-a|x|c2')).toBe(true)
+
+    await render('code-b')
+    await settle('code-a|x|c2', page(['stale-from-a'], null))
+    expect(container.textContent).not.toContain('stale-from-a')
+
+    await React.act(async () => vi.advanceTimersByTimeAsync(250))
+    await settle('code-b|x|', page(['match-b'], null))
+    expect(container.textContent).toContain('match-b')
+    expect(container.textContent).not.toContain('stale-from-a')
+  })
+
   test('ignores an old response while a changed query is debouncing', async () => {
     vi.useFakeTimers()
     const responses = new Map<string, (value: Response) => void>()
