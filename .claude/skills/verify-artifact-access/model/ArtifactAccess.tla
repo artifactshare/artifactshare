@@ -6,8 +6,9 @@
 (* the product makes to that fact. The rules compare, in every reachable  *)
 (* state, what each list shows the viewer with what the viewer can open.  *)
 (*                                                                         *)
-(* Open (what the artifact page and the sandbox delivery allow):          *)
-(*   apps/web/app/services/access.server.ts      viewerAccessAllowed      *)
+(* Open (what openShareable allows every single-artifact read):           *)
+(*   apps/web/app/modules/access/open-shareable.ts openShareable          *)
+(*   apps/web/app/modules/access/facts.ts        viewerAccessAllowed      *)
 (*   apps/web/app/modules/access/facts.ts        facts                    *)
 (* Lists, one operator each (the code is quoted next to each):            *)
 (*   WorkspaceList      visibleShareables, scope workspace                *)
@@ -96,7 +97,7 @@ Revoked == member = "removed" \/ botStopped
 ActiveAdminRow == member = "admin" /\ teamPlan
 
 -----------------------------------------------------------------------------
-(* Opening the artifact. facts.ts facts -> access.server.ts viewerAccessAllowed *)
+(* Opening the artifact. openShareable: facts.ts facts -> viewerAccessAllowed *)
 
 (* facts.ts anonymousLinkAllowedSql: facts' anonymous_link_allowed, the link
    holder branch of canOpenSql and canListSql, and the recents link rule. *)

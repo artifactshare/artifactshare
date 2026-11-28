@@ -1,15 +1,15 @@
 ---
 name: verify-artifact-access
-description: Model-check with TLA+ (TLC) that the artifact and project lists show a viewer only what that viewer can open, and that lists keep up with project audience, link suspension, link expiry, archive, and membership changes. Use after a change to an access predicate in apps/web/app/modules/access/facts.ts, access.server.ts, projects.server.ts, project-membership.server.ts, events.server.ts, search-discovery.server.ts, or home.server.ts, and when a list and the artifact page disagree.
+description: Model-check with TLA+ (TLC) that the artifact and project lists show a viewer only what that viewer can open, and that lists keep up with project audience, link suspension, link expiry, archive, and membership changes. Use after a change to an access predicate in apps/web/app/modules/access (facts.ts, open-shareable.ts, visible-shareables.ts), projects.server.ts, project-membership.server.ts, events.server.ts, search-discovery.server.ts, or home.server.ts, and when a list and the artifact page disagree.
 ---
 
 # Verify artifact access
 
-A viewer meets an artifact in many lists: the home and project pages, the CLI and MCP, the activity feed, search, recents, and project counts. Opening the artifact goes through one decision, `viewerAccessAllowed`. Each list has its own SQL copy of that decision, so a change to one copy, or a fact that a list keeps after access ends (a `project_members` row, a `shareable_viewer_recency` row), makes a list and the artifact page disagree. That happened with link expiry before. Unit tests cover the cases someone wrote down. This check is a TLA+ model of the facts these decisions read and the writes that change them, and TLC tries every combination of facts and every order of writes within the scope below.
+A viewer meets an artifact in many lists: the home and project pages, the CLI and MCP, the activity feed, search, recents, and project counts. Opening one artifact goes through `openShareable` in `modules/access`, which decides with `viewerAccessAllowed`. Each list starts from `visibleShareables` and reads an SQL copy of that decision (`canOpenSql` or `canListSql`), so a change to one copy, or a fact that a list keeps after access ends (a `project_members` row, a `shareable_viewer_recency` row), makes a list and the artifact page disagree. That happened with link expiry before. Unit tests cover the cases someone wrote down. This check is a TLA+ model of the facts these decisions read and the writes that change them, and TLC tries every combination of facts and every order of writes within the scope below.
 
 ## The rules
 
-Each rule is an INVARIANT in `model/ArtifactAccess.tla`. "Open" means `viewerAccessAllowed` on the facts that `facts` loads.
+Each rule is an INVARIANT in `model/ArtifactAccess.tla`. "Open" means `viewerAccessAllowed` on the facts that `facts` loads, which is the decision `openShareable` returns.
 
 | Rule | Plain sentence | Harm if broken |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Run the check when a change touches any of these. The model describes them as of
 
 | Code | Model operators |
 | --- | --- |
-| `services/access.server.ts` `viewerAccessAllowed`; `modules/access/facts.ts` `facts` | `Open`, `AnonymousLinkAllowed`, `IsTeamAdmin`, `IsProjectCreator`, `IsProjectAdmin` |
+| `modules/access/facts.ts` `viewerAccessAllowed` and `facts`; `modules/access/open-shareable.ts` `openShareable`, which every single-artifact read calls (the artifact page, downloads, versions, comments, embeds, previews, access requests, Slack unfurls, and the sandbox Worker) | `Open`, `AnonymousLinkAllowed`, `IsTeamAdmin`, `IsProjectCreator`, `IsProjectAdmin` |
 | `modules/access/facts.ts` `activeLinkExpiry` | `ActiveLinkExpiry` |
 | `modules/access/facts.ts` `workspaceAccessRevokedSql`, `isWorkspaceAccessRevoked` | `Revoked` |
 | `modules/access/facts.ts` `projectAccessAllowed`, `projectAccessAllowedSql` | `ProjectAccessAllowed` |
@@ -55,7 +55,7 @@ Run the check when a change touches any of these. The model describes them as of
 | `services/events.server.ts` `listFeedEvents`, slice `mine` and its recounts: the scope filter `mineScopeSql` and `visibleShareables` with scope `everywhere` | `ActivityFeed` |
 | same file, `listFeedEvents` slice `project` and `listProjectViewRanking`, which take the `ProjectAccess` and read `visibleShareables` | `ProjectActivity` |
 | `visibleShareables` with scope `discoverable` (`canListSql`, or scope `viewed`): `services/search-discovery.server.ts` `discoveryQuery` with its `includeArchived` filter, `services/search.server.ts` `metadata` and `searchGroup`, `services/search-logs.server.ts`, and the grants of `services/search-visibility.server.ts` `searchVisibilitySources`. The index prefilter `services/search-index/visibility.ts` `visibilityPredicate` is checked against it by the search-lists unit test, not by the model | `Search` |
-| `services/home.server.ts` `recentShareableAccessPredicate` and `recentShownSql`, and the recents of `services/search-palette.server.ts` `searchPalette`: scope `viewed` (`modules/access/visible-shareables.ts`) | `Recent` |
+| `services/home.server.ts` `recentShareableAccessPredicate` and `recentShownSql`, the home recents through `viewedShareables`, and the recents of `services/search-palette.server.ts` `searchPalette`: scope `viewed` (`modules/access/visible-shareables.ts`) | `Recent` |
 | `services/views.server.ts` `recordViewerRecency` (a row when the viewer opens the page) | `ViewArtifact` |
 
 **Sync commit: `e8d95c84b165ea557077df58b59319f790d021f4`.** `ProjectActivity` was written against the project activity as it is now, when `listFeedEvents` slice `project` and `listProjectViewRanking` started taking `visibleTo` from the caller. The commit is not moved with it, because the other operators were not re-read at that point and the covered files have changed since. To see whether covered code moved since then:
@@ -110,13 +110,13 @@ Assumed:
 
 - The artifact and its container are in one workspace. A project's creator may live in another workspace, and `creator` stays independent of `sameWs`.
 - Email matching is exact. `lowerEmail`, `grantMatchEmail`, and the session's `emailVerified` against the database's `email_verified` are one boolean each.
-- Link expiry is one of four classes, read by `activeLinkExpiry`. The string formats behind them are not in the model. Each list and `facts` read expiry with `activeLinkExpiry`, and `checkAnonymousLinkAccess` reads it with `isValidUtcIso` and `Date.parse`.
+- Link expiry is one of four classes, read by `activeLinkExpiry`. The string formats behind them are not in the model. Each list and `facts` read expiry with `activeLinkExpiry`, so every open, anonymous ones included, decides with it. `checkAnonymousLinkAccess` (`modules/access/link-access.ts`) reads it with `isValidUtcIso` and `Date.parse`, and only chooses which link status the page shows.
 - Every list in the coverage table starts from `visibleShareables`, so the workspace check lives inside `canListSql` and the scope. The session's `workspaceId` that scope `workspace` and the feed's `mineScopeSql` take is the viewer's `users.workspace_id`.
 - The viewer's own `users.workspace_id` is what `sameWs` means, not a `workspace_members` row. The product does write an active `workspace_members` row outside the holder's own workspace: `reserveContributorSlot` writes one in the host workspace when an external contributor posts into a shared project. `events.server.test.ts` covers that viewer.
 
 Left out:
 
-- Anonymous viewers (they open only through `AnonymousLinkAllowed`), agent credential scopes (`agentReadableShareableSql`), bot-specific grants, Slack and the comment and access-request paths that call `viewerDisplayCheck`.
+- Anonymous viewers (they open only through `AnonymousLinkAllowed`), agent credential scopes (`agentReadableShareableSql` and scope `agent`), bot-specific grants, the owner's own list (scope `owned`), and Slack project channel posts (scope `projectChannel`).
 - The activity feed's relation filter (the `artifact_created`, owner, and recency branches of slice `mine`). Leaving it out makes the model list more than the code, so it cannot hide a breach of `ActivityFeedOpens`.
 - The search palette's own filters and `listRailProjects`. Search index freshness: the model checks the eligibility SQL, not the index.
 - Who may write: the authority checks on visibility, audience, and archive changes. Every write is allowed in the model.
