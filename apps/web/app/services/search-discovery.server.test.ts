@@ -94,6 +94,12 @@ test.each([
     true,
   ],
   [
+    'foreign creator member',
+    "UPDATE shareables SET visibility='project'; UPDATE artifact_containers SET created_by_id='viewer'; UPDATE users SET workspace_id='external' WHERE id='viewer';" +
+      join,
+    false,
+  ],
+  [
     'removed creator member',
     "UPDATE shareables SET visibility='project'; UPDATE artifact_containers SET created_by_id='viewer';" +
       join +

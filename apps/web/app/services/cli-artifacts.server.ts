@@ -10,12 +10,9 @@ import type { ArtifactKind } from '~/lib/shareable-types'
 import { isArtifactKind } from '~/lib/shareable-types'
 import { displayTitle } from '~/lib/display-title'
 import { shareUrl } from '~/services/artifact-readback.server'
-import {
-  findSharedProjectForViewer,
-  findWorkspaceProject,
-  visibleSharedProjectShareableToViewerSql,
-  visibleShareableToViewerSql,
-} from '~/services/projects.server'
+import { findProjectPage } from '~/services/projects.server'
+import { visibleShareables } from '~/modules/access'
+import { nowIso } from '~/lib/datetime'
 import { listOwnedShareables } from '~/services/shareables.server'
 import { agentReadableShareableSql } from '~/services/agent-scope.server'
 import type { DB } from '~/types/db'
@@ -87,25 +84,15 @@ export async function listCliArtifacts(
 
   if (args.projectId) {
     const projectId = args.projectId
-    const project = await findWorkspaceProject(
-      db,
-      user.workspaceId,
-      projectId,
-      user,
-    )
-    const shared = project
-      ? null
-      : await findSharedProjectForViewer(db, projectId, user)
-    if (!project && !shared) return { kind: 'invalid-project' }
+    const page = await findProjectPage(db, user, projectId)
+    if (!page) return { kind: 'invalid-project' }
 
-    const workspaceId = project ? user.workspaceId : shared!.workspaceId
-    const visible = project
-      ? visibleShareableToViewerSql(user)
-      : visibleSharedProjectShareableToViewerSql(user)
-    let qb = db
-      .selectFrom('shareables')
+    let qb = visibleShareables(
+      db,
+      { kind: 'project', project: page.access },
+      nowIso(),
+    )
       .innerJoin('users as u', 'u.id', 'shareables.owner_user_id')
-      .innerJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
       .select([
         'shareables.id as id',
         'shareables.name as name',
@@ -118,10 +105,6 @@ export async function listCliArtifacts(
         'shareables.activity_at',
         'u.email as owner_email',
       ])
-      .where('shareables.workspace_id', '=', workspaceId)
-      .where('shareables.container_id', '=', projectId)
-      .where('c.kind', '=', 'project')
-      .where(sql<boolean>`${visible}`)
     if (args.query) {
       const term = args.query.toLowerCase()
       qb = qb.where(

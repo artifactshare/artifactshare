@@ -245,16 +245,16 @@ describe('listProjectsForIndex', () => {
       .set({ updated_at: '2026-01-02T00:00:00Z' })
       .where('id', '=', 'p-granted')
       .execute()
-    const transformQuery = vi.fn<KyselyPlugin['transformQuery']>(
-      ({ node }) => node,
+    const transformResult = vi.fn<KyselyPlugin['transformResult']>(
+      async ({ result }) => result,
     )
     const observedDb = db.withPlugin({
-      transformQuery,
-      transformResult: async ({ result }) => result,
+      transformQuery: ({ node }) => node,
+      transformResult,
     })
     const rows = await listProjectsForIndex(observedDb, user())
 
-    expect(transformQuery).toHaveBeenCalledTimes(1)
+    expect(transformResult).toHaveBeenCalledTimes(1)
     expect(rows.map((row) => row.id)).toEqual(['p-granted', 'p-open'])
     expect(Object.keys(rows[0]).sort()).toEqual(
       [

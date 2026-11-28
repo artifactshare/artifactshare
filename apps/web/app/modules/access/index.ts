@@ -1,4 +1,5 @@
 export {
+  canListSql,
   canOpenSql,
   facts,
   activeLinkExpiry,
@@ -9,6 +10,8 @@ export {
   isWorkspaceAccessRevoked,
   workspaceAccessRevokedSql,
 } from './facts'
+export { visibleShareableSql, visibleShareables } from './visible-shareables'
+export type { ProjectAccess, ShareableScope } from './visible-shareables'
 export type {
   LoadedViewerAccessFacts,
   ProjectAccessFacts,

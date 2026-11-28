@@ -6,13 +6,10 @@ import { sql } from 'kysely'
 import { describe, expect, test } from 'vitest'
 import { localDayKeyFromTimezone } from '~/lib/datetime'
 import { facts } from '~/modules/access'
+import { testProjectAccess } from '~/test/project-access'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { mergeFeedRows } from '~/lib/feed-merge'
 import { viewerAccessAllowed } from './access.server'
-import {
-  visibleShareableToViewerSql,
-  visibleSharedProjectShareableToViewerSql,
-} from './projects.server'
 import {
   artifactCreatedEventQuery,
   artifactViewedEventQuery,
@@ -21,6 +18,8 @@ import {
   timezoneDayUtcRange,
   resolveFeedTimezone,
 } from './events.server'
+
+const projectScope = testProjectAccess
 
 async function fixture() {
   const f = createMigratedInMemoryDb()
@@ -1957,8 +1956,7 @@ describe('project slice and ranking', () => {
       user: feedUser,
       timeZone: 'UTC',
       slice: 'project',
-      containerId: 'proj1',
-      visibleTo: visibleShareableToViewerSql(feedUser),
+      project: projectScope('proj1', feedUser.id),
       targetRows: 10,
       maxRawEvents: 100,
     })
@@ -1983,8 +1981,7 @@ describe('project slice and ranking', () => {
       user: feedUser,
       timeZone: 'UTC',
       slice: 'project',
-      containerId: 'proj1',
-      visibleTo: visibleShareableToViewerSql(feedUser),
+      project: projectScope('proj1', feedUser.id),
       targetRows: 10,
       maxRawEvents: 100,
     })
@@ -2033,8 +2030,7 @@ describe('project slice and ranking', () => {
       user: feedUser,
       timeZone: 'UTC',
       slice: 'project',
-      containerId: 'proj1',
-      visibleTo: visibleShareableToViewerSql(feedUser),
+      project: projectScope('proj1', feedUser.id),
       targetRows: 10,
       maxRawEvents: 100,
     })
@@ -2116,8 +2112,7 @@ describe('project slice and ranking', () => {
       user: guest,
       timeZone: 'UTC',
       slice: 'project',
-      containerId: 'proj1',
-      visibleTo: visibleSharedProjectShareableToViewerSql(guest),
+      project: projectScope('proj1', guest.id),
       targetRows: 10,
       maxRawEvents: 100,
     })
@@ -2149,17 +2144,15 @@ describe('project slice and ranking', () => {
       user: feedUser,
       timeZone: 'UTC',
       slice: 'project',
-      containerId: 'proj1',
-      visibleTo: visibleShareableToViewerSql(feedUser),
+      project: projectScope('proj1', feedUser.id),
       targetRows: 10,
       maxRawEvents: 100,
     })
     expect(result.rows).toEqual([])
     expect(
       await listProjectViewRanking(db, {
-        containerId: 'proj1',
+        project: projectScope('proj1', feedUser.id),
         now: '2026-07-03T00:00:00Z',
-        visibleTo: visibleShareableToViewerSql(feedUser),
       }),
     ).toEqual([])
   })
@@ -2169,9 +2162,8 @@ describe('project slice and ranking', () => {
     const now = '2026-07-31T15:00:00Z'
     expect(
       await listProjectViewRanking(db, {
-        containerId: 'proj1',
+        project: projectScope('proj1', feedUser.id),
         now,
-        visibleTo: visibleShareableToViewerSql(feedUser),
       }),
     ).toEqual([])
     // 6 個の shareable に閲覧を積む (p1 と新規 5 個)。r5 は 31 日前で窓の外。
@@ -2231,9 +2223,8 @@ describe('project slice and ranking', () => {
         .execute()
     }
     const rows = await listProjectViewRanking(db, {
-      containerId: 'proj1',
+      project: projectScope('proj1', feedUser.id),
       now,
-      visibleTo: visibleShareableToViewerSql(feedUser),
     })
     expect(rows).toHaveLength(5)
     expect(rows.map((r) => r.shareableId)).toEqual([
@@ -2763,15 +2754,13 @@ describe('project activity for a cross-workspace contributor', () => {
       user: contributor,
       timeZone: 'UTC',
       slice: 'project',
-      containerId: 'host-proj',
-      visibleTo: visibleSharedProjectShareableToViewerSql(contributor),
+      project: projectScope('host-proj', contributor.id),
       targetRows: 20,
       maxRawEvents: 100,
     })
     const ranking = await listProjectViewRanking(db, {
-      containerId: 'host-proj',
+      project: projectScope('host-proj', contributor.id),
       now: NOW,
-      visibleTo: visibleSharedProjectShareableToViewerSql(contributor),
     })
     return {
       feedShareableIds: [

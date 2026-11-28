@@ -108,7 +108,7 @@ function discoveryEligibility(
       EXISTS (SELECT 1 FROM project_share_defaults d
         WHERE ${lowerEmail('d.email')} = ${matchEmail} AND d.project_container_id = c.id)
       OR (c.base_visibility = 'workspace' AND s.workspace_id = ${workspace} AND ${live})
-      OR (c.created_by_id = ${viewer.id} AND ${live} AND EXISTS (
+      OR (c.created_by_id = ${viewer.id} AND c.workspace_id = ${workspace} AND ${live} AND EXISTS (
         SELECT 1 FROM project_members m WHERE m.container_id = c.id AND m.user_id = ${viewer.id}
       ))
     ))

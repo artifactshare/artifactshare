@@ -164,6 +164,7 @@ export function projectAccessFactSelections(
     ),
     sql<number>`CASE WHEN ${container('kind')} = 'project'
       AND ${container('created_by_id')} = ${viewer('id')}
+      AND ${viewer('workspace_id')} = ${container('workspace_id')}
       THEN 1 ELSE 0 END`.as('access_is_project_creator'),
     sql<number>`CASE WHEN ${workspaceAccessRevokedSql(
       accessWorkspace('workspace_id'),
@@ -322,6 +323,25 @@ export function canOpenSql(input: {
   viewerUserId: string | null
   now: string
 }) {
+  return openOrListSql(input, false)
+}
+
+export function canListSql(input: { viewerUserId: string; now: string }) {
+  return openOrListSql(input, true)
+}
+
+function openOrListSql(
+  input: { viewerUserId: string | null; now: string },
+  listing: boolean,
+) {
+  const linkHolder = listing
+    ? sql<boolean>`EXISTS (
+        SELECT 1
+        FROM users list_viewer
+        WHERE list_viewer.id = ${input.viewerUserId}
+          AND list_viewer.workspace_id = shareables.workspace_id
+      )`
+    : sql<boolean>`1 = 1`
   const teamAdmin = (
     workspace: ReturnType<typeof sql.ref>,
   ) => sql<boolean>`EXISTS (
@@ -346,7 +366,8 @@ export function canOpenSql(input: {
         FROM workspaces open_link_workspace
         WHERE open_link_workspace.id = shareables.workspace_id
           AND open_link_workspace.link_sharing_enabled = 1
-      ),
+      )
+      AND ${linkHolder},
       0
     )
     OR EXISTS (
@@ -377,6 +398,7 @@ export function canOpenSql(input: {
               OR (
                 shareables.visibility = 'project'
                 AND open_container.created_by_id = open_viewer.id
+                AND open_container.workspace_id = open_viewer.workspace_id
               )
             )
           )

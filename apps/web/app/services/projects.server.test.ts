@@ -969,6 +969,21 @@ describe('canEditProjectContainer', () => {
     ).resolves.toBe(true)
   })
 
+  test('a creator whose home workspace is another one has no creator authority', async () => {
+    await seedWorkspaceB(db)
+    await db
+      .updateTable('users')
+      .set({ workspace_id: 'ws-b' })
+      .where('id', '=', 'u1')
+      .execute()
+    const user = { id: 'u1', email: 'owner@example.com', emailVerified: true }
+    await expect(
+      canEditProjectContainer(db, 'ws-a', 'project-a', user, {
+        managerRoleEnabled: true,
+      }),
+    ).resolves.toBe(false)
+  })
+
   test('revoking the creator removes creator access but keeps a separate manager path', async () => {
     await db
       .insertInto('workspace_members')
@@ -1903,6 +1918,29 @@ describe('project share-default atomic authorization', () => {
       { email: 'overridden@example.com', role: 'viewer' },
       { email: 'viewer@example.com', role: 'viewer' },
     ])
+  })
+
+  test('refuses audience edits from a creator whose home workspace is another one', async () => {
+    await seedWorkspaceB(db)
+    await db
+      .updateTable('users')
+      .set({ workspace_id: 'ws-b' })
+      .where('id', '=', 'u1')
+      .execute()
+
+    await expect(
+      saveProjectShareDefaultsService(
+        db,
+        'ws-a',
+        'project-a',
+        { id: 'u1', email: 'owner@example.com', emailVerified: true },
+        { addEmails: ['human@example.com'] },
+        'owner@example.com',
+      ),
+    ).resolves.toBe('forbidden')
+    await expect(
+      db.selectFrom('project_share_defaults').selectAll().execute(),
+    ).resolves.toEqual([])
   })
 
   test('refuses every mutation when creator access is removed before the batch', async () => {

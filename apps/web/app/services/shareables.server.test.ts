@@ -9171,6 +9171,39 @@ describe('deleteShareable', () => {
     })
   })
 
+  test('a creator whose home workspace is another one cannot delete another poster file', async () => {
+    await seedExternalProject(db, {
+      posterEmail: OWNER.email,
+      role: 'viewer',
+    })
+    await db
+      .updateTable('artifact_containers')
+      .set({ created_by_id: OWNER.id })
+      .where('id', '=', EXT_PROJECT)
+      .execute()
+    await seedProjectShareableWithVersions(db, {
+      shareableId: 'creator-outside-share',
+      ownerUserId: 'ext-admin-1',
+      visibility: 'project',
+      storageUsedBytes: 1200,
+    })
+
+    const result = await deleteShareableAllowingProjectManager(
+      db,
+      OWNER,
+      'creator-outside-share',
+    )
+
+    expect(result).toEqual({ kind: 'not-found' })
+    await expect(
+      db
+        .selectFrom('shareables')
+        .select('id')
+        .where('id', '=', 'creator-outside-share')
+        .executeTakeFirst(),
+    ).resolves.toEqual({ id: 'creator-outside-share' })
+  })
+
   test('manager deletion is refused when the manager grant is removed before the batch', async () => {
     await seedExternalProject(db, {
       posterEmail: OWNER.email,

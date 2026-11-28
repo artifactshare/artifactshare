@@ -13,25 +13,23 @@ import {
 import { isOrgWorkspace, toUserInfo, type SessionUser } from '~/lib/user'
 import { isLinkSharingAllowedByPolicy } from '~/services/link-sharing.server'
 import {
-  findSharedProjectForViewer,
-  findWorkspaceProject,
+  findProjectPage,
   canPlaceIntoProject,
   listProjectShareDefaults,
-  visibleShareableToViewerSql,
-  visibleSharedProjectShareableToViewerSql,
   type ProjectShareDefault,
 } from '~/services/projects.server'
+import { visibleShareables, type ProjectAccess } from '~/modules/access'
+import { nowIso } from '~/lib/datetime'
 
 export function projectFileRowsQuery(
   db: Kysely<DB>,
-  containerId: string,
-  user?: { id: string; email?: string | null },
+  project: ProjectAccess,
+  user: { id: string; email?: string | null },
 ) {
-  return db
-    .selectFrom('shareables')
+  return visibleShareables(db, { kind: 'project', project }, nowIso())
     .innerJoin('users', 'users.id', 'shareables.owner_user_id')
     .select((eb) => [
-      directGrantsSelect(user?.id ?? '', user?.email),
+      directGrantsSelect(user.id, user.email),
       'shareables.id',
       'shareables.name',
       'shareables.derived_title',
@@ -60,7 +58,6 @@ export function projectFileRowsQuery(
         .whereRef('comment_threads.shareable_id', '=', 'shareables.id')
         .as('comment_count'),
     ])
-    .where('shareables.container_id', '=', containerId)
 }
 
 export type ProjectSubpageContext = {
@@ -84,23 +81,25 @@ export async function loadProjectSubpageContext(
   db: Kysely<DB>,
   user: SessionUser,
   projectId: string,
-): Promise<ProjectSubpageContext> {
-  const [workspace, own] = await Promise.all([
+): Promise<{ ctx: ProjectSubpageContext; project: ProjectAccess }> {
+  const [workspace, page] = await Promise.all([
     db
       .selectFrom('workspaces')
       .select('hd')
       .where('id', '=', user.workspaceId)
       .executeTakeFirst(),
-    findWorkspaceProject(db, user.workspaceId, projectId, user),
+    findProjectPage(db, user, projectId),
   ])
-  if (own) {
+  if (!page) throw new Response('Not found', { status: 404 })
+  if (page.kind === 'member') {
+    const own = page.project
     const workspaceHd = workspace?.hd ?? user.hd
     const [linkSharingAvailable, shareDefaults, canUpload] = await Promise.all([
       isLinkSharingAllowedByPolicy(db, user.workspaceId),
       listProjectShareDefaults(db, user.workspaceId, own.id, workspaceHd),
       canPlaceIntoProject(db, user, own.id),
     ])
-    return {
+    const ctx: ProjectSubpageContext = {
       access: 'member',
       projectId: own.id,
       projectName: own.name,
@@ -119,9 +118,9 @@ export async function loadProjectSubpageContext(
       linkSharingAvailable,
       shareDefaults,
     }
+    return { ctx, project: page.access }
   }
-  const shared = await findSharedProjectForViewer(db, projectId, user)
-  if (!shared) throw new Response('Not found', { status: 404 })
+  const shared = page.project
   const canUpload = await canPlaceIntoProject(db, user, projectId)
   const sourceHd = shared.sourceWorkspaceHd
   const shareDefaults = canUpload
@@ -132,7 +131,7 @@ export async function loadProjectSubpageContext(
         sourceHd,
       )
     : []
-  return {
+  const ctx: ProjectSubpageContext = {
     access: 'shared',
     projectId: shared.id,
     projectName: shared.name,
@@ -148,18 +147,5 @@ export async function loadProjectSubpageContext(
     linkSharingAvailable: false,
     shareDefaults,
   }
-}
-
-/**
- * The one access decision a project page makes: which artifacts of the project
- * it may show. The file list, the pins, the activity feed and the view ranking
- * all take it from here, so they cannot disagree about one project.
- */
-export function projectSubpageVisibleFilter(
-  ctx: Pick<ProjectSubpageContext, 'access'>,
-  user: SessionUser,
-) {
-  return ctx.access === 'member'
-    ? visibleShareableToViewerSql(user)
-    : visibleSharedProjectShareableToViewerSql(user)
+  return { ctx, project: page.access }
 }

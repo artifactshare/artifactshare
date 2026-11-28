@@ -21,8 +21,7 @@ const fetchArtifactSourceMock = vi.hoisted(() => vi.fn())
 const listOwnedArtifactVersionsMock = vi.hoisted(() => vi.fn())
 const listArtifactVersionsMock = vi.hoisted(() => vi.fn())
 const listOwnedShareablesMock = vi.hoisted(() => vi.fn())
-const findWorkspaceProjectMock = vi.hoisted(() => vi.fn())
-const findSharedProjectForViewerMock = vi.hoisted(() => vi.fn())
+const findProjectPageMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/services/comments.server', () => ({
   COMMENT_THREAD_LIST_LIMIT: 50,
@@ -38,10 +37,7 @@ vi.mock('~/services/shareables.server', () => ({
   listOwnedShareables: listOwnedShareablesMock,
 }))
 vi.mock('~/services/projects.server', () => ({
-  findWorkspaceProject: findWorkspaceProjectMock,
-  findSharedProjectForViewer: findSharedProjectForViewerMock,
-  visibleShareableToViewerSql: vi.fn(),
-  visibleSharedProjectShareableToViewerSql: vi.fn(),
+  findProjectPage: findProjectPageMock,
 }))
 
 import {
@@ -70,7 +66,7 @@ describe('getArtifactReadback', () => {
     fetchArtifactSourceMock.mockReset()
     listOwnedArtifactVersionsMock.mockReset()
     listOwnedShareablesMock.mockReset()
-    findWorkspaceProjectMock.mockReset()
+    findProjectPageMock.mockReset()
     loadCommentAccessMock.mockResolvedValue({
       shareableId: 'abc123def4',
       workspaceId: 'ws1',
@@ -320,7 +316,7 @@ describe('getArtifactReadback', () => {
 describe('listCliArtifacts', () => {
   beforeEach(() => {
     listOwnedShareablesMock.mockReset()
-    findWorkspaceProjectMock.mockReset()
+    findProjectPageMock.mockReset()
   })
 
   test('lists owned artifacts with share URLs and pagination metadata', async () => {
@@ -397,8 +393,7 @@ describe('listCliArtifacts', () => {
   })
 
   test('rejects unavailable project filters before listing', async () => {
-    findWorkspaceProjectMock.mockResolvedValue(null)
-    findSharedProjectForViewerMock.mockResolvedValue(null)
+    findProjectPageMock.mockResolvedValue(null)
 
     const result = await listCliArtifacts({} as never, user, {
       includeVersionSummaries: true,
@@ -407,11 +402,10 @@ describe('listCliArtifacts', () => {
     })
 
     expect(result).toEqual({ kind: 'invalid-project' })
-    expect(findWorkspaceProjectMock).toHaveBeenCalledWith(
+    expect(findProjectPageMock).toHaveBeenCalledWith(
       expect.anything(),
-      'ws1',
-      'missing',
       user,
+      'missing',
     )
     expect(listOwnedShareablesMock).not.toHaveBeenCalled()
   })
@@ -426,7 +420,7 @@ describe('listCliArtifacts', () => {
     })
 
     expect(result.kind).toBe('ok')
-    expect(findWorkspaceProjectMock).not.toHaveBeenCalled()
+    expect(findProjectPageMock).not.toHaveBeenCalled()
     expect(listOwnedShareablesMock).toHaveBeenCalledWith(
       expect.anything(),
       user,

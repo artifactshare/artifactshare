@@ -1,16 +1,23 @@
-import { sql, type Kysely, type RawBuilder } from 'kysely'
+import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
+import { visibleShareables, type ProjectAccess } from '~/modules/access'
 
 type ProjectPinsDb = Kysely<DB>
 
 export async function listProjectPins(
   db: ProjectPinsDb,
-  containerId: string,
-  visibleTo: RawBuilder<boolean>,
+  project: ProjectAccess,
+  now: string,
 ) {
   const rows = await db
     .selectFrom('project_pins')
-    .innerJoin('shareables', 'shareables.id', 'project_pins.shareable_id')
+    .innerJoin(
+      visibleShareables(db, { kind: 'project', project }, now)
+        .selectAll()
+        .as('shareables'),
+      'shareables.id',
+      'project_pins.shareable_id',
+    )
     .leftJoin('versions as latest', (join) =>
       join.on(
         'latest.id',
@@ -48,8 +55,7 @@ export async function listProjectPins(
       'latestAuthors.image as latestAuthorImage',
       'project_pins.created_at as createdAt',
     ])
-    .where('project_pins.container_id', '=', containerId)
-    .where(visibleTo)
+    .where('project_pins.container_id', '=', project.projectId)
     .orderBy('project_pins.created_at', 'asc')
     .orderBy('shareables.id', 'asc')
     .execute()

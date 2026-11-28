@@ -35,9 +35,10 @@ import { AppSectionHeader } from '~/components/app/app-section-header'
 import {
   loadProjectSubpageContext,
   projectFileRowsQuery,
-  projectSubpageVisibleFilter,
   type ProjectSubpageContext,
 } from './+lib/project-subpage.server'
+import { visibleShareables } from '~/modules/access'
+import { nowIso } from '~/lib/datetime'
 import { groupByDay } from '~/lib/datetime'
 import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
 import { requireUser } from '~/middleware/context'
@@ -84,10 +85,9 @@ export async function loader({
   const projectId = params.id
   if (!projectId) throw new Response('Not found', { status: 404 })
   const db = createDb()
-  const ctx = await loadProjectSubpageContext(db, user, projectId)
-  const visible = projectSubpageVisibleFilter(ctx, user)
+  const { ctx, project } = await loadProjectSubpageContext(db, user, projectId)
   const cursor = parseCursor(new URL(request.url).searchParams.get('cursor'))
-  let query = projectFileRowsQuery(db, ctx.projectId, user).where(visible)
+  let query = projectFileRowsQuery(db, project, user)
   if (cursor) {
     query = query.where((eb) =>
       eb.or([
@@ -105,11 +105,8 @@ export async function loader({
       .orderBy('shareables.id', 'desc')
       .limit(PAGE_SIZE)
       .execute(),
-    db
-      .selectFrom('shareables')
+    visibleShareables(db, { kind: 'project', project }, nowIso())
       .select((eb) => eb.fn.count<number>('shareables.id').as('count'))
-      .where('shareables.container_id', '=', ctx.projectId)
-      .where(visible)
       .executeTakeFirst(),
   ])
   const last = rows.at(-1)

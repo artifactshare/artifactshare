@@ -79,7 +79,7 @@ import { normalizeGrantEmail } from '~/lib/grant-emails'
 import {
   canEditProjectContainer,
   countProjectVisibilityArtifacts,
-  findSharedProjectForViewer,
+  findProjectPage,
   findWorkspaceProject,
   getProjectShareRoleForEmail,
   canPlaceIntoProject,
@@ -88,8 +88,6 @@ import {
   normalizeProjectName,
   parseProjectBaseVisibility,
   updateProjectContainer,
-  visibleSharedProjectShareableToViewer,
-  visibleShareableToViewer,
   type ProjectShareDefault,
   type ProjectSummary,
   type SharedProjectSummary,
@@ -125,11 +123,10 @@ import {
   ProjectMembershipControls,
   ProjectParticipantsSummary,
 } from './+components/project-membership-controls'
-import {
-  projectFileRowsQuery,
-  projectSubpageVisibleFilter,
-} from './+lib/project-subpage.server'
+import { projectFileRowsQuery } from './+lib/project-subpage.server'
 import { getViewerTimezone } from '~/lib/viewer-timezone.server'
+import { visibleShareables, type ProjectAccess } from '~/modules/access'
+import { nowIso } from '~/lib/datetime'
 import {
   listProjectPins,
   pinShareable,
@@ -226,12 +223,11 @@ type ProjectActivityData = {
 async function loadProjectActivity(
   db: ReturnType<typeof createDb>,
   user: SessionUser,
-  containerId: string,
-  access: 'member' | 'shared',
+  project: ProjectAccess,
   timeZone: string,
 ): Promise<ProjectActivityData> {
   const now = new Date().toISOString()
-  const visibleTo = projectSubpageVisibleFilter({ access }, user)
+  const containerId = project.projectId
   const [
     pins,
     feedResult,
@@ -240,15 +236,14 @@ async function loadProjectActivity(
     participantTop,
     joinedRow,
   ] = await Promise.all([
-    listProjectPins(db, containerId, visibleTo).catch((error) => {
+    listProjectPins(db, project, now).catch((error) => {
       console.error('project.pins-load-failed', error)
       return []
     }),
     listFeedEvents(db, {
       user,
       slice: 'project',
-      containerId,
-      visibleTo,
+      project,
       timeZone,
       targetRows: 6,
       maxRawEvents: 1000,
@@ -256,11 +251,7 @@ async function loadProjectActivity(
       console.error('project.feed-load-failed', error)
       return null
     }),
-    listProjectViewRanking(db, {
-      containerId,
-      now,
-      visibleTo,
-    }).catch((error) => {
+    listProjectViewRanking(db, { project, now }).catch((error) => {
       console.error('project.ranking-load-failed', error)
       return []
     }),
@@ -301,17 +292,12 @@ export async function loader({
 
   const db = createDb()
   const timeZone = getViewerTimezone(request)
-  const project = await findWorkspaceProject(
-    db,
-    user.workspaceId,
-    projectId,
-    user,
-  )
-  if (!project) {
-    const shared = await findSharedProjectForViewer(db, projectId, user)
-    if (!shared) throw new Response('Not found', { status: 404 })
-    return loadSharedProject(db, user, shared, timeZone)
-  }
+  const page = await findProjectPage(db, user, projectId)
+  if (!page) throw new Response('Not found', { status: 404 })
+  const { access } = page
+  if (page.kind === 'shared')
+    return loadSharedProject(db, user, page.project, access, timeZone)
+  const { project } = page
 
   const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
     db,
@@ -332,15 +318,7 @@ export async function loader({
       .select(['name', 'hd'])
       .where('id', '=', user.workspaceId)
       .executeTakeFirst(),
-    projectFileRowsQuery(db, project.id, user)
-      .where('shareables.workspace_id', '=', user.workspaceId)
-      .where('shareables.visibility', 'in', [
-        'private',
-        'workspace',
-        'project',
-        'link',
-      ])
-      .where((eb) => visibleShareableToViewer(eb, user))
+    projectFileRowsQuery(db, access, user)
       .orderBy('shareables.activity_at', 'desc')
       .execute(),
     canEditProjectContainer(db, user.workspaceId, project.id, user, {
@@ -386,13 +364,7 @@ export async function loader({
     canEditProject,
     externalPostingEnabled: managerRoleEnabled,
     projectArtifactCount,
-    projectActivity: await loadProjectActivity(
-      db,
-      user,
-      project.id,
-      'member',
-      timeZone,
-    ),
+    projectActivity: await loadProjectActivity(db, user, access, timeZone),
   }
 }
 
@@ -400,7 +372,8 @@ async function loadSharedProject(
   db: ReturnType<typeof createDb>,
   user: SessionUser,
   project: SharedProjectSummary,
-  timeZone = 'UTC',
+  access: ProjectAccess,
+  timeZone: string,
 ): Promise<SharedLoaderData> {
   const [workspace, rows, externalPostingEnabled, slackChannel] =
     await Promise.all([
@@ -409,8 +382,7 @@ async function loadSharedProject(
         .select(['name', 'hd'])
         .where('id', '=', user.workspaceId)
         .executeTakeFirst(),
-      projectFileRowsQuery(db, project.id, user)
-        .where((eb) => visibleSharedProjectShareableToViewer(eb, user))
+      projectFileRowsQuery(db, access, user)
         .orderBy('shareables.activity_at', 'desc')
         .execute(),
       isExternalPostingEnabledForWorkspace(db, project.workspaceId),
@@ -465,13 +437,7 @@ async function loadSharedProject(
         },
       }),
     ),
-    projectActivity: await loadProjectActivity(
-      db,
-      user,
-      project.id,
-      'shared',
-      timeZone,
-    ),
+    projectActivity: await loadProjectActivity(db, user, access, timeZone),
   }
 }
 
@@ -501,34 +467,26 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
   if (intent === 'pin' || intent === 'unpin') {
     const db = createDb()
-    const project = await findWorkspaceProject(
-      db,
-      user.workspaceId,
-      projectId,
-      user,
-    )
-    if (project) {
-      if (project.archivedAt) throw new Response('Forbidden', { status: 403 })
+    const page = await findProjectPage(db, user, projectId)
+    if (!page) throw new Response('Not found', { status: 404 })
+    if (page.kind === 'member') {
+      if (page.project.archivedAt)
+        throw new Response('Forbidden', { status: 403 })
     } else {
-      const shared = await findSharedProjectForViewer(db, projectId, user)
-      if (!shared) throw new Response('Not found', { status: 404 })
       const role = await getProjectShareRoleForEmail(db, projectId, user.email)
       if (role !== 'contributor' && role !== 'manager')
         throw new Response('Forbidden', { status: 403 })
     }
     const shareableId = String(form.get('shareableId') ?? '')
-    const target = await db
-      .selectFrom('shareables')
-      .select('container_id')
-      .where('id', '=', shareableId)
-      .where((eb) =>
-        project
-          ? visibleShareableToViewer(eb, user)
-          : visibleSharedProjectShareableToViewer(eb, user),
-      )
+    const target = await visibleShareables(
+      db,
+      { kind: 'project', project: page.access },
+      nowIso(),
+    )
+      .select('shareables.id')
+      .where('shareables.id', '=', shareableId)
       .executeTakeFirst()
-    if (!target || target.container_id !== projectId)
-      throw new Response('Not found', { status: 404 })
+    if (!target) throw new Response('Not found', { status: 404 })
     if (intent === 'pin') {
       const result = await pinShareable(db, {
         containerId: projectId,

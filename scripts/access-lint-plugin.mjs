@@ -26,9 +26,6 @@ const SHAREABLES_SQL = /\b(?:from|join)\s+shareables\b/iu
 export const SHAREABLE_READ_EXEMPTIONS = {
   migrating: [
     'apps/web/app/routes/_home/_protected/files.tsx#loader',
-    'apps/web/app/routes/_protected/+lib/project-subpage.server.ts#projectFileRowsQuery',
-    'apps/web/app/routes/_protected/projects.$id.files.tsx#loader',
-    'apps/web/app/routes/_protected/projects.$id.tsx#action',
     'apps/web/app/routes/a.$id.og-image.tsx#loader',
     'apps/web/app/routes/a.$id/+loader.server.ts#loader',
     'apps/web/app/routes/api.shareables.$id.current-version.tsx#loader',
@@ -37,23 +34,15 @@ export const SHAREABLE_READ_EXEMPTIONS = {
     'apps/web/app/services/agent-scope.server.ts#authorizeAgentArtifactRead',
     'apps/web/app/services/artifact-version-summary.server.ts#loadArtifactVersionSummaries',
     'apps/web/app/services/cli-artifacts.server.ts#listAgentReadableArtifacts',
-    'apps/web/app/services/cli-artifacts.server.ts#listCliArtifacts',
     'apps/web/app/services/cli-artifacts.server.ts#searchCliArtifacts',
     'apps/web/app/services/cli-resolve.server.ts#artifactCandidates',
     'apps/web/app/services/cli-resolve.server.ts#versionCandidates',
     'apps/web/app/services/comments.server.ts#loadShareableViewAccess',
     'apps/web/app/services/events.server.ts#listFeedEvents',
-    'apps/web/app/services/events.server.ts#listProjectViewRanking',
     'apps/web/app/services/home.server.ts#artifactSelectQuery',
     'apps/web/app/services/home.server.ts#recentArtifactsQuery',
     'apps/web/app/services/link-sharing.server.ts#checkAnonymousLinkAccess',
     'apps/web/app/services/mcp/artifact-resource.server.ts#list',
-    'apps/web/app/services/project-membership.server.ts#listJoinedProjectsForDropdown',
-    'apps/web/app/services/project-membership.server.ts#listProjectsForIndex',
-    'apps/web/app/services/project-pins.server.ts#listProjectPins',
-    'apps/web/app/services/projects.server.ts#listWorkspaceProjects',
-    'apps/web/app/services/projects.server.ts#projectSummaryQuery',
-    'apps/web/app/services/projects.server.ts#sharedProjectSummaryQuery',
     'apps/web/app/services/sandbox-delivery.server.ts#authorizeSandboxDelivery',
     'apps/web/app/services/search-discovery.server.ts#buildSparseDiscoveryQuery',
     'apps/web/app/services/search-discovery.server.ts#discoveryQuery',
@@ -250,7 +239,7 @@ export function shareableReads(program) {
 }
 
 const MESSAGE =
-  "Whether a viewer may see a shareable is decided in ~/modules/access, and the exemption table for older reads only shrinks. To open one artifact, load `facts` from `~/modules/access` and pass the result to `viewerAccessAllowed` from `~/services/access.server`. To list artifacts, write the query in ~/modules/access and filter it with `visibleShareableToViewer` (the viewer's own workspace) or `visibleSharedProjectShareableToViewer` (shared projects elsewhere) from `~/services/projects.server`."
+  'Whether a viewer may see a shareable is decided in ~/modules/access, and the exemption table for older reads only shrinks. To open one artifact, load `facts` from `~/modules/access` and pass the result to `viewerAccessAllowed` from `~/services/access.server`. To list artifacts, start from `visibleShareables` in `~/modules/access` with a scope, then add joins, selections and narrowing filters to it, or join it as a derived table named shareables.'
 
 export default {
   meta: { name: 'access' },

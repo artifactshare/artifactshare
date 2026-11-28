@@ -11,11 +11,10 @@
 (*   apps/web/app/modules/access/facts.ts        facts                    *)
 (* Lists, one operator each (the code is quoted next to each):            *)
 (*   WorkspaceList      projects.server.ts visibleShareableToViewer       *)
-(*   SharedProjectFiles projects.$id.tsx loadSharedProject                *)
-(*   ProjectFileCount   project-membership.server.ts listProjectsForIndex *)
+(*   SharedProjectFiles visible-shareables.ts visibleShareables         *)
+(*   ProjectFileCount   visibleShareables, scope listedProject            *)
 (*   ActivityFeed       events.server.ts, slice 'mine'                    *)
-(*   ProjectActivity    events.server.ts, slice 'project', and            *)
-(*                      listProjectViewRanking                            *)
+(*   ProjectActivity    visibleShareables, scope project                  *)
 (*   Search             search-discovery.server.ts discoveryEligibility   *)
 (*   Recent             home.server.ts recentShareableAccessPredicate     *)
 (* Projects: projectAccessAllowed, findWorkspaceProject,                  *)
@@ -70,9 +69,6 @@ Valid ==
     /\ kind = "inbox" => (baseVis = "workspace" /\ ~creator /\ ~archived
                           /\ ~projectGrant /\ ~joined)
     /\ sameWs => member # "none"
-    (* createProject puts the container in the creator's workspace, and no
-       write in this model moves a user to another workspace. *)
-    /\ creator => sameWs
 
 TypeOK ==
     /\ vis \in Visibilities
@@ -114,12 +110,15 @@ AnonymousLinkAllowed ==
     vis = "link" /\ ~suspended /\ ActiveLinkExpiry(expiry) /\ linkSharing
 (* facts: is_team_admin also requires access_viewer.workspace_id = shareables.workspace_id *)
 IsTeamAdmin == sameWs /\ ActiveAdminRow
-(* projectAccessFactSelections: access_is_project_creator / access_is_project_admin *)
-IsProjectCreator == kind = "project" /\ creator
+(* projectAccessFactSelections: access_is_project_creator also requires
+   access_viewer.workspace_id = the container's workspace_id *)
+IsProjectCreator == kind = "project" /\ creator /\ sameWs
 IsProjectAdmin == kind = "project" /\ sameWs /\ ActiveAdminRow
 
-Open ==
-    \/ vis = "link" /\ AnonymousLinkAllowed
+(* canOpenSql passes TRUE for the link holder; canListSql passes the viewer's
+   home workspace being the artifact workspace. *)
+OpenWith(linkHolder) ==
+    \/ vis = "link" /\ AnonymousLinkAllowed /\ linkHolder
     \/ owner /\ ~Revoked
     \/ vis = "link" /\ IsTeamAdmin
     \/ vis = "workspace" /\ sameWs /\ ~Revoked
@@ -129,13 +128,14 @@ Open ==
          \/ IsProjectAdmin
          \/ verified /\ projectGrant
     \/ verified /\ shareGrant
+Open == OpenWith(TRUE)
 
 -----------------------------------------------------------------------------
 (* Lists of artifacts. *)
 
 (* projects.server.ts visibleShareableToViewer, under the caller's
-   shareables.workspace_id = user.workspaceId (home, project page files for a
-   member, CLI list and resolve, MCP, activity feed 'all'). *)
+   shareables.workspace_id = user.workspaceId (home, CLI list and resolve,
+   MCP, activity feed 'all'). *)
 WorkspaceListPredicate ==
     \/ ListLinkAccess
     \/ vis = "workspace" /\ ~Revoked
@@ -165,37 +165,35 @@ SharedProjectFound == kind = "project" /\ ~archived /\ verified /\ projectGrant
 (* projects.$id.tsx loader: findWorkspaceProject, else findSharedProjectForViewer, else 404 *)
 ProjectOpen == WorkspaceProjectFound \/ SharedProjectFound
 
-(* projects.$id.tsx loadSharedProject: visibleSharedProjectShareableToViewer.
-   A 'project' artifact needs a current audience entry: the project_members
-   row stays after the viewer leaves the audience, so it is not enough. *)
+(* modules/access/facts.ts canOpenSql. can-open-sql.test.ts shows it decides
+   every enumerated row the way viewerAccessAllowed does. *)
+CanOpenSql == Open
+(* modules/access/facts.ts canListSql: a link holder outside the artifact
+   workspace is not listed. *)
+CanListSql == OpenWith(sameWs)
+
+(* modules/access/visible-shareables.ts visibleShareables: canListSql in the
+   project's container. Every list of one project's files starts from it with
+   the ProjectAccess that projects.server.ts findProjectPage returns: the
+   project page files, the files tab, pins, the activity slice 'project', the
+   view ranking and the CLI project list. *)
+ProjectPageFiles == ProjectOpen /\ CanListSql
+SharedProjectFiles ==
+    /\ ~WorkspaceProjectFound /\ SharedProjectFound
+    /\ CanListSql
+
+(* The file and new counts of listProjectsForIndex, listJoinedProjectsForDropdown,
+   listWorkspaceProjects and listSharedProjects: visibleShareables with scope
+   listedProject, under each list's own project filter. *)
+ProjectFileCount == ProjectAccessAllowed /\ CanListSql
+
+(* events.server.ts listFeedEvents slice 'mine', outside the viewer's workspace:
+   visibleSharedProjectShareableToViewerSql. A 'project' artifact needs a
+   current audience entry: the project_members row stays after the viewer
+   leaves the audience, so it is not enough. *)
 SharedVisible ==
     \/ vis = "project" /\ verified /\ projectGrant
     \/ shareGrant /\ verified
-SharedProjectFiles ==
-    /\ ~WorkspaceProjectFound /\ SharedProjectFound
-    /\ SharedVisible
-
-(* project-membership.server.ts listProjectsForIndex fileCount:
-   visibleShareableToDatabaseViewerSql in the viewer's workspace,
-   visibleSharedProjectShareableToDatabaseViewerSql outside it. *)
-MemberVisibleInIndex ==
-    \/ vis = "link" /\ ~suspended /\ linkSharing /\ ActiveLinkExpiry(expiry)
-    \/ vis = "workspace" /\ sameWs /\ ~Revoked
-    \/ owner /\ ~Revoked
-    \/ verified /\ shareGrant
-    \/ sameWs /\ vis = "project" /\
-         \/ ~Revoked /\ (baseVis = "workspace" \/ creator)
-         \/ ActiveAdminRow
-         \/ verified /\ projectGrant
-    \/ vis = "link" /\ sameWs /\ ActiveAdminRow
-SharedVisibleInIndex ==
-    \/ owner /\ ~Revoked
-    \/ vis = "project" /\ verified /\ projectGrant
-    \/ verified /\ shareGrant
-ProjectFileCount ==
-    /\ ProjectAccessAllowed
-    /\ \/ sameWs /\ MemberVisibleInIndex
-       \/ ~sameWs /\ SharedVisibleInIndex
 
 (* events.server.ts listFeedEvents, slice 'mine': the scope
    (shareables.workspace_id = user.workspaceId OR a project_members row), then
@@ -208,18 +206,9 @@ ActivityFeed ==
     /\ \/ sameWs /\ WorkspaceListPredicate
        \/ ~sameWs /\ joined /\ (SharedVisible \/ (owner /\ ~Revoked))
 
-(* events.server.ts listFeedEvents, slice 'project', and listProjectViewRanking.
-   Both are scoped to shareables.container_id and take visibleTo, the project
-   page's own access decision, from the caller: projectSubpageVisibleFilter and
-   loadProjectActivity pass visibleShareableToViewerSql when
-   findWorkspaceProject resolved the page, and
-   visibleSharedProjectShareableToViewerSql when findSharedProjectForViewer
-   did. The member branch runs under the caller's scope the same way
-   WorkspaceList does, because the container is in the viewer's workspace and
-   the artifact is in the container's. *)
-ProjectActivity ==
-    \/ WorkspaceProjectFound /\ WorkspaceListPredicate
-    \/ SharedProjectFiles
+(* events.server.ts listFeedEvents slice 'project' and listProjectViewRanking
+   take the ProjectAccess and read visibleShareables. *)
+ProjectActivity == ProjectPageFiles
 
 (* search-discovery.server.ts discoveryEligibility, with the
    includeArchived = false filter (c.kind IS NOT 'project' OR c.archived_at IS NULL). *)
@@ -231,7 +220,7 @@ Search ==
        \/ vis = "project" /\ kind = "project" /\
             \/ projectGrant /\ verified
             \/ baseVis = "workspace" /\ sameWs /\ ~Revoked
-            \/ creator /\ ~Revoked /\ joined
+            \/ creator /\ sameWs /\ ~Revoked /\ joined
        \/ vis = "link" /\ ~suspended /\ ActiveLinkExpiry(expiry)
             /\ recency /\ linkSharing
 
@@ -271,6 +260,13 @@ DropdownListed ==
        \/ ~sameWs /\ projectGrant /\ verified
 (* project-membership.server.ts visibleProjectContainerToViewerSql: join and
    leave (accessibleProject) and the membership resource route. *)
+(* projects.server.ts projectContainerEditAuthoritySql, the creator and
+   manager branches: archive, audience edits and deleting another poster's
+   file. A manager is an audience entry with the manager role. *)
+ProjectManage ==
+    /\ kind = "project" /\ ~archived
+    /\ \/ creator /\ sameWs /\ ~Revoked
+       \/ verified /\ projectGrant
 Joinable ==
     /\ kind = "project" /\ ~archived
     /\ \/ sameWs /\
@@ -291,6 +287,19 @@ ProjectActivityOpens == ProjectActivity => Open
 SearchOpens == Search => Open
 RecentOpens == Recent => Open
 
+(* A project list shows a link file outside the viewer's workspace only to its
+   owner or a grantee: holding the link is not being sent it. *)
+ListedLinkNeedsGrant ==
+    ((ProjectPageFiles \/ ProjectFileCount) /\ vis = "link" /\ ~sameWs)
+        => owner \/ (verified /\ shareGrant)
+
+(* Opening a project-visibility file through the project agrees with the
+   project page. *)
+ProjectFileOpenMatchesProjectPage ==
+    (vis = "project" /\ kind = "project" /\ ~archived /\ Open
+        /\ ~owner /\ ~(verified /\ shareGrant))
+        => ProjectAccessAllowed
+
 (* Whatever the viewer can open in their own workspace, the workspace lists show. *)
 WorkspaceOpenIsListed == (sameWs /\ Open) => WorkspaceList
 
@@ -302,6 +311,7 @@ ProjectListsOpen ==
     /\ SuggestListed => ProjectOpen
     /\ DropdownListed => ProjectOpen
     /\ Joinable => ProjectOpen
+ProjectManageOpens == ProjectManage => ProjectOpen
 ProjectOpenIsListed == ProjectOpen => (IndexListed \/ SharedListed)
 
 -----------------------------------------------------------------------------

@@ -145,12 +145,7 @@ test('the message names functions that its paths export', () => {
   )
   assert.ok(files.length > 0 && files.every(Boolean), message)
   const names = quoted.filter((text) => !text.startsWith('~/'))
-  assert.deepEqual(names, [
-    'facts',
-    'viewerAccessAllowed',
-    'visibleShareableToViewer',
-    'visibleSharedProjectShareableToViewer',
-  ])
+  assert.deepEqual(names, ['facts', 'viewerAccessAllowed', 'visibleShareables'])
   for (const name of names)
     assert.ok(
       files.some((file) => exportsName(join(root, file), name)),
@@ -158,11 +153,18 @@ test('the message names functions that its paths export', () => {
     )
 })
 
-test('exempts those functions only at their own path and name, as migrating', () => {
+test('at their own path, rejects the pre-fix reads whose functions left the migrating list', () => {
   for (const entry of PRE_FIX) {
-    for (const [, name] of entry.reads)
-      assert.ok(migrating.has(`${entry.path}#${name}`), name)
-    assert.deepEqual(violations(entry.path, preFixSource(entry)), [])
+    assert.deepEqual(
+      violations(entry.path, preFixSource(entry)).map(({ line, key }) => [
+        originalLine(entry.excerpts, line),
+        key,
+      ]),
+      entry.reads
+        .filter(([, name]) => !migrating.has(`${entry.path}#${name}`))
+        .map(([line, name]) => [line, `${entry.path}#${name}`]),
+      entry.revision,
+    )
   }
   const home = PRE_FIX.find(({ revision }) => revision === '7741af5^')
   const renamed = preFixSource(home).replace(

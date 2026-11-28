@@ -48,6 +48,7 @@ export async function searchVisibilitySources(
         .select(['c.workspace_id', 'c.id'])
         .where('m.user_id', '=', actor)
         .where('c.created_by_id', '=', actor)
+        .where('c.workspace_id', '=', viewer.workspace_id)
         .execute(),
       db
         .selectFrom('shareable_viewer_recency as r')
