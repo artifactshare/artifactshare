@@ -633,3 +633,48 @@ it('every search path reads shareables through an id, container or owner index s
     projectSources.unbounded.filter((line) => !/^CO-ROUTINE/u.test(line)),
   ).toEqual([])
 })
+
+it('agent artifact lists read shareables through the workspace or container index on D1', async () => {
+  const { listAgentReadableArtifacts } =
+    await import('~/services/cli-artifacts.server')
+  const { database, statements } = recording(binding)
+  const recorded = new Kysely<DB>({
+    dialect: new D1Dialect({ database }),
+    plugins: [d1CompatibilityPlugin],
+  })
+  const authority = {
+    kind: 'agent' as const,
+    familyId: 'family',
+    workspaceId: 'source',
+    projectId: 'project',
+    projectNameSnapshot: 'Project',
+    agentProfileId: 'profile',
+  }
+  const user = {
+    id: 'viewer',
+    email: 'viewer@example.test',
+    emailVerified: true,
+    name: null,
+    image: null,
+    workspaceId: 'source',
+    hd: null,
+    msTenantId: null,
+    locale: null,
+    kind: 'human' as const,
+  }
+  const baseUrl = 'https://app.example.test'
+  await listAgentReadableArtifacts(recorded, user, authority, { baseUrl })
+  await listAgentReadableArtifacts(recorded, user, authority, {
+    baseUrl,
+    projectId: 'project',
+  })
+  const plan = await unboundedShareableReads(
+    binding,
+    statements,
+    /^SEARCH \w+ USING (?:COVERING )?INDEX (?:shareables_container_\w+ \(container_id=|sqlite_autoindex_shareables_1 \(id=|shareables_workspace_activity \(workspace_id=)/u,
+  )
+  expect(plan.reads).toBeGreaterThanOrEqual(2)
+  expect(
+    plan.unbounded.filter((line) => line !== 'MATERIALIZE artifact_page'),
+  ).toEqual([])
+})

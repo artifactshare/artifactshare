@@ -259,6 +259,7 @@ export async function listAgentReadableArtifacts(
           'shareables.container_id',
           'u.email as owner_email',
         ])
+        .where('shareables.workspace_id', '=', authority.workspaceId)
         .where(agentReadableShareableSql('access_viewer', authority))
         .where(sql<boolean>`${invalidCursor ? 0 : 1} = 1`)
       if (args.projectId !== undefined && args.projectId !== null) {
