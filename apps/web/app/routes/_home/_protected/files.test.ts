@@ -19,9 +19,14 @@ import {
   listRecentArtifactsLimited,
 } from '~/services/home.server'
 import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.server'
+import type { ProjectAccess } from '~/modules/access'
 import { listGrants } from '~/services/shareables.server'
 
 const TS = '2026-06-14T00:00:00.000Z'
+const OWNER_PROJECT = {
+  projectId: 'c-owner',
+  viewerUserId: 'u-owner',
+} as ProjectAccess
 const VIEWER = {
   id: 'u-owner',
   email: 'owner@example.com',
@@ -245,7 +250,11 @@ describe('/files loader', () => {
       VIEWER.email,
     )
     const recent = await listRecentArtifactsPage(db, VIEWER, 1)
-    const project = await projectFileRowsQuery(db, 'c-owner', VIEWER).execute()
+    const project = await projectFileRowsQuery(
+      db,
+      OWNER_PROJECT,
+      VIEWER,
+    ).execute()
     for (const index of cases.keys()) {
       const id = `own-0${index}`
       const result = await listGrants(db, VIEWER, id)
@@ -329,7 +338,7 @@ describe('/files loader', () => {
     for (const rows of [
       await listRecentArtifactsPage(db, VIEWER, 1),
       await listRecentArtifactsLimited(db, VIEWER),
-      await projectFileRowsQuery(db, 'c-owner', VIEWER).execute(),
+      await projectFileRowsQuery(db, OWNER_PROJECT, VIEWER).execute(),
     ]) {
       expect(rows.find((row) => row.id === 'former-owner')).toMatchObject({
         has_direct_grants: null,

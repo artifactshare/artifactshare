@@ -32,7 +32,9 @@ import {
   activeLinkExpiry,
   isWorkspaceAccessRevoked,
   projectAccessAllowedSql,
+  visibleShareables,
   workspaceAccessRevokedSql,
+  type ProjectAccess,
 } from '~/modules/access'
 import { projectLimitForPlan } from '~/lib/billing-plan.server'
 import {
@@ -244,11 +246,12 @@ export function visibleShareableToViewerSql(
   return sql<boolean>`${expression}`
 }
 
-export function visibleSharedProjectShareableToViewer(
-  eb: ExpressionBuilder<DB, 'shareables'>,
-  viewer: { email: string; emailVerified: boolean },
-) {
-  return eb.or([
+export function visibleSharedProjectShareableToViewerSql(viewer: {
+  email: string
+  emailVerified: boolean
+}) {
+  const eb = expressionBuilder<DB, 'shareables'>()
+  const expression = eb.or([
     eb.and([
       eb('shareables.visibility', '=', 'project'),
       eb.exists(
@@ -279,16 +282,6 @@ export function visibleSharedProjectShareableToViewer(
         ),
     ),
   ])
-}
-
-export function visibleSharedProjectShareableToViewerSql(viewer: {
-  email: string
-  emailVerified: boolean
-}) {
-  const expression = visibleSharedProjectShareableToViewer(
-    expressionBuilder<DB, 'shareables'>(),
-    viewer,
-  )
   return sql<boolean>`${expression}`
 }
 
@@ -433,13 +426,18 @@ export async function getOrCreateInboxContainerId(
 function projectSummaryQuery(
   db: Kysely<DB>,
   workspaceId: string,
-  viewer?: ShareableViewer,
+  viewer: ShareableViewer,
   archived: boolean | 'any' = false,
 ) {
+  const files = visibleShareables(
+    db,
+    { kind: 'listedProject', viewerUserId: viewer.id, container: 'c.id' },
+    nowIso(),
+  )
   return db
     .selectFrom('artifact_containers as c')
     .leftJoin('users as u', 'u.id', 'c.created_by_id')
-    .select((eb) => [
+    .select([
       'c.id',
       'c.name',
       'c.description',
@@ -451,39 +449,11 @@ function projectSummaryQuery(
       'u.name as created_by_name',
       'u.email as created_by_email',
       'u.image as created_by_image',
-      eb
-        .selectFrom('shareables')
-        .select((sqb) => sqb.fn.count<number>('shareables.id').as('count'))
-        .whereRef('shareables.container_id', '=', 'c.id')
-        .where('shareables.workspace_id', '=', workspaceId)
-        .where('shareables.visibility', 'in', [
-          'private',
-          'workspace',
-          'project',
-        ])
-        .$if(Boolean(viewer), (qb) =>
-          qb.where((predicateEb) =>
-            visibleShareableToViewer(predicateEb, viewer!),
-          ),
-        )
+      files
+        .select((eb) => eb.fn.count<number>('shareables.id').as('count'))
         .as('file_count'),
-      eb
-        .selectFrom('shareables')
-        .select((sqb) =>
-          sqb.fn.max<string>('shareables.activity_at').as('updated_at'),
-        )
-        .whereRef('shareables.container_id', '=', 'c.id')
-        .where('shareables.workspace_id', '=', workspaceId)
-        .where('shareables.visibility', 'in', [
-          'private',
-          'workspace',
-          'project',
-        ])
-        .$if(Boolean(viewer), (qb) =>
-          qb.where((predicateEb) =>
-            visibleShareableToViewer(predicateEb, viewer!),
-          ),
-        )
+      files
+        .select((eb) => eb.fn.max<string>('shareables.activity_at').as('at'))
         .as('file_updated_at'),
     ])
     .where('c.workspace_id', '=', workspaceId)
@@ -491,14 +461,12 @@ function projectSummaryQuery(
     .$if(archived !== 'any', (qb) =>
       qb.where('c.archived_at', archived ? 'is not' : 'is', null),
     )
-    .$if(Boolean(viewer), (qb) =>
-      qb.where(
-        sql<boolean>`EXISTS (
-          SELECT 1 FROM users access_viewer
-          WHERE access_viewer.id = ${viewer!.id}
-            AND ${projectAccessAllowedSql('c', 'access_viewer')}
-        )`,
-      ),
+    .where(
+      sql<boolean>`EXISTS (
+        SELECT 1 FROM users access_viewer
+        WHERE access_viewer.id = ${viewer.id}
+          AND ${projectAccessAllowedSql('c', 'access_viewer')}
+      )`,
     )
 }
 
@@ -508,20 +476,13 @@ export async function listWorkspaceProjects(
   viewer: ShareableViewer,
 ): Promise<(ProjectSummary & { fileMutationAt: string | null })[]> {
   const rows = await projectSummaryQuery(db, workspaceId, viewer)
-    .select((eb) =>
-      eb
-        .selectFrom('shareables')
-        .select((sqb) =>
-          sqb.fn.max<string>('shareables.updated_at').as('updated_at'),
-        )
-        .whereRef('shareables.container_id', '=', 'c.id')
-        .where('shareables.workspace_id', '=', workspaceId)
-        .where('shareables.visibility', 'in', [
-          'private',
-          'workspace',
-          'project',
-        ])
-        .where((predicateEb) => visibleShareableToViewer(predicateEb, viewer))
+    .select(
+      visibleShareables(
+        db,
+        { kind: 'listedProject', viewerUserId: viewer.id, container: 'c.id' },
+        nowIso(),
+      )
+        .select((eb) => eb.fn.max<string>('shareables.updated_at').as('at'))
         .as('file_mutation_at'),
     )
     .orderBy('file_updated_at', 'desc')
@@ -592,15 +553,17 @@ export async function findWorkspaceProjectAnyState(
   return row ? toProjectSummary(row) : null
 }
 
-function sharedProjectSummaryQuery(
-  db: Kysely<DB>,
-  viewer: { email: string; emailVerified: boolean },
-) {
+function sharedProjectSummaryQuery(db: Kysely<DB>, viewer: ShareableViewer) {
+  const files = visibleShareables(
+    db,
+    { kind: 'listedProject', viewerUserId: viewer.id, container: 'c.id' },
+    nowIso(),
+  )
   return db
     .selectFrom('artifact_containers as c')
     .innerJoin('workspaces as w', 'w.id', 'c.workspace_id')
     .leftJoin('users as creator', 'creator.id', 'c.created_by_id')
-    .select((eb) => [
+    .select([
       'c.id',
       'c.workspace_id',
       'c.name',
@@ -611,23 +574,11 @@ function sharedProjectSummaryQuery(
       'w.hd as source_workspace_hd',
       'creator.email as created_by_email',
       sql<string>`coalesce(w.name, w.hd)`.as('source_workspace_name'),
-      eb
-        .selectFrom('shareables')
-        .select((sqb) => sqb.fn.count<number>('shareables.id').as('count'))
-        .whereRef('shareables.container_id', '=', 'c.id')
-        .where((predicateEb) =>
-          visibleSharedProjectShareableToViewer(predicateEb, viewer),
-        )
+      files
+        .select((eb) => eb.fn.count<number>('shareables.id').as('count'))
         .as('file_count'),
-      eb
-        .selectFrom('shareables')
-        .select((sqb) =>
-          sqb.fn.max<string>('shareables.activity_at').as('updated_at'),
-        )
-        .whereRef('shareables.container_id', '=', 'c.id')
-        .where((predicateEb) =>
-          visibleSharedProjectShareableToViewer(predicateEb, viewer),
-        )
+      files
+        .select((eb) => eb.fn.max<string>('shareables.activity_at').as('at'))
         .as('file_updated_at'),
     ])
     .where('c.kind', '=', 'project')
@@ -644,7 +595,7 @@ function sharedProjectSummaryQuery(
 
 export async function listSharedProjects(
   db: Kysely<DB>,
-  viewer: { email: string; emailVerified: boolean; workspaceId: string },
+  viewer: ShareableViewer & { workspaceId: string },
 ): Promise<SharedProjectSummary[]> {
   const rows = await sharedProjectSummaryQuery(db, viewer)
     .where('c.workspace_id', '!=', viewer.workspaceId)
@@ -658,13 +609,34 @@ export async function listSharedProjects(
 export async function findSharedProjectForViewer(
   db: Kysely<DB>,
   projectId: string,
-  viewer: { email: string; emailVerified: boolean },
+  viewer: ShareableViewer,
 ): Promise<SharedProjectSummary | null> {
   const row = await sharedProjectSummaryQuery(db, viewer)
     .where('c.id', '=', projectId)
     .executeTakeFirst()
 
   return row ? toSharedProjectSummary(row) : null
+}
+
+export type ProjectPage =
+  | { kind: 'member'; project: ProjectSummary; access: ProjectAccess }
+  | { kind: 'shared'; project: SharedProjectSummary; access: ProjectAccess }
+
+export async function findProjectPage(
+  db: Kysely<DB>,
+  viewer: ShareableViewer & { workspaceId: string },
+  projectId: string,
+): Promise<ProjectPage | null> {
+  const access = { projectId, viewerUserId: viewer.id } as ProjectAccess
+  const project = await findWorkspaceProject(
+    db,
+    viewer.workspaceId,
+    projectId,
+    viewer,
+  )
+  if (project) return { kind: 'member', project, access }
+  const shared = await findSharedProjectForViewer(db, projectId, viewer)
+  return shared ? { kind: 'shared', project: shared, access } : null
 }
 
 export async function getProjectShareRoleForEmail(
@@ -1509,7 +1481,10 @@ export async function updateProjectContainer(
     baseVisibility: ProjectBaseVisibility
   },
 ): Promise<
-  | { kind: 'ok'; project: ProjectSummary }
+  | {
+      kind: 'ok'
+      project: Pick<ProjectSummary, 'id' | 'name' | 'baseVisibility'>
+    }
   | { kind: 'not-found' }
   | { kind: 'project-name-conflict' }
 > {
@@ -1528,7 +1503,7 @@ export async function updateProjectContainer(
       .where('workspace_id', '=', workspaceId)
       .where('kind', '=', 'project')
       .where('archived_at', 'is', null)
-      .returning('id')
+      .returning(['id', 'name', 'base_visibility'])
       .executeTakeFirst()
   } catch (error) {
     if (
@@ -1540,12 +1515,14 @@ export async function updateProjectContainer(
     throw error
   }
   if (result?.id !== projectId) return { kind: 'not-found' }
-  const row = await projectSummaryQuery(db, workspaceId)
-    .where('c.id', '=', projectId)
-    .executeTakeFirst()
-  return row
-    ? { kind: 'ok', project: toProjectSummary(row) }
-    : { kind: 'not-found' }
+  return {
+    kind: 'ok',
+    project: {
+      id: result.id,
+      name: result.name,
+      baseVisibility: result.base_visibility,
+    },
+  }
 }
 
 export type ProjectArchiveResult = 'ok' | 'not-found' | 'forbidden'

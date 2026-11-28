@@ -7,6 +7,7 @@ import { toFileRowData } from '~/routes/_home/+components/file-data'
 import { versionBadgeLabel } from '~/lib/version-badge'
 import { listCliArtifacts } from './cli-artifacts.server'
 import { listProjectPins } from './project-pins.server'
+import type { ProjectAccess } from '~/modules/access'
 import { listRecentArtifactsLimited } from './home.server'
 import { listOwnedShareables } from './shareables.server'
 import { versionPublishedEventQuery, listFeedEvents } from './events.server'
@@ -14,6 +15,8 @@ import { loadViewerRevisitContext } from './viewer-revisit.server'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 let fixture: ReturnType<typeof createMigratedInMemoryDb>
+const PROJECT = { projectId: 'p1', viewerUserId: 'u1' } as ProjectAccess
+const NOW_FOR_LISTS = '2026-09-15T00:00:00.000Z'
 const user = {
   id: 'u1',
   workspaceId: 'ws1',
@@ -62,11 +65,11 @@ async function publish(
   await versionPublishedEventQuery(fixture.db, { versionId: id }).execute()
 }
 async function pin() {
-  return (await listProjectPins(fixture.db, 'p1', sql<boolean>`1 = 1`))[0]!
+  return (await listProjectPins(fixture.db, PROJECT, NOW_FOR_LISTS))[0]!
 }
 async function file() {
   return toFileRowData(
-    await projectFileRowsQuery(fixture.db, 'p1')
+    await projectFileRowsQuery(fixture.db, PROJECT, user)
       .where('shareables.id', '=', 'abc123def4')
       .executeTakeFirstOrThrow(),
     user.id,

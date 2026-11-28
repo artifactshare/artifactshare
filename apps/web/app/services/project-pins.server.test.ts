@@ -1,11 +1,15 @@
-import { sql } from 'kysely'
 import { describe, expect, test } from 'vitest'
+import type { ProjectAccess } from '~/modules/access'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import {
   listProjectPins,
   pinShareable,
   unpinShareable,
 } from './project-pins.server'
+
+const NOW = '2026-02-01T00:00:00.000Z'
+
+const PROJECT = { projectId: 'p1', viewerUserId: 'u1' } as ProjectAccess
 
 describe('project pins', () => {
   test('adds, unpins, reports duplicates, rejects outside-container shareables, and keeps the 20-pin limit', async () => {
@@ -225,7 +229,7 @@ describe('project pins', () => {
           })
           .execute()
         if (id === 'v1') {
-          const initial = await listProjectPins(db, 'p1', sql<boolean>`1 = 1`)
+          const initial = await listProjectPins(db, PROJECT, NOW)
           expect(initial).toHaveLength(1)
           expect(initial[0]).toMatchObject({
             dataUpdatedAt: publisherCreation ? '2026-01-02T00:00:00Z' : null,
@@ -242,7 +246,7 @@ describe('project pins', () => {
         shareableId: 's1',
         userId: 'u1',
       })
-      const rows = await listProjectPins(db, 'p1', sql<boolean>`1 = 1`)
+      const rows = await listProjectPins(db, PROJECT, NOW)
       expect(rows).toHaveLength(1)
       expect(rows[0]?.latestVersionNumber).toBe(2)
       expect(rows[0]?.dataUpdatedAt).toBeNull()
@@ -275,7 +279,7 @@ describe('project pins', () => {
           created_by_publisher_client_id: 'client1',
         })
         .execute()
-      const mixed = await listProjectPins(db, 'p1', sql<boolean>`1 = 1`)
+      const mixed = await listProjectPins(db, PROJECT, NOW)
       expect(mixed).toHaveLength(1)
       expect(mixed[0]).toMatchObject({
         dataUpdatedAt: human.published_at,
@@ -289,25 +293,21 @@ describe('project pins', () => {
         .set({ published_at: refreshedAt })
         .where('id', '=', 'v3')
         .execute()
-      expect(
-        (await listProjectPins(db, 'p1', sql<boolean>`1 = 1`))[0],
-      ).toMatchObject({
+      expect((await listProjectPins(db, PROJECT, NOW))[0]).toMatchObject({
         dataUpdatedAt: refreshedAt,
         latestVersionNumber: 2,
         latestPublishedAt: human.published_at,
         latestAuthorName: 'U',
       })
       await db.deleteFrom('versions').where('id', '=', 'v2').execute()
-      expect(
-        (await listProjectPins(db, 'p1', sql<boolean>`1 = 1`))[0],
-      ).toMatchObject({
+      expect((await listProjectPins(db, PROJECT, NOW))[0]).toMatchObject({
         dataUpdatedAt: refreshedAt,
         latestVersionNumber: publisherCreation ? 0 : 1,
         latestAuthorName: publisherCreation ? null : 'U',
         latestPublishedAt: publisherCreation ? null : human.published_at,
       })
       await db.deleteFrom('versions').where('id', '=', 'v1').execute()
-      const pruned = await listProjectPins(db, 'p1', sql<boolean>`1 = 1`)
+      const pruned = await listProjectPins(db, PROJECT, NOW)
       expect(pruned).toHaveLength(1)
       expect(pruned[0]).toMatchObject({
         dataUpdatedAt: refreshedAt,

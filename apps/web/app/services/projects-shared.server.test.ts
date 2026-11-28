@@ -17,6 +17,7 @@ const TS = '2026-05-22T00:00:00.000Z'
 describe('shared projects across workspaces', () => {
   let db: Kysely<DB>
   const viewer = {
+    id: 'u-viewer',
     email: 'viewer@b-org.example',
     emailVerified: true,
     workspaceId: 'ws-b',
@@ -61,6 +62,7 @@ describe('shared projects across workspaces', () => {
   test('findSharedProjectForViewer returns null for a non-member', async () => {
     await expect(
       findSharedProjectForViewer(db, 'p-shared', {
+        id: 'u-stranger',
         email: 'stranger@b-org.example',
         emailVerified: true,
       }),

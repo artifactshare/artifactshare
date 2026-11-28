@@ -1,15 +1,11 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { grantMatchEmail } from './access.server'
 import {
-  activeLinkExpiry,
   projectAccessAllowedSql,
+  visibleShareables,
   workspaceAccessRevokedSql,
 } from '~/modules/access'
-import {
-  visibleShareableToViewerSql,
-  visibleSharedProjectShareableToViewerSql,
-} from './projects.server'
 import { nowIso } from '~/lib/datetime'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
@@ -80,125 +76,6 @@ function visibleProjectContainerToViewerSql(user: SessionUser) {
   )`
 }
 
-function visibleShareableToDatabaseViewerSql(now: string) {
-  const workspaceAccessRevoked = workspaceAccessRevokedSql(
-    sql.ref('shareables.workspace_id'),
-    sql.ref('access_viewer.id'),
-  )
-  return sql<boolean>`(
-    (
-      shareables.visibility = 'link'
-      AND shareables.link_suspended_at IS NULL
-      AND EXISTS (
-        SELECT 1 FROM workspaces access_link_workspace
-        WHERE access_link_workspace.id = shareables.workspace_id
-          AND access_link_workspace.link_sharing_enabled = 1
-      )
-      AND ${activeLinkExpiry(now)}
-    )
-    OR (
-      shareables.visibility = 'workspace'
-      AND c.workspace_id = access_viewer.workspace_id
-      AND NOT ${workspaceAccessRevoked}
-    )
-    OR (
-      shareables.owner_user_id = access_viewer.id
-      AND NOT ${workspaceAccessRevoked}
-    )
-    OR (
-      access_viewer.email_verified = 1
-      AND EXISTS (
-        SELECT 1 FROM shareable_grants access_sg
-        WHERE access_sg.shareable_id = shareables.id
-          AND ${lowerEmail('access_sg.granted_email')} = ${lowerEmail(
-            'access_viewer.email',
-          )}
-      )
-    )
-    OR (
-      c.workspace_id = access_viewer.workspace_id
-      AND shareables.visibility = 'project'
-      AND (
-        (
-          NOT ${workspaceAccessRevoked}
-          AND (
-            c.base_visibility = 'workspace'
-            OR c.created_by_id = access_viewer.id
-          )
-        )
-        OR EXISTS (
-          SELECT 1 FROM workspace_members access_count_wm
-          JOIN workspaces access_count_w
-            ON access_count_w.id = access_count_wm.workspace_id
-          WHERE access_count_wm.workspace_id = c.workspace_id
-            AND access_count_wm.user_id = access_viewer.id
-            AND access_count_wm.role IN ('owner', 'admin')
-            AND access_count_wm.status = 'active'
-            AND ${planInTierSql('access_count_w.plan', ['team'])}
-        )
-        OR (
-          access_viewer.email_verified = 1
-          AND EXISTS (
-            SELECT 1 FROM project_share_defaults access_count_psd
-            WHERE access_count_psd.project_container_id = c.id
-              AND ${lowerEmail('access_count_psd.email')} = ${lowerEmail(
-                'access_viewer.email',
-              )}
-          )
-        )
-      )
-    )
-    OR (
-      shareables.visibility = 'link'
-      AND c.workspace_id = access_viewer.workspace_id
-      AND EXISTS (
-        SELECT 1 FROM workspace_members access_link_wm
-        JOIN workspaces access_link_w
-          ON access_link_w.id = access_link_wm.workspace_id
-        WHERE access_link_wm.workspace_id = shareables.workspace_id
-          AND access_link_wm.user_id = access_viewer.id
-          AND access_link_wm.role IN ('owner', 'admin')
-          AND access_link_wm.status = 'active'
-          AND ${planInTierSql('access_link_w.plan', ['team'])}
-      )
-    )
-  )`
-}
-
-function visibleSharedProjectShareableToDatabaseViewerSql() {
-  const workspaceAccessRevoked = workspaceAccessRevokedSql(
-    sql.ref('shareables.workspace_id'),
-    sql.ref('access_viewer.id'),
-  )
-  return sql<boolean>`(
-    (
-      shareables.owner_user_id = access_viewer.id
-      AND NOT ${workspaceAccessRevoked}
-    )
-    OR (
-      shareables.visibility = 'project'
-      AND access_viewer.email_verified = 1
-      AND EXISTS (
-        SELECT 1 FROM project_share_defaults access_shared_psd
-        WHERE access_shared_psd.project_container_id = c.id
-          AND ${lowerEmail('access_shared_psd.email')} = ${lowerEmail(
-            'access_viewer.email',
-          )}
-      )
-    )
-    OR (
-      access_viewer.email_verified = 1
-      AND EXISTS (
-        SELECT 1 FROM shareable_grants access_shared_sg
-        WHERE access_shared_sg.shareable_id = shareables.id
-          AND ${lowerEmail('access_shared_sg.granted_email')} = ${lowerEmail(
-            'access_viewer.email',
-          )}
-      )
-    )
-  )`
-}
-
 async function accessibleProject(db: Db, id: string, user: SessionUser) {
   return await db
     .selectFrom('artifact_containers as c')
@@ -253,13 +130,32 @@ export async function touchProjectSeen(
     .execute()
 }
 
+function projectFileCounts(
+  db: Db,
+  viewerUserId: string,
+  lastSeenAt: RawBuilder<string | null>,
+  now: string,
+) {
+  const files = visibleShareables(
+    db,
+    { kind: 'listedProject', viewerUserId, container: 'c.id' },
+    now,
+  )
+  return [
+    files.select(sql<number>`count(*)`.as('count')).as('fileCount'),
+    files
+      .select(sql<number>`count(*)`.as('count'))
+      .where(sql<boolean>`shareables.created_at > ${lastSeenAt}`)
+      .where('shareables.owner_user_id', '<>', viewerUserId)
+      .as('newCount'),
+  ] as const
+}
+
 export async function listProjectsForIndex(
   db: Db,
   user: SessionUser,
   now = nowIso(),
 ) {
-  const memberVisible = visibleShareableToDatabaseViewerSql(now)
-  const sharedVisible = visibleSharedProjectShareableToDatabaseViewerSql()
   const rows = await db
     .selectFrom('artifact_containers as c')
     .leftJoin('users as access_viewer', (join) =>
@@ -273,11 +169,11 @@ export async function listProjectsForIndex(
       'c.updated_at as updatedAt',
       'c.archived_at as archivedAt',
       'c.workspace_id as workspaceId',
-      sql<number>`(select count(*) from shareables where shareables.container_id=c.id and ((c.workspace_id = access_viewer.workspace_id and ${memberVisible}) or (c.workspace_id <> access_viewer.workspace_id and ${sharedVisible})))`.as(
-        'fileCount',
-      ),
-      sql<number>`coalesce((select count(*) from shareables where shareables.container_id=c.id and shareables.created_at > (select pm.last_seen_at from project_members pm where pm.container_id=c.id and pm.user_id=access_viewer.id) and shareables.owner_user_id <> access_viewer.id and ((c.workspace_id = access_viewer.workspace_id and ${memberVisible}) or (c.workspace_id <> access_viewer.workspace_id and ${sharedVisible}))),0)`.as(
-        'newCount',
+      ...projectFileCounts(
+        db,
+        user.id,
+        sql`(select pm.last_seen_at from project_members pm where pm.container_id=c.id and pm.user_id=${user.id})`,
+        now,
       ),
       sql<number>`exists(select 1 from project_share_defaults d inner join workspaces w on w.id=c.workspace_id where d.project_container_id=c.id and ${externalGrantDomainSql})`.as(
         'hasExternal',
@@ -340,12 +236,7 @@ export async function listJoinedProjectsForDropdown(
       'c.workspace_id as workspaceId',
       sql<string>`coalesce(w.name, w.hd)`.as('workspaceName'),
       'c.updated_at as updatedAt',
-      sql<number>`(select count(*) from shareables where shareables.container_id=c.id and ((c.workspace_id = ${user.workspaceId} and ${visibleShareableToViewerSql(user)}) or (c.workspace_id <> ${user.workspaceId} and ${visibleSharedProjectShareableToViewerSql(user)})))`.as(
-        'fileCount',
-      ),
-      sql<number>`coalesce((select count(*) from shareables where shareables.container_id=c.id and shareables.created_at > pm.last_seen_at and shareables.owner_user_id <> ${user.id} and ((c.workspace_id = ${user.workspaceId} and ${visibleShareableToViewerSql(user)}) or (c.workspace_id <> ${user.workspaceId} and ${visibleSharedProjectShareableToViewerSql(user)}))),0)`.as(
-        'newCount',
-      ),
+      ...projectFileCounts(db, user.id, sql`pm.last_seen_at`, nowIso()),
     ])
     .where('pm.user_id', '=', user.id)
     .where('c.kind', '=', 'project')

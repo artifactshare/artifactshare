@@ -39,13 +39,13 @@ Run the check when a change touches any of these. The model describes them as of
 | `services/projects.server.ts` `shareableLinkAccessToViewer` | `ListLinkAccess` |
 | same file, `visibleShareableToViewer`; `services/access.server.ts` `workspaceScopedProjectVisibility` | `WorkspaceListPredicate`, `WorkspaceList` |
 | same file, `projectSummaryQuery` via `findWorkspaceProject`, and `sharedProjectSummaryQuery` via `findSharedProjectForViewer` and `listSharedProjects` | `WorkspaceProjectFound`, `SharedProjectFound`, `SharedListed` |
-| same file, `visibleSharedProjectShareableToViewer`; `routes/_protected/projects.$id.tsx` `loader` and `loadSharedProject` | `ProjectOpen`, `SharedProjectFiles` |
-| `routes/_protected/projects.$id.tsx` `loadProjectActivity` and `routes/_protected/+lib/project-subpage.server.ts` `projectSubpageVisibleFilter`, which pick the `visibleTo` the project activity takes | `ProjectActivity` |
-| `services/project-membership.server.ts` `listProjectsForIndex` with `visibleShareableToDatabaseViewerSql` (its own copy of the link clause) and `visibleSharedProjectShareableToDatabaseViewerSql` | `IndexListed`, `MemberVisibleInIndex`, `SharedVisibleInIndex`, `ProjectFileCount` |
+| `modules/access/facts.ts` `canOpenSql` (equal to `viewerAccessAllowed` on every row of `can-open-sql.test.ts`) | `CanOpenSql` |
+| `modules/access/visible-shareables.ts` `visibleShareables` with scope `project`, and the `ProjectAccess` from `services/projects.server.ts` `findProjectPage`: `routes/_protected/projects.$id.tsx` `loader` and `loadSharedProject`, `routes/_protected/+lib/project-subpage.server.ts` `projectFileRowsQuery`, `services/project-pins.server.ts` `listProjectPins`, `services/cli-artifacts.server.ts` `listCliArtifacts` with a project | `ProjectOpen`, `ProjectPageFiles`, `SharedProjectFiles` |
+| `visibleShareables` with scope `listedProject`: the file and new counts of `services/project-membership.server.ts` `listProjectsForIndex` and `listJoinedProjectsForDropdown`, and of `services/projects.server.ts` `listWorkspaceProjects` and `listSharedProjects` | `IndexListed`, `ProjectFileCount` |
 | same file, `suggestProjects`, `listJoinedProjectsForDropdown`, `visibleProjectContainerToViewerSql` | `SuggestListed`, `DropdownListed`, `Joinable` |
 | same file, `joinProject`, `leaveProject` | `JoinProject`, `LeaveProject` |
 | `services/events.server.ts` `listFeedEvents`, slice `mine`: the scope filter and the access predicate `mineFeedVisibleSql` | `ActivityFeed` |
-| same file, `listFeedEvents` slice `project` and `listProjectViewRanking`: the `shareables.container_id` scope and the `visibleTo` the caller passes | `ProjectActivity` |
+| same file, `listFeedEvents` slice `project` and `listProjectViewRanking`, which take the `ProjectAccess` and read `visibleShareables` | `ProjectActivity` |
 | `services/search-discovery.server.ts` `discoveryEligibility` and the `includeArchived` filter in `discoveryQuery` | `Search` |
 | `services/home.server.ts` `recentShareableAccessPredicate` | `Recent` |
 | `services/views.server.ts` `recordViewerRecency` (a row when the viewer opens the page) | `ViewArtifact` |
@@ -100,10 +100,10 @@ Verified: every reachable combination of the facts below for one signed-in viewe
 
 Assumed:
 
-- The artifact and its container are in one workspace, and a project's creator is in that workspace. The model does not move users between workspaces.
+- The artifact and its container are in one workspace, and a project's creator is in that workspace. The model does not move users between workspaces. The code counts a creator whose own workspace is another one as no creator (`access_is_project_creator`, `canOpenSql`, `viewerDisplayCheck`), the way `projectAccessAllowed` does, and `facts.test.ts` covers that viewer.
 - Email matching is exact. `lowerEmail`, `grantMatchEmail`, and the session's `emailVerified` against the database's `email_verified` are one boolean each.
 - Link expiry is one of four classes, read by `activeLinkExpiry`. The string formats behind them are not in the model. Each list and `facts` read expiry with `activeLinkExpiry`, and `checkAnonymousLinkAccess` reads it with `isValidUtcIso` and `Date.parse`.
-- Every caller of `visibleShareableToViewer` in the coverage table applies `shareables.workspace_id = user.workspaceId`, as its comment demands. The model does not check other callers. The project activity scopes by `shareables.container_id` instead, and `ProjectActivity` treats that as the same scope, because the container is in the viewer's workspace whenever `findWorkspaceProject` resolved the page, and the model keeps an artifact in its container's workspace. Nothing in the schema enforces that last part.
+- Every caller of `visibleShareableToViewer` in the coverage table applies `shareables.workspace_id = user.workspaceId`, as its comment demands. The model does not check other callers. The project lists do not take that scope: `visibleShareables` checks the workspace inside `canOpenSql`.
 - The viewer's own `users.workspace_id` is what `sameWs` means, not a `workspace_members` row. The product does write an active `workspace_members` row outside the holder's own workspace: `reserveContributorSlot` writes one in the host workspace when an external contributor posts into a shared project. `events.server.test.ts` covers that viewer.
 
 Left out:

@@ -11,7 +11,6 @@ import {
 } from '~/components/app/page-shell-styles'
 import {
   loadProjectSubpageContext,
-  projectSubpageVisibleFilter,
   type ProjectSubpageContext,
 } from './+lib/project-subpage.server'
 import {
@@ -60,7 +59,7 @@ export async function loader({
   const projectId = params.id
   if (!projectId) throw new Response('Not found', { status: 404 })
   const db = createDb()
-  const ctx = await loadProjectSubpageContext(db, user, projectId)
+  const { ctx, project } = await loadProjectSubpageContext(db, user, projectId)
   let cursor: FeedCursor | undefined
   const raw = new URL(request.url).searchParams.get('cursor')
   if (raw) {
@@ -76,8 +75,7 @@ export async function loader({
     const result = await listFeedEvents(db, {
       user,
       slice: 'project',
-      containerId: ctx.projectId,
-      visibleTo: projectSubpageVisibleFilter(ctx, user),
+      project,
       cursor,
       timeZone,
       targetRows: 20,

@@ -18,6 +18,8 @@ export const COVERS = [
   'apps/web/app/services/views.server.ts',
   'apps/web/app/routes/_protected/projects.$id.tsx',
   'apps/web/app/routes/_protected/+lib/project-subpage.server.ts',
+  'apps/web/app/services/project-pins.server.ts',
+  'apps/web/app/services/cli-artifacts.server.ts',
 ]
 
 // Invariants the current code is known to break. Each entry is a reported
@@ -69,16 +71,16 @@ const MUTATIONS = [
   },
   {
     name: 'shared-project-lists-every-artifact',
-    code: 'loadSharedProject drops visibleSharedProjectShareableToViewer',
-    find: '    /\\ ~WorkspaceProjectFound /\\ SharedProjectFound\n    /\\ SharedVisible',
+    code: 'projectFileRowsQuery starts from shareables instead of visibleShareables',
+    find: '    /\\ ~WorkspaceProjectFound /\\ SharedProjectFound\n    /\\ CanOpenSql',
     replace: '    /\\ ~WorkspaceProjectFound /\\ SharedProjectFound',
     breaks: 'SharedProjectFilesOpen',
   },
   {
-    name: 'file-count-ignores-revocation',
-    code: "visibleShareableToDatabaseViewerSql: the visibility = 'workspace' branch loses NOT workspaceAccessRevoked",
-    find: '    \\/ vis = "workspace" /\\ sameWs /\\ ~Revoked\n    \\/ owner /\\ ~Revoked\n    \\/ verified /\\ shareGrant',
-    replace: '    \\/ vis = "workspace" /\\ sameWs\n    \\/ owner /\\ ~Revoked\n    \\/ verified /\\ shareGrant',
+    name: 'file-count-counts-every-file',
+    code: 'a project count selects from shareables in the container without visibleShareables',
+    find: 'ProjectFileCount == ProjectAccessAllowed /\\ CanOpenSql',
+    replace: 'ProjectFileCount == ProjectAccessAllowed',
     breaks: 'ProjectFileCountOpens',
   },
   {
@@ -119,8 +121,8 @@ const MUTATIONS = [
   {
     name: 'activity-feed-trusts-project-members-row',
     code: "visibleSharedProjectShareableToViewer lists every 'project' artifact without a project_share_defaults row, so the feed trusts the project_members row left after audience removal",
-    find: '    \\/ vis = "project" /\\ verified /\\ projectGrant\n    \\/ shareGrant /\\ verified\nSharedProjectFiles',
-    replace: '    \\/ vis = "project"\n    \\/ shareGrant /\\ verified\nSharedProjectFiles',
+    find: '    \\/ vis = "project" /\\ verified /\\ projectGrant\n    \\/ shareGrant /\\ verified\n',
+    replace: '    \\/ vis = "project"\n    \\/ shareGrant /\\ verified\n',
     breaks: 'ActivityFeedOpens',
   },
   {
@@ -132,10 +134,9 @@ const MUTATIONS = [
   },
   {
     name: 'project-activity-uses-the-member-predicate',
-    code: "listFeedEvents slice 'project' takes visibleShareableToViewerSql for a viewer whose page resolved through findSharedProjectForViewer",
-    find: '    \\/ WorkspaceProjectFound /\\ WorkspaceListPredicate\n    \\/ SharedProjectFiles',
-    replace:
-      '    \\/ WorkspaceProjectFound /\\ WorkspaceListPredicate\n    \\/ SharedProjectFound /\\ WorkspaceListPredicate',
+    code: "listFeedEvents slice 'project' filters with visibleShareableToViewerSql, the workspace list predicate, for every viewer whose project page opens",
+    find: 'ProjectActivity == ProjectPageFiles',
+    replace: 'ProjectActivity == ProjectOpen /\\ WorkspaceListPredicate',
     breaks: 'ProjectActivityOpens',
   },
   {

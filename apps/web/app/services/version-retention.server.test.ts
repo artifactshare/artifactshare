@@ -8,6 +8,7 @@ import {
   versionCountSelect,
 } from './home.server'
 import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.server'
+import type { ProjectAccess } from '~/modules/access'
 import { loadCommentThreads } from './comments.server'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import {
@@ -254,7 +255,15 @@ test('home, project and revisit numbers survive pruning, and a deleted revisit b
       .where('id', '=', 's1')
       .executeTakeFirstOrThrow(),
   ).toEqual({ version_count: 4 })
-  expect((await projectFileRowsQuery(db, 'c1').execute())[0]).toMatchObject({
+  expect(
+    (
+      await projectFileRowsQuery(
+        db,
+        { projectId: 'c1', viewerUserId: 'u1' } as ProjectAccess,
+        { id: 'u1' },
+      ).execute()
+    )[0],
+  ).toMatchObject({
     version_count: 4,
   })
   const versions = (

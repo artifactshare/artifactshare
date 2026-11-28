@@ -1,7 +1,7 @@
 import type { Kysely, RawBuilder } from 'kysely'
 import { sql } from 'kysely'
 import { nanoid } from 'nanoid'
-import { localDayKeyFromTimezone } from '~/lib/datetime'
+import { localDayKeyFromTimezone, nowIso } from '~/lib/datetime'
 import { timezoneDayUtcRange } from '~/lib/timezone-boundary.server'
 import {
   canonicalViewerTimezone,
@@ -14,7 +14,12 @@ import {
   visibleShareableToViewerSql,
   visibleSharedProjectShareableToViewerSql,
 } from './projects.server'
-import { workspaceAccessRevokedSql } from '~/modules/access'
+import {
+  visibleShareableSql,
+  visibleShareables,
+  workspaceAccessRevokedSql,
+  type ProjectAccess,
+} from '~/modules/access'
 
 export { timezoneDayUtcRange } from '~/lib/timezone-boundary.server'
 
@@ -96,8 +101,7 @@ export async function listFeedEvents(
     timeZone,
     targetRows,
     maxRawEvents,
-    containerId,
-    visibleTo,
+    project,
   }: {
     user: FeedUser
     timeZone: string
@@ -105,15 +109,8 @@ export async function listFeedEvents(
     targetRows: number
     maxRawEvents: number
   } & (
-    | { slice: 'all' | 'mine'; containerId?: undefined; visibleTo?: undefined }
-    /**
-     * `visibleTo` is the project page's own access decision, member or
-     * shared, which the caller already made to build the file list and the
-     * pins. The feed takes it rather than deriving it again from the
-     * container's workspace, so the activity and the file list cannot
-     * disagree about one project.
-     */
-    | { slice: 'project'; containerId: string; visibleTo: RawBuilder<boolean> }
+    | { slice: 'all' | 'mine'; project?: undefined }
+    | { slice: 'project'; project: ProjectAccess }
   ),
 ): Promise<FeedEventsResult> {
   const effectiveTimeZone = resolveFeedTimezone(cursor, timeZone)
@@ -158,7 +155,7 @@ export async function listFeedEvents(
       .where('events.type', 'in', FEED_EVENT_TYPES)
       .where((eb) =>
         slice === 'project'
-          ? eb('shareables.container_id', '=', containerId)
+          ? sql<boolean>`1 = 1`
           : slice === 'mine'
             ? eb.or([
                 eb('shareables.workspace_id', '=', user.workspaceId),
@@ -170,7 +167,7 @@ export async function listFeedEvents(
       )
       .where(
         slice === 'project'
-          ? visibleTo
+          ? visibleShareableSql({ kind: 'project', project }, nowIso())
           : slice === 'mine'
             ? mineFeedVisibleSql(user)
             : visibleShareableToViewerSql(user),
@@ -783,20 +780,17 @@ export async function listFeedEvents(
 
 export async function listProjectViewRanking(
   db: EventDb,
-  {
-    containerId,
-    now,
-    visibleTo,
-  }: {
-    containerId: string
-    now: string
-    /** The project page's own access decision, as `listFeedEvents` takes it. */
-    visibleTo: RawBuilder<boolean>
-  },
+  { project, now }: { project: ProjectAccess; now: string },
 ) {
   return await db
     .selectFrom('events')
-    .innerJoin('shareables', 'shareables.id', 'events.shareable_id')
+    .innerJoin(
+      visibleShareables(db, { kind: 'project', project }, now)
+        .selectAll()
+        .as('shareables'),
+      'shareables.id',
+      'events.shareable_id',
+    )
     .select([
       'shareables.id as shareableId',
       'shareables.name',
@@ -806,7 +800,6 @@ export async function listProjectViewRanking(
       sql<number>`count(*)`.as('viewCount'),
     ])
     .where('events.type', '=', 'artifact_viewed')
-    .where('shareables.container_id', '=', containerId)
     .where(
       'events.created_at',
       '>=',
@@ -814,7 +807,6 @@ export async function listProjectViewRanking(
       // 空白区切りだと 10 文字目 'T' > ' ' で窓が最大 1 日広がる
       sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ', ${now}, '-30 days')`,
     )
-    .where(visibleTo)
     .groupBy([
       'shareables.id',
       'shareables.name',
