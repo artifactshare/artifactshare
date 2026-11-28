@@ -6,9 +6,9 @@ vi.mock('~/services/artifact-readback.server', async (importOriginal) => ({
   shareUrl: () => '',
 }))
 
-import type { Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely'
 import type { SessionUser } from '~/lib/user'
-import { canOpenSql } from '~/modules/access'
+import { canOpenSql, workspaceAccessRevokedSql } from '~/modules/access'
 import { loadProjectSubpageContext } from '~/routes/_protected/+lib/project-subpage.server'
 import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.server'
 import {
@@ -159,7 +159,7 @@ function seedProjectActivity(
   `)
 }
 
-test('every project list and count shows exactly the files canOpenSql opens in that project', async () => {
+test('every project list and count shows the files canOpenSql opens in that project, except link files an outsider only holds the link to', async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(NOW))
   const { db, sqlite } = createMigratedInMemoryDb()
@@ -206,6 +206,24 @@ test('every project list and count shows exactly the files canOpenSql opens in t
       .where('shareables.id', '>', `${id}/`)
       .where('shareables.id', '<', `${id}0`)
       .where(canOpenSql({ viewerUserId: id, now: NOW }))
+      .where(
+        sql<boolean>`(
+          shareables.visibility <> 'link'
+          OR shareables.workspace_id = ${row.workspace_id}
+          OR (
+            shareables.owner_user_id = ${id}
+            AND NOT ${workspaceAccessRevokedSql(sql.ref('shareables.workspace_id'), sql`${id}`)}
+          )
+          OR (
+            ${row.email_verified} = 1
+            AND EXISTS (
+              SELECT 1 FROM shareable_grants g
+              WHERE g.shareable_id = shareables.id
+                AND lower(g.granted_email) = lower(${row.email})
+            )
+          )
+        )`,
+      )
       .execute())
       opens.set(file.container_id, [
         ...(opens.get(file.container_id) ?? []),

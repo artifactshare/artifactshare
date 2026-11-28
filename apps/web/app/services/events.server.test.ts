@@ -5,7 +5,8 @@ vi.mock('cloudflare:workers', () => ({ env: {} }))
 import { sql } from 'kysely'
 import { describe, expect, test } from 'vitest'
 import { localDayKeyFromTimezone } from '~/lib/datetime'
-import { facts, type ProjectAccess } from '~/modules/access'
+import { facts } from '~/modules/access'
+import { testProjectAccess } from '~/test/project-access'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { mergeFeedRows } from '~/lib/feed-merge'
 import { viewerAccessAllowed } from './access.server'
@@ -18,9 +19,7 @@ import {
   resolveFeedTimezone,
 } from './events.server'
 
-function projectScope(projectId: string, viewerUserId: string) {
-  return { projectId, viewerUserId } as ProjectAccess
-}
+const projectScope = testProjectAccess
 
 async function fixture() {
   const f = createMigratedInMemoryDb()

@@ -7,7 +7,7 @@ import { toFileRowData } from '~/routes/_home/+components/file-data'
 import { versionBadgeLabel } from '~/lib/version-badge'
 import { listCliArtifacts } from './cli-artifacts.server'
 import { listProjectPins } from './project-pins.server'
-import type { ProjectAccess } from '~/modules/access'
+import { testProjectAccess } from '~/test/project-access'
 import { listRecentArtifactsLimited } from './home.server'
 import { listOwnedShareables } from './shareables.server'
 import { versionPublishedEventQuery, listFeedEvents } from './events.server'
@@ -15,7 +15,7 @@ import { loadViewerRevisitContext } from './viewer-revisit.server'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 let fixture: ReturnType<typeof createMigratedInMemoryDb>
-const PROJECT = { projectId: 'p1', viewerUserId: 'u1' } as ProjectAccess
+const PROJECT = testProjectAccess('p1', 'u1')
 const NOW_FOR_LISTS = '2026-09-15T00:00:00.000Z'
 const user = {
   id: 'u1',

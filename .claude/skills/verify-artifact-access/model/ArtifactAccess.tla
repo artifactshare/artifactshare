@@ -69,9 +69,6 @@ Valid ==
     /\ kind = "inbox" => (baseVis = "workspace" /\ ~creator /\ ~archived
                           /\ ~projectGrant /\ ~joined)
     /\ sameWs => member # "none"
-    (* createProject puts the container in the creator's workspace, and no
-       write in this model moves a user to another workspace. *)
-    /\ creator => sameWs
 
 TypeOK ==
     /\ vis \in Visibilities
@@ -118,8 +115,10 @@ IsTeamAdmin == sameWs /\ ActiveAdminRow
 IsProjectCreator == kind = "project" /\ creator /\ sameWs
 IsProjectAdmin == kind = "project" /\ sameWs /\ ActiveAdminRow
 
-Open ==
-    \/ vis = "link" /\ AnonymousLinkAllowed
+(* canOpenSql passes TRUE for the link holder; canListSql passes the viewer's
+   home workspace being the artifact workspace. *)
+OpenWith(linkHolder) ==
+    \/ vis = "link" /\ AnonymousLinkAllowed /\ linkHolder
     \/ owner /\ ~Revoked
     \/ vis = "link" /\ IsTeamAdmin
     \/ vis = "workspace" /\ sameWs /\ ~Revoked
@@ -129,13 +128,14 @@ Open ==
          \/ IsProjectAdmin
          \/ verified /\ projectGrant
     \/ verified /\ shareGrant
+Open == OpenWith(TRUE)
 
 -----------------------------------------------------------------------------
 (* Lists of artifacts. *)
 
 (* projects.server.ts visibleShareableToViewer, under the caller's
-   shareables.workspace_id = user.workspaceId (home, project page files for a
-   member, CLI list and resolve, MCP, activity feed 'all'). *)
+   shareables.workspace_id = user.workspaceId (home, CLI list and resolve,
+   MCP, activity feed 'all'). *)
 WorkspaceListPredicate ==
     \/ ListLinkAccess
     \/ vis = "workspace" /\ ~Revoked
@@ -168,21 +168,24 @@ ProjectOpen == WorkspaceProjectFound \/ SharedProjectFound
 (* modules/access/facts.ts canOpenSql. can-open-sql.test.ts shows it decides
    every enumerated row the way viewerAccessAllowed does. *)
 CanOpenSql == Open
+(* modules/access/facts.ts canListSql: a link holder outside the artifact
+   workspace is not listed. *)
+CanListSql == OpenWith(sameWs)
 
-(* modules/access/visible-shareables.ts visibleShareables: canOpenSql in the
+(* modules/access/visible-shareables.ts visibleShareables: canListSql in the
    project's container. Every list of one project's files starts from it with
    the ProjectAccess that projects.server.ts findProjectPage returns: the
    project page files, the files tab, pins, the activity slice 'project', the
    view ranking and the CLI project list. *)
-ProjectPageFiles == ProjectOpen /\ CanOpenSql
+ProjectPageFiles == ProjectOpen /\ CanListSql
 SharedProjectFiles ==
     /\ ~WorkspaceProjectFound /\ SharedProjectFound
-    /\ CanOpenSql
+    /\ CanListSql
 
 (* The file and new counts of listProjectsForIndex, listJoinedProjectsForDropdown,
    listWorkspaceProjects and listSharedProjects: visibleShareables with scope
    listedProject, under each list's own project filter. *)
-ProjectFileCount == ProjectAccessAllowed /\ CanOpenSql
+ProjectFileCount == ProjectAccessAllowed /\ CanListSql
 
 (* events.server.ts listFeedEvents slice 'mine', outside the viewer's workspace:
    visibleSharedProjectShareableToViewerSql. A 'project' artifact needs a
@@ -217,7 +220,7 @@ Search ==
        \/ vis = "project" /\ kind = "project" /\
             \/ projectGrant /\ verified
             \/ baseVis = "workspace" /\ sameWs /\ ~Revoked
-            \/ creator /\ ~Revoked /\ joined
+            \/ creator /\ sameWs /\ ~Revoked /\ joined
        \/ vis = "link" /\ ~suspended /\ ActiveLinkExpiry(expiry)
             /\ recency /\ linkSharing
 
@@ -276,6 +279,19 @@ ActivityFeedOpens == ActivityFeed => Open
 ProjectActivityOpens == ProjectActivity => Open
 SearchOpens == Search => Open
 RecentOpens == Recent => Open
+
+(* A project list shows a link file outside the viewer's workspace only to its
+   owner or a grantee: holding the link is not being sent it. *)
+ListedLinkNeedsGrant ==
+    ((ProjectPageFiles \/ ProjectFileCount) /\ vis = "link" /\ ~sameWs)
+        => owner \/ (verified /\ shareGrant)
+
+(* Opening a project-visibility file through the project agrees with the
+   project page. *)
+ProjectFileOpenMatchesProjectPage ==
+    (vis = "project" /\ kind = "project" /\ ~archived /\ Open
+        /\ ~owner /\ ~(verified /\ shareGrant))
+        => ProjectAccessAllowed
 
 (* Whatever the viewer can open in their own workspace, the workspace lists show. *)
 WorkspaceOpenIsListed == (sameWs /\ Open) => WorkspaceList

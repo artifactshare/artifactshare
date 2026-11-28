@@ -622,21 +622,35 @@ export type ProjectPage =
   | { kind: 'member'; project: ProjectSummary; access: ProjectAccess }
   | { kind: 'shared'; project: SharedProjectSummary; access: ProjectAccess }
 
+function mintProjectAccess(projectId: string, viewerUserId: string) {
+  return { projectId, viewerUserId } as ProjectAccess
+}
+
 export async function findProjectPage(
   db: Kysely<DB>,
   viewer: ShareableViewer & { workspaceId: string },
   projectId: string,
 ): Promise<ProjectPage | null> {
-  const access = { projectId, viewerUserId: viewer.id } as ProjectAccess
   const project = await findWorkspaceProject(
     db,
     viewer.workspaceId,
     projectId,
     viewer,
   )
-  if (project) return { kind: 'member', project, access }
+  if (project)
+    return {
+      kind: 'member',
+      project,
+      access: mintProjectAccess(projectId, viewer.id),
+    }
   const shared = await findSharedProjectForViewer(db, projectId, viewer)
-  return shared ? { kind: 'shared', project: shared, access } : null
+  return shared
+    ? {
+        kind: 'shared',
+        project: shared,
+        access: mintProjectAccess(projectId, viewer.id),
+      }
+    : null
 }
 
 export async function getProjectShareRoleForEmail(

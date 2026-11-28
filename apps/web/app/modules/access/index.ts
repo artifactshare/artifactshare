@@ -1,4 +1,5 @@
 export {
+  canListSql,
   canOpenSql,
   facts,
   activeLinkExpiry,

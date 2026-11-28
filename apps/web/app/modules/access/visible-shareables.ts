@@ -1,6 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
-import { canOpenSql } from './facts'
+import { canListSql } from './facts'
 
 declare const projectAccessBrand: unique symbol
 export type ProjectAccess = {
@@ -32,7 +32,7 @@ function scopeContainer(scope: ShareableScope) {
 export function visibleShareableSql(scope: ShareableScope, now: string) {
   return sql<boolean>`(
     shareables.container_id = ${scopeContainer(scope)}
-    AND ${canOpenSql({ viewerUserId: scopeViewer(scope), now })}
+    AND ${canListSql({ viewerUserId: scopeViewer(scope), now })}
   )`
 }
 

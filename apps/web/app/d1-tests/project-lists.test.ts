@@ -62,7 +62,7 @@ const FILES = [
 ] as const
 const OPENS: Record<string, string[]> = {
   [member.id]: ['pl00000001', 'pl00000002', 'pl00000004'],
-  [outsider.id]: ['pl00000001', 'pl00000004', 'pl00000005', 'pl00000006'],
+  [outsider.id]: ['pl00000001', 'pl00000005', 'pl00000006'],
 }
 
 beforeAll(async () => {
@@ -230,23 +230,39 @@ async function unboundedShareableReads(
   statements: { sql: string; params: unknown[] }[],
 ) {
   const lines: string[] = []
+  const reads: string[] = []
   for (const { sql, params } of statements) {
-    if (!/\bshareables\b/u.test(sql) || !/^\s*select/iu.test(sql)) continue
+    if (!/\bshareables\b/u.test(sql) || !/^\s*(?:select|with)\b/iu.test(sql))
+      continue
+    const names = new Set(['shareables'])
+    for (const [, alias] of sql.matchAll(
+      /\bshareables\s+(?:as\s+)?"?(\w+)"?/giu,
+    ))
+      if (
+        !/^(?:where|on|join|inner|left|cross|order|group|limit|union|set)$/iu.test(
+          alias,
+        )
+      )
+        names.add(alias)
     const { results } = await database
       .prepare(`EXPLAIN QUERY PLAN ${sql}`)
       .bind(...params)
       .all<{ detail: string }>()
-    lines.push(...results.map((row) => row.detail))
+    const details = results.map((row) => row.detail)
+    lines.push(...details)
+    reads.push(
+      ...details.filter((line) => {
+        const table = /^(?:SCAN|SEARCH) (\w+)\b/u.exec(line)?.[1]
+        return table !== undefined && names.has(table)
+      }),
+    )
   }
-  const reads = lines.filter((line) =>
-    /^(?:SCAN|SEARCH) shareables\b/u.test(line),
-  )
   return {
     reads: reads.length,
     unbounded: [
       ...reads.filter(
         (line) =>
-          !/^SEARCH shareables USING (?:COVERING )?INDEX (?:shareables_container_\w+ \(container_id=|sqlite_autoindex_shareables_1 \(id=)/u.test(
+          !/^SEARCH \w+ USING (?:COVERING )?INDEX (?:shareables_container_\w+ \(container_id=|sqlite_autoindex_shareables_1 \(id=)/u.test(
             line,
           ),
       ),
@@ -297,9 +313,19 @@ describe('project lists on D1', () => {
         sql: 'SELECT p.shareable_id FROM project_pins p JOIN (SELECT * FROM shareables ORDER BY id LIMIT 10) s ON s.id = p.shareable_id',
         params: [],
       },
+      {
+        sql: 'SELECT s.id FROM shareables AS s WHERE s.visibility = ?',
+        params: ['link'],
+      },
+      {
+        sql: 'WITH picked AS (SELECT id FROM shareables WHERE visibility = ?) SELECT id FROM picked',
+        params: ['link'],
+      },
     ])
     expect(plan.unbounded).toEqual([
       expect.stringMatching(/^SCAN shareables\b/u),
+      expect.stringMatching(/^SCAN shareables\b/u),
+      expect.stringMatching(/^SCAN s\b/u),
       expect.stringMatching(/^SCAN shareables\b/u),
       expect.stringMatching(/^(?:MATERIALIZE|CO-ROUTINE)/u),
     ])

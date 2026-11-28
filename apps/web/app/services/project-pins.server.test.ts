@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { ProjectAccess } from '~/modules/access'
+import { testProjectAccess } from '~/test/project-access'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import {
   listProjectPins,
@@ -9,7 +9,7 @@ import {
 
 const NOW = '2026-02-01T00:00:00.000Z'
 
-const PROJECT = { projectId: 'p1', viewerUserId: 'u1' } as ProjectAccess
+const PROJECT = testProjectAccess('p1', 'u1')
 
 describe('project pins', () => {
   test('adds, unpins, reports duplicates, rejects outside-container shareables, and keeps the 20-pin limit', async () => {

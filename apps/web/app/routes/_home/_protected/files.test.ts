@@ -19,14 +19,11 @@ import {
   listRecentArtifactsLimited,
 } from '~/services/home.server'
 import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.server'
-import type { ProjectAccess } from '~/modules/access'
+import { testProjectAccess } from '~/test/project-access'
 import { listGrants } from '~/services/shareables.server'
 
 const TS = '2026-06-14T00:00:00.000Z'
-const OWNER_PROJECT = {
-  projectId: 'c-owner',
-  viewerUserId: 'u-owner',
-} as ProjectAccess
+const OWNER_PROJECT = testProjectAccess('c-owner', 'u-owner')
 const VIEWER = {
   id: 'u-owner',
   email: 'owner@example.com',
