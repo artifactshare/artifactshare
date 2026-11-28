@@ -4,14 +4,14 @@ import type { ShareableFileRow } from '~/routes/_home/+components/file-data'
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
 import type { listJoinedProjectsForDropdown } from './project-membership.server'
-import { listMyProjects } from './projects.server'
-import {
-  shareableLinkAccessToViewer,
-  visibleShareableToViewerSql,
-  type ShareableViewer,
-} from './projects.server'
+import { listMyProjects, type ShareableViewer } from './projects.server'
 import { grantMatchEmail } from './access.server'
-import { workspaceAccessRevokedSql } from '~/modules/access'
+import {
+  anonymousLinkAllowedSql,
+  visibleShareableSql,
+  visibleShareables,
+  workspaceAccessRevokedSql,
+} from '~/modules/access'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { nowIso } from '~/lib/datetime'
@@ -134,41 +134,26 @@ function recentAttributeExpression(
     ELSE NULL END`
 }
 
-export function recentShareableAccessPredicate(
-  user: ShareableViewer & { workspaceId: string },
-  containerAlias = 'containers',
-  now = nowIso(),
-  viewerAlias = 'recency',
+export function recentShownSql(
+  user: ShareableViewer,
+  containerAlias: string,
+  now: string,
 ) {
-  const containerWorkspace = sql.ref(`${containerAlias}.workspace_id`)
-  const containerId = sql.ref(`${containerAlias}.id`)
-  const viewerUserId = sql.ref(`${viewerAlias}.viewer_user_id`)
-  const activeContainer = sql<boolean>`NOT EXISTS (SELECT 1 FROM artifact_containers archived WHERE archived.id = ${containerId} AND archived.archived_at IS NOT NULL)`
-  const activeLink = sql<boolean>`${shareableLinkAccessToViewer(
-    expressionBuilder<DB, 'shareables'>(),
-    now,
-  )}`
-  const direct = sql<boolean>`EXISTS (SELECT 1 FROM shareable_grants g WHERE g.shareable_id = shareables.id AND ${lowerEmail('g.granted_email')} = ${grantMatchEmail(user)})`
-  const sameWorkspace = sql<boolean>`${containerWorkspace} = ${user.workspaceId}`
-  const visible = visibleShareableToViewerSql(user, now)
-  const sameWorkspaceAccess = sql<boolean>`${sameWorkspace} AND ${visible} AND (
-    (shareables.visibility = 'workspace' AND ${activeContainer})
-    OR shareables.visibility = 'private'
-    OR (${activeLink})
-    OR (shareables.visibility = 'project' AND ${activeContainer})
-  )`
-  const workspaceAccessRevoked = workspaceAccessRevokedSql(
-    sql.ref('shareables.workspace_id'),
-    viewerUserId,
-  )
-  const crossProject = sql<boolean>`shareables.visibility = 'project' AND EXISTS (SELECT 1 FROM project_share_defaults d WHERE d.project_container_id = ${containerId} AND ${lowerEmail('d.email')} = ${grantMatchEmail(user)})`
+  const archived = sql<boolean>`EXISTS (SELECT 1 FROM artifact_containers archived WHERE archived.id = ${sql.ref(`${containerAlias}.id`)} AND archived.archived_at IS NOT NULL)`
   return sql<boolean>`(
-    (shareables.owner_user_id = ${user.id} AND NOT ${workspaceAccessRevoked})
-    OR ${direct}
-    OR ${sameWorkspaceAccess}
-    OR (${containerWorkspace} <> ${user.workspaceId} AND (
-      (${activeContainer} AND ${crossProject}) OR ${activeLink}
-    ))
+    (shareables.owner_user_id = ${user.id} AND NOT ${workspaceAccessRevokedSql(sql.ref('shareables.workspace_id'), user.id)})
+    OR EXISTS (SELECT 1 FROM shareable_grants g WHERE g.shareable_id = shareables.id AND ${lowerEmail('g.granted_email')} = ${grantMatchEmail(user)})
+    OR (
+      (shareables.visibility IN ('private', 'link') OR NOT ${archived})
+      AND (shareables.visibility <> 'link' OR ${anonymousLinkAllowedSql(now)})
+    )
+  )`
+}
+
+function recentShareableAccessPredicate(user: ShareableViewer, now = nowIso()) {
+  return sql<boolean>`(
+    ${visibleShareableSql({ kind: 'viewed', viewerUserId: user.id }, now)}
+    AND ${recentShownSql(user, 'containers', now)}
   )`
 }
 
@@ -218,8 +203,11 @@ function artifactSelectQuery(
   userId: string,
   ownerEmail?: string | null,
 ) {
-  return db
-    .selectFrom('shareables')
+  return visibleShareables(
+    db,
+    { kind: 'workspace', viewerUserId: userId, workspaceId },
+    nowIso(),
+  )
     .innerJoin('users', 'users.id', 'shareables.owner_user_id')
     .innerJoin(
       'artifact_containers as containers',
@@ -251,7 +239,6 @@ function artifactSelectQuery(
       commentCountSelect(eb),
       directGrantsSelect(userId, ownerEmail),
     ])
-    .where('shareables.workspace_id', '=', workspaceId)
     .where(sql<boolean>`NOT ${workspaceAccessRevokedSql(workspaceId, userId)}`)
     .where('containers.archived_at', 'is', null)
 }

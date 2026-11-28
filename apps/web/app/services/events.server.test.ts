@@ -2242,7 +2242,7 @@ describe('mine participation feed', () => {
   const feedUser = {
     id: 'u1',
     workspaceId: 'w1',
-    email: 'u1@example.com',
+    email: 'u@example.com',
     emailVerified: true,
   }
 
@@ -2807,4 +2807,72 @@ describe('project activity for a cross-workspace contributor', () => {
       rankingShareableIds: [],
     })
   })
+})
+
+describe('recount chunks under the D1 bind limit', () => {
+  const user = {
+    id: 'u1',
+    workspaceId: 'w1',
+    email: 'u@example.com',
+    emailVerified: true,
+  }
+  const keys = Array.from({ length: 35 }, (_, i) => i)
+  const day = (offset: number) =>
+    new Date(Date.UTC(2026, 6, 31 - offset, 12)).toISOString()
+
+  async function busyFeed() {
+    const { db, sqlite } = await fixture()
+    sqlite.exec(`
+      INSERT INTO users (id, email, name, email_verified, workspace_id, created_at, updated_at)
+        VALUES ('u2', 'u2@example.com', 'u2', 1, 'w1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+      ${keys
+        .map(
+          (i) => `
+      INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, created_at, updated_at)
+        VALUES ('p${i}', 'w1', 'project', 'u2', 'p${i}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+      INSERT INTO project_members (container_id, user_id, joined_at, last_seen_at)
+        VALUES ('p${i}', 'u1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+      INSERT INTO shareables (id, workspace_id, owner_user_id, name, artifact_kind, visibility, container_id, created_at, updated_at)
+        VALUES ('h${i}', 'w1', 'u2', 'h${i}', 'markdown_page', 'workspace', 'p${i}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+               ('o${i}', 'w1', 'u1', 'o${i}', 'markdown_page', 'workspace', 'c1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+      INSERT INTO versions (id, number, shareable_id, artifact_kind, status, entrypoint_path, r2_key, size_bytes, sha256, created_by_id, created_at, published_at)
+        VALUES ('hv${i}', 1, 'h${i}', 'markdown_page', 'published', '/index.md', 'hv${i}', 1, 'x', 'u2', '${day(0)}', '${day(0)}');
+      INSERT INTO shareable_viewer_recency (shareable_id, viewer_user_id, first_viewed_at, last_viewed_at)
+        VALUES ('h${i}', 'u1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+      INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
+        VALUES ('add${i}', 'w1', 'artifact_created', 'h${i}', 'u2', 'add${i}', '${day(0)}'),
+               ('ver${i}', 'w1', 'version_published', 'h${i}', 'u2', 'hv${i}', '${day(0)}'),
+               ('view${i}', 'w1', 'artifact_viewed', 'o${i}', 'u2', NULL, '${day(i)}');`,
+        )
+        .join('')}
+    `)
+    return db
+  }
+
+  test.each(['mine', 'all'] as const)(
+    'the %s feed recounts more keys than one chunk holds',
+    async (slice) => {
+      const db = await busyFeed()
+      const result = await listFeedEvents(db, {
+        user,
+        slice,
+        timeZone: 'UTC',
+        targetRows: 200,
+        maxRawEvents: 105,
+      })
+      const types = new Map<string, number>()
+      for (const row of result.rows)
+        types.set(row.type, (types.get(row.type) ?? 0) + 1)
+      expect(Object.fromEntries(types)).toEqual({
+        artifact_created: 35,
+        version_published: 35,
+        artifact_viewed: 35,
+      })
+      expect(
+        result.rows
+          .filter((row) => row.type === 'artifact_viewed')
+          .map((row) => row.viewUniqueCount),
+      ).toEqual(keys.map(() => 1))
+    },
+  )
 })

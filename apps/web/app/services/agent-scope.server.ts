@@ -4,6 +4,7 @@ import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from './cli-authority.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
+import { workspaceAccessRevokedSql } from '~/modules/access'
 
 type AgentAuthority = Extract<CliAuthority, { kind: 'agent' }>
 
@@ -18,6 +19,7 @@ export function agentReadableShareableSql(
     ${viewer('id')} IS NOT NULL
     AND ${viewer('workspace_id')} = ${authority.workspaceId}
     AND ${shareable('workspace_id')} = ${authority.workspaceId}
+    AND NOT ${workspaceAccessRevokedSql(authority.workspaceId, viewer('id'))}
     AND EXISTS (
       SELECT 1 FROM artifact_containers agent_ac
       WHERE agent_ac.id = ${shareable('container_id')}

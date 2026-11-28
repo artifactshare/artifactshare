@@ -10,15 +10,10 @@ import {
 import type { DB } from '~/types/db'
 import type { Visibility } from '~/lib/shareable-types'
 import {
-  visibleShareableToViewer,
-  visibleShareableToViewerSql,
-  visibleSharedProjectShareableToViewerSql,
-} from './projects.server'
-import {
-  visibleShareableSql,
   visibleShareables,
   workspaceAccessRevokedSql,
   type ProjectAccess,
+  type ShareableScope,
 } from '~/modules/access'
 
 export { timezoneDayUtcRange } from '~/lib/timezone-boundary.server'
@@ -33,9 +28,10 @@ export function resolveFeedTimezone(
 }
 
 type EventDb = Kysely<DB>
-// D1 は 1 statement あたり 100 bindings。view 再集計は mine が 5/key、
-// その他が 9/key を使うため、固定条件を含めても上限内に収まる値にする。
+// D1 は 1 statement あたり 100 bindings。canListSql は 3、scope は 1 で、key ごとに
+// view 9、version 3、comment 4、add 4、view digest 5 を足しても上限内に収まる値。
 const RECOUNT_KEY_CHUNK_SIZE = 10
+const VERSION_RECOUNT_KEY_CHUNK_SIZE = 28
 const COMMENT_RECOUNT_KEY_CHUNK_SIZE = 20
 const ADD_RECOUNT_KEY_CHUNK_SIZE = 20
 const VIEW_DIGEST_KEY_CHUNK_SIZE = 18
@@ -88,8 +84,20 @@ export type FeedEventsResult = {
   hasMore: boolean
 }
 
-function mineFeedVisibleSql(user: FeedUser) {
-  return sql<boolean>`((shareables.workspace_id = ${user.workspaceId} AND ${visibleShareableToViewerSql(user)}) OR (shareables.workspace_id <> ${user.workspaceId} AND EXISTS (SELECT 1 FROM project_members pm WHERE pm.container_id=shareables.container_id AND pm.user_id=${user.id}) AND (${visibleSharedProjectShareableToViewerSql(user)} OR (shareables.owner_user_id = ${user.id} AND NOT ${workspaceAccessRevokedSql(sql.ref('shareables.workspace_id'), user.id)}))))`
+function feedShareables(db: EventDb, scope: ShareableScope, now: string) {
+  return visibleShareables(db, scope, now).selectAll().as('shareables')
+}
+
+function workspaceScope(user: FeedUser): ShareableScope {
+  return {
+    kind: 'workspace',
+    viewerUserId: user.id,
+    workspaceId: user.workspaceId,
+  }
+}
+
+function mineScopeSql(user: FeedUser) {
+  return sql<boolean>`(shareables.workspace_id = ${user.workspaceId} OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.container_id = shareables.container_id AND pm.user_id = ${user.id}))`
 }
 
 export async function listFeedEvents(
@@ -114,6 +122,13 @@ export async function listFeedEvents(
   ),
 ): Promise<FeedEventsResult> {
   const effectiveTimeZone = resolveFeedTimezone(cursor, timeZone)
+  const now = nowIso()
+  const scope: ShareableScope =
+    slice === 'project'
+      ? { kind: 'project', project }
+      : slice === 'all'
+        ? workspaceScope(user)
+        : { kind: 'everywhere', viewerUserId: user.id }
   const rows: FeedEventRow[] = []
   let current = cursor
   let consumed = 0
@@ -122,7 +137,11 @@ export async function listFeedEvents(
     const limit = Math.min(100, maxRawEvents - consumed)
     let query = db
       .selectFrom('events')
-      .innerJoin('shareables', 'shareables.id', 'events.shareable_id')
+      .innerJoin(
+        feedShareables(db, scope, now),
+        'shareables.id',
+        'events.shareable_id',
+      )
       .leftJoin(
         'artifact_containers as projectContainers',
         'projectContainers.id',
@@ -153,25 +172,7 @@ export async function listFeedEvents(
         'projectContainers.owner_user_id as containerOwnerId',
       ])
       .where('events.type', 'in', FEED_EVENT_TYPES)
-      .where((eb) =>
-        slice === 'project'
-          ? sql<boolean>`1 = 1`
-          : slice === 'mine'
-            ? eb.or([
-                eb('shareables.workspace_id', '=', user.workspaceId),
-                eb.exists(
-                  sql`(select 1 from project_members pm where pm.container_id = shareables.container_id and pm.user_id = ${user.id})`,
-                ),
-              ])
-            : eb('shareables.workspace_id', '=', user.workspaceId),
-      )
-      .where(
-        slice === 'project'
-          ? visibleShareableSql({ kind: 'project', project }, nowIso())
-          : slice === 'mine'
-            ? mineFeedVisibleSql(user)
-            : visibleShareableToViewerSql(user),
-      )
+      .where(slice === 'mine' ? mineScopeSql(user) : sql<boolean>`1 = 1`)
       .where((eb) =>
         eb.or([
           eb('events.type', '<>', 'comment_posted'),
@@ -267,7 +268,11 @@ export async function listFeedEvents(
         )
         const countRows = await db
           .selectFrom('events')
-          .innerJoin('shareables', 'shareables.id', 'events.shareable_id')
+          .innerJoin(
+            feedShareables(db, workspaceScope(user), now),
+            'shareables.id',
+            'events.shareable_id',
+          )
           .select([
             'events.shareable_id as shareableId',
             'shareables.owner_user_id as ownerId',
@@ -291,7 +296,6 @@ export async function listFeedEvents(
             'events.actor_user_id as actorId',
           ])
           .where('events.type', '=', 'artifact_viewed')
-          .where('shareables.workspace_id', '=', user.workspaceId)
           .where('shareables.owner_user_id', '=', user.id)
           .where(
             sql<boolean>`NOT ${workspaceAccessRevokedSql(
@@ -385,7 +389,11 @@ export async function listFeedEvents(
         const keyChunk = viewKeys.slice(offset, offset + RECOUNT_KEY_CHUNK_SIZE)
         const countRows = await db
           .selectFrom('events')
-          .innerJoin('shareables', 'shareables.id', 'events.shareable_id')
+          .innerJoin(
+            feedShareables(db, scope, now),
+            'shareables.id',
+            'events.shareable_id',
+          )
           .select([
             'events.shareable_id as shareableId',
             sql<string>`case ${sql.join(
@@ -468,19 +476,22 @@ export async function listFeedEvents(
     if (versionKeyMap.size) {
       const candidates = []
       const versionKeys = Array.from(versionKeyMap.values())
-      // Each key contributes three bindings; leave headroom under D1's 100-binding limit.
       for (
         let offset = 0;
         offset < versionKeys.length;
-        offset += RECOUNT_KEY_CHUNK_SIZE
+        offset += VERSION_RECOUNT_KEY_CHUNK_SIZE
       ) {
         const keyChunk = versionKeys.slice(
           offset,
-          offset + RECOUNT_KEY_CHUNK_SIZE,
+          offset + VERSION_RECOUNT_KEY_CHUNK_SIZE,
         )
         const chunk = await db
           .selectFrom('events')
-          .innerJoin('shareables', 'shareables.id', 'events.shareable_id')
+          .innerJoin(
+            feedShareables(db, workspaceScope(user), now),
+            'shareables.id',
+            'events.shareable_id',
+          )
           .innerJoin('versions', 'versions.id', 'events.subject_id')
           .select([
             'events.shareable_id as shareableId',
@@ -490,8 +501,6 @@ export async function listFeedEvents(
           ])
           .where('events.type', '=', 'version_published')
           .where('versions.created_by_publisher_client_id', 'is', null)
-          .where('shareables.workspace_id', '=', user.workspaceId)
-          .where((eb) => visibleShareableToViewer(eb, user))
           .where('shareables.owner_user_id', '<>', user.id)
           .where((eb) =>
             eb.exists(
@@ -629,11 +638,10 @@ export async function listFeedEvents(
       )
       const candidates = await db
         .selectFrom('events')
-        .innerJoin('shareables', 'shareables.id', 'events.shareable_id')
-        .leftJoin(
-          'artifact_containers as projectContainers',
-          'projectContainers.id',
-          'shareables.container_id',
+        .innerJoin(
+          feedShareables(db, scope, now),
+          'shareables.id',
+          'events.shareable_id',
         )
         .select([
           'events.actor_user_id as actorId',
@@ -643,15 +651,7 @@ export async function listFeedEvents(
         .where('events.type', '=', 'artifact_created')
         .where('events.actor_user_id', 'is not', null)
         .where('events.actor_user_id', '<>', user.id)
-        .where((eb) =>
-          eb.or([
-            eb('shareables.workspace_id', '=', user.workspaceId),
-            eb.exists(
-              sql`(select 1 from project_members pm where pm.container_id=shareables.container_id and pm.user_id=${user.id})`,
-            ),
-          ]),
-        )
-        .where(mineFeedVisibleSql(user))
+        .where(mineScopeSql(user))
         .where(
           sql<boolean>`(${sql.join(
             keyChunk.map((row) => {

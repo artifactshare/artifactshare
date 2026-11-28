@@ -21,6 +21,10 @@ export const COVERS = [
   'apps/web/app/routes/_protected/+lib/project-subpage.server.ts',
   'apps/web/app/services/project-pins.server.ts',
   'apps/web/app/services/cli-artifacts.server.ts',
+  'apps/web/app/services/cli-resolve.server.ts',
+  'apps/web/app/services/search-palette.server.ts',
+  'apps/web/app/services/mcp/artifact-resource.server.ts',
+  'apps/web/app/routes/_home/_protected/files.tsx',
 ]
 
 // Invariants the current code is known to break. Each entry is a reported
@@ -29,39 +33,11 @@ const KNOWN_FINDINGS = {}
 
 const MUTATIONS = [
   {
-    name: 'list-link-ignores-suspension',
-    code: "shareableLinkAccessToViewer loses eb('shareables.link_suspended_at', 'is', null)",
-    find: '    /\\ ~suspended                          \\* link_suspended_at IS NULL',
-    replace: '    /\\ TRUE',
-    breaks: 'WorkspaceListOpens',
-  },
-  {
-    name: 'list-link-old-expiry-rule',
-    code: 'shareableLinkAccessToViewer reads expiry with the old validLinkExpirySql (0 or 3 fraction digits only)',
-    find: '    /\\ ActiveLinkExpiry(expiry)            \\* activeLinkExpiry(now)',
-    replace: '    /\\ expiry \\in {"none", "future"}',
-    breaks: 'WorkspaceOpenIsListed',
-  },
-  {
-    name: 'list-workspace-ignores-revocation',
-    code: "visibleShareableToViewer: the visibility = 'workspace' branch loses NOT workspaceAccessRevoked",
-    find: '    \\/ vis = "workspace" /\\ ~Revoked\n',
-    replace: '    \\/ vis = "workspace"\n',
-    breaks: 'WorkspaceListOpens',
-  },
-  {
-    name: 'list-grant-ignores-email-verification',
-    code: 'visibleShareableToViewer matches shareable_grants on the email without grantMatchEmail',
-    find: '    \\/ shareGrant /\\ verified                                  \\* grantMatchEmail(viewer)',
-    replace: '    \\/ shareGrant',
-    breaks: 'WorkspaceListOpens',
-  },
-  {
     name: 'open-creator-ignores-revocation',
     code: 'viewerAccessAllowed: the project creator branch loses !facts.workspaceAccessRevoked',
     find: '         \\/ IsProjectCreator /\\ ~Revoked',
     replace: '         \\/ IsProjectCreator',
-    breaks: 'WorkspaceOpenIsListed',
+    breaks: 'ProjectFileOpenMatchesProjectPage',
   },
   {
     name: 'search-link-ignores-expiry',
@@ -126,56 +102,45 @@ const MUTATIONS = [
     replace: 'WorkspaceProjectFound == sameWs /\\ kind = "project" /\\ ~archived',
     breaks: 'ProjectOpenIsListed',
   },
-  {
-    name: 'activity-feed-cross-workspace-unfiltered',
-    code: "listFeedEvents 'mine' drops visibleSharedProjectShareableToViewerSql from the cross-workspace branch",
-    find: '       \\/ ~sameWs /\\ joined /\\ (SharedVisible \\/ (owner /\\ ~Revoked))',
-    replace: '       \\/ ~sameWs /\\ joined',
-    breaks: 'ActivityFeedOpens',
-  },
-  {
-    name: 'recent-cross-workspace-any-visibility',
-    code: "recentShareableAccessPredicate: crossProject loses shareables.visibility = 'project'",
-    find: '            \\/ ~ArchivedContainer /\\ vis = "project" /\\ projectGrant /\\ verified',
-    replace: '            \\/ ~ArchivedContainer /\\ projectGrant /\\ verified',
-    breaks: 'RecentOpens',
-  },
-  {
-    name: 'recent-grant-ignores-email-verification',
-    code: 'recentShareableAccessPredicate: direct matches shareable_grants without grantMatchEmail',
-    find: '       \\/ shareGrant /\\ verified                                     \\* direct',
-    replace: '       \\/ shareGrant',
-    breaks: 'RecentOpens',
-  },
-  {
-    name: 'activity-feed-trusts-project-members-row',
-    code: "visibleSharedProjectShareableToViewerSql lists every 'project' artifact without a project_share_defaults row, so the feed trusts the project_members row left after audience removal",
-    find: '    \\/ vis = "project" /\\ verified /\\ projectGrant\n    \\/ shareGrant /\\ verified\n',
-    replace: '    \\/ vis = "project"\n    \\/ shareGrant /\\ verified\n',
-    breaks: 'ActivityFeedOpens',
-  },
-  {
-    name: 'recent-trusts-project-members-row',
-    code: 'recentShareableAccessPredicate: crossProject accepts a project_members row in place of the audience entry',
-    find: '            \\/ ~ArchivedContainer /\\ vis = "project" /\\ projectGrant /\\ verified',
-    replace: '            \\/ ~ArchivedContainer /\\ vis = "project" /\\ ((~Revoked /\\ joined) \\/ (projectGrant /\\ verified))',
-    breaks: 'RecentOpens',
-  },
-  {
-    name: 'project-activity-uses-the-member-predicate',
-    code: "listFeedEvents slice 'project' filters with visibleShareableToViewerSql, the workspace list predicate, for every viewer whose project page opens",
-    find: 'ProjectActivity == ProjectPageFiles',
-    replace: 'ProjectActivity == ProjectOpen /\\ WorkspaceListPredicate',
-    breaks: 'ProjectActivityOpens',
-  },
-  {
-    name: 'activity-feed-owner-ignores-revocation',
-    code: "mineFeedVisibleSql: the owner clause loses NOT workspaceAccessRevoked",
-    find: '       \\/ ~sameWs /\\ joined /\\ (SharedVisible \\/ (owner /\\ ~Revoked))',
-    replace: '       \\/ ~sameWs /\\ joined /\\ (SharedVisible \\/ owner)',
-    breaks: 'ActivityFeedOpens',
-  },
 ]
+
+MUTATIONS.push(
+  {
+    name: 'workspace-list-without-can-list',
+    code: 'a workspace list starts from shareables in the workspace instead of visibleShareables',
+    find: 'WorkspaceList == sameWs /\\ CanListSql',
+    replace: 'WorkspaceList == sameWs',
+    breaks: 'WorkspaceListOpens',
+  },
+  {
+    name: 'activity-feed-without-can-list',
+    code: "listFeedEvents 'mine' joins shareables directly under its scope filter",
+    find: '    /\\ sameWs \\/ joined\n    /\\ CanListSql',
+    replace: '    /\\ sameWs \\/ joined',
+    breaks: 'ActivityFeedOpens',
+  },
+  {
+    name: 'activity-feed-lists-every-link',
+    code: "listFeedEvents 'mine' filters with canOpenSql, so a shared project's live link files reach an outside member's feed",
+    find: '    /\\ sameWs \\/ joined\n    /\\ CanListSql',
+    replace: '    /\\ sameWs \\/ joined\n    /\\ CanOpenSql',
+    breaks: 'ListedLinkNeedsGrant',
+  },
+  {
+    name: 'project-activity-lists-every-link',
+    code: "listFeedEvents slice 'project' filters with canOpenSql in the container",
+    find: 'ProjectActivity == ProjectPageFiles',
+    replace: 'ProjectActivity == ProjectOpen /\\ CanOpenSql',
+    breaks: 'ListedLinkNeedsGrant',
+  },
+  {
+    name: 'recent-without-can-open',
+    code: 'recents keep the archive and link narrowing but lose the viewed scope',
+    find: '    /\\ recency\n    /\\ CanOpenSql',
+    replace: '    /\\ recency',
+    breaks: 'RecentOpens',
+  },
+)
 
 if (import.meta.main)
   await runModelChecks({

@@ -13,15 +13,15 @@ Each rule is an INVARIANT in `model/ArtifactAccess.tla`. "Open" means `viewerAcc
 
 | Rule | Plain sentence | Harm if broken |
 | --- | --- | --- |
-| `WorkspaceListOpens` | An artifact that `visibleShareableToViewer` lists in the viewer's workspace opens for the viewer. | Titles and owners of artifacts the viewer may not see appear in the home, project page, CLI, and MCP lists. |
+| `WorkspaceListOpens` | An artifact that `visibleShareables` with scope `workspace` lists opens for the viewer. | Titles and owners of artifacts the viewer may not see appear in the home, files page, activity feed, CLI resolve, and MCP lists. |
 | `WorkspaceOpenIsListed` | An artifact in the viewer's workspace that the viewer can open is in those lists. | A live artifact disappears from lists, as a live link with an unusual expiry format did. |
 | `SharedProjectFilesOpen` | Each file on a project page opened by an audience member from another workspace opens for them. | The shared project page leaks files outside the audience's reach. |
 | `ProjectFileCountOpens` | The file count on the projects page counts only files that open for the viewer. | The count reveals that hidden files exist. |
 | `ActivityFeedOpens` | Each artifact in the activity feed (`listFeedEvents`, slice `mine`) opens for the viewer. | The feed shows titles, and comment text, of artifacts the viewer may not see. |
 | `ProjectActivityOpens` | Each artifact in a project page's activity and view ranking (`listFeedEvents` slice `project`, `listProjectViewRanking`) opens for the viewer. | The project page shows titles, comment text and view counts of files the viewer may not open, including an outside audience member seeing the host workspace's own files. |
 | `SearchOpens` | Each artifact that search (`discoveryEligibility`) returns opens for the viewer. | Search shows hidden artifacts. |
-| `RecentOpens` | Each artifact in recents (`recentShareableAccessPredicate`) opens for the viewer. | Recents show a live row (current title, owner, version and unread counts) for an artifact the viewer may not open, and the search palette matches its current title. |
-| `ListedLinkNeedsGrant` | A project list or count shows a link file to a viewer from another workspace only when they own it or were sent it. | Holding a link is not being sent it: the list would hand out the URLs of every live link file in a shared project. |
+| `RecentOpens` | Each artifact in recents and the search palette (scope `viewed` and `recentShownSql`) opens for the viewer. | Recents show a live row (current title, owner, version and unread counts) for an artifact the viewer may not open, and the search palette matches its current title. |
+| `ListedLinkNeedsGrant` | A project list or count, the project activity, or the activity feed shows a link file to a viewer from another workspace only when they own it or were sent it. | Holding a link is not being sent it: the list would hand out the URLs of every live link file in a shared project. |
 | `ProjectFileOpenMatchesProjectPage` | A project-visibility file that opens through its project opens only for a viewer whose project page opens. | A creator outside the project's workspace opens files the project page denies. |
 | `ProjectListsOpen` | Every unarchived project on the projects page, the shared list, the suggestions, the joined dropdown, and every project the viewer may join or leave has a project page that opens. | Project names leak, or links lead to 404. |
 | `ProjectManageOpens` | A project the viewer may manage (archive, edit the audience, delete another poster's file) has a project page that opens for them. | Someone the project page refuses changes the project's audience or deletes its files. |
@@ -39,8 +39,8 @@ Run the check when a change touches any of these. The model describes them as of
 | `modules/access/facts.ts` `activeLinkExpiry` | `ActiveLinkExpiry` |
 | `modules/access/facts.ts` `workspaceAccessRevokedSql`, `isWorkspaceAccessRevoked` | `Revoked` |
 | `modules/access/facts.ts` `projectAccessAllowed`, `projectAccessAllowedSql` | `ProjectAccessAllowed` |
-| `services/projects.server.ts` `shareableLinkAccessToViewer` | `ListLinkAccess` |
-| same file, `visibleShareableToViewer`; `services/access.server.ts` `workspaceScopedProjectVisibility` | `WorkspaceListPredicate`, `WorkspaceList` |
+| `modules/access/facts.ts` `anonymousLinkAllowedSql` | `AnonymousLinkAllowed` |
+| `visibleShareables` with scope `workspace`: `services/home.server.ts` `artifactSelectQuery`, `routes/_home/_protected/files.tsx` `loader`, `services/cli-resolve.server.ts` `artifactCandidates` and `versionCandidates`, `services/events.server.ts` `listFeedEvents` slice `all`. Scope `everywhere`: `services/mcp/artifact-resource.server.ts` `list` and the own files of `services/search-palette.server.ts` `searchPalette`, each with its own narrowing | `WorkspaceList` |
 | same file, `projectSummaryQuery` via `findWorkspaceProject`, and `sharedProjectSummaryQuery` via `findSharedProjectForViewer` and `listSharedProjects` | `WorkspaceProjectFound`, `SharedProjectFound`, `SharedListed` |
 | `modules/access/facts.ts` `canOpenSql` (equal to `viewerAccessAllowed` on every row of `can-open-sql.test.ts`) | `CanOpenSql` |
 | same file, `canListSql`: `canOpenSql` with the link holder branch limited to the artifact workspace | `CanListSql` |
@@ -49,10 +49,10 @@ Run the check when a change touches any of these. The model describes them as of
 | `visibleShareables` with scope `listedProject`: the file and new counts of `services/project-membership.server.ts` `listProjectsForIndex` and `listJoinedProjectsForDropdown`, and of `services/projects.server.ts` `listWorkspaceProjects` and `listSharedProjects` | `IndexListed`, `ProjectFileCount` |
 | same file, `suggestProjects`, `listJoinedProjectsForDropdown`, `visibleProjectContainerToViewerSql` | `SuggestListed`, `DropdownListed`, `Joinable` |
 | same file, `joinProject`, `leaveProject` | `JoinProject`, `LeaveProject` |
-| `services/events.server.ts` `listFeedEvents`, slice `mine`: the scope filter and the access predicate `mineFeedVisibleSql` | `ActivityFeed` |
+| `services/events.server.ts` `listFeedEvents`, slice `mine` and its recounts: the scope filter `mineScopeSql` and `visibleShareables` with scope `everywhere` | `ActivityFeed` |
 | same file, `listFeedEvents` slice `project` and `listProjectViewRanking`, which take the `ProjectAccess` and read `visibleShareables` | `ProjectActivity` |
 | `services/search-discovery.server.ts` `discoveryEligibility` and the `includeArchived` filter in `discoveryQuery`, and the creator memberships of `services/search-visibility.server.ts` `searchVisibilitySources` | `Search` |
-| `services/home.server.ts` `recentShareableAccessPredicate` | `Recent` |
+| `services/home.server.ts` `recentShareableAccessPredicate` and `recentShownSql`, and the recents of `services/search-palette.server.ts` `searchPalette`: scope `viewed` (`modules/access/visible-shareables.ts`) | `Recent` |
 | `services/views.server.ts` `recordViewerRecency` (a row when the viewer opens the page) | `ViewArtifact` |
 
 **Sync commit: `e8d95c84b165ea557077df58b59319f790d021f4`.** `ProjectActivity` was written against the project activity as it is now, when `listFeedEvents` slice `project` and `listProjectViewRanking` started taking `visibleTo` from the caller. The commit is not moved with it, because the other operators were not re-read at that point and the covered files have changed since. To see whether covered code moved since then:
@@ -101,14 +101,14 @@ If the code does what the path says, it is a real bug: report it with that test,
 
 ## Scope
 
-Verified: every reachable combination of the facts below for one signed-in viewer, one artifact, and its container, and every order of the writes that change them: visibility (private, workspace, project, link), owner, inbox or project container, project base visibility, project creator, archive, workspace membership (none, member, owner or admin, removed), team plan, stopped bot, email verification, artifact grant, project audience, link suspension, link expiry, workspace link sharing, a `project_members` row, and a `shareable_viewer_recency` row. Viewers in the artifact workspace and from another workspace are both covered. About 684,000 states.
+Verified: every reachable combination of the facts below for one signed-in viewer, one artifact, and its container, and every order of the writes that change them: visibility (private, workspace, project, link), owner, inbox or project container, project base visibility, project creator, archive, workspace membership (none, member, owner or admin, removed), team plan, stopped bot, email verification, artifact grant, project audience, link suspension, link expiry, workspace link sharing, a `project_members` row, and a `shareable_viewer_recency` row. Viewers in the artifact workspace and from another workspace are both covered. About 946,000 states.
 
 Assumed:
 
 - The artifact and its container are in one workspace. A project's creator may live in another workspace, and `creator` stays independent of `sameWs`.
 - Email matching is exact. `lowerEmail`, `grantMatchEmail`, and the session's `emailVerified` against the database's `email_verified` are one boolean each.
 - Link expiry is one of four classes, read by `activeLinkExpiry`. The string formats behind them are not in the model. Each list and `facts` read expiry with `activeLinkExpiry`, and `checkAnonymousLinkAccess` reads it with `isValidUtcIso` and `Date.parse`.
-- Every caller of `visibleShareableToViewer` in the coverage table applies `shareables.workspace_id = user.workspaceId`, as its comment demands. The model does not check other callers. The project lists do not take that scope: `visibleShareables` checks the workspace inside `canListSql`.
+- Every list in the coverage table starts from `visibleShareables`, so the workspace check lives inside `canListSql` and the scope. The session's `workspaceId` that scope `workspace` and the feed's `mineScopeSql` take is the viewer's `users.workspace_id`.
 - The viewer's own `users.workspace_id` is what `sameWs` means, not a `workspace_members` row. The product does write an active `workspace_members` row outside the holder's own workspace: `reserveContributorSlot` writes one in the host workspace when an external contributor posts into a shared project. `events.server.test.ts` covers that viewer.
 
 Left out:
@@ -123,4 +123,4 @@ Observed, not a rule: `activeLinkExpiry` (SQL) and `checkAnonymousLinkAccess` (T
 
 ## Fixed findings
 
-The first run of this check found that a viewer from another workspace who joined a project and was then removed from its audience kept seeing the project's artifacts in the activity feed (slice `mine`) and in recents and the search palette, while the artifact page denied them. The `project_members` row stays after removal, and both lists accepted it in place of a current audience entry. `visibleSharedProjectShareableToViewer` and the `crossProject` branch of `recentShareableAccessPredicate` now ask for the audience entry, as `viewerAccessAllowed` does. The mutations `activity-feed-trusts-project-members-row` and `recent-trusts-project-members-row` restore the old guards and break `ActivityFeedOpens` and `RecentOpens`.
+The first run of this check found that a viewer from another workspace who joined a project and was then removed from its audience kept seeing the project's artifacts in the activity feed (slice `mine`) and in recents and the search palette, while the artifact page denied them. The `project_members` row stays after removal, and both lists accepted it in place of a current audience entry. Both lists now read `canListSql` and `canOpenSql`, which ask for the audience entry as `viewerAccessAllowed` does. The mutations `activity-feed-without-can-list` and `recent-without-can-open` remove that read and break `ActivityFeedOpens` and `RecentOpens`.

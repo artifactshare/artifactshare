@@ -319,6 +319,20 @@ export function activeLinkExpiry(
   ))`
 }
 
+export function anonymousLinkAllowedSql(now: string) {
+  return sql<boolean>`(
+    shareables.visibility = 'link'
+    AND shareables.link_suspended_at IS NULL
+    AND ${activeLinkExpiry(now)}
+    AND EXISTS (
+      SELECT 1
+      FROM workspaces open_link_workspace
+      WHERE open_link_workspace.id = shareables.workspace_id
+        AND open_link_workspace.link_sharing_enabled = 1
+    )
+  )`
+}
+
 export function canOpenSql(input: {
   viewerUserId: string | null
   now: string
@@ -357,19 +371,7 @@ function openOrListSql(
       AND ${planInTierSql('open_admin_workspace.plan', ['team'])}
   )`
   return sql<boolean>`(
-    COALESCE(
-      shareables.visibility = 'link'
-      AND shareables.link_suspended_at IS NULL
-      AND ${activeLinkExpiry(input.now)}
-      AND EXISTS (
-        SELECT 1
-        FROM workspaces open_link_workspace
-        WHERE open_link_workspace.id = shareables.workspace_id
-          AND open_link_workspace.link_sharing_enabled = 1
-      )
-      AND ${linkHolder},
-      0
-    )
+    COALESCE(${anonymousLinkAllowedSql(input.now)} AND ${linkHolder}, 0)
     OR EXISTS (
       SELECT 1
       FROM users open_viewer
@@ -464,14 +466,9 @@ export function viewerAccessFactsQuery(
         'access_viewer',
         'shareables',
       ),
-      sql<number>`CASE WHEN shareables.visibility = 'link'
-        AND shareables.link_suspended_at IS NULL
-        AND (${activeLinkExpiry(input.now)})
-        AND EXISTS(
-          SELECT 1 FROM workspaces link_workspace
-          WHERE link_workspace.id = shareables.workspace_id
-            AND link_workspace.link_sharing_enabled = 1
-        ) THEN 1 ELSE 0 END`.as('anonymous_link_allowed'),
+      sql<number>`CASE WHEN ${anonymousLinkAllowedSql(input.now)} THEN 1 ELSE 0 END`.as(
+        'anonymous_link_allowed',
+      ),
       sql<number>`CASE WHEN shareables.visibility = 'link'
         AND shareables.link_suspended_at IS NOT NULL
         AND EXISTS(

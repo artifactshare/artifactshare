@@ -25,7 +25,7 @@ import type { HomeLayoutContext } from '../+components/home-main'
 import { HomeListBreadcrumb } from '~/components/app/home-list-breadcrumb'
 import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
 import { useT } from '~/hooks/use-t'
-import { groupByDay } from '~/lib/datetime'
+import { groupByDay, nowIso } from '~/lib/datetime'
 import { requireUser } from '~/middleware/context'
 import {
   directGrantsSelect,
@@ -35,7 +35,7 @@ import {
   currentVersionNumberSelect,
 } from '~/services/home.server'
 import { createDb } from '~/services/db.server'
-import { workspaceAccessRevokedSql } from '~/modules/access'
+import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
 import { recentQuery } from '~/lib/recent-query'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
@@ -75,15 +75,17 @@ export async function loader({
   })
   if (`${url.pathname}${url.search}` !== canonical) throw redirect(canonical)
   const db = createDb()
-  const base = db
-    .selectFrom('shareables')
+  const base = visibleShareables(
+    db,
+    { kind: 'workspace', viewerUserId: user.id, workspaceId: user.workspaceId },
+    nowIso(),
+  )
     .innerJoin('users', 'users.id', 'shareables.owner_user_id')
     .leftJoin(
       'artifact_containers as containers',
       'containers.id',
       'shareables.container_id',
     )
-    .where('shareables.workspace_id', '=', user.workspaceId)
     .where('shareables.owner_user_id', '=', user.id)
     .where(
       sql<boolean>`NOT ${workspaceAccessRevokedSql(user.workspaceId, user.id)}`,

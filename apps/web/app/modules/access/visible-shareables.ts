@@ -1,6 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
-import { canListSql } from './facts'
+import { canListSql, canOpenSql } from './facts'
 
 declare const projectAccessBrand: unique symbol
 export type ProjectAccess = {
@@ -16,24 +16,40 @@ export type ShareableScope =
       viewerUserId: string
       container: `${string}.id`
     }
-
-function scopeViewer(scope: ShareableScope) {
-  return scope.kind === 'project'
-    ? scope.project.viewerUserId
-    : scope.viewerUserId
-}
-
-function scopeContainer(scope: ShareableScope) {
-  return scope.kind === 'project'
-    ? sql`${scope.project.projectId}`
-    : sql.ref(scope.container)
-}
+  | { kind: 'workspace'; viewerUserId: string; workspaceId: string }
+  | { kind: 'everywhere'; viewerUserId: string }
+  | { kind: 'viewed'; viewerUserId: string }
 
 export function visibleShareableSql(scope: ShareableScope, now: string) {
-  return sql<boolean>`(
-    shareables.container_id = ${scopeContainer(scope)}
-    AND ${canListSql({ viewerUserId: scopeViewer(scope), now })}
-  )`
+  switch (scope.kind) {
+    case 'project':
+      return sql<boolean>`(
+        shareables.container_id = ${scope.project.projectId}
+        AND ${canListSql({ viewerUserId: scope.project.viewerUserId, now })}
+      )`
+    case 'listedProject':
+      return sql<boolean>`(
+        shareables.container_id = ${sql.ref(scope.container)}
+        AND ${canListSql({ viewerUserId: scope.viewerUserId, now })}
+      )`
+    case 'workspace':
+      return sql<boolean>`(
+        shareables.workspace_id = ${scope.workspaceId}
+        AND ${canListSql({ viewerUserId: scope.viewerUserId, now })}
+      )`
+    case 'everywhere':
+      return canListSql({ viewerUserId: scope.viewerUserId, now })
+    case 'viewed':
+      return sql<boolean>`(
+        EXISTS (
+          SELECT 1
+          FROM shareable_viewer_recency viewed
+          WHERE viewed.shareable_id = shareables.id
+            AND viewed.viewer_user_id = ${scope.viewerUserId}
+        )
+        AND ${canOpenSql({ viewerUserId: scope.viewerUserId, now })}
+      )`
+  }
 }
 
 export function visibleShareables(
