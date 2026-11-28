@@ -1,3 +1,4 @@
+import { checkAnonymousLinkAccess } from '~/modules/access'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -27,7 +28,6 @@ vi.mock('cloudflare:workers', () => ({
 
 import {
   buildLinkPublishRateLimitFailure,
-  checkAnonymousLinkAccess,
   cleanupExpiredLinkPublications,
   linkPublicationAttemptValues,
   reopenExpiredLink,

@@ -445,6 +445,35 @@ function openOrListSql(
   )`
 }
 
+export function viewerAccessAllowed(viewer: ViewerAccessFacts): boolean {
+  if (viewer.visibility === 'link' && viewer.anonymousLinkAllowed) return true
+  if (!viewer.viewerUserId) return false
+  if (
+    viewer.viewerUserId === viewer.ownerUserId &&
+    !viewer.workspaceAccessRevoked
+  )
+    return true
+  if (viewer.visibility === 'link' && viewer.isTeamAdmin) return true
+  if (
+    viewer.visibility === 'workspace' &&
+    viewer.viewerWorkspaceId === viewer.artifactWorkspaceId &&
+    !viewer.workspaceAccessRevoked
+  )
+    return true
+  if (viewer.visibility === 'project' && viewer.containerKind === 'project') {
+    if (
+      !viewer.workspaceAccessRevoked &&
+      viewer.containerBaseVisibility === 'workspace' &&
+      viewer.viewerWorkspaceId === viewer.artifactWorkspaceId
+    )
+      return true
+    if (viewer.isProjectCreator && !viewer.workspaceAccessRevoked) return true
+    if (viewer.isProjectAdmin) return true
+    if (viewer.viewerEmailVerified && viewer.hasProjectGrant) return true
+  }
+  return viewer.viewerEmailVerified && viewer.hasShareableGrant
+}
+
 export function viewerAccessFactsQuery(
   db: Kysely<DB>,
   input: { viewerUserId: string | null; now: string },

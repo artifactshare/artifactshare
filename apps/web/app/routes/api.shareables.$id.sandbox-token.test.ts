@@ -14,7 +14,6 @@ const requireUserMock = vi.hoisted(() => vi.fn())
 const dbMock = vi.hoisted(() => ({
   selectFrom: vi.fn(),
 }))
-const checkAnonymousLinkAccessMock = vi.hoisted(() => vi.fn())
 const accessFactsMock = vi.hoisted(() => vi.fn())
 const viewerAccessAllowedMock = vi.hoisted(() => vi.fn())
 
@@ -31,14 +30,13 @@ vi.mock('~/middleware/context', () => ({
 vi.mock('~/services/db.server', () => ({
   createDb: () => dbMock,
 }))
-vi.mock('~/services/access.server', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/services/access.server')>()),
-  viewerAccessAllowed: viewerAccessAllowedMock,
-}))
-vi.mock('~/modules/access', () => ({ facts: accessFactsMock }))
-vi.mock('~/services/link-sharing.server', () => ({
-  checkAnonymousLinkAccess: checkAnonymousLinkAccessMock,
-}))
+vi.mock('~/modules/access', async (importOriginal) => {
+  const { openShareableFrom } = await import('~/test/open-shareable-mock')
+  return {
+    ...(await importOriginal<typeof import('~/modules/access')>()),
+    openShareable: openShareableFrom(accessFactsMock, viewerAccessAllowedMock),
+  }
+})
 
 import { loader } from './api.shareables.$id.sandbox-token'
 
@@ -47,15 +45,16 @@ describe('/api/shareables/:id/sandbox-token', () => {
     requireUserApiMiddlewareMock.mockReset()
     requireUserMock.mockReset()
     dbMock.selectFrom.mockReset()
-    checkAnonymousLinkAccessMock.mockReset()
     accessFactsMock.mockReset()
     viewerAccessAllowedMock.mockReset()
-    accessFactsMock.mockResolvedValue({
-      viewerUserId: 'u1',
-      artifactWorkspaceId: 'ws1',
-    })
+    accessFactsMock.mockImplementation(
+      (_db: unknown, input: { viewerUserId: string | null }) =>
+        Promise.resolve({
+          viewerUserId: input.viewerUserId,
+          artifactWorkspaceId: 'ws1',
+        }),
+    )
     viewerAccessAllowedMock.mockReturnValue(true)
-    checkAnonymousLinkAccessMock.mockResolvedValue({ kind: 'allowed' })
     requireUserMock.mockReturnValue({
       id: 'u1',
       email: 'viewer@example.com',
@@ -306,15 +305,18 @@ describe('/api/shareables/:id/sandbox-token', () => {
         'test-secret-with-enough-entropy-for-hmac',
       ),
     ).resolves.toMatchObject({ ok: true, payload: { uid: null, vid: 'v1' } })
-    expect(checkAnonymousLinkAccessMock).toHaveBeenCalledWith(
+    expect(accessFactsMock).toHaveBeenCalledWith(
       expect.anything(),
-      'abc123def4',
+      expect.objectContaining({
+        shareableId: 'abc123def4',
+        viewerUserId: null,
+      }),
     )
   })
 
-  test('uses checkAnonymousLinkAccess expiry semantics for anonymous token issuance', async () => {
+  test('refuses an anonymous token when the open decision denies the link', async () => {
     requireUserMock.mockReturnValue(null)
-    checkAnonymousLinkAccessMock.mockResolvedValue({ kind: 'expired' })
+    viewerAccessAllowedMock.mockReturnValue(false)
     dbMock.selectFrom.mockReturnValue(
       shareableQuery({
         id: 'abc123def4',
@@ -336,9 +338,12 @@ describe('/api/shareables/:id/sandbox-token', () => {
     const response = await loader(loaderArgs('abc123def4'))
 
     expect(response.status).toBe(404)
-    expect(checkAnonymousLinkAccessMock).toHaveBeenCalledWith(
+    expect(accessFactsMock).toHaveBeenCalledWith(
       expect.anything(),
-      'abc123def4',
+      expect.objectContaining({
+        shareableId: 'abc123def4',
+        viewerUserId: null,
+      }),
     )
   })
 })

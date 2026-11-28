@@ -18,7 +18,7 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 
-import { checkAnonymousLinkAccess } from './link-sharing.server'
+import { checkAnonymousLinkAccess } from '~/modules/access'
 import {
   appealLinkSuspension,
   linkSuspensionState,

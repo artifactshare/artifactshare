@@ -20,7 +20,7 @@ import {
 } from '~/lib/project-actions-adapter.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
-import { authorizeAgentArtifactRead } from '~/services/agent-scope.server'
+import { authorizeAgentArtifactRead } from '~/modules/access'
 import {
   getCliArtifactReadback,
   getPublisherArtifactReadback,

@@ -2,28 +2,57 @@ import { sql, type Kysely } from 'kysely'
 import type { ArtifactVersionSummary } from '@artifactshare/contract'
 import type { DB } from '~/types/db'
 
+export type VersionSummaryArtifact = {
+  id: string
+  artifact_kind: string
+  retain_versions: number | null
+}
+
 export async function loadArtifactVersionSummaries(
   db: Kysely<DB>,
-  ids: string[],
+  artifacts: ReadonlyArray<VersionSummaryArtifact>,
 ) {
-  if (ids.length === 0) return new Map<string, ArtifactVersionSummary>()
+  if (artifacts.length === 0) return new Map<string, ArtifactVersionSummary>()
+  const staticIds = artifacts
+    .filter((artifact) => artifact.artifact_kind === 'static_site')
+    .map((artifact) => artifact.id)
+  const otherIds = artifacts
+    .filter((artifact) => artifact.artifact_kind !== 'static_site')
+    .map((artifact) => artifact.id)
   const rows = await db
-    .selectFrom('shareables as s')
-    .leftJoin('versions as v', (join) =>
-      join
-        .onRef('v.shareable_id', '=', 's.id')
-        .on(
-          sql<boolean>`(s.artifact_kind != 'static_site' OR (v.status = 'published' AND v.published_at IS NOT NULL))`,
-        ),
-    )
+    .selectFrom('versions as v')
     .select([
-      's.id',
-      's.retain_versions',
+      'v.shareable_id',
       sql<number>`count(v.id)`.as('version_count'),
       sql<number>`coalesce(sum(v.size_bytes), 0)`.as('total_size_bytes'),
     ])
-    .where('s.id', 'in', ids)
-    .groupBy(['s.id', 's.retain_versions'])
+    .where((eb) =>
+      eb.or([
+        ...(otherIds.length > 0 ? [eb('v.shareable_id', 'in', otherIds)] : []),
+        ...(staticIds.length > 0
+          ? [
+              eb.and([
+                eb('v.shareable_id', 'in', staticIds),
+                eb('v.status', '=', 'published'),
+                eb('v.published_at', 'is not', null),
+              ]),
+            ]
+          : []),
+      ]),
+    )
+    .groupBy('v.shareable_id')
     .execute()
-  return new Map(rows.map(({ id, ...summary }) => [id, summary]))
+  const counts = new Map(rows.map((row) => [row.shareable_id, row]))
+  return new Map<string, ArtifactVersionSummary>(
+    artifacts.map((artifact) => [
+      artifact.id,
+      {
+        retain_versions: artifact.retain_versions,
+        version_count: Number(counts.get(artifact.id)?.version_count ?? 0),
+        total_size_bytes: Number(
+          counts.get(artifact.id)?.total_size_bytes ?? 0,
+        ),
+      },
+    ]),
+  )
 }

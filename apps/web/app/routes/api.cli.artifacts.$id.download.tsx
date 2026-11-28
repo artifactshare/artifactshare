@@ -8,7 +8,7 @@ import {
 import { cliArtifactErrorResponse } from '~/lib/api-errors'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
-import { authorizeAgentArtifactRead } from '~/services/agent-scope.server'
+import { authorizeAgentArtifactRead } from '~/modules/access'
 import {
   getCliDownloadManifest,
   getPublisherDownloadFile,

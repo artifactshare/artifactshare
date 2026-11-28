@@ -26,14 +26,26 @@ vi.mock('~/services/link-trust.server', () => ({
   anonymousLinkLowTrust: () => Promise.resolve(state.lowTrust),
 }))
 vi.mock('~/modules/access', () => ({
-  facts: () =>
-    Promise.resolve({ viewerUserId: 'u1', artifactWorkspaceId: 'ws1' }),
-}))
-vi.mock('~/services/access.server', () => ({
-  viewerAccessAllowed: () => state.access,
-}))
-vi.mock('~/services/link-sharing.server', () => ({
-  checkAnonymousLinkAccess: () => Promise.resolve({ kind: state.anonymous }),
+  openShareable: async (
+    db: { selectFrom(table: string): unknown },
+    input: { shareableId: string; viewerUserId: string | null },
+    select: (query: unknown) => { executeTakeFirst(): Promise<unknown> },
+  ) => {
+    const query = db.selectFrom('shareables') as {
+      where(column: string, operator: string, value: unknown): unknown
+    }
+    const shareable = await select(
+      query.where('shareables.id', '=', input.shareableId),
+    ).executeTakeFirst()
+    if (!shareable) return { kind: 'not-found' }
+    const allowed =
+      input.viewerUserId === null ? state.anonymous === 'allowed' : state.access
+    return {
+      kind: allowed ? 'open' : 'denied',
+      shareable,
+      facts: { viewerUserId: input.viewerUserId },
+    }
+  },
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: () => ({

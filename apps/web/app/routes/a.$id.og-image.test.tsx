@@ -11,6 +11,34 @@ vi.mock('cloudflare:workers', () => ({
 vi.mock('~/services/db.server', () => ({
   createDb: () => dbMock,
 }))
+vi.mock('~/modules/access', async (original) => {
+  const actual = await original<typeof import('~/modules/access')>()
+  const { openShareableFrom } = await import('~/test/open-shareable-mock')
+  const facts = async (
+    db: typeof dbMock,
+    input: { viewerUserId: string | null },
+  ) => {
+    const row = (await db.selectFrom('shareables').executeTakeFirst()) as
+      | { visibility: string; link_sharing_enabled: number }
+      | undefined
+    return (
+      row && {
+        visibility: row.visibility,
+        viewerUserId: input.viewerUserId,
+        anonymousLinkAllowed:
+          row.visibility === 'link' && row.link_sharing_enabled === 1,
+        linkSuspended: false,
+      }
+    )
+  }
+  return {
+    ...actual,
+    openShareable: openShareableFrom(
+      facts as never,
+      actual.viewerAccessAllowed,
+    ),
+  }
+})
 vi.mock('~/services/og-image-worker.server', () => ({
   fetchShareOgImage: fetchShareOgImageMock,
 }))

@@ -2,7 +2,7 @@ import type { Kysely } from 'kysely'
 import type { ArtifactVersionsResponse } from '@artifactshare/contract'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
-import type { AgentReadAuthorization } from './agent-scope.server'
+import type { AgentReadAuthorization } from '~/modules/access'
 import { loadCommentAccess } from './comments.server'
 import {
   listArtifactVersions,
@@ -69,7 +69,7 @@ export async function getArtifactVersions(
       access.artifactKind === 'static_site',
       { maySeeEmail },
     ),
-    loadArtifactVersionSummaries(db, [args.id]),
+    loadArtifactVersionSummaries(db, [access.versionSummarySource]),
   ])
   const last = history.versions.at(-1)
   return {

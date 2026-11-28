@@ -28,7 +28,8 @@ vi.mock('~/services/artifact-readback-service.server', () => ({
 vi.mock('~/services/shareables.server', () => ({
   deleteShareable: deleteShareableMock,
 }))
-vi.mock('~/services/agent-scope.server', () => ({
+vi.mock('~/modules/access', async (original) => ({
+  ...(await original<typeof import('~/modules/access')>()),
   authorizeAgentArtifactRead: authorizeAgentArtifactReadMock,
 }))
 

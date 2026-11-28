@@ -23,7 +23,7 @@ import {
 } from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import { authorizeAgentArtifactRead } from './agent-scope.server'
+import { authorizeAgentArtifactRead } from '~/modules/access'
 import type { CliAuthority } from './cli-authority.server'
 import { listAgentReadableArtifacts } from './cli-artifacts.server'
 import { resolveCliCandidates } from './cli-resolve.server'

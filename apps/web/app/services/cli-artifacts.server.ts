@@ -14,7 +14,6 @@ import { findProjectPage } from '~/services/projects.server'
 import { visibleShareables } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { listOwnedShareables } from '~/services/shareables.server'
-import { agentReadableShareableSql } from '~/services/agent-scope.server'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from './cli-authority.server'
 
@@ -100,6 +99,7 @@ export async function listCliArtifacts(
         'shareables.title_override as title_override',
         'shareables.visibility as visibility',
         'shareables.artifact_kind as artifact_kind',
+        'shareables.retain_versions as retain_versions',
         'shareables.link_expires_at as link_expires_at',
         'shareables.updated_at as updated_at',
         'shareables.activity_at',
@@ -124,10 +124,7 @@ export async function listCliArtifacts(
     const hasMore = rows.length > CLI_ARTIFACTS_LIST_LIMIT
     const shown = hasMore ? rows.slice(0, CLI_ARTIFACTS_LIST_LIMIT) : rows
     const summaries = args.includeVersionSummaries
-      ? await loadArtifactVersionSummaries(
-          db,
-          shown.map((item) => item.id),
-        )
+      ? await loadArtifactVersionSummaries(db, shown)
       : new Map()
     const last = shown.at(-1)
     return {
@@ -178,7 +175,7 @@ export async function listCliArtifacts(
   const summaries = args.includeVersionSummaries
     ? await loadArtifactVersionSummaries(
         db,
-        shown.map((item) => item.id),
+        shown.map((item) => item.versionSummarySource),
       )
     : new Map()
   return {
@@ -242,8 +239,11 @@ export async function listAgentReadableArtifacts(
           .where('id', '=', user.id),
     )
     .with('artifact_page', (cteDb) => {
-      let query = cteDb
-        .selectFrom('shareables')
+      let query = visibleShareables(
+        cteDb,
+        { kind: 'agent', viewerUserId: user.id, authority },
+        nowIso(),
+      )
         .innerJoin('users as u', 'u.id', 'shareables.owner_user_id')
         .crossJoin('access_viewer')
         .select([
@@ -253,6 +253,7 @@ export async function listAgentReadableArtifacts(
           'shareables.title_override',
           'shareables.visibility',
           'shareables.artifact_kind',
+          'shareables.retain_versions',
           'shareables.link_expires_at',
           'shareables.updated_at',
           'shareables.activity_at',
@@ -260,7 +261,6 @@ export async function listAgentReadableArtifacts(
           'u.email as owner_email',
         ])
         .where('shareables.workspace_id', '=', authority.workspaceId)
-        .where(agentReadableShareableSql('access_viewer', authority))
         .where(sql<boolean>`${invalidCursor ? 0 : 1} = 1`)
       if (args.projectId !== undefined && args.projectId !== null) {
         query = query.where('shareables.container_id', '=', args.projectId)
@@ -309,10 +309,7 @@ export async function listAgentReadableArtifacts(
   )
   const hasMore = rows.length > CLI_ARTIFACTS_LIST_LIMIT
   const shown = rows.slice(0, CLI_ARTIFACTS_LIST_LIMIT)
-  const summaries = await loadArtifactVersionSummaries(
-    db,
-    shown.map((item) => item.id),
-  )
+  const summaries = await loadArtifactVersionSummaries(db, shown)
   const last = shown.at(-1)
   return {
     kind: 'ok',
@@ -435,11 +432,16 @@ export async function searchCliArtifacts(
   if ('error' in result) return { kind: 'invalid-cursor' }
   const ids = result.items.map((item) => item.id)
   const rows = ids.length
-    ? await db
-        .selectFrom('shareables')
+    ? await visibleShareables(
+        db,
+        { kind: 'discoverable', viewerUserId: user.id },
+        nowIso(),
+      )
         .innerJoin('users', 'users.id', 'shareables.owner_user_id')
         .select([
           'shareables.id',
+          'shareables.artifact_kind',
+          'shareables.retain_versions',
           'shareables.link_expires_at',
           'shareables.updated_at',
           'users.email',
@@ -450,29 +452,36 @@ export async function searchCliArtifacts(
   const metadata = new Map(rows.map((row) => [row.id, row]))
   const summaries =
     args.includeVersionSummaries && !args.authority
-      ? await loadArtifactVersionSummaries(db, ids)
+      ? await loadArtifactVersionSummaries(db, rows)
       : new Map()
   return {
     kind: 'ok',
     data: {
-      artifacts: result.items.map((item) => ({
-        id: item.id,
-        title: item.title,
-        share_url: shareUrl(args.baseUrl, item.id, item.visibility),
-        visibility: item.visibility,
-        link_expires_at: metadata.get(item.id)?.link_expires_at ?? null,
-        updated_at: metadata.get(item.id)!.updated_at,
-        owner_user_id: item.ownerId,
-        project_id: item.project?.id ?? null,
-        ...(args.authority || args.project_id
-          ? { owner_email: metadata.get(item.id)?.email }
-          : {}),
-        ...summaries.get(item.id),
-        artifact_kind: item.artifactKind ?? undefined,
-        excerpt: item.excerpt,
-        group_size: item.groupSize,
-        group_size_relation: item.groupSizeRelation,
-      })),
+      artifacts: result.items.flatMap((item) => {
+        const row = metadata.get(item.id)
+        return row
+          ? [
+              {
+                id: item.id,
+                title: item.title,
+                share_url: shareUrl(args.baseUrl, item.id, item.visibility),
+                visibility: item.visibility,
+                link_expires_at: row.link_expires_at,
+                updated_at: row.updated_at,
+                owner_user_id: item.ownerId,
+                project_id: item.project?.id ?? null,
+                ...(args.authority || args.project_id
+                  ? { owner_email: row.email }
+                  : {}),
+                ...summaries.get(item.id),
+                artifact_kind: item.artifactKind ?? undefined,
+                excerpt: item.excerpt,
+                group_size: item.groupSize,
+                group_size_relation: item.groupSizeRelation,
+              },
+            ]
+          : []
+      }),
       total: result.total,
       ...(result.total.value === 0
         ? {

@@ -7,8 +7,7 @@ vi.mock('cloudflare:workers', () => ({ env: {} }))
 import { search, type SearchIndex } from './search.server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
-import { facts } from '~/modules/access'
-import { viewerAccessAllowed } from './access.server'
+import { facts, viewerAccessAllowed } from '~/modules/access'
 import {
   buildCandidateDiscoveryQuery,
   discoverCandidates,

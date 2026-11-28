@@ -105,6 +105,12 @@ function outboxDb(input: { outbox: OutboxRow[]; joined: JoinedRow[] }) {
       select: function (this: any) {
         return this
       },
+      selectAll: function (this: any) {
+        return this
+      },
+      as: function (this: any) {
+        return this
+      },
       where: function (this: any) {
         return this
       },

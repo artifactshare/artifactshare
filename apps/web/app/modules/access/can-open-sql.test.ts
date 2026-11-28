@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { viewerAccessAllowed } from '~/services/access.server'
+import { viewerAccessAllowed } from './facts'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import {
   describeCase,

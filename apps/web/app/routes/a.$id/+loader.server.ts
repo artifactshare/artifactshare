@@ -49,13 +49,7 @@ import {
 import { countShareableViewers } from '~/services/viewer-list.server'
 import { getRequesterAccessRequestStatus } from '~/services/access-requests.server'
 import {
-  viewerAccessAllowed,
-  type ArtifactSnapshot,
-  type ViewerDisplayCheck,
-} from '~/services/access.server'
-import {
   canUseLinkSharing,
-  checkAnonymousLinkAccess,
   loadWorkspaceLinkPolicy,
 } from '~/services/link-sharing.server'
 import {
@@ -239,16 +233,12 @@ export type LoaderData =
       }
     }
 
-// The signed-in path decides from the access facts alone, so it only ever
-// reaches these two outcomes. The narrow return type keeps the caller from
-// branching on outcomes it cannot get.
-function displayCheckFromFacts(
-  accessFacts: Parameters<typeof viewerAccessAllowed>[0] | null,
-  meta: ArtifactSnapshot,
-): Extract<ViewerDisplayCheck, { kind: 'access-granted' | 'access-denied' }> {
-  return accessFacts && viewerAccessAllowed(accessFacts)
-    ? { kind: 'access-granted', meta }
-    : { kind: 'access-denied' }
+interface ArtifactSnapshot {
+  id: string
+  modifiedTime: string | null
+  name: string
+  mimeType: string
+  ownerEmail: string | null
 }
 
 export async function loader({
@@ -262,69 +252,75 @@ export async function loader({
     throw new Response('Not found', { status: 404 })
   }
 
-  const shareable = await db
-    .selectFrom('shareables')
-    .innerJoin('users', 'users.id', 'shareables.owner_user_id')
-    .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
-    .leftJoin(
-      'artifact_containers as return_project',
-      'return_project.id',
-      'shareables.container_id',
-    )
-    .leftJoin(
-      'workspaces as artifact_ws',
-      'artifact_ws.id',
-      'shareables.workspace_id',
-    )
-    .leftJoin(
-      'users as container_creator',
-      'container_creator.id',
-      'return_project.created_by_id',
-    )
-    .select([
-      'shareables.id',
-      'shareables.workspace_id',
-      'shareables.owner_user_id',
-      'shareables.name',
-      'shareables.artifact_kind',
-      'shareables.derived_title',
-      'shareables.title_override',
-      'shareables.description',
-      'shareables.visibility',
-      'shareables.link_expires_at',
-      'shareables.view_count',
-      'shareables.updated_at',
-      'shareables.current_version_id',
-      'shareables.retain_versions',
-      'shareables.created_by_publisher_client_id',
-      'shareables.assigned_publisher_client_id',
-      'shareables.container_id',
-      'users.email as owner_email',
-      'users.name as owner_name',
-      'users.image as owner_image',
-      'users.kind as owner_kind',
-      'users.created_at as owner_created_at',
-      'versions.r2_key',
-      'versions.entrypoint_path',
-      'versions.fallback_to_index',
-      'versions.artifact_kind as version_artifact_kind',
-      'versions.published_at as current_published_at',
-      'return_project.id as return_project_id',
-      'return_project.name as return_project_name',
-      'return_project.workspace_id as return_project_workspace_id',
-      'return_project.kind as return_project_kind',
-      'return_project.base_visibility as return_project_base_visibility',
-      'return_project.archived_at as return_project_archived_at',
-      'artifact_ws.hd as artifact_workspace_hd',
-      'artifact_ws.email_domain as artifact_workspace_email_domain',
-      'artifact_ws.plan as artifact_workspace_plan',
-      'container_creator.email as container_creator_email',
-    ])
-    .where('shareables.id', '=', params.id)
-    .executeTakeFirst()
-  if (!shareable) {
+  const user = linkDomain ? null : context.get(userContext)
+  const accessNow = new Date().toISOString()
+  const opened = await access.openShareable(
+    db,
+    { shareableId: params.id, viewerUserId: user?.id ?? null, now: accessNow },
+    (shareable) =>
+      shareable
+        .innerJoin('users', 'users.id', 'shareables.owner_user_id')
+        .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
+        .leftJoin(
+          'artifact_containers as return_project',
+          'return_project.id',
+          'shareables.container_id',
+        )
+        .leftJoin(
+          'workspaces as artifact_ws',
+          'artifact_ws.id',
+          'shareables.workspace_id',
+        )
+        .leftJoin(
+          'users as container_creator',
+          'container_creator.id',
+          'return_project.created_by_id',
+        )
+        .select([
+          'shareables.id',
+          'shareables.workspace_id',
+          'shareables.owner_user_id',
+          'shareables.name',
+          'shareables.artifact_kind',
+          'shareables.derived_title',
+          'shareables.title_override',
+          'shareables.description',
+          'shareables.visibility',
+          'shareables.link_expires_at',
+          'shareables.view_count',
+          'shareables.updated_at',
+          'shareables.current_version_id',
+          'shareables.retain_versions',
+          'shareables.created_by_publisher_client_id',
+          'shareables.assigned_publisher_client_id',
+          'shareables.container_id',
+          'users.email as owner_email',
+          'users.name as owner_name',
+          'users.image as owner_image',
+          'users.kind as owner_kind',
+          'users.created_at as owner_created_at',
+          'versions.r2_key',
+          'versions.entrypoint_path',
+          'versions.fallback_to_index',
+          'versions.artifact_kind as version_artifact_kind',
+          'versions.published_at as current_published_at',
+          'return_project.id as return_project_id',
+          'return_project.name as return_project_name',
+          'return_project.workspace_id as return_project_workspace_id',
+          'return_project.kind as return_project_kind',
+          'return_project.base_visibility as return_project_base_visibility',
+          'return_project.archived_at as return_project_archived_at',
+          'artifact_ws.hd as artifact_workspace_hd',
+          'artifact_ws.email_domain as artifact_workspace_email_domain',
+          'artifact_ws.plan as artifact_workspace_plan',
+          'container_creator.email as container_creator_email',
+        ]),
+  )
+  if (opened.kind === 'not-found') {
     throw new Response('Not found', { status: 404 })
   }
+  const shareable = opened.shareable
+  const accessFacts = opened.facts
 
   const requestUrl = new URL(request.url)
   const requestedVersionId = linkDomain
@@ -337,17 +333,12 @@ export async function loader({
     canonicalUrl.searchParams.set('version', requestedVersionId)
   }
   const canonicalUrlString = canonicalUrl.toString()
-  const user = linkDomain ? null : context.get(userContext)
 
   if (!shareable.r2_key) {
     if (
       user &&
       shareable.owner_user_id === user.id &&
-      !(await access.isWorkspaceAccessRevoked(
-        db,
-        shareable.workspace_id,
-        user.id,
-      ))
+      !accessFacts.workspaceAccessRevoked
     ) {
       return forbidden({
         kind: 'source-missing',
@@ -370,6 +361,7 @@ export async function loader({
         context,
         linkViewerUrl(isProduction(env), shareable.id, devAppPort(env)),
         { redirectToLinkDomain: !linkDomain },
+        opened,
       )
     }
     if (linkDomain) {
@@ -389,11 +381,10 @@ export async function loader({
   }
 
   const userInfo = toUserInfo(user)
-  const accessNow = new Date().toISOString()
   const linkPolicy = await loadWorkspaceLinkPolicy(db, shareable.workspace_id)
   const linkAccess =
     shareable.visibility === 'link'
-      ? await checkAnonymousLinkAccess(db, shareable.id, accessNow)
+      ? await access.checkAnonymousLinkAccess(db, shareable.id, accessNow)
       : null
   const availableVisibilities = availableVisibilitiesFor(
     isOrgWorkspace(user),
@@ -412,15 +403,9 @@ export async function loader({
     ownerEmail: shareable.owner_email,
   }
 
-  const accessFacts = await access.facts(db, {
-    shareableId: shareable.id,
-    viewerUserId: user.id,
-    now: accessNow,
-  })
-  const displayCheck = displayCheckFromFacts(accessFacts, dbSnapshot)
+  const accessAllowed = opened.kind === 'open'
   const ownerManagementAccess =
-    shareable.owner_user_id === user.id &&
-    accessFacts?.workspaceAccessRevoked === false
+    shareable.owner_user_id === user.id && !accessFacts.workspaceAccessRevoked
 
   const canManageRetention =
     ownerManagementAccess && allowsHumanCliMutation(getCliAuthority(context))
@@ -439,7 +424,7 @@ export async function loader({
     : {}
 
   if (
-    displayCheck.kind === 'access-denied' &&
+    !accessAllowed &&
     linkAccess?.kind === 'suspended' &&
     shareable.workspace_id !== user.workspaceId
   ) {
@@ -450,7 +435,7 @@ export async function loader({
     })
   }
 
-  if (displayCheck.kind === 'access-denied') {
+  if (!accessAllowed) {
     if (ownerManagementAccess) {
       return forbidden({
         kind: 'source-missing',
@@ -520,12 +505,7 @@ export async function loader({
   const isHistoricalVersion =
     displayedVersion.id !== shareable.current_version_id
 
-  const {
-    modifiedTime,
-    name: fileName,
-    mimeType,
-    ownerEmail,
-  } = displayCheck.meta
+  const { modifiedTime, name: fileName, mimeType, ownerEmail } = dbSnapshot
   const nameStale = fileName !== shareable.name
   const isOwner = ownerManagementAccess
   const isPrefetch = isPrefetchRequest(request)
@@ -913,6 +893,7 @@ async function buildLinkAnonymousResponse(
   context: Route.LoaderArgs['context'],
   canonicalUrl: string,
   options: { redirectToLinkDomain: boolean },
+  opened: Exclude<access.OpenedShareable<unknown>, { kind: 'not-found' }>,
 ): Promise<LoaderData> {
   const storageKey = shareable.r2_key
   const artifactMimeType =
@@ -928,20 +909,7 @@ async function buildLinkAnonymousResponse(
     ownerEmail: shareable.owner_email,
   }
 
-  const accessNow = new Date().toISOString()
-  const accessFacts = await access.facts(db, {
-    shareableId: shareable.id,
-    viewerUserId: null,
-    now: accessNow,
-  })
-  const accessAllowed = Boolean(accessFacts && viewerAccessAllowed(accessFacts))
-  const displayCheck: ViewerDisplayCheck = accessAllowed
-    ? { kind: 'access-granted', meta: dbSnapshot }
-    : accessFacts?.linkSuspended
-      ? { kind: 'link-suspended' }
-      : { kind: 'access-denied' }
-
-  if (displayCheck.kind === 'link-suspended') {
+  if (opened.kind !== 'open' && opened.facts.linkSuspended) {
     return {
       kind: 'unavailable',
       user: null,
@@ -949,7 +917,7 @@ async function buildLinkAnonymousResponse(
       reason: 'link-suspended',
     }
   }
-  if (displayCheck.kind !== 'access-granted') {
+  if (opened.kind !== 'open') {
     return { kind: 'unavailable', user: null, appOrigin: env.BETTER_AUTH_URL }
   }
 
@@ -970,7 +938,7 @@ async function buildLinkAnonymousResponse(
 
   const lowTrust = await anonymousLinkLowTrust(db, shareable)
 
-  const { modifiedTime, name: fileName } = displayCheck.meta
+  const { modifiedTime, name: fileName } = dbSnapshot
   const isStaticSite = shareable.version_artifact_kind === 'static_site'
   const bridgeAttribution =
     shareable.owner_kind === 'bot'

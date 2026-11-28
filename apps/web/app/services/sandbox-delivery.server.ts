@@ -3,12 +3,7 @@ import { artifactDeliveryEnabled } from '~/lib/hosts'
 import { renderTypeFromKind, type ArtifactType } from '~/lib/artifact-type'
 import type { ArtifactKind } from '~/lib/shareable-types'
 import { linkDomainContext, userContext } from '~/middleware/context'
-import {
-  viewerAccessAllowed,
-  type ArtifactSnapshot,
-} from '~/services/access.server'
-import * as access from '~/modules/access'
-import { checkAnonymousLinkAccess } from '~/services/link-sharing.server'
+import { openShareable } from '~/modules/access'
 import { createDb } from '~/services/db.server'
 import type { RouterContextProvider } from 'react-router'
 import { anonymousLinkLowTrust } from './link-trust.server'
@@ -33,37 +28,37 @@ export async function authorizeSandboxDelivery(
   }
   const user = linkDomain ? null : context.get(userContext)
   const db = createDb()
-  const shareable = await db
-    .selectFrom('shareables')
-    .leftJoin('users', 'users.id', 'shareables.owner_user_id')
-    .leftJoin('workspaces', 'workspaces.id', 'shareables.workspace_id')
-    .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
-    .leftJoin(
-      'artifact_containers as project_container',
-      'project_container.id',
-      'shareables.container_id',
-    )
-    .select([
-      'shareables.id',
-      'users.created_at as owner_created_at',
-      'workspaces.plan as artifact_workspace_plan',
-      'shareables.workspace_id',
-      'shareables.owner_user_id',
-      'shareables.name',
-      'shareables.visibility',
-      'shareables.container_id',
-      'shareables.current_version_id',
-      'shareables.artifact_kind',
-      'project_container.kind as project_container_kind',
-      'project_container.base_visibility as project_container_base_visibility',
-      'versions.r2_key',
-      'versions.status as version_status',
-      'versions.published_at as version_published_at',
-      'versions.entrypoint_path',
-      'versions.artifact_kind as version_artifact_kind',
-    ])
-    .where('shareables.id', '=', params.id)
-    .executeTakeFirst()
+  const opened = await openShareable(
+    db,
+    {
+      shareableId: params.id,
+      viewerUserId: user?.id ?? null,
+      now: new Date().toISOString(),
+    },
+    (shareable) =>
+      shareable
+        .leftJoin('users', 'users.id', 'shareables.owner_user_id')
+        .leftJoin('workspaces', 'workspaces.id', 'shareables.workspace_id')
+        .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
+        .select([
+          'shareables.id',
+          'users.created_at as owner_created_at',
+          'workspaces.plan as artifact_workspace_plan',
+          'shareables.workspace_id',
+          'shareables.owner_user_id',
+          'shareables.name',
+          'shareables.visibility',
+          'shareables.container_id',
+          'shareables.current_version_id',
+          'shareables.artifact_kind',
+          'versions.r2_key',
+          'versions.status as version_status',
+          'versions.published_at as version_published_at',
+          'versions.entrypoint_path',
+          'versions.artifact_kind as version_artifact_kind',
+        ]),
+  )
+  const shareable = opened.kind === 'not-found' ? undefined : opened.shareable
   const artifactKind = shareable?.version_artifact_kind
   const renderType = artifactKind ? deliveryRenderType(artifactKind) : null
   if (!shareable?.r2_key || !shareable.current_version_id || !renderType) {
@@ -74,31 +69,9 @@ export async function authorizeSandboxDelivery(
     return { ok: false, error: 'not-found', status: 401 } as const
   }
 
-  const snapshot: ArtifactSnapshot = {
-    id: shareable.r2_key,
-    name: shareable.name,
-    mimeType: 'text/html',
-    modifiedTime: null,
-    ownerEmail: null,
-  }
-  const check = user
-    ? await (async () => {
-        const accessFacts = await access.facts(db, {
-          shareableId: shareable.id,
-          viewerUserId: user.id,
-          now: new Date().toISOString(),
-        })
-        return accessFacts &&
-          accessFacts.viewerUserId === user.id &&
-          accessFacts.artifactWorkspaceId === shareable.workspace_id &&
-          viewerAccessAllowed(accessFacts)
-          ? ({ kind: 'access-granted', meta: snapshot } as const)
-          : ({ kind: 'access-denied' } as const)
-      })()
-    : (await checkAnonymousLinkAccess(db, shareable.id)).kind === 'allowed'
-      ? ({ kind: 'access-granted', meta: snapshot } as const)
-      : ({ kind: 'access-denied' } as const)
-  if (check.kind !== 'access-granted') {
+  const allowed =
+    opened.kind === 'open' && (!user || opened.facts.viewerUserId === user.id)
+  if (!allowed) {
     return { ok: false, error: 'not-found', status: 404 } as const
   }
 
@@ -154,7 +127,7 @@ export async function authorizeSandboxDelivery(
     version,
     renderType: versionRenderType,
     uid: user?.id ?? null,
-    modifiedTime: check.meta.modifiedTime,
+    modifiedTime: null,
   } as const
 }
 

@@ -61,12 +61,14 @@ afterEach(async () => {
 })
 
 test('summaries filter static publication status and preserve unlimited policies and empty histories', async () => {
-  const summary = await loadArtifactVersionSummaries(fixture.db, [
-    'html',
-    'md',
-    'site',
-    'empty',
-  ])
+  const summary = await loadArtifactVersionSummaries(
+    fixture.db,
+    await fixture.db
+      .selectFrom('shareables')
+      .select(['id', 'artifact_kind', 'retain_versions'])
+      .where('id', 'in', ['html', 'md', 'site', 'empty'])
+      .execute(),
+  )
   for (const id of ['html', 'md', 'site'])
     expect(summary.get(id)).toEqual({
       retain_versions: id === 'site' ? 3 : null,

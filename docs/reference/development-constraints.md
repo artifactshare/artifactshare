@@ -29,6 +29,17 @@
   - D1 と SQLite の差異が絡む変更では、constraint error の `cause` 確認と再照会を組み合わせます。メールアドレスの照合には `apps/web/app/lib/grant-emails.server.ts` の `lowerEmail` を使います。D1 とテスト用 SQLite では制約の効き方が異なるため、型検査や SQLite テストが通っただけで互換性を断定しません。
 - **復元しない事項**: 公開範囲外の運用手順は復元しません。
 
+## アクセス
+
+- **機械検査で強制済み**:
+  - lint ルール `access/no-direct-shareable-read`（`scripts/access-lint-plugin.mjs`）は、テストと `apps/web/app/modules/access` を除く製品コードと Worker が `shareables` を直接読むことを拒否します。例外は関数単位で `management`・`system`・`write` の 3 区分に限り、`scripts/fixtures/access-lint/exemption-baseline.json` から減らす方向にしか変更できません。区分の追加も拒否されます。
+  - `apps/web/app/modules/access/can-open-sql.test.ts` は SQL の `canOpenSql` と TypeScript の `viewerAccessAllowed` がアクセス行列の全組み合わせで一致すること、`open-shareable.test.ts` は `openShareable` の判定が `canOpenSql` と一致することを検査します。一覧が開ける成果物だけを返すことは `visible-shareables.test.ts` と `pnpm check:access-model`（TLA+）が検査します。
+- **人が判断する現行規則**:
+  - 1 件を開く読み取り（成果物ページ、ダウンロード、版、コメント、埋め込み、プレビュー、CLI と agent の 1 件読み取り）は `~/modules/access` の `openShareable` を通します。閲覧者 ID と、`shareables` から始まる select を渡すと、選んだ行と `open`・`denied`・`not-found` の判定が返ります。判定は `canOpenSql` と同じ規則です。
+  - 一覧は `visibleShareables` に scope（`discoverable`・`owned`・`agent`・`projectChannel` など）を渡して作り、join・select・絞り込みを足すか、`shareables` という名前の派生テーブルとして join します。条件式だけが必要なら `canListSql`、最近見た一覧なら `viewedShareables` を使います。
+  - 新しい読み取りを足すときは、まず既存の `openShareable` か scope で表せるか確かめます。表せない規則は `modules/access` に scope か事実（fact）として加え、`can-open-sql.test.ts` か `visible-shareables.test.ts` の行列で検査し、判定の形が変わるなら `.claude/skills/verify-artifact-access` のモデルも更新します。呼び出し側に可視性の条件を書き足したり、例外表に鍵を足したりしません。
+- **復元しない事項**: `viewerDisplayCheck` と移行中（`migrating`）区分は復元しません。
+
 ## React Router と Web UI
 
 - **機械検査で強制済み**: 認証ミドルウェアの割り当ては `apps/web/app/routes/auth-middleware-contract.test.ts`、デザイントークンは `scripts/check-design-tokens.mjs` が検査します。

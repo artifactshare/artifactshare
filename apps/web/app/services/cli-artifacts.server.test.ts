@@ -1,8 +1,8 @@
 vi.mock('./artifact-version-summary.server', () => ({
   loadArtifactVersionSummaries: vi.fn(
-    async (_db, ids: string[]) =>
+    async (_db, artifacts: Array<{ id: string }>) =>
       new Map(
-        ids.map((id) => [
+        artifacts.map(({ id }) => [
           id,
           { retain_versions: null, version_count: 2, total_size_bytes: 26 },
         ]),
@@ -328,6 +328,11 @@ describe('listCliArtifacts', () => {
         updatedAt: '2026-06-18T00:00:00.000Z',
         projectId: null,
         artifactKind: 'markdown_page',
+        versionSummarySource: {
+          id: 'abc123def4',
+          artifact_kind: 'markdown_page',
+          retain_versions: null,
+        },
       },
     ])
 
@@ -377,6 +382,11 @@ describe('listCliArtifacts', () => {
         visibility: 'private',
         updatedAt: '2026-06-18T00:00:00.000Z',
         projectId: null,
+        versionSummarySource: {
+          id: `artifact${index}`,
+          artifact_kind: 'html_page',
+          retain_versions: null,
+        },
       })),
     )
 

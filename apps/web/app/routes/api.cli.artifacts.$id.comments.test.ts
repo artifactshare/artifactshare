@@ -24,7 +24,8 @@ vi.mock('~/middleware/context', () => ({
   getCliAuthority: getCliAuthorityMock,
   requireUser: requireUserMock,
 }))
-vi.mock('~/services/agent-scope.server', () => ({
+vi.mock('~/modules/access', async (original) => ({
+  ...(await original<typeof import('~/modules/access')>()),
   authorizeAgentArtifactRead: authorizeAgentArtifactReadMock,
 }))
 vi.mock('~/services/db.server', () => ({

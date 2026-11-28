@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createD1BatchDbMock, createD1BatchFixture } from '~/test/d1-batch-mock'
 import type { DB } from '~/types/db'
 import { createApiToken, findUserByApiToken } from './api-tokens.server'
-import { viewerDisplayCheck } from './access.server'
+import { openShareable } from '~/modules/access'
 import { issueCliRefreshCredential } from './cli-refresh-credentials.server'
 
 const sqliteRef = vi.hoisted(() => ({
@@ -2105,30 +2105,15 @@ describe('team-management service', () => {
     markRemoved(sqlite, 'u2')
     seedContainer(sqlite, 'inbox-u2', 'inbox', 'u2')
     seedArtifact(sqlite, 'a1', 'u2', 'inbox-u2', 'private')
-    const meta = {
-      id: 'a1',
-      modifiedTime: '2026-07-12T00:00:00.000Z',
-      name: 'a1',
-      mimeType: 'text/markdown',
-      ownerEmail: 'u2@example.com',
-    }
-    const accessContext = {
-      shareableId: 'a1',
-      artifactWorkspaceId: 'ws1',
-      viewerWorkspaceId: 'ws1',
-      viewerEmail: 'u1@example.com',
-      viewerEmailVerified: true,
-      containerKind: 'inbox' as const,
-      containerBaseVisibility: 'workspace' as const,
-    }
-
-    await expect(
-      viewerDisplayCheck(db, 'private', 'u1', meta, {
-        ...accessContext,
-        ownerUserId: 'u2',
-        containerId: 'inbox-u2',
-      }),
-    ).resolves.toEqual({ kind: 'access-denied' })
+    const open = async () =>
+      (
+        await openShareable(db, {
+          shareableId: 'a1',
+          viewerUserId: 'u1',
+          now: new Date().toISOString(),
+        })
+      ).kind
+    await expect(open()).resolves.toBe('denied')
 
     await expect(
       transferRemovedMemberAssets(db, user('u1'), 'u2', 'u1'),
@@ -2139,13 +2124,8 @@ describe('team-management service', () => {
       )
       .get('a1') as { owner_user_id: string; container_id: string }
 
-    await expect(
-      viewerDisplayCheck(db, 'private', 'u1', meta, {
-        ...accessContext,
-        ownerUserId: artifact.owner_user_id,
-        containerId: artifact.container_id,
-      }),
-    ).resolves.toEqual({ kind: 'access-granted', meta })
+    expect(artifact.owner_user_id).toBe('u1')
+    await expect(open()).resolves.toBe('open')
   })
 
   test("transfers ownership without moving artifacts from another member's inbox", async () => {

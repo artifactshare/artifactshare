@@ -53,9 +53,10 @@ const logLinkAbuseSignalFailureMock = vi.hoisted(() => vi.fn())
 vi.mock('~/services/db.server', () => ({
   createDb: () => dbMock,
 }))
-vi.mock('~/modules/access', () => ({
-  isWorkspaceAccessRevoked: isWorkspaceAccessRevokedMock,
-  facts: async (...args: unknown[]) => {
+vi.mock('~/modules/access', async (original) => {
+  const actual = await original<typeof import('~/modules/access')>()
+  const { openShareableFrom } = await import('~/test/open-shareable-mock')
+  const facts = async (...args: unknown[]) => {
     const result = await accessFactsResultMock(...args)
     if (!result) return result
     const input = args[1] as { viewerUserId: string | null }
@@ -79,8 +80,17 @@ vi.mock('~/modules/access', () => ({
       hasProjectGrant: false,
       workspaceAccessRevoked: result.workspaceAccessRevoked ?? false,
     }
-  },
-}))
+  }
+  return {
+    ...actual,
+    isWorkspaceAccessRevoked: isWorkspaceAccessRevokedMock,
+    facts,
+    openShareable: openShareableFrom(
+      facts as never,
+      actual.viewerAccessAllowed,
+    ),
+  }
+})
 vi.mock('~/services/shareables.server', () => ({
   canUpdateShareableVersion: canUpdateShareableVersionMock,
   listGrants: listGrantsMock,
@@ -301,6 +311,7 @@ describe('/a/:id loader', () => {
       if (table === 'version_retention_tombstones') return emptyFirstQuery()
       throw new Error(`unexpected table ${table}`)
     })
+    accessFactsResultMock.mockResolvedValue({ kind: 'access-denied' })
     const context = new Map()
     context.set(userContext, null)
 
@@ -321,7 +332,6 @@ describe('/a/:id loader', () => {
         description: null,
       },
     })
-    expect(accessFactsResultMock).not.toHaveBeenCalled()
   })
 
   test('returns unavailable for non-link visibility on the link domain', async () => {
@@ -333,6 +343,7 @@ describe('/a/:id loader', () => {
         r2_key: 'artifacts/html123abc/v1/index.html',
       }),
     )
+    accessFactsResultMock.mockResolvedValue({ kind: 'access-denied' })
     const context = new Map()
     context.set(userContext, {
       id: 'owner',
@@ -352,7 +363,6 @@ describe('/a/:id loader', () => {
       user: null,
       appOrigin: 'https://artifactshare.com',
     })
-    expect(accessFactsResultMock).not.toHaveBeenCalled()
   })
 
   test('redirects an allowed anonymous link without caching the redirect', async () => {

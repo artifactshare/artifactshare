@@ -4,11 +4,10 @@ vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 import type { Kysely } from 'kysely'
 import { describe, expect, test } from 'vitest'
-import { facts } from '~/modules/access'
+import { facts, viewerAccessAllowed } from '~/modules/access'
 import type { SessionUser } from '~/lib/user'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import { viewerAccessAllowed } from './access.server'
 import { listFeedEvents } from './events.server'
 import { listRecentArtifactsLimited } from './home.server'
 import { joinProject } from './project-membership.server'

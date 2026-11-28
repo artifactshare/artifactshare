@@ -104,8 +104,6 @@ function originalLine(excerpts, line) {
   return null
 }
 
-const migrating = new Set(SHAREABLE_READ_EXEMPTIONS.migrating)
-
 test('rejects the reads behind three access leaks, as they were before each fix', () => {
   for (const entry of PRE_FIX) {
     const reports = violations(NEW_FILE, preFixSource(entry))
@@ -145,7 +143,7 @@ test('the message names functions that its paths export', () => {
   )
   assert.ok(files.length > 0 && files.every(Boolean), message)
   const names = quoted.filter((text) => !text.startsWith('~/'))
-  assert.deepEqual(names, ['facts', 'viewerAccessAllowed', 'visibleShareables'])
+  assert.deepEqual(names, ['openShareable', 'visibleShareables'])
   for (const name of names)
     assert.ok(
       files.some((file) => exportsName(join(root, file), name)),
@@ -153,16 +151,14 @@ test('the message names functions that its paths export', () => {
     )
 })
 
-test('at their own path, rejects the pre-fix reads whose functions left the migrating list', () => {
+test('at their own path, rejects every pre-fix read', () => {
   for (const entry of PRE_FIX) {
     assert.deepEqual(
       violations(entry.path, preFixSource(entry)).map(({ line, key }) => [
         originalLine(entry.excerpts, line),
         key,
       ]),
-      entry.reads
-        .filter(([, name]) => !migrating.has(`${entry.path}#${name}`))
-        .map(([line, name]) => [line, `${entry.path}#${name}`]),
+      entry.reads.map(([line, name]) => [line, `${entry.path}#${name}`]),
       entry.revision,
     )
   }
@@ -253,7 +249,7 @@ test('scopes the rule to product code outside tests and modules/access', () => {
 
 test('the exemption table lists every current read and nothing stale', () => {
   const categories = Object.keys(SHAREABLE_READ_EXEMPTIONS)
-  assert.deepEqual(categories, ['migrating', 'management', 'system', 'write'])
+  assert.deepEqual(categories, ['management', 'system', 'write'])
   const listed = Object.values(SHAREABLE_READ_EXEMPTIONS).flat()
   assert.equal(new Set(listed).size, listed.length, 'a key is listed twice')
   const found = new Set()
@@ -275,6 +271,7 @@ test('the exemption table only shrinks from its frozen baseline', () => {
     )
   const frozen = entries(baseline)
   const current = entries(SHAREABLE_READ_EXEMPTIONS)
+  assert.deepEqual(Object.keys(baseline), ['management', 'system', 'write'])
   assert.deepEqual(
     current.filter((entry) => !frozen.includes(entry)),
     [],
