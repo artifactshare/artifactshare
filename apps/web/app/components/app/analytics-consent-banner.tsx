@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Link, useFetcher, useRouteLoaderData } from 'react-router'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
@@ -19,7 +19,6 @@ export function AnalyticsConsentBanner() {
     useAnalyticsConsent()
   const fetcher = useFetcher()
   const bannerRef = useRef<HTMLDivElement>(null)
-  const submittedRef = useRef(false)
   const visible =
     (rootData?.analyticsConsent?.showBanner ?? false) || manualOpen
   const submitting = fetcher.state !== 'idle'
@@ -46,22 +45,15 @@ export function AnalyticsConsentBanner() {
     }
   }, [commentPanelOpen, visible])
 
-  useEffect(() => {
-    if (fetcher.state === 'idle' && submittedRef.current) {
-      submittedRef.current = false
-      closeBanner()
-      returnFocus()
-    }
-  }, [closeBanner, fetcher.state, returnFocus])
-
   if (!visible) return null
 
-  const decide = (consent: 'granted' | 'denied') => {
-    submittedRef.current = true
-    fetcher.submit(
+  const decide = async (consent: 'granted' | 'denied') => {
+    await fetcher.submit(
       { consent },
       { method: 'POST', action: '/set-analytics-consent' },
     )
+    closeBanner()
+    returnFocus()
   }
 
   return (
@@ -101,7 +93,7 @@ export function AnalyticsConsentBanner() {
             variant="secondary"
             size="sm"
             disabled={submitting}
-            onClick={() => decide('denied')}
+            onClick={() => void decide('denied')}
           >
             {t('analyticsConsent.banner.decline')}
           </Button>
@@ -110,7 +102,7 @@ export function AnalyticsConsentBanner() {
             variant="secondary"
             size="sm"
             disabled={submitting}
-            onClick={() => decide('granted')}
+            onClick={() => void decide('granted')}
           >
             {t('analyticsConsent.banner.accept')}
           </Button>
