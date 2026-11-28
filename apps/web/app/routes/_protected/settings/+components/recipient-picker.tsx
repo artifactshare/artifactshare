@@ -1,9 +1,10 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { useFetcher, useLocation } from 'react-router'
 import { Field, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useT } from '~/hooks/use-t'
 import {
   isSessionExpired,
@@ -40,13 +41,9 @@ export function RecipientPicker({
   const [openedOn] = useState(useLocation().key)
   useSignInOnSessionExpired(fetcher.data, openedOn)
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams({ q: trimmed, exclude: excludeUserId })
-      load(`/settings/recipients?${params}`)
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [trimmed, excludeUserId, load])
+  const params = new URLSearchParams({ q: trimmed, exclude: excludeUserId })
+  const href = `/settings/recipients?${params}`
+  useDebouncedRequest(href, 250, () => load(href))
 
   const { data, results, failed, loading, noResults, truncated } =
     recipientSearchState(

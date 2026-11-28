@@ -1,14 +1,8 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
+import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useT } from '~/hooks/use-t'
 import { PROJECT_CANDIDATE_SEARCH_THRESHOLD } from '~/lib/project-candidates'
 import { cn } from '~/lib/utils'
@@ -82,63 +76,27 @@ export function ProjectCandidatePicker({
   const [retryVersion, setRetryVersion] = useState(0)
   const { projects, nextCursor, status, loadingMore, loadMoreError, active } =
     search
-  const applyPreferredDefault = useEffectEvent(
-    (project: ProjectCandidateOption | null) => {
-      if (!value && project && !excludedIds.has(project.id)) onChange(project)
-    },
-  )
-
   const close = () => {
     setOpen(false)
     setSearch((state) => ({ ...state, loadMoreError: false }))
   }
 
-  // react-doctor-disable-next-line no-fetch-in-effect
-  useEffect(() => {
-    const current = ++generation.current
-    const controller = new AbortController()
-    const timer = window.setTimeout(
-      () => {
-        void fetchPage({ purpose, userCode, query, signal: controller.signal })
-          .then((page) => {
-            if (generation.current !== current) return
-            const combined = prependPreferred(page)
-            setSearch({
-              ...page,
-              projects: combined,
-              status: 'ready',
-              loadingMore: false,
-              loadMoreError: false,
-              active: combined.length ? 0 : -1,
-            })
-            if (!query) {
-              setPreferredProjectId(page.preferredProject?.id ?? null)
-              setMode(
-                !page.nextCursor &&
-                  combined.length <= PROJECT_CANDIDATE_SEARCH_THRESHOLD
-                  ? 'compact'
-                  : 'search',
-              )
-              const scope = `${purpose}:${userCode ?? ''}`
-              if (defaultedScope.current !== scope) {
-                defaultedScope.current = scope
-                applyPreferredDefault(page.preferredProject)
-              }
-            }
-          })
-          .catch(() => {
-            if (controller.signal.aborted || generation.current !== current)
-              return
-            setSearch((state) => ({ ...state, status: 'error' }))
-          })
-      },
-      query ? 250 : 0,
-    )
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [purpose, query, retryVersion, userCode])
+  useFirstPage({ purpose, userCode, query, retryVersion }, generation, {
+    onResult: (page) => {
+      const next = firstPageState(page)
+      setSearch(next)
+      if (query) return
+      setPreferredProjectId(page.preferredProject?.id ?? null)
+      setMode(firstPageMode(page, next.projects))
+      const scope = JSON.stringify([purpose, userCode])
+      if (defaultedScope.current === scope) return
+      defaultedScope.current = scope
+      const preferred = page.preferredProject
+      if (preferred && !value && !excludedIds.has(preferred.id))
+        onChange(preferred)
+    },
+    onError: () => setSearch((state) => ({ ...state, status: 'error' })),
+  })
 
   const retry = () => {
     generation.current += 1
@@ -570,6 +528,51 @@ function EmptyProjects({ onRetry }: { onRetry: () => void }) {
         </Button>
       </div>
     </div>
+  )
+}
+
+function firstPageState(page: Page): SearchState {
+  const projects = prependPreferred(page)
+  return {
+    ...page,
+    projects,
+    status: 'ready',
+    loadingMore: false,
+    loadMoreError: false,
+    active: projects.length ? 0 : -1,
+  }
+}
+
+function firstPageMode(page: Page, projects: ProjectCandidateOption[]) {
+  return !page.nextCursor &&
+    projects.length <= PROJECT_CANDIDATE_SEARCH_THRESHOLD
+    ? 'compact'
+    : 'search'
+}
+
+function useFirstPage(
+  {
+    purpose,
+    userCode,
+    query,
+    retryVersion,
+  }: {
+    purpose: 'bot-destination' | 'agent-approval'
+    userCode?: string
+    query: string
+    retryVersion: number
+  },
+  generation: { current: number },
+  handlers: { onResult: (page: Page) => void; onError: () => void },
+) {
+  useDebouncedRequest(
+    JSON.stringify([purpose, userCode, query, retryVersion]),
+    query ? 250 : 0,
+    (signal) => {
+      generation.current += 1
+      return fetchPage({ purpose, userCode, query, signal })
+    },
+    handlers,
   )
 }
 
