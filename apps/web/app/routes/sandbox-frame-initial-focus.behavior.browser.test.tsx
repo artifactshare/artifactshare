@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { SandboxFrame } from './a.$id/+components/sandbox-frame'
+import { completeSandboxHandshake } from '~/test/sandbox-handshake'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -88,22 +89,8 @@ async function renderDeck(options: { targetThreadId?: string } = {}) {
   const post = vi.spyOn(frame.contentWindow!, 'postMessage')
   await act(async () => frame.dispatchEvent(new Event('load')))
   const answer = async () => {
-    const check = post.mock.calls.findLast(
-      ([message]) => message.kind === 'ready-check',
-    )![0] as { challenge: string }
     await act(async () => {
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: window.location.origin,
-          source: frame.contentWindow,
-          data: {
-            source: 'artifactshare',
-            kind: 'ready',
-            challenge: check.challenge,
-            token: 'a'.repeat(64),
-          },
-        }),
-      )
+      completeSandboxHandshake(frame, post)
       await new Promise((resolve) => requestAnimationFrame(resolve))
       await new Promise((resolve) => requestAnimationFrame(resolve))
     })

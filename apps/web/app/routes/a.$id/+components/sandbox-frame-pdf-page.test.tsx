@@ -109,7 +109,14 @@ async function mount(renderType: 'pdf' | 'video') {
       ? { state: 'unavailable' }
       : { state: 'ready', pageNumber, pageCount: 14 }),
   })
-  const ready = { source: 'artifactshare', kind: 'ready' }
+  const ready = async () => {
+    const announcement = { source: 'artifactshare', kind: 'ready' }
+    await fromFrame(announcement)
+    const challenge = sent.mock.calls.findLast(
+      ([message]) => (message as { kind?: string }).kind === 'ready-check',
+    )![0].challenge
+    await fromFrame({ ...announcement, challenge, token: 'e'.repeat(64) })
+  }
   return {
     root,
     iframe,
@@ -130,7 +137,7 @@ test('takes page reports only from the document holding the latest sync token', 
   await frame.fromFrame(frame.report('d'.repeat(64), 3))
   expect(frame.onPageChange).not.toHaveBeenCalled()
 
-  await frame.fromFrame(frame.ready)
+  await frame.ready()
   const [first] = frame.syncTokens()
   expect(first).toMatch(/^[a-f0-9]{64}$/)
   await frame.fromFrame(frame.report(first!, 12))
@@ -156,7 +163,7 @@ test('takes page reports only from the document holding the latest sync token', 
   const calls = frame.onPageChange.mock.calls.length
   await frame.fromFrame(frame.report(first!, 7))
   expect(frame.onPageChange).toHaveBeenCalledTimes(calls)
-  await frame.fromFrame(frame.ready)
+  await frame.ready()
   const second = frame.syncTokens().at(-1)!
   expect(second).not.toBe(first)
   await frame.fromFrame(frame.report(second, 7))
@@ -173,7 +180,7 @@ test('opens each chosen page once, only within the shown document', async () => 
   const frame = await mount('pdf')
   // A choice while no page is shown is dropped, not kept for later.
   await frame.render(frame.bridge({ pageNumber: 2, versionId: 'v1' }))
-  await frame.fromFrame(frame.ready)
+  await frame.ready()
   const [token] = frame.syncTokens()
   await frame.fromFrame(frame.report(token!, 12))
   expect(frame.opened()).toEqual([])
@@ -191,7 +198,7 @@ test('opens each chosen page once, only within the shown document', async () => 
 
 test('other viewers neither sync nor take page reports', async () => {
   const frame = await mount('video')
-  await frame.fromFrame(frame.ready)
+  await frame.ready()
   expect(frame.syncTokens()).toEqual([])
   await frame.fromFrame(frame.report('d'.repeat(64), 1))
   expect(frame.onPageChange).not.toHaveBeenCalled()

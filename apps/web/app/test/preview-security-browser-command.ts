@@ -246,8 +246,14 @@ export const previewSecurity = defineBrowserCommand(
           ? fixtureHtml('Initial document') +
             `<p id="linked">Read the <a href="#guide">guide</a> first</p><p id="volatile">Goes away</p><p id="morph">Changes when picked</p><pre><code><span id="token">let answer</span> = 42</code></pre><script>
   // Changes the element after the pick is sent, before editing can start.
+  let morph = null;
   document.getElementById('morph').addEventListener('mouseup', (event) => {
-    setTimeout(() => event.target.append(document.createElement('b')), 0);
+    morph = event.target;
+  });
+  addEventListener('message', (event) => {
+    if (!morph || !event.data || event.data.kind !== 'track-annotation-pick') return;
+    morph.append(document.createElement('b'));
+    morph = null;
   });
   window.deck = 0;
   document.addEventListener('keydown', () => window.deck++);
@@ -324,6 +330,31 @@ export const previewSecurity = defineBrowserCommand(
               )
             return response
           }
+        },
+        { onLoad: true },
+      )
+      await holdAtReproPoint(
+        shell,
+        'shell-frame-load',
+        (point) => {
+          if (window !== window.top) return
+          const hold = (window as unknown as ReproHoldWindow).__flakyReproHold
+          const released = new WeakSet<Event>()
+          document.addEventListener(
+            'load',
+            (event) => {
+              const target = event.target
+              if (!(target instanceof HTMLIFrameElement) || released.has(event))
+                return
+              event.stopImmediatePropagation()
+              void hold(point).then(() => {
+                const late = new Event('load')
+                released.add(late)
+                target.dispatchEvent(late)
+              })
+            },
+            true,
+          )
         },
         { onLoad: true },
       )
@@ -589,39 +620,17 @@ export const previewSecurity = defineBrowserCommand(
         )
         await shell.locator('#popCancel').click()
 
-        // A same-document hash change keeps the edit (WebKit re-handshakes
-        // there); a reload ends it and keeps the draft in the field.
+        // A same-document hash change keeps the edit; a reload ends it and
+        // keeps the draft in the field.
         await h1.click()
         await pop.waitFor()
         await frame.waitForFunction(
           () => document.activeElement?.tagName === 'H1',
         )
         await shell.keyboard.type(' draft')
-        const handshakeGeneration = () =>
-          frame.evaluate(
-            () =>
-              (
-                window as unknown as {
-                  previewHandshake: { documentGeneration: number }
-                }
-              ).previewHandshake.documentGeneration,
-          )
-        const generationBefore = await handshakeGeneration()
         await frame.evaluate(() => {
           location.hash = '#moved'
         })
-        // WebKit starts a newer handshake on a same-document hash change; the
-        // reporter's ready then says the edit is still open.
-        if (shell.context().browser()!.browserType().name() === 'webkit')
-          await frame.waitForFunction(
-            (earlier) =>
-              (
-                window as unknown as {
-                  previewHandshake: { documentGeneration: number }
-                }
-              ).previewHandshake.documentGeneration > earlier,
-            generationBefore,
-          )
         assert.equal(await shell.locator('#popInlineHint').isVisible(), true)
         await frame.waitForFunction(
           () => document.activeElement?.tagName === 'H1',

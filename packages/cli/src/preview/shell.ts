@@ -1,8 +1,7 @@
 import {
+  HELLO_MESSAGE_KIND,
   READY_CHECK_MESSAGE_KIND,
   READY_CHECK_MESSAGE_SOURCE,
-  READY_MESSAGE_REPEAT_COUNT,
-  READY_MESSAGE_REPEAT_INTERVAL_MS,
 } from '@artifactshare/viewer-kit/csp-reporter'
 import { validPreviewObservation } from './reporter-protocol.js'
 import type { PREVIEW_MESSAGES } from './messages.generated.js'
@@ -39,8 +38,7 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
     messages,
     readySource: READY_CHECK_MESSAGE_SOURCE,
     readyKind: READY_CHECK_MESSAGE_KIND,
-    readyRepeat: READY_MESSAGE_REPEAT_COUNT,
-    readyIntervalMs: READY_MESSAGE_REPEAT_INTERVAL_MS,
+    helloKind: HELLO_MESSAGE_KIND,
   })
 
   return `<!doctype html>
@@ -337,12 +335,7 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
     frame.style.backgroundColor = canvasBackground.value === 'dark' ? '#111315' : '#ffffff';
   });
 
-  // Saved annotations can outlive edits made while the preview was stopped, so
-  // reconcile once the first frame is ready rather than waiting for a save.
-  frame.addEventListener('load', function onFirstLoad() {
-    frame.removeEventListener('load', onFirstLoad);
-    setTimeout(() => { lastVerifiedAnchors = null; checkOrphans(); }, 400);
-  });  const body = document.body;
+  const body = document.body;
   const popover = document.getElementById('popover');
   const popTarget = document.getElementById('popTarget');
   const popText = document.getElementById('popText');
@@ -409,7 +402,6 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
   let pendingRestore = null;
   let verificationId = 0;
   let verificationGeneration = -1;
-  let verifyPending = false;
   let batchWorkingCount = 0;
   function renderBatchStatus() {
     if (agent.state === 'processing') {
@@ -468,30 +460,16 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
       commentLabels: {},
     };
   }
-  let readyBurstTimer = null;
-  function startReadyBurst() {
-    if (readyBurstTimer) clearInterval(readyBurstTimer);
+  let acknowledgedGeneration = 0;
+  function acknowledgeFrame() {
     documentGeneration++;
     previewCapability = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
     sendSequence = 0;
     receiveSequence = 0;
-    let sent = 0;
-    const payload = readyPayload();
-    postToFrame(payload);
-    postToFrame({ kind: 'annotate-mode', enabled: annotateMode });
-    // The CLI preview has no external-link interstitial; open links directly.
-    postToFrame({ kind: 'external-link-policy', mode: 'direct' });
-    readyBurstTimer = setInterval(() => {
-      sent += 1;
-      if (sent >= CONFIG.readyRepeat) {
-        clearInterval(readyBurstTimer);
-        readyBurstTimer = null;
-        return;
-      }
-      postToFrame(payload);
-      postToFrame({ kind: 'annotate-mode', enabled: annotateMode });
-      postToFrame({ kind: 'external-link-policy', mode: 'direct' });
-    }, CONFIG.readyIntervalMs);
+    postToFrame(readyPayload());
+  }
+  function isAnnouncement(data) {
+    return data.source === 'artifactshare' && data.kind === 'ready' && Object.keys(data).length === 2;
   }
 
   window.addEventListener('message', (event) => {
@@ -513,7 +491,12 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
     // check any page that opens this port can post a crafted element-annotate
     // and steer what the user is about to write into the store.
     if (event.source !== frame.contentWindow) return;
-    if (ended || !previewCapability || event.origin !== 'null') return;
+    if (ended || event.origin !== 'null') return;
+    if (isAnnouncement(data)) {
+      acknowledgeFrame();
+      return;
+    }
+    if (!previewCapability) return;
     if (!validObservation(data) || data.previewCapability !== previewCapability ||
       data.documentGeneration !== documentGeneration || data.sequence <= receiveSequence) return;
     receiveSequence = data.sequence;
@@ -532,9 +515,16 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
       document.getElementById('popAdd').disabled = false;
     } else if (data.kind === 'ready') {
       // A later handshake from a document that is not editing (a reload or
-      // navigation) means the page edit is gone; WebKit also re-handshakes
-      // on same-document hash changes, where the edit continues.
+      // navigation) means the page edit is gone.
       if (inlineEditing && documentGeneration > inlineGeneration && data.editing !== true) leaveInline();
+      if (acknowledgedGeneration !== documentGeneration) {
+        acknowledgedGeneration = documentGeneration;
+        postToFrame({ kind: 'annotate-mode', enabled: annotateMode });
+        // The CLI preview has no external-link interstitial; open links directly.
+        postToFrame({ kind: 'external-link-policy', mode: 'direct' });
+        lastVerifiedAnchors = null;
+        checkOrphans();
+      }
     } else if (data.kind === 'edit-ended') {
       // The page edit could not start or was removed; popRewrite already
       // holds the latest draft.
@@ -1089,7 +1079,6 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
     try { scrollY = frame.contentWindow.scrollY || 0; } catch (error) {}
     const restore = () => {
       try { frame.contentWindow.scrollTo(0, scrollY); } catch (error) {}
-      setTimeout(() => { lastVerifiedAnchors = null; checkOrphans(); }, 400);
       frame.removeEventListener('load', restore);
     };
     frame.addEventListener('load', restore);
@@ -1127,18 +1116,12 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
       anchors: pending.map((annotation) => Object.assign(
         { thread: annotation.thread }, annotation.anchor)),
     };
-    verifyPending = true;
     // Highlight only this screen's quotes: another screen may repeat the text.
     postToFrame({ kind: 'comment-highlights', textAnchorsEnabled: true, highlights: pending.filter(a => a.anchor.kind === 'text' && (a.anchor.screen || '') === currentScreen).map(a => Object.assign({ threadId: a.thread, count: 1 }, a.anchor)) });
     postToFrame(request);
-    // The frame arms its listener during the ready handshake, which this can
-    // still race. One resend keeps a missed request from leaving every anchor
-    // on a stale verdict.
-    setTimeout(() => { if (verifyPending && request.verificationId === verificationId) postToFrame(request); }, 1200);
   }
 
   function applyAnchorVerdicts(verdicts) {
-    verifyPending = false;
     const attached = new Map((verdicts || []).map((v) => [v.thread, v.attached === true]));
     checkingThreads = new Set((verdicts || []).filter(v => v.position_state === 'checking').map(v => v.thread));
     // A comment on another screen is neither found nor lost here.
@@ -1252,7 +1235,6 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
     popText.removeAttribute('aria-busy');
     document.getElementById('popStatus').textContent = '';
     previewCapability = '';
-    if (readyBurstTimer) clearInterval(readyBurstTimer);
     events.close();
     const screen = document.getElementById('endedScreen');
     // A comment confirmed as saved is not unsaved work, unless it was edited.
@@ -1283,7 +1265,7 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
   });
 
   // --- boot ---------------------------------------------------------------
-  frame.addEventListener('load', () => { startReadyBurst(); });
+  postToFrame({ kind: CONFIG.helloKind });
   fetch('/api/annotations', { cache: 'no-store' })
     .then((response) => response.json())
     .then((data) => {

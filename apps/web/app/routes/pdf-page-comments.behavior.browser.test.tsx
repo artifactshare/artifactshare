@@ -48,6 +48,8 @@ addEventListener('message', (event) => {
   if (event.source !== parent) return
   const message = event.data || {}
   if (message.source === readyCheck.source && message.kind === readyCheck.kind)
+    parent.postMessage({ source: 'artifactshare', kind: 'ready', challenge: message.challenge, token: 'f'.repeat(64) }, '*')
+  else if (message.kind === 'hello')
     parent.postMessage({ source: 'artifactshare', kind: 'ready' }, '*')
   else if (message.kind === 'pdf-page-sync') { token = message.token; show() }
   else if (message.kind === 'pdf-open-page' || message.kind === 'reader-go') {
@@ -55,6 +57,7 @@ addEventListener('message', (event) => {
     show()
   }
 })
+parent.postMessage({ source: 'artifactshare', kind: 'ready' }, '*')
 </script>`
 
 class UnavailableSocket extends EventTarget {

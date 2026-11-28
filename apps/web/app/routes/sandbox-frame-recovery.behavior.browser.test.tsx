@@ -5,10 +5,13 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { CommentThreadView } from '~/lib/comments'
 import { VIOLATION_REPORTER_SCRIPT_BODY } from '~/lib/csp-reporter'
+import { SandboxFrame } from './a.$id/+components/sandbox-frame'
 import {
-  FRAME_READY_CHECK_INTERVAL_MS,
-  SandboxFrame,
-} from './a.$id/+components/sandbox-frame'
+  completeSandboxHandshake,
+  lastAcknowledgement,
+  postFromFrame,
+  SANDBOX_TEST_TOKEN,
+} from '~/test/sandbox-handshake'
 
 const realNow = performance.now.bind(performance)
 
@@ -105,7 +108,7 @@ describe('SandboxFrame recovery', () => {
     },
   )
 
-  test('retries a lost ready-check and stops probing after the frame replies', async () => {
+  test('acknowledges a loaded frame once, ignores other origins, and stops probing after it answers', async () => {
     vi.useFakeTimers()
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}))
     vi.stubGlobal('fetch', fetchMock)
@@ -127,40 +130,41 @@ describe('SandboxFrame recovery', () => {
     const postMessage = vi
       .spyOn(frame.contentWindow!, 'postMessage')
       .mockImplementation(() => {})
-    const readyChecks = () =>
-      postMessage.mock.calls.filter(
-        ([message]) => message.kind === 'ready-check',
-      )
+    const sent = (kind: string) =>
+      postMessage.mock.calls.filter(([message]) => message.kind === kind)
 
-    // Drive the component's load handler; the first check gets no reply.
     await act(async () => frame.dispatchEvent(new Event('load')))
-    expect(readyChecks()).toHaveLength(1)
+    expect(sent('ready-check')).toHaveLength(1)
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    expect(sent('ready-check')).toHaveLength(1)
     expect(stateOf(host)).toBe('loading')
-    await act(async () =>
-      vi.advanceTimersByTimeAsync(FRAME_READY_CHECK_INTERVAL_MS),
-    )
-    const retried = readyChecks()
-    expect(retried.length).toBeGreaterThan(1)
-    const challenge = retried.at(-1)![0].challenge
+
+    const ready = { source: 'artifactshare', kind: 'ready' }
     await act(async () => {
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: window.location.origin,
-          source: frame.contentWindow,
-          data: {
-            source: 'artifactshare',
-            kind: 'ready',
-            challenge,
-            token: 'a'.repeat(64),
-          },
-        }),
-      )
+      postFromFrame(frame, ready, 'https://wrong-origin.example')
+      postFromFrame(frame, ready)
+      postFromFrame(frame, ready)
     })
-    const answered = readyChecks().length
+    expect(sent('ready-check')).toHaveLength(1)
+    expect(sent('ready-check')[0]![1]).toBe(window.location.origin)
+    expect(stateOf(host)).toBe('loading')
+    const challenge = lastAcknowledgement(postMessage)!.challenge
+    await act(async () => {
+      postFromFrame(frame, {
+        ...ready,
+        challenge: 'not-the-acknowledged-challenge',
+        token: SANDBOX_TEST_TOKEN,
+      })
+    })
+    expect(stateOf(host)).toBe('loading')
+    await act(async () => {
+      postFromFrame(frame, { ...ready, challenge, token: SANDBOX_TEST_TOKEN })
+    })
+    expect(sent('external-link-policy')).toHaveLength(1)
     await act(async () => vi.advanceTimersByTimeAsync(3000))
     expect(stateOf(host)).toBe('ready')
-    // The reply stops the probing instead of the count running on.
-    expect(readyChecks()).toHaveLength(answered)
+    expect(sent('ready-check')).toHaveLength(1)
+    expect(sent('hello')).toHaveLength(0)
     expect(fetchMock).not.toHaveBeenCalled()
     postMessage.mockRestore()
   })
@@ -201,22 +205,8 @@ describe('SandboxFrame recovery', () => {
 
         await act(async () => frame.dispatchEvent(new Event('load')))
         expect(sent()).toEqual([])
-        const challenge = postMessage.mock.calls
-          .filter(([message]) => message.kind === 'ready-check')
-          .at(-1)![0].challenge
         await act(async () => {
-          window.dispatchEvent(
-            new MessageEvent('message', {
-              origin: window.location.origin,
-              source: frame.contentWindow,
-              data: {
-                source: 'artifactshare',
-                kind: 'ready',
-                challenge,
-                token: 'a'.repeat(64),
-              },
-            }),
-          )
+          completeSandboxHandshake(frame, postMessage)
         })
         expect(sent().at(-1)).toEqual({
           message: {
@@ -250,6 +240,95 @@ describe('SandboxFrame recovery', () => {
       }
     },
   )
+
+  test('acknowledges the remounted document of an automatic recovery before its load event', async () => {
+    vi.useFakeTimers()
+    const tokenRequests: Array<Deferred<Response>> = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        if (String(input).includes('/__artifactshare_probe'))
+          return Promise.resolve(
+            new Response('artifactshare-sandbox-probe-v1', {
+              status: 200,
+              headers: {
+                'X-ArtifactShare-Sandbox-Probe':
+                  'artifactshare-sandbox-probe-v1',
+              },
+            }),
+          )
+        const request = deferred<Response>()
+        tokenRequests.push(request)
+        return request.promise
+      }),
+    )
+    const heldLoads = (event: Event) => {
+      if (
+        event.target instanceof HTMLIFrameElement &&
+        event.target.hasAttribute('data-src')
+      )
+        event.stopPropagation()
+    }
+    document.addEventListener('load', heldLoads, true)
+    try {
+      const oldOrigin =
+        'https://l-abc123def4--v-7631.usercontent.localhost:5174'
+      const freshOrigin =
+        'https://l-abc123def4--v-7632.usercontent.localhost:5174'
+      const host = await renderFrame(undefined, false, false, undefined, {
+        url: `${oldOrigin}/sandbox-frame-test?__as_token=old`,
+      })
+      const standIn = async () => {
+        const helper = document.createElement('iframe')
+        await new Promise<void>((resolve) => {
+          helper.addEventListener('load', () => resolve(), { once: true })
+          helper.srcdoc = '<!doctype html><title>Stand-in</title>'
+          document.body.appendChild(helper)
+        })
+        const frame = host.querySelector<HTMLIFrameElement>('iframe[data-src]')!
+        Object.defineProperty(frame, 'contentWindow', {
+          configurable: true,
+          value: helper.contentWindow,
+        })
+        const sent = vi
+          .spyOn(helper.contentWindow!, 'postMessage')
+          .mockImplementation(() => {})
+        return { frame, sent }
+      }
+      const first = await standIn()
+      await act(async () => {
+        postFromFrame(
+          first.frame,
+          { source: 'artifactshare', kind: 'ready' },
+          oldOrigin,
+        )
+      })
+      expect(lastAcknowledgement(first.sent)).toBeDefined()
+
+      await act(async () => vi.advanceTimersByTimeAsync(3000))
+      await waitForRealTaskCondition(
+        () => tokenRequests.length === 1,
+        'recovery token request',
+      )
+      await act(async () =>
+        tokenRequests[0].resolve(
+          Response.json({
+            sandboxUrl: `${freshOrigin}/sandbox-frame-test?__as_token=fresh`,
+            renderType: 'html',
+          }),
+        ),
+      )
+      await expectFrameState(host, 'loading')
+      const second = await standIn()
+      expect(second.frame).not.toBe(first.frame)
+      await act(async () => {
+        completeSandboxHandshake(second.frame, second.sent, freshOrigin)
+      })
+      expect(stateOf(host)).toBe('ready')
+    } finally {
+      document.removeEventListener('load', heldLoads, true)
+    }
+  })
 
   test('remounts once, then stops automatic recovery at the manual retry state', async () => {
     vi.useFakeTimers()
@@ -423,17 +502,12 @@ describe('SandboxFrame recovery', () => {
       vi.fn(() => new Promise<Response>(() => {})),
     )
     const host = await renderFrame()
-    const frame = host.querySelector('iframe')
-    expect(frame?.contentWindow).not.toBeNull()
+    const frame = host.querySelector('iframe')!
+    expect(frame.contentWindow).not.toBeNull()
 
+    const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage')
     await act(async () => {
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          origin: window.location.origin,
-          source: frame?.contentWindow,
-          data: { source: 'artifactshare', kind: 'ready' },
-        }),
-      )
+      completeSandboxHandshake(frame, postMessage)
     })
     expect(stateOf(host)).toBe('ready')
 

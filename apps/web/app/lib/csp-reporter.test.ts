@@ -3,9 +3,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   READY_CHECK_MESSAGE_KIND,
   READY_CHECK_MESSAGE_SOURCE,
-  READY_MESSAGE_REPEAT_COUNT,
-  READY_MESSAGE_REPEAT_INTERVAL_MS,
   SANDBOX_EXTERNAL_LINK_POLICY_MESSAGE,
+  SANDBOX_HELLO_MESSAGE,
   SANDBOX_READY_CHECK_MESSAGE,
   acceptSandboxToken,
   canUseOsHandler,
@@ -15,6 +14,7 @@ import {
 } from './csp-reporter'
 import { createReporterState } from '../../../../packages/viewer-kit/src/reporter/state.js'
 import {
+  announce,
   createMessagePayload,
   send,
   readEventValue,
@@ -308,15 +308,45 @@ describe('text highlight hit testing', () => {
 })
 
 describe('readiness handshake', () => {
-  test('repeats the ready check over a bounded window', () => {
-    // The frame asks again until the parent answers, then stops. The exact
-    // count and interval are tuning; the window has to stay short enough that
-    // a reader is not left waiting on a frame that will never answer.
-    expect(READY_MESSAGE_REPEAT_COUNT).toBeGreaterThan(1)
-    expect(READY_MESSAGE_REPEAT_INTERVAL_MS).toBeGreaterThan(0)
-    expect(
-      READY_MESSAGE_REPEAT_COUNT * READY_MESSAGE_REPEAT_INTERVAL_MS,
-    ).toBeLessThanOrEqual(5_000)
+  test('announces a bare ready until the parent acknowledges it', () => {
+    const ctx = state()
+    ctx.documentToken = 'synthetic-token'
+    const post = vi.fn()
+    ctx.primordials.savedPostMessage = post
+    announce(ctx)
+    expect(post).toHaveBeenLastCalledWith(
+      window,
+      { source: 'artifactshare', kind: 'ready' },
+      '*',
+    )
+    onReadyCheck(
+      ctx,
+      new MessageEvent('message', {
+        source: window,
+        data: {
+          ...SANDBOX_READY_CHECK_MESSAGE,
+          challenge: 'synthetic-challenge',
+        },
+      }),
+    )
+    post.mockClear()
+    announce(ctx)
+    expect(post).toHaveBeenCalledWith(
+      window,
+      {
+        source: 'artifactshare',
+        kind: 'ready',
+        token: 'synthetic-token',
+        challenge: 'synthetic-challenge',
+      },
+      '*',
+    )
+  })
+  test('names the parent messages of the handshake', () => {
+    expect(SANDBOX_HELLO_MESSAGE).toEqual({
+      source: READY_CHECK_MESSAGE_SOURCE,
+      kind: 'hello',
+    })
     expect(SANDBOX_READY_CHECK_MESSAGE).toEqual({
       source: READY_CHECK_MESSAGE_SOURCE,
       kind: READY_CHECK_MESSAGE_KIND,

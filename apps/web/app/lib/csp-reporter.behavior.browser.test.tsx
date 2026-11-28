@@ -378,7 +378,9 @@ describe('CSP reporter runtime behavior', () => {
     const doc = await fixture(
       '<a href="https://example.com/report" id="safe">Protected link</a>',
     )
-    const before = messages.find((message) => message.kind === 'ready')!
+    const before = messages.find(
+      (message) => message.kind === 'ready' && message.token,
+    )!
     const authored = doc.createElement('script')
     authored.textContent = `
       const define = Object.defineProperty;
@@ -446,7 +448,9 @@ describe('CSP reporter runtime behavior', () => {
 
   test('highlight serialization and mutation retries never disclose the document token', async () => {
     const doc = await fixture()
-    const before = messages.find((message) => message.kind === 'ready')!
+    const before = messages.find(
+      (message) => message.kind === 'ready' && message.token,
+    )!
     const authored = doc.createElement('script')
     authored.textContent = `
       const stringify = JSON.stringify;
@@ -539,7 +543,9 @@ describe('CSP reporter runtime behavior', () => {
     const doc = await fixture(
       '<a href="https://example.com/report" id="safe">Protected link</a><p id="words">Select these words</p>',
     )
-    const before = messages.find((message) => message.kind === 'ready')!
+    const before = messages.find(
+      (message) => message.kind === 'ready' && message.token,
+    )!
     const authored = doc.createElement('script')
     authored.textContent = `
       window.callerAttack = { linkCalls: 0, selectionCalls: 0, callers: 0, token: null, challenge: null };
@@ -613,7 +619,9 @@ describe('CSP reporter runtime behavior', () => {
     const doc = await fixture(
       '<a href="https://example.com/report" id="safe">Protected link</a><h1>  Teams   overview  </h1><h2>Hiring</h2><h3>Details</h3><h2>  Training   plan  </h2><p id="words">Select these words</p>',
     )
-    const before = messages.find((message) => message.kind === 'ready')!
+    const before = messages.find(
+      (message) => message.kind === 'ready' && message.token,
+    )!
     // Prepare an element-endpoint range before authored methods are replaced.
     // This exercises mappedSlice's binary-search boundary fallback as well as locus.
     const range = doc.createRange()
