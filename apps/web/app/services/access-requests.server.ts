@@ -8,9 +8,10 @@ import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { isExternalPostingEnabledForWorkspace } from '~/lib/project-external-posting.server'
 import { canEditProjectContainer } from './projects.server'
-import { viewerDisplayCheck, workspaceAdminQuery } from './access.server'
+import { workspaceAdminQuery } from './access.server'
 import {
   isWorkspaceAccessRevoked,
+  openShareable,
   workspaceAccessRevokedSql,
 } from '~/modules/access'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
@@ -90,55 +91,33 @@ export async function createAccessRequest(
 > {
   if (!user.emailVerified) return { kind: 'email-unverified' }
 
-  const target = await db
-    .selectFrom('shareables as s')
-    .innerJoin('users as owner', 'owner.id', 's.owner_user_id')
-    .leftJoin('artifact_containers as c', 'c.id', 's.container_id')
-    .select([
-      's.id',
-      's.workspace_id',
-      's.owner_user_id',
-      's.name',
-      's.derived_title',
-      's.title_override',
-      's.visibility',
-      'c.id as container_id',
-      'c.kind as container_kind',
-      'c.base_visibility as container_base_visibility',
-      'c.created_by_id as container_created_by_id',
-      'c.archived_at as container_archived_at',
-      'c.name as container_name',
-      'owner.email as owner_email',
-      'owner.kind as owner_kind',
-    ])
-    .where('s.id', '=', shareableId)
-    .executeTakeFirst()
-  if (!target) return { kind: 'not-found' }
-
-  const access = await viewerDisplayCheck(
+  const opened = await openShareable(
     db,
-    target.visibility,
-    user.id,
-    {
-      id: target.id,
-      name: target.name,
-      mimeType: 'text/html',
-      modifiedTime: null,
-      ownerEmail: target.owner_email,
-    },
-    {
-      shareableId: target.id,
-      ownerUserId: target.owner_user_id,
-      artifactWorkspaceId: target.workspace_id,
-      viewerWorkspaceId: user.workspaceId,
-      viewerEmail: user.email,
-      viewerEmailVerified: user.emailVerified,
-      containerId: target.container_id,
-      containerKind: target.container_kind,
-      containerBaseVisibility: target.container_base_visibility,
-    },
+    { shareableId, viewerUserId: user.id, now: nowIso() },
+    (shareable) =>
+      shareable
+        .innerJoin('users as owner', 'owner.id', 'shareables.owner_user_id')
+        .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
+        .select([
+          'shareables.id',
+          'shareables.workspace_id',
+          'shareables.owner_user_id',
+          'shareables.name',
+          'shareables.derived_title',
+          'shareables.title_override',
+          'shareables.visibility',
+          'c.id as container_id',
+          'c.kind as container_kind',
+          'c.created_by_id as container_created_by_id',
+          'c.archived_at as container_archived_at',
+          'c.name as container_name',
+          'owner.email as owner_email',
+          'owner.kind as owner_kind',
+        ]),
   )
-  if (access.kind !== 'access-denied') return { kind: 'not-denied' }
+  if (opened.kind === 'not-found') return { kind: 'not-found' }
+  if (opened.kind === 'open') return { kind: 'not-denied' }
+  const target = opened.shareable
 
   const existing = await pendingRequestFor(db, shareableId, user.id)
   if (existing) return { kind: 'pending', requestId: existing.id }
@@ -187,26 +166,21 @@ export async function createAccessRequest(
         'updated_at',
         'resolved_at',
       ])
-      .expression((eb) =>
-        eb
-          .selectFrom('shareables as s')
-          .innerJoin('users as owner', 'owner.id', 's.owner_user_id')
-          .leftJoin('artifact_containers as c', 'c.id', 's.container_id')
-          .innerJoin('workspaces as w', 'w.id', 's.workspace_id')
+      .expression(
+        currentHandlerQuery(db, shareableId, handler.userId)
+          .clearSelect()
           .select([
-            eb.val(id).as('id'),
-            eb.val(shareableId).as('shareable_id'),
-            eb.val(user.id).as('requester_user_id'),
-            eb.val(handler.userId).as('handler_user_id'),
+            sql<string>`${id}`.as('id'),
+            sql<string>`${shareableId}`.as('shareable_id'),
+            sql<string>`${user.id}`.as('requester_user_id'),
+            sql<string>`${handler.userId}`.as('handler_user_id'),
             sql<AccessRequestStatus>`'pending'`.as('status'),
             sql<string | null>`NULL`.as('resolved_by_user_id'),
             sql<AccessRequestScope | null>`NULL`.as('resolution_scope'),
-            eb.val(now).as('created_at'),
-            eb.val(now).as('updated_at'),
+            sql<string>`${now}`.as('created_at'),
+            sql<string>`${now}`.as('updated_at'),
             sql<string | null>`NULL`.as('resolved_at'),
-          ])
-          .where('s.id', '=', shareableId)
-          .where(currentAccessRequestHandlerPredicate(handler.userId)),
+          ]),
       )
       .returning('id')
       .executeTakeFirst()
@@ -301,34 +275,14 @@ export async function getReceivedAccessRequestTarget(
     .executeTakeFirst()
   if (!row) return null
 
-  const access = await viewerDisplayCheck(
-    db,
-    row.visibility,
-    user.id,
-    row.r2Key
-      ? {
-          id: row.r2Key,
-          name: row.name,
-          mimeType: 'text/html',
-          modifiedTime: null,
-          ownerEmail: row.ownerEmail,
-        }
-      : null,
-    {
-      shareableId: row.shareableId,
-      ownerUserId: row.ownerUserId,
-      artifactWorkspaceId: row.artifactWorkspaceId,
-      viewerWorkspaceId: user.workspaceId,
-      viewerEmail: user.email,
-      viewerEmailVerified: user.emailVerified,
-      containerId: row.containerId,
-      containerKind: row.containerKind,
-      containerBaseVisibility: row.containerBaseVisibility,
-    },
-  )
+  const opened = await openShareable(db, {
+    shareableId: row.shareableId,
+    viewerUserId: user.id,
+    now: nowIso(),
+  })
   return {
     shareableId: row.shareableId,
-    canView: access.kind === 'access-granted',
+    canView: opened.kind === 'open' && row.r2Key !== null,
   }
 }
 

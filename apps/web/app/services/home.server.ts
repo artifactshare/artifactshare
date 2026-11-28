@@ -8,6 +8,7 @@ import { listMyProjects, type ShareableViewer } from './projects.server'
 import { grantMatchEmail } from './access.server'
 import {
   anonymousLinkAllowedSql,
+  viewedShareables,
   visibleShareableSql,
   visibleShareables,
   workspaceAccessRevokedSql,
@@ -332,9 +333,11 @@ function recentArtifactsQuery(
   db: Kysely<DB>,
   user: ShareableViewer & { id: string; workspaceId: string },
 ) {
-  return db
-    .selectFrom('shareable_viewer_recency as recency')
-    .innerJoin('shareables', 'shareables.id', 'recency.shareable_id')
+  return viewedShareables(db, {
+    viewerUserId: user.id,
+    now: nowIso(),
+    shown: recentShownSql(user, 'containers', nowIso()),
+  })
     .innerJoin('users', 'users.id', 'shareables.owner_user_id')
     .leftJoin(
       'artifact_containers as containers',
@@ -343,7 +346,6 @@ function recentArtifactsQuery(
     )
     .leftJoin('workspaces', 'workspaces.id', 'containers.workspace_id')
     .select((eb) => [
-      recentShareableAccessPredicate(user).as('visible'),
       'shareables.id',
       'shareables.workspace_id',
       'shareables.name',
@@ -369,7 +371,6 @@ function recentArtifactsQuery(
       ...recentRowActivitySelects(eb, user.id, 'containers', user),
       directGrantsSelect(user.id, user.email),
     ])
-    .where('recency.viewer_user_id', '=', user.id)
 }
 
 function recentScopePredicate(

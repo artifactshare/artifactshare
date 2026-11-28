@@ -5,8 +5,8 @@ import type { DB } from '~/types/db'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
-import { facts, visibleShareables } from '~/modules/access'
-import { viewerAccessAllowed } from './access.server'
+import { visibleShareables } from '~/modules/access'
+import { facts, viewerAccessAllowed } from '~/modules/access'
 
 const TS = '2026-06-14T00:00:00.000Z'
 const OWNER = { id: 'u-owner', email: 'owner@example.com', emailVerified: true }

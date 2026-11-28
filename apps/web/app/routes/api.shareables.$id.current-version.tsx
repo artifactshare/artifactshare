@@ -5,7 +5,7 @@ import {
 import { errorResponse } from '~/lib/api-errors'
 import { linkDomainContext } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { checkAnonymousLinkAccess } from '~/services/link-sharing.server'
+import { openShareable } from '~/modules/access'
 import type { Route } from './+types/api.shareables.$id.current-version'
 
 const headers = { 'Cache-Control': 'private, no-store' }
@@ -28,25 +28,27 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   }
   const { id } = parsed.data
   const db = createDb()
-  const shareable = await db
-    .selectFrom('shareables')
-    .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
-    .select([
-      'shareables.visibility',
-      'shareables.current_version_id',
-      'versions.r2_key',
-    ])
-    .where('shareables.id', '=', id)
-    .executeTakeFirst()
+  const opened = await openShareable(
+    db,
+    { shareableId: id, viewerUserId: null, now: new Date().toISOString() },
+    (shareable) =>
+      shareable
+        .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
+        .select([
+          'shareables.visibility',
+          'shareables.current_version_id',
+          'versions.r2_key',
+        ]),
+  )
   if (
-    shareable?.visibility !== 'link' ||
-    !shareable.current_version_id ||
-    !shareable.r2_key ||
-    (await checkAnonymousLinkAccess(db, id, new Date().toISOString())).kind !==
-      'allowed'
+    opened.kind !== 'open' ||
+    opened.shareable.visibility !== 'link' ||
+    !opened.shareable.current_version_id ||
+    !opened.shareable.r2_key
   ) {
     return notFound()
   }
+  const shareable = opened.shareable
   return Response.json(
     responseSchema.parse({ currentVersionId: shareable.current_version_id }),
     { headers },

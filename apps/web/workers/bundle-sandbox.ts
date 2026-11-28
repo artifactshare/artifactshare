@@ -37,10 +37,8 @@ import { staticSitePathCandidates } from '@artifactshare/viewer-kit/reporter/sta
 import { renderMarkdownDocument } from '../app/lib/markdown-render'
 import * as access from '../app/modules/access'
 import { createDb } from '../app/services/db.server'
-import { checkAnonymousLinkAccess } from '../app/services/link-sharing.server'
 import { consumeJti } from '../app/services/sandbox-jti.server'
 import { getArtifact } from '../app/services/storage.server'
-import { viewerAccessAllowed } from '../app/services/access.server'
 import type { DB } from '../app/types/db'
 import {
   VIOLATION_REPORTER_SHA256,
@@ -334,20 +332,15 @@ async function handleEntrypointRequest(
       const redirectTarget = sameOriginRedirectTarget(url)
       if (redirectTarget) {
         const db = createDb()
-        const [entrypoint, accessFacts] = await Promise.all([
-          publishedEntrypoint(
-            db,
-            verified.payload,
-            path,
-            existingCookie.uid === null,
-          ),
-          access.facts(db, {
-            shareableId: existingCookie.aid,
-            viewerUserId: existingCookie.uid,
-            now: new Date().toISOString(),
-          }),
-        ])
-        if (!entrypoint || !sandboxAccessAllowed(accessFacts, existingCookie)) {
+        const opened = await openSandboxShareable(db, existingCookie)
+        const entrypoint = await publishedEntrypoint(
+          db,
+          verified.payload,
+          path,
+          existingCookie.uid === null,
+          sandboxShareable(opened, verified.payload.wid),
+        )
+        if (!entrypoint || !sandboxAccessAllowed(opened, existingCookie)) {
           return deniedResponse(
             'renewal_authority_unavailable',
             'Invalid token',
@@ -411,17 +404,23 @@ async function handleEntrypointRequest(
         identity,
       )
     }
-    const linkAccess = await checkAnonymousLinkAccess(db, payload.aid)
-    if (linkAccess.kind !== 'allowed') {
+    const opened = await openSandboxShareable(db, payload)
+    if (opened.kind !== 'open') {
       return deniedResponse(
         'anon_not_link',
         'Invalid token',
         401,
-        { aid: payload.aid, linkAccess: linkAccess.kind, path },
+        { aid: payload.aid, access: opened.kind, path },
         identity,
       )
     }
-    const entrypoint = await publishedEntrypoint(db, payload, path, true)
+    const entrypoint = await publishedEntrypoint(
+      db,
+      payload,
+      path,
+      true,
+      sandboxShareable(opened, payload.wid),
+    )
     if (!entrypoint) {
       return deniedResponse(
         'anon_version_mismatch',
@@ -485,11 +484,13 @@ async function handleEntrypointRequest(
     }
   }
 
+  const opened = await openSandboxShareable(db, payload)
   const entrypoint = await publishedEntrypoint(
     db,
     payload,
     path,
     payload.emb === true,
+    sandboxShareable(opened, payload.wid),
   )
   if (!entrypoint) {
     return deniedResponse('version_mismatch', 'Invalid token', 401, {
@@ -501,7 +502,7 @@ async function handleEntrypointRequest(
     })
   }
 
-  if (!(await authenticatedSandboxAccess(db, payload))) {
+  if (!sandboxAccessAllowed(opened, payload)) {
     return deniedResponse('viewer_access_revoked', 'Invalid token', 401, {
       aid: payload.aid,
       vid: payload.vid,
@@ -613,29 +614,28 @@ async function publishedEntrypoint(
   payload: SandboxPayload,
   path: string,
   requireCurrent: boolean,
+  shareable: SandboxShareableRow | null,
 ): Promise<Entrypoint | null> {
   const expectedKind = artifactKindForToken(payload.t)
-  if (!expectedKind) return null
+  if (!expectedKind || !shareable) return null
 
   const version = await db
-    .selectFrom('shareables')
-    .innerJoin('versions', 'versions.shareable_id', 'shareables.id')
+    .selectFrom('versions')
     .select([
       'versions.artifact_kind',
       'versions.published_at',
       'versions.entrypoint_path',
       'versions.r2_key',
-      'shareables.current_version_id',
     ])
-    .where('shareables.id', '=', payload.aid)
-    .where('shareables.workspace_id', '=', payload.wid)
+    .where('versions.shareable_id', '=', payload.aid)
     .where('versions.id', '=', payload.vid)
     .where('versions.status', '=', 'published')
     .where('versions.artifact_kind', '=', expectedKind)
     .executeTakeFirst()
   if (!version || version.entrypoint_path !== path) return null
   if (payload.standalone && version.published_at === null) return null
-  if (requireCurrent && version.current_version_id !== payload.vid) return null
+  if (requireCurrent && shareable.current_version_id !== payload.vid)
+    return null
 
   if (payload.t !== 'static_site') {
     if (version.r2_key !== payload.fid) return null
@@ -756,46 +756,48 @@ async function serveBundleAsset(
   path: string,
   request: Request,
   responseDomain?: SandboxResponseDomain,
+  preopened?: SandboxShareable,
 ): Promise<Response> {
   const db = createDb()
   const { direct, fallback } = staticSitePathCandidates(path)
   const candidatePaths = fallback ? [...direct, fallback] : direct
-  const now = new Date().toISOString()
-  const files = await db
-    .selectFrom('versions')
-    .innerJoin('shareables', 'shareables.id', 'versions.shareable_id')
-    .leftJoin('version_files', (join) =>
-      join
-        .onRef('version_files.version_id', '=', 'versions.id')
-        .on('version_files.path', 'in', candidatePaths),
-    )
-    .select([
-      'versions.fallback_to_index',
-      'shareables.current_version_id',
-      'version_files.path',
-      'version_files.r2_key',
-      'version_files.mime_type',
-      'version_files.size_bytes',
-    ])
-    .where('shareables.id', '=', bundle.aid)
-    .where('shareables.workspace_id', '=', bundle.wid)
-    .where('versions.id', '=', bundle.vid)
-    .where('versions.status', '=', 'published')
-    .where('versions.published_at', 'is not', null)
-    .where('versions.artifact_kind', '=', 'static_site')
-    .execute()
+  const [opened, versionFiles] = await Promise.all([
+    preopened ?? openSandboxShareable(db, bundle),
+    db
+      .selectFrom('versions')
+      .leftJoin('version_files', (join) =>
+        join
+          .onRef('version_files.version_id', '=', 'versions.id')
+          .on('version_files.path', 'in', candidatePaths),
+      )
+      .select([
+        'versions.fallback_to_index',
+        'version_files.path',
+        'version_files.r2_key',
+        'version_files.mime_type',
+        'version_files.size_bytes',
+      ])
+      .where('versions.shareable_id', '=', bundle.aid)
+      .where('versions.id', '=', bundle.vid)
+      .where('versions.status', '=', 'published')
+      .where('versions.published_at', 'is not', null)
+      .where('versions.artifact_kind', '=', 'static_site')
+      .execute(),
+  ])
+  const shareable = sandboxShareable(opened, bundle.wid)
+  const files = shareable ? versionFiles : []
   if (files.length === 0) {
     const viewerResponse = await serveViewerResource(
       db,
       bundle,
       path,
       request,
-      now,
+      opened,
       responseDomain,
     )
     if (viewerResponse) return viewerResponse
   }
-  if (files[0] && !bundle.uid && files[0].current_version_id !== bundle.vid) {
+  if (files[0] && !bundle.uid && shareable?.current_version_id !== bundle.vid) {
     return deniedResponse(
       'stale_anonymous_version',
       'Invalid token',
@@ -805,12 +807,7 @@ async function serveBundleAsset(
     )
   }
   if (files[0]) {
-    const accessFacts = await access.facts(db, {
-      shareableId: bundle.aid,
-      viewerUserId: bundle.uid ?? null,
-      now,
-    })
-    if (!sandboxAccessAllowed(accessFacts, bundle)) {
+    if (!sandboxAccessAllowed(opened, bundle)) {
       return deniedResponse(
         bundle.uid ? 'viewer_access_revoked' : 'anon_bundle_unavailable',
         'Invalid token',
@@ -882,21 +879,20 @@ async function serveViewerResource(
   bundle: { uid?: string | null; wid: string; aid: string; vid: string },
   path: string,
   request: Request,
-  now: string,
+  opened: SandboxShareable,
   responseDomain?: SandboxResponseDomain,
 ): Promise<Response | null> {
+  const shareable = sandboxShareable(opened, bundle.wid)
+  if (!shareable) return null
   const version = await db
     .selectFrom('versions')
-    .innerJoin('shareables', 'shareables.id', 'versions.shareable_id')
     .select([
-      'shareables.current_version_id',
       'versions.artifact_kind',
       'versions.entrypoint_path',
       'versions.r2_key',
       'versions.size_bytes',
     ])
-    .where('shareables.id', '=', bundle.aid)
-    .where('shareables.workspace_id', '=', bundle.wid)
+    .where('versions.shareable_id', '=', bundle.aid)
     .where('versions.id', '=', bundle.vid)
     .where('versions.status', '=', 'published')
     .where('versions.published_at', 'is not', null)
@@ -905,7 +901,7 @@ async function serveViewerResource(
   if (!version) return null
   const renderType = version.artifact_kind === 'video' ? 'video' : 'pdf'
   const viewer = VIEWER_KINDS[renderType]
-  if (!bundle.uid && version.current_version_id !== bundle.vid) {
+  if (!bundle.uid && shareable.current_version_id !== bundle.vid) {
     return deniedResponse(
       'stale_anonymous_version',
       'Invalid token',
@@ -914,12 +910,7 @@ async function serveViewerResource(
       responseDomain,
     )
   }
-  const accessFacts = await access.facts(db, {
-    shareableId: bundle.aid,
-    viewerUserId: bundle.uid ?? null,
-    now,
-  })
-  if (!sandboxAccessAllowed(accessFacts, bundle)) {
+  if (!sandboxAccessAllowed(opened, bundle)) {
     return deniedResponse(
       bundle.uid ? 'viewer_access_revoked' : 'anon_bundle_unavailable',
       'Invalid token',
@@ -1008,27 +999,50 @@ async function serveViewerResource(
   )
 }
 
-async function authenticatedSandboxAccess(
+type SandboxShareableRow = {
+  workspace_id: string
+  current_version_id: string | null
+  visibility: string
+}
+type SandboxShareable = access.OpenedShareable<SandboxShareableRow>
+
+function openSandboxShareable(
   db: Kysely<DB>,
-  payload: SandboxPayload,
-): Promise<boolean> {
-  if (!payload.uid) return false
-  const accessFacts = await access.facts(db, {
-    shareableId: payload.aid,
-    viewerUserId: payload.uid,
-    now: new Date().toISOString(),
-  })
-  return sandboxAccessAllowed(accessFacts, payload)
+  bundle: { uid?: string | null; aid: string },
+): Promise<SandboxShareable> {
+  return access.openShareable(
+    db,
+    {
+      shareableId: bundle.aid,
+      viewerUserId: bundle.uid ?? null,
+      now: new Date().toISOString(),
+    },
+    (shareable) =>
+      shareable.select([
+        'shareables.workspace_id',
+        'shareables.current_version_id',
+        'shareables.visibility',
+      ]),
+  )
+}
+
+function sandboxShareable(
+  opened: SandboxShareable,
+  workspaceId: string,
+): SandboxShareableRow | null {
+  return opened.kind !== 'not-found' &&
+    opened.shareable.workspace_id === workspaceId
+    ? opened.shareable
+    : null
 }
 
 function sandboxAccessAllowed(
-  accessFacts: access.LoadedViewerAccessFacts | null,
+  opened: SandboxShareable,
   bundle: { uid?: string | null; wid: string },
 ): boolean {
-  if (!accessFacts || accessFacts.artifactWorkspaceId !== bundle.wid)
+  if (opened.kind !== 'open' || opened.shareable.workspace_id !== bundle.wid)
     return false
-  if (bundle.uid && accessFacts.viewerUserId !== bundle.uid) return false
-  return viewerAccessAllowed(accessFacts)
+  return !bundle.uid || opened.facts.viewerUserId === bundle.uid
 }
 
 async function serveAnonymousLinkBundleAsset(
@@ -1037,22 +1051,24 @@ async function serveAnonymousLinkBundleAsset(
   request: Request,
 ): Promise<Response> {
   const db = createDb()
-  const bundle = await db
-    .selectFrom('shareables')
-    .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
-    .select([
-      'shareables.workspace_id as wid',
-      'shareables.id as aid',
-      'versions.id as vid',
-    ])
-    .where('shareables.id', '=', identity.shareableId)
-    .where('versions.id', '=', identity.versionId)
-    .where('versions.status', '=', 'published')
-    .where('versions.published_at', 'is not', null)
-    .where('shareables.visibility', '=', 'link')
-    .where('versions.artifact_kind', 'in', ['static_site', 'pdf', 'video'])
-    .executeTakeFirst()
-  if (!bundle) {
+  const [opened, version] = await Promise.all([
+    openSandboxShareable(db, { aid: identity.shareableId }),
+    db
+      .selectFrom('versions')
+      .select('versions.id')
+      .where('versions.shareable_id', '=', identity.shareableId)
+      .where('versions.id', '=', identity.versionId)
+      .where('versions.status', '=', 'published')
+      .where('versions.published_at', 'is not', null)
+      .where('versions.artifact_kind', 'in', ['static_site', 'pdf', 'video'])
+      .executeTakeFirst(),
+  ])
+  if (
+    opened.kind === 'not-found' ||
+    !version ||
+    opened.shareable.current_version_id !== version.id ||
+    opened.shareable.visibility !== 'link'
+  ) {
     return deniedResponse(
       'anon_bundle_not_link',
       'Invalid token',
@@ -1061,7 +1077,17 @@ async function serveAnonymousLinkBundleAsset(
       identity,
     )
   }
-  return await serveBundleAsset(bundle, path, request, identity)
+  return await serveBundleAsset(
+    {
+      wid: opened.shareable.workspace_id,
+      aid: identity.shareableId,
+      vid: version.id,
+    },
+    path,
+    request,
+    identity,
+    opened,
+  )
 }
 
 async function serveBundleFile(

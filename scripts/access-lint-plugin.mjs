@@ -24,28 +24,6 @@ const SHAREABLES_TABLE = /^shareables(?:\s+as\s+\w+)?$/u
 const SHAREABLES_SQL = /\b(?:from|join)\s+shareables\b/iu
 
 export const SHAREABLE_READ_EXEMPTIONS = {
-  migrating: [
-    'apps/web/app/routes/a.$id.og-image.tsx#loader',
-    'apps/web/app/routes/a.$id/+loader.server.ts#loader',
-    'apps/web/app/routes/api.shareables.$id.current-version.tsx#loader',
-    'apps/web/app/routes/api.shareables.$id.versions.tsx#loader',
-    'apps/web/app/services/access-requests.server.ts#createAccessRequest',
-    'apps/web/app/services/agent-scope.server.ts#authorizeAgentArtifactRead',
-    'apps/web/app/services/artifact-version-summary.server.ts#loadArtifactVersionSummaries',
-    'apps/web/app/services/cli-artifacts.server.ts#listAgentReadableArtifacts',
-    'apps/web/app/services/cli-artifacts.server.ts#searchCliArtifacts',
-    'apps/web/app/services/comments.server.ts#loadShareableViewAccess',
-    'apps/web/app/services/home.server.ts#recentArtifactsQuery',
-    'apps/web/app/services/link-sharing.server.ts#checkAnonymousLinkAccess',
-    'apps/web/app/services/sandbox-delivery.server.ts#authorizeSandboxDelivery',
-    'apps/web/app/services/shareables.server.ts#ownedShareableSummaryQuery',
-    'apps/web/app/services/slack-notifications.server.ts#processSlackNotificationOutbox',
-    'apps/web/app/services/slack.server.ts#getShareableForUnfurl',
-    'apps/web/workers/bundle-sandbox.ts#publishedEntrypoint',
-    'apps/web/workers/bundle-sandbox.ts#serveAnonymousLinkBundleAsset',
-    'apps/web/workers/bundle-sandbox.ts#serveBundleAsset',
-    'apps/web/workers/bundle-sandbox.ts#serveViewerResource',
-  ],
   management: [
     'apps/web/app/lib/static-site-version-upload.server.ts#runStaticSiteVersionUpload',
     'apps/web/app/modules/publish/operations.server.ts#appendShareable',
@@ -223,7 +201,7 @@ export function shareableReads(program) {
 }
 
 const MESSAGE =
-  'Whether a viewer may see a shareable is decided in ~/modules/access, and the exemption table for older reads only shrinks. To open one artifact, load `facts` from `~/modules/access` and pass the result to `viewerAccessAllowed` from `~/services/access.server`. To list artifacts, start from `visibleShareables` in `~/modules/access` with a scope, then add joins, selections and narrowing filters to it, or join it as a derived table named shareables.'
+  'Whether a viewer may see a shareable is decided in ~/modules/access, and the exemption table only shrinks. To open one artifact, call `openShareable` from `~/modules/access` with the viewer id and a selection; it returns the row with the decision. To list artifacts, start from `visibleShareables` in `~/modules/access` with a scope, then add joins, selections and narrowing filters to it, or join it as a derived table named shareables.'
 
 export default {
   meta: { name: 'access' },

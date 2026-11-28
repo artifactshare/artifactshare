@@ -2611,6 +2611,11 @@ describe('comments server', () => {
       viewerWorkspaceId: 'ws1',
     }
 
+    await fixture.db
+      .updateTable('users')
+      .set({ email_verified: 0 })
+      .where('id', '=', viewerUser.id)
+      .execute()
     await expect(
       loadCommentAccess(fixture.db, staleSession, 's1'),
     ).resolves.toBeNull()

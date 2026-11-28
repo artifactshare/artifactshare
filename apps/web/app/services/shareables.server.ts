@@ -57,8 +57,10 @@ import {
 } from './access.server'
 import {
   isWorkspaceAccessRevoked,
+  visibleShareables,
   workspaceAccessRevokedSql,
 } from '~/modules/access'
+import type { VersionSummaryArtifact } from './artifact-version-summary.server'
 import { resolveGrantUsersByEmail } from './grant-users.server'
 import { fetchArtifactSourceBytes } from './content.server'
 import {
@@ -3884,8 +3886,11 @@ function ownedShareableSummaryQuery(
   db: Kysely<DB>,
   user: { id: string; workspaceId: string },
 ) {
-  return db
-    .selectFrom('shareables')
+  return visibleShareables(
+    db,
+    { kind: 'owned', viewerUserId: user.id },
+    nowIso(),
+  )
     .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
     .select([
       'shareables.id as id',
@@ -3894,19 +3899,13 @@ function ownedShareableSummaryQuery(
       'shareables.title_override as title_override',
       'shareables.visibility as visibility',
       'shareables.artifact_kind as artifact_kind',
+      'shareables.retain_versions as retain_versions',
       'shareables.link_expires_at as link_expires_at',
       'shareables.updated_at as updated_at',
       'shareables.activity_at',
       'shareables.container_id as container_id',
       'c.kind as container_kind',
     ])
-    .where('shareables.owner_user_id', '=', user.id)
-    .where(
-      sql<boolean>`NOT ${workspaceAccessRevokedSql(
-        sql.ref('shareables.workspace_id'),
-        user.id,
-      )}`,
-    )
 }
 
 function toOwnedShareableSummary(row: {
@@ -3916,6 +3915,7 @@ function toOwnedShareableSummary(row: {
   title_override: string | null
   visibility: Visibility
   artifact_kind: string
+  retain_versions: number | null
   link_expires_at: string | null
   updated_at: string
   activity_at: string
@@ -3952,6 +3952,7 @@ async function getShareableSummaryById(
       'shareables.title_override',
       'shareables.visibility',
       'shareables.artifact_kind',
+      'shareables.retain_versions',
       'shareables.link_expires_at',
       'shareables.updated_at',
       'shareables.activity_at',
@@ -3972,7 +3973,11 @@ export async function listOwnedShareables(
     query?: string
     cursor?: { updatedAt: string; id: string }
   } = {},
-): Promise<OwnedShareableSummary[]> {
+): Promise<
+  Array<
+    OwnedShareableSummary & { versionSummarySource: VersionSummaryArtifact }
+  >
+> {
   let qb = ownedShareableSummaryQuery(db, user)
   if (opts.projectId !== undefined) {
     qb = opts.projectId
@@ -3997,7 +4002,14 @@ export async function listOwnedShareables(
     .orderBy('shareables.id', 'desc')
     .limit(opts.limit ?? OWNED_SHAREABLE_LIST_LIMIT)
     .execute()
-  return rows.map(toOwnedShareableSummary)
+  return rows.map((row) => ({
+    ...toOwnedShareableSummary(row),
+    versionSummarySource: {
+      id: row.id,
+      artifact_kind: row.artifact_kind,
+      retain_versions: row.retain_versions,
+    },
+  }))
 }
 
 export async function getOwnedShareableSummary(

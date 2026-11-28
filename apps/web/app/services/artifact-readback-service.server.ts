@@ -29,7 +29,7 @@ import {
   listOwnedArtifactVersions,
 } from '~/services/shareables.server'
 import type { DB } from '~/types/db'
-import type { AgentReadAuthorization } from './agent-scope.server'
+import type { AgentReadAuthorization } from '~/modules/access'
 
 export type ArtifactReadbackInclude = 'versions' | 'comments'
 
@@ -276,7 +276,9 @@ export async function getCliArtifactReadback(
   if (access.artifactKind !== 'static_site') {
     const result = await readArtifactWithAccess(db, user, args, access)
     if (result.kind !== 'ok') return result
-    const summaries = await loadArtifactVersionSummaries(db, [args.id])
+    const summaries = await loadArtifactVersionSummaries(db, [
+      access.versionSummarySource,
+    ])
     return { kind: 'ok', data: { ...result.data, ...summaries.get(args.id)! } }
   }
   if (
@@ -287,7 +289,9 @@ export async function getCliArtifactReadback(
     return { kind: 'unsupported-kind', artifactKind: access.artifactKind }
   if (args.offset !== undefined) return { kind: 'invalid-offset' }
   if (!access.currentVersionId) return { kind: 'source-unavailable' }
-  const summaries = await loadArtifactVersionSummaries(db, [args.id])
+  const summaries = await loadArtifactVersionSummaries(db, [
+    access.versionSummarySource,
+  ])
   return {
     kind: 'ok',
     data: {

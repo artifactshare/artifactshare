@@ -12,10 +12,8 @@ import type { SessionUser } from '~/lib/user'
 import type { CliAuthority } from './cli-authority.server'
 import { uploadPlacementSql } from './projects.server'
 import { listAgentReadableArtifacts } from './cli-artifacts.server'
-import {
-  authorizeAgentArtifactRead,
-  isAgentPublishableDestination,
-} from './agent-scope.server'
+import { authorizeAgentArtifactRead } from '~/modules/access'
+import { isAgentPublishableDestination } from './agent-scope.server'
 
 const sqliteRef = vi.hoisted(() => ({
   current: null as DatabaseSync | null,

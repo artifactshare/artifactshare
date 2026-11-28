@@ -33,15 +33,12 @@ import {
 } from '~/lib/comments'
 import type { Visibility } from '~/lib/shareable-types'
 import type { SessionUser } from '~/lib/user'
-import {
-  isTeamWorkspaceAdmin,
-  viewerDisplayCheck,
-  type ArtifactSnapshot,
-} from '~/services/access.server'
-import { isWorkspaceAccessRevoked } from '~/modules/access'
+import { isTeamWorkspaceAdmin } from '~/services/access.server'
+import { isWorkspaceAccessRevoked, openShareable } from '~/modules/access'
 import { commentPostedEventQuery } from './events.server'
 import type { DB } from '~/types/db'
-import type { AgentReadAuthorization } from './agent-scope.server'
+import type { AgentReadAuthorization } from '~/modules/access'
+import type { VersionSummaryArtifact } from './artifact-version-summary.server'
 import {
   COMMENT_THREAD_LIST_LIMIT,
   commentThreadWindowExpression,
@@ -254,6 +251,7 @@ export interface ShareableViewAccess {
   r2Key: string
   containerId: string | null
   projectContainerKind: string | null
+  versionSummarySource: VersionSummaryArtifact
 }
 
 export async function loadShareableViewAccess(
@@ -262,73 +260,45 @@ export async function loadShareableViewAccess(
   shareableId: string,
   agentReadAuthorization?: AgentReadAuthorization,
 ): Promise<ShareableViewAccess | null> {
-  const shareable = await db
-    .selectFrom('shareables')
-    .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
-    .leftJoin(
-      'artifact_containers as project_container',
-      'project_container.id',
-      'shareables.container_id',
-    )
-    .select([
-      'shareables.id',
-      'shareables.workspace_id',
-      'shareables.owner_user_id',
-      'shareables.name',
-      'shareables.derived_title',
-      'shareables.title_override',
-      'shareables.visibility',
-      'shareables.link_expires_at',
-      'shareables.artifact_kind',
-      'shareables.container_id',
-      'shareables.current_version_id',
-      'project_container.kind as project_container_kind',
-      'project_container.base_visibility as project_container_base_visibility',
-      'versions.r2_key',
-      'versions.artifact_kind as version_artifact_kind',
-      'versions.entrypoint_path',
-    ])
-    .where('shareables.id', '=', shareableId)
-    .executeTakeFirst()
-  if (!shareable?.r2_key) return null
-  const r2Key = shareable.r2_key
-
-  const snapshot: ArtifactSnapshot = {
-    id: r2Key,
-    name: shareable.name,
-    mimeType:
-      (shareable.version_artifact_kind ?? shareable.artifact_kind) ===
-      'markdown_page'
-        ? 'text/markdown'
-        : 'text/html',
-    modifiedTime: null,
-    ownerEmail: null,
-  }
+  const opened = await openShareable(
+    db,
+    { shareableId, viewerUserId: user.id, now: nowIso() },
+    (shareable) =>
+      shareable
+        .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
+        .leftJoin(
+          'artifact_containers as project_container',
+          'project_container.id',
+          'shareables.container_id',
+        )
+        .select([
+          'shareables.id',
+          'shareables.workspace_id',
+          'shareables.owner_user_id',
+          'shareables.name',
+          'shareables.derived_title',
+          'shareables.title_override',
+          'shareables.visibility',
+          'shareables.link_expires_at',
+          'shareables.artifact_kind',
+          'shareables.retain_versions',
+          'shareables.container_id',
+          'shareables.current_version_id',
+          'project_container.kind as project_container_kind',
+          'versions.r2_key',
+          'versions.artifact_kind as version_artifact_kind',
+          'versions.entrypoint_path',
+        ]),
+  )
+  if (opened.kind === 'not-found' || !opened.shareable.r2_key) return null
+  const shareable = opened.shareable
+  const r2Key = opened.shareable.r2_key
   const authorizedByAgent =
     agentReadAuthorization?.kind === 'agent-read' &&
     agentReadAuthorization.artifactId === shareable.id &&
     agentReadAuthorization.viewerUserId === user.id &&
     agentReadAuthorization.viewerWorkspaceId === shareable.workspace_id
-  if (!authorizedByAgent) {
-    const check = await viewerDisplayCheck(
-      db,
-      shareable.visibility,
-      user.id,
-      snapshot,
-      {
-        shareableId: shareable.id,
-        ownerUserId: shareable.owner_user_id,
-        artifactWorkspaceId: shareable.workspace_id,
-        viewerWorkspaceId: user.workspaceId,
-        viewerEmail: user.email,
-        viewerEmailVerified: user.emailVerified,
-        containerId: shareable.container_id,
-        containerKind: shareable.project_container_kind,
-        containerBaseVisibility: shareable.project_container_base_visibility,
-      },
-    )
-    if (check.kind !== 'access-granted') return null
-  }
+  if (!authorizedByAgent && opened.kind !== 'open') return null
 
   return {
     id: shareable.id,
@@ -347,6 +317,11 @@ export async function loadShareableViewAccess(
     r2Key,
     containerId: shareable.container_id,
     projectContainerKind: shareable.project_container_kind,
+    versionSummarySource: {
+      id: shareable.id,
+      artifact_kind: shareable.artifact_kind,
+      retain_versions: shareable.retain_versions,
+    },
   }
 }
 
@@ -355,7 +330,13 @@ export async function loadCommentAccess(
   user: SessionUser,
   shareableId: string,
   agentReadAuthorization?: AgentReadAuthorization,
-): Promise<(CommentAccess & { title: string }) | null> {
+): Promise<
+  | (CommentAccess & {
+      title: string
+      versionSummarySource: VersionSummaryArtifact
+    })
+  | null
+> {
   const shareable = await loadShareableViewAccess(
     db,
     user,
@@ -389,6 +370,7 @@ export async function loadCommentAccess(
       shareable.projectContainerKind === 'project'
         ? shareable.containerId
         : null,
+    versionSummarySource: shareable.versionSummarySource,
   }
 }
 

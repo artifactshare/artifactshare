@@ -4,7 +4,7 @@ import type { Visibility } from '~/lib/shareable-types'
 import { DEFAULT_LOCALE, isSupportedLocale, MESSAGES } from '~/i18n/messages'
 import type { DB } from '~/types/db'
 import { escapeSlackText } from '~/lib/slack-escape'
-import { anonymousLinkAllowedSql } from '~/modules/access'
+import { visibleShareables } from '~/modules/access'
 
 export async function getContainerSlackChannel(
   db: Kysely<DB>,
@@ -195,10 +195,14 @@ export async function processSlackNotificationOutbox(
       'c.container_id',
       'o.container_id',
     )
-    .innerJoin('shareables', (join) =>
-      join
-        .onRef('shareables.id', '=', 'o.shareable_id')
-        .onRef('shareables.container_id', '=', 'o.container_id'),
+    .innerJoin(
+      visibleShareables(db, { kind: 'projectChannel' }, now)
+        .selectAll()
+        .as('shareables'),
+      (join) =>
+        join
+          .onRef('shareables.id', '=', 'o.shareable_id')
+          .onRef('shareables.container_id', '=', 'o.container_id'),
     )
     .innerJoin('artifact_containers as p', 'p.id', 'o.container_id')
     .leftJoin('users as u', 'u.id', 'shareables.owner_user_id')
@@ -216,12 +220,6 @@ export async function processSlackNotificationOutbox(
       'p.name as project_name',
     ])
     .where('o.claim_token', '=', args.claimToken)
-    .where((eb) =>
-      eb.or([
-        eb('shareables.visibility', 'in', ['workspace', 'project']),
-        anonymousLinkAllowedSql(now),
-      ]),
-    )
     .execute()
 
   const claimedIds = new Set(claimed.map((row) => row.id))

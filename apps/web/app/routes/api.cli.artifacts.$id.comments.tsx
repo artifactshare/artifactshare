@@ -15,7 +15,7 @@ import {
 import { errorResponse } from '~/lib/api-errors'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
-import { authorizeAgentArtifactRead } from '~/services/agent-scope.server'
+import { authorizeAgentArtifactRead } from '~/modules/access'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   shareUrl,

@@ -2,13 +2,11 @@ import { sql, type Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import {
-  viewerAccessAllowed,
-  viewerDisplayCheck,
-} from '~/services/access.server'
+import { openShareable } from './open-shareable'
 import {
   canOpenSql,
   facts,
+  viewerAccessAllowed,
   projectAccessAllowed,
   projectAccessAllowedSql,
   projectAccessFactSelections,
@@ -17,14 +15,6 @@ import {
 } from './facts'
 
 const NOW = '2026-09-15T00:00:00.000Z'
-const META = {
-  id: 'share-1',
-  modifiedTime: NOW,
-  name: 'artifact.html',
-  mimeType: 'text/html',
-  ownerEmail: 'owner@example.com',
-}
-
 describe('access facts', () => {
   let db: Kysely<DB>
 
@@ -207,24 +197,11 @@ describe('access facts', () => {
         ])
         .where('shareables.id', '=', 'share-1')
         .executeTakeFirstOrThrow()
-      const display = await viewerDisplayCheck(
-        db,
-        'project',
-        'viewer-1',
-        META,
-        {
-          shareableId: 'share-1',
-          ownerUserId: 'owner-1',
-          artifactWorkspaceId: 'artifact-workspace',
-          viewerWorkspaceId: loaded?.viewerWorkspaceId ?? null,
-          viewerEmail: 'viewer@example.com',
-          viewerEmailVerified: true,
-          containerId: 'project-1',
-          containerKind: 'project',
-          containerBaseVisibility: 'private',
-          now: NOW,
-        },
-      )
+      const display = await openShareable(db, {
+        shareableId: 'share-1',
+        viewerUserId: 'viewer-1',
+        now: NOW,
+      })
       return {
         open: Boolean(loaded && viewerAccessAllowed(loaded)),
         canOpenSql: Boolean(row.can_open),
@@ -237,7 +214,7 @@ describe('access facts', () => {
       open: false,
       canOpenSql: false,
       projectPage: false,
-      display: 'access-denied',
+      display: 'denied',
     })
 
     await db
@@ -249,7 +226,7 @@ describe('access facts', () => {
       open: true,
       canOpenSql: true,
       projectPage: true,
-      display: 'access-granted',
+      display: 'open',
     })
   })
 
@@ -691,5 +668,72 @@ describe('access facts', () => {
       )
       expect(Boolean(row.sql_allowed), entry.name).toBe(oracle)
     }
+  })
+})
+
+describe('viewerAccessAllowed', () => {
+  const base = {
+    visibility: 'link' as const,
+    viewerUserId: 'viewer-1',
+    ownerUserId: 'owner-1',
+    viewerWorkspaceId: 'viewer-workspace',
+    artifactWorkspaceId: 'artifact-workspace',
+    viewerEmailVerified: true,
+    anonymousLinkAllowed: false,
+    isTeamAdmin: false,
+    hasShareableGrant: false,
+    containerKind: null,
+    containerBaseVisibility: null,
+    isProjectCreator: false,
+    isProjectAdmin: false,
+    hasProjectGrant: false,
+    workspaceAccessRevoked: false,
+  }
+
+  test('preserves authenticated rights while a link is suspended', () => {
+    expect(viewerAccessAllowed({ ...base, viewerUserId: 'owner-1' })).toBe(true)
+    expect(viewerAccessAllowed({ ...base, hasShareableGrant: true })).toBe(true)
+    expect(viewerAccessAllowed({ ...base, isTeamAdmin: true })).toBe(true)
+    expect(viewerAccessAllowed(base)).toBe(false)
+  })
+
+  test('revocation gates owner, workspace, and creator identity paths only', () => {
+    const revoked = { ...base, workspaceAccessRevoked: true }
+    expect(viewerAccessAllowed({ ...revoked, viewerUserId: 'owner-1' })).toBe(
+      false,
+    )
+    expect(
+      viewerAccessAllowed({
+        ...revoked,
+        visibility: 'workspace',
+        viewerWorkspaceId: 'artifact-workspace',
+      }),
+    ).toBe(false)
+    expect(
+      viewerAccessAllowed({
+        ...revoked,
+        visibility: 'private',
+        containerKind: 'project',
+        isProjectCreator: true,
+        viewerWorkspaceId: 'artifact-workspace',
+      }),
+    ).toBe(false)
+    expect(viewerAccessAllowed({ ...revoked, hasShareableGrant: true })).toBe(
+      true,
+    )
+    expect(viewerAccessAllowed({ ...revoked, isTeamAdmin: true })).toBe(true)
+    expect(
+      viewerAccessAllowed({ ...revoked, anonymousLinkAllowed: true }),
+    ).toBe(true)
+  })
+
+  test('does not extend Team administration to non-link artifacts', () => {
+    expect(
+      viewerAccessAllowed({
+        ...base,
+        visibility: 'private',
+        isTeamAdmin: true,
+      }),
+    ).toBe(false)
   })
 })

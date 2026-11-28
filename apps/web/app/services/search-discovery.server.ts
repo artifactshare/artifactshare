@@ -10,7 +10,7 @@ import { lowerEmail } from '~/lib/grant-emails.server'
 import { visibleShareables } from '~/modules/access'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from './cli-authority.server'
-import { agentReadableShareableSql } from './agent-scope.server'
+import { agentReadableShareableSql } from '~/modules/access'
 import { grantMatchEmail } from './access.server'
 
 export type DiscoveryFilters = {

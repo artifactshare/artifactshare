@@ -19,7 +19,7 @@ import {
 } from '~/lib/shareable-types'
 import { loadPreviewExcerpt } from '~/services/content.server'
 import type { Db } from './db.server'
-import { viewerDisplayCheck } from './access.server'
+import { openShareable } from '~/modules/access'
 import {
   requireWorkspaceAdmin,
   type TeamMutationResult,
@@ -172,30 +172,12 @@ export async function processSlackLinkShared(
     }
     if (!isVisibility(shareable.visibility)) continue
 
-    const displayCheck = await viewerDisplayCheck(
-      db,
-      shareable.visibility,
-      user.id,
-      {
-        id: shareable.id,
-        modifiedTime: shareable.created_at,
-        name: shareable.name,
-        mimeType: 'text/html',
-        ownerEmail: shareable.owner_email,
-      },
-      {
-        shareableId: shareable.id,
-        ownerUserId: shareable.owner_user_id,
-        artifactWorkspaceId: shareable.workspace_id,
-        viewerWorkspaceId: user.workspaceId,
-        viewerEmail: user.email,
-        viewerEmailVerified: user.emailVerified,
-        containerId: shareable.container_id,
-        containerKind: shareable.container_kind,
-        containerBaseVisibility: shareable.container_base_visibility,
-      },
-    )
-    if (displayCheck.kind !== 'access-granted') continue
+    const opened = await openShareable(db, {
+      shareableId: shareable.id,
+      viewerUserId: user.id,
+      now: new Date().toISOString(),
+    })
+    if (opened.kind !== 'open') continue
 
     const excerpt = bodyPreviewEligible(
       shareable.visibility,
@@ -683,37 +665,40 @@ async function getShareableForUnfurl(
   db: Db,
   id: string,
 ): Promise<ShareableForUnfurl | null> {
-  const row = await db
-    .selectFrom('shareables')
-    .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
-    .leftJoin('users', 'users.id', 'shareables.owner_user_id')
-    .leftJoin(
-      'artifact_containers as project_container',
-      'project_container.id',
-      'shareables.container_id',
-    )
-    .select([
-      'shareables.id',
-      'shareables.name',
-      'shareables.derived_title',
-      'shareables.title_override',
-      'shareables.artifact_kind',
-      'shareables.visibility',
-      'shareables.workspace_id',
-      'shareables.owner_user_id',
-      'shareables.container_id',
-      'project_container.kind as container_kind',
-      'project_container.base_visibility as container_base_visibility',
-      'project_container.name as container_name',
-      'users.email as owner_email',
-      'users.name as owner_name',
-      'users.locale as owner_locale',
-      'shareables.current_version_id',
-      'versions.r2_key',
-      'versions.created_at',
-    ])
-    .where('shareables.id', '=', id)
-    .executeTakeFirst()
+  const opened = await openShareable(
+    db,
+    { shareableId: id, viewerUserId: null, now: new Date().toISOString() },
+    (shareable) =>
+      shareable
+        .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
+        .leftJoin('users', 'users.id', 'shareables.owner_user_id')
+        .leftJoin(
+          'artifact_containers as project_container',
+          'project_container.id',
+          'shareables.container_id',
+        )
+        .select([
+          'shareables.id',
+          'shareables.name',
+          'shareables.derived_title',
+          'shareables.title_override',
+          'shareables.artifact_kind',
+          'shareables.visibility',
+          'shareables.workspace_id',
+          'shareables.owner_user_id',
+          'shareables.container_id',
+          'project_container.kind as container_kind',
+          'project_container.base_visibility as container_base_visibility',
+          'project_container.name as container_name',
+          'users.email as owner_email',
+          'users.name as owner_name',
+          'users.locale as owner_locale',
+          'shareables.current_version_id',
+          'versions.r2_key',
+          'versions.created_at',
+        ]),
+  )
+  const row = opened.kind === 'not-found' ? null : opened.shareable
   if (!row?.current_version_id) return null
   return row as ShareableForUnfurl
 }

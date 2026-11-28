@@ -12,7 +12,8 @@ vi.mock('~/middleware/context', () => ({
 vi.mock('~/services/db.server', () => ({
   withDb: (fn: (db: unknown) => unknown) => fn({}),
 }))
-vi.mock('~/services/agent-scope.server', () => ({
+vi.mock('~/modules/access', async (original) => ({
+  ...(await original<typeof import('~/modules/access')>()),
   authorizeAgentArtifactRead: authorize,
 }))
 vi.mock('~/services/artifact-versions.server', () => ({

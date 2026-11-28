@@ -13,7 +13,7 @@ import { singleFileFormat } from '~/services/artifact-readback.server'
 import { loadCommentAccess } from '~/services/comments.server'
 import { getArtifact, type StoredArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
-import type { AgentReadAuthorization } from './agent-scope.server'
+import type { AgentReadAuthorization } from '~/modules/access'
 
 export type CliDownloadManifestResult =
   | { kind: 'ok'; data: CliDownloadManifest }

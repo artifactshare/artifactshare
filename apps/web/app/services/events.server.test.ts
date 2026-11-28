@@ -5,11 +5,10 @@ vi.mock('cloudflare:workers', () => ({ env: {} }))
 import { sql } from 'kysely'
 import { describe, expect, test } from 'vitest'
 import { localDayKeyFromTimezone } from '~/lib/datetime'
-import { facts } from '~/modules/access'
+import { facts, viewerAccessAllowed } from '~/modules/access'
 import { testProjectAccess } from '~/test/project-access'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { mergeFeedRows } from '~/lib/feed-merge'
-import { viewerAccessAllowed } from './access.server'
 import {
   artifactCreatedEventQuery,
   artifactViewedEventQuery,

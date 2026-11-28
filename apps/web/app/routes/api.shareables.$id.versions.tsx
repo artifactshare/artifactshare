@@ -15,10 +15,7 @@ import { uploadPermissionFailureResponse } from '~/lib/upload-permission-respons
 import { checkUploadAccess } from '~/services/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
-import {
-  viewerDisplayCheck,
-  type ArtifactSnapshot,
-} from '~/services/access.server'
+import { openShareable } from '~/modules/access'
 import { createDb } from '~/services/db.server'
 import { publish, publishPrincipal } from '~/modules/publish'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
@@ -34,63 +31,18 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   }
   const { id } = parsedParams.data
   const db = createDb()
-  const shareable = await db
-    .selectFrom('shareables')
-    .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
-    .leftJoin(
-      'artifact_containers as project_container',
-      'project_container.id',
-      'shareables.container_id',
-    )
-    .select([
-      'shareables.id',
-      'shareables.workspace_id',
-      'shareables.owner_user_id',
-      'shareables.name',
-      'shareables.visibility',
-      'shareables.container_id',
-      'shareables.current_version_id',
-      'project_container.kind as project_container_kind',
-      'project_container.base_visibility as project_container_base_visibility',
-      'versions.r2_key',
-      'versions.artifact_kind',
-    ])
-    .where('shareables.id', '=', id)
-    .executeTakeFirst()
-  if (!shareable?.r2_key) {
-    return errorResponse('not-found', 'Shareable not found.', 404)
-  }
-
-  const snapshot: ArtifactSnapshot = {
-    id: shareable.r2_key,
-    name: shareable.name,
-    mimeType:
-      shareable.artifact_kind === 'markdown_page'
-        ? 'text/markdown'
-        : 'text/html',
-    modifiedTime: null,
-    ownerEmail: null,
-  }
-  const check = await viewerDisplayCheck(
+  const opened = await openShareable(
     db,
-    shareable.visibility,
-    user.id,
-    snapshot,
-    {
-      shareableId: shareable.id,
-      ownerUserId: shareable.owner_user_id,
-      artifactWorkspaceId: shareable.workspace_id,
-      viewerWorkspaceId: user.workspaceId,
-      viewerEmail: user.email,
-      viewerEmailVerified: user.emailVerified,
-      containerId: shareable.container_id,
-      containerKind: shareable.project_container_kind,
-      containerBaseVisibility: shareable.project_container_base_visibility,
-    },
+    { shareableId: id, viewerUserId: user.id, now: new Date().toISOString() },
+    (shareable) =>
+      shareable
+        .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
+        .select(['shareables.current_version_id', 'versions.r2_key']),
   )
-  if (check.kind !== 'access-granted') {
+  if (opened.kind !== 'open' || !opened.shareable.r2_key) {
     return errorResponse('not-found', 'Shareable not found.', 404)
   }
+  const shareable = opened.shareable
 
   return Response.json(
     ArtifactVersionLookupResponseSchema.parse({

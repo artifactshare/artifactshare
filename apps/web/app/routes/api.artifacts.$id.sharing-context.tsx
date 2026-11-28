@@ -9,10 +9,12 @@ import {
 import {
   loadWorkspaceLinkPolicy,
   canUseLinkSharing,
-  checkAnonymousLinkAccess,
 } from '~/services/link-sharing.server'
 import { listGrants } from '~/services/shareables.server'
-import { workspaceAccessRevokedSql } from '~/modules/access'
+import {
+  checkAnonymousLinkAccess,
+  workspaceAccessRevokedSql,
+} from '~/modules/access'
 import { isOrgWorkspace } from '~/lib/user'
 import type { Route } from './+types/api.artifacts.$id.sharing-context'
 export const middleware = [requireUserApiMiddleware]

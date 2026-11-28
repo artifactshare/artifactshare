@@ -1,8 +1,8 @@
 vi.mock('./artifact-version-summary.server', () => ({
   loadArtifactVersionSummaries: vi.fn(
-    async (_db, ids: string[]) =>
+    async (_db, artifacts: Array<{ id: string }>) =>
       new Map(
-        ids.map((id) => [
+        artifacts.map(({ id }) => [
           id,
           { retain_versions: null, version_count: 2, total_size_bytes: 26 },
         ]),
@@ -64,6 +64,11 @@ beforeEach(() => {
   access.mockReset().mockResolvedValue({
     title: 'Report',
     artifactKind: 'html_page',
+    versionSummarySource: {
+      id: 's1',
+      artifact_kind: 'html_page',
+      retain_versions: null,
+    },
     currentVersionId: 'v1',
     r2Key: 'artifacts/s1/v1/index.html',
     visibility: 'private',
@@ -196,6 +201,11 @@ for (const isOwner of [true, false]) {
       access.mockResolvedValue({
         title: 'Current title',
         artifactKind: current,
+        versionSummarySource: {
+          id: 's1',
+          artifact_kind: current,
+          retain_versions: null,
+        },
         currentVersionId: 'v2',
         r2Key: 'current',
         visibility: 'workspace',
@@ -354,6 +364,11 @@ test.each(['html_page', 'static_site'])(
     access.mockResolvedValue({
       title: 'Override',
       artifactKind,
+      versionSummarySource: {
+        id: 's1',
+        artifact_kind: artifactKind,
+        retain_versions: null,
+      },
       currentVersionId: 'v1',
       r2Key: 'source',
       visibility: 'private',

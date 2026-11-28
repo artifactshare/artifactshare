@@ -21,10 +21,12 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => db }))
-vi.mock('~/modules/access', async (original) => ({
-  ...(await original<typeof import('~/modules/access')>()),
-  isWorkspaceAccessRevoked: () => Promise.resolve(false),
-  facts: (_db: unknown, input: { viewerUserId: string | null }) =>
+vi.mock('~/modules/access', async (original) => {
+  const [actual, { openShareableFrom }] = await Promise.all([
+    original<typeof import('~/modules/access')>(),
+    import('~/test/open-shareable-mock'),
+  ])
+  const facts = (_db: unknown, input: { viewerUserId: string | null }) =>
     Promise.resolve({
       visibility: 'link',
       viewerUserId: input.viewerUserId,
@@ -37,8 +39,14 @@ vi.mock('~/modules/access', async (original) => ({
       isTeamAdmin: false,
       hasShareableGrant: input.viewerUserId !== null,
       workspaceAccessRevoked: false,
-    }),
-}))
+    } as never)
+  return {
+    ...actual,
+    isWorkspaceAccessRevoked: () => Promise.resolve(false),
+    facts,
+    openShareable: openShareableFrom(facts, actual.viewerAccessAllowed),
+  }
+})
 vi.mock('~/services/shareables.server', () => ({
   canUpdateShareableVersion: () => Promise.resolve(false),
   listGrants: vi.fn(() => Promise.resolve({ kind: 'ok', grants: [] })),

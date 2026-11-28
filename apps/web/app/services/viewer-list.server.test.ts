@@ -136,11 +136,14 @@ describe('viewer-list.server', () => {
     })
 
     test('parameters are checked after eligibility: ineligible caller with a bad cursor gets forbidden, not 400', async () => {
-      await grant(db, 's1', outsiderUser.email)
       await db
-        .updateTable('users')
-        .set({ email_verified: 0 })
-        .where('id', '=', outsiderUser.id)
+        .updateTable('shareables')
+        .set({ visibility: 'link', link_expires_at: null })
+        .where('id', '=', 's1')
+        .execute()
+      await db
+        .updateTable('workspaces')
+        .set({ link_sharing_enabled: 1 })
         .execute()
       expect(
         await listShareableViewers(db, {

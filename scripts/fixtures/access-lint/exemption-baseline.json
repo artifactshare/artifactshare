@@ -1,26 +1,4 @@
 {
-  "migrating": [
-    "apps/web/app/routes/a.$id.og-image.tsx#loader",
-    "apps/web/app/routes/a.$id/+loader.server.ts#loader",
-    "apps/web/app/routes/api.shareables.$id.current-version.tsx#loader",
-    "apps/web/app/routes/api.shareables.$id.versions.tsx#loader",
-    "apps/web/app/services/access-requests.server.ts#createAccessRequest",
-    "apps/web/app/services/agent-scope.server.ts#authorizeAgentArtifactRead",
-    "apps/web/app/services/artifact-version-summary.server.ts#loadArtifactVersionSummaries",
-    "apps/web/app/services/cli-artifacts.server.ts#listAgentReadableArtifacts",
-    "apps/web/app/services/cli-artifacts.server.ts#searchCliArtifacts",
-    "apps/web/app/services/comments.server.ts#loadShareableViewAccess",
-    "apps/web/app/services/home.server.ts#recentArtifactsQuery",
-    "apps/web/app/services/link-sharing.server.ts#checkAnonymousLinkAccess",
-    "apps/web/app/services/sandbox-delivery.server.ts#authorizeSandboxDelivery",
-    "apps/web/app/services/shareables.server.ts#ownedShareableSummaryQuery",
-    "apps/web/app/services/slack-notifications.server.ts#processSlackNotificationOutbox",
-    "apps/web/app/services/slack.server.ts#getShareableForUnfurl",
-    "apps/web/workers/bundle-sandbox.ts#publishedEntrypoint",
-    "apps/web/workers/bundle-sandbox.ts#serveAnonymousLinkBundleAsset",
-    "apps/web/workers/bundle-sandbox.ts#serveBundleAsset",
-    "apps/web/workers/bundle-sandbox.ts#serveViewerResource"
-  ],
   "management": [
     "apps/web/app/lib/static-site-version-upload.server.ts#runStaticSiteVersionUpload",
     "apps/web/app/modules/publish/operations.server.ts#appendShareable",
