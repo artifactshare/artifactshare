@@ -1,6 +1,8 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { AuthorAvatar } from '~/components/app/author-avatar'
+import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
+import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { parseGrantEmails } from '~/lib/grant-emails'
 import {
   isRecipientSuggestionQuery,
@@ -44,14 +46,8 @@ export function RecipientSuggestionInput({
 }) {
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
-  const generation = useRef(0)
   const [focused, setFocused] = useState(false)
-  const [active, setActive] = useState(-1)
   const [dismissedQuery, setDismissedQuery] = useState<string | null>(null)
-  const [search, setSearch] = useState<SearchState>({
-    status: 'idle',
-    candidates: [],
-  })
   const contextKind = context.kind
   const contextId = context.kind === 'upload' ? null : context.id
   const requestBody = JSON.stringify({
@@ -63,55 +59,18 @@ export function RecipientSuggestionInput({
         : { kind: contextKind, id: contextId },
   })
   const qualified = isRecipientSuggestionQuery(value)
+  const { search, setSearch, active, setActive } = useRecipientSearch(
+    requestBody,
+    qualified,
+    disabled,
+  )
   const open =
     focused &&
     qualified &&
     (search.status === 'loading' || search.status === 'ready') &&
     dismissedQuery !== value
 
-  useEffect(() => {
-    const current = ++generation.current
-    if (!isRecipientSuggestionQuery(value) || disabled) {
-      setSearch({ status: 'idle', candidates: [] })
-      setActive(-1)
-      return
-    }
-    const controller = new AbortController()
-    setSearch({ status: 'loading', candidates: [] })
-    setActive(-1)
-    const timer = window.setTimeout(() => {
-      void fetch('/api/share-recipient-candidates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: requestBody,
-        signal: controller.signal,
-      })
-        .then(async (response) => {
-          if (!response.ok) throw new Error('recipient suggestion failed')
-          return (await response.json()) as {
-            candidates: RecipientSuggestion[]
-          }
-        })
-        .then(({ candidates }) => {
-          if (generation.current !== current) return
-          setSearch({ status: 'ready', candidates })
-          setActive(candidates.length > 0 ? 0 : -1)
-        })
-        .catch(() => {
-          if (controller.signal.aborted || generation.current !== current)
-            return
-          setSearch({ status: 'error', candidates: [] })
-          setActive(-1)
-        })
-    }, 200)
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [disabled, requestBody, value])
-
   const choose = (candidate: RecipientSuggestion) => {
-    generation.current += 1
     setSearch({ status: 'idle', candidates: [] })
     setActive(-1)
     onCommit(candidate.email)
@@ -266,6 +225,49 @@ export function RecipientSuggestionInput({
       </span>
     </PopoverPrimitive.Root>
   )
+}
+
+function useRecipientSearch(
+  body: string,
+  qualified: boolean,
+  disabled: boolean,
+) {
+  const enabled = qualified && !disabled
+  const requestKey = enabled ? body : null
+  const [search, setSearch] = useState<SearchState>({
+    status: enabled ? 'loading' : 'idle',
+    candidates: [],
+  })
+  const [active, setActive] = useState(-1)
+  useAdjustOnChange(requestKey, (key) => {
+    setSearch({ status: key === null ? 'idle' : 'loading', candidates: [] })
+    setActive(-1)
+  })
+  useDebouncedRequest(
+    requestKey,
+    200,
+    (signal) =>
+      fetch('/api/share-recipient-candidates', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        signal,
+      }).then(async (response) => {
+        if (!response.ok) throw new Error('recipient suggestion failed')
+        return (await response.json()) as { candidates: RecipientSuggestion[] }
+      }),
+    {
+      onResult: ({ candidates }) => {
+        setSearch({ status: 'ready', candidates })
+        setActive(candidates.length > 0 ? 0 : -1)
+      },
+      onError: () => {
+        setSearch({ status: 'error', candidates: [] })
+        setActive(-1)
+      },
+    },
+  )
+  return { search, setSearch, active, setActive }
 }
 
 function RecipientEmail({ email }: { email: string }) {

@@ -52,14 +52,6 @@ function ProjectSlackDialogContent({
   const busy = fetcher.state !== 'idle'
   const data =
     fetcher.data && 'current' in fetcher.data ? fetcher.data : undefined
-  const closeAfterClear = useEffectEvent(() => {
-    onOpenChange(false)
-  })
-  useEffect(() => {
-    if (fetcher.data && 'ok' in fetcher.data && fetcher.data.ok)
-      closeAfterClear()
-  }, [fetcher.data])
-
   const loadOnMount = useEffectEvent(() =>
     fetcher.load(`/projects/${projectId}/slack`),
   )
@@ -85,12 +77,13 @@ function ProjectSlackDialogContent({
                 variant="link"
                 className="text-destructive h-auto p-0 underline"
                 disabled={busy}
-                onClick={() =>
-                  fetcher.submit(
+                onClick={async () => {
+                  await fetcher.submit(
                     { intent: 'clear-slack-channel' },
                     { method: 'post', action: `/projects/${projectId}/slack` },
                   )
-                }
+                  onOpenChange(false)
+                }}
               >
                 {t('project.slack.clear')}
               </Button>
@@ -101,6 +94,7 @@ function ProjectSlackDialogContent({
               <Button
                 type="button"
                 variant="outline"
+                disabled={busy}
                 onClick={() => onOpenChange(false)}
               >
                 {t('project.slack.close')}

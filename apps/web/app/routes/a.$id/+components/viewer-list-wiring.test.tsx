@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { createRoutesStub, Outlet, useLocation } from 'react-router'
+import { createRoutesStub, Link, Outlet, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode, RefObject } from 'react'
 import { ViewerShell, type ViewerShellArtifact } from './viewer-shell'
@@ -287,7 +287,17 @@ const user = {
 
 function LocationProbe() {
   const location = useLocation()
-  return <output data-testid="location-search">{location.search}</output>
+  return (
+    <>
+      <output data-testid="location-search">{location.search}</output>
+      <Link
+        data-testid="access-request-link"
+        to="/a/s1?access-request=request-2"
+      >
+        Access request
+      </Link>
+    </>
+  )
 }
 
 describe('viewer list wiring in ViewerShell', () => {
@@ -592,6 +602,21 @@ describe('viewer list wiring in ViewerShell', () => {
     expect(
       container.querySelector('[data-testid="location-search"]')?.textContent,
     ).toBe('')
+  })
+
+  it('opens access requests when an access-request link arrives while mounted', async () => {
+    await renderShell()
+    const accessRequests = () =>
+      container.querySelector<HTMLElement>('[data-testid="access-requests"]')!
+    expect(accessRequests().dataset.open).toBe('false')
+
+    await click(
+      container.querySelector<HTMLAnchorElement>(
+        '[data-testid="access-request-link"]',
+      )!,
+    )
+
+    await vi.waitFor(() => expect(accessRequests().dataset.open).toBe('true'))
   })
 
   it('clears an access-request deep link when its panel closes', async () => {

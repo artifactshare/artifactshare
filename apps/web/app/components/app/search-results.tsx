@@ -49,6 +49,7 @@ import {
 } from '~/components/ui/sheet'
 import { VisibilityChip } from './visibility-chip'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
+import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useT } from '~/hooks/use-t'
 import { useViewerCalendar } from '~/hooks/use-viewer-calendar'
 import {
@@ -406,35 +407,26 @@ function useFacetChoices(
     failed: boolean
   }>({ key: '', choices: [], failed: false })
   const key = `${name}:${includeArchived}:${retry}`
-  useEffect(() => {
-    if (!name.trim()) return
-    const controller = new AbortController()
-    const timer = setTimeout(() => {
-      void fetch(
+  useDebouncedRequest(
+    name.trim() ? `${kind}:${key}` : null,
+    150,
+    (signal) =>
+      fetch(
         `/api/search-suggestions?q=${encodeURIComponent(name)}&includeArchived=${includeArchived}`,
-        { signal: controller.signal },
-      )
-        .then((reply) => {
-          if (!reply.ok) throw new Error('suggestions')
-          return reply.json<{
-            owners: Array<{ id: string; name: string }>
-            projects: Array<{ id: string; name: string }>
-          }>()
-        })
-        .then((data) => {
-          if (!controller.signal.aborted)
-            setResponse({ key, choices: data[kind], failed: false })
-        })
-        .catch(() => {
-          if (!controller.signal.aborted)
-            setResponse((old) => ({ ...old, key, failed: true }))
-        })
-    }, 150)
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [name, includeArchived, key, kind])
+        { signal },
+      ).then((reply) => {
+        if (!reply.ok) throw new Error('suggestions')
+        return reply.json<{
+          owners: Array<{ id: string; name: string }>
+          projects: Array<{ id: string; name: string }>
+        }>()
+      }),
+    {
+      onResult: (data) =>
+        setResponse({ key, choices: data[kind], failed: false }),
+      onError: () => setResponse((old) => ({ ...old, key, failed: true })),
+    },
+  )
   return {
     name,
     setName,

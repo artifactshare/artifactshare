@@ -1,5 +1,5 @@
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useFetcher, useRevalidator } from 'react-router'
 import { SettingsBanner } from './settings-banner'
 import { ConfirmActionDialog } from './confirm-action-dialog'
@@ -595,14 +595,9 @@ function BotDestinationDialog({
   const pending = fetcher.state !== 'idle'
   useFetcherResult(fetcher, (data) => {
     if (data.ok) onClose()
-  })
-  useEffect(() => {
-    if (
-      fetcher.data?.intent === 'destinations' &&
-      fetcher.data.code === 'bot-conflict'
-    )
+    else if (data.intent === 'destinations' && data.code === 'bot-conflict')
       void revalidate()
-  }, [fetcher.data, revalidate])
+  })
   return (
     <Dialog
       open

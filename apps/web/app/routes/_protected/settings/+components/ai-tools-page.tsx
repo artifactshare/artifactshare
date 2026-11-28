@@ -1,5 +1,6 @@
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { Link, useActionData, useFetcher } from 'react-router'
 import { InlineFields } from '~/components/form/inline-fields'
 import { SettingsPage } from '~/components/form/settings-page'
@@ -48,7 +49,13 @@ export default function ApiTokensPage({
     setSuccessCount(0)
   })
   const onRevoked = () => setSuccessCount((count) => count + 1)
-  const createFormRef = useRef<HTMLFormElement>(null)
+  const [tokenName, setTokenName] = useState('')
+  useAdjustOnChange(fetcher.data, (data) => {
+    if (data?.ok && data.code === 'created') {
+      setTokenName('')
+      setSuccessCount((count) => count + 1)
+    }
+  })
   const createdToken = useMemo(
     () =>
       actionData?.ok && actionData.code === 'created'
@@ -64,13 +71,6 @@ export default function ApiTokensPage({
       : actionData?.code === 'name-too-long'
         ? t('team.tokens.nameTooLong')
         : undefined
-
-  useEffect(() => {
-    if (fetcher.data?.ok && fetcher.data.code === 'created') {
-      createFormRef.current?.reset()
-      setSuccessCount((count) => count + 1)
-    }
-  }, [fetcher.data])
 
   return (
     <SettingsPage>
@@ -89,7 +89,6 @@ export default function ApiTokensPage({
         description={t('team.tokens.body')}
       >
         <fetcher.Form
-          ref={createFormRef}
           onSubmit={() => setSuccessCount(0)}
           method="post"
           action="/settings/tokens"
@@ -107,6 +106,8 @@ export default function ApiTokensPage({
                 id="token-name"
                 name="name"
                 type="text"
+                value={tokenName}
+                onChange={(event) => setTokenName(event.target.value)}
                 maxLength={MAX_TOKEN_NAME_LENGTH}
                 placeholder={t('team.tokens.namePlaceholder')}
                 disabled={isCreating}

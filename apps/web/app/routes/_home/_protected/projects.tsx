@@ -175,7 +175,6 @@ export default function ProjectsIndex({ loaderData }: Route.ComponentProps) {
   )
   const [createErrorVisible, setCreateErrorVisible] = useState(true)
   const actionData = useActionData<typeof action>()
-  const navigation = useNavigation()
   const { t } = useT()
   const announceSlackError = useEffectEvent(() => {
     toast.error(t('project.slack.error'))
@@ -205,15 +204,6 @@ export default function ProjectsIndex({ loaderData }: Route.ComponentProps) {
     actionData?.intent === 'create-project' && 'upgrade_request' in actionData
       ? (actionData.upgrade_request as UpgradeRequestView)
       : null
-
-  useEffect(() => {
-    if (
-      navigation.state !== 'idle' &&
-      navigation.formData?.get('intent') === 'create-project'
-    ) {
-      setCreateErrorVisible(true)
-    }
-  }, [navigation.formData, navigation.state])
 
   const handleCreateOpenChange = (open: boolean) => {
     setCreateProjectOpen(open)
@@ -272,6 +262,7 @@ export default function ProjectsIndex({ loaderData }: Route.ComponentProps) {
         errorKey={createErrorVisible ? createErrorKey : null}
         errorVars={createErrorVisible ? createErrorVars : undefined}
         upgradeRequest={createErrorVisible ? upgradeRequest : null}
+        onSubmit={() => setCreateErrorVisible(true)}
       />
     </>
   )
@@ -284,6 +275,7 @@ function ProjectDialog({
   errorKey,
   errorVars,
   upgradeRequest,
+  onSubmit,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -291,6 +283,7 @@ function ProjectDialog({
   errorKey: TKey | null
   errorVars?: Record<string, string | number>
   upgradeRequest: UpgradeRequestView | null
+  onSubmit: () => void
 }) {
   const navigation = useNavigation()
   const { t } = useT()
@@ -318,7 +311,7 @@ function ProjectDialog({
             {t('project.createDescription', { workspaceName })}
           </DialogDescription>
         </DialogHeader>
-        <Form method="post">
+        <Form method="post" onSubmit={onSubmit}>
           <input type="hidden" name="intent" value="create-project" />
           <FieldGroup>
             <Field>

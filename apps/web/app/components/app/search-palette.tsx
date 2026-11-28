@@ -35,6 +35,7 @@ import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
 import { Input } from '~/components/ui/input'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
+import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useEventListener } from '~/hooks/use-event-listener'
 import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
@@ -373,9 +374,8 @@ function PaletteBody({
     [retry, setRetry] = useState(0)
   const [retryAt, setRetryAt] = useState<string>()
   const { history, historyError } = useSearchHistory(retry)
-  const sequence = useRef(0),
-    composition = useRef(false),
-    fetched = useRef(false)
+  const composition = useRef(false)
+  const [fetched, setFetched] = useState(false)
   const params = new URLSearchParams(initialParams)
   params.set('q', query)
   params.delete('owner')
@@ -383,45 +383,32 @@ function PaletteBody({
   for (const owner of owners) params.append('owner', owner.id)
   if (scope) params.set('project', scope.id)
   const signature = params.toString()
-  useEffect(() => {
-    const generation = ++sequence.current
-    if (composing) return
-    const controller = new AbortController()
-    const timer = setTimeout(
-      () => {
-        fetched.current = true
-        setStatus('loading')
-        setRetryAt(undefined)
-        void fetch(
-          `/api/search-suggestions?${searchApiParams(new URLSearchParams(signature))}`,
-          {
-            signal: controller.signal,
-          },
-        )
-          .then((response) => readSearchJson<Suggestions>(response))
-          .then((data: Suggestions) => {
-            if (sequence.current === generation) {
-              setResults(data)
-              setSelected(-1)
-              setStatus('ready')
-            }
-          })
-          .catch((error: unknown) => {
-            if (!controller.signal.aborted && sequence.current === generation) {
-              setRetryAt(
-                error instanceof SearchRequestError ? error.retryAt : undefined,
-              )
-              setStatus('error')
-            }
-          })
+  useDebouncedRequest(
+    composing ? null : `${retry}:${signature}`,
+    fetched ? 150 : 0,
+    (signal) => {
+      setFetched(true)
+      setStatus('loading')
+      setRetryAt(undefined)
+      return fetch(
+        `/api/search-suggestions?${searchApiParams(new URLSearchParams(signature))}`,
+        { signal },
+      ).then((response) => readSearchJson<Suggestions>(response))
+    },
+    {
+      onResult: (data) => {
+        setResults(data)
+        setSelected(-1)
+        setStatus('ready')
       },
-      fetched.current ? 150 : 0,
-    )
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
-  }, [signature, composing, retry])
+      onError: (error) => {
+        setRetryAt(
+          error instanceof SearchRequestError ? error.retryAt : undefined,
+        )
+        setStatus('error')
+      },
+    },
+  )
   useEffect(() => {
     if (selected >= 0)
       document
@@ -439,7 +426,6 @@ function PaletteBody({
       go(`/search?${signature}`, keyboard)
   }
   const choose = (kind: 'owner' | 'project', item: SearchProject) => {
-    sequence.current++
     if (kind === 'owner')
       setOwners((values) =>
         values.some((value) => value.id === item.id)
@@ -498,7 +484,6 @@ function PaletteBody({
             className="max-w-full"
             onClick={() => {
               input.current?.focus()
-              sequence.current++
               setOwners((values) =>
                 values.filter((value) => value.id !== owner.id),
               )
@@ -518,7 +503,6 @@ function PaletteBody({
             className="max-w-full"
             onClick={() => {
               input.current?.focus()
-              sequence.current++
               setScope(undefined)
               setSelected(-1)
             }}
@@ -546,12 +530,10 @@ function PaletteBody({
           onChange={(event) => {
             setQuery(event.target.value)
             setSelected(-1)
-            sequence.current++
           }}
           onCompositionStart={() => {
             composition.current = true
             setComposing(true)
-            sequence.current++
             setSelected(-1)
           }}
           onCompositionEnd={(event) => {
