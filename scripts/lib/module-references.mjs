@@ -1,4 +1,4 @@
-import { walk } from './kysely-ast.mjs'
+import { walkNodes } from './kysely-ast.mjs'
 
 const REFERENCE_TYPES = new Set(['Identifier', 'JSXIdentifier'])
 const MEMBER_PARENTS = new Set(['JSXMemberExpression', 'MemberExpression'])
@@ -68,7 +68,7 @@ export function isTypePosition(ancestors) {
 
 export function referenceNodes(node, { valuesOnly = false } = {}) {
   const references = new Map()
-  walk(node, (child, ancestors) => {
+  walkNodes(node, (child, ancestors) => {
     if (!isReference(child, ancestors)) return
     if (valuesOnly && isTypePosition(ancestors)) return
     references.set(child.name, [...(references.get(child.name) ?? []), child])
