@@ -46,7 +46,7 @@ import { CommentLocationsContext } from './comment-locations-context'
 import { PdfPageContext, type PdfPageBridge } from './pdf-page-context'
 import { CommentPanel as CommentPanelView } from './comment-panel'
 import { CommentPageSessionContext } from './use-comment-page'
-import { useViewerComments } from './viewer-shell'
+import { useViewerComments } from '../+hooks/use-viewer-comments'
 import { waitForRealTaskCondition } from '~/test/wait-for-real-task-condition'
 
 /** Standalone panel fixtures still use the production data owner. Explicit row

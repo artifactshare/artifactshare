@@ -4,7 +4,7 @@ import { act, useState } from 'react'
 import { waitForRealTaskCondition } from '~/test/wait-for-real-task-condition'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { useViewerComments } from './viewer-shell'
+import { useViewerComments } from '../+hooks/use-viewer-comments'
 import type { CommentThreadView } from '~/lib/comments'
 import { VIEWER_FETCH_TIMEOUT_MS } from '~/lib/viewer-network'
 import {

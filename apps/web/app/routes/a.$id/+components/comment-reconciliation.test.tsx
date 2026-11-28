@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { CommentThreadView } from '~/lib/comments'
 import { waitForRealTaskCondition } from '~/test/wait-for-real-task-condition'
-import { useViewerComments } from './viewer-shell'
+import { useViewerComments } from '../+hooks/use-viewer-comments'
 import { useCommentPage, CommentPageSessionContext } from './use-comment-page'
 import { useCommentMutations } from './use-comment-mutations'
 

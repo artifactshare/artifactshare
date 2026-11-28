@@ -5,9 +5,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   SANDBOX_FRAME_ALLOW,
   SandboxFrame,
-  refreshSandboxFrameUrl,
   sandboxFrameSurfaceClassName,
 } from './sandbox-frame'
+import { refreshSandboxFrameUrl } from './sandbox-frame-url'
 
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),

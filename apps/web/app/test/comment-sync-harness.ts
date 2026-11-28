@@ -4,7 +4,7 @@ import { act, createElement, useReducer, type ComponentType } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { expect, vi } from 'vitest'
 import { waitForRealTaskCondition } from './wait-for-real-task-condition'
-import { useViewerComments } from '~/routes/a.$id/+components/viewer-shell'
+import { useViewerComments } from '~/routes/a.$id/+hooks/use-viewer-comments'
 import { useCommentMutations } from '~/routes/a.$id/+components/use-comment-mutations'
 import { withCommentRuntime } from '~/routes/a.$id/+components/comment-runtime-browser'
 import {

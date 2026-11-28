@@ -11,7 +11,7 @@ import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import { CommentPanel } from './+components/comment-panel'
 import { VersionWidget } from './+components/version-widget'
-import { useViewerComments } from './+components/viewer-shell'
+import { useViewerComments } from './+hooks/use-viewer-comments'
 
 vi.mock('~/hooks/use-t', async () => {
   const i18n = await import('~/lib/i18n')

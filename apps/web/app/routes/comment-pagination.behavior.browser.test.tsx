@@ -17,7 +17,7 @@ import { TextSelectionCommentPopover } from './a.$id/+components/text-selection-
 import { InlineCommentPopover } from './a.$id/+components/inline-comment-popover'
 import { CommentPageSessionContext } from './a.$id/+components/use-comment-page'
 import { CommentPanel } from './a.$id/+components/comment-panel'
-import { useViewerComments } from './a.$id/+components/viewer-shell'
+import { useViewerComments } from './a.$id/+hooks/use-viewer-comments'
 
 const locale = vi.hoisted(() => ({ value: 'en' as 'en' | 'ja' }))
 vi.mock('~/hooks/use-t', async () => {
