@@ -94,7 +94,9 @@ async function ready(host: HTMLElement) {
   const frame = host.querySelector('iframe')!
   const token = messages.find(
     (event) =>
-      event.source === frame.contentWindow && event.data?.kind === 'ready',
+      event.source === frame.contentWindow &&
+      event.data?.kind === 'ready' &&
+      typeof event.data.token === 'string',
   )!.data.token as string
   await vi.waitFor(() =>
     expect(
