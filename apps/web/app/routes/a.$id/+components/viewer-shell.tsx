@@ -62,6 +62,7 @@ import {
 } from '../+hooks/use-replace-version'
 import { useT } from '~/hooks/use-t'
 import { useLatestRef } from '~/hooks/use-latest-ref'
+import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { displayTitle } from '~/lib/display-title'
 import {
   artifactSupportsComments,
@@ -1836,9 +1837,9 @@ function useViewerShellController({
   const [accessRequestsOpen, setAccessRequestsOpen] = useState(
     accessRequestId !== null,
   )
-  useEffect(() => {
-    if (accessRequestId !== null) setAccessRequestsOpen(true)
-  }, [accessRequestId])
+  useAdjustOnChange(accessRequestId, (id) => {
+    if (id !== null) setAccessRequestsOpen(true)
+  })
   const closeAccessRequests = useCallback(() => {
     setAccessRequestsOpen(false)
     if (accessRequestId === null) return

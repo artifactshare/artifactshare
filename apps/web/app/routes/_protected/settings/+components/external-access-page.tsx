@@ -1,4 +1,5 @@
 import { useId, useState, useEffect, type ComponentProps } from 'react'
+import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import {
   Link,
   useFetcher,
@@ -51,9 +52,9 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
   const { save, pending, previewResult, failure, formFailure } = submission
   const [draft, setDraft] = useExternalAccessDraft(policy)
   const saved = submission.saved
-  useEffect(() => {
-    if (saved) setDraft(policyDraft(saved.policy))
-  }, [saved, setDraft])
+  useAdjustOnChange(saved, (next) => {
+    if (next) setDraft(policyDraft(next.policy))
+  })
   const canEditSwitches =
     planTier(policy.plan) === 'team' && shell.currentUserIsAdmin
   const canEditExpiry =

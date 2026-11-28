@@ -1,6 +1,7 @@
 import { AvatarMenuTrigger } from './avatar-menu-trigger'
 import { useFetcher, useNavigate, useRouteLoaderData } from 'react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import { Badge } from '~/components/ui/badge'
 import {
   DropdownMenu,
@@ -85,27 +86,25 @@ export function AvatarMenu({
       setLocalAccessRequestsOpen(open)
     onAccessRequestsOpenChange?.(open)
   }
+  const loadedAccessRequestCount = rootData?.accessRequestNotice?.count
   const [accessRequestCount, setAccessRequestCount] = useState(
-    rootData?.accessRequestNotice?.count ?? 0,
+    loadedAccessRequestCount ?? 0,
   )
-  const [showDot, setShowDot] = useState(rootData?.updatesNotice?.dot ?? false)
-  const [showNew, setShowNew] = useState(rootData?.updatesNotice?.new ?? false)
-  const noticeRequest = useRef<Promise<void> | null>(null)
+  useAdjustOnChange(loadedAccessRequestCount, (count) =>
+    setAccessRequestCount(count ?? 0),
+  )
+  const updatesNotice = rootData?.updatesNotice
+  const noticeKey = `${updatesNotice?.slug}:${updatesNotice?.dot}:${updatesNotice?.new}`
+  const [showDot, setShowDot] = useState(updatesNotice?.dot ?? false)
+  const [showNew, setShowNew] = useState(updatesNotice?.new ?? false)
+  useAdjustOnChange(noticeKey, () => {
+    setShowDot(updatesNotice?.dot ?? false)
+    setShowNew(updatesNotice?.new ?? false)
+  })
+  const noticeRequest = useRef<{ key: string; done: Promise<void> } | null>(
+    null,
+  )
   const openingAccessRequests = useRef(false)
-
-  useEffect(() => {
-    setShowDot(rootData?.updatesNotice?.dot ?? false)
-    setShowNew(rootData?.updatesNotice?.new ?? false)
-    noticeRequest.current = null
-  }, [
-    rootData?.updatesNotice?.slug,
-    rootData?.updatesNotice?.dot,
-    rootData?.updatesNotice?.new,
-  ])
-
-  useEffect(() => {
-    setAccessRequestCount(rootData?.accessRequestNotice?.count ?? 0)
-  }, [rootData?.accessRequestNotice?.count])
 
   const refreshAccessRequestCount = () => {
     void fetch('/api/access-requests/count')
@@ -119,13 +118,16 @@ export function AvatarMenu({
   }
 
   const noticeUpdates = () => {
-    if (!noticeRequest.current) {
-      noticeRequest.current = fetch('/notice-updates', { method: 'POST' }).then(
-        () => undefined,
-        () => undefined,
-      )
+    if (noticeRequest.current?.key !== noticeKey) {
+      noticeRequest.current = {
+        key: noticeKey,
+        done: fetch('/notice-updates', { method: 'POST' }).then(
+          () => undefined,
+          () => undefined,
+        ),
+      }
     }
-    return noticeRequest.current
+    return noticeRequest.current.done
   }
 
   const handleUpdatesOpen = async () => {
