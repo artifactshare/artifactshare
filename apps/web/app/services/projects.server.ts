@@ -751,6 +751,12 @@ export function projectContainerEditAuthoritySql(
         AND (
           (
             project_editor_container.created_by_id = ${actor.id}
+            AND EXISTS (
+              SELECT 1
+              FROM users project_editor_creator
+              WHERE project_editor_creator.id = ${actor.id}
+                AND project_editor_creator.workspace_id = project_editor_container.workspace_id
+            )
             AND NOT ${workspaceAccessRevokedSql(
               sql.ref('project_editor_container.workspace_id'),
               actor.id,

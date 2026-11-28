@@ -24,6 +24,7 @@ Each rule is an INVARIANT in `model/ArtifactAccess.tla`. "Open" means `viewerAcc
 | `ListedLinkNeedsGrant` | A project list or count shows a link file to a viewer from another workspace only when they own it or were sent it. | Holding a link is not being sent it: the list would hand out the URLs of every live link file in a shared project. |
 | `ProjectFileOpenMatchesProjectPage` | A project-visibility file that opens through its project opens only for a viewer whose project page opens. | A creator outside the project's workspace opens files the project page denies. |
 | `ProjectListsOpen` | Every unarchived project on the projects page, the shared list, the suggestions, the joined dropdown, and every project the viewer may join or leave has a project page that opens. | Project names leak, or links lead to 404. |
+| `ProjectManageOpens` | A project the viewer may manage (archive, edit the audience, delete another poster's file) has a project page that opens for them. | Someone the project page refuses changes the project's audience or deletes its files. |
 | `ProjectOpenIsListed` | Every project whose page opens is on the projects page. | A project the viewer can use cannot be found. |
 
 `TypeOK` holds the facts to the combinations the schema and product allow.
@@ -43,6 +44,7 @@ Run the check when a change touches any of these. The model describes them as of
 | same file, `projectSummaryQuery` via `findWorkspaceProject`, and `sharedProjectSummaryQuery` via `findSharedProjectForViewer` and `listSharedProjects` | `WorkspaceProjectFound`, `SharedProjectFound`, `SharedListed` |
 | `modules/access/facts.ts` `canOpenSql` (equal to `viewerAccessAllowed` on every row of `can-open-sql.test.ts`) | `CanOpenSql` |
 | same file, `canListSql`: `canOpenSql` with the link holder branch limited to the artifact workspace | `CanListSql` |
+| `services/projects.server.ts` `projectContainerEditAuthoritySql`, creator and manager branches | `ProjectManage` |
 | `modules/access/visible-shareables.ts` `visibleShareables` with scope `project`, and the `ProjectAccess` from `services/projects.server.ts` `findProjectPage`: `routes/_protected/projects.$id.tsx` `loader` and `loadSharedProject`, `routes/_protected/+lib/project-subpage.server.ts` `projectFileRowsQuery`, `services/project-pins.server.ts` `listProjectPins`, `services/cli-artifacts.server.ts` `listCliArtifacts` with a project | `ProjectOpen`, `ProjectPageFiles`, `SharedProjectFiles` |
 | `visibleShareables` with scope `listedProject`: the file and new counts of `services/project-membership.server.ts` `listProjectsForIndex` and `listJoinedProjectsForDropdown`, and of `services/projects.server.ts` `listWorkspaceProjects` and `listSharedProjects` | `IndexListed`, `ProjectFileCount` |
 | same file, `suggestProjects`, `listJoinedProjectsForDropdown`, `visibleProjectContainerToViewerSql` | `SuggestListed`, `DropdownListed`, `Joinable` |

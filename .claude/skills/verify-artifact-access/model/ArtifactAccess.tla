@@ -260,6 +260,13 @@ DropdownListed ==
        \/ ~sameWs /\ projectGrant /\ verified
 (* project-membership.server.ts visibleProjectContainerToViewerSql: join and
    leave (accessibleProject) and the membership resource route. *)
+(* projects.server.ts projectContainerEditAuthoritySql, the creator and
+   manager branches: archive, audience edits and deleting another poster's
+   file. A manager is an audience entry with the manager role. *)
+ProjectManage ==
+    /\ kind = "project" /\ ~archived
+    /\ \/ creator /\ sameWs /\ ~Revoked
+       \/ verified /\ projectGrant
 Joinable ==
     /\ kind = "project" /\ ~archived
     /\ \/ sameWs /\
@@ -304,6 +311,7 @@ ProjectListsOpen ==
     /\ SuggestListed => ProjectOpen
     /\ DropdownListed => ProjectOpen
     /\ Joinable => ProjectOpen
+ProjectManageOpens == ProjectManage => ProjectOpen
 ProjectOpenIsListed == ProjectOpen => (IndexListed \/ SharedListed)
 
 -----------------------------------------------------------------------------

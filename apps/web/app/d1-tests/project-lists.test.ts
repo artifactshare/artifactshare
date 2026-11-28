@@ -236,7 +236,7 @@ async function unboundedShareableReads(
       continue
     const names = new Set(['shareables'])
     for (const [, alias] of sql.matchAll(
-      /\bshareables\s+(?:as\s+)?"?(\w+)"?/giu,
+      /\bshareables"?\s+(?:as\s+)?"?(\w+)"?/giu,
     ))
       if (
         !/^(?:where|on|join|inner|left|cross|order|group|limit|union|set)$/iu.test(
@@ -304,6 +304,11 @@ describe('project lists on D1', () => {
   )
 
   it('flags a read of shareables that no container or id bounds', async () => {
+    const kysely = createDb(database)
+      .selectFrom('shareables as s')
+      .select('s.id')
+      .where('s.visibility', '=', 'link')
+      .compile()
     const plan = await unboundedShareableReads([
       {
         sql: 'SELECT id FROM shareables WHERE visibility = ?',
@@ -321,12 +326,14 @@ describe('project lists on D1', () => {
         sql: 'WITH picked AS (SELECT id FROM shareables WHERE visibility = ?) SELECT id FROM picked',
         params: ['link'],
       },
+      { sql: kysely.sql, params: [...kysely.parameters] },
     ])
     expect(plan.unbounded).toEqual([
       expect.stringMatching(/^SCAN shareables\b/u),
       expect.stringMatching(/^SCAN shareables\b/u),
       expect.stringMatching(/^SCAN s\b/u),
       expect.stringMatching(/^SCAN shareables\b/u),
+      expect.stringMatching(/^SCAN s\b/u),
       expect.stringMatching(/^(?:MATERIALIZE|CO-ROUTINE)/u),
     ])
   })

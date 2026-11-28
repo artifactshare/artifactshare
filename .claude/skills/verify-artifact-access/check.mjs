@@ -106,6 +106,13 @@ const MUTATIONS = [
     breaks: 'SearchOpens',
   },
   {
+    name: 'manage-creator-outside-workspace',
+    code: 'projectContainerEditAuthoritySql: the creator branch loses the home workspace check',
+    find: '    /\\ \\/ creator /\\ sameWs /\\ ~Revoked\n       \\/ verified /\\ projectGrant',
+    replace: '    /\\ \\/ creator /\\ ~Revoked\n       \\/ verified /\\ projectGrant',
+    breaks: 'ProjectManageOpens',
+  },
+  {
     name: 'dropdown-lists-archived',
     code: "listJoinedProjectsForDropdown loses .where('c.archived_at', 'is', null)",
     find: '    /\\ joined /\\ kind = "project" /\\ ~archived',
