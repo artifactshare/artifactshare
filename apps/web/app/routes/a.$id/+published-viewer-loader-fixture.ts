@@ -4,6 +4,7 @@ import {
   linkDomainContext,
   userContext,
 } from '~/middleware/context'
+// oxlint-disable-next-line server-module/no-client-value-import -- vitest-only helper, outside every bundle
 import { loader } from './+loader.server'
 
 const db = vi.hoisted(() => ({ selectFrom: vi.fn() }))

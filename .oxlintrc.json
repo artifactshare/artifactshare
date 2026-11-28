@@ -8,7 +8,8 @@
     "./scripts/plan-tier-lint-plugin.mjs",
     "./scripts/file-url-path-lint-plugin.mjs",
     "./scripts/access-lint-plugin.mjs",
-    "./scripts/unused-import-lint-plugin.mjs"
+    "./scripts/unused-import-lint-plugin.mjs",
+    "./scripts/server-module-lint-plugin.mjs"
   ],
   "categories": {
     "correctness": "error"
@@ -27,7 +28,8 @@
     "plan-tier/no-plan-name-comparison": "error",
     "file-url-path/no-url-pathname": "error",
     "access/no-direct-shareable-read": "error",
-    "unused-import/no-unused-imports": "error"
+    "unused-import/no-unused-imports": "error",
+    "server-module/no-client-value-import": "error"
   },
   "overrides": [
     {

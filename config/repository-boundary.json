@@ -46,6 +46,8 @@
     "scripts/access-lint-plugin.test.mjs",
     "scripts/unused-import-lint-plugin.mjs",
     "scripts/unused-import-lint-plugin.test.mjs",
+    "scripts/server-module-lint-plugin.mjs",
+    "scripts/server-module-lint-plugin.test.mjs",
     "scripts/fixtures/access-lint/7741af5.home.server.ts.txt",
     "scripts/fixtures/access-lint/880e418.project-membership.server.ts.txt",
     "scripts/fixtures/access-lint/exemption-baseline.json",

@@ -43,9 +43,12 @@
 
 ## React Router と Web UI
 
-- **機械検査で強制済み**: 認証ミドルウェアの割り当ては `apps/web/app/routes/auth-middleware-contract.test.ts`、デザイントークンは `scripts/check-design-tokens.mjs` が検査します。
+- **機械検査で強制済み**:
+  - 認証ミドルウェアの割り当ては `apps/web/app/routes/auth-middleware-contract.test.ts`、デザイントークンは `scripts/check-design-tokens.mjs` が検査します。
+  - lint ルール `server-module/no-client-value-import`（`scripts/server-module-lint-plugin.mjs`）は、`apps/web/app` の `components`・`hooks`・`lib`・`routes` にある非 `.server` ファイルから `*.server` モジュールを値として import することを拒否します。型は `import type`（または specifier の `type`）で書けば通ります。route の `loader`・`action`・`middleware`・`headers` と、それらからしか辿れないモジュール内のコードは許可します。React Router がクライアントビルドから外す範囲と同じ判定です。
+  - lint ルール `unused-import/no-unused-imports`（`scripts/unused-import-lint-plugin.mjs`）は、ファイル内のどこからも参照されない import を拒否します。未使用の import は React Router の除去対象に入らないため、`.server` モジュールの未使用 import はクライアントバンドルに残ります。この 2 つで、マージキューの build でしか走らない dot-server 検査を push 前に前倒しします。
 - **人が判断する現行規則**:
-  - クライアントコードからサーバー専用モジュールを import しません。loader・action・middleware では正規化済みの `url` を使い、生の受信 URL が本当に必要なときだけ `request.url` を使います。
+  - loader・action・middleware では正規化済みの `url` を使い、生の受信 URL が本当に必要なときだけ `request.url` を使います。
   - hydration 前後で DOM 構造が変わる場合は hydration gate を置きます。CLI が呼ぶ API ルートには Bearer トークン対応ミドルウェアを付けます。
   - 「表示されないこと」を確かめるテストでは、条件を反転した負の対照も実行します。
   - fake timers 下では `Response` の `text()`・`json()`・`arrayBuffer()` が microtask だけで完了すると前提にしません。本文の読み取りに実タスクが必要なことがあるため、`apps/web/app/test/wait-for-real-task-condition.ts` の共通ヘルパーで観測可能な結果を待ちます。
