@@ -844,114 +844,187 @@ export function renderPreviewShell(options: PreviewShellOptions): string {
     if (status === 'resolved') return t('preview.stateResolved');
     return t('preview.stateDismissed');
   }
+  const threadViews = new Map();
+  function annotationOf(threadId) {
+    return annotations.find((entry) => entry.thread === threadId) || null;
+  }
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+  function setClass(element, name) {
+    if (element.className !== name) element.className = name;
+  }
+  function firstByKey(items, keyOf) {
+    const seen = new Set();
+    return items.filter((item) => {
+      const key = keyOf(item);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+  function placeChildren(parent, nodes) {
+    const wanted = new Set(nodes);
+    let child = parent.firstChild;
+    while (child) {
+      const after = child.nextSibling;
+      if (!wanted.has(child)) parent.removeChild(child);
+      child = after;
+    }
+    let next = parent.firstChild;
+    nodes.forEach((node) => {
+      if (next === node) {
+        next = node.nextSibling;
+        return;
+      }
+      parent.insertBefore(node, next);
+    });
+  }
+  function threadView(threadId) {
+    const existing = threadViews.get(threadId);
+    if (existing) return existing;
+    const root = document.createElement('div');
+    root.className = 'thread';
+    root.dataset.thread = threadId;
+    const head = document.createElement('div');
+    head.className = 'head';
+    const num = document.createElement('span');
+    num.className = 'num';
+    const label = document.createElement('span');
+    label.className = 'anchor-label';
+    const state = document.createElement('span');
+    state.className = 'state';
+    head.append(num, label, state);
+    root.appendChild(head);
+    root.addEventListener('click', () => {
+      const current = annotationOf(threadId);
+      if (!current) return;
+      if (onOtherScreen(current)) {
+        restoreScreen(current);
+        return;
+      }
+      if (current.anchor && current.anchor.kind === 'element') {
+        if (!orphanedThreads.has(threadId) && !checkingThreads.has(threadId)) postToFrame({ kind: 'element-ping', selector: current.anchor.selector });
+      }
+    });
+    const view = { root, head, num, label, state, action: '', button: null, screenLink: null, rewrite: null, messages: new Map() };
+    threadViews.set(threadId, view);
+    return view;
+  }
+  function headActionOf(status) {
+    if (status === 'draft') return 'draft-del';
+    if (status === 'resolved' || status === 'dismissed') return 'reopen-btn';
+    return '';
+  }
+  function updateHeadAction(view, threadId, action) {
+    if (view.action === action) return;
+    view.action = action;
+    if (view.button) view.button.remove();
+    view.button = null;
+    if (!action) return;
+    const button = document.createElement('button');
+    button.className = action;
+    const path = '/api/annotations/' + encodeURIComponent(threadId);
+    if (action === 'draft-del') {
+      button.textContent = t('preview.delete');
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        api('DELETE', path);
+      });
+    } else {
+      button.textContent = t('preview.reopen');
+      button.title = t('preview.reopenNote');
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        api('POST', path + '/reopen');
+      });
+    }
+    view.button = button;
+    view.head.appendChild(button);
+  }
+  function screenLinkOf(view, threadId) {
+    if (view.screenLink) return view.screenLink;
+    // Its own wrapping line, and a real button so keyboards can go there.
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'screen-link';
+    go.textContent = t('preview.positionOtherScreen');
+    go.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const current = annotationOf(threadId);
+      if (current) restoreScreen(current);
+    });
+    view.screenLink = go;
+    return go;
+  }
+  function rewriteOf(view, rewrite) {
+    if (!view.rewrite) {
+      // The reader's own wording, shown before and after.
+      const root = document.createElement('div');
+      root.className = 'rewrite';
+      const who = document.createElement('span');
+      who.className = 'who';
+      who.textContent = t('preview.rewriteHeading');
+      const before = document.createElement('del');
+      const after = document.createElement('ins');
+      root.append(who, before, document.createTextNode(' → '), after);
+      view.rewrite = { root, before, after };
+    }
+    setText(view.rewrite.before, rewrite.original);
+    setText(view.rewrite.after, rewrite.proposed || t('preview.rewriteRemoved'));
+    return view.rewrite.root;
+  }
+  function messageOf(view, message) {
+    let node = view.messages.get(message.id);
+    if (!node) {
+      const root = document.createElement('div');
+      const who = document.createElement('span');
+      who.className = 'who';
+      const body = document.createTextNode('');
+      root.append(who, body);
+      node = { root, who, body };
+      view.messages.set(message.id, node);
+    }
+    setClass(node.root, message.author === 'agent' ? 'msg agent' : 'msg');
+    setText(node.who, message.author === 'agent' ? t('preview.agentName') : t('preview.you'));
+    setText(node.body, message.body);
+    return node.root;
+  }
   function renderPanel() {
     if (ended) return;
-    // Saves, screen reports and anchor verdicts each rebuild every thread,
-    // whenever they arrive. Keep the keyboard's place in the panel, or a
-    // reader on a control lands on the body between two keystrokes.
-    const active = document.activeElement;
-    const focused = active && active.closest ? active.closest('.thread') : null;
-    const keep = focused && threadsEl.contains(focused)
-      ? { thread: focused.dataset.thread, control: active.classList[0] || '' }
-      : null;
-    threadsEl.textContent = '';
-    const ordered = annotations.slice().reverse();
-    ordered.forEach((annotation, index) => {
-      const thread = document.createElement('div');
-      thread.className = 'thread';
-      thread.dataset.thread = annotation.thread;
-      if (annotation.status === 'in_progress') thread.classList.add('working');
-      if (annotation.status === 'resolved') thread.classList.add('resolved');
-      if (annotation.status === 'dismissed') thread.classList.add('dismissed');
-      if (orphanedThreads.has(annotation.thread) || unrestorableThreads.has(annotation.thread)) thread.classList.add('orphaned');
-      const head = document.createElement('div');
-      head.className = 'head';
-      const num = document.createElement('span');
-      num.className = 'num';
-      num.textContent = String(annotations.length - index);
-      const label = document.createElement('span');
-      label.className = 'anchor-label';
-      label.textContent = anchorLabel(annotation.anchor);
-      if (checkingThreads.has(annotation.thread)) label.textContent += ' · ' + t('preview.positionChecking');
-      else if (orphanedThreads.has(annotation.thread) || unrestorableThreads.has(annotation.thread)) label.textContent += ' · ' + t('preview.positionNeedsCheck');
-      const state = document.createElement('span');
-      state.className = 'state';
-      state.textContent = stateLabel(annotation.status);
-      head.append(num, label, state);
-      if (annotation.status === 'draft') {
-        const del = document.createElement('button');
-        del.className = 'draft-del';
-        del.textContent = t('preview.delete');
-        del.addEventListener('click', (event) => {
-          event.stopPropagation();
-          api('DELETE', '/api/annotations/' + encodeURIComponent(annotation.thread));
-        });
-        head.appendChild(del);
-      }
-      if (annotation.status === 'resolved' || annotation.status === 'dismissed') {
-        const reopen = document.createElement('button');
-        reopen.className = 'reopen-btn';
-        reopen.textContent = t('preview.reopen');
-        reopen.title = t('preview.reopenNote');
-        reopen.addEventListener('click', (event) => {
-          event.stopPropagation();
-          api('POST', '/api/annotations/' + encodeURIComponent(annotation.thread) + '/reopen');
-        });
-        head.appendChild(reopen);
-      }
-      thread.appendChild(head);
-      if (onOtherScreen(annotation)) {
-        // Its own wrapping line, and a real button so keyboards can go there.
-        const go = document.createElement('button');
-        go.type = 'button';
-        go.className = 'screen-link';
-        go.textContent = t('preview.positionOtherScreen');
-        go.addEventListener('click', (event) => {
-          event.stopPropagation();
-          restoreScreen(annotation);
-        });
-        thread.appendChild(go);
-      }
-      if (annotation.rewrite) {
-        // The reader's own wording, shown before and after.
-        const rewrite = document.createElement('div');
-        rewrite.className = 'rewrite';
-        const who = document.createElement('span');
-        who.className = 'who';
-        who.textContent = t('preview.rewriteHeading');
-        const before = document.createElement('del');
-        before.textContent = annotation.rewrite.original;
-        const after = document.createElement('ins');
-        after.textContent = annotation.rewrite.proposed || t('preview.rewriteRemoved');
-        rewrite.append(who, before, document.createTextNode(' → '), after);
-        thread.appendChild(rewrite);
-      }
-      (annotation.messages || []).forEach((message) => {
-        const msg = document.createElement('div');
-        msg.className = message.author === 'agent' ? 'msg agent' : 'msg';
-        const who = document.createElement('span');
-        who.className = 'who';
-        who.textContent = message.author === 'agent' ? t('preview.agentName') : t('preview.you');
-        msg.append(who, document.createTextNode(message.body));
-        thread.appendChild(msg);
-      });
-      thread.addEventListener('click', () => {
-        if (onOtherScreen(annotation)) {
-          restoreScreen(annotation);
-          return;
-        }
-        if (annotation.anchor && annotation.anchor.kind === 'element') {
-          if (!orphanedThreads.has(annotation.thread) && !checkingThreads.has(annotation.thread)) postToFrame({ kind: 'element-ping', selector: annotation.anchor.selector });
-        }
-      });
-      threadsEl.appendChild(thread);
+    const ordered = firstByKey(annotations.slice().reverse(), (annotation) => annotation.thread);
+    const live = new Set(ordered.map((annotation) => annotation.thread));
+    threadViews.forEach((view, threadId) => {
+      if (!live.has(threadId)) threadViews.delete(threadId);
     });
-    if (keep) {
-      const again = Array.from(threadsEl.children)
-        .find((thread) => thread.dataset.thread === keep.thread);
-      const control = again ? again.getElementsByClassName(keep.control)[0] : null;
-      if (control) control.focus();
-    }
+    const roots = ordered.map((annotation, index) => {
+      const view = threadView(annotation.thread);
+      const needsCheck = orphanedThreads.has(annotation.thread) || unrestorableThreads.has(annotation.thread);
+      setClass(view.root, 'thread' +
+        (annotation.status === 'in_progress' ? ' working' : '') +
+        (annotation.status === 'resolved' ? ' resolved' : '') +
+        (annotation.status === 'dismissed' ? ' dismissed' : '') +
+        (needsCheck ? ' orphaned' : ''));
+      setText(view.num, String(ordered.length - index));
+      let label = anchorLabel(annotation.anchor);
+      if (checkingThreads.has(annotation.thread)) label += ' · ' + t('preview.positionChecking');
+      else if (needsCheck) label += ' · ' + t('preview.positionNeedsCheck');
+      setText(view.label, label);
+      setText(view.state, stateLabel(annotation.status));
+      updateHeadAction(view, annotation.thread, headActionOf(annotation.status));
+      const children = [view.head];
+      if (onOtherScreen(annotation)) children.push(screenLinkOf(view, annotation.thread));
+      if (annotation.rewrite) children.push(rewriteOf(view, annotation.rewrite));
+      const messages = firstByKey(annotation.messages || [], (message) => message.id);
+      const liveMessages = new Set(messages.map((message) => message.id));
+      view.messages.forEach((node, id) => {
+        if (!liveMessages.has(id)) view.messages.delete(id);
+      });
+      messages.forEach((message) => { children.push(messageOf(view, message)); });
+      placeChildren(view.root, children);
+      return view.root;
+    });
+    placeChildren(threadsEl, roots);
     panelEmpty.style.display = annotations.length === 0 ? '' : 'none';
     const drafts = annotations.filter((entry) => entry.status === 'draft');
     const hasActiveBatch = annotations.some(

@@ -1024,10 +1024,29 @@ export const previewSecurity = defineBrowserCommand(
         )
         result.checks.push('restore-superseded')
 
-        // A save, a screen report or an anchor verdict rebuilds every thread
-        // at any moment. A reader keeps their place in the panel across one,
-        // so the Enter below still reaches the control they are on.
         await otherScreen('Slide two note').focus()
+        const selectInThread = (comment: string, words: string) =>
+          shell.evaluate(
+            ([text, wanted]) => {
+              const thread = Array.from(
+                document.querySelectorAll('.thread'),
+              ).find((candidate) => candidate.textContent?.includes(text))!
+              const body = thread.querySelector('.msg')!.lastChild!
+              const range = document.createRange()
+              range.setStart(body, 0)
+              range.setEnd(body, wanted.length)
+              const selection = getSelection()!
+              selection.removeAllRanges()
+              selection.addRange(range)
+              return selection.toString()
+            },
+            [comment, words] as const,
+          )
+        assert.equal(
+          await selectInThread('Slide two note', 'Slide two'),
+          'Slide two',
+          'a comment body can be selected for copying',
+        )
         await frame.evaluate(() => {
           location.hash = '#/3'
         })
@@ -1043,9 +1062,14 @@ export const previewSecurity = defineBrowserCommand(
           }),
           'screen-link true',
         )
+        assert.equal(
+          await shell.evaluate(() => getSelection()?.toString()),
+          'Slide two',
+          'a panel update keeps the text the reader was selecting',
+        )
         await shell.keyboard.press('Enter')
         await heading().filter({ hasText: 'Slide 2' }).waitFor()
-        result.checks.push('keeps-keyboard-place')
+        result.checks.push('keeps-readers-place')
         return result
       }
       if (view === 'popover') {
