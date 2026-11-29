@@ -19,12 +19,13 @@
 
 - **機械検査で強制済み**:
   - スキーマとマイグレーションの整合は `apps/web/check-schema.mjs`、危険なマイグレーション操作と新しい `PRAGMA foreign_keys` 設定は `apps/web/check-migrations.mjs` が検査します。スキーマの基準ファイルは `apps/web/db/schema.sql` です。
+  - マイグレーションの 4 桁番号も `apps/web/check-migrations.mjs` が検査します。番号のない名前、重複した番号、欠番のいずれも、該当ファイルを名指しして落とします。同じ番号を足した 2 本の PR は、合成後のツリーを検査するマージキューで落ちます。
   - Kysely プラグインは、クエリビルダーが組み立てた最終の `OperationNode` を実行・コンパイル前に検査し、変数や配列を経由した場合も含めて 6 項以上の compound SELECT と 101 個以上のバインドパラメーターを拒否します。このプラグインは本番 D1 接続とテスト用 SQLite 接続の両方に入れます。
   - `scripts/check-d1-compatibility.mjs` は、本番コードの Kysely 接続にこのプラグインが組み込まれていることを強制し、同じ式に直接書かれた生 SQL・カスタムコンパイル・D1 `prepare`・`join` を AST で検査します（データフローは追わず、クエリビルダーの組み立ては実行時プラグインが検査します）。制限内の compound SELECT は `EXISTS` や raw interpolation を含めて許可されます。
   - Wrangler Test Harness の D1 スイートは、既存の Wrangler 設定から全マイグレーションを適用し、D1 固有の SQL 境界とデータ入りテーブルの再構築を CI で検証します。
 - **人が判断する現行規則**:
   - 利用者入力による部分一致検索では、50 バイトのパターン上限がある `LIKE`/`GLOB` ではなく `instr()` を使い、入力全文の意味を保ちます。
-  - TypeScript の型より先に、スキーマとマイグレーションの `CHECK`・`UNIQUE`・外部キー制約を確認します。マイグレーション番号は作成時点の `main` の最新番号に続け、`UNIQUE` 列へ重複インデックスを作りません。
+  - TypeScript の型より先に、スキーマとマイグレーションの `CHECK`・`UNIQUE`・外部キー制約を確認します。`UNIQUE` 列へ重複インデックスを作りません。
   - 既存行をバックフィルするマイグレーションでは、移行時点の値（`now` やその時点の権限・名前）ではなく、元データから導ける値を書き込みます。元データから導けない値は、列が NULL を許すなら NULL のまま欠測として扱います。
   - D1 と SQLite の差異が絡む変更では、constraint error の `cause` 確認と再照会を組み合わせます。メールアドレスの照合には `apps/web/app/lib/grant-emails.server.ts` の `lowerEmail` を使います。D1 とテスト用 SQLite では制約の効き方が異なるため、型検査や SQLite テストが通っただけで互換性を断定しません。
 - **復元しない事項**: 公開範囲外の運用手順は復元しません。
@@ -79,8 +80,8 @@
 
 ## i18n
 
-- **機械検査で強制済み**: 翻訳の呼び出し箇所で指定するキーは、`apps/web/app/i18n/messages.ts` が型検査します。`apps/web/app/i18n/catalog-parity.test.ts` は、en.json と ja.json でキーがそろっていること、キーごとのプレースホルダーがそろっていること、en に文があるキーには ja にも文があることを検査します。`tPlural` が連結して作る `One` と `Other` のキーも、同じ検査の対象です。
-- **人が判断する現行規則**: `apps/web/app/i18n/en.json` と `apps/web/app/i18n/ja.json` で意味をそろえます。日本語 UI に内部用語や英語動詞をそのまま出さず、トーストやエラーメッセージに literal backtick を入れません。同じ画面内では文体を統一します。
+- **機械検査で強制済み**: 翻訳の呼び出し箇所で指定するキーは、`apps/web/app/i18n/messages.ts` が型検査します。`apps/web/app/i18n/catalog-parity.test.ts` は、en.json と ja.json でキーがそろっていること、キーごとのプレースホルダーがそろっていること、en に文があるキーには ja にも文があることを検査します。`tPlural` が連結して作る `One` と `Other` のキーも、同じ検査の対象です。同じテストが、どちらのカタログの値にも literal backtick が入っていないことを検査します。トーストとエラーだけでなく全キーが対象です。
+- **人が判断する現行規則**: `apps/web/app/i18n/en.json` と `apps/web/app/i18n/ja.json` で意味をそろえます。日本語 UI に内部用語や英語動詞をそのまま出しません。同じ画面内では文体を統一します。
 - **復元しない事項**: 現行実装に該当がない locale 運用規則は復元しません。
 
 ## プラン
