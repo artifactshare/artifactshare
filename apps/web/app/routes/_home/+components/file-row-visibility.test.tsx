@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, test } from 'vitest'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { t } from '~/lib/i18n'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import { FileRow } from './file-row'
 
 const file: FileRowData = {

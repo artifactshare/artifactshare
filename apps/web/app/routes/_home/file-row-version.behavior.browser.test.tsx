@@ -5,7 +5,7 @@ import { page } from 'vitest/browser'
 import { bindI18n } from '~/lib/i18n'
 import { HomeUnopenedFiles } from './+components/home-unopened-files'
 import { FileRow } from './+components/file-row'
-import type { FileRowData } from './+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 

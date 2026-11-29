@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import { displayTitle } from '~/lib/display-title'
 import { formatDayHeading } from '~/lib/datetime'
 import { FileTypeIcon } from '~/components/app/file-type-icon'

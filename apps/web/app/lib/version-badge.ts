@@ -1,4 +1,4 @@
-import type { FileRowData } from '~/routes/_home/+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 const VERSION_BADGE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 

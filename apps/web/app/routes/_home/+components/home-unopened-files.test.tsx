@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import { HomeUnopenedFiles } from './home-unopened-files'
 
 import { bindI18n, t, tPlural } from '~/lib/i18n'

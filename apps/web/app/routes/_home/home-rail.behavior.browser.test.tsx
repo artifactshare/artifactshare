@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { userEvent } from 'vitest/browser'
 import { HomeRail } from './+components/home-rail'
-import type { FileRowData } from './+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 vi.mock('~/hooks/use-t', () => ({
   useT: () => ({

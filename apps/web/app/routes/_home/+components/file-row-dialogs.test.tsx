@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 const mocks = vi.hoisted(() => ({
   load: vi.fn(),

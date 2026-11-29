@@ -32,7 +32,7 @@ import {
   type BulkResult,
   type useBulkActions,
 } from '../+hooks/use-bulk-actions'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 type Bulk = ReturnType<typeof useBulkActions>
 

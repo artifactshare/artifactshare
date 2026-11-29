@@ -79,7 +79,7 @@ import {
   type ProjectSummary,
   type SharedProjectSummary,
 } from '~/services/projects.server'
-import { toFileRowData, type FileRowData } from '../_home/+components/file-data'
+import { toFileRowData, type FileRowData } from '~/lib/file-row-data'
 import { FileRow } from '../_home/+components/file-row'
 import {
   fileTableColumns,

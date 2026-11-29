@@ -7,7 +7,7 @@ import {
   useOutletContext,
 } from 'react-router'
 import type { Route } from './+types/files'
-import { toFileRowData, type FileRowData } from '../+components/file-data'
+import { toFileRowData, type FileRowData } from '~/lib/file-row-data'
 import { FileRow } from '../+components/file-row'
 import {
   FileRowDialogs,

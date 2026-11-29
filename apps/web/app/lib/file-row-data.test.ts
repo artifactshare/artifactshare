@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { toFileRowData, type ShareableFileRow } from './file-data'
+import { toFileRowData, type ShareableFileRow } from './file-row-data'
 
 describe('toFileRowData recent contract', () => {
   test('preserves latest unread comment and attribute metadata', () => {

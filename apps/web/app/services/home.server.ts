@@ -1,6 +1,6 @@
 import type { CompiledQuery, ExpressionBuilder, Kysely } from 'kysely'
 import { expressionBuilder, sql } from 'kysely'
-import type { ShareableFileRow } from '~/routes/_home/+components/file-data'
+import type { ShareableFileRow } from '~/lib/file-row-data'
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
 import type { listJoinedProjectsForDropdown } from './project-membership.server'
