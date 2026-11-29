@@ -125,6 +125,35 @@ test('forbidden metadata is rejected while public metadata is allowed', () => {
   ])
     assert.doesNotThrow(() => inspectMetadata(value))
 })
+test('only the attribution header may link a Claude project', () => {
+  const comment =
+    '<!-- claude-projects-attribution: {"github_login":"coji"} -->'
+  const link = (target) =>
+    `[project thread](${['https://claude.ai', 'code', 'project', target].join('/')})`
+  const project = 'chan_01Example'
+  const header = (target, by = '**coji**') =>
+    `${comment}\n_Requested by ${by} · ${link(target)}_`
+  for (const value of [
+    header(project),
+    `${header(`${project}?thread=cmsg_01Abc`)}\n\n## Why\n\nfix parser`,
+    header(project, '**coji**, **octocat**'),
+    header(project).replace('\n', '\r\n'),
+  ])
+    assert.doesNotThrow(() => inspectMetadata(value, 'pull request'))
+  for (const value of [
+    header('chan_01Example/settings'),
+    header('../session_01Example'),
+    header(`${project}?thread=cmsg_01Abc&x=1`),
+    `_Requested by **coji** · ${link(project)}_`,
+    `${comment}\nsee ${link(project)}`,
+    `${header(project)}\n${link(project)}`,
+    `${header(project)} ${'#'}12`,
+    `${header(project).replace('**coji**', '**coji** #12')}`,
+  ])
+    assert.throws(() => inspectMetadata(value, 'pull request'), {
+      code: 'forbidden-metadata',
+    })
+})
 test('pre-push handles initial, multiple, merge, force-push, and deletion updates', () => {
   const z = '0'.repeat(40)
   const updates = parsePrePushInput(
