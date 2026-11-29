@@ -210,7 +210,7 @@ if (process.argv[1] === scriptPath) {
   // operation and table rather than on the sentence.
   if (args.includes('--json')) console.log(JSON.stringify(problems))
   if (problems.length > 0) {
-    console.error('Unsafe migration SQL detected:')
+    console.error('Migration check failed:')
     for (const problem of problems)
       console.error(`- ${formatMigrationProblem(problem)}`)
     process.exit(1)
@@ -219,7 +219,21 @@ if (process.argv[1] === scriptPath) {
 
 // Each problem names the file, the operation and the table it refused, so
 // callers read those instead of the sentence built here.
-export function formatMigrationProblem({ file, code, operation, table }) {
+export function formatMigrationProblem({
+  file,
+  code,
+  operation,
+  table,
+  number,
+  taken,
+  missing,
+}) {
+  if (code === 'unnumbered-migration')
+    return `${file}: a migration file needs a four-digit number prefix; rename it to continue after the latest migration number on main`
+  if (code === 'duplicate-number')
+    return `${file}: migration number ${number} is used by both ${file} and ${taken}; renumber whichever is not on main to continue after the latest migration number on main`
+  if (code === 'number-gap')
+    return `${file}: migration number ${number} leaves ${missing} unused; renumber it to continue after the latest migration number on main`
   if (code === 'foreign-keys-setter')
     return `${file}: PRAGMA foreign_keys setters are not supported in D1 migrations; use a D1-safe table rebuild`
   if (code === 'unlisted-drop')
@@ -228,12 +242,46 @@ export function formatMigrationProblem({ file, code, operation, table }) {
 }
 
 export function checkMigrationFiles(dir = migrationsDir) {
-  return readdirSync(dir)
+  const names = readdirSync(dir)
     .filter((f) => f.endsWith('.sql'))
     .sort()
-    .flatMap((name) =>
+  return [
+    ...checkMigrationNumbering(names),
+    ...names.flatMap((name) =>
       checkMigrationSql(name, readFileSync(join(dir, name), 'utf8')),
-    )
+    ),
+  ]
+}
+
+export function checkMigrationNumbering(fileNames) {
+  const problems = []
+  const owner = new Map()
+
+  for (const file of [...fileNames].sort()) {
+    const number = /^(\d{4})_/.exec(file)?.[1]
+    if (number === undefined) {
+      problems.push({ file, code: 'unnumbered-migration' })
+      continue
+    }
+    const taken = owner.get(number)
+    if (taken === undefined) owner.set(number, file)
+    else problems.push({ file, code: 'duplicate-number', number, taken })
+  }
+
+  const numbers = [...owner.keys()].sort()
+  for (const [index, number] of numbers.entries()) {
+    if (index === 0) continue
+    const expected = Number(numbers[index - 1]) + 1
+    if (Number(number) !== expected)
+      problems.push({
+        file: owner.get(number),
+        code: 'number-gap',
+        number,
+        missing: String(expected).padStart(4, '0'),
+      })
+  }
+
+  return problems
 }
 
 export function checkMigrationSql(name, rawSql) {
