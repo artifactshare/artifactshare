@@ -17,7 +17,7 @@ const metadataFixes = {
   'artifactshare-spec-url': () =>
     'remove the artifact URL and describe the artifact in words',
   'claude-project-url': () =>
-    'remove the claude.ai project thread link; the attribution comment line is enough',
+    'remove the claude.ai project thread link; only the two-line attribution header may link a project',
   'internal-host': () => 'remove the internal host name',
   'internal-helper': () => 'remove the internal command or helper name',
 }
@@ -526,7 +526,11 @@ const forbidden = [
   },
 ]
 
-export function inspectMetadata(value, label = 'metadata') {
+const claudeAttributionHeader =
+  /^<!-- claude-projects-attribution: \{"github_login":"[\w-]+"\} -->\r?\n_Requested by \*\*[\w-]+\*\*(?:, \*\*[\w-]+\*\*)* · \[project thread\]\(https:\/\/claude\.ai\/code\/project\/chan_[A-Za-z0-9]+(?:\?thread=cmsg_[A-Za-z0-9]+)?\)_$/gmu
+
+export function inspectMetadata(source, label = 'metadata') {
+  const value = source.replace(claudeAttributionHeader, '')
   const violations = forbidden.flatMap(({ id, pattern }) =>
     [
       ...new Set(
