@@ -39,6 +39,19 @@ test('a key interpolates the same placeholders in both catalogs', () => {
   expect(mismatched).toEqual([])
 })
 
+test('no catalog value contains a literal backtick', () => {
+  const quoted = (['en', 'ja'] as const).flatMap((locale) =>
+    keys(locale)
+      .filter((key) => catalogs[locale][key].includes('`'))
+      .map(
+        (key) =>
+          `${locale} ${key}: drop the backticks and leave the value as plain text`,
+      ),
+  )
+
+  expect(quoted).toEqual([])
+})
+
 test('Japanese copy is present wherever English has copy', () => {
   // The reverse is allowed: Japanese adds suffixes English does not need
   // (`lp.uc.*.statPost`), and a few keys are blank in both on purpose.
