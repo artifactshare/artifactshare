@@ -1,4 +1,4 @@
-import { loadPublishedViewer } from './+published-viewer-loader-fixture'
+import { loadPublishedViewer } from '~/test/published-viewer-loader-fixture'
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'

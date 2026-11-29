@@ -4,8 +4,7 @@ import {
   linkDomainContext,
   userContext,
 } from '~/middleware/context'
-// oxlint-disable-next-line server-module/no-client-value-import -- vitest-only helper, outside every bundle
-import { loader } from './+loader.server'
+import { loader } from '~/routes/a.$id/+loader.server'
 
 const db = vi.hoisted(() => ({ selectFrom: vi.fn() }))
 const testAuthSecret = vi.hoisted(

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import * as access from '~/modules/access'
-import { loadPublishedViewer } from './+published-viewer-loader-fixture'
+import { loadPublishedViewer } from '~/test/published-viewer-loader-fixture'
 
 test('published viewer fixture preserves access exports used by loader dependencies', async () => {
   const original =

@@ -69,6 +69,11 @@ test('scope covers client directories and leaves server and test files out', () 
     'apps/web/app/lib/utils.ts',
     'apps/web/app/routes/device.tsx',
     'apps/web/app/routes/a.$id/+components/viewer-chrome.tsx',
+    'apps/web/app/viewers/pdf/controller.ts',
+    'apps/web/app/i18n/messages.ts',
+    'apps/web/app/guides/search.tsx',
+    'apps/web/app/updates/index.ts',
+    'apps/web/app/legal/terms.ts',
   ])
     assert.equal(isClientReachableScope(file), true, file)
   for (const file of [
@@ -80,6 +85,8 @@ test('scope covers client directories and leaves server and test files out', () 
     'apps/web/app/d1-tests/events.ts',
     'apps/web/app/services/shareables.server.ts',
     'apps/web/app/modules/access/facts.ts',
+    'apps/web/app/middleware/auth.ts',
+    'apps/web/app/services/mcp/tools.server.ts',
     'apps/web/workers/app.ts',
     'apps/web/app/routes/styles.css',
   ])

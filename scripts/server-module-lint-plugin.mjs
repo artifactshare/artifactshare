@@ -29,7 +29,9 @@ export const SERVER_MODULE_MESSAGE =
 
 export function isClientReachableScope(file) {
   return (
-    /^apps\/web\/app\/(?:components|hooks|lib|routes)\//u.test(file) &&
+    /^apps\/web\/app\/(?:components|guides|hooks|i18n|legal|lib|routes|updates|viewers)\//u.test(
+      file,
+    ) &&
     /\.[cm]?[jt]sx?$/u.test(file) &&
     !SERVER_SUFFIX.test(file) &&
     !SERVER_DIRECTORY.test(file) &&
