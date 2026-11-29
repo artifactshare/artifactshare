@@ -16,7 +16,7 @@ import {
   MAX_STATIC_SITE_UPLOAD_FILES,
   STATIC_SITE_MULTIPART_LIMITS,
   staticSiteBundleResponse,
-} from '~/lib/static-site-upload-response.server'
+} from '~/services/static-site-upload-response.server'
 import type { Visibility } from '~/lib/shareable-types'
 import {
   beginStaticSiteBundleUploadSession,

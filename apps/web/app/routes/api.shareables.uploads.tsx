@@ -30,7 +30,7 @@ import {
   selfUploadDisabledResponse,
 } from '~/lib/api-errors'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
-import { createVersionFailureResponse } from '~/lib/create-version-response.server'
+import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { nowIso } from '~/lib/datetime'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import { isOrgWorkspace } from '~/lib/user'

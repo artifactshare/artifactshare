@@ -9,7 +9,7 @@ import { errorResponse } from '~/lib/api-errors'
 import {
   cliProjectEditErrorResponse,
   cliProjectResponse,
-} from '~/lib/project-actions-adapter.server'
+} from '~/services/project-actions-adapter.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'

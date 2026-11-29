@@ -52,7 +52,7 @@ import {
   availableVisibilitiesFor,
   defaultVisibilityFor,
 } from '~/lib/shareable-types'
-import { isExternalPostingEnabledForWorkspace } from '~/lib/project-external-posting.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
 import {
   toUserInfo,
   isOrgWorkspace,

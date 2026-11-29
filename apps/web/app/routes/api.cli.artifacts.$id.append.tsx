@@ -7,7 +7,7 @@ import {
 } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
 import { errorResponse, selfUploadDisabledResponse } from '~/lib/api-errors'
-import { createVersionFailureResponse } from '~/lib/create-version-response.server'
+import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
 import { publish, publishPrincipal } from '~/modules/publish'

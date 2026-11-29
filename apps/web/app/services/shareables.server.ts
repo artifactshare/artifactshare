@@ -83,7 +83,7 @@ import {
 import {
   externalPostingAllowedSql,
   isExternalPostingEnabledForWorkspace,
-} from '~/lib/project-external-posting.server'
+} from '~/services/project-external-posting.server'
 import {
   buildLinkPublishRateLimitFailure,
   isLinkPublicationError,

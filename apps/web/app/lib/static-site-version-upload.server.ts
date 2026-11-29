@@ -13,7 +13,7 @@ import {
   STATIC_SITE_MULTIPART_LIMITS,
   staticSiteBundleResponse,
   staticSiteParseErrorResponse,
-} from './static-site-upload-response.server'
+} from '~/services/static-site-upload-response.server'
 
 class StaticSiteUpdateRejected extends Error {
   constructor(readonly result: UpdateStaticSiteBundleResult) {

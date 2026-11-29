@@ -2,9 +2,7 @@ import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import {
-  isExternalPostingEnabledForWorkspace,
-} from './project-external-posting.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
 
 describe('workspace external posting policy', () => {
   let db: Kysely<DB>

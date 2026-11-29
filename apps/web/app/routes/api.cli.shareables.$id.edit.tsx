@@ -15,7 +15,7 @@ import { errorResponse } from '~/lib/api-errors'
 import {
   cliEditErrorResponse,
   cliEditSuccessBody,
-} from '~/lib/shareable-settings-adapter.server'
+} from '~/services/shareable-settings-adapter.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { saveRetention } from '~/services/retention-settings.server'

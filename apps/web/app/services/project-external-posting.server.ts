@@ -1,5 +1,5 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
-import { canUseExternalPosting } from './link-sharing-policy'
+import { canUseExternalPosting } from '~/lib/link-sharing-policy'
 import { loadWorkspaceLinkPolicy } from '~/services/link-sharing.server'
 import type { DB } from '~/types/db'
 import { PAID_TIERS } from '~/lib/plan-tier'

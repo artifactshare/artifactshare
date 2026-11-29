@@ -9,7 +9,7 @@ import {
   type RecipientSuggestion,
   type RecipientSuggestionContext,
 } from '~/lib/recipient-suggestions'
-import { isExternalPostingEnabledForWorkspace } from '~/lib/project-external-posting.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import {
   canEditProjectContainer,
