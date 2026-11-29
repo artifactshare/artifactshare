@@ -6,6 +6,7 @@ import test from 'node:test'
 import { parseSync } from 'oxc-parser'
 import plugin, {
   isClientReachableScope,
+  isRouteModule,
   SERVER_MODULE_MESSAGE,
   serverValueImports,
 } from './server-module-lint-plugin.mjs'
@@ -28,9 +29,9 @@ export default function DevicePage() {
 }
 `
 
-function reportedLines(source, lang = 'tsx') {
+function reportedLines(source, { lang = 'tsx', routeModule = true } = {}) {
   const program = parseSync(`example.${lang}`, source, { lang }).program
-  return serverValueImports(program).map(
+  return serverValueImports(program, { routeModule }).map(
     (node) => source.slice(0, node.start).split('\n').length,
   )
 }
@@ -69,6 +70,8 @@ test('scope covers client directories and leaves server and test files out', () 
     'apps/web/app/lib/utils.ts',
     'apps/web/app/routes/device.tsx',
     'apps/web/app/routes/a.$id/+components/viewer-chrome.tsx',
+    'apps/web/app/root.tsx',
+    'apps/web/app/entry.client.tsx',
     'apps/web/app/viewers/pdf/controller.ts',
     'apps/web/app/i18n/messages.ts',
     'apps/web/app/guides/search.tsx',
@@ -88,9 +91,28 @@ test('scope covers client directories and leaves server and test files out', () 
     'apps/web/app/middleware/auth.ts',
     'apps/web/app/services/mcp/tools.server.ts',
     'apps/web/workers/app.ts',
+    'apps/web/app/entry.server.tsx',
     'apps/web/app/routes/styles.css',
   ])
     assert.equal(isClientReachableScope(file), false, file)
+})
+
+test('route modules are the files React Router removes server exports from', () => {
+  for (const file of [
+    'apps/web/app/root.tsx',
+    'apps/web/app/routes/device.tsx',
+    'apps/web/app/routes/_protected/+shell/_layout.tsx',
+    'apps/web/app/routes/_protected/settings/_content/+admin/_layout.tsx',
+  ])
+    assert.equal(isRouteModule(file), true, file)
+  for (const file of [
+    'apps/web/app/entry.client.tsx',
+    'apps/web/app/lib/utils.ts',
+    'apps/web/app/components/app/panel.tsx',
+    'apps/web/app/routes/a.$id/+components/viewer-chrome.tsx',
+    'apps/web/app/routes/a.$id/+loader.server.ts',
+  ])
+    assert.equal(isRouteModule(file), false, file)
 })
 
 test('reports a value import the client build keeps', () => {
@@ -222,6 +244,173 @@ export default function Page({ rows }: { rows: Rows }) {
 }
 `),
     [],
+  )
+})
+
+test('reports a value a client export other than the component reaches', () => {
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+export const meta = () => [{ title: String(listFiles().length) }]
+`),
+    [1],
+  )
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+export async function clientLoader() {
+  return listFiles()
+}
+`),
+    [1],
+  )
+  assert.deepEqual(
+    reportedLines(`import { reportFailure } from '~/services/logging.server'
+export function ErrorBoundary() {
+  reportFailure()
+  return <p>failed</p>
+}
+`),
+    [1],
+  )
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+function describeFiles() {
+  return listFiles()
+}
+export default function Page() {
+  return <p>{describeFiles()}</p>
+}
+`),
+    [1],
+  )
+})
+
+test('reports a declaration nothing referenced, which the client build keeps', () => {
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+function leftover() {
+  return listFiles()
+}
+export function loader() {
+  return { files: [] }
+}
+export default function Page() {
+  return <p>page</p>
+}
+`),
+    [1],
+  )
+  assert.deepEqual(
+    reportedLines(`import { countFiles } from '~/services/files.server'
+const total = countFiles()
+export default function Page() {
+  return <p>page</p>
+}
+`),
+    [1],
+  )
+  assert.deepEqual(
+    reportedLines(`import { registerViewer } from '~/services/registry.server'
+class Startup {
+  static {
+    registerViewer()
+  }
+}
+export default function Page() {
+  return <p>page</p>
+}
+`),
+    [1],
+  )
+})
+
+test('classifies a mixed export statement by specifier and by declarator', () => {
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+function readFiles() {
+  return listFiles()
+}
+function loader() {
+  return readFiles()
+}
+const meta = () => []
+export { loader, meta }
+export default function Page() {
+  return <p>page</p>
+}
+`),
+    [],
+  )
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+export const loader = () => listFiles(),
+  meta = () => []
+export default function Page() {
+  return <p>page</p>
+}
+`),
+    [],
+  )
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+export const loader = () => [],
+  meta = () => listFiles()
+export default function Page() {
+  return <p>page</p>
+}
+`),
+    [1],
+  )
+})
+
+test('exempts the server-only exports in a route module only', () => {
+  const source = `import { listFiles } from '~/services/files.server'
+export function loader() {
+  return listFiles()
+}
+`
+  assert.deepEqual(reportedLines(source), [])
+  assert.deepEqual(reportedLines(source, { routeModule: false }), [1])
+  assert.deepEqual(
+    reportedLines(`export { loader } from './+loader.server'
+`),
+    [],
+  )
+  assert.deepEqual(
+    reportedLines(
+      `export { loader } from './+loader.server'
+`,
+      { routeModule: false },
+    ),
+    [1],
+  )
+})
+
+test('keeps what the default export reaches, which React Router never removes', () => {
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+function loader() {
+  return listFiles()
+}
+export { loader }
+export default loader
+`),
+    [1],
+  )
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+export const loader = () => listFiles()
+export default loader
+`),
+    [],
+  )
+  assert.deepEqual(
+    reportedLines(`import { listFiles } from '~/services/files.server'
+function loader() {
+  return listFiles()
+}
+export { loader as default }
+`),
+    [1],
   )
 })
 

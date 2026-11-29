@@ -11,32 +11,36 @@ const SERVER_ONLY_ROUTE_EXPORTS = new Set([
   'middleware',
   'headers',
 ])
-const DECLARATION_TYPES = new Set([
-  'ClassDeclaration',
-  'FunctionDeclaration',
-  'TSDeclareFunction',
-  'TSEnumDeclaration',
-  'TSInterfaceDeclaration',
-  'TSModuleDeclaration',
-  'TSTypeAliasDeclaration',
-  'VariableDeclaration',
-])
 const SERVER_SUFFIX = /\.server(?:\.[cm]?[jt]sx?)?$/u
 const SERVER_DIRECTORY = /\/\.server\//u
+const APP = 'apps/web/app'
+const CLIENT_DIRECTORIES =
+  /^apps\/web\/app\/(?:components|guides|hooks|i18n|legal|lib|routes|updates|viewers)\//u
+const CLIENT_ENTRIES = new Set([`${APP}/root.tsx`, `${APP}/entry.client.tsx`])
 
 export const SERVER_MODULE_MESSAGE =
   'A `*.server` module must not reach the client bundle, and React Router rejects it in the client build. Move the code that uses it into a `*.server` file, import a type with `import type`, or pass the value through the route loader. A route may use it from its `loader`, `action`, `middleware` or `headers` export, which React Router removes from the client build together with the code only those exports reach, but an unused import stays, so delete it.'
 
 export function isClientReachableScope(file) {
   return (
-    /^apps\/web\/app\/(?:components|guides|hooks|i18n|legal|lib|routes|updates|viewers)\//u.test(
-      file,
-    ) &&
+    (CLIENT_DIRECTORIES.test(file) || CLIENT_ENTRIES.has(file)) &&
     /\.[cm]?[jt]sx?$/u.test(file) &&
     !SERVER_SUFFIX.test(file) &&
     !SERVER_DIRECTORY.test(file) &&
     !/\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(file) &&
     !/\/(?:test|tests|d1-tests|__tests__)\//u.test(file)
+  )
+}
+
+export function isRouteModule(file) {
+  if (file === `${APP}/root.tsx`) return true
+  if (!file.startsWith(`${APP}/routes/`)) return false
+  const segments = file.split('/')
+  const name = segments.pop()
+  if (name.startsWith('+')) return false
+  return (
+    !segments.some((segment) => segment.startsWith('+')) ||
+    /^_layout\.[cm]?[jt]sx?$/u.test(name)
   )
 }
 
@@ -58,58 +62,102 @@ function isServerSource(statement) {
   return isServerModuleSpecifier(staticName(statement.source))
 }
 
-function declaredNames(node) {
-  if (node?.type === 'VariableDeclaration')
-    return node.declarations.flatMap((declarator) => [
-      ...patternNames(declarator.id, new Set()),
-    ])
-  if (DECLARATION_TYPES.has(node?.type) && node.id?.type === 'Identifier')
-    return [node.id.name]
-  return []
-}
-
-function serverExportNames(statement) {
-  if (statement.declaration) return declaredNames(statement.declaration)
-  return (statement.specifiers ?? []).map((specifier) =>
-    staticName(specifier.exported),
-  )
-}
-
-function classify(statement) {
-  if (statement.type === 'ImportDeclaration') return 'import'
-  if (statement.type === 'ExportAllDeclaration') return 'surviving'
-  if (statement.type === 'ExportDefaultDeclaration') return 'surviving'
-  if (statement.type === 'ExportNamedDeclaration') {
-    const names = serverExportNames(statement)
-    return names.length > 0 &&
-      names.every((name) => SERVER_ONLY_ROUTE_EXPORTS.has(name))
-      ? 'serverExport'
-      : 'surviving'
+function part(node, kind, { names = [], references } = {}) {
+  return {
+    node,
+    kind,
+    names,
+    references: references ?? referencedNames(node, { valuesOnly: true }),
   }
-  return DECLARATION_TYPES.has(statement.type) ? 'declaration' : 'surviving'
 }
 
-export function clientReachableStatements(program) {
-  const statements = (program.body ?? []).map((statement) => ({
-    statement,
-    kind: classify(statement),
-    names: declaredNames(
-      statement.type === 'ExportNamedDeclaration'
-        ? statement.declaration
-        : statement,
+function exportedParts(statement, removesServerExport) {
+  const removed = (name) =>
+    removesServerExport && SERVER_ONLY_ROUTE_EXPORTS.has(name)
+  const specifiers = statement.specifiers ?? []
+  if (specifiers.length > 0)
+    return specifiers.map((specifier) =>
+      part(
+        specifier,
+        removed(staticName(specifier.exported)) ? 'removed' : 'surviving',
+        {
+          references: new Set(
+            statement.source
+              ? []
+              : [staticName(specifier.local)].filter(Boolean),
+          ),
+        },
+      ),
+    )
+  const declaration = statement.declaration
+  if (declaration?.type === 'VariableDeclaration')
+    return declaration.declarations.map((declarator) =>
+      part(
+        declarator,
+        declarator.id?.type === 'Identifier' && removed(declarator.id.name)
+          ? 'removed'
+          : 'surviving',
+      ),
+    )
+  return [
+    part(
+      statement,
+      declaration?.id?.type === 'Identifier' && removed(declaration.id.name)
+        ? 'removed'
+        : 'surviving',
     ),
-    references:
-      statement.type === 'ImportDeclaration'
-        ? new Set()
-        : referencedNames(statement, { valuesOnly: true }),
-  }))
+  ]
+}
+
+function declaredParts(statement) {
+  if (statement.type === 'VariableDeclaration')
+    return statement.declarations.map((declarator) =>
+      part(declarator, 'declaration', {
+        names: [...patternNames(declarator.id, new Set())],
+      }),
+    )
+  if (
+    statement.type === 'FunctionDeclaration' &&
+    statement.id?.type === 'Identifier'
+  )
+    return [part(statement, 'declaration', { names: [statement.id.name] })]
+  return [part(statement, 'surviving')]
+}
+
+function moduleParts(program, { routeModule = false } = {}) {
+  const parts = []
+  for (const statement of program.body ?? []) {
+    if (statement.type === 'ImportDeclaration') continue
+    if (statement.type === 'ExportNamedDeclaration')
+      parts.push(...exportedParts(statement, routeModule))
+    else if (
+      statement.type === 'ExportDefaultDeclaration' ||
+      statement.type === 'ExportAllDeclaration'
+    )
+      parts.push(part(statement, 'surviving'))
+    else parts.push(...declaredParts(statement))
+  }
+  const references = referenceNodes(program, { valuesOnly: true })
+  for (const entry of parts) {
+    if (entry.kind !== 'declaration') continue
+    const referencedElsewhere = entry.names.some((name) =>
+      (references.get(name) ?? []).some(
+        (node) => node.start < entry.node.start || node.end > entry.node.end,
+      ),
+    )
+    if (!referencedElsewhere) entry.kind = 'surviving'
+  }
+  return parts
+}
+
+function survivingRanges(program, options) {
+  const parts = moduleParts(program, options)
   const declarers = new Map()
-  for (const entry of statements)
+  for (const entry of parts)
     if (entry.kind === 'declaration')
       for (const name of entry.names) declarers.set(name, entry)
-  const seen = new Set()
-  const queue = statements.filter((entry) => entry.kind === 'surviving')
-  for (const entry of queue) seen.add(entry)
+  const queue = parts.filter((entry) => entry.kind === 'surviving')
+  const seen = new Set(queue)
   while (queue.length > 0) {
     const entry = queue.pop()
     for (const name of entry.references) {
@@ -119,22 +167,17 @@ export function clientReachableStatements(program) {
       queue.push(declarer)
     }
   }
-  return new Set([...seen].map((entry) => entry.statement))
+  return [...seen].map((entry) => [entry.node.start, entry.node.end])
 }
 
-export function serverValueImports(program) {
-  const reachable = clientReachableStatements(program)
-  const statements = program.body ?? []
+export function serverValueImports(program, options) {
+  const ranges = survivingRanges(program, options)
   const survives = (node) =>
-    statements.some(
-      (statement) =>
-        node.start >= statement.start &&
-        node.end <= statement.end &&
-        reachable.has(statement),
-    )
+    ranges.some(([start, end]) => node.start >= start && node.end <= end)
+  const routeModule = options?.routeModule === true
   const bindings = new Map()
   const reported = []
-  for (const statement of statements) {
+  for (const statement of program.body ?? []) {
     if (statement.type === 'ImportDeclaration') {
       if (!isServerSource(statement) || statement.importKind === 'type')
         continue
@@ -159,7 +202,10 @@ export function serverValueImports(program) {
     for (const specifier of statement.specifiers ?? [])
       if (
         specifier.exportKind !== 'type' &&
-        !SERVER_ONLY_ROUTE_EXPORTS.has(staticName(specifier.exported))
+        !(
+          routeModule &&
+          SERVER_ONLY_ROUTE_EXPORTS.has(staticName(specifier.exported))
+        )
       )
         reported.push(specifier)
   }
@@ -190,9 +236,10 @@ export default {
           !context.sourceCode.text.includes('.server')
         )
           return {}
+        const options = { routeModule: isRouteModule(file) }
         return {
           Program(program) {
-            for (const node of serverValueImports(program))
+            for (const node of serverValueImports(program, options))
               context.report({ node, message: SERVER_MODULE_MESSAGE })
           },
         }

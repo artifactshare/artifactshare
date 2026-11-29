@@ -45,7 +45,7 @@
 
 - **機械検査で強制済み**:
   - 認証ミドルウェアの割り当ては `apps/web/app/routes/auth-middleware-contract.test.ts`、デザイントークンは `scripts/check-design-tokens.mjs` が検査します。
-  - lint ルール `server-module/no-client-value-import`（`scripts/server-module-lint-plugin.mjs`）は、`apps/web/app` のうちクライアントバンドルが辿る `components`・`guides`・`hooks`・`i18n`・`legal`・`lib`・`routes`・`updates`・`viewers` にある非 `.server` ファイルから `*.server` モジュールを値として import することを拒否します。型は `import type`（または specifier の `type`）で書けば通ります。route の `loader`・`action`・`middleware`・`headers` と、それらからしか辿れないモジュール内のコードは許可します。React Router がクライアントビルドから外す範囲と同じ判定です。サーバーコードを持つ `middleware` と `modules` は対象外です。
+  - lint ルール `server-module/no-client-value-import`（`scripts/server-module-lint-plugin.mjs`）は、`apps/web/app` のうちクライアントバンドルが辿る `components`・`guides`・`hooks`・`i18n`・`legal`・`lib`・`routes`・`updates`・`viewers` にある非 `.server` ファイル、および `root.tsx` と `entry.client.tsx` から、`*.server` モジュールを値として import することを拒否します。型は `import type`（または specifier の `type`）で書けば通ります。React Router が route として扱うファイル（`root.tsx` と `routes/` の非 colocated ファイル、`routes.ts` が配線する `+<dir>/_layout.tsx`）では `loader`・`action`・`middleware`・`headers` と、それらからしか辿れないモジュール内のコードを許可します。React Router がクライアントビルドから外す範囲と同じ判定で、export 文は specifier と declarator ごとに、どこからも参照されない宣言は残るものとして扱います。route ではない `lib/` や `+` 付きのヘルパーに `loader` を export しても除去されないため、許可しません。サーバーコードを持つ `middleware` と `modules` は対象外です。
   - lint ルール `unused-import/no-unused-imports`（`scripts/unused-import-lint-plugin.mjs`）は、ファイル内のどこからも参照されない import を拒否します。未使用の import は React Router の除去対象に入らないため、`.server` モジュールの未使用 import はクライアントバンドルに残ります。この 2 つで、マージキューの build でしか走らない dot-server 検査を push 前に前倒しします。
 - **人が判断する現行規則**:
   - loader・action・middleware では正規化済みの `url` を使い、生の受信 URL が本当に必要なときだけ `request.url` を使います。

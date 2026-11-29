@@ -71,7 +71,9 @@ export function referenceNodes(node, { valuesOnly = false } = {}) {
   walkNodes(node, (child, ancestors) => {
     if (!isReference(child, ancestors)) return
     if (valuesOnly && isTypePosition(ancestors)) return
-    references.set(child.name, [...(references.get(child.name) ?? []), child])
+    const found = references.get(child.name)
+    if (found) found.push(child)
+    else references.set(child.name, [child])
   })
   return references
 }
