@@ -22,7 +22,7 @@ import {
   versionPublishedEventQuery,
 } from './events.server'
 import { fetchArtifactSourceBytes } from './content.server'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { readLiveBridgeAuthority } from './bridge-authorities.server'
 import {
   activeProjectCountAtLimit,

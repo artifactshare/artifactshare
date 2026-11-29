@@ -1,7 +1,7 @@
 import { sql, type Kysely } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { SessionUser } from '~/lib/user'
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { DB } from '~/types/db'
 import { workspaceAccessRevokedSql } from './facts'
 

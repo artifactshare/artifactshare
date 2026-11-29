@@ -1,5 +1,5 @@
 const getCliAuthorityMock = vi.hoisted(() => vi.fn())
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))

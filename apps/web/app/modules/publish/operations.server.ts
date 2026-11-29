@@ -4,7 +4,10 @@ import {
   publisherArtifactSql,
   publisherAuthoritySql,
 } from '~/services/publisher-scope.server'
-import { cliWriteAuthority } from '~/lib/cli-authority-policy'
+import {
+  cliWriteAuthority,
+  type CliAuthority,
+} from '~/lib/cli-authority-policy'
 import { pruneVersionsAfterPublish } from '~/services/version-retention.server'
 import type { Compilable, Kysely, RawBuilder } from 'kysely'
 import { sql } from 'kysely'
@@ -29,7 +32,6 @@ import {
   workspaceAccessRevokedSql,
 } from '~/modules/access'
 import { fetchArtifactSourceBytes } from '~/services/content.server'
-import type { CliAuthority } from '~/services/cli-authority.server'
 import { isAgentPublishableDestination } from '~/services/agent-scope.server'
 import {
   artifactCreatedEventQuery,

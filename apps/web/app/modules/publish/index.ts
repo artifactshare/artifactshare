@@ -1,10 +1,9 @@
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
+import { cliReadAuthority, type CliAuthority } from '~/lib/cli-authority-policy'
 import type { Compilable, Kysely } from 'kysely'
 import { visibilityForNewArtifact } from '~/lib/shareable-types'
 import type { Visibility } from '~/lib/shareable-types'
 import { isOrgWorkspace } from '~/lib/user'
 import { isAgentPublishableDestination } from '~/services/agent-scope.server'
-import type { CliAuthority } from '~/services/cli-authority.server'
 import {
   appendShareable,
   createVersion,

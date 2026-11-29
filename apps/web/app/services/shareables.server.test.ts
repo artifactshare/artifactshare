@@ -1,5 +1,5 @@
 import { inventory, type Source } from './search-index/inventory.server'
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'

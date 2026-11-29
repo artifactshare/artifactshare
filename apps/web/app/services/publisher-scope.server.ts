@@ -2,7 +2,7 @@ import { sql, type Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import { workspaceAccessRevokedSql } from '~/modules/access'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 
 export type PublisherAuthority = Extract<CliAuthority, { kind: 'publisher' }>
 

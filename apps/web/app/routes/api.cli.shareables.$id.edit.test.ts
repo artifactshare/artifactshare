@@ -1,4 +1,4 @@
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
   associateD1Database,

@@ -1,6 +1,6 @@
 import { createContext, type RouterContextProvider } from 'react-router'
 import type { SessionUser } from '~/lib/user'
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 
 export const userContext = createContext<SessionUser | null>(null)
 export const authSourceContext = createContext<'cookie' | 'bearer' | null>(null)

@@ -9,6 +9,7 @@ import {
   cliWriteAuthority,
   cliReadAuthority,
   allowsHumanCliMutation,
+  type CliAuthority,
 } from '~/lib/cli-authority-policy'
 import {
   OBJECT_REFERENCE_CHUNK,
@@ -106,7 +107,6 @@ import {
   MAX_TITLE_OVERRIDE_LENGTH,
   STATIC_SITE_UPLOAD_LIMITS,
 } from '~/lib/product-contracts'
-import type { CliAuthority } from './cli-authority.server'
 import { isAgentPublishableDestination } from './agent-scope.server'
 import { PAID_TIERS } from '~/lib/plan-tier'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'

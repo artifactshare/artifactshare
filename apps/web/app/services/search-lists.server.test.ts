@@ -18,7 +18,7 @@ import {
 } from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import {
   discoverCandidates,
   enumerateSuggestionIds,

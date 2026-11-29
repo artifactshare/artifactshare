@@ -9,7 +9,7 @@ import {
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { visibleShareables } from '~/modules/access'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { agentReadableShareableSql } from '~/modules/access'
 import { grantMatchEmail } from './access.server'
 

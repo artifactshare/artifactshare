@@ -1,6 +1,6 @@
 import { ArtifactVersionUpdateResponseSchema } from '@artifactshare/contract'
 import { beforeEach, expect, test, vi } from 'vitest'
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { StaticSiteContentSessionContext } from './index'
 

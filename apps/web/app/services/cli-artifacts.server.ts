@@ -15,7 +15,7 @@ import { visibleShareables } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { listOwnedShareables } from '~/services/shareables.server'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 
 export const CLI_ARTIFACTS_LIST_LIMIT = 50
 

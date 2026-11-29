@@ -1,7 +1,7 @@
 import type { Kysely } from 'kysely'
 import { publish } from '~/modules/publish'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type {
   BridgePublishResult,
   BridgePublishUser,

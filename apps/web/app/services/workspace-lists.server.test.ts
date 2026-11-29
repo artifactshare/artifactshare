@@ -24,7 +24,7 @@ import {
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { authorizeAgentArtifactRead } from '~/modules/access'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { listAgentReadableArtifacts } from './cli-artifacts.server'
 import { resolveCliCandidates } from './cli-resolve.server'
 import { listFeedEvents } from './events.server'

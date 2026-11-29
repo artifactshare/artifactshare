@@ -30,8 +30,10 @@ import {
   isExternalPostingAllowedForWorkspace,
 } from '~/lib/project-external-posting.server'
 import { resolveGrantUsersByEmail } from '~/services/grant-users.server'
-import { cliWriteAuthority } from '~/lib/cli-authority-policy'
-import type { CliAuthority } from './cli-authority.server'
+import {
+  cliWriteAuthority,
+  type CliAuthority,
+} from '~/lib/cli-authority-policy'
 import { publisherAuthoritySql } from './publisher-scope.server'
 import type { DB } from '~/types/db'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'

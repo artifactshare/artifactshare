@@ -2,7 +2,7 @@ import { parseFormData } from '@remix-run/form-data-parser'
 import type { Kysely } from 'kysely'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import {
   beginStaticSiteBundleVersionUploadSession,
   type StaticSiteBundleVersionUploadSessionResult,

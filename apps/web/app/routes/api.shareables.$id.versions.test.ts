@@ -1,4 +1,4 @@
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { seedWorkspace, seedUser } from '~/test/db-seed-fixture'
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'

@@ -9,7 +9,7 @@ import {
   visibilityChangePredicate,
   visibilityChangedEvent,
 } from './events.server'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import {
   readLiveBridgeAuthority,
   type BridgeAuthorityBinding,

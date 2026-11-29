@@ -2,6 +2,7 @@ import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   allowsHumanCliMutation,
   cliReadAuthority,
+  type CliAuthority,
 } from '~/lib/cli-authority-policy'
 import {
   FormDataParseError,
@@ -57,7 +58,6 @@ import {
 import { slackReauthorizationWarnings } from '~/services/slack-notifications.server'
 import type { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from '~/services/cli-authority.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { DEFAULT_LOCALE, isSupportedLocale } from '~/i18n/messages'
 import {
