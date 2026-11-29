@@ -1,12 +1,14 @@
 ## Authentication
 
-- `login --profile <name> --preset agent --json` is for an attended coding
-  agent on the user's own machine. It creates a project-scoped profile and may
-  open the OS browser. Add `--project <exact-name-or-id>` to confirm one fixed
-  eligible project; omit it to select a project in the browser. Omit `--preset`
-  for unrestricted personal login. The pending event on stderr includes
+- `login --profile <name> --json` is for attended setup on the user's own
+  machine, including a coding agent the user is watching. The user approves
+  the browser request, and the profile gets the user's unrestricted access. It
+  may open the OS browser. The pending event on stderr includes
   `browser_open`. Do not pass tokens to `login`. Device-login profiles renew
   expired CLI sessions automatically.
+- Add `--preset agent` only when the user wants to limit the credential to one
+  project. Add `--project <exact-name-or-id>` to confirm one fixed eligible
+  project; omit it to select a project in the browser.
 - In unattended CI or scripts without browser approval, ask the user to issue
   an API token at `https://artifactshare.com/settings/tokens`, then inject it
   with `ARTIFACTSHARE_TOKEN` or `--token`. A shared agent platform uses a

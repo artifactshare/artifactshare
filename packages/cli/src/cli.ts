@@ -318,7 +318,8 @@ npx --yes @artifactshare/cli doctor --json
 
 Authentication:
   Interactive terminal: run ${CLI_INVOCATION} login --profile default, then approve in your browser.
-  Attended local agent: run ${CLI_INVOCATION} login --profile <name> --preset agent; add --project <name-or-id> to confirm a fixed project.
+  Attended local agent: run ${CLI_INVOCATION} login --profile <name> and ask the user to approve in the browser.
+  To limit the credential to one project, add --preset agent; add --project <name-or-id> to confirm a fixed project.
   CI injects a token; shared agent platforms use a workspace-managed bot outside the model sandbox.
 
 Common failures:
@@ -353,7 +354,7 @@ const loginDefinition = define({
 npx --yes @artifactshare/cli login --profile client-a --preset agent --project 'Weekly Reports' --json
 
 login requires browser approval in an interactive terminal.
-For an attended agent on your machine, use --preset agent; --project makes the browser confirm one fixed project, while omitting it keeps the project picker.
+For an attended agent on your machine, login without --preset works; add --preset agent only to limit the credential to one project. --project makes the browser confirm one fixed project, while omitting it keeps the project picker.
 For CI, inject a token issued at ${DEFAULT_BASE_URL}/settings/tokens. For a shared agent platform, use a workspace-managed bot credential in a trusted host outside the model sandbox. Do not pass tokens to login.
 
 Common failures:

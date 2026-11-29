@@ -724,7 +724,7 @@ export function authRequiredError(baseUrl: string): CliError {
     code: 'auth_required',
     message: 'Login is required.',
     why: `No ${TOKEN_ENV_VAR} or ${TOKEN_OPTION} value was provided.`,
-    hint: `With a user present, run ${CLI_INVOCATION} login --profile default; for an attended local agent, add --preset agent. In CI, issue a token at ${url} and inject ${TOKEN_ENV_VAR} or ${TOKEN_OPTION}. Shared agent platforms use a workspace-managed bot outside the model sandbox.`,
+    hint: `With a user present, run ${CLI_INVOCATION} login --profile default and ask them to approve in the browser; add --preset agent only to limit the credential to one project. In CI, issue a token at ${url} and inject ${TOKEN_ENV_VAR} or ${TOKEN_OPTION}. Shared agent platforms use a workspace-managed bot outside the model sandbox.`,
     agentRecoverable: false,
     requiresHuman: true,
     recovery: { kind: 'ask_human' },

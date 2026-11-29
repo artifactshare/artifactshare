@@ -70,13 +70,17 @@ test('--version works when launched via symlink (bin entrypoint)', async () => {
   }
 })
 
-test('auth guidance does not direct attended agents to API tokens', () => {
+test('auth guidance sends attended agents to plain login, not API tokens', () => {
   const result = run(['resolve', 'example', '--json'], {
     ARTIFACTSHARE_TOKEN: '',
   })
 
   assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /attended local agent.*--preset agent/i)
+  assert.match(
+    result.stderr,
+    /With a user present, run npx --yes @artifactshare\/cli login --profile default and ask them to approve/,
+  )
+  assert.match(result.stderr, /add --preset agent only to limit/)
   assert.match(result.stderr, /shared agent platforms.*model sandbox/i)
   assert.doesNotMatch(result.stderr, /In agents or CI, issue a token/)
   const payload = JSON.parse(result.stderr) as {
