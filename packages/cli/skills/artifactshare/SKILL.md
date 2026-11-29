@@ -4,7 +4,7 @@ description: Share, publish, upload, host, update, open, or read back existing f
 ---
 
 <!-- artifactshare-skill
-version: 72
+version: 73
 managed: true
 -->
 
@@ -64,9 +64,10 @@ this skill is installed or updated, then reads single-file artifacts or returns
 a `download` next command for static sites, multi-file artifacts, PDFs, and
 videos.
 
-For attended setup, use `login --profile <name> --preset agent --json` and approve
-the browser request. Omit `--preset` for unrestricted personal login. Check
-`whoami --json` or `doctor --json`; follow `auth_required` recovery.
+For attended setup, run `login --profile <name> --json` and ask the user to
+approve the browser request. Add `--preset agent` only when the user wants to
+limit the credential to one project. Check `whoami --json` or `doctor --json`;
+follow `auth_required` recovery.
 
 Read [authentication, profiles and skills](references/authentication-profiles-skills.md)
 when choosing credentials, importing tokens, changing profiles, or managing installations.

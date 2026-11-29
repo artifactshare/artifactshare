@@ -139,8 +139,7 @@ export const CLI_REFERENCE_EXAMPLES: Record<string, string> = {
     'npx --yes @artifactshare/cli config get home_audience --scope effective --json',
   'config set':
     'npx --yes @artifactshare/cli config set home_audience private --scope user --json',
-  login:
-    'npx --yes @artifactshare/cli login --profile agent --preset agent --json',
+  login: 'npx --yes @artifactshare/cli login --profile default --json',
   'profiles import-token':
     'printf \'%s\' "$ARTIFACTSHARE_TOKEN" | npx --yes @artifactshare/cli profiles import-token --profile ci --json',
 }
