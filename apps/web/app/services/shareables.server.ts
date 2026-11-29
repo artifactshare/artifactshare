@@ -62,7 +62,6 @@ import {
 } from '~/modules/access'
 import type { VersionSummaryArtifact } from './artifact-version-summary.server'
 import { resolveGrantUsersByEmail } from './grant-users.server'
-import { fetchArtifactSourceBytes } from './content.server'
 import {
   artifactCreatedEventQuery,
   visibilityChangePredicate,
@@ -74,7 +73,6 @@ import {
   artifactR2Key,
   deleteArtifactsByPrefix,
   deleteArtifacts,
-  deleteArtifact,
   putArtifact,
 } from './storage.server'
 import {

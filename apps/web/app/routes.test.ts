@@ -64,17 +64,17 @@ describe('route discovery', () => {
   )
 
   test.each([true, false])(
-    'keeps the published viewer test fixture out of runtime routes (development: %s)',
+    'keeps colocated route files out of runtime routes (development: %s)',
     (includeDevelopmentRoutes) => {
       const routeIds = flatten(discoverRoutes(includeDevelopmentRoutes)).map(
         (route) => route.id,
       )
 
-      expect(routeIds).not.toEqual(
-        expect.arrayContaining([
-          expect.stringContaining('published-viewer-loader-fixture'),
-        ]),
-      )
+      expect(
+        routeIds.filter((id) =>
+          id.split('/').some((segment) => segment.startsWith('+')),
+        ),
+      ).toEqual([])
       const viewer = resolve(
         discoveredRoutes(includeDevelopmentRoutes),
         '/a/abc123def4',

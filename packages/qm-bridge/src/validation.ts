@@ -6,7 +6,6 @@ import type {
   OwnedBridgeRequest,
   OwnedFile,
   RequestedAudience,
-  ShareIntent,
   TrustedHostContext,
 } from './types.js'
 

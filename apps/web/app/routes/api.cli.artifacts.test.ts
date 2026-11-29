@@ -31,7 +31,7 @@ vi.mock('~/services/cli-artifacts.server', async (importOriginal) => ({
   listAgentReadableArtifacts: listAgentReadableArtifactsMock,
 }))
 
-import { loader, middleware } from './api.cli.artifacts'
+import { loader } from './api.cli.artifacts'
 
 describe('/api/cli/artifacts', () => {
   beforeEach(() => {

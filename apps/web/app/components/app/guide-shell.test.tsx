@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
-import { GuideHomeLink, GuideShell, GuideTopbar } from './guide-shell'
+import { GuideHomeLink, GuideTopbar } from './guide-shell'
 
 let mockedLocale = 'en' as 'en' | 'ja'
 

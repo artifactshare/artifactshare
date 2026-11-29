@@ -22,7 +22,7 @@ vi.mock('~/services/export-source.server', async (importOriginal) => ({
   getExportSource: getExportSourceMock,
 }))
 
-import { loader, middleware } from './api.shareables.$id.export-source'
+import { loader } from './api.shareables.$id.export-source'
 
 describe('/api/shareables/:id/export-source', () => {
   beforeEach(() => {

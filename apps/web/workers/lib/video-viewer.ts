@@ -1,6 +1,5 @@
 import {
   VIDEO_ORIGINAL_PATH,
-  VIDEO_PLAYBACK_RATES,
   VIDEO_PLAYER_SCRIPT_PATH,
   VIDEO_PLAYER_STYLE_PATH,
 } from '../../app/viewers/video/paths'

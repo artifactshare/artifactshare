@@ -11,7 +11,7 @@ import {
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { nowIso } from '~/lib/datetime'
 import { isSqliteConstraintError } from '~/lib/d1-errors.server'
-import { runD1Batch, runD1BatchWithResults } from '~/lib/d1-batch.server'
+import { runD1BatchWithResults } from '~/lib/d1-batch.server'
 import type {
   ProjectBaseVisibility,
   ProjectShareRole,

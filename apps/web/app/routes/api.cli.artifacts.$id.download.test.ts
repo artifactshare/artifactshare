@@ -29,7 +29,7 @@ vi.mock('~/services/cli-download.server', () => ({
 
 import { loadPublisherArtifact } from '~/services/publisher-scope.server'
 
-import { loader, middleware } from './api.cli.artifacts.$id.download'
+import { loader } from './api.cli.artifacts.$id.download'
 
 describe('/api/cli/artifacts/:id/download', () => {
   beforeEach(() => {

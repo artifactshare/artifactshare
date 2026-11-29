@@ -28,7 +28,7 @@ export function combine(left, right) {
   return left.flatMap((prefix) => right.map((suffix) => prefix + suffix))
 }
 
-function patternNames(node, names) {
+export function patternNames(node, names) {
   if (!node || typeof node !== 'object') return names
   if (Array.isArray(node)) {
     for (const child of node) patternNames(child, names)
@@ -172,6 +172,21 @@ export function walk(node, enter, ancestors = [], scope = undefined) {
     if (SKIPPED_KEYS.has(key)) continue
     walk(child, enter, nextAncestors, nextScope)
   }
+}
+
+export function walkNodes(node, enter, ancestors = []) {
+  if (!node || typeof node !== 'object') return
+  if (Array.isArray(node)) {
+    for (const child of node) walkNodes(child, enter, ancestors)
+    return
+  }
+  enter(node, ancestors)
+  ancestors.push(node)
+  for (const [key, child] of Object.entries(node)) {
+    if (SKIPPED_KEYS.has(key)) continue
+    walkNodes(child, enter, ancestors)
+  }
+  ancestors.pop()
 }
 
 export function staticStrings(node, scope, seen = new Set()) {

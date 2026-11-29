@@ -7,8 +7,6 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   createMemoryRouter,
-  data,
-  Outlet,
   redirect,
   RouterProvider,
   useRouteError,

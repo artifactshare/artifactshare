@@ -4,7 +4,7 @@ import {
   linkDomainContext,
   userContext,
 } from '~/middleware/context'
-import { loader } from './+loader.server'
+import { loader } from '~/routes/a.$id/+loader.server'
 
 const db = vi.hoisted(() => ({ selectFrom: vi.fn() }))
 const testAuthSecret = vi.hoisted(

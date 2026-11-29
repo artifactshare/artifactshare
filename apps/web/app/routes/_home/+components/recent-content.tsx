@@ -7,15 +7,10 @@ import { EmptyState } from './empty-state'
 import { FileRow } from './file-row'
 import { FileRowDialogs, useFileRowActions } from './file-row-dialogs'
 import {
-  fileTableHeadClassName,
   fileTableListClassName,
-  homeActionsClassName,
-  homeHeadClassName,
-  homeHeadTitleClassName,
   homeSectionClassName,
   homeCompactLostAccessColumns,
   dateRailRestrictedColumns,
-  projectMetaClassName,
 } from './file-list-styles'
 import { HomeListBreadcrumb } from '~/components/app/home-list-breadcrumb'
 import { useT } from '~/hooks/use-t'
@@ -32,7 +27,6 @@ import { cn } from '~/lib/utils'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import {
   fileDateHeadingClassName,
-  fileTableColumns,
   fileTableColumnsActions,
 } from './file-list-styles'
 import { recentUrl } from '~/lib/recent-query'

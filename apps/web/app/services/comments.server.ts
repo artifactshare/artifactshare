@@ -25,7 +25,6 @@ import { runD1Batch } from '~/lib/d1-batch.server'
 import {
   isPdfPageNumber,
   MAX_COMMENT_BODY_LENGTH,
-  type CommentAuthor,
   type CommentMessageView,
   type CommentThreadStatus,
   type CommentThreadSubject,

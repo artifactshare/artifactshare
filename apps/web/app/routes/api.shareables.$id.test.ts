@@ -17,7 +17,7 @@ vi.mock('~/services/shareables.server', () => ({
   updateShareableMetadata: updateShareableMetadataMock,
 }))
 
-import { action, middleware } from './api.shareables.$id'
+import { action } from './api.shareables.$id'
 
 function patchRequest(body: unknown) {
   return new Request('https://artifactshare.test/api/shareables/share1', {

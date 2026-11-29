@@ -58,7 +58,6 @@ import {
   deleteShareable,
   editShareableSettings,
   getOwnedShareableSummary,
-  listOwnedShareables,
   updateShareableMetadata,
   type EditShareableSettingsResult,
   type OwnedShareableSummary,

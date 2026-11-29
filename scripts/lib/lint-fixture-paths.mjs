@@ -6,12 +6,15 @@
 
 const LINT_FIXTURE_PARENT = 'apps/web/app'
 const MODULES_PARENT = `${LINT_FIXTURE_PARENT}/modules`
+const CLIENT_PARENT = `${LINT_FIXTURE_PARENT}/lib`
 const PLUGINS = [
   'analytics',
   'module-boundary',
   'plan-tier',
   'file-url-path',
   'access',
+  'unused-import',
+  'server-module',
 ]
 
 function assertPlugin(plugin) {
@@ -31,6 +34,10 @@ export function lintFixtureModulePrefix(plugin) {
   return `${MODULES_PARENT}/${assertPlugin(plugin)}-lint-fixture-`
 }
 
+export function lintFixtureClientPrefix(plugin) {
+  return `${CLIENT_PARENT}/${assertPlugin(plugin)}-lint-fixture-`
+}
+
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -38,6 +45,7 @@ function escapeRegExp(value) {
 const PREFIXES = [
   ...PLUGINS.map(lintFixturePrefix),
   lintFixtureModulePrefix('module-boundary'),
+  lintFixtureClientPrefix('server-module'),
 ]
 
 export const LINT_FIXTURE_DIRECTORY = new RegExp(

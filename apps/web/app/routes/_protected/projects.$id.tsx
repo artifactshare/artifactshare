@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { cn } from '~/lib/utils'
 import {
   Form,
-  Link,
   redirect,
   useActionData,
   useFetcher,
@@ -34,13 +33,6 @@ import { ProjectPageBreadcrumb } from '~/components/app/project-page-breadcrumb'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
 import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '~/components/ui/empty'
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -51,16 +43,11 @@ import {
 import { Field, FieldGroup, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
-import { displayTitle } from '~/lib/display-title'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useT } from '~/hooks/use-t'
 import { toast } from 'sonner'
 import type { TKey } from '~/lib/i18n'
-import type {
-  ArtifactKind,
-  EditableVisibility,
-  Visibility,
-} from '~/lib/shareable-types'
+import type { EditableVisibility } from '~/lib/shareable-types'
 import {
   availableVisibilitiesFor,
   defaultVisibilityFor,
@@ -103,9 +90,6 @@ import { UploadArtifactDialog } from '../_home/+components/upload-artifact-dialo
 import {
   projectContextClassName,
   projectDetailActionsClassName,
-  projectDetailDescClassName,
-  projectDetailHeadClassName,
-  projectDetailH1ClassName,
 } from '~/components/app/project-detail-styles'
 import type { AppShellHandle } from './+components/app-shell'
 import { listMainClassName } from '~/components/app/page-shell-styles'

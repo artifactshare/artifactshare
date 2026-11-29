@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { Form } from 'react-router'
-import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import { Button } from '~/components/ui/button'
 

@@ -1,6 +1,6 @@
 import type { Blob, Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import {
   prepareUploadSelection,
   uploadReadError,

@@ -2,7 +2,6 @@ import { useState, type ReactNode } from 'react'
 import { Link, useRevalidator } from 'react-router'
 import { IconStack2 as Layers } from '@tabler/icons-react'
 import type { Route } from './+types/projects.archived'
-import { Inline } from '~/components/layout/inline'
 import {
   DeleteProjectDialog,
   UnarchiveProjectButton,

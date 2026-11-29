@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { loadPublishedViewer } from '../+published-viewer-loader-fixture'
+import { loadPublishedViewer } from '~/test/published-viewer-loader-fixture'
 import { bindI18n as viewerI18n } from '~/lib/i18n'
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'

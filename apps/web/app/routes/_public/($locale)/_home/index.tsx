@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import {
   data,
-  redirect,
   type ShouldRevalidateFunctionArgs,
   useLocation,
   useOutletContext,
@@ -22,7 +21,6 @@ import { landingMeta } from '~/lib/landing-meta'
 import { shouldFocusGalleryFallback } from '~/lib/viewer-return'
 import { linkDomainContext, userContext } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
 import { IconPlus } from '@tabler/icons-react'
 import {
   listMyArtifactsLimited,

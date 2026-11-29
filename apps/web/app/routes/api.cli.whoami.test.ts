@@ -11,7 +11,7 @@ vi.mock('~/middleware/context', () => ({
   getCliAuthority: vi.fn().mockReturnValue(null),
 }))
 
-import { loader, middleware } from './api.cli.whoami'
+import { loader } from './api.cli.whoami'
 
 describe('/api/cli/whoami', () => {
   beforeEach(() => {

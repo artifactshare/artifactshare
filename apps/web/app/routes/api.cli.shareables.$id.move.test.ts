@@ -27,7 +27,7 @@ vi.mock('~/services/shareables.server', () => ({
   moveShareableContainer: moveShareableContainerMock,
 }))
 
-import { action, middleware } from './api.cli.shareables.$id.move'
+import { action } from './api.cli.shareables.$id.move'
 
 describe('/api/cli/shareables/:id/move', () => {
   beforeEach(() => {

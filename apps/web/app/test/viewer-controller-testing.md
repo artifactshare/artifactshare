@@ -68,7 +68,7 @@ names alone do not make those event-order faults equivalent.
 
 [`latest-version.test.tsx`](../routes/a.$id/+components/latest-version.test.tsx)
 mounts real `ViewerShell`/`useLatestVersionNotice`. Its published matrix uses the
-actual `+published-viewer-loader-fixture` loader, with persistence/services mocked,
+actual `published-viewer-loader-fixture` loader, with persistence/services mocked,
 for en/ja × scheduled/ordinary × owner/member (current/historical) or anonymous
 (current): 20 combinations. It consolidates the former browser and Node matrices.
 Assertions protect displayed version, history capability, scheduled label, hidden
