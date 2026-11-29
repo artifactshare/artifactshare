@@ -9,6 +9,9 @@ type Problem = {
   code: string
   operation?: string
   table?: string
+  number?: string
+  taken?: string
+  missing?: string
 }
 
 // The gate is the artifact under test, so each case runs it and reads the
@@ -257,6 +260,63 @@ describe('migration SQL guard', () => {
   })
 })
 
+describe('migration numbering', () => {
+  const sql = 'CREATE TABLE notes (id TEXT PRIMARY KEY);'
+
+  test('the committed migrations are unique and contiguous', () => {
+    expect(runMigrationCheckIn('db/migrations')).toMatchObject({
+      ok: true,
+      problems: [],
+    })
+  })
+
+  test('names both files when two migrations share a number', () => {
+    const blocked = runMigrationCheck({
+      '0103_link_suspension.sql': sql,
+      '0103_publish_burst_trigger.sql': sql,
+    })
+
+    expect(blocked.ok).toBe(false)
+    expect(blocked.problems).toEqual([
+      {
+        file: '0103_publish_burst_trigger.sql',
+        code: 'duplicate-number',
+        number: '0103',
+        taken: '0103_link_suspension.sql',
+      },
+    ])
+    expect(blocked.stderr).toContain(
+      'renumber the migration you added to continue after the latest migration number on main',
+    )
+  })
+
+  test('names the unused number when a migration skips ahead', () => {
+    const blocked = runMigrationCheck({
+      '0134_billing_sync_guards.sql': sql,
+      '0136_link_expiry.sql': sql,
+    })
+
+    expect(blocked.ok).toBe(false)
+    expect(blocked.problems).toEqual([
+      {
+        file: '0136_link_expiry.sql',
+        code: 'number-gap',
+        number: '0136',
+        missing: '0135',
+      },
+    ])
+  })
+
+  test('refuses a migration with no four-digit prefix', () => {
+    const blocked = runMigrationCheck({ 'link_expiry.sql': sql })
+
+    expect(blocked.ok).toBe(false)
+    expect(blocked.problems).toEqual([
+      { file: 'link_expiry.sql', code: 'unnumbered-migration' },
+    ])
+  })
+})
+
 describe('check:migrations gate', () => {
   test('exits non-zero and names the refused file and table', () => {
     const clean = runMigrationCheck({
@@ -279,17 +339,21 @@ function runMigrationCheck(files: Record<string, string>) {
     for (const [name, sql] of Object.entries(files)) {
       writeFileSync(join(dir, name), sql)
     }
-    const result = spawnSync(
-      process.execPath,
-      ['check-migrations.mjs', dir, '--json'],
-      { cwd: process.cwd(), encoding: 'utf8' },
-    )
-    return {
-      ok: result.status === 0,
-      problems: JSON.parse(result.stdout) as Problem[],
-      stderr: result.stderr,
-    }
+    return runMigrationCheckIn(dir)
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+function runMigrationCheckIn(dir: string) {
+  const result = spawnSync(
+    process.execPath,
+    ['check-migrations.mjs', dir, '--json'],
+    { cwd: process.cwd(), encoding: 'utf8' },
+  )
+  return {
+    ok: result.status === 0,
+    problems: JSON.parse(result.stdout) as Problem[],
+    stderr: result.stderr,
   }
 }
