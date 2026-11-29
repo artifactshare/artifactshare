@@ -82,7 +82,7 @@ import {
 } from '~/lib/billing-plan.server'
 import {
   externalPostingAllowedSql,
-  isExternalPostingAllowedForWorkspace,
+  isExternalPostingEnabledForWorkspace,
 } from '~/lib/project-external-posting.server'
 import {
   buildLinkPublishRateLimitFailure,
@@ -1004,7 +1004,7 @@ async function checkExternalVersionUploadAllowed(
     return { kind: 'ok' }
   }
 
-  if (!(await isExternalPostingAllowedForWorkspace(db, artifactWorkspaceId))) {
+  if (!(await isExternalPostingEnabledForWorkspace(db, artifactWorkspaceId))) {
     return { kind: 'invalid-container' }
   }
 
@@ -1691,7 +1691,7 @@ async function canManagerDeleteProjectShareable(
   },
 ): Promise<boolean> {
   if (
-    !(await isExternalPostingAllowedForWorkspace(db, target.projectWorkspaceId))
+    !(await isExternalPostingEnabledForWorkspace(db, target.projectWorkspaceId))
   ) {
     return false
   }

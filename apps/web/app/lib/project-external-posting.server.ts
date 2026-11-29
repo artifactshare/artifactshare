@@ -13,13 +13,6 @@ export async function isExternalPostingEnabledForWorkspace(
   return policy ? canUseExternalPosting(policy) : false
 }
 
-export function isExternalPostingAllowedForWorkspace(
-  db: Kysely<DB>,
-  workspaceId: string,
-): Promise<boolean> {
-  return isExternalPostingEnabledForWorkspace(db, workspaceId)
-}
-
 export function externalPostingAllowedSql(
   workspaceId: string | RawBuilder<unknown>,
 ): RawBuilder<boolean> {

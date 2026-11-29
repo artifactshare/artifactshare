@@ -46,7 +46,7 @@ import {
 } from '~/services/link-sharing.server'
 import {
   externalPostingAllowedSql,
-  isExternalPostingAllowedForWorkspace,
+  isExternalPostingEnabledForWorkspace,
 } from '~/lib/project-external-posting.server'
 import {
   resolveUploadContainer,
@@ -1213,7 +1213,7 @@ async function checkExternalVersionUploadAllowed(
   posterWorkspaceId: string,
 ): Promise<{ kind: 'ok' } | { kind: 'invalid-container' }> {
   if (artifactWorkspaceId === posterWorkspaceId) return { kind: 'ok' }
-  if (!(await isExternalPostingAllowedForWorkspace(db, artifactWorkspaceId))) {
+  if (!(await isExternalPostingEnabledForWorkspace(db, artifactWorkspaceId))) {
     return { kind: 'invalid-container' }
   }
   return { kind: 'ok' }

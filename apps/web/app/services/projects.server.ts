@@ -27,7 +27,7 @@ import {
 import { projectLimitForPlan } from '~/lib/billing-plan.server'
 import {
   externalPostingAllowedSql,
-  isExternalPostingAllowedForWorkspace,
+  isExternalPostingEnabledForWorkspace,
 } from '~/lib/project-external-posting.server'
 import { resolveGrantUsersByEmail } from '~/services/grant-users.server'
 import {
@@ -2004,7 +2004,7 @@ async function resolveCrossWorkspaceProjectContainer(
     .executeTakeFirst()
   if (!project) return { kind: 'invalid-container' }
 
-  if (!(await isExternalPostingAllowedForWorkspace(db, project.workspace_id))) {
+  if (!(await isExternalPostingEnabledForWorkspace(db, project.workspace_id))) {
     return { kind: 'invalid-container' }
   }
 
