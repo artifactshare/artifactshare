@@ -47,19 +47,6 @@ vi.mock('~/modules/publish', () => ({
 vi.mock('~/services/upload-access.server', () => ({
   checkUploadAccess: checkUploadAccessMock,
 }))
-vi.mock('~/lib/upload-permission-response.server', () => ({
-  uploadPermissionFailureResponse: () =>
-    Response.json(
-      {
-        error: {
-          code: 'self-upload-disabled',
-          message: 'Sign in with Google or Microsoft to upload files.',
-        },
-      },
-      { status: 403 },
-    ),
-}))
-
 import { action, loader } from './api.shareables.$id.versions'
 
 function actionArgs(form: FormData) {

@@ -27,6 +27,7 @@ import {
   rejectWorkspaceUnavailable,
   workspaceAccessRevokedResponse,
   linkPublishRateLimitedResponse,
+  selfUploadDisabledResponse,
 } from '~/lib/api-errors'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { createVersionFailureResponse } from '~/lib/create-version-response.server'
@@ -34,7 +35,6 @@ import { nowIso } from '~/lib/datetime'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import { isOrgWorkspace } from '~/lib/user'
 import { visibilityForContainer, type Visibility } from '~/lib/shareable-types'
-import { uploadPermissionFailureResponse } from '~/lib/upload-permission-response.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
@@ -620,7 +620,7 @@ async function resolveAndAuthorizeUpload(
   if (permission.kind !== 'allowed') {
     return {
       kind: 'response',
-      response: uploadPermissionFailureResponse(permission),
+      response: selfUploadDisabledResponse(),
     }
   }
   if (publishKey !== null && destination.isExternalPosting) {

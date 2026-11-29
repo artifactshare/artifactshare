@@ -8,10 +8,9 @@ import {
   ArtifactVersionUpdateResponseSchema,
 } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, selfUploadDisabledResponse } from '~/lib/api-errors'
 import { createVersionFailureResponse } from '~/lib/create-version-response.server'
 import { runStaticSiteVersionUpload } from '~/lib/static-site-version-upload.server'
-import { uploadPermissionFailureResponse } from '~/lib/upload-permission-response.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
@@ -158,7 +157,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
   const permission = await checkUploadAccess(user)
   if (permission.kind !== 'allowed') {
-    return uploadPermissionFailureResponse(permission)
+    return selfUploadDisabledResponse()
   }
   const kindHint = parsedQuery.data.artifact_kind
   if (kindHint === 'static_site') {

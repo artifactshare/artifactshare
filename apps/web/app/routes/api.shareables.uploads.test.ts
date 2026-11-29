@@ -74,19 +74,6 @@ vi.mock('~/services/projects.server', () => ({
 vi.mock('~/services/first-post-analytics.server', () => ({
   recordFirstArtifactPost: recordFirstArtifactPostMock,
 }))
-vi.mock('~/lib/upload-permission-response.server', () => ({
-  uploadPermissionFailureResponse: () =>
-    Response.json(
-      {
-        error: {
-          code: 'self-upload-disabled',
-          message: 'Sign in with Google or Microsoft to upload files.',
-        },
-      },
-      { status: 403 },
-    ),
-}))
-
 import {
   action,
   LEGACY_MULTIPART_UPLOAD_ENVELOPE,
