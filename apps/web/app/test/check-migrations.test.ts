@@ -286,7 +286,7 @@ describe('migration numbering', () => {
       },
     ])
     expect(blocked.stderr).toContain(
-      'renumber the migration you added to continue after the latest migration number on main',
+      'renumber whichever is not on main to continue after the latest migration number on main',
     )
   })
 

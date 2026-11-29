@@ -231,7 +231,7 @@ export function formatMigrationProblem({
   if (code === 'unnumbered-migration')
     return `${file}: a migration file needs a four-digit number prefix; rename it to continue after the latest migration number on main`
   if (code === 'duplicate-number')
-    return `${file}: migration number ${number} is already used by ${taken}; renumber the migration you added to continue after the latest migration number on main`
+    return `${file}: migration number ${number} is used by both ${file} and ${taken}; renumber whichever is not on main to continue after the latest migration number on main`
   if (code === 'number-gap')
     return `${file}: migration number ${number} leaves ${missing} unused; renumber it to continue after the latest migration number on main`
   if (code === 'foreign-keys-setter')
