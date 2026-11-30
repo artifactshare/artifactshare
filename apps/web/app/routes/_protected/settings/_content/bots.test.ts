@@ -83,3 +83,23 @@ test.each(['ok', 'forbidden', 'bot-conflict', 'bot-stopped'] as const)(
     )
   },
 )
+
+test.each([
+  { intent: 'destinations', botUserId: 'bot', projectId: 'b' },
+  { intent: 'stop', botUserId: '' },
+  { intent: 'rename', botUserId: 'bot' },
+  'not an object',
+])('rejects a malformed bot request as invalid-body: %j', async (input) => {
+  services.updateWorkspaceBotDestinations.mockClear()
+  const url = new URL('https://example.com/settings/bots')
+  const response = await action({
+    request: new Request(url, { method: 'POST', body: JSON.stringify(input) }),
+    context: admittedContext(),
+    params: {},
+    url,
+    pattern: '/settings/bots',
+  })
+  expect(response.data).toMatchObject({ ok: false, code: 'invalid-body' })
+  expect(response.init?.status).toBe(400)
+  expect(services.updateWorkspaceBotDestinations).not.toHaveBeenCalled()
+})

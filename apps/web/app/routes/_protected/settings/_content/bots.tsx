@@ -1,5 +1,6 @@
 import { updateWorkspaceBotDestinations } from '~/services/bot-destinations.server'
 import { data } from 'react-router'
+import { z } from 'zod'
 import {
   confirmationResult,
   runConfirmedMutation,
@@ -14,6 +15,7 @@ import {
   stopWorkspaceBot,
 } from '~/services/bot-members.server'
 import { createDb } from '~/services/db.server'
+import { assertNever } from '~/lib/assert-never'
 import { requireSettingsAdminPage } from '../+lib/settings-admin.server'
 import BotsPage, { type BotsLoaderData } from '../+components/bots-page'
 import type { Route } from './+types/bots'
@@ -44,6 +46,26 @@ async function botRequestBody(request: {
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
+
+const BotRequestSchema = z.discriminatedUnion('intent', [
+  z.object({
+    intent: z.literal('destinations'),
+    botUserId: z.string(),
+    projectId: z.string(),
+    projectIds: z.unknown(),
+    revision: z.string(),
+  }),
+  z.object({
+    intent: z.literal('create'),
+    name: z.string(),
+    projectId: z.string(),
+    projectIds: z.unknown(),
+  }),
+  z.object({
+    intent: z.enum(['stop', 'cancel', 'reissue']),
+    botUserId: z.string().min(1),
+  }),
+])
 
 function isConfirmation(intent: unknown) {
   return intent === 'stop' || intent === 'cancel' || intent === 'reissue'
@@ -83,42 +105,30 @@ async function submitBotForm(
   const db = createDb()
   const actor = { id: user.id, workspaceId: user.workspaceId }
   const submit = async () => {
-    switch (intent) {
-      case 'destinations':
-        if (
-          typeof body.botUserId !== 'string' ||
-          typeof body.projectId !== 'string' ||
-          typeof body.revision !== 'string'
-        )
-          return { kind: 'invalid-body' } as const
-        return updateWorkspaceBotDestinations(db, actor, {
-          botUserId: body.botUserId,
-          projectId: body.projectId,
-          projectIds: body.projectIds,
-          revision: body.revision,
-        })
-      case 'create':
-        if (!(await isFlagOn('bot-members', { workspaceId: user.workspaceId })))
-          return { kind: 'feature-not-available' } as const
-        if (typeof body.name !== 'string' || typeof body.projectId !== 'string')
-          return { kind: 'invalid-body' } as const
-        return createWorkspaceBot(db, actor, {
-          name: body.name,
-          projectId: body.projectId,
-          projectIds: body.projectIds,
-        })
+    if (intent === 'create') {
+      if (!(await isFlagOn('bot-members', { workspaceId: user.workspaceId })))
+        return { kind: 'feature-not-available' } as const
+    }
+    const parsed = BotRequestSchema.safeParse(body)
+    if (!parsed.success) return { kind: 'invalid-body' } as const
+    const request = parsed.data
+    switch (request.intent) {
+      case 'destinations': {
+        const { intent: _intent, ...destinations } = request
+        return updateWorkspaceBotDestinations(db, actor, destinations)
+      }
+      case 'create': {
+        const { intent: _intent, ...bot } = request
+        return createWorkspaceBot(db, actor, bot)
+      }
       case 'stop':
-      case 'reissue':
+        return stopWorkspaceBot(db, actor, request.botUserId)
       case 'cancel':
-        if (typeof body.botUserId !== 'string' || !body.botUserId)
-          return { kind: 'invalid-body' } as const
-        if (intent === 'stop')
-          return stopWorkspaceBot(db, actor, body.botUserId)
-        if (intent === 'cancel')
-          return cancelWorkspaceBot(db, actor, body.botUserId)
-        return reissueWorkspaceBotCredential(db, actor, body.botUserId)
+        return cancelWorkspaceBot(db, actor, request.botUserId)
+      case 'reissue':
+        return reissueWorkspaceBotCredential(db, actor, request.botUserId)
       default:
-        return { kind: 'invalid-body' } as const
+        return assertNever(request)
     }
   }
   const result = await submit()
