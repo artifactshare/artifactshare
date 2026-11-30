@@ -18,7 +18,6 @@ import {
   type SetStateAction,
 } from 'react'
 import { useLocation, useNavigate, useRouteLoaderData } from 'react-router'
-import type { loader as searchLoader } from '~/routes/_home/_protected/search'
 import {
   Dialog,
   DialogContent,
@@ -29,7 +28,7 @@ import { Popover, PopoverAnchor, PopoverContent } from '~/components/ui/popover'
 import { Command } from '~/components/ui/command'
 import { Avatar, AvatarFallback } from '~/components/ui/avatar'
 import { FileTypeIcon } from './file-type-icon'
-import { Highlight } from './search-results'
+import { Highlight, type SearchResponse } from './search-results'
 import { renderTypeFromKind } from '~/lib/artifact-type'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
@@ -272,7 +271,7 @@ function useSearchShortcuts(setOpen: Dispatch<SetStateAction<boolean>>) {
 
 function usePaletteScope(initialParams: string, project?: SearchProject) {
   const { t } = useT()
-  const searchData = useRouteLoaderData<typeof searchLoader>(
+  const searchData = useRouteLoaderData<{ result: SearchResponse }>(
     'routes/_home/_protected/search',
   )
   const selectedScope =

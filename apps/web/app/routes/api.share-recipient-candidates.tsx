@@ -7,7 +7,6 @@ import {
   isRecipientSuggestionQuery,
   RECIPIENT_SUGGESTION_PENDING_EMAIL_LIMIT,
   RECIPIENT_SUGGESTION_QUERY_MAX_LENGTH,
-  type RecipientSuggestion,
 } from '~/lib/recipient-suggestions'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
@@ -16,8 +15,6 @@ import { suggestRecipients } from '~/services/recipient-suggestions.server'
 import type { Route } from './+types/api.share-recipient-candidates'
 
 export const middleware = [requireUserApiMiddleware]
-
-export type RecipientCandidatesResponse = { candidates: RecipientSuggestion[] }
 
 const suggestionTargetId = z.string().min(1).max(100)
 

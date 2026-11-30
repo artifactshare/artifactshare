@@ -29,6 +29,8 @@ export type RecipientSuggestionsResult =
   | { kind: 'ok'; candidates: RecipientSuggestion[] }
   | { kind: 'forbidden' }
 
+export type RecipientCandidatesResponse = { candidates: RecipientSuggestion[] }
+
 export async function suggestRecipients(
   db: Kysely<DB>,
   user: SessionUser,

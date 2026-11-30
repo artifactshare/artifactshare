@@ -1,0 +1,522 @@
+[
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/annotate.ts",
+    "to": "packages/viewer-kit/src/reporter/highlights.ts",
+    "unresolvedTo": "./highlights.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/highlights.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/annotate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/annotate.ts",
+    "to": "packages/viewer-kit/src/reporter/inline-edit.ts",
+    "unresolvedTo": "./inline-edit.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/inline-edit.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/annotate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/annotate.ts",
+    "to": "packages/viewer-kit/src/reporter/selection.ts",
+    "unresolvedTo": "./selection.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/selection.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/annotate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/badges.ts",
+    "to": "packages/viewer-kit/src/reporter/highlights.ts",
+    "unresolvedTo": "./highlights.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/highlights.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/badges.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/badges.ts",
+    "to": "packages/viewer-kit/src/reporter/links.ts",
+    "unresolvedTo": "./links.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/links.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/badges.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/badges.ts",
+    "to": "packages/viewer-kit/src/reporter/svg-overlay.ts",
+    "unresolvedTo": "./svg-overlay.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/svg-overlay.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/badges.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/hash.ts",
+    "to": "packages/viewer-kit/src/reporter/highlights.ts",
+    "unresolvedTo": "./highlights.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/highlights.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/hash.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/highlights.ts",
+    "to": "packages/viewer-kit/src/reporter/selection.ts",
+    "unresolvedTo": "./selection.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/selection.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/annotate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/highlights.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/highlights.ts",
+    "to": "packages/viewer-kit/src/reporter/svg-overlay.ts",
+    "unresolvedTo": "./svg-overlay.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/svg-overlay.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/highlights.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/inline-edit.ts",
+    "to": "packages/viewer-kit/src/reporter/mutations.ts",
+    "unresolvedTo": "./mutations.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/mutations.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/inline-edit.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/mutations.ts",
+    "to": "packages/viewer-kit/src/reporter/annotate.ts",
+    "unresolvedTo": "./annotate.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/annotate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/inline-edit.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/mutations.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/mutations.ts",
+    "to": "packages/viewer-kit/src/reporter/badges.ts",
+    "unresolvedTo": "./badges.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/badges.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/highlights.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/annotate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/inline-edit.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/mutations.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/mutations.ts",
+    "to": "packages/viewer-kit/src/reporter/highlights.ts",
+    "unresolvedTo": "./highlights.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/highlights.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/annotate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/inline-edit.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/mutations.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/mutations.ts",
+    "to": "packages/viewer-kit/src/reporter/selection.ts",
+    "unresolvedTo": "./selection.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/selection.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/annotate.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/inline-edit.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/mutations.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/viewer-kit/src/reporter/selection.ts",
+    "to": "packages/viewer-kit/src/reporter/hash.ts",
+    "unresolvedTo": "./hash.js",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/viewer-kit/src/reporter/hash.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/highlights.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "packages/viewer-kit/src/reporter/selection.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  }
+]

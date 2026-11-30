@@ -1,4 +1,4 @@
-import type { ProjectCandidatesResponse } from '~/routes/api.project-candidates'
+import type { ProjectCandidatesResponse } from '~/services/project-candidates.server'
 import { responseJson } from '~/lib/response-json'
 import { useId, useMemo, useRef, useState } from 'react'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'

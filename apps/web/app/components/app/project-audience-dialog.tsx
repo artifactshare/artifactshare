@@ -1,5 +1,5 @@
 import { responseJson } from '~/lib/response-json'
-import type { ShareDefaultsLookupResponse } from '~/routes/api.projects.$id.share-defaults'
+import type { ShareDefaultsLookupResponse } from '~/services/project-share-defaults.server'
 import { useReducer, useState } from 'react'
 import { useRevalidator } from 'react-router'
 import { toast } from 'sonner'

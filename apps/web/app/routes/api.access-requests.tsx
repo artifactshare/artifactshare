@@ -5,19 +5,12 @@ import {
   countReceivedAccessRequests,
   listReceivedAccessRequests,
   listSentAccessRequests,
-  type ReceivedAccessRequest,
-  type SentAccessRequest,
+  type AccessRequestsResponse,
 } from '~/services/access-requests.server'
 import type { Route } from './+types/api.access-requests'
 import { methodNotAllowed } from '~/lib/api-errors'
 
 export const middleware = [requireUserApiMiddleware]
-
-export type AccessRequestsResponse = {
-  received: ReceivedAccessRequest[]
-  sent: SentAccessRequest[]
-  receivedPendingCount: number
-}
 
 export async function loader({ context, url }: Route.LoaderArgs) {
   const user = requireUser(context)
