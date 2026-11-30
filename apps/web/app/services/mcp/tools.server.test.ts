@@ -98,7 +98,7 @@ import {
   loadCommentThreads,
   setCommentThreadResolved,
 } from '~/services/comments.server'
-import { createProjectContainer } from '~/services/projects.server'
+import { createProjectContainer } from '~/services/project-lifecycle.server'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import type { CommentThreadView } from '~/lib/comments'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'

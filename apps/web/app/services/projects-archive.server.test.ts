@@ -8,12 +8,14 @@ import type { DB } from '~/types/db'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 import {
-  archiveProjectContainer,
-  deleteProjectContainer,
   listArchivedWorkspaceProjects,
   listWorkspaceProjects,
-  unarchiveProjectContainer,
 } from './projects.server'
+import {
+  archiveProjectContainer,
+  deleteProjectContainer,
+  unarchiveProjectContainer,
+} from './project-lifecycle.server'
 
 const TS = '2026-06-03T00:00:00.000Z'
 const OWNER = { id: 'u-owner', email: 'owner@example.com', emailVerified: true }

@@ -62,8 +62,10 @@ vi.mock('~/components/app/page-breadcrumb', () => ({
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: vi.fn() }))
-vi.mock('~/services/projects.server', () => ({
+vi.mock('~/services/project-lifecycle.server', () => ({
   createProjectContainer: vi.fn(),
+}))
+vi.mock('~/services/projects.server', () => ({
   listSharedProjects: vi.fn(),
   listWorkspaceProjects: vi.fn(),
   normalizeProjectDescription: vi.fn(),

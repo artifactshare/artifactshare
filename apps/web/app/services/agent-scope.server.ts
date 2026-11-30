@@ -1,4 +1,4 @@
-import { agentDestinationSql } from './projects.server'
+import { agentDestinationSql } from './project-placement.server'
 import type { Kysely } from 'kysely'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'

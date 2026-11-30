@@ -1,5 +1,5 @@
 import { scheduleWorkspaceSearch } from './search-index/schedule.server'
-import { projectPlacementSql } from './projects.server'
+import { projectPlacementSql } from './project-placement.server'
 import { pruneVersionsAfterPublish } from './version-retention.server'
 import { sql, type Compilable, type Kysely, type RawBuilder } from 'kysely'
 import { env } from 'cloudflare:workers'

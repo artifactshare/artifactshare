@@ -14,7 +14,7 @@ import {
   reissueWorkspaceBotCredential,
   stopWorkspaceBot,
 } from './bot-members.server'
-import { deleteProjectContainer } from './projects.server'
+import { deleteProjectContainer } from './project-lifecycle.server'
 
 const sqliteRef = vi.hoisted(() => ({
   current: null as DatabaseSync | null,

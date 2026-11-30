@@ -9,7 +9,7 @@ import type { DB } from '~/types/db'
 import {
   placementAssertionQueries,
   projectPlacementSql,
-} from './projects.server'
+} from './project-placement.server'
 
 type Actor = { id: string; workspaceId: string }
 

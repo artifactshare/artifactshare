@@ -35,7 +35,7 @@ import {
 } from '../services/api-tokens.server'
 import { issueCliRefreshCredential } from '../services/cli-refresh-credentials.server'
 import { createDb } from '../services/db.server'
-import { saveProjectShareDefaults } from '../services/projects.server'
+import { saveProjectShareDefaults } from '../services/project-share-defaults.server'
 import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,

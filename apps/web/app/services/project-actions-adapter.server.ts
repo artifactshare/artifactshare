@@ -1,8 +1,6 @@
 import { errorResponse } from '~/lib/api-errors'
-import type {
-  EditProjectContainerSettingsResult,
-  ProjectSummary,
-} from '~/services/projects.server'
+import type { ProjectSummary } from '~/services/projects.server'
+import type { EditProjectContainerSettingsResult } from '~/services/project-lifecycle.server'
 import type { DeleteShareableResult } from '~/services/shareable-delete.server'
 
 export function cliProjectResponse(project: ProjectSummary) {

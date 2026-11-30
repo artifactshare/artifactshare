@@ -10,7 +10,8 @@ import {
   conversationProjectName,
 } from './bridge-conversation-binding.server'
 import type { TrustedBridgeContext } from './bridge-request-validation.server'
-import { deleteProjectContainer, projectPlacementSql } from './projects.server'
+import { deleteProjectContainer } from './project-lifecycle.server'
+import { projectPlacementSql } from './project-placement.server'
 
 const bucketState = vi.hoisted(() => new Map<string, Uint8Array>())
 const notifyVersionChanged = vi.hoisted(() => vi.fn())

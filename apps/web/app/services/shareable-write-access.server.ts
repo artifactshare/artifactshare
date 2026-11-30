@@ -15,7 +15,7 @@ import {
   workspaceAccessRevokedSql,
 } from '~/modules/access'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { uploadPlacementSql } from './projects.server'
+import { uploadPlacementSql } from './project-placement.server'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 
 export async function isBotOwnedArtifactAdmin(

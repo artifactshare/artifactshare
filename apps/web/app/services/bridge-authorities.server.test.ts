@@ -3,7 +3,7 @@ import type { Compilable, Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { seedUser, seedWorkspace } from '~/test/db-seed-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
-import { deleteProjectContainer } from './projects.server'
+import { deleteProjectContainer } from './project-lifecycle.server'
 import type { DB } from '~/types/db'
 import {
   createBridgeAuthorityForBot,

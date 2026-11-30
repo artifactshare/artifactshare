@@ -7,7 +7,7 @@ import {
 import {
   placementAssertionQueries,
   projectPlacementSql,
-} from './projects.server'
+} from './project-placement.server'
 import { sql, type Expression, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import {

@@ -150,11 +150,11 @@ import {
 } from './artifact-keys.server'
 import { loadCommentAccess } from './comments.server'
 import { createApiToken, findUserByApiToken } from './api-tokens.server'
+import { resolveUploadContainer } from './project-placement.server'
 import {
-  resolveUploadContainer,
   archiveProjectContainer,
   unarchiveProjectContainer,
-} from './projects.server'
+} from './project-lifecycle.server'
 import { removeWorkspaceMember } from './team-management.server'
 
 const OWNER = {

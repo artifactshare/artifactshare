@@ -1,6 +1,6 @@
 import { sql } from 'kysely'
 import { withDb } from './db.server'
-import { projectPlacementSql } from './projects.server'
+import { projectPlacementSql } from './project-placement.server'
 import { env } from 'cloudflare:workers'
 import type { SessionUser } from '~/lib/user'
 import { nowIso } from '~/lib/datetime'
