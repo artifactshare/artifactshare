@@ -32,6 +32,7 @@ const REQUIRED_ENV_VARS = [
 const QUOTA_PLUS_BYTES = 10_737_418_240
 const QUOTA_TEAM_BYTES = 107_374_182_400
 const QUOTA_FREE_BYTES = 104_857_600
+const EFFECTIVE_QUOTA_SQL = `(CASE WHEN self_upload_enabled = 0 THEN 0 WHEN plan = 'plus' THEN ${QUOTA_PLUS_BYTES} WHEN plan = 'team' THEN ${QUOTA_TEAM_BYTES} ELSE ${QUOTA_FREE_BYTES} END)`
 const PLUS_PROJECT_LIMIT = 20
 const OVERAGE_INVOICE_POLL_TIMEOUT_MS = 120_000
 const TEST_CLOCK_POLL_TIMEOUT_MS = 120_000
@@ -681,7 +682,7 @@ function appFetch(
 function pollWorkspaceBilling(workspaceId, expected, pollOptions = {}) {
   return pollUntil(async () => {
     const rows = await d1(
-      `SELECT plan, storage_quota_bytes, stripe_subscription_status, stripe_subscription_id FROM workspaces WHERE id='${workspaceId}'`,
+      `SELECT plan, ${EFFECTIVE_QUOTA_SQL} AS storage_quota_bytes, stripe_subscription_status, stripe_subscription_id FROM workspaces WHERE id='${workspaceId}'`,
     )
     const row = rows[0]
     if (!row) return null
@@ -1003,12 +1004,12 @@ async function seedWorkspaceWithAdmin(stripe, scenarioNum, options = {}) {
 
   await d1(
     `INSERT INTO workspaces (
-      id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes,
+      id, hd, name, created_at, plan, storage_used_bytes,
       storage_updated_at, stripe_customer_id, stripe_subscription_id,
       stripe_subscription_status
     ) VALUES (
       '${workspaceId}', NULL, 'Billing regression ${scenarioNum}', '${now}',
-      'free', ${QUOTA_FREE_BYTES}, 0, '${now}', '${customer.id}', NULL, 'none'
+      'free', 0, '${now}', '${customer.id}', NULL, 'none'
     )`,
   )
   const session = await mintSessionCookie({
@@ -1038,12 +1039,12 @@ async function seedExternalContributor({
 
   await d1(
     `INSERT INTO workspaces (
-      id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes,
+      id, hd, name, created_at, plan, storage_used_bytes,
       storage_updated_at, stripe_customer_id, stripe_subscription_id,
       stripe_subscription_status
     ) VALUES (
       '${workspaceId}', NULL, 'External workspace ${scenarioNum}', '${now}',
-      'free', ${QUOTA_FREE_BYTES}, 0, '${now}', NULL, NULL, 'none'
+      'free', 0, '${now}', NULL, NULL, 'none'
     )`,
   )
   const session = await mintSessionCookie({

@@ -1,6 +1,9 @@
 import { describe, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
-import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-plan.server'
+import {
+  PLAN_STORAGE_QUOTA_BYTES,
+  workspaceStorageQuotaSql,
+} from '~/lib/billing-plan.server'
 import { isCliDeviceTokenDatabaseHookContext } from './auth.server'
 import {
   enableWorkspaceSelfUploadForOAuthAccount,
@@ -50,14 +53,12 @@ describe('workspaceCreationPolicyForAuthRoute', () => {
   test('email OTP without a marker gets viewer provisioning', () => {
     expect(VIEWER_POLICY).toEqual({
       selfUploadEnabled: false,
-      storageQuotaBytes: 0,
     })
   })
 
   test('OAuth markers keep Free self-upload provisioning', () => {
     expect(OAUTH_GOOGLE_POLICY).toEqual({
       selfUploadEnabled: true,
-      storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.free,
     })
     expect(OAUTH_MICROSOFT_POLICY).toEqual(OAUTH_GOOGLE_POLICY)
   })
@@ -95,9 +96,6 @@ describe('OAuth account workspace resolution', () => {
         created_at: '2026-06-26T00:00:00.000Z',
         email_domain: null,
         self_upload_enabled: input.selfUploadEnabled,
-        storage_quota_bytes: input.selfUploadEnabled
-          ? PLAN_STORAGE_QUOTA_BYTES.free
-          : 0,
         link_expiry_default_days: 30,
         link_expiry_max_days: null,
       })
@@ -432,7 +430,6 @@ describe('OAuth account workspace resolution', () => {
           created_at: '2026-06-26T00:00:00.000Z',
           email_domain: 'corp.com',
           self_upload_enabled: 1,
-          storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.free,
         })
         .execute()
       await db
@@ -466,7 +463,11 @@ describe('OAuth account workspace resolution', () => {
       await expect(
         db
           .selectFrom('workspaces')
-          .select(['id', 'self_upload_enabled', 'storage_quota_bytes'])
+          .select([
+            'id',
+            'self_upload_enabled',
+            workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
+          ])
           .execute(),
       ).resolves.toEqual([
         {
@@ -497,7 +498,10 @@ describe('ensureWorkspace provisioning', () => {
 
       const workspace = await db
         .selectFrom('workspaces')
-        .select(['self_upload_enabled', 'storage_quota_bytes'])
+        .select([
+          'self_upload_enabled',
+          workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
+        ])
         .where('id', '=', workspaceId)
         .executeTakeFirstOrThrow()
 
@@ -525,7 +529,10 @@ describe('ensureWorkspace provisioning', () => {
 
       const workspace = await db
         .selectFrom('workspaces')
-        .select(['self_upload_enabled', 'storage_quota_bytes'])
+        .select([
+          'self_upload_enabled',
+          workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
+        ])
         .where('id', '=', workspaceId)
         .executeTakeFirstOrThrow()
 
@@ -553,7 +560,11 @@ describe('ensureWorkspace provisioning', () => {
 
       const workspace = await db
         .selectFrom('workspaces')
-        .select(['self_upload_enabled', 'storage_quota_bytes', 'ms_tenant_id'])
+        .select([
+          'self_upload_enabled',
+          workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
+          'ms_tenant_id',
+        ])
         .where('id', '=', workspaceId)
         .executeTakeFirstOrThrow()
 
@@ -579,7 +590,6 @@ describe('ensureWorkspace provisioning', () => {
           created_at: '2026-06-26T00:00:00.000Z',
           email_domain: 'corp.com',
           self_upload_enabled: 1,
-          storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.free,
         })
         .execute()
 
@@ -596,7 +606,11 @@ describe('ensureWorkspace provisioning', () => {
       expect(workspaceId).not.toBe('ws-existing')
       const workspaces = await db
         .selectFrom('workspaces')
-        .select(['id', 'self_upload_enabled', 'storage_quota_bytes'])
+        .select([
+          'id',
+          'self_upload_enabled',
+          workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
+        ])
         .orderBy('id')
         .execute()
       expect(workspaces).toContainEqual({
@@ -626,7 +640,6 @@ describe('ensureWorkspace provisioning', () => {
           created_at: '2026-06-26T00:00:00.000Z',
           email_domain: 'corp.com',
           self_upload_enabled: 1,
-          storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.free,
         })
         .execute()
 
@@ -643,7 +656,11 @@ describe('ensureWorkspace provisioning', () => {
       expect(workspaceId).toBe('ws-existing')
       const workspaces = await db
         .selectFrom('workspaces')
-        .select(['id', 'self_upload_enabled', 'storage_quota_bytes'])
+        .select([
+          'id',
+          'self_upload_enabled',
+          workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
+        ])
         .execute()
       expect(workspaces).toEqual([
         {
@@ -709,7 +726,10 @@ describe('OAuth account re-login boundary', () => {
 
       const workspace = await db
         .selectFrom('workspaces')
-        .select(['self_upload_enabled', 'storage_quota_bytes'])
+        .select([
+          'self_upload_enabled',
+          workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
+        ])
         .where('id', '=', workspaceId)
         .executeTakeFirstOrThrow()
       expect(workspace).toEqual({
@@ -754,7 +774,10 @@ describe('OAuth account re-login boundary', () => {
 
       const workspace = await db
         .selectFrom('workspaces')
-        .select(['self_upload_enabled', 'storage_quota_bytes'])
+        .select([
+          'self_upload_enabled',
+          workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
+        ])
         .where('id', '=', 'ws-custom')
         .executeTakeFirstOrThrow()
       expect(workspace).toEqual({
@@ -805,7 +828,10 @@ describe('OAuth account re-login boundary', () => {
       await expect(
         db
           .selectFrom('workspaces')
-          .select(['self_upload_enabled', 'storage_quota_bytes'])
+          .select([
+            'self_upload_enabled',
+            workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
+          ])
           .where('id', '=', 'ws-custom-resolve')
           .executeTakeFirstOrThrow(),
       ).resolves.toEqual({

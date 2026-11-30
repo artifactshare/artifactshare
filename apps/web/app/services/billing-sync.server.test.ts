@@ -4,7 +4,6 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Compilable, Kysely } from 'kysely'
 import type Stripe from 'stripe'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-plan.server'
 import { createD1BatchDbMock, createD1BatchFixture } from '~/test/d1-batch-mock'
 import type { DB } from '~/types/db'
 import {
@@ -171,7 +170,6 @@ describe('billing sync service', () => {
       plan: 'plus',
       stripe_subscription_id: 'sub_new',
       stripe_subscription_status: 'active',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
     expect(
       sqlite
@@ -194,7 +192,6 @@ describe('billing sync service', () => {
       plan: 'plus',
       stripeSubscriptionId: 'sub_old',
       stripeSubscriptionStatus: 'active',
-      storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
     const stripe = mockStripeRetrieve(
       makeSubscription({
@@ -213,7 +210,6 @@ describe('billing sync service', () => {
       plan: 'free',
       stripe_subscription_id: 'sub_old',
       stripe_subscription_status: 'canceled',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.free,
     })
   })
 
@@ -222,7 +218,6 @@ describe('billing sync service', () => {
       plan: 'team',
       stripeSubscriptionId: 'sub_team',
       stripeSubscriptionStatus: 'active',
-      storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.team,
     })
     const stripe = mockStripeRetrieve(
       makeSubscription({
@@ -244,7 +239,6 @@ describe('billing sync service', () => {
       plan: 'team',
       stripe_subscription_id: 'sub_team',
       stripe_subscription_status: 'past_due',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.team,
     })
   })
 
@@ -253,7 +247,6 @@ describe('billing sync service', () => {
       plan: 'plus',
       stripeSubscriptionId: 'sub_new',
       stripeSubscriptionStatus: 'active',
-      storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
     const stripe = mockStripeRetrieve(
       makeSubscription({
@@ -272,7 +265,6 @@ describe('billing sync service', () => {
       plan: 'plus',
       stripe_subscription_id: 'sub_new',
       stripe_subscription_status: 'active',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
   })
 
@@ -281,7 +273,6 @@ describe('billing sync service', () => {
       plan: 'plus',
       stripeSubscriptionId: 'sub_old',
       stripeSubscriptionStatus: 'active',
-      storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
     const stripe = mockStripeRetrieve(
       makeSubscription({
@@ -300,7 +291,6 @@ describe('billing sync service', () => {
       plan: 'team',
       stripe_subscription_id: 'sub_new',
       stripe_subscription_status: 'active',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.team,
     })
   })
 
@@ -416,7 +406,6 @@ describe('billing sync service', () => {
       plan: 'free',
       stripe_subscription_id: 'sub_unknown',
       stripe_subscription_status: 'active',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.free,
     })
   })
 
@@ -459,7 +448,6 @@ describe('billing sync service', () => {
       plan: 'team',
       stripe_subscription_id: 'sub_team',
       stripe_subscription_status: 'active',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.team,
     })
   })
 
@@ -468,7 +456,6 @@ describe('billing sync service', () => {
       plan: 'team',
       stripeSubscriptionId: 'sub_team',
       stripeSubscriptionStatus: 'active',
-      storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.team,
     })
     const subscription = makeSubscription({
       id: 'sub_team',
@@ -489,7 +476,6 @@ describe('billing sync service', () => {
       plan: 'team',
       stripe_subscription_id: 'sub_team',
       stripe_subscription_status: 'active',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.team,
     })
   })
 
@@ -498,7 +484,6 @@ describe('billing sync service', () => {
       plan: 'plus',
       stripeSubscriptionId: 'sub_plus',
       stripeSubscriptionStatus: 'active',
-      storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
     const subscription = makeSubscription({
       id: 'sub_plus',
@@ -520,7 +505,6 @@ describe('billing sync service', () => {
       plan: 'plus',
       stripe_subscription_id: 'sub_plus',
       stripe_subscription_status: 'active',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
   })
 
@@ -529,7 +513,6 @@ describe('billing sync service', () => {
       plan: 'plus',
       stripeSubscriptionId: 'sub_plus',
       stripeSubscriptionStatus: 'active',
-      storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
     const subscription = makeSubscription({
       id: 'sub_plus',
@@ -551,7 +534,6 @@ describe('billing sync service', () => {
       plan: 'free',
       stripe_subscription_id: 'sub_plus',
       stripe_subscription_status: 'canceled',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.free,
     })
   })
 
@@ -601,7 +583,6 @@ describe('billing sync service', () => {
       plan: 'plus',
       stripe_subscription_id: 'sub_new',
       stripe_subscription_status: 'active',
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
     expect(
       sqlite
@@ -1058,22 +1039,19 @@ function seedWorkspace(
     stripeCustomerId?: string | null
     stripeSubscriptionId?: string | null
     stripeSubscriptionStatus?: string
-    storageQuotaBytes?: number
   } = {},
 ): void {
   const plan = options.plan ?? 'free'
   const stripeCustomerId = options.stripeCustomerId ?? null
   const stripeSubscriptionId = options.stripeSubscriptionId ?? null
   const stripeSubscriptionStatus = options.stripeSubscriptionStatus ?? 'none'
-  const storageQuotaBytes =
-    options.storageQuotaBytes ?? PLAN_STORAGE_QUOTA_BYTES.free
 
   sqlite.exec(`
     INSERT INTO workspaces (
-      id, name, plan, storage_quota_bytes, storage_used_bytes, storage_updated_at,
+      id, name, plan, storage_used_bytes, storage_updated_at,
       stripe_customer_id, stripe_subscription_id, stripe_subscription_status, created_at
     ) VALUES (
-      'ws1', 'Workspace', '${plan}', ${storageQuotaBytes}, 0, '2026-07-01T00:00:00.000Z',
+      'ws1', 'Workspace', '${plan}', 0, '2026-07-01T00:00:00.000Z',
       ${stripeCustomerId ? `'${stripeCustomerId}'` : 'NULL'},
       ${stripeSubscriptionId ? `'${stripeSubscriptionId}'` : 'NULL'},
       '${stripeSubscriptionStatus}', '2026-07-01T00:00:00.000Z'
@@ -1085,17 +1063,15 @@ function readWorkspace(sqlite: DatabaseSync): {
   plan: string
   stripe_subscription_id: string | null
   stripe_subscription_status: string
-  storage_quota_bytes: number
 } {
   return sqlite
     .prepare(
-      `SELECT plan, stripe_subscription_id, stripe_subscription_status, storage_quota_bytes
+      `SELECT plan, stripe_subscription_id, stripe_subscription_status
        FROM workspaces WHERE id = 'ws1'`,
     )
     .get() as {
     plan: string
     stripe_subscription_id: string | null
     stripe_subscription_status: string
-    storage_quota_bytes: number
   }
 }
