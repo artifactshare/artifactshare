@@ -541,14 +541,12 @@ function RecentFileGroups({
               <FileRow
                 key={row.file.id}
                 data={row.file}
-                menuEnabled
+                surface="recent"
                 richStats={unreadEnabled}
                 unreadBadges={unreadEnabled}
                 recencyPresentation={
                   unreadEnabled ? 'grouped-with-preview' : 'grouped'
                 }
-                inlineOwner
-                hideMobileVisibility
                 now={now}
                 homeCompact={homeCompact}
                 singleLineTitle={singleLineTitle}

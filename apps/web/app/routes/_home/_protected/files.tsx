@@ -214,13 +214,9 @@ export default function Files({ loaderData }: Route.ComponentProps) {
                 <FileRow
                   key={f.id}
                   data={f}
-                  showOwner={false}
-                  hideMobileOwner
-                  versionDisplay="recent"
+                  surface="files"
                   now={loaderData.now}
-                  menuEnabled
                   richStats
-                  hideMobileVisibility
                   onAction={(action) => rowActions.open(action, f)}
                   selectable
                   selected={selectedIds.has(f.id)}
