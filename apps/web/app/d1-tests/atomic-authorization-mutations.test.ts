@@ -1052,13 +1052,13 @@ describe(
                 .bind(user.workspaceId)
                 .first(),
             ).toEqual(used)
-            const member = await database
+            const reservations = await database
               .prepare(
-                'SELECT pending_uploads FROM workspace_members WHERE workspace_id = ? AND user_id = ?',
+                'SELECT COUNT(*) AS total FROM contributor_slot_reservations WHERE workspace_id = ? AND user_id = ?',
               )
               .bind(user.workspaceId, user.id)
-              .first<{ pending_uploads: number }>()
-            expect(member?.pending_uploads).toBe(0)
+              .first<{ total: number }>()
+            expect(reservations?.total).toBe(0)
             if (!['move', 'mixed-edit'].includes(family))
               expect(bucketDelete.mock.calls.length).toBeGreaterThan(deletes)
           }

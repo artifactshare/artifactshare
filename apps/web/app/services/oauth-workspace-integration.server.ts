@@ -696,7 +696,6 @@ export async function applyOAuthWorkspaceIntegration(
         status: 'removed',
         removed_at: now,
         removed_by: userId,
-        pending_uploads: 0,
         updated_at: now,
       })
       .where('workspace_id', '=', sourceWorkspaceId)

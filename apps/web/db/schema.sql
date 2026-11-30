@@ -148,7 +148,6 @@ CREATE TABLE workspace_members (
                         CHECK (status IN ('active', 'removed')),
   first_contributed_at  TEXT,
   last_contributed_at   TEXT,
-  pending_uploads       INTEGER NOT NULL DEFAULT 0,
   removed_at            TEXT,
   removed_by            TEXT REFERENCES users(id) ON DELETE SET NULL,
   created_at            TEXT NOT NULL,

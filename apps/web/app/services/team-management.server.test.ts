@@ -2530,7 +2530,7 @@ function seedContributor(
       `UPDATE workspace_members
        SET role = 'member', status = 'active',
            first_contributed_at = ?, last_contributed_at = ?,
-           pending_uploads = 0, updated_at = ?
+           updated_at = ?
        WHERE workspace_id = 'ws1' AND user_id = ?`,
     ).run(contributedAt, contributedAt, contributedAt, userId)
     return
@@ -2538,8 +2538,8 @@ function seedContributor(
   db.prepare(
     `INSERT INTO workspace_members (
       workspace_id, user_id, role, status, first_contributed_at,
-      last_contributed_at, pending_uploads, created_at, updated_at
-    ) VALUES ('ws1', ?, 'member', 'active', ?, ?, 0, ?, ?)`,
+      last_contributed_at, created_at, updated_at
+    ) VALUES ('ws1', ?, 'member', 'active', ?, ?, ?, ?)`,
   ).run(userId, contributedAt, contributedAt, contributedAt, contributedAt)
 }
 

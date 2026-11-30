@@ -812,7 +812,6 @@ export interface SchemaColumns {
     created_at: 'notnull'
     first_contributed_at: 'nullable'
     last_contributed_at: 'nullable'
-    pending_uploads: 'notnull'
     removed_at: 'nullable'
     removed_by: 'nullable'
     role: 'notnull'

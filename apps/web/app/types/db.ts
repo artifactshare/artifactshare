@@ -295,7 +295,6 @@ interface WorkspaceMembersTable {
   status: 'active' | 'removed'
   first_contributed_at: string | null
   last_contributed_at: string | null
-  pending_uploads: Generated<number>
   removed_at: string | null
   removed_by: string | null
   created_at: string

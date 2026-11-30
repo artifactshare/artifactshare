@@ -180,7 +180,7 @@ export async function loadWorkspaceMembersPage(
       'workspace_members.first_contributed_at',
       'workspace_members.last_contributed_at',
       sql<number>`(SELECT COUNT(*) FROM contributor_slot_reservations reservation WHERE reservation.workspace_id = workspace_members.workspace_id AND reservation.user_id = workspace_members.user_id AND reservation.expires_at > ${nowIso()})`.as(
-        'pending_uploads',
+        'live_reservations',
       ),
       'workspace_members.role',
     ])
@@ -198,7 +198,7 @@ export async function loadWorkspaceMembersPage(
       image: row.image,
       firstContributedAt: row.first_contributed_at,
       lastContributedAt: row.last_contributed_at,
-      pendingUploads: Number(row.pending_uploads),
+      pendingUploads: Number(row.live_reservations),
       isAdmin: row.role === 'owner',
       role: row.role as WorkspaceMemberRole,
     })),

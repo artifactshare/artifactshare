@@ -432,7 +432,6 @@ async function seedExternalContributorFiller(db: Kysely<DB>, userId: string) {
       status: 'active',
       first_contributed_at: '2026-05-22T00:00:00.000Z',
       last_contributed_at: '2026-05-22T00:00:00.000Z',
-      pending_uploads: 0,
       created_at: '2026-05-22T00:00:00.000Z',
       updated_at: '2026-05-22T00:00:00.000Z',
     })
@@ -449,7 +448,6 @@ async function seedContributor(db: Kysely<DB>, userId: string) {
       status: 'active',
       first_contributed_at: '2026-05-22T00:00:00.000Z',
       last_contributed_at: '2026-05-22T00:00:00.000Z',
-      pending_uploads: 0,
       created_at: '2026-05-22T00:00:00.000Z',
       updated_at: '2026-05-22T00:00:00.000Z',
     })
@@ -1924,7 +1922,6 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         status: 'active',
         first_contributed_at: '2026-05-22T00:00:00.000Z',
         last_contributed_at: '2026-05-22T00:00:00.000Z',
-        pending_uploads: 0,
         removed_at: null,
         removed_by: null,
         created_at: '2026-05-22T00:00:00.000Z',
@@ -4621,7 +4618,6 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         status: 'active',
         first_contributed_at: '2026-05-22T00:00:00.000Z',
         last_contributed_at: '2026-05-22T00:00:00.000Z',
-        pending_uploads: 0,
         removed_at: null,
         removed_by: null,
         created_at: '2026-05-22T00:00:00.000Z',
@@ -9863,7 +9859,6 @@ describe('member removal credential blocking', () => {
           status: 'active',
           first_contributed_at: role === 'member' ? now : null,
           last_contributed_at: role === 'member' ? now : null,
-          pending_uploads: 0,
           created_at: now,
           updated_at: now,
         })
@@ -10147,7 +10142,6 @@ describe('member removal credential blocking', () => {
             status: 'active',
             first_contributed_at: now,
             last_contributed_at: now,
-            pending_uploads: 0,
             created_at: now,
             updated_at: now,
           })
