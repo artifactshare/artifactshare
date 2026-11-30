@@ -1,5 +1,5 @@
 import type { ReporterState } from './state.js'
-import { send } from './messaging.js'
+import { send } from './send.js'
 import { schedulePositionBadges } from './badges.js'
 
 export function requestMermaidRendering(ctx: ReporterState) {

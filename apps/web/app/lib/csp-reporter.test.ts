@@ -15,11 +15,13 @@ import {
 import { createReporterState } from '../../../../packages/viewer-kit/src/reporter/state.js'
 import {
   announce,
+  onReadyCheck,
+} from '../../../../packages/viewer-kit/src/reporter/messaging.js'
+import {
   createMessagePayload,
   send,
   readEventValue,
-  onReadyCheck,
-} from '../../../../packages/viewer-kit/src/reporter/messaging.js'
+} from '../../../../packages/viewer-kit/src/reporter/send.js'
 import { hitComment } from '../../../../packages/viewer-kit/src/reporter/badges.js'
 import {
   handleMutations,

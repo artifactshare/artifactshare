@@ -1,5 +1,5 @@
 import { scheduleScreenReport } from './screen.js'
-import { send } from './messaging.js'
+import { send } from './send.js'
 import type { ReporterState } from './state.js'
 import { commentLocationFromUrl } from './comment-location.js'
 import { clearMarks, scheduleChecking } from './highlights.js'

@@ -16,7 +16,7 @@ import {
 import { createTextAnchorEngine } from './anchor-engine.js'
 import { anchorRoot } from './selection.js'
 import { verifyAnchors } from './annotate.js'
-import { send } from './messaging.js'
+import { send } from './send.js'
 import { liveCommentLocation } from './hash.js'
 
 export function ensureCommentStyles(ctx: ReporterState) {

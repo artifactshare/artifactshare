@@ -2,11 +2,8 @@ import { installHashTracking } from './hash.js'
 import { installCspViolations } from './csp-violations.js'
 import { installCodeCopy, updateMarkdownToc } from './toc.js'
 import { installMarkdownOutline } from './outline.js'
-import {
-  announce,
-  installMessageListener,
-  readEventValue,
-} from './messaging.js'
+import { announce, installMessageListener } from './messaging.js'
+import { readEventValue } from './send.js'
 import { installAnchorObserver } from './mutations.js'
 import { capturePrimordials, type ReporterWindow } from './primordials.js'
 import { createReporterState } from './state.js'

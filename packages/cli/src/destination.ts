@@ -8,7 +8,7 @@ import type {
 } from './types.js'
 import { validationError } from './errors.js'
 import { isRecord, nonEmpty } from './validators.js'
-import { configHome, readGlobalConfig } from './token-store.js'
+import { configHome, readGlobalConfig, readJsonFile } from './token-store.js'
 
 export function destinationConflictError(options: CliOptions): CliError | null {
   const projectName = nonEmpty(options.project)
@@ -350,14 +350,4 @@ export async function readProjectConfigAtDirectory(
 
 export function configString(value: unknown): string | null {
   return nonEmpty(typeof value === 'string' ? value : undefined) ?? null
-}
-
-export async function readJsonFile<T>(path: string): Promise<T | null> {
-  const text = await readFile(path, 'utf8').catch(() => null)
-  if (!text) return null
-  try {
-    return JSON.parse(text) as T
-  } catch {
-    return null
-  }
 }

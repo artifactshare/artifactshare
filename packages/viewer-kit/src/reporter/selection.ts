@@ -1,6 +1,6 @@
 import type { ReporterState } from './state.js'
 import { retainPreviewPick } from './annotate.js'
-import { send } from './messaging.js'
+import { send } from './send.js'
 import { reportScreen } from './screen.js'
 import { createTextAnchorEngine } from './anchor-engine.js'
 import { liveCommentLocation } from './hash.js'
