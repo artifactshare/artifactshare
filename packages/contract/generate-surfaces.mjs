@@ -22,10 +22,12 @@ const OPENAPI_OUTPUT_PATH = resolve(
 const SKILL_PATH = resolve(ROOT, 'packages/cli/skills/artifactshare/SKILL.md')
 const EN_MESSAGES_PATH = resolve(ROOT, 'apps/web/app/i18n/en.json')
 const JA_MESSAGES_PATH = resolve(ROOT, 'apps/web/app/i18n/ja.json')
-const MCP_TOOLS_SOURCE_PATH = resolve(
-  ROOT,
+const MCP_TOOLS_SOURCE_PATHS = [
   'apps/web/app/services/mcp/tools.server.ts',
-)
+  'apps/web/app/services/mcp/comment-tools.server.ts',
+  'apps/web/app/services/mcp/project-tools.server.ts',
+  'apps/web/app/services/mcp/tool-support.server.ts',
+].map((path) => resolve(ROOT, path))
 const AGENT_SURFACE_SOURCE_PATH = resolve(
   ROOT,
   'apps/web/app/lib/agent-surface.ts',
@@ -146,8 +148,12 @@ function schemaFieldNames(source, schemaName, seen = new Set()) {
   const marker = `const ${schemaName} =`
   const start = source.indexOf(marker)
   if (start < 0) return []
-  const next = source.indexOf('\nconst ', start + marker.length)
-  const block = source.slice(start, next < 0 ? undefined : next)
+  const rest = source.slice(start + marker.length)
+  const nextTopLevelLine = rest.search(/\n[^\s})\]]/)
+  const block = source.slice(
+    start,
+    nextTopLevelLine < 0 ? undefined : start + marker.length + nextTopLevelLine,
+  )
   const value = block.slice(marker.length).trimStart()
   const alias = value.match(/^([A-Za-z_]\w*)/)?.[1]
   if (alias) return schemaFieldNames(source, alias, seen)
@@ -1127,7 +1133,9 @@ export async function checkSurface() {
     ...validateCapabilityMatrix({
       matrix,
       snapshot: generated,
-      mcpSource: readFileSync(MCP_TOOLS_SOURCE_PATH, 'utf8'),
+      mcpSource: MCP_TOOLS_SOURCE_PATHS.map((path) =>
+        readFileSync(path, 'utf8'),
+      ).join('\n'),
       agentSource: readFileSync(AGENT_SURFACE_SOURCE_PATH, 'utf8'),
       readFile: (path) => readFileSync(resolve(ROOT, path), 'utf8'),
       cliHelp,
