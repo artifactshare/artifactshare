@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 import { IconEye, IconMessage, IconStack2 as Layers } from '@tabler/icons-react'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import type { RailProject } from '~/services/home.server'
 import { displayTitle } from '~/lib/display-title'
 import { formatDayHeading, TODAY, YESTERDAY } from '~/lib/datetime'

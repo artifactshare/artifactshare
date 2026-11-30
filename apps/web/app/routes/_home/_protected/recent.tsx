@@ -6,7 +6,7 @@ import {
   useOutletContext,
 } from 'react-router'
 import type { Route } from './+types/recent'
-import { toFileRowData, type FileRowData } from '../+components/file-data'
+import { toFileRowData, type FileRowData } from '~/lib/file-row-data'
 import { RecentContent } from '../+components/recent-content'
 import type { RecentRow } from '~/lib/recent-row'
 import type { HomeLayoutContext } from '../+components/home-main'

@@ -2,6 +2,7 @@ import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   allowsHumanCliMutation,
   cliReadAuthority,
+  type CliAuthority,
 } from '~/lib/cli-authority-policy'
 import {
   FormDataParseError,
@@ -26,14 +27,14 @@ import {
   rejectWorkspaceUnavailable,
   workspaceAccessRevokedResponse,
   linkPublishRateLimitedResponse,
+  selfUploadDisabledResponse,
 } from '~/lib/api-errors'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
-import { createVersionFailureResponse } from '~/lib/create-version-response.server'
+import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { nowIso } from '~/lib/datetime'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import { isOrgWorkspace } from '~/lib/user'
 import { visibilityForContainer, type Visibility } from '~/lib/shareable-types'
-import { uploadPermissionFailureResponse } from '~/lib/upload-permission-response.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
@@ -57,7 +58,6 @@ import {
 import { slackReauthorizationWarnings } from '~/services/slack-notifications.server'
 import type { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from '~/services/cli-authority.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { DEFAULT_LOCALE, isSupportedLocale } from '~/i18n/messages'
 import {
@@ -620,7 +620,7 @@ async function resolveAndAuthorizeUpload(
   if (permission.kind !== 'allowed') {
     return {
       kind: 'response',
-      response: uploadPermissionFailureResponse(permission),
+      response: selfUploadDisabledResponse(),
     }
   }
   if (publishKey !== null && destination.isExternalPosting) {

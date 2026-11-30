@@ -9,10 +9,8 @@ import {
   getSessionUserFromBearer,
   readBearerSessionToken,
 } from '~/services/auth.server'
-import {
-  resolveCliAuthorityBySessionToken,
-  type CliAuthority,
-} from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
+import { resolveCliAuthorityBySessionToken } from '~/services/cli-authority.server'
 import type { SessionUser } from '~/lib/user'
 import { isApiToken } from '~/services/api-tokens.server'
 import {

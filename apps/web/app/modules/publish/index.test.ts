@@ -1,4 +1,4 @@
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { Kysely } from 'kysely'
 import { beforeEach, describe, expect, expectTypeOf, test, vi } from 'vitest'
 import type { DB } from '~/types/db'

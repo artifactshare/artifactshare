@@ -12,7 +12,7 @@ import {
 } from '../_home/+components/file-row-dialogs'
 import { BulkBar } from '../_home/+components/bulk-bar'
 import { useBulkActions } from '../_home/+hooks/use-bulk-actions'
-import { toFileRowData, type FileRowData } from '../_home/+components/file-data'
+import { toFileRowData, type FileRowData } from '~/lib/file-row-data'
 import { fileTableListClassName } from '../_home/+components/file-list-styles'
 import { UploadArtifactDialog } from '../_home/+components/upload-artifact-dialog'
 import {

@@ -1,5 +1,5 @@
 const getCliAuthorityMock = vi.hoisted(() => vi.fn())
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createRequestHandler, type ServerBuild } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 

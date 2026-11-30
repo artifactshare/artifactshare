@@ -3,7 +3,7 @@ import {
   errorResponse,
   quotaExceededResponse,
   workspaceAccessRevokedResponse,
-} from './api-errors'
+} from '~/lib/api-errors'
 
 export function createVersionFailureResponse(
   result: Exclude<CreateVersionResult, { kind: 'ok' }>,

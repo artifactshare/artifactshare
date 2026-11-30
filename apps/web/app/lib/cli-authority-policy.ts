@@ -1,5 +1,44 @@
 import type { DB } from '~/types/db'
-import type { CliAuthority } from '~/services/cli-authority.server'
+
+export type CliAuthority =
+  | { kind: 'unrestricted' }
+  | {
+      kind: 'bootstrap'
+      preset: 'unrestricted' | 'agent' | 'publisher'
+      publisherClientId?: string
+      publisherClientName?: string
+      workspaceId: string | null
+      projectId: string | null
+      expiresAt: string
+    }
+  | {
+      kind: 'publisher'
+      familyId: string
+      workspaceId: string
+      publisherClientId: string
+      publisherClientName: string
+    }
+  | {
+      kind: 'agent'
+      familyId: string
+      workspaceId: string
+      projectId: string
+      projectNameSnapshot: string
+      ordinaryBot?: boolean
+      approvedProjects?: { id: string; name: string }[]
+      agentProfileId: string
+    }
+  | {
+      kind: 'bridge'
+      familyId: string
+      bridgeAuthorityId: string
+      workspaceId: string
+      fallbackProjectId: string
+      agentProfileId: string
+      sourceKind: string
+      sourceInstallationId: string
+      externalWorkspaceId: string
+    }
 
 export function cliReadAuthority(authority: CliAuthority | null | undefined) {
   if (!authority) return null

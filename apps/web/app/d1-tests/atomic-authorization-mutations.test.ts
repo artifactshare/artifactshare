@@ -44,7 +44,7 @@ import {
   beginStaticSiteBundleVersionUploadSession,
 } from '../services/shareables.server'
 import { uploadShareable, createVersion } from '../modules/publish'
-import type { CliAuthority } from '../services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),

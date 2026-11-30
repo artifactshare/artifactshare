@@ -1,6 +1,6 @@
 import { errorResponse } from '~/lib/api-errors'
 import { MAX_EMAILS_PER_REQUEST, MAX_GRANT_EMAILS } from '~/lib/grant-emails'
-import { isExternalPostingEnabledForWorkspace } from '~/lib/project-external-posting.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
 import {
   PROJECT_SHARE_ROLES,
   type ProjectShareRole,

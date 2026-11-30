@@ -1,6 +1,7 @@
 import {
   isRecognizedCliPreset,
   isRecognizedCliSessionKind,
+  type CliAuthority,
 } from '~/lib/cli-authority-policy'
 import { D1Dialect } from 'kysely-d1'
 import { Kysely, sql } from 'kysely'
@@ -8,46 +9,6 @@ import { env } from 'cloudflare:workers'
 import { nowIso } from '~/lib/datetime'
 import { d1CompatibilityPlugin } from '~/lib/d1-compatibility.server'
 import type { DB } from '~/types/db'
-
-export type CliAuthority =
-  | { kind: 'unrestricted' }
-  | {
-      kind: 'bootstrap'
-      preset: 'unrestricted' | 'agent' | 'publisher'
-      publisherClientId?: string
-      publisherClientName?: string
-      workspaceId: string | null
-      projectId: string | null
-      expiresAt: string
-    }
-  | {
-      kind: 'publisher'
-      familyId: string
-      workspaceId: string
-      publisherClientId: string
-      publisherClientName: string
-    }
-  | {
-      kind: 'agent'
-      familyId: string
-      workspaceId: string
-      projectId: string
-      projectNameSnapshot: string
-      ordinaryBot?: boolean
-      approvedProjects?: { id: string; name: string }[]
-      agentProfileId: string
-    }
-  | {
-      kind: 'bridge'
-      familyId: string
-      bridgeAuthorityId: string
-      workspaceId: string
-      fallbackProjectId: string
-      agentProfileId: string
-      sourceKind: string
-      sourceInstallationId: string
-      externalWorkspaceId: string
-    }
 
 export type CliAuthorityResolution = CliAuthority | 'denied' | null
 

@@ -1,4 +1,4 @@
-import type { FileRowData } from '~/routes/_home/+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 export type RestrictedRecentRow = {
   kind: 'restricted'

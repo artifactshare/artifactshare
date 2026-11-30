@@ -4,7 +4,7 @@ import { batchRows, runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { workspaceAccessRevokedSql } from '~/modules/access'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 
 export async function adoptPublisherArtifact(
   db: Kysely<DB>,

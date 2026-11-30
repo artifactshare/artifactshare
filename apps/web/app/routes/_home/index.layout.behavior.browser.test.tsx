@@ -8,7 +8,7 @@ import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 import Home from '../_public/($locale)/_home/index'
 import Files from './_protected/files'
-import type { FileRowData } from './+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 const openUploadDialog = vi.fn()
 const layoutContext = {

@@ -1,5 +1,5 @@
 import { cliAuthority } from '~/test/typed-fakes/cli-authority'
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { describe, expect, test } from 'vitest'
 import {
   allowsCliOperation,

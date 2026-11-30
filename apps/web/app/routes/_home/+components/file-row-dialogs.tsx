@@ -21,7 +21,7 @@ import type { GrantEntry } from '~/services/shareables.server'
 import { MoveShareableDialog } from '../../a.$id/+components/move-shareable-dialog'
 import { RemoveConfirmDialog } from '../../a.$id/+components/remove-confirm-dialog'
 import { VisibilityDialog } from '../../a.$id/+components/visibility-dialog'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 export type FileRowAction = 'rename' | 'move' | 'visibility' | 'remove'
 

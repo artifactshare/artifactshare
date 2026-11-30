@@ -1,5 +1,5 @@
 import { ArtifactVersionUpdateResponseSchema } from '@artifactshare/contract'
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { D1BatchStmt } from '~/test/d1-batch-mock'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'

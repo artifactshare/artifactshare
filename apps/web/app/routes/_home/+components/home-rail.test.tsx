@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import { HomeRail } from './home-rail'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 const { viewerCalendar } = vi.hoisted(() => ({
   viewerCalendar: {

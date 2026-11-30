@@ -9,7 +9,7 @@ import {
 } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { uploadPlacementSql } from './projects.server'
 import { listAgentReadableArtifacts } from './cli-artifacts.server'
 import { authorizeAgentArtifactRead } from '~/modules/access'

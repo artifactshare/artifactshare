@@ -52,8 +52,8 @@ import { DEFAULT_LOCALE, isSupportedLocale } from '~/i18n/messages'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
 import { computeTextSha256 } from '~/lib/sha256'
 import { isoMsAgo } from '~/lib/datetime'
-import { payloadFromMcpEditArgs } from '~/lib/shareable-settings-adapter.server'
-import { deleteArtifactSuccessBody } from '~/lib/project-actions-adapter.server'
+import { payloadFromMcpEditArgs } from '~/services/shareable-settings-adapter.server'
+import { deleteArtifactSuccessBody } from '~/services/project-actions-adapter.server'
 import {
   deleteShareable,
   editShareableSettings,

@@ -5,7 +5,7 @@ import { IconDots, IconStack2 } from '@tabler/icons-react'
 import type { FeedEventRow } from '~/services/events.server'
 import type { listProjectPins } from '~/services/project-pins.server'
 import type { listProjectViewRanking } from '~/services/events.server'
-import type { FileRowData } from '../../_home/+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import { FileRow } from '../../_home/+components/file-row'
 import {
   FileRowDialogs,

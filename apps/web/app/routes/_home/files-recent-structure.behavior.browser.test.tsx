@@ -9,7 +9,7 @@ import {
   type RouteObject,
 } from 'react-router'
 import { FileRow } from './+components/file-row'
-import type { FileRowData } from './+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import { fileDateHeadingClassName } from './+components/file-list-styles'
 import { RecentContent } from './+components/recent-content'
 import Files from './_protected/files'

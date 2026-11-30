@@ -1,5 +1,5 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
-import { canUseExternalPosting } from './link-sharing-policy'
+import { canUseExternalPosting } from '~/lib/link-sharing-policy'
 import { loadWorkspaceLinkPolicy } from '~/services/link-sharing.server'
 import type { DB } from '~/types/db'
 import { PAID_TIERS } from '~/lib/plan-tier'
@@ -11,13 +11,6 @@ export async function isExternalPostingEnabledForWorkspace(
 ): Promise<boolean> {
   const policy = await loadWorkspaceLinkPolicy(db, workspaceId)
   return policy ? canUseExternalPosting(policy) : false
-}
-
-export function isExternalPostingAllowedForWorkspace(
-  db: Kysely<DB>,
-  workspaceId: string,
-): Promise<boolean> {
-  return isExternalPostingEnabledForWorkspace(db, workspaceId)
 }
 
 export function externalPostingAllowedSql(

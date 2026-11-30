@@ -1,4 +1,4 @@
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 
 const CONTEXT_FRESHNESS_MS = 60_000
 const CONTEXT_FUTURE_SKEW_MS = 5_000

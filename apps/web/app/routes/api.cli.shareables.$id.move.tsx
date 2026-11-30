@@ -9,7 +9,7 @@ import { errorResponse } from '~/lib/api-errors'
 import {
   cliMoveErrorResponse,
   cliMoveSuccessBody,
-} from '~/lib/shareable-settings-adapter.server'
+} from '~/services/shareable-settings-adapter.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'

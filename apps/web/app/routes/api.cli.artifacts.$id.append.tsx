@@ -6,9 +6,8 @@ import {
   ArtifactIdParamsSchema,
 } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
-import { errorResponse } from '~/lib/api-errors'
-import { createVersionFailureResponse } from '~/lib/create-version-response.server'
-import { uploadPermissionFailureResponse } from '~/lib/upload-permission-response.server'
+import { errorResponse, selfUploadDisabledResponse } from '~/lib/api-errors'
+import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
 import { publish, publishPrincipal } from '~/modules/publish'
@@ -91,7 +90,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     )
   }
   if (result.kind === 'self-upload-disabled')
-    return uploadPermissionFailureResponse(result)
+    return selfUploadDisabledResponse()
   return createVersionFailureResponse(result, () =>
     errorResponse(
       'copy-forbidden',

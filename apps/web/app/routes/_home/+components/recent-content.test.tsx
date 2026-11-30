@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { RecentContent, RecentListBody } from './recent-content'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 vi.mock('~/hooks/use-t', () => ({
   useT: () => ({ t: (key: string) => key, locale: 'en' }),

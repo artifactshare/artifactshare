@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { page } from 'vitest/browser'
 import { FileRow } from './+components/file-row'
-import type { FileRowData } from './+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 

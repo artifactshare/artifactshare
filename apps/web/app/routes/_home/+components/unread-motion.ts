@@ -1,5 +1,5 @@
 import type { TKey } from '~/i18n/messages'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 type Vars = Record<string, string | number>
 

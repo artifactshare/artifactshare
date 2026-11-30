@@ -4,7 +4,10 @@ import {
   publisherArtifactSql,
   publisherAuthoritySql,
 } from '~/services/publisher-scope.server'
-import { cliWriteAuthority } from '~/lib/cli-authority-policy'
+import {
+  cliWriteAuthority,
+  type CliAuthority,
+} from '~/lib/cli-authority-policy'
 import { pruneVersionsAfterPublish } from '~/services/version-retention.server'
 import type { Compilable, Kysely, RawBuilder } from 'kysely'
 import { sql } from 'kysely'
@@ -29,7 +32,6 @@ import {
   workspaceAccessRevokedSql,
 } from '~/modules/access'
 import { fetchArtifactSourceBytes } from '~/services/content.server'
-import type { CliAuthority } from '~/services/cli-authority.server'
 import { isAgentPublishableDestination } from '~/services/agent-scope.server'
 import {
   artifactCreatedEventQuery,
@@ -44,8 +46,8 @@ import {
 } from '~/services/link-sharing.server'
 import {
   externalPostingAllowedSql,
-  isExternalPostingAllowedForWorkspace,
-} from '~/lib/project-external-posting.server'
+  isExternalPostingEnabledForWorkspace,
+} from '~/services/project-external-posting.server'
 import {
   resolveUploadContainer,
   uploadPlacementSql,
@@ -1211,7 +1213,7 @@ async function checkExternalVersionUploadAllowed(
   posterWorkspaceId: string,
 ): Promise<{ kind: 'ok' } | { kind: 'invalid-container' }> {
   if (artifactWorkspaceId === posterWorkspaceId) return { kind: 'ok' }
-  if (!(await isExternalPostingAllowedForWorkspace(db, artifactWorkspaceId))) {
+  if (!(await isExternalPostingEnabledForWorkspace(db, artifactWorkspaceId))) {
     return { kind: 'invalid-container' }
   }
   return { kind: 'ok' }

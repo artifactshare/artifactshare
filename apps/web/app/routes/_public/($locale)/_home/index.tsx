@@ -7,10 +7,7 @@ import {
   useRouteLoaderData,
 } from 'react-router'
 import type { Route } from './+types/index'
-import {
-  toFileRowData,
-  type ShareableFileRow,
-} from '../../../_home/+components/file-data'
+import { toFileRowData, type ShareableFileRow } from '~/lib/file-row-data'
 import type { RecentRow } from '~/lib/recent-row'
 import { Landing } from '../../../_home/+components/landing'
 import { sectionClassName } from '../../../_home/+components/file-list-styles'

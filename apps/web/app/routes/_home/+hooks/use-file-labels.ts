@@ -1,7 +1,7 @@
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
-import type { FileRowData } from '../+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 
 export interface FileLabels {
   owner: string

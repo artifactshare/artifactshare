@@ -6,7 +6,7 @@ import { nowIso } from '~/lib/datetime'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
-import { isExternalPostingEnabledForWorkspace } from '~/lib/project-external-posting.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
 import { canEditProjectContainer } from './projects.server'
 import { workspaceAdminQuery } from './access.server'
 import {

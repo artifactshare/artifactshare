@@ -2,7 +2,7 @@ import { agentDestinationSql } from './projects.server'
 import type { Kysely } from 'kysely'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from './cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 
 type AgentAuthority = Extract<CliAuthority, { kind: 'agent' }>
 

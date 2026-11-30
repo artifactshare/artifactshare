@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { IconLock } from '@tabler/icons-react'
-import type { FileRowData } from './file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import type { RecentRow, RestrictedRecentRow } from '~/lib/recent-row'
 import { EmptyState } from './empty-state'
 import { FileRow } from './file-row'

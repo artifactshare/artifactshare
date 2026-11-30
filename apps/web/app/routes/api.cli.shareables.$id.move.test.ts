@@ -1,6 +1,6 @@
 const authorityMock = vi.hoisted(() => vi.fn())
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({

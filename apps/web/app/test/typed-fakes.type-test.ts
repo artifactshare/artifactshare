@@ -1,4 +1,4 @@
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { cliAuthority } from './typed-fakes/cli-authority'
 const agent: Extract<CliAuthority, { kind: 'agent' }> = cliAuthority.agent({
   workspaceId: 'ws1',

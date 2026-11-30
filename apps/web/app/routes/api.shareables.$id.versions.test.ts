@@ -1,4 +1,4 @@
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { seedWorkspace, seedUser } from '~/test/db-seed-fixture'
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
@@ -47,19 +47,6 @@ vi.mock('~/modules/publish', () => ({
 vi.mock('~/services/upload-access.server', () => ({
   checkUploadAccess: checkUploadAccessMock,
 }))
-vi.mock('~/lib/upload-permission-response.server', () => ({
-  uploadPermissionFailureResponse: () =>
-    Response.json(
-      {
-        error: {
-          code: 'self-upload-disabled',
-          message: 'Sign in with Google or Microsoft to upload files.',
-        },
-      },
-      { status: 403 },
-    ),
-}))
-
 import { action, loader } from './api.shareables.$id.versions'
 
 function actionArgs(form: FormData) {

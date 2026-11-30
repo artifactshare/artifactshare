@@ -1,6 +1,6 @@
 import { Topbar } from '~/routes/_home/+components/topbar'
 import { RecentContent } from '~/routes/_home/+components/recent-content'
-import type { FileRowData } from '~/routes/_home/+components/file-data'
+import type { FileRowData } from '~/lib/file-row-data'
 import { listMainClassName } from '~/components/app/page-shell-styles'
 import type { UserInfo } from '~/lib/user'
 

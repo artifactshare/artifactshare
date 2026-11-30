@@ -12,8 +12,7 @@ import {
 import { env } from 'cloudflare:workers'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
-import { errorResponse } from '~/lib/api-errors'
-import { uploadPermissionFailureResponse } from '~/lib/upload-permission-response.server'
+import { errorResponse, selfUploadDisabledResponse } from '~/lib/api-errors'
 import { withDb } from '~/services/db.server'
 import {
   createProjectContainer,
@@ -110,7 +109,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   const permission = await checkUploadAccess(user)
   if (permission.kind !== 'allowed') {
-    return uploadPermissionFailureResponse(permission)
+    return selfUploadDisabledResponse()
   }
 
   const result = await withDb(async (db) => {

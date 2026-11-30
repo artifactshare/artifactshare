@@ -9,6 +9,7 @@ import {
   cliWriteAuthority,
   cliReadAuthority,
   allowsHumanCliMutation,
+  type CliAuthority,
 } from '~/lib/cli-authority-policy'
 import {
   OBJECT_REFERENCE_CHUNK,
@@ -81,8 +82,8 @@ import {
 } from '~/lib/billing-plan.server'
 import {
   externalPostingAllowedSql,
-  isExternalPostingAllowedForWorkspace,
-} from '~/lib/project-external-posting.server'
+  isExternalPostingEnabledForWorkspace,
+} from '~/services/project-external-posting.server'
 import {
   buildLinkPublishRateLimitFailure,
   isLinkPublicationError,
@@ -106,7 +107,6 @@ import {
   MAX_TITLE_OVERRIDE_LENGTH,
   STATIC_SITE_UPLOAD_LIMITS,
 } from '~/lib/product-contracts'
-import type { CliAuthority } from './cli-authority.server'
 import { isAgentPublishableDestination } from './agent-scope.server'
 import { PAID_TIERS } from '~/lib/plan-tier'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
@@ -1004,7 +1004,7 @@ async function checkExternalVersionUploadAllowed(
     return { kind: 'ok' }
   }
 
-  if (!(await isExternalPostingAllowedForWorkspace(db, artifactWorkspaceId))) {
+  if (!(await isExternalPostingEnabledForWorkspace(db, artifactWorkspaceId))) {
     return { kind: 'invalid-container' }
   }
 
@@ -1691,7 +1691,7 @@ async function canManagerDeleteProjectShareable(
   },
 ): Promise<boolean> {
   if (
-    !(await isExternalPostingAllowedForWorkspace(db, target.projectWorkspaceId))
+    !(await isExternalPostingEnabledForWorkspace(db, target.projectWorkspaceId))
   ) {
     return false
   }

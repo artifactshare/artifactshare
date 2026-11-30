@@ -52,7 +52,7 @@ import {
   availableVisibilitiesFor,
   defaultVisibilityFor,
 } from '~/lib/shareable-types'
-import { isExternalPostingEnabledForWorkspace } from '~/lib/project-external-posting.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
 import {
   toUserInfo,
   isOrgWorkspace,
@@ -79,7 +79,7 @@ import {
   type ProjectSummary,
   type SharedProjectSummary,
 } from '~/services/projects.server'
-import { toFileRowData, type FileRowData } from '../_home/+components/file-data'
+import { toFileRowData, type FileRowData } from '~/lib/file-row-data'
 import { FileRow } from '../_home/+components/file-row'
 import {
   fileTableColumns,

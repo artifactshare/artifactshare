@@ -5,7 +5,7 @@ import {
   type RawBuilder,
   type SelectQueryBuilder,
 } from 'kysely'
-import type { CliAuthority } from '~/services/cli-authority.server'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { DB } from '~/types/db'
 import { agentReadableShareableSql } from './agent'
 import {
