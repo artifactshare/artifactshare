@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
+import postcss from 'postcss'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
@@ -6,6 +7,12 @@ import {
   SHARED_UI_COMPONENT_DIRECTORY,
   isAllowedInteractiveSpacingSource,
 } from './interactive-spacing-annotation-policy.mjs'
+import {
+  layoutPrimitiveImportNames,
+  openingElements,
+  stringContents,
+  withoutComments,
+} from './lib/tsx-source.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const APP_DIR = join(ROOT, 'apps/web/app')
@@ -46,18 +53,22 @@ export function findInteractiveSpacingAnnotationViolationsInApp(
 }
 
 export function findFontSourceViolations(appCss, rootTsx) {
-  const activeAppCss = stripCssComments(appCss)
-  const definitions = [...activeAppCss.matchAll(/--font-sans\s*:/g)].length
+  const root = parseCss(appCss)
+  const definitions = []
+  root.walkDecls('--font-sans', (decl) => definitions.push(decl.value))
+  const imports = []
+  root.walkAtRules('import', (rule) => imports.push(rule.params.trim()))
+  const fontStack = definitions[0] ?? ''
   const violations = []
-  const fontStack = activeAppCss.match(/--font-sans\s*:\s*([^;]+);/)?.[1]
   if (
-    definitions !== 1 ||
-    !/--font-sans\s*:\s*['"]Geist Variable['"]/.test(activeAppCss) ||
-    !fontStack ||
+    definitions.length !== 1 ||
+    !/^['"]Geist Variable['"]/.test(fontStack) ||
     !/['"]Hiragino Sans['"]/.test(fontStack) ||
     !/['"]Noto Sans JP['"]/.test(fontStack) ||
     !/\bMeiryo\b/.test(fontStack) ||
-    !/@import\s+['"]@fontsource-variable\/geist['"]\s*;/.test(activeAppCss)
+    !imports.some((params) =>
+      /^['"]@fontsource-variable\/geist['"]$/.test(params),
+    )
   ) {
     violations.push({
       file: APP_CSS,
@@ -75,15 +86,21 @@ export function findFontSourceViolations(appCss, rootTsx) {
 }
 
 export function findJapaneseTypographyViolations(appCss) {
-  const activeAppCss = stripCssComments(appCss)
-  const japaneseRule = activeAppCss.match(/html:lang\(ja\)\s*{([^}]+)}/)?.[1]
-  if (
-    japaneseRule &&
-    /line-break\s*:\s*strict\s*;/.test(japaneseRule) &&
-    /word-break\s*:\s*auto-phrase\s*;/.test(japaneseRule)
-  ) {
-    return []
-  }
+  let compliant = false
+  parseCss(appCss).walkRules((rule) => {
+    if (normalizeSelector(rule.selector) !== 'html:lang(ja)') return
+    const values = new Map(
+      rule.nodes
+        .filter((node) => node.type === 'decl')
+        .map((decl) => [decl.prop, decl.value.trim()]),
+    )
+    if (
+      values.get('line-break') === 'strict' &&
+      values.get('word-break') === 'auto-phrase'
+    )
+      compliant = true
+  })
+  if (compliant) return []
   return [
     {
       file: APP_CSS,
@@ -131,7 +148,7 @@ const VAR_REF_RE = /var\(\s*(--[A-Za-z0-9_-]+)\s*(,)?/g
 const VAR_REF_WHITELIST_PREFIXES = ['--tw-', '--radix-']
 const VAR_REF_WHITELIST_EXACT = new Set(['--spacing'])
 
-function stripCommentsRespectingStrings(text, { lineComments }) {
+function stripCommentsRespectingStrings(text) {
   let out = ''
   let quote = null
   for (let i = 0; i < text.length; i += 1) {
@@ -146,7 +163,7 @@ function stripCommentsRespectingStrings(text, { lineComments }) {
       }
       continue
     }
-    if (char === '"' || char === "'" || (lineComments && char === '`')) {
+    if (char === '"' || char === "'") {
       quote = char
       out += char
       continue
@@ -159,28 +176,17 @@ function stripCommentsRespectingStrings(text, { lineComments }) {
       i += 1
       continue
     }
-    if (lineComments && char === '/' && text[i + 1] === '/') {
-      i += 1
-      while (
-        i + 1 < text.length &&
-        text[i + 1] !== '\n' &&
-        text[i + 1] !== '\r'
-      ) {
-        i += 1
-      }
-      continue
-    }
     out += char
   }
   return out
 }
 
 export function stripCssComments(text) {
-  return stripCommentsRespectingStrings(text, { lineComments: false })
+  return stripCommentsRespectingStrings(text)
 }
 
 export function stripTsxComments(text) {
-  return stripCommentsRespectingStrings(text, { lineComments: true })
+  return withoutComments(text)
 }
 
 function scanBalanced(text, openIndex, open, close) {
@@ -224,88 +230,6 @@ function extractBalancedParens(text, openParenIndex) {
 
 function findClosingBracket(text, openBracketIndex) {
   return scanBalanced(text, openBracketIndex, '[', ']')
-}
-
-function* iterateQuotedStringContents(text, quoteIndex) {
-  const quote = text[quoteIndex]
-  const start = quoteIndex + 1
-  let i = start
-  while (i < text.length) {
-    if (text[i] === '\\') {
-      i += 2
-      continue
-    }
-    if (text[i] === quote) {
-      yield text.slice(start, i)
-      return i + 1
-    }
-    i += 1
-  }
-  return i
-}
-
-function* iterateTemplateLiteralContents(text, backtickIndex) {
-  let segmentStart = backtickIndex + 1
-  let i = segmentStart
-  let interpolationDepth = 0
-
-  while (i < text.length) {
-    if (interpolationDepth === 0) {
-      if (text[i] === '\\') {
-        i += 2
-        continue
-      }
-      if (text[i] === '$' && text[i + 1] === '{') {
-        yield text.slice(segmentStart, i)
-        i += 2
-        interpolationDepth = 1
-        continue
-      }
-      if (text[i] === '`') {
-        yield text.slice(segmentStart, i)
-        return i + 1
-      }
-      i += 1
-      continue
-    }
-
-    const char = text[i]
-    if (char === '"' || char === "'") {
-      i = yield* iterateQuotedStringContents(text, i)
-      continue
-    }
-    if (char === '`') {
-      i = yield* iterateTemplateLiteralContents(text, i)
-      continue
-    }
-    if (char === '{') {
-      interpolationDepth += 1
-    } else if (char === '}') {
-      interpolationDepth -= 1
-      if (interpolationDepth === 0) {
-        segmentStart = i + 1
-      }
-    }
-    i += 1
-  }
-
-  return i
-}
-
-function* iterateStringLiteralContents(text) {
-  let i = 0
-  while (i < text.length) {
-    const char = text[i]
-    if (char === '"' || char === "'") {
-      i = yield* iterateQuotedStringContents(text, i)
-      continue
-    }
-    if (char === '`') {
-      i = yield* iterateTemplateLiteralContents(text, i)
-      continue
-    }
-    i += 1
-  }
 }
 
 function getUtilityHeadRange(text, bracketOpenIndex) {
@@ -513,10 +437,9 @@ function findLiteralBracketViolationsInSegment(segment) {
 }
 
 export function findLiteralBracketViolations(text) {
-  const stripped = stripTsxComments(text)
   const matches = []
 
-  for (const literalContent of iterateStringLiteralContents(stripped)) {
+  for (const literalContent of stringContents(text)) {
     matches.push(...findLiteralBracketViolationsInSegment(literalContent))
   }
 
@@ -585,9 +508,8 @@ function findColorBracketViolationsInSegment(segment) {
 }
 
 export function findColorBracketViolations(text) {
-  const stripped = stripTsxComments(text)
   const matches = []
-  for (const literalContent of iterateStringLiteralContents(stripped)) {
+  for (const literalContent of stringContents(text)) {
     matches.push(...findColorBracketViolationsInSegment(literalContent))
   }
   return matches
@@ -644,17 +566,12 @@ function hasTemplateInterpolation(text, matchIndex, matchLength) {
 }
 
 function extractAtThemeBlock(css) {
-  const stripped = stripCssComments(css)
-  const match = stripped.match(/@theme\s*\{/)
-  if (!match) {
-    return null
-  }
-  const braceStart = match.index + match[0].length - 1
-  const closeIndex = scanBalanced(stripped, braceStart, '{', '}')
-  if (closeIndex === -1) {
-    return null
-  }
-  return stripped.slice(braceStart + 1, closeIndex)
+  let block = null
+  parseCss(css).walkAtRules('theme', (rule) => {
+    if (block === null && rule.params.trim() === '' && rule.nodes)
+      block = rule.nodes.map((node) => `${node};`).join('\n')
+  })
+  return block
 }
 
 export function collectThemeBreakpointNames(appCss) {
@@ -728,11 +645,10 @@ const UNKNOWN_CONTAINER_VARIANT_RE =
 const TAILWIND_DEFAULT_BREAKPOINTS = new Set(['sm', 'md', 'lg', 'xl', '2xl'])
 
 export function findNumericBreakpointVariants(source) {
-  const stripped = stripTsxComments(source)
   const violations = []
   const seen = new Set()
 
-  for (const literalContent of iterateStringLiteralContents(stripped)) {
+  for (const literalContent of stringContents(source)) {
     for (const pattern of [
       NUMERIC_MAX_MIN_BREAKPOINT_RE,
       BARE_NUMERIC_BREAKPOINT_RE,
@@ -760,11 +676,10 @@ export function findUnknownBreakpointVariants(
   definedBreakpointNames,
   definedContainerNames = new Set(),
 ) {
-  const stripped = stripTsxComments(source)
   const violations = []
   const seen = new Set()
 
-  for (const literalContent of iterateStringLiteralContents(stripped)) {
+  for (const literalContent of stringContents(source)) {
     UNKNOWN_BREAKPOINT_VARIANT_RE.lastIndex = 0
     for (const match of literalContent.matchAll(
       UNKNOWN_BREAKPOINT_VARIANT_RE,
@@ -831,24 +746,13 @@ function mediaConditionHasDisallowedWidth(condition) {
 }
 
 export function findRawWidthMediaQueries(cssSource) {
-  const stripped = stripCssComments(cssSource)
-  const violations = []
-  const seen = new Set()
-
-  for (const match of stripped.matchAll(MEDIA_RULE_RE)) {
-    const condition = match[1].trim()
-    if (!mediaConditionHasDisallowedWidth(condition)) {
-      continue
-    }
-    const detail = `@media ${condition}`
-    if (seen.has(detail)) {
-      continue
-    }
-    seen.add(detail)
-    violations.push(detail)
-  }
-
-  return violations
+  const violations = new Set()
+  parseCss(cssSource).walkAtRules(/^media$/i, (rule) => {
+    const condition = rule.params.trim()
+    if (mediaConditionHasDisallowedWidth(condition))
+      violations.add(`@media ${normalizeSelector(condition)}`)
+  })
+  return [...violations]
 }
 
 const THEME_BREAKPOINT_REF_RE = /theme\(\s*--breakpoint-([A-Za-z0-9_-]+)\s*\)/g
@@ -929,48 +833,15 @@ export function normalizeSelector(selector) {
 }
 
 export function findDuplicateSelectors(css) {
-  const stripped = stripCssComments(css)
   const counts = new Map()
   const duplicates = []
-  let depth = 0
-  let blockStart = 0
-  let quote = null
-
-  for (let i = 0; i < stripped.length; i += 1) {
-    const char = stripped[i]
-    if (quote) {
-      if (char === '\\') {
-        i += 1
-      } else if (char === quote) {
-        quote = null
-      }
-      continue
-    }
-    if (char === '"' || char === "'") {
-      quote = char
-      continue
-    }
-    if (char === '{') {
-      if (depth === 0) {
-        const prelude = stripped.slice(blockStart, i).trim()
-        if (prelude && !prelude.startsWith('@')) {
-          const normalized = normalizeSelector(prelude)
-          const count = (counts.get(normalized) ?? 0) + 1
-          counts.set(normalized, count)
-          if (count === 2) {
-            duplicates.push(normalized)
-          }
-        }
-      }
-      depth += 1
-    } else if (char === '}') {
-      depth -= 1
-      if (depth === 0) {
-        blockStart = i + 1
-      }
-    }
+  for (const node of parseCss(css).nodes) {
+    if (node.type !== 'rule') continue
+    const normalized = normalizeSelector(node.selector)
+    const count = (counts.get(normalized) ?? 0) + 1
+    counts.set(normalized, count)
+    if (count === 2) duplicates.push(normalized)
   }
-
   return duplicates
 }
 
@@ -1006,70 +877,34 @@ function stripQuotedRanges(text) {
 const CLASS_OR_ID_SELECTOR_RE = /[.#](?![0-9])/
 
 export function findForbiddenGlobalSelectors(css) {
-  const stripped = stripCssComments(css)
   const violations = []
-  let blockStart = 0
-  let quote = null
-
-  for (let i = 0; i < stripped.length; i += 1) {
-    const char = stripped[i]
-    if (quote) {
-      if (char === '\\') {
-        i += 1
-      } else if (char === quote) {
-        quote = null
-      }
-      continue
-    }
-    if (char === '"' || char === "'") {
-      quote = char
-      continue
-    }
-    if (char === '{') {
-      const rawPrelude = stripQuotedRanges(stripped.slice(blockStart, i))
-      const prelude = rawPrelude.trim()
-      if (prelude.startsWith('@')) {
-        // CSS at-keywords are ASCII case-insensitive, so match `@scope` with /i
-        // — otherwise `@SCOPE (.foo)` skips both this check and the class scan.
-        if (/^@scope\b/i.test(prelude)) {
-          violations.push(normalizeSelector(rawPrelude))
-        }
-      } else if (prelude && CLASS_OR_ID_SELECTOR_RE.test(prelude)) {
-        violations.push(normalizeSelector(rawPrelude))
-      }
-      blockStart = i + 1
-    } else if (char === '}' || char === ';') {
-      blockStart = i + 1
-    }
-  }
-
+  parseCss(css).walk((node) => {
+    if (node.type === 'atrule' && /^scope$/i.test(node.name) && node.nodes)
+      violations.push(normalizeSelector(`@${node.name} ${node.params}`))
+    else if (
+      node.type === 'rule' &&
+      !isKeyframeSelector(node) &&
+      CLASS_OR_ID_SELECTOR_RE.test(stripQuotedRanges(node.selector))
+    )
+      violations.push(normalizeSelector(node.selector))
+  })
   return violations
 }
 
+function isKeyframeSelector(rule) {
+  return rule.parent?.type === 'atrule' && /keyframes$/i.test(rule.parent.name)
+}
+
 function excludeThemeInlineBlock(css) {
-  const marker = '@theme inline'
-  const start = css.indexOf(marker)
-  if (start === -1) {
-    return css
-  }
-  const braceStart = css.indexOf('{', start)
-  if (braceStart === -1) {
-    return css
-  }
+  const root = parseCss(css).clone()
+  root.walkAtRules('theme', (rule) => {
+    if (/^inline\b/.test(rule.params.trim())) rule.remove()
+  })
+  return root.toString()
+}
 
-  let depth = 0
-  for (let i = braceStart; i < css.length; i += 1) {
-    if (css[i] === '{') {
-      depth += 1
-    } else if (css[i] === '}') {
-      depth -= 1
-      if (depth === 0) {
-        return css.slice(0, start) + css.slice(i + 1)
-      }
-    }
-  }
-
-  return css
+function parseCss(css) {
+  return postcss.parse(css)
 }
 
 export function collectViewerStylesheets(dir = VIEWERS_DIR) {
@@ -1163,9 +998,6 @@ function rel(path) {
   return relative(ROOT, path)
 }
 
-const LAYOUT_PRIMITIVE_IMPORT_RE =
-  /import\s*\{([^}]+)\}\s*from\s*['"](?:~\/components\/layout\/(?:stack|inline)|\.\/(?:stack|inline)|(?:\.\.?\/)+(?:[^'"]*\/)?layout\/(?:stack|inline))['"]/g
-
 const LAYOUT_DISPLAY_CLASSES = new Set([
   'flex',
   'inline-flex',
@@ -1203,292 +1035,8 @@ const LAYOUT_ALIGNMENT_PREFIXES = [
 const LAYOUT_CONTENT_ALIGNMENT_RE =
   /^content-(?:normal|center|start|end|between|around|evenly|baseline|stretch)(?:-(?:safe|unsafe))?$/
 
-function parseLayoutPrimitiveImportNames(importClause) {
-  const names = []
-  for (const part of importClause.split(',')) {
-    const trimmed = part.trim()
-    if (!trimmed) {
-      continue
-    }
-    const aliasMatch = trimmed.match(/^(\w+)\s+as\s+(\w+)$/)
-    if (aliasMatch) {
-      const [, imported, local] = aliasMatch
-      if (imported === 'Stack' || imported === 'Inline') names.push(local)
-      continue
-    }
-    const nameMatch = trimmed.match(/^(\w+)$/)
-    if (!nameMatch) {
-      continue
-    }
-    const name = nameMatch[1]
-    if (name === 'Stack' || name === 'Inline') {
-      names.push(name)
-    }
-  }
-  return names
-}
-
 export function collectLayoutPrimitiveImportNames(content) {
-  const stripped = stripTsxComments(content)
-  const names = new Set()
-  for (const match of stripped.matchAll(LAYOUT_PRIMITIVE_IMPORT_RE)) {
-    for (const name of parseLayoutPrimitiveImportNames(match[1])) {
-      names.add(name)
-    }
-  }
-  return names
-}
-
-function extractBalancedExpression(text, openBraceIndex) {
-  let depth = 0
-  let quote = null
-  for (let i = openBraceIndex; i < text.length; i += 1) {
-    const char = text[i]
-    if (quote) {
-      if (char === '\\') {
-        i += 1
-        continue
-      }
-      if (char === quote) {
-        quote = null
-      }
-      continue
-    }
-    if (char === '"' || char === "'") {
-      quote = char
-      continue
-    }
-    if (char === '{') {
-      depth += 1
-    } else if (char === '}') {
-      depth -= 1
-      if (depth === 0) {
-        return text.slice(openBraceIndex + 1, i)
-      }
-    }
-  }
-  return null
-}
-
-function extractClassNameValuesFromTag(tagText) {
-  const values = []
-  let index = 0
-  while (index < tagText.length) {
-    const match = tagText.slice(index).match(/\bclassName\s*=\s*/)
-    if (!match || match.index === undefined) {
-      break
-    }
-    const valueStart = index + match.index + match[0].length
-    const quote = tagText[valueStart]
-    if (quote === '"' || quote === "'") {
-      const end = tagText.indexOf(quote, valueStart + 1)
-      if (end === -1) {
-        break
-      }
-      values.push(tagText.slice(valueStart + 1, end))
-      index = end + 1
-      continue
-    }
-    if (tagText[valueStart] === '{') {
-      const expr = extractBalancedExpression(tagText, valueStart)
-      if (expr === null) {
-        break
-      }
-      const trimmed = expr.trim()
-      const directString = trimmed.match(/^(['"])([\s\S]*)\1$/)
-      if (directString) {
-        values.push(directString[2])
-      } else {
-        const cnMatch = trimmed.match(/^(?:cn|clsx)\s*\(([\s\S]*)\)$/)
-        if (cnMatch) {
-          values.push(...extractStringLiteralsFromCnArgs(cnMatch[1]))
-        }
-      }
-      index = valueStart + expr.length + 2
-      continue
-    }
-    break
-  }
-  return values
-}
-
-function collectStaticClassConstants(content) {
-  const constants = new Map()
-  const stripped = stripTsxComments(content)
-  for (const match of stripTsxComments(content).matchAll(
-    /\bconst\s+(\w+)\s*=\s*(['"`])([^'"`$]*)\2\s*;?/g,
-  )) {
-    constants.set(match[1], match[3])
-  }
-  for (const match of stripped.matchAll(
-    /\bconst\s+(\w+)\s*=\s*\[([\s\S]*?)\]\s*;?/g,
-  )) {
-    const values = splitCallArguments(match[2]).flatMap((value) => {
-      const literal = value.trim().match(/^(['"`])([^'"`$]*)\1$/)
-      return literal ? [literal[2]] : (constants.get(value.trim()) ?? [])
-    })
-    if (values.length) constants.set(match[1], values.join(' '))
-  }
-  return constants
-}
-
-function resolveStaticClassExpression(expression, constants, depth = 0) {
-  if (depth > 4) return []
-  const trimmed = expression.trim()
-  const literal = trimmed.match(/^(['"`])([^'"`$]*)\1$/)
-  if (literal) return [literal[2]]
-  const reference = constants.get(trimmed)
-  if (reference !== undefined) return [reference]
-  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-    return splitCallArguments(trimmed.slice(1, -1)).flatMap((arg) =>
-      resolveStaticClassExpression(arg, constants, depth + 1),
-    )
-  }
-  const call = trimmed.match(/^(?:cn|clsx)\s*\(([\s\S]*)\)$/)
-  if (!call) {
-    return [...trimmed.matchAll(/(['"])([^'"]*)\1/g)].map((match) => match[2])
-  }
-  const result = []
-  for (const arg of splitCallArguments(call[1])) {
-    const object = arg.match(/^\{([\s\S]*)\}$/)
-    if (object) {
-      result.push(...extractStaticObjectKeys(object[1]))
-    } else {
-      result.push(...resolveStaticClassExpression(arg, constants, depth + 1))
-    }
-  }
-  return result
-}
-
-function extractStaticObjectKeys(content) {
-  const keys = []
-  for (const match of content.matchAll(
-    /(?:^|,)\s*(?:(['"])(.*?)\1|([\w:-]+))\s*:/g,
-  )) {
-    keys.push(match[2] ?? match[3])
-  }
-  return keys
-}
-
-function isStaticClassExpression(expression, constants, depth = 0) {
-  if (depth > 4) return false
-  const trimmed = expression.trim()
-  if (/^(['"`])([^'"`$]*)\1$/.test(trimmed)) return true
-  if (constants.has(trimmed)) return true
-  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-    return splitCallArguments(trimmed.slice(1, -1)).every((arg) =>
-      isStaticClassExpression(arg, constants, depth + 1),
-    )
-  }
-  const call = trimmed.match(/^(?:cn|clsx)\s*\(([\s\S]*)\)$/)
-  if (!call) return false
-  return splitCallArguments(call[1]).every((arg) => {
-    const object = arg.trim().match(/^\{([\s\S]*)\}$/)
-    return object
-      ? extractStaticObjectKeys(object[1]).length > 0
-      : isStaticClassExpression(arg, constants, depth + 1)
-  })
-}
-
-function splitCallArguments(text) {
-  const args = []
-  let start = 0
-  let depth = 0
-  let quote = null
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i]
-    if (quote) {
-      if (char === '\\') i += 1
-      else if (char === quote) quote = null
-      continue
-    }
-    if (char === "'" || char === '"' || char === '`') quote = char
-    else if ('([{'.includes(char)) depth += 1
-    else if (')]}'.includes(char)) depth -= 1
-    else if (char === ',' && depth === 0) {
-      args.push(text.slice(start, i))
-      start = i + 1
-    }
-  }
-  args.push(text.slice(start))
-  return args
-}
-
-function extractResolvedClassNameValues(tagText, constants) {
-  const values = []
-  let index = 0
-  while (index < tagText.length) {
-    const match = tagText.slice(index).match(/\bclassName\s*=\s*/)
-    if (!match || match.index === undefined) break
-    const start = index + match.index + match[0].length
-    if (tagText[start] === '"' || tagText[start] === "'") {
-      const end = tagText.indexOf(tagText[start], start + 1)
-      if (end < 0) break
-      values.push(tagText.slice(start + 1, end))
-      index = end + 1
-      continue
-    }
-    if (tagText[start] === '{') {
-      const expr = extractBalancedExpression(tagText, start)
-      if (expr === null) break
-      values.push(...resolveStaticClassExpression(expr, constants))
-      index = start + expr.length + 2
-      continue
-    }
-    break
-  }
-  return values
-}
-
-function hasUnresolvedClassNameExpression(tagText, constants) {
-  const match = tagText.match(/\bclassName\s*=\s*/)
-  if (!match || match.index === undefined) return false
-  const start = match.index + match[0].length
-  if (tagText[start] !== '{') return false
-  const expression = extractBalancedExpression(tagText, start)
-  return expression === null || !isStaticClassExpression(expression, constants)
-}
-
-function extractStringLiteralsFromCnArgs(argsText) {
-  const literals = []
-  let depth = 0
-  let quote = null
-  let current = ''
-  for (let i = 0; i < argsText.length; i += 1) {
-    const char = argsText[i]
-    if (quote) {
-      if (char === '\\') {
-        current += char
-        const next = argsText[i + 1]
-        if (next !== undefined) {
-          current += next
-          i += 1
-        }
-        continue
-      }
-      if (char === quote) {
-        literals.push(current)
-        current = ''
-        quote = null
-      } else {
-        current += char
-      }
-      continue
-    }
-    if (char === '"' || char === "'") {
-      if (depth === 0) {
-        quote = char
-        current = ''
-      }
-      continue
-    }
-    if (char === '(') {
-      depth += 1
-    } else if (char === ')') {
-      depth -= 1
-    }
-  }
-  return literals
+  return layoutPrimitiveImportNames(content)
 }
 
 function stripResponsiveVariantPrefix(token) {
@@ -1569,102 +1117,20 @@ export function findForbiddenLayoutPrimitiveClasses(classString) {
   return violations
 }
 
-export function scanOpeningTags(content) {
-  const stripped = stripTsxComments(content)
-  const tags = []
-  let index = 0
-  while (index < stripped.length) {
-    const marker = stripped.slice(index).match(/<[A-Za-z][\w.]*/)
-    const start = marker?.index === undefined ? -1 : index + marker.index
-    if (start === -1) {
-      break
-    }
-    const componentName = stripped.slice(start + 1).match(/^[A-Za-z][\w.]*/)[0]
-    const afterName = start + componentName.length + 1
-    const boundary = stripped[afterName]
-    if (boundary && !/[\s/>]/.test(boundary)) {
-      index = afterName
-      continue
-    }
-    let cursor = afterName
-    let quote = null
-    let braceDepth = 0
-    while (cursor < stripped.length) {
-      const char = stripped[cursor]
-      if (quote) {
-        if (char === '\\') {
-          cursor += 2
-          continue
-        }
-        if (char === quote) {
-          quote = null
-        }
-        cursor += 1
-        continue
-      }
-      if (char === '"' || char === "'") {
-        quote = char
-        cursor += 1
-        continue
-      }
-      if (char === '{') {
-        braceDepth += 1
-      } else if (char === '}') {
-        braceDepth -= 1
-      } else if ((char === '>' || char === '/') && braceDepth === 0) {
-        const end =
-          char === '/' && stripped[cursor + 1] === '>' ? cursor + 2 : cursor + 1
-        tags.push({
-          text: stripped.slice(start, end),
-          offset: start,
-          componentName,
-        })
-        index = end
-        break
-      }
-      cursor += 1
-    }
-    if (cursor >= stripped.length) {
-      break
-    }
-  }
-  return tags
-}
-
-function extractOpeningTags(content, componentName) {
-  return scanOpeningTags(content).filter(
-    (tag) => tag.componentName === componentName,
-  )
-}
-
 export function findLayoutPrimitiveClassNameViolations(content) {
   const importNames = collectLayoutPrimitiveImportNames(content)
   if (importNames.size === 0) {
     return []
   }
-  const violations = []
-  const seen = new Set()
-  const constants = collectStaticClassConstants(content)
-  for (const componentName of importNames) {
-    for (const { text: tagText } of extractOpeningTags(
-      content,
-      componentName,
-    )) {
-      for (const classString of extractResolvedClassNameValues(
-        tagText,
-        constants,
-      )) {
-        for (const token of findForbiddenLayoutPrimitiveClasses(classString)) {
-          const violation = `${componentName} className: ${token}`
-          if (!seen.has(violation)) {
-            seen.add(violation)
-            violations.push(violation)
-          }
-        }
-      }
-    }
-  }
-  return violations
+  const violations = new Set()
+  const elements = openingElements(content)
+  for (const componentName of importNames)
+    for (const element of elements)
+      if (element.name === componentName)
+        for (const classString of element.classNames)
+          for (const token of findForbiddenLayoutPrimitiveClasses(classString))
+            violations.add(`${componentName} className: ${token}`)
+  return [...violations]
 }
 
 const SPACING_TOKEN_RE =
@@ -1727,42 +1193,30 @@ export function isSettingsRouteModule(file) {
 }
 
 export function reportClassNameEntries(file, text) {
-  const constants = collectStaticClassConstants(text)
   const entries = []
-  const tagNames = new Set(
-    [...text.matchAll(/<([A-Za-z][\w.]*)\b/g)].map((match) => match[1]),
-  )
-  for (const primitiveName of tagNames) {
-    for (const { text: tag, offset } of extractOpeningTags(
-      text,
-      primitiveName,
-    )) {
-      for (const classString of extractResolvedClassNameValues(
-        tag,
-        constants,
-      )) {
-        for (const match of classString.matchAll(SPACING_TOKEN_RE)) {
-          entries.push({
-            file: rel(file),
-            line: text.slice(0, offset).split(/\r?\n/).length,
-            target: primitiveName,
-            class: match[1],
-            ...classifySpacingCandidate(file, classString, match[1]),
-          })
-        }
-      }
-      if (hasUnresolvedClassNameExpression(tag, constants)) {
+  for (const element of openingElements(text)) {
+    const line = text.slice(0, element.offset).split(/\r?\n/).length
+    for (const classString of element.classNames)
+      for (const match of classString.matchAll(SPACING_TOKEN_RE))
         entries.push({
           file: rel(file),
-          line: text.slice(0, offset).split(/\r?\n/).length,
-          target: primitiveName,
-          class: '<dynamic>',
-          category: 'dynamic-review',
-          reason: 'className expression is not statically resolvable',
-          potentialSpacing: /(?:^|[\s'"`{(])(?:mt|mb|my|m)-\$\{/.test(tag),
+          line,
+          target: element.name,
+          class: match[1],
+          ...classifySpacingCandidate(file, classString, match[1]),
         })
-      }
-    }
+    if (element.dynamicClassName !== null)
+      entries.push({
+        file: rel(file),
+        line,
+        target: element.name,
+        class: '<dynamic>',
+        category: 'dynamic-review',
+        reason: 'className expression is not statically resolvable',
+        potentialSpacing: /(?:^|[\s'"`{(])(?:mt|mb|my|m)-\$\{/.test(
+          element.dynamicClassName,
+        ),
+      })
   }
   return entries
 }
