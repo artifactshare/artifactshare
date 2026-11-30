@@ -37,12 +37,12 @@
   "contracts": [
     {
       "id": "workspace-visibility-capability",
-      "identifier": "CliWorkspaceSchema",
+      "export": "CliWorkspaceSchema",
       "implementation_path": "packages/contract/src/index.ts"
     },
     {
       "id": "skill-folder-aliases",
-      "identifier": "SkillFolderDiagnosticSchema",
+      "export": "SkillFolderDiagnosticSchema",
       "implementation_path": "packages/contract/src/index.ts"
     },
     {
@@ -63,12 +63,12 @@
     {
       "id": "publisher-artifact-api",
       "description": "Publisher version appends return a stable app /a/:id shareUrl for HTML, Markdown and static sites, independent of current visibility. Opening it uses normal viewer authorization and host routing; human update URLs retain their existing visibility behavior.",
-      "identifier": "REST_OPERATIONS",
+      "export": "REST_OPERATIONS",
       "implementation_path": "packages/contract/src/surface-contract.mjs"
     },
     {
       "id": "publisher-device-identity",
-      "identifier": "PublisherClientNameSchema",
+      "export": "PublisherClientNameSchema",
       "implementation_path": "packages/contract/src/index.ts"
     },
     {

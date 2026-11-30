@@ -2,6 +2,14 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import {
+  constObjectBlock,
+  constStringArray,
+  exportedNames,
+  mcpToolBlock,
+  mcpToolNames,
+  mcpToolSchemaFields,
+} from './source-syntax.mjs'
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const CONTRACT_ROOT = resolve(ROOT, 'packages/contract')
@@ -20,12 +28,11 @@ const OPENAPI_OUTPUT_PATH = resolve(
   'apps/web/app/lib/openapi.generated.json',
 )
 const SKILL_PATH = resolve(ROOT, 'packages/cli/skills/artifactshare/SKILL.md')
-const MCP_TOOLS_SOURCE_PATHS = [
-  'apps/web/app/services/mcp/tools.server.ts',
-  'apps/web/app/services/mcp/comment-tools.server.ts',
-  'apps/web/app/services/mcp/project-tools.server.ts',
-  'apps/web/app/services/mcp/tool-support.server.ts',
-].map((path) => resolve(ROOT, path))
+const MCP_SOURCE_DIR = resolve(ROOT, 'apps/web/app/services/mcp')
+const MCP_TOOLS_SOURCE_PATHS = readdirSync(MCP_SOURCE_DIR)
+  .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
+  .sort()
+  .map((name) => resolve(MCP_SOURCE_DIR, name))
 const AGENT_SURFACE_SOURCE_PATH = resolve(
   ROOT,
   'apps/web/app/lib/agent-surface.ts',
@@ -71,97 +78,12 @@ export function executableCommandPaths(snapshot) {
     .filter((path) => path && !parents.has(path))
 }
 
-export function mcpToolNames(source) {
-  return [...source.matchAll(/registerTool\(\s*'([^']+)'/g)].map(
-    (match) => match[1],
-  )
-}
+export { mcpToolNames }
 
 export function agentSurfaceKeys(source) {
-  const keys = []
-  for (const name of ['AGENT_CAPABILITIES', 'AGENT_RESTRICTIONS']) {
-    const body = source.match(
-      new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\] as const`),
-    )?.[1]
-    if (!body) continue
-    for (const match of body.matchAll(/'([^']+)'/g)) keys.push(match[1])
-  }
-  return keys
-}
-
-function mcpToolBlock(source, name) {
-  const marker = `server.registerTool(\n    '${name}',`
-  const start = source.indexOf(marker)
-  if (start < 0) return ''
-  const next = source.indexOf('\n  server.registerTool(', start + marker.length)
-  return source.slice(start, next < 0 ? undefined : next)
-}
-
-function constObjectBlock(source, name) {
-  const marker = `const ${name} = {`
-  const start = source.indexOf(marker)
-  if (start < 0) return ''
-  const next = source.indexOf('\nconst ', start + marker.length)
-  return source.slice(start, next < 0 ? undefined : next)
-}
-
-function objectAfterMarker(source, marker) {
-  const markerIndex = source.indexOf(marker)
-  if (markerIndex < 0) return ''
-  const start = source.indexOf('{', markerIndex + marker.length)
-  if (start < 0) return ''
-  let depth = 0
-  let quote = null
-  for (let index = start; index < source.length; index += 1) {
-    const character = source[index]
-    if (quote) {
-      if (character === '\\') index += 1
-      else if (character === quote) quote = null
-      continue
-    }
-    if (character === "'" || character === '"' || character === '`') {
-      quote = character
-      continue
-    }
-    if (character === '{') depth += 1
-    if (character === '}' && --depth === 0)
-      return source.slice(start + 1, index)
-  }
-  return ''
-}
-
-function objectFieldNames(source, marker) {
-  const body = objectAfterMarker(source, marker)
-  const matches = [...`\n${body}`.matchAll(/\n([ \t]*)([A-Za-z_]\w*)\s*:/g)]
-  if (!matches.length) return []
-  const minimumIndent = Math.min(...matches.map((match) => match[1].length))
-  return matches
-    .filter((match) => match[1].length === minimumIndent)
-    .map((match) => match[2])
-}
-
-function schemaFieldNames(source, schemaName, seen = new Set()) {
-  if (seen.has(schemaName)) return []
-  seen.add(schemaName)
-  const marker = `const ${schemaName} =`
-  const start = source.indexOf(marker)
-  if (start < 0) return []
-  const rest = source.slice(start + marker.length)
-  const nextTopLevelLine = rest.search(/\n[^\s})\]]/)
-  const block = source.slice(
-    start,
-    nextTopLevelLine < 0 ? undefined : start + marker.length + nextTopLevelLine,
+  return ['AGENT_CAPABILITIES', 'AGENT_RESTRICTIONS'].flatMap((name) =>
+    constStringArray(source, name),
   )
-  const value = block.slice(marker.length).trimStart()
-  const alias = value.match(/^([A-Za-z_]\w*)/)?.[1]
-  if (alias) return schemaFieldNames(source, alias, seen)
-  const fields = [...block.matchAll(/^  ([A-Za-z_]\w*)\s*:/gm)].map(
-    (match) => match[1],
-  )
-  const spreadFields = [...block.matchAll(/^  \.\.\.([A-Za-z_]\w*)/gm)].flatMap(
-    (match) => schemaFieldNames(source, match[1], seen),
-  )
-  return [...spreadFields, ...fields]
 }
 
 function resolvedCells(matrix, row) {
@@ -341,12 +263,17 @@ export function validateCapabilityMatrix({
     if (contractIds.has(contract.id))
       errors.push(`duplicate contract id: ${contract.id}`)
     contractIds.add(contract.id)
-    if (!contract.implementation_path || !contract.identifier)
+    if (
+      !contract.implementation_path ||
+      !(contract.export || contract.identifier)
+    )
       errors.push(`invalid contract: ${contract.id}`)
     else {
       const implementation = readFile(contract.implementation_path)
-      if (!implementation.includes(contract.identifier))
-        errors.push(`missing contract implementation: ${contract.id}`)
+      const found = contract.export
+        ? exportedNames(implementation).has(contract.export)
+        : implementation.includes(contract.identifier)
+      if (!found) errors.push(`missing contract implementation: ${contract.id}`)
     }
   }
   const contractRows = new Map()
@@ -399,7 +326,11 @@ export function validateCapabilityMatrix({
                   `${row.id}: missing MCP identifiers for ${contract}`,
                 )
               if (contract === 'mcp_input') {
-                const actualFields = objectFieldNames(content, 'inputSchema:')
+                const actualFields = mcpToolSchemaFields(
+                  mcpSource,
+                  cell.scope.name,
+                  'inputSchema',
+                )
                 if (
                   JSON.stringify(actualFields) !==
                   JSON.stringify((expected ?? []).map((field) => field))
@@ -408,12 +339,11 @@ export function validateCapabilityMatrix({
                 continue
               }
               if (contract === 'mcp_output') {
-                const outputSchema = content.match(
-                  /outputSchema:\s*([A-Za-z_]\w*)/,
-                )?.[1]
-                const actualFields = outputSchema
-                  ? schemaFieldNames(mcpSource, outputSchema)
-                  : objectFieldNames(content, 'outputSchema:')
+                const actualFields = mcpToolSchemaFields(
+                  mcpSource,
+                  cell.scope.name,
+                  'outputSchema',
+                )
                 if (
                   JSON.stringify(actualFields) !==
                   JSON.stringify(expected ?? [])

@@ -34,7 +34,7 @@ Each rule is an INVARIANT in `model/ArtifactAccess.tla`. "Open" means `viewerAcc
 
 ## When to use
 
-Run the check when a change touches any of these. The model describes them as of the sync commit below. All paths are under `apps/web/app/`. `COVERS` in `check.mjs` lists these files. CI runs this check on a pull request that changes one of them, the model, `check.mjs`, or `scripts/lib/tlc-check.mjs`, and in every merge group.
+Run the check when a change touches any of these. The model describes them as of the sync commit below. All paths are under `apps/web/app/`. `COVERS` in `check.mjs` lists these files and adds every file that imports an access decision (`visibleShareables`, `canListSql`, `canOpenSql`, `viewerAccessAllowed`, and the other predicates above) from `~/modules/access`. CI runs this check on a pull request that changes one of them, the model, `check.mjs`, or `scripts/lib/tlc-check.mjs`, and in every merge group.
 
 | Code | Model operators |
 | --- | --- |

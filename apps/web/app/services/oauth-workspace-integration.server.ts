@@ -1,4 +1,3 @@
-import { scheduleWorkspaceSearch } from './search-index/schedule.server'
 import { physicalVersionBytes } from './physical-storage.server'
 import {
   LINK_SHARING_PLAN_DEFAULTS,
@@ -183,11 +182,16 @@ export function planOAuthWorkspaceIntegration(
   return buildPlan(db, input, {})
 }
 
+export interface OAuthWorkspaceIntegrationApplyOptions {
+  batch?: OAuthWorkspaceIntegrationBatch
+  scheduleSearch?: (workspaceId: string) => void
+}
+
 export async function applyOAuthWorkspaceIntegration(
   db: Kysely<DB>,
   plan: OAuthWorkspaceIntegrationPlan,
   confirmations: OAuthWorkspaceIntegrationApplyConfirmations = {},
-  options: { batch?: OAuthWorkspaceIntegrationBatch } = {},
+  options: OAuthWorkspaceIntegrationApplyOptions = {},
 ): Promise<OAuthWorkspaceIntegrationApplyResult> {
   const auditEventId = `oauth-workspace-integration:${plan.planId}`
   const existingAudit = await db
@@ -825,8 +829,8 @@ export async function applyOAuthWorkspaceIntegration(
       reasons: ['plan_changed_during_apply'],
     }
   }
-  scheduleWorkspaceSearch(sourceWorkspaceId)
-  scheduleWorkspaceSearch(targetWorkspaceId)
+  options.scheduleSearch?.(sourceWorkspaceId)
+  options.scheduleSearch?.(targetWorkspaceId)
   await ensureWorkspaceAdmin(db, targetWorkspaceId, now)
   return { kind: 'applied', planId: current.planId, auditEventId }
 }

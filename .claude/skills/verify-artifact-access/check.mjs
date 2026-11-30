@@ -3,11 +3,12 @@
 // that viewer can open, with TLC.
 // Usage: node .claude/skills/verify-artifact-access/check.mjs [--keep]
 // The runner is scripts/lib/tlc-check.mjs; this file records what to expect.
-import { dirname, join } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runModelChecks } from '../../../scripts/lib/tlc-check.mjs'
 
-export const COVERS = [
+const LISTED_COVERS = [
   'apps/web/app/modules/access/',
   'apps/web/app/lib/link-expiry-sql.ts',
   'apps/web/app/services/access.server.ts',
@@ -29,6 +30,45 @@ export const COVERS = [
   'apps/web/app/services/search-palette.server.ts',
   'apps/web/app/services/mcp/artifact-resource.server.ts',
   'apps/web/app/routes/_home/_protected/files.tsx',
+]
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
+const ACCESS_DECISIONS =
+  /^(visibleShareables|viewedShareables|canListSql|canOpenSql|viewerAccessAllowed|projectAccessAllowedSql|projectAccessAllowed|workspaceAccessRevokedSql|anonymousLinkAllowedSql|activeLinkExpiry)$/
+const ACCESS_IMPORT =
+  /import\s*\{([^}]*)\}\s*from\s*'(?:~\/modules\/access|(?:\.\.\/)+modules\/access)(?:\/[^']*)?'/g
+
+function* sourceFiles(directory) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name !== 'test') yield* sourceFiles(path)
+    } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name))
+      yield path
+  }
+}
+
+// Every file that imports an access decision a list reads, so a new caller
+// joins the check without editing this list.
+function accessDecisionImporters() {
+  const files = []
+  for (const directory of ['apps/web/app', 'apps/web/workers'])
+    for (const path of sourceFiles(join(ROOT, directory))) {
+      const source = readFileSync(path, 'utf8')
+      const imported = [...source.matchAll(ACCESS_IMPORT)].flatMap((match) =>
+        match[1].split(',').map((name) => name.trim().split(/\s+as\s+/)[0]),
+      )
+      if (imported.some((name) => ACCESS_DECISIONS.test(name)))
+        files.push(relative(ROOT, path))
+    }
+  return files
+}
+
+export const COVERS = [
+  ...LISTED_COVERS,
+  ...accessDecisionImporters().filter(
+    (path) => !LISTED_COVERS.some((covered) => path.startsWith(covered)),
+  ),
 ]
 
 // Invariants the current code is known to break. Each entry is a reported
