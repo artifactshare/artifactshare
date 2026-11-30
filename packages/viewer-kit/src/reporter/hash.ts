@@ -17,7 +17,7 @@ export function liveCommentLocation(ctx: ReporterState): string | null {
   }
 }
 
-export function retireStaleLocation(ctx: ReporterState) {
+function retireStaleLocation(ctx: ReporterState) {
   if (!ctx.locationScoped) return
   let location = liveCommentLocation(ctx)
   if (location === ctx.lastLocation) return

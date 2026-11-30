@@ -47,7 +47,7 @@ export const SLACK_INSTALL_BOT_SCOPES = [
   'users:read.email',
 ] as const
 
-export function normalizeSlackScopes(value: string): string {
+function normalizeSlackScopes(value: string): string {
   return [...new Set(value.split(/[\s,]+/u).filter(Boolean))].sort().join(',')
 }
 
@@ -290,7 +290,7 @@ export async function exchangeSlackOauthCode(
   }
 }
 
-export async function signSlackLinkState(
+async function signSlackLinkState(
   payload: { team_id: string; slack_user_id: string },
   secret = env.SLACK_LINK_STATE_SECRET,
 ): Promise<string> {

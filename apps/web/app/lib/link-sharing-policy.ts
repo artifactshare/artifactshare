@@ -1,8 +1,8 @@
 import type { BillingPlan } from './billing-prices'
 import { normalizePlan } from './plan-tier'
 
-export const LINK_EXPIRY_MIN_DAYS = 1
-export const LINK_EXPIRY_MAX_DAYS = 365
+const LINK_EXPIRY_MIN_DAYS = 1
+const LINK_EXPIRY_MAX_DAYS = 365
 
 export type WorkspaceLinkPolicy = {
   plan: BillingPlan

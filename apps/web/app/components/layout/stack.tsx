@@ -64,4 +64,4 @@ function Stack(props: StackProps) {
   )
 }
 
-export { Stack, type StackProps }
+export { Stack }

@@ -36,7 +36,7 @@ const messages: Record<Reason, string> = {
   invalid_type: 'Path must be a regular file or directory',
 }
 
-export class UploadBoundaryError extends Error {
+class UploadBoundaryError extends Error {
   readonly error: CliError
   constructor(
     display: string,

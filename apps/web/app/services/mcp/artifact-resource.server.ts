@@ -41,7 +41,7 @@ const UTF8_BOM_BYTES = 3
 const MAX_UTF8_BYTES_FOR_ARTIFACT_SOURCE =
   MAX_ARTIFACT_SOURCE_CHARS * 3 + UTF8_BOM_BYTES
 
-export function artifactResourceTemplate(appOrigin: string): string {
+function artifactResourceTemplate(appOrigin: string): string {
   return `${appOrigin.replace(/\/$/, '')}/a/{id}`
 }
 

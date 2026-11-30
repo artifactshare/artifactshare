@@ -87,10 +87,7 @@ function extractExternalDomains(
 
 const INACTIVE_TAG_NAMES = ['script', 'style'] as const
 
-export function stripInactiveContent(
-  html: string,
-  startsInsideBlock = false,
-): string {
+function stripInactiveContent(html: string, startsInsideBlock = false): string {
   const parts: string[] = []
   let emitFrom = 0
   let inside: string | null = null

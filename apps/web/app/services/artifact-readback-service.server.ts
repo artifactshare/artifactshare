@@ -38,7 +38,7 @@ export type ArtifactReadbackResult =
   | { kind: 'unsupported-kind'; artifactKind: string }
   | { kind: 'source-unavailable' }
 
-export type ArtifactReadbackData = {
+type ArtifactReadbackData = {
   title: string
   visibility: Visibility
   id: string

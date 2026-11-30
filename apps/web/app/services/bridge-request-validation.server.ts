@@ -30,7 +30,7 @@ export interface TrustedBridgeContext {
   }
 }
 
-export interface BridgeContentFile {
+interface BridgeContentFile {
   index: number
   path: string
   mediaType: string

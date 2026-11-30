@@ -67,7 +67,7 @@ async function signPayload(
   return `${body}.${sig}`
 }
 
-export type SandboxTokenFailure =
+type SandboxTokenFailure =
   | 'bad_format'
   | 'bad_signature'
   | 'bad_payload'

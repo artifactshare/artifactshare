@@ -59,7 +59,7 @@ export function clearMarks(ctx: ReporterState, preserveBadges = false) {
       '.ash-comment-highlight-badge::after{content:attr(data-count);}'
 }
 
-export function paintIntact(
+function paintIntact(
   ctx: ReporterState,
   highlightsById: Map<string, ResolvedHighlight>,
 ) {
@@ -157,7 +157,7 @@ export function commentLabel(ctx: ReporterState, highlight: CommentHighlight) {
   return highlight.quotedText ? label + ': ' + highlight.quotedText : label
 }
 
-export function parseRgbColor(
+function parseRgbColor(
   ctx: ReporterState,
   value: string,
 ): [number, number, number, number] | null {
@@ -174,16 +174,11 @@ export function parseRgbColor(
   ]
 }
 
-export function rgbToLuminance(
-  ctx: ReporterState,
-  r: number,
-  g: number,
-  b: number,
-) {
+function rgbToLuminance(ctx: ReporterState, r: number, g: number, b: number) {
   return 0.2126 * (r / 255) + 0.7152 * (g / 255) + 0.0722 * (b / 255)
 }
 
-export function parseColorValue(
+function parseColorValue(
   ctx: ReporterState,
   value: string,
 ):
@@ -234,7 +229,7 @@ export function parseColorValue(
   return { type: 'none' }
 }
 
-export function resolveBackgroundRgb(
+function resolveBackgroundRgb(
   ctx: ReporterState,
   el: Element | null,
 ): [number, number, number] {
@@ -284,7 +279,7 @@ export function resolveBackgroundRgb(
   return [255, 255, 255]
 }
 
-export function resolvedLuminance(ctx: ReporterState, element: Element | null) {
+function resolvedLuminance(ctx: ReporterState, element: Element | null) {
   function resolveFrom(el: Element | null): number | null {
     while (el) {
       let parsed = parseColorValue(
@@ -331,7 +326,7 @@ export function resolvedLuminance(ctx: ReporterState, element: Element | null) {
   return result !== null ? result : 1
 }
 
-export function isDarkBackground(ctx: ReporterState, element: Element | null) {
+function isDarkBackground(ctx: ReporterState, element: Element | null) {
   return resolvedLuminance(ctx, element) < 0.5
 }
 
@@ -345,7 +340,7 @@ export function isDarkBackgroundForSvgText(ctx: ReporterState, text: Element) {
   return isDarkBackground(ctx, text)
 }
 
-export function textPaintCss(ctx: ReporterState) {
+function textPaintCss(ctx: ReporterState) {
   return (
     '.ash-comment-highlight-badge::after{content:attr(data-count);}' +
     ctx.textPaints
@@ -430,7 +425,7 @@ export function highlightPalette(
   }
 }
 
-export function wrapRange(
+function wrapRange(
   ctx: ReporterState,
   highlight: CommentHighlight,
   ranges: Range[],

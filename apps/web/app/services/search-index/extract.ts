@@ -235,7 +235,7 @@ export function withoutLongAttributeValues(html: string): string {
   return parts.join('')
 }
 
-export async function extractHtml(html: string): Promise<ExtractedText> {
+async function extractHtml(html: string): Promise<ExtractedText> {
   try {
     return await extractParsedHtml(html)
   } catch (error) {

@@ -27,14 +27,14 @@ export type CliDownloadFileResult =
   | { kind: 'unsupported-kind'; artifactKind: string }
   | { kind: 'source-unavailable' }
 
-export type CliDownloadFile = {
+type CliDownloadFile = {
   path: string
   size_bytes: number
   content_type: string
   sha256: string
 }
 
-export type CliDownloadManifest = {
+type CliDownloadManifest = {
   id: string
   share_url: string
   version_id: string

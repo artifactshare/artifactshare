@@ -44,8 +44,8 @@ import {
 } from './comment-thread-window.server'
 
 export { COMMENT_THREAD_LIST_LIMIT } from './comment-thread-window.server'
-export const MAX_QUOTED_TEXT_LENGTH = 1000
-export const MAX_CONTEXT_TEXT_LENGTH = 400
+const MAX_QUOTED_TEXT_LENGTH = 1000
+const MAX_CONTEXT_TEXT_LENGTH = 400
 
 export async function latestOtherCommentCreatedAt(
   db: Kysely<DB>,
@@ -447,7 +447,7 @@ type CommentThreadRow = {
   updated_at: string
 }
 
-export async function loadCommentThread(
+async function loadCommentThread(
   db: Kysely<DB>,
   access: CommentAccess,
   user: Pick<SessionUser, 'id'>,
@@ -1241,7 +1241,7 @@ async function scheduleCommentThreadsChanged(
   await promise
 }
 
-export async function notifyCommentThreadsChanged(
+async function notifyCommentThreadsChanged(
   shareableId: string,
   live: ArtifactLiveBinding | undefined = (
     env as { ARTIFACT_LIVE?: ArtifactLiveBinding }

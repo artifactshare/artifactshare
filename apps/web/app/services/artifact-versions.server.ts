@@ -104,7 +104,7 @@ export async function getArtifactVersions(
   }
 }
 
-export interface ArtifactVersionSummary {
+interface ArtifactVersionSummary {
   label?: string | null
   versionId: string
   status: string
@@ -120,7 +120,7 @@ export interface ArtifactVersionSummary {
   } | null
 }
 
-export const OWNED_VERSION_LIST_LIMIT = 50
+const OWNED_VERSION_LIST_LIMIT = 50
 
 export interface OwnedArtifactVersions {
   versions: ArtifactVersionSummary[]

@@ -28,7 +28,7 @@ export type AgentArtifactsListResult =
   | CliArtifactsListResult
   | { kind: 'missing-viewer' }
 
-export type CliArtifactsListData = {
+type CliArtifactsListData = {
   artifacts: Array<{
     id: string
     title: string

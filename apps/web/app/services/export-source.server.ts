@@ -49,7 +49,7 @@ export type ExportSourceFailure =
   | { kind: 'source-unavailable' }
   | { kind: 'non-html-source'; path: string; contentType: string }
 
-export interface ExportSourceData {
+interface ExportSourceData {
   kind: 'markdown' | 'html'
   artifactKind: string
   path: string

@@ -148,7 +148,7 @@ export type OutputMode = {
   json: boolean
 }
 
-export type Recovery =
+type Recovery =
   | { kind: 'ask_human' }
   | { kind: 'change_input' }
   | { kind: 'report_issue' }
@@ -189,7 +189,7 @@ export type ArtifactVisibility = 'workspace' | 'private'
 export type HomeAudienceConfigKey =
   | 'home_audience'
   | 'default_artifact_visibility'
-export type ProjectVisibilityConfigKey = 'default_project_visibility'
+type ProjectVisibilityConfigKey = 'default_project_visibility'
 export type ConfigKey = HomeAudienceConfigKey | ProjectVisibilityConfigKey
 
 export type CredentialSource =
@@ -287,7 +287,7 @@ export type ApiErrorOptions = {
   projectTarget?: boolean
 }
 
-export type UploadPayload = {
+type UploadPayload = {
   form: FormData
   kind: UploadArtifactKind
 }
@@ -388,12 +388,12 @@ export type SkillsTargetAction =
   | 'not_installed'
   | 'skipped_unmanaged'
 
-export type SkillLegacyAction = {
+type SkillLegacyAction = {
   path: string
   action: 'removed' | 'would_remove' | 'kept_unmanaged' | 'remove_failed'
   hint?: string
 }
-export type SkillTargetIdentity = {
+type SkillTargetIdentity = {
   aliases?: {
     tool: string
     scope: string
@@ -422,7 +422,7 @@ export type SkillFolderDiagnostic = SkillTargetIdentity & {
     hint: string | null
   }
 }
-export type SkillsActionTarget = SkillTargetIdentity & {
+type SkillsActionTarget = SkillTargetIdentity & {
   folder_path: string
   legacy_rule?: SkillLegacyAction
   tool: string
@@ -449,7 +449,7 @@ export type SkillsActionData = {
   )[]
 }
 
-export type SkillAutoUpdateTarget = SkillTargetIdentity & {
+type SkillAutoUpdateTarget = SkillTargetIdentity & {
   folder_path: string
   legacy_rule?: SkillLegacyAction
   tool: string
@@ -465,12 +465,6 @@ export type SkillAutoUpdateData = {
   targets: SkillAutoUpdateTarget[]
 }
 
-export type SkillAutoUpdateContainer = {
-  skills?: {
-    auto_update?: SkillAutoUpdateData
-  }
-}
-
 export type OpenData = {
   skills: SkillsActionData
   open:
@@ -478,7 +472,7 @@ export type OpenData = {
     | { kind: 'download_required'; next_command: string }
 }
 
-export type SkillsListTarget = SkillFolderDiagnostic & {
+type SkillsListTarget = SkillFolderDiagnostic & {
   tool: string
   scope: string
   path: string | null
@@ -526,8 +520,6 @@ export type InitOnboardingData = {
   next_steps: InitNextStep[]
 }
 
-export type InitData = InitConfigData | InitOnboardingData
-
 export type DoctorConfigFileData = {
   present: boolean
   path: string | null
@@ -557,7 +549,7 @@ export type DoctorConfigData = {
   effective: DoctorConfigEffectiveData
 }
 
-export type DoctorSkillsTarget = SkillFolderDiagnostic & {
+type DoctorSkillsTarget = SkillFolderDiagnostic & {
   tool: string
   scope: string
   path: string | null

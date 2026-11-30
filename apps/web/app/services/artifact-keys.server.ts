@@ -5,8 +5,6 @@ import type { ArtifactKind, Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
 import { resolveUploadContainer } from './project-placement.server'
 
-export { ARTIFACT_KEY_MAX_LENGTH } from '~/lib/product-contracts'
-
 export function normalizeArtifactKey(raw: string): string | null {
   const key = raw.trim()
   if (key.length === 0 || key.length > ARTIFACT_KEY_MAX_LENGTH) return null

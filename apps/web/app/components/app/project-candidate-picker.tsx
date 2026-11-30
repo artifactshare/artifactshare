@@ -451,7 +451,7 @@ function CompactProjectList({
   )
 }
 
-export function ProjectCandidateLabel({
+function ProjectCandidateLabel({
   project,
   locale,
   preferred = false,

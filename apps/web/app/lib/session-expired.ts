@@ -28,7 +28,7 @@ export async function readConfirmationResource<T>(
   }
 }
 
-export function signInReturnHref(location: {
+function signInReturnHref(location: {
   pathname: string
   search: string
   hash: string

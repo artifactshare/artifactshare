@@ -1,6 +1,6 @@
 import { readCookie } from './cookies.server'
 
-export const VIEWER_TIMEZONE_COOKIE = '__as_tz'
+const VIEWER_TIMEZONE_COOKIE = '__as_tz'
 export const DEFAULT_VIEWER_TIMEZONE = 'UTC'
 const TIMEZONE_CACHE_LIMIT = 128
 const canonicalTimezones = new Map<string, string | null>()

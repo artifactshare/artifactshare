@@ -1,6 +1,6 @@
 // Keep this module dependency-free: unsupported runtimes must never load the
 // command graph (including HTTP clients that require newer Node APIs).
-export const MINIMUM_NODE_VERSION = '22.19.0'
+const MINIMUM_NODE_VERSION = '22.19.0'
 
 export function isSupportedNode(version: string): boolean {
   const match = /^(\d+)\.(\d+)\.(\d+)/.exec(version)

@@ -12,18 +12,18 @@ export function trusted(ctx: ReporterState, event: Event) {
   }
 }
 
-export function shouldHandleLink(ctx: ReporterState, url: URL) {
+function shouldHandleLink(ctx: ReporterState, url: URL) {
   if (url.origin !== ctx.win.location.origin) return true
   if (url.pathname !== ctx.win.location.pathname) return true
   if (url.search !== ctx.win.location.search && url.search !== '') return true
   return false
 }
 
-export function openExternalLink(ctx: ReporterState, href: string) {
+function openExternalLink(ctx: ReporterState, href: string) {
   ctx.win.open(href, '_blank', 'noopener,noreferrer')
 }
 
-export function isExternallyOpenable(ctx: ReporterState, url: URL) {
+function isExternallyOpenable(ctx: ReporterState, url: URL) {
   return url.protocol === 'http:' || url.protocol === 'https:'
 }
 

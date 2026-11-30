@@ -3,9 +3,9 @@ import type { Kysely } from 'kysely'
 import { isValidGrantEmail } from '~/lib/grant-emails'
 import type { DB } from '~/types/db'
 
-export type UpgradeLimitType = 'storage' | 'projects'
-export type UpgradePlan = 'free' | 'plus' | 'team'
-export type UpgradeLocale = 'en' | 'ja'
+type UpgradeLimitType = 'storage' | 'projects'
+type UpgradePlan = 'free' | 'plus' | 'team'
+type UpgradeLocale = 'en' | 'ja'
 
 type UpgradeRequestBase = {
   limit_type: UpgradeLimitType

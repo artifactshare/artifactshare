@@ -82,7 +82,7 @@ export type GrantListResult =
   | { kind: 'ok'; grants: GrantEntry[] }
   | { kind: 'not-found' }
 
-export interface GrantLookupEntry {
+interface GrantLookupEntry {
   email: string
   user: { id: string; name: string | null; image: string | null } | null
 }

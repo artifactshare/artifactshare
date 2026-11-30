@@ -5,7 +5,7 @@ import {
 } from './billing-prices'
 import { isPaidPlan, normalizePlan } from './plan-tier'
 
-export { PLAN_PROJECT_LIMITS, PLAN_STORAGE_QUOTA_BYTES }
+export { PLAN_STORAGE_QUOTA_BYTES }
 export type { BillingPlan }
 
 export const ACTIVE_SUBSCRIPTION_STATUSES = [

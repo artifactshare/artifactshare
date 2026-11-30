@@ -19,7 +19,7 @@ export interface CursorAcpTarget {
   cwd: string
 }
 
-export function isCursorAcpTarget(value: unknown): value is CursorAcpTarget {
+function isCursorAcpTarget(value: unknown): value is CursorAcpTarget {
   if (typeof value !== 'object' || value === null) return false
   const target = value as Record<string, unknown>
   if (

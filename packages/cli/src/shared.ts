@@ -153,6 +153,6 @@ export function camelCase(value: string): string {
   )
 }
 
-export function kebabCase(value: string): string {
+function kebabCase(value: string): string {
   return value.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)
 }

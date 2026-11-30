@@ -494,7 +494,7 @@ export async function runReconciliation(
   }
 }
 
-export class R2ReferenceMissingError extends Error {
+class R2ReferenceMissingError extends Error {
   constructor(readonly result: R2ReferenceCheckResult) {
     super(
       `R2 reference check failed: ${result.missing_objects} missing object(s)`,

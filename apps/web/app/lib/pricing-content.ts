@@ -18,7 +18,7 @@ type PlanCopy = {
 export type ComparisonValues =
   | readonly string[]
   | Record<BillingCurrency, readonly string[]>
-export type ComparisonRow = { label: string; values: ComparisonValues }
+type ComparisonRow = { label: string; values: ComparisonValues }
 type Faq = { question: string; answer: string }
 export const EXTERNAL_POSTING_FEATURE = {
   en: 'Uploads from external members',

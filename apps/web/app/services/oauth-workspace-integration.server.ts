@@ -80,7 +80,7 @@ export interface OAuthWorkspaceIntegrationPlan {
   fingerprint: string
 }
 
-export interface OAuthWorkspaceIntegrationShareable {
+interface OAuthWorkspaceIntegrationShareable {
   id: string
   ownerUserId: string
   slug: string | null
@@ -91,7 +91,7 @@ export interface OAuthWorkspaceIntegrationShareable {
   grants: Array<{ email: string; grantedAt: string; grantedBy: string }>
 }
 
-export interface OAuthWorkspaceIntegrationArtifactKey {
+interface OAuthWorkspaceIntegrationArtifactKey {
   id: string
   workspaceId: string
   ownerUserId: string
@@ -100,14 +100,14 @@ export interface OAuthWorkspaceIntegrationArtifactKey {
   shareableId: string
 }
 
-export interface OAuthWorkspaceIntegrationContainer {
+interface OAuthWorkspaceIntegrationContainer {
   id: string
   kind: 'inbox' | 'project'
   beforeWorkspaceId: string
   afterWorkspaceId: string
   shareableIds: string[]
 }
-export interface OAuthWorkspaceIntegrationProject {
+interface OAuthWorkspaceIntegrationProject {
   id: string
   name: string
   baseVisibility: string
@@ -124,7 +124,7 @@ export interface OAuthWorkspaceIntegrationProject {
   beforeTeamAdminAudience: Array<{ userId: string; email: string }>
   afterTeamAdminAudience: Array<{ userId: string; email: string }>
 }
-export type OAuthWorkspaceIntegrationProjectConfirmation =
+type OAuthWorkspaceIntegrationProjectConfirmation =
   OAuthWorkspaceIntegrationProject
 
 export interface OAuthWorkspaceIntegrationApplyConfirmations {

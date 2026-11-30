@@ -3,7 +3,7 @@ import { ensureAnnotateStyles, ownText } from './annotate.js'
 import { send } from './send.js'
 import { rebuildAfterMutations } from './mutations.js'
 
-export const INLINE_EDIT_MAX_LENGTH = 16_000
+const INLINE_EDIT_MAX_LENGTH = 16_000
 
 export function inlineEditable(ctx: ReporterState, el: Element) {
   if (!ctx.previewCapability) return false

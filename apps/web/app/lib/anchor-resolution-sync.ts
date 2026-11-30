@@ -3,7 +3,7 @@ import type { AnchorResolutionMessage } from './csp-reporter'
 type Result = AnchorResolutionMessage['results'][number]
 
 export const ANCHOR_RETRY_DELAY_MS = 250
-export const ANCHOR_RETRY_LIMIT = 4
+const ANCHOR_RETRY_LIMIT = 4
 
 export function createAnchorResolutionSync(
   url: string,

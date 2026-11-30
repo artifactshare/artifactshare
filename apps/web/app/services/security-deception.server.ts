@@ -16,7 +16,7 @@ export function deceptionResponse(status = 404) {
     headers: { 'Cache-Control': 'private, no-store' },
   })
 }
-export function qualifiedDeceptionRequest(request: Request, origin: string) {
+function qualifiedDeceptionRequest(request: Request, origin: string) {
   return (
     new URL(request.url).pathname === DECEPTION_PATH &&
     request.method === 'POST' &&

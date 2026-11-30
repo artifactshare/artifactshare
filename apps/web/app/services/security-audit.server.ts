@@ -30,7 +30,7 @@ export function securityAuditInsertQuery(
   })
 }
 
-export const SECURITY_AUDIT_RETENTION_DAYS = 400
+const SECURITY_AUDIT_RETENTION_DAYS = 400
 export const SECURITY_AUDIT_CLEANUP_BATCH_SIZE = 1000
 
 export async function cleanupExpiredSecurityAuditRecords(

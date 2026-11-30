@@ -1,6 +1,6 @@
 import type { AnalyticsAuthMethod } from './events'
 
-export const AUTH_ATTEMPT_COOKIE = '__as_auth_attempt'
+const AUTH_ATTEMPT_COOKIE = '__as_auth_attempt'
 const AUTH_ATTEMPT_TAB_KEY = '__as_auth_attempt_nonce'
 const AUTH_ATTEMPT_MAX_AGE_SECONDS = 1800
 const MAX_AUTH_ATTEMPTS = 4

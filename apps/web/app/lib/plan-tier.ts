@@ -12,7 +12,7 @@ import type { BillingPlan } from './billing-prices'
  */
 export type PlanTier = 'free' | 'individual' | 'team'
 
-export const PLAN_TIERS = {
+const PLAN_TIERS = {
   free: 'free',
   plus: 'individual',
   team: 'team',

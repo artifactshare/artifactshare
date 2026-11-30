@@ -9,7 +9,7 @@ const sizeClassName = {
   32: 'size-8',
 } as const
 
-export type BrandMarkSize = keyof typeof sizeClassName
+type BrandMarkSize = keyof typeof sizeClassName
 
 interface BrandMarkProps extends Omit<ComponentProps<'span'>, 'children'> {
   size: BrandMarkSize
