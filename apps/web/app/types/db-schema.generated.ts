@@ -258,6 +258,7 @@ export interface SchemaColumns {
   comment_messages: {
     agent: 'nullable'
     body: 'notnull'
+    client_mutation_id: 'nullable'
     created_at: 'notnull'
     created_by_agent_profile_id: 'nullable'
     created_by_id: 'notnull'
@@ -296,6 +297,13 @@ export interface SchemaColumns {
     updated_at: 'notnull'
     updated_by: 'nullable'
     webhook_url: 'notnull'
+  }
+  contributor_slot_reservations: {
+    created_at: 'notnull'
+    expires_at: 'notnull'
+    id: 'notnull'
+    user_id: 'notnull'
+    workspace_id: 'notnull'
   }
   deviceCode: {
     approvalNonce: 'nullable'

@@ -1973,7 +1973,7 @@ describe('team-management service', () => {
     expect(byQuery.recipients.map((recipient) => recipient.id)).toEqual(['u07'])
   })
 
-  test('contributor count matches members with uploads or pending uploads', async () => {
+  test('contributor count matches members with uploads or a live slot reservation', async () => {
     seedWorkspace(sqlite, 'team')
     seedUser(sqlite, 'u1')
     seedUser(sqlite, 'u2')
@@ -1982,8 +1982,9 @@ describe('team-management service', () => {
     seedContributor(sqlite, 'u2')
     sqlite
       .prepare(
-        `UPDATE workspace_members SET pending_uploads = 2
-         WHERE workspace_id = 'ws1' AND user_id = 'u3'`,
+        `INSERT INTO contributor_slot_reservations (id, workspace_id, user_id, expires_at, created_at)
+         VALUES ('live', 'ws1', 'u3', '2099-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
+                ('expired', 'ws1', 'u1', '2026-01-01T01:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
       )
       .run()
 

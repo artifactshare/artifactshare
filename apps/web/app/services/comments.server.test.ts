@@ -146,6 +146,55 @@ describe('comments server', () => {
     ).toBe('2026-05-29T00:10:00.000Z')
   })
 
+  test('a post sent again with the same client mutation id returns the saved comment', async () => {
+    const access = await loadCommentAccess(fixture.db, viewerUser, 's1')
+    const retry = { clientMutationId: 'retry-create' }
+    const first = await createCommentThread(
+      fixture.db,
+      access!,
+      viewerUser,
+      'Once',
+      null,
+      retry,
+    )
+    const again = await createCommentThread(
+      fixture.db,
+      access!,
+      viewerUser,
+      'Once',
+      null,
+      retry,
+    )
+    expect(first.kind).toBe('ok')
+    expect(again.kind === 'ok' && again.threadId).toBe(
+      first.kind === 'ok' && first.threadId,
+    )
+
+    const threadId = first.kind === 'ok' ? first.threadId : ''
+    vi.setSystemTime(new Date('2026-05-29T00:05:00.000Z'))
+    const replyRetry = { clientMutationId: 'retry-reply' }
+    for (let attempt = 0; attempt < 2; attempt += 1)
+      expect(
+        (
+          await replyToCommentThread(
+            fixture.db,
+            access!,
+            viewerUser,
+            threadId,
+            'Reply once',
+            replyRetry,
+          )
+        ).kind,
+      ).toBe('ok')
+
+    const threads = await loadCommentThreads(fixture.db, access!, viewerUser)
+    expect(threads).toHaveLength(1)
+    expect(threads[0]?.messages.map((message) => message.body)).toEqual([
+      'Once',
+      'Reply once',
+    ])
+  })
+
   test('creates artifact-level thread and appends replies', async () => {
     const access = await loadCommentAccess(fixture.db, viewerUser, 's1')
     expect(access).not.toBeNull()

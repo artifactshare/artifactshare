@@ -86,6 +86,7 @@ export interface DB {
   workspaces: WorkspacesTable
   workspace_domain_claims: WorkspaceDomainClaimsTable
   workspace_members: WorkspaceMembersTable
+  contributor_slot_reservations: ContributorSlotReservationsTable
   workspace_migration_waits: WorkspaceMigrationWaitsTable
   workspace_migration_wait_alert_state: WorkspaceMigrationWaitAlertStateTable
   audit_events: AuditEventsTable
@@ -721,6 +722,7 @@ interface CommentMessagesTable {
   created_by_agent_profile_id: string | null
   created_at: string
   updated_at: string
+  client_mutation_id: string | null
 }
 
 interface CommentAnchorResultsTable {
@@ -1041,4 +1043,12 @@ export interface SecurityDeceptionSignalsTable {
     | 'dispatch_expired'
     | null
   http_status: number | null
+}
+
+interface ContributorSlotReservationsTable {
+  id: string
+  workspace_id: string
+  user_id: string
+  expires_at: string
+  created_at: string
 }

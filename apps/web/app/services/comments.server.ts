@@ -62,6 +62,7 @@ export interface CommentMutationOptions {
   live?: ArtifactLiveBinding
   originMutationId?: string
   originUserId?: string
+  clientMutationId?: string
   waitUntil?: (promise: Promise<unknown>) => void
 }
 
@@ -166,6 +167,42 @@ async function loadCommentThread(
   return threads[0] ?? null
 }
 
+async function replayedCommentPost(
+  db: Kysely<DB>,
+  access: CommentAccess,
+  user: SessionUser,
+  clientMutationId: string | undefined,
+) {
+  if (!clientMutationId) return null
+  const message = await db
+    .selectFrom('comment_messages')
+    .innerJoin(
+      'comment_threads',
+      'comment_threads.id',
+      'comment_messages.thread_id',
+    )
+    .select([
+      'comment_messages.id as messageId',
+      'comment_threads.id as threadId',
+    ])
+    .where('comment_messages.created_by_id', '=', user.id)
+    .where('comment_messages.client_mutation_id', '=', clientMutationId)
+    .where('comment_threads.shareable_id', '=', access.shareableId)
+    .executeTakeFirst()
+  if (!message) return null
+  return {
+    kind: 'ok' as const,
+    threadId: message.threadId,
+    ...(await changedThreadWindow(
+      db,
+      access,
+      user,
+      message.threadId,
+      message.messageId,
+    )),
+  }
+}
+
 export async function createCommentThread(
   db: Kysely<DB>,
   access: CommentAccess,
@@ -206,6 +243,13 @@ export async function createCommentThread(
   )
     return { kind: 'invalid-anchor' }
 
+  const replayed = await replayedCommentPost(
+    db,
+    access,
+    user,
+    options?.clientMutationId,
+  )
+  if (replayed) return replayed
   const admission = await admitCommentPost(db, user.id, access.shareableId)
   if (admission.kind !== 'ok') return admission
 
@@ -233,6 +277,7 @@ export async function createCommentThread(
       agent: agent || null,
       created_by_id: user.id,
       created_by_agent_profile_id: options?.agentProfileId ?? null,
+      client_mutation_id: options?.clientMutationId ?? null,
       created_at: now,
       updated_at: now,
     }),
@@ -291,6 +336,13 @@ export async function createCommentThread(
   try {
     await runD1Batch(db, ...queries)
   } catch {
+    const raced = await replayedCommentPost(
+      db,
+      access,
+      user,
+      options?.clientMutationId,
+    )
+    if (raced) return raced
     if (anchor || pageAnchor) {
       const current = await db
         .selectFrom('shareables')
@@ -326,6 +378,13 @@ export async function replyToCommentThread(
   const thread = await loadCommentThreadRow(db, access.shareableId, threadId)
   if (!thread) return { kind: 'invalid-thread' }
   if (thread.status === 'resolved') return { kind: 'closed-thread' }
+  const replayed = await replayedCommentPost(
+    db,
+    access,
+    user,
+    options?.clientMutationId,
+  )
+  if (replayed) return replayed
   if (thread.message_count >= COMMENT_THREAD_MESSAGE_LIMIT)
     return { kind: 'thread-capacity' }
   const admission = await admitCommentPost(db, user.id, access.shareableId)
@@ -343,6 +402,7 @@ export async function replyToCommentThread(
         agent: agent || null,
         created_by_id: user.id,
         created_by_agent_profile_id: options?.agentProfileId ?? null,
+        client_mutation_id: options?.clientMutationId ?? null,
         created_at: now,
         updated_at: now,
       }),
@@ -359,6 +419,13 @@ export async function replyToCommentThread(
       }),
     )
   } catch (error) {
+    const raced = await replayedCommentPost(
+      db,
+      access,
+      user,
+      options?.clientMutationId,
+    )
+    if (raced) return raced
     return commentInsertFailure(db, access.shareableId, threadId, error)
   }
 
@@ -933,6 +1000,7 @@ export interface PostArtifactCommentInput {
   quoteBefore?: string | undefined
   quoteAfter?: string | undefined
   agent?: string | undefined
+  clientMutationId?: string | undefined
 }
 
 export type PostArtifactCommentResult =
@@ -987,6 +1055,9 @@ export async function postArtifactComment(
   let refreshRequired: boolean | undefined
   const normalizedAgent =
     input.agent && input.agent.trim() ? input.agent.trim() : null
+  const mutationOptions = input.clientMutationId
+    ? { ...options, clientMutationId: input.clientMutationId }
+    : options
 
   if (input.replyTo !== undefined) {
     const result = await replyToCommentThread(
@@ -995,7 +1066,7 @@ export async function postArtifactComment(
       user,
       input.replyTo,
       input.body,
-      options,
+      mutationOptions,
       normalizedAgent,
     )
     if (result.kind !== 'ok') return result
@@ -1010,7 +1081,7 @@ export async function postArtifactComment(
       user,
       input.body,
       anchor,
-      options,
+      mutationOptions,
       normalizedAgent,
     )
     if (result.kind === 'version-conflict') return { kind: 'commit-failed' }

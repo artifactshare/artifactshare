@@ -59,6 +59,7 @@ import {
   reserveContributorSlot,
   reserveQuota,
   releaseContributorSlot,
+  finalizeContributorSlotQueries,
   releaseQuota,
 } from './upload-quota.server'
 import { chunkArray } from '~/lib/chunk-array'
@@ -799,23 +800,22 @@ export class StaticSiteBundleUploadSession<
       await this.abortUploadedFiles()
       return { kind: 'bot-artifact-grant-unsupported' }
     }
-    const contributorReserved = await reserveContributorSlot(
-      this.db,
-      this.accounting.workspaceId,
-      this.user.id,
-      this.now,
-      this.accounting.contributorGuardrailLimit,
-      this.target.destination.isExternalPosting,
-    )
-    if (contributorReserved === 'workspace-access-revoked') {
+    const contributorReserved = await reserveContributorSlot(this.db, {
+      workspaceId: this.accounting.workspaceId,
+      userId: this.user.id,
+      now: this.now,
+      limit: this.accounting.contributorGuardrailLimit,
+      externalPosting: this.target.destination.isExternalPosting,
+    })
+    if (contributorReserved.kind === 'workspace-access-revoked') {
       await this.abortUploadedFiles()
       return { kind: 'workspace-access-revoked' }
     }
-    if (contributorReserved === 'over-limit') {
+    if (contributorReserved.kind === 'over-limit') {
       await this.abortUploadedFiles()
       return { kind: 'contributor-limit-exceeded' }
     }
-    if (contributorReserved === 'workspace-missing') {
+    if (contributorReserved.kind === 'workspace-missing') {
       console.error('reserve_contributor_workspace_missing', {
         workspace_id: this.accounting.workspaceId,
         user_id: this.user.id,
@@ -823,6 +823,7 @@ export class StaticSiteBundleUploadSession<
       await this.abortUploadedFiles()
       return { kind: 'storage-failed' }
     }
+    const contributorSlot = contributorReserved.slot
 
     const reserved = await reserveQuota(
       this.db,
@@ -831,12 +832,7 @@ export class StaticSiteBundleUploadSession<
       this.now,
     )
     if (reserved === 'over-quota') {
-      await releaseContributorSlot(
-        this.db,
-        this.accounting.workspaceId,
-        this.user.id,
-        this.now,
-      )
+      await releaseContributorSlot(this.db, contributorSlot)
       await this.abortUploadedFiles()
       return { kind: 'quota-exceeded' }
     }
@@ -845,12 +841,7 @@ export class StaticSiteBundleUploadSession<
         workspace_id: this.accounting.workspaceId,
         shareable_id: this.shareableId,
       })
-      await releaseContributorSlot(
-        this.db,
-        this.accounting.workspaceId,
-        this.user.id,
-        this.now,
-      )
+      await releaseContributorSlot(this.db, contributorSlot)
       await this.abortUploadedFiles()
       return { kind: 'storage-failed' }
     }
@@ -955,12 +946,7 @@ export class StaticSiteBundleUploadSession<
       )
     }
     queries.push(
-      finalizeContributorSlotQuery(
-        this.db,
-        this.accounting.workspaceId,
-        this.user.id,
-        this.now,
-      ),
+      ...finalizeContributorSlotQueries(this.db, contributorSlot, this.now),
       this.db.insertInto('versions').values({
         id: this.versionId,
         shareable_id: this.shareableId,
@@ -1035,12 +1021,7 @@ export class StaticSiteBundleUploadSession<
     } catch (err) {
       await Promise.all([
         this.abortUploadedFiles(),
-        releaseContributorSlot(
-          this.db,
-          this.accounting.workspaceId,
-          this.user.id,
-          this.now,
-        ),
+        releaseContributorSlot(this.db, contributorSlot),
         releaseQuota(
           this.db,
           this.accounting.workspaceId,
@@ -1680,28 +1661,6 @@ async function compensateStaticSiteR2(
       err,
     })
   })
-}
-
-function finalizeContributorSlotQuery(
-  db: Kysely<DB>,
-  workspaceId: string,
-  userId: string,
-  now: string,
-): Compilable<unknown> {
-  return db
-    .updateTable('workspace_members')
-    .set({
-      pending_uploads: sql<number>`MAX(pending_uploads - 1, 0)`,
-      first_contributed_at: sql<string>`COALESCE(first_contributed_at, ${now})`,
-      last_contributed_at: now,
-      updated_at: now,
-    })
-    .where('workspace_id', '=', workspaceId)
-    .where('user_id', '=', userId)
-    .where('status', '!=', 'removed')
-    .where(
-      sql<boolean>`EXISTS (SELECT 1 FROM users WHERE users.id = ${userId} AND users.kind = 'human')`,
-    )
 }
 
 function quotaRemainingBytesForSession(

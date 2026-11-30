@@ -660,6 +660,29 @@ async function appendAs(
   })
 }
 
+async function slotState(
+  database: Kysely<DB>,
+  workspaceId: string,
+  userId: string,
+) {
+  const member = await database
+    .selectFrom('workspace_members')
+    .select('first_contributed_at')
+    .where('workspace_id', '=', workspaceId)
+    .where('user_id', '=', userId)
+    .executeTakeFirst()
+  const reservations = await database
+    .selectFrom('contributor_slot_reservations')
+    .select('id')
+    .where('workspace_id', '=', workspaceId)
+    .where('user_id', '=', userId)
+    .execute()
+  return {
+    firstContributedAt: member?.first_contributed_at ?? null,
+    reservations: reservations.length,
+  }
+}
+
 describe('uploadShareable', () => {
   let db: Kysely<DB>
 
@@ -1205,11 +1228,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
 
     const botMember = await db
       .selectFrom('workspace_members')
-      .select(['first_contributed_at', 'pending_uploads'])
+      .select(['first_contributed_at'])
       .where('user_id', '=', 'bot1')
       .executeTakeFirstOrThrow()
     expect(botMember.first_contributed_at).toBeNull()
-    expect(botMember.pending_uploads).toBe(0)
 
     // A manually seeded bot contributor row is still excluded from the
     // denominator: a fourth human keeps hitting the guardrail.
@@ -1421,7 +1443,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     ).resolves.toEqual([])
   })
 
-  test('cleans stale pending contributors before enforcing the contributor guardrail', async () => {
+  test('drops expired contributor reservations before enforcing the contributor guardrail', async () => {
     for (const id of ['u2', 'u3']) {
       await seedUser(db, id)
       await seedContributor(db, id)
@@ -1434,11 +1456,18 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         user_id: 'stale-pending',
         role: 'member',
         status: 'active',
-        first_contributed_at: null,
-        last_contributed_at: null,
-        pending_uploads: 1,
         created_at: '2026-05-22T00:00:00.000Z',
         updated_at: '2026-05-22T00:00:00.000Z',
+      })
+      .execute()
+    await db
+      .insertInto('contributor_slot_reservations')
+      .values({
+        id: 'stale-reservation',
+        workspace_id: 'ws-a',
+        user_id: 'stale-pending',
+        expires_at: '2026-05-22T01:00:00.000Z',
+        created_at: '2026-05-22T00:00:00.000Z',
       })
       .execute()
     await seedUser(db, 'u5')
@@ -1457,16 +1486,9 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     )
 
     expect(result.kind).toBe('ok')
-    const stale = await db
-      .selectFrom('workspace_members')
-      .select(['user_id', 'pending_uploads', 'first_contributed_at'])
-      .where('workspace_id', '=', 'ws-a')
-      .where('user_id', '=', 'stale-pending')
-      .executeTakeFirstOrThrow()
-    expect(stale).toEqual({
-      user_id: 'stale-pending',
-      pending_uploads: 0,
-      first_contributed_at: null,
+    expect(await slotState(db, 'ws-a', 'stale-pending')).toEqual({
+      firstContributedAt: null,
+      reservations: 0,
     })
   })
 
@@ -1672,11 +1694,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     expect(workspaceRow.storage_used_bytes).toBe(body.length)
     const contributor = await db
       .selectFrom('workspace_members')
-      .select([
-        'first_contributed_at',
-        'last_contributed_at',
-        'pending_uploads',
-      ])
+      .select(['first_contributed_at', 'last_contributed_at'])
       .where('workspace_id', '=', OWNER.workspaceId)
       .where('user_id', '=', OWNER.id)
       .executeTakeFirstOrThrow()
@@ -1684,7 +1702,6 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     expect(contributor.last_contributed_at).toBe(
       contributor.first_contributed_at,
     )
-    expect(contributor.pending_uploads).toBe(0)
   })
 
   test('applies link expiry policy for finite, unlimited, and default uploads', async () => {
@@ -1817,12 +1834,11 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
 
     const projectContributor = await db
       .selectFrom('workspace_members')
-      .select(['first_contributed_at', 'pending_uploads'])
+      .select(['first_contributed_at'])
       .where('workspace_id', '=', EXT_WS)
       .where('user_id', '=', OWNER.id)
       .executeTakeFirstOrThrow()
     expect(projectContributor.first_contributed_at).not.toBeNull()
-    expect(projectContributor.pending_uploads).toBe(0)
     const posterContributor = await db
       .selectFrom('workspace_members')
       .select('user_id')
@@ -1985,16 +2001,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .where('id', '=', EXT_WS)
       .executeTakeFirstOrThrow()
     expect(projectWs.storage_used_bytes).toBe(0)
-    const projectContributor = await db
-      .selectFrom('workspace_members')
-      .select(['user_id', 'pending_uploads', 'first_contributed_at'])
-      .where('workspace_id', '=', EXT_WS)
-      .where('user_id', '=', OWNER.id)
-      .executeTakeFirstOrThrow()
+    const projectContributor = await slotState(db, EXT_WS, OWNER.id)
     expect(projectContributor).toEqual({
-      user_id: OWNER.id,
-      pending_uploads: 0,
-      first_contributed_at: null,
+      firstContributedAt: null,
+      reservations: 0,
     })
   })
 
@@ -2314,17 +2324,8 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .select(db.fn.count<number>('id').as('c'))
       .executeTakeFirstOrThrow()
     expect(versionsCount.c).toBe(0)
-    const contributor = await db
-      .selectFrom('workspace_members')
-      .select(['user_id', 'pending_uploads', 'first_contributed_at'])
-      .where('workspace_id', '=', OWNER.workspaceId)
-      .where('user_id', '=', OWNER.id)
-      .executeTakeFirstOrThrow()
-    expect(contributor).toEqual({
-      user_id: OWNER.id,
-      pending_uploads: 0,
-      first_contributed_at: null,
-    })
+    const contributor = await slotState(db, OWNER.workspaceId, OWNER.id)
+    expect(contributor).toEqual({ firstContributedAt: null, reservations: 0 })
   })
 
   test('D1 batch failure with initial grants leaves no shareable or grants', async () => {
@@ -2357,20 +2358,11 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .select('storage_used_bytes')
       .where('id', '=', OWNER.workspaceId)
       .executeTakeFirstOrThrow()
-    const contributor = await db
-      .selectFrom('workspace_members')
-      .select(['user_id', 'pending_uploads', 'first_contributed_at'])
-      .where('workspace_id', '=', OWNER.workspaceId)
-      .where('user_id', '=', OWNER.id)
-      .executeTakeFirstOrThrow()
+    const contributor = await slotState(db, OWNER.workspaceId, OWNER.id)
     expect(shareablesCount.c).toBe(0)
     expect(grantsCount.c).toBe(0)
     expect(workspaceRow.storage_used_bytes).toBe(0)
-    expect(contributor).toEqual({
-      user_id: OWNER.id,
-      pending_uploads: 0,
-      first_contributed_at: null,
-    })
+    expect(contributor).toEqual({ firstContributedAt: null, reservations: 0 })
   })
 
   test('retries the whole upload when shareable id collides at D1 insert time', async () => {
@@ -2513,14 +2505,9 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         .where('id', '=', OWNER.workspaceId)
         .executeTakeFirstOrThrow(),
     ).resolves.toEqual({ storage_used_bytes: 0 })
-    await expect(
-      db
-        .selectFrom('workspace_members')
-        .select('pending_uploads')
-        .where('workspace_id', '=', OWNER.workspaceId)
-        .where('user_id', '=', OWNER.id)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ pending_uploads: 0 })
+    expect(
+      (await slotState(db, OWNER.workspaceId, OWNER.id)).reservations,
+    ).toBe(0)
   })
 
   test('keeps non-constraint D1 errors as storage-failed even if the id now exists', async () => {
@@ -3596,13 +3583,9 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .where('id', '=', begun.session.versionId)
       .executeTakeFirstOrThrow()
     expect(version.fallback_to_index).toBe(1)
-    const contributor = await db
-      .selectFrom('workspace_members')
-      .select(['user_id', 'pending_uploads'])
-      .where('workspace_id', '=', OWNER.workspaceId)
-      .where('user_id', '=', OWNER.id)
-      .executeTakeFirstOrThrow()
-    expect(contributor).toEqual({ user_id: OWNER.id, pending_uploads: 0 })
+    expect(
+      (await slotState(db, OWNER.workspaceId, OWNER.id)).reservations,
+    ).toBe(0)
   })
 
   test('applies link expiry policy when committing a static site', async () => {
@@ -4395,14 +4378,9 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         .where('id', '=', OWNER.workspaceId)
         .executeTakeFirstOrThrow(),
     ).resolves.toEqual({ storage_used_bytes: 0 })
-    await expect(
-      db
-        .selectFrom('workspace_members')
-        .select('pending_uploads')
-        .where('workspace_id', '=', OWNER.workspaceId)
-        .where('user_id', '=', OWNER.id)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ pending_uploads: 0 })
+    expect(
+      (await slotState(db, OWNER.workspaceId, OWNER.id)).reservations,
+    ).toBe(0)
   })
 
   test('maps an active publication id collision to id-exhausted after cleanup', async () => {
@@ -4437,14 +4415,9 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         .where('id', '=', OWNER.workspaceId)
         .executeTakeFirstOrThrow(),
     ).resolves.toEqual({ storage_used_bytes: 0 })
-    await expect(
-      db
-        .selectFrom('workspace_members')
-        .select('pending_uploads')
-        .where('workspace_id', '=', OWNER.workspaceId)
-        .where('user_id', '=', OWNER.id)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ pending_uploads: 0 })
+    expect(
+      (await slotState(db, OWNER.workspaceId, OWNER.id)).reservations,
+    ).toBe(0)
   })
 
   test('cleans up a static upload when a concurrent publication fills the quota at commit', async () => {
@@ -4503,14 +4476,9 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         .where('id', '=', OWNER.workspaceId)
         .executeTakeFirstOrThrow(),
     ).resolves.toEqual({ storage_used_bytes: 0 })
-    await expect(
-      db
-        .selectFrom('workspace_members')
-        .select('pending_uploads')
-        .where('workspace_id', '=', OWNER.workspaceId)
-        .where('user_id', '=', OWNER.id)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ pending_uploads: 0 })
+    expect(
+      (await slotState(db, OWNER.workspaceId, OWNER.id)).reservations,
+    ).toBe(0)
   })
 
   test('external posting bills the project workspace for storage, contributor, R2 prefix, and ownership', async () => {
@@ -4557,12 +4525,11 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
 
     const projectContributor = await db
       .selectFrom('workspace_members')
-      .select(['first_contributed_at', 'pending_uploads'])
+      .select(['first_contributed_at'])
       .where('workspace_id', '=', EXT_WS)
       .where('user_id', '=', OWNER.id)
       .executeTakeFirstOrThrow()
     expect(projectContributor.first_contributed_at).not.toBeNull()
-    expect(projectContributor.pending_uploads).toBe(0)
     const posterContributor = await db
       .selectFrom('workspace_members')
       .select('user_id')
@@ -4717,16 +4684,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .where('id', '=', EXT_WS)
       .executeTakeFirstOrThrow()
     expect(projectWs.storage_used_bytes).toBe(0)
-    const projectContributor = await db
-      .selectFrom('workspace_members')
-      .select(['user_id', 'pending_uploads', 'first_contributed_at'])
-      .where('workspace_id', '=', EXT_WS)
-      .where('user_id', '=', OWNER.id)
-      .executeTakeFirstOrThrow()
+    const projectContributor = await slotState(db, EXT_WS, OWNER.id)
     expect(projectContributor).toEqual({
-      user_id: OWNER.id,
-      pending_uploads: 0,
-      first_contributed_at: null,
+      firstContributedAt: null,
+      reservations: 0,
     })
   })
 })
@@ -10806,13 +10767,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         ).storage_used_bytes,
       ).toBe(used)
       expect(
-        (
-          await db
-            .selectFrom('workspace_members')
-            .select('pending_uploads')
-            .where('user_id', '=', OWNER.id)
-            .executeTakeFirstOrThrow()
-        ).pending_uploads,
+        (await slotState(db, OWNER.workspaceId, OWNER.id)).reservations,
       ).toBe(0)
       expect(
         storageMock.deleteArtifact.mock.calls.length +

@@ -280,6 +280,7 @@ function commentPostInput(
     quoteBefore: payload.quote_before,
     quoteAfter: payload.quote_after,
     agent: payload.agent?.trim() || undefined,
+    clientMutationId: payload.client_mutation_id,
   }
 }
 

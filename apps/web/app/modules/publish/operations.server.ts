@@ -53,14 +53,16 @@ import {
   notifyArtifactVersionChanged,
 } from '~/services/shareables.server'
 import {
+  finalizeContributorSlotQueries,
   prepareUpload,
+  releaseContributorSlot,
   releaseQuota,
+  reserveContributorSlot,
   reserveQuota,
 } from '~/services/upload-quota.server'
 import { chunkArray } from '~/lib/chunk-array'
 
 const MAX_SHAREABLE_ID_ATTEMPTS = 5
-const CONTRIBUTOR_PENDING_GRACE_MS = 60 * 60 * 1000
 const CONTRIBUTOR_GUARDRAIL_LIMIT = 10_000
 
 type UploadOptions = {
@@ -714,27 +716,27 @@ async function createNewShareableFromFile(
     )
     if (prepared.kind !== 'ok') return prepared
 
-    const contributorReserved = await reserveContributorSlot(
-      db,
-      accounting.workspaceId,
-      user.id,
-      prepared.now,
-      accounting.contributorGuardrailLimit,
-      destination.isExternalPosting,
-    )
-    if (contributorReserved === 'workspace-access-revoked') {
+    const contributorReserved = await reserveContributorSlot(db, {
+      workspaceId: accounting.workspaceId,
+      userId: user.id,
+      now: prepared.now,
+      limit: accounting.contributorGuardrailLimit,
+      externalPosting: destination.isExternalPosting,
+    })
+    if (contributorReserved.kind === 'workspace-access-revoked') {
       return { kind: 'workspace-access-revoked' }
     }
-    if (contributorReserved === 'over-limit') {
+    if (contributorReserved.kind === 'over-limit') {
       return { kind: 'contributor-limit-exceeded' }
     }
-    if (contributorReserved === 'workspace-missing') {
+    if (contributorReserved.kind === 'workspace-missing') {
       console.error('reserve_contributor_workspace_missing', {
         workspace_id: accounting.workspaceId,
         user_id: user.id,
       })
       return { kind: 'storage-failed' }
     }
+    const contributorSlot = contributorReserved.slot
 
     const reserved = await reserveQuota(
       db,
@@ -743,12 +745,7 @@ async function createNewShareableFromFile(
       prepared.now,
     )
     if (reserved === 'over-quota') {
-      await releaseContributorSlot(
-        db,
-        accounting.workspaceId,
-        user.id,
-        prepared.now,
-      )
+      await releaseContributorSlot(db, contributorSlot)
       return { kind: 'quota-exceeded' }
     }
     if (reserved === 'workspace-missing') {
@@ -756,12 +753,7 @@ async function createNewShareableFromFile(
         workspace_id: accounting.workspaceId,
         shareable_id: shareableId,
       })
-      await releaseContributorSlot(
-        db,
-        accounting.workspaceId,
-        user.id,
-        prepared.now,
-      )
+      await releaseContributorSlot(db, contributorSlot)
       return { kind: 'storage-failed' }
     }
 
@@ -770,12 +762,7 @@ async function createNewShareableFromFile(
         contentType: prepared.contentType,
       })
     } catch {
-      await releaseContributorSlot(
-        db,
-        accounting.workspaceId,
-        user.id,
-        prepared.now,
-      )
+      await releaseContributorSlot(db, contributorSlot)
       await releaseQuota(
         db,
         accounting.workspaceId,
@@ -871,12 +858,7 @@ async function createNewShareableFromFile(
       )
     }
     queries.push(
-      finalizeContributorSlotQuery(
-        db,
-        accounting.workspaceId,
-        user.id,
-        prepared.now,
-      ),
+      ...finalizeContributorSlotQueries(db, contributorSlot, prepared.now),
       db.insertInto('versions').values({
         id: prepared.versionId,
         shareable_id: shareableId,
@@ -957,12 +939,7 @@ async function createNewShareableFromFile(
             err: deleteErr,
           })
         }),
-        releaseContributorSlot(
-          db,
-          accounting.workspaceId,
-          user.id,
-          prepared.now,
-        ),
+        releaseContributorSlot(db, contributorSlot),
         releaseQuota(
           db,
           accounting.workspaceId,
@@ -1175,173 +1152,6 @@ async function checkExternalVersionUploadAllowed(
     return { kind: 'invalid-container' }
   }
   return { kind: 'ok' }
-}
-
-async function cleanupStaleContributorReservations(
-  db: Kysely<DB>,
-  workspaceId: string,
-  now: string,
-): Promise<void> {
-  const cutoff = new Date(
-    new Date(now).getTime() - CONTRIBUTOR_PENDING_GRACE_MS,
-  ).toISOString()
-  await db
-    .updateTable('workspace_members')
-    .set({ pending_uploads: 0, updated_at: now })
-    .where('workspace_id', '=', workspaceId)
-    .where('first_contributed_at', 'is', null)
-    .where('pending_uploads', '>', 0)
-    .where('updated_at', '<', cutoff)
-    .execute()
-}
-
-async function reserveContributorSlot(
-  db: Kysely<DB>,
-  workspaceId: string,
-  userId: string,
-  now: string,
-  limit: number,
-  externalPosting = false,
-): Promise<
-  'ok' | 'workspace-access-revoked' | 'over-limit' | 'workspace-missing'
-> {
-  const [, uploader, workspaceAccessRevoked] = await Promise.all([
-    cleanupStaleContributorReservations(db, workspaceId, now),
-    db
-      .selectFrom('users')
-      .select('kind')
-      .where('id', '=', userId)
-      .executeTakeFirst(),
-    isWorkspaceAccessRevoked(db, workspaceId, userId),
-  ])
-  if (workspaceAccessRevoked) {
-    if (!externalPosting || uploader?.kind !== 'human') {
-      return 'workspace-access-revoked'
-    }
-    const workspace = await db
-      .selectFrom('workspaces')
-      .select('id')
-      .where('id', '=', workspaceId)
-      .executeTakeFirst()
-    return workspace ? 'ok' : 'workspace-missing'
-  }
-  if (uploader?.kind === 'bot') return 'ok'
-  const contributorCountPredicate = sql`
-    status != 'removed'
-    AND (
-      first_contributed_at IS NOT NULL
-      OR pending_uploads > 0
-    )
-    AND EXISTS (
-      SELECT 1 FROM users
-      WHERE users.id = workspace_members.user_id
-        AND users.kind = 'human'
-    )`
-  const contributorGuardrailGate = sql`
-      AND (
-        EXISTS (
-          SELECT 1 FROM workspace_members
-          WHERE workspace_id = ${workspaceId}
-            AND user_id = ${userId}
-            AND ${contributorCountPredicate}
-        )
-        OR (
-          SELECT COUNT(*) FROM workspace_members
-          WHERE workspace_id = ${workspaceId}
-            AND ${contributorCountPredicate}
-        ) < ${limit}
-      )`
-
-  const result = await sql`
-    INSERT INTO workspace_members (
-      workspace_id,
-      user_id,
-      role,
-      status,
-      first_contributed_at,
-      last_contributed_at,
-      pending_uploads,
-      removed_at,
-      removed_by,
-      created_at,
-      updated_at
-    )
-    SELECT
-      ${workspaceId},
-      ${userId},
-      'member',
-      'active',
-      NULL,
-      NULL,
-      1,
-      NULL,
-      NULL,
-      ${now},
-      ${now}
-    WHERE EXISTS (
-      SELECT 1 FROM workspaces WHERE id = ${workspaceId}
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM workspace_members
-      WHERE workspace_id = ${workspaceId}
-        AND user_id = ${userId}
-        AND status = 'removed'
-    )${contributorGuardrailGate}
-    ON CONFLICT(workspace_id, user_id) DO UPDATE SET
-      pending_uploads = pending_uploads + 1,
-      updated_at = ${now}
-      WHERE workspace_members.status != 'removed'
-  `.execute(db)
-  if (Number(result.numAffectedRows ?? 0n) === 1) return 'ok'
-  if (await isWorkspaceAccessRevoked(db, workspaceId, userId)) {
-    return 'workspace-access-revoked'
-  }
-  const exists = await db
-    .selectFrom('workspaces')
-    .select('id')
-    .where('id', '=', workspaceId)
-    .executeTakeFirst()
-  return exists ? 'over-limit' : 'workspace-missing'
-}
-
-function finalizeContributorSlotQuery(
-  db: Kysely<DB>,
-  workspaceId: string,
-  userId: string,
-  now: string,
-): Compilable<unknown> {
-  return db
-    .updateTable('workspace_members')
-    .set({
-      pending_uploads: sql<number>`MAX(pending_uploads - 1, 0)`,
-      first_contributed_at: sql<string>`COALESCE(first_contributed_at, ${now})`,
-      last_contributed_at: now,
-      updated_at: now,
-    })
-    .where('workspace_id', '=', workspaceId)
-    .where('user_id', '=', userId)
-    .where('status', '!=', 'removed')
-    .where(
-      sql<boolean>`EXISTS (SELECT 1 FROM users WHERE users.id = ${userId} AND users.kind = 'human')`,
-    )
-}
-
-async function releaseContributorSlot(
-  db: Kysely<DB>,
-  workspaceId: string,
-  userId: string,
-  now: string,
-): Promise<void> {
-  await sql`
-    UPDATE workspace_members
-    SET pending_uploads = MAX(pending_uploads - 1, 0),
-        updated_at = ${now}
-    WHERE workspace_id = ${workspaceId}
-      AND user_id = ${userId}
-      AND EXISTS (
-        SELECT 1 FROM users WHERE users.id = ${userId} AND users.kind = 'human'
-      )
-  `.execute(db)
 }
 
 async function containsBotGrantEmail(

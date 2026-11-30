@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import {
   COMMENT_ACTION_RESPONSE_SCHEMA,
   COMMENT_DELETE_RESPONSE_SCHEMA,
@@ -166,6 +167,7 @@ export async function runCommentsPost(
   const { client } = authenticated
 
   const agent = parsed.options.agent
+  const clientMutationId = randomUUID()
   const result = await client.run(async (call) => {
     const posted = await apiPost(
       `/api/cli/artifacts/${encodeURIComponent(artifactId)}/comments`,
@@ -177,6 +179,7 @@ export async function runCommentsPost(
         quote_before: parsed.options.quoteBefore,
         quote_after: parsed.options.quoteAfter,
         ...(agent ? { agent } : {}),
+        client_mutation_id: clientMutationId,
       } satisfies CommentPostRequest,
       parsed.options,
       call.init,

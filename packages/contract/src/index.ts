@@ -981,6 +981,7 @@ export const CommentPostRequestSchema = z
         'agent must contain at most 30 characters after trimming',
       )
       .optional(),
+    client_mutation_id: z.string().min(1).max(128).optional(),
   })
   .superRefine((value, context) => {
     if (value.reply_to !== undefined && value.quote !== undefined) {
