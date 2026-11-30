@@ -1,8 +1,7 @@
-import { type TextSelectionMessage } from '~/lib/csp-reporter'
+import { type TextLocus, type TextSelectionMessage } from '~/lib/csp-reporter'
 
 export type PendingTextAnchor = Pick<
   TextSelectionMessage,
-  | 'locus'
   | 'quotedText'
   | 'prefixText'
   | 'suffixText'
@@ -10,9 +9,10 @@ export type PendingTextAnchor = Pick<
   | 'textEnd'
   | 'cssPath'
   | 'rect'
-  | 'selectorFormat'
-  | 'textHash'
-  | 'ambiguousAtCreation'
-  | 'versionId'
   | 'targetPath'
->
+> & { locus?: TextLocus | undefined } & Partial<
+    Pick<
+      TextSelectionMessage,
+      'selectorFormat' | 'textHash' | 'ambiguousAtCreation' | 'versionId'
+    >
+  >

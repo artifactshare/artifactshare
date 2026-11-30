@@ -1,6 +1,7 @@
 import { textHash } from './text-hash.js'
 import { anchorIgnoreAttribute } from './anchor-engine.js'
 import type { TextAnchorEngine } from './anchor-engine.js'
+import type { AnchorVerdict } from '../reporter-protocol.js'
 import type { VerificationAnchor, ReporterState } from './state.js'
 import { commentUiSelector, createTextAnchorEngine } from './anchor-engine.js'
 import { anchorRoot, cssPath } from './selection.js'
@@ -94,7 +95,7 @@ export function verifyAnchors(
     return
   }
   let checking: number[] = []
-  let verdicts = []
+  let verdicts: AnchorVerdict[] = []
   let screen = ctx.previewCapability ? previewScreen(ctx) : null
   if (screen !== null) reportScreen(ctx)
   if (!engine) {
@@ -134,12 +135,13 @@ export function verifyAnchors(
         : missingState(ctx, anchor.thread, checking),
     })
   }
-  send(ctx, {
-    kind: 'anchor-verdicts',
-    verificationId: ctx.pendingVerificationId,
-    generation: ++ctx.resolutionGeneration,
-    verdicts: verdicts,
-  })
+  if (ctx.pendingVerificationId !== null)
+    send(ctx, {
+      kind: 'anchor-verdicts',
+      verificationId: ctx.pendingVerificationId,
+      generation: ++ctx.resolutionGeneration,
+      verdicts: verdicts,
+    })
   ctx.checkingAnchors = checking
   scheduleChecking(ctx)
 }
@@ -272,11 +274,13 @@ export function onAnnotateClick(ctx: ReporterState, event: MouseEvent) {
   // kind would depend on which task the browser ran first.
   let selected = ctx.win.getSelection()
   if (selected && !selected.isCollapsed && selected.toString().trim()) return
+  let selector = cssPath(ctx, target)
+  if (selector === null) return
   let rect = target.getBoundingClientRect()
   reportScreen(ctx)
   send(ctx, {
     kind: 'element-annotate',
-    selector: cssPath(ctx, target),
+    selector,
     label: elementLabel(ctx, target),
     contextText: annotateContextText(ctx, target),
     ...elementTextIdentity(ownText(ctx, target)),

@@ -4,8 +4,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
-import { isSandboxMessage } from '@artifactshare/viewer-kit/csp-reporter'
-import { validPreviewObservation } from './reporter-protocol.js'
+import {
+  parsePreviewObservation,
+  parseSandboxMessage,
+} from '@artifactshare/viewer-kit/reporter-protocol'
 import { renderPreviewShell } from './shell.js'
 import { PREVIEW_MESSAGES } from './messages.generated.js'
 import { createPreviewStore } from './store.js'
@@ -215,7 +217,7 @@ test('an unchanged page keeps saved legacy annotations attached without offering
       hash: '#browser-only',
       path: '/index.html',
     }
-    expect(isSandboxMessage(snapshot)).toBe(true)
+    expect(parseSandboxMessage(snapshot)).not.toBeNull()
     window.dispatchEvent(
       new MessageEvent('message', {
         source: frame.contentWindow,
@@ -730,7 +732,7 @@ test.each([
           ...pick,
           rect: { top: 0, left: 0, width: 10, height: 10 },
         }
-        expect(validPreviewObservation(data)).toBe(true)
+        expect(parsePreviewObservation(data)).not.toBeNull()
         window.dispatchEvent(
           new MessageEvent('message', {
             source: frame.contentWindow,

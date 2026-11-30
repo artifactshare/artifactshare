@@ -1,4 +1,7 @@
+import type { EditKeyMessage } from '../reporter-protocol.js'
 import type { ReporterState } from './state.js'
+
+type EditKey = EditKeyMessage['key']
 import { ensureAnnotateStyles, ownText } from './annotate.js'
 import { send } from './send.js'
 import { rebuildAfterMutations } from './mutations.js'
@@ -240,7 +243,7 @@ export function installInlineEditGuard(ctx: ReporterState) {
 function onEditKey(ctx: ReporterState, event: KeyboardEvent) {
   // An IME composition owns Enter and Escape until it is committed.
   if (event.isComposing || event.keyCode === 229) return
-  let key = ''
+  let key: EditKey | '' = ''
   if (event.key === 'Enter') {
     ctx.primordials.preventDefault(event)
     if (event.shiftKey) return

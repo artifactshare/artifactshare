@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest'
-import { validPreviewObservation } from './reporter-protocol.js'
+import { parsePreviewObservation } from '@artifactshare/viewer-kit/reporter-protocol'
+
+const validPreviewObservation = (value: unknown) =>
+  parsePreviewObservation(value) !== null
 
 const envelope = {
   source: 'artifactshare',

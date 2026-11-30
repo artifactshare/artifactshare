@@ -1,3 +1,4 @@
+import type { CspViolationBody } from '../reporter-protocol.js'
 import type { TextSelector } from './anchor-engine.js'
 import type { highlightPalette } from './highlights.js'
 import { capturePrimordials, type ReporterWindow } from './primordials.js'
@@ -109,7 +110,7 @@ export function createReporterState(
     lastHashPath: null as string | null,
     pendingCspViolations: primordials.objectCreate(null) as Record<
       number,
-      Record<string, unknown>
+      CspViolationBody
     >,
     pendingCspViolationCount: 0,
     externalLinkPolicyMode: 'parent',
