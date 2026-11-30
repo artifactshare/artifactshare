@@ -10,26 +10,32 @@ import type { DB } from '~/types/db'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 import {
-  archiveProjectContainer,
   canEditProjectContainer,
-  createProjectContainer,
-  editProjectContainerSettings,
   findWorkspaceProject,
   findWorkspaceProjectAnyState,
   getProjectContainerWorkspaceId,
   listArchivedWorkspaceProjects,
   listWorkspaceProjects,
-  lookupProjectShareDefaultUsers,
-  resolveUploadContainer,
-  listPlacementProjects,
-  projectPlacementSql,
-  saveProjectShareDefaults as saveProjectShareDefaultsService,
-  unarchiveProjectContainer,
-  updateProjectContainer,
   normalizeProjectDescription,
   normalizeProjectName,
   parseProjectBaseVisibility,
 } from './projects.server'
+import {
+  archiveProjectContainer,
+  createProjectContainer,
+  editProjectContainerSettings,
+  unarchiveProjectContainer,
+  updateProjectContainer,
+} from './project-lifecycle.server'
+import {
+  lookupProjectShareDefaultUsers,
+  saveProjectShareDefaults as saveProjectShareDefaultsService,
+} from './project-share-defaults.server'
+import {
+  resolveUploadContainer,
+  listPlacementProjects,
+  projectPlacementSql,
+} from './project-placement.server'
 
 // Existing normalization tests predate the actor-shaped service boundary and
 // all seed the same creator. Keep their fixtures compact while routing every

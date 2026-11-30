@@ -48,7 +48,7 @@ import {
   type ResolveArtifactKeyResult,
 } from '~/services/artifact-keys.server'
 import { createDb } from '~/services/db.server'
-import { resolveUploadContainer } from '~/services/projects.server'
+import { resolveUploadContainer } from '~/services/project-placement.server'
 import { isAgentPublishableDestination } from '~/services/agent-scope.server'
 import { publish, type Principal, type PublishUser } from '~/modules/publish'
 import {

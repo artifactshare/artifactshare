@@ -1,7 +1,7 @@
 import { sql } from 'kysely'
 import { withDb } from './db.server'
 import { runD1BatchWithResults } from '~/lib/d1-batch.server'
-import { projectPlacementSql } from './projects.server'
+import { projectPlacementSql } from './project-placement.server'
 import {
   PublisherClientNameSchema,
   PublisherApprovalChoiceSchema,

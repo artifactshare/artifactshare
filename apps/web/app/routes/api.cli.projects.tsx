@@ -15,12 +15,12 @@ import { getCliAuthority, requireUser } from '~/middleware/context'
 import { errorResponse, selfUploadDisabledResponse } from '~/lib/api-errors'
 import { withDb } from '~/services/db.server'
 import {
-  createProjectContainer,
-  listPlacementProjects,
   normalizeProjectDescription,
   normalizeProjectName,
   parseProjectBaseVisibility,
 } from '~/services/projects.server'
+import { createProjectContainer } from '~/services/project-lifecycle.server'
+import { listPlacementProjects } from '~/services/project-placement.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import type { Route } from './+types/api.cli.projects'

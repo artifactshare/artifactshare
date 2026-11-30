@@ -16,10 +16,12 @@ import { nowIso } from '~/lib/datetime'
 import {
   getOrCreateInboxContainerId,
   INBOX_CONTAINER_NAME,
+} from './projects.server'
+import {
   projectPlacementSql,
   placementAssertionQueries,
   listPlacementProjects,
-} from './projects.server'
+} from './project-placement.server'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { visibilityChangedEvent } from './events.server'
 import { runD1Batch } from '~/lib/d1-batch.server'

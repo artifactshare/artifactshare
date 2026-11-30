@@ -3,7 +3,7 @@ import { nowIso } from '~/lib/datetime'
 import { ARTIFACT_KEY_MAX_LENGTH } from '~/lib/product-contracts'
 import type { ArtifactKind, Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
-import { resolveUploadContainer } from './projects.server'
+import { resolveUploadContainer } from './project-placement.server'
 
 export { ARTIFACT_KEY_MAX_LENGTH } from '~/lib/product-contracts'
 

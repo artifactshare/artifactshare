@@ -28,13 +28,21 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/projects.server', async () => {
+vi.mock('~/services/project-lifecycle.server', async () => {
   const actual = await vi.importActual<
-    typeof import('~/services/projects.server')
-  >('~/services/projects.server')
+    typeof import('~/services/project-lifecycle.server')
+  >('~/services/project-lifecycle.server')
   return {
     ...actual,
     createProjectContainer: createProjectContainerMock,
+  }
+})
+vi.mock('~/services/project-placement.server', async () => {
+  const actual = await vi.importActual<
+    typeof import('~/services/project-placement.server')
+  >('~/services/project-placement.server')
+  return {
+    ...actual,
     listPlacementProjects: listPlacementProjectsMock,
   }
 })

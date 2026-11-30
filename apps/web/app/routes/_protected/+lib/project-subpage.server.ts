@@ -12,12 +12,12 @@ import {
 } from '~/lib/shareable-types'
 import { isOrgWorkspace, toUserInfo, type SessionUser } from '~/lib/user'
 import { isLinkSharingAllowedByPolicy } from '~/services/link-sharing.server'
+import { findProjectPage } from '~/services/projects.server'
+import { canPlaceIntoProject } from '~/services/project-placement.server'
 import {
-  findProjectPage,
-  canPlaceIntoProject,
   listProjectShareDefaults,
   type ProjectShareDefault,
-} from '~/services/projects.server'
+} from '~/services/project-share-defaults.server'
 import { visibleShareables, type ProjectAccess } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 

@@ -90,7 +90,7 @@ import {
   uploadPlacementSql,
   placementAssertionQueries,
   resolveUploadContainer,
-} from './projects.server'
+} from './project-placement.server'
 import { slackNotificationEnqueueQuery } from './slack-notifications.server'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import { PAID_TIERS } from '~/lib/plan-tier'

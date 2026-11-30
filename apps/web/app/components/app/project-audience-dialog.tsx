@@ -41,7 +41,7 @@ import {
   parseGrantEmails,
 } from '~/lib/grant-emails'
 import type { ProjectShareRole } from '~/lib/shareable-types'
-import type { ProjectShareDefault } from '~/services/projects.server'
+import type { ProjectShareDefault } from '~/services/project-share-defaults.server'
 
 type ShareDefaultUser = ProjectShareDefault['user']
 

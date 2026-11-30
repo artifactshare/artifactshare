@@ -68,7 +68,7 @@ vi.mock('~/services/artifact-keys.server', async () => {
 vi.mock('~/services/upload-access.server', () => ({
   checkUploadAccess: checkUploadAccessMock,
 }))
-vi.mock('~/services/projects.server', () => ({
+vi.mock('~/services/project-placement.server', () => ({
   resolveUploadContainer: resolveUploadContainerMock,
 }))
 vi.mock('~/services/first-post-analytics.server', () => ({
@@ -798,8 +798,8 @@ describe('/api/shareables/uploads', () => {
   test('unknown and unauthorized upload destinations return the same error', async () => {
     const fixture = createMigratedInMemoryDb()
     const actual = await vi.importActual<
-      typeof import('~/services/projects.server')
-    >('~/services/projects.server')
+      typeof import('~/services/project-placement.server')
+    >('~/services/project-placement.server')
     createDbMock.mockReturnValue(fixture.db)
     resolveUploadContainerMock.mockImplementation(actual.resolveUploadContainer)
     fixture.sqlite.exec(`

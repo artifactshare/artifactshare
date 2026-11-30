@@ -13,10 +13,8 @@ import {
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
-import {
-  editProjectContainerSettings,
-  parseProjectBaseVisibility,
-} from '~/services/projects.server'
+import { parseProjectBaseVisibility } from '~/services/projects.server'
+import { editProjectContainerSettings } from '~/services/project-lifecycle.server'
 import type { Route } from './+types/api.cli.projects.$id'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

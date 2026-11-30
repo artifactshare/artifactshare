@@ -70,14 +70,16 @@ import type {
   UploadShareableResult,
 } from '~/modules/publish'
 import {
-  createProjectContainer,
-  editProjectContainerSettings,
-  type EditProjectContainerSettingsResult,
-  listPlacementProjects,
   normalizeProjectDescription,
   normalizeProjectName,
   parseProjectBaseVisibility,
 } from '~/services/projects.server'
+import {
+  createProjectContainer,
+  editProjectContainerSettings,
+  type EditProjectContainerSettingsResult,
+} from '~/services/project-lifecycle.server'
+import { listPlacementProjects } from '~/services/project-placement.server'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import {
   changeComment,

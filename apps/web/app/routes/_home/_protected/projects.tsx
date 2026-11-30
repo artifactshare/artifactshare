@@ -40,13 +40,13 @@ import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import {
-  createProjectContainer,
   listSharedProjects,
   normalizeProjectDescription,
   normalizeProjectName,
   parseProjectBaseVisibility,
   type SharedProjectSummary,
 } from '~/services/projects.server'
+import { createProjectContainer } from '~/services/project-lifecycle.server'
 import type { HomeLayoutContext } from '../+components/home-main'
 import {
   joinProject,

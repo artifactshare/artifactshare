@@ -69,16 +69,18 @@ import {
   findProjectPage,
   findWorkspaceProject,
   getProjectShareRoleForEmail,
-  canPlaceIntoProject,
-  listProjectShareDefaults,
   normalizeProjectDescription,
   normalizeProjectName,
   parseProjectBaseVisibility,
-  updateProjectContainer,
-  type ProjectShareDefault,
   type ProjectSummary,
   type SharedProjectSummary,
 } from '~/services/projects.server'
+import { canPlaceIntoProject } from '~/services/project-placement.server'
+import {
+  listProjectShareDefaults,
+  type ProjectShareDefault,
+} from '~/services/project-share-defaults.server'
+import { updateProjectContainer } from '~/services/project-lifecycle.server'
 import { toFileRowData, type FileRowData } from '~/lib/file-row-data'
 import { FileRow } from '../_home/+components/file-row'
 import {

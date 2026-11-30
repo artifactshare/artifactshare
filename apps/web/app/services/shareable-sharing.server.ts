@@ -13,7 +13,10 @@ import {
   buildLinkPublishRateLimitFailure,
 } from './link-sharing.server'
 import { resolveGrantUsersByEmail } from './grant-users.server'
-import { uploadPlacementSql, projectPlacementSql } from './projects.server'
+import {
+  uploadPlacementSql,
+  projectPlacementSql,
+} from './project-placement.server'
 import { nowIso } from '~/lib/datetime'
 import { isOrgWorkspace } from '~/lib/user'
 import {

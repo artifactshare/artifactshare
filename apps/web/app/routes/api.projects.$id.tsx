@@ -13,7 +13,7 @@ import {
   unarchiveProjectContainer,
   type ProjectArchiveResult,
   type ProjectUnarchiveResult,
-} from '~/services/projects.server'
+} from '~/services/project-lifecycle.server'
 import type { Route } from './+types/api.projects.$id'
 
 export const middleware = [requireUserApiMiddleware]

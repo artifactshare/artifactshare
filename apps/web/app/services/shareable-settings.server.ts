@@ -54,11 +54,11 @@ import {
 } from './shareable-sharing.server'
 import { runD1BatchWithResults, runD1Batch } from '~/lib/d1-batch.server'
 import { scheduleWorkspaceSearch } from './search-index/schedule.server'
+import { getOrCreateInboxContainerId } from './projects.server'
 import {
-  getOrCreateInboxContainerId,
   projectPlacementSql,
   uploadPlacementSql,
-} from './projects.server'
+} from './project-placement.server'
 import { isOrgWorkspace } from '~/lib/user'
 import { MAX_GRANT_EMAILS, normalizedEmail } from '~/lib/grant-emails'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
