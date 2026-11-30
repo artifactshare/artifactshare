@@ -3,9 +3,8 @@ import type Stripe from 'stripe'
 import {
   allowsStorageOverage,
   isActiveSubscriptionStatus,
-  PLAN_STORAGE_QUOTA_BYTES,
+  storageQuotaForPlan,
 } from '~/lib/billing-plan.server'
-import { normalizePlan } from '~/lib/plan-tier'
 import type { DB } from '~/types/db'
 import { STORAGE_OVERAGE_PRICES } from '~/lib/billing-prices'
 
@@ -92,8 +91,7 @@ export async function snapshotDailyStorageUsage(
 
   for (const workspace of workspaces) {
     try {
-      const includedBytes =
-        PLAN_STORAGE_QUOTA_BYTES[normalizePlan(workspace.plan)]
+      const includedBytes = storageQuotaForPlan(workspace.plan)
       const billableOverageGb = computeBillableOverageGb(
         workspace.plan,
         workspace.stripe_subscription_status,

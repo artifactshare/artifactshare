@@ -28,7 +28,9 @@ function isBillingPlan(plan: string): plan is BillingPlan {
 }
 
 export function normalizePlan(plan: string | null | undefined): BillingPlan {
-  return plan != null && isBillingPlan(plan) ? plan : 'free'
+  if (plan != null && isBillingPlan(plan)) return plan
+  if (plan != null) console.error('unknown_billing_plan', { plan })
+  return 'free'
 }
 
 export function planTier(plan: string | null | undefined): PlanTier {

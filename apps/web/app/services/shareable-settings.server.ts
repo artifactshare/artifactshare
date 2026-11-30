@@ -434,7 +434,7 @@ export async function editShareableSettings(
         sql<boolean>`owner_user_id = ${current.owner_user_id}`,
       ]
       if (payload.destination !== undefined) {
-        conditions.push(uploadPlacementSql(user, targetContainerId!))
+        conditions.push(uploadPlacementSql(user, targetContainerId))
       }
       const mutationPredicate = visibilityChangePredicate(...conditions)
       const visibilityEvent = visibilityChangedEvent(db, {
@@ -444,7 +444,7 @@ export async function editShareableSettings(
         predicate: mutationPredicate,
       })
       const set: {
-        container_id?: string | null
+        container_id?: string
         title_override?: string | null
         visibility: Visibility
         link_expires_at: string | null

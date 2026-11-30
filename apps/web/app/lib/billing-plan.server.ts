@@ -14,10 +14,12 @@ export const ACTIVE_SUBSCRIPTION_STATUSES = [
   'past_due',
 ] as const
 
+const ACTIVE_STATUS_SET: ReadonlySet<string> = new Set(
+  ACTIVE_SUBSCRIPTION_STATUSES,
+)
+
 export function isActiveSubscriptionStatus(status: string): boolean {
-  return ACTIVE_SUBSCRIPTION_STATUSES.includes(
-    status as (typeof ACTIVE_SUBSCRIPTION_STATUSES)[number],
-  )
+  return ACTIVE_STATUS_SET.has(status)
 }
 
 export function allowsStorageOverage(

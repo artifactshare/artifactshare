@@ -497,7 +497,7 @@ async function insertFile(
   id: string,
   workspace_id: string,
   owner_user_id: string,
-  container_id: string | null,
+  container_id: string,
   name: string,
   created_at: string,
   derived_title: string | null = null,

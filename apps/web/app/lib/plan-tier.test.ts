@@ -1,5 +1,5 @@
 import { sql } from 'kysely'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { planInTierSql } from './plan-tier-sql.server'
 import {
@@ -11,13 +11,19 @@ import {
 } from './plan-tier'
 
 describe('plan-tier', () => {
-  test('normalizePlan falls back unknown values to free', () => {
+  test('normalizePlan falls back unknown values to free and logs them', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(normalizePlan('plus')).toBe('plus')
     expect(normalizePlan('team')).toBe('team')
     expect(normalizePlan('enterprise')).toBe('free')
     expect(normalizePlan('toString')).toBe('free')
     expect(normalizePlan(null)).toBe('free')
     expect(normalizePlan(undefined)).toBe('free')
+    expect(errorSpy.mock.calls).toEqual([
+      ['unknown_billing_plan', { plan: 'enterprise' }],
+      ['unknown_billing_plan', { plan: 'toString' }],
+    ])
+    errorSpy.mockRestore()
   })
 
   test('each plan belongs to one tier, and unknown plans are free', () => {
