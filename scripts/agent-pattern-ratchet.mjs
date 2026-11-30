@@ -84,6 +84,9 @@ const SCANNED_ROOT = /^(?:apps|packages|scripts)\//
 const NOT_PRODUCT =
   /(?:^|\/)(?:test|tests|__tests__|d1-tests|integration|fixtures)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|\.generated\.|\.d\.[cm]?ts$/
 const SCRIPT_DIRECTORY = /(?:^|\/)scripts\//
+const WEB_TEST_FILE = /^apps\/web\/.*\.(?:test|spec)\.[cm]?[jt]sx?$/
+const MOCK_CALLS = new Set(['mock', 'doMock'])
+const INTERNAL_MODULE = /^(?:~\/|\.\.?\/)/
 const HOOKS_DIRECTORY = 'apps/web/app/hooks'
 
 const DIRECTIVES = [
@@ -118,6 +121,8 @@ const FIXES = {
     `compute the value during render, or do the work in the event handler that causes it. For a subscription, listener, observer or fetcher result, call a named hook from ${HOOKS_DIRECTORY}${hooks.length ? ` (${hooks.join(', ')})` : ''}, or add one there that replaces the effects it absorbs. If the effect must stay, put // agent-allow(effect): <reason> on the line above it`,
   timer: (hooks) =>
     `wait for an observed condition instead of a delay: an event or an acknowledgment message for frame and network ordering, a ref callback or flushSync for render, AbortSignal.timeout(ms) for a deadline, or a named hook from ${HOOKS_DIRECTORY}${hooks.includes('useCopyState') ? ' such as useCopyState for a reset after a delay' : ''}. If the timer must stay, put // agent-allow(timer): <reason> on the line above it`,
+  mock: () =>
+    `test through the module's real collaborators: use createMigratedInMemoryDb from ~/test/sqlite-fixture for the database, and mock only an external boundary (cloudflare:workers, a vendor SDK, fetch). The count is vi.mock and vi.doMock calls on an app module (~/ or a relative path) in apps/web tests, and it can only go down`,
   comment: () =>
     `put the reason in a name, a type, a test, or the PR body. The count is comment lines, so growing a comment fails too. JSDoc types in a .js file do not count, and neither does a comment of at most ${TAG_LINES} lines that starts with a tool directive with a reason (oxlint-disable-next-line <rule> -- <reason>, react-doctor-disable-next-line <rule> -- <reason>, @ts-expect-error <reason>), /// <reference>, @vite-ignore, quirk(<vendor>): about the behavior of ${QUIRK_VENDORS.join(', ')}, compat: about a shipped CLI or wire format, or invariant: <what holds> (test: <path of a tracked test file>). If the comment must stay, start it with agent-allow(comment): <reason>`,
 }
@@ -125,6 +130,7 @@ const FIXES = {
 class RatchetError extends Error {}
 
 function rulesFor(path) {
+  if (WEB_TEST_FILE.test(path)) return ['mock']
   if (
     !CODE_FILE.test(path) ||
     !SCANNED_ROOT.test(path) ||
@@ -218,6 +224,27 @@ function walk(node, visit, parent = null, key = null, grand = null) {
   for (const [name, child] of Object.entries(node))
     if (child && typeof child === 'object' && !SKIPPED_KEYS.has(name))
       walk(child, visit, node, name, parent)
+}
+
+function internalMock(node) {
+  if (
+    node.type !== 'CallExpression' ||
+    node.callee.type !== 'MemberExpression' ||
+    node.callee.object.type !== 'Identifier' ||
+    node.callee.object.name !== 'vi' ||
+    !MOCK_CALLS.has(memberName(node.callee))
+  )
+    return null
+  const [target] = node.arguments
+  const specifier =
+    target?.type === 'Literal' && typeof target.value === 'string'
+      ? target.value
+      : target?.type === 'TemplateLiteral' && target.expressions.length === 0
+        ? target.quasis[0].value.cooked
+        : null
+  return specifier !== null && INTERNAL_MODULE.test(specifier)
+    ? `vi.${memberName(node.callee)}('${specifier}')`
+    : null
 }
 
 function directive(text) {
@@ -443,7 +470,7 @@ function summary(text) {
 
 function scan(source, path, exists) {
   const rules = rulesFor(path)
-  const counts = { effect: [], timer: [], comment: [], allowed: [] }
+  const counts = { effect: [], timer: [], comment: [], mock: [], allowed: [] }
   if (rules.length === 0) return counts
   const parsed = parseSync(path, source)
   const starts = lineStarts(source)
@@ -456,6 +483,12 @@ function scan(source, path, exists) {
       templateComments.push(...comments)
       if (rules.includes('timer'))
         for (const timer of timers) calls.push({ rule: 'timer', ...timer })
+      return
+    }
+    if (rules.includes('mock')) {
+      const mocked = internalMock(node)
+      if (mocked)
+        counts.mock.push({ line: lineOf(starts, node.start), label: mocked })
       return
     }
     const name = referenceName(node, parent, key, grand, imports)
@@ -474,6 +507,7 @@ function scan(source, path, exists) {
     })),
     ...templateComments,
   ].sort((left, right) => left.start - right.start)
+  if (!rules.includes('comment')) return counts
   const escapes = []
   for (const block of groupComments(comments, source)) {
     const verdict = classify(block, path, exists)
@@ -709,7 +743,7 @@ function ratchet({ root, base, head, env = {} }) {
   const weight = (occurrences) =>
     occurrences.reduce((sum, { lines = 1 }) => sum + lines, 0)
   const rules = Object.fromEntries(
-    ['effect', 'timer', 'comment'].map((rule) => [
+    ['effect', 'timer', 'comment', 'mock'].map((rule) => [
       rule,
       { base: 0, head: 0, added: [], files: [] },
     ]),

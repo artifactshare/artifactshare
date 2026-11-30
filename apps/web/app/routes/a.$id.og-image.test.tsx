@@ -1,44 +1,13 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 
-const dbMock = vi.hoisted(() => ({
-  selectFrom: vi.fn(),
-}))
+const state = vi.hoisted(() => ({ db: null as unknown }))
 const fetchShareOgImageMock = vi.hoisted(() => vi.fn())
 
 vi.mock('cloudflare:workers', () => ({
   env: { APP_ENV: 'production', BETTER_AUTH_URL: 'https://artifactshare.com' },
 }))
-vi.mock('~/services/db.server', () => ({
-  createDb: () => dbMock,
-}))
-vi.mock('~/modules/access', async (original) => {
-  const actual = await original<typeof import('~/modules/access')>()
-  const { openShareableFrom } = await import('~/test/open-shareable-mock')
-  const facts = async (
-    db: typeof dbMock,
-    input: { viewerUserId: string | null },
-  ) => {
-    const row = (await db.selectFrom('shareables').executeTakeFirst()) as
-      | { visibility: string; link_sharing_enabled: number }
-      | undefined
-    return (
-      row && {
-        visibility: row.visibility,
-        viewerUserId: input.viewerUserId,
-        anonymousLinkAllowed:
-          row.visibility === 'link' && row.link_sharing_enabled === 1,
-        linkSuspended: false,
-      }
-    )
-  }
-  return {
-    ...actual,
-    openShareable: openShareableFrom(
-      facts as never,
-      actual.viewerAccessAllowed,
-    ),
-  }
-})
+vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
 vi.mock('~/services/og-image-worker.server', () => ({
   fetchShareOgImage: fetchShareOgImageMock,
 }))
@@ -49,40 +18,80 @@ const pngResponse = new Response(new Uint8Array([137, 80, 78, 71]), {
   headers: { 'content-type': 'image/png' },
 })
 
+let fixture: ReturnType<typeof createMigratedInMemoryDb>
+
 beforeEach(() => {
   vi.clearAllMocks()
   fetchShareOgImageMock.mockResolvedValue(pngResponse)
+  fixture = createMigratedInMemoryDb()
+  state.db = fixture.db
 })
+
+afterEach(async () => {
+  await fixture.db.destroy()
+})
+
+function seedShare({
+  id = 'link123abc',
+  visibility = 'link',
+  linkSharing = 1,
+  ownerName = 'Owner',
+  ownerImage = null as string | null,
+  currentFile = true,
+}: {
+  id?: string
+  visibility?: string
+  linkSharing?: number
+  ownerName?: string
+  ownerImage?: string | null
+  currentFile?: boolean
+} = {}) {
+  fixture.sqlite
+    .prepare(
+      `INSERT INTO workspaces (id, name, created_at, plan, link_sharing_enabled)
+       VALUES ('ws1', 'Workspace', '2026-01-01', 'plus', ?)`,
+    )
+    .run(linkSharing)
+  fixture.sqlite
+    .prepare(
+      `INSERT INTO users (id, email, email_verified, name, image, created_at, updated_at, workspace_id)
+       VALUES ('owner123', 'owner@example.com', 1, ?, ?, '2026-01-01', '2026-01-01', 'ws1')`,
+    )
+    .run(ownerName, ownerImage)
+  fixture.sqlite.exec(`
+    INSERT INTO artifact_containers (id, workspace_id, kind, owner_user_id, created_by_id, name, created_at, updated_at)
+      VALUES ('c1', 'ws1', 'inbox', 'owner123', 'owner123', 'Home', '2026-01-01', '2026-01-01');
+  `)
+  fixture.sqlite
+    .prepare(
+      `INSERT INTO shareables (id, workspace_id, owner_user_id, name, derived_title, artifact_kind, visibility, created_at, updated_at, container_id, link_expires_at)
+       VALUES (?, 'ws1', 'owner123', 'demo.html', 'Demo Report', 'html_page', ?, '2026-01-01', '2026-01-01', 'c1', '2099-01-01T00:00:00.000Z')`,
+    )
+    .run(id, visibility)
+  if (!currentFile) return
+  fixture.sqlite
+    .prepare(
+      `INSERT INTO versions (id, shareable_id, artifact_kind, status, entrypoint_path, r2_key, size_bytes, sha256, created_by_id, created_at, published_at)
+       VALUES ('v1', ?, 'html_page', 'published', '/index.html', ?, 10, 'hash', 'owner123', '2026-01-01', '2026-01-01')`,
+    )
+    .run(id, `artifacts/${id}/v1/index.html`)
+  fixture.sqlite
+    .prepare("UPDATE shareables SET current_version_id = 'v1' WHERE id = ?")
+    .run(id)
+}
+
+function load(id = 'link123abc', origin = 'https://artifactshare.com') {
+  return loader({
+    params: { id },
+    request: new Request(`${origin}/a/${id}/og-image?v=2026-06-29`),
+  })
+}
 
 describe('/a/:id/og-image loader', () => {
   test('renders an Open Graph image for link shares', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'link123abc',
-        workspace_id: 'workspace123',
-        owner_user_id: 'owner123',
-        name: 'demo.html',
-        derived_title: 'Demo Report',
-        title_override: null,
-        visibility: 'link',
-        plan: 'plus',
-        link_sharing_enabled: 1,
-        external_posting_enabled: 1,
-        link_expiry_default_days: 30,
-        link_expiry_max_days: 90,
-        owner_email: 'owner@example.com',
-        owner_name: 'Owner',
-        owner_image: 'https://artifactshare.com/api/avatar/owner123',
-        r2_key: 'artifacts/link123abc/v1/index.html',
-      }),
-    )
+    seedShare({ ownerImage: 'https://artifactshare.com/api/avatar/owner123' })
 
-    const response = await loader({
-      params: { id: 'link123abc' },
-      request: new Request(
-        'https://artifactshare.com/a/link123abc/og-image?v=2026-06-29',
-      ),
-    })
+    const response = await load()
 
     expect(response).toBe(pngResponse)
     expect(fetchShareOgImageMock).toHaveBeenCalledWith({
@@ -94,31 +103,12 @@ describe('/a/:id/og-image loader', () => {
   })
 
   test('falls back to owner email when the owner name is empty', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'link123abc',
-        workspace_id: 'workspace123',
-        owner_user_id: 'owner123',
-        name: 'demo.html',
-        derived_title: 'Demo Report',
-        title_override: null,
-        visibility: 'link',
-        plan: 'plus',
-        link_sharing_enabled: 1,
-        external_posting_enabled: 1,
-        link_expiry_default_days: 30,
-        link_expiry_max_days: 90,
-        owner_email: 'owner@example.com',
-        owner_name: '',
-        owner_image: 'https://images.example.com/remote-avatar.png',
-        r2_key: 'artifacts/link123abc/v1/index.html',
-      }),
-    )
-
-    await loader({
-      params: { id: 'link123abc' },
-      request: new Request('https://artifactshare.com/a/link123abc/og-image'),
+    seedShare({
+      ownerName: '',
+      ownerImage: 'https://images.example.com/remote-avatar.png',
     })
+
+    await load()
 
     expect(fetchShareOgImageMock).toHaveBeenCalledWith({
       title: 'Demo Report',
@@ -129,33 +119,9 @@ describe('/a/:id/og-image loader', () => {
   })
 
   test('labels the per-ID viewer host without repeating the ID as a path', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'link123abc',
-        workspace_id: 'workspace123',
-        owner_user_id: 'owner123',
-        name: 'demo.html',
-        derived_title: 'Demo Report',
-        title_override: null,
-        visibility: 'link',
-        plan: 'plus',
-        link_sharing_enabled: 1,
-        external_posting_enabled: 1,
-        link_expiry_default_days: 30,
-        link_expiry_max_days: 90,
-        link_expires_at: null,
-        owner_email: 'owner@example.com',
-        owner_name: 'Owner',
-        owner_image: null,
-        r2_key: 'artifacts/link123abc/v1/index.html',
-      }),
-    )
-    await loader({
-      params: { id: 'link123abc' },
-      request: new Request(
-        'https://link123abc.artifactshare.link/a/link123abc/og-image',
-      ),
-    })
+    seedShare()
+
+    await load('link123abc', 'https://link123abc.artifactshare.link')
 
     expect(fetchShareOgImageMock).toHaveBeenCalledWith(
       expect.objectContaining({ urlLabel: 'link123abc.artifactshare.link' }),
@@ -163,120 +129,25 @@ describe('/a/:id/og-image loader', () => {
   })
 
   test('rejects a same-origin URL that only resembles the avatar route', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'link123abc',
-        workspace_id: 'workspace123',
-        owner_user_id: 'owner123',
-        name: 'demo.html',
-        derived_title: 'Demo Report',
-        title_override: null,
-        visibility: 'link',
-        plan: 'plus',
-        link_sharing_enabled: 1,
-        external_posting_enabled: 1,
-        link_expiry_default_days: 30,
-        link_expiry_max_days: 90,
-        owner_email: 'owner@example.com',
-        owner_name: 'Owner',
-        owner_image:
-          'https://artifactshare.com/api/avatar/owner123/untrusted.png',
-        r2_key: 'artifacts/link123abc/v1/index.html',
-      }),
-    )
-
-    await loader({
-      params: { id: 'link123abc' },
-      request: new Request('https://artifactshare.com/a/link123abc/og-image'),
+    seedShare({
+      ownerImage: 'https://artifactshare.com/api/avatar/owner123/untrusted.png',
     })
+
+    await load()
 
     expect(fetchShareOgImageMock).toHaveBeenCalledWith(
       expect.objectContaining({ ownerAvatarUrl: null }),
     )
   })
 
-  test('hides non-link shares', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'private123',
-        name: 'demo.html',
-        derived_title: null,
-        title_override: null,
-        visibility: 'private',
-        owner_email: 'owner@example.com',
-        owner_name: 'Owner',
-        r2_key: 'artifacts/private123/v1/index.html',
-      }),
-    )
+  test.each([
+    ['a private share', { visibility: 'private' }],
+    ['a link share the workspace policy denies', { linkSharing: 0 }],
+    ['a link share without a current file', { currentFile: false }],
+  ])('hides %s', async (_, seed) => {
+    seedShare(seed)
 
-    await expect(
-      loader({
-        params: { id: 'private123' },
-        request: new Request('https://artifactshare.com/a/private123/og-image'),
-      }),
-    ).rejects.toMatchObject({ status: 404 })
-    expect(fetchShareOgImageMock).not.toHaveBeenCalled()
-  })
-
-  test('hides link shares when the workspace policy denies anonymous access', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'disabled123',
-        workspace_id: 'workspace123',
-        owner_user_id: 'owner123',
-        name: 'demo.html',
-        derived_title: 'Demo Report',
-        title_override: null,
-        visibility: 'link',
-        plan: 'team',
-        link_sharing_enabled: 0,
-        external_posting_enabled: 1,
-        link_expiry_default_days: 30,
-        link_expiry_max_days: 90,
-        owner_email: 'owner@example.com',
-        owner_name: 'Owner',
-        r2_key: 'artifacts/disabled123/v1/index.html',
-      }),
-    )
-
-    await expect(
-      loader({
-        params: { id: 'disabled123' },
-        request: new Request(
-          'https://artifactshare.com/a/disabled123/og-image',
-        ),
-      }),
-    ).rejects.toMatchObject({ status: 404 })
-    expect(fetchShareOgImageMock).not.toHaveBeenCalled()
-  })
-
-  test('hides link shares without a current file', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'missing123',
-        workspace_id: 'workspace123',
-        owner_user_id: 'owner123',
-        name: 'demo.html',
-        derived_title: null,
-        title_override: null,
-        visibility: 'link',
-        plan: 'plus',
-        link_sharing_enabled: 1,
-        external_posting_enabled: 1,
-        link_expiry_default_days: 30,
-        link_expiry_max_days: 90,
-        owner_email: 'owner@example.com',
-        owner_name: 'Owner',
-        r2_key: null,
-      }),
-    )
-
-    await expect(
-      loader({
-        params: { id: 'missing123' },
-        request: new Request('https://artifactshare.com/a/missing123/og-image'),
-      }),
-    ).rejects.toMatchObject({ status: 404 })
+    await expect(load()).rejects.toMatchObject({ status: 404 })
     expect(fetchShareOgImageMock).not.toHaveBeenCalled()
   })
 })
@@ -329,17 +200,3 @@ describe('safeOwnerAvatarUrl', () => {
     expect(safeOwnerAvatarUrl(value.toString(), canonicalUrl)).toBeNull()
   })
 })
-
-function shareableQuery(row: unknown) {
-  return chain({
-    executeTakeFirst: vi.fn().mockResolvedValue(row),
-  })
-}
-
-function chain<T extends Record<string, unknown>>(terminal: T): T {
-  const target: Record<string, unknown> = { ...terminal }
-  for (const method of ['innerJoin', 'leftJoin', 'select', 'where']) {
-    target[method] = vi.fn(() => target)
-  }
-  return target as T
-}
