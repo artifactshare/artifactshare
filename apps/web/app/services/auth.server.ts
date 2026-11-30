@@ -34,7 +34,6 @@ import { APEX_HOST } from '~/lib/hosts'
 import { MCP_OAUTH_SCOPES, mcpResourceUrl } from '~/lib/mcp-metadata'
 import { nowIso } from '~/lib/datetime'
 import { normalizeLocaleTag } from '~/lib/i18n.server'
-import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-plan.server'
 import {
   LINK_SHARING_PLAN_DEFAULTS,
   linkExpiryStartingColumns,
@@ -1161,7 +1160,6 @@ async function ensureDevSignInWorkspace(
       name,
       created_at: now,
       plan,
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES[plan],
       link_sharing_enabled: defaults.linkSharingEnabled ? 1 : 0,
       external_posting_enabled: defaults.externalPostingEnabled ? 1 : 0,
       link_expiry_default_days: defaults.linkExpiryDefaultDays,

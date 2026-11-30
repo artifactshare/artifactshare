@@ -3,7 +3,6 @@ import { nanoid } from 'nanoid'
 import type Stripe from 'stripe'
 import {
   isActiveSubscriptionStatus,
-  PLAN_STORAGE_QUOTA_BYTES,
   type BillingPlan,
 } from '~/lib/billing-plan.server'
 import { LINK_SHARING_PLAN_DEFAULTS } from '~/lib/link-sharing-policy'
@@ -261,7 +260,6 @@ async function writeWorkspaceSubscription(
     stripe_subscription_id: subscription.id,
     stripe_subscription_status: subscription.status,
     plan,
-    storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES[plan],
     stripe_sync_token: syncToken,
   }
 

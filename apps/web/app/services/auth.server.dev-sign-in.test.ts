@@ -7,10 +7,7 @@ import {
 } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { LINK_SHARING_PLAN_DEFAULTS } from '~/lib/link-sharing-policy'
-import {
-  PLAN_STORAGE_QUOTA_BYTES,
-  type BillingPlan,
-} from '~/lib/billing-plan.server'
+import type { BillingPlan } from '~/lib/billing-plan.server'
 
 const testRefs = vi.hoisted(() => ({
   authSecret: 'test-secret-with-enough-entropy-for-dev-sign-in',
@@ -96,7 +93,6 @@ describe('ensureDevSignInUser', () => {
     for (const workspace of workspaces) {
       const plan = workspace.plan as BillingPlan
       const defaults = LINK_SHARING_PLAN_DEFAULTS[plan]
-      expect(workspace.storage_quota_bytes).toBe(PLAN_STORAGE_QUOTA_BYTES[plan])
       expect(workspace.link_sharing_enabled).toBe(
         defaults.linkSharingEnabled ? 1 : 0,
       )
@@ -135,7 +131,6 @@ describe('ensureDevSignInUser', () => {
       .updateTable('workspaces')
       .set({
         plan: 'team',
-        storage_quota_bytes: 123,
         link_sharing_enabled: 1,
         external_posting_enabled: 0,
         link_expiry_default_days: 7,
@@ -154,7 +149,6 @@ describe('ensureDevSignInUser', () => {
         .executeTakeFirstOrThrow(),
     ).toMatchObject({
       plan: 'team',
-      storage_quota_bytes: 123,
       link_sharing_enabled: 1,
       external_posting_enabled: 0,
       link_expiry_default_days: 7,

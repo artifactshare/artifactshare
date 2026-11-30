@@ -192,7 +192,6 @@ export async function ensureDomainClaimWorkspace(
     now: string
     creation?: {
       self_upload_enabled: number
-      storage_quota_bytes: number
     }
   },
 ): Promise<string | null> {

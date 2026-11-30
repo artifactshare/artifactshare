@@ -16,7 +16,6 @@ import {
   type SqlBool,
 } from 'kysely'
 import { nanoid } from 'nanoid'
-import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-plan.server'
 import { parsePageParam } from '~/lib/pagination'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
@@ -64,7 +63,6 @@ export async function revokeWorkspaceMemberCliSessions(
 const PERSONAL_WORKSPACE_DEFAULTS = {
   plan: 'free',
   self_upload_enabled: 1,
-  storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.free,
   link_sharing_enabled: LINK_SHARING_PLAN_DEFAULTS.free.linkSharingEnabled
     ? 1
     : 0,
@@ -986,7 +984,6 @@ export async function removeWorkspaceMember(
           'name',
           'created_at',
           'plan',
-          'storage_quota_bytes',
           'self_upload_enabled',
           'link_sharing_enabled',
           'link_expiry_default_days',
@@ -1004,9 +1001,6 @@ export async function removeWorkspaceMember(
               eb.val(workspaceName).as('name'),
               eb.val(now).as('created_at'),
               eb.val(PERSONAL_WORKSPACE_DEFAULTS.plan).as('plan'),
-              eb
-                .val(PERSONAL_WORKSPACE_DEFAULTS.storage_quota_bytes)
-                .as('storage_quota_bytes'),
               eb
                 .val(PERSONAL_WORKSPACE_DEFAULTS.self_upload_enabled)
                 .as('self_upload_enabled'),

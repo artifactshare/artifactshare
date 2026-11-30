@@ -1,10 +1,6 @@
 import { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 import {
-  PLAN_STORAGE_QUOTA_BYTES,
-  storageQuotaForPlan,
-} from '~/lib/billing-plan.server'
-import {
   moveUserToWorkspaceForOAuth,
   canEnableOAuthWorkspaceSelfUpload,
   canAutoMoveUserWorkspace,
@@ -52,10 +48,7 @@ export async function enableWorkspaceSelfUploadForOAuthAccount(
 
   await db
     .updateTable('workspaces')
-    .set({
-      self_upload_enabled: 1,
-      storage_quota_bytes: storageQuotaForPlan(workspace.plan),
-    })
+    .set({ self_upload_enabled: 1 })
     .where('id', '=', workspace.id)
     .where('self_upload_enabled', '=', 0)
     .execute()
@@ -221,12 +214,10 @@ export type AuthRouteMarker = 'oauth-google' | 'oauth-microsoft'
 
 export type WorkspaceCreationPolicy = {
   selfUploadEnabled: boolean
-  storageQuotaBytes: number
 }
 
 const DEFAULT_WORKSPACE_CREATION_POLICY: WorkspaceCreationPolicy = {
   selfUploadEnabled: true,
-  storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.free,
 }
 
 export function workspaceCreationPolicyForAuthRoute(
@@ -235,12 +226,11 @@ export function workspaceCreationPolicyForAuthRoute(
   if (authRoute === 'oauth-google' || authRoute === 'oauth-microsoft') {
     return DEFAULT_WORKSPACE_CREATION_POLICY
   }
-  return { selfUploadEnabled: false, storageQuotaBytes: 0 }
+  return { selfUploadEnabled: false }
 }
 
 function workspaceCreationValues(policy: WorkspaceCreationPolicy): {
   self_upload_enabled: number
-  storage_quota_bytes: number
   link_sharing_enabled: number
   link_expiry_default_days: number | null
   link_expiry_max_days: number | null
@@ -248,7 +238,6 @@ function workspaceCreationValues(policy: WorkspaceCreationPolicy): {
   return {
     ...linkExpiryStartingColumns(),
     self_upload_enabled: policy.selfUploadEnabled ? 1 : 0,
-    storage_quota_bytes: policy.storageQuotaBytes,
     link_sharing_enabled: LINK_SHARING_PLAN_DEFAULTS.free.linkSharingEnabled
       ? 1
       : 0,
