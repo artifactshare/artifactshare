@@ -15,6 +15,7 @@ import {
   workspaceAccessRevokedSql,
 } from '~/modules/access'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
+import { activeWorkspaceAdminSql } from '~/modules/access'
 
 export type AccessRequestStatus = 'pending' | 'approved' | 'rejected'
 export type AccessRequestScope = 'artifact' | 'project'
@@ -1121,13 +1122,11 @@ function scopeCapabilityPredicate(
           OR (
             current_owner.kind = 'bot'
             AND current_container.kind = 'inbox'
-            AND EXISTS (
-              SELECT 1 FROM workspace_members current_admin
-              WHERE current_admin.workspace_id = current_shareable.workspace_id
-                AND current_admin.user_id = ${user.id}
-                AND current_admin.role IN ('owner', 'admin')
-                AND current_admin.status = 'active'
-            )
+            AND ${activeWorkspaceAdminSql({
+              workspaceId: sql.ref('current_shareable.workspace_id'),
+              userId: user.id,
+              teamPlanOnly: false,
+            })}
           )
         )
     )`

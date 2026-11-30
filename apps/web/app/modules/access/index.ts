@@ -1,3 +1,4 @@
+export { activeWorkspaceAdminSql } from './workspace-admin-sql'
 export {
   anonymousLinkAllowedSql,
   canListSql,

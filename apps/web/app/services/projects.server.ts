@@ -15,7 +15,7 @@ import {
   type ProjectAccess,
 } from '~/modules/access'
 import type { DB } from '~/types/db'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
+import { activeWorkspaceAdminSql } from '~/modules/access'
 
 export const INBOX_CONTAINER_NAME = '未整理'
 
@@ -556,17 +556,11 @@ export function projectContainerEditAuthoritySql(
               actor.id,
             )}
           )
-          OR EXISTS (
-            SELECT 1
-            FROM workspace_members project_editor_admin
-            INNER JOIN workspaces project_editor_workspace
-              ON project_editor_workspace.id = project_editor_admin.workspace_id
-            WHERE project_editor_admin.workspace_id = project_editor_container.workspace_id
-              AND project_editor_admin.user_id = ${actor.id}
-              AND project_editor_admin.role IN ('owner', 'admin')
-              AND project_editor_admin.status = 'active'
-              AND ${planInTierSql('project_editor_workspace.plan', ['team'])}
-          )
+          OR ${activeWorkspaceAdminSql({
+            workspaceId: sql.ref('project_editor_container.workspace_id'),
+            userId: actor.id,
+            teamPlanOnly: true,
+          })}
           OR (
             ${managerEnabled}
             AND ${managerEmail} IS NOT NULL

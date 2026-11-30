@@ -10,6 +10,7 @@ import {
   placementAssertionQueries,
   projectPlacementSql,
 } from './project-placement.server'
+import { activeWorkspaceAdminSql } from '~/modules/access'
 
 type Actor = { id: string; workspaceId: string }
 
@@ -165,7 +166,7 @@ export async function updateWorkspaceBotDestinations(
   }
   const now = nowIso()
   const marker = `${now.slice(0, -1)}${Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b % 10).join('')}Z`
-  const adminAndBot = sql<boolean>`EXISTS (SELECT 1 FROM workspace_members m WHERE m.user_id = ${actor.id} AND m.workspace_id = ${actor.workspaceId} AND m.status = 'active' AND m.role IN ('owner', 'admin'))
+  const adminAndBot = sql<boolean>`${activeWorkspaceAdminSql({ workspaceId: actor.workspaceId, userId: actor.id, teamPlanOnly: false })}
     AND EXISTS (SELECT 1 FROM users u WHERE u.id = ${bot.id} AND u.workspace_id = ${actor.workspaceId} AND u.bot_stopped_at IS NULL AND u.updated_at = ${input.revision})`
   const assertions = [
     adminAndBot,

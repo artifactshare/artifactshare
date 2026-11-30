@@ -21,6 +21,7 @@ import {
   toProjectSummary,
   getOrCreateInboxContainerId,
 } from './projects.server'
+import { activeWorkspaceAdminSql } from '~/modules/access'
 
 async function resolveCrossWorkspaceProjectContainer(
   db: Kysely<DB>,
@@ -100,12 +101,13 @@ export function projectPlacementSql(
           placement_project.base_visibility = 'workspace'
           OR (${restrictedAgent ? 0 : 1} AND placement_user.kind = 'human' AND (
             placement_project.created_by_id = placement_user.id
-            OR (${planInTierSql('placement_workspace.plan', ['team'])} AND EXISTS (
-              SELECT 1 FROM workspace_members placement_admin
-              WHERE placement_admin.workspace_id = placement_project.workspace_id
-                AND placement_admin.user_id = placement_user.id
-                AND placement_admin.status = 'active' AND placement_admin.role IN ('owner', 'admin')
-            ))
+            OR (${planInTierSql('placement_workspace.plan', ['team'])} AND ${activeWorkspaceAdminSql(
+              {
+                workspaceId: sql.ref('placement_project.workspace_id'),
+                userId: sql.ref('placement_user.id'),
+                teamPlanOnly: false,
+              },
+            )})
           ))
           OR (placement_user.email_verified = 1 AND EXISTS (
             SELECT 1 FROM project_share_defaults placement_grant
