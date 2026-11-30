@@ -708,6 +708,19 @@ test('migration backfills only ordinary bot families without changing issued aut
       )
       .bind(at, at),
   ])
+  for (const name of readdirSync(
+    new URL('../../db/migrations/', import.meta.url),
+  ).sort()) {
+    if (name < '0124' || !name.endsWith('.sql')) continue
+    await database.batch(
+      unstable_splitSqlQuery(
+        readFileSync(
+          new URL(`../../db/migrations/${name}`, import.meta.url),
+          'utf8',
+        ),
+      ).map((statement) => database.prepare(statement)),
+    )
+  }
   const { resolveCliAuthorityBySessionToken } =
     await import('../services/cli-authority.server')
   const { refreshCliSession } =
