@@ -5,7 +5,7 @@ import type { VerificationAnchor, ReporterState } from './state.js'
 import { commentUiSelector, createTextAnchorEngine } from './anchor-engine.js'
 import { anchorRoot, cssPath } from './selection.js'
 import { missingState, scheduleChecking } from './highlights.js'
-import { send } from './messaging.js'
+import { send } from './send.js'
 import { previewScreen, reportScreen } from './screen.js'
 import { endInlineEdit, inlineEditable } from './inline-edit.js'
 

@@ -1,6 +1,6 @@
 import type { ReporterState } from './state.js'
 import { VIOLATION_REPORTER_MARKER } from '../reporter-constants.js'
-import { send } from './messaging.js'
+import { send } from './send.js'
 
 export function installCspViolations(ctx: ReporterState) {
   ctx.doc.addEventListener(VIOLATION_REPORTER_MARKER, function (event) {

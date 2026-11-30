@@ -1,6 +1,6 @@
 import type { ReporterState } from './state.js'
 import { ensureAnnotateStyles, ownText } from './annotate.js'
-import { send } from './messaging.js'
+import { send } from './send.js'
 import { rebuildAfterMutations } from './mutations.js'
 
 export const INLINE_EDIT_MAX_LENGTH = 16_000

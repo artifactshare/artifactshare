@@ -7,7 +7,7 @@ import type {
 import { highlightPalette } from './highlights.js'
 import { trusted } from './links.js'
 import { setSvgHighlightState } from './svg-overlay.js'
-import { send } from './messaging.js'
+import { send } from './send.js'
 
 export function badgeStyleForHighlight(
   ctx: ReporterState,

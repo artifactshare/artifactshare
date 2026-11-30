@@ -1,5 +1,5 @@
 import { MAX_COMMENT_LOCATION_LENGTH } from './comment-location.js'
-import { send } from './messaging.js'
+import { send } from './send.js'
 import type { ReporterState } from './state.js'
 
 function fragmentScreen(ctx: ReporterState, hash: string): string {

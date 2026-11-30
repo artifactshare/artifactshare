@@ -1,5 +1,5 @@
 import type { ReporterState } from './state.js'
-import { readEventValue, send } from './messaging.js'
+import { readEventValue, send } from './send.js'
 import { hitComment } from './badges.js'
 
 export function trusted(ctx: ReporterState, event: Event) {
