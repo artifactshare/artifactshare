@@ -1,3 +1,5 @@
+import type { RetentionResponse } from '~/routes/api.shareables.$id.retention'
+import { responseJson } from '~/lib/response-json'
 import { retentionSummary } from './retention-copy'
 import { useId, useRef, useState, type RefObject } from 'react'
 import { useRevalidator } from 'react-router'
@@ -76,7 +78,7 @@ export function RetentionEditor({
         },
       )
       if (response.status === 409) {
-        const result = (await response.json()) as Preview & { kind: string }
+        const result = await responseJson<RetentionResponse>(response)
         if (busy.current !== request) return
         if (result.kind !== 'preview') throw new Error('invalid preview')
         if (result.count > 0) {
@@ -91,7 +93,7 @@ export function RetentionEditor({
         return
       }
       if (!response.ok) throw new Error('save failed')
-      const result = (await response.json()) as { kind: string }
+      const result = await responseJson<RetentionResponse>(response)
       if (result.kind !== 'saved') throw new Error('invalid save response')
       await revalidator.revalidate()
       if (busy.current !== request) return

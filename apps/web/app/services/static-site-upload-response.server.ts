@@ -21,6 +21,7 @@ import {
   keyConflictResponse,
   workspaceAccessRevokedResponse,
   linkPublishRateLimitedResponse,
+  linkSharingDisabledResponse,
 } from '~/lib/api-errors'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/upload-artifact-validation'
@@ -173,11 +174,7 @@ export function staticSiteBundleResponse(
         400,
       )
     case 'link-sharing-disabled':
-      return errorResponse(
-        'link-sharing-disabled',
-        'Link sharing is disabled for this workspace.',
-        403,
-      )
+      return linkSharingDisabledResponse()
     case 'link-publish-rate-limited':
       return linkPublishRateLimitedResponse(result)
     case 'link-expiry-invalid':

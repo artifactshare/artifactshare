@@ -70,7 +70,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
           error: {
             code: 'project-has-agent-credentials',
             message: `Agent CLI credentials held by ${holder} still target this project.`,
-            hint: '資格情報の停止・失効を行ってから、もう一度削除してください。',
+            hint: 'Stop or revoke those credentials, then delete the project again.',
             recovery: { kind: 'ask_human' },
             details: { holder_name: result.holderName },
           },

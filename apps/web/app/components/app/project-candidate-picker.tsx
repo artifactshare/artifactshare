@@ -1,3 +1,5 @@
+import type { ProjectCandidatesResponse } from '~/routes/api.project-candidates'
+import { responseJson } from '~/lib/response-json'
 import { useId, useMemo, useRef, useState } from 'react'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { Button } from '~/components/ui/button'
@@ -603,5 +605,5 @@ async function fetchPage(input: {
     signal: input.signal,
   })
   if (!response.ok) throw new Error(`project candidates: ${response.status}`)
-  return (await response.json()) as Page
+  return await responseJson<ProjectCandidatesResponse>(response)
 }

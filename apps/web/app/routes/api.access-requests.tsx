@@ -5,10 +5,18 @@ import {
   countReceivedAccessRequests,
   listReceivedAccessRequests,
   listSentAccessRequests,
+  type ReceivedAccessRequest,
+  type SentAccessRequest,
 } from '~/services/access-requests.server'
 import type { Route } from './+types/api.access-requests'
 
 export const middleware = [requireUserApiMiddleware]
+
+export type AccessRequestsResponse = {
+  received: ReceivedAccessRequest[]
+  sent: SentAccessRequest[]
+  receivedPendingCount: number
+}
 
 export async function loader({ context, url }: Route.LoaderArgs) {
   const user = requireUser(context)
@@ -19,7 +27,11 @@ export async function loader({ context, url }: Route.LoaderArgs) {
     listSentAccessRequests(db, user.id),
     countReceivedAccessRequests(db, user),
   ])
-  return Response.json({ received, sent, receivedPendingCount })
+  return Response.json({
+    received,
+    sent,
+    receivedPendingCount,
+  } satisfies AccessRequestsResponse)
 }
 
 export function action() {

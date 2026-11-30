@@ -3,6 +3,7 @@ import {
   errorResponse,
   rejectWorkspaceUnavailable,
   linkPublishRateLimitedResponse,
+  linkSharingDisabledResponse,
 } from '~/lib/api-errors'
 import { isOrgWorkspace } from '~/lib/user'
 import { readJson } from '~/lib/json-body.server'
@@ -96,11 +97,7 @@ async function patchAction(
     return errorResponse('not-found', 'Shareable not found.', 404)
   }
   if (result.kind === 'link-sharing-disabled') {
-    return errorResponse(
-      'link-sharing-disabled',
-      'Link sharing is disabled for this workspace.',
-      403,
-    )
+    return linkSharingDisabledResponse()
   }
   if (result.kind === 'link-publish-rate-limited') {
     return linkPublishRateLimitedResponse(result)

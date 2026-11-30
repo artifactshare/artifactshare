@@ -1,4 +1,4 @@
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, linkSharingDisabledResponse } from '~/lib/api-errors'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -27,11 +27,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     case 'forbidden':
       return errorResponse('forbidden', 'Forbidden.', 403)
     case 'disabled':
-      return errorResponse(
-        'link-sharing-disabled',
-        'Link sharing is disabled for this workspace.',
-        403,
-      )
+      return linkSharingDisabledResponse()
     case 'invalid-policy':
       return errorResponse(
         'link-expiry-invalid',

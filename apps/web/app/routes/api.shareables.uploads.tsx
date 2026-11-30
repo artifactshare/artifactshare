@@ -28,6 +28,7 @@ import {
   workspaceAccessRevokedResponse,
   linkPublishRateLimitedResponse,
   selfUploadDisabledResponse,
+  linkSharingDisabledResponse,
 } from '~/lib/api-errors'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
@@ -493,11 +494,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         400,
       )
     case 'link-sharing-disabled':
-      return errorResponse(
-        'link-sharing-disabled',
-        'Link sharing is disabled for this workspace.',
-        403,
-      )
+      return linkSharingDisabledResponse()
     case 'link-publish-rate-limited':
       return linkPublishRateLimitedResponse(result)
     case 'link-expiry-invalid':

@@ -12,6 +12,10 @@ import type { Route } from './+types/api.project-candidates'
 
 export const middleware = [requireUserApiMiddleware]
 
+export type ProjectCandidatesResponse = Awaited<
+  ReturnType<typeof listProjectCandidates>
+>
+
 export async function loader({ request, context }: Route.LoaderArgs) {
   const user = requireUser(context)
   const params = new URL(request.url).searchParams

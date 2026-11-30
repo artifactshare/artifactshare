@@ -14,6 +14,12 @@ import type { Route } from './+types/api.shareables.$id.move'
 
 export const middleware = [requireUserApiMiddleware]
 
+export type MoveResponse = {
+  kind: 'ok'
+  containerId: string
+  containerName: string
+}
+
 // compat: web pages loaded before the move dialog sent the CLI form send
 // 'inbox' or a project id.
 const LegacyDestinationSchema = z.union([
@@ -71,5 +77,5 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     kind: 'ok',
     containerId: result.containerId,
     containerName: result.containerName,
-  })
+  } satisfies MoveResponse)
 }

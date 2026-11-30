@@ -1,3 +1,5 @@
+import { responseJson } from '~/lib/response-json'
+import type { AccessRequestCountResponse } from '~/routes/api.access-requests.count'
 import { AvatarMenuTrigger } from './avatar-menu-trigger'
 import { useFetcher, useNavigate, useRouteLoaderData } from 'react-router'
 import { useRef, useState } from 'react'
@@ -109,7 +111,9 @@ export function AvatarMenu({
   const refreshAccessRequestCount = () => {
     void fetch('/api/access-requests/count')
       .then(async (response) =>
-        response.ok ? ((await response.json()) as { count?: unknown }) : null,
+        response.ok
+          ? await responseJson<AccessRequestCountResponse>(response)
+          : null,
       )
       .then((data) => {
         if (typeof data?.count === 'number') setAccessRequestCount(data.count)

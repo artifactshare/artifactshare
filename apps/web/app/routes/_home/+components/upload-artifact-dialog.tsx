@@ -1,3 +1,5 @@
+import type { ArtifactUploadResponse } from '@artifactshare/contract'
+import { responseJson } from '~/lib/response-json'
 import {
   useCallback,
   useReducer,
@@ -317,10 +319,7 @@ export function UploadArtifactDialog({
           return
         }
 
-        const data = (await res.json()) as {
-          id: string
-          shareUrl: string
-        }
+        const data = await responseJson<ArtifactUploadResponse>(res)
         toast.success(t('upload.toast.uploaded'), { id: toastId })
 
         onOpenChange(false)

@@ -17,6 +17,19 @@ export function errorResponse(
   )
 }
 
+export const LINK_SHARING_DISABLED = {
+  code: 'link-sharing-disabled',
+  message: 'Link sharing is disabled for this workspace.',
+} as const
+
+export function linkSharingDisabledResponse(): Response {
+  return errorResponse(
+    LINK_SHARING_DISABLED.code,
+    LINK_SHARING_DISABLED.message,
+    403,
+  )
+}
+
 export type CliArtifactErrorResult =
   | { kind: 'version-removed' }
   | { kind: 'not-found' }

@@ -112,14 +112,17 @@ describe('/api/shareables/:id/save', () => {
     expect(commitDialogChangesMock).not.toHaveBeenCalled()
   })
 
-  test('non-owner maps to 403', async () => {
+  test('a file the user does not own reads as not found', async () => {
     commitDialogChangesMock.mockResolvedValue({ kind: 'not-found' })
 
     const response = await action(
       actionArgs('POST', { addEmails: ['viewer@example.com'] }),
     )
 
-    expect(response.status).toBe(403)
+    expect(response.status).toBe(404)
+    expect(await response.json()).toMatchObject({
+      error: { code: 'not-found' },
+    })
   })
 
   test('service lowercases email through commit result', async () => {

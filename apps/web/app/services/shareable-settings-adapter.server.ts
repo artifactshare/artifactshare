@@ -1,5 +1,9 @@
 import { env } from 'cloudflare:workers'
-import { errorResponse, linkPublishRateLimitedResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  linkPublishRateLimitedResponse,
+  linkSharingDisabledResponse,
+} from '~/lib/api-errors'
 import type { OwnedShareableSummary } from '~/services/owned-shareables.server'
 import type {
   EditShareableSettingsPayload,
@@ -133,11 +137,7 @@ export function cliEditErrorResponse(
     case 'commit-failed':
       return errorResponse('commit-failed', 'Failed to save changes.', 502)
     case 'link-sharing-disabled':
-      return errorResponse(
-        'link-sharing-disabled',
-        'Link sharing is disabled for this workspace.',
-        403,
-      )
+      return linkSharingDisabledResponse()
     case 'link-publish-rate-limited':
       return linkPublishRateLimitedResponse(result)
     case 'link-expiry-invalid':

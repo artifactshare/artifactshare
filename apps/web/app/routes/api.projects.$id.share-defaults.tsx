@@ -14,10 +14,15 @@ import {
 import {
   lookupProjectShareDefaultUsers,
   saveProjectShareDefaults,
+  type ProjectShareDefault,
 } from '~/services/project-share-defaults.server'
 import type { Route } from './+types/api.projects.$id.share-defaults'
 
 export const middleware = [requireUserApiMiddleware]
+
+export type ShareDefaultsLookupResponse = {
+  entries: { email: string; user: ProjectShareDefault['user'] }[]
+}
 
 const IntentSchema = z.object({ action: z.literal('lookup') })
 
@@ -70,7 +75,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const db = createDb()
   const projectWorkspaceId = await getProjectContainerWorkspaceId(db, params.id)
   if (!projectWorkspaceId) {
-    return errorResponse('forbidden', 'Forbidden.', 403)
+    return errorResponse('not-found', 'Project not found.', 404)
   }
   const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
     db,
@@ -87,9 +92,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       { managerRoleEnabled },
     )
     if (result.kind === 'not-found') {
-      return errorResponse('forbidden', 'Forbidden.', 403)
+      return errorResponse('not-found', 'Project not found.', 404)
     }
-    return Response.json({ entries: result.entries })
+    return Response.json({
+      entries: result.entries,
+    } satisfies ShareDefaultsLookupResponse)
   }
 
   const { changes } = body
@@ -131,6 +138,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     case 'ok':
       return Response.json({ ok: true })
     case 'not-found':
+      return errorResponse('not-found', 'Project not found.', 404)
     case 'forbidden':
       return errorResponse('forbidden', 'Forbidden.', 403)
     case 'too-many':

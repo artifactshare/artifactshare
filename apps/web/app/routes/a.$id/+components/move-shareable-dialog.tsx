@@ -1,3 +1,5 @@
+import { responseJson } from '~/lib/response-json'
+import type { MoveResponse } from '~/routes/api.shareables.$id.move'
 import { useEffect, useEffectEvent, useReducer, useRef } from 'react'
 import { useFetcher, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -190,7 +192,7 @@ export function MoveShareableDialog({
         toast.error(t('toast.moveFailed'))
         return
       }
-      const body = (await res.json()) as { containerName: string }
+      const body = await responseJson<MoveResponse>(res)
       const name =
         effectiveSelected === INBOX_VALUE ? homeLabel : body.containerName
       const reviewAction =

@@ -1,3 +1,5 @@
+import { responseJson } from '~/lib/response-json'
+import type { ShareDefaultsLookupResponse } from '~/routes/api.projects.$id.share-defaults'
 import { useReducer, useState } from 'react'
 import { useRevalidator } from 'react-router'
 import { toast } from 'sonner'
@@ -42,8 +44,6 @@ import {
 } from '~/lib/grant-emails'
 import type { ProjectShareRole } from '~/lib/shareable-types'
 import type { ProjectShareDefault } from '~/services/project-share-defaults.server'
-
-type ShareDefaultUser = ProjectShareDefault['user']
 
 interface ProjectAudienceDialogProps {
   open: boolean
@@ -154,9 +154,7 @@ function useProjectAudienceEditor({
         body: JSON.stringify({ action: 'lookup', emails: limited }),
       })
       if (!res.ok) return
-      const body = (await res.json()) as {
-        entries: { email: string; user: ShareDefaultUser }[]
-      }
+      const body = await responseJson<ShareDefaultsLookupResponse>(res)
       dispatch({ type: 'resolve-pending-entries', entries: body.entries })
     } catch {
       // lookup 失敗時は user:null のまま残す (保存後に loader が解決する)。
@@ -221,7 +219,7 @@ function useProjectAudienceEditor({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401) {
         toast.error(t('reauth.body'))
         return
       }

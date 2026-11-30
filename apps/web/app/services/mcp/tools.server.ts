@@ -1,3 +1,4 @@
+import { LINK_SHARING_DISABLED } from '~/lib/api-errors'
 import { registerProjectTools } from './project-tools.server'
 import {
   registerCommentTools,
@@ -1220,8 +1221,7 @@ export function editShareError(
       })
     case 'link-sharing-disabled':
       return toolError({
-        code: 'link-sharing-disabled',
-        message: 'Link sharing is disabled for this workspace.',
+        ...LINK_SHARING_DISABLED,
         recoverable_by: 'human',
       })
     case 'link-publish-rate-limited':
@@ -1319,8 +1319,7 @@ async function uploadError(
       })
     case 'link-sharing-disabled':
       return toolError({
-        code: 'link-sharing-disabled',
-        message: 'Link sharing is disabled for this workspace.',
+        ...LINK_SHARING_DISABLED,
         recoverable_by: 'human',
       })
     case 'link-publish-rate-limited':
