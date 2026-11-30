@@ -1087,12 +1087,6 @@ async function updateWorkspacePlan(
     .updateTable('workspaces')
     .set({
       plan,
-      storage_quota_bytes:
-        plan === 'team'
-          ? 100 * 1024 * 1024 * 1024
-          : plan === 'plus'
-            ? 10 * 1024 * 1024 * 1024
-            : 100 * 1024 * 1024,
       stripe_subscription_status: status,
       stripe_subscription_id: subscriptionId,
       external_posting_enabled: plan === 'free' ? 0 : 1,

@@ -1133,10 +1133,10 @@ describe('bridge file publishing', () => {
     sqlite
       .prepare(
         `INSERT INTO workspaces (
-          id, hd, name, created_at, plan, storage_quota_bytes,
+          id, hd, name, created_at, plan,
           storage_used_bytes, storage_updated_at
         ) VALUES ('ws-other', 'other.example', 'Other',
-          '2026-08-26T00:00:00.000Z', 'free', 104857600, 0,
+          '2026-08-26T00:00:00.000Z', 'free', 0,
           '2026-08-26T00:00:00.000Z')`,
       )
       .run()

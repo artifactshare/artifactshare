@@ -76,6 +76,7 @@ const allowedProtectedDropColumns = new Map([
   ['0022_workspace_plan_storage.sql', ['users']],
   ['0030_drop_legacy_shareable_container_columns.sql', ['shareables']],
   ['0036_drop_project_slug.sql', ['artifact_containers']],
+  ['0138_drop_workspace_storage_quota.sql', ['workspaces']],
 ])
 const allowedLegacyForeignKeySetter = new Set([
   '0001_initial.sql',

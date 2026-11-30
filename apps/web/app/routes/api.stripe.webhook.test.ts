@@ -341,11 +341,11 @@ describe('/api/stripe/webhook', () => {
     }
     sqlite.exec(`
       INSERT INTO workspaces (
-        id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes,
+        id, hd, name, created_at, plan, storage_used_bytes,
         storage_updated_at
       ) VALUES (
         'ws1', 'example.com', 'Example', '2026-07-01T00:00:00.000Z', 'free',
-        104857600, 0, '2026-07-01T00:00:00.000Z'
+        0, '2026-07-01T00:00:00.000Z'
       );
     `)
     const prices = resolveStripePrices(billingEnv)

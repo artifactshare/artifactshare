@@ -421,7 +421,7 @@ describe('getSessionUser cookie cache', () => {
     sqlite.exec(`
       UPDATE workspaces
       SET hd = NULL, email_domain = NULL, self_upload_enabled = 0,
-          storage_quota_bytes = 0, storage_used_bytes = 0,
+          storage_used_bytes = 0,
           name = 'u1@example.com''s workspace'
       WHERE id = 'ws1';
 

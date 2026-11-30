@@ -1745,11 +1745,11 @@ describe('team-management service', () => {
     const newWorkspaceId = 'ws-personal-u2'
     sqlite.exec(`
       INSERT INTO workspaces (
-        id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes,
+        id, hd, name, created_at, plan, storage_used_bytes,
         storage_updated_at, self_upload_enabled
       ) VALUES (
         '${newWorkspaceId}', NULL, 'u2@example.com''s workspace',
-        '2026-05-26T00:00:00.000Z', 'free', 104857600, 0,
+        '2026-05-26T00:00:00.000Z', 'free', 0,
         '1970-01-01T00:00:00.000Z', 1
       );
       INSERT INTO workspace_members (
@@ -1786,11 +1786,11 @@ describe('team-management service', () => {
     const otherWorkspaceId = 'ws-other'
     sqlite.exec(`
       INSERT INTO workspaces (
-        id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes,
+        id, hd, name, created_at, plan, storage_used_bytes,
         storage_updated_at, self_upload_enabled
       ) VALUES (
         '${otherWorkspaceId}', NULL, 'Other workspace',
-        '2026-05-26T00:00:00.000Z', 'free', 104857600, 0,
+        '2026-05-26T00:00:00.000Z', 'free', 0,
         '1970-01-01T00:00:00.000Z', 1
       );
       UPDATE users
@@ -2440,9 +2440,9 @@ function filters(
 function seedWorkspace(db: DatabaseSync, plan: string, workspaceId = 'ws1') {
   db.prepare(
     `INSERT INTO workspaces (
-      id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes,
+      id, hd, name, created_at, plan, storage_used_bytes,
       storage_updated_at
-    ) VALUES (?, ?, 'Example', ?, ?, 53687091200, 1024, ?)`,
+    ) VALUES (?, ?, 'Example', ?, ?, 1024, ?)`,
   ).run(
     workspaceId,
     workspaceId === 'ws1' ? 'example.com' : null,

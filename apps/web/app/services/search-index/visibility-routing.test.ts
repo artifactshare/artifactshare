@@ -125,7 +125,7 @@ describe.each(currentSchemaSources)(
     test('leaves the policy and ready queues idle for harmless edits', () => {
       seed(sqlite, 1)
       sqlite.exec(`
-        UPDATE workspaces SET storage_used_bytes=1,storage_quota_bytes=2048,name='Renamed' WHERE id='a';
+        UPDATE workspaces SET storage_used_bytes=1,name='Renamed' WHERE id='a';
         UPDATE artifact_containers SET name='Renamed',description='Description',updated_at='later' WHERE id='project';
         UPDATE workspaces SET link_sharing_enabled=link_sharing_enabled WHERE id='a';
         UPDATE artifact_containers SET base_visibility=base_visibility WHERE id='project';

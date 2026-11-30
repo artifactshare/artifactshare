@@ -179,7 +179,6 @@ async function seed(db: Kysely<DB>, opts: { storageUsedBytes?: number } = {}) {
       name: 'Owner workspace',
       created_at: '2026-05-22T00:00:00.000Z',
       plan: 'free',
-      storage_quota_bytes: 104857600,
       storage_used_bytes: opts.storageUsedBytes ?? 0,
       storage_updated_at: '2026-05-22T00:00:00.000Z',
     })
@@ -335,7 +334,6 @@ async function seedExternalProject(
   opts: {
     posterEmail?: string
     role?: 'viewer' | 'contributor' | 'manager'
-    storageQuotaBytes?: number
     storageUsedBytes?: number
     plan?: 'free' | 'plus' | 'team'
     externalPostingEnabled?: boolean
@@ -359,7 +357,6 @@ async function seedExternalProject(
             ? 1
             : 0,
       stripe_subscription_status: opts.stripeSubscriptionStatus ?? 'none',
-      storage_quota_bytes: opts.storageQuotaBytes ?? 104857600,
       storage_used_bytes: opts.storageUsedBytes ?? 0,
       storage_updated_at: '2026-05-22T00:00:00.000Z',
     })
@@ -1032,7 +1029,6 @@ describe('uploadShareable', () => {
       .updateTable('workspaces')
       .set({
         plan: 'team',
-        storage_quota_bytes: 53687091200,
         storage_used_bytes: 104857600 - 10,
       })
       .where('id', '=', OWNER.workspaceId)
@@ -1053,7 +1049,6 @@ describe('uploadShareable', () => {
       .set({
         plan: 'team',
         stripe_subscription_status: 'active',
-        storage_quota_bytes: 104857600,
         storage_used_bytes: 104857600 - 10,
       })
       .where('id', '=', OWNER.workspaceId)
@@ -1080,7 +1075,6 @@ describe('uploadShareable', () => {
       .set({
         plan: 'plus',
         stripe_subscription_status: 'active',
-        storage_quota_bytes: 104857600,
         storage_used_bytes: 104857600 - 10,
       })
       .where('id', '=', OWNER.workspaceId)
@@ -1875,8 +1869,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     await seedExternalProject(db, {
       plan: 'team',
       stripeSubscriptionStatus: 'active',
-      storageQuotaBytes: 100,
-      storageUsedBytes: 100,
+      storageUsedBytes: PLAN_STORAGE_QUOTA_BYTES.team,
     })
     const body = '<p>over quota</p>'
 
@@ -1894,7 +1887,9 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .select('storage_used_bytes')
       .where('id', '=', EXT_WS)
       .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(100 + body.length)
+    expect(projectWs.storage_used_bytes).toBe(
+      PLAN_STORAGE_QUOTA_BYTES.team + body.length,
+    )
   })
 
   test('external posting blocks new contributors at the upload guardrail while existing contributors continue', async () => {
@@ -4566,8 +4561,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     await seedExternalProject(db, {
       plan: 'team',
       stripeSubscriptionStatus: 'active',
-      storageQuotaBytes: 10,
-      storageUsedBytes: 10,
+      storageUsedBytes: PLAN_STORAGE_QUOTA_BYTES.team,
     })
     const begun = await beginStaticSiteBundleUploadSession(
       db,
@@ -4588,7 +4582,9 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .select('storage_used_bytes')
       .where('id', '=', EXT_WS)
       .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(10 + 16)
+    expect(projectWs.storage_used_bytes).toBe(
+      PLAN_STORAGE_QUOTA_BYTES.team + 16,
+    )
   })
 
   test('external static_site posting blocks new contributors at the upload guardrail while existing contributors continue', async () => {
@@ -9737,7 +9733,6 @@ describe('stable keys (publish --key)', () => {
         name: 'Other workspace',
         created_at: '2026-05-22T00:00:00.000Z',
         plan: 'free',
-        storage_quota_bytes: 104857600,
         storage_used_bytes: 0,
         storage_updated_at: '2026-05-22T00:00:00.000Z',
       })
@@ -9826,7 +9821,6 @@ describe('member removal credential blocking', () => {
         name: 'Team workspace',
         created_at: now,
         plan: 'team',
-        storage_quota_bytes: 53687091200,
         storage_used_bytes: 0,
         storage_updated_at: now,
       })
@@ -10112,7 +10106,7 @@ describe('member removal credential blocking', () => {
   test('removing a slot-consuming member frees contributor capacity', async () => {
     await db
       .updateTable('workspaces')
-      .set({ plan: 'free', storage_quota_bytes: 104857600 })
+      .set({ plan: 'free' })
       .where('id', '=', TEAM_WS)
       .execute()
 

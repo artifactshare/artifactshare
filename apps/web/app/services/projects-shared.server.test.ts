@@ -138,7 +138,6 @@ function workspace(id: string, name: string, hd: string) {
     name,
     created_at: TS,
     plan: 'free' as const,
-    storage_quota_bytes: 104857600,
     storage_used_bytes: 0,
     storage_updated_at: TS,
   }

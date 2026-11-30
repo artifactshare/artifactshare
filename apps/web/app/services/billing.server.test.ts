@@ -962,10 +962,10 @@ function seedWorkspace(
 ): void {
   sqlite.exec(`
     INSERT INTO workspaces (
-      id, name, plan, storage_quota_bytes, storage_used_bytes, storage_updated_at,
+      id, name, plan, storage_used_bytes, storage_updated_at,
       stripe_customer_id, stripe_subscription_status, created_at
     ) VALUES (
-      'ws1', 'Workspace', '${plan}', 104857600, 0, '2026-07-01T00:00:00.000Z',
+      'ws1', 'Workspace', '${plan}', 0, '2026-07-01T00:00:00.000Z',
       ${stripeCustomerId ? `'${stripeCustomerId}'` : 'NULL'},
       'none', '2026-07-01T00:00:00.000Z'
     );

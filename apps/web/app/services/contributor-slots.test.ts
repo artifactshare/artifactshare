@@ -15,8 +15,8 @@ const NOW = '2026-11-30T00:00:00.000Z'
 
 async function seed() {
   const { db } = createMigratedInMemoryDb()
-  await sql`INSERT INTO workspaces (id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes, storage_updated_at)
-    VALUES ('ws1', 'example.com', 'Example', ${NOW}, 'team', 1, 0, ${NOW})`.execute(
+  await sql`INSERT INTO workspaces (id, hd, name, created_at, plan, storage_used_bytes, storage_updated_at)
+    VALUES ('ws1', 'example.com', 'Example', ${NOW}, 'team', 0, ${NOW})`.execute(
     db,
   )
   for (const id of ['done', 'a', 'b'])

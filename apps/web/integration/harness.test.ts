@@ -312,9 +312,9 @@ async function seedRuntimeUser(args: {
   await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO workspaces (
-        id, hd, name, created_at, plan, storage_quota_bytes,
+        id, hd, name, created_at, plan,
         self_upload_enabled, storage_used_bytes, storage_updated_at
-      ) VALUES (?, NULL, ?, ?, 'free', 104857600, 1, 0, ?)`,
+      ) VALUES (?, NULL, ?, ?, 'free', 1, 0, ?)`,
     ).bind(args.workspaceId, `${args.name} workspace`, now, now),
     env.DB.prepare(
       `INSERT INTO users (
@@ -2064,7 +2064,7 @@ describe('Worker integration harness', () => {
       )
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO workspaces (id,hd,name,created_at,plan,storage_quota_bytes,storage_used_bytes,storage_updated_at) VALUES ('ws-destination',NULL,'Destination',?,'free',100000,0,?)",
+        "INSERT INTO workspaces (id,hd,name,created_at,plan,storage_used_bytes,storage_updated_at) VALUES ('ws-destination',NULL,'Destination',?,'free',0,?)",
       ).bind(now, now),
       env.DB.prepare(
         "UPDATE shareables SET workspace_id='ws-destination' WHERE workspace_id='ws-backfill'",
@@ -3192,7 +3192,7 @@ describe('Worker integration harness', () => {
     const env = await worker.getEnv()
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO workspaces (id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes, storage_updated_at) VALUES ('ws-integration', NULL, 'Integration', '2026-07-01T00:00:00.000Z', 'free', 100000, 4096, '2026-07-01T00:00:00.000Z')",
+        "INSERT INTO workspaces (id, hd, name, created_at, plan, storage_used_bytes, storage_updated_at) VALUES ('ws-integration', NULL, 'Integration', '2026-07-01T00:00:00.000Z', 'free', 4096, '2026-07-01T00:00:00.000Z')",
       ),
       env.DB.prepare(
         "INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id) VALUES ('user-integration', 'integration@example.test', 1, 'Integration', '2026-07-01T00:00:00.000Z', '2026-07-01T00:00:00.000Z', 'ws-integration')",
@@ -3231,7 +3231,7 @@ describe('Worker integration harness', () => {
     const env = await worker.getEnv()
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO workspaces (id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes, storage_updated_at) VALUES ('ws-rotation-cleanup', NULL, 'Rotation Cleanup', '2026-08-09T00:00:00.000Z', 'free', 100000, 0, '2026-08-09T00:00:00.000Z')",
+        "INSERT INTO workspaces (id, hd, name, created_at, plan, storage_used_bytes, storage_updated_at) VALUES ('ws-rotation-cleanup', NULL, 'Rotation Cleanup', '2026-08-09T00:00:00.000Z', 'free', 0, '2026-08-09T00:00:00.000Z')",
       ),
       env.DB.prepare(
         "INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id) VALUES ('user-rotation-cleanup', 'rotation-cleanup@example.test', 1, 'Rotation Cleanup', '2026-08-09T00:00:00.000Z', '2026-08-09T00:00:00.000Z', 'ws-rotation-cleanup')",

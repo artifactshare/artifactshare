@@ -590,7 +590,6 @@ async function seedWorkspace(
       name: args.hd ?? 'Personal',
       created_at: NOW,
       plan: args.plan ?? 'free',
-      storage_quota_bytes: 104857600,
       storage_used_bytes: 0,
       storage_updated_at: NOW,
     })

@@ -550,7 +550,6 @@ function workspace(
     name: id,
     created_at: TS,
     plan,
-    storage_quota_bytes: 104857600,
     storage_used_bytes: 0,
     storage_updated_at: TS,
   }

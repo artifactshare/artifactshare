@@ -859,7 +859,6 @@ export interface SchemaColumns {
     name: 'notnull'
     plan: 'notnull'
     self_upload_enabled: 'notnull'
-    storage_quota_bytes: 'notnull'
     storage_updated_at: 'notnull'
     storage_used_bytes: 'notnull'
     stripe_customer_id: 'nullable'

@@ -59,10 +59,10 @@ describe('agent artifact read scope', () => {
     sqlite
       .prepare(
         `INSERT INTO workspaces (
-          id, hd, name, created_at, plan, storage_quota_bytes,
+          id, hd, name, created_at, plan,
           storage_used_bytes, storage_updated_at
         ) VALUES ('ws2', 'other.example', 'Other', '2026-01-01T00:00:00.000Z',
-          'free', 53687091200, 0, '2026-01-01T00:00:00.000Z')`,
+          'free', 0, '2026-01-01T00:00:00.000Z')`,
       )
       .run()
     sqlite

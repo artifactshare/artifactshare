@@ -939,11 +939,11 @@ describe('cli-refresh-credentials service', () => {
     const issued = await issueCliRefreshCredential(db, 'u1')
     sqlite.exec(`
       INSERT INTO workspaces (
-        id, hd, name, created_at, plan, storage_quota_bytes, storage_used_bytes,
+        id, hd, name, created_at, plan, storage_used_bytes,
         storage_updated_at
       ) VALUES (
         'ws-personal', NULL, 'Personal', '2026-05-26T00:00:00.000Z', 'free',
-        104857600, 0, '2026-05-26T00:00:00.000Z'
+        0, '2026-05-26T00:00:00.000Z'
       );
       UPDATE users SET workspace_id = 'ws-personal' WHERE id = 'u1';
       DELETE FROM sessions;

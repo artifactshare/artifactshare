@@ -369,7 +369,6 @@ describe('resolveOAuthWorkspaceAfterAccountCreate for a Google account link', ()
           created_at: '2026-06-26T00:00:00.000Z',
           email_domain: null,
           self_upload_enabled: 0,
-          storage_quota_bytes: 0,
           link_expiry_default_days: 30,
           link_expiry_max_days: null,
         })
@@ -435,7 +434,6 @@ describe('resolveOAuthWorkspaceAfterAccountCreate for a Google account link', ()
           created_at: '2026-06-26T00:00:00.000Z',
           email_domain: null,
           self_upload_enabled: 0,
-          storage_quota_bytes: 0,
           link_expiry_default_days: 30,
           link_expiry_max_days: null,
         })

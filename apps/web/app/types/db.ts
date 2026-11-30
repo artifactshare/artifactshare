@@ -261,7 +261,6 @@ interface WorkspacesTable {
   name: string
   created_at: string
   plan: Generated<string>
-  storage_quota_bytes: Generated<number>
   self_upload_enabled: Generated<number>
   storage_used_bytes: Generated<number>
   storage_updated_at: Generated<string>
