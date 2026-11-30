@@ -15,9 +15,11 @@ const staticSiteRequestContentMock = vi.hoisted(() => vi.fn())
 
 vi.mock('./operations.server', () => ({
   appendShareable: appendShareableMock,
-  findWritableShareable: findWritableShareableMock,
   createVersion: createVersionMock,
   uploadShareable: uploadShareableMock,
+}))
+vi.mock('~/services/shareable-write-access.server', () => ({
+  findWritableShareable: findWritableShareableMock,
 }))
 vi.mock('./static-site-request.server', () => ({
   staticSitePublishResponse: staticSitePublishResponseMock,

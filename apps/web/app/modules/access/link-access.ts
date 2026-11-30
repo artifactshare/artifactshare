@@ -1,7 +1,6 @@
 import type { Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import {
-  canUseLinkSharing,
   isValidUtcIso,
   normalizeWorkspaceLinkPolicy,
   type WorkspaceLinkPolicy,
@@ -15,7 +14,6 @@ export type LinkAccessResult =
       linkExpiresAt: string | null
     }
   | { kind: 'not-found' }
-  | { kind: 'plan-required' }
   | { kind: 'disabled' }
   | { kind: 'expired' }
   | { kind: 'suspended'; reason: string | null; expired: boolean }
@@ -46,7 +44,7 @@ export async function checkAnonymousLinkAccess(
 
   const policy = normalizeWorkspaceLinkPolicy(row)
   if (row.visibility !== 'link') return { kind: 'disabled' }
-  if (!canUseLinkSharing(policy)) return { kind: 'disabled' }
+  if (!policy.linkSharingEnabled) return { kind: 'disabled' }
   const linkExpiresAt = row.link_expires_at ?? null
   const expired =
     linkExpiresAt !== null &&

@@ -17,7 +17,6 @@ vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: () => {} }))
 vi.mock('~/middleware/context', () => ({ requireUser: (c: any) => h.user }))
 vi.mock('~/services/link-sharing.server', () => ({
   loadWorkspaceLinkPolicy: async () => null,
-  canUseLinkSharing: () => false,
 }))
 import { loader } from './api.artifacts.$id.sharing-context'
 async function setup() {

@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import {
   canUseExternalPosting,
-  canUseLinkSharing,
   linkExpiryStartingColumns,
   LINK_SHARING_PLAN_DEFAULTS,
   resolveLinkExpiry,
@@ -18,7 +17,6 @@ describe('link sharing policy domain', () => {
       linkSharingEnabled: true,
       externalPostingEnabled: true,
     }
-    expect(canUseLinkSharing(free)).toBe(true)
     expect(canUseExternalPosting(free)).toBe(false)
     expect(LINK_SHARING_PLAN_DEFAULTS.free).toMatchObject({
       linkSharingEnabled: true,
@@ -40,7 +38,6 @@ describe('link sharing policy domain', () => {
       linkSharingEnabled: false,
       externalPostingEnabled: false,
     }
-    expect(canUseLinkSharing(plusWithCarriedTeamPolicy)).toBe(false)
     expect(canUseExternalPosting(plusWithCarriedTeamPolicy)).toBe(false)
   })
 

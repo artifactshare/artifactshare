@@ -1,7 +1,6 @@
 import type { Compilable, Kysely, ExpressionBuilder } from 'kysely'
 import { nanoid } from 'nanoid'
 import {
-  canUseLinkSharing,
   isValidUtcIso,
   normalizeWorkspaceLinkPolicy,
   resolveLinkExpiry,
@@ -22,10 +21,7 @@ import type { DB } from '~/types/db'
 import { isWorkspaceAccessRevoked } from '~/modules/access'
 import { normalizePlan, planTier } from '~/lib/plan-tier'
 
-export { canUseLinkSharing } from '~/lib/link-sharing-policy'
-
 export type LinkSharingWriteFailure =
-  | { kind: 'link-sharing-plan-required' }
   | { kind: 'link-sharing-disabled' }
   | { kind: 'link-expiry-invalid' }
   | {
@@ -60,7 +56,7 @@ export async function resolveLinkSharingWrite(
 
   const policy = await loadWorkspaceLinkPolicy(db, args.workspaceId)
   if (!policy) return { kind: 'link-sharing-disabled' }
-  if (!canUseLinkSharing(policy)) {
+  if (!policy.linkSharingEnabled) {
     return { kind: 'link-sharing-disabled' }
   }
 
@@ -336,7 +332,6 @@ export type ReopenExpiredLinkResult =
   | { kind: 'ok'; linkExpiresAt: string | null }
   | { kind: 'not-found' }
   | { kind: 'forbidden' }
-  | { kind: 'plan-required' }
   | { kind: 'disabled' }
   | { kind: 'invalid-policy' }
 
@@ -365,7 +360,7 @@ export async function reopenExpiredLink(
 
   const policy = await loadWorkspaceLinkPolicy(db, shareable.workspace_id)
   if (!policy) return { kind: 'not-found' }
-  if (!canUseLinkSharing(policy)) return { kind: 'disabled' }
+  if (!policy.linkSharingEnabled) return { kind: 'disabled' }
 
   const membership = await db
     .selectFrom('workspace_members')
@@ -416,7 +411,6 @@ export type WorkspaceExternalAccessMutationResult =
   | { kind: 'ok'; policy: WorkspaceLinkPolicy; shortenedLinkCount: number }
   | { kind: 'forbidden' }
   | { kind: 'not-found' }
-  | { kind: 'plan-required' }
   | { kind: 'invalid-policy'; field: 'default' | 'max' | 'relationship' }
   | { kind: 'invalid-patch' }
 
@@ -627,7 +621,7 @@ export async function isLinkSharingAllowedByPolicy(
   workspaceId: string,
 ): Promise<boolean> {
   const policy = await loadWorkspaceLinkPolicy(db, workspaceId)
-  return policy ? canUseLinkSharing(policy) : false
+  return policy?.linkSharingEnabled ?? false
 }
 
 function addDays(iso: string, days: number): string {

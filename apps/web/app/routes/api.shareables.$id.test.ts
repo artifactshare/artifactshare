@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 const updateShareableMetadataMock = vi.hoisted(() => vi.fn())
 const requireUserApiMiddlewareMock = vi.hoisted(() => vi.fn())
 const requireUserMock = vi.hoisted(() => vi.fn())
+const deleteShareableMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiMiddleware: requireUserApiMiddlewareMock,
@@ -15,6 +16,9 @@ vi.mock('~/services/db.server', () => ({
 }))
 vi.mock('~/services/shareable-settings.server', () => ({
   updateShareableMetadata: updateShareableMetadataMock,
+}))
+vi.mock('~/services/shareable-delete.server', () => ({
+  deleteShareableAllowingProjectManager: deleteShareableMock,
 }))
 
 import { action } from './api.shareables.$id'
@@ -184,7 +188,6 @@ describe('/api/shareables/:id PATCH', () => {
   })
 
   test.each([
-    ['link-sharing-plan-required', 402],
     ['link-sharing-disabled', 403],
     ['link-expiry-invalid', 400],
   ] as const)('maps %s from the common service', async (kind, status) => {
@@ -264,5 +267,26 @@ describe('/api/shareables/:id PATCH', () => {
     await expect(json(response)).resolves.toMatchObject({
       error: { code: 'not-found' },
     })
+  })
+})
+
+describe('DELETE /api/shareables/:id', () => {
+  test.each([
+    ['ok', 204],
+    ['not-found', 404],
+    ['delete-failed', 502],
+  ] as const)('maps %s to %i', async (kind, status) => {
+    requireUserMock.mockReturnValue({ id: 'u1', workspaceId: 'w1' })
+    deleteShareableMock.mockResolvedValue({ kind })
+
+    const response = await action({
+      request: new Request('https://artifactshare.test/api/shareables/share1', {
+        method: 'DELETE',
+      }),
+      params: { id: 'share1' },
+      context: new Map(),
+    } as never)
+
+    expect(response.status).toBe(status)
   })
 })

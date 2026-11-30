@@ -92,10 +92,7 @@ import {
   listOwnedShareables,
 } from '~/services/owned-shareables.server'
 import { createVersion, uploadShareable } from '~/modules/publish'
-import {
-  createCommentThread,
-  setCommentThreadResolved,
-} from '~/services/comments.server'
+import { changeComment, createCommentThread } from '~/services/comments.server'
 import { loadCommentAccess } from '~/services/comment-access.server'
 import { loadCommentThreads } from '~/services/comment-threads.server'
 import { createProjectContainer } from '~/services/project-lifecycle.server'
@@ -3835,13 +3832,11 @@ describe('headless publish wiring', () => {
       'To be resolved',
     )
     if (created.kind !== 'ok') throw new Error('seed thread failed')
-    const resolved = await setCommentThreadResolved(
-      db,
-      access,
-      sessionUser,
-      created.threadId,
-      true,
-    )
+    const resolved = await changeComment(db, access, sessionUser, {
+      kind: 'update',
+      threadId: created.threadId,
+      resolved: true,
+    })
     expect(resolved.kind).toBe('ok')
 
     const body = await callTool(db, 'post_comment', {

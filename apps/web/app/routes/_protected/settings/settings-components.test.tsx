@@ -173,7 +173,6 @@ describe('settings notice outcomes', () => {
       'external-failed',
       'restore-unavailable',
       'no-subscription',
-      'plan-required',
       'invalid-policy',
       'invalid-patch',
       'billing-unavailable',

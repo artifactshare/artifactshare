@@ -26,12 +26,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return errorResponse('not-found', 'Shareable not found.', 404)
     case 'forbidden':
       return errorResponse('forbidden', 'Forbidden.', 403)
-    case 'plan-required':
-      return errorResponse(
-        'link-sharing-plan-required',
-        'Link sharing requires a Plus or Team plan.',
-        402,
-      )
     case 'disabled':
       return errorResponse(
         'link-sharing-disabled',

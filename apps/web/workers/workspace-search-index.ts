@@ -112,8 +112,6 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
       CREATE VIRTUAL TABLE IF NOT EXISTS search_seams USING fts5(title, body, script);
       CREATE TABLE IF NOT EXISTS snippets (document INTEGER NOT NULL, ordinal INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(document, ordinal));
       CREATE VIEW IF NOT EXISTS serving_chunks AS SELECT c.id, d.shareable, d.version, d.path FROM chunks c JOIN documents d ON d.id=c.document JOIN active a ON a.id=d.shareable AND a.generation=d.generation;
-      CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY);
-      INSERT OR IGNORE INTO schema_version(version) VALUES(1);
     `)
     const columns = new Set(
       this.ctx.storage.sql

@@ -591,11 +591,7 @@ describe('/api/shareables/uploads', () => {
     })
   })
 
-  test.each([
-    'link-sharing-plan-required',
-    'link-sharing-disabled',
-    'link-expiry-invalid',
-  ])(
+  test.each(['link-sharing-disabled', 'link-expiry-invalid'])(
     'single-file upload maps %s without changing the error code',
     async (kind) => {
       uploadShareableMock.mockResolvedValue({ kind })
@@ -605,13 +601,7 @@ describe('/api/shareables/uploads', () => {
 
       const response = await action(actionArgs(form))
 
-      expect(response.status).toBe(
-        kind === 'link-sharing-plan-required'
-          ? 402
-          : kind === 'link-sharing-disabled'
-            ? 403
-            : 400,
-      )
+      expect(response.status).toBe(kind === 'link-sharing-disabled' ? 403 : 400)
       await expect(json(response)).resolves.toMatchObject({
         error: { code: kind },
       })

@@ -48,10 +48,7 @@ import {
 } from '~/services/comment-threads.server'
 import { countShareableViewers } from '~/services/viewer-list.server'
 import { getRequesterAccessRequestStatus } from '~/services/access-requests.server'
-import {
-  canUseLinkSharing,
-  loadWorkspaceLinkPolicy,
-} from '~/services/link-sharing.server'
+import { loadWorkspaceLinkPolicy } from '~/services/link-sharing.server'
 import { canUpdateShareableVersion } from '~/services/owned-shareables.server'
 import {
   listGrants,
@@ -87,7 +84,6 @@ interface ArtifactSummary {
   ownerInitial: string
   ownerIsExternal: boolean
   ownerKind: 'human' | 'bot'
-  modifiedTime: string | null
   viewCount: number
   canReplaceFile: boolean
   canViewHistory: boolean
@@ -202,7 +198,6 @@ export type LoaderData =
         derivedTitle: string | null
         titleOverride: string | null
         description: string | null
-        modifiedTime: string | null
         canReplaceFile: boolean
         canViewHistory: boolean
         canChangeVisibility: boolean
@@ -232,14 +227,6 @@ export type LoaderData =
         viewCount: number
       }
     }
-
-interface ArtifactSnapshot {
-  id: string
-  modifiedTime: string | null
-  name: string
-  mimeType: string
-  ownerEmail: string | null
-}
 
 export async function loader({
   params,
@@ -395,14 +382,6 @@ export async function loader({
     shareable.version_artifact_kind === 'markdown_page'
       ? 'text/markdown'
       : 'text/html'
-  const dbSnapshot: ArtifactSnapshot = {
-    id: storageKey,
-    name: shareable.name,
-    mimeType: artifactMimeType,
-    modifiedTime: null,
-    ownerEmail: shareable.owner_email,
-  }
-
   const accessAllowed = opened.kind === 'open'
   const ownerManagementAccess =
     shareable.owner_user_id === user.id && !accessFacts.workspaceAccessRevoked
@@ -505,11 +484,9 @@ export async function loader({
   const isHistoricalVersion =
     displayedVersion.id !== shareable.current_version_id
 
-  const { modifiedTime, name: fileName, mimeType, ownerEmail } = dbSnapshot
-  const nameStale = fileName !== shareable.name
+  const fileName = shareable.name
   const isOwner = ownerManagementAccess
   const isPrefetch = isPrefetchRequest(request)
-  const shouldRecordView = !isPrefetch && !isHistoricalVersion
   const canTrackView = !isPrefetch && !isHistoricalVersion
   const canViewHistory = true
   const isStaticSite = displayedVersion.artifact_kind === 'static_site'
@@ -523,7 +500,7 @@ export async function loader({
           ? 'pdf'
           : displayedVersion.artifact_kind === 'video'
             ? 'video'
-            : detectArtifactType(mimeType, fileName)
+            : detectArtifactType(artifactMimeType, fileName)
   const canReplaceFile =
     isOwner ||
     (user.selfUploadEnabled === true &&
@@ -649,7 +626,7 @@ export async function loader({
     description: shareable.description,
     entrypointPath: displayedVersion.entrypoint_path,
     ownerId: shareable.owner_user_id,
-    ownerEmail: ownerEmail ?? shareable.owner_email,
+    ownerEmail: shareable.owner_email,
     ownerName,
     bridgeRequesterLabel: bridgeRequester.label,
     ownerImage: shareable.owner_image,
@@ -657,12 +634,11 @@ export async function loader({
     ownerIsExternal: bridgeAttribution
       ? bridgeRequester.isExternal
       : isExternalAuthorEmail(
-          ownerEmail ?? shareable.owner_email,
+          shareable.owner_email,
           shareable.artifact_workspace_hd,
           shareable.container_creator_email,
         ),
     ownerKind,
-    modifiedTime,
     viewCount: Number(shareable.view_count ?? 0),
     visibility: shareable.visibility,
     ogImageKey: shareable.updated_at,
@@ -683,7 +659,7 @@ export async function loader({
     linkSuspendedReason:
       isOwner && linkAccess?.kind === 'suspended' ? linkAccess.reason : null,
     canAppealLinkSuspension: isOwner,
-    linkSharingAvailable: linkPolicy ? canUseLinkSharing(linkPolicy) : false,
+    linkSharingAvailable: linkPolicy?.linkSharingEnabled ?? false,
     linkExpiryDefaultDays: linkPolicy?.linkExpiryDefaultDays ?? null,
     linkExpiryMaxDays: linkPolicy?.linkExpiryMaxDays ?? null,
     canReopenExpiredLink: isOwner || commentAccess.isTeamWorkspaceAdmin,
@@ -705,7 +681,6 @@ export async function loader({
         aid: shareable.id,
         vid: displayedVersion.id,
         fid: displayedVersion.r2_key,
-        mt: modifiedTime,
         t: 'static_site',
         jti: nanoid(),
       },
@@ -713,14 +688,12 @@ export async function loader({
       env,
       displayedVersion.entrypoint_path ?? undefined,
     )
-    if (shouldRecordView) {
+    if (canTrackView) {
       const { recencyWrite, followUps } = viewFollowUps({
         db,
         dedupKv: env.VIEW_DEDUP,
         user,
         shareableId: shareable.id,
-        nameStale,
-        fileName,
         hmacSecret: env.BETTER_AUTH_SECRET,
         live: env.ARTIFACT_LIVE,
         currentPublishedAt: shareable.current_published_at,
@@ -784,7 +757,7 @@ export async function loader({
         grants,
         hasDirectGrants,
         comments,
-        ownerEmail: ownerEmail ?? shareable.owner_email,
+        ownerEmail: shareable.owner_email,
         availableVisibilities,
       },
     }
@@ -797,7 +770,6 @@ export async function loader({
       aid: shareable.id,
       vid: displayedVersion.id,
       fid: displayedVersion.r2_key,
-      mt: modifiedTime,
       t: renderType,
       jti: nanoid(),
     },
@@ -806,14 +778,12 @@ export async function loader({
     displayedVersion.entrypoint_path ?? undefined,
   )
 
-  if (shouldRecordView) {
+  if (canTrackView) {
     const { recencyWrite, followUps } = viewFollowUps({
       db,
       dedupKv: env.VIEW_DEDUP,
       user,
       shareableId: shareable.id,
-      nameStale,
-      fileName,
       hmacSecret: env.BETTER_AUTH_SECRET,
       live: env.ARTIFACT_LIVE,
       currentPublishedAt: shareable.current_published_at,
@@ -901,14 +871,6 @@ async function buildLinkAnonymousResponse(
       ? 'text/markdown'
       : 'text/html'
 
-  const dbSnapshot: ArtifactSnapshot = {
-    id: storageKey,
-    name: shareable.name,
-    mimeType: artifactMimeType,
-    modifiedTime: null,
-    ownerEmail: shareable.owner_email,
-  }
-
   if (opened.kind !== 'open' && opened.facts.linkSuspended) {
     return {
       kind: 'unavailable',
@@ -938,7 +900,7 @@ async function buildLinkAnonymousResponse(
 
   const lowTrust = await anonymousLinkLowTrust(db, shareable)
 
-  const { modifiedTime, name: fileName } = dbSnapshot
+  const fileName = shareable.name
   const isStaticSite = shareable.version_artifact_kind === 'static_site'
   const bridgeAttribution =
     shareable.owner_kind === 'bot'
@@ -971,7 +933,6 @@ async function buildLinkAnonymousResponse(
     ownerInitial,
     ownerIsExternal: bridgeRequester.isExternal,
     ownerKind: shareable.owner_kind,
-    modifiedTime,
     viewCount: Number(shareable.view_count ?? 0),
     visibility: shareable.visibility as Visibility,
     ogImageKey: shareable.updated_at,
@@ -1055,7 +1016,6 @@ async function buildLinkAnonymousResponse(
       aid: shareable.id,
       vid: shareable.current_version_id!,
       fid: storageKey,
-      mt: modifiedTime,
       t: isStaticSite
         ? 'static_site'
         : shareable.version_artifact_kind === 'pdf'
@@ -1233,8 +1193,6 @@ function viewFollowUps({
   dedupKv,
   user,
   shareableId,
-  nameStale,
-  fileName,
   hmacSecret,
   live,
   currentPublishedAt,
@@ -1244,44 +1202,21 @@ function viewFollowUps({
   dedupKv: KVNamespace
   user: SessionUser
   shareableId: string
-  nameStale: boolean
-  fileName: string
   hmacSecret: string
   live: Cloudflare.Env['ARTIFACT_LIVE']
   currentPublishedAt: string | null
   currentCommentCreatedAt: string | null
 }): { recencyWrite: Promise<void>; followUps: Promise<unknown>[] } {
   const followUps: Promise<unknown>[] = []
-  let nameWrite: Promise<unknown> = Promise.resolve()
-  if (nameStale) {
-    nameWrite = db
-      .updateTable('shareables')
-      .set({
-        name: fileName,
-      })
-      .where('id', '=', shareableId)
-      .execute()
-      .catch((err) => {
-        console.error('shareable_name_snapshot_write_failed', {
-          shareable_id: shareableId,
-          err,
-        })
-      })
-    followUps.push(nameWrite)
-  }
-  const recencyWrite = nameWrite
-    .then(() =>
-      recordViewerRecency(db, shareableId, user.id, {
-        versionSeenThroughAt: currentPublishedAt,
-        commentSeenThroughAt: currentCommentCreatedAt,
-      }),
-    )
-    .catch((err) => {
-      console.error('view_recency_write_failed', {
-        shareable_id: shareableId,
-        err,
-      })
+  const recencyWrite = recordViewerRecency(db, shareableId, user.id, {
+    versionSeenThroughAt: currentPublishedAt,
+    commentSeenThroughAt: currentCommentCreatedAt,
+  }).catch((err) => {
+    console.error('view_recency_write_failed', {
+      shareable_id: shareableId,
+      err,
     })
+  })
   const view = recencyWrite.then(() =>
     recordViewAndNotifyViewCount(
       db,

@@ -23,12 +23,9 @@ import {
   changeComment,
   COMMENT_THREAD_LIST_LIMIT,
   createCommentThread,
-  deleteCommentMessage,
   deleteCommentThread,
   replyToCommentThread,
   postArtifactComment,
-  setCommentThreadResolved,
-  updateCommentMessage,
 } from './comments.server'
 import {
   buildQuoteAnchor,
@@ -132,13 +129,11 @@ describe('comments server', () => {
       ownerUser,
       'Owner latest',
     )
-    await setCommentThreadResolved(
-      fixture.db,
-      ownerAccess!,
-      ownerUser,
-      latest.kind === 'ok' ? latest.threadId : '',
-      true,
-    )
+    await changeComment(fixture.db, ownerAccess!, ownerUser, {
+      kind: 'update',
+      threadId: latest.kind === 'ok' ? latest.threadId : '',
+      resolved: true,
+    })
     vi.setSystemTime(new Date('2026-05-29T00:20:00.000Z'))
     await createCommentThread(
       fixture.db,
@@ -1363,33 +1358,30 @@ describe('comments server', () => {
       otherViewerUser,
       's1',
     )
-    const rejected = await setCommentThreadResolved(
+    const rejected = await changeComment(
       fixture.db,
       otherAccess!,
       otherViewerUser,
-      threadId,
-      true,
+      { kind: 'update', threadId: threadId, resolved: true },
     )
     expect(rejected.kind).toBe('forbidden')
 
-    const resolvedByOwner = await setCommentThreadResolved(
+    const resolvedByOwner = await changeComment(
       fixture.db,
       access!,
       ownerUser,
-      threadId,
-      true,
+      { kind: 'update', threadId: threadId, resolved: true },
     )
     expect(resolvedByOwner.kind).toBe('ok')
     expect(
       resolvedByOwner.kind === 'ok' ? resolvedByOwner.threads[0]?.status : '',
     ).toBe('resolved')
 
-    const reopenedByCreator = await setCommentThreadResolved(
+    const reopenedByCreator = await changeComment(
       fixture.db,
       access!,
       viewerUser,
-      threadId,
-      false,
+      { kind: 'update', threadId: threadId, resolved: false },
     )
     expect(reopenedByCreator.kind).toBe('ok')
     expect(
@@ -1412,23 +1404,19 @@ describe('comments server', () => {
       if (created.kind !== 'ok') throw new Error('seed failed')
       const threadId = created.threadId
       if (!resolved) {
-        await setCommentThreadResolved(
-          fixture.db,
-          access!,
-          viewerUser,
-          threadId,
-          true,
-        )
+        await changeComment(fixture.db, access!, viewerUser, {
+          kind: 'update',
+          threadId: threadId,
+          resolved: true,
+        })
       }
       sqliteRef.liveNotifications = []
       vi.setSystemTime(new Date('2026-05-29T01:00:00.000Z'))
-      const transitioned = await setCommentThreadResolved(
-        fixture.db,
-        access!,
-        ownerUser,
-        threadId,
-        resolved,
-      )
+      const transitioned = await changeComment(fixture.db, access!, ownerUser, {
+        kind: 'update',
+        threadId: threadId,
+        resolved: resolved,
+      })
       expect(transitioned.kind).toBe('ok')
       expect(sqliteRef.liveNotifications).toHaveLength(1)
       const before = await fixture.db
@@ -1450,13 +1438,11 @@ describe('comments server', () => {
       const insert = vi.spyOn(fixture.db, 'insertInto')
       const remove = vi.spyOn(fixture.db, 'deleteFrom')
       vi.setSystemTime(new Date('2026-05-29T02:00:00.000Z'))
-      const repeated = await setCommentThreadResolved(
-        fixture.db,
-        access!,
-        viewerUser,
-        threadId,
-        resolved,
-      )
+      const repeated = await changeComment(fixture.db, access!, viewerUser, {
+        kind: 'update',
+        threadId: threadId,
+        resolved: resolved,
+      })
       expect(repeated.kind).toBe('ok')
       expect(repeated.kind === 'ok' ? repeated.threads[0] : null).toMatchObject(
         {
@@ -1482,22 +1468,18 @@ describe('comments server', () => {
         's1',
       )
       expect(
-        await setCommentThreadResolved(
-          fixture.db,
-          otherAccess!,
-          otherViewerUser,
-          threadId,
-          resolved,
-        ),
+        await changeComment(fixture.db, otherAccess!, otherViewerUser, {
+          kind: 'update',
+          threadId: threadId,
+          resolved: resolved,
+        }),
       ).toEqual({ kind: 'forbidden' })
       expect(
-        await setCommentThreadResolved(
-          fixture.db,
-          access!,
-          viewerUser,
-          'missing-thread',
-          resolved,
-        ),
+        await changeComment(fixture.db, access!, viewerUser, {
+          kind: 'update',
+          threadId: 'missing-thread',
+          resolved: resolved,
+        }),
       ).toEqual({ kind: 'invalid-thread' })
       vi.restoreAllMocks()
     },
@@ -1597,13 +1579,11 @@ describe('comments server', () => {
     const threadId = created.kind === 'ok' ? created.threads[0]!.id : ''
     const adminAccess = await loadCommentAccess(fixture.db, adminUser, 's1')
 
-    const resolved = await setCommentThreadResolved(
-      fixture.db,
-      adminAccess!,
-      adminUser,
-      threadId,
-      true,
-    )
+    const resolved = await changeComment(fixture.db, adminAccess!, adminUser, {
+      kind: 'update',
+      threadId: threadId,
+      resolved: true,
+    })
 
     expect(resolved.kind).toBe('ok')
     expect(resolved.kind === 'ok' ? resolved.threads[0]?.status : '').toBe(
@@ -1633,13 +1613,11 @@ describe('comments server', () => {
     const replyMessage = before[0]!.messages[1]!
 
     vi.setSystemTime(new Date('2026-05-29T00:10:00.000Z'))
-    const unchanged = await updateCommentMessage(
-      fixture.db,
-      access!,
-      viewerUser,
-      firstMessage.id,
-      'First comment',
-    )
+    const unchanged = await changeComment(fixture.db, access!, viewerUser, {
+      kind: 'update',
+      messageId: firstMessage.id,
+      body: 'First comment',
+    })
     expect(unchanged.kind).toBe('ok')
     expect(
       unchanged.kind === 'ok'
@@ -1647,34 +1625,27 @@ describe('comments server', () => {
         : '',
     ).toBe(firstMessage.updatedAt)
 
-    const edited = await updateCommentMessage(
-      fixture.db,
-      access!,
-      viewerUser,
-      firstMessage.id,
-      'Edited comment',
-    )
+    const edited = await changeComment(fixture.db, access!, viewerUser, {
+      kind: 'update',
+      messageId: firstMessage.id,
+      body: 'Edited comment',
+    })
     expect(edited.kind).toBe('ok')
     expect(
       edited.kind === 'ok' ? edited.threads[0]?.messages[0]?.body : '',
     ).toBe('Edited comment')
     await expect(
-      updateCommentMessage(
-        fixture.db,
-        access!,
-        otherViewerUser,
-        firstMessage.id,
-        'Not mine',
-      ),
+      changeComment(fixture.db, access!, otherViewerUser, {
+        kind: 'update',
+        messageId: firstMessage.id,
+        body: 'Not mine',
+      }),
     ).resolves.toEqual({ kind: 'forbidden' })
 
-    const deleted = await deleteCommentMessage(
-      fixture.db,
-      access!,
-      ownerUser,
-      replyMessage.id,
-      undefined,
-    )
+    const deleted = await changeComment(fixture.db, access!, ownerUser, {
+      kind: 'delete',
+      messageId: replyMessage.id,
+    })
     expect(deleted.kind).toBe('ok')
     expect(
       deleted.kind === 'ok' ? deleted.threads[0]?.messages : [],
@@ -1795,13 +1766,10 @@ describe('comments server', () => {
       created.kind === 'ok' ? created.threads[0]!.messages[0]!.id : ''
     fixture.sqlite.exec('PRAGMA foreign_keys = OFF')
 
-    const deleted = await deleteCommentMessage(
-      fixture.db,
-      access!,
-      viewerUser,
-      messageId,
-      undefined,
-    )
+    const deleted = await changeComment(fixture.db, access!, viewerUser, {
+      kind: 'delete',
+      messageId: messageId,
+    })
 
     expect(deleted).toMatchObject({ kind: 'ok', threads: [] })
     const anchorCount = await fixture.db
@@ -1877,13 +1845,11 @@ describe('comments server', () => {
       'Please check this.',
     )
     const threadId = created.kind === 'ok' ? created.threads[0]!.id : ''
-    await setCommentThreadResolved(
-      fixture.db,
-      access!,
-      viewerUser,
-      threadId,
-      true,
-    )
+    await changeComment(fixture.db, access!, viewerUser, {
+      kind: 'update',
+      threadId: threadId,
+      resolved: true,
+    })
 
     await expect(
       replyToCommentThread(fixture.db, access!, ownerUser, threadId, 'Reply'),
@@ -2269,12 +2235,10 @@ describe('comments server', () => {
     expect(
       await fixture.db.selectFrom('comment_post_windows').selectAll().execute(),
     ).toEqual([])
-    const deleted = await deleteCommentMessage(
-      fixture.db,
-      access,
-      viewerUser,
-      'history-0000',
-    )
+    const deleted = await changeComment(fixture.db, access, viewerUser, {
+      kind: 'delete',
+      messageId: 'history-0000',
+    })
     expect(deleted.kind).toBe('ok')
     if (deleted.kind !== 'ok') throw new Error('delete failed')
     expect(deleted.threads).toHaveLength(1)
@@ -2350,35 +2314,29 @@ describe('comments server', () => {
     })
     expect(
       (
-        await updateCommentMessage(
-          fixture.db,
-          access,
-          viewerUser,
-          'history-0000',
-          'Edited',
-        )
+        await changeComment(fixture.db, access, viewerUser, {
+          kind: 'update',
+          messageId: 'history-0000',
+          body: 'Edited',
+        })
       ).kind,
     ).toBe('ok')
     expect(
       (
-        await setCommentThreadResolved(
-          fixture.db,
-          access,
-          viewerUser,
-          'history',
-          true,
-        )
+        await changeComment(fixture.db, access, viewerUser, {
+          kind: 'update',
+          threadId: 'history',
+          resolved: true,
+        })
       ).kind,
     ).toBe('ok')
     expect(
       (
-        await setCommentThreadResolved(
-          fixture.db,
-          access,
-          viewerUser,
-          'history',
-          false,
-        )
+        await changeComment(fixture.db, access, viewerUser, {
+          kind: 'update',
+          threadId: 'history',
+          resolved: false,
+        })
       ).kind,
     ).toBe('ok')
     const quota = await fixture.db
@@ -2510,12 +2468,10 @@ describe('comments server', () => {
         }
       }
       try {
-        const result = await deleteCommentMessage(
-          fixture.db,
-          access!,
-          viewerUser,
-          created.threads[0]!.messages[0]!.id,
-        )
+        const result = await changeComment(fixture.db, access!, viewerUser, {
+          kind: 'delete',
+          messageId: created.threads[0]!.messages[0]!.id,
+        })
         expect(result.kind).toBe('ok')
         if (outcome === 'removed')
           expect(result).toMatchObject({

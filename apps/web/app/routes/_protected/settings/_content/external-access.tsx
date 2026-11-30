@@ -78,12 +78,7 @@ async function submitPolicy(
     return data(
       { ok: false as const, code, intent, draft },
       {
-        status:
-          code === 'forbidden' || code === 'plan-required'
-            ? 403
-            : code === 'not-found'
-              ? 404
-              : 400,
+        status: code === 'forbidden' ? 403 : code === 'not-found' ? 404 : 400,
       },
     )
   }

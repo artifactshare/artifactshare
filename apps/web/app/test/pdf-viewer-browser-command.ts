@@ -398,7 +398,6 @@ async function seedPdfArtifact(
         aid: ids.artifact,
         vid: ids.version,
         fid: r2Key,
-        mt: null,
         t: 'pdf',
         jti: `jti-${suffix}-${++deliveries}`,
       },

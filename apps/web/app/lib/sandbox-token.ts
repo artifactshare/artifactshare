@@ -15,7 +15,6 @@ export interface SandboxPayload {
   aid: string
   vid: string
   fid: string
-  mt: string | null
   t: ArtifactType
   jti: string
   emb?: boolean
@@ -134,7 +133,6 @@ function isSandboxPayload(value: unknown): value is SandboxPayload {
     typeof payload.aid === 'string' &&
     typeof payload.vid === 'string' &&
     typeof payload.fid === 'string' &&
-    (typeof payload.mt === 'string' || payload.mt === null) &&
     (payload.t === 'html' ||
       payload.t === 'md' ||
       payload.t === 'pdf' ||

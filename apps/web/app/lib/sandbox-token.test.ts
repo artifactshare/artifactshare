@@ -21,7 +21,6 @@ const VALID_PAYLOAD = {
   aid: 'abc123def4',
   vid: 'v1',
   fid: 'f',
-  mt: null,
   t: 'html' as const,
   jti: 'j1',
 }
@@ -35,7 +34,6 @@ describe('sandbox-token', () => {
         aid: 'abc123def4',
         vid: 'v1',
         fid: 'f1',
-        mt: '2026-01-01T00:00:00Z',
         t: 'md',
         jti: 'j1',
       },
@@ -49,7 +47,6 @@ describe('sandbox-token', () => {
     expect(payload.payload.aid).toBe('abc123def4')
     expect(payload.payload.vid).toBe('v1')
     expect(payload.payload.fid).toBe('f1')
-    expect(payload.payload.mt).toBe('2026-01-01T00:00:00Z')
     expect(payload.payload.t).toBe('md')
     expect(payload.payload.jti).toBe('j1')
     expect(payload.payload.exp).toBeGreaterThan(Math.floor(Date.now() / 1000))
@@ -85,14 +82,6 @@ describe('sandbox-token', () => {
     ).toMatchObject({ ok: false })
   })
 
-  test('null modifiedTime survives the round-trip', async () => {
-    const token = await signSandboxToken(VALID_PAYLOAD, SECRET)
-    const payload = await verifySandboxTokenDetailed(token, SECRET)
-    expect(payload.ok).toBe(true)
-    if (!payload.ok) throw new Error('Expected valid token')
-    expect(payload.payload.mt).toBeNull()
-  })
-
   test('null uid survives the round-trip for anonymous viewers', async () => {
     const token = await signSandboxToken(
       { ...VALID_PAYLOAD, uid: null },
@@ -112,7 +101,6 @@ describe('sandbox-token', () => {
         aid: 'abc123def4',
         vid: 'v-bundle',
         fid: 'ws-bundle/abc123def4/v-bundle/index.html',
-        mt: null,
         t: 'static_site',
         jti: 'j-bundle',
       },
@@ -129,7 +117,6 @@ describe('sandbox-token', () => {
         aid: 'abc123def4',
         vid: 'v-bundle',
         fid: 'ws-bundle/abc123def4/v-bundle/index.html',
-        mt: null,
         t: 'static_site',
         jti: 'j-bundle',
       },
@@ -140,7 +127,6 @@ describe('sandbox-token', () => {
     const token = await signedToken({
       aid: 'abc123def4',
       fid: 'f',
-      mt: null,
       t: 'html',
       exp: Math.floor(Date.now() / 1000) + 60,
     })

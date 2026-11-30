@@ -33,7 +33,6 @@ const artifact: ViewerShellArtifact = {
   ownerEmail: 'owner@example.com',
   ownerImage: null,
   ownerInitial: 'O',
-  modifiedTime: null,
   viewCount: 0,
   visibility: 'link',
   currentVersionId: 'v1',

@@ -65,7 +65,6 @@ const artifact: ViewerShellArtifact = {
   ownerEmail: 'owner@example.com',
   ownerImage: null,
   ownerInitial: 'O',
-  modifiedTime: '2026-01-01T00:00:00.000Z',
   viewCount: 0,
   visibility: 'private',
   workspaceHd: null,

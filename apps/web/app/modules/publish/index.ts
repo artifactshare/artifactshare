@@ -7,11 +7,11 @@ import { isAgentPublishableDestination } from '~/services/agent-scope.server'
 import {
   appendShareable,
   createVersion,
-  findWritableShareable,
   uploadShareable,
   type CreateVersionResult,
   type UploadShareableResult,
 } from './operations.server'
+import { findWritableShareable } from '~/services/shareable-write-access.server'
 export { appendShareable, createVersion, uploadShareable }
 export type { CreateVersionResult, UploadShareableResult }
 export {
