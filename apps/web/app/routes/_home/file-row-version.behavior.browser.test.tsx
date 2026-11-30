@@ -97,12 +97,14 @@ test.each([390, 1280])(
                       unreadCommentCount: 0,
                       commentCount: 0,
                     }}
-                    versionDisplay="recent"
-                    showOwner={false}
-                    hideMobileOwner
-                    hideMobileVisibility
                     richStats
                     now="2026-07-31T12:00:00Z"
+                    display={{
+                      versionDisplay: 'recent',
+                      showOwner: false,
+                      hideMobileOwner: true,
+                      hideMobileVisibility: true,
+                    }}
                   />
                 ))}
               </>
@@ -148,12 +150,11 @@ test.each([390, 1280])(
                   latestPublishedAt: '2026-07-31T00:00:00Z',
                   unreadCommentCount: 2,
                 }}
-                inlineOwner
                 homeCompact
                 unreadBadges
-                hideMobileOwner
                 recencyPresentation="grouped"
                 now="2026-07-31T12:00:00Z"
+                display={{ inlineOwner: true, hideMobileOwner: true }}
               />
             ),
           },

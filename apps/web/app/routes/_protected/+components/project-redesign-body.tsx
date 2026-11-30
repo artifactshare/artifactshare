@@ -246,19 +246,20 @@ export function ProjectRedesignBody({
                       t('project.versionBadge', { version }),
                     )}
                     onAction={(action) => rowActions.open(action, file)}
-                    onPinToggle={
-                      showPinActions
+                    pin={{
+                      pinned: pinnedIds.has(file.id),
+                      onToggle: showPinActions
                         ? () =>
                             pin(
                               pinnedIds.has(file.id) ? 'unpin' : 'pin',
                               file.id,
                             )
-                        : undefined
-                    }
-                    pinned={pinnedIds.has(file.id)}
-                    selectable
-                    selected={selectedIds.has(file.id)}
-                    onToggleSelect={() => bulk.toggle(file.id)}
+                        : undefined,
+                    }}
+                    selection={{
+                      selected: selectedIds.has(file.id),
+                      onToggle: () => bulk.toggle(file.id),
+                    }}
                   />
                 ))}
               </AppDividerList>

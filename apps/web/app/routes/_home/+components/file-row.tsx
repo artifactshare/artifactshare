@@ -90,16 +90,15 @@ const desktopCellClassName =
 const authorClassName =
   'relative z-0 inline-flex min-w-0 items-center gap-1.5 overflow-hidden text-muted-foreground pointer-events-none max-wide:hidden'
 
-type FileRowDisplay = Pick<
-  FileRowProps,
-  | 'showOwner'
-  | 'hideMobileOwner'
-  | 'inlineOwner'
-  | 'hideMobileVisibility'
-  | 'variant'
-  | 'versionDisplay'
-  | 'menuEnabled'
->
+export interface FileRowDisplay {
+  showOwner?: boolean
+  hideMobileOwner?: boolean
+  inlineOwner?: boolean
+  hideMobileVisibility?: boolean
+  variant?: 'default' | 'project'
+  versionDisplay?: 'with-unread' | 'recent'
+  menuEnabled?: boolean
+}
 
 const FILE_ROW_SURFACES = {
   project: { variant: 'project', menuEnabled: true },
@@ -116,22 +115,13 @@ const FILE_ROW_SURFACES = {
 interface FileRowProps {
   data: FileRowData
   surface?: keyof typeof FILE_ROW_SURFACES
-  showOwner?: boolean
-  hideMobileOwner?: boolean
-  inlineOwner?: boolean
-  hideMobileVisibility?: boolean
-  variant?: 'default' | 'project'
+  display?: FileRowDisplay
   versionBadge?: string | null
   menu?: React.ReactNode
-  menuEnabled?: boolean
   onAction?: (action: 'rename' | 'move' | 'visibility' | 'remove') => void
-  onPinToggle?: () => void
-  pinned?: boolean
+  pin?: { pinned: boolean; onToggle?: () => void }
+  selection?: { selected: boolean; onToggle: () => void }
   richStats?: boolean
-  selectable?: boolean
-  selected?: boolean
-  onToggleSelect?: () => void
-  versionDisplay?: 'with-unread' | 'recent'
   unreadBadges?: boolean
   recencyPresentation?: 'row' | 'grouped' | 'grouped-with-preview'
   now?: string
@@ -140,9 +130,33 @@ interface FileRowProps {
   dateRail?: RecentDatePresentation
 }
 
-export function FileRow({ surface, ...props }: FileRowProps) {
+type FileRowViewProps = FileRowDisplay &
+  Omit<FileRowProps, 'surface' | 'display' | 'pin' | 'selection'> & {
+    onPinToggle?: () => void
+    pinned?: boolean
+    selectable?: boolean
+    selected?: boolean
+    onToggleSelect?: () => void
+  }
+
+export function FileRow({
+  surface,
+  display,
+  pin,
+  selection,
+  ...props
+}: FileRowProps) {
   return (
-    <FileRowView {...(surface ? FILE_ROW_SURFACES[surface] : {})} {...props} />
+    <FileRowView
+      {...(surface ? FILE_ROW_SURFACES[surface] : {})}
+      {...display}
+      pinned={pin?.pinned}
+      onPinToggle={pin?.onToggle}
+      selectable={selection !== undefined}
+      selected={selection?.selected}
+      onToggleSelect={selection?.onToggle}
+      {...props}
+    />
   )
 }
 
@@ -170,7 +184,7 @@ function FileRowView({
   homeCompact = false,
   singleLineTitle = false,
   dateRail,
-}: FileRowProps) {
+}: FileRowViewProps) {
   const translator = useT()
   const { t } = translator
   const to = `/a/${data.id}`
@@ -586,7 +600,7 @@ function fileRowLayout({
   variant,
   selected,
 }: Pick<
-  FileRowProps,
+  FileRowViewProps,
   | 'data'
   | 'dateRail'
   | 'homeCompact'
@@ -659,7 +673,7 @@ function FileRowActions({
   onOpenSharing,
   sharingRecoverySignal,
 }: Pick<
-  FileRowProps,
+  FileRowViewProps,
   | 'data'
   | 'variant'
   | 'menu'
