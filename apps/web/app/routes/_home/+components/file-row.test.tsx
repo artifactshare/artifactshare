@@ -129,7 +129,7 @@ describe('FileRow', () => {
     (showOwner, columns, hasOwner) => {
       const html = renderToStaticMarkup(
         <MemoryRouter>
-          <FileRow data={data} showOwner={showOwner} />
+          <FileRow data={data} display={{ showOwner }} />
         </MemoryRouter>,
       )
       expect(html).toContain(columns)
@@ -157,7 +157,7 @@ describe('file table header', () => {
             projectName: 'A very long project name',
             contextualWorkspaceLabel: 'A very long workspace name',
           }}
-          showOwner={false}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -169,7 +169,7 @@ describe('file table header', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...data, projectName: 'A very long project name' }}
-          showOwner={false}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -184,9 +184,8 @@ describe('FileRow row actions', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...data, isOwner: true }}
-          showOwner={false}
-          menuEnabled
           onAction={onAction}
+          display={{ showOwner: false, menuEnabled: true }}
         />
       </MemoryRouter>,
     )
@@ -210,9 +209,8 @@ describe('FileRow row actions', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...data, isOwner: false }}
-          showOwner={false}
-          menuEnabled
           onAction={vi.fn()}
+          display={{ showOwner: false, menuEnabled: true }}
         />
       </MemoryRouter>,
     )
@@ -228,7 +226,10 @@ describe('FileRow row actions', () => {
   test('menuEnabled widens the action column and shows the kebab', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <FileRow data={data} showOwner={false} menuEnabled />
+        <FileRow
+          data={data}
+          display={{ showOwner: false, menuEnabled: true }}
+        />
       </MemoryRouter>,
     )
     expect(html).toContain(
@@ -240,7 +241,7 @@ describe('FileRow row actions', () => {
   test('the default action zone keeps copy-only behavior without a hover preview', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <FileRow data={data} showOwner={false} />
+        <FileRow data={data} display={{ showOwner: false }} />
       </MemoryRouter>,
     )
     expect(html).not.toContain('vw.more')
@@ -252,8 +253,7 @@ describe('FileRow row actions', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...data, lostAccess: true }}
-          showOwner={false}
-          menuEnabled
+          display={{ showOwner: false, menuEnabled: true }}
         />
       </MemoryRouter>,
     )
@@ -270,11 +270,10 @@ describe('FileRow unread motion layout', () => {
         <MemoryRouter>
           <FileRow
             data={{ ...data, unreadCommentCount: 2 }}
-            inlineOwner
             homeCompact={homeCompact}
-            hideMobileOwner
             unreadBadges
             now="2026-07-29T00:00:00.000Z"
+            display={{ inlineOwner: true, hideMobileOwner: true }}
           />
         </MemoryRouter>,
       )
@@ -304,9 +303,9 @@ describe('FileRow unread motion layout', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...data, unreadCommentCount: 1 }}
-          showOwner={false}
           unreadBadges
           now="2026-07-29T00:00:00.000Z"
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -318,7 +317,7 @@ describe('FileRow richStats', () => {
   test('rich shows the view count even at zero and hides zero comments', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <FileRow data={data} showOwner={false} richStats />
+        <FileRow data={data} richStats display={{ showOwner: false }} />
       </MemoryRouter>,
     )
     expect(html).toContain('card.viewCount')
@@ -329,7 +328,7 @@ describe('FileRow richStats', () => {
   test('rich keeps the view count on the mobile-only meta row', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <FileRow data={data} showOwner={false} richStats />
+        <FileRow data={data} richStats display={{ showOwner: false }} />
       </MemoryRouter>,
     )
     const mobile = html.split('data-regression-responsive="mobile-only"')[1]
@@ -339,7 +338,7 @@ describe('FileRow richStats', () => {
   test('without richStats the compact joined string remains', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <FileRow data={data} showOwner={false} />
+        <FileRow data={data} display={{ showOwner: false }} />
       </MemoryRouter>,
     )
     expect(html).toContain('Viewed')
@@ -351,8 +350,8 @@ describe('FileRow richStats', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...data, commentCount: 3 }}
-          showOwner={false}
           richStats
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -384,9 +383,9 @@ describe('FileRow unreadBadges', () => {
               createdAt: motionNow,
             },
           }}
-          showOwner={false}
           unreadBadges
           now={motionNow}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -411,11 +410,10 @@ describe('FileRow unreadBadges', () => {
               createdAt: '2026-07-29T11:00:00.000Z',
             },
           }}
-          showOwner={false}
-          inlineOwner
           unreadBadges
           recencyPresentation="grouped-with-preview"
           now={motionNow}
+          display={{ showOwner: false, inlineOwner: true }}
         />
       </MemoryRouter>,
     )
@@ -430,9 +428,9 @@ describe('FileRow unreadBadges', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...motionBase, unreadCommentCount: 2 }}
-          showOwner={false}
           unreadBadges
           now={motionNow}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -457,9 +455,9 @@ describe('FileRow unreadBadges', () => {
             ...motionBase,
             unreadVersionCount: 1,
           }}
-          showOwner={false}
           unreadBadges
           now={motionNow}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -472,9 +470,9 @@ describe('FileRow unreadBadges', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...motionBase, unreadVersionCount: 0, unreadCommentCount: 0 }}
-          showOwner={false}
           unreadBadges
           now={motionNow}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -487,9 +485,9 @@ describe('FileRow unreadBadges', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...motionBase, unreadCommentCount: 3 }}
-          showOwner={false}
           unreadBadges
           now={motionNow}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -501,9 +499,9 @@ describe('FileRow unreadBadges', () => {
       <MemoryRouter>
         <FileRow
           data={{ ...motionBase, unreadCommentCount: 100 }}
-          showOwner={false}
           unreadBadges
           now={motionNow}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -519,9 +517,9 @@ describe('FileRow unreadBadges', () => {
             unreadVersionCount: 0,
             unreadCommentCount: 0,
           }}
-          showOwner={false}
           unreadBadges
           now={motionNow}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -537,8 +535,8 @@ describe('FileRow unreadBadges', () => {
             unreadVersionCount: 2,
             unreadCommentCount: 5,
           }}
-          showOwner={false}
           now={motionNow}
+          display={{ showOwner: false }}
         />
       </MemoryRouter>,
     )
@@ -570,10 +568,12 @@ describe('My files recent version facts', () => {
                 latestPublishedAt,
                 unreadCommentCount: 0,
               }}
-              versionDisplay={versionDisplay}
-              hideMobileOwner
-              showOwner={false}
               now="2026-07-29T00:00:00Z"
+              display={{
+                versionDisplay: versionDisplay,
+                hideMobileOwner: true,
+                showOwner: false,
+              }}
             />{' '}
           </MemoryRouter>,
         )

@@ -80,11 +80,13 @@ async function mount(
             data={data}
             homeCompact={homeCompact}
             singleLineTitle={singleLineTitle}
-            inlineOwner={homeCompact}
-            menuEnabled
             richStats
-            hideMobileVisibility
             recencyPresentation="grouped-with-preview"
+            display={{
+              inlineOwner: homeCompact,
+              menuEnabled: true,
+              hideMobileVisibility: true,
+            }}
           />
         ),
       },

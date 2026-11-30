@@ -218,9 +218,10 @@ export default function Files({ loaderData }: Route.ComponentProps) {
                   now={loaderData.now}
                   richStats
                   onAction={(action) => rowActions.open(action, f)}
-                  selectable
-                  selected={selectedIds.has(f.id)}
-                  onToggleSelect={() => bulk.toggle(f.id)}
+                  selection={{
+                    selected: selectedIds.has(f.id),
+                    onToggle: () => bulk.toggle(f.id),
+                  }}
                 />
               ))}
             </div>

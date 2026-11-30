@@ -101,11 +101,13 @@ async function mountRoute(
 test('rows keep short visibility vocabulary, owner/activity/location order, and accessible long text', async () => {
   await page.viewport(1440, 900)
   const host = await mount({
-    inlineOwner: true,
-    showOwner: false,
-    hideMobileVisibility: true,
+    display: {
+      inlineOwner: true,
+      showOwner: false,
+      hideMobileVisibility: true,
+      menuEnabled: true,
+    },
     richStats: true,
-    menuEnabled: true,
     unreadBadges: true,
     recencyPresentation: 'grouped-with-preview',
     now: '2026-07-31T12:00:00.000Z',
@@ -160,9 +162,8 @@ test('rows keep short visibility vocabulary, owner/activity/location order, and 
 test('mobile rows hide visibility and keep view/meta affordances', async () => {
   await page.viewport(390, 844)
   const host = await mount({
-    hideMobileVisibility: true,
+    display: { hideMobileVisibility: true, menuEnabled: true },
     richStats: true,
-    menuEnabled: true,
   })
   const mobile = host.querySelector(
     '[data-regression-responsive="mobile-only"]',

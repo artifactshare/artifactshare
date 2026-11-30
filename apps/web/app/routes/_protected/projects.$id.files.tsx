@@ -238,9 +238,10 @@ export default function ProjectFiles({
                       t('project.versionBadge', { version: v }),
                     )}
                     onAction={(action) => rowActions.open(action, file)}
-                    selectable
-                    selected={selectedIds.has(file.id)}
-                    onToggleSelect={() => bulk.toggle(file.id)}
+                    selection={{
+                      selected: selectedIds.has(file.id),
+                      onToggle: () => bulk.toggle(file.id),
+                    }}
                   />
                 ))}
               </AppDividerList>
