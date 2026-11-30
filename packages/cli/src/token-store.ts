@@ -4,7 +4,6 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { baseUrlOf } from './api.js'
-import { readJsonFile } from './destination.js'
 import { isRecord, nonEmpty } from './validators.js'
 
 export { nonEmpty }
@@ -942,5 +941,15 @@ export async function tokenStoreDiagnostics(): Promise<TokenStoreDiagnostics> {
     native_store: native?.kind ?? 'none',
     plaintext_credentials: plaintextCredentials,
     plaintext_protection: plaintextProtection,
+  }
+}
+
+export async function readJsonFile<T>(path: string): Promise<T | null> {
+  const text = await readFile(path, 'utf8').catch(() => null)
+  if (!text) return null
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return null
   }
 }
