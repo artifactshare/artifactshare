@@ -12,7 +12,7 @@ vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/services/shareables.server', () => ({
   beginStaticSiteBundleVersionUploadSession: mocks.begin,
 }))
-import { runStaticSiteVersionUpload } from './static-site-version-upload.server'
+import { runStaticSiteVersionUpload } from '~/services/static-site-version-upload.server'
 
 beforeEach(() => {
   vi.clearAllMocks()

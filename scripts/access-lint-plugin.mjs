@@ -25,7 +25,6 @@ const SHAREABLES_SQL = /\b(?:from|join)\s+shareables\b/iu
 
 export const SHAREABLE_READ_EXEMPTIONS = {
   management: [
-    'apps/web/app/lib/static-site-version-upload.server.ts#runStaticSiteVersionUpload',
     'apps/web/app/modules/publish/operations.server.ts#appendShareable',
     'apps/web/app/modules/publish/operations.server.ts#findWritableShareable',
     'apps/web/app/modules/publish/static-site-request.server.ts#publishStaticSiteUpdate',
@@ -69,6 +68,7 @@ export const SHAREABLE_READ_EXEMPTIONS = {
     'apps/web/app/services/shareables.server.ts#listMoveDestinations',
     'apps/web/app/services/shareables.server.ts#moveShareableContainer',
     'apps/web/app/services/shareables.server.ts#updateShareableMetadata',
+    'apps/web/app/services/static-site-version-upload.server.ts#runStaticSiteVersionUpload',
     'apps/web/app/services/team-management.server.ts#loadRemovedWorkspaceMembers',
     'apps/web/app/services/team-management.server.ts#loadWorkspaceInventoryArtifactsPage',
     'apps/web/app/services/team-management.server.ts#loadWorkspaceInventoryProjectsPage',

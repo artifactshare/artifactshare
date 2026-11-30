@@ -135,7 +135,7 @@ import {
   staticSiteRequestContent,
   uploadShareable,
 } from '~/modules/publish'
-import { runStaticSiteVersionUpload } from '~/lib/static-site-version-upload.server'
+import { runStaticSiteVersionUpload } from '~/services/static-site-version-upload.server'
 import {
   normalizeArtifactKey,
   resolveArtifactKey,

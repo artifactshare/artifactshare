@@ -10,7 +10,7 @@ import {
 import { env } from 'cloudflare:workers'
 import { errorResponse, selfUploadDisabledResponse } from '~/lib/api-errors'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
-import { runStaticSiteVersionUpload } from '~/lib/static-site-version-upload.server'
+import { runStaticSiteVersionUpload } from '~/services/static-site-version-upload.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
