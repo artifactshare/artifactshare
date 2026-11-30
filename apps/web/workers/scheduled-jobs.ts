@@ -79,7 +79,9 @@ export async function runScheduled(
   scheduledTime: number,
 ): Promise<void> {
   const run: ScheduledRun = { db: createDb(), env, at: new Date(scheduledTime) }
-  for (const cleanup of EVERY_CRON_CLEANUPS) await logFailure(cleanup, run)
+  await Promise.all(
+    EVERY_CRON_CLEANUPS.map((cleanup) => logFailure(cleanup, run)),
+  )
   const job = scheduledJobForCron(cron)
   if (job === null) {
     // A cron the deploy config added without a job here. Doing nothing
