@@ -12,6 +12,7 @@ import {
 } from '~/lib/workspace-domains'
 import type { DB } from '~/types/db'
 import { ensureWorkspaceAdmin } from './workspace-roles.server'
+import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-prices'
 
 export type WorkspaceDomainClaimSource =
   | 'google_hd'
@@ -141,7 +142,7 @@ async function resolveMicrosoftClaimWorkspace(
         AND link_expiry_default_days = 30
         AND (link_expiry_max_days IS NULL OR link_expiry_max_days = 90)
         AND (
-          (self_upload_enabled = 1 AND storage_quota_bytes = 104857600)
+          (self_upload_enabled = 1 AND storage_quota_bytes = ${PLAN_STORAGE_QUOTA_BYTES.free})
           OR (self_upload_enabled = 0 AND storage_quota_bytes = 0)
         )
         AND NOT EXISTS (SELECT 1 FROM users WHERE workspace_id = ${input.workspaceId})
@@ -393,7 +394,7 @@ async function moveUserToWorkspaceIfSafe(
                 AND workspace_id = source.id
             ))
             AND (
-              (source.self_upload_enabled = 1 AND source.storage_quota_bytes = 104857600)
+              (source.self_upload_enabled = 1 AND source.storage_quota_bytes = ${PLAN_STORAGE_QUOTA_BYTES.free})
               OR (source.self_upload_enabled = 0 AND source.storage_quota_bytes = 0)
             )
         )
@@ -545,7 +546,7 @@ async function moveUserToWorkspaceIfSafe(
       eb.or([
         eb.and([
           eb('self_upload_enabled', '=', 1),
-          eb('storage_quota_bytes', '=', 104857600),
+          eb('storage_quota_bytes', '=', PLAN_STORAGE_QUOTA_BYTES.free),
         ]),
         eb.and([
           eb('self_upload_enabled', '=', 0),
@@ -793,7 +794,7 @@ export async function workspaceMigrationBlockReasons(
     const disposableProvisioning =
       workspace &&
       ((workspace.self_upload_enabled === 1 &&
-        workspace.storage_quota_bytes === 104857600) ||
+        workspace.storage_quota_bytes === PLAN_STORAGE_QUOTA_BYTES.free) ||
         (workspace.self_upload_enabled === 0 &&
           workspace.storage_quota_bytes === 0))
     if (
@@ -1102,7 +1103,7 @@ export async function listWorkspaceMigrationCandidates(
         AND personal_ws.link_expiry_max_days IS NULL
         AND lower(personal_ws.name) = lower(users.email || '''s workspace')
         AND (
-          (personal_ws.self_upload_enabled = 1 AND personal_ws.storage_quota_bytes = 104857600)
+          (personal_ws.self_upload_enabled = 1 AND personal_ws.storage_quota_bytes = ${PLAN_STORAGE_QUOTA_BYTES.free})
           OR (personal_ws.self_upload_enabled = 0 AND personal_ws.storage_quota_bytes = 0)
         )
       ), 1) AS sourceWorkspaceConfigured,

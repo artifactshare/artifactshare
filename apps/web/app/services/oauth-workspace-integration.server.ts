@@ -16,6 +16,7 @@ import { runD1Batch } from '~/lib/d1-batch.server'
 import type { DB } from '~/types/db'
 import { ensureWorkspaceAdmin } from './workspace-roles.server'
 import { planTier } from '~/lib/plan-tier'
+import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-prices'
 
 export type OAuthWorkspaceIntegrationSource =
   | 'google_hd'
@@ -861,7 +862,7 @@ function disposableEmptyWorkspaceCondition(
           AND link_expiry_default_days = 30
           AND (link_expiry_max_days IS NULL OR link_expiry_max_days = 90)
           AND (
-            (self_upload_enabled = 1 AND storage_quota_bytes = 104857600)
+            (self_upload_enabled = 1 AND storage_quota_bytes = ${PLAN_STORAGE_QUOTA_BYTES.free})
             OR (self_upload_enabled = 0 AND storage_quota_bytes = 0)
           )
       )

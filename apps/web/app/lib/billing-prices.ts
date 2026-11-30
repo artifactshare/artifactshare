@@ -35,10 +35,23 @@ export const BILLING_PRICES = {
   }
 >
 
+function storageLabel(bytes: number): string {
+  const gib = 1024 * 1024 * 1024
+  return bytes >= gib ? `${bytes / gib} GB` : `${bytes / (1024 * 1024)} MB`
+}
+
+function planDisplay(plan: BillingPlan): { storage: string; projects: string } {
+  const projects = PLAN_PROJECT_LIMITS[plan]
+  return {
+    storage: storageLabel(PLAN_STORAGE_QUOTA_BYTES[plan]),
+    projects: projects === null ? 'Unlimited' : String(projects),
+  }
+}
+
 export const PLAN_DISPLAY = {
-  free: { storage: '100 MB', projects: '5' },
-  plus: { storage: '10 GB', projects: '20' },
-  team: { storage: '100 GB', projects: 'Unlimited' },
+  free: planDisplay('free'),
+  plus: planDisplay('plus'),
+  team: planDisplay('team'),
 } as const satisfies Record<BillingPlan, { storage: string; projects: string }>
 
 export const STORAGE_OVERAGE_PRICES = {

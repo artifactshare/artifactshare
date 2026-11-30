@@ -615,7 +615,7 @@ interface ShareablesTable {
   visibility: Visibility
   current_version_id: string | null
   view_count: Generated<number>
-  container_id: string | null
+  container_id: string
   created_at: string
   updated_at: string
   last_accessed_at: string | null
