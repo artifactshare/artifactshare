@@ -76,6 +76,7 @@
   "devDependencies": {
     "@tanstack/markdown": "1.2.0",
     "oxc-parser": "0.159.0",
+    "postcss": "8.5.32",
     "react-doctor": "0.9.23",
     "vite-plus": "1.7.0",
     "wrangler": "4.163.0",

@@ -658,7 +658,7 @@ test('check 1: allows arbitrary properties with token refs and color functions',
 test('check 1: a URL on the same line does not hide a violation', () => {
   assert.deepEqual(
     findLiteralBracketViolations(
-      '<a href="https://x.com" className="p-[13px]">',
+      '<a href="https://x.com" className="p-[13px]" />',
     ),
     ['p-[13px]'],
   )
@@ -1321,7 +1321,9 @@ test('check 9: denies scalar color brackets across heads and modifiers', () => {
     ])
   }
   assert.deepEqual(
-    findColorBracketViolations('className={`outline-[color:var(--${token})]`}'),
+    findColorBracketViolations(
+      '<div className={`outline-[color:var(--${token})]`} />',
+    ),
     ['outline-[color:var(--'],
   )
 })
