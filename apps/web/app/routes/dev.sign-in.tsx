@@ -4,7 +4,7 @@ import { AuthCard, AuthFormStack } from '~/components/app/auth-card'
 import { DevSignInOption } from '~/components/app/dev-sign-in-option'
 import { isViteDev } from '~/lib/is-vite-dev'
 import { safeInternalNext } from '~/lib/safe-next'
-import { authHandlerWithHangDetection } from '~/services/auth.server'
+import { authHandlerWithHangDetection } from '~/services/auth/auth.server'
 import { IconShield, IconUser } from '@tabler/icons-react'
 
 const DEFAULT_NEXT = '/settings/tokens'

@@ -8,14 +8,14 @@ import {
 import {
   loadCurrentMonthOverageProjection,
   type OverageProjection,
-} from '~/services/billing-usage.server'
+} from '~/services/billing/billing-usage.server'
 import {
   createStripeClient,
   isBillingConfigured,
   loadSubscriptionContract,
   type SubscriptionContract,
-} from '~/services/billing.server'
-import { countWorkspaceContributors } from '~/services/team-management.server'
+} from '~/services/billing/billing.server'
+import { countWorkspaceContributors } from '~/services/workspace/team-management.server'
 import { createDb } from '~/services/db.server'
 import type { SettingsWorkspaceSnapshot } from '../+lib/settings-request.server'
 

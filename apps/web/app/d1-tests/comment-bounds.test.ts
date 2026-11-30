@@ -8,16 +8,16 @@ import { createDb } from '../services/db.server'
 import {
   admitCommentPost,
   commentInsertFailure,
-} from '../services/comment-post-admission.server'
+} from '../services/comment/comment-post-admission.server'
 import {
   changeComment,
   replyToCommentThread,
-} from '../services/comments.server'
+} from '../services/comment/comments.server'
 import {
   loadCommentThreadPage,
   loadCommentThreads,
-} from '../services/comment-threads.server'
-import { type CommentAccess } from '../services/comment-access.server'
+} from '../services/comment/comment-threads.server'
+import { type CommentAccess } from '../services/comment/comment-access.server'
 import type { SessionUser } from '../lib/user'
 
 const server = createTestHarness({

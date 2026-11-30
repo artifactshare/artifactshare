@@ -37,7 +37,7 @@ import { staticSitePathCandidates } from '@artifactshare/viewer-kit/reporter/sta
 import { renderMarkdownDocument } from '../app/lib/markdown-render'
 import * as access from '../app/modules/access'
 import { createDb } from '../app/services/db.server'
-import { consumeJti } from '../app/services/sandbox-jti.server'
+import { consumeJti } from '../app/services/sandbox/sandbox-jti.server'
 import { getArtifact } from '../app/services/storage.server'
 import type { DB } from '../app/types/db'
 import {

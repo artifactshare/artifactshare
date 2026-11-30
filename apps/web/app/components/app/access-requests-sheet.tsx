@@ -1,5 +1,5 @@
 import { responseJson } from '~/lib/response-json'
-import type { AccessRequestsResponse } from '~/services/access-requests.server'
+import type { AccessRequestsResponse } from '~/services/access-request/access-requests.server'
 import { IconChevronLeft, IconX } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '~/components/ui/button'
@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import type {
   AccessRequestScope,
   ReceivedAccessRequest,
-} from '~/services/access-requests.server'
+} from '~/services/access-request/access-requests.server'
 import { useT } from '~/hooks/use-t'
 import {
   AppSidePanel,

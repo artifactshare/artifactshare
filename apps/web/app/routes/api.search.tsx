@@ -3,12 +3,12 @@ import {
   searchFailure,
   searchFailureResponse,
   searchNoStoreMiddleware,
-} from '~/services/search-response.server'
+} from '~/services/search/search-response.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { parseSearchInput } from '~/lib/search-input'
-import { search } from '~/services/search.server'
-import { withSearchTiming } from '~/services/search-timing.server'
+import { search } from '~/services/search/search.server'
+import { withSearchTiming } from '~/services/search/search-timing.server'
 import type { Route } from './+types/api.search'
 export const middleware = [searchNoStoreMiddleware, requireUserApiMiddleware]
 export async function loader({ url, context }: Route.LoaderArgs) {

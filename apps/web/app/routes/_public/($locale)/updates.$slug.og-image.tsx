@@ -1,6 +1,6 @@
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
-import { fetchUpdatesEntryOgImage } from '~/services/og-image-worker.server'
-import { getVisibleUpdateBySlug } from '~/services/updates-visibility.server'
+import { fetchUpdatesEntryOgImage } from '~/services/og/og-image-worker.server'
+import { getVisibleUpdateBySlug } from '~/services/updates/updates-visibility.server'
 import type { Route } from './+types/updates.$slug.og-image'
 
 export async function loader({ params }: Route.LoaderArgs) {

@@ -1,5 +1,5 @@
 import { workspaceSearchIndex } from '../app/services/search-index/names'
-import { searchCliArtifacts } from '../app/services/cli-artifacts.server'
+import { searchCliArtifacts } from '../app/services/cli/cli-artifacts.server'
 import { createDb } from '../app/services/db.server'
 import {
   literalKey,

@@ -21,11 +21,11 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/artifact-readback-service.server', () => ({
+vi.mock('~/services/artifact/artifact-readback-service.server', () => ({
   getCliArtifactReadback: getArtifactReadbackMock,
   getPublisherArtifactReadback: getPublisherArtifactReadbackMock,
 }))
-vi.mock('~/services/shareable-delete.server', () => ({
+vi.mock('~/services/shareable/shareable-delete.server', () => ({
   deleteShareable: deleteShareableMock,
 }))
 vi.mock('~/modules/access', async (original) => ({

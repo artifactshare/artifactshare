@@ -1,4 +1,4 @@
-import { updateWorkspaceBotDestinations } from '~/services/bot-destinations.server'
+import { updateWorkspaceBotDestinations } from '~/services/bot/bot-destinations.server'
 import { data } from 'react-router'
 import { z } from 'zod'
 import {
@@ -13,7 +13,7 @@ import {
   listWorkspaceBots,
   reissueWorkspaceBotCredential,
   stopWorkspaceBot,
-} from '~/services/bot-members.server'
+} from '~/services/bot/bot-members.server'
 import { createDb } from '~/services/db.server'
 import { assertNever } from '~/lib/assert-never'
 import { requireSettingsAdminPage } from '../+lib/settings-admin.server'

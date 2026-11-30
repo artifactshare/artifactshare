@@ -15,7 +15,7 @@ vi.mock('~/middleware/context', () => ({
   requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({ createDb: createDbMock }))
-vi.mock('~/services/bridge-publishing.server', () => ({
+vi.mock('~/services/bridge/bridge-publishing.server', () => ({
   executeBridgeRequest: executeBridgeRequestMock,
 }))
 

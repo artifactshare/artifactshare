@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { SessionUser } from '~/lib/user'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import { verifySlackInstallState } from '~/services/slack.server'
+import { verifySlackInstallState } from '~/services/slack/slack.server'
 
 const dbState = vi.hoisted(() => ({
   db: null as Kysely<DB> | null,

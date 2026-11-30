@@ -5,8 +5,8 @@ import {
   availableVisibilitiesFor,
   defaultVisibilityFor,
 } from '~/lib/shareable-types'
-import { loadWorkspaceLinkPolicy } from '~/services/link-sharing.server'
-import { listGrants } from '~/services/shareable-sharing.server'
+import { loadWorkspaceLinkPolicy } from '~/services/link/link-sharing.server'
+import { listGrants } from '~/services/shareable/shareable-sharing.server'
 import { checkAnonymousLinkAccess, ownedShareables } from '~/modules/access'
 import { isOrgWorkspace } from '~/lib/user'
 import type { Route } from './+types/api.artifacts.$id.sharing-context'

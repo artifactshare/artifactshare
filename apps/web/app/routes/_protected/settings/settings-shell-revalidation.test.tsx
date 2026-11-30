@@ -24,7 +24,7 @@ import * as members from './_content/index'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/project-membership.server', () => ({
+vi.mock('~/services/project/project-membership.server', () => ({
   listJoinedProjectsForDropdown: async () => [],
 }))
 // The stored workspace and tokens the real loaders and actions read and write.
@@ -68,7 +68,7 @@ function contributor(id: string, role: 'owner' | 'admin' | 'member') {
     role,
   }
 }
-vi.mock('~/services/team-management.server', () => ({
+vi.mock('~/services/workspace/team-management.server', () => ({
   parseMembersPageFilters: () => ({
     query: '',
     role: 'all',
@@ -108,7 +108,7 @@ vi.mock('~/services/api-tokens.server', () => ({
   },
   revokeApiToken: vi.fn(),
 }))
-vi.mock('~/services/cli-refresh-credentials.server', () => ({
+vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   listCliRefreshCredentialFamilies: async () => [],
   revokeCliRefreshCredentialFamily: vi.fn(),
   revokeAllCliRefreshCredentialFamilies: vi.fn(),

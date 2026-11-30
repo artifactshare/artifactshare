@@ -11,7 +11,7 @@ import {
   loadWorkspaceLinkPolicy,
   previewWorkspaceExternalAccessPolicy,
   updateWorkspaceExternalAccessPolicy,
-} from '~/services/link-sharing.server'
+} from '~/services/link/link-sharing.server'
 import { normalizeWorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import {
   settingsShellLoads,

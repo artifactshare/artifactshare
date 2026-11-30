@@ -102,7 +102,7 @@
 
 ## Updates
 
-- **機械検査で強制済み**: ファイル名、frontmatter、language pair、公開設定の契約は、`apps/web/app/services/updates-content.server.test.ts` と `apps/web/app/services/updates-visibility.server.test.ts` が検査します。
+- **機械検査で強制済み**: ファイル名、frontmatter、language pair、公開設定の契約は、`apps/web/app/services/updates/updates-content.server.test.ts` と `apps/web/app/services/updates/updates-visibility.server.test.ts` が検査します。
 - **人が判断する現行規則**: 本文には、一般化した利用場面、解消する課題、利用者に起きる変化を書きます。外部へ出せない内部文脈は書かず、形式の詳細はパーサーとテストに任せてここへ重複記載しません。
 - **復元しない事項**: 機械検査へ置き換わった frontmatter 全項目の一覧は復元しません。
 

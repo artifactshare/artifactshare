@@ -18,7 +18,7 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/cli-resolve.server', () => ({
+vi.mock('~/services/cli/cli-resolve.server', () => ({
   resolveCliCandidates: resolveCliCandidatesMock,
 }))
 

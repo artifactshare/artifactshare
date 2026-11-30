@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
 import { bodyRecoveryHtml } from '~/lib/body-recovery'
 import { signSandboxUrl } from '~/lib/sandbox-token'
-import { authorizeSandboxDelivery } from '~/services/sandbox-delivery.server'
+import { authorizeSandboxDelivery } from '~/services/sandbox/sandbox-delivery.server'
 import type { Route } from './+types/a.$id.body'
 
 const headers = {

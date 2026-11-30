@@ -17,7 +17,7 @@ vi.mock('~/middleware/context', () => ({
   requireUser: () => state.user,
   userContext: Symbol('userContext'),
 }))
-vi.mock('~/services/slack.server', () => slack)
+vi.mock('~/services/slack/slack.server', () => slack)
 vi.mock('cloudflare:workers', () => ({
   env: { SLACK_CLIENT_ID: 'client-id' },
 }))

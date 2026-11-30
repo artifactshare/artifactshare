@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 const getVisibleUpdateBySlugMock = vi.hoisted(() => vi.fn())
 const fetchUpdatesEntryOgImageMock = vi.hoisted(() => vi.fn())
 
-vi.mock('~/services/updates-visibility.server', () => ({
+vi.mock('~/services/updates/updates-visibility.server', () => ({
   getVisibleUpdateBySlug: getVisibleUpdateBySlugMock,
 }))
-vi.mock('~/services/og-image-worker.server', () => ({
+vi.mock('~/services/og/og-image-worker.server', () => ({
   fetchUpdatesEntryOgImage: fetchUpdatesEntryOgImageMock,
 }))
 

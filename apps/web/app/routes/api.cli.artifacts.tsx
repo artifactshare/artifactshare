@@ -14,7 +14,7 @@ import {
   searchCliArtifacts,
   listAgentReadableArtifacts,
   listCliArtifacts,
-} from '~/services/cli-artifacts.server'
+} from '~/services/cli/cli-artifacts.server'
 import { withDb } from '~/services/db.server'
 import { assertNever } from '~/lib/assert-never'
 import type { Route } from './+types/api.cli.artifacts'

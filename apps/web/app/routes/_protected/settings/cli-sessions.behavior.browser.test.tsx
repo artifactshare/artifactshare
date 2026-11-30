@@ -26,7 +26,7 @@ vi.mock('~/services/api-tokens.server', () => ({
   listApiTokens: vi.fn(),
   revokeApiToken: services.revoke,
 }))
-vi.mock('~/services/cli-refresh-credentials.server', () => ({
+vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   listCliRefreshCredentialFamilies: vi.fn(),
   revokeCliRefreshCredentialFamily: services['revoke-cli-family'],
   revokeAllCliRefreshCredentialFamilies: services['revoke-all-cli-families'],

@@ -6,7 +6,7 @@ import {
 } from '~/lib/api-errors'
 import { readJson } from '~/lib/json-body.server'
 import { MAX_EMAILS_PER_REQUEST, MAX_GRANT_EMAILS } from '~/lib/grant-emails'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import { PROJECT_SHARE_ROLES } from '~/lib/shareable-types'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
@@ -14,12 +14,12 @@ import { createDb } from '~/services/db.server'
 import {
   canEditProjectContainer,
   getProjectContainerWorkspaceId,
-} from '~/services/projects.server'
+} from '~/services/project/projects.server'
 import {
   lookupProjectShareDefaultUsers,
   saveProjectShareDefaults,
   type ShareDefaultsLookupResponse,
-} from '~/services/project-share-defaults.server'
+} from '~/services/project/project-share-defaults.server'
 import type { Route } from './+types/api.projects.$id.share-defaults'
 
 export const middleware = [requireUserApiMiddleware]

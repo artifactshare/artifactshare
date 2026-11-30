@@ -40,7 +40,7 @@ vi.mock('~/modules/access', async (importOriginal) => ({
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
 }))
-vi.mock('~/services/static-site-upload-session.server', () => ({
+vi.mock('~/services/static-site/static-site-upload-session.server', () => ({
   beginStaticSiteBundleUploadSession: beginStaticSiteBundleUploadSessionMock,
   beginStaticSiteBundleVersionUploadSession:
     beginStaticSiteBundleVersionUploadSessionMock,
@@ -55,19 +55,19 @@ vi.mock('~/modules/publish', async (importOriginal) => {
     publish: publishMock,
   }
 })
-vi.mock('~/services/artifact-keys.server', async () => {
+vi.mock('~/services/artifact/artifact-keys.server', async () => {
   const actual = await vi.importActual<
-    typeof import('~/services/artifact-keys.server')
-  >('~/services/artifact-keys.server')
+    typeof import('~/services/artifact/artifact-keys.server')
+  >('~/services/artifact/artifact-keys.server')
   return {
     normalizeArtifactKey: actual.normalizeArtifactKey,
     resolveArtifactKey: resolveArtifactKeyMock,
   }
 })
-vi.mock('~/services/upload-access.server', () => ({
+vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: checkUploadAccessMock,
 }))
-vi.mock('~/services/project-placement.server', () => ({
+vi.mock('~/services/project/project-placement.server', () => ({
   resolveUploadContainer: resolveUploadContainerMock,
 }))
 vi.mock('~/services/first-post-analytics.server', () => ({
@@ -777,8 +777,8 @@ describe('/api/shareables/uploads', () => {
   test('unknown and unauthorized upload destinations return the same error', async () => {
     const fixture = createMigratedInMemoryDb()
     const actual = await vi.importActual<
-      typeof import('~/services/project-placement.server')
-    >('~/services/project-placement.server')
+      typeof import('~/services/project/project-placement.server')
+    >('~/services/project/project-placement.server')
     createDbMock.mockReturnValue(fixture.db)
     resolveUploadContainerMock.mockImplementation(actual.resolveUploadContainer)
     fixture.sqlite.exec(`
@@ -1108,8 +1108,8 @@ describe('/api/shareables/uploads', () => {
     // Keep publication mocked here, but exercise production path/extension/MIME
     // validation and storage through the real session before the route commits.
     const { StaticSiteBundleUploadSession } = await vi.importActual<
-      typeof import('~/services/static-site-upload-session.server')
-    >('~/services/static-site-upload-session.server')
+      typeof import('~/services/static-site/static-site-upload-session.server')
+    >('~/services/static-site/static-site-upload-session.server')
     const { db } = createMigratedInMemoryDb()
     onTestFinished(() => db.destroy())
     putBundleFileMock.mockReset().mockResolvedValue(undefined)

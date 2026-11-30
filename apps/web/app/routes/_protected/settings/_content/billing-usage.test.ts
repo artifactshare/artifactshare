@@ -39,22 +39,22 @@ const projectionMock = vi.hoisted(() =>
     }),
   ),
 )
-vi.mock('~/services/billing-usage.server', () => ({
+vi.mock('~/services/billing/billing-usage.server', () => ({
   loadCurrentMonthOverageProjection: projectionMock,
 }))
 
 const contractMock = vi.hoisted(() => vi.fn())
 const countContributorsMock = vi.hoisted(() => vi.fn(() => Promise.resolve(2)))
-vi.mock('~/services/billing.server', async (importOriginal) => {
+vi.mock('~/services/billing/billing.server', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('~/services/billing.server')>()
+    await importOriginal<typeof import('~/services/billing/billing.server')>()
   return {
     ...actual,
     createStripeClient: () => ({}),
     loadSubscriptionContract: contractMock,
   }
 })
-vi.mock('~/services/team-management.server', () => ({
+vi.mock('~/services/workspace/team-management.server', () => ({
   countWorkspaceContributors: countContributorsMock,
 }))
 

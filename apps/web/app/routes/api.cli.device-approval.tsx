@@ -8,7 +8,7 @@ import {
   isPendingUnrestrictedDeviceApproval,
   loadAgentApprovalContext,
   loadPublisherApprovalContext,
-} from '~/services/cli-device-authority.server'
+} from '~/services/cli/cli-device-authority.server'
 import type { Route } from './+types/api.cli.device-approval'
 
 export const middleware = [requireUserApiMiddleware]

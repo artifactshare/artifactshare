@@ -27,7 +27,7 @@ vi.mock('~/modules/access', () => ({
   isWorkspaceAccessRevoked: isWorkspaceAccessRevokedMock,
   isWorkspaceAdminOnAnyPlan: isWorkspaceAdminOnAnyPlanMock,
 }))
-vi.mock('~/services/link-abuse-signals.server', () => ({
+vi.mock('~/services/link/link-abuse-signals.server', () => ({
   startLinkAbuseJudgment: startLinkAbuseJudgmentMock,
 }))
 vi.mock('~/services/db.server', () => ({

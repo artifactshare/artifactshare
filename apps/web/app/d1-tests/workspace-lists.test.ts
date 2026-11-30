@@ -11,14 +11,14 @@ import type { SessionUser } from '../lib/user'
 import type { DB } from '../types/db'
 import type { Kysely } from 'kysely'
 import { createDb } from '../services/db.server'
-import { resolveCliCandidates } from '../services/cli-resolve.server'
+import { resolveCliCandidates } from '../services/cli/cli-resolve.server'
 import { listFeedEvents } from '../services/events.server'
 import {
   listMyArtifactsLimited,
   listRecentArtifactsLimited,
-} from '../services/home.server'
+} from '../services/home/home.server'
 import { registerArtifactResource } from '../services/mcp/artifact-resource.server'
-import { searchPalette } from '../services/search-palette.server'
+import { searchPalette } from '../services/search/search-palette.server'
 import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
 
 const server = createTestHarness({

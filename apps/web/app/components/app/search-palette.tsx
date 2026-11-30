@@ -47,7 +47,7 @@ import {
   searchConditionSummary,
   type SearchSelectionNames,
 } from '~/lib/search-query'
-import type { searchSuggestions } from '~/services/search.server'
+import type { searchSuggestions } from '~/services/search/search.server'
 
 type Suggestions = Awaited<ReturnType<typeof searchSuggestions>>
 const empty: Suggestions = { files: [], recent: [], owners: [], projects: [] }

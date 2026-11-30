@@ -1,15 +1,15 @@
 import { previewRetention, saveRetention } from './retention-settings.server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createD1BatchFixture } from '~/test/d1-batch-mock'
-import { loadViewerRevisitContext } from './viewer-revisit.server'
+import { loadViewerRevisitContext } from './viewer/viewer-revisit.server'
 import {
   currentVersionNumberSelect,
   latestPublishedAtSelect,
   versionCountSelect,
-} from './home.server'
+} from './home/home.server'
 import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.server'
 import { testProjectAccess } from '~/test/project-access'
-import { loadCommentThreads } from './comment-threads.server'
+import { loadCommentThreads } from './comment/comment-threads.server'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import {
   hasExtraProtectedCurrentVersion,
@@ -556,7 +556,7 @@ test.each(['created_by_publisher_client_id', 'assigned_publisher_client_id'])(
       deleted_versions: 1,
     })
     const { loadArtifactVersionSummaries } =
-      await import('./artifact-version-summary.server')
+      await import('./artifact/artifact-version-summary.server')
     expect(
       (
         await loadArtifactVersionSummaries(
@@ -857,8 +857,9 @@ for (const kind of ['html_page', 'static_site'])
       deleted_versions: 1,
     })
     const { loadArtifactVersionSummaries } =
-      await import('./artifact-version-summary.server')
-    const { getArtifactVersions } = await import('./artifact-versions.server')
+      await import('./artifact/artifact-version-summary.server')
+    const { getArtifactVersions } =
+      await import('./artifact/artifact-versions.server')
     const summary = (
       await loadArtifactVersionSummaries(
         db,

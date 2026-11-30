@@ -25,7 +25,7 @@ import {
   type ProjectBaseVisibility,
   type Visibility,
 } from '~/lib/shareable-types'
-import type { GrantEntry } from '~/services/shareable-sharing.server'
+import type { GrantEntry } from '~/services/shareable/shareable-sharing.server'
 import { VisibilitySelect } from '~/components/app/visibility-select'
 import {
   type VisibilityDialogOwner,

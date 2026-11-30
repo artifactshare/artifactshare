@@ -26,7 +26,7 @@ vi.mock('better-auth/oauth2', () => ({
   verifyJwsAccessToken: mocks.verifyJwsAccessToken,
 }))
 
-vi.mock('~/services/auth.server', () => ({
+vi.mock('~/services/auth/auth.server', () => ({
   getLocalJwksWithHangDetection: mocks.getLocalJwksWithHangDetection,
 }))
 

@@ -5,7 +5,7 @@ import { cliReadAuthority } from '~/lib/cli-authority-policy'
 import { CLI_DOCTOR_RESPONSE_SCHEMA } from '@artifactshare/contract'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
-import { checkUploadAccess } from '~/services/upload-access.server'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import type { Route } from './+types/api.cli.doctor'
 import { isAgentPublishableDestination } from '~/modules/access'
 

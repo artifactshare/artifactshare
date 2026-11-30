@@ -3,12 +3,12 @@ import {
   DECEPTION_PATH,
   deceptionResponse,
   handleDeceptionRequest,
-} from '../app/services/security-deception.server'
+} from '../app/services/security/security-deception.server'
 import {
   reportArtifactId,
   prepareSandboxBlockReport,
   finishSandboxBlockReport,
-} from '../app/services/sandbox-block-report.server'
+} from '../app/services/sandbox/sandbox-block-report.server'
 import { createRequestHandler } from 'react-router'
 import {
   APEX_HOST,
@@ -31,8 +31,8 @@ import { ctxContext, linkDomainContext } from '../app/middleware/context'
 import {
   anchorAuthInit,
   getBrowserSessionContext,
-} from '../app/services/auth.server'
-import { loadCommentAccess } from '../app/services/comment-access.server'
+} from '../app/services/auth/auth.server'
+import { loadCommentAccess } from '../app/services/comment/comment-access.server'
 import { createDb } from '../app/services/db.server'
 import { getOwnerInitial } from '../app/lib/user'
 import { MAINTENANCE_REQUEST_HEADER } from '../app/lib/maintenance'
@@ -47,8 +47,8 @@ import { extractLinkAbuseContentFromHtml } from '../app/services/link-abuse-judg
 import {
   checkViewerRateLimit,
   isViewerRateLimitedPath,
-} from '../app/services/viewer-rate-limit.server'
-import { ANON_VIEWER_COOKIE } from '../app/services/views.server'
+} from '../app/services/viewer/viewer-rate-limit.server'
+import { ANON_VIEWER_COOKIE } from '../app/services/viewer/views.server'
 import { ANALYTICS_CONSENT_COOKIE } from '../app/lib/analytics-consent.server'
 
 export type { ScheduledWorkerEnv } from './scheduled-jobs'

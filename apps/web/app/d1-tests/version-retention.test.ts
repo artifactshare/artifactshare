@@ -1,7 +1,7 @@
 import {
   currentVersionNumberSelect,
   latestPublishedAtSelect,
-} from '../services/home.server'
+} from '../services/home/home.server'
 import { fileURLToPath } from 'node:url'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'

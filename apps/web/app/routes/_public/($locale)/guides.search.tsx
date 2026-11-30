@@ -1,7 +1,7 @@
 import { GuideStaticPage } from '~/components/app/guide-static-page'
 import { searchGuideMeta } from '~/lib/search-guide-meta'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
-import { getSearchGuideContent } from '~/services/search-guide-content.server'
+import { getSearchGuideContent } from '~/services/search/search-guide-content.server'
 import type { Route } from './+types/guides.search'
 
 export function loader({ params }: Route.LoaderArgs) {

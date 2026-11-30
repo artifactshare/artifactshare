@@ -7,8 +7,8 @@ import { connectContent } from '~/lib/connect-content'
 import { privateMobileDesignHandoffContent } from '~/lib/private-mobile-design-handoff-content'
 import { MESSAGES, type Locale } from '~/i18n/messages'
 import { BRAND_OG_MARK } from './brand-og-mark.generated'
-import { createHomeCard } from './home-og-card'
-import { layoutOgTitle } from './og-title-layout'
+import { createHomeCard } from './home/home-og-card'
+import { layoutOgTitle } from './og/og-title-layout'
 
 const WIDTH = 1200
 const HEIGHT = 630

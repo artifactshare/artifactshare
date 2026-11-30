@@ -2,7 +2,7 @@ import {
   directGrantsSelect,
   latestPublishedAtSelect,
   currentVersionNumberSelect,
-} from '~/services/home.server'
+} from '~/services/home/home.server'
 import type { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 import type { EditableVisibility } from '~/lib/shareable-types'
@@ -11,13 +11,13 @@ import {
   defaultVisibilityFor,
 } from '~/lib/shareable-types'
 import { isOrgWorkspace, toUserInfo, type SessionUser } from '~/lib/user'
-import { isLinkSharingAllowedByPolicy } from '~/services/link-sharing.server'
-import { findProjectPage } from '~/services/projects.server'
-import { canPlaceIntoProject } from '~/services/project-placement.server'
+import { isLinkSharingAllowedByPolicy } from '~/services/link/link-sharing.server'
+import { findProjectPage } from '~/services/project/projects.server'
+import { canPlaceIntoProject } from '~/services/project/project-placement.server'
 import {
   listProjectShareDefaults,
   type ProjectShareDefault,
-} from '~/services/project-share-defaults.server'
+} from '~/services/project/project-share-defaults.server'
 import { visibleShareables, type ProjectAccess } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 

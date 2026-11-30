@@ -8,8 +8,8 @@ import {
   RouterContextProvider,
   RouterProvider,
 } from 'react-router'
-import * as billing from '~/services/billing.server'
-import * as billingUsage from '~/services/billing-usage.server'
+import * as billing from '~/services/billing/billing.server'
+import * as billingUsage from '~/services/billing/billing-usage.server'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { BILLING_PRICES, PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-prices'
@@ -50,9 +50,9 @@ vi.mock('~/middleware/context', () => ({
   requireUser: requireUserMock,
 }))
 
-vi.mock('~/services/billing.server', async (importOriginal) => {
+vi.mock('~/services/billing/billing.server', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('~/services/billing.server')>()
+    await importOriginal<typeof import('~/services/billing/billing.server')>()
   return {
     ...actual,
     createCheckoutSession: createCheckoutSessionMock,
@@ -145,8 +145,8 @@ describe('/settings/billing loader', () => {
 
   test('a subscription that started this month reaches the page with its current-period charge', async () => {
     const actual = await vi.importActual<
-      typeof import('~/services/billing.server')
-    >('~/services/billing.server')
+      typeof import('~/services/billing/billing.server')
+    >('~/services/billing/billing.server')
     loadSubscriptionContractMock.mockImplementation(
       actual.loadSubscriptionContract,
     )
@@ -899,8 +899,8 @@ describe('/settings/billing action', () => {
 
     beforeEach(async () => {
       const actual = await vi.importActual<
-        typeof import('~/services/billing.server')
-      >('~/services/billing.server')
+        typeof import('~/services/billing/billing.server')
+      >('~/services/billing/billing.server')
       createCheckoutSessionMock.mockImplementation(actual.createCheckoutSession)
       await seedAdmin(db, 'u-a', 'ws-a')
       await db

@@ -23,7 +23,7 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/upload-access.server', () => ({
+vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: checkUploadAccessMock,
 }))
 

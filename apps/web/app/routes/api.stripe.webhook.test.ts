@@ -11,7 +11,7 @@ const syncWorkspaceSubscriptionMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const actualSyncWorkspaceSubscriptionRef = vi.hoisted(() => ({
   current: null as
-    | typeof import('~/services/billing-sync.server').syncWorkspaceSubscription
+    | typeof import('~/services/billing/billing-sync.server').syncWorkspaceSubscription
     | null,
 }))
 const sqliteRef = vi.hoisted(() => ({
@@ -54,20 +54,20 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
 }))
 
-vi.mock('~/services/billing.server', async () => {
+vi.mock('~/services/billing/billing.server', async () => {
   const actual = await vi.importActual<
-    typeof import('~/services/billing.server')
-  >('~/services/billing.server')
+    typeof import('~/services/billing/billing.server')
+  >('~/services/billing/billing.server')
   return {
     ...actual,
     createStripeClient: createStripeClientMock,
   }
 })
 
-vi.mock('~/services/billing-sync.server', async () => {
+vi.mock('~/services/billing/billing-sync.server', async () => {
   const actual = await vi.importActual<
-    typeof import('~/services/billing-sync.server')
-  >('~/services/billing-sync.server')
+    typeof import('~/services/billing/billing-sync.server')
+  >('~/services/billing/billing-sync.server')
   actualSyncWorkspaceSubscriptionRef.current = actual.syncWorkspaceSubscription
   return {
     ...actual,
@@ -76,7 +76,10 @@ vi.mock('~/services/billing-sync.server', async () => {
 })
 
 import { action, extractSubscriptionId } from './api.stripe.webhook'
-import { resolveStripePrices, type BillingEnv } from '~/services/billing.server'
+import {
+  resolveStripePrices,
+  type BillingEnv,
+} from '~/services/billing/billing.server'
 
 describe('/api/stripe/webhook', () => {
   let sqlite: DatabaseSync

@@ -3,7 +3,7 @@ import { createDb } from '~/services/db.server'
 import {
   upsertSlackUserLink,
   verifySlackLinkState,
-} from '~/services/slack.server'
+} from '~/services/slack/slack.server'
 import type { Route } from './+types/connect.slack'
 
 export async function loader({

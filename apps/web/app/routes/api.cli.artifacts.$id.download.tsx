@@ -14,7 +14,7 @@ import {
 import {
   getCliDownloadManifest,
   getPublisherDownloadFile,
-} from '~/services/cli-download.server'
+} from '~/services/cli/cli-download.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/api.cli.artifacts.$id.download'
 

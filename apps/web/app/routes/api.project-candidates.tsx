@@ -7,7 +7,7 @@ import {
   listProjectCandidates,
   normalizeProjectCandidateQuery,
   type ProjectCandidatePurpose,
-} from '~/services/project-candidates.server'
+} from '~/services/project/project-candidates.server'
 import type { Route } from './+types/api.project-candidates'
 
 export const middleware = [requireUserApiMiddleware]

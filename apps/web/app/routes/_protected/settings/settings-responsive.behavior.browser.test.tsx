@@ -37,7 +37,7 @@ import ExternalAccessPage from './_content/external-access'
 import { SettingsUnderAppShell } from '~/test/app-shell-page'
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
 vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(language.locale) }))
-vi.mock('~/services/link-sharing.server', () => ({}))
+vi.mock('~/services/link/link-sharing.server', () => ({}))
 const services = vi.hoisted(() => ({
   updateWorkspaceName: vi.fn(),
   removeWorkspaceMember: vi.fn(),
@@ -52,11 +52,11 @@ const services = vi.hoisted(() => ({
     page: 1,
   }),
 }))
-vi.mock('~/services/team-management.server', () => services)
+vi.mock('~/services/workspace/team-management.server', () => services)
 vi.mock('./+lib/settings-request.server', () => ({
   settingsActiveAdmin: async () => true,
 }))
-vi.mock('~/services/project-membership.server', () => ({}))
+vi.mock('~/services/project/project-membership.server', () => ({}))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner' }),
@@ -74,9 +74,9 @@ import BillingPage from './_content/billing'
 import ProjectsPage from './_content/inventory/projects'
 import ArtifactsPage from './_content/inventory/artifacts'
 import { PricingPage } from '~/components/app/pricing-page'
-vi.mock('~/services/slack.server', () => ({}))
-vi.mock('~/services/billing.server', () => ({}))
-vi.mock('~/services/billing-usage.server', () => ({}))
+vi.mock('~/services/slack/slack.server', () => ({}))
+vi.mock('~/services/billing/billing.server', () => ({}))
+vi.mock('~/services/billing/billing-usage.server', () => ({}))
 vi.mock('~/services/access.server', () => ({}))
 
 // Retained before repair: external-access.tsx PolicyToggle; theme.css :root

@@ -18,8 +18,8 @@ vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
 vi.mock('~/middleware/auth', () => ({ requireUserMiddleware: {} }))
 vi.mock('~/middleware/context', () => ({ requireUser: () => state.user }))
-vi.mock('~/services/slack.server', () => slack)
-vi.mock('~/services/slack-notifications.server', () => ({
+vi.mock('~/services/slack/slack.server', () => slack)
+vi.mock('~/services/slack/slack-notifications.server', () => ({
   setContainerSlackChannel: setChannel,
 }))
 

@@ -48,12 +48,12 @@ import { readFirstTouch } from '~/lib/analytics/first-touch.server'
 import { nowIso } from '~/lib/datetime'
 import type { AnalyticsSignupPayload } from '~/lib/analytics/signup-payload'
 import { hmacSha256Base64Url } from '~/lib/hmac'
-import { getLatestVisibleNotice } from '~/services/updates-visibility.server'
+import { getLatestVisibleNotice } from '~/services/updates/updates-visibility.server'
 import {
   readUpdatesNotice,
   updatesNoticePresentation,
 } from '~/lib/updates-notice.server'
-import { countReceivedAccessRequests } from '~/services/access-requests.server'
+import { countReceivedAccessRequests } from '~/services/access-request/access-requests.server'
 import { linkViewerHistoryUrl } from '~/lib/link-viewer-history'
 export { shouldRevalidate } from '~/lib/root-locale'
 

@@ -15,7 +15,7 @@ import {
   listCliRefreshCredentialFamilies,
   revokeCliRefreshCredentialFamily,
   revokeAllCliRefreshCredentialFamilies,
-} from '~/services/cli-refresh-credentials.server'
+} from '~/services/cli/cli-refresh-credentials.server'
 import { createDb } from '~/services/db.server'
 import ApiTokensPage, {
   MAX_TOKEN_NAME_LENGTH,

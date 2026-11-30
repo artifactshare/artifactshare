@@ -2,13 +2,13 @@ import { redirect } from 'react-router'
 import { requireUserMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { findWorkspaceProject } from '~/services/projects.server'
+import { findWorkspaceProject } from '~/services/project/projects.server'
 import {
   exchangeSlackWebhookOauthCode,
   slackNotifyOauthCallbackUrl,
   verifySlackNotifyState,
-} from '~/services/slack.server'
-import { setContainerSlackChannel } from '~/services/slack-notifications.server'
+} from '~/services/slack/slack.server'
+import { setContainerSlackChannel } from '~/services/slack/slack-notifications.server'
 import type { Route } from './+types/api.slack.notify.callback'
 
 export const middleware = [requireUserMiddleware]

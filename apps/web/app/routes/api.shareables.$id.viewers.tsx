@@ -6,7 +6,7 @@ import {
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { listShareableViewers } from '~/services/viewer-list.server'
+import { listShareableViewers } from '~/services/viewer/viewer-list.server'
 import type { Route } from './+types/api.shareables.$id.viewers'
 import { assertNever } from '~/lib/assert-never'
 

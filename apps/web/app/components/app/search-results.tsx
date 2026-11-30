@@ -78,7 +78,7 @@ import {
   searchNavigationState,
 } from '~/lib/search-view-state'
 import { prepareQuery, searchMatchSpans } from '~/services/search-index/query'
-import type { search, searchGroup } from '~/services/search.server'
+import type { search, searchGroup } from '~/services/search/search.server'
 
 type Result = Exclude<Awaited<ReturnType<typeof search>>, { error: unknown }>
 type Group = Exclude<

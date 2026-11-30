@@ -4,7 +4,7 @@ const { fetchConnectOgImageMock } = vi.hoisted(() => ({
   fetchConnectOgImageMock: vi.fn(),
 }))
 
-vi.mock('~/services/og-image-worker.server', () => ({
+vi.mock('~/services/og/og-image-worker.server', () => ({
   fetchConnectOgImage: fetchConnectOgImageMock,
 }))
 

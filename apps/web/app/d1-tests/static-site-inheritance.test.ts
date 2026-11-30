@@ -10,7 +10,7 @@ const storage = vi.hoisted(() => ({
 vi.mock('cloudflare:workers', () => ({ env: { BUCKET: {} } }))
 vi.mock('~/services/storage.server', () => storage)
 import { createDb } from '~/services/db.server'
-import { beginStaticSiteBundleVersionUploadSession } from '~/services/static-site-upload-session.server'
+import { beginStaticSiteBundleVersionUploadSession } from '~/services/static-site/static-site-upload-session.server'
 import { physicalVersionBytes } from '~/services/physical-storage.server'
 
 const server = createTestHarness({

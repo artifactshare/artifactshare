@@ -56,7 +56,7 @@
     },
     {
       "category": "personal-data",
-      "path": "^(?:apps/web/app/lib/bot-account\\.test\\.ts|apps/web/app/services/(?:auth/)?auth\\.server\\.bot-rejection\\.test\\.ts)$",
+      "path": "^(?:apps/web/app/lib/bot-account\\.test\\.ts|apps/web/app/services/auth/auth\\.server\\.bot-rejection\\.test\\.ts)$",
       "pattern": "@(?:[a-z0-9.-]+\\.)?invalid\\b",
       "reason": "RFC 2606 .invalid fixtures exercising the broad sign-up rejection"
     },
@@ -258,7 +258,7 @@
     },
     {
       "category": "personal-data",
-      "path": "^apps/web/app/services/((?:auth/)?auth\\.server(?:\\..*)?|(?:project/)?projects-shared\\.server\\.test|(?:workspace/)?workspace-domain-claims\\.server\\.test)\\.(ts|tsx)$",
+      "path": "^apps/web/app/services/(auth/auth\\.server(?:\\..*)?|project/projects-shared\\.server\\.test|workspace/workspace-domain-claims\\.server\\.test)\\.(ts|tsx)$",
       "pattern": "@artifactshare\\.local|@[^ ]+\\.example|@(corp|newcorp)\\.com",
       "reason": "synthetic development and test identities"
     },

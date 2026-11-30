@@ -13,8 +13,8 @@ vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'u1', workspaceId: 'w1' }),
 }))
-vi.mock('~/services/slack.server', () => slack)
-vi.mock('~/services/projects.server', () => ({
+vi.mock('~/services/slack/slack.server', () => slack)
+vi.mock('~/services/project/projects.server', () => ({
   findWorkspaceProject: async (
     db: Kysely<DB>,
     workspaceId: string,

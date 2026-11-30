@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { UpgradeRequest } from '~/services/upgrade-request.server'
 import type { RateLimiter, McpRequestContext } from './identity.server'
-import type { UploadPermissionResult } from '~/services/upload-access.server'
+import type { UploadPermissionResult } from '~/services/upload/upload-access.server'
 import { type Locale, t } from '~/lib/i18n'
 import { isSupportedLocale, DEFAULT_LOCALE } from '~/i18n/messages'
 import { isVisibility, type ProjectBaseVisibility } from '~/lib/shareable-types'

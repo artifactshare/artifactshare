@@ -27,7 +27,7 @@ vi.mock('~/services/api-tokens.server', () => ({
   revokeApiToken: services.revokeApiToken,
 }))
 
-vi.mock('~/services/cli-refresh-credentials.server', () => ({
+vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   listCliRefreshCredentialFamilies: services.listCliRefreshCredentialFamilies,
 }))
 import TokensRoute, { action, loader } from './tokens'

@@ -50,30 +50,30 @@ vi.mock('~/modules/access', async (original) => {
 vi.mock('~/services/owned-shareables.server', () => ({
   canUpdateShareableVersion: () => Promise.resolve(false),
 }))
-vi.mock('~/services/shareable-sharing.server', () => ({
+vi.mock('~/services/shareable/shareable-sharing.server', () => ({
   listGrants: vi.fn(() => Promise.resolve({ kind: 'ok', grants: [] })),
 }))
-vi.mock('~/services/comment-access.server', () => ({
+vi.mock('~/services/comment/comment-access.server', () => ({
   commentAccessFromVerifiedShareable: () =>
     Promise.resolve({
       isTeamWorkspaceAdmin: false,
     }),
 }))
-vi.mock('~/services/comment-threads.server', () => ({
+vi.mock('~/services/comment/comment-threads.server', () => ({
   latestOtherCommentCreatedAt: () => Promise.resolve(null),
   loadCommentThreads: () => Promise.resolve([]),
 }))
-vi.mock('~/services/viewer-list.server', () => ({
+vi.mock('~/services/viewer/viewer-list.server', () => ({
   countShareableViewers: () =>
     Promise.resolve({
       requesterEligible: false,
       viewerCount: 0,
     }),
 }))
-vi.mock('~/services/access-requests.server', () => ({
+vi.mock('~/services/access-request/access-requests.server', () => ({
   getRequesterAccessRequestStatus: () => Promise.resolve(null),
 }))
-vi.mock('~/services/views.server', () => ({
+vi.mock('~/services/viewer/views.server', () => ({
   anonymousViewIdentifier: () =>
     Promise.resolve({
       identifier: { kind: 'anon', id: 'abc123def4' },
@@ -82,14 +82,14 @@ vi.mock('~/services/views.server', () => ({
   recordViewerRecency: () => Promise.resolve(undefined),
   recordViewAndNotifyViewCount: () => Promise.resolve({ counted: true }),
 }))
-vi.mock('~/services/link-abuse-signals.server', () => ({
+vi.mock('~/services/link/link-abuse-signals.server', () => ({
   logLinkAbuseSignalFailure: vi.fn(),
   recordAnonymousViewSignalAndMaybeJudge: () => Promise.resolve(undefined),
 }))
-vi.mock('~/services/workspace-domain-claims.server', () => ({
+vi.mock('~/services/workspace/workspace-domain-claims.server', () => ({
   findWorkspaceIdByDomainClaim: () => Promise.resolve(null),
 }))
-vi.mock('~/services/viewer-revisit.server', () => ({
+vi.mock('~/services/viewer/viewer-revisit.server', () => ({
   loadViewerRevisitContext: () => Promise.resolve(null),
 }))
 

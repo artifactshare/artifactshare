@@ -7,7 +7,7 @@ import {
   isWorkspaceAdminOnAnyPlan,
 } from '~/modules/access'
 import { createDb } from '~/services/db.server'
-import { startLinkAbuseJudgment } from '~/services/link-abuse-signals.server'
+import { startLinkAbuseJudgment } from '~/services/link/link-abuse-signals.server'
 import type { Route } from './+types/api.shareables.$id.abuse-check'
 import { assertNever } from '~/lib/assert-never'
 

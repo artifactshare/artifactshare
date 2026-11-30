@@ -1,7 +1,7 @@
 import type {
   BillingSubscription,
   BillingStripeClient,
-} from '~/services/billing-sync.server'
+} from '~/services/billing/billing-sync.server'
 export function stripeSubscription(
   overrides: Partial<BillingSubscription> = {},
 ): BillingSubscription {

@@ -713,7 +713,7 @@ function countSubscriptionItems(subscription) {
 // the invoice line.
 const OVERAGE_DESCRIPTION_SOURCE = join(
   WEB_DIR,
-  'app/services/billing-usage.server.ts',
+  'app/services/billing/billing-usage.server.ts',
 )
 const OVERAGE_DESCRIPTION_TEMPLATE = (() => {
   const source = readFileSync(OVERAGE_DESCRIPTION_SOURCE, 'utf8')

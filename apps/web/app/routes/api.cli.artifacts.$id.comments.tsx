@@ -1,4 +1,4 @@
-import { parseCommentPageQuery } from '~/services/comment-message-window.server'
+import { parseCommentPageQuery } from '~/services/comment/comment-message-window.server'
 import {
   commentPostRefusalResponse,
   refusalResponse,
@@ -26,7 +26,7 @@ import {
   toAgentCommentThread,
   agentCommentMutationFields,
   agentCommentDeletionFields,
-} from '~/services/artifact-readback.server'
+} from '~/services/artifact/artifact-readback.server'
 import {
   COMMENT_THREAD_LIST_LIMIT,
   changeComment,
@@ -35,12 +35,12 @@ import {
   type CommentMutationResult,
   type PostArtifactCommentInput,
   type PostArtifactCommentResult,
-} from '~/services/comments.server'
-import { loadCommentAccess } from '~/services/comment-access.server'
+} from '~/services/comment/comments.server'
+import { loadCommentAccess } from '~/services/comment/comment-access.server'
 import {
   loadCommentThreads,
   loadCommentThreadPage,
-} from '~/services/comment-threads.server'
+} from '~/services/comment/comment-threads.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/api.cli.artifacts.$id.comments'
 

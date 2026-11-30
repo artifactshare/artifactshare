@@ -71,7 +71,7 @@ test('scopes the rule to app code outside billing and tests', () => {
     'apps/web/app/lib/plan-tier.ts',
     'apps/web/app/lib/billing-prices.ts',
     'apps/web/app/lib/pricing-content.ts',
-    'apps/web/app/services/billing-sync.server.ts',
+    'apps/web/app/services/billing/billing-sync.server.ts',
     'apps/web/app/services/upgrade-request.server.ts',
     'apps/web/app/components/app/plan-card.tsx',
     'apps/web/app/routes/_protected/settings/+components/billing-page.tsx',

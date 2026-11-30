@@ -26,13 +26,13 @@ import {
   resolveCheckoutCurrency,
   type CheckoutCurrency,
   resolveMonthlyEstimate,
-} from '~/services/billing.server'
+} from '~/services/billing/billing.server'
 import {
   allowsStorageOverage,
   isActiveSubscriptionStatus,
 } from '~/lib/billing-plan.server'
 import { createDb } from '~/services/db.server'
-import { requireWorkspaceOwner } from '~/services/workspace-roles.server'
+import { requireWorkspaceOwner } from '~/services/workspace/workspace-roles.server'
 import {
   canUseExternalPosting,
   normalizeWorkspaceLinkPolicy,
@@ -45,7 +45,7 @@ import { settingsShellShouldRevalidate } from '../+lib/shell-revalidation'
 import { checkoutReturnMiddleware } from '../+lib/checkout-return.server'
 import { projectLimitForPlan } from '~/lib/billing-plan.server'
 import { normalizePlan } from '~/lib/plan-tier'
-import { countActiveProjects } from '~/services/projects.server'
+import { countActiveProjects } from '~/services/project/projects.server'
 import BillingPage, {
   type BillingLoaderData,
 } from '../+components/billing-page'

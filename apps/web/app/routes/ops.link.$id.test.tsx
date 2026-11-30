@@ -15,7 +15,7 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/link-suspension.server', () => ({
+vi.mock('~/services/link/link-suspension.server', () => ({
   LINK_SUSPENSION_REASON_MAX: 300,
   linkSuspensionState: async (_db: unknown, id: string) =>
     id === 'abc123def4'

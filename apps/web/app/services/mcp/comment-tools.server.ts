@@ -39,18 +39,18 @@ import {
   type ChangeCommentInput,
   type PostArtifactCommentResult,
   type CommentMutationResult,
-} from '~/services/comments.server'
-import { loadCommentAccess } from '~/services/comment-access.server'
+} from '~/services/comment/comments.server'
+import { loadCommentAccess } from '~/services/comment/comment-access.server'
 import {
   loadCommentThreadPage,
   loadCommentThreads,
-} from '~/services/comment-threads.server'
+} from '~/services/comment/comment-threads.server'
 import { validateCommentPageRequest } from '~/lib/comment-page'
 import {
   toAgentCommentThread,
   agentCommentMutationFields,
   agentCommentDeletionFields,
-} from '~/services/artifact-readback.server'
+} from '~/services/artifact/artifact-readback.server'
 import { COMMENT_THREAD_MESSAGE_LIMIT } from '~/lib/comment-limits'
 import { MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
 import { assertNever } from '~/lib/assert-never'

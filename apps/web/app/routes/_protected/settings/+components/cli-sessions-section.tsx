@@ -8,7 +8,7 @@ import { TableCell, TableRow } from '~/components/ui/table'
 import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
 import { useRelativeTime } from '~/components/app/render-clock'
-import type { CliRefreshCredentialFamily } from '~/services/cli-refresh-credentials.server'
+import type { CliRefreshCredentialFamily } from '~/services/cli/cli-refresh-credentials.server'
 import { RevokeDialog, type RevokeTarget } from './revoke-dialog'
 
 export function CliSessionsSection({

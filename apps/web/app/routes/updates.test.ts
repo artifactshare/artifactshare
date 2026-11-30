@@ -16,12 +16,15 @@ const { getLatestVisibleNoticeMock, getVisibleUpdatesMock } = vi.hoisted(
   }),
 )
 
-vi.mock('~/services/updates-visibility.server', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  getLatestVisibleNotice: getLatestVisibleNoticeMock,
-  getVisibleUpdates: getVisibleUpdatesMock,
-  getVisibleUpdateBySlug: vi.fn(),
-}))
+vi.mock(
+  '~/services/updates/updates-visibility.server',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    getLatestVisibleNotice: getLatestVisibleNoticeMock,
+    getVisibleUpdates: getVisibleUpdatesMock,
+    getVisibleUpdateBySlug: vi.fn(),
+  }),
+)
 
 vi.mock('cloudflare:workers', () => ({
   env: { APP_ENV: 'development' },

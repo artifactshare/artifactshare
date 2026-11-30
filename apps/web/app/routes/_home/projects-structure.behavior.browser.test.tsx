@@ -62,22 +62,22 @@ vi.mock('~/components/app/page-breadcrumb', () => ({
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: vi.fn() }))
-vi.mock('~/services/project-lifecycle.server', () => ({
+vi.mock('~/services/project/project-lifecycle.server', () => ({
   createProjectContainer: vi.fn(),
 }))
-vi.mock('~/services/projects.server', () => ({
+vi.mock('~/services/project/projects.server', () => ({
   listSharedProjects: vi.fn(),
   listWorkspaceProjects: vi.fn(),
   normalizeProjectDescription: vi.fn(),
   normalizeProjectName: vi.fn(),
   parseProjectBaseVisibility: vi.fn(),
 }))
-vi.mock('~/services/project-membership.server', () => ({
+vi.mock('~/services/project/project-membership.server', () => ({
   joinProject: vi.fn(),
   leaveProject: vi.fn(),
   listProjectsForIndex: vi.fn(),
 }))
-vi.mock('~/services/upload-access.server', () => ({
+vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: vi.fn(),
 }))
 vi.mock('~/middleware/context', () => ({ requireUser: vi.fn() }))

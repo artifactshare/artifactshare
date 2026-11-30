@@ -2,11 +2,11 @@ import { env } from 'cloudflare:workers'
 import { redirect } from 'react-router'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { findWorkspaceProject } from '~/services/projects.server'
+import { findWorkspaceProject } from '~/services/project/projects.server'
 import {
   signSlackNotifyState,
   slackNotifyOauthCallbackUrl,
-} from '~/services/slack.server'
+} from '~/services/slack/slack.server'
 import type { Route } from './+types/projects.$id.slack.install'
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {

@@ -3,7 +3,7 @@ import { action } from './notice-updates'
 
 const getLatestVisibleNoticeMock = vi.hoisted(() => vi.fn())
 
-vi.mock('~/services/updates-visibility.server', () => ({
+vi.mock('~/services/updates/updates-visibility.server', () => ({
   getLatestVisibleNotice: getLatestVisibleNoticeMock,
 }))
 

@@ -18,7 +18,7 @@ vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'user', workspaceId: 'workspace' }),
 }))
-vi.mock('~/services/team-management.server', () => services)
+vi.mock('~/services/workspace/team-management.server', () => services)
 import { action, loader, default as GeneralPage } from './general'
 
 function postForm(fields: Record<string, string>) {

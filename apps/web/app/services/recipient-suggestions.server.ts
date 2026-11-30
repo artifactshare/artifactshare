@@ -9,12 +9,12 @@ import {
   type RecipientSuggestion,
   type RecipientSuggestionContext,
 } from '~/lib/recipient-suggestions'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
-import { checkUploadAccess } from '~/services/upload-access.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import {
   canEditProjectContainer,
   getProjectContainerWorkspaceId,
-} from '~/services/projects.server'
+} from '~/services/project/projects.server'
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
 import { ownedShareables } from '~/modules/access'

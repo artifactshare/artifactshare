@@ -4,7 +4,7 @@ import {
   CliAuthRefreshResponseSchema,
 } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
-import { refreshCliSession } from '~/services/cli-refresh-credentials.server'
+import { refreshCliSession } from '~/services/cli/cli-refresh-credentials.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/api.cli.auth.refresh'
 

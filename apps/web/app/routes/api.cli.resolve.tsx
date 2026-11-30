@@ -8,7 +8,7 @@ import { resolveForClient } from '~/lib/cli-artifact-kinds'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
-import { resolveCliCandidates } from '~/services/cli-resolve.server'
+import { resolveCliCandidates } from '~/services/cli/cli-resolve.server'
 import type { Route } from './+types/api.cli.resolve'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

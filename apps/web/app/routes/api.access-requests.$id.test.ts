@@ -17,13 +17,16 @@ vi.mock('~/middleware/context', () => ({
 }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => dbMock }))
-vi.mock('~/services/access-requests.server', () => ({
+vi.mock('~/services/access-request/access-requests.server', () => ({
   processAccessRequest: processAccessRequestMock,
   countReceivedAccessRequests: countReceivedAccessRequestsMock,
 }))
-vi.mock('~/services/access-request-resolution-notifications.server', () => ({
-  sendAccessRequestResolutionNotifications: sendResolutionMock,
-}))
+vi.mock(
+  '~/services/access-request/access-request-resolution-notifications.server',
+  () => ({
+    sendAccessRequestResolutionNotifications: sendResolutionMock,
+  }),
+)
 
 import { action } from './api.access-requests.$id'
 

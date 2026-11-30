@@ -13,7 +13,7 @@ import { createDb } from '~/services/db.server'
 import {
   commitDialogChanges,
   type GrantEntry,
-} from '~/services/shareable-sharing.server'
+} from '~/services/shareable/shareable-sharing.server'
 import type { Route } from './+types/api.shareables.$id.save'
 import { assertNever } from '~/lib/assert-never'
 

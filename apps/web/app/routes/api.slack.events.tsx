@@ -6,7 +6,7 @@ import {
 } from 'slack-cloudflare-workers'
 import { ctxContext } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { processSlackLinkShared } from '~/services/slack.server'
+import { processSlackLinkShared } from '~/services/slack/slack.server'
 import type { Route } from './+types/api.slack.events'
 
 export const loader = () => new Response('Not found', { status: 404 })

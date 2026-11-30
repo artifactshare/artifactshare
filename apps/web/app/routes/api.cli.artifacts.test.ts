@@ -24,8 +24,10 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/cli-artifacts.server', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/services/cli-artifacts.server')>()),
+vi.mock('~/services/cli/cli-artifacts.server', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('~/services/cli/cli-artifacts.server')
+  >()),
   searchCliArtifacts: searchCliArtifactsMock,
   listCliArtifacts: listCliArtifactsMock,
   listAgentReadableArtifacts: listAgentReadableArtifactsMock,
@@ -131,7 +133,7 @@ describe('/api/cli/artifacts', () => {
 
   test('daily refusal returns exact retry metadata and private HTTP 429', async () => {
     const { SearchDailyLimitError } =
-      await import('~/services/search-quota.server')
+      await import('~/services/search/search-quota.server')
     searchCliArtifactsMock.mockResolvedValue({
       kind: 'daily-limit',
       limit: new SearchDailyLimitError('2026-11-20T23:59:00.000Z'),

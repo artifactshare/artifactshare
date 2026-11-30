@@ -22,7 +22,7 @@ vi.mock('cloudflare:workers', () => ({
     },
   },
 }))
-vi.mock('~/services/link-trust.server', () => ({
+vi.mock('~/services/link/link-trust.server', () => ({
   anonymousLinkLowTrust: () => Promise.resolve(state.lowTrust),
 }))
 vi.mock('~/modules/access', () => ({

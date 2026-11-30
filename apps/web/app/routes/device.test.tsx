@@ -16,7 +16,7 @@ vi.mock('~/hooks/use-t', () => ({
       ? bindI18n(copyLocale)
       : { locale: 'en', t: (key: string) => key },
 }))
-vi.mock('~/services/cli-device-authority.server', () => ({
+vi.mock('~/services/cli/cli-device-authority.server', () => ({
   loadAgentApprovalContext: vi.fn(),
 }))
 vi.mock('react-router', async (importOriginal) => ({

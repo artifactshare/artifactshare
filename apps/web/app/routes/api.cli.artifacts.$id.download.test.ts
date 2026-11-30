@@ -23,7 +23,7 @@ vi.mock('~/modules/access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/access')>()),
   loadPublisherArtifact: vi.fn(async () => ({ artifact_kind: 'html_page' })),
 }))
-vi.mock('~/services/cli-download.server', () => ({
+vi.mock('~/services/cli/cli-download.server', () => ({
   getCliDownloadManifest: getCliDownloadManifestMock,
   getPublisherDownloadFile: getPublisherDownloadFileMock,
 }))

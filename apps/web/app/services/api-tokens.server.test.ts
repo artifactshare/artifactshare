@@ -20,7 +20,7 @@ vi.mock('cloudflare:workers', () => ({
   env: { DB: createD1BatchDbMock({ sqlite: sqliteRef }) },
 }))
 
-import { removeWorkspaceMember } from './team-management.server'
+import { removeWorkspaceMember } from './workspace/team-management.server'
 
 describe('api-tokens service', () => {
   let sqlite: DatabaseSync

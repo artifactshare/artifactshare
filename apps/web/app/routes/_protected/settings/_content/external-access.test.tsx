@@ -14,7 +14,7 @@ const services = vi.hoisted(() => ({
   updateWorkspaceExternalAccessPolicy: vi.fn(),
   loadWorkspaceLinkPolicy: vi.fn(),
 }))
-vi.mock('~/services/link-sharing.server', () => services)
+vi.mock('~/services/link/link-sharing.server', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner', workspaceId: 'workspace' }),

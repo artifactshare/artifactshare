@@ -16,9 +16,11 @@ vi.mock('~/services/db.server', () => ({
     return dbState.db
   },
 }))
-vi.mock('~/services/project-membership.server', async (original) => {
+vi.mock('~/services/project/project-membership.server', async (original) => {
   const actual =
-    await original<typeof import('~/services/project-membership.server')>()
+    await original<
+      typeof import('~/services/project/project-membership.server')
+    >()
   return {
     ...actual,
     listJoinedProjectsForDropdown: (

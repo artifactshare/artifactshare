@@ -17,10 +17,10 @@ import {
   listMyArtifactsLimited,
   listRecentArtifactsPage,
   listRecentArtifactsLimited,
-} from '~/services/home.server'
+} from '~/services/home/home.server'
 import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.server'
 import { testProjectAccess } from '~/test/project-access'
-import { listGrants } from '~/services/shareable-sharing.server'
+import { listGrants } from '~/services/shareable/shareable-sharing.server'
 
 const TS = '2026-06-14T00:00:00.000Z'
 const OWNER_PROJECT = testProjectAccess('c-owner', 'u-owner')

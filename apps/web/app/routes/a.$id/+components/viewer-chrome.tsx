@@ -62,7 +62,7 @@ import {
   type Visibility,
 } from '~/lib/shareable-types'
 import { useRelativeTime } from '~/components/app/render-clock'
-import type { GrantEntry } from '~/services/shareable-sharing.server'
+import type { GrantEntry } from '~/services/shareable/shareable-sharing.server'
 import { viewerReturnTo } from '~/lib/viewer-return'
 import { useEditTitle } from '../+hooks/use-edit-title'
 import { buildShareableUrl } from '~/lib/share-url'

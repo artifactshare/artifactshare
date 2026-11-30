@@ -6,7 +6,7 @@ import { appShellShouldRevalidate } from './+lib/app-shell-revalidation'
 import { loadAppShell } from './+lib/app-shell.server'
 
 const joined = vi.hoisted(() => vi.fn())
-vi.mock('~/services/project-membership.server', () => ({
+vi.mock('~/services/project/project-membership.server', () => ({
   listJoinedProjectsForDropdown: joined,
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))

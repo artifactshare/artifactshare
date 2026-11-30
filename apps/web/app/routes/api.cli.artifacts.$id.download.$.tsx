@@ -9,7 +9,7 @@ import {
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { authorizeAgentArtifactRead } from '~/modules/access'
-import { getCliDownloadFile } from '~/services/cli-download.server'
+import { getCliDownloadFile } from '~/services/cli/cli-download.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/api.cli.artifacts.$id.download.$'
 

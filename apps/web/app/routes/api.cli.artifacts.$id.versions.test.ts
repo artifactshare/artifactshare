@@ -16,7 +16,7 @@ vi.mock('~/modules/access', async (original) => ({
   ...(await original<typeof import('~/modules/access')>()),
   authorizeAgentArtifactRead: authorize,
 }))
-vi.mock('~/services/artifact-versions.server', () => ({
+vi.mock('~/services/artifact/artifact-versions.server', () => ({
   getArtifactVersions: history,
 }))
 import { loader } from './api.cli.artifacts.$id.versions'
