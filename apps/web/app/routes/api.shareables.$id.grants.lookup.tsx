@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { errorResponse, refusalResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  refusalResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import { readJsonBody } from '~/lib/json-body.server'
 import { MAX_EMAILS_PER_REQUEST } from '~/lib/grant-emails'
 import { requireUserApiMiddleware } from '~/middleware/auth'
@@ -22,12 +26,12 @@ const LookupSchema = z.object({
 })
 
 export function loader() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
 
   const body = await readJsonBody(request, LookupSchema)

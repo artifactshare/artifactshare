@@ -88,8 +88,6 @@ vi.mock('../app/services/reconcile.server', () => ({
   runReconciliation: runReconciliationMock,
 }))
 
-// scheduledJobForCron is the real one: a hand-copied mock of it let the
-// worker's branch be tested against a mapping the service does not have.
 vi.mock(
   '../app/services/slack-notifications.server',
   async (importOriginal) => ({

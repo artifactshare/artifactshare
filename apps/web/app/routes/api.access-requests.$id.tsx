@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { errorResponse, refusalResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  refusalResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { ctxContext, requireUser } from '~/middleware/context'
@@ -31,7 +35,7 @@ const DecisionSchema = z.union([
 ])
 
 export function loader() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
 
 export async function action({
@@ -41,7 +45,7 @@ export async function action({
   url,
 }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const decision = await readJsonBody(request, DecisionSchema)
   if (!decision) {

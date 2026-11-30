@@ -1,4 +1,4 @@
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, methodNotAllowed } from '~/lib/api-errors'
 import { ctxContext } from '~/middleware/context'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
@@ -11,12 +11,12 @@ import type { Route } from './+types/api.shareables.$id.access-request'
 export const middleware = [requireUserApiMiddleware]
 
 export function loader() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const user = requireUser(context)
   const db = createDb()

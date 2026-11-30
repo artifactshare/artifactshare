@@ -4,7 +4,11 @@ import {
   PublisherAdoptResponseSchema,
 } from '@artifactshare/contract'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
-import { errorResponse, refusalResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  refusalResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import {
@@ -19,8 +23,7 @@ import type { Route } from './+types/api.cli.artifacts.$id.adopt'
 export const middleware = [requireUserApiWithBearerMiddleware]
 
 export async function action({ request, context, params }: Route.ActionArgs) {
-  if (request.method !== 'POST')
-    return new Response('Method Not Allowed', { status: 405 })
+  if (request.method !== 'POST') return methodNotAllowed()
   const user = requireUser(context)
   const authority = getCliAuthority(context)
   const browser = context.get(authSourceContext) === 'cookie'

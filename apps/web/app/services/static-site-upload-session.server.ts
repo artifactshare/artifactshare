@@ -273,7 +273,7 @@ export type UpdateStaticSiteBundleResult =
   | { kind: 'storage-failed' }
 
 export type StaticSiteBundleUploadSessionResult =
-  | { kind: 'ok'; session: StaticSiteBundleUploadSession }
+  | { kind: 'ok'; session: StaticSiteBundleCreateSession }
   | { kind: 'workspace-access-revoked' }
   | { kind: 'storage-failed' }
   | { kind: 'invalid-container' }
@@ -282,7 +282,7 @@ export type StaticSiteBundleUploadSessionResult =
 export type StaticSiteBundleVersionUploadSessionResult =
   | { kind: 'validation-failed' }
   | { kind: 'version-conflict'; currentVersionId: string | null }
-  | { kind: 'ok'; session: StaticSiteBundleUploadSession }
+  | { kind: 'ok'; session: StaticSiteBundleVersionSession }
   | { kind: 'not-found' }
   | { kind: 'copy-forbidden' }
   | { kind: 'workspace-access-revoked' }
@@ -357,7 +357,7 @@ export async function beginStaticSiteBundleUploadSession(
   if (generated.kind !== 'ok') return generated
   return {
     kind: 'ok',
-    session: new StaticSiteBundleUploadSession(
+    session: new StaticSiteBundleUploadSession<CreateTarget>(
       db,
       user,
       generated.id,
@@ -525,7 +525,7 @@ export async function beginStaticSiteBundleVersionUploadSession(
 
   return {
     kind: 'ok',
-    session: new StaticSiteBundleUploadSession(
+    session: new StaticSiteBundleUploadSession<VersionTarget>(
       db,
       user,
       shareableId,
@@ -586,28 +586,37 @@ type StaticSiteAddFileResult =
   | { kind: 'quota-exceeded' }
   | { kind: 'storage-failed' }
 
-type StaticSiteBundleUploadTarget =
-  | {
-      kind: 'create'
-      authority: CliAuthority | null
-      destination: UploadDestination
-      stableKey: string | null
-      agentProfileId: string | null
-    }
-  | {
-      kind: 'version'
-      baseVersionId: string | null
-      baseFiles: UploadedStaticSiteFile[]
-      deletePaths: ReadonlySet<string>
-      label: string | null
-      touchArtifactKeyId: string | null
-      expectedCurrentVersionId: string | null
-      preserveArtifactIdentity: boolean
-      authority: CliAuthority | null
-      agentProfileId: string | null
-    }
+type CreateTarget = {
+  kind: 'create'
+  authority: CliAuthority | null
+  destination: UploadDestination
+  stableKey: string | null
+  agentProfileId: string | null
+}
 
-export class StaticSiteBundleUploadSession {
+type VersionTarget = {
+  kind: 'version'
+  baseVersionId: string | null
+  baseFiles: UploadedStaticSiteFile[]
+  deletePaths: ReadonlySet<string>
+  label: string | null
+  touchArtifactKeyId: string | null
+  expectedCurrentVersionId: string | null
+  preserveArtifactIdentity: boolean
+  authority: CliAuthority | null
+  agentProfileId: string | null
+}
+
+type StaticSiteBundleUploadTarget = CreateTarget | VersionTarget
+
+export type StaticSiteBundleCreateSession =
+  StaticSiteBundleUploadSession<CreateTarget>
+export type StaticSiteBundleVersionSession =
+  StaticSiteBundleUploadSession<VersionTarget>
+
+export class StaticSiteBundleUploadSession<
+  Target extends StaticSiteBundleUploadTarget = StaticSiteBundleUploadTarget,
+> {
   readonly shareableId: string
   readonly versionId = nanoid(16)
   readonly now = nowIso()
@@ -628,7 +637,7 @@ export class StaticSiteBundleUploadSession {
     },
     shareableId: string,
     private readonly quotaRemainingBytes: number,
-    private readonly target: StaticSiteBundleUploadTarget,
+    private readonly target: Target,
     private readonly accounting: NewUploadAccounting,
     private slackNotify = true,
     private readonly notificationOptions: BackgroundTaskOptions = {},
@@ -650,7 +659,7 @@ export class StaticSiteBundleUploadSession {
   }
 
   async addFile(file: File): Promise<StaticSiteAddFileResult> {
-    if (this.#closed) return { kind: 'storage-failed' }
+    this.#assertOpen()
 
     const rawPath = file.name
     if (isIgnoredStaticSiteUploadPath(rawPath)) return { kind: 'ok' }
@@ -733,13 +742,12 @@ export class StaticSiteBundleUploadSession {
   }
 
   async commit(
+    this: StaticSiteBundleCreateSession,
     visibility: Visibility,
     initialGrantEmails: ReadonlyArray<string> = [],
     requestedLinkExpiresAt?: string | null,
   ): Promise<UploadStaticSiteBundleResult> {
-    if (this.#closed) return { kind: 'storage-failed' }
-    this.#closed = true
-    if (this.target.kind !== 'create') return { kind: 'storage-failed' }
+    this.#close()
 
     const publisher =
       this.target.authority?.kind === 'publisher' ? this.target.authority : null
@@ -1090,10 +1098,10 @@ export class StaticSiteBundleUploadSession {
     }
   }
 
-  async commitVersion(): Promise<UpdateStaticSiteBundleResult> {
-    if (this.#closed) return { kind: 'storage-failed' }
-    this.#closed = true
-    if (this.target.kind !== 'version') return { kind: 'storage-failed' }
+  async commitVersion(
+    this: StaticSiteBundleVersionSession,
+  ): Promise<UpdateStaticSiteBundleResult> {
+    this.#close()
     const versionTarget = this.target
     const publisher =
       versionTarget.authority?.kind === 'publisher'
@@ -1612,6 +1620,15 @@ export class StaticSiteBundleUploadSession {
     if (this.#closed) return
     this.#closed = true
     await this.abortUploadedFiles()
+  }
+
+  #assertOpen(): void {
+    if (this.#closed) throw new Error('static_site_upload_session_closed')
+  }
+
+  #close(): void {
+    this.#assertOpen()
+    this.#closed = true
   }
 
   private async abortUploadedFiles(): Promise<void> {

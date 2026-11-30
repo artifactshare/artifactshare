@@ -17,6 +17,7 @@ import {
   cliArtifactErrorResponse,
   errorResponse,
   refusalResponse,
+  methodNotAllowed,
 } from '~/lib/api-errors'
 import {
   cliDeleteArtifactErrorResponse,
@@ -170,7 +171,7 @@ export async function loader({
 
 export async function action({ context, params, request }: Route.ActionArgs) {
   if (request.method !== 'DELETE') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
 
   const user = requireUser(context)

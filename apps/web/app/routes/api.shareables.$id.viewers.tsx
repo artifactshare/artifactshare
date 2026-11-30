@@ -1,4 +1,8 @@
-import { errorResponse, refusalResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  refusalResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -49,5 +53,5 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 }
 
 export function action() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }

@@ -2,7 +2,7 @@ import { ArtifactIdParamsSchema } from '@artifactshare/contract'
 import { z } from 'zod'
 import { readJsonBody } from '~/lib/json-body.server'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, methodNotAllowed } from '~/lib/api-errors'
 import { allowsHumanCliMutation } from '~/lib/cli-authority-policy'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
@@ -28,8 +28,7 @@ const RetentionRequestSchema = z.strictObject({
 })
 
 export async function action({ request, params, context }: Route.ActionArgs) {
-  if (request.method !== 'POST')
-    return new Response('Method Not Allowed', { status: 405 })
+  if (request.method !== 'POST') return methodNotAllowed()
   if (!isSameOriginRequest(request))
     return errorResponse('forbidden', 'Same-origin request required.', 403)
   if (

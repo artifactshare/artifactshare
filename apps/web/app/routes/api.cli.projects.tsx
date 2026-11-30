@@ -11,7 +11,11 @@ import {
 import { env } from 'cloudflare:workers'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
-import { errorResponse, selfUploadDisabledResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  selfUploadDisabledResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import { withDb } from '~/services/db.server'
 import {
   normalizeProjectDescription,
@@ -80,7 +84,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const user = requireUser(context)
   if (!allowsHumanCliMutation(getCliAuthority(context)))

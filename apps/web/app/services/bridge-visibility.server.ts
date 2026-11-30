@@ -219,14 +219,13 @@ export async function setBridgeVisibility(
       ? { kind: 'artifact-viewer-limit-reached' }
       : { kind: 'upload-failed' }
   }
-  const result = await readBridgeResult(
-    db,
-    authority.bridgeAuthorityId,
-    context.requestId,
-    context.requester.verifiedEmail,
+  const result = await readBridgeResult(db, {
+    authorityId: authority.bridgeAuthorityId,
+    requestId: context.requestId,
+    requesterEmail: context.requester.verifiedEmail,
     origin,
-    false,
-  )
+    replayed: false,
+  })
   if (result) return result
   return (await bridgeGrantLimitReached(
     db,

@@ -1,4 +1,8 @@
-import { errorResponse, refusalResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  refusalResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -9,12 +13,12 @@ import { assertNever } from '~/lib/assert-never'
 export const middleware = [requireUserApiMiddleware]
 
 export function loader() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
 
   const user = requireUser(context)

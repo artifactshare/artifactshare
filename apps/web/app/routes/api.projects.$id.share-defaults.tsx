@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { errorResponse, refusalResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  refusalResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import { readJson } from '~/lib/json-body.server'
 import { MAX_EMAILS_PER_REQUEST, MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
@@ -55,12 +59,12 @@ function parseShareDefaultsBody(raw: unknown) {
 }
 
 export function loader() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
 
   const user = requireUser(context)

@@ -3,6 +3,7 @@ import {
   errorResponse,
   linkPublishRateLimitedResponse,
   refusalResponse,
+  methodNotAllowed,
 } from '~/lib/api-errors'
 import { EDITABLE_VISIBILITIES, type Visibility } from '~/lib/shareable-types'
 import { readJsonBody } from '~/lib/json-body.server'
@@ -46,12 +47,12 @@ const SavePayloadSchema = z
   )
 
 export function loader() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
 
   const payload = await readJsonBody(request, SavePayloadSchema)

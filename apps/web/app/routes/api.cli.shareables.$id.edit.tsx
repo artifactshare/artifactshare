@@ -10,7 +10,11 @@ import {
   PublisherRetentionRequestSchema,
   CliEditResponseSchema,
 } from '@artifactshare/contract'
-import { errorResponse, refusalResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  refusalResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import {
   cliEditErrorResponse,
   cliEditSuccessBody,
@@ -34,7 +38,7 @@ export async function action({
   const authority = getCliAuthority(context)
   const publisher = authority?.kind === 'publisher' ? authority : null
   if (request.method !== 'POST' && !(publisher && request.method === 'PATCH')) {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const user = requireUser(context)
   if (!publisher && cliReadAuthority(authority) === 'denied')

@@ -3,6 +3,7 @@ import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { countReceivedAccessRequests } from '~/services/access-requests.server'
 import type { Route } from './+types/api.access-requests.count'
+import { methodNotAllowed } from '~/lib/api-errors'
 
 export const middleware = [requireUserApiMiddleware]
 
@@ -17,5 +18,5 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 export function action() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }

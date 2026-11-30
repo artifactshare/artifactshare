@@ -129,14 +129,13 @@ export async function publishBridgeFile(
         retained = true
         scheduleWorkspaceSearch(authority.workspaceId)
         await notifyArtifactVersionChanged(shareableId, prepared.versionId)
-        const result = await readBridgeResult(
-          db,
-          authority.bridgeAuthorityId,
-          context.requestId,
-          context.requester.verifiedEmail,
+        const result = await readBridgeResult(db, {
+          authorityId: authority.bridgeAuthorityId,
+          requestId: context.requestId,
+          requesterEmail: context.requester.verifiedEmail,
           origin,
-          false,
-        )
+          replayed: false,
+        })
         if (result) return result
         return { kind: 'upload-failed' }
       }
@@ -156,14 +155,13 @@ export async function publishBridgeFile(
         projectCreated: false,
       }
     }
-    replay = await readBridgeResult(
-      db,
-      authority.bridgeAuthorityId,
-      context.requestId,
-      context.requester.verifiedEmail,
+    replay = await readBridgeResult(db, {
+      authorityId: authority.bridgeAuthorityId,
+      requestId: context.requestId,
+      requesterEmail: context.requester.verifiedEmail,
       origin,
-      true,
-    )
+      replayed: true,
+    })
   } catch (error) {
     console.error('bridge_publish_post_stage_failed', {
       request_id: context.requestId,

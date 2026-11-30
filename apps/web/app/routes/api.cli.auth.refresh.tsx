@@ -1,4 +1,4 @@
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, methodNotAllowed } from '~/lib/api-errors'
 import {
   CliAuthRefreshRequestSchema,
   CliAuthRefreshResponseSchema,
@@ -10,7 +10,7 @@ import type { Route } from './+types/api.cli.auth.refresh'
 
 export async function action({ request }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const payload = CliAuthRefreshRequestSchema.safeParse(
     await request.json().catch(() => null),

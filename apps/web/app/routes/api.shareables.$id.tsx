@@ -4,6 +4,7 @@ import {
   rejectWorkspaceUnavailable,
   linkPublishRateLimitedResponse,
   refusalResponse,
+  methodNotAllowed,
 } from '~/lib/api-errors'
 import { isOrgWorkspace } from '~/lib/user'
 import { readJson } from '~/lib/json-body.server'
@@ -63,7 +64,7 @@ function patchBodyError(error: z.ZodError): Response {
 export function action({ request, params, context }: Route.ActionArgs) {
   if (request.method === 'PATCH') return patchAction(request, params, context)
   if (request.method === 'DELETE') return deleteAction(params, context)
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
 
 async function patchAction(

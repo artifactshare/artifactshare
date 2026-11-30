@@ -9,6 +9,7 @@ import {
   type SentAccessRequest,
 } from '~/services/access-requests.server'
 import type { Route } from './+types/api.access-requests'
+import { methodNotAllowed } from '~/lib/api-errors'
 
 export const middleware = [requireUserApiMiddleware]
 
@@ -35,5 +36,5 @@ export async function loader({ context, url }: Route.LoaderArgs) {
 }
 
 export function action() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
