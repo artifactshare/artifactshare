@@ -282,9 +282,11 @@ export function ViewerChrome({
   const translator = useT()
   const { t, tPlural, locale } = translator
   const remove = useRemoveArtifact(artifact.id)
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  const [visibilityOpen, setVisibilityOpen] = useState(false)
-  const [moveOpen, setMoveOpen] = useState(false)
+  const [dialog, setDialog] = useState<ViewerDialog>(null)
+  const dialogOpenChange =
+    (kind: Exclude<ViewerDialog, null>) => (open: boolean) =>
+      setDialog((current) => (open ? kind : current === kind ? null : current))
+  const moveOpen = dialog === 'move'
   const location = useLocation()
   const returnTo = viewerReturnTo(location.state, artifact.defaultReturnTo)
   const { requestId: accessRequestId, dismiss: dismissAccessRequest } =
@@ -378,7 +380,7 @@ export function ViewerChrome({
             ownerLabel={ownerLabel}
             returnTo={returnTo}
             moveOpen={moveOpen}
-            onMoveOpen={() => setMoveOpen(true)}
+            onMoveOpen={() => setDialog('move')}
             t={t}
           />
           <BridgeAttribution {...bridgeAttributionProps} variant="compact" />
@@ -405,9 +407,9 @@ export function ViewerChrome({
           showViewerListMenuItem={showViewerListEntry}
           onViewerListEntrySelect={onViewerListEntrySelect}
           onHistoryOpenChange={onHistoryOpenChange}
-          onMoveOpen={() => setMoveOpen(true)}
-          onRemoveOpen={() => setConfirmOpen(true)}
-          onVisibilityOpen={() => setVisibilityOpen(true)}
+          onMoveOpen={() => setDialog('move')}
+          onRemoveOpen={() => setDialog('remove')}
+          onVisibilityOpen={() => setDialog('visibility')}
           onCopyMarkdown={onCopyMarkdown}
           onDownloadHtml={onDownloadHtml}
           onDownloadMarkdown={onDownloadMarkdown}
@@ -429,7 +431,7 @@ export function ViewerChrome({
               className="max-w-full"
               responsive="mobile-only"
               onClick={
-                canChangeVisibility ? () => setVisibilityOpen(true) : undefined
+                canChangeVisibility ? () => setDialog('visibility') : undefined
               }
             />
           </div>
@@ -442,12 +444,12 @@ export function ViewerChrome({
           currentVisibility={currentVisibility}
           canChangeVisibility={canChangeVisibility}
           canMove={canMove}
-          confirmOpen={confirmOpen}
-          visibilityOpen={visibilityOpen}
+          confirmOpen={dialog === 'remove'}
+          visibilityOpen={dialog === 'visibility'}
           moveOpen={moveOpen}
-          onConfirmChange={setConfirmOpen}
-          onVisibilityChange={setVisibilityOpen}
-          onMoveChange={setMoveOpen}
+          onConfirmChange={dialogOpenChange('remove')}
+          onVisibilityChange={dialogOpenChange('visibility')}
+          onMoveChange={dialogOpenChange('move')}
           onRemove={remove}
         />
       </AppTopbar>
@@ -455,7 +457,7 @@ export function ViewerChrome({
         user={user}
         artifact={artifact}
         canChangeVisibility={canChangeVisibility}
-        onOpenDialog={() => setVisibilityOpen(true)}
+        onOpenDialog={() => setDialog('visibility')}
       />
       {collapsible ? (
         <ViewerChromeCollapseToggle
@@ -1534,6 +1536,8 @@ function ViewerExportItems({
     </>
   ) : null
 }
+
+type ViewerDialog = 'remove' | 'visibility' | 'move' | null
 
 function ViewerDialogs({
   user,

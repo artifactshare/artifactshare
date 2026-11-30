@@ -144,6 +144,7 @@ type FrameState = {
   url: string
   changed: boolean
   loadState: SandboxLoadState
+  retryFailed: boolean
   violations: CspViolationEntry[]
 }
 
@@ -152,7 +153,8 @@ type FrameAction =
   | { type: 'navigate'; url: string }
   // The same document behind a freshly signed URL, so its violations stand.
   | { type: 'reload'; url: string }
-  | { type: 'load-state'; loadState: SandboxLoadState }
+  | { type: 'load-state'; loadState: Exclude<SandboxLoadState, 'paused'> }
+  | { type: 'paused'; retryFailed: boolean }
   | {
       type: 'violations'
       retain: (current: CspViolationEntry[]) => CspViolationEntry[]
@@ -167,6 +169,7 @@ function frameReducer(current: FrameState, action: FrameAction): FrameState {
         url: action.url,
         changed: true,
         loadState: 'loading',
+        retryFailed: false,
         violations: [],
       }
     case 'reload':
@@ -175,11 +178,17 @@ function frameReducer(current: FrameState, action: FrameAction): FrameState {
         url: action.url,
         changed: true,
         loadState: 'loading',
+        retryFailed: false,
       }
     case 'load-state':
-      return current.loadState === action.loadState
+      return current.loadState === action.loadState && !current.retryFailed
         ? current
-        : { ...current, loadState: action.loadState }
+        : { ...current, loadState: action.loadState, retryFailed: false }
+    case 'paused':
+      return current.loadState === 'paused' &&
+        current.retryFailed === action.retryFailed
+        ? current
+        : { ...current, loadState: 'paused', retryFailed: action.retryFailed }
     case 'violations': {
       const violations = action.retain(current.violations)
       return violations === current.violations
@@ -228,7 +237,6 @@ export function useSandboxFrameController({
 }: SandboxFrameProps): SandboxFrameController {
   const { locale } = useT()
   const session = useSandboxFrameSession()
-  const [retryFailed, setRetryFailed] = useState(false)
   const [pendingExternalNavigation, setPendingExternalNavigation] =
     useState<ExternalNavigationAction | null>(null)
   const [frameState, dispatchFrame] = useReducer(
@@ -239,6 +247,7 @@ export function useSandboxFrameController({
         initial + (typeof window === 'undefined' ? '' : window.location.hash),
       changed: false,
       loadState: 'loading',
+      retryFailed: false,
       violations: [],
     }),
   )
@@ -440,8 +449,10 @@ export function useSandboxFrameController({
               AUTOMATIC_RECOVERY_ATTEMPT_LIMIT,
             )
           ) {
-            if (focusAfterRetryRequested()) setRetryFailed(true)
-            dispatchFrame({ type: 'load-state', loadState: 'paused' })
+            dispatchFrame({
+              type: 'paused',
+              retryFailed: focusAfterRetryRequested(),
+            })
             return
           }
           session.automaticRecoveryAttempts.current += 1
@@ -469,8 +480,10 @@ export function useSandboxFrameController({
             dispatchFrame({ type: 'reload', url: next })
             restartFrameInstance()
           } else {
-            if (focusAfterRetryRequested()) setRetryFailed(true)
-            dispatchFrame({ type: 'load-state', loadState: 'paused' })
+            dispatchFrame({
+              type: 'paused',
+              retryFailed: focusAfterRetryRequested(),
+            })
           }
         } else if (outcome === 'forbidden') {
           dispatchFrame({ type: 'load-state', loadState: 'blocked' })
@@ -517,7 +530,6 @@ export function useSandboxFrameController({
     const generation = session.navigationId.current + 1
     session.navigationId.current = generation
     session.automaticRecoveryAttempts.current = 0
-    setRetryFailed(false)
     dispatchFrame({ type: 'load-state', loadState: 'ready' })
     focusFrameAfterRetry()
     noteFrameAnswered(true)
@@ -776,7 +788,6 @@ export function useSandboxFrameController({
   const resumeFromLiveness = useCallback(() => {
     session.navigationId.current += 1
     session.automaticRecoveryAttempts.current = 0
-    setRetryFailed(false)
     dispatchFrame({ type: 'load-state', loadState: 'loading' })
     restartProbeCycle()
   }, [session])
@@ -930,7 +941,7 @@ export function useSandboxFrameController({
   return {
     violations,
     loadState,
-    retryFailed,
+    retryFailed: frameState.retryFailed,
     frameUrl,
     frameSourceChanged: frameState.changed,
     frameInstance,
@@ -944,7 +955,6 @@ export function useSandboxFrameController({
       session.navigationId.current = generation
       session.destination.current += 1
       session.automaticRecoveryAttempts.current = 0
-      setRetryFailed(false)
       dispatchFrame({ type: 'load-state', loadState: 'resuming' })
       void refreshSandboxFrameUrl(shareableId, versionId, frameUrl, {
         getHash: hashSync.latest,
@@ -953,8 +963,7 @@ export function useSandboxFrameController({
         (nextFrameUrl) => {
           if (generation !== session.navigationId.current) return
           if (!nextFrameUrl) {
-            setRetryFailed(true)
-            dispatchFrame({ type: 'load-state', loadState: 'paused' })
+            dispatchFrame({ type: 'paused', retryFailed: true })
             return
           }
           session.token.current = null
@@ -964,8 +973,7 @@ export function useSandboxFrameController({
         },
         () => {
           if (generation !== session.navigationId.current) return
-          setRetryFailed(true)
-          dispatchFrame({ type: 'load-state', loadState: 'paused' })
+          dispatchFrame({ type: 'paused', retryFailed: true })
         },
       )
     },

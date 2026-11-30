@@ -417,7 +417,7 @@ describe('comment Session', () => {
       )
       expect(comments.state.threads.map((row) => row.id)).toEqual(['other'])
       expect(comments.state.targetThreadId).toBe(null)
-      expect(comments.state.inlineThreadId).toBe(null)
+      expect(comments.state.overlay).toEqual({ kind: 'none' })
       expect(comments.targetFetchFailed).toBe(false)
     },
   )
@@ -1777,9 +1777,12 @@ describe('comment Session', () => {
         height: 1,
       }),
     )
-    expect(comments.state.inlineThreadId).toBe('absent')
+    expect(comments.state.overlay).toMatchObject({
+      kind: 'inline-thread',
+      threadId: 'absent',
+    })
     await act(async () => comments.replaceThreads(initial))
-    expect(comments.state.inlineThreadId).toBeNull()
+    expect(comments.state.overlay).toEqual({ kind: 'none' })
     // A selected target outside the summary is intentionally kept until deletion is authoritative.
     vi.stubGlobal(
       'fetch',

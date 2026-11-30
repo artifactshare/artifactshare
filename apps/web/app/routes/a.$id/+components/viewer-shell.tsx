@@ -960,7 +960,9 @@ function ViewerBody({
       targetThreadId={comments.state.targetThreadId}
       targetRequest={comments.state.targetThreadRequest}
       highlightThreadId={
-        comments.state.inlineThreadId ?? comments.state.targetThreadId
+        comments.state.overlay.kind === 'inline-thread'
+          ? comments.state.overlay.threadId
+          : comments.state.targetThreadId
       }
       followsAppTheme={renderType === 'md'}
       lowTrust={linkSafety?.lowTrust === true}
@@ -1007,39 +1009,40 @@ function ViewerTextComments({
   artifact,
   comments,
 }: Pick<ViewerShellController, 'artifact' | 'comments'>) {
+  const { overlay } = comments.state
+  const inlineThreadId =
+    overlay.kind === 'inline-thread' ? overlay.threadId : null
   return (
     <>
-      {comments.state.pendingTextAnchor &&
-      !comments.state.pendingComposerOpen ? (
+      {overlay.kind === 'selection' && !overlay.composerOpen ? (
         <TextSelectionCommentChip
-          key={`chip:${pendingAnchorKey(comments.state.pendingTextAnchor)}`}
-          anchor={comments.state.pendingTextAnchor}
+          key={`chip:${pendingAnchorKey(overlay.anchor)}`}
+          anchor={overlay.anchor}
           onStart={comments.openPendingComposer}
           onDismiss={comments.clearPendingTextAnchor}
         />
       ) : null}
-      {comments.state.pendingTextAnchor &&
-      comments.state.pendingComposerOpen ? (
+      {overlay.kind === 'selection' && overlay.composerOpen ? (
         <TextSelectionCommentPopover
-          key={`selection:${pendingAnchorKey(comments.state.pendingTextAnchor)}`}
+          key={`selection:${pendingAnchorKey(overlay.anchor)}`}
           shareableId={artifact.id}
-          anchor={comments.state.pendingTextAnchor}
+          anchor={overlay.anchor}
           isCurrentShareableId={comments.isCurrentArtifactId}
           onThreadsChange={comments.replaceThreads}
           onClose={comments.clearPendingTextAnchor}
         />
       ) : null}
       <InlineCommentPopover
-        key={`thread:${comments.state.inlineThreadId ?? 'none'}`}
+        key={`thread:${inlineThreadId ?? 'none'}`}
         shareableId={artifact.id}
         thread={
-          comments.state.inlineThreadId
+          inlineThreadId
             ? (comments.state.threads.find(
-                (thread) => thread.id === comments.state.inlineThreadId,
+                (thread) => thread.id === inlineThreadId,
               ) ?? null)
             : null
         }
-        rect={comments.state.inlineThreadRect}
+        rect={overlay.kind === 'inline-thread' ? overlay.rect : null}
         isCurrentShareableId={comments.isCurrentArtifactId}
         onThreadsChange={comments.replaceThreads}
         onClose={comments.closeInlinePopover}

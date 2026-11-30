@@ -2,7 +2,6 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useReducer,
   useRef,
   useState,
 } from 'react'
@@ -135,8 +134,12 @@ function DevicePreAuth({ initialCode }: { initialCode: string }) {
   )
 }
 
-function verifyReducer(_: VerifyState, next: VerifyState): VerifyState {
-  return next
+type PublisherChoice =
+  | { mode: 'unchosen' | 'create-new' }
+  | { mode: 'continue-existing'; clientId: string }
+
+function initialPublisherChoice(clientCount: number): PublisherChoice {
+  return { mode: clientCount === 0 ? 'create-new' : 'unchosen' }
 }
 
 export function loader({ context }: Route.LoaderArgs) {
@@ -181,20 +184,16 @@ function DeviceVerificationStatus({ state }: { state: VerifyState }) {
 
 function PublisherApprovalFields({
   publisherApproval,
-  publisherMode,
-  setPublisherMode,
-  publisherClientId,
-  setPublisherClientId,
+  choice,
+  onChoiceChange,
   publisherDuplicate,
 }: {
   publisherApproval: Extract<
     Awaited<ReturnType<typeof loadDeviceAgentApproval>>,
     { preset: 'publisher' }
   >
-  publisherMode: string
-  setPublisherMode: (mode: string) => void
-  publisherClientId: string
-  setPublisherClientId: (id: string) => void
+  choice: PublisherChoice
+  onChoiceChange: (choice: PublisherChoice) => void
   publisherDuplicate: boolean
 }) {
   const { t } = useT()
@@ -224,8 +223,14 @@ function PublisherApprovalFields({
           </FieldLabel>
           <RadioGroup
             aria-labelledby="publisher-choice-label"
-            value={publisherMode}
-            onValueChange={setPublisherMode}
+            value={choice.mode === 'unchosen' ? '' : choice.mode}
+            onValueChange={(mode) =>
+              onChoiceChange(
+                mode === 'continue-existing'
+                  ? { mode, clientId: '' }
+                  : { mode: mode === 'create-new' ? mode : 'unchosen' },
+              )
+            }
           >
             <Inline gap="2">
               <RadioGroupItem id="publisher-new" value="create-new" />
@@ -248,7 +253,7 @@ function PublisherApprovalFields({
             </Inline>
           </RadioGroup>
         </Field>
-        {publisherMode === 'continue-existing' ? (
+        {choice.mode === 'continue-existing' ? (
           <Field>
             <FieldLabel id="publisher-client-label" htmlFor="publisher-client">
               {t('device.publisher.client')}
@@ -256,8 +261,13 @@ function PublisherApprovalFields({
             <select
               id="publisher-client"
               aria-labelledby="publisher-client-label"
-              value={publisherClientId}
-              onChange={(event) => setPublisherClientId(event.target.value)}
+              value={choice.clientId}
+              onChange={(event) =>
+                onChoiceChange({
+                  mode: 'continue-existing',
+                  clientId: event.target.value,
+                })
+              }
               className="border-input bg-background rounded-md border px-3 py-2 text-sm"
             >
               <option value="">{t('device.publisher.select')}</option>
@@ -269,13 +279,13 @@ function PublisherApprovalFields({
             </select>
           </Field>
         ) : null}
-        {publisherMode === 'create-new' && publisherDuplicate ? (
+        {choice.mode === 'create-new' && publisherDuplicate ? (
           <ConsentErrorAlert>
             {t('device.publisher.duplicate')}
           </ConsentErrorAlert>
         ) : null}
         {publisherApproval.clients.length > 0 &&
-        !(publisherMode === 'create-new' && publisherDuplicate) ? (
+        !(choice.mode === 'create-new' && publisherDuplicate) ? (
           <p className="text-muted-foreground text-sm">
             {t('device.publisher.nameHelp')}
           </p>
@@ -433,7 +443,7 @@ export default function Device({ loaderData }: Route.ComponentProps) {
     confirmCode,
     editCode,
   } = useDeviceCodeInput(initialCode)
-  const [state, dispatch] = useReducer(verifyReducer, { kind: 'idle' })
+  const [state, dispatch] = useState<VerifyState>({ kind: 'idle' })
   const [verifiedAgentApproval, setVerifiedAgentApproval] = useState<{
     code: string
     approval: Awaited<ReturnType<typeof loadDeviceAgentApproval>>
@@ -444,12 +454,12 @@ export default function Device({ loaderData }: Route.ComponentProps) {
     verifiedAgentApproval,
     loaderData.agentApproval,
   )
-  const [publisherMode, setPublisherMode] = useState('')
-  const [publisherClientId, setPublisherClientId] = useState('')
+  const [publisherChoice, setPublisherChoice] = useState<PublisherChoice>({
+    mode: 'unchosen',
+  })
   const { publisherDuplicate, publisherChoiceValid } = publisherChoiceState(
     publisherApproval,
-    publisherMode,
-    publisherClientId,
+    publisherChoice,
   )
   const [selectedProject, setSelectedProject] =
     useState<ProjectCandidateOption | null>(null)
@@ -499,13 +509,13 @@ export default function Device({ loaderData }: Route.ComponentProps) {
               approval: verifiedApproval,
             })
             setSelectedProject(null)
-            setPublisherMode(
-              verifiedApproval?.preset === 'publisher' &&
-                verifiedApproval.clients.length === 0
-                ? 'create-new'
-                : '',
+            setPublisherChoice(
+              initialPublisherChoice(
+                verifiedApproval?.preset === 'publisher'
+                  ? verifiedApproval.clients.length
+                  : 1,
+              ),
             )
-            setPublisherClientId('')
           }
         }
         dispatchIfCurrent(next)
@@ -544,9 +554,12 @@ export default function Device({ loaderData }: Route.ComponentProps) {
             ? await deviceApprove(
                 decisionCode,
                 undefined,
-                publisherMode === 'create-new'
-                  ? { mode: 'create-new' }
-                  : { mode: 'continue-existing', client_id: publisherClientId },
+                publisherChoice.mode === 'continue-existing'
+                  ? {
+                      mode: 'continue-existing',
+                      client_id: publisherChoice.clientId,
+                    }
+                  : { mode: 'create-new' },
               )
             : await deviceApprove(
                 decisionCode,
@@ -589,8 +602,7 @@ export default function Device({ loaderData }: Route.ComponentProps) {
             return
           }
           setVerifiedAgentApproval({ code: decisionCode, approval: refreshed })
-          setPublisherMode(refreshed.clients.length === 0 ? 'create-new' : '')
-          setPublisherClientId('')
+          setPublisherChoice(initialPublisherChoice(refreshed.clients.length))
           dispatch({ kind: 'ready', code: decisionCode, notice: true })
         } else if (status === 400 || status === 403) {
           dispatch({ kind: 'already', code: decisionCode })
@@ -650,10 +662,8 @@ export default function Device({ loaderData }: Route.ComponentProps) {
             {publisherApproval ? (
               <PublisherApprovalFields
                 publisherApproval={publisherApproval}
-                publisherMode={publisherMode}
-                setPublisherMode={setPublisherMode}
-                publisherClientId={publisherClientId}
-                setPublisherClientId={setPublisherClientId}
+                choice={publisherChoice}
+                onChoiceChange={setPublisherChoice}
                 publisherDuplicate={publisherDuplicate}
               />
             ) : null}
@@ -786,38 +796,22 @@ function deviceApprovalForCode(
 
 function publisherChoiceState(
   publisherApproval: PublisherApproval | null,
-  publisherMode: string,
-  publisherClientId: string,
+  choice: PublisherChoice,
 ) {
   const publisherDuplicate =
     publisherApproval?.clients.some(
       (client) => client.name === publisherApproval.requestedName,
     ) ?? false
   const publisherChoiceValid =
-    publisherMode === 'create-new'
+    choice.mode === 'create-new'
       ? !publisherDuplicate
-      : publisherMode === 'continue-existing' &&
+      : choice.mode === 'continue-existing' &&
         Boolean(
           publisherApproval?.clients.some(
-            (client) => client.id === publisherClientId,
+            (client) => client.id === choice.clientId,
           ),
         )
   return { publisherDuplicate, publisherChoiceValid }
-}
-
-function isDeviceApprovalBlocked(
-  confirmationMissing: boolean,
-  agent: boolean,
-  effectiveProjectId: string,
-  publisher: boolean,
-  publisherChoiceValid: boolean,
-) {
-  const approvalBlocked =
-    confirmationMissing ||
-    (agent && !effectiveProjectId) ||
-    (publisher && !publisherChoiceValid)
-
-  return approvalBlocked
 }
 
 function AgentProjectField({
@@ -902,13 +896,10 @@ function deviceApprovalSafety({
   effectiveProject: ProjectCandidateOption | null
 }) {
   return {
-    blocked: isDeviceApprovalBlocked(
-      confirmationMissing,
-      Boolean(agentApproval),
-      effectiveProjectId,
-      Boolean(publisherApproval),
-      publisherChoiceValid,
-    ),
+    blocked:
+      confirmationMissing ||
+      (agentApproval !== null && !effectiveProjectId) ||
+      (publisherApproval !== null && !publisherChoiceValid),
     unrestricted: !agentApproval && !publisherApproval,
     requiresConfirmation:
       requiresConfirmation &&
