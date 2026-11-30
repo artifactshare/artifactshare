@@ -120,6 +120,7 @@
     "scripts/link-open-metrics.test.mjs",
     ".oxfmtrc.json",
     ".oxlintrc.json",
+    ".oxlintrc.type-aware.json",
     "scripts/link-abuse-eval.mjs",
     "scripts/ci/flaky-runs.mjs",
     "scripts/ci/node-test-json-reporter.mjs",
