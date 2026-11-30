@@ -64,6 +64,7 @@ import {
 import { maybeMoveUserToClaimedWorkspace } from './workspace-domain-claims.server'
 import { CLI_DEVICE_SESSION_USER_AGENT } from './cli-refresh-credentials.server'
 import { planTier } from '~/lib/plan-tier'
+import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 const GOOGLE_SIGNIN_SCOPES = ['openid', 'email', 'profile']
 const BEARER_SCHEME = 'bearer '
@@ -676,7 +677,7 @@ function discardCachedAuthInstance(auth: ReturnType<typeof buildAuth>): void {
 }
 
 function logAuthHang(route: string, recovered: boolean): void {
-  console.warn('artifactshare_auth_hang', {
+  warnWorkerLog('artifactshare_auth_hang', {
     route,
     recovered,
   })

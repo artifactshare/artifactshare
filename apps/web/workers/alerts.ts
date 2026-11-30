@@ -29,15 +29,13 @@ import { isLinkReportReason } from '../app/lib/link-report'
 import { linkOpsUrl, signLinkOpsToken } from '../app/lib/link-ops-token'
 import { nanoid } from 'nanoid'
 import { escapeSlackText } from '../app/lib/slack-escape'
+import {
+  workerLogDetails,
+  type WorkerLogContract,
+} from '../app/lib/worker-log-contract'
+import { APEX_HOST, apexManageUrl, linkViewerUrl } from '../app/lib/hosts'
 
 const alertPrefix = 'ops-alerts'
-const authHangLogMarker = 'artifactshare_auth_hang'
-const sandboxBlockReportMarker = 'artifactshare_sandbox_block_report'
-const linkReportMarker = 'artifactshare_link_report'
-const linkAbuseJudgmentMarker = 'artifactshare_link_abuse_judgment'
-const linkSuspensionMarker = 'artifactshare_link_suspension'
-const linkAppealMarker = 'artifactshare_link_appeal'
-const workspaceMigrationWaitMarker = 'artifactshare_workspace_migration_wait'
 const fiveXxWindowSeconds = 300
 const fiveXxBucketSeconds = 30
 const fiveXxThreshold = 5
@@ -197,7 +195,7 @@ async function alertFromTrace(
   }
   const linkAbuseJudgment = linkAbuseJudgmentFromLogs(item)
   if (linkAbuseJudgment) {
-    const artifactUrl = `https://${linkAbuseJudgment.shareableId}.artifactshare.link/`
+    const artifactUrl = linkViewerUrl(true, linkAbuseJudgment.shareableId, 0)
     const actionUrl = await linkOpsActionUrl(linkAbuseJudgment, env)
     const listedTargets = linkAbuseJudgment.externalTargets.slice(0, 10)
     const remainingTargets = linkAbuseJudgment.externalTargets.length - 10
@@ -373,10 +371,7 @@ function fiveXxBucketKey(item: TraceItem, bucket: number): string {
 }
 
 function authHangFromLogs(item: TraceItem): { recovered: string } | null {
-  for (const log of item.logs) {
-    const [marker, detail] = log.message ?? []
-    if (marker !== authHangLogMarker) continue
-    const raw = (detail ?? {}) as { recovered?: unknown }
+  for (const raw of workerLogDetails(item.logs, 'artifactshare_auth_hang')) {
     return { recovered: escapeSlackText(String(raw.recovered ?? '?')) }
   }
   return null
@@ -385,15 +380,10 @@ function authHangFromLogs(item: TraceItem): { recovered: string } | null {
 function sandboxBlockReportFromLogs(
   item: TraceItem,
 ): { artifactId: string; failureType: string; confirmedAt: string } | null {
-  for (const log of item.logs) {
-    const [marker, detail] = log.message ?? []
-    if (
-      marker !== sandboxBlockReportMarker ||
-      !detail ||
-      typeof detail !== 'object'
-    )
-      continue
-    const raw = detail as Record<string, unknown>
+  for (const raw of workerLogDetails(
+    item.logs,
+    'artifactshare_sandbox_block_report',
+  )) {
     if (
       Object.keys(raw).sort().join(',') !== 'artifactId,confirmedAt,failureType'
     )
@@ -416,11 +406,7 @@ function linkReportFromLogs(item: TraceItem): {
   reason: string
   viewerUrl: string
 } | null {
-  for (const log of item.logs) {
-    const [marker, detail] = log.message ?? []
-    if (marker !== linkReportMarker || !detail || typeof detail !== 'object')
-      continue
-    const raw = detail as Record<string, unknown>
+  for (const raw of workerLogDetails(item.logs, 'artifactshare_link_report')) {
     if (
       Object.keys(raw).sort().join(',') !==
       'reason,shareableId,viewerUrl,workspaceId'
@@ -433,8 +419,7 @@ function linkReportFromLogs(item: TraceItem): {
     )
       continue
     if (!isLinkReportReason(raw.reason)) continue
-    if (raw.viewerUrl !== `https://${raw.shareableId}.artifactshare.link/`)
-      continue
+    if (raw.viewerUrl !== linkViewerUrl(true, raw.shareableId, 0)) continue
     return {
       shareableId: raw.shareableId,
       workspaceId: raw.workspaceId,
@@ -448,15 +433,10 @@ function linkReportFromLogs(item: TraceItem): {
 function workspaceMigrationWaitFromLogs(
   item: TraceItem,
 ): { revision: number } | null {
-  for (const log of item.logs) {
-    const [marker, detail] = log.message ?? []
-    if (
-      marker !== workspaceMigrationWaitMarker ||
-      !detail ||
-      typeof detail !== 'object'
-    )
-      continue
-    const raw = detail as Record<string, unknown>
+  for (const raw of workerLogDetails(
+    item.logs,
+    'artifactshare_workspace_migration_wait',
+  )) {
     if (Object.keys(raw).join(',') !== 'revision') continue
     if (
       typeof raw.revision !== 'number' ||
@@ -502,56 +482,26 @@ function exceptionSummary(exceptions: TraceException[]): string {
   return `${names.join(', ')}${suffix}`
 }
 
-/**
- * The signed operator link is interpolated into Slack link markup, so beyond
- * the origin and path only the token alphabet (base64url plus '.') passes.
- */
-function isLinkOpsActionUrl(value: unknown, shareableId: string): boolean {
-  if (value === null) return true
-  if (typeof value !== 'string' || value.length > 2_000) return false
-  const prefix = `https://artifactshare.com/ops/link/${shareableId}?token=`
-  return (
-    value.startsWith(prefix) &&
-    /^[A-Za-z0-9_.-]+$/.test(value.slice(prefix.length))
-  )
-}
-
 function linkSuspensionFromLogs(item: TraceItem): {
   action: 'suspend' | 'resume'
   shareableId: string
   workspaceId: string
   ownerNotice: string
 } | null {
-  for (const log of item.logs) {
-    const [marker, detail] = log.message ?? []
+  for (const raw of workerLogDetails(
+    item.logs,
+    'artifactshare_link_suspension',
+  )) {
     if (
-      marker !== linkSuspensionMarker ||
-      !detail ||
-      typeof detail !== 'object'
+      Object.keys(raw).sort().join(',') !==
+      'action,notifications,shareableId,source,workspaceId'
     )
       continue
-    const raw = detail as Record<string, unknown>
-    const keys = Object.keys(raw).sort().join(',')
-    const legacy = keys === 'action,ownerNotice,shareableId,workspaceId'
-    const current =
-      keys === 'action,notifications,shareableId,source,workspaceId'
-    if (!legacy && !current) continue
     if (raw.action !== 'suspend' && raw.action !== 'resume') continue
-    let ownerNotice: string
-    if (legacy) {
-      if (
-        raw.ownerNotice !== 'sent' &&
-        raw.ownerNotice !== 'skipped' &&
-        raw.ownerNotice !== 'failed'
-      )
-        continue
-      ownerNotice = raw.ownerNotice
-    } else {
-      if (!parseLinkOpsSource(raw.source)) continue
-      const counts = notificationCounts(raw.notifications)
-      if (!counts) continue
-      ownerNotice = `sent ${counts.sent}, failed ${counts.failed}, skipped ${counts.skipped}`
-    }
+    if (!parseLinkOpsSource(raw.source)) continue
+    const counts = notificationCounts(raw.notifications)
+    if (!counts) continue
+    const ownerNotice = `sent ${counts.sent}, failed ${counts.failed}, skipped ${counts.skipped}`
     if (!isSandboxArtifactId(raw.shareableId)) continue
     if (
       typeof raw.workspaceId !== 'string' ||
@@ -573,31 +523,25 @@ function linkAppealFromLogs(item: TraceItem): {
   workspaceId: string
   manageUrl: string
   message: string
-  source: LinkOpsSource | null
+  source: LinkOpsSource
 } | null {
-  for (const log of item.logs) {
-    const [marker, detail] = log.message ?? []
-    if (marker !== linkAppealMarker || !detail || typeof detail !== 'object')
+  for (const raw of workerLogDetails(item.logs, 'artifactshare_link_appeal')) {
+    if (
+      Object.keys(raw).sort().join(',') !==
+      'manageUrl,message,shareableId,source,workspaceId'
+    )
       continue
-    const raw = detail as Record<string, unknown>
-    const keys = Object.keys(raw).sort().join(',')
-    const legacy =
-      keys === 'actionUrl,manageUrl,message,shareableId,workspaceId'
-    const current = keys === 'manageUrl,message,shareableId,source,workspaceId'
-    if (!legacy && !current) continue
     if (!isSandboxArtifactId(raw.shareableId)) continue
     if (
       typeof raw.workspaceId !== 'string' ||
       !/^[A-Za-z0-9_-]{21}$/.test(raw.workspaceId)
     )
       continue
-    if (raw.manageUrl !== `https://artifactshare.com/a/${raw.shareableId}`)
-      continue
+    if (raw.manageUrl !== apexManageUrl(raw.shareableId)) continue
     if (typeof raw.message !== 'string' || Array.from(raw.message).length > 300)
       continue
-    if (legacy && !isLinkOpsActionUrl(raw.actionUrl, raw.shareableId)) continue
-    const source = current ? parseLinkOpsSource(raw.source, 'appeal') : null
-    if (current && !source) continue
+    const source = parseLinkOpsSource(raw.source, 'appeal')
+    if (!source) continue
     return {
       shareableId: raw.shareableId,
       workspaceId: raw.workspaceId,
@@ -609,33 +553,28 @@ function linkAppealFromLogs(item: TraceItem): {
   return null
 }
 
+type LinkAbuseJudgmentLog =
+  WorkerLogContract['artifactshare_link_abuse_judgment']
+
 function linkAbuseJudgmentFromLogs(item: TraceItem): {
   shareableId: string
-  trigger: 'view_spike' | 'ad_click' | 'publish_burst' | 'manual'
-  risk: 'low' | 'medium' | 'high'
+  trigger: LinkAbuseJudgmentLog['trigger']
+  risk: LinkAbuseJudgmentLog['risk']
   reason: string
   impersonatedBrand: string | null
   externalTargets: string[]
   manageUrl: string
-  source: LinkOpsSource | null
+  source: LinkOpsSource
 } | null {
-  for (const log of item.logs) {
-    const [marker, detail] = log.message ?? []
+  for (const raw of workerLogDetails(
+    item.logs,
+    'artifactshare_link_abuse_judgment',
+  )) {
     if (
-      marker !== linkAbuseJudgmentMarker ||
-      !detail ||
-      typeof detail !== 'object'
+      Object.keys(raw).sort().join(',') !==
+      'externalTargets,impersonatedBrand,manageUrl,reason,risk,shareableId,source,trigger,workspaceId'
     )
       continue
-    const raw = detail as Record<string, unknown>
-    const keys = Object.keys(raw).sort().join(',')
-    const legacy =
-      keys ===
-      'actionUrl,externalTargets,impersonatedBrand,manageUrl,reason,risk,shareableId,trigger,workspaceId'
-    const current =
-      keys ===
-      'externalTargets,impersonatedBrand,manageUrl,reason,risk,shareableId,source,trigger,workspaceId'
-    if (!legacy && !current) continue
     if (!isSandboxArtifactId(raw.shareableId)) continue
     if (
       !['view_spike', 'ad_click', 'publish_burst', 'manual'].includes(
@@ -662,21 +601,16 @@ function linkAbuseJudgmentFromLogs(item: TraceItem): {
       !raw.externalTargets.every(isSafeHostname)
     )
       continue
-    const expectedManageUrl = `https://artifactshare.com/a/${raw.shareableId}`
+    const expectedManageUrl = apexManageUrl(raw.shareableId)
     if (raw.manageUrl !== expectedManageUrl) continue
-    if (legacy && !isLinkOpsActionUrl(raw.actionUrl, raw.shareableId)) continue
-    const source = current ? parseLinkOpsSource(raw.source, 'judgment') : null
-    if (current && !source) continue
+    const source = parseLinkOpsSource(raw.source, 'judgment')
+    if (!source) continue
     if (typeof raw.workspaceId !== 'string' || raw.workspaceId.length === 0)
       continue
     return {
       shareableId: raw.shareableId,
-      trigger: raw.trigger as
-        | 'view_spike'
-        | 'ad_click'
-        | 'publish_burst'
-        | 'manual',
-      risk: raw.risk as 'low' | 'medium' | 'high',
+      trigger: raw.trigger as LinkAbuseJudgmentLog['trigger'],
+      risk: raw.risk as LinkAbuseJudgmentLog['risk'],
       reason: raw.reason,
       impersonatedBrand: raw.impersonatedBrand as string | null,
       externalTargets: raw.externalTargets,
@@ -736,7 +670,7 @@ async function linkOpsActionUrl(
   )
     return null
   return linkOpsUrl(
-    'https://artifactshare.com',
+    `https://${APEX_HOST}`,
     input.shareableId,
     await signLinkOpsToken(
       {

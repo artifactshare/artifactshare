@@ -7,6 +7,7 @@ import {
 import { isSameOriginRequest } from '~/lib/same-origin-request'
 import { createDb } from '~/services/db.server'
 import type { ViewerRateLimiter } from './viewer-rate-limit.server'
+import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 const REPORT_ADMISSION_MS = 1_000
 const REPORT_BODY_MS = 2_000
@@ -252,7 +253,7 @@ export async function finishSandboxBlockReport(
     if (oldestKey !== undefined) reportCooldowns.delete(oldestKey)
   }
   reportCooldowns.set(cooldownKey, now)
-  console.warn('artifactshare_sandbox_block_report', {
+  warnWorkerLog('artifactshare_sandbox_block_report', {
     artifactId: record.artifactId,
     failureType: record.failureType,
     confirmedAt: record.confirmedAt,

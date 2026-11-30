@@ -4,6 +4,7 @@ import { projectPlacementSql } from './project-placement.server'
 import { env } from 'cloudflare:workers'
 import type { SessionUser } from '~/lib/user'
 import { nowIso } from '~/lib/datetime'
+import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 import { PROJECT_CANDIDATE_SEARCH_THRESHOLD } from '~/lib/project-candidates'
 import { loadAgentApprovalContext } from '~/services/cli-device-authority.server'
 
@@ -32,10 +33,7 @@ export function normalizeProjectCandidateQuery(value: string | null): string {
 }
 
 function encodeCursor(cursor: Cursor): string {
-  return btoa(unescape(encodeURIComponent(JSON.stringify(cursor))))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '')
+  return encodeJsonCursor(cursor)
 }
 
 export function decodeProjectCandidateCursor(
@@ -44,36 +42,26 @@ export function decodeProjectCandidateCursor(
   query: string,
 ): Cursor | null | 'invalid' {
   if (!value) return null
-  if (value.length > 2048) return 'invalid'
-  try {
-    const base64 = value.replaceAll('-', '+').replaceAll('_', '/')
-    const parsed = JSON.parse(
-      decodeURIComponent(
-        escape(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='))),
-      ),
-    ) as unknown
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-      return 'invalid'
-    const row = parsed as Record<string, unknown>
-    const keys = Object.keys(row).sort().join(',')
-    const preferredProjectId =
-      row.preferredProjectId === undefined ? null : row.preferredProjectId
-    if (
-      (keys !== 'id,name,preferredProjectId,purpose,query' &&
-        keys !== 'id,name,purpose,query') ||
-      row.purpose !== purpose ||
-      row.query !== query ||
-      typeof row.name !== 'string' ||
-      typeof row.id !== 'string' ||
-      (preferredProjectId !== null &&
-        (typeof preferredProjectId !== 'string' || !preferredProjectId)) ||
-      !row.id
-    )
-      return 'invalid'
-    return { ...row, preferredProjectId } as Cursor
-  } catch {
+  const parsed = decodeJsonCursor(value)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
     return 'invalid'
-  }
+  const row = parsed as Record<string, unknown>
+  const keys = Object.keys(row).sort().join(',')
+  const preferredProjectId =
+    row.preferredProjectId === undefined ? null : row.preferredProjectId
+  if (
+    (keys !== 'id,name,preferredProjectId,purpose,query' &&
+      keys !== 'id,name,purpose,query') ||
+    row.purpose !== purpose ||
+    row.query !== query ||
+    typeof row.name !== 'string' ||
+    typeof row.id !== 'string' ||
+    (preferredProjectId !== null &&
+      (typeof preferredProjectId !== 'string' || !preferredProjectId)) ||
+    !row.id
+  )
+    return 'invalid'
+  return { ...row, preferredProjectId } as Cursor
 }
 
 export async function isWorkspaceAdmin(user: SessionUser): Promise<boolean> {

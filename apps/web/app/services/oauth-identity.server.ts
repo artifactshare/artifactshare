@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { decodeBase64Url } from '~/lib/base64url'
 import type { MicrosoftEntraIDProfile } from 'better-auth/social-providers'
 import {
@@ -11,62 +12,85 @@ import { nowIso } from '~/lib/datetime'
 
 const UTF8_DECODER = new TextDecoder()
 
-export interface GoogleIdTokenPayload {
-  email?: string
-  email_verified?: boolean
-  hd?: string
-}
+const optionalString = z.string().optional().catch(undefined)
+const optionalBoolean = z.boolean().optional().catch(undefined)
+const optionalStrings = z.array(z.string()).optional().catch(undefined)
 
-interface MicrosoftProfile {
-  sub: string
-  oid: string
-  tid: string
-  email?: string
-  preferred_username: string
-  upn?: string
-  name?: string
-  picture?: string
-  given_name?: string
-  family_name?: string
-  email_verified?: boolean
-  xms_edov?: boolean
-  verified_primary_email?: string[]
-  verified_secondary_email?: string[]
-}
+const googleIdTokenSchema = z.object({
+  email: optionalString,
+  email_verified: optionalBoolean,
+  hd: optionalString,
+})
 
-interface MicrosoftVerifiedDomain {
-  name?: string
-  isInitial?: boolean
-}
+export type GoogleIdTokenPayload = z.infer<typeof googleIdTokenSchema>
 
-interface MicrosoftOrganization {
-  id?: string
-  displayName?: string
-  verifiedDomains?: MicrosoftVerifiedDomain[]
-}
+const microsoftIdTokenSchema = z.looseObject({
+  sub: optionalString,
+  oid: optionalString,
+  tid: optionalString,
+  email: optionalString,
+  preferred_username: optionalString,
+  upn: optionalString,
+  name: optionalString,
+  picture: optionalString,
+  given_name: optionalString,
+  family_name: optionalString,
+  email_verified: optionalBoolean,
+  xms_edov: optionalBoolean,
+  verified_primary_email: optionalStrings,
+  verified_secondary_email: optionalStrings,
+})
 
-function decodeBase64UrlUtf8Json<T>(segment: string): T {
-  return JSON.parse(UTF8_DECODER.decode(decodeBase64Url(segment))) as T
-}
+type MicrosoftProfile = z.infer<typeof microsoftIdTokenSchema>
 
-export function decodeMicrosoftIdTokenPayload(
+const microsoftOrganizationsSchema = z.object({
+  value: z
+    .array(
+      z.object({
+        id: optionalString,
+        displayName: optionalString,
+        verifiedDomains: z
+          .array(
+            z.object({
+              name: optionalString,
+              isInitial: optionalBoolean,
+            }),
+          )
+          .optional()
+          .catch(undefined),
+      }),
+    )
+    .optional()
+    .catch(undefined),
+})
+
+type MicrosoftOrganization = NonNullable<
+  z.infer<typeof microsoftOrganizationsSchema>['value']
+>[number]
+
+function decodeIdTokenPayload<Schema extends z.ZodType>(
   idToken: string,
-): MicrosoftEntraIDProfile {
+  schema: Schema,
+  label: string,
+): z.infer<Schema> {
   const payloadSegment = idToken.split('.')[1]
-  if (!payloadSegment) {
-    throw new Error('Invalid Microsoft ID token')
-  }
-  return decodeBase64UrlUtf8Json<MicrosoftEntraIDProfile>(payloadSegment)
+  if (!payloadSegment) throw new Error(`Invalid ${label} ID token`)
+  const raw: unknown = JSON.parse(
+    UTF8_DECODER.decode(decodeBase64Url(payloadSegment)),
+  )
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) throw new Error(`Invalid ${label} ID token`)
+  return parsed.data
+}
+
+export function decodeMicrosoftIdTokenPayload(idToken: string) {
+  return decodeIdTokenPayload(idToken, microsoftIdTokenSchema, 'Microsoft')
 }
 
 export function decodeGoogleIdTokenPayload(
   idToken: string,
 ): GoogleIdTokenPayload {
-  const payloadSegment = idToken.split('.')[1]
-  if (!payloadSegment) {
-    throw new Error('Invalid Google ID token')
-  }
-  return decodeBase64UrlUtf8Json<GoogleIdTokenPayload>(payloadSegment)
+  return decodeIdTokenPayload(idToken, googleIdTokenSchema, 'Google')
 }
 
 export function mapMicrosoftProfileToUser(profile: MicrosoftProfile) {
@@ -120,7 +144,7 @@ export async function getMicrosoftUserInfo(token: {
       tenantId: profile.tid,
     })
   }
-  return { user, data: profile }
+  return { user, data: profile as MicrosoftEntraIDProfile }
 }
 
 function resolveMicrosoftEmail(profile: MicrosoftProfile): string | null {
@@ -181,8 +205,8 @@ async function fetchMicrosoftOrganization(
       signal: AbortSignal.timeout(2500),
     })
     if (!response.ok) return null
-    const body = (await response.json()) as { value?: MicrosoftOrganization[] }
-    return body.value?.[0] ?? null
+    const body = microsoftOrganizationsSchema.safeParse(await response.json())
+    return body.success ? (body.data.value?.[0] ?? null) : null
   } catch {
     return null
   }

@@ -15,9 +15,12 @@ const SANDBOX_BLOCK_FAILURE_TYPES = [
   'timeout',
 ] as const
 
+export type SandboxBlockFailureType =
+  (typeof SANDBOX_BLOCK_FAILURE_TYPES)[number]
+
 export function isSandboxBlockFailureType(
   value: unknown,
-): value is (typeof SANDBOX_BLOCK_FAILURE_TYPES)[number] {
+): value is SandboxBlockFailureType {
   return (
     typeof value === 'string' &&
     (SANDBOX_BLOCK_FAILURE_TYPES as readonly string[]).includes(value)

@@ -146,6 +146,10 @@ export function linkViewerUrl(
   return `${linkViewerOrigin(production, shareableId, appPort)}/`
 }
 
+export function apexManageUrl(shareableId: string): string {
+  return `https://${APEX_HOST}/a/${shareableId}`
+}
+
 export function shareableUrl(
   baseUrl: string,
   shareableId: string,

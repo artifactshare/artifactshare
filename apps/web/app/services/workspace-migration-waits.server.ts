@@ -3,13 +3,10 @@ import { sql, type Compilable, type Kysely, type Selectable } from 'kysely'
 import { runD1BatchWithResults } from '~/lib/d1-batch.server'
 import type { DB } from '~/types/db'
 import { listWorkspaceMigrationCandidates } from './workspace-domain-claims.server'
+import type { WorkerLogContract } from '~/lib/worker-log-contract'
 
-export const WORKSPACE_MIGRATION_WAIT_LOG_MARKER =
-  'artifactshare_workspace_migration_wait'
-
-interface WorkspaceMigrationWaitNotification {
-  revision: number
-}
+type WorkspaceMigrationWaitNotification =
+  WorkerLogContract['artifactshare_workspace_migration_wait']
 
 export interface WorkspaceMigrationWaitReconcileResult {
   active: number

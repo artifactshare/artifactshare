@@ -5,6 +5,7 @@ import { nowIso } from '~/lib/datetime'
 import { workspaceAccessRevokedSql } from '~/modules/access'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 
 export async function adoptPublisherArtifact(
   db: Kysely<DB>,
@@ -62,7 +63,7 @@ export async function adoptPublisherArtifact(
             eb.val('shareable').as('subject_type'),
             'id as subject_id',
             sql<string>`json_object(
-              'artifact_title', COALESCE(shareables.title_override, shareables.derived_title, shareables.name),
+              'artifact_title', ${displayTitleSql('shareables')},
               'previous_publisher_client_id', COALESCE(shareables.assigned_publisher_client_id, shareables.created_by_publisher_client_id),
               'previous_publisher_client_name', (SELECT name FROM publisher_clients WHERE id = COALESCE(shareables.assigned_publisher_client_id, shareables.created_by_publisher_client_id)),
               'publisher_client_id', ${clientId},

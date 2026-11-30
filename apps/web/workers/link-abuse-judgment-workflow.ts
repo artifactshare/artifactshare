@@ -5,6 +5,8 @@ import {
 } from 'cloudflare:workers'
 import { extractLinkAbuseContentFromHtml } from '../app/services/link-abuse-judgment/extract-rewriter'
 import { linkAbuseJudgmentProvider } from '../app/services/link-abuse-judgment/providers'
+import { warnWorkerLog } from '../app/lib/worker-log-contract'
+import { apexManageUrl } from '../app/lib/hosts'
 
 type ShareableContext = {
   shareableId: string
@@ -150,7 +152,7 @@ export class LinkAbuseJudgmentWorkflow extends WorkflowEntrypoint<
         )
         .run()
 
-      console.warn('artifactshare_link_abuse_judgment', {
+      warnWorkerLog('artifactshare_link_abuse_judgment', {
         shareableId: context.shareableId,
         workspaceId: context.workspaceId,
         trigger: event.payload.trigger,
@@ -158,7 +160,7 @@ export class LinkAbuseJudgmentWorkflow extends WorkflowEntrypoint<
         reason: judgment.reason,
         impersonatedBrand: judgment.impersonatedBrand,
         externalTargets: judgment.externalTargets,
-        manageUrl: `https://artifactshare.com/a/${context.shareableId}`,
+        manageUrl: apexManageUrl(context.shareableId),
         source: { kind: 'judgment', id: judgmentId },
       })
       return { kind: 'judged' as const, judgmentId, risk: judgment.risk }

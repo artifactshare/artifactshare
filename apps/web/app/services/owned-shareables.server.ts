@@ -14,6 +14,7 @@ import {
   type OwnedArtifactVersions,
   listArtifactVersions,
 } from './artifact-versions.server'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 
 async function findOwnedShareable(
   db: Kysely<DB>,
@@ -155,7 +156,7 @@ export async function listOwnedShareables(
   if (opts.query) {
     const term = opts.query.toLowerCase()
     qb = qb.where(
-      sql<boolean>`instr(lower(coalesce(shareables.title_override, shareables.derived_title, shareables.name)), ${term}) > 0`,
+      sql<boolean>`instr(lower(${displayTitleSql('shareables')}), ${term}) > 0`,
     )
   }
   if (opts.cursor) {

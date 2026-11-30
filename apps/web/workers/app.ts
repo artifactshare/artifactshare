@@ -88,9 +88,8 @@ function reconciliationOptionsFromEnv(
 ): ReconciliationOptions {
   const options: ReconciliationOptions = {}
   if (env.STRIPE_SECRET_KEY) {
-    const billingEnv = env as BillingEnv
-    options.stripe = createStripeClient(billingEnv)
-    options.overageProductId = billingEnv.STRIPE_PRODUCT_STORAGE_OVERAGE
+    options.stripe = createStripeClient(env)
+    options.overageProductId = env.STRIPE_PRODUCT_STORAGE_OVERAGE
   }
   return options
 }

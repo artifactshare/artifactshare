@@ -14,10 +14,8 @@ import {
   cleanupExpiredDeceptionSignals,
   SECURITY_AUDIT_CLEANUP_BATCH_SIZE,
 } from './security-audit.server'
-import {
-  reconcileWorkspaceMigrationWaits,
-  WORKSPACE_MIGRATION_WAIT_LOG_MARKER,
-} from './workspace-migration-waits.server'
+import { reconcileWorkspaceMigrationWaits } from './workspace-migration-waits.server'
+import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 export type ReconciliationOptions = {
   stripe?: Stripe
@@ -363,7 +361,7 @@ export async function runReconciliation(
       }),
     )
     for (const notification of migrationWaits.notifications) {
-      console.warn(WORKSPACE_MIGRATION_WAIT_LOG_MARKER, notification)
+      warnWorkerLog('artifactshare_workspace_migration_wait', notification)
     }
   } catch (err) {
     console.log(JSON.stringify(formatError('workspace_migration_waits', err)))

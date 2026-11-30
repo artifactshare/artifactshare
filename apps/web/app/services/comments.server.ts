@@ -22,7 +22,11 @@ import {
   commentInsertFailure,
   type CommentPostRefusal,
 } from './comment-post-admission.server'
-import { env } from 'cloudflare:workers'
+import {
+  boundArtifactLive,
+  notifyArtifactLive,
+  type ArtifactLiveRooms,
+} from '~/services/artifact-live.server'
 import { nanoid } from 'nanoid'
 import type { Compilable, Kysely } from 'kysely'
 import { sql } from 'kysely'
@@ -44,15 +48,13 @@ import type { AgentReadAuthorization } from '~/modules/access'
 
 export { COMMENT_THREAD_LIST_LIMIT } from './comment-thread-window.server'
 const MAX_CSS_PATH_LENGTH = 1000
-type ArtifactLiveBinding = {
-  getByName(name: string): {
-    notifyCommentsChanged(
-      originMutationId?: string,
-      originUserId?: string,
-      threadId?: string,
-    ): Promise<void>
-  }
-}
+type ArtifactLiveBinding = ArtifactLiveRooms<{
+  notifyCommentsChanged(
+    originMutationId?: string,
+    originUserId?: string,
+    threadId?: string,
+  ): Promise<void> | void
+}>
 
 export interface CommentMutationOptions {
   agentProfileId?: string | null
@@ -753,19 +755,14 @@ async function scheduleCommentThreadsChanged(
 
 async function notifyCommentThreadsChanged(
   shareableId: string,
-  live: ArtifactLiveBinding | undefined = (
-    env as { ARTIFACT_LIVE?: ArtifactLiveBinding }
-  ).ARTIFACT_LIVE,
+  live: ArtifactLiveBinding | undefined = boundArtifactLive(),
   originMutationId?: string,
   originUserId?: string,
   threadId?: string,
 ): Promise<void> {
-  if (!live) return
-  try {
-    await live
-      .getByName(shareableId)
-      .notifyCommentsChanged(originMutationId, originUserId, threadId)
-  } catch {}
+  await notifyArtifactLive(live, shareableId, 'comments_changed', (room) =>
+    room.notifyCommentsChanged(originMutationId, originUserId, threadId),
+  )
 }
 
 async function liveOwnerAccess(

@@ -3,25 +3,26 @@ import {
   type WorkflowEvent,
   type WorkflowStep,
 } from 'cloudflare:workers'
+import { z } from 'zod'
 
-type D1ExportStartResult = {
-  at_bookmark?: string
-}
+// quirk(d1): the export API puts its fields at the top, under result, or under result.result.
+const d1ExportFieldsSchema = z.object({
+  success: z.boolean().optional(),
+  error: z.string().optional(),
+  status: z.string().optional(),
+  at_bookmark: z.string().optional(),
+  signed_url: z.string().optional(),
+  filename: z.string().optional(),
+})
 
-type D1ExportPollResult = {
-  at_bookmark?: string
-  signed_url?: string
-  filename?: string
-  status?: 'complete' | 'error' | 'active'
-  error?: string
-}
+const d1ExportResponseSchema = d1ExportFieldsSchema.extend({
+  errors: z.array(z.object({ message: z.string().optional() })).optional(),
+  result: d1ExportFieldsSchema
+    .extend({ result: d1ExportFieldsSchema.optional() })
+    .optional(),
+})
 
-type D1ExportApiResponse<T> = {
-  success?: boolean
-  error?: string
-  errors?: Array<{ message?: string }>
-  result?: (T & { success?: boolean; result?: T }) | T
-} & Partial<T>
+type D1ExportFields = z.infer<typeof d1ExportFieldsSchema>
 
 const d1ExportPollTimeoutMs = 60_000
 
@@ -69,7 +70,7 @@ async function runD1Backup(
       timeout: '1 minute',
     },
     async () => {
-      const result = await fetchD1Export<D1ExportStartResult>(exportUrl, {
+      const result = await fetchD1Export(exportUrl, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -92,7 +93,7 @@ async function runD1Backup(
     async () => {
       const deadline = Date.now() + d1ExportPollTimeoutMs
       while (Date.now() < deadline) {
-        const result = await fetchD1Export<D1ExportPollResult>(exportUrl, {
+        const result = await fetchD1Export(exportUrl, {
           method: 'POST',
           headers,
           body: JSON.stringify({
@@ -189,45 +190,41 @@ function d1ExportHeaders(env: Cloudflare.Env): Headers {
   return headers
 }
 
-async function fetchD1Export<T>(url: string, init: RequestInit): Promise<T> {
+async function readD1ExportResponse(response: Response) {
+  const raw: unknown = await response.json().catch(() => null)
+  const parsed = d1ExportResponseSchema.safeParse(raw)
+  return parsed.success ? parsed.data : null
+}
+
+function d1ExportFailure(
+  body: z.infer<typeof d1ExportResponseSchema> | null,
+  status: number,
+): Error {
+  const message =
+    body?.errors
+      ?.flatMap((error) => (error.message ? [error.message] : []))
+      .join('; ') ||
+    body?.error ||
+    `HTTP ${status}`
+  return new Error(`D1 export API failed: ${message}`)
+}
+
+async function fetchD1Export(
+  url: string,
+  init: RequestInit,
+): Promise<D1ExportFields> {
   const response = await fetch(url, init)
-  if (!response.ok) {
-    const body = (await response
-      .json()
-      .catch(() => null)) as D1ExportApiResponse<T> | null
-    const message =
-      body?.errors
-        ?.flatMap((error) => (error.message ? [error.message] : []))
-        .join('; ') ||
-      body?.error ||
-      `HTTP ${response.status}`
-    throw new Error(`D1 export API failed: ${message}`)
-  }
-  const body = (await response
-    .json()
-    .catch(() => null)) as D1ExportApiResponse<T> | null
-  if (!body?.success) {
-    const message =
-      body?.errors
-        ?.flatMap((error) => (error.message ? [error.message] : []))
-        .join('; ') ||
-      body?.error ||
-      `HTTP ${response.status}`
-    throw new Error(`D1 export API failed: ${message}`)
-  }
-  const result = body.result as
-    | (T & { success?: boolean; result?: T; error?: string; status?: string })
-    | undefined
+  const body = await readD1ExportResponse(response)
+  if (!response.ok || !body?.success)
+    throw d1ExportFailure(body, response.status)
+  const { errors: _errors, result, ...top } = body
   if (result?.success === false || result?.status === 'error') {
     throw new Error(
       `D1 export API failed: ${result.error ?? body.error ?? 'unknown error'}`,
     )
   }
-  return {
-    ...body,
-    ...result,
-    ...result?.result,
-  } as T
+  const { result: nested, ...inner } = result ?? {}
+  return { ...top, ...inner, ...nested }
 }
 
 async function wait(delayMs: number): Promise<void> {

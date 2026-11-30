@@ -5,31 +5,24 @@ import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
 import { loadCommentAccess } from './comment-access.server'
 import { loadArtifactVersionSummaries } from './artifact-version-summary.server'
+import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 
 type Cursor = { artifact: string; created_at: string; id: string }
 function decodeCursor(value: string, artifact: string): Cursor | null {
-  try {
-    if (value.length > 2048 || !/^[A-Za-z0-9_-]+$/.test(value)) return null
-    const parsed = JSON.parse(atob(value.replace(/-/g, '+').replace(/_/g, '/')))
-    if (
-      parsed.artifact !== artifact ||
-      typeof parsed.id !== 'string' ||
-      !parsed.id ||
-      typeof parsed.created_at !== 'string' ||
-      !Number.isFinite(Date.parse(parsed.created_at))
-    )
-      return null
-    return parsed
-  } catch {
+  const parsed = decodeJsonCursor(value) as Partial<Cursor> | undefined
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    parsed.artifact !== artifact ||
+    typeof parsed.id !== 'string' ||
+    !parsed.id ||
+    typeof parsed.created_at !== 'string' ||
+    !Number.isFinite(Date.parse(parsed.created_at))
+  )
     return null
-  }
+  return parsed as Cursor
 }
-function encodeCursor(cursor: Cursor) {
-  return btoa(JSON.stringify(cursor))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
-}
+const encodeCursor = (cursor: Cursor) => encodeJsonCursor(cursor)
 
 export async function getArtifactVersions(
   db: Kysely<DB>,

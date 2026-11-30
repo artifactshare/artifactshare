@@ -1,5 +1,6 @@
 import { type ExpressionBuilder, type Kysely } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
+import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 import type { SessionUser } from '~/lib/user'
 import { loadShareableViewAccess } from '~/services/comment-access.server'
 import { d1DatabaseFor } from '~/services/db.server'
@@ -173,42 +174,29 @@ interface ViewerCursor {
 }
 
 function encodeViewerCursor(cursor: ViewerCursor & { filter: string }): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(cursor))
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '')
+  return encodeJsonCursor(cursor)
 }
 
 function decodeViewerCursor(
   raw: string,
   shareableId: string,
 ): ViewerCursor | 'invalid' {
-  try {
-    const base64 = raw.replaceAll('-', '+').replaceAll('_', '/')
-    const binary = atob(base64)
-    const json = new TextDecoder().decode(
-      Uint8Array.from(binary, (char) => char.charCodeAt(0)),
-    )
-    const parsed: unknown = JSON.parse(json)
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return 'invalid'
-    }
-    const record = parsed as Record<string, unknown>
-    if (Object.keys(record).length !== 3) return 'invalid'
-    const { last_viewed_at, viewer_user_id, filter } = record
-    if (
-      typeof last_viewed_at !== 'string' ||
-      typeof viewer_user_id !== 'string' ||
-      typeof filter !== 'string'
-    ) {
-      return 'invalid'
-    }
-    if (filter !== shareableId) return 'invalid'
-    return { last_viewed_at, viewer_user_id }
-  } catch {
+  const parsed = decodeJsonCursor(raw)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return 'invalid'
   }
+  const record = parsed as Record<string, unknown>
+  if (Object.keys(record).length !== 3) return 'invalid'
+  const { last_viewed_at, viewer_user_id, filter } = record
+  if (
+    typeof last_viewed_at !== 'string' ||
+    typeof viewer_user_id !== 'string' ||
+    typeof filter !== 'string'
+  ) {
+    return 'invalid'
+  }
+  if (filter !== shareableId) return 'invalid'
+  return { last_viewed_at, viewer_user_id }
 }
 
 function parseViewerListLimit(raw: string | null): number | 'invalid' {
