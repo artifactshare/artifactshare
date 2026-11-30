@@ -21,6 +21,7 @@ import {
   isProtectedLink,
   resolveSkillFolder,
   preflightFolder,
+  preflightVerdict,
   loadSkillBundle,
   writeSkillFolder,
   removeSkillFolder,
@@ -98,7 +99,7 @@ test('updates protect edits unless forced and repair missing owned files', async
   delete next.files['references/nested/detail.txt']
   next.files['references/new.md'] = 'new'
   await assert.rejects(writeSkillFolder(entry, next), /Modified/)
-  await writeSkillFolder(entry, next, false, true)
+  await writeSkillFolder(entry, next, { mode: 'replace-edited' })
   assert.equal(
     await readFile(join(folder, 'references/usage.md'), 'utf8'),
     'usage',
@@ -122,7 +123,7 @@ test('updates protect edits unless forced and repair missing owned files', async
   ])
   assert.equal(diagnostic.current, false)
   await assert.rejects(writeSkillFolder(entry, next), /Modified/)
-  await writeSkillFolder(entry, next, false, true)
+  await writeSkillFolder(entry, next, { mode: 'replace-edited' })
   assert.equal((await folderDiagnostics(entry, next)).current, true)
   assert.equal((await folderDiagnostics(entry, bundle(3))).older_version, true)
   await writeSkillFolder(entry, next)
@@ -131,6 +132,31 @@ test('updates protect edits unless forced and repair missing owned files', async
     await readFile(join(folder, 'references/user.md'), 'utf8'),
     'user',
   )
+})
+
+test('preflight verdict names the least write mode that succeeds', async () => {
+  const root = await fixture(),
+    folder = join(root, '.agents/skills/artifactshare'),
+    entry = join(folder, 'SKILL.md')
+  assert.deepEqual(await preflightVerdict(entry, bundle()), {
+    kind: 'ok',
+    mode: 'update',
+  })
+  await writeSkillFolder(entry, bundle())
+  await put(folder, 'references/usage.md', 'edited')
+  const edited = await preflightVerdict(entry, bundle(2))
+  assert.equal(edited.kind === 'ok' && edited.mode, 'replace-edited')
+  await rm(folder, { recursive: true })
+  await put(folder, 'SKILL.md', marker(1))
+  await put(folder, 'references/usage.md', 'usage')
+  const unowned = await preflightVerdict(entry, bundle())
+  assert.equal(unowned.kind === 'ok' && unowned.mode, 'force')
+  assert.match(
+    unowned.kind === 'ok' ? (unowned.conflict ?? '') : '',
+    /Unowned|ownership/,
+  )
+  await assert.rejects(writeSkillFolder(entry, bundle()))
+  await writeSkillFolder(entry, bundle(), { mode: 'force' })
 })
 
 test('identical unowned references conflict without adoption; explicit install takeover owns only bundled paths', async () => {
@@ -150,7 +176,7 @@ test('identical unowned references conflict without adoption; explicit install t
     await readFile(join(folder, 'references/usage.md'), 'utf8'),
     'usage',
   )
-  await writeSkillFolder(entry, bundle(), true)
+  await writeSkillFolder(entry, bundle(), { mode: 'force' })
   await removeSkillFolder(entry)
   await assert.rejects(readFile(join(folder, 'references/usage.md')), /ENOENT/)
   assert.equal(
@@ -245,7 +271,7 @@ test('updates replace a retired owned file with nested references without adopti
     await readFile(join(folder, 'references/topic'), 'utf8'),
     'edited owned topic',
   )
-  await writeSkillFolder(entry, next, false, true)
+  await writeSkillFolder(entry, next, { mode: 'replace-edited' })
   assert.equal(
     await readFile(join(folder, 'references/topic/nested/detail.txt'), 'utf8'),
     'new topic',
@@ -317,7 +343,7 @@ test('force reinstall recovers a manifest committed before the entry without tru
     writeSkillFolder(entry, bundle(2)),
     /ownership.*artifactshare-managed/,
   )
-  await writeSkillFolder(entry, bundle(2), true)
+  await writeSkillFolder(entry, bundle(2), { mode: 'force' })
   assert.equal((await folderDiagnostics(entry, bundle(2))).current, true)
   assert.equal(
     await readFile(join(folder, 'references/user.txt'), 'utf8'),
@@ -351,7 +377,7 @@ test('removal and retirement preserve modified owned files and report their path
     'personal edits',
   )
   assert.equal(await readFile(entry, 'utf8'), marker(1))
-  await writeSkillFolder(entry, next, false, true)
+  await writeSkillFolder(entry, next, { mode: 'replace-edited' })
   await assert.rejects(readFile(join(folder, 'references/usage.md')), /ENOENT/)
 })
 
@@ -395,7 +421,7 @@ for (const kind of ['dangling', 'file'])
     const entry = join(folder, 'SKILL.md')
     for (const force of [false, true])
       await assert.rejects(
-        writeSkillFolder(entry, bundle(), force),
+        writeSkillFolder(entry, bundle(), { mode: force ? 'force' : 'update' }),
         /Restore or repoint/,
       )
     assert.match((await folderDiagnostics(entry, bundle())).hint!, /directory/)
@@ -422,7 +448,7 @@ for (const path of [
       join(folder, path),
     )
     await assert.rejects(
-      writeSkillFolder(entry, bundle(), true),
+      writeSkillFolder(entry, bundle(), { mode: 'force' }),
       /regular file or directory or remove/,
     )
     await assert.rejects(
@@ -452,7 +478,7 @@ test('reserved debris is ignored read-only and cleaned before directory-to-file 
   const next = bundle(2)
   delete next.files['references/nested/detail.txt']
   next.files['references/nested'] = 'flat'
-  await preflightFolder(entry, next)
+  await preflightFolder(entry, { bundle: next })
   await folderDiagnostics(entry, next)
   assert.equal(await readFile(join(folder, name), 'utf8'), 'partial')
   await writeSkillFolder(entry, next)
@@ -551,7 +577,7 @@ for (const edited of [false, true])
         /Unowned skill file: SKILL.md/,
       )
       await assert.rejects(
-        writeSkillFolder(entry, next, false, true),
+        writeSkillFolder(entry, next, { mode: 'replace-edited' }),
         /Unowned skill file: SKILL.md/,
       )
       await removeSkillFolder(entry)
@@ -581,7 +607,7 @@ for (const record of ['files', 'previous_files'])
       !(await folderDiagnostics(entry, next)).modified_files.includes(path),
     )
     await assert.rejects(
-      writeSkillFolder(entry, next, false, true),
+      writeSkillFolder(entry, next, { mode: 'replace-edited' }),
       /Unowned skill file: references\/new.md/,
     )
     await removeSkillFolder(entry)
@@ -671,8 +697,8 @@ for (const source of ['manifest', 'pending', 'previous']) {
     await writeFile(outside, 'untouched')
     await symlink(outside, join(folder, 'references/retired.md'))
     for (const operation of [
-      () => writeSkillFolder(entry, bundle(2), true),
-      () => removeSkillFolder(entry, false, bundle(2)),
+      () => writeSkillFolder(entry, bundle(2), { mode: 'force' }),
+      () => removeSkillFolder(entry, { bundle: bundle(2) }),
     ])
       await assert.rejects(
         operation(),
@@ -727,11 +753,11 @@ for (const record of [
         'skill_update_conflict',
       )
       await assert.rejects(
-        preflightFolder(entry, bundle(), true),
+        preflightFolder(entry, { bundle: bundle(), mode: 'force' }),
         /regular file or directory or remove/,
       )
       await assert.rejects(
-        removeSkillFolder(entry, false, bundle()),
+        removeSkillFolder(entry, { bundle: bundle() }),
         /regular file or directory or remove/,
       )
       assert.equal(await readFile(join(root, 'outside'), 'utf8'), marker(99))

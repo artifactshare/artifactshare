@@ -9,6 +9,8 @@ import {
   loadSkillBundle,
   folderDiagnostics,
   preflightFolder,
+  preflightVerdict,
+  type FolderWriteMode,
   writeSkillFolder,
   removeSkillFolder,
   type SkillBundle,
@@ -117,65 +119,76 @@ function targetOrder(a: SkillAlias, b: SkillAlias) {
     (a.scope === b.scope ? 0 : a.scope === 'project' ? -1 : 1)
   )
 }
+const inspections = new WeakMap<SkillTarget, ReturnType<typeof inspectTarget>>()
+const cleanedTargets = new WeakSet<SkillTarget>()
+
 async function cleanupTarget(target: SkillTarget, bundled: BundledSkills) {
-  if (target.cleaned) return
+  if (cleanedTargets.has(target)) return
   try {
     await cleanupSkillFolder(target.absolutePath, bundled)
-    target.cleaned = true
+    cleanedTargets.add(target)
   } finally {
-    delete target.inspection
+    inspections.delete(target)
   }
 }
 async function groupTargets<T extends ResolvedSkillTarget>(
   targets: T[],
 ): Promise<T[]> {
-  const groups = new Map<string, T>()
-  const result: T[] = []
-  for (const target of [...targets].sort((a, b) =>
+  const sorted = [...targets].sort((a, b) =>
     targetOrder(aliases(a)[0]!, aliases(b)[0]!),
-  )) {
-    if (!availableTarget(target)) {
+  )
+  const keys = await Promise.all(
+    sorted.map((target) =>
+      availableTarget(target)
+        ? resolveSkillFolder(target.absolutePath).catch(() => null)
+        : undefined,
+    ),
+  )
+  const groups = new Map<string, number>()
+  const result: T[] = []
+  sorted.forEach((target, index) => {
+    const key = keys[index]
+    if (key === undefined) {
       result.push(target)
-      continue
+      return
     }
-    const key = await resolveSkillFolder(target.absolutePath).catch(() => null)
-    target.resolved_folder_path = key
-    const existing = key === null ? undefined : groups.get(key)
-    if (existing && availableTarget(existing)) {
-      existing.aliases = [...aliases(existing), ...aliases(target)]
-      delete existing.inspection
-    } else {
-      target.aliases = aliases(target)
-      result.push(target)
-      if (key !== null) groups.set(key, target)
+    const at = key === null ? undefined : groups.get(key)
+    if (at === undefined) {
+      if (key !== null) groups.set(key, result.length)
+      result.push({
+        ...target,
+        resolved_folder_path: key,
+        aliases: aliases(target),
+      })
+      return
     }
-  }
+    const existing = result[at]!
+    result[at] = {
+      ...existing,
+      aliases: [...aliases(existing), ...aliases(target)],
+    }
+  })
   return result
 }
 async function conflictFor(target: SkillTarget, removing = false) {
   const error = skillUpdateConflictError(target.path)
   try {
-    await preflightFolder(
-      target.absolutePath,
-      await loadBundledSkills(),
-      false,
-      false,
+    await preflightFolder(target.absolutePath, {
+      bundle: await loadBundledSkills(),
       removing,
-    )
+    })
   } catch (cause) {
     error.hint = (cause as Error).message
   }
   return error
 }
 type SkillTarget = {
-  tool: SkillTool
-  scope: SkillScope
-  path: string
-  absolutePath: string
-  inspection?: ReturnType<typeof inspectTarget>
-  cleaned?: boolean
-  aliases?: SkillAlias[]
-  resolved_folder_path?: string | null
+  readonly tool: SkillTool
+  readonly scope: SkillScope
+  readonly path: string
+  readonly absolutePath: string
+  readonly aliases?: SkillAlias[]
+  readonly resolved_folder_path?: string | null
 }
 
 type UnavailableSkillTarget = {
@@ -288,7 +301,12 @@ async function inspectTarget(target: SkillTarget) {
   }
 }
 function targetInspection(target: SkillTarget) {
-  return (target.inspection ??= inspectTarget(target))
+  let inspection = inspections.get(target)
+  if (!inspection) {
+    inspection = inspectTarget(target)
+    inspections.set(target, inspection)
+  }
+  return inspection
 }
 async function readTarget(target: SkillTarget) {
   return (await targetInspection(target)).folder.state
@@ -564,12 +582,11 @@ async function autoTargets(
   return { targets, fallback }
 }
 
-type PlannedAction = {
+type PlannedAction = Readonly<{
   target: SkillTarget
   action: SkillsTargetAction
   content?: BundledSkills
-  force?: boolean
-  forceRetirement?: boolean
+  writeMode?: FolderWriteMode
   automatic?: boolean
   removeLegacy?: boolean
   legacy?: {
@@ -581,7 +598,7 @@ type PlannedAction = {
   hint?: string
   installedVersion?: number | null
   preserve?: boolean
-}
+}>
 
 function targetPathKey(target: SkillTarget): Promise<string> {
   return resolveSkillFolder(target.absolutePath).catch(
@@ -589,8 +606,11 @@ function targetPathKey(target: SkillTarget): Promise<string> {
   )
 }
 
-async function prepareAction(item: PlannedAction, dryRun: boolean) {
-  if (item.preserve || item.action === 'failed') return
+async function prepareAction(
+  item: PlannedAction,
+  dryRun: boolean,
+): Promise<PlannedAction> {
+  if (item.preserve || item.action === 'failed') return item
   if (!dryRun && (item.content || item.action === 'unchanged'))
     await cleanupTarget(
       item.target,
@@ -604,80 +624,79 @@ async function prepareAction(item: PlannedAction, dryRun: boolean) {
           `Modified skill files: ${details.modified_files.join(', ')}`,
         )
     }
-    await preflightFolder(
-      item.target.absolutePath,
-      item.content,
-      item.force,
-      item.forceRetirement,
-    )
+    await preflightFolder(item.target.absolutePath, {
+      bundle: item.content,
+      mode: item.writeMode,
+    })
   }
   if (item.action === 'removed')
-    await preflightFolder(
-      item.target.absolutePath,
-      await loadBundledSkills(),
-      false,
-      false,
-      true,
-    )
+    await preflightFolder(item.target.absolutePath, {
+      bundle: await loadBundledSkills(),
+      removing: true,
+    })
   const legacy = await legacyRule(item.target)
   if (
     legacy?.managed &&
     item.action === 'unchanged' &&
     !(await isCurrent(item.target, await loadBundledSkills()))
-  ) {
-    item.action = 'update_recommended'
-    return
-  }
-  if (legacy?.present) {
-    if (!legacy.managed)
-      item.legacy = {
+  )
+    return { ...item, action: 'update_recommended' }
+  if (!legacy?.present) return item
+  if (!legacy.managed)
+    return {
+      ...item,
+      legacy: {
         path: legacy.path,
         action: 'kept_unmanaged',
         hint: legacy.hint ?? 'Inspect the legacy rule.',
-      }
-    else if (
-      item.content ||
-      item.action === 'unchanged' ||
-      item.action === 'removed' ||
-      item.action === 'not_installed' ||
-      item.removeLegacy
-    )
-      item.legacy = {
+      },
+    }
+  if (
+    item.content ||
+    item.action === 'unchanged' ||
+    item.action === 'removed' ||
+    item.action === 'not_installed' ||
+    item.removeLegacy
+  )
+    return {
+      ...item,
+      legacy: {
         path: legacy.path,
         action: dryRun ? 'would_remove' : 'removed',
-      }
-  }
+      },
+    }
+  return item
 }
-async function applyAction(item: PlannedAction): Promise<void> {
-  if (item.preserve || item.action === 'failed') return
+async function applyAction(item: PlannedAction): Promise<PlannedAction> {
+  if (item.preserve || item.action === 'failed') return item
   try {
     if (item.content)
-      await writeSkillFolder(
-        item.target.absolutePath,
-        item.content,
-        item.force,
-        item.forceRetirement,
-        false,
-      )
+      await writeSkillFolder(item.target.absolutePath, item.content, {
+        mode: item.writeMode,
+        cleanup: false,
+      })
     if (item.action === 'removed')
-      await removeSkillFolder(
-        item.target.absolutePath,
-        aliases(item.target).length > 1,
-        await loadBundledSkills(),
-      )
+      await removeSkillFolder(item.target.absolutePath, {
+        retainRoot: aliases(item.target).length > 1,
+        bundle: await loadBundledSkills(),
+      })
     if (item.legacy?.action === 'removed') {
       try {
         await unlink(item.legacy.path)
       } catch {
-        item.legacy = {
-          path: item.legacy.path,
-          action: 'remove_failed',
-          hint: `Retry skills ${item.removeLegacy ? 'remove' : 'update'} --tool cursor --scope project --json to remove the legacy rule.`,
+        return {
+          ...item,
+          legacy: {
+            path: item.legacy.path,
+            action: 'remove_failed',
+            hint: `Retry skills ${item.removeLegacy ? 'remove' : 'update'} --tool cursor --scope project --json to remove the legacy rule.`,
+          },
         }
       }
     }
+    return item
   } finally {
-    delete item.target.inspection
+    inspections.delete(item.target)
   }
 }
 
@@ -701,31 +720,31 @@ async function recoveryRecommendation(
     return {
       hint: details.hint ?? newerCliHint(version, bundled.version),
     }
-  let update_command = skillUpdateCommand(target)
-  let collision: string | undefined
-  try {
-    await preflightFolder(target.absolutePath, bundled)
-  } catch (first) {
-    try {
-      await preflightFolder(target.absolutePath, bundled, false, true)
-      update_command = update_command.replace(' --json', ' --force --json')
-    } catch {
-      try {
-        await preflightFolder(target.absolutePath, bundled, true)
-        update_command = `${CLI_INVOCATION} skills install --tool ${target.tool} --scope ${target.scope} --force --json`
-        if (folder.unowned) collision = (first as Error).message
-      } catch (error) {
-        if (folder.unowned && error instanceof SkillPathError && error.isLink)
-          return { suppressHint: true }
-        return {
-          hint: (error as Error).message,
-          ...(details.modified_files.length
-            ? { modified_files: details.modified_files }
-            : {}),
-        }
-      }
+  const verdict = await preflightVerdict(target.absolutePath, bundled)
+  if (verdict.kind === 'blocked') {
+    if (
+      folder.unowned &&
+      verdict.error instanceof SkillPathError &&
+      verdict.error.isLink
+    )
+      return { suppressHint: true }
+    return {
+      hint: (verdict.error as Error).message,
+      ...(details.modified_files.length
+        ? { modified_files: details.modified_files }
+        : {}),
     }
   }
+  const update_command = {
+    update: skillUpdateCommand(target),
+    'replace-edited': skillUpdateCommand(target).replace(
+      ' --json',
+      ' --force --json',
+    ),
+    force: `${CLI_INVOCATION} skills install --tool ${target.tool} --scope ${target.scope} --force --json`,
+  }[verdict.mode]
+  const collision =
+    verdict.mode === 'force' && folder.unowned ? verdict.conflict : undefined
   return {
     update_command,
     ...(collision ? { hint: collision } : {}),
@@ -761,18 +780,20 @@ async function finishActions(
   dryRun: boolean,
   mode: OutputMode,
 ): Promise<SkillsActionData | undefined> {
-  planned.sort((a, b) =>
+  const prepared: PlannedAction[] = []
+  for (const item of [...planned].sort((a, b) =>
     targetOrder(aliases(a.target)[0]!, aliases(b.target)[0]!),
-  )
-  for (const item of planned) {
+  )) {
     try {
-      await prepareAction(item, dryRun)
+      prepared.push(await prepareAction(item, dryRun))
     } catch (error) {
       if (item.fallbackAction) {
-        item.hint = (error as Error).message
-        item.action = item.fallbackAction
-        delete item.content
-        delete item.legacy
+        const { content: _content, legacy: _legacy, ...rest } = item
+        prepared.push({
+          ...rest,
+          hint: (error as Error).message,
+          action: item.fallbackAction,
+        })
         continue
       }
       const conflict = skillUpdateConflictError(item.target.path)
@@ -781,12 +802,11 @@ async function finishActions(
       return undefined
     }
   }
-  const completed = [...planned]
+  const completed = [...prepared]
   if (!dryRun) {
-    for (const [index, item] of planned.entries()) {
+    for (const [index, item] of prepared.entries()) {
       try {
-        await applyAction(item)
-        completed[index] = item
+        completed[index] = await applyAction(item)
       } catch (error) {
         if (item.fallbackAction) {
           completed[index] = {
@@ -937,7 +957,7 @@ export async function runSkillsInstall(
       target,
       action: state.kind === 'missing' ? 'installed' : 'updated',
       content: bundled,
-      force,
+      writeMode: force ? 'force' : 'update',
       ...(version !== undefined
         ? { hint: downgradeHint(version, bundled.version) }
         : {}),
@@ -1072,14 +1092,14 @@ export async function ensureSkills(
     )
     for (const target of await groupTargets(await automaticTargets(bundled))) {
       if (plannedPaths.has(await targetPathKey(target))) {
-        const existing = planned.find((item) =>
+        const index = planned.findIndex((item) =>
           target.resolved_folder_path !== null
             ? item.target.resolved_folder_path === target.resolved_folder_path
             : item.target.absolutePath === target.absolutePath,
         )
+        const existing = planned[index]
         if (existing) {
-          delete existing.target.inspection
-          existing.target.aliases = [
+          const merged = [
             ...aliases(existing.target),
             ...aliases(target).filter(
               (alias) =>
@@ -1088,11 +1108,18 @@ export async function ensureSkills(
                 ),
             ),
           ].sort(targetOrder)
-          const primary = existing.target.aliases[0]!
-          existing.target.tool = primary.tool as SkillTool
-          existing.target.scope = primary.scope as SkillScope
-          existing.target.path = primary.path!
-          existing.target.absolutePath = resolve(primary.path!)
+          const primary = merged[0]!
+          planned[index] = {
+            ...existing,
+            target: {
+              ...existing.target,
+              aliases: merged,
+              tool: primary.tool as SkillTool,
+              scope: primary.scope as SkillScope,
+              path: primary.path!,
+              absolutePath: resolve(primary.path!),
+            },
+          }
         }
         continue
       }
@@ -1248,9 +1275,7 @@ export async function autoUpdateUserManagedSkills(): Promise<
     const completed = [...planned]
     for (const [index, item] of planned.entries()) {
       try {
-        await prepareAction(item, false)
-        await applyAction(item)
-        completed[index] = item
+        completed[index] = await applyAction(await prepareAction(item, false))
       } catch (error) {
         completed[index] = {
           hint: (error as Error).message,
@@ -1492,7 +1517,7 @@ export async function runSkillsUpdate(
         target,
         action: 'updated',
         content: bundled,
-        forceRetirement: force,
+        writeMode: force ? 'replace-edited' : 'update',
         ...(version !== undefined
           ? {
               hint: downgradeHint(version, bundled.version),
@@ -1503,11 +1528,11 @@ export async function runSkillsUpdate(
       planned.push({ target, action: 'unchanged' })
     }
   }
-  if (!filters.tools.length)
-    for (const item of planned) item.fallbackAction = 'failed'
   await runActions(
     command,
-    planned,
+    filters.tools.length
+      ? planned
+      : planned.map((item) => ({ ...item, fallbackAction: 'failed' as const })),
     parsed.options.dryRun === true,
     mode,
     unavailableActionTargets(filters.tools, filters.scope),
@@ -1558,11 +1583,11 @@ export async function runSkillsRemove(
           : 'skipped_unmanaged'
     planned.push({ target, action, removeLegacy: true })
   }
-  if (!filters.tools.length)
-    for (const item of planned) item.fallbackAction = 'failed'
   await runActions(
     command,
-    planned,
+    filters.tools.length
+      ? planned
+      : planned.map((item) => ({ ...item, fallbackAction: 'failed' as const })),
     parsed.options.dryRun === true,
     mode,
     unavailableActionTargets(filters.tools, filters.scope),
