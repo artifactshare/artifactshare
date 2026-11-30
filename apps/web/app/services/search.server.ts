@@ -21,7 +21,6 @@ import {
   suggestionOwners,
   discoverSuggestionCandidates,
   enumerateSuggestionIds,
-  type DiscoveryFilters,
   type DiscoveryViewer,
 } from './search-discovery.server'
 import {
@@ -39,7 +38,8 @@ import {
   parseSearchInput,
   canonicalSearch,
   type SearchInput,
-} from './search-input'
+  type DiscoveryFilters,
+} from '~/lib/search-input'
 import { suggestProjects } from './project-membership.server'
 export type SearchIndex = {
   search(input: IndexSearchInput): Promise<IndexSearchResult>

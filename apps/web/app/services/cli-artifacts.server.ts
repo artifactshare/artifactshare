@@ -1,7 +1,7 @@
 import { SearchDailyLimitError } from './search-quota.server'
 import type { ArtifactsListQuery } from '@artifactshare/contract'
 import { SearchCapacityError } from './search-index/query'
-import { parseSearchInput } from './search-input'
+import { parseSearchInput } from '~/lib/search-input'
 import { search, type SearchIndexes } from './search.server'
 import { loadArtifactVersionSummaries } from './artifact-version-summary.server'
 import { sql, type Kysely } from 'kysely'

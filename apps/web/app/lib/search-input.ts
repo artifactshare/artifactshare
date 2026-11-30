@@ -1,4 +1,14 @@
-import type { DiscoveryFilters } from './search-discovery.server'
+import type { CliAuthority } from './cli-authority-policy'
+
+export type DiscoveryFilters = {
+  credentialScope?: Extract<CliAuthority, { kind: 'agent' }>
+  ownerUserIds?: readonly string[]
+  location?: { kind: 'home' } | { kind: 'project'; id: string }
+  ownerUserId?: string
+  containerId?: string
+  includeArchived?: boolean
+  date?: { field: 'updated' | 'viewed'; from?: Date; to?: Date }
+}
 export type SearchInput = {
   query: string
   filters: DiscoveryFilters

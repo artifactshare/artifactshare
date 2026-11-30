@@ -9,19 +9,10 @@ import {
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { visibleShareables } from '~/modules/access'
 import type { DB } from '~/types/db'
-import type { CliAuthority } from '~/lib/cli-authority-policy'
+import type { DiscoveryFilters } from '~/lib/search-input'
 import { agentReadableShareableSql } from '~/modules/access'
 import { grantMatchEmail } from './access.server'
 
-export type DiscoveryFilters = {
-  credentialScope?: Extract<CliAuthority, { kind: 'agent' }>
-  ownerUserIds?: readonly string[]
-  location?: { kind: 'home' } | { kind: 'project'; id: string }
-  ownerUserId?: string
-  containerId?: string
-  includeArchived?: boolean
-  date?: { field: 'updated' | 'viewed'; from?: Date; to?: Date }
-}
 export type DiscoveryInput = DiscoveryFilters & {
   viewerUserId: string
   viewer?: DiscoveryViewer

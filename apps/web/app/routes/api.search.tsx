@@ -4,7 +4,7 @@ import {
 } from '~/services/search-response.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
-import { parseSearchInput } from '~/services/search-input'
+import { parseSearchInput } from '~/lib/search-input'
 import { search } from '~/services/search.server'
 import { withSearchTiming } from '~/services/search-timing.server'
 import type { Route } from './+types/api.search'

@@ -80,7 +80,7 @@ type Group = Exclude<
 type Item = Result['items'][number]
 export type SearchResponse =
   | Awaited<ReturnType<typeof search>>
-  | import('~/services/search-input').SearchValidation
+  | import('~/lib/search-input').SearchValidation
   | SearchLimitResponse
 function recordOpen(searchId: string, receipt: string) {
   void fetch(`/api/search-logs/${searchId}/opens`, {
