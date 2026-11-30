@@ -330,7 +330,7 @@ test('force update intent retains committed hashes instead of blessing edited ba
     return fs.rename(...args)
   })
   await assert.rejects(
-    writeSkillFolder(entry, bundle(2), false, true),
+    writeSkillFolder(entry, bundle(2), { mode: 'replace-edited' }),
     /synthetic interrupted/,
   )
   assert.equal(observed, true)

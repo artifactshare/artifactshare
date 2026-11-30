@@ -546,12 +546,64 @@ export async function folderDiagnostics(
 function newerIntentHint(version: number) {
   return `Interrupted skill update requires a newer CLI with bundled skill version ${version} or later. Upgrade the CLI, then retry.`
 }
-export async function preflightFolder(
+export type FolderWriteMode = 'update' | 'replace-edited' | 'force'
+
+type PreflightGate = (
+  needs: Exclude<FolderWriteMode, 'update'>,
+  message: string,
+) => void
+
+export type PreflightVerdict =
+  | { kind: 'ok'; mode: FolderWriteMode; conflict?: string }
+  | { kind: 'blocked'; error: unknown }
+
+function gateFor(mode: FolderWriteMode): PreflightGate {
+  return (needs, message) => {
+    if (mode === 'force' || (mode === 'replace-edited' && needs === mode))
+      return
+    throw new Error(message)
+  }
+}
+
+export function preflightFolder(
   entry: string,
-  bundle?: SkillBundle,
-  force = false,
-  forceRetirement = force,
-  removing = false,
+  {
+    bundle,
+    mode = 'update',
+    removing = false,
+  }: {
+    bundle?: SkillBundle | undefined
+    mode?: FolderWriteMode | undefined
+    removing?: boolean
+  } = {},
+) {
+  return preflight(entry, bundle, removing, gateFor(mode))
+}
+
+export async function preflightVerdict(
+  entry: string,
+  bundle: SkillBundle,
+): Promise<PreflightVerdict> {
+  let mode: FolderWriteMode = 'update'
+  let conflict: string | undefined
+  try {
+    await preflight(entry, bundle, false, (needs, message) => {
+      conflict ??= message
+      if (needs === 'force' || mode === 'update') mode = needs
+    })
+  } catch (error) {
+    return { kind: 'blocked', error }
+  }
+  return conflict === undefined
+    ? { kind: 'ok', mode }
+    : { kind: 'ok', mode, conflict }
+}
+
+async function preflight(
+  entry: string,
+  bundle: SkillBundle | undefined,
+  removing: boolean,
+  gate: PreflightGate,
 ) {
   const root = await rootFor(entry)
   const state = await stateAt(root)
@@ -567,24 +619,26 @@ export async function preflightFolder(
     throw new Error(newerIntentHint(pending.manifest.version))
 
   if (
-    ((owned.status === 'invalid' || pending.status === 'invalid') && !force) ||
-    (!force && state.kind !== 'managed' && state.kind !== 'missing')
+    owned.status === 'invalid' ||
+    pending.status === 'invalid' ||
+    (state.kind !== 'managed' && state.kind !== 'missing')
   )
-    throw new Error(
+    gate(
+      'force',
       `Skill ownership conflict: ${join(root, state.kind === 'managed' ? MANIFEST : 'SKILL.md')} (${state.kind === 'managed' ? 'invalid ownership metadata' : 'user-edited file'}). Inspect the folder and use skills install --force to reinstall bundled paths.`,
     )
   const previous = recorded
   await safe(root, PENDING)
   await safe(root, MANIFEST)
   for (const path of Object.keys(previous)) await safe(root, path)
-  if (!forceRetirement) {
-    for (const [path, expected] of Object.entries(previous)) {
-      const bytes = await bytesAt(root, path)
-      if (expected && bytes !== null && hash(bytes) !== expected)
-        throw new Error(
-          `Modified skill file: ${path}. Preserve your edits before removing this file, or use skills update --force to replace edited managed files.`,
-        )
-    }
+  for (const [path, expected] of Object.entries(previous)) {
+    const bytes = await bytesAt(root, path).catch((error: Error) => error)
+    if (bytes instanceof Error) gate('replace-edited', bytes.message)
+    else if (expected && bytes !== null && hash(bytes) !== expected)
+      gate(
+        'replace-edited',
+        `Modified skill file: ${path}. Preserve your edits before removing this file, or use skills update --force to replace edited managed files.`,
+      )
   }
   const blockers = Object.keys(previous).filter(
     (path) =>
@@ -627,10 +681,10 @@ export async function preflightFolder(
       !Object.hasOwn(previous, path) &&
       !replacedDirectories.has(join(root, path)) &&
       !blockers.some((ancestor) => path.startsWith(`${ancestor}/`)) &&
-      (await info(join(root, path))) &&
-      !force
+      (await info(join(root, path)))
     )
-      throw new Error(
+      gate(
+        'force',
         `Unowned skill file: ${path}. Use skills install --force to take over bundled paths.`,
       )
   }
@@ -651,13 +705,14 @@ async function prune(root: string, paths: string[]) {
 export async function writeSkillFolder(
   entry: string,
   bundle: SkillBundle,
-  force = false,
-  forceRetirement = force,
-  cleanup = true,
+  {
+    mode = 'update',
+    cleanup = true,
+  }: { mode?: FolderWriteMode | undefined; cleanup?: boolean } = {},
 ) {
   if (cleanup) await cleanupSkillFolder(entry, bundle)
   const { root, previous, blockers, replacedDirectories } =
-    await preflightFolder(entry, bundle, force, forceRetirement)
+    await preflightFolder(entry, { bundle, mode })
   const files = {
     ...bundle.files,
     [MANIFEST]:
@@ -823,16 +878,15 @@ export async function writeSkillFolder(
 
 export async function removeSkillFolder(
   entry: string,
-  retainRoot = false,
-  bundle?: SkillBundle,
-) {
-  const { root, previous } = await preflightFolder(
-    entry,
+  {
+    retainRoot = false,
     bundle,
-    false,
-    false,
-    true,
-  )
+  }: { retainRoot?: boolean; bundle?: SkillBundle | undefined } = {},
+) {
+  const { root, previous } = await preflightFolder(entry, {
+    bundle,
+    removing: true,
+  })
   for (const path of [...Object.keys(previous), MANIFEST, PENDING])
     await unlink(join(root, path)).catch((error: NodeJS.ErrnoException) => {
       if (error.code !== 'ENOENT') throw error
