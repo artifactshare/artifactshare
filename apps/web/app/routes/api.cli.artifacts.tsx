@@ -16,6 +16,7 @@ import {
   listCliArtifacts,
 } from '~/services/cli-artifacts.server'
 import { withDb } from '~/services/db.server'
+import { assertNever } from '~/lib/assert-never'
 import type { Route } from './+types/api.cli.artifacts'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
@@ -68,29 +69,36 @@ export async function loader({ context, request }: Route.LoaderArgs) {
           includeVersionSummaries: true,
         },
       )
-      if (result.kind === 'daily-limit')
-        return Response.json(
-          { error: result.limit.error },
-          { status: 429, headers: result.limit.headers },
-        )
-      if (result.kind === 'capacity-exceeded')
-        return errorResponse(
-          'search_capacity_exceeded',
-          'Search capacity exceeded. Narrow the query or filters and search again.',
-          503,
-        )
-      if (result.kind !== 'ok')
-        return errorResponse(
-          'validation_failed',
-          'Invalid search filters or cursor. Restart the search without cursor.',
-          400,
-        )
-      return Response.json(
-        artifactsListForClient(
-          ArtifactsListResponseSchema.parse(result.data),
-          request,
-        ),
-      )
+      switch (result.kind) {
+        case 'daily-limit':
+          return Response.json(
+            { error: result.limit.error },
+            { status: 429, headers: result.limit.headers },
+          )
+        case 'capacity-exceeded':
+          return errorResponse(
+            'search_capacity_exceeded',
+            'Search capacity exceeded. Narrow the query or filters and search again.',
+            503,
+          )
+        case 'invalid-project':
+        case 'invalid-cursor':
+        case 'invalid-input':
+          return errorResponse(
+            'validation_failed',
+            'Invalid search filters or cursor. Restart the search without cursor.',
+            400,
+          )
+        case 'ok':
+          return Response.json(
+            artifactsListForClient(
+              ArtifactsListResponseSchema.parse(result.data),
+              request,
+            ),
+          )
+        default:
+          return assertNever(result)
+      }
     }
     if (authority !== null) {
       const result = await listAgentReadableArtifacts(db, user, authority, {
@@ -99,25 +107,27 @@ export async function loader({ context, request }: Route.LoaderArgs) {
         query,
         cursor,
       })
-      if (result.kind === 'invalid-cursor') {
-        return errorResponse(
-          'validation_failed',
-          'The cursor is invalid or does not match the requested filters.',
-          400,
-        )
+      switch (result.kind) {
+        case 'invalid-cursor':
+          return errorResponse(
+            'validation_failed',
+            'The cursor is invalid or does not match the requested filters.',
+            400,
+          )
+        case 'missing-viewer':
+          return new Response('Unauthorized', { status: 401 })
+        case 'invalid-project':
+          return errorResponse('invalid-destination', 'Invalid project.', 400)
+        case 'ok':
+          return Response.json(
+            artifactsListForClient(
+              ArtifactsListResponseSchema.parse(result.data),
+              request,
+            ),
+          )
+        default:
+          return assertNever(result)
       }
-      if (result.kind === 'missing-viewer') {
-        return new Response('Unauthorized', { status: 401 })
-      }
-      if (result.kind !== 'ok') {
-        return errorResponse('invalid-destination', 'Invalid project.', 400)
-      }
-      return Response.json(
-        artifactsListForClient(
-          ArtifactsListResponseSchema.parse(result.data),
-          request,
-        ),
-      )
     }
     const result = await listCliArtifacts(db, user, {
       includeVersionSummaries: true,
@@ -147,8 +157,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
           400,
         )
       default: {
-        const _exhaustive: never = result
-        return _exhaustive
+        return assertNever(result)
       }
     }
   })

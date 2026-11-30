@@ -11,6 +11,7 @@ import { authorizeAgentArtifactRead } from '~/modules/access'
 import { getArtifactVersions } from '~/services/artifact-versions.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/api.cli.artifacts.$id.versions'
+import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 export async function loader({ context, params, url }: Route.LoaderArgs) {
@@ -38,14 +39,19 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
         ? { agentReadAuthorization: agentRead.authorization }
         : {}),
     })
-    if (result.kind === 'ok')
-      return Response.json(ArtifactVersionsResponseSchema.parse(result.data))
-    if (result.kind === 'invalid-cursor')
-      return errorResponse(
-        'validation-failed',
-        'Invalid versions cursor. Restart without --cursor.',
-        400,
-      )
-    return errorResponse('not-found', 'Artifact not found.', 404)
+    switch (result.kind) {
+      case 'ok':
+        return Response.json(ArtifactVersionsResponseSchema.parse(result.data))
+      case 'invalid-cursor':
+        return errorResponse(
+          'validation-failed',
+          'Invalid versions cursor. Restart without --cursor.',
+          400,
+        )
+      case 'not-found':
+        return errorResponse('not-found', 'Artifact not found.', 404)
+      default:
+        return assertNever(result)
+    }
   })
 }

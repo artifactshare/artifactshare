@@ -7,6 +7,7 @@ import { isWorkspaceAccessRevoked } from '~/modules/access'
 import { createDb } from '~/services/db.server'
 import { startLinkAbuseJudgment } from '~/services/link-abuse-signals.server'
 import type { Route } from './+types/api.shareables.$id.abuse-check'
+import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiMiddleware]
 
@@ -43,17 +44,20 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     trigger: 'manual',
     detail: 'owner_requested',
   })
-  if (result.kind === 'started') {
-    return Response.json({ status: 'accepted' }, { status: 202 })
+  switch (result.kind) {
+    case 'started':
+      return Response.json({ status: 'accepted' }, { status: 202 })
+    case 'cooldown':
+      return errorResponse('cooldown', 'Try again later.', 429, {
+        headers: { 'Retry-After': String(result.retryAfterSeconds) },
+      })
+    case 'failed':
+      return errorResponse(
+        'service-unavailable',
+        'The abuse review could not be started.',
+        503,
+      )
+    default:
+      return assertNever(result)
   }
-  if (result.kind === 'cooldown') {
-    return errorResponse('cooldown', 'Try again later.', 429, {
-      headers: { 'Retry-After': String(result.retryAfterSeconds) },
-    })
-  }
-  return errorResponse(
-    'service-unavailable',
-    'The abuse review could not be started.',
-    503,
-  )
 }

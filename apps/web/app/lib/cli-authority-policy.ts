@@ -52,8 +52,7 @@ export function cliReadAuthority(authority: CliAuthority | null | undefined) {
     case 'bridge':
       return null
     default: {
-      const unexpected: never = authority
-      void unexpected
+      authority satisfies never
       return 'denied'
     }
   }
@@ -71,8 +70,7 @@ export function cliWriteAuthority(authority: CliAuthority | null | undefined) {
     case 'publisher':
       return 'denied'
     default: {
-      const unexpected: never = authority
-      void unexpected
+      authority satisfies never
       return 'denied'
     }
   }
@@ -93,8 +91,7 @@ export function allowsHumanCliMutation(
     case 'publisher':
       return false
     default: {
-      const unexpected: never = authority
-      void unexpected
+      authority satisfies never
       return false
     }
   }
@@ -111,8 +108,7 @@ export function bridgeCliAuthority(authority: CliAuthority | null | undefined) {
     case 'publisher':
       return null
     default: {
-      const unexpected: never = authority
-      void unexpected
+      authority satisfies never
       return null
     }
   }
@@ -128,8 +124,7 @@ export function isRecognizedCliPreset(
     case 'publisher':
       return true
     default: {
-      const unexpected: never = preset
-      void unexpected
+      preset satisfies never
       return false
     }
   }
@@ -144,8 +139,7 @@ export function isRecognizedCliSessionKind(
     case 'family':
       return true
     default: {
-      const unexpected: never = kind
-      void unexpected
+      kind satisfies never
       return false
     }
   }

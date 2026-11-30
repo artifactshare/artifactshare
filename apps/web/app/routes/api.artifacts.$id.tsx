@@ -4,6 +4,7 @@ import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { deleteShareableAllowingProjectManager } from '~/services/shareable-delete.server'
 import type { Route } from './+types/api.artifacts.$id'
+import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiMiddleware]
 
@@ -30,8 +31,7 @@ async function deleteAction(
     case 'delete-failed':
       return errorResponse('delete-failed', 'Failed to delete file.', 502)
     default: {
-      const _exhaustive: never = result
-      return _exhaustive
+      return assertNever(result)
     }
   }
 }

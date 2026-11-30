@@ -85,8 +85,7 @@ export function publishPrincipal(
         ? null
         : { kind: 'human', user: { ...user, kind: 'human' }, authority }
     default: {
-      const unexpected: never = authority
-      void unexpected
+      authority satisfies never
       return null
     }
   }
@@ -296,8 +295,7 @@ async function publishWithDb(
         if (intent.actor.kind !== 'bridge') return { kind: 'forbidden' }
         break
       default: {
-        const unexpected: never = authority
-        void unexpected
+        authority satisfies never
         return { kind: 'forbidden' }
       }
     }

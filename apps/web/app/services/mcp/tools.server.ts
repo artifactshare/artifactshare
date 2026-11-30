@@ -93,6 +93,7 @@ import {
 } from '~/services/cli-artifacts.server'
 import { slackReauthorizationWarnings } from '~/services/slack-notifications.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
+import { assertNever } from '~/lib/assert-never'
 
 export {
   capSource,
@@ -971,8 +972,7 @@ export function registerArtifactTools(
         case 'source-unavailable':
           return sourceUnavailableError()
         default: {
-          const _exhaustive: never = result
-          return _exhaustive
+          return assertNever(result)
         }
       }
     },

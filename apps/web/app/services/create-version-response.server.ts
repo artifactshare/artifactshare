@@ -4,6 +4,7 @@ import {
   quotaExceededResponse,
   workspaceAccessRevokedResponse,
 } from '~/lib/api-errors'
+import { assertNever } from '~/lib/assert-never'
 
 export function createVersionFailureResponse(
   result: Exclude<CreateVersionResult, { kind: 'ok' }>,
@@ -52,8 +53,7 @@ export function createVersionFailureResponse(
         400,
       )
     default: {
-      const _exhaustive: never = result
-      return _exhaustive
+      return assertNever(result)
     }
   }
 }

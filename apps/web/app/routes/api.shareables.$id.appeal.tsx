@@ -47,10 +47,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         429,
       )
     default: {
-      const _exhaustive: never = result
+      result satisfies never
       return errorResponse(
         'unexpected',
-        `Unexpected outcome ${String(_exhaustive)}.`,
+        `Unexpected outcome ${String(result)}.`,
         500,
       )
     }

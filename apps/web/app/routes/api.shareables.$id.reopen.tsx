@@ -4,6 +4,7 @@ import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { reopenExpiredLink } from '~/services/link-sharing.server'
 import type { Route } from './+types/api.shareables.$id.reopen'
+import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiMiddleware]
 
@@ -44,8 +45,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         400,
       )
     default: {
-      const _exhaustive: never = result
-      return _exhaustive
+      return assertNever(result)
     }
   }
 }

@@ -63,8 +63,7 @@ export function allowsCliOperation(
       rules = BRIDGE_RULES
       break
     default: {
-      const unexpected: never = authority
-      void unexpected
+      authority satisfies never
       return false
     }
   }

@@ -35,6 +35,10 @@ import { writeFailure, writeSuccess } from '../output.js'
 import { arrayOption } from '../shared.js'
 import { nonEmpty } from '../validators.js'
 import { CLI_INVOCATION } from '../constants.js'
+import {
+  decideEnsureTarget,
+  type EnsureTargetFacts,
+} from './skill-ensure-plan.js'
 
 const SKILL_TOOLS = ['codex', 'claude', 'cursor'] as const
 type SkillTool = (typeof SKILL_TOOLS)[number]
@@ -986,93 +990,83 @@ export async function ensureSkills(
     automatic?.targets ??
     filteredTargets(filters.tools, filters.scope ?? 'project')
   const planned: PlannedAction[] = []
+  const automaticUpdate =
+    filters.auto || options.command === 'init' || options.command === 'open'
   for (const target of await groupTargets(targets)) {
     const { folder } = await targetInspection(target)
-    const state = folder.state
-    const linkedSkill =
-      state.kind === 'unmanaged' &&
-      (filters.auto || options.skipBrokenUserSkills) &&
-      folder.linkedEntry
-    if (linkedSkill && folder.unowned) {
-      if (filters.auto) planned.push({ target, action: 'skipped_unmanaged' })
-      continue
+    const facts: EnsureTargetFacts = {
+      state: folder.state,
+      linkedEntry: folder.linkedEntry,
+      unowned: folder.unowned,
+      auto: filters.auto,
+      ensureCommand: command === 'skills ensure',
+      skipBrokenUserSkills: options.skipBrokenUserSkills === true,
+      automaticUpdate,
+      newerVersion: await newerInstalledVersion(target, bundled),
+      bundledVersion: bundled.version,
     }
-    const conflicted = state.kind === 'broken' || linkedSkill
-    if (filters.auto && command === 'skills ensure' && conflicted) {
-      const details = await diagnostic(target, bundled)
-      if (details.code === 'skill_update_conflict') {
+    let decision = decideEnsureTarget(facts)
+    if (decision.kind === 'needs-diagnostic')
+      decision = decideEnsureTarget(facts, await diagnostic(target, bundled))
+    switch (decision.kind) {
+      case 'needs-diagnostic':
+        throw new Error('ensure planning asked for a diagnostic twice')
+      case 'skip':
+        continue
+      case 'conflict':
+        writeFailure(command, await conflictFor(target), mode, 1)
+        return undefined
+      case 'skipped-unmanaged':
+        planned.push({ target, action: 'skipped_unmanaged' })
+        continue
+      case 'update-conflict':
         planned.push({
           target,
           action: 'failed',
-          hint: details.hint ?? skillUpdateConflictError(target.path).hint,
+          hint: decision.hint ?? skillUpdateConflictError(target.path).hint,
         })
         continue
-      }
-    }
-    if (state.kind === 'unmanaged' || state.kind === 'broken') {
-      if (options.skipBrokenUserSkills && conflicted) {
-        const details = await diagnostic(target, bundled)
-        if (details.hint)
-          planned.push({
-            target,
-            action: 'update_recommended',
-            hint: details.hint,
-            fallbackAction: 'update_recommended',
-          })
+      case 'update-recommended':
+        planned.push({
+          target,
+          action: 'update_recommended',
+          ...(decision.hint !== undefined ? { hint: decision.hint } : {}),
+          ...(decision.fallback
+            ? { fallbackAction: 'update_recommended' as const }
+            : {}),
+        })
         continue
-      }
-      writeFailure(command, await conflictFor(target), mode, 1)
-      return undefined
+      case 'keep-newer':
+        planned.push({
+          target,
+          action: 'unchanged',
+          preserve: true,
+          hint: newerCliHint(decision.newerVersion, bundled.version),
+        })
+        continue
+      case 'unchanged':
+        planned.push({
+          target,
+          action: 'unchanged',
+          ...(decision.fallback
+            ? { fallbackAction: 'update_recommended' as const }
+            : {}),
+        })
+        continue
+      case 'write':
+        planned.push({
+          target,
+          action: decision.action,
+          content: bundled,
+          automatic: decision.automatic,
+          ...(decision.automatic
+            ? { fallbackAction: 'update_recommended' as const }
+            : {}),
+        })
+        continue
+      default:
+        decision satisfies never
     }
-    const automaticUpdate =
-      filters.auto || options.command === 'init' || options.command === 'open'
-    if (automaticUpdate && state.kind === 'missing' && state.hint) continue
-    const newer = await newerInstalledVersion(target, bundled)
-    if (automaticUpdate && newer !== undefined) continue
-    if (state.kind === 'missing' && newer !== undefined) {
-      planned.push({
-        target,
-        action: 'unchanged',
-        preserve: true,
-        hint: newerCliHint(newer, bundled.version),
-      })
-      continue
-    }
-    const details = await diagnostic(target, bundled)
-    if (
-      automaticUpdate &&
-      state.kind === 'managed' &&
-      details.modified_files.length
-    ) {
-      planned.push({ target, action: 'update_recommended' })
-      continue
-    }
-    const unchanged =
-      state.kind === 'managed' &&
-      ((state.version >= bundled.version &&
-        !details.interrupted_update &&
-        automaticUpdate) ||
-        state.version > bundled.version ||
-        details.current)
-    planned.push(
-      unchanged
-        ? {
-            target,
-            action: 'unchanged',
-            ...(automaticUpdate
-              ? { fallbackAction: 'update_recommended' as const }
-              : {}),
-          }
-        : {
-            target,
-            action: state.kind === 'missing' ? 'installed' : 'updated',
-            content: bundled,
-            automatic: automaticUpdate,
-            ...(automaticUpdate
-              ? { fallbackAction: 'update_recommended' as const }
-              : {}),
-          },
-    )
   }
   if (options.autoUpdateUserManaged || filters.auto) {
     const plannedPaths = new Set(

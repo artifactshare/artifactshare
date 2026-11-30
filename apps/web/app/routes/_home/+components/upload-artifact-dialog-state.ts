@@ -1,6 +1,7 @@
 import type { EditableVisibility } from '~/lib/shareable-types'
 import type { UserInfo } from '~/lib/user'
 import { MAX_GRANT_EMAILS, parseGrantEmails } from '~/lib/grant-emails'
+import { assertNever } from '~/lib/assert-never'
 
 export interface UploadDialogState {
   dragOver: boolean
@@ -90,8 +91,7 @@ export function uploadDialogReducer(
         grantEmails: [],
       }
     default: {
-      const _exhaustive: never = action
-      return _exhaustive
+      return assertNever(action)
     }
   }
 }

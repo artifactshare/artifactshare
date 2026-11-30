@@ -24,6 +24,7 @@ import {
 } from '~/lib/api-errors'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/upload-artifact-validation'
+import { assertNever } from '~/lib/assert-never'
 
 export const MAX_STATIC_SITE_UPLOAD_FILES = STATIC_SITE_UPLOAD_LIMITS.files
 
@@ -218,10 +219,7 @@ export function staticSiteBundleResponse(
     case 'key-conflict':
       return keyConflictResponse()
     default: {
-      const _exhaustive: never = result
-      throw new Error(
-        `unhandled static site upload result kind: ${(_exhaustive as { kind: string }).kind}`,
-      )
+      return assertNever(result)
     }
   }
 }

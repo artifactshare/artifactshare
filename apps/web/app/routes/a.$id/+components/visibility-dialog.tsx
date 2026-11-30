@@ -459,8 +459,9 @@ async function readSaveError(
         })
       case 'link-expiry-invalid':
         return t('visibilityDialog.link.expiryInvalid')
+      default:
+        return body.error?.message ?? 'Failed to save'
     }
-    return body.error?.message ?? 'Failed to save'
   } catch {
     return (await res.text()) || 'Failed to save'
   }

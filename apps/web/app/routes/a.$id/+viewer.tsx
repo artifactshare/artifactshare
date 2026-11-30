@@ -46,6 +46,7 @@ import { ArtifactViewTracker } from './+components/artifact-view-tracker'
 import { IconLock } from '@tabler/icons-react'
 
 import type { LoaderData } from './+loader.server'
+import { assertNever } from '~/lib/assert-never'
 
 type SharePreviewArtifact = {
   id: string
@@ -258,8 +259,7 @@ function ViewerContent({ loaderData }: { loaderData: LoaderData }) {
         />
       )
     default: {
-      const _exhaustive: never = loaderData
-      return _exhaustive
+      return assertNever(loaderData)
     }
   }
 }
