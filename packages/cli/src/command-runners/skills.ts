@@ -777,7 +777,7 @@ async function finishActions(
       }
       const conflict = skillUpdateConflictError(item.target.path)
       if (error instanceof Error) conflict.hint = error.message
-      writeFailure(command, conflict, mode, 1)
+      writeFailure(command, conflict, mode)
       return undefined
     }
   }
@@ -796,7 +796,7 @@ async function finishActions(
           }
           continue
         }
-        writeFailure(command, unexpectedError(error), mode, 1)
+        writeFailure(command, unexpectedError(error), mode)
         return undefined
       }
     }
@@ -871,7 +871,7 @@ async function bundledOrFailure(
   try {
     return await loadBundledSkills()
   } catch (error) {
-    writeFailure(command, unexpectedError(error), mode, 1)
+    writeFailure(command, unexpectedError(error), mode)
     return undefined
   }
 }
@@ -882,7 +882,7 @@ export async function runSkillsInstall(
 ): Promise<void> {
   const command = 'skills install'
   const filters = parseFilters(parsed)
-  if (filters.error) return writeFailure(command, filters.error, mode, 1)
+  if (filters.error) return writeFailure(command, filters.error, mode)
   const { tools } = filters
   if (tools.length === 0) {
     return writeFailure(
@@ -892,7 +892,6 @@ export async function runSkillsInstall(
         'Pass --tool codex, --tool claude, or --tool cursor; repeat for multiple tools.',
       ),
       mode,
-      1,
     )
   }
   const scope = filters.scope ?? 'project'
@@ -908,10 +907,10 @@ export async function runSkillsInstall(
     ),
   )) {
     if (!availableTarget(target))
-      return writeFailure(command, target.error, mode, 1)
+      return writeFailure(command, target.error, mode)
     const state = await readTarget(target)
     if ((state.kind === 'unmanaged' || state.kind === 'broken') && !force) {
-      return writeFailure(command, await conflictFor(target), mode, 1)
+      return writeFailure(command, await conflictFor(target), mode)
     }
     const version = await newerInstalledVersion(target, bundled)
     if (version !== undefined && !force) {
@@ -927,7 +926,7 @@ export async function runSkillsInstall(
     if (details.code === 'skill_update_conflict') {
       const conflict = skillUpdateConflictError(target.path)
       conflict.hint = details.hint ?? conflict.hint
-      return writeFailure(command, conflict, mode, 1)
+      return writeFailure(command, conflict, mode)
     }
     const unchanged = state.kind === 'managed' && details.current && !force
     if (unchanged) {
@@ -959,7 +958,7 @@ export async function ensureSkills(
   const command = options.command ?? 'skills ensure'
   const filters = parseFilters(parsed, { allowAuto: true })
   if (filters.error) {
-    writeFailure(command, filters.error, mode, 1)
+    writeFailure(command, filters.error, mode)
     return undefined
   }
   if (filters.tools.length === 0 && !filters.auto) {
@@ -970,7 +969,6 @@ export async function ensureSkills(
         'Pass --tool auto, --tool codex, --tool claude, or --tool cursor; repeat explicit tools for multiple targets.',
       ),
       mode,
-      1,
     )
     return undefined
   }
@@ -979,7 +977,7 @@ export async function ensureSkills(
     filters.scope ?? 'project',
   )
   if (unavailable) {
-    writeFailure(command, unavailable, mode, 1)
+    writeFailure(command, unavailable, mode)
     return undefined
   }
   const bundled = await bundledOrFailure(command, mode)
@@ -1014,7 +1012,7 @@ export async function ensureSkills(
       case 'skip':
         continue
       case 'conflict':
-        writeFailure(command, await conflictFor(target), mode, 1)
+        writeFailure(command, await conflictFor(target), mode)
         return undefined
       case 'skipped-unmanaged':
         planned.push({ target, action: 'skipped_unmanaged' })
@@ -1436,9 +1434,9 @@ export async function runSkillsUpdate(
 ): Promise<void> {
   const command = 'skills update'
   const filters = parseFilters(parsed)
-  if (filters.error) return writeFailure(command, filters.error, mode, 1)
+  if (filters.error) return writeFailure(command, filters.error, mode)
   const unavailable = unavailableSelection(filters.tools, filters.scope)
-  if (unavailable) return writeFailure(command, unavailable, mode, 1)
+  if (unavailable) return writeFailure(command, unavailable, mode)
   const force = parsed.options.force === true
   const bundled = await bundledOrFailure(command, mode)
   if (!bundled) return
@@ -1452,12 +1450,12 @@ export async function runSkillsUpdate(
     if (details.code === 'skill_update_conflict') {
       const conflict = skillUpdateConflictError(target.path)
       conflict.hint = details.hint ?? conflict.hint
-      if (filters.tools.length) return writeFailure(command, conflict, mode, 1)
+      if (filters.tools.length) return writeFailure(command, conflict, mode)
       planned.push({ target, action: 'failed', hint: conflict.hint })
       continue
     }
     if (state.kind === 'broken') {
-      return writeFailure(command, await conflictFor(target), mode, 1)
+      return writeFailure(command, await conflictFor(target), mode)
     }
     const version = await newerInstalledVersion(target, bundled)
     if (version !== undefined && !force) {
@@ -1522,9 +1520,9 @@ export async function runSkillsRemove(
 ): Promise<void> {
   const command = 'skills remove'
   const filters = parseFilters(parsed)
-  if (filters.error) return writeFailure(command, filters.error, mode, 1)
+  if (filters.error) return writeFailure(command, filters.error, mode)
   const unavailable = unavailableSelection(filters.tools, filters.scope)
-  if (unavailable) return writeFailure(command, unavailable, mode, 1)
+  if (unavailable) return writeFailure(command, unavailable, mode)
 
   const planned: PlannedAction[] = []
   for (const target of await groupTargets(
@@ -1535,12 +1533,12 @@ export async function runSkillsRemove(
     if (details.code === 'skill_update_conflict') {
       const conflict = skillUpdateConflictError(target.path)
       conflict.hint = details.hint ?? conflict.hint
-      if (filters.tools.length) return writeFailure(command, conflict, mode, 1)
+      if (filters.tools.length) return writeFailure(command, conflict, mode)
       planned.push({ target, action: 'failed', hint: conflict.hint })
       continue
     }
     if (state.kind === 'broken') {
-      return writeFailure(command, await conflictFor(target, true), mode, 1)
+      return writeFailure(command, await conflictFor(target, true), mode)
     }
     if (state.kind === 'missing' && state.hint) {
       planned.push({ target, action: 'not_installed', hint: state.hint })

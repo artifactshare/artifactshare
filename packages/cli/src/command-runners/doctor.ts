@@ -141,14 +141,14 @@ export async function runDoctor(
 
   if (!credential.ok) {
     if (credential.error.code !== 'auth_required') {
-      return writeFailure(command, credential.error, mode, 1)
+      return writeFailure(command, credential.error, mode)
     }
     data.auth.code = credential.error.code
     data.auth.hint = credential.error.hint
     return writeSuccess(command, doctorDataWithNextCommand(data), mode)
   }
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const result = await runAuthenticatedApi<DoctorApiData>(
     credential,

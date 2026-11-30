@@ -99,7 +99,6 @@ async function main(rawArgv: string[]): Promise<void> {
       command ?? 'unknown',
       rawError,
       outputModeFromArgv(argv),
-      1,
     )
   }
   if (command === undefined && commandCandidate !== undefined) {
@@ -107,7 +106,6 @@ async function main(rawArgv: string[]): Promise<void> {
       'unknown',
       unknownCommandError(commandCandidate),
       outputModeFromArgv(argv),
-      1,
     )
   }
   const gunshiArgv =
@@ -134,7 +132,6 @@ async function main(rawArgv: string[]): Promise<void> {
             .join(' '),
         ),
         outputModeFromArgv(argv),
-        1,
       )
       return undefined
     }
@@ -2045,7 +2042,7 @@ const changelogDefinition = define({
 
 export async function runCli(argv: string[]): Promise<void> {
   await main(argv).catch((error) => {
-    writeFailure('unknown', unexpectedError(error), outputModeFromArgv(argv), 1)
+    writeFailure('unknown', unexpectedError(error), outputModeFromArgv(argv))
   })
 }
 

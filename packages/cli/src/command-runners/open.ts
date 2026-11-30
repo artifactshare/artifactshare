@@ -39,7 +39,7 @@ export async function runOpen(
     command,
     'Pass an artifact ID or share URL to read.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
 
   const credential = await resolveCredential(
     parsed.options,
@@ -83,7 +83,7 @@ export async function runOpen(
         isRetry,
       )
     }
-    return writeFailure(command, result.error, mode, 1)
+    return writeFailure(command, result.error, mode)
   }
 
   if (!('content' in result.data))

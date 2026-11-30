@@ -17,16 +17,16 @@ export async function runDelete(
     command,
     'Pass an artifact ID or share URL to delete.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
   const artifactId = target.artifactId
 
   const credential = await resolveCredential(
     parsed.options,
     await resolveProjectConfig(),
   )
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const result = await runAuthenticatedApi(
     credential,
@@ -49,7 +49,7 @@ export async function runDelete(
       return deleted.error ? { error: deleted.error } : { data: deleted.body }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
   const body = result.data
   if (!deleteSuccessFields(body)) {
     return writeFailure(
@@ -58,7 +58,6 @@ export async function runDelete(
         'Delete succeeded but the response did not include deletion metadata.',
       ),
       mode,
-      1,
     )
   }
   return writeSuccess(command, body, mode)

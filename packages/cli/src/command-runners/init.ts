@@ -107,7 +107,6 @@ async function runInitConfig(
         'Run init --dry-run by itself to preview the skill install, or drop --dry-run to save the defaults.',
       ),
       mode,
-      1,
     )
   }
 
@@ -119,16 +118,11 @@ async function runInitConfig(
     const localText = await boundary.read(path)
     if (profile) {
       if (!configHome()) {
-        return writeFailure(
-          command,
-          configHomeUnavailableError(profile),
-          mode,
-          1,
-        )
+        return writeFailure(command, configHomeUnavailableError(profile), mode)
       }
       const globalConfig = await readGlobalConfig()
       if (!Object.hasOwn(globalConfig?.profiles ?? {}, profile)) {
-        return writeFailure(command, profileNotFoundError(profile), mode, 1)
+        return writeFailure(command, profileNotFoundError(profile), mode)
       }
     }
 
@@ -175,7 +169,7 @@ async function runInitConfig(
           )
     if (cleanupFailed)
       failure.hint += ` Inspect temporary files in ${dirname(path)} before manual cleanup.`
-    return writeFailure(command, failure, mode, 1)
+    return writeFailure(command, failure, mode)
   }
 }
 

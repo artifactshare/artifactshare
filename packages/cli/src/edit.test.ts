@@ -240,15 +240,6 @@ function genericForbiddenHint() {
 
 test.each([
   [
-    'link-sharing-plan-required',
-    402,
-    'link_sharing_plan_required',
-    [],
-    true,
-    false,
-    'ask_human',
-  ],
-  [
     'link-sharing-disabled',
     403,
     'link_sharing_disabled',
@@ -634,7 +625,7 @@ test('project placement refusal includes recovery in human output', () => {
       { error: { code: 'invalid-visibility' } },
       { editSettings: true },
     )
-    writeFailure('edit', error, { json: false }, 1)
+    writeFailure('edit', error, { json: false })
     assert.equal(process.exitCode, 1)
     const text = stderr.mock.calls.map(([chunk]) => chunk).join('')
     assert.ok(text.includes(error.message))

@@ -22,7 +22,7 @@ export async function runMove(
     command,
     'Pass an artifact ID or share URL to move.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
 
   const hasProjectId = parsed.options.projectId !== undefined
   const projectId = parsed.options.projectId?.trim() ?? ''
@@ -37,7 +37,6 @@ export async function runMove(
         destinationConflict ? 'destination_conflict' : 'invalid_destination',
       ),
       mode,
-      1,
     )
   }
 
@@ -45,9 +44,9 @@ export async function runMove(
     parsed.options,
     await resolveProjectConfig(),
   )
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const result = await runAuthenticatedApi(
     credential,
@@ -70,7 +69,7 @@ export async function runMove(
       return moved.error ? { error: moved.error } : { data: moved.body }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
 
   const data = parseMoveData(result.data)
   if (!data) {
@@ -80,7 +79,6 @@ export async function runMove(
         'Move succeeded but the response did not include move data.',
       ),
       mode,
-      1,
     )
   }
   writeSuccess(command, data, mode)

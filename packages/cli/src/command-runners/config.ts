@@ -147,7 +147,6 @@ export async function runConfigGet(
         `Use one of: ${ACCEPTED_KEYS.join(', ')}.`,
       ),
       mode,
-      1,
     )
   const scope = parsed.options.scope
   if (
@@ -161,21 +160,20 @@ export async function runConfigGet(
         'Pass --scope user, --scope repository, or --scope effective.',
       ),
       mode,
-      1,
     )
   }
   const effective = scope === undefined || scope === 'effective'
   const shared = await resolveSharedProjectConfig()
   if (scope === 'repository' && shared.error) {
-    return writeFailure(command, shared.error, mode, 1)
+    return writeFailure(command, shared.error, mode)
   }
   const user = scope === 'user' ? await readUserConfig() : { config: {} }
-  if ('error' in user) return writeFailure(command, user.error, mode, 1)
+  if ('error' in user) return writeFailure(command, user.error, mode)
   const data: Record<string, unknown> = {}
   for (const key of keys) {
     if (effective) {
       const item = await resolveDefaultVisibility(key, shared)
-      if ('error' in item) return writeFailure(command, item.error, mode, 1)
+      if ('error' in item) return writeFailure(command, item.error, mode)
       data[key] = item
     } else {
       const scoped: Scope = scope === 'repository' ? 'repository' : 'user'
@@ -184,7 +182,7 @@ export async function runConfigGet(
           ? logicalValue(shared.config ?? {}, key)
           : logicalValue(user.config, key)
       const valueError = invalidConfiguredValue(scoped, key, raw)
-      if (valueError) return writeFailure(command, valueError, mode, 1)
+      if (valueError) return writeFailure(command, valueError, mode)
       data[key] = {
         value: raw === 'workspace' || raw === 'private' ? raw : null,
         source: scoped,
@@ -334,7 +332,6 @@ async function runMutation(
         `Use one of: ${ACCEPTED_KEYS.join(', ')}.`,
       ),
       mode,
-      1,
     )
   if (!scope)
     return writeFailure(
@@ -344,7 +341,6 @@ async function runMutation(
         'Pass --scope user or --scope repository.',
       ),
       mode,
-      1,
     )
   if (
     unset ? parsed.positionals.length !== 1 : parsed.positionals.length !== 2
@@ -358,7 +354,6 @@ async function runMutation(
         `Use ${command} <key>${unset ? '' : ' <workspace|private>'} --scope ${scope}.`,
       ),
       mode,
-      1,
     )
   }
   if (!unset && value !== 'workspace' && value !== 'private') {
@@ -369,16 +364,15 @@ async function runMutation(
         'Use workspace or private.',
       ),
       mode,
-      1,
     )
   }
   const shared = await resolveSharedProjectConfig()
-  if (shared.error) return writeFailure(command, shared.error, mode, 1)
+  if (shared.error) return writeFailure(command, shared.error, mode)
   const user =
     scope === 'repository' && !unset
       ? { config: {} as Record<string, unknown> }
       : await readUserConfig()
-  if ('error' in user) return writeFailure(command, user.error, mode, 1)
+  if ('error' in user) return writeFailure(command, user.error, mode)
   if (scope !== 'repository') {
     const repositoryValueError = invalidConfiguredValue(
       'repository',
@@ -386,7 +380,7 @@ async function runMutation(
       logicalValue(shared.config ?? {}, key),
     )
     if (repositoryValueError) {
-      return writeFailure(command, repositoryValueError, mode, 1)
+      return writeFailure(command, repositoryValueError, mode)
     }
   }
   if (scope === 'repository' && unset) {
@@ -395,11 +389,11 @@ async function runMutation(
       key,
       logicalValue(user.config, key),
     )
-    if (userValueError) return writeFailure(command, userValueError, mode, 1)
+    if (userValueError) return writeFailure(command, userValueError, mode)
   }
   const writtenValue = unset ? null : (value as ArtifactVisibility)
   const written = await writeConfig(scope, key, writtenValue)
-  if ('error' in written) return writeFailure(command, written.error, mode, 1)
+  if ('error' in written) return writeFailure(command, written.error, mode)
   if (!written.path)
     return writeFailure(
       command,
@@ -408,7 +402,6 @@ async function runMutation(
         'Set ARTIFACTSHARE_CONFIG_HOME to a writable directory.',
       ),
       mode,
-      1,
     )
   const repositoryConfig =
     scope === 'repository'
@@ -437,7 +430,6 @@ async function runMutation(
         'Fix the config before using this setting.',
       ),
       mode,
-      1,
     )
   }
   return writeSuccess(command, { scope, path: written.path, [key]: item }, mode)

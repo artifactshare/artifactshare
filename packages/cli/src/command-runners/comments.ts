@@ -37,7 +37,7 @@ export async function runCommentsList(
     command,
     'Pass an artifact ID or share URL.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
   const artifactId = target.artifactId
 
   const page = new URLSearchParams()
@@ -66,7 +66,6 @@ export async function runCommentsList(
         'Use --thread-id with --before or --around-message-id and a limit from 1 to 50.',
       ),
       mode,
-      1,
     )
   }
 
@@ -74,9 +73,9 @@ export async function runCommentsList(
     parsed.options,
     await resolveProjectConfig(),
   )
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const result = await runAuthenticatedApi(
     credential,
@@ -100,7 +99,7 @@ export async function runCommentsList(
         : { data: comments.body }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
 
   const contracted = COMMENTS_LIST_RESPONSE_SCHEMA.safeParse(result.data)
   const raw = isRecord(result.data) ? result.data : null
@@ -110,7 +109,7 @@ export async function runCommentsList(
       ? raw.comments
       : []
   if (hasMalformedPageAnchor(comments))
-    return writeFailure(command, malformedPageError(), mode, 1)
+    return writeFailure(command, malformedPageError(), mode)
   const data: CommentsListData = {
     artifact_id: artifactId,
     share_url: configString(
@@ -136,7 +135,7 @@ export async function runCommentsPost(
     command,
     'Pass an artifact ID or share URL.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
   const artifactId = target.artifactId
 
   const body = parsed.options.body
@@ -148,7 +147,6 @@ export async function runCommentsPost(
         'Retry with --body <text>.',
       ),
       mode,
-      1,
     )
   }
   const replyTo = parsed.options.replyTo
@@ -161,7 +159,6 @@ export async function runCommentsPost(
         'A quote anchors a new thread; a reply joins an existing thread. Remove one and retry.',
       ),
       mode,
-      1,
     )
   }
   if (
@@ -176,7 +173,6 @@ export async function runCommentsPost(
         'Add --quote <text>, or remove the context options.',
       ),
       mode,
-      1,
     )
   }
 
@@ -184,9 +180,9 @@ export async function runCommentsPost(
     parsed.options,
     await resolveProjectConfig(),
   )
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const agent = parsed.options.agent
   const result = await runAuthenticatedApi(
@@ -217,7 +213,7 @@ export async function runCommentsPost(
       return posted.error ? { error: posted.error } : { data: posted.body }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
 
   const postedResponse = isContract(COMMENT_POST_RESPONSE_SCHEMA, result.data)
     ? result.data
@@ -231,11 +227,10 @@ export async function runCommentsPost(
       command,
       serviceError('Comment was saved but the response had no thread id.'),
       mode,
-      1,
     )
   }
   if (hasMalformedPageAnchor([postedResponse?.thread ?? postedRaw?.thread]))
-    return writeFailure(command, malformedPageError(), mode, 1)
+    return writeFailure(command, malformedPageError(), mode)
   const data: CommentsPostData = {
     artifact_id: artifactId,
     share_url: configString(postedResponse?.share_url ?? postedRaw?.share_url),
@@ -260,19 +255,19 @@ export async function runCommentsEdit(
     command,
     'Pass an artifact ID or share URL.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
   const messageId = requiredOption(
     parsed.options.messageId,
     '--message-id is required.',
     'Run comments list and retry with a listed message_id.',
   )
-  if (messageId.error) return writeFailure(command, messageId.error, mode, 1)
+  if (messageId.error) return writeFailure(command, messageId.error, mode)
   const body = requiredOption(
     parsed.options.body,
     '--body is required.',
     'Pass --body <text> with the updated comment.',
   )
-  if (body.error) return writeFailure(command, body.error, mode, 1)
+  if (body.error) return writeFailure(command, body.error, mode)
 
   const result = await postCommentAction(
     parsed,
@@ -299,7 +294,6 @@ export async function runCommentsEdit(
       command,
       serviceError('Comment was changed but the response had no thread.'),
       mode,
-      1,
     )
   }
   writeSuccess(
@@ -344,13 +338,13 @@ export async function runCommentsDelete(
     command,
     'Pass an artifact ID or share URL.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
   const threadId = requiredOption(
     parsed.options.threadId,
     '--thread-id is required.',
     'Run comments list and retry with a listed thread_id.',
   )
-  if (threadId.error) return writeFailure(command, threadId.error, mode, 1)
+  if (threadId.error) return writeFailure(command, threadId.error, mode)
 
   let payload: CommentActionRequest = {
     action: 'delete',
@@ -365,7 +359,6 @@ export async function runCommentsDelete(
           'Run comments list and retry with a listed message_id.',
         ),
         mode,
-        1,
       )
     }
     payload = {
@@ -397,7 +390,6 @@ export async function runCommentsDelete(
       command,
       serviceError('Comment was deleted but the response was incomplete.'),
       mode,
-      1,
     )
   }
   writeSuccess(
@@ -434,13 +426,13 @@ async function runCommentsStatus(
     command,
     'Pass an artifact ID or share URL.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
   const threadId = requiredOption(
     parsed.options.threadId,
     '--thread-id is required.',
     'Run comments list and retry with a listed thread_id.',
   )
-  if (threadId.error) return writeFailure(command, threadId.error, mode, 1)
+  if (threadId.error) return writeFailure(command, threadId.error, mode)
 
   const result = await postCommentAction(
     parsed,
@@ -471,7 +463,6 @@ async function runCommentsStatus(
       command,
       serviceError('Comment was changed but the response had no thread.'),
       mode,
-      1,
     )
   }
   writeSuccess(
@@ -508,12 +499,12 @@ async function postCommentAction(
     await resolveProjectConfig(),
   )
   if (!credential.ok) {
-    writeFailure(command, credential.error, mode, 1)
+    writeFailure(command, credential.error, mode)
     return null
   }
   const request = await requestConfig(parsed.options)
   if (request.error) {
-    writeFailure(command, request.error, mode, 1)
+    writeFailure(command, request.error, mode)
     return null
   }
 
@@ -539,7 +530,7 @@ async function postCommentAction(
     },
   )
   if (result.error) {
-    writeFailure(command, result.error, mode, 1)
+    writeFailure(command, result.error, mode)
     return null
   }
   if (result.data === null) {
@@ -547,12 +538,11 @@ async function postCommentAction(
       command,
       serviceError('Comment was changed but the response was empty.'),
       mode,
-      1,
     )
     return null
   }
   if (isRecord(result.data) && hasMalformedPageAnchor([result.data.thread])) {
-    writeFailure(command, malformedPageError(), mode, 1)
+    writeFailure(command, malformedPageError(), mode)
     return null
   }
   return result.data

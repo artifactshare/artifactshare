@@ -43,23 +43,16 @@ export async function runAppend(
         'Pass an artifact ID or share URL.',
       ),
       mode,
-      1,
     )
   if (!path)
     return writeFailure(
       command,
       validationError('Path is required.', 'Pass a non-empty UTF-8 file.'),
       mode,
-      1,
     )
   const id = resolveArtifactId(input)
   if (!id)
-    return writeFailure(
-      command,
-      targetResolutionError(input, 'append'),
-      mode,
-      1,
-    )
+    return writeFailure(command, targetResolutionError(input, 'append'), mode)
   let content = preparedContent
   if (content === undefined) {
     let selection
@@ -73,7 +66,7 @@ export async function runAppend(
         failure.hint =
           'Append supports one non-empty UTF-8 file for Markdown or HTML artifacts.'
       }
-      return writeFailure(command, failure, mode, 1)
+      return writeFailure(command, failure, mode)
     }
     const file = selection.files[0]!
     if (file.blob.size === 0)
@@ -84,7 +77,6 @@ export async function runAppend(
           'Append supports one non-empty UTF-8 file for Markdown or HTML artifacts.',
         ),
         mode,
-        1,
       )
     if (isPdfFileName(file.name) && (await blobHasPdfMagic(file.blob)))
       return writeFailure(
@@ -94,7 +86,6 @@ export async function runAppend(
           'Append adds UTF-8 text to Markdown or HTML artifacts. To replace a PDF artifact, run update <artifact> <file.pdf>.',
         ),
         mode,
-        1,
       )
     if (isMp4FileName(file.name) && (await blobHasMp4Signature(file.blob)))
       return writeFailure(
@@ -104,7 +95,6 @@ export async function runAppend(
           'Append adds UTF-8 text to Markdown or HTML artifacts. To replace a video artifact, run update <artifact> <file.mp4>.',
         ),
         mode,
-        1,
       )
     try {
       content = new TextDecoder('utf-8', { fatal: true }).decode(
@@ -118,7 +108,6 @@ export async function runAppend(
           'Use a non-empty UTF-8 file and retry.',
         ),
         mode,
-        1,
       )
     }
   }
@@ -136,7 +125,7 @@ export async function runAppend(
       isRetry,
     )
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
   const response = await cliFetch(
     apiUrl(
       `/api/cli/artifacts/${encodeURIComponent(id)}/append`,
@@ -157,7 +146,6 @@ export async function runAppend(
       command,
       appendOutcomeUnknownError(id, response.networkError),
       mode,
-      1,
     )
   const body = await readJson(response)
   if (!response.ok)
@@ -199,7 +187,6 @@ export async function runAppend(
         'Retry the command.',
       ),
       mode,
-      1,
     )
   return writeSuccess(command, success, mode)
 }

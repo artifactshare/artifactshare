@@ -250,13 +250,12 @@ export async function runLogin(
         'Unset ARTIFACTSHARE_TOKEN and remove --token before running login.',
       ),
       mode,
-      1,
     )
   }
 
   const projectSelector = loginProjectSelector(parsed.options.project)
   if ('error' in projectSelector) {
-    return writeFailure(command, projectSelector.error, mode, 1)
+    return writeFailure(command, projectSelector.error, mode)
   }
   const result = await performDeviceLogin(
     profile,
@@ -264,7 +263,7 @@ export async function runLogin(
     mode,
     projectSelector.value ? { projectSelector: projectSelector.value } : {},
   )
-  if (!result.ok) return writeFailure(command, result.error, mode, 1)
+  if (!result.ok) return writeFailure(command, result.error, mode)
   return writeSuccess(command, result.data, mode)
 }
 

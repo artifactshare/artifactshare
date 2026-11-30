@@ -107,20 +107,13 @@ export async function handleCredentialFailure(
   deps: AutoLoginDeps = {},
 ): Promise<void> {
   if (credential.error.code !== 'auth_required') {
-    return writeFailure(command, credential.error, mode, 1)
+    return writeFailure(command, credential.error, mode)
   }
 
   const failedProfile = profileForAutoLogin(credential)
-  if (failedProfile) {
-    const globalConfig = await readGlobalConfig()
-    if (globalConfig?.profiles?.[failedProfile]?.kind === 'bot') {
-      return writeFailure(
-        command,
-        botReauthRequiredError(failedProfile),
-        mode,
-        1,
-      )
-    }
+  const globalConfig = await readGlobalConfig()
+  if (globalConfig?.profiles?.[failedProfile]?.kind === 'bot') {
+    return writeFailure(command, botReauthRequiredError(failedProfile), mode)
   }
 
   if (mode.json && JSON_PENDING_AUTH_COMMANDS.has(command) && !isRetry) {
@@ -128,7 +121,7 @@ export async function handleCredentialFailure(
   }
 
   if (!isInteractiveTerminal(mode) || isRetry) {
-    return writeFailure(command, credential.error, mode, 1)
+    return writeFailure(command, credential.error, mode)
   }
 
   const performLogin = deps.performLogin ?? performDeviceLogin
@@ -137,7 +130,7 @@ export async function handleCredentialFailure(
 
   const loginResult = await performLogin(profile, options, mode)
   if (!loginResult.ok) {
-    return writeFailure(command, loginResult.error, mode, 1)
+    return writeFailure(command, loginResult.error, mode)
   }
 
   return rerun()
@@ -159,7 +152,7 @@ export async function handleAuthenticatedCredentialFailure(
     isRetry,
   )
   if (refreshed.ok) return rerun()
-  if (refreshed.error) return writeFailure(command, refreshed.error, mode, 1)
+  if (refreshed.error) return writeFailure(command, refreshed.error, mode)
   return await handleCredentialFailure(
     command,
     {
@@ -355,17 +348,16 @@ async function handleJsonPendingAuth(
   const baseUrl = baseUrlOf(options)
   const request = await requestConfig(options)
   if (request.error) {
-    return writeFailure(command, request.error, mode, 1)
+    return writeFailure(command, request.error, mode)
   }
   if (!configHome()) {
-    return writeFailure(command, configHomeUnavailableError(profile), mode, 1)
+    return writeFailure(command, configHomeUnavailableError(profile), mode)
   }
   if (!(await canAttemptProfileTokenSave(profile, options))) {
     return writeFailure(
       command,
       tokenStoreUnavailableError(profile, 'native_store_unavailable'),
       mode,
-      1,
     )
   }
 
@@ -378,7 +370,6 @@ async function handleJsonPendingAuth(
         'Use the device API and approve an existing or new publisher client in the browser.',
       ),
       mode,
-      1,
     )
   if (existing && !isPendingExpired(existing)) {
     const exchange = await exchangeDeviceTokenOnce(
@@ -390,7 +381,7 @@ async function handleJsonPendingAuth(
       if (exchange.error.code !== 'network_failed') {
         await clearPendingDeviceAuth(baseUrl, profile)
       }
-      return writeFailure(command, exchange.error, mode, 1)
+      return writeFailure(command, exchange.error, mode)
     }
     if (exchange.status === 'success') {
       const stored = await verifyAndStoreProfileToken(
@@ -405,14 +396,14 @@ async function handleJsonPendingAuth(
             ).toISOString(),
       )
       if (!stored.ok) {
-        return writeFailure(command, stored.error, mode, 1)
+        return writeFailure(command, stored.error, mode)
       }
       await clearPendingDeviceAuth(baseUrl, profile)
       return rerun()
     }
     if (exchange.status === 'denied') {
       await clearPendingDeviceAuth(baseUrl, profile)
-      return writeFailure(command, authDeniedError(profile), mode, 1)
+      return writeFailure(command, authDeniedError(profile), mode)
     }
     if (exchange.status === 'expired') {
       await clearPendingDeviceAuth(baseUrl, profile)
@@ -421,14 +412,12 @@ async function handleJsonPendingAuth(
         command,
         authRequiredWithDeviceAuthError(baseUrl, existing, extraDetails),
         mode,
-        1,
       )
     } else {
       return writeFailure(
         command,
         authRequiredWithDeviceAuthError(baseUrl, existing, extraDetails),
         mode,
-        1,
       )
     }
   } else if (existing) {
@@ -445,14 +434,13 @@ async function handleJsonPendingAuth(
         'Use the device API to approve or continue the publisher client.',
       ),
       mode,
-      1,
     )
   const code = await requestDeviceCode(options, request.init, {
     preset,
     deviceName: deviceNameForProfile(profile),
   })
   if ('error' in code) {
-    return writeFailure(command, credential.error, mode, 1)
+    return writeFailure(command, credential.error, mode)
   }
 
   const pending = pendingDeviceAuthFromCode(
@@ -461,12 +449,11 @@ async function handleJsonPendingAuth(
     code,
   )
   if (!(await writePendingDeviceAuth(pending))) {
-    return writeFailure(command, credential.error, mode, 1)
+    return writeFailure(command, credential.error, mode)
   }
   return writeFailure(
     command,
     authRequiredWithDeviceAuthError(baseUrl, pending, extraDetails),
     mode,
-    1,
   )
 }

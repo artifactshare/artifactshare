@@ -26,18 +26,18 @@ export async function runEdit(
     command,
     'Pass an artifact ID or share URL to edit.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
 
   const payload = buildEditPayload(parsed)
-  if (payload.error) return writeFailure(command, payload.error, mode, 1)
+  if (payload.error) return writeFailure(command, payload.error, mode)
 
   const credential = await resolveCredential(
     parsed.options,
     await resolveProjectConfig(),
   )
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const result = await runAuthenticatedApi(
     credential,
@@ -61,7 +61,7 @@ export async function runEdit(
       return edited.error ? { error: edited.error } : { data: edited.body }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
 
   const data = parseEditData(result.data)
   if (!data) {
@@ -71,7 +71,6 @@ export async function runEdit(
         'Edit succeeded but the response did not include edit data.',
       ),
       mode,
-      1,
     )
   }
   writeSuccess(command, data, mode)

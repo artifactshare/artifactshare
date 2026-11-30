@@ -31,7 +31,7 @@ export async function runArtifactsVersions(
     command,
     'Pass an artifact ID or share URL to list versions.',
   )
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
   const cursor = parsed.options.cursor?.trim()
   if (parsed.options.cursor !== undefined && !cursor)
     return writeFailure(
@@ -41,14 +41,13 @@ export async function runArtifactsVersions(
         'Restart without --cursor.',
       ),
       mode,
-      1,
     )
   const credential = await resolveCredential(
     parsed.options,
     await resolveProjectConfig(),
   )
   if (!credential.ok) {
-    if (!mode.json) return writeFailure(command, credential.error, mode, 1)
+    if (!mode.json) return writeFailure(command, credential.error, mode)
     return handleCredentialFailure(
       command,
       credential,
@@ -59,7 +58,7 @@ export async function runArtifactsVersions(
     )
   }
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
   const url = apiUrl(
     `/api/cli/artifacts/${encodeURIComponent(target.artifactId)}/versions`,
     baseUrlOf(parsed.options),

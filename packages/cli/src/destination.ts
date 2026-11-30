@@ -8,7 +8,7 @@ import type {
 } from './types.js'
 import { validationError } from './errors.js'
 import { isRecord, nonEmpty } from './validators.js'
-import { configHome, readGlobalConfig, readJsonFile } from './token-store.js'
+import { configHome, readJsonFile } from './token-store.js'
 
 export function destinationConflictError(options: CliOptions): CliError | null {
   const projectName = nonEmpty(options.project)
@@ -318,8 +318,6 @@ export async function resolveDefaultVisibility(
         }
       }
     }
-  } else {
-    global = await readGlobalConfig()
   }
   const resolution = homeKey
     ? resolveHomeVisibility(

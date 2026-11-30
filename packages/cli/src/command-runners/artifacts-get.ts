@@ -46,13 +46,13 @@ export async function runArtifactsGet(
 ): Promise<void> {
   const command = 'artifacts get'
   const target = parseArtifactReadTarget(parsed, command)
-  if (target.error) return writeFailure(command, target.error, mode, 1)
+  if (target.error) return writeFailure(command, target.error, mode)
   const credential = await resolveCredential(
     parsed.options,
     await resolveProjectConfig(),
   )
   if (!credential.ok) {
-    if (!mode.json) return writeFailure(command, credential.error, mode, 1)
+    if (!mode.json) return writeFailure(command, credential.error, mode)
     return handleCredentialFailure(
       command,
       credential,
@@ -185,7 +185,6 @@ export async function runArtifactsList(
         'Pass --project-id <id>, use --home, or omit the destination filter.',
       ),
       mode,
-      1,
     )
   }
   if (hasProjectIdHomeConflict(parsed.options)) {
@@ -197,7 +196,6 @@ export async function runArtifactsList(
         'destination_conflict',
       ),
       mode,
-      1,
     )
   }
   const query = parsed.options.query?.trim()
@@ -209,7 +207,6 @@ export async function runArtifactsList(
         'Pass --query <text> or omit --query.',
       ),
       mode,
-      1,
     )
   }
 
@@ -236,16 +233,15 @@ export async function runArtifactsList(
         'Use --q for body search or --query for titles, not both; supply nonblank values and a valid period.',
       ),
       mode,
-      1,
     )
 
   const credential = await resolveCredential(
     parsed.options,
     await resolveProjectConfig(),
   )
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const url = apiUrl('/api/cli/artifacts', baseUrlOf(parsed.options))
   if (home) url.searchParams.set('project_id', '')
@@ -287,7 +283,7 @@ export async function runArtifactsList(
       return { data: body }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
   const body = result.data
   if (!artifactsListSuccessFields(body)) {
     return writeFailure(
@@ -296,7 +292,6 @@ export async function runArtifactsList(
         'Artifact list succeeded but the response did not include list metadata.',
       ),
       mode,
-      1,
     )
   }
   return writeSuccess(command, body, mode)

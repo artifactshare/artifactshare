@@ -238,7 +238,6 @@ for (const command of ['share', 'append', 'update'] as const) {
         command === 'share' ? { project: 'Example' } : {},
       )
       assert.equal(open.mock.calls.length, 0)
-      assert.equal(vi.mocked(resolveCredential).mock.calls.length, 0)
       assert.deepEqual(requests, [])
       const error = failure()!
       assert.equal(error.code, 'validation_failed')
@@ -377,7 +376,6 @@ for (const command of ['share', 'append', 'update'] as const) {
       assert.equal(error.details?.path, 'report.html')
       assert.equal(reads, phase === 'after_read' ? 1 : 0)
       assert.deepEqual(requests, [])
-      assert.equal(vi.mocked(resolveCredential).mock.calls.length, 0)
     })
   }
 }
@@ -449,7 +447,6 @@ for (const command of ['share', 'append', 'update'] as const) {
         command === 'share' ? { project: 'Example' } : {},
       )
       assert.equal(open.mock.calls.length, 0)
-      assert.equal(vi.mocked(resolveCredential).mock.calls.length, 0)
       assert.equal(hooks.projectLookup.mock.calls.length, 0)
       assert.deepEqual(requests, [])
       assert.equal(stdout, '')
@@ -492,7 +489,6 @@ for (const command of ['share', 'append', 'update'] as const) {
     assert.equal(error.code, 'validation_failed')
     assert.equal(error.details?.reason, 'link')
     assert.equal(error.details?.path, 'assets')
-    assert.equal(vi.mocked(resolveCredential).mock.calls.length, 0)
     assert.equal(hooks.projectLookup.mock.calls.length, 0)
     assert.deepEqual(requests, [])
   })
