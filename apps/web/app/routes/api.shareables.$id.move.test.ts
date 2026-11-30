@@ -39,9 +39,6 @@ describe('web move route', () => {
   test.each([
     ['home', { type: 'inbox' }],
     [{ project_id: 'p1' }, { type: 'project', projectId: 'p1' }],
-    // The form the web client sent before it used the CLI form.
-    ['inbox', { type: 'inbox' }],
-    ['p1', { type: 'project', projectId: 'p1' }],
   ])('reads destination %j', async (destination, expected) => {
     const response = await move({ destination })
     expect(response.status).toBe(200)
@@ -56,6 +53,8 @@ describe('web move route', () => {
   test.each([
     {},
     { destination: '' },
+    { destination: 'inbox' },
+    { destination: 'p1' },
     { destination: { project_id: '' } },
     'x',
   ])('refuses %j before moving', async (body) => {
