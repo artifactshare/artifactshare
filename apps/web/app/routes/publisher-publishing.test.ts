@@ -66,7 +66,9 @@ vi.mock('~/services/db.server', () => ({
   createDb: () => fixture.db,
   withDb: <T>(run: (db: Kysely<DB>) => Promise<T>) => run(fixture.db!),
 }))
-vi.mock('~/middleware/auth', () => ({ requireUserApiWithBearerMiddleware: [] }))
+vi.mock('~/middleware/auth', () => ({
+  requireUserApiWithBearerMiddleware: [],
+}))
 vi.mock('~/middleware/context', () => ({
   ctxContext: 'ctx',
   authSourceContext: 'authSource',
@@ -1194,7 +1196,10 @@ test.each([
       ),
     )
     expect(response.status).toBe(200)
-    const created = (await response.json()) as { id: string; versionId: string }
+    const created = (await response.json()) as {
+      id: string
+      versionId: string
+    }
     await Promise.all(background.splice(0))
     fixture.current!.exec(
       "INSERT INTO artifact_containers (id, workspace_id, kind, owner_user_id, created_by_id, name, created_at, updated_at) VALUES ('project1', 'workspace1', 'project', NULL, 'owner1', 'Project', '2026-01-01', '2026-01-01')",
@@ -1546,7 +1551,10 @@ test.each(['replacement', 'inherited'] as const)(
         site({ 'index.html': '<h1>Original</h1>', 'keep.css': 'a{}' }),
       ),
     )
-    const created = (await response.json()) as { id: string; versionId: string }
+    const created = (await response.json()) as {
+      id: string
+      versionId: string
+    }
     await Promise.all(background.splice(0))
     await fixture
       .db!.updateTable('shareables')

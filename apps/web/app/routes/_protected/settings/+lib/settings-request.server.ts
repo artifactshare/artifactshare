@@ -4,9 +4,9 @@ import type {
   WorkspaceMemberRole,
 } from '~/lib/team-management'
 import { requireUser } from '~/middleware/context'
-import { workspaceAdminQuery } from '~/services/access.server'
 import { createDb } from '~/services/db.server'
 import { planTier } from '~/lib/plan-tier'
+import { workspaceAdminQuery } from '~/modules/access'
 
 export type SettingsWorkspaceSnapshot = {
   id: string

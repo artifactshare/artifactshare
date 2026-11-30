@@ -6,11 +6,8 @@ import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import type { DB } from '~/types/db'
-import {
-  placementAssertionQueries,
-  projectPlacementSql,
-} from './project-placement.server'
-import { activeWorkspaceAdminSql } from '~/modules/access'
+import { placementAssertionQueries } from './project-placement.server'
+import { activeWorkspaceAdminSql, projectPlacementSql } from '~/modules/access'
 
 type Actor = { id: string; workspaceId: string }
 

@@ -43,7 +43,7 @@ import { projectLimitForPlan } from '~/lib/billing-plan.server'
 import { chunkArray } from '~/lib/chunk-array'
 import { artifactCreatedEventQuery } from './events.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
-import { projectPlacementSql } from './project-placement.server'
+import { projectPlacementSql } from '~/modules/access'
 
 export async function publishBridgeFile(
   db: Kysely<DB>,

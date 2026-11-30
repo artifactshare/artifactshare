@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 const isAgentPublishableDestinationMock = vi.hoisted(() =>
   vi.fn(async () => true),
 )
-vi.mock('~/services/agent-scope.server', () => ({
+vi.mock('~/modules/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/access')>()),
   isAgentPublishableDestination: isAgentPublishableDestinationMock,
 }))
 

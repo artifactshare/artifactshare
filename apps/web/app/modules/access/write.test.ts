@@ -6,10 +6,7 @@ import {
   seedAccessMatrix,
   VIEWERS,
 } from '~/test/access-matrix-fixture'
-import {
-  findWritableShareable,
-  writableShareableSql,
-} from './shareable-write-access.server'
+import { findWritableShareable, writableShareableSql } from './write'
 
 test.each([
   { access: 'collaboration' as const, externalPosting: 0, free: false },

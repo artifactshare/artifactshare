@@ -2,7 +2,7 @@ import { type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import type { TeamMutationResult } from '~/lib/team-management'
-import { workspaceAdminQuery } from '~/services/access.server'
+import { workspaceAdminQuery } from '~/modules/access'
 
 export async function ensureActiveWorkspaceMembership(
   db: Kysely<DB>,

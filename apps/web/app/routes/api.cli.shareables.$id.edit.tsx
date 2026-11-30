@@ -1,5 +1,4 @@
 import { displayTitle } from '~/lib/display-title'
-import { publisherArtifactSql } from '~/services/publisher-scope.server'
 import {
   allowsHumanCliMutation,
   cliReadAuthority,
@@ -22,6 +21,7 @@ import { saveRetention } from '~/services/retention-settings.server'
 import { withDb } from '~/services/db.server'
 import { editShareableSettings } from '~/services/shareable-settings.server'
 import type { Route } from './+types/api.cli.shareables.$id.edit'
+import { publisherArtifactSql } from '~/modules/access'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 

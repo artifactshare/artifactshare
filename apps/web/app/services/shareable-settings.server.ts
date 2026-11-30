@@ -30,12 +30,12 @@ import {
 import {
   isWorkspaceAccessRevoked,
   workspaceAccessRevokedSql,
-} from '~/modules/access'
-import {
   isBotOwnedArtifactAdmin,
   findWritableShareable,
   writableShareableSql,
-} from './shareable-write-access.server'
+  projectPlacementSql,
+  uploadPlacementSql,
+} from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import {
   visibilityChangePredicate,
@@ -55,10 +55,6 @@ import {
 import { runD1BatchWithResults, runD1Batch } from '~/lib/d1-batch.server'
 import { scheduleWorkspaceSearch } from './search-index/schedule.server'
 import { getOrCreateInboxContainerId } from './projects.server'
-import {
-  projectPlacementSql,
-  uploadPlacementSql,
-} from './project-placement.server'
 import { isOrgWorkspace } from '~/lib/user'
 import { MAX_GRANT_EMAILS, normalizedEmail } from '~/lib/grant-emails'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'

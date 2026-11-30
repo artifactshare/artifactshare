@@ -27,7 +27,11 @@ const OTHER = {
   email: 'other@example.com',
   emailVerified: true,
 }
-const ADMIN = { id: 'u-admin', workspaceId: 'ws-a', email: 'admin@example.com' }
+const ADMIN = {
+  id: 'u-admin',
+  workspaceId: 'ws-a',
+  email: 'admin@example.com',
+}
 
 test('browser move fixture filters real destinations and retains its authorized control', async () => {
   for (const allowOther of [false, true]) {

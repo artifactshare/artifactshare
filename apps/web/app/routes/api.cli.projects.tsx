@@ -1,4 +1,3 @@
-import { isAgentPublishableDestination } from '~/services/agent-scope.server'
 import {
   allowsHumanCliMutation,
   cliReadAuthority,
@@ -24,6 +23,7 @@ import { listPlacementProjects } from '~/services/project-placement.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import type { Route } from './+types/api.cli.projects'
+import { isAgentPublishableDestination } from '~/modules/access'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 

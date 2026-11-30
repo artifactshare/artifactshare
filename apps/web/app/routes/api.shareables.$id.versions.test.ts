@@ -627,9 +627,12 @@ describe('/api/shareables/:id/versions', () => {
       { workspaceId: 'ws1', contributorGuardrailLimit: 50 },
     )
     const addFile = vi.fn((file: File) => acceptanceSession.addFile(file))
-    const commitVersion = vi
-      .fn()
-      .mockResolvedValue({ kind: 'ok', id: 's1', versionId: 'ver1', number: 2 })
+    const commitVersion = vi.fn().mockResolvedValue({
+      kind: 'ok',
+      id: 's1',
+      versionId: 'ver1',
+      number: 2,
+    })
     const abort = vi.fn()
     beginStaticSiteBundleVersionUploadSessionMock.mockResolvedValue({
       kind: 'ok',

@@ -1,5 +1,4 @@
 import type { Visibility } from '~/lib/shareable-types'
-import { isTeamWorkspaceAdmin } from '~/services/access.server'
 import type { VersionSummaryArtifact } from './artifact-version-summary.server'
 import type { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
@@ -8,6 +7,7 @@ import {
   type AgentReadAuthorization,
   openShareable,
   isWorkspaceAccessRevoked,
+  isTeamWorkspaceAdmin,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { displayTitle } from '~/lib/display-title'

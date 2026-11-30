@@ -19,7 +19,8 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/publisher-scope.server', () => ({
+vi.mock('~/modules/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/access')>()),
   loadPublisherArtifact: vi.fn(async () => ({ artifact_kind: 'html_page' })),
 }))
 vi.mock('~/services/cli-download.server', () => ({
@@ -27,9 +28,8 @@ vi.mock('~/services/cli-download.server', () => ({
   getPublisherDownloadFile: getPublisherDownloadFileMock,
 }))
 
-import { loadPublisherArtifact } from '~/services/publisher-scope.server'
-
 import { loader } from './api.cli.artifacts.$id.download'
+import { loadPublisherArtifact } from '~/modules/access'
 
 describe('/api/cli/artifacts/:id/download', () => {
   beforeEach(() => {

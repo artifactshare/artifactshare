@@ -8,11 +8,11 @@ import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
 import { canEditProjectContainer } from './projects.server'
-import { workspaceAdminQuery } from './access.server'
 import {
   isWorkspaceAccessRevoked,
   openShareable,
   workspaceAccessRevokedSql,
+  workspaceAdminQuery,
 } from '~/modules/access'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { activeWorkspaceAdminSql } from '~/modules/access'

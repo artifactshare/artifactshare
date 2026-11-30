@@ -10,10 +10,10 @@ import {
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
-import { uploadPlacementSql } from './project-placement.server'
-import { listAgentReadableArtifacts } from './cli-artifacts.server'
+import { uploadPlacementSql } from '~/modules/access'
+import { listAgentReadableArtifacts } from '~/services/cli-artifacts.server'
 import { authorizeAgentArtifactRead } from '~/modules/access'
-import { isAgentPublishableDestination } from './agent-scope.server'
+import { isAgentPublishableDestination } from '~/modules/access'
 
 const sqliteRef = vi.hoisted(() => ({
   current: null as DatabaseSync | null,

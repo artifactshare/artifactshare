@@ -4,10 +4,7 @@ import {
   botDestinationPlacementSql,
   normalizeBotDestinations,
 } from './bot-destinations.server'
-import {
-  placementAssertionQueries,
-  projectPlacementSql,
-} from './project-placement.server'
+import { placementAssertionQueries } from './project-placement.server'
 import { sql, type Expression, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import {
@@ -23,10 +20,13 @@ import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { REFRESH_CREDENTIAL_TTL_MS } from '~/lib/product-contracts'
 import { computeTextSha256Hex } from '~/lib/sha256'
-import { workspaceAdminQuery } from '~/services/access.server'
 import { requireWorkspaceAdmin } from '~/services/workspace-roles.server'
 import type { DB } from '~/types/db'
-import { activeWorkspaceAdminSql } from '~/modules/access'
+import {
+  activeWorkspaceAdminSql,
+  projectPlacementSql,
+  workspaceAdminQuery,
+} from '~/modules/access'
 
 const FREE_PLAN_ACTIVE_BOT_LIMIT = 1
 const PAID_PLAN_ACTIVE_BOT_LIMIT = 10

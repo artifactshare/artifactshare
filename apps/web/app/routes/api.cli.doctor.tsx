@@ -1,5 +1,4 @@
 import { withDb } from '~/services/db.server'
-import { isAgentPublishableDestination } from '~/services/agent-scope.server'
 import { isOrgWorkspace } from '~/lib/user'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { cliReadAuthority } from '~/lib/cli-authority-policy'
@@ -8,6 +7,7 @@ import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import type { Route } from './+types/api.cli.doctor'
+import { isAgentPublishableDestination } from '~/modules/access'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 

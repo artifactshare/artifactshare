@@ -13,10 +13,6 @@ import {
   buildLinkPublishRateLimitFailure,
 } from './link-sharing.server'
 import { resolveGrantUsersByEmail } from './grant-users.server'
-import {
-  uploadPlacementSql,
-  projectPlacementSql,
-} from './project-placement.server'
 import { nowIso } from '~/lib/datetime'
 import { isOrgWorkspace } from '~/lib/user'
 import {
@@ -28,7 +24,12 @@ import {
   visibilityChangePredicate,
   visibilityChangedEvent,
 } from './events.server'
-import { workspaceAccessRevokedSql } from '~/modules/access'
+import {
+  ownedShareables,
+  workspaceAccessRevokedSql,
+  uploadPlacementSql,
+  projectPlacementSql,
+} from '~/modules/access'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
@@ -492,8 +493,7 @@ async function findOwnedShareableForGrants(
   shareableId: string,
 ) {
   return (
-    (await db
-      .selectFrom('shareables')
+    (await ownedShareables(db, user.id)
       .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
       .select([
         'shareables.id',
@@ -503,13 +503,6 @@ async function findOwnedShareableForGrants(
         'c.kind as container_kind',
       ])
       .where('shareables.id', '=', shareableId)
-      .where('shareables.owner_user_id', '=', user.id)
-      .where(
-        sql<boolean>`NOT ${workspaceAccessRevokedSql(
-          sql.ref('shareables.workspace_id'),
-          user.id,
-        )}`,
-      )
       .executeTakeFirst()) ?? null
   )
 }

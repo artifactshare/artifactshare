@@ -17,8 +17,10 @@ import {
   saveProjectShareDefaults,
   listProjectAudienceEmails,
 } from './project-share-defaults.server'
-import { isWorkspaceAccessRevoked } from '~/modules/access'
-import { isTeamWorkspaceAdmin } from '~/services/access.server'
+import {
+  isWorkspaceAccessRevoked,
+  isTeamWorkspaceAdmin,
+} from '~/modules/access'
 import { scheduleWorkspaceSearch } from './search-index/schedule.server'
 
 export type CreateProjectContainerResult =

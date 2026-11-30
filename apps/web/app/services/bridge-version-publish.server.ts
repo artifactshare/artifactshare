@@ -64,7 +64,6 @@ import { validateBundlePath } from '../../workers/lib/path-validator'
 import { computeFileSha256 } from '~/lib/sha256'
 import { extractTitleFromBytes } from '~/lib/extract-title'
 import { fetchArtifactSourceBytes } from './content.server'
-import { projectPlacementSql } from './project-placement.server'
 import {
   visibilityChangePredicate,
   visibilityChangedEvent,
@@ -72,6 +71,7 @@ import {
 } from './events.server'
 import { chunkArray } from '~/lib/chunk-array'
 import { runD1Batch } from '~/lib/d1-batch.server'
+import { projectPlacementSql } from '~/modules/access'
 
 export async function publishBridgeFileVersion(
   db: Kysely<DB>,

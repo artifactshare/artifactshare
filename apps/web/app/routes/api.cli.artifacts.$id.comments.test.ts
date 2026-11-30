@@ -428,7 +428,9 @@ describe('/api/cli/artifacts/:id/comments', () => {
 
   test('Agent missing DB viewer returns 401 before final comment response', async () => {
     getCliAuthorityMock.mockReturnValue({ kind: 'agent', workspaceId: 'ws1' })
-    authorizeAgentArtifactReadMock.mockResolvedValue({ kind: 'missing-viewer' })
+    authorizeAgentArtifactReadMock.mockResolvedValue({
+      kind: 'missing-viewer',
+    })
 
     const response = await loader({
       context: new Map(),

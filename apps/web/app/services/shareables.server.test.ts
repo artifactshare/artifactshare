@@ -2710,11 +2710,13 @@ describe('commitDialogChanges', () => {
       .execute()
     sqliteRef.beforeNextBatch = async () => {
       sqliteRef.current
-        ?.prepare(`
+        ?.prepare(
+          `
           INSERT INTO link_publications (
             workspace_id, shareable_id, latest_published_at
           ) VALUES ('ws-a', 'concurrent-publication', ?)
-        `)
+        `,
+        )
         .run(now.toISOString())
     }
 
@@ -6182,7 +6184,11 @@ describe('createVersion', () => {
       file: pdf('%PDF-1.4\n%second\n'),
       expectedCurrentVersionId: 'pv1',
     })
-    expect(result).toMatchObject({ kind: 'ok', number: 2, artifactKind: 'pdf' })
+    expect(result).toMatchObject({
+      kind: 'ok',
+      number: 2,
+      artifactKind: 'pdf',
+    })
     if (result.kind !== 'ok') throw new Error('expected publication')
     expect(storageMock.putArtifact).toHaveBeenLastCalledWith(
       expect.anything(),

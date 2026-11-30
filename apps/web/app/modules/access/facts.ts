@@ -2,7 +2,7 @@ import { sql, type Kysely } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
-import { activeWorkspaceAdminSql } from './workspace-admin-sql'
+import { activeWorkspaceAdminSql } from './workspace-admin'
 
 type AccessSqlValue = string | ReturnType<typeof sql.ref>
 

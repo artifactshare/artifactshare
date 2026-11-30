@@ -10,7 +10,8 @@ vi.mock('./artifact-version-summary.server', () => ({
   ),
 }))
 const publisherArtifact = vi.hoisted(() => vi.fn())
-vi.mock('./publisher-scope.server', () => ({
+vi.mock('~/modules/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/access')>()),
   loadPublisherArtifact: publisherArtifact,
 }))
 const selectVersion = vi.hoisted(() => vi.fn())

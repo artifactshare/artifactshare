@@ -34,8 +34,8 @@ import {
 import {
   resolveUploadContainer,
   listPlacementProjects,
-  projectPlacementSql,
 } from './project-placement.server'
+import { projectPlacementSql } from '~/modules/access'
 
 // Existing normalization tests predate the actor-shaped service boundary and
 // all seed the same creator. Keep their fixtures compact while routing every
@@ -2088,12 +2088,18 @@ describe('project share-default atomic authorization', () => {
         .set({ plan: 'plus', external_posting_enabled: 1 })
         .where('id', '=', 'ws-a')
         .execute()
-      await seedUser(db, { id: 'manager-atomic', email: 'manager@example.com' })
+      await seedUser(db, {
+        id: 'manager-atomic',
+        email: 'manager@example.com',
+      })
       await seedShareDefault(db, {
         email: 'manager@example.com',
         role: 'manager',
       })
-      await seedShareDefault(db, { email: 'human@example.com', role: 'viewer' })
+      await seedShareDefault(db, {
+        email: 'human@example.com',
+        role: 'viewer',
+      })
       const botEmail = 'bot-atomic@bots.artifactshare.invalid'
       const sqlite = sqliteRef.current!
       const prepare = sqlite.prepare.bind(sqlite)

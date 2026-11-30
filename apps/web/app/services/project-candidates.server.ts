@@ -1,12 +1,12 @@
 import { sql } from 'kysely'
 import { withDb } from './db.server'
-import { projectPlacementSql } from './project-placement.server'
 import { env } from 'cloudflare:workers'
 import type { SessionUser } from '~/lib/user'
 import { nowIso } from '~/lib/datetime'
 import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 import { PROJECT_CANDIDATE_SEARCH_THRESHOLD } from '~/lib/project-candidates'
 import { loadAgentApprovalContext } from '~/services/cli-device-authority.server'
+import { projectPlacementSql } from '~/modules/access'
 
 export const PROJECT_CANDIDATE_PAGE_SIZE = 20
 export { PROJECT_CANDIDATE_SEARCH_THRESHOLD }

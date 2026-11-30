@@ -33,7 +33,8 @@ vi.mock('~/middleware/context', () => ({
   getCliAuthority: getCliAuthorityMock,
   requireUser: requireUserMock,
 }))
-vi.mock('~/services/agent-scope.server', () => ({
+vi.mock('~/modules/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/access')>()),
   isAgentPublishableDestination: isAgentPublishableDestinationMock,
 }))
 vi.mock('~/services/db.server', () => ({

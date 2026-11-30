@@ -334,7 +334,11 @@ export async function loader({
       })
     }
     if (linkDomain) {
-      return { kind: 'unavailable', user: null, appOrigin: env.BETTER_AUTH_URL }
+      return {
+        kind: 'unavailable',
+        user: null,
+        appOrigin: env.BETTER_AUTH_URL,
+      }
     }
     throw new Response('Not found', { status: 404 })
   }
@@ -352,7 +356,11 @@ export async function loader({
       )
     }
     if (linkDomain) {
-      return { kind: 'unavailable', user: null, appOrigin: env.BETTER_AUTH_URL }
+      return {
+        kind: 'unavailable',
+        user: null,
+        appOrigin: env.BETTER_AUTH_URL,
+      }
     }
     return {
       kind: 'preauth',

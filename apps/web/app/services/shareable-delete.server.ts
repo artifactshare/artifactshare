@@ -1,15 +1,13 @@
-import {
-  type PublisherAuthority,
-  isPublisherArtifact,
-  publisherArtifactSql,
-} from '~/services/publisher-scope.server'
 import { type Kysely, type Compilable, sql, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import {
   isWorkspaceAccessRevoked,
   workspaceAccessRevokedSql,
+  type PublisherAuthority,
+  isPublisherArtifact,
+  publisherArtifactSql,
+  isBotOwnedArtifactAdmin,
 } from '~/modules/access'
-import { isBotOwnedArtifactAdmin } from './shareable-write-access.server'
 import { nowIso } from '~/lib/datetime'
 import {
   releasedObjectBytes,

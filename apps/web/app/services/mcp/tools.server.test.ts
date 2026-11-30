@@ -557,7 +557,9 @@ describe('toMcpCommentThread', () => {
       ...baseThread,
       subject: textSubject({ targetPath: '/index.html#/billing' }),
     })
-    expect(mapped.anchor).toMatchObject({ target_path: '/index.html#/billing' })
+    expect(mapped.anchor).toMatchObject({
+      target_path: '/index.html#/billing',
+    })
   })
 
   test('marks an orphaned anchor so the agent knows the quote no longer matches', () => {
@@ -4259,7 +4261,11 @@ describe('headless publish wiring', () => {
       .select('id')
       .where('thread_id', '=', created.threadId)
       .executeTakeFirstOrThrow()
-    return { artifactId: id, threadId: created.threadId, messageId: message.id }
+    return {
+      artifactId: id,
+      threadId: created.threadId,
+      messageId: message.id,
+    }
   }
 
   test('resolve_comment resolves and reopen_comment reopens a thread', async () => {

@@ -213,7 +213,8 @@ describe('suggestRecipients', () => {
 
   test('uses the case-insensitive email index for historical name resolution', async () => {
     const plan = sqlite
-      .prepare(`
+      .prepare(
+        `
       EXPLAIN QUERY PLAN
       SELECT g.granted_email
       FROM shareable_grants AS g
@@ -226,7 +227,8 @@ describe('suggestRecipients', () => {
         )
       ORDER BY g.granted_at DESC
       LIMIT 32
-    `)
+    `,
+      )
       .all(OWNER.id) as Array<{ detail: string }>
 
     expect(plan.map((row) => row.detail).join('\n')).toContain(

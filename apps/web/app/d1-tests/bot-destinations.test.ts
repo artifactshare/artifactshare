@@ -875,8 +875,7 @@ test('private destination audience and bot read/comment access survive posting a
   const { updateWorkspaceBotDestinations } =
     await import('../services/bot-destinations.server')
   const { authorizeAgentArtifactRead } = await import('../modules/access')
-  const { isAgentPublishableDestination } =
-    await import('../services/agent-scope.server')
+  const { isAgentPublishableDestination } = await import('../modules/access')
   const { loadShareableViewAccess, loadCommentAccess } =
     await import('../services/comment-access.server')
   const prefix = 'private-audience'

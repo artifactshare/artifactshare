@@ -1,5 +1,4 @@
 import { scheduleWorkspaceSearch } from '../../services/search-index/schedule.server'
-import { publisherAuthoritySql } from '~/services/publisher-scope.server'
 import {
   cliWriteAuthority,
   type CliAuthority,
@@ -21,7 +20,14 @@ import type { ArtifactKind, Visibility } from '~/lib/shareable-types'
 import { visibilityForContainer } from '~/lib/shareable-types'
 import { isOrgWorkspace } from '~/lib/user'
 import type { DB } from '~/types/db'
-import { isWorkspaceAccessRevoked } from '~/modules/access'
+import {
+  isWorkspaceAccessRevoked,
+  publisherAuthoritySql,
+  externalPostingAllowedSql,
+  uploadPlacementSql,
+  findWritableShareable,
+  writableShareableSql,
+} from '~/modules/access'
 import { fetchArtifactSourceBytes } from '~/services/content.server'
 import {
   artifactCreatedEventQuery,
@@ -34,13 +40,9 @@ import {
   resolveLinkSharingWrite,
   type LinkSharingWriteFailure,
 } from '~/services/link-sharing.server'
-import {
-  externalPostingAllowedSql,
-  isExternalPostingEnabledForWorkspace,
-} from '~/services/project-external-posting.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
 import {
   resolveUploadContainer,
-  uploadPlacementSql,
   placementAssertionQueries,
 } from '~/services/project-placement.server'
 import { slackNotificationEnqueueQuery } from '~/services/slack-notifications.server'
@@ -55,10 +57,6 @@ import {
   reserveQuota,
 } from '~/services/upload-quota.server'
 import { chunkArray } from '~/lib/chunk-array'
-import {
-  findWritableShareable,
-  writableShareableSql,
-} from '~/services/shareable-write-access.server'
 
 const MAX_SHAREABLE_ID_ATTEMPTS = 5
 const CONTRIBUTOR_PENDING_GRACE_MS = 60 * 60 * 1000

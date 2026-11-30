@@ -31,7 +31,6 @@ import {
   type WorkspaceMemberRole,
 } from '~/lib/team-management'
 import { INBOX_CONTAINER_NAME } from '~/services/projects.server'
-import { workspaceAdminQuery } from '~/services/access.server'
 import {
   buildCliRefreshCredentialRevocationStatements,
   revokeAllCliRefreshCredentialFamiliesForMember as revokeMemberCliFamilies,
@@ -50,6 +49,7 @@ export type {
   InventoryProjectEntry,
   InventoryArtifactEntry,
 } from '~/lib/team-management'
+import { workspaceAdminQuery } from '~/modules/access'
 
 export async function revokeWorkspaceMemberCliSessions(
   db: Kysely<DB>,

@@ -1,21 +1,16 @@
-import {
-  publisherArtifactSql,
-  type PublisherAuthority,
-} from './publisher-scope.server'
 import { sql, type Kysely } from 'kysely'
 import { batchRows, runD1BatchWithResults } from '~/lib/d1-batch.server'
-import { workspaceAccessRevokedSql } from '~/modules/access'
+import {
+  ownedShareables,
+  workspaceAccessRevokedSql,
+  publisherArtifactSql,
+  type PublisherAuthority,
+} from '~/modules/access'
 import type { DB } from '~/types/db'
 import { candidates, pruneVersions } from './version-retention.server'
 
 function ownerQuery(db: Kysely<DB>, id: string, ownerId: string) {
-  return db
-    .selectFrom('shareables')
-    .where('id', '=', id)
-    .where('owner_user_id', '=', ownerId)
-    .where(
-      sql<boolean>`NOT ${workspaceAccessRevokedSql(sql.ref('shareables.workspace_id'), ownerId)}`,
-    )
+  return ownedShareables(db, ownerId).where('id', '=', id)
 }
 
 // Explicit JSON conversion preserves arrays/null across subquery and CASE boundaries.
