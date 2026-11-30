@@ -108,7 +108,6 @@ export async function updateRunner(
       'update',
       validationError('Invalid version label.', 'Pass --label once.'),
       outputMode(parsed.options),
-      1,
     )
   }
   return await runWithSkillAutoUpdate(parsed, () =>
@@ -488,7 +487,6 @@ export function parentCommandRunner(command: CliCommand) {
         `Run ${CLI_INVOCATION} ${command} <${subcommands}>.`,
       ),
       outputMode(parsed.options),
-      1,
     )
   }
 }

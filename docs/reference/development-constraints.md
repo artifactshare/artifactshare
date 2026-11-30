@@ -109,4 +109,8 @@
 
 - **機械検査で強制済み**: リリースタグ、バージョン、changelog は `scripts/check-cli-changelog.mjs`、コマンドと API の公開仕様は `packages/contract/generate-surfaces.mjs` が `packages/contract` の共有契約から生成・検査します。生成済みの capability matrix は `apps/web/app/lib/cli-capability-matrix.json` に置きます。
 - **人が判断する現行規則**: コマンド、オプション、JSON 出力、認証の契約を変えるときは、capability matrix・help・リファレンス・同梱スキルを同じ変更でそろえます。トークン保存先を通るテストは OS の credential store から隔離します。引数処理を変えるときは、`packages/cli/src/args.ts` における Gunshi の正規化と空値の扱いを確認します。
+- **人が判断する現行規則（互換コード）**: 旧い CLI・旧い設定ファイル・旧いサーバーとの互換のために残すコードは、入れてから 6 か月で削除します。入れるときは、この一覧に削除予定日を足します。セルフホストのサーバーは、使う CLI と同じ時期のものに更新する前提です。
+  - 設定キー `default_artifact_visibility`（`home_audience` の旧名、0.7.0 で改名）: 2027-01-13 に削除。
+  - `.cursor/rules/artifactshare.mdc` から `.cursor/skills/artifactshare/` への移行（0.20.0）: 2027-04-28 に削除。
+  - `/api/artifacts` の 410 応答は、旧い CLI に移行先を伝えるために期限なしで残します。
 - **復元しない事項**: 公開範囲外のリリース操作は復元しません。

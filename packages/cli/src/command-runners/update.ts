@@ -35,7 +35,7 @@ export async function runUpdate(
 ): Promise<void> {
   const command = 'update'
   const versionError = invalidExpectedVersion(parsed.options.expectedVersion)
-  if (versionError) return writeFailure(command, versionError, mode, 1)
+  if (versionError) return writeFailure(command, versionError, mode)
   const artifactInput = parsed.positionals[0]
   const targetPath = parsed.positionals[1]
   if (!artifactInput) {
@@ -46,7 +46,6 @@ export async function runUpdate(
         'Pass an artifact ID or share URL to update.',
       ),
       mode,
-      1,
     )
   }
   if (!targetPath) {
@@ -57,7 +56,6 @@ export async function runUpdate(
         'Pass a file or directory to add as the new version.',
       ),
       mode,
-      1,
     )
   }
   const unsupportedOption = unsupportedUpdateOption(parsed.options)
@@ -69,7 +67,6 @@ export async function runUpdate(
         'Update only adds a new version. Remove unsupported options and retry.',
       ),
       mode,
-      1,
     )
   }
   const artifactId = resolveArtifactId(artifactInput)
@@ -78,7 +75,6 @@ export async function runUpdate(
       command,
       targetResolutionError(artifactInput, 'update'),
       mode,
-      1,
     )
   }
 
@@ -93,12 +89,11 @@ export async function runUpdate(
         label.error.issues[0]?.message ?? 'Check the label and retry.',
       ),
       mode,
-      1,
     )
   }
 
   const upload = prepared ?? (await prepareUploadPayload(targetPath))
-  if (upload.error) return writeFailure(command, upload.error, mode, 1)
+  if (upload.error) return writeFailure(command, upload.error, mode)
 
   const credential = await resolveCredential(
     parsed.options,
@@ -117,7 +112,7 @@ export async function runUpdate(
 
   const baseUrl = baseUrlOf(parsed.options)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const updateQuery: Pick<
     ArtifactVersionUpdateQuery,
@@ -145,7 +140,7 @@ export async function runUpdate(
   })
 
   if ('networkError' in response) {
-    return writeFailure(command, networkError(response.networkError), mode, 1)
+    return writeFailure(command, networkError(response.networkError), mode)
   }
 
   const body = await readJson(response)
@@ -203,7 +198,6 @@ export async function runUpdate(
         'Update succeeded but the response did not include an artifact id, URL, and version id.',
       ),
       mode,
-      1,
     )
   }
   return writeSuccess(command, result, mode)

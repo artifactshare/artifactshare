@@ -469,7 +469,6 @@ export function mapApiError(
     })
   }
   if (
-    apiCode === 'link-sharing-plan-required' ||
     apiCode === 'link-sharing-disabled' ||
     apiCode === 'link-expiry-invalid'
   ) {
@@ -478,11 +477,9 @@ export function mapApiError(
       code,
       message: apiMessage ?? 'The link sharing option is invalid.',
       why:
-        apiCode === 'link-sharing-plan-required'
-          ? 'Link sharing is unavailable for this workspace.'
-          : apiCode === 'link-sharing-disabled'
-            ? 'Link sharing is paused for this workspace; the owner or a Team admin can resume it.'
-            : 'The requested link expiry does not match the link sharing policy.',
+        apiCode === 'link-sharing-disabled'
+          ? 'Link sharing is paused for this workspace; the owner or a Team admin can resume it.'
+          : 'The requested link expiry does not match the link sharing policy.',
       hint:
         apiCode === 'link-expiry-invalid'
           ? 'Pass a future RFC3339 UTC timestamp within the workspace maximum, or use --no-link-expiry when unlimited expiry is allowed.'

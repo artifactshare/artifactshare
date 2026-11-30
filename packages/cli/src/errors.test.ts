@@ -202,7 +202,7 @@ test('keyed share visibility mismatch names an intentional edit command', () => 
     .mockImplementation(() => true)
   const previousExitCode = process.exitCode
   try {
-    writeFailure('share', error, { json: false }, 1)
+    writeFailure('share', error, { json: false })
     assert.equal(process.exitCode, 1)
     assert.match(
       stderr.mock.calls.join(''),

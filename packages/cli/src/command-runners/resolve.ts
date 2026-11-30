@@ -25,7 +25,6 @@ export async function runResolve(
         'Pass a URL, ID, title, or project name to resolve.',
       ),
       mode,
-      1,
     )
   }
 
@@ -33,9 +32,9 @@ export async function runResolve(
     parsed.options,
     await resolveProjectConfig(),
   )
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const url = apiUrl('/api/cli/resolve', baseUrlOf(parsed.options))
   url.searchParams.set('q', value)
@@ -66,7 +65,7 @@ export async function runResolve(
       return { data: body }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
   const body = result.data
   if (!resolveSuccessFields(body)) {
     return writeFailure(
@@ -75,7 +74,6 @@ export async function runResolve(
         'Resolve succeeded but the response did not include query, candidates, and has_more.',
       ),
       mode,
-      1,
     )
   }
   return writeSuccess(command, body, mode)

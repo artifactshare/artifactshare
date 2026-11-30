@@ -50,7 +50,6 @@ export function writeSuccess(
         'Share succeeded but the response did not include an artifact id and URL.',
       ),
       mode,
-      1,
     )
   }
   const payload = { schema_version: SCHEMA_VERSION, ok: true, command, data }
@@ -94,7 +93,6 @@ export function writeFailure(
   command: string,
   error: CliError,
   mode: OutputMode,
-  exitCode: number,
 ): void {
   const payload = { schema_version: SCHEMA_VERSION, ok: false, command, error }
   if (mode.json) {
@@ -118,7 +116,7 @@ export function writeFailure(
       `Error: ${error.message}\nWhy: ${error.why}\nHint: ${error.hint}${upgradeHint ? `\n${upgradeHint}` : ''}\n`,
     )
   }
-  process.exitCode = exitCode
+  process.exitCode = 1
 }
 
 export function writeText(text: string): void {

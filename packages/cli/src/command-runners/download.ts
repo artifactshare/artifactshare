@@ -144,7 +144,7 @@ export async function runDownload(
     const retained = await boundary.retainedWorkspace()
     if (retained)
       failure.hint += ` Recover retained data at ${retained}; inspect it before manual cleanup.`
-    writeFailure('download', failure, mode, 1)
+    writeFailure('download', failure, mode)
   }
 }
 

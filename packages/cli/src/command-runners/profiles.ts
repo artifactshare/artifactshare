@@ -57,7 +57,7 @@ export async function runProfilesList(
 ): Promise<void> {
   const command = 'profiles list'
   if (!configHome()) {
-    return writeFailure(command, configHomeUnavailableError(), mode, 1)
+    return writeFailure(command, configHomeUnavailableError(), mode)
   }
   const config = (await readGlobalConfig()) ?? {}
   const defaultProfile = nonEmpty(config.default_profile) ?? null
@@ -105,15 +105,14 @@ export async function runProfilesUse(
         `Run ${CLI_INVOCATION} profiles use <name>.`,
       ),
       mode,
-      1,
     )
   }
   if (!configHome()) {
-    return writeFailure(command, configHomeUnavailableError(name), mode, 1)
+    return writeFailure(command, configHomeUnavailableError(name), mode)
   }
   const config = (await readGlobalConfig()) ?? {}
   if (!Object.hasOwn(config.profiles ?? {}, name)) {
-    return writeFailure(command, profileNotFoundError(name), mode, 1)
+    return writeFailure(command, profileNotFoundError(name), mode)
   }
   const previous = nonEmpty(config.default_profile) ?? null
   const written = await writeGlobalConfig({ ...config, default_profile: name })
@@ -139,11 +138,10 @@ export async function runProfilesImportToken(
         `Run ${CLI_INVOCATION} profiles import-token --profile <name>.`,
       ),
       mode,
-      1,
     )
   }
   if (!configHome()) {
-    return writeFailure(command, configHomeUnavailableError(profile), mode, 1)
+    return writeFailure(command, configHomeUnavailableError(profile), mode)
   }
   if (parsed.positionals.length > 0) {
     return writeFailure(
@@ -153,7 +151,6 @@ export async function runProfilesImportToken(
         `Pipe a token: printf '%s' "$TOKEN" | ${CLI_INVOCATION} profiles import-token --profile ${profile} --json`,
       ),
       mode,
-      1,
     )
   }
 
@@ -169,7 +166,6 @@ export async function runProfilesImportToken(
         'service_error',
       ),
       mode,
-      1,
     )
   }
   if (!token) {
@@ -180,7 +176,6 @@ export async function runProfilesImportToken(
         `Pipe a token: printf '%s' "$TOKEN" | ${CLI_INVOCATION} profiles import-token --profile ${profile} --json`,
       ),
       mode,
-      1,
     )
   }
 
@@ -190,7 +185,7 @@ export async function runProfilesImportToken(
 
   const request = await requestConfig(parsed.options)
   if (request.error) {
-    return writeFailure(command, request.error, mode, 1)
+    return writeFailure(command, request.error, mode)
   }
 
   const stored = await verifyAndStoreApiTokenProfile(
@@ -199,7 +194,7 @@ export async function runProfilesImportToken(
     parsed.options,
     request.init,
   )
-  if (!stored.ok) return writeFailure(command, stored.error, mode, 1)
+  if (!stored.ok) return writeFailure(command, stored.error, mode)
 
   const data: ProfilesImportTokenData = {
     profile,
@@ -225,15 +220,14 @@ export async function runProfilesDelete(
         `Run ${CLI_INVOCATION} profiles delete <name>.`,
       ),
       mode,
-      1,
     )
   }
   if (!configHome()) {
-    return writeFailure(command, configHomeUnavailableError(name), mode, 1)
+    return writeFailure(command, configHomeUnavailableError(name), mode)
   }
   const config = (await readGlobalConfig()) ?? {}
   if (!Object.hasOwn(config.profiles ?? {}, name)) {
-    return writeFailure(command, profileNotFoundError(name), mode, 1)
+    return writeFailure(command, profileNotFoundError(name), mode)
   }
 
   const rawEntry = config.profiles?.[name]
@@ -247,7 +241,6 @@ export async function runProfilesDelete(
       command,
       tokenStoreUnavailableError(name, 'store_operation_failed'),
       mode,
-      1,
     )
   }
 
@@ -353,7 +346,7 @@ async function importBotTokenProfile(
   mode: OutputMode,
 ): Promise<void> {
   const preflight = await preflightBotTokenImport(profile, parsed)
-  if (!preflight.ok) return writeFailure(command, preflight.error, mode, 1)
+  if (!preflight.ok) return writeFailure(command, preflight.error, mode)
   const { init } = preflight
 
   const rotationRequestId = randomUUID()
@@ -377,11 +370,11 @@ async function importBotTokenProfile(
       init,
     )
   }
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
   const { response, body } = result
   if (!response.ok) {
     if (response.status === 401) {
-      return writeFailure(command, botTokenInvalidError(profile), mode, 1)
+      return writeFailure(command, botTokenInvalidError(profile), mode)
     }
     return writeFailure(
       command,
@@ -389,7 +382,6 @@ async function importBotTokenProfile(
         baseUrl: baseUrlOf(parsed.options),
       }),
       mode,
-      1,
     )
   }
   const refresh = RotatingCliAuthRefreshResponseSchema.safeParse(body)
@@ -402,7 +394,6 @@ async function importBotTokenProfile(
         'service_error',
       ),
       mode,
-      1,
     )
   }
 
@@ -426,7 +417,6 @@ async function importBotTokenProfile(
         'token_store_unavailable',
       ),
       mode,
-      1,
     )
   }
 
@@ -469,7 +459,6 @@ async function importBotTokenProfile(
         'service_error',
       ),
       mode,
-      1,
     )
   }
 

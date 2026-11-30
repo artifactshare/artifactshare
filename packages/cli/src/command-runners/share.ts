@@ -45,7 +45,7 @@ export async function runShare(
 ): Promise<void> {
   const command = 'share'
   const versionError = invalidExpectedVersion(parsed.options.expectedVersion)
-  if (versionError) return writeFailure(command, versionError, mode, 1)
+  if (versionError) return writeFailure(command, versionError, mode)
   const targetPath = parsed.positionals[0]
   if (!targetPath) {
     return writeFailure(
@@ -55,7 +55,6 @@ export async function runShare(
         'Pass a file or directory to share.',
       ),
       mode,
-      1,
     )
   }
   if (
@@ -69,7 +68,6 @@ export async function runShare(
         'Pass --link-expires-at <RFC3339 UTC> or --no-link-expiry, not both.',
       ),
       mode,
-      1,
     )
   }
   let shareKey: string | null = null
@@ -84,16 +82,15 @@ export async function runShare(
           'Pass a short stable identifier, like a job name or PR number.',
         ),
         mode,
-        1,
       )
     }
   }
 
   const conflict = destinationConflictError(parsed.options)
-  if (conflict) return writeFailure(command, conflict, mode, 1)
+  if (conflict) return writeFailure(command, conflict, mode)
 
   const upload = prepared ?? (await prepareUploadPayload(targetPath))
-  if (upload.error) return writeFailure(command, upload.error, mode, 1)
+  if (upload.error) return writeFailure(command, upload.error, mode)
 
   const project = await resolveProjectConfig()
   const credential = await resolveCredential(parsed.options, project)
@@ -126,17 +123,16 @@ export async function runShare(
           'Pass --project <name> and retry.',
         ),
         mode,
-        1,
       )
     }
   } else {
     const earlyDestination = resolveDestination(parsed.options, project.config)
     if (earlyDestination.error)
-      return writeFailure(command, earlyDestination.error, mode, 1)
+      return writeFailure(command, earlyDestination.error, mode)
   }
 
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   if (hasProjectFlag && projectName) {
     const resolved = await resolveProjectIdByName(
@@ -169,8 +165,7 @@ export async function runShare(
   }
 
   const destination = resolveDestination(destinationOptions, project.config)
-  if (destination.error)
-    return writeFailure(command, destination.error, mode, 1)
+  if (destination.error) return writeFailure(command, destination.error, mode)
 
   const initialForm = await createUploadForm()
   for (const [name, value] of upload.payload.form)
@@ -184,7 +179,7 @@ export async function runShare(
           await resolveSharedProjectConfig(),
         )
   if (defaultVisibility && 'error' in defaultVisibility) {
-    return writeFailure(command, defaultVisibility.error, mode, 1)
+    return writeFailure(command, defaultVisibility.error, mode)
   }
   const accountVisibility = defaultVisibility
     ? await resolveAccountHomeVisibility(
@@ -247,7 +242,6 @@ export async function runShare(
             'Use private, workspace, project, or link.',
           ),
           mode,
-          1,
         )
       }
       uploadQuery.key_visibility = explicitVisibility.data
@@ -295,7 +289,7 @@ export async function runShare(
   )
   if ('error' in uploaded) {
     if (uploaded.error.code === 'network_failed') {
-      return writeFailure(command, uploaded.error, mode, 1)
+      return writeFailure(command, uploaded.error, mode)
     }
     return handleAuthenticatedCredentialFailure(
       command,

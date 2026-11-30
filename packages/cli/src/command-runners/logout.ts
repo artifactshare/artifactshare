@@ -29,7 +29,6 @@ export async function runLogout(
       command,
       configHomeUnavailableError(explicitProfile),
       mode,
-      1,
     )
   }
 
@@ -37,12 +36,7 @@ export async function runLogout(
   let profile: string
   if (explicitProfile) {
     if (!Object.hasOwn(config.profiles ?? {}, explicitProfile)) {
-      return writeFailure(
-        command,
-        profileNotFoundError(explicitProfile),
-        mode,
-        1,
-      )
+      return writeFailure(command, profileNotFoundError(explicitProfile), mode)
     }
     profile = explicitProfile
   } else {
@@ -58,16 +52,10 @@ export async function runLogout(
         command,
         validationError('No profile is selected for logout.', tokenOnlyHint),
         mode,
-        1,
       )
     }
     if (!Object.hasOwn(config.profiles ?? {}, defaultProfile)) {
-      return writeFailure(
-        command,
-        profileNotFoundError(defaultProfile),
-        mode,
-        1,
-      )
+      return writeFailure(command, profileNotFoundError(defaultProfile), mode)
     }
     profile = defaultProfile
   }
@@ -82,7 +70,7 @@ export async function runLogout(
   if (stored.ok && stored.credential.kind === 'session') {
     const request = await requestConfig(profileOptions)
     if (request.error) {
-      return writeFailure(command, request.error, mode, 1)
+      return writeFailure(command, request.error, mode)
     }
     const revoked = await apiPostPublic(
       '/api/cli/auth/revoke',
@@ -93,7 +81,7 @@ export async function runLogout(
       request.init,
     )
     if (revoked.error) {
-      return writeFailure(command, revoked.error, mode, 1)
+      return writeFailure(command, revoked.error, mode)
     }
     if (!revoked.response.ok && revoked.response.status !== 401) {
       return writeFailure(
@@ -102,7 +90,6 @@ export async function runLogout(
           baseUrl: baseUrlOf(profileOptions),
         }),
         mode,
-        1,
       )
     }
   }
@@ -116,7 +103,6 @@ export async function runLogout(
       command,
       tokenStoreUnavailableError(profile, 'store_operation_failed'),
       mode,
-      1,
     )
   }
 

@@ -90,9 +90,9 @@ export async function runProjectsList(
   const command = 'projects list'
   const projectConfig = await resolveProjectConfig()
   const credential = await resolveCredential(parsed.options, projectConfig)
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const result = await runAuthenticatedApi(
     credential,
@@ -114,7 +114,7 @@ export async function runProjectsList(
         : { data: fetched.projects }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
 
   const defaultProjectId = configString(
     projectConfig.config?.default_project_id,
@@ -149,7 +149,6 @@ export async function runProjectsCreate(
         'Pass a project name: projects create <name>.',
       ),
       mode,
-      1,
     )
   }
   const visibility = parsed.options.visibility
@@ -165,7 +164,6 @@ export async function runProjectsCreate(
         'Retry with --visibility workspace or --visibility private.',
       ),
       mode,
-      1,
     )
   }
 
@@ -177,12 +175,12 @@ export async function runProjectsCreate(
         await resolveSharedProjectConfig(),
       )
   if (defaultVisibility && 'error' in defaultVisibility) {
-    return writeFailure(command, defaultVisibility.error, mode, 1)
+    return writeFailure(command, defaultVisibility.error, mode)
   }
   const credential = await resolveCredential(parsed.options, projectConfig)
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const result = await runAuthenticatedApi(
     credential,
@@ -208,7 +206,7 @@ export async function runProjectsCreate(
       return created.error ? { error: created.error } : { data: created.body }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
 
   const contracted = PROJECT_CREATE_RESPONSE_SCHEMA.safeParse(result.data)
   const rawProject = isRecord(result.data) ? result.data.project : undefined
@@ -223,7 +221,6 @@ export async function runProjectsCreate(
       command,
       serviceError('Project create succeeded but no project id was returned.'),
       mode,
-      1,
     )
   }
 
@@ -253,18 +250,17 @@ export async function runProjectsEdit(
         'Pass a project id: projects edit <id>.',
       ),
       mode,
-      1,
     )
   }
 
   const payload = buildProjectsEditPayload(parsed)
-  if (payload.error) return writeFailure(command, payload.error, mode, 1)
+  if (payload.error) return writeFailure(command, payload.error, mode)
 
   const projectConfig = await resolveProjectConfig()
   const credential = await resolveCredential(parsed.options, projectConfig)
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const result = await runAuthenticatedApi(
     credential,
@@ -287,7 +283,7 @@ export async function runProjectsEdit(
       return edited.error ? { error: edited.error } : { data: edited.body }
     },
   )
-  if (result.error) return writeFailure(command, result.error, mode, 1)
+  if (result.error) return writeFailure(command, result.error, mode)
 
   const data = parseProjectsEditData(result.data)
   if (!data) {
@@ -297,7 +293,6 @@ export async function runProjectsEdit(
         'Project edit succeeded but the response did not include project data.',
       ),
       mode,
-      1,
     )
   }
   writeSuccess(command, data, mode)

@@ -483,7 +483,6 @@ export async function runPreview(
       command,
       validationError('Path is required.', 'Pass a .md or .html file.'),
       mode,
-      1,
     )
   }
   const real = previewRealpath(positional)
@@ -495,7 +494,6 @@ export async function runPreview(
         `Check the path and retry: ${positional}`,
       ),
       mode,
-      1,
     )
   }
   if (!statSync(real.realpath, { throwIfNoEntry: false })?.isFile()) {
@@ -506,7 +504,6 @@ export async function runPreview(
         `Pass a single .md or .html file, not a directory: ${positional}`,
       ),
       mode,
-      1,
     )
   }
   const lower = real.realpath.toLowerCase()
@@ -518,7 +515,6 @@ export async function runPreview(
         'Run share <file.pdf> to publish it and open the share URL, or preview a Markdown or HTML file.',
       ),
       mode,
-      1,
     )
   }
   if (lower.endsWith('.mp4')) {
@@ -529,7 +525,6 @@ export async function runPreview(
         'Run share <file.mp4> to publish it and open the share URL, or preview a Markdown or HTML file.',
       ),
       mode,
-      1,
     )
   }
   if (!lower.endsWith('.md') && !lower.endsWith('.html')) {
@@ -540,7 +535,6 @@ export async function runPreview(
         'Pass a single Markdown or HTML file.',
       ),
       mode,
-      1,
     )
   }
   const existing = await resolveLiveSession(real.realpath)
@@ -550,7 +544,6 @@ export async function runPreview(
       command,
       sessionUnverifiedError(real.realpath, existing.session.legacy === true),
       mode,
-      1,
     )
   }
   if (existing.state === 'live') {
@@ -567,7 +560,6 @@ export async function runPreview(
           `Stop it first: npx --yes @artifactshare/cli preview stop ${positional}`,
         ),
         mode,
-        1,
       )
     }
     if (
@@ -583,7 +575,6 @@ export async function runPreview(
           `Stop it first: npx --yes @artifactshare/cli preview stop ${positional}`,
         ),
         mode,
-        1,
       )
     }
     const reusedUrl = `http://127.0.0.1:${existing.session.port}/`
@@ -612,7 +603,7 @@ export async function runPreview(
   const sessionId = sessionIdForPath(real.realpath)
   const claim = claimSessionStart(sessionId)
   if (!claim.ok) {
-    return writeFailure(command, startInProgressError(real.realpath), mode, 1)
+    return writeFailure(command, startInProgressError(real.realpath), mode)
   }
   let server: Awaited<ReturnType<typeof startPreviewServer>>
   let store: ReturnType<typeof createPreviewStore>
@@ -698,7 +689,7 @@ export async function runPreviewNext(
   const command = 'preview next'
   const resolved = await resolveTarget(parsed)
   if ('error' in resolved) {
-    return writeFailure(command, resolved.error, mode, 1)
+    return writeFailure(command, resolved.error, mode)
   }
   const waitRaw =
     typeof parsed.options.wait === 'string' ? parsed.options.wait : '0'
@@ -712,7 +703,6 @@ export async function runPreviewNext(
         'Pass --wait <seconds> within range.',
       ),
       mode,
-      1,
     )
   }
   const result = await agentApi(
@@ -721,7 +711,7 @@ export async function runPreviewNext(
     { wait },
     wait,
   )
-  if ('error' in result) return writeFailure(command, result.error, mode, 1)
+  if ('error' in result) return writeFailure(command, result.error, mode)
   return writeSuccess(command, result.body, mode)
 }
 
@@ -745,7 +735,7 @@ export async function runPreviewDone(
   const command = 'preview done'
   const resolved = await resolveTarget(parsed)
   if ('error' in resolved) {
-    return writeFailure(command, resolved.error, mode, 1)
+    return writeFailure(command, resolved.error, mode)
   }
   if (parsed.options.stdin !== true) {
     return writeFailure(
@@ -755,7 +745,6 @@ export async function runPreviewDone(
         'Pipe {"items":[{"thread":"...","generation":1,"outcome":"fixed","note":"..."}]} to preview done --stdin.',
       ),
       mode,
-      1,
     )
   }
   const payload = await readStdinJson()
@@ -773,13 +762,12 @@ export async function runPreviewDone(
         'Each item needs thread (string), generation (integer), outcome (fixed|skipped), and optional note.',
       ),
       mode,
-      1,
     )
   }
   const result = await agentApi(resolved.target, '/api/agent/done', {
     items: items as PreviewDoneItemInput[],
   })
-  if ('error' in result) return writeFailure(command, result.error, mode, 1)
+  if ('error' in result) return writeFailure(command, result.error, mode)
   return writeSuccess(command, result.body, mode)
 }
 
@@ -796,7 +784,6 @@ export function runPreviewHistory(parsed: ParsedArgs, mode: OutputMode): void {
         'Name the previewed file, or copy the session value from the preview ready JSON.',
       ),
       mode,
-      1,
     )
   }
   if (explicitSession !== null && !isSessionId(explicitSession)) {
@@ -807,7 +794,6 @@ export function runPreviewHistory(parsed: ParsedArgs, mode: OutputMode): void {
         'Copy the session value from the preview ready JSON.',
       ),
       mode,
-      1,
     )
   }
   const sessionId =
@@ -825,7 +811,6 @@ export function runPreviewHistory(parsed: ParsedArgs, mode: OutputMode): void {
           'List saved batches with preview history and pass one batch_id.',
         ),
         mode,
-        1,
       )
     }
     return writeSuccess(command, { session_id: sessionId, batch: record }, mode)
@@ -844,7 +829,7 @@ export async function runPreviewReply(
   const command = 'preview reply'
   const resolved = await resolveTarget(parsed)
   if ('error' in resolved) {
-    return writeFailure(command, resolved.error, mode, 1)
+    return writeFailure(command, resolved.error, mode)
   }
   const thread =
     typeof parsed.options.thread === 'string' ? parsed.options.thread : ''
@@ -858,14 +843,13 @@ export async function runPreviewReply(
         'Pass --thread <id> --body <text>.',
       ),
       mode,
-      1,
     )
   }
   const result = await agentApi(resolved.target, '/api/agent/reply', {
     thread,
     body,
   })
-  if ('error' in result) return writeFailure(command, result.error, mode, 1)
+  if ('error' in result) return writeFailure(command, result.error, mode)
   return writeSuccess(command, result.body, mode)
 }
 
@@ -879,7 +863,7 @@ export async function runPreviewStop(
     const explicitSession =
       typeof parsed.options.session === 'string' ? parsed.options.session : null
     if (explicitSession && !isSessionId(explicitSession)) {
-      return writeFailure(command, resolved.error, mode, 1)
+      return writeFailure(command, resolved.error, mode)
     }
     const positional = parsed.positionals[0]
     if (parsed.options.force === true && !(explicitSession && positional)) {
@@ -895,7 +879,6 @@ export async function runPreviewStop(
             command,
             sessionUnverifiedError(record.realpath, record.legacy === true),
             mode,
-            1,
           )
         }
         if (!releaseStaleClaim(sessionId)) {
@@ -903,7 +886,6 @@ export async function runPreviewStop(
             command,
             startInProgressError(record?.realpath ?? positional ?? sessionId),
             mode,
-            1,
           )
         }
         const cleared = record !== null
@@ -915,9 +897,9 @@ export async function runPreviewStop(
         )
       }
     }
-    return writeFailure(command, resolved.error, mode, 1)
+    return writeFailure(command, resolved.error, mode)
   }
   const result = await agentApi(resolved.target, '/api/agent/stop', {})
-  if ('error' in result) return writeFailure(command, result.error, mode, 1)
+  if ('error' in result) return writeFailure(command, result.error, mode)
   return writeSuccess(command, result.body, mode)
 }

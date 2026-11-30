@@ -17,9 +17,9 @@ export async function runWhoami(
     parsed.options,
     await resolveProjectConfig(),
   )
-  if (!credential.ok) return writeFailure(command, credential.error, mode, 1)
+  if (!credential.ok) return writeFailure(command, credential.error, mode)
   const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode, 1)
+  if (request.error) return writeFailure(command, request.error, mode)
 
   const whoami = await runAuthenticatedApi(
     credential,
@@ -40,7 +40,7 @@ export async function runWhoami(
       return result.error ? { error: result.error } : { data: result.body }
     },
   )
-  if (whoami.error) return writeFailure(command, whoami.error, mode, 1)
+  if (whoami.error) return writeFailure(command, whoami.error, mode)
   const renewal = await renewalDetails(credential, parsed.options)
   const identity = CLI_WHOAMI_RESPONSE_SCHEMA.safeParse(whoami.data)
   const data = identity.success
