@@ -1,3 +1,4 @@
+import type { CliDestination } from '@artifactshare/contract'
 import type { Visibility, ProjectBaseVisibility } from '~/lib/shareable-types'
 import { type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
@@ -33,6 +34,14 @@ import { displayTitle } from '~/lib/display-title'
 export type MoveDestination =
   | { type: 'inbox' }
   | { type: 'project'; projectId: string }
+
+export function moveDestinationFromWire(
+  destination: CliDestination,
+): MoveDestination {
+  return destination === 'home'
+    ? { type: 'inbox' }
+    : { type: 'project', projectId: destination.project_id }
+}
 
 export type MoveShareableResult =
   | {

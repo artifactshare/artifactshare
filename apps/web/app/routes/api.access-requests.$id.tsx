@@ -1,4 +1,6 @@
+import { z } from 'zod'
 import { errorResponse } from '~/lib/api-errors'
+import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { ctxContext, requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -10,6 +12,23 @@ import { sendAccessRequestResolutionNotifications } from '~/services/access-requ
 import type { Route } from './+types/api.access-requests.$id'
 
 export const middleware = [requireUserApiMiddleware]
+
+const DecisionSchema = z.union([
+  z
+    .object({ decision: z.literal('reject') })
+    .transform(() => ({ kind: 'reject' as const })),
+  z
+    .object({
+      decision: z.literal('approve'),
+      scope: z.enum(['artifact', 'project']),
+      expectedProjectId: z.string().nullish().catch(null),
+    })
+    .transform(({ scope, expectedProjectId }) => ({
+      kind: 'approve' as const,
+      scope,
+      expectedProjectId: expectedProjectId ?? null,
+    })),
+])
 
 export function loader() {
   return new Response('Method Not Allowed', { status: 405 })
@@ -24,27 +43,7 @@ export async function action({
   if (request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405 })
   }
-  const body = (await request.json().catch(() => null)) as {
-    decision?: unknown
-    scope?: unknown
-    expectedProjectId?: unknown
-  } | null
-  if (!body || (body.decision !== 'approve' && body.decision !== 'reject')) {
-    return errorResponse('invalid-request', 'Invalid request.', 400)
-  }
-  const decision =
-    body.decision === 'reject'
-      ? ({ kind: 'reject' } as const)
-      : body.scope === 'artifact' || body.scope === 'project'
-        ? ({
-            kind: 'approve',
-            scope: body.scope,
-            expectedProjectId:
-              typeof body.expectedProjectId === 'string'
-                ? body.expectedProjectId
-                : null,
-          } as const)
-        : null
+  const decision = await readJsonBody(request, DecisionSchema)
   if (!decision) {
     return errorResponse('invalid-request', 'Invalid request.', 400)
   }

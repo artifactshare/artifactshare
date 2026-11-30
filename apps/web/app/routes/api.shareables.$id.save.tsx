@@ -1,8 +1,7 @@
+import { z } from 'zod'
 import { errorResponse, linkPublishRateLimitedResponse } from '~/lib/api-errors'
-import {
-  EDITABLE_VISIBILITIES,
-  type EditableVisibility,
-} from '~/lib/shareable-types'
+import { EDITABLE_VISIBILITIES } from '~/lib/shareable-types'
+import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -11,6 +10,27 @@ import type { Route } from './+types/api.shareables.$id.save'
 import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiMiddleware]
+
+const SavePayloadSchema = z
+  .object({
+    visibility: z.enum([...EDITABLE_VISIBILITIES]).optional(),
+    link_expires_at: z.string().nullable().optional(),
+    addEmails: z.array(z.string()).optional(),
+    removeEmails: z.array(z.string()).optional(),
+  })
+  .transform(({ link_expires_at, ...changes }) => ({
+    ...changes,
+    ...(link_expires_at !== undefined
+      ? { linkExpiresAt: link_expires_at }
+      : {}),
+  }))
+  .refine(
+    (changes) =>
+      changes.visibility !== undefined ||
+      changes.linkExpiresAt !== undefined ||
+      (changes.addEmails?.length ?? 0) > 0 ||
+      (changes.removeEmails?.length ?? 0) > 0,
+  )
 
 export function loader() {
   return new Response('Method Not Allowed', { status: 405 })
@@ -21,7 +41,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return new Response('Method Not Allowed', { status: 405 })
   }
 
-  const payload = parseSavePayload(await request.json().catch(() => null))
+  const payload = await readJsonBody(request, SavePayloadSchema)
   if (!payload) {
     return errorResponse('invalid-save-body', 'Invalid save body.', 400)
   }
@@ -75,64 +95,4 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return assertNever(result)
     }
   }
-}
-
-function parseSavePayload(body: unknown): {
-  visibility?: EditableVisibility
-  linkExpiresAt?: string | null
-  addEmails?: string[]
-  removeEmails?: string[]
-} | null {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
-  const raw = body as {
-    visibility?: unknown
-    link_expires_at?: unknown
-    addEmails?: unknown
-    removeEmails?: unknown
-  }
-
-  const visibility = editableVisibility(raw.visibility)
-  if (raw.visibility !== undefined && !visibility) return null
-  const linkExpiresAt = optionalNullableString(raw.link_expires_at)
-  if (linkExpiresAt === undefined && raw.link_expires_at !== undefined) {
-    return null
-  }
-  const addEmails = optionalStringArray(raw.addEmails)
-  const removeEmails = optionalStringArray(raw.removeEmails)
-  if (addEmails === null || removeEmails === null) return null
-
-  const hasChanges =
-    visibility !== undefined ||
-    linkExpiresAt !== undefined ||
-    (addEmails?.length ?? 0) > 0 ||
-    (removeEmails?.length ?? 0) > 0
-  if (!hasChanges) return null
-
-  return {
-    ...(visibility ? { visibility } : {}),
-    ...(linkExpiresAt !== undefined ? { linkExpiresAt } : {}),
-    ...(addEmails ? { addEmails } : {}),
-    ...(removeEmails ? { removeEmails } : {}),
-  }
-}
-
-function optionalNullableString(value: unknown): string | null | undefined {
-  if (value === undefined || value === null || typeof value === 'string') {
-    return value as string | null | undefined
-  }
-  return undefined
-}
-
-function editableVisibility(value: unknown): EditableVisibility | undefined {
-  return typeof value === 'string' &&
-    EDITABLE_VISIBILITIES.has(value as EditableVisibility)
-    ? (value as EditableVisibility)
-    : undefined
-}
-
-function optionalStringArray(value: unknown): string[] | undefined | null {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value)) return null
-  if (value.some((item) => typeof item !== 'string')) return null
-  return value
 }

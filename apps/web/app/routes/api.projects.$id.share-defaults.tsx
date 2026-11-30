@@ -1,10 +1,9 @@
+import { z } from 'zod'
 import { errorResponse } from '~/lib/api-errors'
+import { readJson } from '~/lib/json-body.server'
 import { MAX_EMAILS_PER_REQUEST, MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
-import {
-  PROJECT_SHARE_ROLES,
-  type ProjectShareRole,
-} from '~/lib/shareable-types'
+import { PROJECT_SHARE_ROLES } from '~/lib/shareable-types'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -20,6 +19,36 @@ import type { Route } from './+types/api.projects.$id.share-defaults'
 
 export const middleware = [requireUserApiMiddleware]
 
+const IntentSchema = z.object({ action: z.literal('lookup') })
+
+const LookupSchema = IntentSchema.extend({
+  emails: z.array(z.string()).max(MAX_EMAILS_PER_REQUEST),
+})
+
+const roleEntries = z
+  .array(z.object({ email: z.string(), role: z.enum(PROJECT_SHARE_ROLES) }))
+  .default([])
+
+const SaveSchema = z.object({
+  addEmails: z.array(z.string()).default([]),
+  addEntries: roleEntries,
+  removeEmails: z.array(z.string()).default([]),
+  roleChanges: roleEntries,
+})
+
+function parseShareDefaultsBody(raw: unknown) {
+  if (IntentSchema.safeParse(raw).success) {
+    const lookup = LookupSchema.safeParse(raw)
+    return lookup.success
+      ? { kind: 'lookup' as const, emails: lookup.data.emails }
+      : { kind: 'invalid-lookup' as const }
+  }
+  const save = SaveSchema.safeParse(raw)
+  return save.success
+    ? { kind: 'save' as const, changes: save.data }
+    : { kind: 'invalid-save' as const }
+}
+
 export function loader() {
   return new Response('Method Not Allowed', { status: 405 })
 }
@@ -31,15 +60,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
   const user = requireUser(context)
 
-  const body = (await request.json().catch(() => null)) as {
-    action?: unknown
-    emails?: unknown
-    addEmails?: unknown
-    addEntries?: unknown
-    removeEmails?: unknown
-    roleChanges?: unknown
-  } | null
-  if (!body || typeof body !== 'object') {
+  const body = parseShareDefaultsBody(await readJson(request))
+  if (body.kind === 'invalid-lookup') {
+    return errorResponse('invalid-lookup-body', 'Invalid lookup body.', 400)
+  }
+  if (body.kind === 'invalid-save') {
     return errorResponse('invalid-save-body', 'Invalid save body.', 400)
   }
   const db = createDb()
@@ -52,17 +77,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     projectWorkspaceId,
   )
 
-  if (body.action === 'lookup') {
-    const emails = optionalStringArray(body.emails)
-    if (!emails || emails.length > MAX_EMAILS_PER_REQUEST) {
-      return errorResponse('invalid-lookup-body', 'Invalid lookup body.', 400)
-    }
+  if (body.kind === 'lookup') {
     const result = await lookupProjectShareDefaultUsers(
       db,
       projectWorkspaceId,
       params.id,
       user,
-      emails,
+      body.emails,
       { managerRoleEnabled },
     )
     if (result.kind === 'not-found') {
@@ -71,32 +92,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return Response.json({ entries: result.entries })
   }
 
-  const addEmails = optionalStringArray(body.addEmails)
-  const addEntries = optionalRoleEntryArray(body.addEntries)
-  const removeEmails = optionalStringArray(body.removeEmails)
-  const roleChanges = optionalRoleEntryArray(body.roleChanges)
-  if (
-    addEmails === null ||
-    addEntries === null ||
-    removeEmails === null ||
-    roleChanges === null
-  ) {
-    return errorResponse('invalid-save-body', 'Invalid save body.', 400)
-  }
-  if (
-    (addEmails?.length ?? 0) > MAX_EMAILS_PER_REQUEST ||
-    (addEntries?.length ?? 0) > MAX_EMAILS_PER_REQUEST ||
-    (removeEmails?.length ?? 0) > MAX_EMAILS_PER_REQUEST ||
-    (roleChanges?.length ?? 0) > MAX_EMAILS_PER_REQUEST
-  ) {
+  const { changes } = body
+  const lists = [
+    changes.addEmails,
+    changes.addEntries,
+    changes.removeEmails,
+    changes.roleChanges,
+  ]
+  if (lists.some((list) => list.length > MAX_EMAILS_PER_REQUEST)) {
     return errorResponse('invalid-save-body', 'Too many emails.', 400)
   }
-  if (
-    (addEmails?.length ?? 0) === 0 &&
-    (addEntries?.length ?? 0) === 0 &&
-    (removeEmails?.length ?? 0) === 0 &&
-    (roleChanges?.length ?? 0) === 0
-  ) {
+  if (lists.every((list) => list.length === 0)) {
     return errorResponse('invalid-save-body', 'No changes to save.', 400)
   }
 
@@ -114,12 +120,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     projectWorkspaceId,
     params.id,
     user,
-    {
-      addEmails: addEmails ?? [],
-      addEntries: addEntries ?? [],
-      removeEmails: removeEmails ?? [],
-      roleChanges: roleChanges ?? [],
-    },
+    changes,
     user.email,
     {
       allowNonViewerRoles: managerRoleEnabled,
@@ -169,29 +170,4 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         400,
       )
   }
-}
-
-function optionalStringArray(value: unknown): string[] | undefined | null {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value)) return null
-  if (value.some((item) => typeof item !== 'string')) return null
-  return value
-}
-
-function optionalRoleEntryArray(
-  value: unknown,
-): Array<{ email: string; role: ProjectShareRole }> | undefined | null {
-  if (value === undefined) return undefined
-  if (!Array.isArray(value)) return null
-  if (value.length > MAX_EMAILS_PER_REQUEST) return null
-  const validRoles = new Set<string>(PROJECT_SHARE_ROLES)
-  const entries: Array<{ email: string; role: ProjectShareRole }> = []
-  for (const item of value) {
-    if (!item || typeof item !== 'object') return null
-    const { email, role } = item as { email?: unknown; role?: unknown }
-    if (typeof email !== 'string' || typeof role !== 'string') return null
-    if (!validRoles.has(role)) return null
-    entries.push({ email, role: role as ProjectShareRole })
-  }
-  return entries
 }

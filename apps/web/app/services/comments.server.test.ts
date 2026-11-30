@@ -883,7 +883,7 @@ describe('comments server', () => {
     expect(sqliteRef.bucketGetCount).toBe(0)
   })
 
-  test('rejects cross-artifact, path and malformed resolution batches before any write', async () => {
+  test('rejects cross-artifact and wrong-path resolution batches before any write', async () => {
     const access = (await loadCommentAccess(fixture.db, viewerUser, 's1'))!
     const created = await createCommentThread(
       fixture.db,
@@ -944,8 +944,6 @@ describe('comments server', () => {
       },
       { versionId: 'other-version' },
       { targetPath: '/other.html' },
-      { generation: NaN },
-      { frameToken: 'bad' },
     ]) {
       expect(
         await storeAnchorResolutions(fixture.db, access, {

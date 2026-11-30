@@ -1,4 +1,6 @@
+import { z } from 'zod'
 import { errorResponse } from '~/lib/api-errors'
+import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -10,6 +12,10 @@ import type { Route } from './+types/api.shareables.$id.appeal'
 
 export const middleware = [requireUserApiMiddleware]
 
+const AppealSchema = z.object({
+  message: z.string().trim().min(1).max(LINK_APPEAL_MESSAGE_MAX),
+})
+
 export function loader() {
   return new Response('Method Not Allowed', { status: 405 })
 }
@@ -19,17 +25,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return new Response('Method Not Allowed', { status: 405 })
   }
   const user = requireUser(context)
-  const body = (await request.json().catch(() => null)) as {
-    message?: unknown
-  } | null
-  const message =
-    body && typeof body.message === 'string' ? body.message.trim() : ''
-  if (!message || message.length > LINK_APPEAL_MESSAGE_MAX) {
+  const body = await readJsonBody(request, AppealSchema)
+  if (!body) {
     return errorResponse('invalid-appeal', 'Write a short message.', 400)
   }
   const result = await appealLinkSuspension(createDb(), user, {
     shareableId: params.id,
-    message,
+    message: body.message,
   })
   switch (result.kind) {
     case 'appealed':

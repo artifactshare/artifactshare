@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { TextLocus } from '~/lib/csp-reporter'
 import { type Kysely, type Compilable, sql } from 'kysely'
 import type { DB } from '~/types/db'
@@ -156,28 +157,32 @@ export function isAnchorResolution(
   )
 }
 
+const AnchorResolutionsPayloadSchema = z.object({
+  versionId: z.string(),
+  targetPath: z.string().max(1000),
+  frameToken: z.string().regex(/^[a-f0-9]{64}$/),
+  generation: z.int().nonnegative(),
+  results: z
+    .array(z.custom<AnchorResolutionInput>(isAnchorResolution))
+    .max(100),
+})
+
+export type AnchorResolutionsPayload = z.infer<
+  typeof AnchorResolutionsPayloadSchema
+>
+
+export function parseAnchorResolutionsPayload(
+  value: unknown,
+): AnchorResolutionsPayload | null {
+  const parsed = AnchorResolutionsPayloadSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
+}
+
 export async function storeAnchorResolutions(
   db: Kysely<DB>,
   access: CommentAccess,
-  input: {
-    versionId: string
-    targetPath: string
-    frameToken: string
-    generation: number
-    results: unknown[]
-  },
+  input: AnchorResolutionsPayload,
 ): Promise<boolean> {
-  if (
-    !Array.isArray(input.results) ||
-    input.results.length > 100 ||
-    !input.results.every(isAnchorResolution) ||
-    !Number.isSafeInteger(input.generation) ||
-    input.generation < 0 ||
-    !/^[a-f0-9]{64}$/.test(input.frameToken) ||
-    typeof input.targetPath !== 'string' ||
-    input.targetPath.length > 1000
-  )
-    return false
   const staticSite = access.artifactKind === 'static_site'
   if (staticSite) {
     if (
