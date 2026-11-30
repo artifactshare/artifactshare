@@ -1,9 +1,11 @@
 import {
-  moveShareableContainer,
-  type MoveDestination,
-} from './shareable-move.server'
+  normalizeGrantEmails,
+  containsBotGrantEmail,
+  deleteUnconsumedLinkPublicationAttemptQuery,
+  deleteLinkPublicationAttemptQuery,
+  hasConstraintConflictMessage,
+} from './shareable-sharing.server'
 import {
-  isBotOwnedArtifactAdmin,
   findWritableShareable,
   writableShareableSql,
 } from './shareable-write-access.server'
@@ -11,8 +13,6 @@ import { scheduleWorkspaceSearch } from './search-index/schedule.server'
 import { publisherAuthoritySql } from '~/services/publisher-scope.server'
 import {
   cliWriteAuthority,
-  cliReadAuthority,
-  allowsHumanCliMutation,
   type CliAuthority,
 } from '~/lib/cli-authority-policy'
 import {
@@ -28,7 +28,7 @@ import {
   type OwnedArtifactVersions,
 } from './artifact-versions.server'
 import { pruneVersionsAfterPublish } from './version-retention.server'
-import type { Compilable, Kysely, RawBuilder } from 'kysely'
+import type { Compilable, Kysely } from 'kysely'
 import { sql } from 'kysely'
 import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
@@ -41,12 +41,7 @@ import {
 import { nowIso } from '~/lib/datetime'
 import { displayTitle } from '~/lib/display-title'
 import { extractTitleFromBytes } from '~/lib/extract-title'
-import {
-  MAX_GRANT_EMAILS,
-  normalizeGrantEmail,
-  normalizedEmail,
-} from '~/lib/grant-emails'
-import { lowerEmail } from '~/lib/grant-emails.server'
+import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { computeFileSha256 } from '~/lib/sha256'
 import { isSqliteConstraintError } from '~/lib/d1-errors.server'
 import {
@@ -54,13 +49,8 @@ import {
   runD1Batch,
   runD1BatchWithResults,
 } from '~/lib/d1-batch.server'
-import type {
-  ArtifactKind,
-  EditableVisibility,
-  Visibility,
-} from '~/lib/shareable-types'
+import type { ArtifactKind, Visibility } from '~/lib/shareable-types'
 import { isArtifactKind, visibilityForContainer } from '~/lib/shareable-types'
-import { isOrgWorkspace } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { validateBundlePath } from '../../workers/lib/path-validator'
 import { createShareableId } from '~/lib/shareable-id'
@@ -71,11 +61,8 @@ import {
   workspaceAccessRevokedSql,
 } from '~/modules/access'
 import type { VersionSummaryArtifact } from './artifact-version-summary.server'
-import { resolveGrantUsersByEmail } from './grant-users.server'
 import {
   artifactCreatedEventQuery,
-  visibilityChangePredicate,
-  visibilityChangedEvent,
   versionPublishedEventQuery,
 } from './events.server'
 import {
@@ -100,17 +87,12 @@ import {
   type LinkSharingWriteFailure,
 } from './link-sharing.server'
 import {
-  getOrCreateInboxContainerId,
-  projectPlacementSql,
   uploadPlacementSql,
   placementAssertionQueries,
   resolveUploadContainer,
 } from './projects.server'
 import { slackNotificationEnqueueQuery } from './slack-notifications.server'
-import {
-  MAX_TITLE_OVERRIDE_LENGTH,
-  STATIC_SITE_UPLOAD_LIMITS,
-} from '~/lib/product-contracts'
+import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import { PAID_TIERS } from '~/lib/plan-tier'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { chunkArray } from '~/lib/chunk-array'
@@ -189,41 +171,11 @@ async function scheduleArtifactVersionChanged(
   await promise
 }
 
-function hasConstraintConflictMessage(err: unknown, pattern: RegExp): boolean {
-  if (!(err instanceof Error)) return false
-  const messages = [err.message]
-  if (err.cause instanceof Error) messages.push(err.cause.message)
-  return messages.some((message) => pattern.test(message))
-}
-
 function hasArtifactKeyConflictMessage(err: unknown): boolean {
   return hasConstraintConflictMessage(
     err,
     /UNIQUE constraint failed: artifact_keys\./i,
   )
-}
-
-function deleteUnconsumedLinkPublicationAttemptQuery(
-  db: Kysely<DB>,
-  workspaceId: string,
-  shareableId: string,
-) {
-  return db
-    .deleteFrom('link_publication_attempts')
-    .where('workspace_id', '=', workspaceId)
-    .where('shareable_id', '=', shareableId)
-    .where('consumed', '=', 0)
-}
-
-function deleteLinkPublicationAttemptQuery(
-  db: Kysely<DB>,
-  workspaceId: string,
-  shareableId: string,
-) {
-  return db
-    .deleteFrom('link_publication_attempts')
-    .where('workspace_id', '=', workspaceId)
-    .where('shareable_id', '=', shareableId)
 }
 
 // The message check covers local SQLite wording; the re-query covers D1
@@ -312,30 +264,6 @@ async function didShareableIdAppearAfterBatchFailure(
   }
 }
 
-export interface GrantEntry {
-  email: string
-  grantedAt: string
-  user: {
-    id: string
-    name: string | null
-    image: string | null
-    kind?: 'human' | 'bot'
-  } | null
-}
-
-export type GrantListResult =
-  | { kind: 'ok'; grants: GrantEntry[] }
-  | { kind: 'not-found' }
-
-export interface GrantLookupEntry {
-  email: string
-  user: { id: string; name: string | null; image: string | null } | null
-}
-
-export type GrantLookupResult =
-  | { kind: 'ok'; entries: GrantLookupEntry[] }
-  | { kind: 'not-found' }
-
 export type UploadStaticSiteBundleResult =
   | { kind: 'validation-failed' }
   | {
@@ -409,7 +337,7 @@ type UploadDestination = {
   isExternalPosting: boolean
 }
 
-function batchMutationCount(result: unknown): number {
+export function batchMutationCount(result: unknown): number {
   const value = Array.isArray(result) ? result[0] : result
   if (!value || typeof value !== 'object') return 0
   if ('numInsertedOrUpdatedRows' in value) {
@@ -426,56 +354,6 @@ function batchMutationCount(result: unknown): number {
   }
   return 0
 }
-
-export type UpdateShareableMetadataResult =
-  | { kind: 'ok'; linkExpiresAt?: string | null }
-  | { kind: 'not-found' }
-  | LinkSharingWriteFailure
-
-export type CommitDialogChangesResult =
-  | {
-      kind: 'ok'
-      visibility: Visibility
-      grants: GrantEntry[]
-      linkExpiresAt: string | null
-    }
-  | { kind: 'not-found' }
-  | { kind: 'workspace-unavailable' }
-  | { kind: 'too-many-grants'; limit: number }
-  | { kind: 'bot-artifact-grant-unsupported' }
-  | { kind: 'commit-failed' }
-  | LinkSharingWriteFailure
-
-export interface CommitDialogChangesPayload {
-  visibility?: EditableVisibility
-  linkExpiresAt?: string | null
-  addEmails?: ReadonlyArray<string>
-  removeEmails?: ReadonlyArray<string>
-}
-
-export interface EditShareableSettingsPayload {
-  title?: string
-  visibility?: EditableVisibility
-  linkExpiresAt?: string | null
-  addEmails?: ReadonlyArray<string>
-  removeEmails?: ReadonlyArray<string>
-  destination?: MoveDestination
-}
-
-export type EditShareableSettingsResult =
-  | {
-      kind: 'ok'
-      shareable: OwnedShareableSummary
-    }
-  | { kind: 'not-found' }
-  | { kind: 'invalid-destination' }
-  | { kind: 'invalid-visibility' }
-  | { kind: 'bot-home-unavailable' }
-  | { kind: 'workspace-unavailable' }
-  | { kind: 'too-many-grants'; limit: number }
-  | { kind: 'bot-artifact-grant-unsupported' }
-  | { kind: 'commit-failed' }
-  | LinkSharingWriteFailure
 
 export type GenerateShareableIdResult =
   | { kind: 'ok'; id: string }
@@ -507,364 +385,6 @@ export async function generateUniqueShareableId(
   }
 
   return { kind: 'id-exhausted' }
-}
-
-export async function listGrants(
-  db: Kysely<DB>,
-  user: { id: string; email: string; workspaceId: string },
-  shareableId: string,
-): Promise<GrantListResult> {
-  const owned = await findOwnedShareableForGrants(db, user, shareableId)
-  if (!owned) return { kind: 'not-found' }
-  return {
-    kind: 'ok',
-    grants: await loadGrantEntries(db, shareableId, user.email),
-  }
-}
-
-export async function lookupGrantUsers(
-  db: Kysely<DB>,
-  user: { id: string; email: string; workspaceId: string },
-  shareableId: string,
-  emails: ReadonlyArray<string>,
-): Promise<GrantLookupResult> {
-  const owned = await findOwnedShareableForGrants(db, user, shareableId)
-  if (!owned) return { kind: 'not-found' }
-
-  const normalized = normalizeGrantEmails(emails, user.email)
-  if (normalized.length === 0) return { kind: 'ok', entries: [] }
-
-  return {
-    kind: 'ok',
-    entries: await resolveGrantUsersByEmail(db, normalized),
-  }
-}
-
-export async function commitDialogChanges(
-  db: Kysely<DB>,
-  user: {
-    id: string
-    email: string
-    workspaceId: string
-    hd: string | null
-    msTenantId?: string | null
-  },
-  shareableId: string,
-  payload: CommitDialogChangesPayload,
-): Promise<CommitDialogChangesResult> {
-  const result = await commitSharingChanges(db, user, shareableId, payload)
-  if (
-    result.kind === 'invalid-visibility' ||
-    result.kind === 'invalid-destination'
-  )
-    return { kind: 'commit-failed' }
-  return result
-}
-
-async function commitSharingChanges(
-  db: Kysely<DB>,
-  user: Parameters<typeof commitDialogChanges>[1],
-  shareableId: string,
-  payload: CommitDialogChangesPayload,
-  projectEdit?: { title?: string; projectId?: string; inbox?: boolean },
-): Promise<
-  | CommitDialogChangesResult
-  | { kind: 'invalid-visibility' }
-  | { kind: 'invalid-destination' }
-> {
-  const owned = await findOwnedShareableForGrants(db, user, shareableId)
-  if (!owned) return { kind: 'not-found' }
-
-  let containerKind = owned.container_kind
-  if (projectEdit?.projectId !== undefined) {
-    if (owned.workspace_id !== user.workspaceId) return { kind: 'not-found' }
-    const project = await db
-      .selectFrom('artifact_containers')
-      .select('kind')
-      .where('id', '=', projectEdit.projectId)
-      .where(
-        projectEdit.inbox
-          ? uploadPlacementSql(user, projectEdit.projectId)
-          : projectPlacementSql(user, projectEdit.projectId),
-      )
-      .where('workspace_id', '=', owned.workspace_id)
-      .where('kind', '=', projectEdit.inbox ? 'inbox' : 'project')
-      .where('archived_at', 'is', null)
-      .executeTakeFirst()
-    if (!project) return { kind: 'invalid-destination' }
-    containerKind = project.kind
-  }
-  if (
-    projectEdit !== undefined &&
-    payload.visibility === 'project' &&
-    containerKind !== 'project'
-  )
-    return { kind: 'invalid-visibility' }
-
-  const now = nowIso()
-
-  const preserveVisibility =
-    projectEdit !== undefined &&
-    payload.visibility === undefined &&
-    payload.linkExpiresAt === undefined
-  let newVisibility = payload.visibility ?? owned.visibility
-  if (
-    !preserveVisibility &&
-    newVisibility === 'workspace' &&
-    !isOrgWorkspace(user)
-  ) {
-    return { kind: 'workspace-unavailable' }
-  }
-  newVisibility = visibilityForContainer(newVisibility, containerKind)
-  const linkWrite = preserveVisibility
-    ? {
-        kind: 'ok' as const,
-        linkExpiresAt:
-          containerKind === 'inbox' && owned.visibility === 'project'
-            ? null
-            : owned.link_expires_at,
-      }
-    : await resolveLinkSharingWrite(db, {
-        workspaceId: owned.workspace_id,
-        shareableId,
-        currentVisibility: owned.visibility,
-        currentLinkExpiresAt: owned.link_expires_at,
-        nextVisibility: newVisibility,
-        requestedLinkExpiresAt: payload.linkExpiresAt,
-        now,
-      })
-  if (linkWrite.kind !== 'ok') return linkWrite
-
-  const addEmails = normalizeGrantEmails(payload.addEmails ?? [], user.email)
-  const removeEmails = normalizeGrantEmails(
-    payload.removeEmails ?? [],
-    user.email,
-  ).filter((email) => !addEmails.includes(email))
-  let allowedGrantCount = MAX_GRANT_EMAILS
-  if (addEmails.length > 0) {
-    const currentGrantEmails = new Set(
-      await loadGrantEmails(db, shareableId, user.email),
-    )
-    allowedGrantCount = Math.max(MAX_GRANT_EMAILS, currentGrantEmails.size)
-    const nextGrantEmails = new Set(currentGrantEmails)
-    for (const email of removeEmails) nextGrantEmails.delete(email)
-    for (const email of addEmails) nextGrantEmails.add(email)
-    if (nextGrantEmails.size > allowedGrantCount) {
-      return { kind: 'too-many-grants', limit: MAX_GRANT_EMAILS }
-    }
-  }
-  if (await containsBotGrantEmail(db, addEmails)) {
-    return { kind: 'bot-artifact-grant-unsupported' }
-  }
-  const ownerGrantEmail = normalizedEmail(user.email)
-  const writesLinkVisibility =
-    newVisibility === 'link' &&
-    (newVisibility !== owned.visibility ||
-      linkWrite.linkExpiresAt !== owned.link_expires_at)
-  const projectMutationPredicate =
-    projectEdit === undefined
-      ? null
-      : visibilityChangePredicate(
-          sql<boolean>`shareables.id = ${shareableId}`,
-          sql<boolean>`shareables.owner_user_id = ${user.id}`,
-          sql<boolean>`shareables.workspace_id = ${owned.workspace_id}`,
-          projectEdit.projectId === undefined
-            ? sql<boolean>`1 = 1`
-            : sql<boolean>`shareables.workspace_id = ${user.workspaceId}`,
-          sql<boolean>`NOT ${workspaceAccessRevokedSql(sql.ref('shareables.workspace_id'), user.id)}`,
-          projectEdit.projectId === undefined
-            ? sql<boolean>`EXISTS (SELECT 1 FROM artifact_containers WHERE id = shareables.container_id AND kind = 'project')`
-            : sql<boolean>`${projectEdit.inbox ? uploadPlacementSql(user, projectEdit.projectId) : projectPlacementSql(user, projectEdit.projectId)} AND EXISTS (SELECT 1 FROM artifact_containers WHERE id = ${projectEdit.projectId} AND workspace_id = shareables.workspace_id)`,
-        )
-  const attemptValues =
-    writesLinkVisibility || addEmails.length > 0 || projectMutationPredicate
-      ? await linkPublicationAttemptValues(db, {
-          workspaceId: owned.workspace_id,
-          shareableId,
-          now,
-        })
-      : null
-  const queries: Compilable<unknown>[] = []
-  if (attemptValues) {
-    queries.push(
-      db.insertInto('link_publication_attempts').values({
-        ...attemptValues,
-        limit_applies: writesLinkVisibility ? attemptValues.limit_applies : 0,
-        consumed: projectMutationPredicate
-          ? sql<number>`EXISTS (SELECT 1 FROM shareables WHERE ${projectMutationPredicate})`
-          : writesLinkVisibility
-            ? 0
-            : 1,
-      }),
-    )
-    if (projectMutationPredicate) {
-      // The existing sharing-batch assertion aborts and rolls back when final
-      // placement or ownership no longer permits this edit. Run it before any
-      // settings, placement, pins, events, or grants change in the same batch.
-      queries.push(
-        deleteUnconsumedLinkPublicationAttemptQuery(
-          db,
-          owned.workspace_id,
-          shareableId,
-        ),
-      )
-    }
-  }
-  if (projectEdit?.projectId !== undefined) {
-    queries.push(
-      db
-        .deleteFrom('project_pins')
-        .where('shareable_id', '=', shareableId)
-        .where(
-          sql<boolean>`EXISTS (SELECT 1 FROM shareables WHERE id = ${shareableId} AND container_id IS NOT ${projectEdit.projectId})`,
-        ),
-    )
-  }
-  if (
-    projectMutationPredicate ||
-    newVisibility !== owned.visibility ||
-    linkWrite.linkExpiresAt !== owned.link_expires_at
-  ) {
-    const visibilityPredicate =
-      projectMutationPredicate ??
-      visibilityChangePredicate(sql<boolean>`id = ${shareableId}`)
-    const visibilityEvent = visibilityChangedEvent(db, {
-      actorUserId: user.id,
-      to: preserveVisibility && projectEdit?.inbox ? 'private' : newVisibility,
-      changedAt: now,
-      predicate:
-        preserveVisibility && projectEdit?.inbox
-          ? sql<boolean>`${visibilityPredicate} AND visibility = 'project'`
-          : visibilityPredicate,
-    })
-    queries.push(
-      ...(!preserveVisibility || projectEdit?.inbox
-        ? [visibilityEvent.query]
-        : []),
-      db
-        .updateTable('shareables')
-        .set({
-          visibility: preserveVisibility
-            ? projectEdit?.inbox
-              ? sql<Visibility>`CASE WHEN visibility = 'project' THEN 'private' ELSE visibility END`
-              : sql<Visibility>`visibility`
-            : newVisibility,
-          link_expires_at: preserveVisibility
-            ? projectEdit?.inbox
-              ? sql<
-                  string | null
-                >`CASE WHEN visibility = 'project' THEN NULL ELSE link_expires_at END`
-              : sql<string | null>`link_expires_at`
-            : linkWrite.linkExpiresAt,
-          updated_at: now,
-          ...(projectEdit?.projectId !== undefined
-            ? { container_id: projectEdit.projectId }
-            : {}),
-          ...(projectEdit?.title !== undefined
-            ? {
-                title_override:
-                  projectEdit.title
-                    .trim()
-                    .slice(0, MAX_TITLE_OVERRIDE_LENGTH) || null,
-              }
-            : {}),
-        })
-        .where(visibilityPredicate),
-    )
-    if (attemptValues && writesLinkVisibility) {
-      queries.push(
-        deleteUnconsumedLinkPublicationAttemptQuery(
-          db,
-          owned.workspace_id,
-          shareableId,
-        ),
-      )
-    }
-  }
-  if (removeEmails.length > 0) {
-    queries.push(
-      db
-        .deleteFrom('shareable_grants')
-        .where('shareable_id', '=', shareableId)
-        .where(lowerEmail('granted_email'), 'in', removeEmails),
-    )
-  }
-  if (
-    ownerGrantEmail &&
-    (!preserveVisibility ||
-      payload.addEmails !== undefined ||
-      payload.removeEmails !== undefined)
-  ) {
-    queries.push(
-      db
-        .deleteFrom('shareable_grants')
-        .where('shareable_id', '=', shareableId)
-        .where(lowerEmail('granted_email'), '=', ownerGrantEmail),
-    )
-  }
-  if (addEmails.length > 0) {
-    queries.push(
-      insertGrantEmailsWithinLimitQuery({
-        shareableId,
-        emails: addEmails,
-        grantedBy: user.id,
-        grantedAt: now,
-        ownerEmail: user.email,
-        limit: allowedGrantCount,
-      }),
-      assertRequestedGrantEmailsQuery({
-        workspaceId: owned.workspace_id,
-        shareableId,
-        emails: addEmails,
-      }),
-    )
-  }
-  if (attemptValues) {
-    queries.push(
-      deleteLinkPublicationAttemptQuery(db, owned.workspace_id, shareableId),
-    )
-  }
-
-  if (queries.length > 0) {
-    try {
-      await runD1Batch(db, ...queries)
-    } catch (err) {
-      if (isLinkPublicationError(err, 'link publication quota exceeded')) {
-        return await buildLinkPublishRateLimitFailure(db, {
-          workspaceId: owned.workspace_id,
-          refusedShareableId: shareableId,
-          now,
-        })
-      }
-      if (isLinkPublicationError(err, 'link publication mutation missing')) {
-        if (projectEdit) {
-          if (!(await findOwnedShareableForGrants(db, user, shareableId)))
-            return { kind: 'not-found' }
-          return projectEdit.projectId === undefined
-            ? { kind: 'invalid-visibility' }
-            : { kind: 'invalid-destination' }
-        }
-        return { kind: 'commit-failed' }
-      }
-      if (
-        addEmails.length > 0 &&
-        hasConstraintConflictMessage(
-          err,
-          /link_publication_all_requested_grants_present/i,
-        )
-      ) {
-        return { kind: 'too-many-grants', limit: MAX_GRANT_EMAILS }
-      }
-      return { kind: 'commit-failed' }
-    }
-  }
-  scheduleWorkspaceSearch(owned.workspace_id)
-  return {
-    kind: 'ok',
-    visibility: newVisibility,
-    grants: await loadGrantEntries(db, shareableId, user.email),
-    linkExpiresAt: linkWrite.linkExpiresAt,
-  }
 }
 
 export async function beginStaticSiteBundleUploadSession(
@@ -1131,155 +651,6 @@ export async function beginStaticSiteBundleVersionUploadSession(
       options,
     ),
   }
-}
-
-export async function updateShareableMetadata(
-  db: Kysely<DB>,
-  user: {
-    id: string
-    workspaceId: string
-    email?: string | null
-    emailVerified?: boolean
-  },
-  shareableId: string,
-  patch: {
-    visibility?: EditableVisibility
-    linkExpiresAt?: string | null
-    titleOverride?: string | null
-  },
-  authority: CliAuthority | null = null,
-): Promise<UpdateShareableMetadataResult> {
-  if (cliReadAuthority(authority) === 'denied') return { kind: 'not-found' }
-  if (
-    patch.visibility === undefined &&
-    patch.linkExpiresAt === undefined &&
-    patch.titleOverride === undefined
-  ) {
-    return { kind: 'ok' }
-  }
-  if (!allowsHumanCliMutation(authority, true)) return { kind: 'not-found' }
-  const shareable = await db
-    .selectFrom('shareables')
-    .select(['workspace_id', 'visibility', 'link_expires_at', 'owner_user_id'])
-    .where('id', '=', shareableId)
-    .executeTakeFirst()
-  if (!shareable) return { kind: 'not-found' }
-  const ownerAuthorized =
-    (shareable.owner_user_id === user.id &&
-      !(await isWorkspaceAccessRevoked(db, shareable.workspace_id, user.id))) ||
-    (await isBotOwnedArtifactAdmin(db, user, shareable.owner_user_id))
-  const collaborativeRename =
-    patch.titleOverride !== undefined &&
-    patch.visibility === undefined &&
-    patch.linkExpiresAt === undefined &&
-    (await findWritableShareable(db, user, shareableId, null)) !== null
-  if (!ownerAuthorized && !collaborativeRename) return { kind: 'not-found' }
-  const changesLinkSettings =
-    patch.visibility !== undefined || patch.linkExpiresAt !== undefined
-  const now = nowIso()
-  const linkWrite = changesLinkSettings
-    ? await resolveLinkSharingWrite(db, {
-        workspaceId: shareable.workspace_id,
-        shareableId,
-        currentVisibility: shareable.visibility,
-        currentLinkExpiresAt: shareable.link_expires_at,
-        nextVisibility: patch.visibility ?? shareable.visibility,
-        requestedLinkExpiresAt: patch.linkExpiresAt,
-        now,
-      })
-    : { kind: 'ok' as const, linkExpiresAt: shareable.link_expires_at }
-  if (linkWrite.kind !== 'ok') return linkWrite
-  const set: {
-    visibility?: EditableVisibility
-    link_expires_at?: string | null
-    title_override?: string | null
-    updated_at: string
-  } = { updated_at: now }
-  if (patch.visibility !== undefined) set.visibility = patch.visibility
-  if (
-    patch.visibility !== undefined ||
-    patch.linkExpiresAt !== undefined ||
-    shareable.visibility !== 'link'
-  ) {
-    set.link_expires_at = linkWrite.linkExpiresAt
-  }
-  if (patch.titleOverride !== undefined)
-    set.title_override = patch.titleOverride
-
-  if (patch.visibility !== undefined) {
-    const visibilityPredicate = visibilityChangePredicate(
-      sql<boolean>`id = ${shareableId}`,
-      sql<boolean>`owner_user_id = ${shareable.owner_user_id}`,
-      ...(!ownerAuthorized ? [writableShareableSql(user, null)] : []),
-    )
-    const visibilityEvent = visibilityChangedEvent(db, {
-      actorUserId: user.id,
-      to: patch.visibility,
-      changedAt: set.updated_at,
-      predicate: visibilityPredicate,
-    })
-    const update = db
-      .updateTable('shareables')
-      .set(set)
-      .where(visibilityPredicate)
-    const writesLinkVisibility = patch.visibility === 'link'
-    const attemptValues = writesLinkVisibility
-      ? await linkPublicationAttemptValues(db, {
-          workspaceId: shareable.workspace_id,
-          shareableId,
-          now,
-        })
-      : null
-    const queries: Compilable<unknown>[] = []
-    if (attemptValues) {
-      queries.push(
-        db.insertInto('link_publication_attempts').values(attemptValues),
-      )
-    }
-    queries.push(visibilityEvent.query, update)
-    const updateIndex = queries.length - 1
-    if (attemptValues) {
-      queries.push(
-        deleteUnconsumedLinkPublicationAttemptQuery(
-          db,
-          shareable.workspace_id,
-          shareableId,
-        ),
-        deleteLinkPublicationAttemptQuery(
-          db,
-          shareable.workspace_id,
-          shareableId,
-        ),
-      )
-    }
-    try {
-      const results = await runD1BatchWithResults(db, ...queries)
-      if (batchMutationCount(results[updateIndex]) === 0)
-        return { kind: 'not-found' }
-    } catch (err) {
-      if (isLinkPublicationError(err, 'link publication quota exceeded')) {
-        return await buildLinkPublishRateLimitFailure(db, {
-          workspaceId: shareable.workspace_id,
-          refusedShareableId: shareableId,
-          now,
-        })
-      }
-      if (isLinkPublicationError(err, 'link publication mutation missing'))
-        return { kind: 'not-found' }
-      throw err
-    }
-  } else {
-    const result = await db
-      .updateTable('shareables')
-      .set(set)
-      .where('id', '=', shareableId)
-      .where('owner_user_id', '=', shareable.owner_user_id)
-      .$if(!ownerAuthorized, (q) => q.where(writableShareableSql(user, null)))
-      .executeTakeFirst()
-    if (Number(result.numUpdatedRows) === 0) return { kind: 'not-found' }
-  }
-  scheduleWorkspaceSearch(shareable.workspace_id)
-  return { kind: 'ok', linkExpiresAt: linkWrite.linkExpiresAt }
 }
 
 type UploadedStaticSiteFile = {
@@ -2583,22 +1954,6 @@ async function reserveContributorSlot(
   return exists ? 'over-limit' : 'workspace-missing'
 }
 
-async function containsBotGrantEmail(
-  db: Kysely<DB>,
-  emails: ReadonlyArray<string>,
-): Promise<boolean> {
-  if (emails.length === 0) return false
-  const row = await db
-    .selectFrom('users')
-    .select('id')
-    .where('kind', '=', 'bot')
-    .where(
-      sql<boolean>`lower(email) IN (${sql.join(emails.map((email) => sql`${email.toLowerCase()}`))})`,
-    )
-    .executeTakeFirst()
-  return row !== undefined
-}
-
 async function cleanupStaleContributorReservations(
   db: Kysely<DB>,
   workspaceId: string,
@@ -2823,7 +2178,7 @@ function ownedShareableSummaryQuery(
     ])
 }
 
-function toOwnedShareableSummary(row: {
+export function toOwnedShareableSummary(row: {
   id: string
   name: string
   derived_title: string | null
@@ -2851,32 +2206,6 @@ function toOwnedShareableSummary(row: {
     projectId: row.container_kind === 'project' ? row.container_id : null,
     artifactKind: isArtifactKind(row.artifact_kind) ? row.artifact_kind : null,
   }
-}
-
-async function getShareableSummaryById(
-  db: Kysely<DB>,
-  shareableId: string,
-): Promise<OwnedShareableSummary | null> {
-  const row = await db
-    .selectFrom('shareables')
-    .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
-    .select([
-      'shareables.id',
-      'shareables.name',
-      'shareables.derived_title',
-      'shareables.title_override',
-      'shareables.visibility',
-      'shareables.artifact_kind',
-      'shareables.retain_versions',
-      'shareables.link_expires_at',
-      'shareables.updated_at',
-      'shareables.activity_at',
-      'shareables.container_id',
-      'c.kind as container_kind',
-    ])
-    .where('shareables.id', '=', shareableId)
-    .executeTakeFirst()
-  return row ? toOwnedShareableSummary(row) : null
 }
 
 export async function listOwnedShareables(
@@ -2938,418 +2267,6 @@ export async function getOwnedShareableSummary(
   return row ? toOwnedShareableSummary(row) : null
 }
 
-export async function editShareableSettings(
-  db: Kysely<DB>,
-  user: {
-    id: string
-    email: string
-    workspaceId: string
-    hd: string | null
-    msTenantId?: string | null
-  },
-  shareableId: string,
-  payload: EditShareableSettingsPayload,
-  authority: CliAuthority | null = null,
-): Promise<EditShareableSettingsResult> {
-  if (!allowsHumanCliMutation(authority, true)) return { kind: 'not-found' }
-  let before = await getOwnedShareableSummary(db, user, shareableId)
-  let isCollaborativeEdit = false
-  if (!before && (await findWritableShareable(db, user, shareableId, null))) {
-    before = await getShareableSummaryById(db, shareableId)
-    isCollaborativeEdit = true
-  }
-  if (!before) return { kind: 'not-found' }
-
-  const wantsShareChange =
-    payload.visibility !== undefined ||
-    payload.linkExpiresAt !== undefined ||
-    payload.addEmails !== undefined ||
-    payload.removeEmails !== undefined
-  if (
-    isCollaborativeEdit &&
-    (wantsShareChange ||
-      (payload.destination !== undefined && payload.title !== undefined))
-  )
-    return { kind: 'not-found' }
-
-  const hasExplicitLinkSettings =
-    payload.visibility !== undefined || payload.linkExpiresAt !== undefined
-  if (hasExplicitLinkSettings) {
-    const current = await db
-      .selectFrom('shareables')
-      .leftJoin(
-        'artifact_containers as current_container',
-        'current_container.id',
-        'shareables.container_id',
-      )
-      .select([
-        'shareables.owner_user_id',
-        'shareables.workspace_id',
-        'shareables.container_id',
-        'shareables.visibility',
-        'shareables.link_expires_at',
-        'current_container.kind as container_kind',
-      ])
-      .where('shareables.id', '=', shareableId)
-      .where('shareables.owner_user_id', '=', user.id)
-      .where(
-        sql<boolean>`NOT ${workspaceAccessRevokedSql(
-          sql.ref('shareables.workspace_id'),
-          user.id,
-        )}`,
-      )
-      .executeTakeFirst()
-    if (!current) return { kind: 'not-found' }
-    if (
-      payload.destination !== undefined &&
-      current.workspace_id !== user.workspaceId
-    )
-      return { kind: 'not-found' }
-
-    const now = nowIso()
-    let targetContainerId = current.container_id
-    let targetContainerKind = current.container_kind
-    if (payload.destination?.type === 'inbox') {
-      const owner = await db
-        .selectFrom('users')
-        .select('kind')
-        .where('id', '=', current.owner_user_id)
-        .executeTakeFirst()
-      if (owner?.kind === 'bot') return { kind: 'bot-home-unavailable' }
-      if (payload.visibility === 'project')
-        return { kind: 'invalid-visibility' }
-      targetContainerId = await getOrCreateInboxContainerId(
-        db,
-        current.workspace_id,
-        current.owner_user_id,
-        now,
-      )
-      targetContainerKind = 'inbox'
-    } else if (payload.destination?.type === 'project') {
-      const project = await db
-        .selectFrom('artifact_containers')
-        .select(['id', 'kind'])
-        .where('id', '=', payload.destination.projectId)
-        .where(projectPlacementSql(user, payload.destination.projectId))
-        .where('workspace_id', '=', current.workspace_id)
-        .where('kind', '=', 'project')
-        .where('archived_at', 'is', null)
-        .executeTakeFirst()
-      if (!project) return { kind: 'invalid-destination' }
-      targetContainerId = project.id
-      targetContainerKind = project.kind
-    }
-
-    if (payload.visibility === 'project' && targetContainerKind !== 'project')
-      return { kind: 'invalid-visibility' }
-
-    let finalVisibility = current.visibility
-    if (
-      payload.destination?.type === 'inbox' &&
-      targetContainerId !== current.container_id &&
-      finalVisibility === 'project'
-    )
-      finalVisibility = 'private'
-    if (payload.visibility !== undefined) {
-      if (payload.visibility === 'workspace' && !isOrgWorkspace(user))
-        return { kind: 'workspace-unavailable' }
-      finalVisibility = visibilityForContainer(
-        payload.visibility,
-        targetContainerKind,
-      )
-    }
-    const linkWrite = await resolveLinkSharingWrite(db, {
-      workspaceId: current.workspace_id,
-      shareableId,
-      currentVisibility: current.visibility,
-      currentLinkExpiresAt: current.link_expires_at,
-      nextVisibility: finalVisibility,
-      requestedLinkExpiresAt: payload.linkExpiresAt,
-      now,
-    })
-    if (linkWrite.kind !== 'ok') return linkWrite
-
-    if (finalVisibility === 'link') {
-      const addEmails = normalizeGrantEmails(
-        payload.addEmails ?? [],
-        user.email,
-      )
-      const removeEmails = normalizeGrantEmails(
-        payload.removeEmails ?? [],
-        user.email,
-      ).filter((email) => !addEmails.includes(email))
-      let allowedGrantCount = MAX_GRANT_EMAILS
-      if (addEmails.length > 0) {
-        const currentGrantEmails = new Set(
-          await loadGrantEmails(db, shareableId, user.email),
-        )
-        allowedGrantCount = Math.max(MAX_GRANT_EMAILS, currentGrantEmails.size)
-        const nextGrantEmails = new Set(currentGrantEmails)
-        for (const email of removeEmails) nextGrantEmails.delete(email)
-        for (const email of addEmails) nextGrantEmails.add(email)
-        if (nextGrantEmails.size > allowedGrantCount)
-          return { kind: 'too-many-grants', limit: MAX_GRANT_EMAILS }
-      }
-      if (await containsBotGrantEmail(db, addEmails))
-        return { kind: 'bot-artifact-grant-unsupported' }
-
-      const attemptValues = await linkPublicationAttemptValues(db, {
-        workspaceId: current.workspace_id,
-        shareableId,
-        now,
-      })
-      const conditions: RawBuilder<boolean>[] = [
-        sql<boolean>`id = ${shareableId}`,
-        sql<boolean>`workspace_id = ${current.workspace_id}`,
-        sql<boolean>`owner_user_id = ${current.owner_user_id}`,
-      ]
-      if (payload.destination !== undefined) {
-        conditions.push(uploadPlacementSql(user, targetContainerId!))
-      }
-      const mutationPredicate = visibilityChangePredicate(...conditions)
-      const visibilityEvent = visibilityChangedEvent(db, {
-        actorUserId: user.id,
-        to: finalVisibility,
-        changedAt: now,
-        predicate: mutationPredicate,
-      })
-      const set: {
-        container_id?: string | null
-        title_override?: string | null
-        visibility: Visibility
-        link_expires_at: string | null
-        updated_at: string
-      } = {
-        visibility: finalVisibility,
-        link_expires_at: linkWrite.linkExpiresAt,
-        updated_at: now,
-      }
-      if (payload.destination !== undefined)
-        set.container_id = targetContainerId
-      if (payload.title !== undefined)
-        set.title_override =
-          payload.title.trim().slice(0, MAX_TITLE_OVERRIDE_LENGTH) || null
-
-      const queries: Compilable<unknown>[] = [
-        db.insertInto('link_publication_attempts').values(attemptValues),
-        visibilityEvent.query,
-        db.updateTable('shareables').set(set).where(mutationPredicate),
-        deleteUnconsumedLinkPublicationAttemptQuery(
-          db,
-          current.workspace_id,
-          shareableId,
-        ),
-      ]
-      const ownerGrantEmail = normalizedEmail(user.email)
-      if (removeEmails.length > 0) {
-        queries.push(
-          db
-            .deleteFrom('shareable_grants')
-            .where('shareable_id', '=', shareableId)
-            .where(lowerEmail('granted_email'), 'in', removeEmails),
-        )
-      }
-      if (ownerGrantEmail) {
-        queries.push(
-          db
-            .deleteFrom('shareable_grants')
-            .where('shareable_id', '=', shareableId)
-            .where(lowerEmail('granted_email'), '=', ownerGrantEmail),
-        )
-      }
-      if (addEmails.length > 0) {
-        queries.push(
-          insertGrantEmailsWithinLimitQuery({
-            shareableId,
-            emails: addEmails,
-            grantedBy: user.id,
-            grantedAt: now,
-            ownerEmail: user.email,
-            limit: allowedGrantCount,
-          }),
-          assertRequestedGrantEmailsQuery({
-            workspaceId: current.workspace_id,
-            shareableId,
-            emails: addEmails,
-          }),
-        )
-      }
-      if (
-        payload.destination !== undefined &&
-        targetContainerId !== current.container_id
-      ) {
-        queries.push(
-          db
-            .deleteFrom('project_pins')
-            .where('shareable_id', '=', shareableId)
-            .where(
-              sql<boolean>`EXISTS (SELECT 1 FROM shareables WHERE id = ${shareableId} AND container_id = ${targetContainerId})`,
-            ),
-        )
-      }
-      queries.push(
-        deleteLinkPublicationAttemptQuery(
-          db,
-          current.workspace_id,
-          shareableId,
-        ),
-      )
-      try {
-        await runD1Batch(db, ...queries)
-      } catch (err) {
-        if (isLinkPublicationError(err, 'link publication quota exceeded')) {
-          return await buildLinkPublishRateLimitFailure(db, {
-            workspaceId: current.workspace_id,
-            refusedShareableId: shareableId,
-            now,
-          })
-        }
-        if (isLinkPublicationError(err, 'link publication mutation missing'))
-          return payload.destination !== undefined
-            ? { kind: 'invalid-destination' }
-            : { kind: 'not-found' }
-        if (
-          addEmails.length > 0 &&
-          hasConstraintConflictMessage(
-            err,
-            /link_publication_all_requested_grants_present/i,
-          )
-        )
-          return { kind: 'too-many-grants', limit: MAX_GRANT_EMAILS }
-        return { kind: 'commit-failed' }
-      }
-      scheduleWorkspaceSearch(current.workspace_id)
-      try {
-        const after = await getOwnedShareableSummary(db, user, shareableId)
-        return { kind: 'ok', shareable: after ?? before }
-      } catch (err) {
-        console.error('shareable_edit_summary_failed', { shareableId, err })
-        return { kind: 'ok', shareable: before }
-      }
-    }
-  }
-
-  if (payload.destination !== undefined && !isCollaborativeEdit) {
-    const source = await db
-      .selectFrom('shareables')
-      .select('workspace_id')
-      .where('id', '=', shareableId)
-      .executeTakeFirst()
-    if (source?.workspace_id !== user.workspaceId) return { kind: 'not-found' }
-    if (!wantsShareChange && payload.title === undefined) {
-      const moved = await moveShareableContainer(
-        db,
-        user,
-        shareableId,
-        payload.destination,
-        authority,
-      )
-      if (moved.kind !== 'ok') return moved
-      return {
-        kind: 'ok',
-        shareable:
-          (await getOwnedShareableSummary(db, user, shareableId)) ?? before,
-      }
-    }
-    let containerId: string
-    const inbox = payload.destination.type === 'inbox'
-    if (payload.destination.type === 'inbox') {
-      const owner = await db
-        .selectFrom('users')
-        .select('kind')
-        .where('id', '=', user.id)
-        .executeTakeFirst()
-      if (owner?.kind === 'bot') return { kind: 'bot-home-unavailable' }
-      containerId = await getOrCreateInboxContainerId(
-        db,
-        user.workspaceId,
-        user.id,
-        nowIso(),
-      )
-    } else {
-      containerId = payload.destination.projectId
-    }
-    const result = await commitSharingChanges(
-      db,
-      user,
-      shareableId,
-      {
-        visibility: payload.visibility,
-        linkExpiresAt: payload.linkExpiresAt,
-        addEmails: payload.addEmails,
-        removeEmails: payload.removeEmails,
-      },
-      { projectId: containerId, inbox, title: payload.title },
-    )
-    if (result.kind !== 'ok') return result
-    const after = await getOwnedShareableSummary(db, user, shareableId)
-    return { kind: 'ok', shareable: after ?? before }
-  }
-
-  const projectEdit = payload.visibility === 'project'
-  if (!projectEdit && payload.destination !== undefined) {
-    const moved = await moveShareableContainer(
-      db,
-      user,
-      shareableId,
-      payload.destination,
-      authority,
-    )
-    if (moved.kind !== 'ok') return moved
-  }
-
-  if (!projectEdit && payload.title !== undefined) {
-    const titleOverride =
-      payload.title.trim().slice(0, MAX_TITLE_OVERRIDE_LENGTH) || null
-    const renamed = await updateShareableMetadata(
-      db,
-      user,
-      shareableId,
-      {
-        titleOverride,
-      },
-      authority,
-    )
-    if (renamed.kind !== 'ok') return renamed
-  }
-
-  if (wantsShareChange) {
-    const shared = await commitSharingChanges(
-      db,
-      user,
-      shareableId,
-      {
-        visibility: payload.visibility,
-        linkExpiresAt: payload.linkExpiresAt,
-        addEmails: payload.addEmails,
-        removeEmails: payload.removeEmails,
-      },
-      projectEdit
-        ? {
-            title: payload.title,
-            projectId:
-              payload.destination?.type === 'project'
-                ? payload.destination.projectId
-                : undefined,
-          }
-        : undefined,
-    )
-    if (shared.kind !== 'ok') return shared
-  }
-
-  let after: OwnedShareableSummary | null = null
-  try {
-    after = await getOwnedShareableSummary(db, user, shareableId)
-    if (!after && (await findWritableShareable(db, user, shareableId, null))) {
-      after = await getShareableSummaryById(db, shareableId)
-    }
-  } catch (err) {
-    console.error('shareable_edit_summary_failed', { shareableId, err })
-  }
-
-  return { kind: 'ok', shareable: after ?? before }
-}
-
 export async function listOwnedArtifactVersions(
   db: Kysely<DB>,
   user: { id: string; workspaceId: string },
@@ -3358,97 +2275,6 @@ export async function listOwnedArtifactVersions(
   const owned = await findOwnedShareable(db, user, shareableId)
   if (!owned) return null
   return await listArtifactVersions(db, shareableId, owned.current_version_id)
-}
-
-async function findOwnedShareableForGrants(
-  db: Kysely<DB>,
-  user: { id: string; workspaceId: string },
-  shareableId: string,
-) {
-  return (
-    (await db
-      .selectFrom('shareables')
-      .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
-      .select([
-        'shareables.id',
-        'shareables.workspace_id',
-        'shareables.visibility',
-        'shareables.link_expires_at',
-        'c.kind as container_kind',
-      ])
-      .where('shareables.id', '=', shareableId)
-      .where('shareables.owner_user_id', '=', user.id)
-      .where(
-        sql<boolean>`NOT ${workspaceAccessRevokedSql(
-          sql.ref('shareables.workspace_id'),
-          user.id,
-        )}`,
-      )
-      .executeTakeFirst()) ?? null
-  )
-}
-
-async function loadGrantEntries(
-  db: Kysely<DB>,
-  shareableId: string,
-  ownerEmail?: string | null,
-): Promise<GrantEntry[]> {
-  const normalizedOwnerEmail = normalizedEmail(ownerEmail)
-  const rows = await db
-    .selectFrom('shareable_grants as g')
-    .leftJoin('users as u', (join) =>
-      join.on(
-        sql<boolean>`${lowerEmail('u.email')} = ${lowerEmail('g.granted_email')}`,
-      ),
-    )
-    .select([
-      'g.granted_email',
-      'g.granted_at',
-      'u.id as user_id',
-      'u.name as user_name',
-      'u.image as user_image',
-      'u.kind as user_kind',
-    ])
-    .where('g.shareable_id', '=', shareableId)
-    .$if(normalizedOwnerEmail !== null, (qb) =>
-      qb.where(lowerEmail('g.granted_email'), '!=', normalizedOwnerEmail!),
-    )
-    .orderBy('g.granted_at', 'asc')
-    .orderBy('g.granted_email', 'asc')
-    .execute()
-
-  return rows.map((row) => ({
-    email: row.granted_email,
-    grantedAt: row.granted_at,
-    user: row.user_id
-      ? {
-          id: row.user_id,
-          name: row.user_name,
-          image: row.user_image,
-          kind: row.user_kind ?? undefined,
-        }
-      : null,
-  }))
-}
-
-async function loadGrantEmails(
-  db: Kysely<DB>,
-  shareableId: string,
-  ownerEmail?: string | null,
-): Promise<string[]> {
-  const normalizedOwnerEmail = normalizedEmail(ownerEmail)
-  const rows = await db
-    .selectFrom('shareable_grants')
-    .select('granted_email')
-    .where('shareable_id', '=', shareableId)
-    .$if(normalizedOwnerEmail !== null, (qb) =>
-      qb.where(lowerEmail('granted_email'), '!=', normalizedOwnerEmail!),
-    )
-    .execute()
-
-  return rows
-    .map((row) => normalizedEmail(row.granted_email))
-    .filter((email): email is string => email !== null)
 }
 
 function insertGrantEmailQueries(
@@ -3473,137 +2299,4 @@ function insertGrantEmailQueries(
       oc.columns(['shareable_id', 'granted_email']).doNothing(),
     )
   })
-}
-
-function insertGrantEmailsWithinLimitQuery({
-  shareableId,
-  emails,
-  grantedBy,
-  grantedAt,
-  ownerEmail,
-  limit,
-}: {
-  shareableId: string
-  emails: ReadonlyArray<string>
-  grantedBy: string
-  grantedAt: string
-  ownerEmail?: string | null
-  limit: number
-}): Compilable<unknown> {
-  const normalizedOwnerEmail = normalizedEmail(ownerEmail)
-  const ownerFilter = normalizedOwnerEmail
-    ? 'AND lower(granted_email) != ?'
-    : ''
-  const parameters: unknown[] = [
-    ...emails,
-    shareableId,
-    ...(normalizedOwnerEmail ? [normalizedOwnerEmail] : []),
-    shareableId,
-    limit,
-    shareableId,
-    grantedAt,
-    grantedBy,
-    shareableId,
-    shareableId,
-    grantedAt,
-    grantedBy,
-  ]
-  return {
-    compile: () =>
-      ({
-        sql: `
-    WITH proposed(granted_email) AS (
-      VALUES ${emails.map(() => '(?)').join(', ')}
-    ),
-    current_count(c) AS (
-      SELECT COUNT(*)
-      FROM shareable_grants
-      WHERE shareable_id = ?
-      ${ownerFilter}
-    ),
-    new_count(c) AS (
-      SELECT COUNT(*)
-      FROM proposed AS p
-      WHERE NOT EXISTS (
-        SELECT 1
-        FROM shareable_grants AS g
-        WHERE g.shareable_id = ?
-          AND lower(g.granted_email) = p.granted_email
-      )
-    ),
-    limit_check(ok) AS (
-      SELECT (SELECT c FROM current_count) + (SELECT c FROM new_count) <= ?
-    )
-    INSERT OR IGNORE INTO shareable_grants (
-      shareable_id,
-      granted_email,
-      granted_at,
-      granted_by
-    )
-    SELECT ?, p.granted_email, ?, ?
-    FROM proposed AS p
-    WHERE (SELECT ok FROM limit_check)
-      AND NOT EXISTS (
-        SELECT 1
-        FROM shareable_grants AS existing_grant
-        WHERE existing_grant.shareable_id = ?
-          AND lower(existing_grant.granted_email) = p.granted_email
-      )
-    UNION ALL
-    SELECT ?, NULL, ?, ?
-    WHERE NOT (SELECT ok FROM limit_check)
-  `,
-        parameters,
-      }) as unknown as ReturnType<Compilable<unknown>['compile']>,
-  }
-}
-
-function assertRequestedGrantEmailsQuery({
-  workspaceId,
-  shareableId,
-  emails,
-}: {
-  workspaceId: string
-  shareableId: string
-  emails: ReadonlyArray<string>
-}): Compilable<unknown> {
-  return {
-    compile: () =>
-      ({
-        sql: `
-      WITH requested(granted_email) AS (
-        VALUES ${emails.map(() => '(?)').join(', ')}
-      )
-      UPDATE link_publication_attempts
-      SET requested_grants_present = NOT EXISTS (
-        SELECT 1
-        FROM requested
-        WHERE NOT EXISTS (
-          SELECT 1
-          FROM shareable_grants AS grant_row
-          WHERE grant_row.shareable_id = link_publication_attempts.shareable_id
-            AND lower(grant_row.granted_email) = requested.granted_email
-        )
-      )
-      WHERE workspace_id = ?
-        AND shareable_id = ?
-    `,
-        parameters: [...emails, workspaceId, shareableId],
-      }) as unknown as ReturnType<Compilable<unknown>['compile']>,
-  }
-}
-
-function normalizeGrantEmails(
-  emails: ReadonlyArray<string>,
-  ownerEmail?: string | null,
-): string[] {
-  const normalizedOwnerEmail = normalizedEmail(ownerEmail)
-  const result = new Set<string>()
-  for (const email of emails) {
-    const normalized = normalizeGrantEmail(email)
-    if (normalized.length > 0 && normalized !== normalizedOwnerEmail) {
-      result.add(normalized)
-    }
-  }
-  return Array.from(result)
 }

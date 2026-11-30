@@ -1,10 +1,10 @@
 import { env } from 'cloudflare:workers'
 import { errorResponse, linkPublishRateLimitedResponse } from '~/lib/api-errors'
+import type { OwnedShareableSummary } from '~/services/shareables.server'
 import type {
   EditShareableSettingsPayload,
   EditShareableSettingsResult,
-  OwnedShareableSummary,
-} from '~/services/shareables.server'
+} from '~/services/shareable-settings.server'
 import type {
   MoveDestination,
   MoveShareableResult,

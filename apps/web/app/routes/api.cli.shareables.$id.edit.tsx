@@ -20,7 +20,7 @@ import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { saveRetention } from '~/services/retention-settings.server'
 import { withDb } from '~/services/db.server'
-import { editShareableSettings } from '~/services/shareables.server'
+import { editShareableSettings } from '~/services/shareable-settings.server'
 import type { Route } from './+types/api.cli.shareables.$id.edit'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

@@ -52,11 +52,11 @@ import {
   canUseLinkSharing,
   loadWorkspaceLinkPolicy,
 } from '~/services/link-sharing.server'
+import { canUpdateShareableVersion } from '~/services/shareables.server'
 import {
-  canUpdateShareableVersion,
   listGrants,
   type GrantEntry,
-} from '~/services/shareables.server'
+} from '~/services/shareable-sharing.server'
 import {
   anonymousViewIdentifier,
   recordViewerRecency,

@@ -113,16 +113,20 @@ import {
   beginStaticSiteBundleVersionUploadSession,
   beginStaticSiteBundleUploadSession,
   canUpdateShareableVersion,
-  commitDialogChanges,
-  editShareableSettings,
   generateUniqueShareableId,
   getOwnedShareableSummary,
   listOwnedArtifactVersions,
   listOwnedShareables,
+} from './shareables.server'
+import {
+  commitDialogChanges,
   listGrants,
   lookupGrantUsers,
+} from './shareable-sharing.server'
+import {
+  editShareableSettings,
   updateShareableMetadata,
-} from './shareables.server'
+} from './shareable-settings.server'
 import {
   deleteShareable,
   deleteShareableAllowingProjectManager,

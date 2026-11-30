@@ -55,12 +55,14 @@ import { isoMsAgo } from '~/lib/datetime'
 import { payloadFromMcpEditArgs } from '~/services/shareable-settings-adapter.server'
 import { deleteArtifactSuccessBody } from '~/services/project-actions-adapter.server'
 import {
-  editShareableSettings,
   getOwnedShareableSummary,
-  updateShareableMetadata,
-  type EditShareableSettingsResult,
   type OwnedShareableSummary,
 } from '~/services/shareables.server'
+import {
+  editShareableSettings,
+  updateShareableMetadata,
+  type EditShareableSettingsResult,
+} from '~/services/shareable-settings.server'
 import { deleteShareable } from '~/services/shareable-delete.server'
 import { publish, publishPrincipal, type Principal } from '~/modules/publish'
 import type {
