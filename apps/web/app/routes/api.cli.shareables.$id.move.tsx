@@ -5,7 +5,7 @@ import {
   CliMoveRequestSchema,
   CliMoveResponseSchema,
 } from '@artifactshare/contract'
-import { errorResponse } from '~/lib/api-errors'
+import { refusalResponse } from '~/lib/api-errors'
 import {
   cliMoveErrorResponse,
   cliMoveSuccessBody,
@@ -30,12 +30,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return cliScopeDeniedResponse()
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Shareable not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   const body = await request.json().catch(() => null)
   const parsedBody = CliMoveRequestSchema.safeParse(body)
   if (!parsedBody.success) {
-    return errorResponse('invalid-destination', 'Invalid destination.', 400)
+    return refusalResponse('invalid-destination')
   }
   const destination = moveDestinationFromWire(parsedBody.data.destination)
 

@@ -1,5 +1,9 @@
 import { env } from 'cloudflare:workers'
-import { errorResponse, linkPublishRateLimitedResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  linkPublishRateLimitedResponse,
+  refusalResponse,
+} from '~/lib/api-errors'
 import type { OwnedShareableSummary } from '~/services/owned-shareables.server'
 import type {
   EditShareableSettingsPayload,
@@ -97,7 +101,7 @@ export function cliEditErrorResponse(
 ): Response {
   switch (result.kind) {
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'invalid-visibility':
       return errorResponse(
         'invalid-visibility',
@@ -105,7 +109,7 @@ export function cliEditErrorResponse(
         400,
       )
     case 'invalid-destination':
-      return errorResponse('invalid-destination', 'Invalid destination.', 400)
+      return refusalResponse('invalid-destination')
     case 'bot-home-unavailable':
       return errorResponse(
         'bot-home-unavailable',
@@ -133,11 +137,7 @@ export function cliEditErrorResponse(
     case 'commit-failed':
       return errorResponse('commit-failed', 'Failed to save changes.', 502)
     case 'link-sharing-disabled':
-      return errorResponse(
-        'link-sharing-disabled',
-        'Link sharing is disabled for this workspace.',
-        403,
-      )
+      return refusalResponse('link-sharing-disabled')
     case 'link-publish-rate-limited':
       return linkPublishRateLimitedResponse(result)
     case 'link-expiry-invalid':
@@ -154,9 +154,9 @@ export function cliMoveErrorResponse(
 ): Response {
   switch (result.kind) {
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'invalid-destination':
-      return errorResponse('invalid-destination', 'Invalid destination.', 400)
+      return refusalResponse('invalid-destination')
     case 'bot-home-unavailable':
       return errorResponse(
         'bot-home-unavailable',

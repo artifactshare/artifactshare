@@ -28,6 +28,7 @@ import {
   workspaceAccessRevokedResponse,
   linkPublishRateLimitedResponse,
   selfUploadDisabledResponse,
+  refusalResponse,
 } from '~/lib/api-errors'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
@@ -88,51 +89,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (agentAuthority === 'denied') return cliScopeDeniedResponse()
 
   const searchParams = new URL(request.url).searchParams
-  if (
-    publisher &&
-    (Array.from(searchParams.keys()).some(
-      (key) => !['visibility', 'artifact_kind'].includes(key),
-    ) ||
-      ['visibility', 'artifact_kind'].some(
-        (key) => searchParams.getAll(key).length > 1,
-      ) ||
-      (searchParams.has('visibility') &&
-        searchParams.get('visibility') !== 'private') ||
-      (searchParams.has('artifact_kind') &&
-        searchParams.get('artifact_kind') !== 'static_site'))
-  )
-    return cliScopeDeniedResponse()
-  const rawPublishKey = searchParams.get('publish_key')
-  const rawExpectedVersion = searchParams.get('expected_version')
-  const rawKindHint = searchParams.get('artifact_kind')
-  const parsedQuery = ArtifactUploadQuerySchema.safeParse({
-    publish_key: rawPublishKey ?? undefined,
-    key_visibility: searchParams.get('key_visibility') ?? undefined,
-    expected_version: rawExpectedVersion ?? undefined,
-    ...(rawKindHint === null || rawKindHint === 'static_site'
-      ? { artifact_kind: rawKindHint ?? undefined }
-      : {}),
-    container_id: searchParams.get('container_id') ?? undefined,
-  })
-  if (!parsedQuery.success) {
-    return errorResponse('validation-failed', 'Invalid upload query.', 400)
-  }
-  const expectedCurrentVersionId =
-    parsedQuery.data.expected_version?.trim() || null
-  let publishKey: string | null = null
-  if (rawPublishKey !== null) {
-    publishKey = normalizeArtifactKey(rawPublishKey)
-    if (publishKey === null) {
-      return errorResponse(
-        'invalid-key',
-        `publish_key must be 1-${ARTIFACT_KEY_MAX_LENGTH} characters after trimming.`,
-        400,
-      )
-    }
-  }
+  const query = parseUploadQuery(searchParams, publisher)
+  if (query.kind === 'refused') return query.response
+  const { publishKey, expectedCurrentVersionId, keyVisibility } = query
 
-  const kindHint = parsedQuery.data.artifact_kind
-  if (kindHint === 'static_site') {
+  if (query.staticSite) {
     return await uploadStaticSiteWithSession(
       db,
       request,
@@ -145,79 +106,27 @@ export async function action({ request, context }: Route.ActionArgs) {
       waitUntil,
       authority,
       expectedCurrentVersionId,
-      parsedQuery.data.container_id,
-      parsedQuery.data.key_visibility,
+      query.containerId,
+      keyVisibility,
     )
   }
 
   const formResult = await parseUploadFormData(request)
   if (formResult instanceof Response) return formResult
-  const form = formResult
-  if (
-    publisher &&
-    (Array.from(form.keys()).some(
-      (key) => !['file', 'visibility', 'slack_notify'].includes(key),
-    ) ||
-      form.getAll('file').length !== 1 ||
-      form.getAll('visibility').some((value) => value !== 'private') ||
-      form.getAll('visibility').length > 1 ||
-      form.getAll('slack_notify').length > 1 ||
-      form.getAll('slack_notify').some((value) => typeof value !== 'string') ||
-      (searchParams.has('visibility') &&
-        searchParams.get('visibility') !== 'private'))
-  )
-    return cliScopeDeniedResponse()
-  const rawArtifactKind = form.get('artifact_kind')
-  if (rawArtifactKind !== null && typeof rawArtifactKind !== 'string') {
-    return errorResponse(
-      'invalid-artifact-kind',
-      'artifact_kind must be a string.',
-      400,
-    )
-  }
-  if (typeof rawArtifactKind === 'string') {
-    return errorResponse(
-      'unknown-artifact-kind',
-      `Unknown artifact_kind: ${rawArtifactKind}`,
-      400,
-    )
-  }
-  const parsedVisibility = ArtifactUploadFormSchema.shape.visibility.safeParse(
-    form.get('visibility') ?? undefined,
-  )
-  if (!parsedVisibility.success) {
-    return errorResponse('invalid-visibility', 'Invalid visibility value.', 400)
-  }
-  const visibility = parsedVisibility.data ?? 'private'
-  const unavailable = rejectWorkspaceUnavailable(
-    visibility,
-    isOrgWorkspace(user),
-  )
-  if (unavailable) return unavailable
-
-  const parsedForm = ArtifactUploadFormSchema.omit({
-    link_expires_at: true,
-  }).safeParse({
-    file: [form.get('file')],
-    visibility: form.get('visibility') ?? undefined,
-    grant_email:
-      form.getAll('grant_email').length > 0
-        ? form.getAll('grant_email')
-        : undefined,
-    container_id: form.get('container_id') ?? undefined,
-    slack_notify: form.get('slack_notify') === 'false' ? 'false' : undefined,
+  const upload = parseUploadForm(formResult, {
+    publisher,
+    searchParams,
+    orgWorkspace: isOrgWorkspace(user),
   })
-  if (!parsedForm.success) {
-    return uploadFormContractError(parsedForm.error, 'single')
-  }
-  const file = form.get('file')
-  if (!(file instanceof File)) {
-    return errorResponse('missing-file', 'File is required.', 400)
-  }
-
-  const initialGrantEmails = parsedForm.data.grant_email ?? []
-
-  const containerId = parseUploadContainerId(parsedForm.data.container_id)
+  if (upload.kind === 'refused') return upload.response
+  const {
+    file,
+    visibility,
+    grantEmails: initialGrantEmails,
+    containerId,
+    linkExpiry,
+    slackNotify,
+  } = upload
   if (
     agentAuthority !== null &&
     (visibility === 'private' ||
@@ -235,7 +144,6 @@ export async function action({ request, context }: Route.ActionArgs) {
       403,
     )
   }
-  const linkExpiry = parseUploadLinkExpiry(form.get('link_expires_at'))
   if (linkExpiry.kind === 'invalid') {
     return errorResponse(
       'link-expiry-invalid',
@@ -243,7 +151,6 @@ export async function action({ request, context }: Route.ActionArgs) {
       400,
     )
   }
-  const slackNotify = parsedForm.data.slack_notify !== 'false'
 
   const authorized = await resolveAndAuthorizeUpload(
     db,
@@ -265,17 +172,13 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (failure) return failure
     if (resolution.kind === 'update') {
       if (agentAuthority !== null && !expectedCurrentVersionId) {
-        return errorResponse(
-          'expected-version-required',
-          'Agent updates require the current version id.',
-          400,
-        )
+        return refusalResponse('expected-version-required')
       }
       const requestedVisibility =
-        parsedQuery.data.key_visibility === undefined
+        keyVisibility === undefined
           ? undefined
           : visibilityForContainer(
-              parsedQuery.data.key_visibility,
+              keyVisibility,
               authorized.destination.containerKind,
             )
       if (
@@ -322,11 +225,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         throw new TypeError('File publish unexpectedly returned a response.')
       }
       if (updated.kind === 'expected-version-required') {
-        return errorResponse(
-          'expected-version-required',
-          'Agent updates require the current version id.',
-          400,
-        )
+        return refusalResponse('expected-version-required')
       }
       if (updated.kind === 'forbidden') {
         return errorResponse('forbidden', 'Upload is not allowed.', 403)
@@ -405,11 +304,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     throw new TypeError('File publish unexpectedly returned a response.')
   }
   if (result.kind === 'expected-version-required') {
-    return errorResponse(
-      'expected-version-required',
-      'Agent updates require the current version id.',
-      400,
-    )
+    return refusalResponse('expected-version-required')
   }
   if (result.kind === 'forbidden') {
     return errorResponse('forbidden', 'Upload is not allowed.', 403)
@@ -493,11 +388,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         400,
       )
     case 'link-sharing-disabled':
-      return errorResponse(
-        'link-sharing-disabled',
-        'Link sharing is disabled for this workspace.',
-        403,
-      )
+      return refusalResponse('link-sharing-disabled')
     case 'link-publish-rate-limited':
       return linkPublishRateLimitedResponse(result)
     case 'link-expiry-invalid':
@@ -715,11 +606,7 @@ async function uploadStaticSiteWithSession(
     if (failure) return failure
     if (resolution.kind === 'update') {
       if (agentAuthority !== null && !expectedCurrentVersionId) {
-        return errorResponse(
-          'expected-version-required',
-          'Agent updates require the current version id.',
-          400,
-        )
+        return refusalResponse('expected-version-required')
       }
       const requestedVisibility =
         keyVisibility === undefined
@@ -791,11 +678,7 @@ async function uploadStaticSiteWithSession(
           waitUntil,
         })
   if (publishResult.kind === 'expected-version-required') {
-    return errorResponse(
-      'expected-version-required',
-      'Agent updates require the current version id.',
-      400,
-    )
+    return refusalResponse('expected-version-required')
   }
   if (publishResult.kind === 'forbidden') {
     return errorResponse(
@@ -877,6 +760,153 @@ function keyKindMismatchResponse(): Response {
     'The artifact for this key does not match this input kind.',
     409,
   )
+}
+
+type UploadRefusal = { kind: 'refused'; response: Response }
+
+function refused(response: Response): UploadRefusal {
+  return { kind: 'refused', response }
+}
+
+function parseUploadQuery(searchParams: URLSearchParams, publisher: boolean) {
+  if (
+    publisher &&
+    (Array.from(searchParams.keys()).some(
+      (key) => !['visibility', 'artifact_kind'].includes(key),
+    ) ||
+      ['visibility', 'artifact_kind'].some(
+        (key) => searchParams.getAll(key).length > 1,
+      ) ||
+      (searchParams.has('visibility') &&
+        searchParams.get('visibility') !== 'private') ||
+      (searchParams.has('artifact_kind') &&
+        searchParams.get('artifact_kind') !== 'static_site'))
+  )
+    return refused(cliScopeDeniedResponse())
+  const rawPublishKey = searchParams.get('publish_key')
+  const rawKindHint = searchParams.get('artifact_kind')
+  const parsedQuery = ArtifactUploadQuerySchema.safeParse({
+    publish_key: rawPublishKey ?? undefined,
+    key_visibility: searchParams.get('key_visibility') ?? undefined,
+    expected_version: searchParams.get('expected_version') ?? undefined,
+    ...(rawKindHint === null || rawKindHint === 'static_site'
+      ? { artifact_kind: rawKindHint ?? undefined }
+      : {}),
+    container_id: searchParams.get('container_id') ?? undefined,
+  })
+  if (!parsedQuery.success) {
+    return refused(
+      errorResponse('validation-failed', 'Invalid upload query.', 400),
+    )
+  }
+  let publishKey: string | null = null
+  if (rawPublishKey !== null) {
+    publishKey = normalizeArtifactKey(rawPublishKey)
+    if (publishKey === null) {
+      return refused(
+        errorResponse(
+          'invalid-key',
+          `publish_key must be 1-${ARTIFACT_KEY_MAX_LENGTH} characters after trimming.`,
+          400,
+        ),
+      )
+    }
+  }
+  return {
+    kind: 'ok' as const,
+    publishKey,
+    expectedCurrentVersionId: parsedQuery.data.expected_version?.trim() || null,
+    keyVisibility: parsedQuery.data.key_visibility,
+    staticSite: parsedQuery.data.artifact_kind === 'static_site',
+    containerId: parsedQuery.data.container_id,
+  }
+}
+
+function parseUploadForm(
+  form: FormData,
+  context: {
+    publisher: boolean
+    searchParams: URLSearchParams
+    orgWorkspace: boolean
+  },
+) {
+  const { publisher, searchParams } = context
+  if (
+    publisher &&
+    (Array.from(form.keys()).some(
+      (key) => !['file', 'visibility', 'slack_notify'].includes(key),
+    ) ||
+      form.getAll('file').length !== 1 ||
+      form.getAll('visibility').some((value) => value !== 'private') ||
+      form.getAll('visibility').length > 1 ||
+      form.getAll('slack_notify').length > 1 ||
+      form.getAll('slack_notify').some((value) => typeof value !== 'string') ||
+      (searchParams.has('visibility') &&
+        searchParams.get('visibility') !== 'private'))
+  )
+    return refused(cliScopeDeniedResponse())
+  const rawArtifactKind = form.get('artifact_kind')
+  if (rawArtifactKind !== null && typeof rawArtifactKind !== 'string') {
+    return refused(
+      errorResponse(
+        'invalid-artifact-kind',
+        'artifact_kind must be a string.',
+        400,
+      ),
+    )
+  }
+  if (typeof rawArtifactKind === 'string') {
+    return refused(
+      errorResponse(
+        'unknown-artifact-kind',
+        `Unknown artifact_kind: ${rawArtifactKind}`,
+        400,
+      ),
+    )
+  }
+  const parsedVisibility = ArtifactUploadFormSchema.shape.visibility.safeParse(
+    form.get('visibility') ?? undefined,
+  )
+  if (!parsedVisibility.success) {
+    return refused(
+      errorResponse('invalid-visibility', 'Invalid visibility value.', 400),
+    )
+  }
+  const visibility = parsedVisibility.data ?? 'private'
+  const unavailable = rejectWorkspaceUnavailable(
+    visibility,
+    context.orgWorkspace,
+  )
+  if (unavailable) return refused(unavailable)
+
+  const parsedForm = ArtifactUploadFormSchema.omit({
+    link_expires_at: true,
+  }).safeParse({
+    file: [form.get('file')],
+    visibility: form.get('visibility') ?? undefined,
+    grant_email:
+      form.getAll('grant_email').length > 0
+        ? form.getAll('grant_email')
+        : undefined,
+    container_id: form.get('container_id') ?? undefined,
+    slack_notify: form.get('slack_notify') === 'false' ? 'false' : undefined,
+  })
+  if (!parsedForm.success) {
+    return refused(uploadFormContractError(parsedForm.error, 'single'))
+  }
+  const file = form.get('file')
+  if (!(file instanceof File)) {
+    return refused(errorResponse('missing-file', 'File is required.', 400))
+  }
+  return {
+    kind: 'ok' as const,
+    file,
+    visibility,
+    grantEmails: parsedForm.data.grant_email ?? [],
+    containerId: parseUploadContainerId(parsedForm.data.container_id),
+    linkExpiry: parseUploadLinkExpiry(form.get('link_expires_at')),
+    slackNotify: parsedForm.data.slack_notify !== 'false',
+  }
 }
 
 async function parseUploadFormData(

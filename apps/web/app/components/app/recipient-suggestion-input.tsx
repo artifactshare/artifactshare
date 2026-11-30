@@ -1,3 +1,5 @@
+import { responseJson } from '~/lib/response-json'
+import type { RecipientCandidatesResponse } from '~/routes/api.share-recipient-candidates'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { AuthorAvatar } from '~/components/app/author-avatar'
@@ -254,7 +256,7 @@ function useRecipientSearch(
         signal,
       }).then(async (response) => {
         if (!response.ok) throw new Error('recipient suggestion failed')
-        return (await response.json()) as { candidates: RecipientSuggestion[] }
+        return await responseJson<RecipientCandidatesResponse>(response)
       }),
     {
       onResult: ({ candidates }) => {

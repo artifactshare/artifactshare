@@ -1,14 +1,21 @@
 import { z } from 'zod'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { readJsonBody } from '~/lib/json-body.server'
 import { MAX_EMAILS_PER_REQUEST } from '~/lib/grant-emails'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { lookupGrantUsers } from '~/services/shareable-sharing.server'
+import {
+  lookupGrantUsers,
+  type GrantLookupResult,
+} from '~/services/shareable-sharing.server'
 import type { Route } from './+types/api.shareables.$id.grants.lookup'
 
 export const middleware = [requireUserApiMiddleware]
+
+export type GrantLookupResponse = {
+  entries: Extract<GrantLookupResult, { kind: 'ok' }>['entries']
+}
 
 const LookupSchema = z.object({
   emails: z.array(z.string()).max(MAX_EMAILS_PER_REQUEST),
@@ -36,7 +43,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     body.emails,
   )
   if (result.kind === 'not-found') {
-    return errorResponse('forbidden', 'Forbidden.', 403)
+    return refusalResponse('artifact-not-found')
   }
-  return Response.json({ entries: result.entries })
+  return Response.json({
+    entries: result.entries,
+  } satisfies GrantLookupResponse)
 }

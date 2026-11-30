@@ -6,10 +6,14 @@ import type { Route } from './+types/api.access-requests.count'
 
 export const middleware = [requireUserApiMiddleware]
 
+export type AccessRequestCountResponse = { count: number }
+
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context)
   const db = createDb()
-  return Response.json({ count: await countReceivedAccessRequests(db, user) })
+  return Response.json({
+    count: await countReceivedAccessRequests(db, user),
+  } satisfies AccessRequestCountResponse)
 }
 
 export function action() {

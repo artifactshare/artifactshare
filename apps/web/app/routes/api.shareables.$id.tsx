@@ -3,6 +3,7 @@ import {
   errorResponse,
   rejectWorkspaceUnavailable,
   linkPublishRateLimitedResponse,
+  refusalResponse,
 } from '~/lib/api-errors'
 import { isOrgWorkspace } from '~/lib/user'
 import { readJson } from '~/lib/json-body.server'
@@ -93,14 +94,10 @@ async function patchAction(
     titleOverride,
   })
   if (result.kind === 'not-found') {
-    return errorResponse('not-found', 'Shareable not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   if (result.kind === 'link-sharing-disabled') {
-    return errorResponse(
-      'link-sharing-disabled',
-      'Link sharing is disabled for this workspace.',
-      403,
-    )
+    return refusalResponse('link-sharing-disabled')
   }
   if (result.kind === 'link-publish-rate-limited') {
     return linkPublishRateLimitedResponse(result)
@@ -135,7 +132,7 @@ async function deleteAction(
     case 'ok':
       return new Response(null, { status: 204 })
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'delete-failed':
       return errorResponse('delete-failed', 'Failed to delete file.', 502)
     default:

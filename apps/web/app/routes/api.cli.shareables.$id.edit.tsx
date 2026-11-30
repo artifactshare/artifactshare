@@ -10,7 +10,7 @@ import {
   PublisherRetentionRequestSchema,
   CliEditResponseSchema,
 } from '@artifactshare/contract'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import {
   cliEditErrorResponse,
   cliEditSuccessBody,
@@ -41,7 +41,7 @@ export async function action({
     return cliScopeDeniedResponse()
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Shareable not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
 
   const body = await request.json().catch(() => null)
@@ -62,7 +62,7 @@ export async function action({
         .where('shareables.id', '=', parsedParams.data.id)
         .where(publisherArtifactSql(user.id, publisher))
         .executeTakeFirst()
-      if (!row) return errorResponse('not-found', 'Shareable not found.', 404)
+      if (!row) return refusalResponse('artifact-not-found')
       const metadata = await saveRetention(
         db,
         row.id,
@@ -71,8 +71,7 @@ export async function action({
         undefined,
         publisher,
       )
-      if (!metadata)
-        return errorResponse('not-found', 'Shareable not found.', 404)
+      if (!metadata) return refusalResponse('artifact-not-found')
       return Response.json(
         CliEditResponseSchema.parse({
           ...cliEditSuccessBody(url.href, {

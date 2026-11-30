@@ -1,3 +1,5 @@
+import { responseJson } from '~/lib/response-json'
+import type { AccessRequestsResponse } from '~/routes/api.access-requests'
 import { IconChevronLeft, IconX } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '~/components/ui/button'
@@ -7,19 +9,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import type {
   AccessRequestScope,
   ReceivedAccessRequest,
-  SentAccessRequest,
 } from '~/services/access-requests.server'
 import { useT } from '~/hooks/use-t'
 import {
   AppSidePanel,
   type SidePanelTopbar,
 } from '~/components/app/app-side-panel'
-
-interface AccessRequestsResponse {
-  received: ReceivedAccessRequest[]
-  sent: SentAccessRequest[]
-  receivedPendingCount: number
-}
 
 type AccessRequestError =
   | 'load'
@@ -305,7 +300,7 @@ export function AccessRequestsSheet({
         : '/api/access-requests'
       const response = await fetch(requestUrl)
       if (!response.ok) throw new Error('load-failed')
-      const next = (await response.json()) as AccessRequestsResponse
+      const next = await responseJson<AccessRequestsResponse>(response)
       if (requestId !== loadRequestIdRef.current) return
       dataRef.current = next
       setData(next)

@@ -15,6 +15,12 @@ import type { Route } from './+types/api.shareables.$id.retention'
 
 export const middleware = [requireUserApiMiddleware]
 
+export type RetentionResponse =
+  | ({ kind: 'preview' } & NonNullable<
+      Awaited<ReturnType<typeof previewRetention>>
+    >)
+  | ({ kind: 'saved' } & NonNullable<Awaited<ReturnType<typeof saveRetention>>>)
+
 const RetentionRequestSchema = z.strictObject({
   operation: z.enum(['preview', 'save']),
   retain_versions: z.number().int().min(1).nullable(),
@@ -53,7 +59,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const preview = await previewRetention(db, id.data.id, user.id, proposed)
     if (!preview)
       return errorResponse('forbidden', 'Owner access required.', 403)
-    const response = (value: unknown, status = 200) =>
+    const response = (value: RetentionResponse, status = 200) =>
       Response.json(value, {
         status,
         headers: { 'Cache-Control': 'private, no-store' },

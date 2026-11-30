@@ -1,5 +1,5 @@
 import { parseCommentPageQuery } from '~/services/comment-message-window.server'
-import { commentPostRefusalResponse } from '~/lib/api-errors'
+import { commentPostRefusalResponse, refusalResponse } from '~/lib/api-errors'
 import { cliReadAuthority } from '~/lib/cli-authority-policy'
 import {
   ArtifactIdParamsSchema,
@@ -46,7 +46,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   const user = requireUser(context)
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Artifact not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   const { id } = parsedParams.data
   const url = new URL(request.url)
@@ -61,7 +61,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
       return new Response('Unauthorized', { status: 401 })
     }
     if (agentRead?.kind === 'denied') {
-      return errorResponse('not-found', 'Artifact not found.', 404)
+      return refusalResponse('artifact-not-found')
     }
     const access = await loadCommentAccess(
       db,
@@ -69,7 +69,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
       id,
       agentRead?.kind === 'authorized' ? agentRead.authorization : undefined,
     )
-    if (!access) return errorResponse('not-found', 'Artifact not found.', 404)
+    if (!access) return refusalResponse('artifact-not-found')
     const page = parseCommentPageQuery(url.searchParams)
     if (page.kind === 'invalid-page')
       return errorResponse('invalid-page', 'Invalid comment page.', 400)
@@ -107,7 +107,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   const rawPayload = await request.json().catch(() => null)
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Artifact not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   const { id } = parsedParams.data
 
@@ -129,7 +129,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
         return new Response('Unauthorized', { status: 401 })
       }
       if (agentRead.kind === 'denied') {
-        return errorResponse('not-found', 'Artifact not found.', 404)
+        return refusalResponse('artifact-not-found')
       }
       agentReadAuthorization = agentRead.authorization
     }
@@ -143,7 +143,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       }
       const actionPayload = parsedPayload.data
       const access = await loadCommentAccess(db, user, id)
-      if (!access) return errorResponse('not-found', 'Artifact not found.', 404)
+      if (!access) return refusalResponse('artifact-not-found')
       const options = {
         waitUntil: (promise: Promise<unknown>) =>
           context.get(ctxContext).waitUntil(promise),
@@ -316,9 +316,9 @@ function actionErrorResponse(
         409,
       )
     case 'forbidden':
-      return errorResponse('forbidden', 'Forbidden.', 403)
+      return refusalResponse('forbidden')
     case 'not-found':
-      return errorResponse('not-found', 'Artifact not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'commit-failed':
       return errorResponse('commit-failed', 'Failed to change comment.', 502)
   }
@@ -363,9 +363,9 @@ function postErrorResponse(
         409,
       )
     case 'forbidden':
-      return errorResponse('forbidden', 'Forbidden.', 403)
+      return refusalResponse('forbidden')
     case 'not-found':
-      return errorResponse('not-found', 'Artifact not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'commit-failed':
       return errorResponse('commit-failed', 'Failed to save comment.', 502)
   }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { ctxContext, requireUser } from '~/middleware/context'
@@ -93,6 +93,6 @@ export async function action({
         409,
       )
     case 'forbidden':
-      return errorResponse('forbidden', 'Forbidden.', 403)
+      return refusalResponse('forbidden')
   }
 }

@@ -1,15 +1,28 @@
 import { z } from 'zod'
-import { errorResponse, linkPublishRateLimitedResponse } from '~/lib/api-errors'
-import { EDITABLE_VISIBILITIES } from '~/lib/shareable-types'
+import {
+  errorResponse,
+  linkPublishRateLimitedResponse,
+  refusalResponse,
+} from '~/lib/api-errors'
+import { EDITABLE_VISIBILITIES, type Visibility } from '~/lib/shareable-types'
 import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { commitDialogChanges } from '~/services/shareable-sharing.server'
+import {
+  commitDialogChanges,
+  type GrantEntry,
+} from '~/services/shareable-sharing.server'
 import type { Route } from './+types/api.shareables.$id.save'
 import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiMiddleware]
+
+export type SaveResponse = {
+  visibility: Visibility
+  grants: GrantEntry[]
+  link_expires_at: string | null
+}
 
 const SavePayloadSchema = z
   .object({
@@ -54,9 +67,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         visibility: result.visibility,
         grants: result.grants,
         link_expires_at: result.linkExpiresAt,
-      })
+      } satisfies SaveResponse)
     case 'not-found':
-      return errorResponse('forbidden', 'Forbidden.', 403)
+      return refusalResponse('artifact-not-found')
     case 'workspace-unavailable':
       return errorResponse(
         'workspace-unavailable',
@@ -72,11 +85,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     case 'commit-failed':
       return errorResponse('commit-failed', 'Failed to save changes.', 502)
     case 'link-sharing-disabled':
-      return errorResponse(
-        'link-sharing-disabled',
-        'Link sharing is disabled for this workspace.',
-        403,
-      )
+      return refusalResponse('link-sharing-disabled')
     case 'link-publish-rate-limited':
       return linkPublishRateLimitedResponse(result)
     case 'bot-artifact-grant-unsupported':

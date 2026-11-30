@@ -190,7 +190,7 @@ describe('/api/shareables/:id/versions', () => {
       expect(await response.json()).toEqual(
         status === 200
           ? { id: 'abc123def4', currentVersionId: 'v1' }
-          : { error: { code: 'not-found', message: 'Shareable not found.' } },
+          : { error: { code: 'not-found', message: 'Artifact not found.' } },
       )
     },
   )

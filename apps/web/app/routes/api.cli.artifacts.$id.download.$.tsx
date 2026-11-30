@@ -1,7 +1,11 @@
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { cliReadAuthority } from '~/lib/cli-authority-policy'
 import { DownloadFileParamsSchema } from '@artifactshare/contract'
-import { cliArtifactErrorResponse, errorResponse } from '~/lib/api-errors'
+import {
+  cliArtifactErrorResponse,
+  errorResponse,
+  refusalResponse,
+} from '~/lib/api-errors'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { authorizeAgentArtifactRead } from '~/modules/access'
@@ -15,7 +19,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const user = requireUser(context)
   const parsedParams = DownloadFileParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Artifact not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   const { id, '*': path } = parsedParams.data
   const filePath = `/${path}`

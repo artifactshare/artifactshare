@@ -1,14 +1,15 @@
-import { SearchDailyLimitError } from '~/services/search-quota.server'
 import { useT } from '~/hooks/use-t'
 import { Button } from '~/components/ui/button'
-import { SearchCapacityError } from '~/services/search-index/query'
 import { requireUser } from '~/middleware/context'
 import { parseSearchQuery } from '~/lib/search-query'
 import { continueReturnedSearch } from '~/lib/search-view-state'
 import { search } from '~/services/search.server'
 import { withSearchTiming } from '~/services/search-timing.server'
 import { data, type HeadersFunction } from 'react-router'
-import { searchNoStoreMiddleware } from '~/services/search-response.server'
+import {
+  searchFailure,
+  searchNoStoreMiddleware,
+} from '~/services/search-response.server'
 import { SearchResults } from '~/components/app/search-results'
 import type { Route } from './+types/search'
 
@@ -20,17 +21,18 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   const { value: result, serverTiming } = await withSearchTiming(
     'search',
     (db, indexes) => search(db, indexes, user.id, input, 'screen'),
-    (error) =>
-      error instanceof SearchDailyLimitError
-        ? { error: error.error }
-        : error instanceof SearchCapacityError
-          ? {
-              error: {
-                code: 'search_capacity_exceeded',
-                hint: 'Narrow the query.',
-              },
-            }
-          : undefined,
+    (error) => {
+      const failure = searchFailure(error)
+      if (!failure) return undefined
+      return failure.reason === 'daily-limit'
+        ? { error: failure.error }
+        : {
+            error: {
+              code: 'search_capacity_exceeded' as const,
+              hint: 'Narrow the query.',
+            },
+          }
+    },
   )
   return data(
     { result, actor: user.id },

@@ -1,3 +1,6 @@
+import { responseJson } from '~/lib/response-json'
+import type { SaveResponse } from '~/routes/api.shareables.$id.save'
+import type { GrantLookupResponse } from '~/routes/api.shareables.$id.grants.lookup'
 import { type Dispatch, useLayoutEffect, useReducer, useRef } from 'react'
 import { useRevalidator } from 'react-router'
 import { toast } from 'sonner'
@@ -198,7 +201,7 @@ function ScopedVisibilityDialog({
             : {}),
         }),
       })
-      if (res.status === 401 || res.status === 403) {
+      if (res.status === 401) {
         if (mountedRef.current) toast.error(t('reauth.body'))
         return
       }
@@ -208,11 +211,7 @@ function ScopedVisibilityDialog({
         return
       }
 
-      const body = (await res.json()) as {
-        visibility: EditableVisibility
-        grants: GrantEntry[]
-        link_expires_at: string | null
-      }
+      const body = await responseJson<SaveResponse>(res)
       const committedLinkExpiryDate = toLocalDateInputValue(
         body.link_expires_at,
       )
@@ -412,9 +411,7 @@ async function commitGrantInputChanges({
       body: JSON.stringify({ emails: limitedTargets }),
     })
     if (!res.ok) return
-    const body = (await res.json()) as {
-      entries: { email: string; user: GrantEntry['user'] }[]
-    }
+    const body = await responseJson<GrantLookupResponse>(res)
     dispatch({ type: 'resolve-pending-grants', entries: body.entries })
   } catch {
     // lookup 失敗時は entry をそのまま残す (user:null fallback)

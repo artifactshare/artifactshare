@@ -101,4 +101,17 @@ describe('project share defaults route', () => {
     })
     expect(mocks.save).not.toHaveBeenCalled()
   })
+
+  test('a project the user cannot reach reads as not found', async () => {
+    mocks.workspace.mockResolvedValue(null)
+    const missing = await post({ addEmails: ['a@b.c'] })
+    expect(missing.status).toBe(404)
+    mocks.workspace.mockResolvedValue('w1')
+    mocks.lookup.mockResolvedValue({ kind: 'not-found' })
+    expect((await post({ action: 'lookup', emails: [] })).status).toBe(404)
+    mocks.save.mockResolvedValue('not-found')
+    expect((await post({ addEmails: ['a@b.c'] })).status).toBe(404)
+    mocks.save.mockResolvedValue('forbidden')
+    expect((await post({ addEmails: ['a@b.c'] })).status).toBe(403)
+  })
 })

@@ -1,6 +1,6 @@
 import { CliDestinationSchema } from '@artifactshare/contract'
 import { z } from 'zod'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
@@ -13,6 +13,12 @@ import {
 import type { Route } from './+types/api.shareables.$id.move'
 
 export const middleware = [requireUserApiMiddleware]
+
+export type MoveResponse = {
+  kind: 'ok'
+  containerId: string
+  containerName: string
+}
 
 // compat: web pages loaded before the move dialog sent the CLI form send
 // 'inbox' or a project id.
@@ -32,7 +38,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const user = requireUser(context)
   const result = await listMoveDestinations(createDb(), user, params.id)
   if (result.kind === 'not-found') {
-    return errorResponse('not-found', 'Shareable not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   return Response.json(result)
 }
@@ -44,7 +50,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context)
   const body = await readJsonBody(request, MoveRequestSchema)
   if (!body) {
-    return errorResponse('invalid-destination', 'Invalid destination.', 400)
+    return refusalResponse('invalid-destination')
   }
   const destination = moveDestinationFromWire(body.destination)
 
@@ -55,10 +61,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     destination,
   )
   if (result.kind === 'not-found') {
-    return errorResponse('not-found', 'Shareable not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   if (result.kind === 'invalid-destination') {
-    return errorResponse('invalid-destination', 'Invalid destination.', 400)
+    return refusalResponse('invalid-destination')
   }
   if (result.kind === 'bot-home-unavailable') {
     return errorResponse(
@@ -71,5 +77,5 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     kind: 'ok',
     containerId: result.containerId,
     containerName: result.containerName,
-  })
+  } satisfies MoveResponse)
 }

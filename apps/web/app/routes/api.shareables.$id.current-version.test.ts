@@ -45,7 +45,7 @@ async function denied(response: Response) {
   expect(response.status).toBe(404)
   expect(response.headers.get('cache-control')).toBe('private, no-store')
   expect(await response.json()).toEqual({
-    error: { code: 'not-found', message: 'Shareable not found.' },
+    error: { code: 'not-found', message: 'Artifact not found.' },
   })
 }
 

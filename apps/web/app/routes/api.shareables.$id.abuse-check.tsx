@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import {
@@ -38,7 +38,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       ? !ownerRevoked
       : await isWorkspaceAdminOnAnyPlan(db, user, shareable.workspace_id))
   if (!authorized) {
-    return errorResponse('not-found', 'Artifact not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
 
   const result = await startLinkAbuseJudgment(db, env, {
