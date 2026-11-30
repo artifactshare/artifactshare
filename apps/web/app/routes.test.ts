@@ -93,7 +93,6 @@ describe('route discovery', () => {
       '/dev/screens',
       '/dev/settings/team-past-due/billing',
       '/dev/sign-in',
-      '/poc/static-site',
       '/api/poc/slack/events',
     ])
       expect(resolve(routes, url).resolved, url).toBe(url)
@@ -111,7 +110,6 @@ describe('route discovery', () => {
       '/dev/gallery',
       '/dev/screens',
       '/dev/settings/team-past-due/billing',
-      '/poc/static-site',
     ])
       expect(matchRoutes(routes, url), url).toBeNull()
   })

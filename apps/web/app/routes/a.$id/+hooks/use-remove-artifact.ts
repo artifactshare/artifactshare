@@ -8,7 +8,7 @@ export function useRemoveArtifact(artifactId: string) {
   const revalidator = useRevalidator()
 
   return async () => {
-    const res = await fetch(`/api/artifacts/${artifactId}`, {
+    const res = await fetch(`/api/shareables/${artifactId}`, {
       method: 'DELETE',
     })
     if (!res.ok) {

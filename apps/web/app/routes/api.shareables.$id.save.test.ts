@@ -173,7 +173,6 @@ describe('/api/shareables/:id/save', () => {
   })
 
   test.each([
-    ['link-sharing-plan-required', 402],
     ['link-sharing-disabled', 403],
     ['link-expiry-invalid', 400],
   ] as const)('maps %s from the common service', async (kind, status) => {

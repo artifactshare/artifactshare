@@ -445,8 +445,6 @@ async function readSaveError(
         return t('visibilityDialog.grants.limitReached', {
           limit: MAX_GRANT_EMAILS,
         })
-      case 'link-sharing-plan-required':
-        return t('visibilityDialog.link.planRequired')
       case 'link-sharing-disabled':
         return t('visibilityDialog.link.unavailable')
       case 'link-publish-rate-limited':

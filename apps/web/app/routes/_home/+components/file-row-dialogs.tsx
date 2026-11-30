@@ -299,7 +299,7 @@ function ListRemoveDialog({
       onOpenChange={onOpenChange}
       onConfirm={() => {
         void (async () => {
-          const response = await fetch(`/api/artifacts/${file.id}`, {
+          const response = await fetch(`/api/shareables/${file.id}`, {
             method: 'DELETE',
           })
           if (!response.ok) {

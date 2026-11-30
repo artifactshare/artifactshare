@@ -64,7 +64,6 @@ export type BillingStatusKey =
   | 'already-subscribed'
   | 'checkout-in-progress'
   | 'no-subscription'
-  | 'plan-required'
   | 'invalid-policy'
 
 type SettingsStatusKey =
@@ -152,7 +151,6 @@ const SETTINGS_STATUS_NOTICES: Record<
     message: 'billing.status.noSubscription',
     kind: 'error',
   },
-  'plan-required': { message: 'team.status.planRequired', kind: 'error' },
   'invalid-policy': { message: 'team.status.invalidPolicy', kind: 'error' },
   'bot-revoke-not-supported': {
     message: 'team.status.botRevokeNotSupported',

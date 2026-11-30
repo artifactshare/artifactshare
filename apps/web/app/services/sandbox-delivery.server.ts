@@ -127,7 +127,6 @@ export async function authorizeSandboxDelivery(
     version,
     renderType: versionRenderType,
     uid: user?.id ?? null,
-    modifiedTime: null,
   } as const
 }
 

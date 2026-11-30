@@ -139,7 +139,6 @@ interface ViewerChromeProps {
     ownerInitial: string
     ownerIsExternal?: boolean
     ownerKind?: 'human' | 'bot'
-    modifiedTime: string | null
     viewCount: number
     canReplaceFile?: boolean
     canViewHistory?: boolean
@@ -305,9 +304,6 @@ export function ViewerChrome({
     bridgeAttributionProps,
     hideOwnerOnPhone,
   } = viewerBridgeAttribution(artifact, user)
-  const modifiedLabel = artifact.modifiedTime
-    ? formatRelative(artifact.modifiedTime, locale)
-    : null
   const viewCountLabel = tPlural('card.viewCount', artifact.viewCount)
   const showViewerListEntry =
     user !== null &&
@@ -374,7 +370,6 @@ export function ViewerChrome({
             canMove={canMove}
             hideOwnerAtViewer={Boolean(bridgeRequesterLabel)}
             hideOwnerOnPhone={hideOwnerOnPhone}
-            modifiedLabel={modifiedLabel}
             viewCountLabel={viewCountLabel}
             viewerListEntryText={viewerListEntryText}
             viewerListOpen={viewerListOpen}
@@ -583,7 +578,6 @@ function ViewerMeta({
   canMove,
   hideOwnerAtViewer,
   hideOwnerOnPhone,
-  modifiedLabel,
   viewCountLabel,
   viewerListEntryText,
   viewerListOpen,
@@ -600,7 +594,6 @@ function ViewerMeta({
   canMove: boolean
   hideOwnerAtViewer: boolean
   hideOwnerOnPhone: boolean
-  modifiedLabel: string | null
   viewCountLabel: string
   viewerListEntryText: string | null
   viewerListOpen: boolean
@@ -617,14 +610,6 @@ function ViewerMeta({
 
   return (
     <span className={metaClassName}>
-      {modifiedLabel ? (
-        <span className="max-phone:hidden">{modifiedLabel}</span>
-      ) : null}
-      {modifiedLabel ? (
-        <span className="max-phone:hidden" aria-hidden="true">
-          ·
-        </span>
-      ) : null}
       {viewerListEntryText !== null ? (
         <button
           ref={viewerListEntryRef}

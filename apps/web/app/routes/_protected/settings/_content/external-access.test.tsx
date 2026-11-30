@@ -88,7 +88,7 @@ test('preview parses the complete draft and resume without invoking a mutation',
   expect(services.updateWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
 })
 
-test.each(['forbidden', 'plan-required', 'invalid-policy'])(
+test.each(['forbidden', 'invalid-policy'])(
   'failed save %s is inline so the draft survives',
   async (kind) => {
     services.updateWorkspaceExternalAccessPolicy.mockResolvedValue({ kind })

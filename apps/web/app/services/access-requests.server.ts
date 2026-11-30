@@ -78,7 +78,6 @@ export async function createAccessRequest(
   | {
       kind: 'created'
       requestId: string
-      approverEmails: string[]
       approvers: AccessRequestApprover[]
       shareableTitle: string
       workspaceId: string
@@ -200,7 +199,6 @@ export async function createAccessRequest(
   return {
     kind: 'created',
     requestId: id,
-    approverEmails: [handler.email],
     approvers: [handler],
     shareableTitle: requestContext.shareableTitle,
     workspaceId: target.workspace_id,

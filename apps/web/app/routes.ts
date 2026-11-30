@@ -12,7 +12,6 @@ export const DEVELOPMENT_ROUTE_FILES = [
   'dev.screens.tsx',
   'dev.settings.$state/**',
   'dev.sign-in.tsx',
-  'poc.static-site.tsx',
 ] as const
 
 const SETTINGS = 'routes/_protected/settings'

@@ -192,7 +192,6 @@ describe('access request service', () => {
     const created = await createAccessRequest(db, 'artifact', REQUESTER)
     expect(created).toMatchObject({
       kind: 'created',
-      approverEmails: [OWNER.email],
     })
     if (created.kind !== 'created') throw new Error('request setup failed')
     await expect(
@@ -377,7 +376,6 @@ describe('access request service', () => {
     const created = await createAccessRequest(db, 'artifact', REQUESTER)
     expect(created).toMatchObject({
       kind: 'created',
-      approverEmails: [ADMIN.email],
     })
     await expect(countReceivedAccessRequests(db, ADMIN)).resolves.toBe(1)
     if (created.kind !== 'created') throw new Error('request setup failed')
@@ -419,7 +417,6 @@ describe('access request service', () => {
     const created = await createAccessRequest(db, 'artifact', REQUESTER)
     expect(created).toMatchObject({
       kind: 'created',
-      approverEmails: [OWNER.email],
     })
     await expect(countReceivedAccessRequests(db, OWNER)).resolves.toBe(1)
     await expect(countReceivedAccessRequests(db, ADMIN)).resolves.toBe(0)
@@ -544,7 +541,6 @@ describe('access request service', () => {
     const created = await createAccessRequest(db, 'artifact', REQUESTER)
     expect(created).toMatchObject({
       kind: 'created',
-      approverEmails: [PROJECT_CREATOR.email],
     })
     await expect(
       countReceivedAccessRequests(db, PROJECT_CREATOR),
@@ -611,7 +607,6 @@ describe('access request service', () => {
     const created = await createAccessRequest(db, 'artifact', REQUESTER)
     expect(created).toMatchObject({
       kind: 'created',
-      approverEmails: [OWNER.email],
     })
     await expect(countReceivedAccessRequests(db, OWNER)).resolves.toBe(1)
     await expect(countReceivedAccessRequests(db, ADMIN)).resolves.toBe(0)
@@ -641,7 +636,6 @@ describe('access request service', () => {
     const created = await createAccessRequest(db, 'artifact', REQUESTER)
     expect(created).toMatchObject({
       kind: 'created',
-      approverEmails: [OWNER.email],
     })
     await db
       .updateTable('workspace_members')
@@ -707,7 +701,6 @@ describe('access request service', () => {
     const created = await createAccessRequest(db, 'artifact', REQUESTER)
     expect(created).toMatchObject({
       kind: 'created',
-      approverEmails: [creatorA.email],
     })
     await db
       .updateTable('shareables')
@@ -849,7 +842,6 @@ describe('access request service', () => {
     const created = await createAccessRequest(db, 'artifact', REQUESTER)
     expect(created).toMatchObject({
       kind: 'created',
-      approverEmails: [manager.email],
     })
     await expect(countReceivedAccessRequests(db, manager)).resolves.toBe(1)
     if (created.kind !== 'created') throw new Error('request setup failed')

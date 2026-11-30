@@ -6,10 +6,7 @@ import {
   availableVisibilitiesFor,
   defaultVisibilityFor,
 } from '~/lib/shareable-types'
-import {
-  loadWorkspaceLinkPolicy,
-  canUseLinkSharing,
-} from '~/services/link-sharing.server'
+import { loadWorkspaceLinkPolicy } from '~/services/link-sharing.server'
 import { listGrants } from '~/services/shareable-sharing.server'
 import {
   checkAnonymousLinkAccess,
@@ -68,7 +65,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       (linkAccess?.kind === 'suspended' && linkAccess.expired),
     linkSuspended: linkAccess?.kind === 'suspended',
     workspaceHd: user.hd,
-    linkSharingAvailable: policy ? canUseLinkSharing(policy) : false,
+    linkSharingAvailable: policy?.linkSharingEnabled ?? false,
     linkExpiresAt: s.link_expires_at,
     linkExpiryDefaultDays: policy?.linkExpiryDefaultDays ?? null,
     linkExpiryMaxDays: policy?.linkExpiryMaxDays ?? null,

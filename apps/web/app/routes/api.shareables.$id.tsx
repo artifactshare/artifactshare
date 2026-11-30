@@ -12,12 +12,15 @@ import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { updateShareableMetadata } from '~/services/shareable-settings.server'
+import { deleteShareableAllowingProjectManager } from '~/services/shareable-delete.server'
+import { assertNever } from '~/lib/assert-never'
 import type { Route } from './+types/api.shareables.$id'
 
 export const middleware = [requireUserApiMiddleware]
 
 export function action({ request, params, context }: Route.ActionArgs) {
   if (request.method === 'PATCH') return patchAction(request, params, context)
+  if (request.method === 'DELETE') return deleteAction(params, context)
   return new Response('Method Not Allowed', { status: 405 })
 }
 
@@ -102,13 +105,6 @@ async function patchAction(
   if (result.kind === 'not-found') {
     return errorResponse('not-found', 'Shareable not found.', 404)
   }
-  if (result.kind === 'link-sharing-plan-required') {
-    return errorResponse(
-      'link-sharing-plan-required',
-      'Link sharing requires a Plus or Team plan.',
-      402,
-    )
-  }
   if (result.kind === 'link-sharing-disabled') {
     return errorResponse(
       'link-sharing-disabled',
@@ -152,4 +148,26 @@ function parseTitleOverride(value: unknown): string | null | undefined {
   if (typeof value !== 'string') return undefined
   const trimmed = value.trim()
   return trimmed === '' ? null : trimmed
+}
+
+async function deleteAction(
+  params: Route.ActionArgs['params'],
+  context: Route.ActionArgs['context'],
+) {
+  const user = requireUser(context)
+  const result = await deleteShareableAllowingProjectManager(
+    createDb(),
+    user,
+    params.id,
+  )
+  switch (result.kind) {
+    case 'ok':
+      return new Response(null, { status: 204 })
+    case 'not-found':
+      return errorResponse('not-found', 'Shareable not found.', 404)
+    case 'delete-failed':
+      return errorResponse('delete-failed', 'Failed to delete file.', 502)
+    default:
+      return assertNever(result)
+  }
 }

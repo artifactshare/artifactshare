@@ -249,7 +249,6 @@ async function seedVideoArtifact(
         aid: ids.artifact,
         vid: ids.version,
         fid: r2Key,
-        mt: null,
         t: 'video',
         jti: `jti-${crypto.randomUUID()}`,
       },

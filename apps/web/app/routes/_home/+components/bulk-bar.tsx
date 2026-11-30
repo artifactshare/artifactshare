@@ -155,7 +155,7 @@ function BulkBarContent({ bulk, files, homeOwnerName }: BulkBarProps) {
                     .run(
                       bulk.selected,
                       (id) =>
-                        fetch(`/api/artifacts/${id}`, { method: 'DELETE' }),
+                        fetch(`/api/shareables/${id}`, { method: 'DELETE' }),
                       { notFoundIsSuccess: true },
                     )
                     .then((result) =>

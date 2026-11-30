@@ -129,7 +129,6 @@ export type UploadShareableErrorCode =
   | 'contributor-limit-exceeded'
   | 'storage-failed'
   | 'workspace-unavailable'
-  | 'link-sharing-plan-required'
   | 'link-sharing-disabled'
   | 'link-expiry-invalid'
   | 'link-publish-rate-limited'
@@ -158,7 +157,6 @@ export const UPLOAD_SHAREABLE_ERROR_I18N = {
   'contributor-limit-exceeded': 'upload.error.contributorLimitExceeded',
   'storage-failed': 'upload.error.storageFailed',
   'workspace-unavailable': 'upload.error.workspaceUnavailable',
-  'link-sharing-plan-required': 'upload.error.linkSharingPlanRequired',
   'link-sharing-disabled': 'upload.error.linkSharingDisabled',
   'link-expiry-invalid': 'upload.error.linkExpiryInvalid',
   'link-publish-rate-limited': 'upload.error.linkPublishRateLimited',

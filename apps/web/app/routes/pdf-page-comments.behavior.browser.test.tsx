@@ -146,7 +146,6 @@ async function mount() {
     ownerEmail: 'reviewer@example.com',
     ownerImage: null,
     ownerInitial: 'R',
-    modifiedTime: at,
     viewCount: 0,
     visibility: 'private',
     workspaceHd: null,

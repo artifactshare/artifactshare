@@ -10,7 +10,7 @@ import {
   commentInsertFailure,
 } from '../services/comment-post-admission.server'
 import {
-  deleteCommentMessage,
+  changeComment,
   replyToCommentThread,
 } from '../services/comments.server'
 import {
@@ -141,7 +141,12 @@ describe('D1 comment bounds', () => {
       (await replyToCommentThread(db, access, actor, 'capacity', 'Full')).kind,
     ).toBe('thread-capacity')
     expect(
-      (await deleteCommentMessage(db, access, actor, 'capacity-0000')).kind,
+      (
+        await changeComment(db, access, actor, {
+          kind: 'delete',
+          messageId: 'capacity-0000',
+        })
+      ).kind,
     ).toBe('ok')
     expect(await stored('capacity')).toEqual({
       message_count: 499,
@@ -409,7 +414,12 @@ describe('D1 comment bounds', () => {
     await seedThread('last', 1)
     const db = createDb(database)
     expect(
-      (await deleteCommentMessage(db, access, actor, 'last-0000')).kind,
+      (
+        await changeComment(db, access, actor, {
+          kind: 'delete',
+          messageId: 'last-0000',
+        })
+      ).kind,
     ).toBe('ok')
     expect(await stored('last')).toBeNull()
     await db.destroy()

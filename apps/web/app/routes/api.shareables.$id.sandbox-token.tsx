@@ -21,7 +21,6 @@ export async function loader(args: Route.LoaderArgs) {
       aid: shareable.id,
       vid: version.id,
       fid: version.r2_key,
-      mt: authorized.modifiedTime,
       t: versionRenderType,
       jti: nanoid(),
     },

@@ -26,7 +26,6 @@ const SHAREABLES_SQL = /\b(?:from|join)\s+shareables\b/iu
 export const SHAREABLE_READ_EXEMPTIONS = {
   management: [
     'apps/web/app/modules/publish/operations.server.ts#appendShareable',
-    'apps/web/app/modules/publish/operations.server.ts#findWritableShareable',
     'apps/web/app/modules/publish/static-site-request.server.ts#publishStaticSiteUpdate',
     'apps/web/app/routes/api.artifacts.$id.sharing-context.tsx#loader',
     'apps/web/app/routes/api.cli.shareables.$id.edit.tsx#action',

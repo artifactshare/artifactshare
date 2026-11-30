@@ -132,12 +132,6 @@ export function cliEditErrorResponse(
       )
     case 'commit-failed':
       return errorResponse('commit-failed', 'Failed to save changes.', 502)
-    case 'link-sharing-plan-required':
-      return errorResponse(
-        'link-sharing-plan-required',
-        'Link sharing requires a Plus or Team plan.',
-        402,
-      )
     case 'link-sharing-disabled':
       return errorResponse(
         'link-sharing-disabled',

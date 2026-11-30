@@ -11,7 +11,6 @@ import { type CommentAccess } from './comment-access.server'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 import {
-  compileRecentArtifactsCountQuery,
   compileRecentArtifactsLimitedQuery,
   countRecentArtifacts,
   listMyArtifactsLimited,
@@ -906,19 +905,6 @@ describe('listRecentArtifactsLimited unread counts', () => {
     expect(await countRecentArtifacts(db, viewer, { relation: 'shared' })).toBe(
       0,
     )
-  })
-
-  test('count SQL uses EXISTS for unread comments without selecting comment details', () => {
-    const compiled = compileRecentArtifactsCountQuery(db, viewer, {
-      unread: true,
-    })
-    const sql = compiled.sql.toLowerCase()
-    expect(sql).toContain('exists (select 1 from comment_messages')
-    expect(sql).toContain('panel_threads.id asc')
-    expect(sql).not.toContain("'body'")
-    expect(sql).not.toContain('json_object')
-    expect(sql).not.toContain('author_name')
-    expect(sql).not.toContain('count(comment_messages')
   })
 
   test('joins a contextual workspace label for a cross-workspace project', async () => {

@@ -25,7 +25,7 @@ export async function loader(args: Route.LoaderArgs) {
   const authorized = await authorizeSandboxDelivery(args, 'body')
   if (!authorized.ok)
     return deny(authorized.status === 401 ? 404 : authorized.status)
-  const { shareable, version, renderType, uid, modifiedTime } = authorized
+  const { shareable, version, renderType, uid } = authorized
   const location = await signSandboxUrl(
     {
       uid,
@@ -33,7 +33,6 @@ export async function loader(args: Route.LoaderArgs) {
       aid: shareable.id,
       vid: version.id,
       fid: version.r2_key,
-      mt: modifiedTime,
       t: renderType,
       jti: nanoid(),
       standalone: true,

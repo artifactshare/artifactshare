@@ -84,7 +84,6 @@ const shell: ViewerShellArtifact = {
   ownerEmail: 'reviewer@example.com',
   ownerImage: null,
   ownerInitial: 'R',
-  modifiedTime: base.createdAt,
   viewCount: 0,
   visibility: 'private',
   workspaceHd: null,

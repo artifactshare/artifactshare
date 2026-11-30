@@ -454,14 +454,6 @@ export async function countRecentArtifacts(
   return Number(row?.total ?? 0)
 }
 
-export function compileRecentArtifactsCountQuery(
-  db: Kysely<DB>,
-  user: ShareableViewer & { id: string; workspaceId: string },
-  filters: { relation?: RecentRelation; unread?: boolean } = {},
-): CompiledQuery {
-  return recentArtifactsCountQuery(db, user, filters).compile()
-}
-
 export async function recentHistoryCardinality(
   db: Kysely<DB>,
   user: ShareableViewer & { id: string; workspaceId: string },

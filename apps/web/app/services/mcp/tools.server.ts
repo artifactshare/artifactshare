@@ -1218,12 +1218,6 @@ export function editShareError(
         recoverable_by: 'agent',
         hint: 'Set visibility to "private" and pass viewers as add_emails instead.',
       })
-    case 'link-sharing-plan-required':
-      return toolError({
-        code: 'link-sharing-plan-required',
-        message: 'Link sharing requires a Plus or Team plan.',
-        recoverable_by: 'human',
-      })
     case 'link-sharing-disabled':
       return toolError({
         code: 'link-sharing-disabled',
@@ -1322,12 +1316,6 @@ async function uploadError(
           'Artifact-level grants to bot email addresses are not supported.',
         recoverable_by: 'agent',
         hint: "Remove the bot email from grant_emails and share the bot's project audience instead of the single artifact.",
-      })
-    case 'link-sharing-plan-required':
-      return toolError({
-        code: 'link-sharing-plan-required',
-        message: 'Link sharing requires a Plus or Team plan.',
-        recoverable_by: 'human',
       })
     case 'link-sharing-disabled':
       return toolError({

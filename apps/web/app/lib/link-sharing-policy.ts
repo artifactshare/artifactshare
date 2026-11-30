@@ -106,10 +106,6 @@ function validDays(value: number | null): boolean {
   )
 }
 
-export function canUseLinkSharing(policy: WorkspaceLinkPolicy): boolean {
-  return policy.linkSharingEnabled
-}
-
 export function canUseExternalPosting(policy: WorkspaceLinkPolicy): boolean {
   if (policy.plan === 'free') return false
   return policy.externalPostingEnabled

@@ -105,7 +105,6 @@ describe('agentSurface', () => {
     expect(capabilitiesMd).toContain(
       'https://artifactshare.com/guides/link-sharing',
     )
-    expect(capabilitiesMd).toContain('link_sharing_plan_required')
     expect(llmsTxt).toContain('as で共有して')
     expect(llmsTxt).toContain('Claude Artifact')
   })
