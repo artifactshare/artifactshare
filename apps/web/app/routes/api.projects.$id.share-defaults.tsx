@@ -18,15 +18,11 @@ import {
 import {
   lookupProjectShareDefaultUsers,
   saveProjectShareDefaults,
-  type ProjectShareDefault,
+  type ShareDefaultsLookupResponse,
 } from '~/services/project-share-defaults.server'
 import type { Route } from './+types/api.projects.$id.share-defaults'
 
 export const middleware = [requireUserApiMiddleware]
-
-export type ShareDefaultsLookupResponse = {
-  entries: { email: string; user: ProjectShareDefault['user'] }[]
-}
 
 const IntentSchema = z.object({ action: z.literal('lookup') })
 

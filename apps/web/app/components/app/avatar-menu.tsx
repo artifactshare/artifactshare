@@ -1,5 +1,5 @@
 import { responseJson } from '~/lib/response-json'
-import type { AccessRequestCountResponse } from '~/routes/api.access-requests.count'
+import type { AccessRequestCountResponse } from '~/services/access-requests.server'
 import { AvatarMenuTrigger } from './avatar-menu-trigger'
 import { useFetcher, useNavigate, useRouteLoaderData } from 'react-router'
 import { useRef, useState } from 'react'

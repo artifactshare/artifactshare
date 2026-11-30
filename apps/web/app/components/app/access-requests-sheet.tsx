@@ -1,5 +1,5 @@
 import { responseJson } from '~/lib/response-json'
-import type { AccessRequestsResponse } from '~/routes/api.access-requests'
+import type { AccessRequestsResponse } from '~/services/access-requests.server'
 import { IconChevronLeft, IconX } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '~/components/ui/button'

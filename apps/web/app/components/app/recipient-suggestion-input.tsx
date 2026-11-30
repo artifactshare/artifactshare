@@ -1,5 +1,5 @@
 import { responseJson } from '~/lib/response-json'
-import type { RecipientCandidatesResponse } from '~/routes/api.share-recipient-candidates'
+import type { RecipientCandidatesResponse } from '~/services/recipient-suggestions.server'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { AuthorAvatar } from '~/components/app/author-avatar'

@@ -18,6 +18,10 @@ export type ProjectCandidate = {
   updatedAt: string
 }
 
+export type ProjectCandidatesResponse = Awaited<
+  ReturnType<typeof listProjectCandidates>
+>
+
 type Cursor = {
   purpose: ProjectCandidatePurpose
   query: string

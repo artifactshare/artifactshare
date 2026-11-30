@@ -40,6 +40,14 @@ export interface ReceivedAccessRequest {
   createdAt: string
 }
 
+export type AccessRequestsResponse = {
+  received: ReceivedAccessRequest[]
+  sent: SentAccessRequest[]
+  receivedPendingCount: number
+}
+
+export type AccessRequestCountResponse = { count: number }
+
 export interface AccessRequestApprover {
   userId: string
   email: string

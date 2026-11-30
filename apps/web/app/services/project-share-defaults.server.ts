@@ -34,6 +34,10 @@ export type ProjectShareDefault = {
   } | null
 }
 
+export type ShareDefaultsLookupResponse = {
+  entries: { email: string; user: ProjectShareDefault['user'] }[]
+}
+
 type ProjectShareDefaultRow = {
   id: string
   email: string
