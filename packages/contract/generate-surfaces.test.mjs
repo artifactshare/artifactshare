@@ -462,6 +462,26 @@ test('negative control: a contract must be mapped exactly once and exist', () =>
   )
 })
 
+test('an export contract names an exported symbol, not any matching text', () => {
+  const check = (source) =>
+    validateCapabilityMatrix({
+      matrix: validMatrix({
+        contracts: [
+          { id: 'contract', implementation_path: 'impl.ts', export: 'Schema' },
+        ],
+      }),
+      snapshot: {
+        commands: [{ path: 'share', options: ['--json', '--token'] }],
+      },
+      mcpSource: injectedMcpSource,
+      readFile: (path) =>
+        path === 'impl.ts' ? source : (injectedFiles[path] ?? ''),
+    }).filter((error) => error.includes('contract implementation'))
+  assert.deepEqual(check('export const Schema = z.object({})'), [])
+  assert.deepEqual(check('const Schema = 1\nexport { Schema }'), [])
+  assert.equal(check('// Schema used to live here\nconst Schema = 1').length, 1)
+})
+
 test('negative control: reference identifier must exist in injected file', () => {
   assert.ok(
     injected(
@@ -1204,5 +1224,36 @@ test('collection OpenAPI declares only actual filters and page responses', () =>
     '403',
     '429',
     '503',
+  ])
+})
+
+test('MCP tool contracts are read from the syntax tree, not the layout', async () => {
+  const { mcpToolBlock, mcpToolNames, mcpToolSchemaFields } =
+    await import('./source-syntax.mjs')
+  const source = `const BASE = { id: z.string() }
+const OUTPUT = { ...BASE, url: z.string() }
+export function register(server) {
+  if (ready) server.registerTool('nested_tool', {
+      inputSchema: { body: z.string(), 'reply_to': z.string().optional() },
+      outputSchema: OUTPUT,
+    })
+  server
+    .registerTool(
+      "other_tool",
+      { inputSchema: z.object({ id: z.string() }) },
+    )
+}`
+  assert.deepEqual(mcpToolNames(source), ['nested_tool', 'other_tool'])
+  assert.match(mcpToolBlock(source, 'other_tool'), /^registerTool|^server/)
+  assert.deepEqual(mcpToolSchemaFields(source, 'nested_tool', 'inputSchema'), [
+    'body',
+    'reply_to',
+  ])
+  assert.deepEqual(mcpToolSchemaFields(source, 'nested_tool', 'outputSchema'), [
+    'id',
+    'url',
+  ])
+  assert.deepEqual(mcpToolSchemaFields(source, 'other_tool', 'inputSchema'), [
+    'id',
   ])
 })

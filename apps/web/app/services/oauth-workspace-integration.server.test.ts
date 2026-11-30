@@ -15,20 +15,13 @@ const sqliteRef = vi.hoisted(() => ({
   current: null as DatabaseSync | null,
 }))
 
-const searchSync = vi.hoisted(() => ({
-  enabled: false,
+const searchSync = {
   sync: vi.fn(),
   tasks: [] as Promise<unknown>[],
-}))
+}
 
 vi.mock('cloudflare:workers', () => ({
-  waitUntil: (task: Promise<unknown>) => searchSync.tasks.push(task),
   env: {
-    get WORKSPACE_SEARCH_INDEX() {
-      return searchSync.enabled
-        ? { getByName: () => ({ sync: searchSync.sync }) }
-        : undefined
-    },
     DB: createD1BatchDbMock({ sqlite: sqliteRef }),
   },
 }))
@@ -38,7 +31,6 @@ describe('OAuth workspace integration', () => {
 
   afterEach(async () => {
     await Promise.all(searchSync.tasks)
-    searchSync.enabled = false
     searchSync.tasks = []
     searchSync.sync.mockReset()
     await fixture?.db.destroy()
@@ -174,16 +166,28 @@ describe('OAuth workspace integration', () => {
         ])
         return
       }
-      searchSync.enabled = true
       const observed = new Map<string, Source[]>()
       searchSync.sync.mockImplementation(async (workspace: string) => {
         observed.set(workspace, await inventory(db, workspace).execute())
       })
-      const result = await applyOAuthWorkspaceIntegration(db, plan, {
-        confirmShareables: [
-          { id: 's1', before: 'ws-personal:private', after: 'ws-org:private' },
-        ],
-      })
+      const result = await applyOAuthWorkspaceIntegration(
+        db,
+        plan,
+        {
+          confirmShareables: [
+            {
+              id: 's1',
+              before: 'ws-personal:private',
+              after: 'ws-org:private',
+            },
+          ],
+        },
+        {
+          scheduleSearch: (workspace) => {
+            searchSync.tasks.push(searchSync.sync(workspace))
+          },
+        },
+      )
       expect(result.kind).toBe('applied')
       await Promise.all(searchSync.tasks)
       expect(observed.get('ws-personal')).toEqual([])
