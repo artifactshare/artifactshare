@@ -110,7 +110,7 @@ test('passes when the same effect, timer and comments move into a hook file', (t
   assert.equal(result.status, 0, result.stderr)
   assert.match(
     result.stdout,
-    /ok \(effect 1 -> 1, timer 2 -> 2, comment 8 -> 8 in 2 changed files/,
+    /ok \(effect 1 -> 1, timer 2 -> 2, comment 8 -> 8, mock 0 -> 0 in 2 changed files/,
   )
 })
 
@@ -208,7 +208,7 @@ test('counts a directive, quirk, invariant or agent-allow that does not hold', (
   )
 })
 
-test('counts effects and timers in product code, comments in scripts too, and nothing in tests, fixtures or generated files', (t) => {
+test('counts effects and timers in product code, comments in scripts too, and none of them in tests, fixtures or generated files', (t) => {
   const repo = repository(t)
   const base = repo.commit('base')
   const sample =
@@ -224,7 +224,7 @@ test('counts effects and timers in product code, comments in scripts too, and no
   })
   const result = repo.run(['--base', base])
   assert.equal(result.status, 1, result.stdout)
-  assert.match(result.stderr, /comment rose from 0 to 1 in 2 changed files/)
+  assert.match(result.stderr, /comment rose from 0 to 1 in 3 changed files/)
   assert.match(result.stderr, /scripts\/screens\.mjs:1 "Wait for the frame\."/)
   assert.match(result.stderr, /timer rose from 0 to 1/)
   assert.match(
@@ -232,6 +232,34 @@ test('counts effects and timers in product code, comments in scripts too, and no
     /packages\/cli\/src\/preview\/page\.ts:2 setTimeout/,
   )
   assert.doesNotMatch(result.stderr, /effect rose/)
+})
+
+test('counts vi.mock of an app module in web tests, not of an external boundary', (t) => {
+  const repo = repository(t)
+  repo.write({
+    'apps/web/app/routes/page.test.tsx':
+      "vi.mock('~/services/db.server', () => ({}))\nvi.mock('cloudflare:workers', () => ({}))\n",
+  })
+  const base = repo.commit('base')
+  repo.write({
+    'apps/web/app/routes/page.test.tsx':
+      "vi.mock('./page.server', () => ({}))\nvi.doMock(`../lib/flags`, () => ({}))\nvi.mock('stripe', () => ({}))\n",
+    'packages/cli/src/run.test.ts': "vi.mock('./config', () => ({}))\n",
+  })
+  const result = repo.run(['--base', base])
+  assert.equal(result.status, 1, result.stdout)
+  assert.match(result.stderr, /mock rose from 1 to 2 in 1 changed file/)
+  assert.match(
+    result.stderr,
+    /apps\/web\/app\/routes\/page\.test\.tsx:2 vi\.doMock\('\.\.\/lib\/flags'\)/,
+  )
+  repo.write({
+    'apps/web/app/routes/page.test.tsx':
+      "vi.mock('cloudflare:workers', () => ({}))\n",
+  })
+  const fewer = repo.run(['--base', base])
+  assert.equal(fewer.status, 0, fewer.stderr)
+  assert.match(fewer.stdout, /mock 1 -> 0/)
 })
 
 test('checks uncommitted and untracked work against the merge base with origin/main', (t) => {

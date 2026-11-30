@@ -1,5 +1,12 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { RouterContextProvider } from 'react-router'
 import { verifySandboxTokenDetailed } from '~/lib/sandbox-token'
+import { linkDomainContext, userContext } from '~/middleware/context'
+import type { SessionUser } from '~/lib/user'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
+
+const SECRET = 'test-secret-with-enough-entropy-for-hmac'
+const state = vi.hoisted(() => ({ db: null as unknown }))
 
 vi.mock('cloudflare:workers', () => ({
   env: {
@@ -8,117 +15,135 @@ vi.mock('cloudflare:workers', () => ({
     BETTER_AUTH_SECRET: 'test-secret-with-enough-entropy-for-hmac',
   },
 }))
-
-const requireUserApiMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
-const dbMock = vi.hoisted(() => ({
-  selectFrom: vi.fn(),
-}))
-const accessFactsMock = vi.hoisted(() => vi.fn())
-const viewerAccessAllowedMock = vi.hoisted(() => vi.fn())
-
-vi.mock('~/middleware/auth', () => ({
-  requireUserApiMiddleware: requireUserApiMiddlewareMock,
-}))
-const userContextSymbol = vi.hoisted(() => Symbol('userContext'))
-const linkDomainContextSymbol = vi.hoisted(() => Symbol('linkDomainContext'))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-  userContext: userContextSymbol,
-  linkDomainContext: linkDomainContextSymbol,
-}))
-vi.mock('~/services/db.server', () => ({
-  createDb: () => dbMock,
-}))
-vi.mock('~/modules/access', async (importOriginal) => {
-  const { openShareableFrom } = await import('~/test/open-shareable-mock')
-  return {
-    ...(await importOriginal<typeof import('~/modules/access')>()),
-    openShareable: openShareableFrom(accessFactsMock, viewerAccessAllowedMock),
-  }
-})
+vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
 
 import { loader } from './api.shareables.$id.sandbox-token'
 
-describe('/api/shareables/:id/sandbox-token', () => {
-  beforeEach(() => {
-    requireUserApiMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
-    dbMock.selectFrom.mockReset()
-    accessFactsMock.mockReset()
-    viewerAccessAllowedMock.mockReset()
-    accessFactsMock.mockImplementation(
-      (_db: unknown, input: { viewerUserId: string | null }) =>
-        Promise.resolve({
-          viewerUserId: input.viewerUserId,
-          artifactWorkspaceId: 'ws1',
-        }),
+const viewer = {
+  id: 'u1',
+  email: 'u1@example.com',
+  workspaceId: 'ws1',
+  hd: 'example.com',
+} as SessionUser
+
+let fixture: ReturnType<typeof createMigratedInMemoryDb>
+
+beforeEach(() => {
+  fixture = createMigratedInMemoryDb()
+  state.db = fixture.db
+  fixture.sqlite.exec(`
+    INSERT INTO workspaces (id, hd, name, created_at, storage_used_bytes, link_sharing_enabled)
+      VALUES ('ws1', 'example.com', 'Example', '2026-01-01', 0, 1);
+    INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id)
+      VALUES ('owner1', 'owner1@example.com', 1, 'Owner', '2026-01-01', '2026-01-01', 'ws1'),
+             ('u1', 'u1@example.com', 1, 'Viewer', '2026-01-01', '2026-01-01', 'ws1');
+    INSERT INTO artifact_containers (id, workspace_id, kind, owner_user_id, created_by_id, name, created_at, updated_at)
+      VALUES ('c1', 'ws1', 'inbox', 'owner1', 'owner1', 'Home', '2026-01-01', '2026-01-01');
+  `)
+})
+
+afterEach(async () => {
+  await fixture.db.destroy()
+})
+
+function seedArtifact({
+  id = 'abc123def4',
+  kind = 'static_site',
+  name = 'index.html',
+  entrypoint = '/index.html',
+  visibility = 'workspace',
+  versions = [{ id: 'v1', status: 'published', publishedAt: '2026-01-01' }],
+  current = 'v1',
+}: {
+  id?: string
+  kind?: string
+  name?: string
+  entrypoint?: string
+  visibility?: string
+  versions?: Array<{ id: string; status: string; publishedAt: string | null }>
+  current?: string
+} = {}) {
+  fixture.sqlite
+    .prepare(
+      `INSERT INTO shareables (id, workspace_id, owner_user_id, name, artifact_kind, visibility, created_at, updated_at, container_id)
+       VALUES (?, 'ws1', 'owner1', ?, ?, ?, '2026-01-01', '2026-01-01', 'c1')`,
     )
-    viewerAccessAllowedMock.mockReturnValue(true)
-    requireUserMock.mockReturnValue({
-      id: 'u1',
-      email: 'viewer@example.com',
-      workspaceId: 'ws1',
-      hd: 'example.com',
-    })
+    .run(id, name, kind, visibility)
+  for (const version of versions)
+    fixture.sqlite
+      .prepare(
+        `INSERT INTO versions (id, shareable_id, artifact_kind, status, entrypoint_path, r2_key, size_bytes, sha256, created_by_id, created_at, published_at)
+         VALUES (?, ?, ?, ?, ?, ?, 10, 'hash', 'owner1', '2026-01-01', ?)`,
+      )
+      .run(
+        version.id,
+        id,
+        kind,
+        version.status,
+        entrypoint,
+        `ws1/${id}/${version.id}/${name}`,
+        version.publishedAt,
+      )
+  fixture.sqlite
+    .prepare('UPDATE shareables SET current_version_id = ? WHERE id = ?')
+    .run(current, id)
+  if (visibility === 'link')
+    fixture.sqlite
+      .prepare(
+        "UPDATE shareables SET link_expires_at = '2099-01-01T00:00:00.000Z' WHERE id = ?",
+      )
+      .run(id)
+}
+
+function loaderArgs({
+  id = 'abc123def4',
+  versionId,
+  user = viewer,
+  linkDomain = false,
+}: {
+  id?: string
+  versionId?: string
+  user?: SessionUser | null
+  linkDomain?: boolean
+} = {}) {
+  const context = new RouterContextProvider()
+  context.set(userContext, user)
+  if (linkDomain) context.set(linkDomainContext, { shareableId: id })
+  const url = new URL(
+    `https://artifactshare.test/api/shareables/${id}/sandbox-token${
+      versionId ? `?version=${versionId}` : ''
+    }`,
+  )
+  return { context, params: { id }, url, request: new Request(url) } as never
+}
+
+async function tokenPayload(response: Response) {
+  const body = (await response.json()) as { sandboxUrl: string }
+  const token = new URL(body.sandboxUrl).searchParams.get('__as_token')
+  return { body, verified: await verifySandboxTokenDetailed(token!, SECRET) }
+}
+
+describe('/api/shareables/:id/sandbox-token', () => {
+  test('refuses a signed-out viewer of an artifact that is not link shared', async () => {
+    seedArtifact()
+
+    const response = await loader(loaderArgs({ user: null }))
+
+    expect(response.status).toBe(401)
   })
 
-  test('unauthenticated requests for non-link visibility return 401', async () => {
-    requireUserMock.mockReturnValue(null)
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 's1',
-        visibility: 'private',
-        r2_key: 'key1',
-        current_version_id: 'v1',
-        artifact_kind: 'static_site',
-        version_status: 'published',
-        version_published_at: '2026-01-01',
-        version_artifact_kind: 'static_site',
-      }),
-    )
+  test('returns a fresh static-site sandbox URL for a workspace member', async () => {
+    seedArtifact()
 
     const response = await loader(loaderArgs())
 
-    expect((response as Response).status).toBe(401)
-  })
-
-  test('returns a fresh static-site sandbox URL for an allowed viewer', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'abc123def4',
-        workspace_id: 'ws1',
-        owner_user_id: 'owner1',
-        name: 'index.html',
-        visibility: 'private',
-        container_id: null,
-        current_version_id: 'v1',
-        project_container_kind: null,
-        project_container_base_visibility: null,
-        r2_key: 'ws1/abc123def4/v1/index.html',
-        entrypoint_path: '/index.html',
-        artifact_kind: 'static_site',
-        version_status: 'published',
-        version_published_at: '2026-01-01',
-        version_artifact_kind: 'static_site',
-      }),
-    )
-    const response = await loader(loaderArgs('abc123def4'))
-
     expect(response.status).toBe(200)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
-    const body = (await response.json()) as { sandboxUrl: string }
+    const { body, verified } = await tokenPayload(response)
     expect(body.sandboxUrl).toMatch(
       /^https:\/\/a-abc123def4--v-7631\.artifactshareusercontent\.com\/\?__as_token=/,
     )
-    const token = new URL(body.sandboxUrl).searchParams.get('__as_token')
-    expect(token).toBeTruthy()
-    await expect(
-      verifySandboxTokenDetailed(
-        token!,
-        'test-secret-with-enough-entropy-for-hmac',
-      ),
-    ).resolves.toMatchObject({
+    expect(verified).toMatchObject({
       ok: true,
       payload: {
         uid: 'u1',
@@ -136,28 +161,10 @@ describe('/api/shareables/:id/sandbox-token', () => {
     ['markdown_page', 'md', 'notes.md', '/notes.md'],
   ])(
     'returns a fresh sandbox URL for a named %s entrypoint',
-    async (artifactKind, renderType, name, entrypointPath) => {
-      dbMock.selectFrom.mockReturnValue(
-        shareableQuery({
-          id: 'html123abc',
-          workspace_id: 'ws1',
-          owner_user_id: 'owner1',
-          name,
-          visibility: 'private',
-          container_id: null,
-          current_version_id: 'v1',
-          project_container_kind: null,
-          project_container_base_visibility: null,
-          r2_key: `ws1/html123abc/v1/${name}`,
-          entrypoint_path: entrypointPath,
-          artifact_kind: artifactKind,
-          version_status: 'published',
-          version_published_at: '2026-01-01',
-          version_artifact_kind: artifactKind,
-        }),
-      )
+    async (kind, renderType, name, entrypoint) => {
+      seedArtifact({ id: 'html123abc', kind, name, entrypoint })
 
-      const response = await loader(loaderArgs('html123abc'))
+      const response = await loader(loaderArgs({ id: 'html123abc' }))
 
       expect(response.status).toBe(200)
       const body = (await response.json()) as {
@@ -165,56 +172,35 @@ describe('/api/shareables/:id/sandbox-token', () => {
         renderType: string
       }
       expect(body.renderType).toBe(renderType)
-      expect(new URL(body.sandboxUrl).pathname).toBe(entrypointPath)
+      expect(new URL(body.sandboxUrl).pathname).toBe(entrypoint)
       expect(body.sandboxUrl).not.toContain('as_next=')
     },
   )
 
   test('refreshes the selected published historical version', async () => {
-    let queryCount = 0
-    dbMock.selectFrom.mockImplementation(() => {
-      queryCount += 1
-      return shareableQuery(
-        queryCount === 1
-          ? {
-              id: 'html123abc',
-              workspace_id: 'ws1',
-              owner_user_id: 'owner1',
-              name: 'demo.html',
-              visibility: 'private',
-              container_id: null,
-              current_version_id: 'v2',
-              r2_key: 'ws1/html123abc/v2/demo.html',
-              entrypoint_path: '/demo.html',
-              artifact_kind: 'html_page',
-              version_status: 'published',
-              version_published_at: '2026-01-01',
-              version_artifact_kind: 'html_page',
-            }
-          : {
-              id: 'v1',
-              r2_key: 'ws1/html123abc/v1/demo.html',
-              entrypoint_path: '/demo.html',
-              artifact_kind: 'html_page',
-            },
-      )
+    seedArtifact({
+      id: 'html123abc',
+      kind: 'html_page',
+      name: 'demo.html',
+      entrypoint: '/demo.html',
+      versions: [
+        { id: 'v1', status: 'published', publishedAt: '2026-01-01' },
+        { id: 'v2', status: 'published', publishedAt: '2026-01-02' },
+      ],
+      current: 'v2',
     })
 
-    const response = await loader(loaderArgs('html123abc', 'v1'))
+    const response = await loader(
+      loaderArgs({ id: 'html123abc', versionId: 'v1' }),
+    )
 
     expect(response.status).toBe(200)
-    const body = (await response.json()) as { sandboxUrl: string }
+    const { body, verified } = await tokenPayload(response)
     expect(body.sandboxUrl).toContain(
       'a-html123abc--v-7631.artifactshareusercontent.com',
     )
     expect(new URL(body.sandboxUrl).pathname).toBe('/demo.html')
-    const token = new URL(body.sandboxUrl).searchParams.get('__as_token')
-    await expect(
-      verifySandboxTokenDetailed(
-        token!,
-        'test-secret-with-enough-entropy-for-hmac',
-      ),
-    ).resolves.toMatchObject({
+    expect(verified).toMatchObject({
       ok: true,
       payload: { vid: 'v1', fid: 'ws1/html123abc/v1/demo.html' },
     })
@@ -226,154 +212,52 @@ describe('/api/shareables/:id/sandbox-token', () => {
   ])(
     'refuses an implicit current version without publication (%s, %s)',
     async (status, publishedAt) => {
-      dbMock.selectFrom.mockReturnValue(
-        shareableQuery({
-          id: 'abc123def4',
-          workspace_id: 'ws1',
-          visibility: 'private',
-          r2_key: 'key1',
-          current_version_id: 'v1',
-          version_artifact_kind: 'html_page',
-          version_status: status,
-          version_published_at: publishedAt,
-        }),
-      )
+      seedArtifact({
+        kind: 'html_page',
+        versions: [{ id: 'v1', status, publishedAt }],
+      })
+
       const response = await loader(loaderArgs())
+
       expect(response.status).toBe(404)
       expect(await response.json()).toEqual({ error: 'not-found' })
     },
   )
 
-  test('does not return a token when access is denied', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'abc123def4',
-        workspace_id: 'ws1',
-        owner_user_id: 'owner1',
-        name: 'index.html',
-        visibility: 'private',
-        container_id: null,
-        current_version_id: 'v1',
-        project_container_kind: null,
-        project_container_base_visibility: null,
-        r2_key: 'ws1/abc123def4/v1/index.html',
-        entrypoint_path: '/index.html',
-        artifact_kind: 'static_site',
-        version_status: 'published',
-        version_published_at: '2026-01-01',
-        version_artifact_kind: 'static_site',
-      }),
-    )
-    viewerAccessAllowedMock.mockReturnValue(false)
+  test('does not return a token to a viewer who cannot open the artifact', async () => {
+    seedArtifact({ visibility: 'private' })
 
-    const response = await loader(loaderArgs('abc123def4'))
+    const response = await loader(loaderArgs())
 
     expect(response.status).toBe(404)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
   })
 
-  test('forces anonymous current-version tokens on the link domain', async () => {
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'abc123def4',
-        workspace_id: 'ws1',
-        owner_user_id: 'owner1',
-        name: 'index.html',
-        visibility: 'link',
-        container_id: null,
-        current_version_id: 'v1',
-        project_container_kind: null,
-        project_container_base_visibility: null,
-        r2_key: 'ws1/abc123def4/v1/index.html',
-        entrypoint_path: '/index.html',
-        artifact_kind: 'static_site',
-        version_status: 'published',
-        version_published_at: '2026-01-01',
-        version_artifact_kind: 'static_site',
-      }),
+  test('signs anonymous current-version tokens on the link domain', async () => {
+    seedArtifact({ visibility: 'link' })
+
+    const response = await loader(
+      loaderArgs({ versionId: 'old', linkDomain: true }),
     )
 
-    const response = await loader(loaderArgs('abc123def4', 'old', true))
-    const body = (await response.json()) as { sandboxUrl: string }
+    const { body, verified } = await tokenPayload(response)
     expect(body.sandboxUrl).toMatch(
       /^https:\/\/l-abc123def4--v-7631\.artifactshareusercontent\.com\/\?__as_token=/,
     )
-    const token = new URL(body.sandboxUrl).searchParams.get('__as_token')
-    await expect(
-      verifySandboxTokenDetailed(
-        token!,
-        'test-secret-with-enough-entropy-for-hmac',
-      ),
-    ).resolves.toMatchObject({ ok: true, payload: { uid: null, vid: 'v1' } })
-    expect(accessFactsMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        shareableId: 'abc123def4',
-        viewerUserId: null,
-      }),
-    )
+    expect(verified).toMatchObject({
+      ok: true,
+      payload: { uid: null, vid: 'v1' },
+    })
   })
 
-  test('refuses an anonymous token when the open decision denies the link', async () => {
-    requireUserMock.mockReturnValue(null)
-    viewerAccessAllowedMock.mockReturnValue(false)
-    dbMock.selectFrom.mockReturnValue(
-      shareableQuery({
-        id: 'abc123def4',
-        workspace_id: 'ws1',
-        owner_user_id: 'owner1',
-        name: 'index.html',
-        visibility: 'link',
-        container_id: null,
-        current_version_id: 'v1',
-        r2_key: 'ws1/abc123def4/v1/index.html',
-        entrypoint_path: '/index.html',
-        artifact_kind: 'static_site',
-        version_status: 'published',
-        version_published_at: '2026-01-01',
-        version_artifact_kind: 'static_site',
-      }),
+  test('refuses an anonymous token for a link whose publication was suspended', async () => {
+    seedArtifact({ visibility: 'link' })
+    fixture.sqlite.exec(
+      "UPDATE shareables SET link_suspended_at = '2026-01-02' WHERE id = 'abc123def4'",
     )
 
-    const response = await loader(loaderArgs('abc123def4'))
+    const response = await loader(loaderArgs({ user: null }))
 
     expect(response.status).toBe(404)
-    expect(accessFactsMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        shareableId: 'abc123def4',
-        viewerUserId: null,
-      }),
-    )
   })
 })
-
-function loaderArgs(id = 'abc123def4', versionId?: string, linkDomain = false) {
-  const ctx = new Map()
-  const user = requireUserMock()
-  if (user) ctx.set(userContextSymbol, user)
-  if (linkDomain) ctx.set(linkDomainContextSymbol, { shareableId: id })
-  return {
-    context: ctx,
-    params: { id },
-    request: new Request(
-      `https://artifactshare.test/api/shareables/${id}/sandbox-token${
-        versionId ? `?version=${versionId}` : ''
-      }`,
-    ),
-  } as never
-}
-
-function shareableQuery(row: unknown) {
-  return chain({
-    executeTakeFirst: vi.fn().mockResolvedValue(row),
-  })
-}
-
-function chain<T extends Record<string, unknown>>(terminal: T): T {
-  const target: Record<string, unknown> = { ...terminal }
-  for (const method of ['leftJoin', 'select', 'where']) {
-    target[method] = vi.fn(() => target)
-  }
-  return target as T
-}
