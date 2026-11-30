@@ -2,6 +2,9 @@ import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { env } from 'cloudflare:workers'
 import type { AnyMessageBlock } from 'slack-cloudflare-workers'
 import { nanoid } from 'nanoid'
+import { z } from 'zod'
+import { constantTimeEqual, hmacSha256 } from '~/lib/hmac'
+import { signSlackState, verifySlackState } from '~/services/slack-state.server'
 import {
   DEFAULT_LOCALE,
   isSupportedLocale,
@@ -104,6 +107,69 @@ interface ResolvedSlackUser {
   workspaceId: string | null
 }
 
+// quirk(slack): error responses carry only ok and error, so every field is optional.
+const slackTeamSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().optional(),
+})
+const slackApiEnvelopeSchema = z.looseObject({
+  ok: z.boolean().optional(),
+  error: z.string().optional(),
+})
+const slackUsersInfoSchema = z.object({
+  ok: z.boolean().optional(),
+  user: z
+    .object({
+      profile: z.object({ email: z.string().optional() }).optional(),
+    })
+    .optional(),
+})
+const slackBotOauthSchema = z.object({
+  ok: z.boolean().optional(),
+  error: z.string().optional(),
+  access_token: z.string().optional(),
+  bot_user_id: z.string().optional(),
+  scope: z.string().optional(),
+  team: slackTeamSchema.optional(),
+})
+const slackWebhookOauthSchema = z.object({
+  ok: z.boolean().optional(),
+  error: z.string().optional(),
+  incoming_webhook: z
+    .object({
+      url: z.string().optional(),
+      channel_id: z.string().optional(),
+      channel: z.string().optional(),
+      configuration_url: z.string().optional(),
+    })
+    .optional(),
+  team: slackTeamSchema.optional(),
+})
+const slackRevokeSchema = z.object({
+  ok: z.boolean().optional(),
+  error: z.string().optional(),
+  revoked: z.boolean().optional(),
+})
+
+async function readSlackJson<Schema extends z.ZodType>(
+  response: Response,
+  schema: Schema,
+): Promise<z.infer<Schema>> {
+  let raw: unknown
+  try {
+    raw = await response.json()
+  } catch {
+    throw new Error(`Slack API returned a non-JSON body (${response.status})`)
+  }
+  const parsed = schema.safeParse(raw)
+  if (!parsed.success) {
+    throw new Error(
+      `Slack API returned an unexpected body (${response.status})`,
+    )
+  }
+  return parsed.data
+}
+
 class SlackWebClient implements SlackUnfurlClient {
   constructor(private readonly botToken: string) {}
 
@@ -114,12 +180,9 @@ class SlackWebClient implements SlackUnfurlClient {
   async usersInfo(
     user: string,
   ): Promise<{ ok: boolean; email: string | null }> {
-    const result = (await slackApi(this.botToken, 'users.info', {
-      user,
-    })) as {
-      ok?: boolean
-      user?: { profile?: { email?: string } }
-    }
+    const result = slackUsersInfoSchema.parse(
+      await slackApi(this.botToken, 'users.info', { user }),
+    )
     return {
       ok: result.ok === true,
       email: result.user?.profile?.email ?? null,
@@ -260,14 +323,7 @@ export async function exchangeSlackOauthCode(
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body,
   })
-  const result = (await response.json()) as {
-    ok?: boolean
-    error?: string
-    access_token?: string
-    bot_user_id?: string
-    scope?: string
-    team?: { id?: string; name?: string }
-  }
+  const result = await readSlackJson(response, slackBotOauthSchema)
   if (!response.ok || result.ok !== true) {
     throw new Error(`Slack OAuth failed: ${result.error ?? response.status}`)
   }
@@ -288,63 +344,46 @@ export async function exchangeSlackOauthCode(
   }
 }
 
-async function signSlackLinkState(
-  payload: { team_id: string; slack_user_id: string },
+const requiredString = z.string().min(1)
+
+const linkStateSchema = z.object({
+  team_id: requiredString,
+  slack_user_id: requiredString,
+})
+
+function signSlackLinkState(
+  payload: z.infer<typeof linkStateSchema>,
   secret = env.SLACK_LINK_STATE_SECRET,
 ): Promise<string> {
-  if (!secret) throw new Error('Missing Slack link state secret')
-  const body = {
-    purpose: 'link' as const,
-    ...payload,
-    nonce: nanoid(12),
-    exp: Math.floor(Date.now() / 1000) + 10 * 60,
-  }
-  const encoded = base64UrlEncode(JSON.stringify(body))
-  const sig = await hmacSha256(encoded, secret)
-  return `${encoded}.${sig}`
+  return signSlackState('link', payload, secret)
 }
 
 export async function verifySlackLinkState(
   state: string,
   secret = env.SLACK_LINK_STATE_SECRET,
 ): Promise<{ team_id: string; slack_user_id: string } | null> {
-  if (!secret) throw new Error('Missing Slack link state secret')
-  const [encoded, sig] = state.split('.')
-  if (!encoded || !sig) return null
-  const expected = await hmacSha256(encoded, secret)
-  if (sig !== expected) return null
-
-  const payload = JSON.parse(base64UrlDecode(encoded)) as {
-    purpose?: string
-    team_id?: string
-    slack_user_id?: string
-    exp?: number
-  }
-  if (payload.purpose !== 'link') return null
-  if (!payload.team_id || !payload.slack_user_id || !payload.exp) return null
-  if (payload.exp < Math.floor(Date.now() / 1000)) return null
-  return { team_id: payload.team_id, slack_user_id: payload.slack_user_id }
+  const payload = await verifySlackState(state, 'link', linkStateSchema, secret)
+  return payload
+    ? { team_id: payload.team_id, slack_user_id: payload.slack_user_id }
+    : null
 }
 
-export async function signSlackInstallState(
-  payload: {
-    admin_user_id: string
-    workspace_id: string
-    connection_id?: string
-    expected_team_id?: string
-  },
+const installStateSchema = z
+  .object({
+    admin_user_id: requiredString,
+    workspace_id: requiredString,
+    connection_id: requiredString.optional(),
+    expected_team_id: requiredString.optional(),
+  })
+  .refine(
+    (state) => Boolean(state.connection_id) === Boolean(state.expected_team_id),
+  )
+
+export function signSlackInstallState(
+  payload: z.infer<typeof installStateSchema>,
   secret = env.SLACK_LINK_STATE_SECRET,
 ): Promise<string> {
-  if (!secret) throw new Error('Missing Slack link state secret')
-  const body = {
-    purpose: 'install' as const,
-    ...payload,
-    nonce: nanoid(12),
-    exp: Math.floor(Date.now() / 1000) + 10 * 60,
-  }
-  const encoded = base64UrlEncode(JSON.stringify(body))
-  const sig = await hmacSha256(encoded, secret)
-  return `${encoded}.${sig}`
+  return signSlackState('install', payload, secret)
 }
 
 export async function exchangeSlackWebhookOauthCode(
@@ -363,17 +402,7 @@ export async function exchangeSlackWebhookOauthCode(
       redirect_uri: redirectUri,
     }),
   })
-  const result = (await response.json()) as {
-    ok?: boolean
-    error?: string
-    incoming_webhook?: {
-      url?: string
-      channel_id?: string
-      channel?: string
-      configuration_url?: string
-    }
-    team?: { id?: string; name?: string }
-  }
+  const result = await readSlackJson(response, slackWebhookOauthSchema)
   const hook = result.incoming_webhook
   if (!response.ok || result.ok !== true)
     throw new Error(`Slack OAuth failed: ${result.error ?? response.status}`)
@@ -391,19 +420,17 @@ export async function exchangeSlackWebhookOauthCode(
   }
 }
 
-export async function signSlackNotifyState(
-  payload: { user_id: string; workspace_id: string; container_id: string },
+const notifyStateSchema = z.object({
+  user_id: requiredString,
+  workspace_id: requiredString,
+  container_id: requiredString,
+})
+
+export function signSlackNotifyState(
+  payload: z.infer<typeof notifyStateSchema>,
   secret = env.SLACK_LINK_STATE_SECRET,
-) {
-  if (!secret) throw new Error('Missing Slack link state secret')
-  const body = {
-    purpose: 'notify' as const,
-    ...payload,
-    nonce: nanoid(12),
-    exp: Math.floor(Date.now() / 1000) + 10 * 60,
-  }
-  const encoded = base64UrlEncode(JSON.stringify(body))
-  return `${encoded}.${await hmacSha256(encoded, secret)}`
+): Promise<string> {
+  return signSlackState('notify', payload, secret)
 }
 
 export async function verifySlackNotifyState(
@@ -415,38 +442,20 @@ export async function verifySlackNotifyState(
   container_id: string
   nonce: string
 } | null> {
-  if (!secret) throw new Error('Missing Slack link state secret')
-  try {
-    const [encoded, sig] = state.split('.')
-    if (!encoded || !sig || sig !== (await hmacSha256(encoded, secret)))
-      return null
-    const p = JSON.parse(base64UrlDecode(encoded)) as {
-      purpose?: string
-      user_id?: string
-      workspace_id?: string
-      container_id?: string
-      nonce?: string
-      exp?: number
-    }
-    if (
-      p.purpose !== 'notify' ||
-      !p.user_id ||
-      !p.workspace_id ||
-      !p.container_id ||
-      !p.nonce ||
-      !p.exp ||
-      p.exp < Math.floor(Date.now() / 1000)
-    )
-      return null
-    return {
-      user_id: p.user_id,
-      workspace_id: p.workspace_id,
-      container_id: p.container_id,
-      nonce: p.nonce,
-    }
-  } catch {
-    return null
-  }
+  const payload = await verifySlackState(
+    state,
+    'notify',
+    notifyStateSchema,
+    secret,
+  )
+  return payload
+    ? {
+        user_id: payload.user_id,
+        workspace_id: payload.workspace_id,
+        container_id: payload.container_id,
+        nonce: payload.nonce,
+      }
+    : null
 }
 
 export interface SlackConnectionListItem {
@@ -543,16 +552,12 @@ async function revokeSlackBotToken(botToken: string): Promise<boolean> {
       body: JSON.stringify({}),
     })
     if (!response.ok) {
-      const result = (await response.json()) as { error?: string }
+      const result = await readSlackJson(response, slackRevokeSchema)
       return (
         result.error === 'invalid_auth' || result.error === 'account_inactive'
       )
     }
-    const result = (await response.json()) as {
-      ok?: boolean
-      error?: string
-      revoked?: boolean
-    }
+    const result = await readSlackJson(response, slackRevokeSchema)
     if (result.ok !== false) return result.revoked === true
     return (
       result.error === 'invalid_auth' || result.error === 'account_inactive'
@@ -572,33 +577,20 @@ export async function verifySlackInstallState(
   connection_id: string | null
   expected_team_id: string | null
 } | null> {
-  if (!secret) throw new Error('Missing Slack link state secret')
-  const [encoded, sig] = state.split('.')
-  if (!encoded || !sig) return null
-  const expected = await hmacSha256(encoded, secret)
-  if (sig !== expected) return null
-
-  const payload = JSON.parse(base64UrlDecode(encoded)) as {
-    purpose?: string
-    admin_user_id?: string
-    workspace_id?: string
-    connection_id?: string
-    expected_team_id?: string
-    exp?: number
-  }
-  if (payload.purpose !== 'install') return null
-  if (!payload.admin_user_id || !payload.workspace_id || !payload.exp)
-    return null
-  if (Boolean(payload.connection_id) !== Boolean(payload.expected_team_id)) {
-    return null
-  }
-  if (payload.exp < Math.floor(Date.now() / 1000)) return null
-  return {
-    admin_user_id: payload.admin_user_id,
-    workspace_id: payload.workspace_id,
-    connection_id: payload.connection_id ?? null,
-    expected_team_id: payload.expected_team_id ?? null,
-  }
+  const payload = await verifySlackState(
+    state,
+    'install',
+    installStateSchema,
+    secret,
+  )
+  return payload
+    ? {
+        admin_user_id: payload.admin_user_id,
+        workspace_id: payload.workspace_id,
+        connection_id: payload.connection_id ?? null,
+        expected_team_id: payload.expected_team_id ?? null,
+      }
+    : null
 }
 
 function extractShareableId(rawUrl: string): string | null {
@@ -910,7 +902,7 @@ async function slackApi(
     body: JSON.stringify(payload),
     signal,
   })
-  const result = (await response.json()) as { ok?: boolean; error?: string }
+  const result = await readSlackJson(response, slackApiEnvelopeSchema)
   if (!response.ok || result.ok === false) {
     throw new Error(
       `Slack API ${method} failed: ${result.error ?? response.status}`,
@@ -972,71 +964,12 @@ export async function verifySlackRequestSignature(
     return false
   }
   const expected = `v0=${await hmacSha256Hex(`v0:${timestamp}:${rawBody}`, secret)}`
-  return timingSafeEqual(signature, expected)
+  return constantTimeEqual(signature, expected)
 }
 
 async function hmacSha256Hex(value: string, secret: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  )
-  const sig = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    new TextEncoder().encode(value),
-  )
+  const sig = await hmacSha256(secret, value)
   return [...new Uint8Array(sig)]
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('')
-}
-
-function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false
-  let diff = 0
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
-  return diff === 0
-}
-
-async function hmacSha256(value: string, secret: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign'],
-  )
-  const signature = await crypto.subtle.sign(
-    'HMAC',
-    key,
-    new TextEncoder().encode(value),
-  )
-  return base64UrlEncode(signature)
-}
-
-function base64UrlEncode(value: string | ArrayBuffer): string {
-  const bytes =
-    typeof value === 'string'
-      ? new TextEncoder().encode(value)
-      : new Uint8Array(value)
-  let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary)
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '')
-}
-
-function base64UrlDecode(value: string): string {
-  const normalized = value.replaceAll('-', '+').replaceAll('_', '/')
-  const padded = normalized.padEnd(
-    normalized.length + ((4 - (normalized.length % 4)) % 4),
-    '=',
-  )
-  const binary = atob(padded)
-  return new TextDecoder().decode(
-    Uint8Array.from(binary, (char) => char.charCodeAt(0)),
-  )
 }

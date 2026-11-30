@@ -131,6 +131,40 @@ describe('project candidate search', () => {
     expect(second.nextCursor).toBeNull()
   })
 
+  test('pages through Japanese project names and queries', async () => {
+    const insert = sqlite.prepare(`INSERT INTO artifact_containers (
+      id, workspace_id, kind, owner_user_id, created_by_id, name,
+      base_visibility, created_at, updated_at
+    ) VALUES (?, 'ws1', 'project', 'u1', 'u1', ?, 'workspace',
+      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`)
+    for (let i = 0; i < 22; i++) {
+      insert.run(`jp-${String(i).padStart(2, '0')}`, `営業資料 ${i}`)
+    }
+    const first = await listProjectCandidates({
+      user: USER,
+      purpose: 'bot-destination',
+      query: '資料',
+      cursor: null,
+    })
+    expect(first.projects).toHaveLength(20)
+    const cursor = decodeProjectCandidateCursor(
+      first.nextCursor,
+      'bot-destination',
+      '資料',
+    )
+    expect(cursor).toMatchObject({ query: '資料' })
+    const second = await listProjectCandidates({
+      user: USER,
+      purpose: 'bot-destination',
+      query: '資料',
+      cursor: cursor as Exclude<typeof cursor, 'invalid'>,
+    })
+    expect(second.projects).toHaveLength(2)
+    expect(
+      new Set([...first.projects, ...second.projects].map((p) => p.id)).size,
+    ).toBe(22)
+  })
+
   test('agent candidates exclude an unshared private project', async () => {
     const page = await listProjectCandidates({
       user: USER,

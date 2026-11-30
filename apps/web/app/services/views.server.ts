@@ -1,4 +1,8 @@
-import { env } from 'cloudflare:workers'
+import {
+  boundArtifactLive,
+  notifyArtifactLive,
+  type ArtifactLiveRooms,
+} from '~/services/artifact-live.server'
 import { sql } from 'kysely'
 import { nanoid } from 'nanoid'
 import { encodeBase64Url } from '~/lib/base64url'
@@ -7,6 +11,7 @@ import { nowIso } from '~/lib/datetime'
 import { constantTimeEqual, hmacSha256Base64Url } from '~/lib/hmac'
 import type { Db } from '~/services/db.server'
 import { artifactViewedEventQuery } from './events.server'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 
 const DEDUP_WINDOW_SECONDS = 5 * 60
 export const ANON_VIEWER_COOKIE = '__as_viewer'
@@ -26,11 +31,9 @@ type ViewerRecencyOpts = Pick<
   'now' | 'versionSeenThroughAt' | 'commentSeenThroughAt'
 >
 
-type ViewLiveBinding = {
-  getByName(name: string): {
-    notifyViewCountChanged(viewCount: number): Promise<void> | void
-  }
-}
+type ViewLiveBinding = ArtifactLiveRooms<{
+  notifyViewCountChanged(viewCount: number): Promise<void> | void
+}>
 
 type ViewIdentifier =
   | { kind: 'user'; id: string }
@@ -137,7 +140,7 @@ function upsertViewerRecency(
         ${opts.versionSeenThroughAt ?? null},
         ${opts.commentSeenThroughAt ?? null},
         ${effectiveViewIncrement},
-        coalesce(s.title_override, s.derived_title, s.name),
+        ${displayTitleSql('s')},
         u.name
       FROM shareables s
       JOIN users u ON u.id = s.owner_user_id
@@ -163,14 +166,11 @@ function upsertViewerRecency(
 async function notifyViewCountChanged(
   shareableId: string,
   viewCount: number,
-  live: ViewLiveBinding | undefined = (
-    env as { ARTIFACT_LIVE?: ViewLiveBinding }
-  ).ARTIFACT_LIVE,
+  live: ViewLiveBinding | undefined = boundArtifactLive(),
 ): Promise<void> {
-  if (!live) return
-  try {
-    await live.getByName(shareableId).notifyViewCountChanged(viewCount)
-  } catch {}
+  await notifyArtifactLive(live, shareableId, 'view_count_changed', (room) =>
+    room.notifyViewCountChanged(viewCount),
+  )
 }
 
 export async function recordViewAndNotifyViewCount(
@@ -179,9 +179,7 @@ export async function recordViewAndNotifyViewCount(
   shareableId: string,
   identifier: ViewIdentifier,
   opts: RecordViewOpts,
-  live: ViewLiveBinding | undefined = (
-    env as { ARTIFACT_LIVE?: ViewLiveBinding }
-  ).ARTIFACT_LIVE,
+  live: ViewLiveBinding | undefined = boundArtifactLive(),
 ): Promise<{ counted: boolean; deferred?: Promise<void> }> {
   const result = await recordView(db, dedupKv, shareableId, identifier, opts)
   if (result.deferred) {

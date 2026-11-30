@@ -1,34 +1,31 @@
 import type { Kysely } from 'kysely'
-import { env } from 'cloudflare:workers'
+import {
+  boundArtifactLive,
+  notifyArtifactLive,
+  type ArtifactLiveRooms,
+} from '~/services/artifact-live.server'
 import { nowIso } from '~/lib/datetime'
 import type { DB } from '~/types/db'
 import { createShareableId } from '~/lib/shareable-id'
 
 const MAX_SHAREABLE_ID_ATTEMPTS = 5
 
-type ArtifactLiveBinding = {
-  getByName(name: string): {
-    notifyVersionChanged(currentVersionId: string): Promise<void> | void
-  }
-}
-
 export async function notifyArtifactVersionChanged(
   shareableId: string,
   currentVersionId: string,
-  live: ArtifactLiveBinding | undefined = (
-    env as { ARTIFACT_LIVE?: ArtifactLiveBinding }
-  ).ARTIFACT_LIVE,
+  live:
+    | ArtifactLiveRooms<{
+        notifyVersionChanged(currentVersionId: string): Promise<void> | void
+      }>
+    | undefined = boundArtifactLive(),
 ): Promise<void> {
-  if (!live) return
-  try {
-    await live.getByName(shareableId).notifyVersionChanged(currentVersionId)
-  } catch (err) {
-    console.error('artifact_version_live_notify_failed', {
-      shareable_id: shareableId,
-      current_version_id: currentVersionId,
-      err,
-    })
-  }
+  await notifyArtifactLive(
+    live,
+    shareableId,
+    'version_changed',
+    (room) => room.notifyVersionChanged(currentVersionId),
+    { current_version_id: currentVersionId },
+  )
 }
 
 export function batchMutationCount(result: unknown): number {

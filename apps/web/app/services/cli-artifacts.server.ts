@@ -9,6 +9,7 @@ import type { SessionUser } from '~/lib/user'
 import type { ArtifactKind } from '~/lib/shareable-types'
 import { isArtifactKind } from '~/lib/shareable-types'
 import { displayTitle } from '~/lib/display-title'
+import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 import { shareUrl } from '~/services/artifact-readback.server'
 import { findProjectPage } from '~/services/projects.server'
 import { visibleShareables } from '~/modules/access'
@@ -16,6 +17,7 @@ import { nowIso } from '~/lib/datetime'
 import { listOwnedShareables } from '~/services/owned-shareables.server'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 
 export const CLI_ARTIFACTS_LIST_LIMIT = 50
 
@@ -108,7 +110,7 @@ export async function listCliArtifacts(
     if (args.query) {
       const term = args.query.toLowerCase()
       qb = qb.where(
-        sql<boolean>`instr(lower(coalesce(shareables.title_override, shareables.derived_title, shareables.name)), ${term}) > 0`,
+        sql<boolean>`instr(lower(${displayTitleSql('shareables')}), ${term}) > 0`,
       )
     }
     if (decoded) {
@@ -268,7 +270,7 @@ export async function listAgentReadableArtifacts(
       if (args.query) {
         const term = args.query.toLowerCase()
         query = query.where(
-          sql<boolean>`instr(lower(coalesce(shareables.title_override, shareables.derived_title, shareables.name)), ${term}) > 0`,
+          sql<boolean>`instr(lower(${displayTitleSql('shareables')}), ${term}) > 0`,
         )
       }
       if (decoded) {
@@ -347,35 +349,19 @@ export async function listAgentReadableArtifacts(
 }
 
 type Cursor = { updated_at: string; id: string; filter: string }
-// The filter fingerprint carries the raw --query text, so the JSON must be
-// base64-encoded as UTF-8 bytes: btoa alone throws on non-Latin-1 queries.
-function encodeCursor(cursor: Cursor): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(cursor))
-  let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
+const encodeCursor = (cursor: Cursor) => encodeJsonCursor(cursor)
 function decodeCursor(value: string): Cursor | null {
-  try {
-    const binary = atob(
-      value.replace(/-/g, '+').replace(/_/g, '/') +
-        '='.repeat((4 - (value.length % 4)) % 4),
-    )
-    const decoded = JSON.parse(
-      new TextDecoder().decode(
-        Uint8Array.from(binary, (ch) => ch.charCodeAt(0)),
-      ),
-    )
-    if (
-      typeof decoded.updated_at !== 'string' ||
-      typeof decoded.id !== 'string' ||
-      typeof decoded.filter !== 'string'
-    )
-      return null
-    return decoded as Cursor
-  } catch {
+  const decoded = decodeJsonCursor(value)
+  if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded))
     return null
-  }
+  const row = decoded as Record<string, unknown>
+  if (
+    typeof row.updated_at !== 'string' ||
+    typeof row.id !== 'string' ||
+    typeof row.filter !== 'string'
+  )
+    return null
+  return { updated_at: row.updated_at, id: row.id, filter: row.filter }
 }
 
 export function isArtifactsSearch(args: ArtifactsListQuery) {

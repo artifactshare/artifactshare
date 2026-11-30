@@ -15,6 +15,7 @@ import {
   type ProjectAccess,
   type ShareableScope,
 } from '~/modules/access'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 
 export { timezoneDayUtcRange } from '~/lib/timezone-boundary.server'
 
@@ -158,9 +159,7 @@ export async function listFeedEvents(
         'events.id as id',
         'events.type as type',
         'events.shareable_id as shareableId',
-        sql<string>`coalesce(shareables.title_override, shareables.derived_title, shareables.name)`.as(
-          'shareableTitle',
-        ),
+        displayTitleSql('shareables').as('shareableTitle'),
         'events.actor_user_id as actorId',
         'actors.name as actorName',
         'subject_versions.number as versionNumber',
@@ -276,9 +275,7 @@ export async function listFeedEvents(
           .select([
             'events.shareable_id as shareableId',
             'shareables.owner_user_id as ownerId',
-            sql<string>`coalesce(shareables.title_override, shareables.derived_title, shareables.name)`.as(
-              'title',
-            ),
+            displayTitleSql('shareables').as('title'),
             sql<string>`case ${sql.join(
               keyChunk.map((row) => {
                 const day = localDayKeyFromTimezone(

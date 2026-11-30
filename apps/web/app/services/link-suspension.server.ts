@@ -3,12 +3,13 @@ import { sql, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import { runD1Batch, runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
-import { APEX_HOST } from '~/lib/hosts'
+import { APEX_HOST, apexManageUrl } from '~/lib/hosts'
 import { constantTimeEqual, hmacSha256Base64Url } from '~/lib/hmac'
 import type { LinkOpsTokenPayload } from '~/lib/link-ops-token'
 import type { DB } from '~/types/db'
 import { isWorkspaceAccessRevoked } from '~/modules/access'
 import { planTier } from '~/lib/plan-tier'
+import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 export const LINK_SUSPENSION_REASON_MAX = 300
 export const LINK_APPEAL_MESSAGE_MAX = 1000
@@ -385,7 +386,7 @@ async function transitionLink(
     : counts.sent
       ? 'sent'
       : 'skipped'
-  console.warn('artifactshare_link_suspension', {
+  warnWorkerLog('artifactshare_link_suspension', {
     action: move,
     shareableId: row.id,
     workspaceId: row.workspace_id,
@@ -553,10 +554,12 @@ export async function appealLinkSuspension(
     if (!classified.suspended) return { kind: 'not-suspended' }
     return { kind: 'cooldown' }
   }
-  console.warn('artifactshare_link_appeal', {
+  if (classified.workspace_id === null)
+    throw new Error('Link appeal recorded without a workspace')
+  warnWorkerLog('artifactshare_link_appeal', {
     shareableId: args.shareableId,
     workspaceId: classified.workspace_id,
-    manageUrl: `https://${APEX_HOST}/a/${args.shareableId}`,
+    manageUrl: apexManageUrl(args.shareableId),
     message: clipCodePoints(message, 300),
     source: { kind: 'appeal', id: eventId },
   })
@@ -597,7 +600,7 @@ export async function sendOwnerNotice(
 ): Promise<OwnerNoticeOutcome> {
   const email: SendEmail | undefined = env.EMAIL
   if (!email) return 'skipped'
-  const manageUrl = `https://${APEX_HOST}/a/${notice.shareableId}`
+  const manageUrl = apexManageUrl(notice.shareableId)
   const title = notice.title.replace(/[\r\n]+/g, ' ')
   const reason = notice.reason?.replace(/[\r\n]+/g, ' ') ?? null
   const subject =

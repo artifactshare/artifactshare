@@ -7,6 +7,7 @@ import { listWorkspaceProjects } from './projects.server'
 import { nowIso } from '~/lib/datetime'
 import { visibleShareables } from '~/modules/access'
 import type { DB } from '~/types/db'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 
 const RESOLVE_LIMIT = 10
 
@@ -353,10 +354,10 @@ function isPlainIdentifier(value: string): boolean {
 }
 
 function titleExactSql(value: string) {
-  return sql<boolean>`lower(coalesce(shareables.title_override, shareables.derived_title, shareables.name)) = ${value.toLowerCase()}`
+  return sql<boolean>`lower(${displayTitleSql('shareables')}) = ${value.toLowerCase()}`
 }
 
 function titleLikeSql(value: string) {
   const term = value.toLowerCase()
-  return sql<boolean>`instr(lower(coalesce(shareables.title_override, shareables.derived_title, shareables.name)), ${term}) > 0`
+  return sql<boolean>`instr(lower(${displayTitleSql('shareables')}), ${term}) > 0`
 }

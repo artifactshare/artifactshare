@@ -1,10 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
 import { createD1BatchDbMock, createD1BatchFixture } from '~/test/d1-batch-mock'
-import {
-  reconcileWorkspaceMigrationWaits,
-  WORKSPACE_MIGRATION_WAIT_LOG_MARKER,
-} from './workspace-migration-waits.server'
+import { reconcileWorkspaceMigrationWaits } from './workspace-migration-waits.server'
 
 const sqliteRef = vi.hoisted(() => ({
   current: null as DatabaseSync | null,
@@ -186,12 +183,6 @@ describe('workspace migration waits', () => {
       generation: 2,
       resolved_at: null,
     })
-  })
-
-  test('uses a stable PII-free log marker', () => {
-    expect(WORKSPACE_MIGRATION_WAIT_LOG_MARKER).toBe(
-      'artifactshare_workspace_migration_wait',
-    )
   })
 
   test('persists many waits with a bounded D1 statement count', async () => {

@@ -414,7 +414,7 @@ describe('alerts tail worker', () => {
           impersonatedBrand: 'ChatGPT',
           externalTargets: ['download.example.test'],
           manageUrl: 'https://artifactshare.com/a/abc123def4',
-          actionUrl: null,
+          source: { kind: 'judgment', id: 'judgment-1' },
         }),
       ],
       testEnv(),
@@ -448,7 +448,7 @@ describe('alerts tail worker', () => {
           impersonatedBrand: null,
           externalTargets: targets,
           manageUrl: 'https://artifactshare.com/a/abc123def4',
-          actionUrl: null,
+          source: { kind: 'judgment', id: 'judgment-1' },
         }),
       ],
       testEnv(),
@@ -476,7 +476,7 @@ describe('alerts tail worker', () => {
           impersonatedBrand: null,
           externalTargets: [],
           manageUrl: 'https://artifactshare.com/a/abc123def4',
-          actionUrl: null,
+          source: { kind: 'judgment', id: 'judgment-1' },
         }),
       ],
       testEnv(),
@@ -498,7 +498,7 @@ describe('alerts tail worker', () => {
       impersonatedBrand: null,
       externalTargets: [],
       manageUrl: 'https://artifactshare.com/a/abc123def4',
-      actionUrl: null,
+      source: { kind: 'judgment', id: 'judgment-1' },
     }
     await alerts.tail?.(
       [
@@ -625,7 +625,8 @@ describe('link suspension alerts', () => {
           action: 'resume',
           shareableId: 'abc123def4',
           workspaceId,
-          ownerNotice: 'failed',
+          source: { kind: 'appeal', id: 'appeal-1' },
+          notifications: { sent: 0, failed: 1, skipped: 0 },
         }),
       ],
       testEnv(),
@@ -656,7 +657,7 @@ describe('link suspension alerts', () => {
     expect(bodies[0]).toContain('link paused')
     expect(bodies[0]).toContain('owner email: sent 1, failed 0, skipped 0')
     expect(bodies[1]).toContain('link resumed')
-    expect(bodies[1]).toContain('owner email: failed')
+    expect(bodies[1]).toContain('owner email: sent 0, failed 1, skipped 0')
     expect(bodies[2]).toContain('link appeal')
     expect(bodies[2]).toContain('This is our internal report.')
     expect(bodies[2]).toContain('resume link sharing')
@@ -667,6 +668,13 @@ describe('link suspension alerts', () => {
       [
         linkSuspensionTrace({
           action: 'delete',
+          shareableId: 'abc123def4',
+          workspaceId: 'w'.repeat(21),
+          source: { kind: 'judgment', id: 'judgment-1' },
+          notifications: { sent: 1, failed: 0, skipped: 0 },
+        }),
+        linkSuspensionTrace({
+          action: 'suspend',
           shareableId: 'abc123def4',
           workspaceId: 'w'.repeat(21),
           ownerNotice: 'sent',

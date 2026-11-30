@@ -8,6 +8,7 @@ import { isVisibility } from '~/lib/shareable-types'
 import { parsePageParam } from '~/lib/pagination'
 import { type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 
 export function parseInventoryArtifactsFilters(
   searchParams: URLSearchParams,
@@ -108,9 +109,7 @@ export async function loadWorkspaceInventoryArtifactsPage(
   const rows = await filtered
     .select([
       's.id',
-      sql<string>`coalesce(s.title_override, s.derived_title, s.name)`.as(
-        'name',
-      ),
+      displayTitleSql('s').as('name'),
       'u.name as owner_name',
       'u.email as owner_email',
       'c.kind as location_kind',

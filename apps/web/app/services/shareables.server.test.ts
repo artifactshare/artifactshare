@@ -6969,8 +6969,9 @@ describe('createVersion', () => {
       if (result.kind !== 'ok') throw new Error('expected ok')
       expect(artifactLiveMock.getByName).toHaveBeenCalledWith('share1')
       expect(errorSpy).toHaveBeenCalledWith(
-        'artifact_version_live_notify_failed',
+        'artifact_live_notify_failed',
         expect.objectContaining({
+          event: 'version_changed',
           shareable_id: 'share1',
           current_version_id: result.versionId,
           err: expect.any(Error),

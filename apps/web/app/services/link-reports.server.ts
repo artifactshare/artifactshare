@@ -2,6 +2,7 @@ import { sql, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import type { LinkReportReason } from '~/lib/link-report'
 import type { DB } from '~/types/db'
+import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 export type LinkReportInput = {
   reason: LinkReportReason
@@ -75,7 +76,7 @@ export async function recordLinkReport(
     return shareable ? 'suppressed' : 'not-found'
   }
 
-  console.warn('artifactshare_link_report', {
+  warnWorkerLog('artifactshare_link_report', {
     shareableId,
     workspaceId: event.workspace_id,
     reason: input.reason,
