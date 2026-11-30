@@ -28,6 +28,7 @@ import {
   createSandboxChallenge,
   ensureSandboxChallenge,
   parseTextLocus,
+  PARENT_MESSAGE_SOURCE,
   type AnchorResolutionMessage,
   type CspViolationMessage,
   type LinkClickedMessage,
@@ -709,7 +710,7 @@ export function useSandboxFrameController({
   const sendHighlights = useCallback(() => {
     frameRef.current?.contentWindow?.postMessage(
       {
-        source: 'artifactshare-parent',
+        source: PARENT_MESSAGE_SOURCE,
         kind: 'comment-highlights',
         versionId,
         targetPath: commentLocation,
@@ -910,7 +911,7 @@ export function useSandboxFrameController({
         }
         frameWindow.postMessage(
           {
-            source: 'artifactshare-parent',
+            source: PARENT_MESSAGE_SOURCE,
             kind: 'mermaid-rendered',
             renderToken: message.renderToken,
             results,

@@ -326,9 +326,11 @@ export function selectThreadFromElement(
   element: HTMLButtonElement,
   rect: Pick<DOMRect, 'top' | 'left' | 'width' | 'height'>,
 ) {
+  const threadId = element.dataset.threadId
+  if (!threadId) return
   send(ctx, {
     kind: 'comment-thread-selected',
-    threadId: element.dataset.threadId,
+    threadId,
     rect: {
       top: rect.top,
       left: rect.left,

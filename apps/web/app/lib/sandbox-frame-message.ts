@@ -1,6 +1,6 @@
 import {
   SANDBOX_EXTERNAL_LINK_POLICY_MESSAGE,
-  isSandboxMessage,
+  parseSandboxMessage,
   type SandboxMessage,
 } from './csp-reporter'
 
@@ -17,6 +17,5 @@ export function sandboxMessageFromFrame(
 ): SandboxMessage | null {
   if (event.origin !== trustedOrigin) return null
   if (!trustedWindow || event.source !== trustedWindow) return null
-  if (!isSandboxMessage(event.data)) return null
-  return event.data
+  return parseSandboxMessage(event.data)
 }

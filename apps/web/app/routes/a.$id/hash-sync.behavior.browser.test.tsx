@@ -120,14 +120,17 @@ async function report(
       new MessageEvent('message', {
         origin,
         source,
-        data: {
-          source: 'artifactshare',
-          kind: 'hash-changed',
-          token,
-          hash: '#changed',
-          path: '/index.html',
-          ...patch,
-        },
+        data:
+          patch.kind === 'link-clicked'
+            ? { source: 'artifactshare', token, ...patch }
+            : {
+                source: 'artifactshare',
+                kind: 'hash-changed',
+                token,
+                hash: '#changed',
+                path: '/index.html',
+                ...patch,
+              },
       }),
     )
   })

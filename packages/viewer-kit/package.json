@@ -12,6 +12,8 @@
     "./markdown-autolink": "./src/markdown-autolink.ts",
     "./markdown-disclosure": "./src/markdown-disclosure.ts",
     "./csp-reporter": "./src/csp-reporter.ts",
+    "./reporter-protocol": "./src/reporter-protocol.ts",
+    "./reporter-constants": "./src/reporter-constants.ts",
     "./pdf-page-limits": "./src/pdf-page-limits.ts",
     "./script-policy-sources": "./src/script-policy-sources.ts",
     "./inject": "./src/inject.ts",

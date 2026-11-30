@@ -1,7 +1,7 @@
 import { injectReadyReporter } from '@artifactshare/viewer-kit/inject'
 import { CSP_DIAGNOSTIC_BODIES } from '../services/dev-csp-diagnostic-fixtures'
 import { classifyCspViolation } from './csp-violation-classification'
-import { isSandboxMessage } from './csp-reporter'
+import { parseSandboxMessage } from './csp-reporter'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { page, server, userEvent } from 'vitest/browser'
 import {
@@ -19,6 +19,8 @@ import {
 } from './mermaid-render.client'
 import { resolveExportHtml } from '../routes/a.$id/+components/export-actions'
 import { artifactContentSecurityPolicy } from '../../workers/lib/artifact-response'
+
+const isSandboxMessage = (value: unknown) => parseSandboxMessage(value) !== null
 
 type ReporterMessage = { kind?: string; [key: string]: unknown }
 

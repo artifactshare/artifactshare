@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { PARENT_MESSAGE_SOURCE } from '@artifactshare/viewer-kit/reporter-constants'
 import { commentLocationHref } from '@artifactshare/viewer-kit/reporter/comment-location'
 import { type CommentThreadView } from '~/lib/comments'
 import { type SandboxLoadState } from '~/lib/sandbox-frame-state'
@@ -94,7 +95,7 @@ export function useSandboxCommentJump({
     if (locationScoped && targetLocation !== commentLocation) return
     frameRef.current?.contentWindow?.postMessage(
       {
-        source: 'artifactshare-parent',
+        source: PARENT_MESSAGE_SOURCE,
         kind: 'scroll-to-comment',
         threadId: targetThreadId,
       },

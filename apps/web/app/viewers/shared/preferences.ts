@@ -1,3 +1,4 @@
+import { PARENT_MESSAGE_SOURCE } from '@artifactshare/viewer-kit/reporter-constants'
 import { isAppTheme, type AppTheme } from '../../lib/app-theme'
 import {
   DEFAULT_LOCALE,
@@ -12,12 +13,11 @@ export const DEFAULT_VIEWER_PREFERENCES: ViewerPreferences = {
   theme: 'system',
 }
 
-const SOURCE = 'artifactshare-parent'
 const KIND = 'viewer-preferences'
 
 export function viewerPreferencesMessage(preferences: ViewerPreferences) {
   return {
-    source: SOURCE,
+    source: PARENT_MESSAGE_SOURCE,
     kind: KIND,
     locale: preferences.locale,
     theme: preferences.theme,
@@ -29,7 +29,8 @@ export function parseViewerPreferencesMessage(
 ): ViewerPreferences | null {
   if (!data || typeof data !== 'object') return null
   const message = data as Record<string, unknown>
-  if (message.source !== SOURCE || message.kind !== KIND) return null
+  if (message.source !== PARENT_MESSAGE_SOURCE || message.kind !== KIND)
+    return null
   if (!isSupportedLocale(message.locale) || !isAppTheme(message.theme))
     return null
   return { locale: message.locale, theme: message.theme }

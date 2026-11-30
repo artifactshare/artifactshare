@@ -2,7 +2,7 @@ import { reportHash } from './hash.js'
 import {
   HELLO_MESSAGE_KIND,
   READY_CHECK_MESSAGE_KIND,
-  READY_CHECK_MESSAGE_SOURCE,
+  PARENT_MESSAGE_SOURCE,
 } from '../reporter-constants.js'
 import {
   setCommentLabels,
@@ -58,7 +58,7 @@ export function onReadyCheck(ctx: ReporterState, event: MessageEvent) {
     !event ||
     event.source !== ctx.primordials.savedParent ||
     !message ||
-    message.source !== READY_CHECK_MESSAGE_SOURCE ||
+    message.source !== PARENT_MESSAGE_SOURCE ||
     message.kind !== READY_CHECK_MESSAGE_KIND
   )
     return
@@ -79,7 +79,7 @@ export function installMessageListener(ctx: ReporterState) {
     let data = event.data || {}
     if (
       event.source !== ctx.primordials.savedParent ||
-      data.source !== READY_CHECK_MESSAGE_SOURCE
+      data.source !== PARENT_MESSAGE_SOURCE
     ) {
       return
     }

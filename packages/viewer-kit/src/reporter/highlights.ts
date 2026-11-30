@@ -17,6 +17,7 @@ import { createTextAnchorEngine } from './anchor-engine.js'
 import { anchorRoot } from './selection.js'
 import { verifyAnchors } from './annotate.js'
 import { send } from './send.js'
+import type { AnchorResolution } from '../reporter-protocol.js'
 import { liveCommentLocation } from './hash.js'
 
 export function ensureCommentStyles(ctx: ReporterState) {
@@ -569,13 +570,7 @@ export function applyHighlights(
   let forcePaint = !!engine
   engine = engine || createTextAnchorEngine(anchorRoot(ctx))
   ctx.measuredText = engine.text
-  let results: {
-    threadId: string
-    state: string
-    textStart: number | null
-    textEnd: number | null
-    textHash: string | null
-  }[] = []
+  let results: AnchorResolution[] = []
   let resolvedHighlights = ctx.pendingHighlights.map(function (highlight) {
     let resolved = engine.resolve(highlight)
     return {

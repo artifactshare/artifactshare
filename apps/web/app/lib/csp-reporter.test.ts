@@ -2,14 +2,14 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   READY_CHECK_MESSAGE_KIND,
-  READY_CHECK_MESSAGE_SOURCE,
+  PARENT_MESSAGE_SOURCE,
   SANDBOX_EXTERNAL_LINK_POLICY_MESSAGE,
   SANDBOX_HELLO_MESSAGE,
   SANDBOX_READY_CHECK_MESSAGE,
   acceptSandboxToken,
   canUseOsHandler,
   ensureSandboxChallenge,
-  isSandboxMessage,
+  parseSandboxMessage,
   parseTextLocus,
 } from './csp-reporter'
 import { createReporterState } from '../../../../packages/viewer-kit/src/reporter/state.js'
@@ -36,6 +36,8 @@ import { installMermaidResults } from '../../../../packages/viewer-kit/src/repor
 import { VIOLATION_REPORTER_SCRIPT_BODY } from '../../../../packages/viewer-kit/src/reporter.generated.js'
 
 import { installCspViolations } from '../../../../packages/viewer-kit/src/reporter/csp-violations.js'
+
+const isSandboxMessage = (value: unknown) => parseSandboxMessage(value) !== null
 
 test('generated reporter body is ASCII so CSP hashes do not depend on document encoding', () => {
   expect(VIOLATION_REPORTER_SCRIPT_BODY).not.toMatch(/[\u0080-\uffff]/)
@@ -132,7 +134,7 @@ describe('isSandboxMessage', () => {
         source: 'artifactshare',
         kind: 'ready',
         challenge: 'c',
-        token: 't',
+        token: 'a'.repeat(64),
       }),
     ).toBe(true)
     expect(
@@ -346,15 +348,15 @@ describe('readiness handshake', () => {
   })
   test('names the parent messages of the handshake', () => {
     expect(SANDBOX_HELLO_MESSAGE).toEqual({
-      source: READY_CHECK_MESSAGE_SOURCE,
+      source: PARENT_MESSAGE_SOURCE,
       kind: 'hello',
     })
     expect(SANDBOX_READY_CHECK_MESSAGE).toEqual({
-      source: READY_CHECK_MESSAGE_SOURCE,
+      source: PARENT_MESSAGE_SOURCE,
       kind: READY_CHECK_MESSAGE_KIND,
     })
     expect(SANDBOX_EXTERNAL_LINK_POLICY_MESSAGE).toEqual({
-      source: READY_CHECK_MESSAGE_SOURCE,
+      source: PARENT_MESSAGE_SOURCE,
       kind: 'external-link-policy',
       mode: 'parent',
     })
@@ -500,7 +502,7 @@ test('SVG state changes ignore a forged state label and retain unchanged styles'
 test('payload copying never invokes replaceable key-array iterators', () => {
   const ctx = state()
   const message = {
-    kind: 'ready',
+    kind: 'ready' as const,
     challenge: 'synthetic-challenge',
     token: 'synthetic-token',
   }
@@ -790,6 +792,11 @@ test.each([
       isSandboxMessage({
         source: 'artifactshare',
         kind: 'text-selection',
+        token: 'a'.repeat(64),
+        selectorFormat: 'normalized-v1',
+        textHash: 'b'.repeat(64),
+        ambiguousAtCreation: false,
+        versionId: null,
         quotedText: 'quote',
         prefixText: '',
         suffixText: '',
@@ -814,6 +821,11 @@ test.each([
     isSandboxMessage({
       source: 'artifactshare',
       kind: 'text-selection',
+      token: 'a'.repeat(64),
+      selectorFormat: 'normalized-v1',
+      textHash: 'b'.repeat(64),
+      ambiguousAtCreation: false,
+      versionId: null,
       quotedText: 'quote',
       prefixText: '',
       suffixText: '',

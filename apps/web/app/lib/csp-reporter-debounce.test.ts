@@ -363,6 +363,7 @@ test('a terminal verification cannot cancel the highlight follow-up across a dea
   vi.useFakeTimers()
   const now = vi.spyOn(Date, 'now').mockReturnValue(10000)
   const ctx = createReporterState(window)
+  ctx.pendingVerificationId = 1
   const send = vi.fn()
   ctx.primordials.savedPostMessage = send
   applyHighlights(ctx, [{ threadId: 'hosted', quotedText: 'missing' }])
@@ -399,6 +400,7 @@ test.each([
     vi.useFakeTimers()
     vi.setSystemTime(10000)
     const ctx = createReporterState(window)
+    ctx.pendingVerificationId = 1
     const send = vi.fn()
     ctx.primordials.savedPostMessage = send
     applyHighlights(ctx, [{ threadId: 'hosted', quotedText: 'missing' }])

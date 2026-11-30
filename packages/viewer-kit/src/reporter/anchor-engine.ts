@@ -386,7 +386,7 @@ export function createTextAnchorEngine(
       textStart: start,
       textEnd: end,
       textHash: hash,
-      selectorFormat: 'normalized-v1',
+      selectorFormat: 'normalized-v1' as const,
       ambiguousAtCreation: ambiguous,
     }
   }
