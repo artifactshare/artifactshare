@@ -797,6 +797,11 @@ describe('headless publish wiring', () => {
       type: 'string',
       maxLength: 30,
     })
+    expect(withoutDescription(post.client_mutation_id!)).toEqual({
+      type: 'string',
+      minLength: 1,
+      maxLength: 128,
+    })
     for (const name of [
       'update_comment',
       'resolve_comment',
@@ -3564,6 +3569,27 @@ describe('headless publish wiring', () => {
       (listed.result as { structuredContent?: { comments?: unknown[] } })
         .structuredContent?.comments ?? []
     expect(threads).toHaveLength(1)
+  })
+
+  test('post_comment retried with the same client mutation id returns the stored thread', async () => {
+    const { id } = await publishOwnerDoc()
+    const post = () =>
+      callTool(db, 'post_comment', {
+        id,
+        body: 'Sent twice after a timeout',
+        client_mutation_id: 'mcp-retry-1',
+      })
+
+    const first = postCommentContent(await post())
+    const second = postCommentContent(await post())
+
+    expect(second.thread_id).toBe(first.thread_id)
+    expect(second.thread?.messages).toHaveLength(1)
+    const listed = await callTool(db, 'list_comments', { id })
+    expect(
+      (listed.result as { structuredContent?: { comments?: unknown[] } })
+        .structuredContent?.comments,
+    ).toHaveLength(1)
   })
 
   test('post_comment returns the resolved link artifact URL', async () => {

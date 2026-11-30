@@ -283,6 +283,10 @@ export function registerCommentTools(
           .describe(
             'The name of the agent posting on behalf of the user (e.g. "Claude", "Cursor"). Omit when the human is posting directly.',
           ),
+        client_mutation_id:
+          CommentPostRequestSchema.shape.client_mutation_id.describe(
+            'A unique id for this post (for example a UUID). Send the same id when you retry after a timeout or a lost response: the comment already stored is returned instead of a second one.',
+          ),
       },
     },
     async (args) => {
@@ -303,6 +307,7 @@ export function registerCommentTools(
           quoteBefore: args.quote_before,
           quoteAfter: args.quote_after,
           agent: args.agent,
+          clientMutationId: args.client_mutation_id,
         },
         commentMutationOptions,
       )
