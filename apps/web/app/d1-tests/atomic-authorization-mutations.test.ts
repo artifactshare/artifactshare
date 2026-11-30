@@ -37,12 +37,12 @@ import { issueCliRefreshCredential } from '../services/cli-refresh-credentials.s
 import { createDb } from '../services/db.server'
 import { saveProjectShareDefaults } from '../services/projects.server'
 import {
-  deleteShareable,
-  moveShareableContainer,
-  editShareableSettings,
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
 } from '../services/shareables.server'
+import { editShareableSettings } from '../services/shareable-settings.server'
+import { deleteShareable } from '../services/shareable-delete.server'
+import { moveShareableContainer } from '../services/shareable-move.server'
 import { uploadShareable, createVersion } from '../modules/publish'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 

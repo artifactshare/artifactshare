@@ -6,7 +6,7 @@ import {
   listMoveDestinations,
   moveShareableContainer,
   type MoveDestination,
-} from '~/services/shareables.server'
+} from '~/services/shareable-move.server'
 import type { Route } from './+types/api.shareables.$id.move'
 
 export const middleware = [requireUserApiMiddleware]

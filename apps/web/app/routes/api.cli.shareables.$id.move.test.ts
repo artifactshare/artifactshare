@@ -23,7 +23,7 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/shareables.server', () => ({
+vi.mock('~/services/shareable-move.server', () => ({
   moveShareableContainer: moveShareableContainerMock,
 }))
 
@@ -55,8 +55,8 @@ describe('/api/cli/shareables/:id/move', () => {
   test('real move service keeps unknown and unauthorized destinations indistinguishable', async () => {
     const fixture = createMigratedInMemoryDb()
     const actual = await vi.importActual<
-      typeof import('~/services/shareables.server')
-    >('~/services/shareables.server')
+      typeof import('~/services/shareable-move.server')
+    >('~/services/shareable-move.server')
     moveShareableContainerMock.mockImplementation(actual.moveShareableContainer)
     createDbMock.mockReturnValue(fixture.db)
     fixture.sqlite.exec(`

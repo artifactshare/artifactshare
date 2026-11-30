@@ -6,9 +6,9 @@ import { planTier } from '~/lib/plan-tier'
 import { visibleShareables } from '~/modules/access'
 import {
   loadDiscoveryViewer,
-  type DiscoveryFilters,
   type DiscoveryViewer,
 } from './search-discovery.server'
+import type { DiscoveryFilters } from '~/lib/search-input'
 import type { SearchVisibility } from './search-index/visibility'
 
 export async function searchVisibilitySources(

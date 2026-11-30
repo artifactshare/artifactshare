@@ -15,7 +15,7 @@ import {
   recordSearchOpen,
   pruneSearchLogs,
 } from './search-logs.server'
-import type { SearchInput } from './search-input'
+import type { SearchInput } from '~/lib/search-input'
 
 let fixture: ReturnType<typeof createMigratedInMemoryDb>
 const now = '2026-09-15T00:00:00.000Z'
@@ -507,7 +507,7 @@ test('hidden all-term matches cannot suppress visible any-term results and date 
 })
 
 test('relative date windows remain bound to the first page and expire safely', async () => {
-  const { parseSearchInput } = await import('./search-input')
+  const { parseSearchInput } = await import('~/lib/search-input')
   const start = new Date('2026-09-16T00:00:00.000Z')
   const params = new URLSearchParams({
     q: 'alpha',

@@ -11,7 +11,7 @@ import {
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { updateShareableMetadata } from '~/services/shareables.server'
+import { updateShareableMetadata } from '~/services/shareable-settings.server'
 import type { Route } from './+types/api.shareables.$id'
 
 export const middleware = [requireUserApiMiddleware]

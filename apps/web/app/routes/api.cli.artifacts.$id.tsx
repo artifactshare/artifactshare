@@ -27,7 +27,7 @@ import {
   type ArtifactReadbackInclude,
 } from '~/services/artifact-readback-service.server'
 import { withDb } from '~/services/db.server'
-import { deleteShareable } from '~/services/shareables.server'
+import { deleteShareable } from '~/services/shareable-delete.server'
 import type { Route } from './+types/api.cli.artifacts.$id'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

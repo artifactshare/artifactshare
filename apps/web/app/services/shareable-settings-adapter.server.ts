@@ -1,12 +1,14 @@
 import { env } from 'cloudflare:workers'
 import { errorResponse, linkPublishRateLimitedResponse } from '~/lib/api-errors'
+import type { OwnedShareableSummary } from '~/services/shareables.server'
 import type {
   EditShareableSettingsPayload,
   EditShareableSettingsResult,
+} from '~/services/shareable-settings.server'
+import type {
   MoveDestination,
   MoveShareableResult,
-  OwnedShareableSummary,
-} from '~/services/shareables.server'
+} from '~/services/shareable-move.server'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 
 export function payloadFromMcpEditArgs(args: {

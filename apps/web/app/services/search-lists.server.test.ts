@@ -23,8 +23,8 @@ import {
   discoverCandidates,
   enumerateSuggestionIds,
   resolveSearchSelections,
-  type DiscoveryFilters,
 } from './search-discovery.server'
+import type { DiscoveryFilters } from '~/lib/search-input'
 import {
   LOCAL_VISIBILITY_SCHEMA,
   visibilityPredicate,

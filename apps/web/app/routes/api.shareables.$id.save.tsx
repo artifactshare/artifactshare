@@ -6,7 +6,7 @@ import {
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { commitDialogChanges } from '~/services/shareables.server'
+import { commitDialogChanges } from '~/services/shareable-sharing.server'
 import type { Route } from './+types/api.shareables.$id.save'
 
 export const middleware = [requireUserApiMiddleware]

@@ -1,6 +1,6 @@
 import { SearchRequestError } from './search-limit'
 import type { Translator } from './i18n'
-import { parseSearchInput } from '~/services/search-input'
+import { parseSearchInput } from '~/lib/search-input'
 
 export const searchQueryKeys = [
   'q',

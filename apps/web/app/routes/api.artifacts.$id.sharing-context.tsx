@@ -10,7 +10,7 @@ import {
   loadWorkspaceLinkPolicy,
   canUseLinkSharing,
 } from '~/services/link-sharing.server'
-import { listGrants } from '~/services/shareables.server'
+import { listGrants } from '~/services/shareable-sharing.server'
 import {
   checkAnonymousLinkAccess,
   workspaceAccessRevokedSql,

@@ -10,7 +10,7 @@ import {
   searchApiParams,
   searchHistoryParams,
 } from './search-query'
-import { canonicalSearch } from '~/services/search-input'
+import { canonicalSearch } from '~/lib/search-input'
 import { searchExit, searchNavigationState } from '~/lib/search-view-state'
 
 test('screen scope round trips through API and history with explicit sort and UTC bounds', () => {

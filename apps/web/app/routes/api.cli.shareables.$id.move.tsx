@@ -13,7 +13,7 @@ import {
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
-import { moveShareableContainer } from '~/services/shareables.server'
+import { moveShareableContainer } from '~/services/shareable-move.server'
 import type { Route } from './+types/api.cli.shareables.$id.move'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

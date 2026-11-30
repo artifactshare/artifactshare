@@ -1,4 +1,4 @@
-import type { MoveDestinationsResult } from '~/services/shareables.server'
+import type { MoveDestinationsResult } from '~/services/shareable-move.server'
 
 export type MoveDestinations = Extract<MoveDestinationsResult, { kind: 'ok' }>
 

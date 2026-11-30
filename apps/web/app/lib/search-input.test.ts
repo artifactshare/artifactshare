@@ -5,7 +5,7 @@ import {
   bindAllowedIds,
   ALLOWED_ID_BINDING_BYTES,
   SearchCapacityError,
-} from './search-index/query'
+} from '~/services/search-index/query'
 
 test('strict dates reject impossible or unzoned values and use exclusive date-only ends', () => {
   for (const value of [
@@ -55,7 +55,7 @@ test('query syntax is quoted and Katakana preserves segmented and prefix alterna
 })
 
 test('excerpts center on matching text rather than truncating the beginning', async () => {
-  const { excerpt } = await import('./search-index/query')
+  const { excerpt } = await import('~/services/search-index/query')
   const body = `${'before '.repeat(100)}needle ${'after '.repeat(100)}`
   const result = excerpt(body, 'needle')
   expect(result).toContain('needle')
@@ -65,7 +65,7 @@ test('excerpts center on matching text rather than truncating the beginning', as
 })
 
 test('excerpts preserve original spans through NFKC expansion and Katakana segmentation', async () => {
-  const { excerpt } = await import('./search-index/query')
+  const { excerpt } = await import('~/services/search-index/query')
   for (const length of [100, 400])
     expect(excerpt('ﬃ'.repeat(length) + 'needle', 'needle')).toContain('needle')
   expect(
@@ -110,7 +110,7 @@ test('allowed-ID bindings preserve large sets and multibyte IDs within each byte
 })
 
 test('highlight spans preserve Japanese segmented, prefix and normalized source matches', async () => {
-  const { searchMatchSpans } = await import('./search-index/query')
+  const { searchMatchSpans } = await import('~/services/search-index/query')
   for (const [body, query, expected] of [
     ['ordinary alpha text', 'alpha', 'alpha'],
     [
