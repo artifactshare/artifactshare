@@ -35,7 +35,7 @@ export async function isBotOwnedArtifactAdmin(
   return Boolean(admin)
 }
 
-export async function findWritableShareable(
+async function lookupWritableShareable(
   db: Kysely<DB>,
   user: {
     id: string
@@ -165,6 +165,23 @@ export async function findWritableShareable(
     .where(lowerEmail('email'), '=', user.email.toLowerCase())
     .executeTakeFirst()
   return projectMember ? shareable : null
+}
+
+const WRITABLE: unique symbol = Symbol('writable shareable')
+
+type WritableShareableRow = NonNullable<
+  Awaited<ReturnType<typeof lookupWritableShareable>>
+>
+
+export type WritableShareable = WritableShareableRow & {
+  readonly [WRITABLE]: true
+}
+
+export async function findWritableShareable(
+  ...args: Parameters<typeof lookupWritableShareable>
+): Promise<WritableShareable | null> {
+  const row = await lookupWritableShareable(...args)
+  return row ? Object.assign(row, { [WRITABLE]: true as const }) : null
 }
 
 export function writableShareableSql(

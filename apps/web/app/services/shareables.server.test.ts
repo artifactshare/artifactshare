@@ -110,6 +110,7 @@ vi.mock('nanoid', async () => {
 })
 
 import { listCliArtifacts } from './cli-artifacts.server'
+import { findWritableShareable } from '~/modules/access'
 import { generateUniqueShareableId } from './shareables.server'
 import {
   beginStaticSiteBundleVersionUploadSession,
@@ -633,6 +634,31 @@ async function withMutedConsoleWarn<T>(fn: () => Promise<T>): Promise<T> {
 const ID_ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyz'
 const MB = 1024 * 1024
 
+async function appendAs(
+  db: Kysely<DB>,
+  user: Parameters<typeof appendShareable>[1],
+  shareableId: string,
+  content: string,
+  options: {
+    authority?: CliAuthority | null
+    waitUntil?: (promise: Promise<unknown>) => void
+  } = {},
+) {
+  const authority = options.authority ?? null
+  const writable = await findWritableShareable(
+    db,
+    user,
+    shareableId,
+    authority,
+    'version',
+  )
+  if (!writable) return { kind: 'not-found' } as const
+  return await appendShareable(db, user, writable, content, {
+    authority,
+    ...(options.waitUntil ? { waitUntil: options.waitUntil } : {}),
+  })
+}
+
 describe('uploadShareable', () => {
   let db: Kysely<DB>
 
@@ -676,7 +702,10 @@ describe('uploadShareable', () => {
           { type: kind === 'md' ? 'text/markdown' : 'text/html' },
         )
         if (kind !== 'static_site')
-          return await uploadShareable(db, user, file, visibility)
+          return await uploadShareable(db, user, {
+            file: file,
+            visibility: visibility,
+          })
         const form = new FormData()
         form.set('visibility', visibility)
         form.set('file', file)
@@ -725,12 +754,10 @@ describe('uploadShareable', () => {
       .where('id', '=', 'ws-a')
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('linked.html', '<p>linked</p>'),
-      'link',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('linked.html', '<p>linked</p>'),
+      visibility: 'link',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -759,7 +786,10 @@ describe('uploadShareable', () => {
     const file = htmlFile('big.html', '<p>'.repeat(100))
     const arrayBufferSpy = vi.spyOn(file, 'arrayBuffer')
 
-    const result = await uploadShareable(db, OWNER, file, 'private')
+    const result = await uploadShareable(db, OWNER, {
+      file: file,
+      visibility: 'private',
+    })
 
     expect(result).toEqual({ kind: 'quota-exceeded' })
     expect(arrayBufferSpy).not.toHaveBeenCalled()
@@ -775,12 +805,10 @@ describe('uploadShareable', () => {
     'stores %s with PDF magic as one original pdf object',
     async (name, text) => {
       const bytes = new TextEncoder().encode(text)
-      const result = await uploadShareable(
-        db,
-        OWNER,
-        new File([bytes], name, { type: '' }),
-        'private',
-      )
+      const result = await uploadShareable(db, OWNER, {
+        file: new File([bytes], name, { type: '' }),
+        visibility: 'private',
+      })
 
       expect(result).toMatchObject({ kind: 'ok', artifactKind: 'pdf' })
       if (result.kind !== 'ok') return
@@ -819,12 +847,10 @@ describe('uploadShareable', () => {
   ])(
     'rejects %s (%s) as unsupported without persistence',
     async (name, type, text) => {
-      const result = await uploadShareable(
-        db,
-        OWNER,
-        new File([text], name, { type }),
-        'private',
-      )
+      const result = await uploadShareable(db, OWNER, {
+        file: new File([text], name, { type }),
+        visibility: 'private',
+      })
 
       expect(result).toEqual({ kind: 'unsupported-type' })
       expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -842,12 +868,10 @@ describe('uploadShareable', () => {
   )
 
   test('stores text under a .pdf name by its MIME type, not as a PDF', async () => {
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      new File(['# Notes\n'], 'deck.pdf', { type: 'text/markdown' }),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: new File(['# Notes\n'], 'deck.pdf', { type: 'text/markdown' }),
+      visibility: 'private',
+    })
 
     expect(result).toMatchObject({ kind: 'ok' })
     if (result.kind !== 'ok') return
@@ -863,12 +887,10 @@ describe('uploadShareable', () => {
   test('rejects a pdf over the 25 MiB single-artifact limit as too-large', async () => {
     const bytes = new Uint8Array(25 * MB + 1)
     bytes.set(new TextEncoder().encode('%PDF-1.4\n'))
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      new File([bytes], 'big.pdf', { type: 'application/pdf' }),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: new File([bytes], 'big.pdf', { type: 'application/pdf' }),
+      visibility: 'private',
+    })
 
     expect(result).toEqual({ kind: 'too-large' })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -897,12 +919,10 @@ describe('uploadShareable', () => {
     'stores %s with an ftyp box as one original video object',
     async (name) => {
       const bytes = mp4Bytes()
-      const result = await uploadShareable(
-        db,
-        OWNER,
-        new File([bytes], name, { type: '' }),
-        'private',
-      )
+      const result = await uploadShareable(db, OWNER, {
+        file: new File([bytes], name, { type: '' }),
+        visibility: 'private',
+      })
 
       expect(result).toMatchObject({ kind: 'ok', artifactKind: 'video' })
       if (result.kind !== 'ok') return
@@ -943,12 +963,10 @@ describe('uploadShareable', () => {
   ])(
     'rejects %s (%s) as unsupported without persistence',
     async (name, type, content) => {
-      const result = await uploadShareable(
-        db,
-        OWNER,
-        new File([content], name, { type }),
-        'private',
-      )
+      const result = await uploadShareable(db, OWNER, {
+        file: new File([content], name, { type }),
+        visibility: 'private',
+      })
 
       expect(result).toEqual({ kind: 'unsupported-type' })
       expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -959,12 +977,10 @@ describe('uploadShareable', () => {
   )
 
   test('stores text under a .mp4 name by its MIME type, not as a video', async () => {
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      new File(['# Notes\n'], 'notes.mp4', { type: 'text/markdown' }),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: new File(['# Notes\n'], 'notes.mp4', { type: 'text/markdown' }),
+      visibility: 'private',
+    })
 
     expect(result).toMatchObject({ kind: 'ok' })
     if (result.kind !== 'ok') return
@@ -980,12 +996,10 @@ describe('uploadShareable', () => {
   test('rejects a video over the 25 MiB single-artifact limit as too-large', async () => {
     const bytes = new Uint8Array(25 * MB + 1)
     bytes.set(mp4Bytes())
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      new File([bytes], 'long.mp4', { type: 'video/mp4' }),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: new File([bytes], 'long.mp4', { type: 'video/mp4' }),
+      visibility: 'private',
+    })
 
     expect(result).toEqual({ kind: 'too-large' })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -1002,12 +1016,10 @@ describe('uploadShareable', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('team.html', '<p>'.repeat(100)),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('team.html', '<p>'.repeat(100)),
+      visibility: 'private',
+    })
 
     expect(result.kind).toBe('ok')
     expect(storageMock.putArtifact).toHaveBeenCalledTimes(1)
@@ -1025,12 +1037,10 @@ describe('uploadShareable', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('team-overage.html', '<p>'.repeat(100)),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('team-overage.html', '<p>'.repeat(100)),
+      visibility: 'private',
+    })
 
     expect(result.kind).toBe('ok')
     expect(storageMock.putArtifact).toHaveBeenCalledTimes(1)
@@ -1054,12 +1064,10 @@ describe('uploadShareable', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('plus-overage.html', '<p>'.repeat(100)),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('plus-overage.html', '<p>'.repeat(100)),
+      visibility: 'private',
+    })
 
     expect(result.kind).toBe('ok')
     expect(storageMock.putArtifact).toHaveBeenCalledTimes(1)
@@ -1076,12 +1084,10 @@ describe('uploadShareable', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('inactive-plus-full.html', '<p>'.repeat(100)),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('inactive-plus-full.html', '<p>'.repeat(100)),
+      visibility: 'private',
+    })
 
     expect(result).toEqual({ kind: 'quota-exceeded' })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -1098,12 +1104,10 @@ describe('uploadShareable', () => {
       .where('id', '=', OWNER.workspaceId)
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('team-no-sub.html', '<p>'.repeat(100)),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('team-no-sub.html', '<p>'.repeat(100)),
+      visibility: 'private',
+    })
 
     expect(result).toEqual({ kind: 'quota-exceeded' })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -1119,12 +1123,14 @@ describe('uploadShareable', () => {
     const result = await uploadShareable(
       db,
       { id: 'u5', emailVerified: true, workspaceId: 'ws-a', hd: 'example.com' },
-      htmlFile('fourth.html', '<p>blocked</p>'),
-      'private',
-      [],
-      null,
-      null,
-      { contributorGuardrailLimit: 3 },
+      {
+        file: htmlFile('fourth.html', '<p>blocked</p>'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+        stableKey: null,
+        contributorGuardrailLimit: 3,
+      },
     )
 
     expect(result).toEqual({ kind: 'contributor-limit-exceeded' })
@@ -1177,12 +1183,12 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         workspaceId: 'ws-a',
         hd: 'example.com',
       },
-      htmlFile('bot.html', '<p>bot upload</p>'),
-      'private',
-      [],
-      'project-a',
-      null,
       {
+        file: htmlFile('bot.html', '<p>bot upload</p>'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: 'project-a',
+        stableKey: null,
         contributorGuardrailLimit: 3,
         authority: {
           kind: 'agent',
@@ -1215,12 +1221,14 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     const human = await uploadShareable(
       db,
       { id: 'u5', emailVerified: true, workspaceId: 'ws-a', hd: 'example.com' },
-      htmlFile('human.html', '<p>blocked</p>'),
-      'private',
-      [],
-      null,
-      null,
-      { contributorGuardrailLimit: 3 },
+      {
+        file: htmlFile('human.html', '<p>blocked</p>'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+        stableKey: null,
+        contributorGuardrailLimit: 3,
+      },
     )
     expect(human).toEqual({ kind: 'contributor-limit-exceeded' })
   })
@@ -1261,8 +1269,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         workspaceId: 'ws-a',
         hd: 'example.com',
       },
-      htmlFile('stopped-bot.html', '<p>rejected</p>'),
-      'private',
+      {
+        file: htmlFile('stopped-bot.html', '<p>rejected</p>'),
+        visibility: 'private',
+      },
     )
     expect(result).toEqual({ kind: 'workspace-access-revoked' })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -1278,8 +1288,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     const result = await uploadShareable(
       db,
       { id: 'u5', emailVerified: true, workspaceId: 'ws-a', hd: 'example.com' },
-      htmlFile('fourth-default.html', '<p>ok</p>'),
-      'private',
+      {
+        file: htmlFile('fourth-default.html', '<p>ok</p>'),
+        visibility: 'private',
+      },
     )
 
     expect(result.kind).toBe('ok')
@@ -1306,8 +1318,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         workspaceId: 'ws-a',
         hd: 'example.com',
       },
-      htmlFile('one-hundred-first-default.html', '<p>ok</p>'),
-      'private',
+      {
+        file: htmlFile('one-hundred-first-default.html', '<p>ok</p>'),
+        visibility: 'private',
+      },
     )
 
     expect(result.kind).toBe('ok')
@@ -1336,8 +1350,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         workspaceId: 'ws-a',
         hd: 'example.com',
       },
-      htmlFile('removed.html', '<p>blocked</p>'),
-      'private',
+      {
+        file: htmlFile('removed.html', '<p>blocked</p>'),
+        visibility: 'private',
+      },
     )
 
     expect(result).toEqual({ kind: 'workspace-access-revoked' })
@@ -1386,8 +1402,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         workspaceId: 'ws-a',
         hd: 'example.com',
       },
-      htmlFile('raced-removal.html', '<p>blocked</p>'),
-      'private',
+      {
+        file: htmlFile('raced-removal.html', '<p>blocked</p>'),
+        visibility: 'private',
+      },
     )
 
     expect(raced).toBe(true)
@@ -1427,12 +1445,14 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     const result = await uploadShareable(
       db,
       { id: 'u5', emailVerified: true, workspaceId: 'ws-a', hd: 'example.com' },
-      htmlFile('third.html', '<p>ok</p>'),
-      'private',
-      [],
-      null,
-      null,
-      { contributorGuardrailLimit: 3 },
+      {
+        file: htmlFile('third.html', '<p>ok</p>'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+        stableKey: null,
+        contributorGuardrailLimit: 3,
+      },
     )
 
     expect(result.kind).toBe('ok')
@@ -1455,12 +1475,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       await seedContributor(db, id)
     }
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('again.html', '<p>again</p>'),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('again.html', '<p>again</p>'),
+      visibility: 'private',
+    })
 
     expect(result.kind).toBe('ok')
     const contributors = await db
@@ -1493,12 +1511,14 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         workspaceId: 'ws-a',
         hd: 'example.com',
       },
-      htmlFile('hundredth.html', '<p>ok</p>'),
-      'private',
-      [],
-      null,
-      null,
-      { contributorGuardrailLimit: 100 },
+      {
+        file: htmlFile('hundredth.html', '<p>ok</p>'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+        stableKey: null,
+        contributorGuardrailLimit: 100,
+      },
     )
     const hundredFirst = await uploadShareable(
       db,
@@ -1508,12 +1528,14 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         workspaceId: 'ws-a',
         hd: 'example.com',
       },
-      htmlFile('hundred-first.html', '<p>blocked</p>'),
-      'private',
-      [],
-      null,
-      null,
-      { contributorGuardrailLimit: 100 },
+      {
+        file: htmlFile('hundred-first.html', '<p>blocked</p>'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+        stableKey: null,
+        contributorGuardrailLimit: 100,
+      },
     )
 
     expect(hundredth.kind).toBe('ok')
@@ -1530,7 +1552,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       }),
     } as unknown as File
 
-    const result = await uploadShareable(db, OWNER, file, 'private')
+    const result = await uploadShareable(db, OWNER, {
+      file: file,
+      visibility: 'private',
+    })
 
     expect(result).toEqual({ kind: 'invalid-path' })
     expect(file.arrayBuffer).not.toHaveBeenCalled()
@@ -1540,12 +1565,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   test.each(['', '.', '/', './.', '\\'])(
     'rejects the single-file name %j because it names no file',
     async (name) => {
-      const result = await uploadShareable(
-        db,
-        OWNER,
-        htmlFile(name, '<p>hi</p>'),
-        'private',
-      )
+      const result = await uploadShareable(db, OWNER, {
+        file: htmlFile(name, '<p>hi</p>'),
+        visibility: 'private',
+      })
 
       expect(result).toEqual({ kind: 'invalid-path' })
       expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -1558,12 +1581,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       'abc123def4',
       'v-index',
     )
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('INDEX.html', '<!doctype html>'),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('INDEX.html', '<!doctype html>'),
+      visibility: 'private',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') throw new Error('expected ok')
@@ -1599,12 +1620,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .where('id', '=', OWNER.workspaceId)
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('edge.html', body),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('edge.html', body),
+      visibility: 'private',
+    })
 
     expect(result.kind).toBe('ok')
     const workspaceRow = await db
@@ -1618,12 +1637,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   test('happy path puts to R2 and increments storage_used_bytes', async () => {
     const body = '<p>hello</p>'
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', body),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', body),
+      visibility: 'private',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind === 'ok') {
@@ -1677,26 +1694,22 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .where('id', '=', OWNER.workspaceId)
       .execute()
 
-    const finiteResult = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('finite.html', '<p>finite</p>'),
-      'link',
-      [],
-      null,
-      null,
-      { linkExpiresAt: finite },
-    )
+    const finiteResult = await uploadShareable(db, OWNER, {
+      file: htmlFile('finite.html', '<p>finite</p>'),
+      visibility: 'link',
+      grantEmails: [],
+      containerId: null,
+      stableKey: null,
+      linkExpiresAt: finite,
+    })
     expect(finiteResult.kind).toBe('ok')
     if (finiteResult.kind !== 'ok') return
     expect(finiteResult.linkExpiresAt).toBe(finite)
 
-    const defaultResult = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('default.html', '<p>default</p>'),
-      'link',
-    )
+    const defaultResult = await uploadShareable(db, OWNER, {
+      file: htmlFile('default.html', '<p>default</p>'),
+      visibility: 'link',
+    })
     expect(defaultResult.kind).toBe('ok')
     if (defaultResult.kind !== 'ok') return
     expect(defaultResult.linkExpiresAt).not.toBeNull()
@@ -1706,28 +1719,24 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .set({ link_expiry_default_days: null, link_expiry_max_days: null })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const unlimitedResult = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('unlimited.html', '<p>unlimited</p>'),
-      'link',
-      [],
-      null,
-      null,
-      { linkExpiresAt: null },
-    )
+    const unlimitedResult = await uploadShareable(db, OWNER, {
+      file: htmlFile('unlimited.html', '<p>unlimited</p>'),
+      visibility: 'link',
+      grantEmails: [],
+      containerId: null,
+      stableKey: null,
+      linkExpiresAt: null,
+    })
     expect(unlimitedResult.kind).toBe('ok')
     if (unlimitedResult.kind !== 'ok') return
     expect(unlimitedResult.linkExpiresAt).toBeNull()
   })
 
   test('returns distinct link write failures before storage work', async () => {
-    const freeDisabled = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('free-link.html', '<p>free</p>'),
-      'link',
-    )
+    const freeDisabled = await uploadShareable(db, OWNER, {
+      file: htmlFile('free-link.html', '<p>free</p>'),
+      visibility: 'link',
+    })
     expect(freeDisabled).toEqual({ kind: 'link-sharing-disabled' })
 
     await db
@@ -1735,24 +1744,20 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .set({ plan: 'team', link_sharing_enabled: 0 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const disabled = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('disabled-link.html', '<p>disabled</p>'),
-      'link',
-    )
+    const disabled = await uploadShareable(db, OWNER, {
+      file: htmlFile('disabled-link.html', '<p>disabled</p>'),
+      visibility: 'link',
+    })
     expect(disabled).toEqual({ kind: 'link-sharing-disabled' })
 
-    const invalid = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('invalid-link.html', '<p>invalid</p>'),
-      'private',
-      [],
-      null,
-      null,
-      { linkExpiresAt: '2026-01-01T00:00:00Z' },
-    )
+    const invalid = await uploadShareable(db, OWNER, {
+      file: htmlFile('invalid-link.html', '<p>invalid</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+      stableKey: null,
+      linkExpiresAt: '2026-01-01T00:00:00Z',
+    })
     expect(invalid).toEqual({ kind: 'link-expiry-invalid' })
   })
 
@@ -1765,15 +1770,13 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     await seedExternalProject(db)
     const body = '<p>external</p>'
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', body),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', body),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -1835,15 +1838,13 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     })
     const body = '<p>over quota</p>'
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', body),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', body),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
 
     expect(result).toEqual({ kind: 'quota-exceeded' })
     const projectWs = await db
@@ -1864,15 +1865,13 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     })
     const body = '<p>over quota</p>'
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', body),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', body),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
 
     expect(result.kind).toBe('ok')
     const projectWs = await db
@@ -1889,16 +1888,14 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       await seedExternalContributorFiller(db, `ext-c-${i}`)
     }
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', '<p>x</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-      { contributorGuardrailLimit: 3 },
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', '<p>x</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+      contributorGuardrailLimit: 3,
+    })
 
     expect(result).toEqual({ kind: 'contributor-limit-exceeded' })
     await db
@@ -1917,16 +1914,14 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         updated_at: '2026-05-22T00:00:00.000Z',
       })
       .execute()
-    const existing = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('existing.html', '<p>existing</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-      { contributorGuardrailLimit: 3 },
-    )
+    const existing = await uploadShareable(db, OWNER, {
+      file: htmlFile('existing.html', '<p>existing</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+      contributorGuardrailLimit: 3,
+    })
     expect(existing.kind).toBe('ok')
   })
 
@@ -1936,15 +1931,13 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       externalPostingEnabled: false,
     })
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', '<p>x</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', '<p>x</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
 
     expect(result).toEqual({ kind: 'invalid-container' })
     const projectWs = await db
@@ -1959,15 +1952,13 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   test('cross-workspace posting is rejected for a viewer-only relationship', async () => {
     await seedExternalProject(db, { role: 'viewer' })
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', '<p>x</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', '<p>x</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
 
     expect(result).toEqual({ kind: 'invalid-container' })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -1977,15 +1968,13 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     await seedExternalProject(db)
     sqliteRef.failNextBatch = true
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', '<p>x</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', '<p>x</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
 
     expect(result).toEqual({ kind: 'storage-failed' })
     expect(storageMock.deleteArtifact).toHaveBeenCalledTimes(1)
@@ -2012,14 +2001,16 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     const result = await uploadShareable(
       db,
       { ...OWNER, email: 'Owner@Example.com' },
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      [
-        'A@example.com',
-        ' a@example.com ',
-        'OWNER@example.com',
-        'b@example.com',
-      ],
+      {
+        file: htmlFile('hello.html', '<p>hello</p>'),
+        visibility: 'private',
+        grantEmails: [
+          'A@example.com',
+          ' a@example.com ',
+          'OWNER@example.com',
+          'b@example.com',
+        ],
+      },
     )
 
     expect(result.kind).toBe('ok')
@@ -2049,13 +2040,11 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     await seedProjectShareDefault(db, 'pg-1', 'Project@example.com')
     await seedProjectShareDefault(db, 'pg-2', 'owner@example.com')
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      ['Manual@example.com', 'project@example.com'],
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+      grantEmails: ['Manual@example.com', 'project@example.com'],
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -2076,14 +2065,12 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   test('stores a single file shareable in an explicit project container', async () => {
     await seedProjectContainer(db)
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      [],
-      'project-a',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: 'project-a',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -2100,14 +2087,12 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   test('a project upload inherits the audience live without copying defaults into grants', async () => {
     await seedProjectShareDefault(db, 'pg-1', 'Project@example.com')
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'project',
-      ['Manual@example.com'],
-      'project-a',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'project',
+      grantEmails: ['Manual@example.com'],
+      containerId: 'project-a',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -2138,14 +2123,12 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   test('a private project upload does not inherit the audience', async () => {
     await seedProjectShareDefault(db, 'pg-1', 'project@example.com')
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      [],
-      'project-a',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: 'project-a',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -2166,13 +2149,11 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   })
 
   test('coerces project visibility to private when the container is not a project', async () => {
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'project',
-      [],
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'project',
+      grantEmails: [],
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -2187,14 +2168,12 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   })
 
   test('rejects a single file upload when the requested container is not a project', async () => {
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      [],
-      'missing-project',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: 'missing-project',
+    })
 
     expect(result).toEqual({ kind: 'invalid-container' })
     const count = await db
@@ -2221,14 +2200,12 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       })
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      [],
-      'owner-inbox',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: 'owner-inbox',
+    })
 
     expect(result).toEqual({ kind: 'invalid-container' })
   })
@@ -2259,26 +2236,22 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       })
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      [],
-      'project-other-workspace',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: 'project-other-workspace',
+    })
 
     expect(result).toEqual({ kind: 'invalid-container' })
   })
 
   test('accepts exactly 50 normalized initial grants', async () => {
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      numberedEmails(50),
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+      grantEmails: numberedEmails(50),
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -2291,13 +2264,11 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   })
 
   test('rejects more than 50 normalized initial grants before storage write', async () => {
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      numberedEmails(51),
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+      grantEmails: numberedEmails(51),
+    })
 
     expect(result).toEqual({ kind: 'too-many-grants', limit: 50 })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -2312,13 +2283,11 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       )
     }
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      ['manual@example.com'],
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+      grantEmails: ['manual@example.com'],
+    })
 
     expect(result.kind).toBe('ok')
   })
@@ -2326,12 +2295,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   test('D1 batch failure triggers R2 compensation (deleteArtifact)', async () => {
     sqliteRef.failNextBatch = true
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('hello.html', '<p>hello</p>'),
+      visibility: 'private',
+    })
 
     expect(result).toEqual({ kind: 'storage-failed' })
     expect(storageMock.putArtifact).toHaveBeenCalledTimes(1)
@@ -2365,9 +2332,11 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     const result = await uploadShareable(
       db,
       { ...OWNER, email: 'owner@example.com' },
-      htmlFile('hello.html', '<p>hello</p>'),
-      'private',
-      ['viewer@example.com'],
+      {
+        file: htmlFile('hello.html', '<p>hello</p>'),
+        visibility: 'private',
+        grantEmails: ['viewer@example.com'],
+      },
     )
 
     expect(result).toEqual({ kind: 'storage-failed' })
@@ -2414,7 +2383,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
 
     const body = '<p>race</p>'
     const result = await withMutedConsoleWarn(() =>
-      uploadShareable(db, OWNER, htmlFile('race.html', body), 'private'),
+      uploadShareable(db, OWNER, {
+        file: htmlFile('race.html', body),
+        visibility: 'private',
+      }),
     )
 
     expect(result.kind).toBe('ok')
@@ -2456,12 +2428,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
 
     const body = '<p>publication id race</p>'
     const result = await withMutedConsoleWarn(() =>
-      uploadShareable(
-        db,
-        OWNER,
-        htmlFile('publication-race.html', body),
-        'private',
-      ),
+      uploadShareable(db, OWNER, {
+        file: htmlFile('publication-race.html', body),
+        visibility: 'private',
+      }),
     )
 
     expect(result.kind).toBe('ok')
@@ -2518,12 +2488,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
         .execute()
     }
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('quota-race.html', '<p>quota race</p>'),
-      'link',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('quota-race.html', '<p>quota race</p>'),
+      visibility: 'link',
+    })
 
     expect(result).toMatchObject({
       kind: 'link-publish-rate-limited',
@@ -2564,12 +2532,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       sqliteRef.failNextBatch = true
     }
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('non-constraint.html', '<p>fail</p>'),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('non-constraint.html', '<p>fail</p>'),
+      visibility: 'private',
+    })
 
     expect(result).toEqual({ kind: 'storage-failed' })
     expect(storageMock.putArtifact).toHaveBeenCalledTimes(1)
@@ -2601,12 +2567,10 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     sqliteRef.beforeNextBatch = collideNextId
 
     const result = await withMutedConsoleWarn(() =>
-      uploadShareable(
-        db,
-        OWNER,
-        htmlFile('exhaust-late.html', '<p>race</p>'),
-        'private',
-      ),
+      uploadShareable(db, OWNER, {
+        file: htmlFile('exhaust-late.html', '<p>race</p>'),
+        visibility: 'private',
+      }),
     )
 
     expect(result).toEqual({ kind: 'id-exhausted' })
@@ -4805,12 +4769,10 @@ describe('generateUniqueShareableId', () => {
   test('createNewShareableFromFile issues ids through the unique generator', async () => {
     nanoidMock.push(ID_ALPHABET, 'smokeid001')
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('smoke.html', '<p>hello</p>'),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('smoke.html', '<p>hello</p>'),
+      visibility: 'private',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') throw new Error('expected ok')
@@ -4830,12 +4792,10 @@ describe('generateUniqueShareableId', () => {
     })
     nanoidMock.push(ID_ALPHABET, ...Array(5).fill('collide1234'))
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('exhaust.html', '<p>hi</p>'),
-      'private',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('exhaust.html', '<p>hi</p>'),
+      visibility: 'private',
+    })
 
     expect(result).toEqual({ kind: 'id-exhausted' })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -6214,7 +6174,7 @@ describe('createVersion', () => {
     })
     storageMock.getArtifact.mockClear()
 
-    expect(await appendShareable(db, OWNER, 'pdf2', '\nmore')).toEqual({
+    expect(await appendAs(db, OWNER, 'pdf2', '\nmore')).toEqual({
       kind: 'copy-forbidden',
     })
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
@@ -6232,7 +6192,7 @@ describe('createVersion', () => {
     })
     storageMock.getArtifact.mockClear()
 
-    expect(await appendShareable(db, OWNER, 'vid2', '\nmore')).toEqual({
+    expect(await appendAs(db, OWNER, 'vid2', '\nmore')).toEqual({
       kind: 'copy-forbidden',
     })
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
@@ -6424,7 +6384,7 @@ describe('createVersion', () => {
         size: source.length,
         body: new Blob([source]).stream(),
       })
-      const result = await appendShareable(
+      const result = await appendAs(
         db,
         { ...OWNER, id: 'collaborator', email: 'collaborator@example.com' },
         'share1',
@@ -6465,12 +6425,7 @@ describe('createVersion', () => {
       .execute()
     storageMock.getArtifact.mockReset()
     expect(
-      await appendShareable(
-        db,
-        { ...OWNER, id: 'collaborator' },
-        'share1',
-        'next',
-      ),
+      await appendAs(db, { ...OWNER, id: 'collaborator' }, 'share1', 'next'),
     ).toEqual({ kind: 'not-found' })
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -6500,12 +6455,7 @@ describe('createVersion', () => {
         .execute()
     }
     expect(
-      await appendShareable(
-        db,
-        { ...OWNER, id: 'collaborator' },
-        'share1',
-        'next',
-      ),
+      await appendAs(db, { ...OWNER, id: 'collaborator' }, 'share1', 'next'),
     ).toEqual({ kind: 'not-found' })
     expect(
       await db
@@ -6647,12 +6597,10 @@ describe('createVersion', () => {
         })
         const result =
           path === 'new'
-            ? await uploadShareable(
-                db,
-                OWNER,
-                htmlFile('search.html', '<p>searchbody</p>'),
-                'private',
-              )
+            ? await uploadShareable(db, OWNER, {
+                file: htmlFile('search.html', '<p>searchbody</p>'),
+                visibility: 'private',
+              })
             : path === 'update'
               ? await createVersion({
                   db,
@@ -6660,7 +6608,7 @@ describe('createVersion', () => {
                   shareableId: 'share1',
                   file: htmlFile('search.html', '<p>searchbody</p>'),
                 })
-              : await appendShareable(db, OWNER, 'share1', '<p>searchbody</p>')
+              : await appendAs(db, OWNER, 'share1', '<p>searchbody</p>')
         if (result.kind !== 'ok') throw new Error('publication failed')
         versionId = result.versionId
       }
@@ -6704,7 +6652,7 @@ describe('createVersion', () => {
       body: new Blob(['<p>v1</p>']).stream(),
     })
 
-    const result = await appendShareable(db, OWNER, 'share1', '\n<p>v2</p>')
+    const result = await appendAs(db, OWNER, 'share1', '\n<p>v2</p>')
 
     expect(result.kind).toBe('ok')
     const uploaded = storageMock.putArtifact.mock.calls[0]?.[2]
@@ -6736,7 +6684,7 @@ describe('createVersion', () => {
       body: new Blob([source]).stream(),
     })
 
-    const result = await appendShareable(db, OWNER, 'share1', '\n\n## Next')
+    const result = await appendAs(db, OWNER, 'share1', '\n\n## Next')
 
     expect(result.kind).toBe('ok')
     const uploaded = storageMock.putArtifact.mock.calls[0]?.[2]
@@ -6758,12 +6706,7 @@ describe('createVersion', () => {
         body: new Blob([source]).stream(),
       })
 
-      const result = await appendShareable(
-        db,
-        OWNER,
-        'share1',
-        '<script>x</script>',
-      )
+      const result = await appendAs(db, OWNER, 'share1', '<script>x</script>')
 
       expect(result.kind).toBe('ok')
       const uploaded = storageMock.putArtifact.mock.calls[0]?.[2]
@@ -6785,12 +6728,7 @@ describe('createVersion', () => {
         body: new Blob([new TextEncoder().encode(source)]).stream(),
       })
 
-      const result = await appendShareable(
-        db,
-        OWNER,
-        'share1',
-        '<style>x</style>',
-      )
+      const result = await appendAs(db, OWNER, 'share1', '<style>x</style>')
 
       expect(result.kind).toBe('ok')
       const uploaded = storageMock.putArtifact.mock.calls[0]?.[2]
@@ -6803,7 +6741,7 @@ describe('createVersion', () => {
   test('appendShareable treats a missing current source as retryable storage failure', async () => {
     storageMock.getArtifact.mockResolvedValue(null)
 
-    const result = await appendShareable(db, OWNER, 'share1', 'later')
+    const result = await appendAs(db, OWNER, 'share1', 'later')
 
     expect(result).toEqual({ kind: 'storage-failed' })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -6815,7 +6753,7 @@ describe('createVersion', () => {
       body: new Blob([Uint8Array.from([0xff, 0xfe])]).stream(),
     })
 
-    const result = await appendShareable(db, OWNER, 'share1', 'A')
+    const result = await appendAs(db, OWNER, 'share1', 'A')
 
     expect(result.kind).toBe('ok')
     const uploaded = storageMock.putArtifact.mock.calls[0]?.[2]
@@ -6866,7 +6804,7 @@ describe('createVersion', () => {
         .execute()
     }
 
-    const result = await appendShareable(db, OWNER, 'share1', 'loser')
+    const result = await appendAs(db, OWNER, 'share1', 'loser')
 
     expect(result).toEqual({
       kind: 'version-conflict',
@@ -7009,15 +6947,13 @@ describe('cross-workspace owner operations', () => {
   test('createVersion bills the project workspace and consumes no contributor slot', async () => {
     await seedExternalProject(db)
     const initialBody = '<p>external</p>'
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', initialBody),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', initialBody),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -7078,15 +7014,13 @@ describe('cross-workspace owner operations', () => {
 
   test('createVersion rejects cross-workspace version upload when destination plan is free', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', '<p>external</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', '<p>external</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -7167,15 +7101,13 @@ describe('cross-workspace owner operations', () => {
 
   test('getOwnedShareableSummary returns cross-workspace owned artifacts', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', '<p>external</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', '<p>external</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -7186,15 +7118,13 @@ describe('cross-workspace owner operations', () => {
   })
 
   test('getOwnedShareableSummary reports an unreadable artifact_kind as null', async () => {
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('kind.html', '<p>kind</p>'),
-      'private',
-      [],
-      null,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('kind.html', '<p>kind</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+      stableKey: null,
+    })
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
     expect(
       (await getOwnedShareableSummary(db, OWNER, uploaded.id))!.artifactKind,
@@ -7209,15 +7139,13 @@ describe('cross-workspace owner operations', () => {
 
   test('updateShareableMetadata updates cross-workspace owned artifacts', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', '<p>external</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', '<p>external</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -7249,15 +7177,13 @@ describe('cross-workspace owner operations', () => {
 
   test('metadata updates use the actual visibility after a stale pre-read', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('stale-visibility.html', '<p>external</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('stale-visibility.html', '<p>external</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
     sqliteRef.beforeNextBatch = async () => {
@@ -7455,15 +7381,13 @@ describe('cross-workspace owner operations', () => {
 
   test('updateShareableMetadata clears expiry outside link and preserves omitted link expiry', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', '<p>external</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', '<p>external</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -7535,17 +7459,15 @@ describe('cross-workspace owner operations', () => {
       .set({ plan: 'plus', external_posting_enabled: 1 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('shared.html', '<body>owner</body>'),
-      'private',
-      ['ADMIN@CLIENT.EXAMPLE'],
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('shared.html', '<body>owner</body>'),
+      visibility: 'private',
+      grantEmails: ['ADMIN@CLIENT.EXAMPLE'],
+    })
     if (uploaded.kind !== 'ok') throw new Error('setup failed')
     storageMock.getArtifact.mockReset()
     expect(
-      await appendShareable(
+      await appendAs(
         db,
         { ...EXTERNAL_VIEWER, emailVerified: false },
         uploaded.id,
@@ -7558,16 +7480,16 @@ describe('cross-workspace owner operations', () => {
       body: new Blob(['<body>owner</body>']).stream(),
     })
     expect(
-      (await appendShareable(db, EXTERNAL_VIEWER, uploaded.id, 'next')).kind,
+      (await appendAs(db, EXTERNAL_VIEWER, uploaded.id, 'next')).kind,
     ).toBe('ok')
     await db
       .deleteFrom('shareable_grants')
       .where('shareable_id', '=', uploaded.id)
       .execute()
     storageMock.getArtifact.mockClear()
-    expect(
-      await appendShareable(db, EXTERNAL_VIEWER, uploaded.id, 'denied'),
-    ).toEqual({ kind: 'not-found' })
+    expect(await appendAs(db, EXTERNAL_VIEWER, uploaded.id, 'denied')).toEqual({
+      kind: 'not-found',
+    })
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
   })
 
@@ -7578,13 +7500,11 @@ describe('cross-workspace owner operations', () => {
     'append denies a verified external grantee before storage access with policy %j',
     async (policy) => {
       await seedExternalProject(db)
-      const uploaded = await uploadShareable(
-        db,
-        OWNER,
-        htmlFile('shared.html', '<body>owner</body>'),
-        'private',
-        [EXTERNAL_VIEWER.email],
-      )
+      const uploaded = await uploadShareable(db, OWNER, {
+        file: htmlFile('shared.html', '<body>owner</body>'),
+        visibility: 'private',
+        grantEmails: [EXTERNAL_VIEWER.email],
+      })
       if (uploaded.kind !== 'ok') throw new Error('setup failed')
       await db
         .updateTable('workspaces')
@@ -7595,7 +7515,7 @@ describe('cross-workspace owner operations', () => {
       storageMock.putArtifact.mockClear()
 
       expect(
-        await appendShareable(db, EXTERNAL_VIEWER, uploaded.id, 'denied'),
+        await appendAs(db, EXTERNAL_VIEWER, uploaded.id, 'denied'),
       ).toEqual({ kind: 'invalid-container' })
       expect(storageMock.getArtifact).not.toHaveBeenCalled()
       expect(storageMock.putArtifact).not.toHaveBeenCalled()
@@ -7609,13 +7529,11 @@ describe('cross-workspace owner operations', () => {
       .set({ plan: 'plus', external_posting_enabled: 1 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('shared.html', '<p>owner</p>'),
-      'private',
-      ['ADMIN@CLIENT.EXAMPLE'],
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('shared.html', '<p>owner</p>'),
+      visibility: 'private',
+      grantEmails: ['ADMIN@CLIENT.EXAMPLE'],
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -7684,14 +7602,12 @@ describe('cross-workspace owner operations', () => {
 
   test('external artifact grants still permit posting after target membership removal', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(
-      db,
-      EXTERNAL_VIEWER,
-      htmlFile('owned-by-client.html', '<p>client</p>'),
-      'private',
-      [OWNER.email],
-      EXT_PROJECT,
-    )
+    const uploaded = await uploadShareable(db, EXTERNAL_VIEWER, {
+      file: htmlFile('owned-by-client.html', '<p>client</p>'),
+      visibility: 'private',
+      grantEmails: [OWNER.email],
+      containerId: EXT_PROJECT,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -7731,14 +7647,12 @@ describe('cross-workspace owner operations', () => {
         .where('user_id', '=', OWNER.id)
         .execute(),
     ).toEqual([])
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('external.html', '<p>external</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('external.html', '<p>external</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+    })
     expect(result.kind).toBe('ok')
   })
 
@@ -7757,14 +7671,12 @@ describe('cross-workspace owner operations', () => {
       })
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('external-after-removal.html', '<p>external</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('external-after-removal.html', '<p>external</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+    })
     expect(result).toEqual({ kind: 'invalid-container' })
   })
 
@@ -7775,13 +7687,11 @@ describe('cross-workspace owner operations', () => {
       .set({ plan: 'plus', external_posting_enabled: 1 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('shared.html', '<p>owner</p>'),
-      'private',
-      [EXTERNAL_VIEWER.email],
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('shared.html', '<p>owner</p>'),
+      visibility: 'private',
+      grantEmails: [EXTERNAL_VIEWER.email],
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -7819,13 +7729,11 @@ describe('cross-workspace owner operations', () => {
       .set({ plan: 'plus', external_posting_enabled: 1 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('shared.html', '<p>owner</p>'),
-      'private',
-      [EXTERNAL_VIEWER.email],
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('shared.html', '<p>owner</p>'),
+      visibility: 'private',
+      grantEmails: [EXTERNAL_VIEWER.email],
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
     const storageBefore = await db
@@ -7871,13 +7779,11 @@ describe('cross-workspace owner operations', () => {
       })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('shared.html', '<p>owner</p>'),
-      'private',
-      [EXTERNAL_VIEWER.email],
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('shared.html', '<p>owner</p>'),
+      visibility: 'private',
+      grantEmails: [EXTERNAL_VIEWER.email],
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
     const storageBefore = await db
@@ -8058,15 +7964,13 @@ describe('cross-workspace owner operations', () => {
 
   test('non-owner cannot operate on cross-workspace artifacts owned by someone else', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext.html', '<p>external</p>'),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext.html', '<p>external</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -8090,12 +7994,10 @@ describe('cross-workspace owner operations', () => {
 
   test('explicit project visibility requires final project placement, while placement-only home moves stay private', async () => {
     await seedProjectContainer(db)
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('report.html', '<p>Report</p>'),
-      'workspace',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('report.html', '<p>Report</p>'),
+      visibility: 'workspace',
+    })
     if (uploaded.kind !== 'ok') throw new Error('expected upload')
     const before = await db
       .selectFrom('shareables')
@@ -8157,12 +8059,10 @@ describe('cross-workspace owner operations', () => {
       .set({ link_sharing_enabled: 1 })
       .where('id', '=', 'ws-a')
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('mixed.html', '<p>mixed</p>'),
-      'private',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('mixed.html', '<p>mixed</p>'),
+      visibility: 'private',
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected upload')
     let statements: Array<{ sql: string; params: unknown[] }> = []
@@ -8234,14 +8134,12 @@ describe('cross-workspace owner operations', () => {
       .set({ created_at: now.toISOString(), link_sharing_enabled: 1 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('mixed-quota.html', '<p>mixed quota</p>'),
-      'private',
-      [],
-      'project-a',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('mixed-quota.html', '<p>mixed quota</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: 'project-a',
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected upload')
     await insertGrants(db, uploaded.id, numberedEmails(49))
@@ -8356,12 +8254,10 @@ describe('cross-workspace owner operations', () => {
       .set({ link_sharing_enabled: 1 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('missing-mixed.html', '<p>missing</p>'),
-      'private',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('missing-mixed.html', '<p>missing</p>'),
+      visibility: 'private',
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected upload')
     sqliteRef.beforeNextBatch = async () => {
@@ -8409,14 +8305,12 @@ describe('cross-workspace owner operations', () => {
       .set({ link_sharing_enabled: 1 })
       .where('id', '=', 'ws-a')
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('pinned.html', '<p>pinned</p>'),
-      'private',
-      [],
-      'project-a',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('pinned.html', '<p>pinned</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: 'project-a',
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected upload')
     await db
@@ -8454,12 +8348,10 @@ describe('cross-workspace owner operations', () => {
       .set({ link_sharing_enabled: 1 })
       .where('id', '=', 'ws-a')
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('summary.html', '<p>summary</p>'),
-      'private',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('summary.html', '<p>summary</p>'),
+      visibility: 'private',
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected upload')
     const before = await getOwnedShareableSummary(db, OWNER, uploaded.id)
@@ -8525,14 +8417,12 @@ describe('cross-workspace owner operations', () => {
       .set({ link_sharing_enabled: 1 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ordinary-edits.html', '<p>ordinary</p>'),
-      'link',
-      [],
-      'project-a',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('ordinary-edits.html', '<p>ordinary</p>'),
+      visibility: 'link',
+      grantEmails: [],
+      containerId: 'project-a',
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected upload')
     const beforePublication = await db
@@ -8598,12 +8488,10 @@ describe('cross-workspace owner operations', () => {
       .set({ link_sharing_enabled: 1 })
       .where('id', '=', 'ws-a')
       .execute()
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('mixed.html', '<p>mixed</p>'),
-      'private',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('mixed.html', '<p>mixed</p>'),
+      visibility: 'private',
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected upload')
     const original = await db
@@ -8655,15 +8543,13 @@ describe('cross-workspace owner operations', () => {
   })
 
   test('active workspace members can version and rename workspace-visible artifacts but not private ones', async () => {
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('shared.html', '<p>owner</p>'),
-      'workspace',
-      [],
-      null,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('shared.html', '<p>owner</p>'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
 
@@ -8711,14 +8597,12 @@ describe('cross-workspace owner operations', () => {
       'collaborator-project',
       collaborator.email,
     )
-    const projectArtifact = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('project.html', '<p>project</p>'),
-      'project',
-      [],
-      'project-a',
-    )
+    const projectArtifact = await uploadShareable(db, OWNER, {
+      file: htmlFile('project.html', '<p>project</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+    })
     expect(projectArtifact.kind).toBe('ok')
     if (projectArtifact.kind !== 'ok') throw new Error('expected ok')
     await expect(
@@ -9086,15 +8970,13 @@ describe('deleteShareable', () => {
   test('owner deletes their own cross-workspace external posting and records the event', async () => {
     await seedExternalProject(db)
     const body = '<p>external delete</p>'
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('ext-delete.html', body),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('ext-delete.html', body),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') return
 
@@ -9440,15 +9322,13 @@ describe('deleteShareable', () => {
   test('concurrent delete is refused without duplicate audit or R2 cleanup', async () => {
     await seedExternalProject(db)
     const body = '<p>concurrent delete</p>'
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('concurrent-delete.html', body),
-      'private',
-      [],
-      EXT_PROJECT,
-      null,
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('concurrent-delete.html', body),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: EXT_PROJECT,
+      stableKey: null,
+    })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') return
 
@@ -9588,15 +9468,13 @@ describe('stable keys (publish --key)', () => {
   }
 
   test('uploadShareable with a stable key inserts the key row alongside the shareable', async () => {
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('report.html', '<p>v1</p>'),
-      'project',
-      [],
-      'project-a',
-      'pr-482',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('report.html', '<p>v1</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+      stableKey: 'pr-482',
+    })
 
     expect(result.kind).toBe('ok')
     const rows = await keyRows()
@@ -9613,14 +9491,12 @@ describe('stable keys (publish --key)', () => {
   test('紐付けありプロジェクトへの uploadShareable が Slack 通知 outbox に enqueue する', async () => {
     await seedSlackChannel(db, 'project-a')
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('slack-notified.html', '<p>notified</p>'),
-      'project',
-      [],
-      'project-a',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('slack-notified.html', '<p>notified</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -9640,16 +9516,14 @@ describe('stable keys (publish --key)', () => {
   test('uploadShareable の options.slackNotify=false は Slack 通知 outbox に enqueue しない', async () => {
     await seedSlackChannel(db, 'project-a')
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('slack-not-disabled.html', '<p>not notified</p>'),
-      'project',
-      [],
-      'project-a',
-      null,
-      { slackNotify: false },
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('slack-not-disabled.html', '<p>not notified</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+      stableKey: null,
+      slackNotify: false,
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -9673,14 +9547,12 @@ describe('stable keys (publish --key)', () => {
       .where('container_id', '=', 'project-a')
       .execute()
 
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('slack-expired.html', '<p>saved</p>'),
-      'project',
-      [],
-      'project-a',
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('slack-expired.html', '<p>saved</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+    })
 
     expect(result).toMatchObject({
       kind: 'ok',
@@ -9703,15 +9575,13 @@ describe('stable keys (publish --key)', () => {
     )
     expect(first).toEqual({ kind: 'create', containerId: 'project-a' })
 
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('report.html', '<p>v1</p>'),
-      'project',
-      [],
-      'project-a',
-      'pr-482',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('report.html', '<p>v1</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+      stableKey: 'pr-482',
+    })
     expect(uploaded.kind).toBe('ok')
 
     const second = await resolveArtifactKey(
@@ -9739,15 +9609,13 @@ describe('stable keys (publish --key)', () => {
   })
 
   test('resolveArtifactKey fails on kind mismatch and on a moved shareable', async () => {
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('report.html', '<p>v1</p>'),
-      'project',
-      [],
-      'project-a',
-      'pr-482',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('report.html', '<p>v1</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+      stableKey: 'pr-482',
+    })
     expect(uploaded.kind).toBe('ok')
 
     const mismatch = await resolveArtifactKey(
@@ -9777,26 +9645,22 @@ describe('stable keys (publish --key)', () => {
   })
 
   test('uploadShareable returns key-conflict and rolls back when the key already exists', async () => {
-    const first = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('report.html', '<p>v1</p>'),
-      'project',
-      [],
-      'project-a',
-      'pr-482',
-    )
+    const first = await uploadShareable(db, OWNER, {
+      file: htmlFile('report.html', '<p>v1</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+      stableKey: 'pr-482',
+    })
     expect(first.kind).toBe('ok')
 
-    const second = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('report.html', '<p>v2</p>'),
-      'project',
-      [],
-      'project-a',
-      'pr-482',
-    )
+    const second = await uploadShareable(db, OWNER, {
+      file: htmlFile('report.html', '<p>v2</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+      stableKey: 'pr-482',
+    })
     expect(second).toEqual({ kind: 'key-conflict' })
 
     const shareables = await db.selectFrom('shareables').select('id').execute()
@@ -9805,15 +9669,13 @@ describe('stable keys (publish --key)', () => {
   })
 
   test('createVersion with touchArtifactKeyId bumps the key row updated_at', async () => {
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('report.html', '<p>v1</p>'),
-      'project',
-      [],
-      'project-a',
-      'pr-482',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('report.html', '<p>v1</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+      stableKey: 'pr-482',
+    })
     expect(uploaded.kind).toBe('ok')
     const [keyRow] = await keyRows()
     await db
@@ -9861,15 +9723,13 @@ describe('stable keys (publish --key)', () => {
   })
 
   test('deleting the shareable cascades the key away so it can be reused', async () => {
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('report.html', '<p>v1</p>'),
-      'project',
-      [],
-      'project-a',
-      'pr-482',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('report.html', '<p>v1</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+      stableKey: 'pr-482',
+    })
     expect(uploaded.kind).toBe('ok')
 
     const removed = await deleteShareable(
@@ -9882,15 +9742,13 @@ describe('stable keys (publish --key)', () => {
   })
 
   test('resolveArtifactKey returns key-target-moved when user workspace differs from shareable workspace', async () => {
-    const uploaded = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('report.html', '<p>v1</p>'),
-      'project',
-      [],
-      'project-a',
-      'pr-482',
-    )
+    const uploaded = await uploadShareable(db, OWNER, {
+      file: htmlFile('report.html', '<p>v1</p>'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: 'project-a',
+      stableKey: 'pr-482',
+    })
     expect(uploaded.kind).toBe('ok')
 
     await db
@@ -10079,15 +9937,13 @@ describe('member removal credential blocking', () => {
   }
 
   async function uploadMemberArtifact(stableKey: string | null = null) {
-    const uploaded = await uploadShareable(
-      db,
-      removedMemberUser(TEAM_WS),
-      htmlFile('member-report.html', '<p>member artifact</p>'),
-      'workspace',
-      [],
-      TEAM_PROJECT,
-      stableKey,
-    )
+    const uploaded = await uploadShareable(db, removedMemberUser(TEAM_WS), {
+      file: htmlFile('member-report.html', '<p>member artifact</p>'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: TEAM_PROJECT,
+      stableKey: stableKey,
+    })
     expect(uploaded.kind).toBe('ok')
     return uploaded
   }
@@ -10338,12 +10194,14 @@ describe('member removal credential blocking', () => {
         workspaceId: TEAM_WS,
         hd: 'example.com',
       },
-      htmlFile('blocked.html', '<p>blocked</p>'),
-      'private',
-      [],
-      null,
-      null,
-      { contributorGuardrailLimit: 3 },
+      {
+        file: htmlFile('blocked.html', '<p>blocked</p>'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+        stableKey: null,
+        contributorGuardrailLimit: 3,
+      },
     )
     expect(blocked).toEqual({ kind: 'contributor-limit-exceeded' })
 
@@ -10358,8 +10216,10 @@ describe('member removal credential blocking', () => {
         workspaceId: TEAM_WS,
         hd: 'example.com',
       },
-      htmlFile('allowed.html', '<p>allowed</p>'),
-      'private',
+      {
+        file: htmlFile('allowed.html', '<p>allowed</p>'),
+        visibility: 'private',
+      },
     )
     expect(allowed.kind).toBe('ok')
   })
@@ -10425,14 +10285,12 @@ describe('member removal credential blocking', () => {
     const access = await loadCommentAccess(db, TEAM_ADMIN, uploaded.id)
     expect(access?.shareableId).toBe(uploaded.id)
 
-    const adminArtifact = await uploadShareable(
-      db,
-      TEAM_ADMIN,
-      htmlFile('admin-owned.html', '<p>admin</p>'),
-      'workspace',
-      [],
-      TEAM_PROJECT,
-    )
+    const adminArtifact = await uploadShareable(db, TEAM_ADMIN, {
+      file: htmlFile('admin-owned.html', '<p>admin</p>'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: TEAM_PROJECT,
+    })
     expect(adminArtifact.kind).toBe('ok')
     if (adminArtifact.kind !== 'ok') throw new Error('expected ok')
 
@@ -10479,16 +10337,14 @@ describe('publisher single-file provenance', () => {
     sqliteRef.beforeNextBatch = null
   })
   async function create() {
-    const result = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('dashboard.html', '<p>first</p>'),
-      'private',
-      [],
-      null,
-      null,
-      { authority },
-    )
+    const result = await uploadShareable(db, OWNER, {
+      file: htmlFile('dashboard.html', '<p>first</p>'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+      stableKey: null,
+      authority,
+    })
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') throw new Error('publisher create failed')
     return result
@@ -10801,15 +10657,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         id = created.id
         versionId = created.versionId
       } else {
-        const created = await uploadShareable(
-          db,
-          OWNER,
-          file(),
-          'project',
-          [],
-          'project-a',
-          family.startsWith('keyed') ? 'stable-key' : null,
-        )
+        const created = await uploadShareable(db, OWNER, {
+          file: file(),
+          visibility: 'project',
+          grantEmails: [],
+          containerId: 'project-a',
+          stableKey: family.startsWith('keyed') ? 'stable-key' : null,
+        })
         if (created.kind !== 'ok') throw new Error(`setup: ${created.kind}`)
         id = created.id
         versionId = created.versionId
@@ -10869,15 +10723,13 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     }
     let result: { kind: string }
     if (family === 'file-create')
-      result = await uploadShareable(
-        db,
-        OWNER,
-        file(),
-        'project',
-        [],
-        'project-a',
-        'stable-key',
-      )
+      result = await uploadShareable(db, OWNER, {
+        file: file(),
+        visibility: 'project',
+        grantEmails: [],
+        containerId: 'project-a',
+        stableKey: 'stable-key',
+      })
     else if (family === 'bundle-create') {
       const started = await beginStaticSiteBundleUploadSession(
         db,
@@ -10953,17 +10805,15 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   })
 
   test('agent append denies an unapproved destination before reading source', async () => {
-    const created = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('index.html', 'source'),
-      'private',
-      [],
-    )
+    const created = await uploadShareable(db, OWNER, {
+      file: htmlFile('index.html', 'source'),
+      visibility: 'private',
+      grantEmails: [],
+    })
     if (created.kind !== 'ok') throw new Error('setup failed')
     storageMock.getArtifact.mockReset()
     expect(
-      await appendShareable(db, OWNER, created.id, 'denied', {
+      await appendAs(db, OWNER, created.id, 'denied', {
         authority: agent,
       }),
     ).toEqual({ kind: 'not-found' })
@@ -10973,14 +10823,12 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   test.each([false, true])(
     'agent append retains destination authority at commit (revoked=%s)',
     async (revoked) => {
-      const created = await uploadShareable(
-        db,
-        OWNER,
-        htmlFile('index.html', '<p>source</p>'),
-        'project',
-        [],
-        'project-a',
-      )
+      const created = await uploadShareable(db, OWNER, {
+        file: htmlFile('index.html', '<p>source</p>'),
+        visibility: 'project',
+        grantEmails: [],
+        containerId: 'project-a',
+      })
       if (created.kind !== 'ok') throw new Error('setup failed')
       const before = snapshot()
       storageMock.getArtifact.mockResolvedValueOnce({
@@ -11044,14 +10892,12 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
           updated_at: now,
         })
         .execute()
-      const created = await uploadShareable(
-        db,
-        OWNER,
-        htmlFile('index.html', '<p>external</p>'),
-        'private',
-        [],
-        EXT_PROJECT,
-      )
+      const created = await uploadShareable(db, OWNER, {
+        file: htmlFile('index.html', '<p>external</p>'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: EXT_PROJECT,
+      })
       if (created.kind !== 'ok') throw new Error('setup failed')
       const before = snapshot()
       expect(
@@ -11076,12 +10922,10 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   test.each(['link', 'workspace'] as const)(
     'placement-only title edit preserves %s after sharing policies change',
     async (visibility) => {
-      const created = await uploadShareable(
-        db,
-        OWNER,
-        htmlFile('index.html', '<p>source</p>'),
-        visibility,
-      )
+      const created = await uploadShareable(db, OWNER, {
+        file: htmlFile('index.html', '<p>source</p>'),
+        visibility: visibility,
+      })
       if (created.kind !== 'ok') throw new Error('setup failed')
       const publications = await db
         .selectFrom('link_publications')
@@ -11144,14 +10988,12 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   test.each([false, true])(
     'link edit to home checks live membership: removed=%s',
     async (removed) => {
-      const created = await uploadShareable(
-        db,
-        OWNER,
-        htmlFile('index.html', '<p>source</p>'),
-        'project',
-        [],
-        'project-a',
-      )
+      const created = await uploadShareable(db, OWNER, {
+        file: htmlFile('index.html', '<p>source</p>'),
+        visibility: 'project',
+        grantEmails: [],
+        containerId: 'project-a',
+      })
       if (created.kind !== 'ok') throw new Error('setup failed')
       const before = snapshot()
       sqliteRef.beforeNextBatch = async () => {
@@ -11180,14 +11022,12 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   )
 
   test('home placement converts a concurrent project visibility without restoring the stale link', async () => {
-    const created = await uploadShareable(
-      db,
-      OWNER,
-      htmlFile('index.html', '<p>source</p>'),
-      'link',
-      [],
-      'project-a',
-    )
+    const created = await uploadShareable(db, OWNER, {
+      file: htmlFile('index.html', '<p>source</p>'),
+      visibility: 'link',
+      grantEmails: [],
+      containerId: 'project-a',
+    })
     if (created.kind !== 'ok') throw new Error('setup failed')
     sqliteRef.beforeNextBatch = async () => {
       await db
@@ -11226,12 +11066,10 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
   test.each(['project', 'private', 'workspace', 'link', undefined] as const)(
     'mixed placement / %s rolls back title, grants and visibility on denial',
     async (visibility) => {
-      const created = await uploadShareable(
-        db,
-        OWNER,
-        htmlFile('index.html', '<p>source</p>'),
-        'private',
-      )
+      const created = await uploadShareable(db, OWNER, {
+        file: htmlFile('index.html', '<p>source</p>'),
+        visibility: 'private',
+      })
       if (created.kind !== 'ok') throw new Error('setup failed')
       const before = snapshot()
       sqliteRef.beforeNextBatch = async () => {
@@ -11264,14 +11102,12 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       const file = () => htmlFile('index.html', '<p>external owner</p>')
       let id: string
       if (kind === 'file') {
-        const created = await uploadShareable(
-          db,
-          OWNER,
-          file(),
-          'private',
-          [],
-          EXT_PROJECT,
-        )
+        const created = await uploadShareable(db, OWNER, {
+          file: file(),
+          visibility: 'private',
+          grantEmails: [],
+          containerId: EXT_PROJECT,
+        })
         if (created.kind !== 'ok') throw new Error(created.kind)
         id = created.id
       } else {
@@ -11360,14 +11196,12 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       }
       let result: { kind: string }
       if (kind === 'file')
-        result = await uploadShareable(
-          db,
-          OWNER,
-          htmlFile('index.html', '<p>external</p>'),
-          'private',
-          [],
-          EXT_PROJECT,
-        )
+        result = await uploadShareable(db, OWNER, {
+          file: htmlFile('index.html', '<p>external</p>'),
+          visibility: 'private',
+          grantEmails: [],
+          containerId: EXT_PROJECT,
+        })
       else {
         const started = await beginStaticSiteBundleUploadSession(
           db,
