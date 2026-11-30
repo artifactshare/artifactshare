@@ -241,11 +241,10 @@ export function ProjectRedesignBody({
                   <FileRow
                     key={file.id}
                     data={file}
-                    variant="project"
+                    surface="project"
                     versionBadge={versionBadgeLabel(file, now, (version) =>
                       t('project.versionBadge', { version }),
                     )}
-                    menuEnabled
                     onAction={(action) => rowActions.open(action, file)}
                     onPinToggle={
                       showPinActions

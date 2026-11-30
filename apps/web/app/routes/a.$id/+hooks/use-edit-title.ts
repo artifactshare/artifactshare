@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { useRevalidator } from 'react-router'
+import { saveTitleOverride } from '~/lib/title-override'
 
 export function useEditTitle(
   shareableId: string,
@@ -38,15 +39,8 @@ export function useEditTitle(
       skipNextSubmitRef.current = false
       return
     }
-    const trimmed = value.trim()
-    const response = await fetch(`/api/shareables/${shareableId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        titleOverride: trimmed === '' ? null : trimmed,
-      }),
-    })
-    if (!response.ok) throw new Error('Failed to update title override')
+    if (!(await saveTitleOverride(shareableId, value)))
+      throw new Error('Failed to update title override')
     skipNextSubmitRef.current = true
     setIsEditing(false)
     revalidator.revalidate()

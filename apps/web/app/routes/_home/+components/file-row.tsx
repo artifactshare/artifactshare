@@ -90,8 +90,32 @@ const desktopCellClassName =
 const authorClassName =
   'relative z-0 inline-flex min-w-0 items-center gap-1.5 overflow-hidden text-muted-foreground pointer-events-none max-wide:hidden'
 
+type FileRowDisplay = Pick<
+  FileRowProps,
+  | 'showOwner'
+  | 'hideMobileOwner'
+  | 'inlineOwner'
+  | 'hideMobileVisibility'
+  | 'variant'
+  | 'versionDisplay'
+  | 'menuEnabled'
+>
+
+const FILE_ROW_SURFACES = {
+  project: { variant: 'project', menuEnabled: true },
+  files: {
+    showOwner: false,
+    hideMobileOwner: true,
+    hideMobileVisibility: true,
+    versionDisplay: 'recent',
+    menuEnabled: true,
+  },
+  recent: { inlineOwner: true, hideMobileVisibility: true, menuEnabled: true },
+} as const satisfies Record<string, FileRowDisplay>
+
 interface FileRowProps {
   data: FileRowData
+  surface?: keyof typeof FILE_ROW_SURFACES
   showOwner?: boolean
   hideMobileOwner?: boolean
   inlineOwner?: boolean
@@ -116,7 +140,13 @@ interface FileRowProps {
   dateRail?: RecentDatePresentation
 }
 
-export function FileRow({
+export function FileRow({ surface, ...props }: FileRowProps) {
+  return (
+    <FileRowView {...(surface ? FILE_ROW_SURFACES[surface] : {})} {...props} />
+  )
+}
+
+function FileRowView({
   data,
   showOwner = true,
   hideMobileOwner = false,

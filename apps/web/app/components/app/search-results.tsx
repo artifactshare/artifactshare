@@ -1,10 +1,18 @@
 import {
   SEARCH_DAILY_LIMIT,
-  SearchRequestError,
+  searchFailure,
   searchResetTime,
   type SearchLimitResponse,
 } from '~/lib/search-limit'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { pagedSearchReducer } from '~/lib/paged-search'
 import {
   Link,
   useLocation,
@@ -948,15 +956,13 @@ function useSearchGroup(
   onRestored: (id: string) => void,
   restartSearch: () => Promise<void>,
 ) {
-  const [group, setGroup] = useState<Group>()
-  const [error, setError] = useState('')
-  const [retryAt, setRetryAt] = useState<string>()
-  const [pending, setPending] = useState(false)
+  const [{ page: group, pending, failure }, dispatch] = useReducer(
+    pagedSearchReducer<Group>,
+    { page: undefined, pending: false, failure: null },
+  )
   const loadedDepth = useRef(0)
   async function loadGroup(cursor?: string, restoring = false) {
-    setPending(true)
-    setError('')
-    setRetryAt(undefined)
+    dispatch({ type: 'requested' })
     try {
       do {
         const response = await fetch(
@@ -968,28 +974,13 @@ function useSearchGroup(
           )
         loadedDepth.current = cursor ? loadedDepth.current + 1 : 1
         onGroupDepth(item.id, loadedDepth.current)
-        const append = Boolean(cursor)
-        setGroup((old) => ({
-          ...data,
-          items:
-            append && old
-              ? [
-                  ...old.items,
-                  ...data.items.filter(
-                    (row) => !old.items.some((member) => member.id === row.id),
-                  ),
-                ]
-              : data.items,
-        }))
+        dispatch({ type: 'loaded', page: data, append: Boolean(cursor) })
         cursor = data.nextCursor ?? undefined
       } while (restoring && cursor && loadedDepth.current < restoreDepth)
-    } catch (failure) {
-      setRetryAt(
-        failure instanceof SearchRequestError ? failure.retryAt : undefined,
-      )
-      setError(failure instanceof Error ? failure.message : 'request_failed')
+    } catch (error) {
+      dispatch({ type: 'failed', failure: searchFailure(error) })
     } finally {
-      setPending(false)
+      dispatch({ type: 'settled' })
       if (initiallyExpanded) onRestored(item.id)
     }
   }
@@ -998,27 +989,30 @@ function useSearchGroup(
     if (initiallyExpanded) void loadGroupRef.current(undefined, true)
   }, [initiallyExpanded])
   async function recover() {
-    if (error !== 'invalid_cursor') {
+    if (failure?.code !== 'invalid_cursor') {
       await loadGroup(group?.nextCursor ?? undefined)
       return
     }
-    setPending(true)
+    dispatch({ type: 'requested', keepFailure: true })
     try {
       await restartSearch()
-    } catch (failure) {
-      setRetryAt(
-        failure instanceof SearchRequestError ? failure.retryAt : undefined,
-      )
-      setError(
-        failure instanceof SearchRequestError
-          ? failure.message
-          : 'invalid_cursor',
-      )
+    } catch (error) {
+      dispatch({
+        type: 'failed',
+        failure: searchFailure(error, 'invalid_cursor'),
+      })
     } finally {
-      setPending(false)
+      dispatch({ type: 'settled' })
     }
   }
-  return { group, error, retryAt, pending, loadGroup, recover }
+  return {
+    group,
+    error: failure?.code ?? '',
+    retryAt: failure?.retryAt,
+    pending,
+    loadGroup,
+    recover,
+  }
 }
 
 function FilterMenu({
@@ -1400,11 +1394,19 @@ function SearchResultListing({
     ...restore?.groupDepths,
   })
   const [settledGroups, setSettledGroups] = useState(() => new Set<string>())
-  const [items, setItems] = useState(initial.items),
-    [cursor, setCursor] = useState(initial.nextCursor)
-  const [pending, setPending] = useState(false),
-    [failure, setFailure] = useState('')
-  const [retryAt, setRetryAt] = useState<string>()
+  const [paged, dispatchPage] = useReducer(
+    pagedSearchReducer<{ items: Item[]; nextCursor: string | null }>,
+    {
+      page: { items: initial.items, nextCursor: initial.nextCursor },
+      pending: false,
+      failure: null,
+    },
+  )
+  const items = paged.page?.items ?? initial.items
+  const cursor = paged.page?.nextCursor ?? null
+  const { pending } = paged
+  const failure = paged.failure?.code ?? ''
+  const retryAt = paged.failure?.retryAt
   const sentinel = useRef<HTMLDivElement>(null),
     nextCursor = useRef(initial.nextCursor),
     busy = useRef(false),
@@ -1419,36 +1421,28 @@ function SearchResultListing({
   async function more() {
     if (!nextCursor.current || busy.current) return
     busy.current = true
-    setPending(true)
-    setFailure('')
+    dispatchPage({ type: 'requested' })
     try {
       const api = searchApiParams(params)
       api.set('cursor', nextCursor.current)
       const response = await fetch(`/api/search?${api}`)
       const data = await readSearchJson<SearchResponse>(response)
       if (alive.current) {
-        setItems((old) =>
-          [
-            ...old,
-            ...data.items.filter(
-              (row) => !old.some((item) => item.id === row.id),
-            ),
-          ].slice(0, 1000),
-        )
+        dispatchPage({
+          type: 'loaded',
+          page: { items: data.items, nextCursor: data.nextCursor },
+          append: true,
+          limit: 1000,
+        })
         nextCursor.current = data.nextCursor
-        setCursor(data.nextCursor)
         setDepth((value) => value + 1)
       }
     } catch (error) {
-      if (alive.current) {
-        setRetryAt(
-          error instanceof SearchRequestError ? error.retryAt : undefined,
-        )
-        setFailure(error instanceof Error ? error.message : 'request_failed')
-      }
+      if (alive.current)
+        dispatchPage({ type: 'failed', failure: searchFailure(error) })
     } finally {
       busy.current = false
-      if (alive.current) setPending(false)
+      if (alive.current) dispatchPage({ type: 'settled' })
     }
   }
   const moreRef = useRef(more)

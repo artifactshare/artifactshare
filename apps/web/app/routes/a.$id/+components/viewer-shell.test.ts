@@ -64,8 +64,7 @@ describe('text selection comments', () => {
     const moved = viewerCommentReducer(inline, {
       type: 'comment-location-changed',
     })
-    expect(moved.inlineThreadId).toBeNull()
-    expect(moved.inlineThreadRect).toBeNull()
+    expect(moved.overlay).toEqual({ kind: 'none' })
     expect(moved.panelOpen).toBe(true)
     expect(moved.targetThreadId).toBe('t1')
   })

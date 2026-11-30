@@ -233,11 +233,10 @@ export default function ProjectFiles({
                   <FileRow
                     key={file.id}
                     data={file}
-                    variant="project"
+                    surface="project"
                     versionBadge={versionBadgeLabel(file, loaderData.now, (v) =>
                       t('project.versionBadge', { version: v }),
                     )}
-                    menuEnabled
                     onAction={(action) => rowActions.open(action, file)}
                     selectable
                     selected={selectedIds.has(file.id)}

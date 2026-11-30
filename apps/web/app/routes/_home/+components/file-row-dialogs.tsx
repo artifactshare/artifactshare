@@ -22,6 +22,7 @@ import { MoveShareableDialog } from '../../a.$id/+components/move-shareable-dial
 import { RemoveConfirmDialog } from '../../a.$id/+components/remove-confirm-dialog'
 import { VisibilityDialog } from '../../a.$id/+components/visibility-dialog'
 import type { FileRowData } from '~/lib/file-row-data'
+import { saveTitleOverride } from '~/lib/title-override'
 
 export type FileRowAction = 'rename' | 'move' | 'visibility' | 'remove'
 
@@ -119,15 +120,7 @@ function RenameDialog({
   const submit = async () => {
     setSubmitting(true)
     try {
-      const trimmed = value.trim()
-      const response = await fetch(`/api/shareables/${file.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          titleOverride: trimmed === '' ? null : trimmed,
-        }),
-      })
-      if (!response.ok) {
+      if (!(await saveTitleOverride(file.id, value))) {
         toast.error(t('toast.renameFailed'))
         return
       }

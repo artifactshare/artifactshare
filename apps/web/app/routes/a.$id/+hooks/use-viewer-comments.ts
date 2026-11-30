@@ -43,11 +43,19 @@ export interface ViewerCommentState {
   targetThreadId: string | null
   targetThreadScroll: 'center' | 'start'
   targetThreadRequest: number
-  pendingTextAnchor: PendingTextAnchor | null
-  pendingComposerOpen: boolean
-  inlineThreadId: string | null
-  inlineThreadRect: TextSelectionMessage['rect'] | null
+  overlay: CommentOverlay
 }
+
+export type CommentOverlay =
+  | { kind: 'none' }
+  | { kind: 'selection'; anchor: PendingTextAnchor; composerOpen: boolean }
+  | {
+      kind: 'inline-thread'
+      threadId: string
+      rect: TextSelectionMessage['rect']
+    }
+
+const NO_OVERLAY: CommentOverlay = { kind: 'none' }
 
 type ViewerCommentAction =
   | { type: 'data-status-changed' }
@@ -106,10 +114,7 @@ export function createViewerCommentState(
     targetThreadId,
     targetThreadScroll: 'start',
     targetThreadRequest: 0,
-    pendingTextAnchor: null,
-    pendingComposerOpen: false,
-    inlineThreadId: null,
-    inlineThreadRect: null,
+    overlay: NO_OVERLAY,
   }
 }
 
@@ -132,9 +137,10 @@ export function viewerCommentReducer(
         state.targetThreadId !== action.deletedThreadId &&
         (action.threads.some((thread) => thread.id === state.targetThreadId) ||
           !state.threads.some((thread) => thread.id === state.targetThreadId))
-      const hasInlineThread = action.threads.some(
-        (thread) => thread.id === state.inlineThreadId,
-      )
+      const overlay = state.overlay
+      const inlineThreadGone =
+        overlay.kind === 'inline-thread' &&
+        !action.threads.some((thread) => thread.id === overlay.threadId)
       return {
         ...state,
         threads: action.threads,
@@ -143,8 +149,7 @@ export function viewerCommentReducer(
         targetThreadScroll: hasTargetThread
           ? state.targetThreadScroll
           : 'start',
-        inlineThreadId: hasInlineThread ? state.inlineThreadId : null,
-        inlineThreadRect: hasInlineThread ? state.inlineThreadRect : null,
+        overlay: inlineThreadGone ? NO_OVERLAY : overlay,
       }
     }
     case 'target-focus-consumed':
@@ -158,10 +163,7 @@ export function viewerCommentReducer(
         focusTargetOnOpen: false,
         targetThreadId: null,
         targetThreadScroll: 'start',
-        pendingTextAnchor: null,
-        pendingComposerOpen: false,
-        inlineThreadId: null,
-        inlineThreadRect: null,
+        overlay: NO_OVERLAY,
       }
     case 'panel-open-changed':
       return action.open
@@ -175,10 +177,7 @@ export function viewerCommentReducer(
                 ? state.targetThreadScroll
                 : 'start',
             focusTargetOnOpen: Boolean(action.revisitThreadId),
-            pendingTextAnchor: null,
-            pendingComposerOpen: false,
-            inlineThreadId: null,
-            inlineThreadRect: null,
+            overlay: NO_OVERLAY,
           }
         : {
             ...state,
@@ -186,10 +185,7 @@ export function viewerCommentReducer(
             focusTargetOnOpen: false,
             targetThreadId: null,
             targetThreadScroll: 'start',
-            pendingTextAnchor: null,
-            pendingComposerOpen: false,
-            inlineThreadId: null,
-            inlineThreadRect: null,
+            overlay: NO_OVERLAY,
           }
     case 'thread-targeted':
       return {
@@ -200,8 +196,8 @@ export function viewerCommentReducer(
         targetThreadRequest: state.targetThreadRequest + 1,
         focusTargetOnOpen: false,
         targetThreadScroll: action.scroll ?? 'start',
-        inlineThreadId: null,
-        inlineThreadRect: null,
+        overlay:
+          state.overlay.kind === 'inline-thread' ? NO_OVERLAY : state.overlay,
       }
     case 'text-selection-started':
       return {
@@ -210,22 +206,24 @@ export function viewerCommentReducer(
         focusTargetOnOpen: false,
         targetThreadId: null,
         targetThreadScroll: 'start',
-        pendingTextAnchor: action.anchor,
-        pendingComposerOpen: false,
-        inlineThreadId: null,
-        inlineThreadRect: null,
+        overlay: {
+          kind: 'selection',
+          anchor: action.anchor,
+          composerOpen: false,
+        },
       }
     case 'pending-composer-opened':
-      return state.pendingTextAnchor
-        ? { ...state, pendingComposerOpen: true }
+      return state.overlay.kind === 'selection'
+        ? { ...state, overlay: { ...state.overlay, composerOpen: true } }
         : state
     case 'inline-thread-opened':
       return {
         ...state,
-        pendingTextAnchor: null,
-        pendingComposerOpen: false,
-        inlineThreadId: action.threadId,
-        inlineThreadRect: action.rect,
+        overlay: {
+          kind: 'inline-thread',
+          threadId: action.threadId,
+          rect: action.rect,
+        },
       }
     case 'inline-popover-closed':
       return {
@@ -233,18 +231,17 @@ export function viewerCommentReducer(
         focusTargetOnOpen: false,
         targetThreadId: null,
         targetThreadScroll: 'start',
-        inlineThreadId: null,
-        inlineThreadRect: null,
+        overlay:
+          state.overlay.kind === 'inline-thread' ? NO_OVERLAY : state.overlay,
       }
     case 'pending-text-anchor-cleared':
-      return { ...state, pendingTextAnchor: null, pendingComposerOpen: false }
+      return state.overlay.kind === 'selection'
+        ? { ...state, overlay: NO_OVERLAY }
+        : state
     case 'comment-location-changed':
       return {
         ...state,
-        pendingTextAnchor: null,
-        pendingComposerOpen: false,
-        inlineThreadId: null,
-        inlineThreadRect: null,
+        overlay: NO_OVERLAY,
       }
     default: {
       return assertNever(action)
