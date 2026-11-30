@@ -20,10 +20,8 @@ import {
 import { loadPreviewExcerpt } from '~/services/content.server'
 import type { Db } from './db.server'
 import { openShareable } from '~/modules/access'
-import {
-  requireWorkspaceAdmin,
-  type TeamMutationResult,
-} from './team-management.server'
+import { type TeamMutationResult } from './team-management.server'
+import { requireWorkspaceAdmin } from './workspace-roles.server'
 import { escapeSlackText } from '~/lib/slack-escape'
 
 export interface SlackLinkSharedEvent {

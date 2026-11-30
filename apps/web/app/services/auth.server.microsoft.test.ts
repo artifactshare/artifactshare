@@ -14,11 +14,13 @@ vi.mock('cloudflare:workers', () => ({
 
 import {
   decodeMicrosoftIdTokenPayload,
-  ensureWorkspace,
   getMicrosoftUserInfo,
   mapMicrosoftProfileToUser,
+} from './oauth-identity.server'
+import {
+  ensureWorkspace,
   resolveOAuthWorkspaceAfterAccountCreate,
-} from './auth.server'
+} from './auth-workspace-provisioning.server'
 import { ensureWorkspaceDomainClaim } from './workspace-domain-claims.server'
 
 function createMicrosoftIdToken(payload: Record<string, unknown>): string {

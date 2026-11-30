@@ -53,11 +53,13 @@ vi.mock('~/services/owned-shareables.server', () => ({
 vi.mock('~/services/shareable-sharing.server', () => ({
   listGrants: vi.fn(() => Promise.resolve({ kind: 'ok', grants: [] })),
 }))
-vi.mock('~/services/comments.server', () => ({
+vi.mock('~/services/comment-access.server', () => ({
   commentAccessFromVerifiedShareable: () =>
     Promise.resolve({
       isTeamWorkspaceAdmin: false,
     }),
+}))
+vi.mock('~/services/comment-threads.server', () => ({
   latestOtherCommentCreatedAt: () => Promise.resolve(null),
   loadCommentThreads: () => Promise.resolve([]),
 }))

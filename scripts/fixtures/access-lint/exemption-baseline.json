@@ -45,11 +45,11 @@
     "apps/web/app/services/static-site-upload-session.server.ts#commitVersion",
     "apps/web/app/services/static-site-version-upload.server.ts#runStaticSiteVersionUpload",
     "apps/web/app/services/team-management.server.ts#loadRemovedWorkspaceMembers",
-    "apps/web/app/services/team-management.server.ts#loadWorkspaceInventoryArtifactsPage",
-    "apps/web/app/services/team-management.server.ts#loadWorkspaceInventoryProjectsPage",
     "apps/web/app/services/team-management.server.ts#transferRemovedMemberAssets",
     "apps/web/app/services/viewer-list.server.ts#audienceConditions",
-    "apps/web/app/services/viewer-list.server.ts#internalAudienceCondition"
+    "apps/web/app/services/viewer-list.server.ts#internalAudienceCondition",
+    "apps/web/app/services/workspace-inventory.server.ts#loadWorkspaceInventoryArtifactsPage",
+    "apps/web/app/services/workspace-inventory.server.ts#loadWorkspaceInventoryProjectsPage"
   ],
   "system": [
     "apps/web/app/services/access-request-resolution-notifications.server.ts#loadResolutionContext",

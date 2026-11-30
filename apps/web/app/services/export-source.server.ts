@@ -4,7 +4,7 @@ import { errorResponse } from '~/lib/api-errors'
 import { renderMarkdownDocument } from '~/lib/markdown-render'
 import { staticSitePathCandidates } from '@artifactshare/viewer-kit/reporter/static-site-paths'
 import type { SessionUser } from '~/lib/user'
-import { loadCommentAccess } from '~/services/comments.server'
+import { loadCommentAccess } from '~/services/comment-access.server'
 import { getArtifact, type StoredArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 

@@ -37,7 +37,7 @@ import {
   anchorAuthInit,
   getBrowserSessionContext,
 } from '../app/services/auth.server'
-import { loadCommentAccess } from '../app/services/comments.server'
+import { loadCommentAccess } from '../app/services/comment-access.server'
 import { createDb } from '../app/services/db.server'
 import {
   createStripeClient,

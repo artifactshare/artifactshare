@@ -1,4 +1,9 @@
 import {
+  requireWorkspaceAdmin,
+  requireWorkspaceOwner,
+  activeWorkspaceOwnerQuery,
+} from './workspace-roles.server'
+import {
   LINK_SHARING_PLAN_DEFAULTS,
   linkExpiryStartingColumns,
 } from '~/lib/link-sharing-policy'
@@ -12,25 +17,18 @@ import {
 } from 'kysely'
 import { nanoid } from 'nanoid'
 import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-plan.server'
-import { isVisibility } from '~/lib/shareable-types'
 import { parsePageParam } from '~/lib/pagination'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import {
   MEMBERS_PAGE_SIZE,
-  AUDIT_EVENTS_PAGE_SIZE,
-  INVENTORY_PAGE_SIZE,
   WORKSPACE_NAME_MAX_LENGTH,
   type MembersPageFilters,
   type MembersPageResult,
-  type AuditEventsPageResult,
   type TeamMember,
   type RemovedTeamMember,
   type TeamMutationResult,
   type WorkspaceMemberRole,
-  type InventoryArtifactsFilters,
-  type InventoryProjectEntry,
-  type InventoryArtifactEntry,
 } from '~/lib/team-management'
 import { INBOX_CONTAINER_NAME } from '~/services/projects.server'
 import { workspaceAdminQuery } from '~/services/access.server'
@@ -85,143 +83,6 @@ export function parseMembersPageFilters(
     activity:
       activity === 'active' || activity === 'inactive' ? activity : 'all',
     page: parsePageParam(searchParams),
-  }
-}
-
-export function parseInventoryArtifactsFilters(
-  searchParams: URLSearchParams,
-): InventoryArtifactsFilters {
-  const visibility = searchParams.get('visibility')
-  const sort = searchParams.get('sort')
-  return {
-    visibility: isVisibility(visibility) ? visibility : 'all',
-    sort: sort === 'size' ? 'size' : 'updated',
-    page: parsePageParam(searchParams),
-  }
-}
-
-export async function loadWorkspaceInventoryProjectsPage(
-  db: Kysely<DB>,
-  workspaceId: string,
-  requestedPage: number,
-): Promise<{ projects: InventoryProjectEntry[]; total: number; page: number }> {
-  const base = db
-    .selectFrom('artifact_containers as c')
-    .where('c.workspace_id', '=', workspaceId)
-    .where('c.kind', '=', 'project')
-  const countRow = await base
-    .select(({ fn }) => fn.countAll<number>().as('count'))
-    .executeTakeFirstOrThrow()
-  const total = Number(countRow.count)
-  if (!total) return { projects: [], total: 0, page: 1 }
-  const pageCount = Math.max(1, Math.ceil(total / INVENTORY_PAGE_SIZE))
-  const page = Math.min(
-    Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : 1,
-    pageCount,
-  )
-  const rows = await base
-    .select([
-      'c.id',
-      'c.name',
-      'c.archived_at',
-      'c.base_visibility',
-      'c.updated_at',
-      sql<number>`(SELECT COUNT(DISTINCT s.id) FROM shareables s WHERE s.container_id = c.id AND s.workspace_id = c.workspace_id)`.as(
-        'artifact_count',
-      ),
-      sql<
-        number | null
-      >`(SELECT SUM(v.size_bytes) FROM shareables s JOIN versions v ON v.shareable_id = s.id AND v.status = 'published' WHERE s.container_id = c.id AND s.workspace_id = c.workspace_id)`.as(
-        'size_bytes',
-      ),
-    ])
-    .orderBy(sql`COALESCE(size_bytes, 0)`, 'desc')
-    .orderBy('c.id', 'asc')
-    .limit(INVENTORY_PAGE_SIZE)
-    .offset((page - 1) * INVENTORY_PAGE_SIZE)
-    .execute()
-  return {
-    total,
-    page,
-    projects: rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      archivedAt: row.archived_at,
-      baseVisibility: row.base_visibility,
-      artifactCount: Number(row.artifact_count),
-      sizeBytes: row.size_bytes == null ? null : Number(row.size_bytes),
-      updatedAt: row.updated_at,
-    })),
-  }
-}
-
-export async function loadWorkspaceInventoryArtifactsPage(
-  db: Kysely<DB>,
-  workspaceId: string,
-  filters: InventoryArtifactsFilters,
-): Promise<{
-  artifacts: InventoryArtifactEntry[]
-  total: number
-  page: number
-}> {
-  const base = db
-    .selectFrom('shareables as s')
-    .innerJoin('users as u', 'u.id', 's.owner_user_id')
-    .innerJoin('artifact_containers as c', (join) =>
-      join
-        .onRef('c.id', '=', 's.container_id')
-        .on('c.workspace_id', '=', workspaceId),
-    )
-    .where('s.workspace_id', '=', workspaceId)
-  const filtered =
-    filters.visibility === 'all'
-      ? base
-      : base.where('s.visibility', '=', filters.visibility)
-  const countRow = await filtered
-    .select(({ fn }) => fn.countAll<number>().as('count'))
-    .executeTakeFirstOrThrow()
-  const total = Number(countRow.count)
-  if (!total) return { artifacts: [], total: 0, page: 1 }
-  const pageCount = Math.max(1, Math.ceil(total / INVENTORY_PAGE_SIZE))
-  const page = Math.min(filters.page, pageCount)
-  const rows = await filtered
-    .select([
-      's.id',
-      sql<string>`coalesce(s.title_override, s.derived_title, s.name)`.as(
-        'name',
-      ),
-      'u.name as owner_name',
-      'u.email as owner_email',
-      'c.kind as location_kind',
-      'c.name as location_name',
-      's.visibility',
-      's.activity_at as updated_at',
-      sql<
-        number | null
-      >`(SELECT SUM(v.size_bytes) FROM versions v WHERE v.shareable_id = s.id AND v.status = 'published')`.as(
-        'size_bytes',
-      ),
-    ])
-    .orderBy(
-      filters.sort === 'size' ? sql`COALESCE(size_bytes, 0)` : 's.activity_at',
-      'desc',
-    )
-    .orderBy('s.id', 'asc')
-    .limit(INVENTORY_PAGE_SIZE)
-    .offset((page - 1) * INVENTORY_PAGE_SIZE)
-    .execute()
-  return {
-    total,
-    page,
-    artifacts: rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      owner: { name: row.owner_name, email: row.owner_email },
-      location: { kind: row.location_kind, name: row.location_name },
-      visibility: row.visibility,
-      sizeBytes: row.size_bytes == null ? null : Number(row.size_bytes),
-      updatedAt: row.updated_at,
-    })),
   }
 }
 
@@ -337,154 +198,6 @@ export async function loadWorkspaceMembersPage(
     })),
     total,
     page,
-  }
-}
-
-export async function loadAuditEventsPage(
-  db: Kysely<DB>,
-  workspaceId: string,
-  requestedPage: number,
-): Promise<AuditEventsPageResult> {
-  const base = db
-    .selectFrom('audit_events')
-    .leftJoin('users as actor', 'actor.id', 'audit_events.actor_user_id')
-    .leftJoin('users as subject', (join) =>
-      join
-        .onRef('subject.id', '=', 'audit_events.subject_id')
-        .on('audit_events.subject_type', '=', 'user'),
-    )
-    .where('audit_events.workspace_id', '=', workspaceId)
-  const totalRow = await base
-    .select(({ fn }) => fn.countAll<number>().as('count'))
-    .executeTakeFirstOrThrow()
-  const total = Number(totalRow.count)
-  if (total === 0) return { events: [], total: 0, page: 1 }
-  const pageCount = Math.max(1, Math.ceil(total / AUDIT_EVENTS_PAGE_SIZE))
-  const page = Math.min(
-    Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : 1,
-    pageCount,
-  )
-  const rows = await base
-    .select([
-      'audit_events.id',
-      'audit_events.action',
-      'audit_events.detail',
-      'audit_events.subject_id as audit_subject_id',
-      'audit_events.created_at',
-      'actor.id as actor_id',
-      'actor.email as actor_email',
-      'actor.name as actor_name',
-      'actor.image as actor_image',
-      'actor.kind as actor_kind',
-      'subject.id as subject_id',
-      'subject.email as subject_email',
-      'subject.name as subject_name',
-      'subject.image as subject_image',
-      'subject.kind as subject_kind',
-    ])
-    .orderBy('audit_events.created_at', 'desc')
-    .orderBy('audit_events.id', 'desc')
-    .limit(AUDIT_EVENTS_PAGE_SIZE)
-    .offset((page - 1) * AUDIT_EVENTS_PAGE_SIZE)
-    .execute()
-  return {
-    total,
-    page,
-    events: rows.map((row) => {
-      const raw = row.detail
-        ? (() => {
-            try {
-              return JSON.parse(row.detail) as Record<string, unknown>
-            } catch {
-              return null
-            }
-          })()
-        : null
-      const stringValue = (key: string) =>
-        typeof raw?.[key] === 'string' ? (raw[key] as string) : null
-      const count =
-        typeof raw?.artifact_count === 'number' ? raw.artifact_count : null
-      const accessRequestActorAction = [
-        'access_request.created',
-        'access_request.approved',
-        'access_request.rejected',
-      ].includes(row.action)
-      const snapshotActorEmail = stringValue('actor_email')
-      const snapshotActor =
-        accessRequestActorAction && snapshotActorEmail
-          ? {
-              id: stringValue('actor_id') ?? `audit-actor:${row.id}`,
-              email: snapshotActorEmail,
-              name: stringValue('actor_name'),
-              image: null,
-              kind: 'human' as const,
-            }
-          : null
-      return {
-        id: row.id,
-        action: row.action,
-        createdAt: row.created_at,
-        actor:
-          snapshotActor ??
-          (row.actor_id
-            ? {
-                id: row.actor_id,
-                email: row.actor_email!,
-                name: row.actor_name,
-                image: row.actor_image,
-                kind: row.actor_kind ?? undefined,
-              }
-            : null),
-        subject: row.subject_id
-          ? {
-              id: row.subject_id,
-              email: row.subject_email!,
-              name: row.subject_name,
-              image: row.subject_image,
-              kind: row.subject_kind ?? undefined,
-            }
-          : null,
-        detail: {
-          name: stringValue('name'),
-          email: stringValue('email'),
-          from: stringValue('from'),
-          to: stringValue('to'),
-          fromRole: stringValue('from_role'),
-          toRole: stringValue('to_role'),
-          recipientEmail: stringValue('recipient_email'),
-          artifactCount: count,
-          accessRequestId: stringValue('access_request_id'),
-          artifactId:
-            row.action === 'artifact.publisher_adopted'
-              ? row.audit_subject_id
-              : stringValue('artifact_id'),
-          publisherClientId: stringValue('publisher_client_id'),
-          publisherClientName: stringValue('publisher_client_name'),
-          previousPublisherClientName: stringValue(
-            'previous_publisher_client_name',
-          ),
-          previousPublisherClientId: stringValue(
-            'previous_publisher_client_id',
-          ),
-          artifactTitle: stringValue('artifact_title'),
-          projectId: stringValue('project_id'),
-          projectName: stringValue('project_name'),
-          requesterId: stringValue('requester_id'),
-          requesterName: stringValue('requester_name'),
-          requesterEmail: stringValue('requester_email'),
-          handlerId: stringValue('handler_id'),
-          handlerName: stringValue('handler_name'),
-          handlerEmail: stringValue('handler_email'),
-          actorId: stringValue('actor_id'),
-          actorName: stringValue('actor_name'),
-          actorEmail: snapshotActorEmail,
-          notificationChannel: stringValue('notification_channel'),
-          deliveryOutcome: stringValue('delivery_outcome'),
-          resolutionScope: stringValue('resolution_scope'),
-          decisionStatus: stringValue('decision_status'),
-        },
-      }
-    }),
   }
 }
 
@@ -1370,122 +1083,6 @@ export async function removeWorkspaceMember(
   return { kind: 'ok' }
 }
 
-export async function ensureActiveWorkspaceMembership(
-  db: Kysely<DB>,
-  userId: string,
-  workspaceId: string | null,
-  now: string,
-  options: {
-    reactivateRemoved?: boolean
-    personalWorkspaceOwner?: boolean
-  } = {},
-): Promise<void> {
-  const query = db
-    .insertInto('workspace_members')
-    .values({
-      workspace_id:
-        workspaceId ??
-        db
-          .selectFrom('users')
-          .select('workspace_id')
-          .where('id', '=', userId)
-          .where('kind', '=', 'human'),
-      user_id: userId,
-      role: options.personalWorkspaceOwner ? 'owner' : 'member',
-      status: 'active',
-      created_at: now,
-      updated_at: now,
-    })
-    .onConflict((oc) =>
-      options.reactivateRemoved
-        ? oc.columns(['workspace_id', 'user_id']).doUpdateSet({
-            role: sql<
-              'admin' | 'member' | 'owner'
-            >`CASE WHEN status = 'removed' THEN 'member' ELSE role END`,
-            status: 'active',
-            removed_at: null,
-            removed_by: null,
-            updated_at: now,
-          })
-        : oc.columns(['workspace_id', 'user_id']).doNothing(),
-    )
-  if (options.personalWorkspaceOwner) await runD1Batch(db, query)
-  else await query.execute()
-}
-
-export async function ensureWorkspaceAdmin(
-  db: Kysely<DB>,
-  workspaceId: string,
-  now: string,
-): Promise<string | null> {
-  const owner = db
-    .selectFrom('workspace_members')
-    .select('user_id')
-    .where('workspace_id', '=', workspaceId)
-    .where('role', '=', 'owner')
-    .where('status', '=', 'active')
-  const existing = await owner.executeTakeFirst()
-  if (existing) return existing.user_id
-
-  const candidate = db
-    .selectFrom('users as u')
-    .leftJoin('workspace_members as m', (join) =>
-      join
-        .onRef('m.user_id', '=', 'u.id')
-        .on('m.workspace_id', '=', workspaceId),
-    )
-    .where('u.kind', '=', 'human')
-    .where((eb) =>
-      eb.or([
-        eb('u.workspace_id', '=', workspaceId),
-        eb('m.role', '=', 'admin'),
-      ]),
-    )
-    .where((eb) =>
-      eb.or([eb('m.status', 'is', null), eb('m.status', '=', 'active')]),
-    )
-    .where((eb) => eb.not(eb.exists(owner)))
-  const selected = candidate
-    .select((eb) => [
-      eb.val(workspaceId).as('workspace_id'),
-      'u.id as user_id',
-      eb.val('owner' as const).as('role'),
-      eb.val('active' as const).as('status'),
-      eb.val(now).as('created_at'),
-      eb.val(now).as('updated_at'),
-    ])
-    .orderBy(sql`CASE WHEN m.role = 'admin' THEN 0 ELSE 1 END`)
-    .orderBy(sql`m.first_contributed_at ASC NULLS LAST`)
-    .orderBy('u.created_at')
-    .orderBy('u.id')
-    .limit(1)
-  const release = db
-    .updateTable('workspace_members')
-    .set({ role: 'member' })
-    .where('workspace_id', '=', workspaceId)
-    .where('role', '=', 'owner')
-    .where('status', '=', 'removed')
-    .where((eb) => eb.exists(candidate.select('u.id')))
-  const promotion = db
-    .insertInto('workspace_members')
-    .columns([
-      'workspace_id',
-      'user_id',
-      'role',
-      'status',
-      'created_at',
-      'updated_at',
-    ])
-    .expression(selected)
-    .onConflict((oc) =>
-      oc
-        .columns(['workspace_id', 'user_id'])
-        .doUpdateSet({ role: 'owner', updated_at: now }),
-    )
-  await runD1Batch(db, release, promotion)
-  return (await owner.executeTakeFirst())?.user_id ?? null
-}
-
 function eligibleAdminTarget(
   db: Kysely<DB>,
   actor: { workspaceId: string },
@@ -1500,30 +1097,6 @@ function eligibleAdminTarget(
     .where('users.workspace_id', '=', actor.workspaceId)
     .where('workspace_members.status', '=', 'active')
     .where('users.kind', '=', 'human')
-}
-
-export async function requireWorkspaceAdmin(
-  db: Kysely<DB>,
-  actor: { id: string; workspaceId: string },
-): Promise<TeamMutationResult> {
-  const actorMembership = await workspaceAdminQuery(
-    db,
-    actor.id,
-    actor.workspaceId,
-  ).executeTakeFirst()
-  return { kind: actorMembership ? 'ok' : 'forbidden' }
-}
-
-export async function requireWorkspaceOwner(
-  db: Kysely<DB>,
-  actor: { id: string; workspaceId: string },
-): Promise<TeamMutationResult> {
-  const owner = await activeWorkspaceOwnerQuery(
-    db,
-    actor.id,
-    actor.workspaceId,
-  ).executeTakeFirst()
-  return owner ? { kind: 'ok' } : { kind: 'forbidden' }
 }
 
 export async function grantWorkspaceAdmin(
@@ -1661,20 +1234,6 @@ async function runRoleMutationBatch(
   const stillOwner = (await requireWorkspaceOwner(db, actor)).kind === 'ok'
   if (!stillOwner) return { kind: 'forbidden' }
   return { kind: 'not-found' }
-}
-
-function activeWorkspaceOwnerQuery(
-  db: Kysely<DB>,
-  userId: string,
-  workspaceId: string,
-) {
-  return db
-    .selectFrom('workspace_members')
-    .select('user_id')
-    .where('workspace_id', '=', workspaceId)
-    .where('user_id', '=', userId)
-    .where('role', '=', 'owner')
-    .where('status', '=', 'active')
 }
 
 async function loadUser(db: Kysely<DB>, userId: string): Promise<TeamMember> {

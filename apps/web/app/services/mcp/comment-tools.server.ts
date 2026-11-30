@@ -32,9 +32,6 @@ import {
   mcpUserAsSessionUser,
 } from './identity.server'
 import {
-  loadCommentAccess,
-  loadCommentThreadPage,
-  loadCommentThreads,
   COMMENT_THREAD_LIST_LIMIT,
   postArtifactComment,
   loadCommentAccessForThread,
@@ -43,6 +40,11 @@ import {
   type PostArtifactCommentResult,
   type CommentMutationResult,
 } from '~/services/comments.server'
+import { loadCommentAccess } from '~/services/comment-access.server'
+import {
+  loadCommentThreadPage,
+  loadCommentThreads,
+} from '~/services/comment-threads.server'
 import { validateCommentPageRequest } from '~/lib/comment-page'
 import {
   toAgentCommentThread,

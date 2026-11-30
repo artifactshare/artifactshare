@@ -64,8 +64,10 @@ const services = vi.hoisted(() => ({
   preview: vi.fn(),
 }))
 vi.mock('~/services/team-management.server', () => ({
-  requireWorkspaceAdmin: async () => ({ kind: 'ok' }),
   searchAssetTransferRecipients: services.search,
+}))
+vi.mock('~/services/workspace-roles.server', () => ({
+  requireWorkspaceAdmin: async () => ({ kind: 'ok' }),
   requireWorkspaceOwner: async () => ({ kind: 'ok' }),
 }))
 vi.mock('~/services/billing.server', async (original) => ({

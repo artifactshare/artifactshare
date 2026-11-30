@@ -11,11 +11,13 @@ import {
 } from '../services/comment-post-admission.server'
 import {
   deleteCommentMessage,
+  replyToCommentThread,
+} from '../services/comments.server'
+import {
   loadCommentThreadPage,
   loadCommentThreads,
-  replyToCommentThread,
-  type CommentAccess,
-} from '../services/comments.server'
+} from '../services/comment-threads.server'
+import { type CommentAccess } from '../services/comment-access.server'
 import type { SessionUser } from '../lib/user'
 
 const server = createTestHarness({

@@ -94,10 +94,10 @@ import {
 import { createVersion, uploadShareable } from '~/modules/publish'
 import {
   createCommentThread,
-  loadCommentAccess,
-  loadCommentThreads,
   setCommentThreadResolved,
 } from '~/services/comments.server'
+import { loadCommentAccess } from '~/services/comment-access.server'
+import { loadCommentThreads } from '~/services/comment-threads.server'
 import { createProjectContainer } from '~/services/project-lifecycle.server'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import type { CommentThreadView } from '~/lib/comments'

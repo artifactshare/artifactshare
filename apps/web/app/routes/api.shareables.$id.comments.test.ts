@@ -14,13 +14,28 @@ vi.mock('~/middleware/context', () => ({
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/services/comments.server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/services/comments.server')>()),
-  loadCommentAccess: mocks.access,
-  storeAnchorResolutions: mocks.write,
   createCommentThread: mocks.create,
+}))
+vi.mock('~/services/comment-access.server', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('~/services/comment-access.server')
+  >()),
+  loadCommentAccess: mocks.access,
+}))
+vi.mock('~/services/comment-anchors.server', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('~/services/comment-anchors.server')
+  >()),
+  storeAnchorResolutions: mocks.write,
+}))
+vi.mock('~/services/comment-threads.server', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('~/services/comment-threads.server')
+  >()),
   loadCommentThreadPage: mocks.page,
 }))
 import { action, loader } from './api.shareables.$id.comments'
-import { isAnchorResolution } from '~/services/comments.server'
+import { isAnchorResolution } from '~/services/comment-anchors.server'
 
 const payload = {
   intent: 'anchor-resolutions',

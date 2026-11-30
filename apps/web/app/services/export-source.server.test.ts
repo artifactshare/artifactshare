@@ -6,7 +6,7 @@ const getArtifactMock = vi.hoisted(() => vi.fn())
 vi.mock('cloudflare:workers', () => ({
   env: { BUCKET: {} },
 }))
-vi.mock('~/services/comments.server', () => ({
+vi.mock('~/services/comment-access.server', () => ({
   loadCommentAccess: loadCommentAccessMock,
 }))
 vi.mock('~/services/storage.server', async (importOriginal) => ({

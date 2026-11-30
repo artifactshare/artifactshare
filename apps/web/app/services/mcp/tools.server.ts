@@ -74,7 +74,7 @@ import type {
 import {
   loadCommentAccess,
   loadShareableViewAccess,
-} from '~/services/comments.server'
+} from '~/services/comment-access.server'
 import {
   loadMcpUser,
   mcpUserAsSessionUser,

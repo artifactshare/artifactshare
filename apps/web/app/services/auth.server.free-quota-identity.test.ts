@@ -1,14 +1,14 @@
 import { describe, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-plan.server'
+import { isCliDeviceTokenDatabaseHookContext } from './auth.server'
 import {
   enableWorkspaceSelfUploadForOAuthAccount,
   ensureWorkspace,
-  isCliDeviceTokenDatabaseHookContext,
-  mapMicrosoftProfileToUser,
   resolveOAuthWorkspaceAfterAccountCreate,
   workspaceCreationPolicyForAuthRoute,
-} from './auth.server'
+} from './auth-workspace-provisioning.server'
+import { mapMicrosoftProfileToUser } from './oauth-identity.server'
 
 vi.mock('cloudflare:workers', () => ({
   env: {

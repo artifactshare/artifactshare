@@ -1,4 +1,13 @@
 import {
+  type AuthRouteMarker,
+  workspaceCreationPolicyForAuthRoute,
+  ensureWorkspace,
+  resolveOAuthWorkspaceAfterAccountCreate,
+} from './auth-workspace-provisioning.server'
+
+import { getMicrosoftUserInfo } from './oauth-identity.server'
+import { createSessionDb } from './auth-session-db.server'
+import {
   getCurrentAuthContextAsyncLocalStorage,
   getRequestStateAsyncLocalStorage,
 } from '@better-auth/core/context'
@@ -9,7 +18,6 @@ import {
 import { APIError, createAuthEndpoint } from 'better-auth/api'
 import { setSessionCookie } from 'better-auth/cookies'
 import { betterAuth, type BetterAuthPlugin } from 'better-auth'
-import type { MicrosoftEntraIDProfile } from 'better-auth/social-providers'
 import {
   deviceAuthorization,
   emailOTP,
@@ -20,10 +28,8 @@ import { z } from 'zod'
 import { env } from 'cloudflare:workers'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { Kysely, sql } from 'kysely'
-import { D1Dialect } from 'kysely-d1'
 import { nanoid } from 'nanoid'
 import { PUBLIC_CACHEABLE_CORS_HEADERS } from '~/lib/agent-surface'
-import { decodeBase64Url } from '~/lib/base64url'
 import { APEX_HOST } from '~/lib/hosts'
 import { MCP_OAUTH_SCOPES, mcpResourceUrl } from '~/lib/mcp-metadata'
 import { nowIso } from '~/lib/datetime'
@@ -40,10 +46,6 @@ import {
 } from '~/lib/d1-compatibility.server'
 import type { SessionUser } from '~/lib/user'
 import { isReservedBotEmailDomain } from '~/lib/bot-account'
-import {
-  isPublicEmailDomain,
-  normalizeEmailDomain,
-} from '~/lib/workspace-domains'
 import type { DB } from '~/types/db'
 import {
   findUserByApiToken,
@@ -53,30 +55,19 @@ import {
 import {
   ensureWorkspaceAdmin,
   ensureActiveWorkspaceMembership,
-} from './team-management.server'
+} from './workspace-roles.server'
 import {
   clearWorkspaceCreatedIfMoved,
   insertPendingSignup,
   type SignupMethod,
 } from './signup-analytics.server'
-import {
-  canEnableOAuthWorkspaceSelfUpload,
-  canAutoMoveUserWorkspace,
-  ensureDomainClaimWorkspace,
-  ensureWorkspaceDomainClaim,
-  findWorkspaceIdByDomainClaim,
-  findWorkspaceIdForMicrosoftTenantDomain,
-  findWorkspaceIdByProviderTenant,
-  maybeMoveUserToClaimedWorkspace,
-  moveUserToWorkspaceForOAuth,
-} from './workspace-domain-claims.server'
+import { maybeMoveUserToClaimedWorkspace } from './workspace-domain-claims.server'
 import { CLI_DEVICE_SESSION_USER_AGENT } from './cli-refresh-credentials.server'
 import { planTier } from '~/lib/plan-tier'
 
 const GOOGLE_SIGNIN_SCOPES = ['openid', 'email', 'profile']
 const BEARER_SCHEME = 'bearer '
 const CLI_DEVICE_CLIENT_ID = 'artifactshare-cli'
-const UTF8_DECODER = new TextDecoder()
 const BETTER_AUTH_COOKIE_CACHE_SECONDS = 5 * 60
 const pendingSignupState = new WeakMap<
   object,
@@ -103,40 +94,6 @@ interface GoogleProfile {
   picture?: string
   locale?: string
   hd?: string
-}
-
-interface GoogleIdTokenPayload {
-  email?: string
-  email_verified?: boolean
-  hd?: string
-}
-
-interface MicrosoftProfile {
-  sub: string
-  oid: string
-  tid: string
-  email?: string
-  preferred_username: string
-  upn?: string
-  name?: string
-  picture?: string
-  given_name?: string
-  family_name?: string
-  email_verified?: boolean
-  xms_edov?: boolean
-  verified_primary_email?: string[]
-  verified_secondary_email?: string[]
-}
-
-interface MicrosoftVerifiedDomain {
-  name?: string
-  isInitial?: boolean
-}
-
-interface MicrosoftOrganization {
-  id?: string
-  displayName?: string
-  verifiedDomains?: MicrosoftVerifiedDomain[]
 }
 
 function buildAuth() {
@@ -577,192 +534,6 @@ async function syncMicrosoftAvatar(
   } catch {}
 }
 
-export async function enableWorkspaceSelfUploadForOAuthAccount(
-  db: Kysely<DB>,
-  userId: string,
-): Promise<void> {
-  const workspace = await db
-    .selectFrom('users')
-    .innerJoin('workspaces', 'workspaces.id', 'users.workspace_id')
-    .select([
-      'workspaces.id',
-      'workspaces.self_upload_enabled',
-      'workspaces.storage_quota_bytes',
-    ])
-    .where('users.id', '=', userId)
-    .executeTakeFirst()
-  if (!workspace || workspace.self_upload_enabled !== 0) return
-
-  await db
-    .updateTable('workspaces')
-    .set({
-      self_upload_enabled: 1,
-      storage_quota_bytes:
-        workspace.storage_quota_bytes === 0
-          ? PLAN_STORAGE_QUOTA_BYTES.free
-          : workspace.storage_quota_bytes,
-    })
-    .where('id', '=', workspace.id)
-    .where('self_upload_enabled', '=', 0)
-    .execute()
-}
-
-export async function resolveOAuthWorkspaceAfterAccountCreate(
-  db: Kysely<DB>,
-  input: {
-    providerId: string
-    userId: string
-    idToken: string | null
-  },
-): Promise<string | null> {
-  if (input.providerId !== 'google' && input.providerId !== 'microsoft') {
-    return null
-  }
-
-  const user = await db
-    .selectFrom('users')
-    .select(['email', 'email_verified', 'workspace_id'])
-    .where('id', '=', input.userId)
-    .executeTakeFirst()
-  if (!user || user.email_verified !== 1) return null
-
-  const currentWorkspaceId = user.workspace_id
-  const targetWorkspaceId = await resolveOAuthTargetWorkspace(db, {
-    providerId: input.providerId,
-    email: user.email,
-    idToken: input.idToken,
-    userId: input.userId,
-    currentWorkspaceId,
-  })
-
-  if (targetWorkspaceId && targetWorkspaceId !== currentWorkspaceId) {
-    const movedWorkspaceId = await moveUserToWorkspaceForOAuth(db, {
-      userId: input.userId,
-      email: user.email,
-      currentWorkspaceId,
-      targetWorkspaceId,
-    })
-    if (!movedWorkspaceId) return null
-    await ensureWorkspaceAdmin(db, movedWorkspaceId, nowIso())
-    return movedWorkspaceId
-  }
-
-  if (targetWorkspaceId) {
-    await ensureActiveWorkspaceMembership(
-      db,
-      input.userId,
-      targetWorkspaceId,
-      nowIso(),
-      { reactivateRemoved: true },
-    )
-    await ensureWorkspaceAdmin(db, targetWorkspaceId, nowIso())
-    return targetWorkspaceId
-  }
-
-  const currentWorkspace = await db
-    .selectFrom('users')
-    .innerJoin('workspaces', 'workspaces.id', 'users.workspace_id')
-    .select(['users.workspace_id', 'workspaces.self_upload_enabled'])
-    .where('users.id', '=', input.userId)
-    .executeTakeFirst()
-  if (
-    currentWorkspace?.self_upload_enabled === 0 &&
-    !(await canEnableOAuthWorkspaceSelfUpload(
-      db,
-      input.userId,
-      currentWorkspaceId,
-    ))
-  ) {
-    return null
-  }
-
-  await enableWorkspaceSelfUploadForOAuthAccount(db, input.userId)
-  return currentWorkspace?.workspace_id ?? null
-}
-
-async function resolveOAuthTargetWorkspace(
-  db: Kysely<DB>,
-  input: {
-    providerId: string
-    email: string
-    idToken: string | null
-    userId: string
-    currentWorkspaceId: string
-  },
-): Promise<string | null> {
-  let googlePayload: GoogleIdTokenPayload | null = null
-  if (input.providerId === 'google') {
-    if (!input.idToken) return null
-    try {
-      googlePayload = decodeGoogleIdTokenPayload(input.idToken)
-    } catch {
-      return null
-    }
-    const tokenEmail = googlePayload.email?.toLowerCase()
-    if (
-      googlePayload.email_verified === false ||
-      (tokenEmail && tokenEmail !== input.email.toLowerCase())
-    ) {
-      return null
-    }
-  }
-
-  if (input.providerId === 'google') {
-    const domain = normalizeEmailDomain(googlePayload?.hd)
-    if (googlePayload?.hd !== undefined) {
-      if (
-        !domain ||
-        isPublicEmailDomain(domain) ||
-        googlePayload.email_verified === false
-      ) {
-        return null
-      }
-      if (
-        !(await canAutoMoveUserWorkspace(db, input.userId, {
-          allowCurrentWorkspaceAdmin: input.currentWorkspaceId,
-        }))
-      ) {
-        return null
-      }
-      return await ensureDomainClaimWorkspace(db, {
-        domain,
-        source: 'google_hd',
-        now: nowIso(),
-        creation: workspaceCreationValues(DEFAULT_WORKSPACE_CREATION_POLICY),
-      })
-    }
-  }
-
-  if (input.providerId === 'microsoft') {
-    let tenantId: string | null = null
-    if (input.idToken) {
-      try {
-        tenantId = decodeMicrosoftIdTokenPayload(input.idToken).tid || null
-      } catch {
-        tenantId = null
-      }
-    }
-    if (tenantId) {
-      const canonicalTenantWorkspaceId = await findWorkspaceIdByProviderTenant(
-        db,
-        tenantId,
-      )
-      if (canonicalTenantWorkspaceId === input.currentWorkspaceId) {
-        return canonicalTenantWorkspaceId
-      }
-      const tenantWorkspaceId = await findWorkspaceIdForMicrosoftTenantDomain(
-        db,
-        tenantId,
-        normalizeEmailDomain(input.email),
-      )
-      if (tenantWorkspaceId) return tenantWorkspaceId
-    }
-  }
-
-  const emailDomain = normalizeEmailDomain(input.email)
-  return await findWorkspaceIdByDomainClaim(db, emailDomain)
-}
-
 // Safe to build once per isolate: the `cloudflare:workers` env (and its D1
 // binding) is stable for the isolate's lifetime, and better-auth resolves
 // request context per call. Building per request would reconstruct the OAuth /
@@ -998,15 +769,6 @@ export function readBearerSessionToken(request: Request): string | null {
 
 function normalizeBearerSessionToken(token: string): string {
   return token.split('.')[0] ?? token
-}
-
-function createSessionDb() {
-  const db = new Kysely<DB>({
-    dialect: new D1Dialect({ database: env.DB }),
-    plugins: [d1CompatibilityPlugin],
-  })
-  associateD1Database(db, env.DB)
-  return db
 }
 
 export type BrowserSessionContext = {
@@ -1261,8 +1023,6 @@ async function loadWorkspaceContextByUserId(
   }
 }
 
-export type AuthRouteMarker = 'oauth-google' | 'oauth-microsoft'
-
 export function isCliDeviceTokenDatabaseHookContext(context: unknown): boolean {
   return (
     !!context &&
@@ -1283,348 +1043,6 @@ function authRouteFromDatabaseHookContext(
   if (value.params?.id === 'google') return 'oauth-google'
   if (value.params?.id === 'microsoft') return 'oauth-microsoft'
   return undefined
-}
-
-export type WorkspaceCreationPolicy = {
-  selfUploadEnabled: boolean
-  storageQuotaBytes: number
-}
-
-const DEFAULT_WORKSPACE_CREATION_POLICY: WorkspaceCreationPolicy = {
-  selfUploadEnabled: true,
-  storageQuotaBytes: PLAN_STORAGE_QUOTA_BYTES.free,
-}
-
-export function workspaceCreationPolicyForAuthRoute(
-  authRoute: AuthRouteMarker | undefined,
-): WorkspaceCreationPolicy {
-  if (authRoute === 'oauth-google' || authRoute === 'oauth-microsoft') {
-    return DEFAULT_WORKSPACE_CREATION_POLICY
-  }
-  return { selfUploadEnabled: false, storageQuotaBytes: 0 }
-}
-
-function workspaceCreationValues(policy: WorkspaceCreationPolicy): {
-  self_upload_enabled: number
-  storage_quota_bytes: number
-  link_sharing_enabled: number
-  link_expiry_default_days: number | null
-  link_expiry_max_days: number | null
-} {
-  return {
-    ...linkExpiryStartingColumns(),
-    self_upload_enabled: policy.selfUploadEnabled ? 1 : 0,
-    storage_quota_bytes: policy.storageQuotaBytes,
-    link_sharing_enabled: LINK_SHARING_PLAN_DEFAULTS.free.linkSharingEnabled
-      ? 1
-      : 0,
-  }
-}
-
-export async function ensureWorkspace(
-  db: Kysely<DB>,
-  email: string,
-  hd: string | null,
-  microsoftTid: string | null = null,
-  microsoftVerifiedDomain: string | null = null,
-  _emailVerified = false,
-  creation: WorkspaceCreationPolicy = DEFAULT_WORKSPACE_CREATION_POLICY,
-  allowEmailDomainClaim = true,
-): Promise<{ workspaceId: string; created: boolean }> {
-  const provisioning = workspaceCreationValues(creation)
-  const id = nanoid()
-  const now = nowIso()
-  const emailDomain = normalizeEmailDomain(email)
-  const normalizedHd = normalizeEmailDomain(hd)
-  const normalizedMicrosoftDomain = normalizeEmailDomain(
-    microsoftVerifiedDomain,
-  )
-  const createsUploadEnabledWorkspace = creation.selfUploadEnabled
-
-  if (
-    createsUploadEnabledWorkspace &&
-    normalizedHd &&
-    !isPublicEmailDomain(normalizedHd)
-  ) {
-    const claimedWorkspaceId = await findWorkspaceIdByDomainClaim(
-      db,
-      normalizedHd,
-    )
-    if (claimedWorkspaceId)
-      return { workspaceId: claimedWorkspaceId, created: false }
-
-    const name = normalizedHd
-    // ON CONFLICT (hd) DO NOTHING + RETURNING collapses the SELECT-then-INSERT
-    // race for the same `hd` (two concurrent first sign-ins from the same
-    // workspace would otherwise hit UNIQUE on workspaces.hd and surface as
-    // 500). RETURNING is empty when the conflict path fires — fall back to
-    // a SELECT to read the now-existing id.
-    const inserted = await db
-      .insertInto('workspaces')
-      .values({
-        id,
-        hd: normalizedHd,
-        name,
-        created_at: now,
-        email_domain: normalizedHd,
-        ...provisioning,
-      })
-      .onConflict((oc) => oc.column('hd').doNothing())
-      .returning('id')
-      .executeTakeFirst()
-    if (inserted) {
-      const workspaceId = await ensureWorkspaceDomainClaim(db, {
-        domain: normalizedHd,
-        workspaceId: inserted.id,
-        source: 'google_hd',
-        now,
-      })
-      if (workspaceId !== inserted.id) {
-        await db
-          .deleteFrom('workspaces')
-          .where('id', '=', inserted.id)
-          .execute()
-      }
-      return { workspaceId, created: workspaceId === inserted.id }
-    }
-    const existing = await db
-      .selectFrom('workspaces')
-      .select('id')
-      .where('hd', '=', normalizedHd)
-      .executeTakeFirstOrThrow()
-    const workspaceId = await ensureWorkspaceDomainClaim(db, {
-      domain: normalizedHd,
-      workspaceId: existing.id,
-      source: 'google_hd',
-      now,
-    })
-    return { workspaceId, created: false }
-  }
-
-  if (
-    createsUploadEnabledWorkspace &&
-    normalizedMicrosoftDomain &&
-    !isPublicEmailDomain(normalizedMicrosoftDomain)
-  ) {
-    const workspaceId = await ensureDomainClaimWorkspace(db, {
-      domain: normalizedMicrosoftDomain,
-      source: 'microsoft_verified_domain',
-      providerTenantId: microsoftTid,
-      now,
-      creation: provisioning,
-    })
-    if (workspaceId) return { workspaceId, created: false }
-  }
-
-  if (!microsoftTid && _emailVerified && allowEmailDomainClaim) {
-    const claimedWorkspaceId = await findWorkspaceIdByDomainClaim(
-      db,
-      emailDomain,
-    )
-    if (claimedWorkspaceId) {
-      return { workspaceId: claimedWorkspaceId, created: false }
-    }
-  }
-
-  if (microsoftTid && createsUploadEnabledWorkspace) {
-    const fallbackDomain = emailDomain ?? email.toLowerCase()
-    const name = fallbackDomain
-    const inserted = await db
-      .insertInto('workspaces')
-      .values({
-        id,
-        hd: null,
-        ms_tenant_id: microsoftTid,
-        name,
-        created_at: now,
-        email_domain: fallbackDomain,
-        ...provisioning,
-      })
-      .onConflict((oc) => oc.column('ms_tenant_id').doNothing())
-      .returning('id')
-      .executeTakeFirst()
-    if (inserted) return { workspaceId: inserted.id, created: true }
-    const existing = await db
-      .selectFrom('workspaces')
-      .select('id')
-      .where('ms_tenant_id', '=', microsoftTid)
-      .executeTakeFirstOrThrow()
-    return { workspaceId: existing.id, created: false }
-  }
-
-  const name = `${email}'s workspace`
-  await db
-    .insertInto('workspaces')
-    .values({
-      id,
-      hd: null,
-      name,
-      created_at: now,
-      ...provisioning,
-    })
-    .execute()
-  return { workspaceId: id, created: true }
-}
-
-function decodeBase64UrlUtf8Json<T>(segment: string): T {
-  return JSON.parse(UTF8_DECODER.decode(decodeBase64Url(segment))) as T
-}
-
-export function decodeMicrosoftIdTokenPayload(
-  idToken: string,
-): MicrosoftEntraIDProfile {
-  const payloadSegment = idToken.split('.')[1]
-  if (!payloadSegment) {
-    throw new Error('Invalid Microsoft ID token')
-  }
-  return decodeBase64UrlUtf8Json<MicrosoftEntraIDProfile>(payloadSegment)
-}
-
-export function decodeGoogleIdTokenPayload(
-  idToken: string,
-): GoogleIdTokenPayload {
-  const payloadSegment = idToken.split('.')[1]
-  if (!payloadSegment) {
-    throw new Error('Invalid Google ID token')
-  }
-  return decodeBase64UrlUtf8Json<GoogleIdTokenPayload>(payloadSegment)
-}
-
-export function mapMicrosoftProfileToUser(profile: MicrosoftProfile) {
-  if (!profile.tid?.trim() || !profile.oid?.trim()) {
-    throw new Error('Microsoft profile missing tid or oid')
-  }
-  const email = resolveMicrosoftEmail(profile)
-  if (!email) {
-    throw new Error('Microsoft profile missing email')
-  }
-  const emailVerified = resolveMicrosoftEmailVerified(profile, email)
-  return {
-    name:
-      profile.name ??
-      (`${profile.given_name ?? ''} ${profile.family_name ?? ''}`.trim() ||
-        email),
-    email,
-    emailVerified,
-    image: undefined,
-  }
-}
-
-export async function getMicrosoftUserInfo(token: {
-  idToken?: string | null
-  accessToken?: string | null
-}): Promise<{
-  user: ReturnType<typeof mapMicrosoftProfileToUser>
-  data: MicrosoftEntraIDProfile
-} | null> {
-  if (!token.idToken) return null
-  const profile = decodeMicrosoftIdTokenPayload(token.idToken)
-  // The custom user-info hook bypasses the provider's built-in oid guard.
-  // Return no profile so Better Auth responds with an authentication failure.
-  if (
-    typeof profile.oid !== 'string' ||
-    !profile.oid.trim() ||
-    typeof profile.tid !== 'string' ||
-    !profile.tid.trim()
-  )
-    return null
-  const user = mapMicrosoftProfileToUser(profile)
-  const microsoftVerifiedDomain = user.emailVerified
-    ? await resolveMicrosoftVerifiedEmailDomain({
-        accessToken: token.accessToken ?? null,
-        email: user.email,
-      })
-    : null
-  if (microsoftVerifiedDomain) {
-    await persistMicrosoftVerifiedDomainClaim({
-      domain: microsoftVerifiedDomain,
-      tenantId: profile.tid,
-    })
-  }
-  return { user, data: profile }
-}
-
-function resolveMicrosoftEmail(profile: MicrosoftProfile): string | null {
-  if (profile.email) return profile.email
-  if (profile.verified_primary_email?.[0])
-    return profile.verified_primary_email[0]
-  if (profile.preferred_username?.includes('@'))
-    return profile.preferred_username
-  return null
-}
-
-function resolveMicrosoftEmailVerified(
-  profile: MicrosoftProfile,
-  resolvedEmail: string,
-): boolean {
-  if (profile.email_verified === true) return true
-  if (profile.xms_edov === true) return true
-  // The resolved email may land in either verified list; compare
-  // case-insensitively (Microsoft can return mixed case across claims).
-  const target = resolvedEmail.toLowerCase()
-  const listed = (list: string[] | undefined) =>
-    list?.some((entry) => entry.toLowerCase() === target) ?? false
-  return (
-    listed(profile.verified_primary_email) ||
-    listed(profile.verified_secondary_email)
-  )
-}
-
-async function resolveMicrosoftVerifiedEmailDomain(input: {
-  accessToken: string | null
-  email: string
-}): Promise<string | null> {
-  if (!input.accessToken) return null
-  const emailDomain = normalizeEmailDomain(input.email)
-  if (!emailDomain || isPublicEmailDomain(emailDomain)) return null
-
-  let organization = await fetchMicrosoftOrganization(input.accessToken, true)
-  if (!organization?.verifiedDomains) {
-    organization = await fetchMicrosoftOrganization(input.accessToken, false)
-  }
-  const matchingDomain = organization?.verifiedDomains?.find((domain) => {
-    const name = normalizeEmailDomain(domain.name)
-    return name === emailDomain && domain.isInitial === false
-  })
-  return normalizeEmailDomain(matchingDomain?.name)
-}
-
-async function fetchMicrosoftOrganization(
-  accessToken: string,
-  selectVerifiedDomains: boolean,
-): Promise<MicrosoftOrganization | null> {
-  const url = selectVerifiedDomains
-    ? 'https://graph.microsoft.com/v1.0/organization?$select=id,displayName,verifiedDomains'
-    : 'https://graph.microsoft.com/v1.0/organization'
-  try {
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(2500),
-    })
-    if (!response.ok) return null
-    const body = (await response.json()) as { value?: MicrosoftOrganization[] }
-    return body.value?.[0] ?? null
-  } catch {
-    return null
-  }
-}
-
-async function persistMicrosoftVerifiedDomainClaim(input: {
-  domain: string
-  tenantId: string
-}) {
-  if (!(env as { DB?: D1Database }).DB) return
-  const db = createSessionDb()
-  try {
-    await ensureDomainClaimWorkspace(db, {
-      domain: input.domain,
-      source: 'microsoft_verified_domain',
-      providerTenantId: input.tenantId,
-      now: nowIso(),
-    })
-  } finally {
-    await db.destroy()
-  }
 }
 
 export type DevSignInPersona =

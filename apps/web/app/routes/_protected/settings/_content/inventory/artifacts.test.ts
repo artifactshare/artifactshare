@@ -10,7 +10,7 @@ vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ workspaceId: 'ws1' }),
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/team-management.server', () => ({
+vi.mock('~/services/workspace-inventory.server', () => ({
   loadWorkspaceInventoryArtifactsPage: mocks.artifacts,
   loadWorkspaceInventoryProjectsPage: mocks.projects,
   parseInventoryArtifactsFilters: (p: URLSearchParams) => ({

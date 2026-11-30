@@ -26,15 +26,17 @@ import {
 import {
   COMMENT_THREAD_LIST_LIMIT,
   changeComment,
-  loadCommentAccess,
-  loadCommentThreads,
-  loadCommentThreadPage,
   postArtifactComment,
   type ChangeCommentInput,
   type CommentMutationResult,
   type PostArtifactCommentInput,
   type PostArtifactCommentResult,
 } from '~/services/comments.server'
+import { loadCommentAccess } from '~/services/comment-access.server'
+import {
+  loadCommentThreads,
+  loadCommentThreadPage,
+} from '~/services/comment-threads.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/api.cli.artifacts.$id.comments'
 

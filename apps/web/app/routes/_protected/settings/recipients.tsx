@@ -4,10 +4,8 @@ import { readConfirmationResource } from '~/lib/session-expired'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import {
-  requireWorkspaceAdmin,
-  searchAssetTransferRecipients,
-} from '~/services/team-management.server'
+import { searchAssetTransferRecipients } from '~/services/team-management.server'
+import { requireWorkspaceAdmin } from '~/services/workspace-roles.server'
 
 export const middleware = [requireUserApiMiddleware]
 

@@ -3,7 +3,7 @@ import type { ArtifactVersionsResponse } from '@artifactshare/contract'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
-import { loadCommentAccess } from './comments.server'
+import { loadCommentAccess } from './comment-access.server'
 import { loadArtifactVersionSummaries } from './artifact-version-summary.server'
 
 type Cursor = { artifact: string; created_at: string; id: string }

@@ -9,7 +9,7 @@ import {
 } from './home.server'
 import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.server'
 import { testProjectAccess } from '~/test/project-access'
-import { loadCommentThreads } from './comments.server'
+import { loadCommentThreads } from './comment-threads.server'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import {
   hasExtraProtectedCurrentVersion,

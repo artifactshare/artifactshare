@@ -150,7 +150,7 @@ import {
   normalizeArtifactKey,
   resolveArtifactKey,
 } from './artifact-keys.server'
-import { loadCommentAccess } from './comments.server'
+import { loadCommentAccess } from './comment-access.server'
 import { createApiToken, findUserByApiToken } from './api-tokens.server'
 import { resolveUploadContainer } from './project-placement.server'
 import {

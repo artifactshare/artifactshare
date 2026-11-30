@@ -1,7 +1,7 @@
 import { type ExpressionBuilder, type Kysely } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { SessionUser } from '~/lib/user'
-import { loadShareableViewAccess } from '~/services/comments.server'
+import { loadShareableViewAccess } from '~/services/comment-access.server'
 import { d1DatabaseFor } from '~/services/db.server'
 import type { DB } from '~/types/db'
 

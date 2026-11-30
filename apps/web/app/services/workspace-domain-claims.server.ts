@@ -11,7 +11,7 @@ import {
   normalizeEmailDomain,
 } from '~/lib/workspace-domains'
 import type { DB } from '~/types/db'
-import { ensureWorkspaceAdmin } from './team-management.server'
+import { ensureWorkspaceAdmin } from './workspace-roles.server'
 
 export type WorkspaceDomainClaimSource =
   | 'google_hd'
