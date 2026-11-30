@@ -479,28 +479,5 @@ export function deleteSuccessFields(
 export function downloadManifestFields(
   data: unknown,
 ): data is DownloadManifestResponse {
-  if (isContract(DOWNLOAD_MANIFEST_RESPONSE_SCHEMA, data)) return true
-  // Older servers used an empty sha256 marker to indicate that only the
-  // declared byte length should be checked.
-  if (!isRecord(data)) return false
-  return (
-    typeof data.id === 'string' &&
-    typeof data.share_url === 'string' &&
-    typeof data.version_id === 'string' &&
-    typeof data.artifact_kind === 'string' &&
-    Array.isArray(data.files) &&
-    data.files.every((file) => {
-      if (!isRecord(file)) return false
-      return (
-        typeof file.path === 'string' &&
-        typeof file.size_bytes === 'number' &&
-        typeof file.content_type === 'string' &&
-        typeof file.sha256 === 'string'
-      )
-    }) &&
-    typeof data.total_size_bytes === 'number' &&
-    (data.project_id === undefined ||
-      typeof data.project_id === 'string' ||
-      data.project_id === null)
-  )
+  return isContract(DOWNLOAD_MANIFEST_RESPONSE_SCHEMA, data)
 }

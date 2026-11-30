@@ -24,19 +24,7 @@ export type MoveResponse = {
   containerName: string
 }
 
-// compat: web pages loaded before the move dialog sent the CLI form send
-// 'inbox' or a project id.
-const LegacyDestinationSchema = z.union([
-  z.literal('inbox').transform(() => 'home' as const),
-  z
-    .string()
-    .min(1)
-    .transform((project_id) => ({ project_id })),
-])
-
-const MoveRequestSchema = z.object({
-  destination: z.union([CliDestinationSchema, LegacyDestinationSchema]),
-})
+const MoveRequestSchema = z.object({ destination: CliDestinationSchema })
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const user = requireUser(context)
