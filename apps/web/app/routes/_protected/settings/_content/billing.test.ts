@@ -415,10 +415,10 @@ describe('/settings/billing loader', () => {
     })
   })
 
-  test('the shell billing shows preserves a zero-byte storage quota', async () => {
+  test('the shell billing shows a zero-byte storage quota while self upload is off', async () => {
     await db
       .updateTable('workspaces')
-      .set({ storage_quota_bytes: 0 })
+      .set({ self_upload_enabled: 0 })
       .where('id', '=', 'ws-a')
       .execute()
     requireUserMock.mockReturnValue(sessionUser('u-c', 'ws-a'))

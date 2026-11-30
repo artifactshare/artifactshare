@@ -1,3 +1,4 @@
+import { workspaceStorageQuotaSql } from '~/lib/billing-plan.server'
 import { type Kysely, sql } from 'kysely'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
@@ -69,7 +70,7 @@ export async function loadMcpUser(
       'workspaces.name as workspace_name',
       'workspaces.plan as plan',
       'workspaces.storage_used_bytes as storage_used_bytes',
-      'workspaces.storage_quota_bytes as storage_quota_bytes',
+      workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
       'workspaces.self_upload_enabled as self_upload_enabled',
     ])
     .where('users.id', '=', userId)

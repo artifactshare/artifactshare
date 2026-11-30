@@ -1,3 +1,4 @@
+import { workspaceStorageQuotaSql } from '~/lib/billing-plan.server'
 import { createContext, type RouterContextProvider } from 'react-router'
 import type {
   SettingsShellData,
@@ -116,7 +117,7 @@ function readWorkspace(context: Readonly<RouterContextProvider>) {
       'hd',
       'plan',
       'storage_used_bytes',
-      'storage_quota_bytes',
+      workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
       'stripe_subscription_id',
       'stripe_subscription_status',
       'link_sharing_enabled',

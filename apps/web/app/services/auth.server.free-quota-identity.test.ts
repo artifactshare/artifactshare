@@ -721,7 +721,7 @@ describe('OAuth account re-login boundary', () => {
     }
   })
 
-  test('linking OAuth enables self-upload while preserving an existing nonzero quota', async () => {
+  test('linking OAuth enables self-upload with the plan quota', async () => {
     const { db } = createMigratedInMemoryDb()
     try {
       await db
@@ -733,7 +733,6 @@ describe('OAuth account re-login boundary', () => {
           created_at: '2026-06-26T00:00:00.000Z',
           email_domain: 'custom.example',
           self_upload_enabled: 0,
-          storage_quota_bytes: 1234,
         })
         .execute()
       await db
@@ -760,7 +759,7 @@ describe('OAuth account re-login boundary', () => {
         .executeTakeFirstOrThrow()
       expect(workspace).toEqual({
         self_upload_enabled: 1,
-        storage_quota_bytes: 1234,
+        storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.free,
       })
     } finally {
       await db.destroy()
@@ -779,7 +778,6 @@ describe('OAuth account re-login boundary', () => {
           created_at: '2026-06-26T00:00:00.000Z',
           email_domain: null,
           self_upload_enabled: 0,
-          storage_quota_bytes: 1234,
         })
         .execute()
       await db
@@ -812,7 +810,7 @@ describe('OAuth account re-login boundary', () => {
           .executeTakeFirstOrThrow(),
       ).resolves.toEqual({
         self_upload_enabled: 1,
-        storage_quota_bytes: 1234,
+        storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES.free,
       })
     } finally {
       await db.destroy()

@@ -1,3 +1,4 @@
+import { workspaceStorageQuotaSql } from '~/lib/billing-plan.server'
 import { type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import { MAX_CONTENT_BYTES } from './access.server'
@@ -49,7 +50,7 @@ export async function prepareUpload(
     .selectFrom('workspaces')
     .select([
       'storage_used_bytes',
-      'storage_quota_bytes',
+      workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
       'plan',
       'stripe_subscription_status',
     ])
@@ -284,7 +285,7 @@ function storageWriteFits(
 }
 
 function storageWriteFitsSql(sizeBytes: number) {
-  return sql<boolean>`storage_used_bytes + ${sizeBytes} <= storage_quota_bytes`
+  return sql<boolean>`storage_used_bytes + ${sizeBytes} <= ${workspaceStorageQuotaSql('workspaces')}`
 }
 
 export async function reserveQuota(
