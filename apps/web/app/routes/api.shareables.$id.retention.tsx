@@ -1,7 +1,6 @@
-import {
-  ArtifactIdParamsSchema,
-  CliEditRequestSchema,
-} from '@artifactshare/contract'
+import { ArtifactIdParamsSchema } from '@artifactshare/contract'
+import { z } from 'zod'
+import { readJsonBody } from '~/lib/json-body.server'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
 import { errorResponse } from '~/lib/api-errors'
 import { allowsHumanCliMutation } from '~/lib/cli-authority-policy'
@@ -15,6 +14,12 @@ import {
 import type { Route } from './+types/api.shareables.$id.retention'
 
 export const middleware = [requireUserApiMiddleware]
+
+const RetentionRequestSchema = z.strictObject({
+  operation: z.enum(['preview', 'save']),
+  retain_versions: z.number().int().min(1).nullable(),
+  snapshot: z.string().optional(),
+})
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST')
@@ -35,30 +40,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return errorResponse('forbidden', 'Owner access required.', 403)
   const id = ArtifactIdParamsSchema.safeParse(params)
   if (!id.success) return errorResponse('not-found', 'File not found.', 404)
-  const raw = await request.json().catch(() => null)
-  const body =
-    raw && typeof raw === 'object' && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : {}
-  const parsed = CliEditRequestSchema.safeParse({
-    retain_versions: body?.retain_versions,
-  })
-  if (
-    !parsed.success ||
-    parsed.data.retain_versions === undefined ||
-    (body.operation !== 'preview' && body.operation !== 'save') ||
-    Object.keys(body).some(
-      (key) => !['operation', 'retain_versions', 'snapshot'].includes(key),
-    ) ||
-    (body.snapshot !== undefined && typeof body.snapshot !== 'string')
-  ) {
+  const body = await readJsonBody(request, RetentionRequestSchema)
+  if (!body) {
     return errorResponse(
       'validation-failed',
       'Invalid retention settings.',
       400,
     )
   }
-  const proposed = parsed.data.retain_versions
+  const proposed = body.retain_versions
   return withDb(async (db) => {
     const preview = await previewRetention(db, id.data.id, user.id, proposed)
     if (!preview)

@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:workers'
 import type { Kysely } from 'kysely'
+import { z } from 'zod'
 import { errorResponse } from '~/lib/api-errors'
+import { readJsonBody } from '~/lib/json-body.server'
 import { getLocale } from '~/lib/i18n.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
@@ -18,15 +20,18 @@ import type { Route } from './+types/api.projects.$id'
 
 export const middleware = [requireUserApiMiddleware]
 
+const ProjectActionSchema = z.object({
+  action: z.enum(['archive', 'unarchive', 'delete']),
+})
+
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405 })
   }
   const user = requireUser(context)
-  const body = (await request.json().catch(() => null)) as {
-    action?: unknown
-  } | null
-  const op = body?.action
+  const body = await readJsonBody(request, ProjectActionSchema)
+  if (!body) return errorResponse('invalid-action', 'Invalid action.', 400)
+  const op = body.action
   const db = createDb()
 
   if (op === 'archive') {
@@ -75,8 +80,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     }
     return Response.json({ ok: true })
   }
-
-  return errorResponse('invalid-action', 'Invalid action.', 400)
+  return op satisfies never
 }
 
 function mapArchiveResult(result: ProjectArchiveResult): Response {

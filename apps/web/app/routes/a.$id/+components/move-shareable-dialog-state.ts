@@ -21,6 +21,12 @@ export type MoveShareableDialogAction =
 
 export const INBOX_VALUE = 'inbox'
 
+export function moveRequestDestination(
+  selected: string,
+): 'home' | { project_id: string } {
+  return selected === INBOX_VALUE ? 'home' : { project_id: selected }
+}
+
 export function createMoveShareableDialogState(): MoveShareableDialogState {
   return {
     destinations: null,

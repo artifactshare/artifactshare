@@ -13,7 +13,10 @@ import {
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
-import { moveShareableContainer } from '~/services/shareable-move.server'
+import {
+  moveDestinationFromWire,
+  moveShareableContainer,
+} from '~/services/shareable-move.server'
 import type { Route } from './+types/api.cli.shareables.$id.move'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
@@ -34,13 +37,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!parsedBody.success) {
     return errorResponse('invalid-destination', 'Invalid destination.', 400)
   }
-  const destination =
-    parsedBody.data.destination === 'home'
-      ? { type: 'inbox' as const }
-      : {
-          type: 'project' as const,
-          projectId: parsedBody.data.destination.project_id,
-        }
+  const destination = moveDestinationFromWire(parsedBody.data.destination)
 
   const result = await withDb(
     async (db) =>

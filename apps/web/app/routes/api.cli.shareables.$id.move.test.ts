@@ -23,7 +23,10 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/shareable-move.server', () => ({
+vi.mock('~/services/shareable-move.server', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('~/services/shareable-move.server')
+  >()),
   moveShareableContainer: moveShareableContainerMock,
 }))
 

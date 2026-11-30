@@ -1,15 +1,32 @@
+import { CliDestinationSchema } from '@artifactshare/contract'
+import { z } from 'zod'
 import { errorResponse } from '~/lib/api-errors'
+import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import {
   listMoveDestinations,
+  moveDestinationFromWire,
   moveShareableContainer,
-  type MoveDestination,
 } from '~/services/shareable-move.server'
 import type { Route } from './+types/api.shareables.$id.move'
 
 export const middleware = [requireUserApiMiddleware]
+
+// compat: web pages loaded before the move dialog sent the CLI form send
+// 'inbox' or a project id.
+const LegacyDestinationSchema = z.union([
+  z.literal('inbox').transform(() => 'home' as const),
+  z
+    .string()
+    .min(1)
+    .transform((project_id) => ({ project_id })),
+])
+
+const MoveRequestSchema = z.object({
+  destination: z.union([CliDestinationSchema, LegacyDestinationSchema]),
+})
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const user = requireUser(context)
@@ -25,13 +42,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return new Response('Method Not Allowed', { status: 405 })
   }
   const user = requireUser(context)
-  const body = (await request.json().catch(() => null)) as {
-    destination?: unknown
-  } | null
-  const destination = parseDestination(body?.destination)
-  if (!destination) {
+  const body = await readJsonBody(request, MoveRequestSchema)
+  if (!body) {
     return errorResponse('invalid-destination', 'Invalid destination.', 400)
   }
+  const destination = moveDestinationFromWire(body.destination)
 
   const result = await moveShareableContainer(
     createDb(),
@@ -57,12 +72,4 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     containerId: result.containerId,
     containerName: result.containerName,
   })
-}
-
-function parseDestination(value: unknown): MoveDestination | null {
-  if (value === 'inbox') return { type: 'inbox' }
-  if (typeof value === 'string' && value.length > 0) {
-    return { type: 'project', projectId: value }
-  }
-  return null
 }

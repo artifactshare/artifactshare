@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers'
-import { isLinkReportReason } from '~/lib/link-report'
+import { z } from 'zod'
+import { LINK_REPORT_REASONS } from '~/lib/link-report'
 import { isProduction, linkViewerUrl, devAppPort } from '~/lib/hosts'
 import { isSandboxArtifactId } from '~/lib/sandbox-block-report'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
@@ -87,27 +88,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return reported()
 }
 
-function parseReport(body: unknown): {
-  reason: import('~/lib/link-report').LinkReportReason
-  note: string | null
-} | null {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
-  const record = body as Record<string, unknown>
-  if (!Object.keys(record).every((key) => key === 'reason' || key === 'note')) {
-    return null
-  }
-  if (!isLinkReportReason(record.reason)) return null
-  if (
-    record.note !== undefined &&
-    (typeof record.note !== 'string' || record.note.length > MAX_NOTE_LENGTH)
-  ) {
-    return null
-  }
-  const note = typeof record.note === 'string' ? record.note.trim() : ''
-  return {
-    reason: record.reason,
-    note: note.length > 0 ? note : null,
-  }
+const ReportSchema = z.strictObject({
+  reason: z.enum(LINK_REPORT_REASONS),
+  note: z
+    .string()
+    .max(MAX_NOTE_LENGTH)
+    .optional()
+    .transform((note) => note?.trim() || null),
+})
+
+function parseReport(body: unknown) {
+  const parsed = ReportSchema.safeParse(body)
+  return parsed.success ? parsed.data : null
 }
 
 function notFound() {

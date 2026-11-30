@@ -1,4 +1,6 @@
+import { z } from 'zod'
 import { parseTextLocus } from '~/lib/csp-reporter'
+import { readJson } from '~/lib/json-body.server'
 import { parseCommentPageQuery } from '~/services/comment-message-window.server'
 import { errorResponse, commentPostRefusalResponse } from '~/lib/api-errors'
 import { isPdfPageNumber, MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
@@ -10,6 +12,7 @@ import {
   replyToCommentThread,
 } from '~/services/comments.server'
 import {
+  parseAnchorResolutionsPayload,
   storeAnchorResolutions,
   type CommentAnchorInput,
   type PdfPageAnchorInput,
@@ -24,6 +27,10 @@ import type { Route } from './+types/api.shareables.$id.comments'
 import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiMiddleware]
+
+const AnchorResolutionsIntentSchema = z.object({
+  intent: z.literal('anchor-resolutions'),
+})
 
 export async function loader({ context, params, url }: Route.LoaderArgs) {
   const user = requireUser(context)
@@ -64,19 +71,10 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 
   const user = requireUser(context)
 
-  const rawPayload = (await request.json().catch(() => null)) as Record<
-    string,
-    unknown
-  > | null
-  if (rawPayload?.intent === 'anchor-resolutions') {
-    if (
-      typeof rawPayload.versionId !== 'string' ||
-      typeof rawPayload.targetPath !== 'string' ||
-      typeof rawPayload.frameToken !== 'string' ||
-      typeof rawPayload.generation !== 'number' ||
-      !Number.isSafeInteger(rawPayload.generation) ||
-      !Array.isArray(rawPayload.results)
-    ) {
+  const rawPayload = await readJson(request)
+  if (AnchorResolutionsIntentSchema.safeParse(rawPayload).success) {
+    const resolutions = parseAnchorResolutionsPayload(rawPayload)
+    if (!resolutions) {
       return errorResponse(
         'invalid-comment-anchor',
         'Invalid anchor results.',
@@ -86,15 +84,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     const db = createDb()
     const access = await loadCommentAccess(db, user, params.id)
     if (!access) return errorResponse('not-found', 'Shareable not found.', 404)
-    if (
-      !(await storeAnchorResolutions(db, access, {
-        versionId: rawPayload.versionId,
-        targetPath: rawPayload.targetPath,
-        frameToken: rawPayload.frameToken,
-        generation: rawPayload.generation,
-        results: rawPayload.results,
-      }))
-    )
+    if (!(await storeAnchorResolutions(db, access, resolutions)))
       return errorResponse(
         'invalid-comment-anchor',
         'Invalid anchor results.',

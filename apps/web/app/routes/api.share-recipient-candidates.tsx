@@ -1,11 +1,12 @@
 import { env } from 'cloudflare:workers'
+import { z } from 'zod'
 import { errorResponse } from '~/lib/api-errors'
+import { readJsonBody } from '~/lib/json-body.server'
 import { normalizeGrantEmailList } from '~/lib/grant-emails'
 import {
   isRecipientSuggestionQuery,
   RECIPIENT_SUGGESTION_PENDING_EMAIL_LIMIT,
   RECIPIENT_SUGGESTION_QUERY_MAX_LENGTH,
-  type RecipientSuggestionContext,
 } from '~/lib/recipient-suggestions'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
@@ -15,6 +16,28 @@ import type { Route } from './+types/api.share-recipient-candidates'
 
 export const middleware = [requireUserApiMiddleware]
 
+const suggestionTargetId = z.string().min(1).max(100)
+
+const SuggestionRequestSchema = z.object({
+  query: z
+    .string()
+    .refine(
+      (query) =>
+        Array.from(query).length <= RECIPIENT_SUGGESTION_QUERY_MAX_LENGTH,
+    ),
+  pendingEmails: z
+    .array(z.string())
+    .max(RECIPIENT_SUGGESTION_PENDING_EMAIL_LIMIT)
+    .transform((emails) => normalizeGrantEmailList(emails)),
+  context: z.union([
+    z.strictObject({ kind: z.literal('upload') }),
+    z.object({
+      kind: z.enum(['shareable', 'project']),
+      id: suggestionTargetId,
+    }),
+  ]),
+})
+
 export function loader() {
   return new Response('Method Not Allowed', { status: 405 })
 }
@@ -23,8 +46,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405 })
   }
-  const body = await request.json().catch(() => null)
-  const parsed = parseBody(body)
+  const parsed = await readJsonBody(request, SuggestionRequestSchema)
   if (!parsed) {
     return errorResponse(
       'invalid-suggestion-body',
@@ -72,44 +94,4 @@ export async function action({ request, context }: Route.ActionArgs) {
     { candidates: result.candidates },
     { headers: { 'Cache-Control': 'private, no-store' } },
   )
-}
-
-function parseBody(value: unknown): {
-  query: string
-  pendingEmails: string[]
-  context: RecipientSuggestionContext
-} | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const { query, pendingEmails, context } = value as Record<string, unknown>
-  const parsedContext = parseContext(context)
-  if (
-    typeof query !== 'string' ||
-    Array.from(query).length > RECIPIENT_SUGGESTION_QUERY_MAX_LENGTH ||
-    !Array.isArray(pendingEmails) ||
-    pendingEmails.length > RECIPIENT_SUGGESTION_PENDING_EMAIL_LIMIT ||
-    pendingEmails.some((email) => typeof email !== 'string') ||
-    !parsedContext
-  ) {
-    return null
-  }
-  return {
-    query,
-    pendingEmails: normalizeGrantEmailList(pendingEmails as string[]),
-    context: parsedContext,
-  }
-}
-
-function parseContext(value: unknown): RecipientSuggestionContext | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const { kind, id } = value as Record<string, unknown>
-  if (kind === 'upload' && id === undefined) return { kind }
-  if (
-    (kind === 'shareable' || kind === 'project') &&
-    typeof id === 'string' &&
-    id.length > 0 &&
-    id.length <= 100
-  ) {
-    return { kind, id }
-  }
-  return null
 }

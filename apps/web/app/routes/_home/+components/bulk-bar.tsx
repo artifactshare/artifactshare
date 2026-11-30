@@ -26,6 +26,7 @@ import { dialogNoteWarnClassName } from '../../a.$id/+components/dialog-note-sty
 import {
   INBOX_VALUE,
   isMoveDestinations,
+  moveRequestDestination,
 } from '../../a.$id/+components/move-shareable-dialog-state'
 import {
   BULK_ACTION_LIMIT,
@@ -220,7 +221,9 @@ function BulkMoveDialog({
         fetch(`/api/shareables/${encodeURIComponent(id)}/move`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ destination: selected }),
+          body: JSON.stringify({
+            destination: moveRequestDestination(selected),
+          }),
         }),
       )
       onDone(result)

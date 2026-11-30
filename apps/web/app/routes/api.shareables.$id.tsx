@@ -1,13 +1,12 @@
+import { z } from 'zod'
 import {
   errorResponse,
   rejectWorkspaceUnavailable,
   linkPublishRateLimitedResponse,
 } from '~/lib/api-errors'
 import { isOrgWorkspace } from '~/lib/user'
-import {
-  EDITABLE_VISIBILITIES,
-  type EditableVisibility,
-} from '~/lib/shareable-types'
+import { readJson } from '~/lib/json-body.server'
+import { EDITABLE_VISIBILITIES } from '~/lib/shareable-types'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -17,6 +16,48 @@ import { assertNever } from '~/lib/assert-never'
 import type { Route } from './+types/api.shareables.$id'
 
 export const middleware = [requireUserApiMiddleware]
+
+const PatchSchema = z
+  .strictObject({
+    link_expires_at: z.string().nullable().optional(),
+    visibility: z.enum([...EDITABLE_VISIBILITIES]).optional(),
+    titleOverride: z
+      .string()
+      .nullable()
+      .transform((value) => value?.trim() || null)
+      .refine((value) => value === null || value.length <= 200)
+      .optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0)
+
+function patchBodyError(error: z.ZodError): Response {
+  if (error.issues.some((issue) => issue.path.length === 0)) {
+    return errorResponse('invalid-patch', 'Invalid patch body.', 400)
+  }
+  const [issue] = error.issues
+  switch (issue?.path[0]) {
+    case 'link_expires_at':
+      return errorResponse(
+        'link-expiry-invalid',
+        'link_expires_at must be an RFC3339 UTC timestamp or null.',
+        400,
+      )
+    case 'visibility':
+      return errorResponse(
+        'invalid-visibility',
+        'Invalid visibility value.',
+        400,
+      )
+    default:
+      return issue?.code === 'custom'
+        ? errorResponse('title-too-long', 'Title override is too long.', 400)
+        : errorResponse(
+            'invalid-title-override',
+            'Invalid title override.',
+            400,
+          )
+  }
+}
 
 export function action({ request, params, context }: Route.ActionArgs) {
   if (request.method === 'PATCH') return patchAction(request, params, context)
@@ -30,47 +71,14 @@ async function patchAction(
   context: Route.ActionArgs['context'],
 ) {
   const user = requireUser(context)
-  const body = (await request.json().catch(() => null)) as {
-    visibility?: unknown
-    link_expires_at?: unknown
-    titleOverride?: unknown
-  } | null
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return errorResponse('invalid-patch', 'Invalid patch body.', 400)
-  }
-  const keys = Object.keys(body)
-  if (
-    keys.length === 0 ||
-    keys.some(
-      (key) =>
-        key !== 'visibility' &&
-        key !== 'link_expires_at' &&
-        key !== 'titleOverride',
-    )
-  ) {
-    return errorResponse('invalid-patch', 'Invalid patch body.', 400)
-  }
-
-  const hasVisibility = Object.hasOwn(body, 'visibility')
-  const hasTitleOverride = Object.hasOwn(body, 'titleOverride')
-  const hasLinkExpiresAt = Object.hasOwn(body, 'link_expires_at')
-  const linkExpiresAt = hasLinkExpiresAt
-    ? parseLinkExpiresAt(body.link_expires_at)
-    : undefined
-  if (hasLinkExpiresAt && linkExpiresAt === undefined) {
-    return errorResponse(
-      'link-expiry-invalid',
-      'link_expires_at must be an RFC3339 UTC timestamp or null.',
-      400,
-    )
-  }
-  const visibility = hasVisibility
-    ? parseVisibility(body.visibility)
-    : undefined
-  if (hasVisibility && visibility === null) {
-    return errorResponse('invalid-visibility', 'Invalid visibility value.', 400)
-  }
-  if (visibility !== undefined && visibility !== null) {
+  const parsed = PatchSchema.safeParse(await readJson(request))
+  if (!parsed.success) return patchBodyError(parsed.error)
+  const {
+    visibility,
+    link_expires_at: linkExpiresAt,
+    titleOverride,
+  } = parsed.data
+  if (visibility !== undefined) {
     const unavailable = rejectWorkspaceUnavailable(
       visibility,
       isOrgWorkspace(user),
@@ -78,29 +86,11 @@ async function patchAction(
     if (unavailable) return unavailable
   }
 
-  const titleOverride = hasTitleOverride
-    ? parseTitleOverride(body.titleOverride)
-    : undefined
-  if (hasTitleOverride && titleOverride === undefined) {
-    return errorResponse(
-      'invalid-title-override',
-      'Invalid title override.',
-      400,
-    )
-  }
-  if (
-    titleOverride !== undefined &&
-    titleOverride !== null &&
-    titleOverride.length > 200
-  ) {
-    return errorResponse('title-too-long', 'Title override is too long.', 400)
-  }
-
   const db = createDb()
   const result = await updateShareableMetadata(db, user, params.id, {
-    visibility: visibility ?? undefined,
-    linkExpiresAt: hasLinkExpiresAt ? (linkExpiresAt ?? null) : undefined,
-    titleOverride: hasTitleOverride ? (titleOverride ?? null) : undefined,
+    visibility,
+    linkExpiresAt,
+    titleOverride,
   })
   if (result.kind === 'not-found') {
     return errorResponse('not-found', 'Shareable not found.', 404)
@@ -127,27 +117,8 @@ async function patchAction(
     id: params.id,
     link_expires_at: result.linkExpiresAt ?? null,
     ...(visibility !== undefined ? { visibility } : {}),
-    ...(hasTitleOverride ? { titleOverride: titleOverride ?? null } : {}),
+    ...(titleOverride !== undefined ? { titleOverride } : {}),
   })
-}
-
-function parseLinkExpiresAt(value: unknown): string | null | undefined {
-  if (value === null || typeof value === 'string') return value
-  return undefined
-}
-
-function parseVisibility(value: unknown): EditableVisibility | null {
-  return typeof value === 'string' &&
-    EDITABLE_VISIBILITIES.has(value as EditableVisibility)
-    ? (value as EditableVisibility)
-    : null
-}
-
-function parseTitleOverride(value: unknown): string | null | undefined {
-  if (value === null) return null
-  if (typeof value !== 'string') return undefined
-  const trimmed = value.trim()
-  return trimmed === '' ? null : trimmed
 }
 
 async function deleteAction(

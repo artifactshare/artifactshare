@@ -32,6 +32,7 @@ import {
   getSelectableMoveValues,
   isMoveDestinations,
   type MoveDestinations,
+  moveRequestDestination,
   moveShareableDialogReducer,
 } from './move-shareable-dialog-state'
 
@@ -181,7 +182,9 @@ export function MoveShareableDialog({
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ destination: effectiveSelected }),
+        body: JSON.stringify({
+          destination: moveRequestDestination(effectiveSelected),
+        }),
       })
       if (!res.ok) {
         toast.error(t('toast.moveFailed'))

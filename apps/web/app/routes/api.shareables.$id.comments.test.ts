@@ -106,8 +106,19 @@ test.each([
     results: [{ ...payload.results[0], ...patch }],
   }).then((response) => {
     expect(response.status).toBe(400)
-    expect(mocks.write).toHaveBeenCalledTimes(1)
+    expect(mocks.write).not.toHaveBeenCalled()
   })
+})
+test.each([
+  { frameToken: 'bad' },
+  { generation: Number.NaN },
+  { generation: -1 },
+  { targetPath: 'x'.repeat(1001) },
+  { results: 'none' },
+])('rejects a malformed batch before loading access: %j', async (patch) => {
+  expect((await post({ ...payload, ...patch })).status).toBe(400)
+  expect(mocks.access).not.toHaveBeenCalled()
+  expect(mocks.write).not.toHaveBeenCalled()
 })
 test('rejects cross-artifact or wrong-path results refused by storage', async () => {
   mocks.write.mockResolvedValue(false)
