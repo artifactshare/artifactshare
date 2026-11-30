@@ -20,6 +20,10 @@ import {
   validatePreparedStaticSitePath,
 } from '~/lib/static-site-bundle-paths'
 import {
+  listArtifactVersions,
+  type OwnedArtifactVersions,
+} from './artifact-versions.server'
+import {
   OBJECT_REFERENCE_CHUNK,
   unreferencedObjectKeys,
   releasedObjectBytes,
@@ -4303,29 +4307,6 @@ export async function editShareableSettings(
   return { kind: 'ok', shareable: after ?? before }
 }
 
-export interface ArtifactVersionSummary {
-  label?: string | null
-  versionId: string
-  status: string
-  sizeBytes: number
-  createdAt: string
-  publishedAt: string | null
-  isCurrent: boolean
-  creator: {
-    kind: 'human' | 'agent'
-    name: string
-    email: string | null
-    agentProfileId: string | null
-  } | null
-}
-
-export const OWNED_VERSION_LIST_LIMIT = 50
-
-export interface OwnedArtifactVersions {
-  versions: ArtifactVersionSummary[]
-  hasMore: boolean
-}
-
 export async function listOwnedArtifactVersions(
   db: Kysely<DB>,
   user: { id: string; workspaceId: string },
@@ -4334,82 +4315,6 @@ export async function listOwnedArtifactVersions(
   const owned = await findOwnedShareable(db, user, shareableId)
   if (!owned) return null
   return await listArtifactVersions(db, shareableId, owned.current_version_id)
-}
-
-export async function listArtifactVersions(
-  db: Kysely<DB>,
-  shareableId: string,
-  currentVersionId: string | null,
-  before?: { created_at: string; id: string },
-  staticHistory = false,
-  options: { maySeeEmail?: boolean } = {},
-): Promise<OwnedArtifactVersions> {
-  let query = db
-    .selectFrom('versions')
-    .leftJoin('users', 'users.id', 'versions.created_by_id')
-    .select([
-      'versions.id',
-      'versions.label',
-      'versions.status',
-      'versions.size_bytes',
-      'versions.created_at',
-      'versions.published_at',
-      'versions.created_by_agent_profile_id',
-      'versions.created_by_publisher_client_id',
-      'users.name as creator_name',
-      'users.email as creator_email',
-    ])
-    .where('shareable_id', '=', shareableId)
-  if (staticHistory)
-    query = query
-      .where('versions.status', '=', 'published')
-      .where('versions.published_at', 'is not', null)
-  if (before)
-    query = query.where(
-      sql<boolean>`(versions.created_at < ${before.created_at} OR (versions.created_at = ${before.created_at} AND versions.id < ${before.id}))`,
-    )
-  const rows = await query
-    .orderBy('versions.created_at', 'desc')
-    .orderBy('versions.id', 'desc')
-    .limit(OWNED_VERSION_LIST_LIMIT + 1)
-    .execute()
-  const hasMore = rows.length > OWNED_VERSION_LIST_LIMIT
-  const shown = hasMore ? rows.slice(0, OWNED_VERSION_LIST_LIMIT) : rows
-  return {
-    hasMore,
-    versions: shown.map((row) => ({
-      versionId: row.id,
-      label: row.label,
-      status: row.status,
-      sizeBytes: row.size_bytes,
-      createdAt: row.created_at,
-      publishedAt: row.published_at ?? null,
-      isCurrent: row.id === currentVersionId,
-      creator:
-        staticHistory && row.created_by_publisher_client_id != null
-          ? null
-          : row.created_by_agent_profile_id
-            ? {
-                kind: 'agent' as const,
-                name: 'Agent',
-                email: null,
-                agentProfileId: row.created_by_agent_profile_id,
-              }
-            : row.creator_name || row.creator_email
-              ? {
-                  kind: 'human' as const,
-                  name:
-                    row.creator_name ??
-                    (options.maySeeEmail !== false
-                      ? row.creator_email
-                      : null) ??
-                    'User',
-                  email: row.creator_email ?? null,
-                  agentProfileId: null,
-                }
-              : null,
-    })),
-  }
 }
 
 async function findOwnedShareableForGrants(

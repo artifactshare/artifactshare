@@ -34,8 +34,10 @@ vi.mock('~/services/content.server', () => ({
   fetchArtifactSource: fetchSource,
 }))
 vi.mock('~/services/shareables.server', () => ({
-  listArtifactVersions: history,
   listOwnedArtifactVersions: history,
+}))
+vi.mock('~/services/artifact-versions.server', () => ({
+  listArtifactVersions: history,
 }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: vi.fn(),
