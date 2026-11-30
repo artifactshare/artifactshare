@@ -178,7 +178,7 @@ async function delivery(page: Page, buildDirectory: string, blockAll = false) {
       for (const name of ['author', 'victim']) {
         await env.DB.batch([
           env.DB.prepare(
-            "INSERT INTO workspaces (id, hd, name, created_at, plan, storage_quota_bytes, self_upload_enabled, link_sharing_enabled, storage_used_bytes, storage_updated_at) VALUES (?, NULL, ?, ?, 'plus', 104857600, 1, 1, 0, ?)",
+            "INSERT INTO workspaces (id, hd, name, created_at, plan, self_upload_enabled, link_sharing_enabled, storage_used_bytes, storage_updated_at) VALUES (?, NULL, ?, ?, 'plus', 1, 1, 0, ?)",
           ).bind(`ws-${name}`, name, now, now),
           env.DB.prepare(
             'INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id) VALUES (?, ?, 1, ?, ?, ?, ?)',

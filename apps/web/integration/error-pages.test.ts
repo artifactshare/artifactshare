@@ -80,7 +80,7 @@ test('production document errors render localized root and Settings content', as
       const now = '2026-01-01'
       await DB.batch([
         DB.prepare(
-          "INSERT INTO workspaces (id,name,created_at,plan,storage_quota_bytes,storage_updated_at) VALUES ('ws','Example',?,'plus',104857600,?)",
+          "INSERT INTO workspaces (id,name,created_at,plan,storage_updated_at) VALUES ('ws','Example',?,'plus',?)",
         ).bind(now, now),
         DB.prepare(
           "INSERT INTO users (id,email,email_verified,name,created_at,updated_at,workspace_id) VALUES ('owner','owner@example.test',1,'Owner',?,?,'ws')",

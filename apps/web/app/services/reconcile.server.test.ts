@@ -48,7 +48,6 @@ async function seedWorkspaceAndUser(
       name: 'Workspace',
       created_at: '2026-05-22T00:00:00.000Z',
       plan: 'free',
-      storage_quota_bytes: 104857600,
       storage_used_bytes: args.storageUsedBytes ?? 0,
       storage_updated_at: args.storageUpdatedAt ?? QUOTA_GRACE_BEFORE,
     })

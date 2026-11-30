@@ -101,8 +101,8 @@ describe('buildUpgradeRequest', () => {
 function seedWorkspace(sqlite: DatabaseSync, id: string) {
   sqlite
     .prepare(
-      `INSERT INTO workspaces (id, name, created_at, plan, storage_quota_bytes, storage_used_bytes, storage_updated_at)
-       VALUES (?, 'Example', ?, 'free', 100, 100, ?)`,
+      `INSERT INTO workspaces (id, name, created_at, plan, storage_used_bytes, storage_updated_at)
+       VALUES (?, 'Example', ?, 'free', 100, ?)`,
     )
     .run(id, '2026-08-14T00:00:00.000Z', '2026-08-14T00:00:00.000Z')
 }

@@ -32,7 +32,6 @@ CREATE TABLE workspaces (
   name        TEXT NOT NULL,
   created_at  TEXT NOT NULL,                     -- ISO 8601 UTC
   plan                  TEXT NOT NULL DEFAULT 'free',
-  storage_quota_bytes   INTEGER NOT NULL DEFAULT 104857600,
   self_upload_enabled   INTEGER NOT NULL DEFAULT 1,
   storage_used_bytes    INTEGER NOT NULL DEFAULT 0,
   storage_updated_at    TEXT NOT NULL DEFAULT '1970-01-01T00:00:00.000Z',

@@ -339,8 +339,8 @@ describe('createWorkspaceBot', () => {
     seedProject('archived', { archived: true })
     sqlite
       .prepare(
-        `INSERT INTO workspaces (id, hd, name, created_at, plan, storage_quota_bytes)
-         VALUES ('ws2', NULL, 'Other', '2026-01-01T00:00:00.000Z', 'team', 1)`,
+        `INSERT INTO workspaces (id, hd, name, created_at, plan)
+         VALUES ('ws2', NULL, 'Other', '2026-01-01T00:00:00.000Z', 'team')`,
       )
       .run()
     seedProject('foreign', { workspaceId: 'ws2' })

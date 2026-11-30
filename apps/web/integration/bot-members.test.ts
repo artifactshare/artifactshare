@@ -186,9 +186,9 @@ async function seedWorkspaceFixture(plan = 'team') {
     rawDb
       .prepare(
         `INSERT INTO workspaces (
-          id, hd, name, created_at, plan, storage_quota_bytes,
+          id, hd, name, created_at, plan,
           self_upload_enabled, storage_used_bytes, storage_updated_at
-        ) VALUES ('ws1', 'example.com', 'Example', ?, ?, 104857600, 1, 0, ?)`,
+        ) VALUES ('ws1', 'example.com', 'Example', ?, ?, 1, 0, ?)`,
       )
       .bind(NOW, plan, NOW),
     rawDb

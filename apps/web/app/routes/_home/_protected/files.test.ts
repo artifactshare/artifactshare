@@ -375,7 +375,6 @@ async function seed(db: Kysely<DB>) {
         name,
         created_at: TS,
         plan: 'free',
-        storage_quota_bytes: 104857600,
         storage_used_bytes: 0,
         storage_updated_at: TS,
       })

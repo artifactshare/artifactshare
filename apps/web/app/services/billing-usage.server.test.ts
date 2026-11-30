@@ -27,7 +27,6 @@ async function seedWorkspace(
 ) {
   const id = args.id ?? 'ws1'
   const plan = args.plan ?? 'free'
-  const quotaKey = plan === 'team' ? 'team' : plan === 'plus' ? 'plus' : 'free'
   await db
     .insertInto('workspaces')
     .values({
@@ -36,7 +35,6 @@ async function seedWorkspace(
       name: 'Workspace',
       created_at: '2026-07-01T00:00:00.000Z',
       plan,
-      storage_quota_bytes: PLAN_STORAGE_QUOTA_BYTES[quotaKey],
       storage_used_bytes: args.storageUsedBytes ?? 0,
       storage_updated_at: '2026-07-01T00:00:00.000Z',
       stripe_customer_id: args.stripeCustomerId ?? null,

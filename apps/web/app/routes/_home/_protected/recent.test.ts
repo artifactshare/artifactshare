@@ -327,7 +327,6 @@ async function seedUnreadColumns(db: Kysely<DB>) {
       name: 'ws-a',
       created_at: TS,
       plan: 'free',
-      storage_quota_bytes: 104857600,
       storage_used_bytes: 0,
       storage_updated_at: TS,
     })
@@ -457,7 +456,6 @@ async function seed(db: Kysely<DB>, files: number) {
       name: 'ws-a',
       created_at: TS,
       plan: 'free',
-      storage_quota_bytes: 104857600,
       storage_used_bytes: 0,
       storage_updated_at: TS,
     })

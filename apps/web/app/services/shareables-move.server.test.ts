@@ -446,7 +446,6 @@ function workspace(id: string, hd: string) {
     name: id,
     created_at: TS,
     plan: 'team' as const,
-    storage_quota_bytes: 104857600,
     storage_used_bytes: 0,
     storage_updated_at: TS,
   }
