@@ -8,7 +8,7 @@ import type {
 } from './types.js'
 import { validationError } from './errors.js'
 import { isRecord, nonEmpty } from './validators.js'
-import { configHome, readJsonFile } from './token-store.js'
+import { loadGlobalConfig, readJsonFile } from './token-store.js'
 
 export function destinationConflictError(options: CliOptions): CliError | null {
   const projectName = nonEmpty(options.project)
@@ -282,43 +282,23 @@ export async function resolveDefaultVisibility(
       ),
     }
   }
-  const home = configHome()
-  let global: Record<string, unknown> | null = null
-  if (home) {
-    const path = join(home, 'config.json')
-    try {
-      const text = await readFile(path, 'utf8')
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(text)
-      } catch {
-        return {
-          error: validationError(
-            'User config contains invalid JSON.',
-            `Fix ${path} before resolving visibility settings.`,
-          ),
-        }
-      }
-      if (!isRecord(parsed)) {
-        return {
-          error: validationError(
-            'User config must contain a JSON object.',
-            `Fix ${path} before resolving visibility settings.`,
-          ),
-        }
-      }
-      global = parsed
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        return {
-          error: validationError(
-            'User config could not be read.',
-            `Check access to ${path} before resolving visibility settings.`,
-          ),
-        }
-      }
+  const loaded = await loadGlobalConfig()
+  if (loaded.kind === 'corrupt')
+    return {
+      error: validationError(
+        'User config is not a valid JSON object.',
+        `Fix ${loaded.path} before resolving visibility settings.`,
+      ),
     }
-  }
+  if (loaded.kind === 'unreadable')
+    return {
+      error: validationError(
+        'User config could not be read.',
+        `Check access to ${loaded.path} before resolving visibility settings.`,
+      ),
+    }
+  const global: Record<string, unknown> | null =
+    loaded.kind === 'ok' ? loaded.config : null
   const resolution = homeKey
     ? resolveHomeVisibility(
         undefined,

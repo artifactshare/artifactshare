@@ -3,6 +3,12 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.24.5 - 2026-11-30
+
+- Never lose profiles when `config.json` cannot be read. A truncated or hand-edited file used to read as empty, so the next `login`, `profiles use`, or `profiles delete` rewrote it with one profile and silently dropped every other profile, the default profile, and the home audience. These commands now stop with `config_corrupt` and name the file to fix, and every reader of the file applies the same check.
+
+- Keep every change when two CLI processes update `config.json`, the plaintext token file, or a pending device login at the same time. Each command read the file, changed it, and wrote it back, so the later write erased the earlier one. Updates now take a lock file next to the file they change, and `config.json` and the pending device login are written to a new file and moved into place, as the token file already was.
+
 ## 0.24.4 - 2026-11-29
 
 - Recommend plain `login` when a person is present to approve the browser request, including for a coding agent the person is watching. The `auth_required` hint, `--help`, README, and bundled skill used to send every attended agent to `login --preset agent`, which forced a project choice the person did not ask for. `--preset agent` remains available to limit a credential to one project, and unattended runs still use an issued API token. Update the bundled skill to version 73.

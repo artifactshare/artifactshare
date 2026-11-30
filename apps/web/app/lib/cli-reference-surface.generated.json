@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "package_version": "0.24.4",
+  "package_version": "0.24.5",
   "commands": [
     {
       "path": "",
@@ -873,5 +873,5 @@
       ]
     }
   ],
-  "generated_date": "2026-11-29"
+  "generated_date": "2026-11-30"
 }

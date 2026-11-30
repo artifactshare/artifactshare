@@ -1,10 +1,10 @@
 import { spawnFile } from './process.js'
-import { randomUUID } from 'node:crypto'
-import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { baseUrlOf } from './api.js'
 import { isRecord, nonEmpty } from './validators.js'
+import { readJsonRecord, withFileLock, writeJsonAtomic } from './json-file.js'
 
 export { nonEmpty }
 import type {
@@ -257,38 +257,80 @@ function parseJsonRecord(raw: string): Record<string, unknown> | null {
   }
 }
 
-export async function readGlobalConfig(): Promise<GlobalConfig | null> {
+export type GlobalConfigRead =
+  | { kind: 'ok'; config: GlobalConfig }
+  | { kind: 'missing' }
+  | { kind: 'corrupt'; path: string }
+  | { kind: 'unreadable'; path: string; cause: unknown }
+  | { kind: 'no_home' }
+
+export function globalConfigPath(): string | null {
   const home = configHome()
-  if (!home) return null
-  return await readJsonFile<GlobalConfig>(join(home, 'config.json'))
+  return home ? join(home, 'config.json') : null
+}
+
+export async function loadGlobalConfig(): Promise<GlobalConfigRead> {
+  const path = globalConfigPath()
+  if (!path) return { kind: 'no_home' }
+  const read = await readJsonRecord(path)
+  if (read.kind === 'missing') return read
+  if (read.kind === 'corrupt') return { kind: 'corrupt', path }
+  if (read.kind === 'unreadable')
+    return { kind: 'unreadable', path, cause: read.cause }
+  const config = parseGlobalConfig(read.value)
+  return config ? { kind: 'ok', config } : { kind: 'corrupt', path }
+}
+
+function parseGlobalConfig(
+  value: Record<string, unknown>,
+): GlobalConfig | null {
+  const { default_profile, profiles } = value
+  if (
+    default_profile !== undefined &&
+    default_profile !== null &&
+    typeof default_profile !== 'string'
+  )
+    return null
+  if (profiles !== undefined && !isRecord(profiles)) return null
+  return value as GlobalConfig
+}
+
+export async function readGlobalConfig(): Promise<GlobalConfig | null> {
+  const read = await loadGlobalConfig()
+  return read.kind === 'ok' ? read.config : null
 }
 
 export type WriteGlobalConfigResult =
   | { ok: true }
   | { ok: false; reason: 'config_home_unavailable' }
+  | { ok: false; reason: 'config_corrupt'; path: string }
   | { ok: false; reason: 'write_failed'; cause: unknown }
 
-// Both ways a write can fail come back as one result. A caller that wants a
-// filesystem failure to keep propagating rethrows `cause` itself, so no caller
-// has to know that one failure returns and the other throws.
-export async function writeGlobalConfig(
-  config: GlobalConfig,
+export async function updateGlobalConfig(
+  update: (current: GlobalConfig) => GlobalConfig,
 ): Promise<WriteGlobalConfigResult> {
-  const home = configHome()
-  if (!home) return { ok: false, reason: 'config_home_unavailable' }
+  const path = globalConfigPath()
+  if (!path) return { ok: false, reason: 'config_home_unavailable' }
   try {
-    await mkdir(home, { recursive: true, mode: 0o700 })
-    await writeFile(
-      join(home, 'config.json'),
-      `${JSON.stringify(config, null, 2)}\n`,
-      {
-        mode: 0o600,
-      },
-    )
+    return await withFileLock(path, async () => {
+      const current = await loadGlobalConfig()
+      if (current.kind === 'corrupt')
+        return { ok: false, reason: 'config_corrupt', path } as const
+      if (current.kind === 'unreadable')
+        return {
+          ok: false,
+          reason: 'write_failed',
+          cause: current.cause,
+        } as const
+      await writeJsonAtomic(
+        path,
+        update(current.kind === 'ok' ? current.config : {}),
+      )
+      return { ok: true } as const
+    })
   } catch (cause) {
     return { ok: false, reason: 'write_failed', cause }
   }
-  return { ok: true }
 }
 
 function accountName(profile: string, baseUrl: string): string {
@@ -724,14 +766,16 @@ async function windowsCredentialManager(
 }
 
 async function deletePlaintextTokenAccount(account: string): Promise<boolean> {
-  const tokens = await readPlaintextTokens()
-  if (!tokens || !Object.hasOwn(tokens, account)) return false
   const home = configHome()
   if (!home) return false
-  const { [account]: _removed, ...rest } = tokens
-  await mkdir(home, { recursive: true, mode: 0o700 })
-  await replacePlaintextTokens(home, rest)
-  return true
+  const path = plaintextTokensPath(home)
+  return await withFileLock(path, async () => {
+    const tokens = await readPlaintextTokens()
+    if (!tokens || !Object.hasOwn(tokens, account)) return false
+    const { [account]: _removed, ...rest } = tokens
+    await writeJsonAtomic(path, rest)
+    return true
+  })
 }
 
 async function readPlaintextToken(account: string): Promise<string | null> {
@@ -747,28 +791,12 @@ async function writePlaintextToken(
   const home = configHome()
   if (!home) return false
   if (!plaintextFallbackSupported()) return false
-  const tokens = (await readPlaintextTokens()) ?? {}
-  tokens[account] = token
-  await mkdir(home, { recursive: true, mode: 0o700 })
-  await replacePlaintextTokens(home, tokens)
+  await withFileLock(plaintextTokensPath(home), async () => {
+    const tokens = (await readPlaintextTokens()) ?? {}
+    tokens[account] = token
+    await writeJsonAtomic(plaintextTokensPath(home), tokens)
+  })
   return true
-}
-
-async function replacePlaintextTokens(
-  home: string,
-  tokens: Record<string, unknown>,
-): Promise<void> {
-  const path = plaintextTokensPath(home)
-  const staged = `${path}.${randomUUID()}.tmp`
-  try {
-    await writeFile(staged, `${JSON.stringify(tokens, null, 2)}\n`, {
-      mode: 0o600,
-    })
-    await rename(staged, path)
-  } catch (error) {
-    await rm(staged, { force: true })
-    throw error
-  }
 }
 
 async function readPlaintextTokens(): Promise<Record<string, unknown> | null> {
@@ -824,26 +852,12 @@ export async function writePendingDeviceAuth(
   const home = configHome()
   if (!home) return false
   const path = pendingDeviceAuthPath(home)
-  const existing = await readFile(path, 'utf8')
-    .then((raw) => {
-      try {
-        const parsed: unknown = JSON.parse(raw)
-        return isRecord(parsed) ? parsed : {}
-      } catch {
-        return {}
-      }
-    })
-    .catch(() => ({}))
-  const key = pendingDeviceAuthKey(pending.base_url, pending.profile)
-  await mkdir(home, { recursive: true, mode: 0o700 })
-  await writeFile(
-    path,
-    `${JSON.stringify({ ...existing, [key]: pending }, null, 2)}\n`,
-    {
-      mode: 0o600,
-    },
-  )
-  await chmod(path, 0o600)
+  await withFileLock(path, async () => {
+    const read = await readJsonRecord(path)
+    const existing = read.kind === 'ok' ? read.value : {}
+    const key = pendingDeviceAuthKey(pending.base_url, pending.profile)
+    await writeJsonAtomic(path, { ...existing, [key]: pending })
+  })
   return true
 }
 
@@ -854,22 +868,14 @@ export async function clearPendingDeviceAuth(
   const home = configHome()
   if (!home) return
   const path = pendingDeviceAuthPath(home)
-  const raw = await readFile(path, 'utf8').catch(() => null)
-  if (!raw) return
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed)) return
+  await withFileLock(path, async () => {
+    const read = await readJsonRecord(path)
+    if (read.kind !== 'ok') return
     const key = pendingDeviceAuthKey(baseUrl, profile)
-    if (!Object.hasOwn(parsed, key)) return
-    const { [key]: _removed, ...rest } = parsed
-    if (Object.keys(rest).length === 0) {
-      await writeFile(path, '{}\n', { mode: 0o600 })
-      return
-    }
-    await writeFile(path, `${JSON.stringify(rest, null, 2)}\n`, { mode: 0o600 })
-  } catch {
-    return
-  }
+    if (!Object.hasOwn(read.value, key)) return
+    const { [key]: _removed, ...rest } = read.value
+    await writeJsonAtomic(path, rest)
+  })
 }
 
 function isPendingDeviceAuth(value: unknown): value is PendingDeviceAuth {

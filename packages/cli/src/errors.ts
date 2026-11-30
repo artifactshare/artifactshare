@@ -941,6 +941,19 @@ export function tokenStoreUnavailableError(
   })
 }
 
+export function configCorruptError(path: string): CliError {
+  return cliError({
+    code: 'config_corrupt',
+    message: 'The user configuration file could not be read.',
+    why: `${path} is not a JSON object with valid profiles, so saving would drop every other profile and setting in it.`,
+    hint: `Fix ${path}, or move it aside and log in again, then retry.`,
+    agentRecoverable: false,
+    requiresHuman: true,
+    recovery: { kind: 'change_input' },
+    details: { cause: 'config_corrupt', path },
+  })
+}
+
 export function configHomeUnavailableError(profile?: string): CliError {
   return cliError({
     code: 'config_home_unavailable',

@@ -4,6 +4,7 @@ import type {
   ArtifactVisibility,
   CliError,
   ConfigKey,
+  GlobalConfig,
   HomeAudienceConfigKey,
   OutputMode,
   ParsedArgs,
@@ -15,7 +16,11 @@ import {
   resolveSharedProjectConfig,
   resolveVisibility,
 } from '../destination.js'
-import { configHome, writeGlobalConfig } from '../token-store.js'
+import {
+  configHome,
+  loadGlobalConfig,
+  updateGlobalConfig,
+} from '../token-store.js'
 import { validationError } from '../errors.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import { isRecord } from '../validators.js'
@@ -96,40 +101,22 @@ function selectedKeys(positionals: string[]): ConfigKey[] | null {
 async function readUserConfig(): Promise<
   { config: Record<string, unknown> } | { error: CliError }
 > {
-  const home = configHome()
-  if (!home) return { config: {} }
-  const path = join(home, 'config.json')
-  try {
-    const text = await readFile(path, 'utf8')
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(text)
-    } catch {
-      return {
-        error: invalid(
-          'User config contains invalid JSON.',
-          `Fix ${path} before reading user settings.`,
-        ),
-      }
-    }
-    if (!isRecord(parsed)) {
-      return {
-        error: invalid(
-          'User config must contain a JSON object.',
-          `Fix ${path} before reading user settings.`,
-        ),
-      }
-    }
-    return { config: parsed }
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
-      return { config: {} }
+  const loaded = await loadGlobalConfig()
+  if (loaded.kind === 'ok') return { config: loaded.config }
+  if (loaded.kind === 'missing' || loaded.kind === 'no_home')
+    return { config: {} }
+  if (loaded.kind === 'corrupt')
     return {
       error: invalid(
-        'User config could not be read.',
-        `Check access to ${path} before reading user settings.`,
+        'User config is not a valid JSON object.',
+        `Fix ${loaded.path} before reading user settings.`,
       ),
     }
+  return {
+    error: invalid(
+      'User config could not be read.',
+      `Check access to ${loaded.path} before reading user settings.`,
+    ),
   }
 }
 
@@ -268,51 +255,24 @@ async function writeConfig(
   const home = configHome()
   if (!home) return { path: null }
   const path = join(home, 'config.json')
-  let current: Record<string, unknown> = {}
-  try {
-    const text = await readFile(path, 'utf8')
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(text)
-    } catch {
-      return {
-        error: invalid(
-          'User config contains invalid JSON.',
-          `Fix ${path} before changing user settings.`,
-        ),
-      }
-    }
-    if (!isRecord(parsed)) {
-      return {
-        error: invalid(
-          'User config must contain a JSON object.',
-          `Fix ${path} before changing user settings.`,
-        ),
-      }
-    }
-    current = parsed
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      return {
-        error: invalid(
-          'User config could not be read.',
-          `Check access to ${path} before changing user settings.`,
-        ),
-      }
-    }
-  }
-  const next = withConfigValue(current, key, value)
-  const written = await writeGlobalConfig(next)
-  if (!written.ok) {
-    if (written.reason === 'config_home_unavailable') return { path: null }
+  const written = await updateGlobalConfig(
+    (current) => withConfigValue(current, key, value) as GlobalConfig,
+  )
+  if (written.ok) return { path }
+  if (written.reason === 'config_home_unavailable') return { path: null }
+  if (written.reason === 'config_corrupt')
     return {
       error: invalid(
-        'User config could not be written.',
-        `Check access to ${path} before changing user settings.`,
+        'User config is not a valid JSON object.',
+        `Fix ${path} before changing user settings.`,
       ),
     }
+  return {
+    error: invalid(
+      'User config could not be written.',
+      `Check access to ${path} before changing user settings.`,
+    ),
   }
-  return { path }
 }
 
 async function runMutation(

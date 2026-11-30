@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { readGlobalConfig, writeGlobalConfig } from './token-store.js'
+import { readGlobalConfig, updateGlobalConfig } from './token-store.js'
 import { verifyAndStoreApiTokenProfile } from './command-runners/login.js'
 import { withServer } from './test/helpers.js'
 
@@ -48,7 +48,8 @@ afterEach(async () => {
 test.each([undefined, 'unrestricted', 'agent'] as const)(
   'token import saves verified publisher scope over previous preset %s',
   async (preset) => {
-    if (preset) await writeGlobalConfig({ profiles: { reports: { preset } } })
+    if (preset)
+      await updateGlobalConfig(() => ({ profiles: { reports: { preset } } }))
     await withWhoamiServer(async (baseUrl) => {
       const result = await verifyAndStoreApiTokenProfile(
         'reports',
