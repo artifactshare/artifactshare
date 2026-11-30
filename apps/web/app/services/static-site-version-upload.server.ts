@@ -8,7 +8,7 @@ import {
   type StaticSiteBundleVersionUploadSessionResult,
   type UpdateStaticSiteBundleResult,
 } from '~/services/shareables.server'
-import { errorResponse, workspaceAccessRevokedResponse } from './api-errors'
+import { errorResponse, workspaceAccessRevokedResponse } from '~/lib/api-errors'
 import {
   STATIC_SITE_MULTIPART_LIMITS,
   staticSiteBundleResponse,

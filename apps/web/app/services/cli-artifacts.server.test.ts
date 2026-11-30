@@ -33,8 +33,10 @@ vi.mock('~/services/content.server', () => ({
 }))
 vi.mock('~/services/shareables.server', () => ({
   listOwnedArtifactVersions: listOwnedArtifactVersionsMock,
-  listArtifactVersions: listArtifactVersionsMock,
   listOwnedShareables: listOwnedShareablesMock,
+}))
+vi.mock('~/services/artifact-versions.server', () => ({
+  listArtifactVersions: listArtifactVersionsMock,
 }))
 vi.mock('~/services/projects.server', () => ({
   findProjectPage: findProjectPageMock,

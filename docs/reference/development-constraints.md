@@ -33,7 +33,7 @@
 ## アクセス
 
 - **機械検査で強制済み**:
-  - lint ルール `access/no-direct-shareable-read`（`scripts/access-lint-plugin.mjs`）は、テストと `apps/web/app/modules/access` を除く製品コードと Worker が `shareables` を直接読むことを拒否します。例外は関数単位で `management`・`system`・`write` の 3 区分に限り、`scripts/fixtures/access-lint/exemption-baseline.json` から減らす方向にしか変更できません。区分の追加も拒否されます。
+  - lint ルール `access/no-direct-shareable-read`（`scripts/access-lint-plugin.mjs`）は、テストと `apps/web/app/modules/access` を除く製品コードと Worker が `shareables` を直接読むことを拒否します。例外は関数単位で `management`・`system`・`write` の 3 区分に限り、`scripts/fixtures/access-lint/exemption-baseline.json` から減らす方向にしか変更できません。区分の追加も拒否されます。比較は区分と関数名ごとの数で行うので、関数を別のファイルへ移すときは、表と baseline の両方でパスを書き換えれば通ります。`routes/` と `workers/` の関数は `action` や `loader` のように名前が重なるので、パスまで含めて比べます。
   - `apps/web/app/modules/access/can-open-sql.test.ts` は SQL の `canOpenSql` と TypeScript の `viewerAccessAllowed` がアクセス行列の全組み合わせで一致すること、`open-shareable.test.ts` は `openShareable` の判定が `canOpenSql` と一致することを検査します。一覧が開ける成果物だけを返すことは `visible-shareables.test.ts` と `pnpm check:access-model`（TLA+）が検査します。
 - **人が判断する現行規則**:
   - 1 件を開く読み取り（成果物ページ、ダウンロード、版、コメント、埋め込み、プレビュー、CLI と agent の 1 件読み取り）は `~/modules/access` の `openShareable` を通します。閲覧者 ID と、`shareables` から始まる select を渡すと、選んだ行と `open`・`denied`・`not-found` の判定が返ります。判定は `canOpenSql` と同じ規則です。

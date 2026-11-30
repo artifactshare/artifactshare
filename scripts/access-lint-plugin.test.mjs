@@ -263,24 +263,101 @@ test('the exemption table lists every current read and nothing stale', () => {
   assert.deepEqual(listed.toSorted(), [...found].sort())
 })
 
+function exemptionIdentity(category, key) {
+  const [path, functionName] = key.split('#')
+  const conventional = /^apps\/web\/(?:app\/routes|workers)\//u.test(path)
+  return `${category}: ${conventional ? key : functionName}`
+}
+
+function exemptionCounts(table) {
+  const counts = new Map()
+  for (const [category, keys] of Object.entries(table))
+    for (const key of keys) {
+      const identity = exemptionIdentity(category, key)
+      counts.set(identity, (counts.get(identity) ?? 0) + 1)
+    }
+  return counts
+}
+
+function exemptionDrift(frozen, current) {
+  const before = exemptionCounts(frozen)
+  const after = exemptionCounts(current)
+  const exceeding = (from, to) =>
+    [...from]
+      .filter(([identity, count]) => count > (to.get(identity) ?? 0))
+      .map(([identity]) => identity)
+      .sort()
+  return { added: exceeding(after, before), removed: exceeding(before, after) }
+}
+
 test('the exemption table only shrinks from its frozen baseline', () => {
   const baseline = JSON.parse(readFileSync(join(root, BASELINE_FILE), 'utf8'))
-  const entries = (table) =>
-    Object.entries(table).flatMap(([category, keys]) =>
-      keys.map((key) => `${category}: ${key}`),
-    )
-  const frozen = entries(baseline)
-  const current = entries(SHAREABLE_READ_EXEMPTIONS)
   assert.deepEqual(Object.keys(baseline), ['management', 'system', 'write'])
+  const { added, removed } = exemptionDrift(baseline, SHAREABLE_READ_EXEMPTIONS)
   assert.deepEqual(
-    current.filter((entry) => !frozen.includes(entry)),
+    added,
     [],
-    `SHAREABLE_READ_EXEMPTIONS only shrinks. A new read that decides what a viewer sees goes through ~/modules/access, so neither the table nor ${BASELINE_FILE} takes a new key or a key in a new category.`,
+    `SHAREABLE_READ_EXEMPTIONS only shrinks. A new read that decides what a viewer sees goes through ~/modules/access, so neither the table nor ${BASELINE_FILE} takes a new key or a key in a new category. Moving a function to another file keeps its key when the function name and category stay the same; update its path in both places.`,
   )
   assert.deepEqual(
-    frozen.filter((entry) => !current.includes(entry)),
+    removed,
     [],
     `These keys left SHAREABLE_READ_EXEMPTIONS. Delete them from ${BASELINE_FILE} too.`,
+  )
+})
+
+test('a key may change file but not grow, swap routes, or change category', () => {
+  const frozen = {
+    management: [
+      'apps/web/app/services/a.server.ts#findOwned',
+      'apps/web/app/routes/api.one.tsx#action',
+    ],
+    system: [],
+    write: [],
+  }
+  const drift = (current) => exemptionDrift(frozen, current)
+  const none = { added: [], removed: [] }
+  assert.deepEqual(
+    drift({
+      management: [
+        'apps/web/app/services/b.server.ts#findOwned',
+        'apps/web/app/routes/api.one.tsx#action',
+      ],
+      system: [],
+      write: [],
+    }),
+    none,
+  )
+  assert.deepEqual(
+    drift({
+      management: [
+        'apps/web/app/services/a.server.ts#findOwned',
+        'apps/web/app/services/b.server.ts#findOwned',
+        'apps/web/app/routes/api.one.tsx#action',
+      ],
+      system: [],
+      write: [],
+    }).added,
+    ['management: findOwned'],
+  )
+  assert.deepEqual(
+    drift({
+      management: [
+        'apps/web/app/services/a.server.ts#findOwned',
+        'apps/web/app/routes/api.two.tsx#action',
+      ],
+      system: [],
+      write: [],
+    }).added,
+    ['management: apps/web/app/routes/api.two.tsx#action'],
+  )
+  assert.deepEqual(
+    drift({
+      management: ['apps/web/app/routes/api.one.tsx#action'],
+      system: ['apps/web/app/services/a.server.ts#findOwned'],
+      write: [],
+    }).added,
+    ['system: findOwned'],
   )
 })
 
