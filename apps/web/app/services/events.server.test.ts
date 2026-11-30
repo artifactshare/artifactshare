@@ -2537,7 +2537,7 @@ describe('mine participation feed', () => {
 
 describe('project activity for a cross-workspace contributor', () => {
   // 外部ワークスペースの contributor が投稿すると、reserveContributorSlot が
-  // 投稿先ワークスペースへ workspace_members(status 'active', pending_uploads 1)
+  // 投稿先ワークスペースへ workspace_members(status 'active') と予約行
   // を入れる。users.workspace_id は自分のワークスペースのままなので、
   // project activity の可視判定は閲覧者自身のワークスペースで絞る。
   const T = '2026-07-01T10:00:00.000Z'
@@ -2589,7 +2589,6 @@ describe('project activity for a cross-workspace contributor', () => {
           user_id: 'contrib',
           role: 'member',
           status: 'active',
-          pending_uploads: 0,
           first_contributed_at: T,
           created_at: T,
           updated_at: T,
@@ -2599,7 +2598,6 @@ describe('project activity for a cross-workspace contributor', () => {
           user_id: 'host',
           role: 'owner',
           status: 'active',
-          pending_uploads: 0,
           first_contributed_at: T,
           created_at: T,
           updated_at: T,
@@ -2610,7 +2608,6 @@ describe('project activity for a cross-workspace contributor', () => {
           user_id: 'contrib',
           role: 'member',
           status: 'active',
-          pending_uploads: 1,
           first_contributed_at: null,
           created_at: T,
           updated_at: T,

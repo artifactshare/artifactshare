@@ -250,7 +250,6 @@ describe('access facts', () => {
         status: 'removed',
         first_contributed_at: null,
         last_contributed_at: null,
-        pending_uploads: 0,
         created_at: NOW,
         updated_at: NOW,
       })
@@ -313,7 +312,6 @@ describe('access facts', () => {
         status: 'removed',
         first_contributed_at: null,
         last_contributed_at: null,
-        pending_uploads: 0,
         created_at: NOW,
         updated_at: NOW,
       })

@@ -292,14 +292,14 @@ describe('moveShareableContainer', () => {
       .selectFrom('workspace_members')
       .select((eb) => eb.fn.countAll<number>().as('total'))
       .where('status', '!=', 'removed')
-      .where((eb) =>
-        eb.or([
-          eb('first_contributed_at', 'is not', null),
-          eb('pending_uploads', '>', 0),
-        ]),
-      )
+      .where('first_contributed_at', 'is not', null)
       .executeTakeFirstOrThrow()
     expect(Number(count.total)).toBe(0)
+    const reservations = await db
+      .selectFrom('contributor_slot_reservations')
+      .select((eb) => eb.fn.countAll<number>().as('total'))
+      .executeTakeFirstOrThrow()
+    expect(Number(reservations.total)).toBe(0)
   })
 
   test('creates the owner inbox when none exists yet', async () => {
