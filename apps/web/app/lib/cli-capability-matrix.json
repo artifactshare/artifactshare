@@ -646,7 +646,8 @@
               "quote",
               "quote_before",
               "quote_after",
-              "agent"
+              "agent",
+              "client_mutation_id"
             ],
             "mcp_output": [
               "artifact_id",
