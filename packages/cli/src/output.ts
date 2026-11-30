@@ -38,6 +38,11 @@ export function outputMode(options: CliOptions): OutputMode {
   }
 }
 
+type Success = { command: string; data: unknown; mode: OutputMode }
+type Deferred = { success: Success } | { text: string }
+
+let deferred: Deferred[] | null = null
+
 export function writeSuccess(
   command: string,
   data: unknown,
@@ -52,8 +57,50 @@ export function writeSuccess(
       mode,
     )
   }
-  const payload = { schema_version: SCHEMA_VERSION, ok: true, command, data }
+  if (deferred) deferred.push({ success: { command, data, mode } })
+  else emitSuccess({ command, data, mode })
+}
+
+export async function deferOutput(
+  mode: OutputMode,
+  run: () => Promise<void>,
+): Promise<(autoUpdate?: SkillAutoUpdateData) => void> {
+  const previous = deferred
+  const collected: Deferred[] = []
+  deferred = collected
+  const flush = (autoUpdate?: SkillAutoUpdateData) => {
+    const last = collected.findLastIndex((entry) => 'success' in entry)
+    collected.forEach((entry, index) => {
+      if ('text' in entry) process.stdout.write(entry.text)
+      else emitSuccess(entry.success, index === last ? autoUpdate : undefined)
+    })
+    if (autoUpdate && !mode.json)
+      process.stdout.write(
+        skillAutoUpdateHumanOutput({ skills: { auto_update: autoUpdate } }),
+      )
+  }
+  try {
+    await run()
+  } catch (error) {
+    deferred = previous
+    flush()
+    throw error
+  }
+  deferred = previous
+  return flush
+}
+
+function emitSuccess(
+  { command, data, mode }: Success,
+  autoUpdate?: SkillAutoUpdateData,
+): void {
   if (mode.json) {
+    const payload = {
+      schema_version: SCHEMA_VERSION,
+      ok: true,
+      command,
+      data: dataWithSkillAutoUpdate(data, autoUpdate),
+    }
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`)
     return
   }
@@ -120,71 +167,72 @@ export function writeFailure(
 }
 
 export function writeText(text: string): void {
-  process.stdout.write(text)
+  if (deferred) deferred.push({ text })
+  else process.stdout.write(text)
 }
 
 export function writeEvent(data: unknown): void {
   process.stderr.write(`${JSON.stringify(data)}\n`)
 }
 
+const HUMAN_RENDERERS: Record<string, (data: unknown) => string> = {
+  share: shareHumanOutput,
+  download: downloadHumanOutput,
+  doctor: doctorHumanOutput,
+  open: openHumanOutput,
+  init: initHumanOutput,
+  'artifacts list': artifactsListHumanOutput,
+  changelog: changelogHumanOutput,
+  login: credentialLifetimeHumanOutput,
+  whoami: credentialLifetimeHumanOutput,
+}
+
 function humanSuccess(command: string, data: unknown): string {
-  const suffix = skillAutoUpdateHumanOutput(data)
-  if (command === 'share') {
-    const fields = shareSuccessFields(data)
-    if (!fields) return `${JSON.stringify(data, null, 2)}\n`
-    const output = [
-      'Shared',
-      `Artifact ID: ${fields.artifactId}`,
-      `URL: ${fields.url}`,
-      `Destination: ${fields.destinationType}${fields.projectId ? ` (${fields.projectId})` : ''}`,
-      `Visibility: ${fields.visibility}`,
-      ...(fields.visibilityHint ? [`Note: ${fields.visibilityHint}`] : []),
-      '',
-    ].join('\n')
-    const warnings = shareWarnings(data)
-    const withWarnings = warnings.length
-      ? `${output}${warnings.map((message) => `Warning: ${message}`).join('\n')}\n`
-      : output
-    return suffix ? `${withWarnings}${suffix}` : withWarnings
-  }
+  return (HUMAN_RENDERERS[command] ?? jsonHumanOutput)(data)
+}
+
+function jsonHumanOutput(data: unknown): string {
+  return `${JSON.stringify(data, null, 2)}\n`
+}
+
+function shareHumanOutput(data: unknown): string {
+  const fields = shareSuccessFields(data)
+  if (!fields) return jsonHumanOutput(data)
+  const output = [
+    'Shared',
+    `Artifact ID: ${fields.artifactId}`,
+    `URL: ${fields.url}`,
+    `Destination: ${fields.destinationType}${fields.projectId ? ` (${fields.projectId})` : ''}`,
+    `Visibility: ${fields.visibility}`,
+    ...(fields.visibilityHint ? [`Note: ${fields.visibilityHint}`] : []),
+    '',
+  ].join('\n')
+  const warnings = shareWarnings(data)
+  return warnings.length
+    ? `${output}${warnings.map((message) => `Warning: ${message}`).join('\n')}\n`
+    : output
+}
+
+function downloadHumanOutput(data: unknown): string {
+  if (!isRecord(data) || !Array.isArray(data.backup_paths))
+    return jsonHumanOutput(data)
+  const recovery = data.backup_paths
+    .map(
+      (path) =>
+        `Original data retained at ${String(path)}; inspect it before manual cleanup.`,
+    )
+    .join('\n')
+  return `${jsonHumanOutput(data)}${recovery ? `${recovery}\n` : ''}`
+}
+
+function artifactsListHumanOutput(data: unknown): string {
   if (
-    command === 'download' &&
-    isRecord(data) &&
-    Array.isArray(data.backup_paths)
-  ) {
-    const recovery = data.backup_paths
-      .map(
-        (path) =>
-          `Original data retained at ${String(path)}; inspect it before manual cleanup.`,
-      )
-      .join('\n')
-    return `${JSON.stringify(data, null, 2)}\n${recovery ? `${recovery}\n` : ''}`
-  }
-  if (command === 'doctor') {
-    return doctorHumanOutput(data)
-  }
-  if (command === 'open') {
-    return openHumanOutput(data)
-  }
-  if (command === 'init') {
-    return initHumanOutput(data)
-  }
-  if (
-    command === 'artifacts list' &&
-    isRecord(data) &&
-    data.has_more === true &&
-    typeof data.next_cursor === 'string'
-  ) {
-    return `${JSON.stringify(data, null, 2)}\nRepeat the original command with all query and filter options, adding or replacing --cursor ${data.next_cursor}\n`
-  }
-  if (command === 'changelog') {
-    return changelogHumanOutput(data)
-  }
-  if (command === 'login' || command === 'whoami') {
-    return credentialLifetimeHumanOutput(data)
-  }
-  const output = `${JSON.stringify(data, null, 2)}\n`
-  return suffix ? `${output}${suffix}` : output
+    !isRecord(data) ||
+    data.has_more !== true ||
+    typeof data.next_cursor !== 'string'
+  )
+    return jsonHumanOutput(data)
+  return `${jsonHumanOutput(data)}Repeat the original command with all query and filter options, adding or replacing --cursor ${data.next_cursor}\n`
 }
 
 function credentialLifetimeHumanOutput(data: unknown): string {
