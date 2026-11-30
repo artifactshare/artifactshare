@@ -3,7 +3,7 @@ import { lowerEmail } from '~/lib/grant-emails.server'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
 import { activeWorkspaceAdminSql } from './workspace-admin'
-import { linkExpiryShapeSql } from '~/lib/link-expiry-sql'
+import { linkExpiryShape } from '~/lib/link-expiry-sql'
 
 type AccessSqlValue = string | ReturnType<typeof sql.ref>
 
@@ -298,7 +298,7 @@ export function activeLinkExpiry(
 ) {
   const ref = sql.ref(column)
   return sql<boolean>`(${ref} IS NULL OR (
-    ${sql.raw(linkExpiryShapeSql(column))}
+    ${linkExpiryShape(sql, ref)}
     AND julianday(${ref}) > julianday(${now})
   ))`
 }
