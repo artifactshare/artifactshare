@@ -49,7 +49,7 @@ import {
 } from '~/services/artifact-keys.server'
 import { createDb } from '~/services/db.server'
 import { resolveUploadContainer } from '~/services/project-placement.server'
-import { publish, type Principal, type PublishUser } from '~/modules/publish'
+import { publish, publishPrincipal } from '~/modules/publish'
 import {
   staticSitePublishResponse,
   staticSiteRequestContent,
@@ -825,39 +825,6 @@ async function uploadStaticSiteWithSession(
     )
   }
   return contractUploadResponse(response)
-}
-
-function publishPrincipal(
-  user: PublishUser,
-  authority: CliAuthority | null,
-): Principal | null {
-  user = { ...user, kind: user.kind ?? 'human' }
-  if (!authority)
-    return user.kind === 'bot'
-      ? null
-      : { kind: 'human', user: { ...user, kind: 'human' } }
-  switch (authority.kind) {
-    case 'publisher':
-      return user.kind === 'bot'
-        ? null
-        : { kind: 'publisher', user: { ...user, kind: 'human' }, authority }
-    case 'agent':
-      return user.kind === 'bot'
-        ? { kind: 'bot', user: { ...user, kind: 'bot' }, authority }
-        : { kind: 'agent', user, authority }
-    case 'bridge':
-      return user.kind === 'bot' ? null : { kind: 'bridge', user, authority }
-    case 'bootstrap':
-      return user.kind === 'bot' ? null : { kind: 'bootstrap', user, authority }
-    case 'unrestricted':
-      return user.kind === 'bot'
-        ? null
-        : { kind: 'human', user: { ...user, kind: 'human' }, authority }
-    default: {
-      authority satisfies never
-      return null
-    }
-  }
 }
 
 async function contractUploadResponse(response: Response): Promise<Response> {

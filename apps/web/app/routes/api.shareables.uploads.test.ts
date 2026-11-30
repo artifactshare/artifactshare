@@ -48,13 +48,11 @@ vi.mock('~/services/static-site-upload-session.server', () => ({
 const putBundleFileMock = vi.hoisted(() => vi.fn())
 
 const publishMock = vi.hoisted(() => vi.fn())
-const publishPrincipalMock = vi.hoisted(() => vi.fn())
 vi.mock('~/modules/publish', async (importOriginal) => {
   const actual = await importOriginal<typeof import('~/modules/publish')>()
   return {
     ...actual,
     publish: publishMock,
-    publishPrincipal: publishPrincipalMock,
   }
 })
 vi.mock('~/services/artifact-keys.server', async () => {
@@ -138,16 +136,6 @@ describe('/api/shareables/uploads', () => {
     isAgentPublishableDestinationMock.mockReset().mockResolvedValue(true)
     uploadShareableMock.mockReset()
     createVersionMock.mockReset()
-    publishPrincipalMock.mockReset().mockImplementation((user) => ({
-      kind: 'human',
-      user: {
-        ...user,
-        kind: 'human',
-        emailVerified: user.emailVerified ?? false,
-        hd: user.hd ?? null,
-        msTenantId: user.msTenantId ?? null,
-      },
-    }))
     publishMock.mockReset().mockImplementation(async (intent) => {
       const user = {
         id: intent.actor.user.id,

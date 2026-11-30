@@ -11,6 +11,7 @@ export {
   writableShareableSql,
   writableShareables,
 } from './write'
+export type { WritableShareable } from './write'
 export {
   isPublisherArtifact,
   loadPublisherArtifact,

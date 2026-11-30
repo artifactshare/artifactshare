@@ -114,16 +114,15 @@ describe('publish', () => {
     })
 
     expect(uploadShareableMock).toHaveBeenCalledTimes(1)
-    const [
-      calledDb,
-      calledUser,
-      calledFile,
+    const [calledDb, calledUser, upload] = uploadShareableMock.mock.calls[0]
+    const {
+      file: calledFile,
       visibility,
-      grants,
+      grantEmails: grants,
       containerId,
-      key,
-      options,
-    ] = uploadShareableMock.mock.calls[0]
+      stableKey: key,
+      ...options
+    } = upload
     expect(calledDb).toBe(db)
     expect(calledUser).toEqual({
       id: user.id,
@@ -216,9 +215,9 @@ describe('publish', () => {
         id: user.id,
         workspaceId: user.workspaceId,
       }),
-      'artifact-1',
+      expect.objectContaining({ visibility: 'link' }),
       '<p>next</p>',
-      { waitUntil },
+      { authority: null, waitUntil },
     )
     expect(result).toEqual({
       kind: 'ok',
@@ -275,7 +274,7 @@ describe('publish', () => {
     expect(appendShareableMock).toHaveBeenCalledWith(
       db,
       expect.objectContaining({ id: user.id }),
-      'artifact-1',
+      expect.objectContaining({ visibility: 'link' }),
       '<p>next</p>',
       { authority },
     )
@@ -432,12 +431,13 @@ describe('publish', () => {
         msTenantId: null,
         emailVerified: false,
       }),
-      expect.any(File),
-      'private',
-      [],
-      null,
-      null,
-      expect.any(Object),
+      expect.objectContaining({
+        file: expect.any(File),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+        stableKey: null,
+      }),
     )
   })
 
@@ -638,8 +638,8 @@ describe('publish', () => {
       notify: { slack: false },
     })
 
-    expect(uploadShareableMock.mock.calls[0]?.[3]).toBe('private')
-    expect(uploadShareableMock.mock.calls[0]?.[4]).toEqual([
+    expect(uploadShareableMock.mock.calls[0]?.[2].visibility).toBe('private')
+    expect(uploadShareableMock.mock.calls[0]?.[2].grantEmails).toEqual([
       'recipient@example.com',
     ])
   })
@@ -732,20 +732,18 @@ describe('publish', () => {
     expect(createVersionMock).not.toHaveBeenCalled()
   })
 
-  test('rejects bootstrap authority before invoking a publish service', async () => {
+  test('a bootstrap credential has no publish principal and cannot publish', async () => {
+    const authority = {
+      kind: 'bootstrap',
+      preset: 'agent',
+      workspaceId: 'workspace-1',
+      projectId: 'project-1',
+      expiresAt: '2026-09-14T00:00:00.000Z',
+    } as const
+    expect(publishPrincipal(user, authority)).toBeNull()
     const result = await publish({
       db,
-      actor: {
-        kind: 'bootstrap',
-        user,
-        authority: {
-          kind: 'bootstrap',
-          preset: 'agent',
-          workspaceId: 'workspace-1',
-          projectId: 'project-1',
-          expiresAt: '2026-09-14T00:00:00.000Z',
-        },
-      },
+      actor: { kind: 'bootstrap', user, authority },
       destination: { kind: 'home' },
       target: { kind: 'create' },
       content: {
@@ -754,7 +752,7 @@ describe('publish', () => {
         bytes: new Blob(['hello'], { type: 'text/html' }),
       },
       notify: { slack: true },
-    })
+    } as unknown as Parameters<typeof publish>[0])
 
     expect(result).toEqual({ kind: 'forbidden' })
     expect(uploadShareableMock).not.toHaveBeenCalled()

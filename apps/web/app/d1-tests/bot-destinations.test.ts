@@ -265,16 +265,15 @@ describe(
               artifactId = created.id
               versionId = created.versionId
             } else {
-              const created = await uploadShareable(
-                db,
-                user,
-                file(),
-                'project',
-                [],
-                b,
-                'stable',
-                { authority, agentProfileId: authority.agentProfileId },
-              )
+              const created = await uploadShareable(db, user, {
+                file: file(),
+                visibility: 'project',
+                grantEmails: [],
+                containerId: b,
+                stableKey: 'stable',
+                authority,
+                agentProfileId: authority.agentProfileId,
+              })
               if (created.kind !== 'ok') throw new Error(created.kind)
               artifactId = created.id
               versionId = created.versionId
@@ -348,16 +347,15 @@ describe(
                 content: { kind: 'append', content: '<p>More</p>' },
               })
             else if (operation === 'file-create')
-              result = await uploadShareable(
-                guarded,
-                user,
-                file(),
-                'project',
-                [],
-                b,
-                'new',
-                { authority, agentProfileId: authority.agentProfileId },
-              )
+              result = await uploadShareable(guarded, user, {
+                file: file(),
+                visibility: 'project',
+                grantEmails: [],
+                containerId: b,
+                stableKey: 'new',
+                authority,
+                agentProfileId: authority.agentProfileId,
+              })
             else if (operation === 'site-create') {
               const begun = await beginStaticSiteBundleUploadSession(
                 guarded,
@@ -420,16 +418,14 @@ describe(
             if (change === 'remove')
               expect(
                 (
-                  await uploadShareable(
-                    db,
-                    user,
-                    file(),
-                    'project',
-                    [],
-                    a,
-                    null,
-                    { authority },
-                  )
+                  await uploadShareable(db, user, {
+                    file: file(),
+                    visibility: 'project',
+                    grantEmails: [],
+                    containerId: a,
+                    stableKey: null,
+                    authority,
+                  })
                 ).kind,
               ).toBe('ok')
           } finally {
@@ -762,16 +758,15 @@ test('migration backfills only ordinary bot families without changing issued aut
       ]),
     })
     for (const project of ['migration-project', 'migration-b']) {
-      const created = await uploadShareable(
-        db,
-        user,
-        file(),
-        'project',
-        [],
-        project,
-        null,
-        { authority, agentProfileId: authority.agentProfileId },
-      )
+      const created = await uploadShareable(db, user, {
+        file: file(),
+        visibility: 'project',
+        grantEmails: [],
+        containerId: project,
+        stableKey: null,
+        authority,
+        agentProfileId: authority.agentProfileId,
+      })
       if (created.kind !== 'ok') throw new Error(created.kind)
       expect(
         (
@@ -825,45 +820,42 @@ test('migration backfills only ordinary bot families without changing issued aut
     }
     expect(
       (
-        await uploadShareable(
-          db,
-          user,
-          file(),
-          'project',
-          [],
-          'migration-b',
-          null,
-          { authority, agentProfileId: authority.agentProfileId },
-        )
+        await uploadShareable(db, user, {
+          file: file(),
+          visibility: 'project',
+          grantEmails: [],
+          containerId: 'migration-b',
+          stableKey: null,
+          authority,
+          agentProfileId: authority.agentProfileId,
+        })
       ).kind,
     ).toBe('invalid-container')
     expect(
       (
-        await uploadShareable(
-          db,
-          user,
-          file(),
-          'project',
-          [],
-          'migration-project',
-          null,
-          { authority, agentProfileId: authority.agentProfileId },
-        )
+        await uploadShareable(db, user, {
+          file: file(),
+          visibility: 'project',
+          grantEmails: [],
+          containerId: 'migration-project',
+          stableKey: null,
+          authority,
+          agentProfileId: authority.agentProfileId,
+        })
       ).kind,
     ).toBe('ok')
   }
   expect(
     (
-      await uploadShareable(
-        db,
-        user,
-        file(),
-        'project',
-        [],
-        'migration-b',
-        null,
-        { authority: original, agentProfileId: original.agentProfileId },
-      )
+      await uploadShareable(db, user, {
+        file: file(),
+        visibility: 'project',
+        grantEmails: [],
+        containerId: 'migration-b',
+        stableKey: null,
+        authority: original,
+        agentProfileId: original.agentProfileId,
+      })
     ).kind,
   ).toBe('invalid-container')
   await db.destroy()
@@ -940,16 +932,14 @@ test('private destination audience and bot read/comment access survive posting a
     locale: 'en' as const,
     kind: 'bot' as const,
   }
-  const report = await uploadShareable(
-    db,
-    user,
-    new File(['Report'], 'report.html', { type: 'text/html' }),
-    'project',
-    [],
-    b,
-    undefined,
-    { authority, agentProfileId: authority.agentProfileId },
-  )
+  const report = await uploadShareable(db, user, {
+    file: new File(['Report'], 'report.html', { type: 'text/html' }),
+    visibility: 'project',
+    grantEmails: [],
+    containerId: b,
+    authority,
+    agentProfileId: authority.agentProfileId,
+  })
   if (report.kind !== 'ok') throw new Error(report.kind)
   for (const role of ['admin', 'audience', 'excluded'] as const) {
     await db

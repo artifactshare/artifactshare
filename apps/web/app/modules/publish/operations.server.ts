@@ -26,6 +26,7 @@ import {
   externalPostingAllowedSql,
   uploadPlacementSql,
   findWritableShareable,
+  type WritableShareable,
   writableShareableSql,
 } from '~/modules/access'
 import { fetchArtifactSourceBytes } from '~/services/content.server'
@@ -73,6 +74,14 @@ type UploadOptions = {
     shareableId: string
     createdAt: string
   }) => Compilable<unknown>
+}
+
+export type UploadRequest = UploadOptions & {
+  file: File
+  visibility: Visibility
+  grantEmails?: ReadonlyArray<string>
+  containerId?: string | null
+  stableKey?: string | null
 }
 
 type NewUploadAccounting = {
@@ -135,13 +144,16 @@ export async function uploadShareable(
     hd: string | null
     msTenantId?: string | null
   },
-  file: File,
-  visibility: Visibility,
-  initialGrantEmails: ReadonlyArray<string> = [],
-  containerId: string | null = null,
-  stableKey: string | null = null,
-  options?: UploadOptions,
+  upload: UploadRequest,
 ): Promise<UploadShareableResult> {
+  const {
+    file,
+    visibility,
+    grantEmails = [],
+    containerId = null,
+    stableKey = null,
+    ...options
+  } = upload
   if (visibility === 'workspace' && !isOrgWorkspace(user)) {
     return { kind: 'workspace-unavailable' }
   }
@@ -150,7 +162,7 @@ export async function uploadShareable(
     user,
     file,
     visibility,
-    initialGrantEmails,
+    grantEmails,
     containerId,
     stableKey,
     options,
@@ -166,22 +178,15 @@ export async function appendShareable(
     workspaceId: string
     hd?: string | null
   },
-  shareableId: string,
+  shareable: WritableShareable,
   content: string,
-  options?: {
+  options: {
     waitUntil?: (promise: Promise<unknown>) => void
-    authority?: CliAuthority | null
+    authority: CliAuthority | null
   },
 ): Promise<AppendVersionResult> {
-  if (options?.authority?.kind === 'publisher') return { kind: 'not-found' }
-  const shareable = await findWritableShareable(
-    db,
-    user,
-    shareableId,
-    options?.authority ?? null,
-    'version',
-  )
-  if (!shareable) return { kind: 'not-found' }
+  if (options.authority?.kind === 'publisher') return { kind: 'not-found' }
+  const shareableId = shareable.id
   const externalPosting = await checkExternalVersionUploadAllowed(
     db,
     shareable.workspace_id,
@@ -254,10 +259,11 @@ export async function appendShareable(
     file,
     preserveName: true,
     expectedCurrentVersionId: current.current_version_id,
-    waitUntil: options?.waitUntil,
-    authority: options?.authority,
+    waitUntil: options.waitUntil,
+    authority: options.authority,
+    writable: shareable,
     agentProfileId:
-      options?.authority?.kind === 'agent'
+      options.authority?.kind === 'agent'
         ? options.authority.agentProfileId
         : undefined,
   })
@@ -280,6 +286,7 @@ type CreateVersionArgs = {
   preserveName?: boolean
   expectedCurrentVersionId?: string
   authority?: CliAuthority | null
+  writable?: WritableShareable
   agentProfileId?: string | null
   auditQuery?: (input: {
     workspaceId: string
@@ -309,18 +316,14 @@ export async function createVersion(
     waitUntil,
     preserveName: requestedPreserveName,
     expectedCurrentVersionId,
-    authority,
     agentProfileId,
     auditQuery,
   } = args
-  const shareable = await findWritableShareable(
-    db,
-    user,
-    shareableId,
-    authority ?? null,
-    'version',
-  )
-  if (!shareable) return { kind: 'not-found' }
+  const authority = args.authority ?? null
+  const shareable =
+    args.writable ??
+    (await findWritableShareable(db, user, shareableId, authority, 'version'))
+  if (!shareable || shareable.id !== shareableId) return { kind: 'not-found' }
   const publisher = authority?.kind === 'publisher' ? authority : null
   if (
     publisher &&
@@ -452,11 +455,11 @@ export async function createVersion(
               uploadPlacementSql(
                 user,
                 sql.ref('shareables.container_id'),
-                authority ?? null,
+                authority,
               ),
             ),
           )
-          .where(writableShareableSql(user, authority ?? null, 'version')),
+          .where(writableShareableSql(user, authority, 'version')),
       ),
   )
   versionQueries.push(
@@ -472,7 +475,7 @@ export async function createVersion(
         updated_at: prepared.now,
       })
       .where('id', '=', shareableId)
-      .where(writableShareableSql(user, authority ?? null, 'version'))
+      .where(writableShareableSql(user, authority, 'version'))
       .$if(commitExpectedVersionId !== undefined, (q) =>
         q.where('current_version_id', '=', commitExpectedVersionId!),
       ),
@@ -485,30 +488,6 @@ export async function createVersion(
   versionQueries.push(
     versionPublishedEventQuery(db, { versionId: prepared.versionId }),
   )
-  if (
-    !(await findWritableShareable(
-      db,
-      user,
-      shareableId,
-      authority ?? null,
-      'version',
-    ))
-  ) {
-    await deleteArtifact(env.BUCKET, prepared.r2Key).catch((err) => {
-      console.error('unauthorized_version_r2_compensation_failed', {
-        shareable_id: shareableId,
-        r2_key: prepared.r2Key,
-        err,
-      })
-    })
-    await releaseQuota(
-      db,
-      accounting.workspaceId,
-      prepared.sizeBytes,
-      prepared.now,
-    )
-    return { kind: 'not-found' }
-  }
   let versionInsertResult: unknown
   let number: number | undefined
   try {
@@ -528,7 +507,7 @@ export async function createVersion(
         accounting.workspaceId,
         shareableId,
         sql<boolean>`EXISTS (SELECT 1 FROM shareables WHERE id = ${shareableId}
-          AND ${writableShareableSql(user, authority ?? null, 'version')}
+          AND ${writableShareableSql(user, authority, 'version')}
           AND (shareables.workspace_id = ${user.workspaceId} OR ${externalPostingAllowedSql(sql.ref('shareables.workspace_id'))})
           AND ${commitExpectedVersionId === undefined ? sql<boolean>`1 = 1` : sql<boolean>`current_version_id = ${commitExpectedVersionId}`}
           AND ${
@@ -536,7 +515,7 @@ export async function createVersion(
               ? uploadPlacementSql(
                   user,
                   sql.ref('shareables.container_id'),
-                  authority ?? null,
+                  authority,
                 )
               : sql<boolean>`1 = 1`
           })`,
@@ -576,7 +555,7 @@ export async function createVersion(
         db,
         user,
         shareableId,
-        authority ?? null,
+        authority,
         'version',
       )
       if (
@@ -604,13 +583,7 @@ export async function createVersion(
             prepared.sizeBytes,
             prepared.now,
           ),
-          findWritableShareable(
-            db,
-            user,
-            shareableId,
-            authority ?? null,
-            'version',
-          ),
+          findWritableShareable(db, user, shareableId, authority, 'version'),
           db
             .selectFrom('shareables')
             .select('current_version_id')
@@ -666,8 +639,8 @@ async function createNewShareableFromFile(
     (await isWorkspaceAccessRevoked(db, user.workspaceId, user.id))
   )
     return { kind: 'workspace-access-revoked' }
-  const publisher =
-    options?.authority?.kind === 'publisher' ? options.authority : null
+  const authority = options?.authority ?? null
+  const publisher = authority?.kind === 'publisher' ? authority : null
   if (
     publisher &&
     (user.workspaceId !== publisher.workspaceId ||
@@ -859,11 +832,7 @@ async function createNewShareableFromFile(
               .selectFrom('users')
               .where('users.id', '=', user.id)
               .where(
-                uploadPlacementSql(
-                  user,
-                  destination.containerId,
-                  options?.authority ?? null,
-                ),
+                uploadPlacementSql(user, destination.containerId, authority),
               )
               .select(
                 Object.entries(shareableValues).map(([column, value]) =>
@@ -883,11 +852,7 @@ async function createNewShareableFromFile(
       db,
       accounting.workspaceId,
       shareableId,
-      uploadPlacementSql(
-        user,
-        destination.containerId,
-        options?.authority ?? null,
-      ),
+      uploadPlacementSql(user, destination.containerId, authority),
       prepared.now,
     )
     if (attemptValues) {

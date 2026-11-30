@@ -877,15 +877,13 @@ describe(
             'keyed-version',
           ].includes(family)
         ) {
-          const created = await uploadShareable(
-            db,
-            user,
-            file(),
-            'project',
-            [],
-            projectId,
-            family === 'keyed-version' ? 'stable' : null,
-          )
+          const created = await uploadShareable(db, user, {
+            file: file(),
+            visibility: 'project',
+            grantEmails: [],
+            containerId: projectId,
+            stableKey: family === 'keyed-version' ? 'stable' : null,
+          })
           if (created.kind !== 'ok') throw new Error(`setup: ${created.kind}`)
           artifactId = created.id
           versionId = created.versionId
@@ -984,15 +982,13 @@ describe(
               addEmails: ['viewer@example.com'],
             })
           else if (family === 'file-create')
-            result = await uploadShareable(
-              guardedDb,
-              user,
-              file(),
-              'project',
-              ['viewer@example.com'],
-              projectId,
-              'new-key',
-            )
+            result = await uploadShareable(guardedDb, user, {
+              file: file(),
+              visibility: 'project',
+              grantEmails: ['viewer@example.com'],
+              containerId: projectId,
+              stableKey: 'new-key',
+            })
           else if (family === 'bundle-create') {
             const started = await beginStaticSiteBundleUploadSession(
               guardedDb,
@@ -1097,14 +1093,12 @@ describe(
           .bind(user.workspaceId, user.id, at, at)
           .run()
         const db = createDb(database)
-        const created = await uploadShareable(
-          db,
-          user,
-          new File(['<p>home</p>'], 'index.html', { type: 'text/html' }),
-          'project',
-          [],
-          `${prefix}-project`,
-        )
+        const created = await uploadShareable(db, user, {
+          file: new File(['<p>home</p>'], 'index.html', { type: 'text/html' }),
+          visibility: 'project',
+          grantEmails: [],
+          containerId: `${prefix}-project`,
+        })
         if (created.kind !== 'ok') throw new Error(`setup: ${created.kind}`)
         const before = await placementSnapshot(user.workspaceId)
         let intercepted = false
@@ -1205,14 +1199,12 @@ describe(
           })
           let result: { kind: string }
           if (kind === 'file')
-            result = await uploadShareable(
-              db,
-              user,
-              file,
-              'private',
-              [],
-              projectId,
-            )
+            result = await uploadShareable(db, user, {
+              file: file,
+              visibility: 'private',
+              grantEmails: [],
+              containerId: projectId,
+            })
           else {
             const started = await beginStaticSiteBundleUploadSession(
               db,
@@ -1266,14 +1258,12 @@ describe(
             new File(['<p>version</p>'], 'index.html', { type: 'text/html' })
           let artifactId: string
           if (kind === 'file') {
-            const created = await uploadShareable(
-              db,
-              user,
-              file(),
-              'private',
-              [],
-              projectId,
-            )
+            const created = await uploadShareable(db, user, {
+              file: file(),
+              visibility: 'private',
+              grantEmails: [],
+              containerId: projectId,
+            })
             if (created.kind !== 'ok') throw new Error(created.kind)
             artifactId = created.id
           } else {

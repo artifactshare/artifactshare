@@ -744,6 +744,22 @@ describe('workspace link-sharing service', () => {
     await expect(
       checkAnonymousLinkAccess(db, 'short-link', '2026-07-20T00:00:00.000Z'),
     ).resolves.toEqual({ kind: 'expired' })
+
+    for (const [expiresAt, kind] of [
+      ['2026-07-20T00:00:00.0005Z', 'allowed'],
+      ['2026-07-20T00:00:00.000Z', 'expired'],
+      ['x026-07-21T00:00:00.000Z', 'expired'],
+    ] as const) {
+      await db
+        .updateTable('shareables')
+        .set({ link_expires_at: expiresAt })
+        .where('id', '=', 'short-link')
+        .execute()
+      await expect(
+        checkAnonymousLinkAccess(db, 'short-link', '2026-07-20T00:00:00.000Z'),
+        expiresAt,
+      ).resolves.toMatchObject({ kind })
+    }
   })
 
   test('a Plus owner can resume a policy carried from Team but cannot disable it', async () => {

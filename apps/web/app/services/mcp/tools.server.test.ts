@@ -1019,22 +1019,18 @@ describe('headless publish wiring', () => {
   test('resource discovery retains human activity order after a publisher version', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const first = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# First', 'markdown'),
-      'private',
-      [],
-      null,
-    )
-    const second = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Second', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const first = await uploadShareable(db, user, {
+      file: buildArtifactFile('# First', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
+    const second = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Second', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (first.kind !== 'ok' || second.kind !== 'ok')
       throw new Error('publish failed')
     await db
@@ -1122,25 +1118,21 @@ describe('headless publish wiring', () => {
   test('advertises artifact URLs as a template and lists readable artifacts by title', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const markdown = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Derived title\n\nbody', 'markdown'),
-      'private',
-      [],
-      null,
-    )
-    const html = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile(
+    const markdown = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Derived title\n\nbody', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
+    const html = await uploadShareable(db, user, {
+      file: buildArtifactFile(
         '<html><head><title>HTML title</title></head><body></body></html>',
         'html',
       ),
-      'private',
-      [],
-      null,
-    )
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (markdown.kind !== 'ok' || html.kind !== 'ok') {
       throw new Error('publish failed')
     }
@@ -1254,14 +1246,12 @@ describe('headless publish wiring', () => {
     const mate = await loadMcpUser(db, 'mate-link-resource')
     if (!mate) throw new Error('seed failed')
     const source = '# Unlisted link resource'
-    const published = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile(source, 'markdown'),
-      'link',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, mate, {
+      file: buildArtifactFile(source, 'markdown'),
+      visibility: 'link',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const uri = `https://artifactshare.com/a/${published.id}`
@@ -1319,23 +1309,19 @@ describe('headless publish wiring', () => {
   test('omits unsupported artifacts and lists readable multibyte artifacts', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const unsupported = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Unsupported', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const unsupported = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Unsupported', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     const multibyteSource = `# 日本語\n\n${'界'.repeat(70_000)}`
-    const multibyte = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile(multibyteSource, 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const multibyte = await uploadShareable(db, user, {
+      file: buildArtifactFile(multibyteSource, 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (unsupported.kind !== 'ok' || multibyte.kind !== 'ok') {
       throw new Error('publish failed')
     }
@@ -1403,14 +1389,12 @@ describe('headless publish wiring', () => {
         last_seen_at: NOW,
       })
       .execute()
-    const published = await uploadShareable(
-      db,
-      externalOwner,
-      buildArtifactFile('# Shared project resource', 'markdown'),
-      'project',
-      [],
-      projectId,
-    )
+    const published = await uploadShareable(db, externalOwner, {
+      file: buildArtifactFile('# Shared project resource', 'markdown'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: projectId,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
     const uri = `https://artifactshare.com/a/${published.id}`
 
@@ -1434,14 +1418,12 @@ describe('headless publish wiring', () => {
     if (!user) throw new Error('seed failed')
     const decodedSource = '界'.repeat(200_000)
     const storedSource = `\uFEFF${decodedSource}`
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile(storedSource, 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile(storedSource, 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
     storageMock.getArtifact.mockResolvedValue({
       text: async () => decodedSource,
@@ -1458,25 +1440,21 @@ describe('headless publish wiring', () => {
   test('bounds exact-length validation while continuing to list small resources', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const small = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Small', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const small = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Small', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (small.kind !== 'ok') throw new Error('publish failed')
     const oversizedSource = 'x'.repeat(200_001)
     for (let index = 0; index < 11; index += 1) {
-      const oversized = await uploadShareable(
-        db,
-        user,
-        buildArtifactFile(oversizedSource, 'markdown'),
-        'private',
-        [],
-        null,
-      )
+      const oversized = await uploadShareable(db, user, {
+        file: buildArtifactFile(oversizedSource, 'markdown'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+      })
       if (oversized.kind !== 'ok') throw new Error('publish failed')
       await db
         .updateTable('shareables')
@@ -1503,25 +1481,21 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     for (let index = 0; index < 50; index += 1) {
-      const published = await uploadShareable(
-        db,
-        user,
-        buildArtifactFile(`# Resource ${index}`, 'markdown'),
-        'private',
-        [],
-        null,
-      )
+      const published = await uploadShareable(db, user, {
+        file: buildArtifactFile(`# Resource ${index}`, 'markdown'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+      })
       if (published.kind !== 'ok') throw new Error('publish failed')
     }
     const oversizedSource = 'x'.repeat(200_001)
-    const oversized = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile(oversizedSource, 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const oversized = await uploadShareable(db, user, {
+      file: buildArtifactFile(oversizedSource, 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (oversized.kind !== 'ok') throw new Error('publish failed')
     await db
       .updateTable('shareables')
@@ -1552,14 +1526,12 @@ describe('headless publish wiring', () => {
     async (format, source, mimeType) => {
       const user = await loadMcpUser(db, 'owner-1')
       if (!user) throw new Error('seed failed')
-      const published = await uploadShareable(
-        db,
-        user,
-        buildArtifactFile(source, format),
-        'private',
-        [],
-        null,
-      )
+      const published = await uploadShareable(db, user, {
+        file: buildArtifactFile(source, format),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+      })
       if (published.kind !== 'ok') throw new Error('publish failed')
       storageMock.getArtifact.mockResolvedValue({
         text: async () => source,
@@ -1578,14 +1550,12 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const source = '# Resource with viewer state'
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile(source, 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile(source, 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
     storageMock.getArtifact.mockResolvedValue({
       text: async () => source,
@@ -1606,14 +1576,12 @@ describe('headless publish wiring', () => {
     const mate = await loadMcpUser(db, 'mate-shared-resource')
     if (!mate) throw new Error('seed failed')
     const source = '# Shared resource'
-    const published = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile(source, 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, mate, {
+      file: buildArtifactFile(source, 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
     storageMock.getArtifact.mockResolvedValue({
       text: async () => source,
@@ -1633,14 +1601,12 @@ describe('headless publish wiring', () => {
     await seedUser(db, { id: 'mate-resource', workspaceId: 'ws-a' })
     const mate = await loadMcpUser(db, 'mate-resource')
     if (!mate) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile('# Private', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, mate, {
+      file: buildArtifactFile('# Private', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const hidden = await callMcp(db, 'resources/read', {
@@ -1663,14 +1629,12 @@ describe('headless publish wiring', () => {
     async (artifactKind) => {
       const user = await loadMcpUser(db, 'owner-1')
       if (!user) throw new Error('seed failed')
-      const published = await uploadShareable(
-        db,
-        user,
-        buildArtifactFile('# Bundle', 'markdown'),
-        'private',
-        [],
-        null,
-      )
+      const published = await uploadShareable(db, user, {
+        file: buildArtifactFile('# Bundle', 'markdown'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+      })
       if (published.kind !== 'ok') throw new Error('publish failed')
       await db
         .updateTable('shareables')
@@ -1698,14 +1662,12 @@ describe('headless publish wiring', () => {
   test('refuses a large artifact resource instead of returning partial content', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Large', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Large', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
     const source = 'x'.repeat(200_001)
     storageMock.getArtifact.mockResolvedValue({
@@ -1747,14 +1709,12 @@ describe('headless publish wiring', () => {
   test('reports unavailable source as a resource protocol error', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Missing source', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Missing source', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
     storageMock.getArtifact.mockResolvedValue(null)
 
@@ -1776,7 +1736,12 @@ describe('headless publish wiring', () => {
       '<!DOCTYPE html><html><head><title>Q2 Report</title></head><body><p>hi</p></body></html>',
       inferFormat('<!DOCTYPE html><html></html>'),
     )
-    const result = await uploadShareable(db, user, file, 'workspace', [], null)
+    const result = await uploadShareable(db, user, {
+      file: file,
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
 
@@ -1806,7 +1771,12 @@ describe('headless publish wiring', () => {
       '# Roadmap\n\nbody',
       inferFormat('# Roadmap'),
     )
-    const result = await uploadShareable(db, user, file, 'private', [], null)
+    const result = await uploadShareable(db, user, {
+      file: file,
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
 
@@ -1823,14 +1793,12 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
 
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('<p>v1</p>', 'html'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('<p>v1</p>', 'html'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
 
@@ -1866,14 +1834,12 @@ describe('headless publish wiring', () => {
         updated_at: NOW,
       })
       .execute()
-    const published = await uploadShareable(
-      db,
-      author,
-      buildArtifactFile('# Shared title', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, author, {
+      file: buildArtifactFile('# Shared title', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('setup failed')
     storageMock.getArtifact.mockResolvedValue({
       body: new Blob(['# Shared title']).stream(),
@@ -1898,14 +1864,12 @@ describe('headless publish wiring', () => {
   test('append_artifact appends inline content without a separator', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# First', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# First', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
     storageMock.getArtifact.mockResolvedValue({
@@ -1938,14 +1902,12 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const source = '<html><body><p>First</p></body></html>'
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile(source, 'html'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile(source, 'html'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
     storageMock.getArtifact.mockResolvedValue({
@@ -1970,14 +1932,12 @@ describe('headless publish wiring', () => {
     if (!user) throw new Error('seed failed')
 
     for (let i = 0; i < 3; i++) {
-      const published = await uploadShareable(
-        db,
-        user,
-        buildArtifactFile(`<p>n${i}</p>`, 'html'),
-        'private',
-        [],
-        null,
-      )
+      const published = await uploadShareable(db, user, {
+        file: buildArtifactFile(`<p>n${i}</p>`, 'html'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: null,
+      })
       expect(published.kind).toBe('ok')
     }
 
@@ -2200,14 +2160,12 @@ describe('headless publish wiring', () => {
     })
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Loose doc', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Loose doc', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'edit_artifact', {
@@ -2238,14 +2196,12 @@ describe('headless publish wiring', () => {
     })
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Filed, then unfiled', 'markdown'),
-      'project',
-      [],
-      projectId,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Filed, then unfiled', 'markdown'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: projectId,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     // An empty project_id is the explicit "return to the unfiled inbox" signal;
@@ -2286,14 +2242,12 @@ describe('headless publish wiring', () => {
     })
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Kept private', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Kept private', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'edit_artifact', {
@@ -2329,14 +2283,12 @@ describe('headless publish wiring', () => {
     })
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Reparented', 'markdown'),
-      'project',
-      [],
-      projectA,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Reparented', 'markdown'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: projectA,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'edit_artifact', {
@@ -2363,14 +2315,12 @@ describe('headless publish wiring', () => {
   test('edit_artifact rejects a project_id that is not a project in the workspace', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Stays put', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Stays put', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'edit_artifact', {
@@ -2397,14 +2347,12 @@ describe('headless publish wiring', () => {
       description: null,
       baseVisibility: 'workspace',
     })
-    const theirs = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile('# Theirs', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const theirs = await uploadShareable(db, mate, {
+      file: buildArtifactFile('# Theirs', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (theirs.kind !== 'ok') throw new Error('publish failed')
 
     // owner-1 (the callTool identity) is not a workspace admin, so they can only
@@ -2462,14 +2410,12 @@ describe('headless publish wiring', () => {
   test('edit_artifact widens a private artifact to the whole workspace', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Private then shared', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Private then shared', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'edit_artifact', {
@@ -2493,14 +2439,12 @@ describe('headless publish wiring', () => {
   test('edit_artifact adds and removes specific viewers', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Shared with people', 'markdown'),
-      'private',
-      ['early@example.com'],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Shared with people', 'markdown'),
+      visibility: 'private',
+      grantEmails: ['early@example.com'],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'edit_artifact', {
@@ -2528,14 +2472,12 @@ describe('headless publish wiring', () => {
     })
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Everything at once', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Everything at once', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'edit_artifact', {
@@ -2619,14 +2561,12 @@ describe('headless publish wiring', () => {
     await seedUser(db, { id: 'mate-2', workspaceId: 'ws-a' })
     const mate = await loadMcpUser(db, 'mate-2')
     if (!mate) throw new Error('seed failed')
-    const theirs = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile('# Theirs', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const theirs = await uploadShareable(db, mate, {
+      file: buildArtifactFile('# Theirs', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (theirs.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'delete_artifact', { id: theirs.id })
@@ -2643,14 +2583,12 @@ describe('headless publish wiring', () => {
   test('update_artifact records an update post for the audit trail', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('<p>v1</p>', 'html'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('<p>v1</p>', 'html'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
 
@@ -2686,14 +2624,12 @@ describe('headless publish wiring', () => {
   test('list_artifacts full-text search keeps grouped excerpts and empty guidance through the SDK', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const artifact = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('<p>body needle</p>', 'html'),
-      'workspace',
-      [],
-      null,
-    )
+    const artifact = await uploadShareable(db, user, {
+      file: buildArtifactFile('<p>body needle</p>', 'html'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (!('id' in artifact)) throw new Error('fixture upload failed')
     searchIndexMock.search.mockResolvedValue({
       items: [
@@ -2791,14 +2727,12 @@ describe('headless publish wiring', () => {
   test('list_artifacts runs through the SDK on normal data', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('<p>a</p>', 'html'),
-      'workspace',
-      [],
-      null,
-    )
+    await uploadShareable(db, user, {
+      file: buildArtifactFile('<p>a</p>', 'html'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     const body = await callTool(db, 'list_artifacts')
     expect(body.error).toBeUndefined()
     const result = body.result as {
@@ -2834,23 +2768,19 @@ describe('headless publish wiring', () => {
       description: null,
       baseVisibility: 'workspace',
     })
-    const filed = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Filed doc', 'markdown'),
-      'workspace',
-      [],
-      projectId,
-    )
+    const filed = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Filed doc', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: projectId,
+    })
     if (filed.kind !== 'ok') throw new Error('publish failed')
-    const loose = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Loose doc', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const loose = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Loose doc', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (loose.kind !== 'ok') throw new Error('publish failed')
 
     const inProject = listArtifacts(
@@ -2872,23 +2802,19 @@ describe('headless publish wiring', () => {
   test('list_artifacts searches titles case-insensitively', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const report = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Quarterly Report', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const report = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Quarterly Report', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (report.kind !== 'ok') throw new Error('publish failed')
-    const notes = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Meeting Notes', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const notes = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Meeting Notes', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (notes.kind !== 'ok') throw new Error('publish failed')
 
     const matches = listArtifacts(
@@ -2907,14 +2833,12 @@ describe('headless publish wiring', () => {
       description: null,
       baseVisibility: 'workspace',
     })
-    const theirs = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile('# Their doc', 'markdown'),
-      'workspace',
-      [],
-      projectId,
-    )
+    const theirs = await uploadShareable(db, mate, {
+      file: buildArtifactFile('# Their doc', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: projectId,
+    })
     if (theirs.kind !== 'ok') throw new Error('publish failed')
 
     const inProject = listArtifacts(
@@ -2941,23 +2865,19 @@ describe('headless publish wiring', () => {
   test('list_artifacts treats LIKE wildcards in the query literally', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const literal = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# 100% complete', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const literal = await uploadShareable(db, user, {
+      file: buildArtifactFile('# 100% complete', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (literal.kind !== 'ok') throw new Error('publish failed')
-    await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Half done', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    await uploadShareable(db, user, {
+      file: buildArtifactFile('# Half done', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
 
     // '%' must match a literal percent, not act as a wildcard.
     const matches = listArtifacts(
@@ -2969,14 +2889,12 @@ describe('headless publish wiring', () => {
   test('get_artifact reads back the markdown source the agent can round-trip', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Title\n\nbody', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Title\n\nbody', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
 
@@ -3012,14 +2930,12 @@ describe('headless publish wiring', () => {
         if (!owner) await seedUser(db, { id: 'mate-7', workspaceId: 'ws-a' })
         const user = await loadMcpUser(db, owner ? 'owner-1' : 'mate-7')
         if (!user) throw new Error('seed failed')
-        const published = await uploadShareable(
-          db,
-          user,
-          buildArtifactFile('original source', format),
-          'workspace',
-          [],
-          null,
-        )
+        const published = await uploadShareable(db, user, {
+          file: buildArtifactFile('original source', format),
+          visibility: 'workspace',
+          grantEmails: [],
+          containerId: null,
+        })
         if (published.kind !== 'ok') throw new Error('publish failed')
         const old = await db
           .selectFrom('versions')
@@ -3082,14 +2998,12 @@ describe('headless publish wiring', () => {
         })
         if (!owner)
           expect(result.structuredContent).not.toHaveProperty('versions')
-        const other = await uploadShareable(
-          db,
-          user,
-          buildArtifactFile('other source', format),
-          'workspace',
-          [],
-          null,
-        )
+        const other = await uploadShareable(db, user, {
+          file: buildArtifactFile('other source', format),
+          visibility: 'workspace',
+          grantEmails: [],
+          containerId: null,
+        })
         if (other.kind !== 'ok') throw new Error('publish failed')
         const foreign = await db
           .selectFrom('versions')
@@ -3159,14 +3073,12 @@ describe('headless publish wiring', () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
     const big = `${'x'.repeat(200_000)}tail`
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile(big, 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile(big, 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
 
@@ -3206,17 +3118,15 @@ describe('headless publish wiring', () => {
   test('get_artifact returns html source for an html_page', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile(
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile(
         '<!DOCTYPE html><html><head><title>T</title></head><body>hi</body></html>',
         'html',
       ),
-      'workspace',
-      [],
-      null,
-    )
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
 
@@ -3236,14 +3146,12 @@ describe('headless publish wiring', () => {
   test('get_artifact refuses a multi-file bundle kind', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# x', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# x', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
     // Promote the shareable and its current version to a bundle kind without
@@ -3276,14 +3184,12 @@ describe('headless publish wiring', () => {
       ...new TextEncoder().encode('ftypisom'),
       0xff,
     ])
-    const published = await uploadShareable(
-      db,
-      user,
-      new File([mp4], 'demo.mp4', { type: 'video/mp4' }),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: new File([mp4], 'demo.mp4', { type: 'video/mp4' }),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published).toMatchObject({ kind: 'ok', artifactKind: 'video' })
     if (published.kind !== 'ok') return
     storageMock.getArtifact.mockClear()
@@ -3304,14 +3210,12 @@ describe('headless publish wiring', () => {
   test('preview_artifact returns portable card metadata for a viewable artifact', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Title\n\nbody', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Title\n\nbody', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
 
@@ -3344,14 +3248,12 @@ describe('headless publish wiring', () => {
   test('preview_artifact returns card metadata for a multi-file bundle', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# x', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# x', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
     await db
@@ -3381,14 +3283,12 @@ describe('headless publish wiring', () => {
   test('preview_artifact preserves an unknown artifact kind for card fallback', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# x', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# x', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
     await db
@@ -3419,14 +3319,12 @@ describe('headless publish wiring', () => {
   test('get_artifact include versions lists history and flags the current version', async () => {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('<p>v1</p>', 'html'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('<p>v1</p>', 'html'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
     const updated = await createVersion({
@@ -3540,14 +3438,12 @@ describe('headless publish wiring', () => {
     const mateSession = mcpUserAsSessionUser(mate)
     // A workspace-visible artifact mate published; owner-1 (the caller) can view
     // it but does not own it.
-    const published = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile('# Shared doc\n\nbody', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, mate, {
+      file: buildArtifactFile('# Shared doc\n\nbody', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
     const access = await loadCommentAccess(db, mateSession, published.id)
     if (!access) throw new Error('expected comment access')
@@ -3579,14 +3475,12 @@ describe('headless publish wiring', () => {
     await seedUser(db, { id: 'mate-7', workspaceId: 'ws-a' })
     const mate = await loadMcpUser(db, 'mate-7')
     if (!mate) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile('# Theirs\n\nbody', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, mate, {
+      file: buildArtifactFile('# Theirs\n\nbody', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     storageMock.getArtifact.mockResolvedValue({
@@ -3611,14 +3505,12 @@ describe('headless publish wiring', () => {
     const mate = await loadMcpUser(db, 'mate-8')
     if (!mate) throw new Error('seed failed')
     // Same workspace, but private and not granted to owner-1 — must stay hidden.
-    const published = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile('# Mate private', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, mate, {
+      file: buildArtifactFile('# Mate private', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'list_comments', {
@@ -3634,14 +3526,12 @@ describe('headless publish wiring', () => {
     await seedUser(db, { id: 'other-1', workspaceId: 'ws-b' })
     const other = await loadMcpUser(db, 'other-1')
     if (!other) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      other,
-      buildArtifactFile('# secret', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, other, {
+      file: buildArtifactFile('# secret', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
 
@@ -3684,14 +3574,12 @@ describe('headless publish wiring', () => {
       .execute()
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('# Link comments', 'markdown'),
-      'link',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Link comments', 'markdown'),
+      visibility: 'link',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
 
     const body = await callTool(db, 'post_comment', {
@@ -3854,14 +3742,12 @@ describe('headless publish wiring', () => {
     await seedUser(db, { id: 'other-1', workspaceId: 'ws-b' })
     const other = await loadMcpUser(db, 'other-1')
     if (!other) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      other,
-      buildArtifactFile('# secret', 'markdown'),
-      'private',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, other, {
+      file: buildArtifactFile('# secret', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(published.kind).toBe('ok')
     if (published.kind !== 'ok') return
 
@@ -4488,14 +4374,12 @@ describe('headless publish wiring', () => {
     const mate = await loadMcpUser(db, 'mate-5')
     if (!mate) throw new Error('seed failed')
     const mateSession = mcpUserAsSessionUser(mate)
-    const published = await uploadShareable(
-      db,
-      mate,
-      buildArtifactFile('# Mate doc', 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, mate, {
+      file: buildArtifactFile('# Mate doc', 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
     const access = await loadCommentAccess(db, mateSession, published.id)
     if (!access) throw new Error('expected comment access')
@@ -5000,14 +4884,12 @@ describe('headless publish wiring', () => {
   async function publishOwnerDoc(source = '# Doc\n\nbody') {
     const user = await loadMcpUser(db, 'owner-1')
     if (!user) throw new Error('seed failed')
-    const published = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile(source, 'markdown'),
-      'workspace',
-      [],
-      null,
-    )
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile(source, 'markdown'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     if (published.kind !== 'ok') throw new Error('publish failed')
     return { user, sessionUser: mcpUserAsSessionUser(user), id: published.id }
   }
@@ -5115,14 +4997,12 @@ describe('headless publish wiring', () => {
     if (!user) throw new Error('seed failed')
 
     expect(defaultVisibilityFor(isOrgWorkspace(user))).toBe('private')
-    const result = await uploadShareable(
-      db,
-      user,
-      buildArtifactFile('<p>x</p>', 'html'),
-      'workspace',
-      [],
-      null,
-    )
+    const result = await uploadShareable(db, user, {
+      file: buildArtifactFile('<p>x</p>', 'html'),
+      visibility: 'workspace',
+      grantEmails: [],
+      containerId: null,
+    })
     expect(result.kind).toBe('workspace-unavailable')
   })
 })

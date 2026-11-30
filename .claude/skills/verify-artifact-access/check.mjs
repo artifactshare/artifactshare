@@ -9,6 +9,7 @@ import { runModelChecks } from '../../../scripts/lib/tlc-check.mjs'
 
 export const COVERS = [
   'apps/web/app/modules/access/',
+  'apps/web/app/lib/link-expiry-sql.ts',
   'apps/web/app/services/access.server.ts',
   'apps/web/app/services/projects.server.ts',
   'apps/web/app/services/project-membership.server.ts',

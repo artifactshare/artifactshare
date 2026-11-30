@@ -1,6 +1,12 @@
 import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 import { visibleShareables, type ProjectAccess } from '~/modules/access'
+import { nowIso } from '~/lib/datetime'
+import {
+  findProjectPage,
+  getProjectShareRoleForEmail,
+  type ShareableViewer,
+} from './projects.server'
 
 type ProjectPinsDb = Kysely<DB>
 
@@ -112,4 +118,51 @@ export async function unpinShareable(
     .where('container_id', '=', input.containerId)
     .where('shareable_id', '=', input.shareableId)
     .execute()
+}
+
+export type SetProjectPinResult =
+  | 'ok'
+  | 'not-found'
+  | 'forbidden'
+  | 'limit-reached'
+
+export async function setProjectPin(
+  db: ProjectPinsDb,
+  viewer: ShareableViewer & { workspaceId: string },
+  input: { projectId: string; shareableId: string; pinned: boolean },
+): Promise<SetProjectPinResult> {
+  const page = await findProjectPage(db, viewer, input.projectId)
+  if (!page) return 'not-found'
+  if (page.kind === 'member') {
+    if (page.project.archivedAt) return 'forbidden'
+  } else {
+    const role = await getProjectShareRoleForEmail(
+      db,
+      input.projectId,
+      viewer.email,
+    )
+    if (role !== 'contributor' && role !== 'manager') return 'forbidden'
+  }
+  const target = await visibleShareables(
+    db,
+    { kind: 'project', project: page.access },
+    nowIso(),
+  )
+    .select('shareables.id')
+    .where('shareables.id', '=', input.shareableId)
+    .executeTakeFirst()
+  if (!target) return 'not-found'
+  if (!input.pinned) {
+    await unpinShareable(db, {
+      containerId: input.projectId,
+      shareableId: input.shareableId,
+    })
+    return 'ok'
+  }
+  const result = await pinShareable(db, {
+    containerId: input.projectId,
+    shareableId: input.shareableId,
+    userId: viewer.id,
+  })
+  return result === 'not-added' ? 'limit-reached' : 'ok'
 }

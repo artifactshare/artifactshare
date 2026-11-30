@@ -1,3 +1,4 @@
+import { linkExpiryShape } from '../../lib/link-expiry-sql'
 import { bindAllowedIds, SearchCapacityError } from './query'
 
 export type SearchVisibility = {
@@ -43,10 +44,7 @@ export function visibilityPredicate(input: SearchVisibility) {
       'p.id',
       input.recency.map((r) => r.id),
     )}) AND p.suspended IS NULL
-      AND (p.expires IS NULL OR (
-        strftime('%Y-%m-%dT%H:%M:%S',p.expires)=substr(p.expires,1,19) AND substr(p.expires,-1)='Z'
-        AND substr(p.expires,12,2) BETWEEN '00' AND '23'
-        AND (length(p.expires)=20 OR (length(p.expires)>21 AND substr(p.expires,20,1)='.' AND substr(p.expires,21,length(p.expires)-21) NOT GLOB '*[^0-9]*'))
+      AND (p.expires IS NULL OR (${linkExpiryShape(String.raw, 'p.expires')}
         AND julianday(p.expires)>julianday(${value(input.now)}))) AND w.links=1))))`
   if (!input.includeArchived)
     predicate += " AND (c.kind IS NOT 'project' OR c.archived IS NULL)"

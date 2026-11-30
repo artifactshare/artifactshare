@@ -3,6 +3,7 @@ import { lowerEmail } from '~/lib/grant-emails.server'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
 import { activeWorkspaceAdminSql } from './workspace-admin'
+import { linkExpiryShape } from '~/lib/link-expiry-sql'
 
 type AccessSqlValue = string | ReturnType<typeof sql.ref>
 
@@ -293,21 +294,12 @@ export function projectAccessAllowedSql(
 
 export function activeLinkExpiry(
   now: string,
-  column = sql.ref('shareables.link_expires_at'),
+  column = 'shareables.link_expires_at',
 ) {
-  return sql<boolean>`(${column} IS NULL OR (
-    strftime('%Y-%m-%dT%H:%M:%S', ${column}) = substr(${column}, 1, 19)
-    AND substr(${column}, -1) = 'Z'
-    AND substr(${column}, 12, 2) BETWEEN '00' AND '23'
-    AND (
-      length(${column}) = 20
-      OR (
-        length(${column}) > 21
-        AND substr(${column}, 20, 1) = '.'
-        AND substr(${column}, 21, length(${column}) - 21) NOT GLOB '*[^0-9]*'
-      )
-    )
-    AND julianday(${column}) > julianday(${now})
+  const ref = sql.ref(column)
+  return sql<boolean>`(${ref} IS NULL OR (
+    ${linkExpiryShape(sql, ref)}
+    AND julianday(${ref}) > julianday(${now})
   ))`
 }
 

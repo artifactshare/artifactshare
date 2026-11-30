@@ -110,7 +110,7 @@ Assumed:
 
 - The artifact and its container are in one workspace. A project's creator may live in another workspace, and `creator` stays independent of `sameWs`.
 - Email matching is exact. `lowerEmail`, `grantMatchEmail`, and the session's `emailVerified` against the database's `email_verified` are one boolean each.
-- Link expiry is one of four classes, read by `activeLinkExpiry`. The string formats behind them are not in the model. Each list and `facts` read expiry with `activeLinkExpiry`, so every open, anonymous ones included, decides with it. `checkAnonymousLinkAccess` (`modules/access/link-access.ts`) reads it with `isValidUtcIso` and `Date.parse`, and only chooses which link status the page shows.
+- Link expiry is one of four classes, read by `activeLinkExpiry`. The string formats behind them are not in the model. Each list, `facts`, and `checkAnonymousLinkAccess` (`modules/access/link-access.ts`) read expiry with `activeLinkExpiry`, so every open, anonymous ones included, decides with it. The search index prefilter builds its expiry clause from the same `linkExpiryShape` (`lib/link-expiry-sql.ts`).
 - Every list in the coverage table starts from `visibleShareables`, so the workspace check lives inside `canListSql` and the scope. The session's `workspaceId` that scope `workspace` and the feed's `mineScopeSql` take is the viewer's `users.workspace_id`.
 - The viewer's own `users.workspace_id` is what `sameWs` means, not a `workspace_members` row. The product does write an active `workspace_members` row outside the holder's own workspace: `reserveContributorSlot` writes one in the host workspace when an external contributor posts into a shared project. `events.server.test.ts` covers that viewer.
 
@@ -121,8 +121,6 @@ Left out:
 - The search palette's own filters and `listRailProjects`. Search index freshness: the model checks the eligibility SQL, not the index.
 - Who may write: the authority checks on visibility, audience, and archive changes. Every write is allowed in the model.
 - Time windows other than link expiry, and the `unread` and `relation` filters on recents.
-
-Observed, not a rule: `activeLinkExpiry` (SQL) and `checkAnonymousLinkAccess` (TypeScript) disagree on an expiry with more than three fraction digits that falls less than one millisecond after now, such as `2026-09-15T00:00:00.0005Z` at `2026-09-15T00:00:00.000Z`. SQL reads it as live and TypeScript as expired, because `Date.parse` drops digits past milliseconds. The window is under one millisecond.
 
 ## Fixed findings
 

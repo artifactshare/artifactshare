@@ -42,7 +42,6 @@ export type PublishUser = {
 }
 
 type UnrestrictedAuthority = Extract<CliAuthority, { kind: 'unrestricted' }>
-type BootstrapAuthority = Extract<CliAuthority, { kind: 'bootstrap' }>
 type PublisherAuthority = Extract<CliAuthority, { kind: 'publisher' }>
 type AgentAuthority = Extract<CliAuthority, { kind: 'agent' }>
 type BridgeAuthority = Extract<CliAuthority, { kind: 'bridge' }>
@@ -55,7 +54,6 @@ export type Principal =
       user: HumanPublishUser
       authority?: UnrestrictedAuthority | null
     }
-  | { kind: 'bootstrap'; user: PublishUser; authority: BootstrapAuthority }
   | { kind: 'publisher'; user: HumanPublishUser; authority: PublisherAuthority }
   | { kind: 'agent'; user: PublishUser; authority: AgentAuthority }
   | { kind: 'bot'; user: BotPublishUser; authority: AgentAuthority }
@@ -81,7 +79,7 @@ export function publishPrincipal(
     case 'bridge':
       return user.kind === 'bot' ? null : { kind: 'bridge', user, authority }
     case 'bootstrap':
-      return user.kind === 'bot' ? null : { kind: 'bootstrap', user, authority }
+      return null
     case 'unrestricted':
       return user.kind === 'bot'
         ? null
@@ -283,8 +281,6 @@ async function publishWithDb(
       case 'unrestricted':
         if (intent.actor.kind !== 'human') return { kind: 'forbidden' }
         break
-      case 'bootstrap':
-        return { kind: 'forbidden' }
       case 'publisher':
         if (intent.actor.kind !== 'publisher' || user.kind !== 'human')
           return { kind: 'forbidden' }
@@ -382,14 +378,12 @@ async function publishWithDb(
     const result = await appendShareable(
       db,
       normalizedUser,
-      intent.target.artifactId,
+      shareable,
       content,
-      intent.waitUntil || authority
-        ? {
-            ...(intent.waitUntil ? { waitUntil: intent.waitUntil } : {}),
-            ...(authority ? { authority } : {}),
-          }
-        : undefined,
+      {
+        authority,
+        ...(intent.waitUntil ? { waitUntil: intent.waitUntil } : {}),
+      },
     )
     if (result.kind !== 'ok') return result
     return { ...result, visibility: shareable.visibility }
@@ -484,26 +478,20 @@ async function publishWithDb(
     })
   }
 
-  return await uploadShareable(
-    db,
-    normalizedUser,
-    fileFromEntry(createIntent.content),
-    visibility,
-    createIntent.grantEmails ?? [],
-    containerId,
-    createIntent.idempotencyKey ?? null,
-    {
-      ...(authority ? { authority } : {}),
-      ...(agentProfileId !== undefined ? { agentProfileId } : {}),
-      ...(createIntent.notify.slack === false ? { slackNotify: false } : {}),
-      ...(createIntent.linkExpiresAt !== undefined
-        ? { linkExpiresAt: createIntent.linkExpiresAt }
-        : {}),
-      ...(createIntent.auditQuery
-        ? { auditQuery: createIntent.auditQuery }
-        : {}),
-    },
-  )
+  return await uploadShareable(db, normalizedUser, {
+    file: fileFromEntry(createIntent.content),
+    visibility: visibility,
+    grantEmails: createIntent.grantEmails ?? [],
+    containerId: containerId,
+    stableKey: createIntent.idempotencyKey ?? null,
+    ...(authority ? { authority } : {}),
+    ...(agentProfileId !== undefined ? { agentProfileId } : {}),
+    ...(createIntent.notify.slack === false ? { slackNotify: false } : {}),
+    ...(createIntent.linkExpiresAt !== undefined
+      ? { linkExpiresAt: createIntent.linkExpiresAt }
+      : {}),
+    ...(createIntent.auditQuery ? { auditQuery: createIntent.auditQuery } : {}),
+  })
 }
 
 function isUpdateIntent(intent: PublishIntent): intent is PublishUpdateIntent {
