@@ -16,8 +16,7 @@ import type {
   ProjectsListData,
   ProjectsListEntry,
 } from '../types.js'
-import { apiGet, apiPost, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
+import { apiGet, apiPost } from '../api.js'
 import {
   configString,
   resolveDefaultVisibility,
@@ -28,7 +27,7 @@ import { serviceError, validationError } from '../errors.js'
 import { writeFailure, writeSuccess, writeText } from '../output.js'
 import { arrayOption } from '../shared.js'
 import { isRecord } from '../validators.js'
-import { runAuthenticatedApi } from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 
 export type FetchedProject = {
   id: string
@@ -89,31 +88,20 @@ export async function runProjectsList(
 ): Promise<void> {
   const command = 'projects list'
   const projectConfig = await resolveProjectConfig()
-  const credential = await resolveCredential(parsed.options, projectConfig)
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
-
-  const result = await runAuthenticatedApi(
-    credential,
+  const authenticated = await withAuthenticatedClient(
     parsed.options,
-    async (current) => {
-      const fetched = await fetchProjects(
-        current.token,
-        parsed.options,
-        request.init,
-        {
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return fetched.error
-        ? { error: fetched.error }
-        : { data: fetched.projects }
-    },
+    projectConfig,
   )
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
+  const { client } = authenticated
+
+  const result = await client.run(async (call) => {
+    const fetched = await fetchProjects(call.token, parsed.options, call.init, {
+      ...call.errors,
+    })
+    return fetched.error ? { error: fetched.error } : { data: fetched.projects }
+  })
   if (result.error) return writeFailure(command, result.error, mode)
 
   const defaultProjectId = configString(
@@ -177,35 +165,29 @@ export async function runProjectsCreate(
   if (defaultVisibility && 'error' in defaultVisibility) {
     return writeFailure(command, defaultVisibility.error, mode)
   }
-  const credential = await resolveCredential(parsed.options, projectConfig)
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
-
-  const result = await runAuthenticatedApi(
-    credential,
+  const authenticated = await withAuthenticatedClient(
     parsed.options,
-    async (current) => {
-      const created = await apiPost(
-        '/api/cli/projects',
-        current.token,
-        {
-          name,
-          description: parsed.options.description ?? null,
-          base_visibility: visibility ?? defaultVisibility!.value,
-        } satisfies ProjectCreateRequest,
-        parsed.options,
-        request.init,
-        {
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return created.error ? { error: created.error } : { data: created.body }
-    },
+    projectConfig,
   )
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
+  const { client } = authenticated
+
+  const result = await client.run(async (call) => {
+    const created = await apiPost(
+      '/api/cli/projects',
+      call.token,
+      {
+        name,
+        description: parsed.options.description ?? null,
+        base_visibility: visibility ?? defaultVisibility!.value,
+      } satisfies ProjectCreateRequest,
+      parsed.options,
+      call.init,
+      { ...call.errors },
+    )
+    return created.error ? { error: created.error } : { data: created.body }
+  })
   if (result.error) return writeFailure(command, result.error, mode)
 
   const contracted = PROJECT_CREATE_RESPONSE_SCHEMA.safeParse(result.data)
@@ -257,32 +239,25 @@ export async function runProjectsEdit(
   if (payload.error) return writeFailure(command, payload.error, mode)
 
   const projectConfig = await resolveProjectConfig()
-  const credential = await resolveCredential(parsed.options, projectConfig)
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
-
-  const result = await runAuthenticatedApi(
-    credential,
+  const authenticated = await withAuthenticatedClient(
     parsed.options,
-    async (current) => {
-      const edited = await apiPost(
-        `/api/cli/projects/${encodeURIComponent(projectId)}`,
-        current.token,
-        payload.body,
-        parsed.options,
-        request.init,
-        {
-          projectTarget: true,
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return edited.error ? { error: edited.error } : { data: edited.body }
-    },
+    projectConfig,
   )
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
+  const { client } = authenticated
+
+  const result = await client.run(async (call) => {
+    const edited = await apiPost(
+      `/api/cli/projects/${encodeURIComponent(projectId)}`,
+      call.token,
+      payload.body,
+      parsed.options,
+      call.init,
+      { ...call.errors, projectTarget: true },
+    )
+    return edited.error ? { error: edited.error } : { data: edited.body }
+  })
   if (result.error) return writeFailure(command, result.error, mode)
 
   const data = parseProjectsEditData(result.data)

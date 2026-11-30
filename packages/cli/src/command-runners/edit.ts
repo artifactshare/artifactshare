@@ -3,9 +3,7 @@ import {
   type CliEditRequest,
   type CliEditResponse,
 } from '@artifactshare/contract'
-import { apiPost, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
+import { apiPost } from '../api.js'
 import { serviceError, validationError } from '../errors.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import type { OutputMode, ParsedArgs } from '../types.js'
@@ -14,7 +12,7 @@ import {
   hasProjectIdHomeConflict,
   parseArtifactTarget,
 } from '../shared.js'
-import { runAuthenticatedApi } from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 
 export async function runEdit(
   parsed: ParsedArgs,
@@ -31,36 +29,22 @@ export async function runEdit(
   const payload = buildEditPayload(parsed)
   if (payload.error) return writeFailure(command, payload.error, mode)
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
+  const authenticated = await withAuthenticatedClient(parsed.options)
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
+  const { client } = authenticated
 
-  const result = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const edited = await apiPost(
-        `/api/cli/shareables/${encodeURIComponent(target.artifactId)}/edit`,
-        current.token,
-        payload.body,
-        parsed.options,
-        request.init,
-        {
-          artifactTarget: true,
-          editSettings: true,
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return edited.error ? { error: edited.error } : { data: edited.body }
-    },
-  )
+  const result = await client.run(async (call) => {
+    const edited = await apiPost(
+      `/api/cli/shareables/${encodeURIComponent(target.artifactId)}/edit`,
+      call.token,
+      payload.body,
+      parsed.options,
+      call.init,
+      { ...call.errors, artifactTarget: true, editSettings: true },
+    )
+    return edited.error ? { error: edited.error } : { data: edited.body }
+  })
   if (result.error) return writeFailure(command, result.error, mode)
 
   const data = parseEditData(result.data)

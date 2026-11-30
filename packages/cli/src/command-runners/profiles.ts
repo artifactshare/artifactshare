@@ -18,6 +18,7 @@ import { CLI_INVOCATION } from '../constants.js'
 import { isRecord } from '../validators.js'
 import {
   botTokenInvalidError,
+  configCorruptError,
   configHomeUnavailableError,
   mapApiError,
   profileNotFoundError,
@@ -28,11 +29,12 @@ import { writeFailure, writeSuccess, writeText } from '../output.js'
 import {
   configHome,
   nonEmpty,
+  loadGlobalConfig,
   readGlobalConfig,
   probeTokenStoreWritable,
   readProfileToken,
   saveProfileSessionCredential,
-  writeGlobalConfig,
+  updateGlobalConfig,
 } from '../token-store.js'
 import { randomUUID } from 'node:crypto'
 import { BOT_TOKEN_PREFIX } from '../constants.js'
@@ -59,7 +61,10 @@ export async function runProfilesList(
   if (!configHome()) {
     return writeFailure(command, configHomeUnavailableError(), mode)
   }
-  const config = (await readGlobalConfig()) ?? {}
+  const loaded = await loadGlobalConfig()
+  if (loaded.kind === 'corrupt')
+    return writeFailure(command, configCorruptError(loaded.path), mode)
+  const config = loaded.kind === 'ok' ? loaded.config : {}
   const defaultProfile = nonEmpty(config.default_profile) ?? null
   const profiles: ProfilesListEntry[] = await Promise.all(
     Object.entries(config.profiles ?? {}).map(async ([name, rawEntry]) => {
@@ -110,13 +115,21 @@ export async function runProfilesUse(
   if (!configHome()) {
     return writeFailure(command, configHomeUnavailableError(name), mode)
   }
-  const config = (await readGlobalConfig()) ?? {}
+  const loaded = await loadGlobalConfig()
+  if (loaded.kind === 'corrupt')
+    return writeFailure(command, configCorruptError(loaded.path), mode)
+  const config = loaded.kind === 'ok' ? loaded.config : {}
   if (!Object.hasOwn(config.profiles ?? {}, name)) {
     return writeFailure(command, profileNotFoundError(name), mode)
   }
   const previous = nonEmpty(config.default_profile) ?? null
-  const written = await writeGlobalConfig({ ...config, default_profile: name })
+  const written = await updateGlobalConfig((current) => ({
+    ...current,
+    default_profile: name,
+  }))
   if (!written.ok && written.reason === 'write_failed') throw written.cause
+  if (!written.ok && written.reason === 'config_corrupt')
+    return writeFailure(command, configCorruptError(written.path), mode)
   return writeSuccess(
     command,
     { default_profile: name, previous_default: previous },
@@ -225,7 +238,10 @@ export async function runProfilesDelete(
   if (!configHome()) {
     return writeFailure(command, configHomeUnavailableError(name), mode)
   }
-  const config = (await readGlobalConfig()) ?? {}
+  const loaded = await loadGlobalConfig()
+  if (loaded.kind === 'corrupt')
+    return writeFailure(command, configCorruptError(loaded.path), mode)
+  const config = loaded.kind === 'ok' ? loaded.config : {}
   if (!Object.hasOwn(config.profiles ?? {}, name)) {
     return writeFailure(command, profileNotFoundError(name), mode)
   }
@@ -245,15 +261,22 @@ export async function runProfilesDelete(
   }
 
   const previousDefault = nonEmpty(config.default_profile) ?? null
-  const { [name]: _removed, ...restProfiles } = config.profiles ?? {}
-  const defaultProfile =
-    config.default_profile === name ? null : (config.default_profile ?? null)
-  const written = await writeGlobalConfig({
-    ...config,
-    default_profile: defaultProfile,
-    profiles: restProfiles,
+  let defaultProfile: string | null = null
+  const written = await updateGlobalConfig((current) => {
+    const { [name]: _removed, ...restProfiles } = current.profiles ?? {}
+    defaultProfile =
+      current.default_profile === name
+        ? null
+        : (current.default_profile ?? null)
+    return {
+      ...current,
+      default_profile: defaultProfile,
+      profiles: restProfiles,
+    }
   })
   if (!written.ok && written.reason === 'write_failed') throw written.cause
+  if (!written.ok && written.reason === 'config_corrupt')
+    return writeFailure(command, configCorruptError(written.path), mode)
 
   const data: ProfilesDeleteData = {
     profile: name,
@@ -328,7 +351,7 @@ async function preflightBotTokenImport(
 
   // Writing the config back unchanged proves the profile entry can be saved
   // once the rotated credential exists.
-  if (!(await writeGlobalConfig(config)).ok) {
+  if (!(await updateGlobalConfig((current) => current)).ok) {
     return {
       ok: false,
       error: tokenStoreUnavailableError(profile, 'config_write_failed'),
@@ -429,25 +452,26 @@ async function importBotTokenProfile(
   )
   const whoami = whoamiResult.error ? null : whoamiProfile(whoamiResult.body)
 
-  const latest = (await readGlobalConfig()) ?? {}
-  const profiles = latest.profiles ?? {}
   const configSaved = (
-    await writeGlobalConfig({
-      ...latest,
-      default_profile: nonEmpty(latest.default_profile) ?? profile,
-      profiles: {
-        ...profiles,
-        [profile]: {
-          ...(isRecord(profiles[profile]) ? profiles[profile] : {}),
-          kind: 'bot',
-          base_url: baseUrlOf(parsed.options),
-          email: whoami?.email ?? null,
-          workspace_id: whoami?.workspace_id ?? null,
-          token_store: saved.store,
-          preset: 'agent',
-          updated_at: new Date().toISOString(),
+    await updateGlobalConfig((latest) => {
+      const profiles = latest.profiles ?? {}
+      return {
+        ...latest,
+        default_profile: nonEmpty(latest.default_profile) ?? profile,
+        profiles: {
+          ...profiles,
+          [profile]: {
+            ...(isRecord(profiles[profile]) ? profiles[profile] : {}),
+            kind: 'bot',
+            base_url: baseUrlOf(parsed.options),
+            email: whoami?.email ?? null,
+            workspace_id: whoami?.workspace_id ?? null,
+            token_store: saved.store,
+            preset: 'agent',
+            updated_at: new Date().toISOString(),
+          },
         },
-      },
+      }
     })
   ).ok
   if (!configSaved) {

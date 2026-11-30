@@ -9,8 +9,8 @@ import {
 } from '../errors.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import { apiPostPublic, baseUrlOf, requestConfig } from '../api.js'
-import { mapApiError } from '../errors.js'
-import { configHome, nonEmpty, readGlobalConfig } from '../token-store.js'
+import { configCorruptError, mapApiError } from '../errors.js'
+import { configHome, loadGlobalConfig, nonEmpty } from '../token-store.js'
 import {
   deleteCredentialForProfileEntry,
   optionsForProfileEntry,
@@ -32,7 +32,10 @@ export async function runLogout(
     )
   }
 
-  const config = (await readGlobalConfig()) ?? {}
+  const loaded = await loadGlobalConfig()
+  if (loaded.kind === 'corrupt')
+    return writeFailure(command, configCorruptError(loaded.path), mode)
+  const config = loaded.kind === 'ok' ? loaded.config : {}
   let profile: string
   if (explicitProfile) {
     if (!Object.hasOwn(config.profiles ?? {}, explicitProfile)) {

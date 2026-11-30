@@ -1,7 +1,5 @@
 import type { OutputMode, ParsedArgs } from '../types.js'
-import { apiUrl, baseUrlOf, cliFetch, readJson, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
+import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
   mapApiError,
   networkError,
@@ -9,7 +7,7 @@ import {
   validationError,
 } from '../errors.js'
 import { resolveSuccessFields, writeFailure, writeSuccess } from '../output.js'
-import { runAuthenticatedApi } from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 
 export async function runResolve(
   parsed: ParsedArgs,
@@ -28,43 +26,29 @@ export async function runResolve(
     )
   }
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
+  const authenticated = await withAuthenticatedClient(parsed.options)
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
+  const { client } = authenticated
 
   const url = apiUrl('/api/cli/resolve', baseUrlOf(parsed.options))
   url.searchParams.set('q', value)
-  const result = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const response = await cliFetch(url, {
-        headers: { Authorization: `Bearer ${current.token}` },
-        ...request.init,
-      })
-      if ('networkError' in response) {
-        return { error: networkError(response.networkError) }
+  const result = await client.run(async (call) => {
+    const response = await cliFetch(url, {
+      headers: { Authorization: `Bearer ${call.token}` },
+      ...call.init,
+    })
+    if ('networkError' in response) {
+      return { error: networkError(response.networkError) }
+    }
+    const body = await readJson(response)
+    if (!response.ok) {
+      return {
+        error: mapApiError(response.status, body, { ...call.errors }),
       }
-      const body = await readJson(response)
-      if (!response.ok) {
-        return {
-          error: mapApiError(response.status, body, {
-            authenticated: true,
-            baseUrl: baseUrlOf(parsed.options),
-            credentialSource: current.source,
-            profile: current.profile,
-            profileCredentialKind: current.profileCredentialKind,
-            botProfile: current.botProfile,
-          }),
-        }
-      }
-      return { data: body }
-    },
-  )
+    }
+    return { data: body }
+  })
   if (result.error) return writeFailure(command, result.error, mode)
   const body = result.data
   if (!resolveSuccessFields(body)) {

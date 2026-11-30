@@ -370,3 +370,22 @@ test('profiles delete works when a value flag precedes the command', async () =>
   assert.equal(payload.data.profile, 'personal')
   assert.equal(payload.data.default_profile, 'client-a')
 })
+
+test('profile commands refuse a corrupt config instead of rewriting it', async () => {
+  const path = join(configHome, 'config.json')
+  await writeFile(path, '{"default_profile":"a","profiles":')
+  for (const args of [
+    ['logout', '--profile', 'a', '--json'],
+    ['profiles', 'use', 'a', '--json'],
+    ['profiles', 'list', '--json'],
+  ]) {
+    const payload = expectFailure(run(args, isolation()), {
+      code: 'config_corrupt',
+    })
+    assert.equal(payload.error.details.path, path)
+  }
+  assert.equal(
+    await readFile(path, 'utf8'),
+    '{"default_profile":"a","profiles":',
+  )
+})

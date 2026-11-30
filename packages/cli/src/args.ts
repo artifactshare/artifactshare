@@ -7,6 +7,7 @@ import {
   unknownOptionError,
 } from './errors.js'
 import { camelCase, unsupportedUpdateOption } from './shared.js'
+import { REFUSED_OPTION_HINTS, optionRule } from './option-rules.js'
 
 // Gunshi reads every token that begins with '-' as an option and offers no
 // terminator that fills a positional instead, so a dash-leading positional
@@ -20,23 +21,15 @@ export function parsedArgsFromContext(
   ctx: Readonly<CommandContext>,
 ): ParsedArgs {
   const options = optionsFromContext(ctx)
-  if (command === 'edit') {
-    for (const token of ctx.tokens) {
-      if (token.kind !== 'option') continue
-      const rawName = token.name ?? token.rawName?.replace(/^--?/, '')
-      if (rawName === 'title' && options.title === undefined) {
-        options.title = ''
-      }
-    }
-  }
-  if (command === 'projects edit') {
-    for (const token of ctx.tokens) {
-      if (token.kind !== 'option') continue
-      const rawName = token.name ?? token.rawName?.replace(/^--?/, '')
-      if (rawName === 'description' && options.description === undefined) {
-        options.description = ''
-      }
-    }
+  for (const token of ctx.tokens) {
+    if (token.kind !== 'option') continue
+    const rawName = token.name ?? token.rawName?.replace(/^--?/, '')
+    if (
+      rawName !== undefined &&
+      options[rawName] === undefined &&
+      optionRule(command, rawName).emptyValue === 'kept'
+    )
+      options[rawName] = ''
   }
   return {
     command,
@@ -245,10 +238,8 @@ export function createArgumentParser(catalog: Map<string, CommandSpec>) {
           error.hint =
             'Update only adds a new version. Use edit to change sharing settings, or remove unsupported options and retry.'
         }
-        if (command === 'profiles import-token' && spelling === '--token') {
-          error.hint =
-            'Pipe the token on standard input so it does not appear in process arguments.'
-        }
+        const refusedHint = command && REFUSED_OPTION_HINTS[command]?.[spelling]
+        if (refusedHint) error.hint = refusedHint
         return error
       }
       if (option.boolean) {
@@ -263,22 +254,16 @@ export function createArgumentParser(catalog: Map<string, CommandSpec>) {
       if (
         value === undefined ||
         (eqIndex === -1 && isKnownFlagToken(value)) ||
-        (value === '' && !allowsEmptyValue(option.name))
+        (value === '' && !optionRule(command, option.name).emptyValue)
       ) {
         return validationError(
           `${spelling} requires a value.`,
           `Pass ${spelling} <value> and retry.`,
         )
       }
-      if (
-        command === 'artifacts get' &&
-        option.name === 'version' &&
-        !value.trim()
-      )
-        return validationError(
-          '--version must not be empty.',
-          'Pass --version <version-id> or omit it for current content.',
-        )
+      const blankValue = optionRule(command, option.name).blankValue
+      if (blankValue && !value.trim())
+        return validationError(blankValue.message, blankValue.hint)
       if (option.name === 'expectedVersion') {
         const error = invalidExpectedVersion(value)
         if (error) return error
@@ -301,10 +286,6 @@ export function createArgumentParser(catalog: Map<string, CommandSpec>) {
       'Share does not accept --artifact-id.',
       `To keep an existing share URL, run ${CLI_INVOCATION} update <artifact-id-or-url> <path> --json. For repeat jobs, use share --key <key>.`,
     )
-  }
-
-  function allowsEmptyValue(rawName: string): boolean {
-    return rawName === 'title' || rawName === 'description'
   }
 
   function commandNameFromArgv(argv: string[]): CliCommand | undefined {

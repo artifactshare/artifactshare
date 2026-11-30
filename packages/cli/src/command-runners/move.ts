@@ -3,14 +3,12 @@ import {
   type CliMoveRequest,
   type CliMoveResponse,
 } from '@artifactshare/contract'
-import { apiPost, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
+import { apiPost } from '../api.js'
 import { serviceError, validationError } from '../errors.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import type { OutputMode, ParsedArgs } from '../types.js'
 import { hasProjectIdHomeConflict, parseArtifactTarget } from '../shared.js'
-import { runAuthenticatedApi } from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 
 export async function runMove(
   parsed: ParsedArgs,
@@ -40,35 +38,22 @@ export async function runMove(
     )
   }
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
+  const authenticated = await withAuthenticatedClient(parsed.options)
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
+  const { client } = authenticated
 
-  const result = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const moved = await apiPost(
-        `/api/cli/shareables/${encodeURIComponent(target.artifactId)}/move`,
-        current.token,
-        buildMovePayload(home, projectId),
-        parsed.options,
-        request.init,
-        {
-          artifactTarget: true,
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return moved.error ? { error: moved.error } : { data: moved.body }
-    },
-  )
+  const result = await client.run(async (call) => {
+    const moved = await apiPost(
+      `/api/cli/shareables/${encodeURIComponent(target.artifactId)}/move`,
+      call.token,
+      buildMovePayload(home, projectId),
+      parsed.options,
+      call.init,
+      { ...call.errors, artifactTarget: true },
+    )
+    return moved.error ? { error: moved.error } : { data: moved.body }
+  })
   if (result.error) return writeFailure(command, result.error, mode)
 
   const data = parseMoveData(result.data)

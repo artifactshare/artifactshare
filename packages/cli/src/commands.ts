@@ -4,12 +4,7 @@ import type { CliCommand } from './types.js'
 import { parsedArgsFromContext } from './args.js'
 import { CLI_INVOCATION, SUBCOMMANDS } from './constants.js'
 import { validationError } from './errors.js'
-import {
-  dataWithSkillAutoUpdate,
-  outputMode,
-  skillAutoUpdateHumanOutput,
-  writeFailure,
-} from './output.js'
+import { deferOutput, outputMode, writeFailure } from './output.js'
 import { runOpen } from './command-runners/open.js'
 import {
   runPreview,
@@ -404,76 +399,12 @@ async function runWithSkillAutoUpdate(
   parsed: ReturnType<typeof parsedArgsFromContext>,
   runner: () => Promise<void>,
 ): Promise<void> {
-  const mode = outputMode(parsed.options)
-  if (!mode.json) {
-    const originalExitCode = process.exitCode
-    await runner()
-    if (process.exitCode !== originalExitCode && process.exitCode !== 0) return
-    const autoUpdate = await autoUpdateUserManagedSkills()
-    if (autoUpdate && autoUpdate.targets.length > 0) {
-      process.stdout.write(
-        skillAutoUpdateHumanOutput({ skills: { auto_update: autoUpdate } }),
-      )
-    }
-    return
-  }
-
-  const originalWrite = process.stdout.write.bind(process.stdout)
   const originalExitCode = process.exitCode
-  let buffered = ''
-  process.stdout.write = ((
-    chunk: unknown,
-    encoding?: unknown,
-    cb?: unknown,
-  ) => {
-    buffered += Buffer.isBuffer(chunk)
-      ? chunk.toString(
-          typeof encoding === 'string'
-            ? (encoding as BufferEncoding)
-            : undefined,
-        )
-      : String(chunk)
-    if (typeof encoding === 'function') encoding()
-    if (typeof cb === 'function') cb()
-    return true
-  }) as typeof process.stdout.write
-
-  try {
-    await runner()
-  } catch (error) {
-    process.stdout.write = originalWrite as typeof process.stdout.write
-    originalWrite(buffered)
-    throw error
-  }
-  process.stdout.write = originalWrite as typeof process.stdout.write
-
-  if (process.exitCode !== originalExitCode && process.exitCode !== 0) {
-    originalWrite(buffered)
-    return
-  }
-
+  const flush = await deferOutput(outputMode(parsed.options), runner)
+  if (process.exitCode !== originalExitCode && process.exitCode !== 0)
+    return flush()
   const autoUpdate = await autoUpdateUserManagedSkills()
-  if (!autoUpdate || autoUpdate.targets.length === 0) {
-    originalWrite(buffered)
-    return
-  }
-
-  if (mode.json) {
-    try {
-      const payload = JSON.parse(buffered) as { data?: unknown }
-      payload.data = dataWithSkillAutoUpdate(payload.data, autoUpdate)
-      originalWrite(`${JSON.stringify(payload, null, 2)}\n`)
-      return
-    } catch {
-      originalWrite(buffered)
-      return
-    }
-  }
-
-  originalWrite(buffered)
-  originalWrite(
-    skillAutoUpdateHumanOutput({ skills: { auto_update: autoUpdate } }),
-  )
+  flush(autoUpdate?.targets.length ? autoUpdate : undefined)
 }
 
 export function parentCommandRunner(command: CliCommand) {

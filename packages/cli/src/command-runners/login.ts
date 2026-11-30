@@ -34,6 +34,7 @@ import {
 } from '../api.js'
 import { DEVICE_CLIENT_ID } from '../constants.js'
 import {
+  configCorruptError,
   authAccountMismatchError,
   authDeniedError,
   authExpiredError,
@@ -53,7 +54,7 @@ import {
   probeTokenStoreWritable,
   saveProfileApiTokenCredential,
   saveProfileSessionCredential,
-  writeGlobalConfig,
+  updateGlobalConfig,
 } from '../token-store.js'
 import { isRecord } from '../validators.js'
 
@@ -488,7 +489,13 @@ export async function verifyAndStoreProfileToken(
   if (!saved.ok) {
     return { ok: false, error: tokenStoreUnavailableError(profile) }
   }
-  await writeProfileConfig(profile, options, saved.store, verified.whoami)
+  const configError = await writeProfileConfig(
+    profile,
+    options,
+    saved.store,
+    verified.whoami,
+  )
+  if (configError) return { ok: false, error: configError }
 
   return {
     ok: true,
@@ -527,7 +534,13 @@ export async function verifyAndStoreApiTokenProfile(
   if (!saved.ok) {
     return { ok: false, error: tokenStoreUnavailableError(profile) }
   }
-  await writeProfileConfig(profile, options, saved.store, verified.whoami)
+  const configError = await writeProfileConfig(
+    profile,
+    options,
+    saved.store,
+    verified.whoami,
+  )
+  if (configError) return { ok: false, error: configError }
 
   return {
     ok: true,
@@ -640,41 +653,47 @@ async function writeProfileConfig(
   options: CliOptions,
   tokenStore: TokenStoreKind,
   whoami: WhoamiProfile,
-) {
-  const config = (await readGlobalConfig()) ?? {}
-  const profiles = config.profiles ?? {}
-  const currentProfile = Object.hasOwn(profiles, profile)
-    ? profiles[profile]
-    : undefined
-  const written = await writeGlobalConfig({
-    ...config,
-    default_profile: nonEmpty(config.default_profile) ?? profile,
-    profiles: {
-      ...profiles,
-      [profile]: {
-        ...(currentProfile
-          ? Object.fromEntries(
-              Object.entries(currentProfile).filter(([key]) => key !== 'kind'),
-            )
-          : {}),
-        base_url: baseUrlOf(options),
-        email: whoami.email ?? currentProfile?.email ?? null,
-        workspace_id: whoami.workspace_id,
-        token_store: tokenStore,
-        preset:
-          whoami.preset ??
-          (options.preset === 'publisher' ||
-          options.preset === 'agent' ||
-          options.preset === 'unrestricted'
-            ? options.preset
-            : (currentProfile?.preset ?? 'unrestricted')),
-        updated_at: new Date().toISOString(),
+): Promise<CliError | null> {
+  const written = await updateGlobalConfig((config) => {
+    const profiles = config.profiles ?? {}
+    const currentProfile = Object.hasOwn(profiles, profile)
+      ? profiles[profile]
+      : undefined
+    return {
+      ...config,
+      default_profile: nonEmpty(config.default_profile) ?? profile,
+      profiles: {
+        ...profiles,
+        [profile]: {
+          ...(currentProfile
+            ? Object.fromEntries(
+                Object.entries(currentProfile).filter(
+                  ([key]) => key !== 'kind',
+                ),
+              )
+            : {}),
+          base_url: baseUrlOf(options),
+          email: whoami.email ?? currentProfile?.email ?? null,
+          workspace_id: whoami.workspace_id,
+          token_store: tokenStore,
+          preset:
+            whoami.preset ??
+            (options.preset === 'publisher' ||
+            options.preset === 'agent' ||
+            options.preset === 'unrestricted'
+              ? options.preset
+              : (currentProfile?.preset ?? 'unrestricted')),
+          updated_at: new Date().toISOString(),
+        },
       },
-    },
+    }
   })
   // A login without a resolvable config home keeps its stored credential and
   // reports success, as it always has; a filesystem failure still propagates.
   if (!written.ok && written.reason === 'write_failed') throw written.cause
+  if (!written.ok && written.reason === 'config_corrupt')
+    return configCorruptError(written.path)
+  return null
 }
 
 async function resolveAuthorizationPreset(
