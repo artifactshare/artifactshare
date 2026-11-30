@@ -10,7 +10,11 @@ import {
   MaxPartsExceededError,
   MaxTotalSizeExceededError,
 } from '@remix-run/multipart-parser'
-import { errorResponse, rejectWorkspaceUnavailable } from '~/lib/api-errors'
+import {
+  errorResponse,
+  rejectWorkspaceUnavailable,
+  refusalResponse,
+} from '~/lib/api-errors'
 import { isOrgWorkspace } from '~/lib/user'
 import {
   MAX_STATIC_SITE_UPLOAD_FILES,
@@ -326,7 +330,7 @@ export function staticSitePublishResponse(
         shareUrlVisibility: result.shareUrlVisibility,
       })
     case 'static-site-session-not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'copy-forbidden':
       return errorResponse(
         'copy-forbidden',

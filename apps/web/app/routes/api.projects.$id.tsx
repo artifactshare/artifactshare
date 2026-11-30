@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import type { Kysely } from 'kysely'
 import { z } from 'zod'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { readJsonBody } from '~/lib/json-body.server'
 import { getLocale } from '~/lib/i18n.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
@@ -55,7 +55,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       user.id,
     )
     if (result === 'not-found') {
-      return errorResponse('not-found', 'Project not found.', 404)
+      return refusalResponse('project-not-found')
     }
     if (result === 'forbidden') {
       return errorResponse('forbidden', 'Not allowed.', 403)
@@ -85,7 +85,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
 function mapArchiveResult(result: ProjectArchiveResult): Response {
   if (result === 'not-found') {
-    return errorResponse('not-found', 'Project not found.', 404)
+    return refusalResponse('project-not-found')
   }
   if (result === 'forbidden') {
     return errorResponse('forbidden', 'Not allowed.', 403)

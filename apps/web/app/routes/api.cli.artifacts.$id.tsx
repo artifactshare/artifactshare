@@ -13,7 +13,11 @@ import {
   ArtifactGetResponseSchema,
   PublisherArtifactReadResponseSchema,
 } from '@artifactshare/contract'
-import { cliArtifactErrorResponse, errorResponse } from '~/lib/api-errors'
+import {
+  cliArtifactErrorResponse,
+  errorResponse,
+  refusalResponse,
+} from '~/lib/api-errors'
 import {
   cliDeleteArtifactErrorResponse,
   deleteArtifactSuccessBody,
@@ -41,7 +45,7 @@ export async function loader({
   const user = requireUser(context)
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Artifact not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   if (
     getCliAuthority(context)?.kind === 'publisher' &&
@@ -132,7 +136,7 @@ export async function loader({
       return new Response('Unauthorized', { status: 401 })
     }
     if (agentRead?.kind === 'denied') {
-      return errorResponse('not-found', 'Artifact not found.', 404)
+      return refusalResponse('artifact-not-found')
     }
     const result = await getCliArtifactReadback(db, user, {
       ...(request.headers.get(CLI_STATIC_METADATA_HEADER) === '1'
@@ -175,7 +179,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     return cliScopeDeniedResponse()
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Artifact not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   const { id } = parsedParams.data
   return await withDb(async (db) => {

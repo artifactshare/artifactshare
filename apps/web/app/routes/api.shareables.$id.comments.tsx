@@ -2,7 +2,11 @@ import { z } from 'zod'
 import { parseTextLocus } from '~/lib/csp-reporter'
 import { readJson } from '~/lib/json-body.server'
 import { parseCommentPageQuery } from '~/services/comment-message-window.server'
-import { errorResponse, commentPostRefusalResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  commentPostRefusalResponse,
+  refusalResponse,
+} from '~/lib/api-errors'
 import { isPdfPageNumber, MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { ctxContext, requireUser } from '~/middleware/context'
@@ -36,7 +40,7 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
   const user = requireUser(context)
   const db = createDb()
   const access = await loadCommentAccess(db, user, params.id)
-  if (!access) return errorResponse('not-found', 'Shareable not found.', 404)
+  if (!access) return refusalResponse('artifact-not-found')
   const page = parseCommentPageQuery(url.searchParams)
   switch (page.kind) {
     case 'invalid-page':
@@ -83,7 +87,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     }
     const db = createDb()
     const access = await loadCommentAccess(db, user, params.id)
-    if (!access) return errorResponse('not-found', 'Shareable not found.', 404)
+    if (!access) return refusalResponse('artifact-not-found')
     if (!(await storeAnchorResolutions(db, access, resolutions)))
       return errorResponse(
         'invalid-comment-anchor',
@@ -98,7 +102,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   }
   const db = createDb()
   const access = await loadCommentAccess(db, user, params.id)
-  if (!access) return errorResponse('not-found', 'Shareable not found.', 404)
+  if (!access) return refusalResponse('artifact-not-found')
   const result = await handleCommentMutation(db, access, user, payload, {
     waitUntil: (promise) => context.get(ctxContext).waitUntil(promise),
   })
@@ -130,11 +134,11 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     case 'closed-thread':
       return errorResponse('closed-thread', 'Comment thread is resolved.', 409)
     case 'forbidden':
-      return errorResponse('forbidden', 'Forbidden.', 403)
+      return refusalResponse('forbidden')
     case 'commit-failed':
       return errorResponse('commit-failed', 'Failed to save comment.', 502)
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     default: {
       return assertNever(result)
     }

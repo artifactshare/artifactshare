@@ -4,7 +4,7 @@ import {
   PublisherAdoptResponseSchema,
 } from '@artifactshare/contract'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import {
@@ -43,8 +43,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       )
   }
   const parsedId = ArtifactIdParamsSchema.safeParse(params)
-  if (!parsedId.success)
-    return errorResponse('not-found', 'Artifact not found.', 404)
+  if (!parsedId.success) return refusalResponse('artifact-not-found')
   const body = PublisherAdoptRequestSchema.safeParse(
     await request.json().catch(() => null),
   )

@@ -1,5 +1,7 @@
 import {
-  searchErrorResponse,
+  isSearchFailure,
+  searchFailure,
+  searchFailureResponse,
   searchNoStoreMiddleware,
 } from '~/services/search-response.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
@@ -33,12 +35,10 @@ export async function loader({ url, context }: Route.LoaderArgs) {
         url.searchParams.get('receipt') ?? '',
         url.searchParams.get('cursor') ?? undefined,
       ),
-    searchErrorResponse,
+    searchFailure,
   )
-  if (result instanceof Response) {
-    result.headers.set('Server-Timing', serverTiming)
-    return result
-  }
+  if (isSearchFailure(result))
+    return searchFailureResponse(result, { serverTiming })
   return Response.json(result, {
     status: 'error' in result ? 400 : 200,
     headers: {

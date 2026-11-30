@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
@@ -37,9 +37,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     case 'appealed':
       return Response.json({ ok: true })
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'forbidden':
-      return errorResponse('forbidden', 'Forbidden.', 403)
+      return refusalResponse('forbidden')
     case 'not-suspended':
       return errorResponse('not-suspended', 'This link is not paused.', 409)
     case 'cooldown':

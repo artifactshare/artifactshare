@@ -2,7 +2,7 @@ import { z } from 'zod'
 import {
   errorResponse,
   linkPublishRateLimitedResponse,
-  linkSharingDisabledResponse,
+  refusalResponse,
 } from '~/lib/api-errors'
 import { EDITABLE_VISIBILITIES, type Visibility } from '~/lib/shareable-types'
 import { readJsonBody } from '~/lib/json-body.server'
@@ -69,7 +69,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         link_expires_at: result.linkExpiresAt,
       } satisfies SaveResponse)
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'workspace-unavailable':
       return errorResponse(
         'workspace-unavailable',
@@ -85,7 +85,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     case 'commit-failed':
       return errorResponse('commit-failed', 'Failed to save changes.', 502)
     case 'link-sharing-disabled':
-      return linkSharingDisabledResponse()
+      return refusalResponse('link-sharing-disabled')
     case 'link-publish-rate-limited':
       return linkPublishRateLimitedResponse(result)
     case 'bot-artifact-grant-unsupported':

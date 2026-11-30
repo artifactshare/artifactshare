@@ -1,5 +1,7 @@
 import {
-  searchErrorResponse,
+  isSearchFailure,
+  searchFailure,
+  searchFailureResponse,
   searchNoStoreMiddleware,
 } from '~/services/search-response.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
@@ -17,16 +19,13 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   const { value: result, serverTiming } = await withSearchTiming(
     'api-search',
     (db, indexes) => search(db, indexes, user.id, input),
-    searchErrorResponse,
+    searchFailure,
   )
-  if (result instanceof Response) {
-    result.headers.set('Server-Timing', serverTiming)
-    if (!input.resume) return result
-    return Response.json(
-      { ...((await result.json()) as object), actor: user.id },
-      { status: result.status, headers: result.headers },
-    )
-  }
+  if (isSearchFailure(result))
+    return searchFailureResponse(result, {
+      serverTiming,
+      ...(input.resume ? { actor: user.id } : {}),
+    })
   return Response.json(input.resume ? { ...result, actor: user.id } : result, {
     status: 'error' in result ? 400 : 200,
     headers: { ...headers, 'Server-Timing': serverTiming },

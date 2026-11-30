@@ -6,7 +6,11 @@ import {
   ArtifactIdParamsSchema,
 } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
-import { errorResponse, selfUploadDisabledResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  selfUploadDisabledResponse,
+  refusalResponse,
+} from '~/lib/api-errors'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
@@ -24,7 +28,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     return cliScopeDeniedResponse()
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Artifact not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   const { id } = parsedParams.data
   const actor = publishPrincipal(user, getCliAuthority(context))

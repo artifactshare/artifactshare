@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { readJson } from '~/lib/json-body.server'
 import { MAX_EMAILS_PER_REQUEST, MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
@@ -75,7 +75,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const db = createDb()
   const projectWorkspaceId = await getProjectContainerWorkspaceId(db, params.id)
   if (!projectWorkspaceId) {
-    return errorResponse('not-found', 'Project not found.', 404)
+    return refusalResponse('project-not-found')
   }
   const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
     db,
@@ -92,7 +92,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       { managerRoleEnabled },
     )
     if (result.kind === 'not-found') {
-      return errorResponse('not-found', 'Project not found.', 404)
+      return refusalResponse('project-not-found')
     }
     return Response.json({
       entries: result.entries,
@@ -120,7 +120,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     user,
     { managerRoleEnabled },
   )
-  if (!canEdit) return errorResponse('forbidden', 'Forbidden.', 403)
+  if (!canEdit) return refusalResponse('forbidden')
 
   const result = await saveProjectShareDefaults(
     db,
@@ -138,9 +138,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     case 'ok':
       return Response.json({ ok: true })
     case 'not-found':
-      return errorResponse('not-found', 'Project not found.', 404)
+      return refusalResponse('project-not-found')
     case 'forbidden':
-      return errorResponse('forbidden', 'Forbidden.', 403)
+      return refusalResponse('forbidden')
     case 'too-many':
       return errorResponse(
         'too-many-grants',

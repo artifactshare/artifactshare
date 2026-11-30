@@ -8,7 +8,11 @@ import {
   type StaticSiteBundleVersionUploadSessionResult,
   type UpdateStaticSiteBundleResult,
 } from '~/services/static-site-upload-session.server'
-import { errorResponse, workspaceAccessRevokedResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  workspaceAccessRevokedResponse,
+  refusalResponse,
+} from '~/lib/api-errors'
 import {
   STATIC_SITE_MULTIPART_LIMITS,
   staticSiteBundleResponse,
@@ -142,7 +146,7 @@ function staticSiteSessionBeginResponse(
     case 'validation-failed':
       return staticSiteBundleResponse(request, result)
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'copy-forbidden':
       return errorResponse(
         'copy-forbidden',

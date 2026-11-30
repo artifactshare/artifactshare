@@ -1,4 +1,4 @@
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -31,13 +31,9 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
         { headers: noStoreHeaders },
       )
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404, {
-        headers: noStoreHeaders,
-      })
+      return refusalResponse('artifact-not-found', { headers: noStoreHeaders })
     case 'forbidden':
-      return errorResponse('forbidden', 'Forbidden.', 403, {
-        headers: noStoreHeaders,
-      })
+      return refusalResponse('forbidden', { headers: noStoreHeaders })
     case 'invalid-cursor':
       return errorResponse('invalid-cursor', 'Invalid cursor.', 400, {
         headers: noStoreHeaders,

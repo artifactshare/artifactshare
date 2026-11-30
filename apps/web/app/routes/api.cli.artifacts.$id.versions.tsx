@@ -4,7 +4,7 @@ import {
 } from '@artifactshare/contract'
 import { cliReadAuthority } from '~/lib/cli-authority-policy'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { authorizeAgentArtifactRead } from '~/modules/access'
@@ -19,8 +19,7 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
   const authority = cliReadAuthority(getCliAuthority(context))
   if (authority === 'denied') return cliScopeDeniedResponse()
   const parsed = ArtifactIdParamsSchema.safeParse(params)
-  if (!parsed.success)
-    return errorResponse('not-found', 'Artifact not found.', 404)
+  if (!parsed.success) return refusalResponse('artifact-not-found')
   return await withDb(async (db) => {
     const agentRead =
       authority !== null
@@ -29,7 +28,7 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
     if (agentRead?.kind === 'missing-viewer')
       return new Response('Unauthorized', { status: 401 })
     if (agentRead?.kind === 'denied')
-      return errorResponse('not-found', 'Artifact not found.', 404)
+      return refusalResponse('artifact-not-found')
     const result = await getArtifactVersions(db, user, {
       id: parsed.data.id,
       ...(url.searchParams.has('cursor')
@@ -49,7 +48,7 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
           400,
         )
       case 'not-found':
-        return errorResponse('not-found', 'Artifact not found.', 404)
+        return refusalResponse('artifact-not-found')
       default:
         return assertNever(result)
     }

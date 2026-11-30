@@ -8,7 +8,11 @@ import {
   ArtifactVersionUpdateResponseSchema,
 } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
-import { errorResponse, selfUploadDisabledResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  selfUploadDisabledResponse,
+  refusalResponse,
+} from '~/lib/api-errors'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { runStaticSiteVersionUpload } from '~/services/static-site-version-upload.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
@@ -26,7 +30,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const user = requireUser(context)
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Shareable not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   const { id } = parsedParams.data
   const db = createDb()
@@ -39,7 +43,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
         .select(['shareables.current_version_id', 'versions.r2_key']),
   )
   if (opened.kind !== 'open' || !opened.shareable.r2_key) {
-    return errorResponse('not-found', 'Shareable not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   const shareable = opened.shareable
 
@@ -55,7 +59,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const user = requireUser(context)
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Shareable not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   const { id } = parsedParams.data
   const db = createDb()
@@ -148,11 +152,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     parsedQuery.data.base_version ??
     (parsedQuery.data.expected_version?.trim() || null)
   if (agentAuthority !== null && !expectedCurrentVersionId)
-    return errorResponse(
-      'expected-version-required',
-      'Agent updates require the current version id.',
-      400,
-    )
+    return refusalResponse('expected-version-required')
   const ctx = context.get(ctxContext)
   const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
   const permission = await checkUploadAccess(user)
@@ -198,7 +198,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   }
 
   const actor = publishPrincipal(user, authority)
-  if (!actor) return errorResponse('not-found', 'Shareable not found.', 404)
+  if (!actor) return refusalResponse('artifact-not-found')
   const result = await publish({
     db,
     actor,
@@ -221,14 +221,10 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     waitUntil,
   })
   if (result.kind === 'forbidden') {
-    return errorResponse('not-found', 'Shareable not found.', 404)
+    return refusalResponse('artifact-not-found')
   }
   if (result.kind === 'expected-version-required') {
-    return errorResponse(
-      'expected-version-required',
-      'Agent updates require the current version id.',
-      400,
-    )
+    return refusalResponse('expected-version-required')
   }
   if (result.kind === 'ok') {
     const shareable = publisher

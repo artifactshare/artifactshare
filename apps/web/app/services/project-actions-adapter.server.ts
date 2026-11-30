@@ -1,4 +1,4 @@
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import type { ProjectSummary } from '~/services/projects.server'
 import type { EditProjectContainerSettingsResult } from '~/services/project-lifecycle.server'
 import type { DeleteShareableResult } from '~/services/shareable-delete.server'
@@ -19,7 +19,7 @@ export function cliProjectEditErrorResponse(
 ): Response {
   switch (result.kind) {
     case 'not-found':
-      return errorResponse('not-found', 'Project not found.', 404)
+      return refusalResponse('project-not-found')
     case 'forbidden':
       return errorResponse('forbidden', 'Not allowed.', 403)
     case 'project-archived':
@@ -68,7 +68,7 @@ export function cliDeleteArtifactErrorResponse(
 ): Response {
   switch (result.kind) {
     case 'not-found':
-      return errorResponse('not-found', 'Artifact not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'delete-failed':
       return errorResponse(
         'delete-failed',

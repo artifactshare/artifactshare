@@ -22,12 +22,31 @@ export const LINK_SHARING_DISABLED = {
   message: 'Link sharing is disabled for this workspace.',
 } as const
 
-export function linkSharingDisabledResponse(): Response {
-  return errorResponse(
+const REFUSALS = {
+  'artifact-not-found': ['not-found', 'Artifact not found.', 404],
+  'project-not-found': ['not-found', 'Project not found.', 404],
+  forbidden: ['forbidden', 'Forbidden.', 403],
+  'link-sharing-disabled': [
     LINK_SHARING_DISABLED.code,
     LINK_SHARING_DISABLED.message,
     403,
-  )
+  ],
+  'expected-version-required': [
+    'expected-version-required',
+    'Agent updates require the current version id.',
+    400,
+  ],
+  'invalid-destination': ['invalid-destination', 'Invalid destination.', 400],
+} as const satisfies Record<string, readonly [string, string, number]>
+
+export type Refusal = keyof typeof REFUSALS
+
+export function refusalResponse(
+  refusal: Refusal,
+  options?: { details?: Record<string, unknown>; headers?: HeadersInit },
+): Response {
+  const [code, message, status] = REFUSALS[refusal]
+  return errorResponse(code, message, status, options)
 }
 
 export type CliArtifactErrorResult =
@@ -48,7 +67,7 @@ export function cliArtifactErrorResponse(
         410,
       )
     case 'not-found':
-      return errorResponse('not-found', 'Artifact not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'unsupported-kind':
       return errorResponse('unsupported-kind', unsupportedKindMessage, 400)
     case 'source-unavailable':

@@ -21,7 +21,7 @@ import {
   keyConflictResponse,
   workspaceAccessRevokedResponse,
   linkPublishRateLimitedResponse,
-  linkSharingDisabledResponse,
+  refusalResponse,
 } from '~/lib/api-errors'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/upload-artifact-validation'
@@ -156,7 +156,7 @@ export function staticSiteBundleResponse(
         { status: 409 },
       )
     case 'not-found':
-      return errorResponse('not-found', 'Artifact not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'workspace-access-revoked':
       return workspaceAccessRevokedResponse()
     case 'contributor-limit-exceeded':
@@ -174,7 +174,7 @@ export function staticSiteBundleResponse(
         400,
       )
     case 'link-sharing-disabled':
-      return linkSharingDisabledResponse()
+      return refusalResponse('link-sharing-disabled')
     case 'link-publish-rate-limited':
       return linkPublishRateLimitedResponse(result)
     case 'link-expiry-invalid':

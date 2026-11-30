@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers'
 import type { Kysely } from 'kysely'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { renderMarkdownDocument } from '~/lib/markdown-render'
 import { staticSitePathCandidates } from '@artifactshare/viewer-kit/reporter/static-site-paths'
 import type { SessionUser } from '~/lib/user'
@@ -161,7 +161,7 @@ export function exportSourceErrorResponse(
 ): Response {
   switch (result.kind) {
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'unsupported-kind':
       return errorResponse(
         'unsupported-kind',

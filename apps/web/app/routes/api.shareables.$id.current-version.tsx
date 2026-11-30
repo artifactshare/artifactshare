@@ -2,7 +2,7 @@ import {
   ArtifactIdParamsSchema,
   ArtifactVersionLookupResponseSchema,
 } from '@artifactshare/contract'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { linkDomainContext } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { openShareable } from '~/modules/access'
@@ -14,7 +14,7 @@ const responseSchema = ArtifactVersionLookupResponseSchema.pick({
 })
 
 function notFound() {
-  return errorResponse('not-found', 'Shareable not found.', 404, { headers })
+  return refusalResponse('artifact-not-found', { headers })
 }
 
 export async function loader({ context, params }: Route.LoaderArgs) {

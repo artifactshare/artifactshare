@@ -5,7 +5,7 @@ import {
   ProjectEditResponseSchema,
   ProjectIdParamsSchema,
 } from '@artifactshare/contract'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import {
   cliProjectEditErrorResponse,
   cliProjectResponse,
@@ -28,7 +28,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return cliScopeDeniedResponse()
   const parsedParams = ProjectIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
-    return errorResponse('not-found', 'Project not found.', 404)
+    return refusalResponse('project-not-found')
   }
 
   const body = await request.json().catch(() => null)

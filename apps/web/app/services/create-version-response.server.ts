@@ -3,6 +3,7 @@ import {
   errorResponse,
   quotaExceededResponse,
   workspaceAccessRevokedResponse,
+  refusalResponse,
 } from '~/lib/api-errors'
 import { assertNever } from '~/lib/assert-never'
 
@@ -12,7 +13,7 @@ export function createVersionFailureResponse(
 ): Response {
   switch (result.kind) {
     case 'not-found':
-      return errorResponse('not-found', 'Shareable not found.', 404)
+      return refusalResponse('artifact-not-found')
     case 'version-conflict':
       return errorResponse(
         'version_conflict',

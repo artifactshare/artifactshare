@@ -145,7 +145,7 @@ test('move maps missing targets to target_not_found', async () => {
       response.setHeader('content-type', 'application/json')
       response.end(
         JSON.stringify({
-          error: { code: 'not-found', message: 'Shareable not found.' },
+          error: { code: 'not-found', message: 'Artifact not found.' },
         }),
       )
     },
