@@ -26,7 +26,6 @@ import {
   startInlineEdit,
 } from './inline-edit.js'
 
-
 export function ready(ctx: ReporterState) {
   if (ctx.readyChallenge && ctx.documentToken) {
     if (ctx.previewEdit)
@@ -74,7 +73,6 @@ export function onReadyCheck(ctx: ReporterState, event: MessageEvent) {
   requestMermaidRendering(ctx)
   ready(ctx)
 }
-
 
 export function installMessageListener(ctx: ReporterState) {
   ctx.primordials.savedAddEventListener('message', function (event) {
