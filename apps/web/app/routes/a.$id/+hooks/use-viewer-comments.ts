@@ -30,6 +30,7 @@ import {
   type CommentDisplay,
   type ViewerPresence,
 } from './use-live-comment-connection'
+import { assertNever } from '~/lib/assert-never'
 
 export interface ViewerCommentState {
   artifactId: string
@@ -246,8 +247,7 @@ export function viewerCommentReducer(
         inlineThreadRect: null,
       }
     default: {
-      const _exhaustive: never = action
-      return _exhaustive
+      return assertNever(action)
     }
   }
 }

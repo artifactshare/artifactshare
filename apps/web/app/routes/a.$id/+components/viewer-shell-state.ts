@@ -1,3 +1,5 @@
+import { assertNever } from '~/lib/assert-never'
+
 export type ViewerListOpenedFrom = 'meta' | 'menu'
 
 export type ViewerListCloseReason = 'user' | 'forced'
@@ -92,8 +94,7 @@ export function viewerShellReducer(
     case 'uploading-changed':
       return { ...state, uploading: action.uploading }
     default: {
-      const _exhaustive: never = action
-      return _exhaustive
+      return assertNever(action)
     }
   }
 }

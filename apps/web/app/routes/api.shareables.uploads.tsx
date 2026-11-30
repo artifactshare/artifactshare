@@ -65,6 +65,7 @@ import {
   ARTIFACT_UPLOAD_LIMITS,
 } from '~/lib/product-contracts'
 import type { Route } from './+types/api.shareables.uploads'
+import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 
@@ -538,10 +539,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     case 'key-conflict':
       return keyConflictResponse()
     default: {
-      const _exhaustive: never = result
-      throw new Error(
-        `unhandled upload result kind: ${(_exhaustive as { kind: string }).kind}`,
-      )
+      return assertNever(result)
     }
   }
 }
@@ -862,8 +860,7 @@ function publishPrincipal(
         ? null
         : { kind: 'human', user: { ...user, kind: 'human' }, authority }
     default: {
-      const unexpected: never = authority
-      void unexpected
+      authority satisfies never
       return null
     }
   }

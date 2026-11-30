@@ -18,6 +18,7 @@ import {
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
 import { workspaceAccessRevokedSql } from '~/modules/access'
+import { assertNever } from '~/lib/assert-never'
 
 type Candidate = RecipientSuggestion & {
   source: 'workspace' | 'history'
@@ -196,64 +197,76 @@ async function canUseSuggestionContext(
   user: SessionUser,
   context: RecipientSuggestionContext,
 ): Promise<boolean> {
-  if (context.kind === 'upload') {
-    const member = await db
-      .selectFrom('workspace_members')
-      .select('user_id')
-      .where('workspace_id', '=', user.workspaceId)
-      .where('user_id', '=', user.id)
-      .where('status', '=', 'active')
-      .executeTakeFirst()
-    return Boolean(member) && (await checkUploadAccess(user)).kind === 'allowed'
+  switch (context.kind) {
+    case 'upload': {
+      const member = await db
+        .selectFrom('workspace_members')
+        .select('user_id')
+        .where('workspace_id', '=', user.workspaceId)
+        .where('user_id', '=', user.id)
+        .where('status', '=', 'active')
+        .executeTakeFirst()
+      return (
+        Boolean(member) && (await checkUploadAccess(user)).kind === 'allowed'
+      )
+    }
+    case 'shareable':
+      return Boolean(
+        await db
+          .selectFrom('shareables')
+          .select('id')
+          .where('id', '=', context.id)
+          .where('owner_user_id', '=', user.id)
+          .where(
+            sql<boolean>`NOT ${workspaceAccessRevokedSql(
+              sql.ref('shareables.workspace_id'),
+              user.id,
+            )}`,
+          )
+          .executeTakeFirst(),
+      )
+    case 'project': {
+      const workspaceId = await getProjectContainerWorkspaceId(db, context.id)
+      if (!workspaceId) return false
+      const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
+        db,
+        workspaceId,
+      )
+      return await canEditProjectContainer(db, workspaceId, context.id, user, {
+        managerRoleEnabled,
+      })
+    }
+    default:
+      return assertNever(context)
   }
-  if (context.kind === 'shareable') {
-    return Boolean(
-      await db
-        .selectFrom('shareables')
-        .select('id')
-        .where('id', '=', context.id)
-        .where('owner_user_id', '=', user.id)
-        .where(
-          sql<boolean>`NOT ${workspaceAccessRevokedSql(
-            sql.ref('shareables.workspace_id'),
-            user.id,
-          )}`,
-        )
-        .executeTakeFirst(),
-    )
-  }
-  const workspaceId = await getProjectContainerWorkspaceId(db, context.id)
-  if (!workspaceId) return false
-  const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
-    db,
-    workspaceId,
-  )
-  return await canEditProjectContainer(db, workspaceId, context.id, user, {
-    managerRoleEnabled,
-  })
 }
 
 async function currentTargetEmails(
   db: Kysely<DB>,
   context: RecipientSuggestionContext,
 ): Promise<string[]> {
-  if (context.kind === 'upload') return []
-  if (context.kind === 'shareable') {
-    return (
-      await db
-        .selectFrom('shareable_grants')
-        .select('granted_email')
-        .where('shareable_id', '=', context.id)
-        .execute()
-    ).map((row) => row.granted_email)
+  switch (context.kind) {
+    case 'upload':
+      return []
+    case 'shareable':
+      return (
+        await db
+          .selectFrom('shareable_grants')
+          .select('granted_email')
+          .where('shareable_id', '=', context.id)
+          .execute()
+      ).map((row) => row.granted_email)
+    case 'project':
+      return (
+        await db
+          .selectFrom('project_share_defaults')
+          .select('email')
+          .where('project_container_id', '=', context.id)
+          .execute()
+      ).map((row) => row.email)
+    default:
+      return assertNever(context)
   }
-  return (
-    await db
-      .selectFrom('project_share_defaults')
-      .select('email')
-      .where('project_container_id', '=', context.id)
-      .execute()
-  ).map((row) => row.email)
 }
 
 function rememberHistory(

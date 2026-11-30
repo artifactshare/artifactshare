@@ -21,6 +21,7 @@ import {
 } from '~/services/comment-threads.server'
 import { createDb } from '~/services/db.server'
 import type { Route } from './+types/api.shareables.$id.comments'
+import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiMiddleware]
 
@@ -30,25 +31,30 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
   const access = await loadCommentAccess(db, user, params.id)
   if (!access) return errorResponse('not-found', 'Shareable not found.', 404)
   const page = parseCommentPageQuery(url.searchParams)
-  if (page.kind === 'invalid-page')
-    return errorResponse('invalid-page', 'Invalid comment page.', 400)
-  if (page.kind === 'thread') {
-    const result = await loadCommentThreadPage(
-      db,
-      access,
-      user,
-      page.threadId,
-      page.request,
-    )
-    if (result.kind === 'not-found')
-      return errorResponse('not-found', 'Comment not found.', 404)
-    if (result.kind === 'invalid-page')
+  switch (page.kind) {
+    case 'invalid-page':
       return errorResponse('invalid-page', 'Invalid comment page.', 400)
-    return Response.json({ threads: [result.thread], page: result.page })
+    case 'thread': {
+      const result = await loadCommentThreadPage(
+        db,
+        access,
+        user,
+        page.threadId,
+        page.request,
+      )
+      if (result.kind === 'not-found')
+        return errorResponse('not-found', 'Comment not found.', 404)
+      if (result.kind === 'invalid-page')
+        return errorResponse('invalid-page', 'Invalid comment page.', 400)
+      return Response.json({ threads: [result.thread], page: result.page })
+    }
+    case 'panel':
+      return Response.json({
+        threads: await loadCommentThreads(db, access, user),
+      })
+    default:
+      return assertNever(page)
   }
-  return Response.json({
-    threads: await loadCommentThreads(db, access, user),
-  })
 }
 
 export async function action({ request, context, params }: Route.ActionArgs) {
@@ -140,8 +146,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     case 'not-found':
       return errorResponse('not-found', 'Shareable not found.', 404)
     default: {
-      const _exhaustive: never = result
-      return _exhaustive
+      return assertNever(result)
     }
   }
 }
@@ -216,8 +221,7 @@ function handleCommentMutation(
         mutationOptions,
       )
     default: {
-      const _exhaustive: never = payload
-      return _exhaustive
+      return assertNever(payload)
     }
   }
 }

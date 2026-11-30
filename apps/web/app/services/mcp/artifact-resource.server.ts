@@ -27,6 +27,7 @@ import {
   isProduction,
   shareableUrl,
 } from '~/lib/hosts'
+import { assertNever } from '~/lib/assert-never'
 
 const ARTIFACT_RESOURCE_UNAVAILABLE = 'Artifact resource is not available.'
 const ARTIFACT_RESOURCE_UNSUPPORTED = 'Artifact resource type is not supported.'
@@ -353,8 +354,7 @@ export function registerArtifactResource(
             ARTIFACT_RESOURCE_SOURCE_UNAVAILABLE,
           )
         default: {
-          const exhaustive: never = result
-          return exhaustive
+          return assertNever(result)
         }
       }
     },

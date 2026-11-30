@@ -255,8 +255,7 @@ async function handleDeviceToken(
       }
       break
     default: {
-      const unexpected: never = intent.preset
-      void unexpected
+      intent.preset satisfies never
       break
     }
   }

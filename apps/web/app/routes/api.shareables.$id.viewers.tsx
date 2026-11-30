@@ -4,6 +4,7 @@ import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { listShareableViewers } from '~/services/viewer-list.server'
 import type { Route } from './+types/api.shareables.$id.viewers'
+import { assertNever } from '~/lib/assert-never'
 
 export const middleware = [requireUserApiMiddleware]
 
@@ -46,8 +47,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
         headers: noStoreHeaders,
       })
     default: {
-      const _exhaustive: never = result
-      return _exhaustive
+      return assertNever(result)
     }
   }
 }

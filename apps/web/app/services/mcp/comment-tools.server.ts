@@ -53,6 +53,7 @@ import {
 } from '~/services/artifact-readback.server'
 import { COMMENT_THREAD_MESSAGE_LIMIT } from '~/lib/comment-limits'
 import { MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
+import { assertNever } from '~/lib/assert-never'
 
 const COMMENT_THREAD_SCHEMA = mcpOutputField(
   z.object({
@@ -615,8 +616,7 @@ function commentMutationError(
     case 'not-found':
       return commentPostFailedError()
     default: {
-      const _exhaustive: never = result
-      return _exhaustive
+      return assertNever(result)
     }
   }
 }
@@ -713,8 +713,7 @@ function commentActionError(
     case 'commit-failed':
       return commentActionFailedError()
     default: {
-      const _exhaustive: never = result
-      return _exhaustive
+      return assertNever(result)
     }
   }
 }
