@@ -1,5 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises'
+import { constants } from 'node:fs'
+import {
+  access,
+  mkdir,
+  open,
+  readFile,
+  rename,
+  rm,
+  stat,
+} from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { isRecord } from './validators.js'
@@ -37,6 +46,9 @@ export async function writeJsonAtomic(
   value: unknown,
 ): Promise<void> {
   await mkdir(dirname(path), { recursive: true, mode: 0o700 })
+  await access(path, constants.W_OK).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error
+  })
   const staged = `${path}.${randomUUID()}.tmp`
   try {
     await writeStaged(staged, `${JSON.stringify(value, null, 2)}\n`)
