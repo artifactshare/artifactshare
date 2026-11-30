@@ -113,12 +113,11 @@ import {
   capSource,
   editShareError,
   inferFormat,
-  projectScopeLabel,
   publishContentHash,
-  scopeLabel,
   singleFileFormat,
   toMcpCommentThread,
 } from './tools.server'
+import { projectScopeLabel, scopeLabel } from './tool-support.server'
 
 test('edit_artifact maps a project placement refusal', () => {
   const result = editShareError({ kind: 'invalid-visibility' })
