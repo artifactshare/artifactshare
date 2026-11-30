@@ -1,11 +1,9 @@
 import type { OutputMode, ParsedArgs } from '../types.js'
-import { apiDelete, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
+import { apiDelete } from '../api.js'
 import { serviceError } from '../errors.js'
 import { deleteSuccessFields, writeFailure, writeSuccess } from '../output.js'
 import { parseArtifactTarget } from '../shared.js'
-import { runAuthenticatedApi } from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 
 export async function runDelete(
   parsed: ParsedArgs,
@@ -20,35 +18,20 @@ export async function runDelete(
   if (target.error) return writeFailure(command, target.error, mode)
   const artifactId = target.artifactId
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
+  const authenticated = await withAuthenticatedClient(parsed.options)
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
 
-  const result = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const deleted = await apiDelete(
-        `/api/cli/artifacts/${encodeURIComponent(artifactId)}`,
-        current.token,
-        parsed.options,
-        request.init,
-        {
-          authenticated: true,
-          artifactTarget: true,
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return deleted.error ? { error: deleted.error } : { data: deleted.body }
-    },
-  )
+  const result = await authenticated.client.run(async (call) => {
+    const deleted = await apiDelete(
+      `/api/cli/artifacts/${encodeURIComponent(artifactId)}`,
+      call.token,
+      parsed.options,
+      call.init,
+      { ...call.errors, artifactTarget: true },
+    )
+    return deleted.error ? { error: deleted.error } : { data: deleted.body }
+  })
   if (result.error) return writeFailure(command, result.error, mode)
   const body = result.data
   if (!deleteSuccessFields(body)) {

@@ -1,45 +1,33 @@
 import type { OutputMode, ParsedArgs } from '../types.js'
 import { CLI_WHOAMI_RESPONSE_SCHEMA } from '@artifactshare/contract'
-import { apiGet, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
+import { apiGet } from '../api.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import { readProfileToken } from '../token-store.js'
 import { isRecord } from '../validators.js'
-import { runAuthenticatedApi } from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
+import type { AuthenticatedCredential } from './auto-login.js'
 
 export async function runWhoami(
   parsed: ParsedArgs,
   mode: OutputMode,
 ): Promise<void> {
   const command = 'whoami'
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
+  const authenticated = await withAuthenticatedClient(parsed.options)
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
+  const { client } = authenticated
+  const credential = client.credential
 
-  const whoami = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const result = await apiGet(
-        '/api/cli/whoami',
-        current.token,
-        parsed.options,
-        request.init,
-        {
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return result.error ? { error: result.error } : { data: result.body }
-    },
-  )
+  const whoami = await client.run(async (call) => {
+    const result = await apiGet(
+      '/api/cli/whoami',
+      call.token,
+      parsed.options,
+      call.init,
+      call.errors,
+    )
+    return result.error ? { error: result.error } : { data: result.body }
+  })
   if (whoami.error) return writeFailure(command, whoami.error, mode)
   const renewal = await renewalDetails(credential, parsed.options)
   const identity = CLI_WHOAMI_RESPONSE_SCHEMA.safeParse(whoami.data)
@@ -58,7 +46,7 @@ export async function runWhoami(
 }
 
 async function renewalDetails(
-  credential: Awaited<ReturnType<typeof resolveCredential>> & { ok: true },
+  credential: AuthenticatedCredential,
   options: ParsedArgs['options'],
 ): Promise<Record<string, unknown>> {
   if (credential.profileCredentialKind !== 'session' || !credential.profile) {

@@ -18,14 +18,13 @@ import type {
   OutputMode,
   ParsedArgs,
 } from '../types.js'
-import { apiGet, apiPost, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
-import { configString, resolveProjectConfig } from '../destination.js'
+import { apiGet, apiPost } from '../api.js'
+import { configString } from '../destination.js'
 import { serviceError, validationError } from '../errors.js'
 import { writeFailure, writeSuccess, writeText } from '../output.js'
 import { parseArtifactTarget } from '../shared.js'
 import { isContract, isRecord } from '../validators.js'
-import { runAuthenticatedApi } from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 
 export async function runCommentsList(
   parsed: ParsedArgs,
@@ -69,36 +68,21 @@ export async function runCommentsList(
     )
   }
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
+  const authenticated = await withAuthenticatedClient(parsed.options)
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
+  const { client } = authenticated
 
-  const result = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const comments = await apiGet(
-        `/api/cli/artifacts/${encodeURIComponent(artifactId)}/comments${page.size ? `?${page}` : ''}`,
-        current.token,
-        parsed.options,
-        request.init,
-        {
-          artifactTarget: true,
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return comments.error
-        ? { error: comments.error }
-        : { data: comments.body }
-    },
-  )
+  const result = await client.run(async (call) => {
+    const comments = await apiGet(
+      `/api/cli/artifacts/${encodeURIComponent(artifactId)}/comments${page.size ? `?${page}` : ''}`,
+      call.token,
+      parsed.options,
+      call.init,
+      { ...call.errors, artifactTarget: true },
+    )
+    return comments.error ? { error: comments.error } : { data: comments.body }
+  })
   if (result.error) return writeFailure(command, result.error, mode)
 
   const contracted = COMMENTS_LIST_RESPONSE_SCHEMA.safeParse(result.data)
@@ -176,43 +160,30 @@ export async function runCommentsPost(
     )
   }
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
+  const authenticated = await withAuthenticatedClient(parsed.options)
+  if (authenticated.error)
+    return writeFailure(command, authenticated.error, mode)
+  const { client } = authenticated
 
   const agent = parsed.options.agent
-  const result = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const posted = await apiPost(
-        `/api/cli/artifacts/${encodeURIComponent(artifactId)}/comments`,
-        current.token,
-        {
-          body,
-          reply_to: replyTo,
-          quote,
-          quote_before: parsed.options.quoteBefore,
-          quote_after: parsed.options.quoteAfter,
-          ...(agent ? { agent } : {}),
-        } satisfies CommentPostRequest,
-        parsed.options,
-        request.init,
-        {
-          artifactTarget: true,
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return posted.error ? { error: posted.error } : { data: posted.body }
-    },
-  )
+  const result = await client.run(async (call) => {
+    const posted = await apiPost(
+      `/api/cli/artifacts/${encodeURIComponent(artifactId)}/comments`,
+      call.token,
+      {
+        body,
+        reply_to: replyTo,
+        quote,
+        quote_before: parsed.options.quoteBefore,
+        quote_after: parsed.options.quoteAfter,
+        ...(agent ? { agent } : {}),
+      } satisfies CommentPostRequest,
+      parsed.options,
+      call.init,
+      { ...call.errors, artifactTarget: true },
+    )
+    return posted.error ? { error: posted.error } : { data: posted.body }
+  })
   if (result.error) return writeFailure(command, result.error, mode)
 
   const postedResponse = isContract(COMMENT_POST_RESPONSE_SCHEMA, result.data)
@@ -494,41 +465,23 @@ async function postCommentAction(
   payload: CommentActionRequest,
   mode: OutputMode,
 ) {
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) {
-    writeFailure(command, credential.error, mode)
-    return null
-  }
-  const request = await requestConfig(parsed.options)
-  if (request.error) {
-    writeFailure(command, request.error, mode)
+  const authenticated = await withAuthenticatedClient(parsed.options)
+  if (authenticated.error) {
+    writeFailure(command, authenticated.error, mode)
     return null
   }
 
-  const result = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const action = await apiPost(
-        `/api/cli/artifacts/${encodeURIComponent(artifactId)}/comments`,
-        current.token,
-        payload,
-        parsed.options,
-        request.init,
-        {
-          artifactTarget: true,
-          credentialSource: current.source,
-          profile: current.profile,
-          profileCredentialKind: current.profileCredentialKind,
-          botProfile: current.botProfile,
-        },
-      )
-      return action.error ? { error: action.error } : { data: action.body }
-    },
-  )
+  const result = await authenticated.client.run(async (call) => {
+    const action = await apiPost(
+      `/api/cli/artifacts/${encodeURIComponent(artifactId)}/comments`,
+      call.token,
+      payload,
+      parsed.options,
+      call.init,
+      { ...call.errors, artifactTarget: true },
+    )
+    return action.error ? { error: action.error } : { data: action.body }
+  })
   if (result.error) {
     writeFailure(command, result.error, mode)
     return null
