@@ -1,11 +1,11 @@
 import type { Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import {
-  isValidUtcIso,
   normalizeWorkspaceLinkPolicy,
   type WorkspaceLinkPolicy,
 } from '~/lib/link-sharing-policy'
 import type { DB } from '~/types/db'
+import { activeLinkExpiry } from './facts'
 
 export type LinkAccessResult =
   | {
@@ -37,6 +37,7 @@ export async function checkAnonymousLinkAccess(
       'workspaces.external_posting_enabled',
       'workspaces.link_expiry_default_days',
       'workspaces.link_expiry_max_days',
+      activeLinkExpiry(now).as('link_active'),
     ])
     .where('shareables.id', '=', shareableId)
     .executeTakeFirst()
@@ -46,11 +47,7 @@ export async function checkAnonymousLinkAccess(
   if (row.visibility !== 'link') return { kind: 'disabled' }
   if (!policy.linkSharingEnabled) return { kind: 'disabled' }
   const linkExpiresAt = row.link_expires_at ?? null
-  const expired =
-    linkExpiresAt !== null &&
-    (!isValidUtcIso(linkExpiresAt) ||
-      !isValidUtcIso(now) ||
-      Date.parse(linkExpiresAt) <= Date.parse(now))
+  const expired = !row.link_active
   if (row.link_suspended_at)
     return {
       kind: 'suspended',

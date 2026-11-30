@@ -111,13 +111,8 @@ import {
 } from './+components/project-membership-controls'
 import { projectFileRowsQuery } from './+lib/project-subpage.server'
 import { getViewerTimezone } from '~/lib/viewer-timezone.server'
-import { visibleShareables, type ProjectAccess } from '~/modules/access'
-import { nowIso } from '~/lib/datetime'
-import {
-  listProjectPins,
-  pinShareable,
-  unpinShareable,
-} from '~/services/project-pins.server'
+import type { ProjectAccess } from '~/modules/access'
+import { listProjectPins, setProjectPin } from '~/services/project-pins.server'
 import {
   countProjectParticipants,
   joinProject,
@@ -452,36 +447,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return { intent, result } as const
   }
   if (intent === 'pin' || intent === 'unpin') {
-    const db = createDb()
-    const page = await findProjectPage(db, user, projectId)
-    if (!page) throw new Response('Not found', { status: 404 })
-    if (page.kind === 'member') {
-      if (page.project.archivedAt)
-        throw new Response('Forbidden', { status: 403 })
-    } else {
-      const role = await getProjectShareRoleForEmail(db, projectId, user.email)
-      if (role !== 'contributor' && role !== 'manager')
-        throw new Response('Forbidden', { status: 403 })
-    }
-    const shareableId = String(form.get('shareableId') ?? '')
-    const target = await visibleShareables(
-      db,
-      { kind: 'project', project: page.access },
-      nowIso(),
-    )
-      .select('shareables.id')
-      .where('shareables.id', '=', shareableId)
-      .executeTakeFirst()
-    if (!target) throw new Response('Not found', { status: 404 })
-    if (intent === 'pin') {
-      const result = await pinShareable(db, {
-        containerId: projectId,
-        shareableId,
-        userId: user.id,
-      })
-      if (result === 'not-added')
-        throw new Response('Pin limit reached', { status: 400 })
-    } else await unpinShareable(db, { containerId: projectId, shareableId })
+    const result = await setProjectPin(createDb(), user, {
+      projectId,
+      shareableId: String(form.get('shareableId') ?? ''),
+      pinned: intent === 'pin',
+    })
+    if (result === 'not-found') throw new Response('Not found', { status: 404 })
+    if (result === 'forbidden') throw new Response('Forbidden', { status: 403 })
+    if (result === 'limit-reached')
+      throw new Response('Pin limit reached', { status: 400 })
     return { intent, ok: true } as const
   }
   if (intent !== 'update-project') {
