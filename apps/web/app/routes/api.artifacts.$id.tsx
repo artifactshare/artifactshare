@@ -2,7 +2,7 @@ import { errorResponse } from '~/lib/api-errors'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { deleteShareableAllowingProjectManager } from '~/services/shareables.server'
+import { deleteShareableAllowingProjectManager } from '~/services/shareable-delete.server'
 import type { Route } from './+types/api.artifacts.$id'
 
 export const middleware = [requireUserApiMiddleware]

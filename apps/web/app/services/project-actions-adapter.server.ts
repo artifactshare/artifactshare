@@ -3,7 +3,7 @@ import type {
   EditProjectContainerSettingsResult,
   ProjectSummary,
 } from '~/services/projects.server'
-import type { DeleteShareableResult } from '~/services/shareables.server'
+import type { DeleteShareableResult } from '~/services/shareable-delete.server'
 
 export function cliProjectResponse(project: ProjectSummary) {
   return {

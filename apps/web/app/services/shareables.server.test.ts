@@ -114,19 +114,23 @@ import {
   beginStaticSiteBundleUploadSession,
   canUpdateShareableVersion,
   commitDialogChanges,
-  deleteShareable,
-  deleteShareableAllowingProjectManager,
   editShareableSettings,
   generateUniqueShareableId,
   getOwnedShareableSummary,
-  listMoveDestinations,
   listOwnedArtifactVersions,
   listOwnedShareables,
   listGrants,
   lookupGrantUsers,
-  moveShareableContainer,
   updateShareableMetadata,
 } from './shareables.server'
+import {
+  deleteShareable,
+  deleteShareableAllowingProjectManager,
+} from './shareable-delete.server'
+import {
+  listMoveDestinations,
+  moveShareableContainer,
+} from './shareable-move.server'
 import {
   publish as publishArtifact,
   appendShareable,

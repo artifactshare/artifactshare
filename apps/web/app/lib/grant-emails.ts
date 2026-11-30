@@ -38,6 +38,11 @@ export function normalizeGrantEmail(email?: string | null): string {
   return email?.trim().toLowerCase() ?? ''
 }
 
+export function normalizedEmail(email?: string | null): string | null {
+  const normalized = normalizeGrantEmail(email)
+  return normalized.length > 0 ? normalized : null
+}
+
 export function isReservedBotEmail(email: string): boolean {
   return isBotEmailDomain(email)
 }

@@ -33,6 +33,7 @@ vi.mock('~/services/shareables.server', () => ({
   editShareableSettings: editShareableSettingsMock,
 }))
 
+import { moveShareableContainer } from '~/services/shareable-move.server'
 import { action } from './api.cli.shareables.$id.edit'
 
 describe('/api/cli/shareables/:id/edit', () => {
@@ -422,7 +423,7 @@ describe('owner version retention API', () => {
   test.each(['workspace', 'project'])(
     'refuses a concurrent move home after the commit read from %s without partial edits',
     async (visibility) => {
-      const service = await useRealEdit()
+      await useRealEdit()
       fixture.sqlite
         .prepare(
           "UPDATE shareables SET container_id = 'prj1', visibility = ?, retain_versions = 3",
@@ -434,7 +435,7 @@ describe('owner version retention API', () => {
       let afterConcurrentMove: ReturnType<typeof snapshot> | undefined
       sqliteRef.beforeNextBatch = async () => {
         expect(
-          await service.moveShareableContainer(
+          await moveShareableContainer(
             fixture.db,
             { id: 'u1', workspaceId: 'ws1' },
             'abc123def4',
@@ -460,7 +461,7 @@ describe('owner version retention API', () => {
   )
 
   test('sets project visibility even if a concurrent move resets visibility before the destination move', async () => {
-    const service = await useRealEdit()
+    await useRealEdit()
     fixture.sqlite.exec(
       "UPDATE shareables SET container_id = 'prj1', visibility = 'project'; INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, created_at, updated_at) VALUES ('project-a', 'ws1', 'project', 'u1', 'Destination', '2026-09-01', '2026-09-01');",
     )
@@ -468,7 +469,7 @@ describe('owner version retention API', () => {
     let movedHome = false
     sqliteRef.beforeNextBatch = async () => {
       expect(
-        await service.moveShareableContainer(
+        await moveShareableContainer(
           fixture.db,
           { id: 'u1', workspaceId: 'ws1' },
           'abc123def4',

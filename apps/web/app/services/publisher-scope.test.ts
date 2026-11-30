@@ -14,8 +14,8 @@ import { saveRetention } from '~/services/retention-settings.server'
 import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
-  deleteShareable,
 } from '~/services/shareables.server'
+import { deleteShareable } from '~/services/shareable-delete.server'
 import { publisherArtifactSql } from '~/services/publisher-scope.server'
 import { d1OnSqlite } from '~/test/d1-on-sqlite'
 import { applyMigrations } from '~/test/sqlite-fixture'

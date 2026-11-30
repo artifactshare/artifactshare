@@ -3,10 +3,12 @@ import { errorResponse, linkPublishRateLimitedResponse } from '~/lib/api-errors'
 import type {
   EditShareableSettingsPayload,
   EditShareableSettingsResult,
-  MoveDestination,
-  MoveShareableResult,
   OwnedShareableSummary,
 } from '~/services/shareables.server'
+import type {
+  MoveDestination,
+  MoveShareableResult,
+} from '~/services/shareable-move.server'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 
 export function payloadFromMcpEditArgs(args: {

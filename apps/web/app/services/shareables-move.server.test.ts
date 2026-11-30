@@ -12,7 +12,7 @@ vi.mock('cloudflare:workers', () => ({ env: {} }))
 import {
   listMoveDestinations,
   moveShareableContainer,
-} from './shareables.server'
+} from './shareable-move.server'
 
 const TS = '2026-06-03T00:00:00.000Z'
 const OWNER = {
