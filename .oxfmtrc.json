@@ -25,6 +25,7 @@
     "proposals/",
     "apps/web/db/",
     "pnpm-lock.yaml",
+    ".dependency-cruiser-known-violations.json",
     "worker-configuration.d.ts",
     "apps/web/worker-configuration.d.ts",
     "packages/viewer-kit/src/reporter.generated.ts",

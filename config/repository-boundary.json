@@ -119,6 +119,8 @@
     ".oxfmtrc.json",
     ".oxlintrc.json",
     ".oxlintrc.type-aware.json",
+    ".dependency-cruiser.cjs",
+    ".dependency-cruiser-known-violations.json",
     "scripts/link-abuse-eval.mjs",
     "scripts/ci/flaky-runs.mjs",
     "scripts/ci/node-test-json-reporter.mjs",
