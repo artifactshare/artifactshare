@@ -67,6 +67,20 @@ CREATE TABLE workspaces (
   checkout_lease_token        TEXT,                        -- one Checkout creation at a time
   checkout_lease_expires_at   TEXT
 );
+
+CREATE TRIGGER workspaces_plan_known_insert
+BEFORE INSERT ON workspaces
+WHEN NEW.plan NOT IN ('free', 'plus', 'team')
+BEGIN
+  SELECT RAISE(ABORT, 'workspaces.plan must be free, plus or team');
+END;
+
+CREATE TRIGGER workspaces_plan_known_update
+BEFORE UPDATE OF plan ON workspaces
+WHEN NEW.plan NOT IN ('free', 'plus', 'team')
+BEGIN
+  SELECT RAISE(ABORT, 'workspaces.plan must be free, plus or team');
+END;
 CREATE UNIQUE INDEX workspaces_ms_tenant_id
   ON workspaces(ms_tenant_id);
 CREATE UNIQUE INDEX workspaces_stripe_customer_id

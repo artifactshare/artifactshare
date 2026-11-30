@@ -382,6 +382,7 @@ describe('createWorkspaceBot', () => {
   })
 
   test('a plan the app does not know gets the free-plan cap', async () => {
+    sqlite.exec('DROP TRIGGER workspaces_plan_known_update')
     sqlite
       .prepare(`UPDATE workspaces SET plan = 'legacy' WHERE id = 'ws1'`)
       .run()

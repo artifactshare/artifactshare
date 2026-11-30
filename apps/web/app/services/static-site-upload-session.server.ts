@@ -74,7 +74,10 @@ import {
 } from '~/lib/d1-batch.server'
 import { scheduleWorkspaceSearch } from './search-index/schedule.server'
 import { pruneVersionsAfterPublish } from './version-retention.server'
-import { allowsStorageOverage } from '~/lib/billing-plan.server'
+import {
+  allowsStorageOverage,
+  workspaceStorageQuotaSql,
+} from '~/lib/billing-plan.server'
 
 const MAX_STATIC_SITE_FILES = STATIC_SITE_UPLOAD_LIMITS.files
 
@@ -342,7 +345,7 @@ export async function beginStaticSiteBundleUploadSession(
     .selectFrom('workspaces')
     .select([
       'storage_used_bytes',
-      'storage_quota_bytes',
+      workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
       'plan',
       'stripe_subscription_status',
     ])
@@ -512,7 +515,7 @@ export async function beginStaticSiteBundleVersionUploadSession(
     .selectFrom('workspaces')
     .select([
       'storage_used_bytes',
-      'storage_quota_bytes',
+      workspaceStorageQuotaSql('workspaces').as('storage_quota_bytes'),
       'plan',
       'stripe_subscription_status',
     ])

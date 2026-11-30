@@ -10,6 +10,7 @@ import {
   loadStaticSiteFixtureFiles,
 } from '~/test/static-site-fixtures'
 import type { DB } from '~/types/db'
+import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-prices'
 import type { SessionUser } from '~/lib/user'
 
 const storageMock = vi.hoisted(() => ({
@@ -1070,8 +1071,7 @@ describe('uploadShareable', () => {
       .set({
         plan: 'plus',
         stripe_subscription_status: 'none',
-        storage_quota_bytes: 104857600,
-        storage_used_bytes: 104857600 - 10,
+        storage_used_bytes: PLAN_STORAGE_QUOTA_BYTES.plus - 10,
       })
       .where('id', '=', OWNER.workspaceId)
       .execute()
@@ -1093,8 +1093,7 @@ describe('uploadShareable', () => {
       .set({
         plan: 'team',
         stripe_subscription_status: 'none',
-        storage_quota_bytes: 104857600,
-        storage_used_bytes: 104857600 - 10,
+        storage_used_bytes: PLAN_STORAGE_QUOTA_BYTES.team - 10,
       })
       .where('id', '=', OWNER.workspaceId)
       .execute()
@@ -1832,8 +1831,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   test('external posting to plus workspace is rejected when over storage quota', async () => {
     await seedExternalProject(db, {
       plan: 'plus',
-      storageQuotaBytes: 100,
-      storageUsedBytes: 100,
+      storageUsedBytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
     const body = '<p>over quota</p>'
 
@@ -1853,7 +1851,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .select('storage_used_bytes')
       .where('id', '=', EXT_WS)
       .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(100)
+    expect(projectWs.storage_used_bytes).toBe(PLAN_STORAGE_QUOTA_BYTES.plus)
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
   })
 
@@ -4592,8 +4590,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
   test('external static_site posting to plus workspace is rejected when over storage quota', async () => {
     await seedExternalProject(db, {
       plan: 'plus',
-      storageQuotaBytes: 10,
-      storageUsedBytes: 10,
+      storageUsedBytes: PLAN_STORAGE_QUOTA_BYTES.plus,
     })
     const begun = await beginStaticSiteBundleUploadSession(
       db,
@@ -4613,7 +4610,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       .select('storage_used_bytes')
       .where('id', '=', EXT_WS)
       .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(10)
+    expect(projectWs.storage_used_bytes).toBe(PLAN_STORAGE_QUOTA_BYTES.plus)
   })
 
   test('external static_site posting to contracted team workspace succeeds over storage quota and still accounts', async () => {
@@ -5311,7 +5308,7 @@ describe('StaticSiteBundleVersionUploadSession', () => {
     await seedBaseFiles(['/index.html', '/data.json'])
     await db
       .updateTable('workspaces')
-      .set({ storage_quota_bytes: 1 })
+      .set({ storage_used_bytes: PLAN_STORAGE_QUOTA_BYTES.free + 1 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const session = await inherit({ deletePaths: ['/data.json'] })
@@ -5904,11 +5901,6 @@ describe('StaticSiteBundleVersionUploadSession', () => {
   })
 
   test('cleans up staged files without changing existing storage when over quota', async () => {
-    await db
-      .updateTable('workspaces')
-      .set({ storage_quota_bytes: 120 })
-      .where('id', '=', OWNER.workspaceId)
-      .execute()
     const begun = await beginStaticSiteBundleVersionUploadSession(
       db,
       OWNER,
@@ -5924,7 +5916,7 @@ describe('StaticSiteBundleVersionUploadSession', () => {
     ).resolves.toEqual({ kind: 'ok' })
     await db
       .updateTable('workspaces')
-      .set({ storage_used_bytes: 110 })
+      .set({ storage_used_bytes: PLAN_STORAGE_QUOTA_BYTES.free - 10 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
 
@@ -5940,7 +5932,9 @@ describe('StaticSiteBundleVersionUploadSession', () => {
       .select('storage_used_bytes')
       .where('id', '=', OWNER.workspaceId)
       .executeTakeFirstOrThrow()
-    expect(workspace.storage_used_bytes).toBe(110)
+    expect(workspace.storage_used_bytes).toBe(
+      PLAN_STORAGE_QUOTA_BYTES.free - 10,
+    )
     expect(
       await db
         .selectFrom('versions')

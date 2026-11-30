@@ -1,6 +1,9 @@
 import { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
-import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-plan.server'
+import {
+  PLAN_STORAGE_QUOTA_BYTES,
+  storageQuotaForPlan,
+} from '~/lib/billing-plan.server'
 import {
   moveUserToWorkspaceForOAuth,
   canEnableOAuthWorkspaceSelfUpload,
@@ -41,7 +44,7 @@ export async function enableWorkspaceSelfUploadForOAuthAccount(
     .select([
       'workspaces.id',
       'workspaces.self_upload_enabled',
-      'workspaces.storage_quota_bytes',
+      'workspaces.plan',
     ])
     .where('users.id', '=', userId)
     .executeTakeFirst()
@@ -51,10 +54,7 @@ export async function enableWorkspaceSelfUploadForOAuthAccount(
     .updateTable('workspaces')
     .set({
       self_upload_enabled: 1,
-      storage_quota_bytes:
-        workspace.storage_quota_bytes === 0
-          ? PLAN_STORAGE_QUOTA_BYTES.free
-          : workspace.storage_quota_bytes,
+      storage_quota_bytes: storageQuotaForPlan(workspace.plan),
     })
     .where('id', '=', workspace.id)
     .where('self_upload_enabled', '=', 0)

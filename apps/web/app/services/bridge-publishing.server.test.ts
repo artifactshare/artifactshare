@@ -1094,7 +1094,9 @@ describe('bridge file publishing', () => {
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     sqlite
-      .prepare(`UPDATE workspaces SET storage_quota_bytes = 1 WHERE id = 'ws1'`)
+      .prepare(
+        `UPDATE workspaces SET storage_used_bytes = 1099511627776 WHERE id = 'ws1'`,
+      )
       .run()
     const body = new TextEncoder().encode('# Too large for quota')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
