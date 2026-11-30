@@ -90,7 +90,7 @@ import { isOrgWorkspace } from '~/lib/user'
 import {
   getOwnedShareableSummary,
   listOwnedShareables,
-} from '~/services/shareables.server'
+} from '~/services/owned-shareables.server'
 import { createVersion, uploadShareable } from '~/modules/publish'
 import {
   createCommentThread,

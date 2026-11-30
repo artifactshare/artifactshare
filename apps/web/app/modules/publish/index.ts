@@ -21,7 +21,7 @@ export {
 import type {
   UpdateStaticSiteBundleResult,
   UploadStaticSiteBundleResult,
-} from '~/services/shareables.server'
+} from '~/services/static-site-upload-session.server'
 import { withDb } from '~/services/db.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import { executeBridgePublishIntent } from '~/services/bridge-publish-session.server'

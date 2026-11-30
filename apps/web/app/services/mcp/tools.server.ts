@@ -59,7 +59,7 @@ import { deleteArtifactSuccessBody } from '~/services/project-actions-adapter.se
 import {
   getOwnedShareableSummary,
   type OwnedShareableSummary,
-} from '~/services/shareables.server'
+} from '~/services/owned-shareables.server'
 import {
   editShareableSettings,
   updateShareableMetadata,

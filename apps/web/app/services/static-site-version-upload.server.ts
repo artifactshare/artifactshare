@@ -7,7 +7,7 @@ import {
   beginStaticSiteBundleVersionUploadSession,
   type StaticSiteBundleVersionUploadSessionResult,
   type UpdateStaticSiteBundleResult,
-} from '~/services/shareables.server'
+} from '~/services/static-site-upload-session.server'
 import { errorResponse, workspaceAccessRevokedResponse } from '~/lib/api-errors'
 import {
   STATIC_SITE_MULTIPART_LIMITS,

@@ -47,7 +47,7 @@ vi.mock('~/modules/access', async (original) => {
     openShareable: openShareableFrom(facts, actual.viewerAccessAllowed),
   }
 })
-vi.mock('~/services/shareables.server', () => ({
+vi.mock('~/services/owned-shareables.server', () => ({
   canUpdateShareableVersion: () => Promise.resolve(false),
 }))
 vi.mock('~/services/shareable-sharing.server', () => ({

@@ -1,6 +1,6 @@
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { BridgePublishResult } from './bridge-publish-types.server'
-import { prepareUpload } from './shareables.server'
+import { prepareUpload } from './upload-quota.server'
 import { type Kysely, sql, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import type {

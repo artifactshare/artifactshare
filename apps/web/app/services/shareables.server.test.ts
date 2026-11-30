@@ -109,15 +109,17 @@ vi.mock('nanoid', async () => {
 })
 
 import { listCliArtifacts } from './cli-artifacts.server'
+import { generateUniqueShareableId } from './shareables.server'
 import {
   beginStaticSiteBundleVersionUploadSession,
   beginStaticSiteBundleUploadSession,
+} from './static-site-upload-session.server'
+import {
   canUpdateShareableVersion,
-  generateUniqueShareableId,
   getOwnedShareableSummary,
   listOwnedArtifactVersions,
   listOwnedShareables,
-} from './shareables.server'
+} from './owned-shareables.server'
 import {
   commitDialogChanges,
   listGrants,

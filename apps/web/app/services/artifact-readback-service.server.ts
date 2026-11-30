@@ -25,7 +25,7 @@ import {
 } from '~/services/comments.server'
 import { fetchArtifactSource } from '~/services/content.server'
 import { listArtifactVersions } from '~/services/artifact-versions.server'
-import { listOwnedArtifactVersions } from '~/services/shareables.server'
+import { listOwnedArtifactVersions } from '~/services/owned-shareables.server'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
 

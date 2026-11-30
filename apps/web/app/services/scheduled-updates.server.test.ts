@@ -8,7 +8,7 @@ import { listCliArtifacts } from './cli-artifacts.server'
 import { listProjectPins } from './project-pins.server'
 import { testProjectAccess } from '~/test/project-access'
 import { listRecentArtifactsLimited } from './home.server'
-import { listOwnedShareables } from './shareables.server'
+import { listOwnedShareables } from './owned-shareables.server'
 import { versionPublishedEventQuery, listFeedEvents } from './events.server'
 import { loadViewerRevisitContext } from './viewer-revisit.server'
 

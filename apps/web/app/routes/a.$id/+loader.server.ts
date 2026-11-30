@@ -52,7 +52,7 @@ import {
   canUseLinkSharing,
   loadWorkspaceLinkPolicy,
 } from '~/services/link-sharing.server'
-import { canUpdateShareableVersion } from '~/services/shareables.server'
+import { canUpdateShareableVersion } from '~/services/owned-shareables.server'
 import {
   listGrants,
   type GrantEntry,

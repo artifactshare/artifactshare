@@ -41,7 +41,7 @@ import { createDb } from '../services/db.server'
 import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
-} from '../services/shareables.server'
+} from '../services/static-site-upload-session.server'
 import { uploadShareable, createVersion, publish } from '../modules/publish'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 

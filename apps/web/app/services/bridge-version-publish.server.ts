@@ -33,12 +33,14 @@ import {
   STATIC_SITE_UPLOAD_LIMITS,
 } from '~/lib/product-contracts'
 import {
-  prepareUpload,
-  reserveQuota,
-  releaseQuota,
   notifyArtifactVersionChanged,
   generateUniqueShareableId,
 } from './shareables.server'
+import {
+  prepareUpload,
+  reserveQuota,
+  releaseQuota,
+} from './upload-quota.server'
 import {
   putArtifact,
   deleteArtifact,

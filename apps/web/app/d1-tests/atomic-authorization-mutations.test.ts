@@ -39,7 +39,7 @@ import { saveProjectShareDefaults } from '../services/project-share-defaults.ser
 import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
-} from '../services/shareables.server'
+} from '../services/static-site-upload-session.server'
 import { editShareableSettings } from '../services/shareable-settings.server'
 import { deleteShareable } from '../services/shareable-delete.server'
 import { moveShareableContainer } from '../services/shareable-move.server'

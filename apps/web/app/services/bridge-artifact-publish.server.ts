@@ -27,11 +27,13 @@ import type {
 } from './bridge-publish-types.server'
 import {
   generateUniqueShareableId,
+  notifyArtifactVersionChanged,
+} from './shareables.server'
+import {
   prepareUpload,
   reserveQuota,
   releaseQuota,
-  notifyArtifactVersionChanged,
-} from './shareables.server'
+} from './upload-quota.server'
 import { putArtifact, deleteArtifact } from './storage.server'
 import { env } from 'cloudflare:workers'
 import { scheduleWorkspaceSearch } from './search-index/schedule.server'

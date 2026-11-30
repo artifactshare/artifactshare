@@ -31,7 +31,7 @@ vi.mock('~/services/comments.server', () => ({
 vi.mock('~/services/content.server', () => ({
   fetchArtifactSource: fetchArtifactSourceMock,
 }))
-vi.mock('~/services/shareables.server', () => ({
+vi.mock('~/services/owned-shareables.server', () => ({
   listOwnedArtifactVersions: listOwnedArtifactVersionsMock,
   listOwnedShareables: listOwnedShareablesMock,
 }))
