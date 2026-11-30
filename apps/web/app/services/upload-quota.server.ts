@@ -124,10 +124,7 @@ export type ContributorSlotReservation =
   | { kind: 'over-limit' }
   | { kind: 'workspace-missing' }
 
-// The humans who hold a contributor slot: members who have contributed, and
-// anyone with a live reservation. Counting reservations directly keeps the
-// gate on the reservation insert alone, with no member row written first.
-function slotHoldersSql(workspaceId: string, now: string) {
+function contributedOrReservedHumansSql(workspaceId: string, now: string) {
   return sql`
     SELECT user_id FROM workspace_members
     WHERE workspace_id = ${workspaceId}
@@ -199,7 +196,7 @@ export async function reserveContributorSlot(
   }
   if (uploader?.kind === 'bot') return unreserved
 
-  const holders = slotHoldersSql(workspaceId, now)
+  const holders = contributedOrReservedHumansSql(workspaceId, now)
   const reservationId = nanoid()
   const expiresAt = new Date(
     new Date(now).getTime() + CONTRIBUTOR_RESERVATION_TTL_MS,
