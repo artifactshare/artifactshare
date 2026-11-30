@@ -1,8 +1,4 @@
 import {
-  publisherArtifactSql,
-  type PublisherAuthority,
-} from './publisher-scope.server'
-import {
   OBJECT_REFERENCE_CHUNK,
   unreferencedObjectKeys,
   releasedObjectBytes,
@@ -13,6 +9,7 @@ import { runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import type { DB } from '~/types/db'
 import { deleteArtifacts } from './storage.server'
+import { publisherArtifactSql, type PublisherAuthority } from '~/modules/access'
 
 // Re-evaluated inside the atomic batch: concurrent publishes/settings changes
 // cannot make a current version eligible or release the same quota twice.

@@ -632,7 +632,10 @@ describe('reissueWorkspaceBotCredential', () => {
       .prepare(
         `SELECT status, agent_profile_id FROM cli_family_authorities WHERE user_id = ? ORDER BY created_at`,
       )
-      .all(bot.botUserId) as Array<{ status: string; agent_profile_id: string }>
+      .all(bot.botUserId) as Array<{
+      status: string
+      agent_profile_id: string
+    }>
     expect(authorities.map((a) => a.status).sort()).toEqual([
       'active',
       'superseded',
@@ -813,8 +816,7 @@ describe('ordinary bot approved destinations', () => {
       await import('./cli-refresh-credentials.server')
     const { resolveCliAuthorityBySessionToken } =
       await import('./cli-authority.server')
-    const { isAgentPublishableDestination } =
-      await import('./agent-scope.server')
+    const { isAgentPublishableDestination } = await import('~/modules/access')
     const session = await refreshCliSession(
       db,
       created.token,
@@ -914,7 +916,10 @@ describe('ordinary bot approved destinations', () => {
     'rejects %s without partial approvals, grants or audit',
     async (mode) => {
       seedProject('a')
-      seedProject('b', { visibility: 'private', archived: mode === 'archived' })
+      seedProject('b', {
+        visibility: 'private',
+        archived: mode === 'archived',
+      })
       const created = await createWorkspaceBot(db, ADMIN, {
         name: 'Reports',
         projectId: 'a',

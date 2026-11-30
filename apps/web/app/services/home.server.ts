@@ -73,7 +73,8 @@ function unreadVersionCountSelect(
   return eb
     .selectFrom('versions')
     .select((sqb) => sqb.fn.count<number>('versions.id').as('value'))
-    .where(sql<boolean>`(
+    .where(
+      sql<boolean>`(
       versions.shareable_id = shareables.id
       AND versions.status = 'published'
       AND versions.created_by_publisher_client_id IS NULL
@@ -81,7 +82,8 @@ function unreadVersionCountSelect(
         recency.version_seen_through_at IS NULL OR versions.published_at > recency.version_seen_through_at
       )
       AND versions.created_by_id <> ${userId}
-    )`)
+    )`,
+    )
     .as('unread_version_count')
 }
 

@@ -27,21 +27,20 @@ import {
   isLinkPublicationError,
   buildLinkPublishRateLimitFailure,
 } from './link-sharing.server'
-import { isWorkspaceAccessRevoked } from '~/modules/access'
+import {
+  isWorkspaceAccessRevoked,
+  uploadPlacementSql,
+  externalPostingAllowedSql,
+  findWritableShareable,
+  writableShareableSql,
+  publisherAuthoritySql,
+} from '~/modules/access'
 import {
   resolveUploadContainer,
-  uploadPlacementSql,
   placementAssertionQueries,
 } from './project-placement.server'
 import { nowIso } from '~/lib/datetime'
-import {
-  isExternalPostingEnabledForWorkspace,
-  externalPostingAllowedSql,
-} from '~/services/project-external-posting.server'
-import {
-  findWritableShareable,
-  writableShareableSql,
-} from './shareable-write-access.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
 import {
   normalizeBundlePath,
   validatePreparedStaticSitePath,
@@ -62,7 +61,6 @@ import {
   releaseContributorSlot,
   releaseQuota,
 } from './upload-quota.server'
-import { publisherAuthoritySql } from '~/services/publisher-scope.server'
 import { chunkArray } from '~/lib/chunk-array'
 import {
   artifactCreatedEventQuery,

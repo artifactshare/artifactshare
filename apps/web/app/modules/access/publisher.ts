@@ -1,6 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
-import { workspaceAccessRevokedSql } from '~/modules/access'
+import { workspaceAccessRevokedSql } from './facts'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 
@@ -34,6 +34,16 @@ export function publisherArtifactSql(
     AND shareables.artifact_kind IN ('html_page', 'markdown_page', 'static_site', 'pdf', 'video')`
 }
 
+export function publisherArtifacts(
+  db: Kysely<DB>,
+  userId: string,
+  authority: PublisherAuthority,
+) {
+  return db
+    .selectFrom('shareables')
+    .where(publisherArtifactSql(userId, authority))
+}
+
 export async function isPublisherArtifact(
   db: Kysely<DB>,
   userId: string,
@@ -41,11 +51,9 @@ export async function isPublisherArtifact(
   artifactId: string,
 ) {
   return Boolean(
-    await db
-      .selectFrom('shareables')
+    await publisherArtifacts(db, userId, authority)
       .select('id')
       .where('id', '=', artifactId)
-      .where(publisherArtifactSql(userId, authority))
       .executeTakeFirst(),
   )
 }
@@ -56,8 +64,7 @@ export function loadPublisherArtifact(
   authority: PublisherAuthority,
   id: string,
 ) {
-  return db
-    .selectFrom('shareables')
+  return publisherArtifacts(db, userId, authority)
     .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
     .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
     .select([
@@ -78,6 +85,5 @@ export function loadPublisherArtifact(
       'versions.r2_key',
     ])
     .where('shareables.id', '=', id)
-    .where(publisherArtifactSql(userId, authority))
     .executeTakeFirst()
 }

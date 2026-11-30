@@ -1,22 +1,18 @@
 import { type Kysely, type RawBuilder, sql } from 'kysely'
 import type { DB } from '~/types/db'
-import { workspaceAdminQuery, isTeamWorkspaceAdmin } from './access.server'
 import {
   type CliAuthority,
   cliWriteAuthority,
 } from '~/lib/cli-authority-policy'
-import {
-  isPublisherArtifact,
-  publisherArtifactSql,
-} from '~/services/publisher-scope.server'
-import { isAgentPublishableDestination } from './agent-scope.server'
-import {
-  isWorkspaceAccessRevoked,
-  workspaceAccessRevokedSql,
-} from '~/modules/access'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { uploadPlacementSql } from './project-placement.server'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
+import { isWorkspaceAccessRevoked, workspaceAccessRevokedSql } from './facts'
+import { isPublisherArtifact, publisherArtifactSql } from './publisher'
+import { isAgentPublishableDestination, uploadPlacementSql } from './placement'
+import {
+  activeWorkspaceAdminSql,
+  isTeamWorkspaceAdmin,
+  workspaceAdminQuery,
+} from './workspace-admin'
 
 export async function isBotOwnedArtifactAdmin(
   db: Kysely<DB>,
@@ -264,15 +260,11 @@ export function writableShareableSql(
                     OR writable_project.created_by_id = ${user.id}
                   )
                 )
-                OR EXISTS (
-                  SELECT 1 FROM workspace_members writable_admin
-                  JOIN workspaces writable_workspace ON writable_workspace.id = writable_admin.workspace_id
-                  WHERE writable_admin.workspace_id = shareables.workspace_id
-                    AND writable_admin.user_id = ${user.id}
-                    AND writable_admin.role IN ('owner', 'admin')
-                    AND writable_admin.status = 'active'
-                    AND ${planInTierSql('writable_workspace.plan', ['team'])}
-                )
+                OR ${activeWorkspaceAdminSql({
+                  workspaceId: sql.ref('shareables.workspace_id'),
+                  userId: user.id,
+                  teamPlanOnly: true,
+                })}
                 OR EXISTS (
                   SELECT 1 FROM project_share_defaults writable_grant
                   WHERE writable_grant.project_container_id = writable_project.id
@@ -284,4 +276,27 @@ export function writableShareableSql(
         )
       )
     )${externalGrant})`
+}
+
+export function ownedShareables(db: Kysely<DB>, userId: string) {
+  return db
+    .selectFrom('shareables')
+    .where('shareables.owner_user_id', '=', userId)
+    .where(
+      sql<boolean>`NOT ${workspaceAccessRevokedSql(
+        sql.ref('shareables.workspace_id'),
+        userId,
+      )}`,
+    )
+}
+
+export function writableShareables(
+  db: Kysely<DB>,
+  user: Parameters<typeof writableShareableSql>[0],
+  authority: CliAuthority | null,
+  access: 'collaboration' | 'version' = 'collaboration',
+) {
+  return db
+    .selectFrom('shareables')
+    .where(writableShareableSql(user, authority, access))
 }

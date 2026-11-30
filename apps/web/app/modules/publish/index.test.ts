@@ -18,15 +18,14 @@ vi.mock('./operations.server', () => ({
   createVersion: createVersionMock,
   uploadShareable: uploadShareableMock,
 }))
-vi.mock('~/services/shareable-write-access.server', () => ({
-  findWritableShareable: findWritableShareableMock,
-}))
 vi.mock('./static-site-request.server', () => ({
   staticSitePublishResponse: staticSitePublishResponseMock,
   staticSiteRequestContent: staticSiteRequestContentMock,
 }))
 vi.mock('~/services/db.server', () => ({ withDb: withDbMock }))
-vi.mock('~/services/agent-scope.server', () => ({
+vi.mock('~/modules/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/access')>()),
+  findWritableShareable: findWritableShareableMock,
   isAgentPublishableDestination: isAgentPublishableDestinationMock,
 }))
 vi.mock('~/services/bridge-publish-session.server', () => ({

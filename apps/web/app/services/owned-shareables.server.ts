@@ -1,7 +1,10 @@
 import { type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
-import { workspaceAccessRevokedSql, visibleShareables } from '~/modules/access'
-import { writableShareableSql } from './shareable-write-access.server'
+import {
+  visibleShareables,
+  ownedShareables,
+  writableShareables,
+} from '~/modules/access'
 import {
   type Visibility,
   type ArtifactKind,
@@ -22,17 +25,9 @@ async function findOwnedShareable(
   shareableId: string,
 ) {
   return (
-    (await db
-      .selectFrom('shareables')
+    (await ownedShareables(db, user.id)
       .select(['id', 'workspace_id', 'current_version_id', 'artifact_kind'])
       .where('id', '=', shareableId)
-      .where('owner_user_id', '=', user.id)
-      .where(
-        sql<boolean>`NOT ${workspaceAccessRevokedSql(
-          sql.ref('shareables.workspace_id'),
-          user.id,
-        )}`,
-      )
       .executeTakeFirst()) ?? null
   )
 }
@@ -47,14 +42,11 @@ export async function canUpdateShareableVersion(
   },
   shareableId: string,
 ): Promise<boolean> {
-  const writable = await db
-    .selectFrom('shareables')
-    .select(['shareables.id', 'shareables.workspace_id'])
+  const writable = await writableShareables(db, user, null, 'version')
+    .select('shareables.id')
     .where('shareables.id', '=', shareableId)
-    .where(writableShareableSql(user, null, 'version'))
     .executeTakeFirst()
-  if (writable === undefined) return false
-  return true
+  return writable !== undefined
 }
 
 export interface OwnedShareableSummary {

@@ -2,10 +2,6 @@ import { loadArtifactVersionSummaries } from './artifact-version-summary.server'
 import type { ArtifactGetResponse } from '@artifactshare/contract'
 import { selectArtifactVersion } from './artifact-version-selection.server'
 import type { PublisherArtifactReadResponse } from '@artifactshare/contract'
-import {
-  loadPublisherArtifact,
-  type PublisherAuthority,
-} from './publisher-scope.server'
 import type { Kysely } from 'kysely'
 import { displayTitle } from '~/lib/display-title'
 import type { Visibility } from '~/lib/shareable-types'
@@ -26,6 +22,10 @@ import { listArtifactVersions } from '~/services/artifact-versions.server'
 import { listOwnedArtifactVersions } from '~/services/owned-shareables.server'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
+import {
+  loadPublisherArtifact,
+  type PublisherAuthority,
+} from '~/modules/access'
 
 export type ArtifactReadbackInclude = 'versions' | 'comments'
 

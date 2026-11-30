@@ -23,11 +23,9 @@ vi.mock('~/middleware/auth', () => ({
   requireUserApiMiddleware: requireUserApiMiddlewareMock,
 }))
 vi.mock('~/middleware/context', () => ({ requireUser: requireUserMock }))
-vi.mock('~/services/access.server', () => ({
-  isWorkspaceAdminOnAnyPlan: isWorkspaceAdminOnAnyPlanMock,
-}))
 vi.mock('~/modules/access', () => ({
   isWorkspaceAccessRevoked: isWorkspaceAccessRevokedMock,
+  isWorkspaceAdminOnAnyPlan: isWorkspaceAdminOnAnyPlanMock,
 }))
 vi.mock('~/services/link-abuse-signals.server', () => ({
   startLinkAbuseJudgment: startLinkAbuseJudgmentMock,

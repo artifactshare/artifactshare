@@ -1,8 +1,3 @@
-import {
-  publisherArtifactSql,
-  loadPublisherArtifact,
-  type PublisherAuthority,
-} from './publisher-scope.server'
 import { env } from 'cloudflare:workers'
 import type { Kysely } from 'kysely'
 import type { ArtifactKind } from '~/lib/shareable-types'
@@ -13,7 +8,12 @@ import { singleFileFormat } from '~/services/artifact-readback.server'
 import { loadCommentAccess } from '~/services/comment-access.server'
 import { getArtifact, type StoredArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
-import type { AgentReadAuthorization } from '~/modules/access'
+import {
+  type AgentReadAuthorization,
+  publisherArtifacts,
+  loadPublisherArtifact,
+  type PublisherAuthority,
+} from '~/modules/access'
 
 export type CliDownloadManifestResult =
   | { kind: 'ok'; data: CliDownloadManifest }
@@ -262,8 +262,7 @@ export async function getPublisherDownloadFile(
   authority: PublisherAuthority,
   id: string,
 ): Promise<CliDownloadFileResult> {
-  const row = await db
-    .selectFrom('shareables')
+  const row = await publisherArtifacts(db, user.id, authority)
     .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
     .select([
       'versions.r2_key',
@@ -273,7 +272,6 @@ export async function getPublisherDownloadFile(
       'versions.artifact_kind',
     ])
     .where('shareables.id', '=', id)
-    .where(publisherArtifactSql(user.id, authority))
     .where('versions.status', '=', 'published')
     .where('versions.artifact_kind', 'in', SINGLE_FILE_DOWNLOAD_KINDS)
     .executeTakeFirst()

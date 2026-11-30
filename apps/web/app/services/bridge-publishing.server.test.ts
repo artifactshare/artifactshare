@@ -11,7 +11,7 @@ import {
 } from './bridge-conversation-binding.server'
 import type { TrustedBridgeContext } from './bridge-request-validation.server'
 import { deleteProjectContainer } from './project-lifecycle.server'
-import { projectPlacementSql } from './project-placement.server'
+import { projectPlacementSql } from '~/modules/access'
 
 const bucketState = vi.hoisted(() => new Map<string, Uint8Array>())
 const notifyVersionChanged = vi.hoisted(() => vi.fn())
@@ -290,9 +290,11 @@ describe.each([
         }
         if (!workspaceVisible) {
           sqlite
-            .prepare(`INSERT INTO project_share_defaults
+            .prepare(
+              `INSERT INTO project_share_defaults
           (id, project_container_id, email, role, created_at, updated_at)
-          VALUES ('placement-grant', ?, 'bot@bots.artifactshare.invalid', ?, '2026-01-01', '2026-01-01')`)
+          VALUES ('placement-grant', ?, 'bot@bots.artifactshare.invalid', ?, '2026-01-01', '2026-01-01')`,
+            )
             .run(
               projectId,
               permission === 'manager' ? 'manager' : 'contributor',
@@ -762,12 +764,14 @@ describe('trusted bridge conversation binding', () => {
       seedMapping('mapping-1', 'project-1', 'channel-1')
       if (role) {
         sqlite
-          .prepare(`
+          .prepare(
+            `
           INSERT INTO project_share_defaults
             (id, project_container_id, email, role, created_at, updated_at)
           VALUES ('existing', 'project-1', 'BOT@bots.artifactshare.invalid', ?,
             '2026-01-01', '2026-01-01')
-        `)
+        `,
+          )
           .run(role)
       }
       const privateContext = context({
@@ -957,10 +961,12 @@ describe('bridge file publishing', () => {
   test('routes publish, update, append, and visibility through the bridge publish intent', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
@@ -1079,10 +1085,12 @@ describe('bridge file publishing', () => {
   test('reports an over-quota publish as a retryable upload failure', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     sqlite
@@ -1111,10 +1119,12 @@ describe('bridge file publishing', () => {
   test('skips an active publication id from another workspace before staging a file', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     shareableIdQueue.push('blocked001', 'allowed001')
@@ -1177,10 +1187,12 @@ describe('bridge file publishing', () => {
   test('publishes once and replays the same completed request', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const body = new TextEncoder().encode('# Hello')
@@ -1313,10 +1325,12 @@ describe('bridge file publishing', () => {
   test('does not restore replay access after an artifact leaves bridge scope', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedProject('project-2', 'Other private project', 'private')
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
@@ -1367,10 +1381,12 @@ describe('bridge file publishing', () => {
   test('does not delete an existing artifact when its generated id races', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     d1BatchHook.callback = (sqlStatements) => {
@@ -1581,10 +1597,12 @@ describe('bridge file publishing', () => {
     })
 
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', ?, 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run(result.result.project.id)
     const renamed = structuredClone(value)
     renamed.request_id = 'request-public-renamed'
@@ -1685,10 +1703,12 @@ describe('bridge file publishing', () => {
   test('bounds a filename fallback title to the bridge response contract', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const body = new TextEncoder().encode('\n')
@@ -1788,10 +1808,12 @@ describe('bridge file publishing', () => {
   test('cleans its staged file when another lease generation completes first', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     sqlite
@@ -1882,10 +1904,12 @@ describe('bridge file publishing', () => {
   test('cleans staged storage when destination revalidation throws', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const before = sqlite
@@ -1925,10 +1949,12 @@ describe('bridge file publishing', () => {
   test('preserves bridge success and notification when the post-commit pruning read fails', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
@@ -1994,10 +2020,12 @@ describe('bridge file publishing', () => {
   test('preserves the committed version and notification when the result read fails after commit', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
@@ -2070,10 +2098,12 @@ describe('bridge file publishing', () => {
     async (retain, failPruning) => {
       seedProject('project-1', 'Private design', 'private')
       sqlite
-        .prepare(`INSERT INTO project_share_defaults
+        .prepare(
+          `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+        )
         .run()
       seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
       const { executeBridgeRequest } =
@@ -2183,10 +2213,12 @@ describe('bridge file publishing', () => {
   test('does not commit a channel update after the bridge bot is stopped', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
@@ -2253,10 +2285,12 @@ describe('bridge file publishing', () => {
   test('does not commit a channel update after fallback archival', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
@@ -2317,10 +2351,12 @@ describe('bridge file publishing', () => {
   test('keeps the committed version intact when the requester grant limit is reached', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
@@ -2378,10 +2414,12 @@ describe('bridge file publishing', () => {
   test('recognizes a legacy mixed-case requester grant at the viewer limit', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
@@ -2444,10 +2482,12 @@ describe('bridge file publishing', () => {
   test('appends after multibyte HTML content without corrupting UTF-8', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
@@ -2512,10 +2552,12 @@ describe('bridge file publishing', () => {
   test('rejects an oversized append before loading the stored body', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const { executeBridgeRequest } = await import('./bridge-publishing.server')
@@ -2766,10 +2808,12 @@ describe('bridge file publishing', () => {
   test('skips an active publication id before staging a static site', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     shareableIdQueue.push('blocked001', 'allowed001')
@@ -2826,10 +2870,12 @@ describe('bridge file publishing', () => {
   test('publishes a static-site bundle with one immutable bridge operation', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const html = new TextEncoder().encode('<title>Site</title><h1>Hello</h1>')
@@ -2926,10 +2972,12 @@ describe('bridge file publishing', () => {
   test('waits for every static-site write before cleaning up a failed stage', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     const html = new TextEncoder().encode('<h1>Hello</h1>')
@@ -2999,10 +3047,12 @@ describe('bridge file publishing', () => {
   test('uses the narrowed mapping at final commit instead of stale public context', async () => {
     seedProject('project-1', 'Design')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1')
     const body = new TextEncoder().encode('# Race')
@@ -3055,10 +3105,12 @@ describe('bridge file publishing', () => {
   test('denies a manually created artifact and releases the failed lease', async () => {
     seedProject('project-1', 'Private design', 'private')
     sqlite
-      .prepare(`INSERT INTO project_share_defaults
+      .prepare(
+        `INSERT INTO project_share_defaults
       (id, project_container_id, email, role, created_at, updated_at)
       VALUES ('bot-placement', 'project-1', 'bot@bots.artifactshare.invalid',
-        'contributor', '2026-01-01', '2026-01-01')`)
+        'contributor', '2026-01-01', '2026-01-01')`,
+      )
       .run()
     seedMapping('mapping-1', 'project-1', 'channel-1', 'private')
     sqlite

@@ -9,6 +9,7 @@ import { env } from 'cloudflare:workers'
 import { nowIso } from '~/lib/datetime'
 import { d1CompatibilityPlugin } from '~/lib/d1-compatibility.server'
 import type { DB } from '~/types/db'
+import { publisherAuthoritySql } from '~/modules/access'
 
 export type CliAuthorityResolution = CliAuthority | 'denied' | null
 
@@ -269,7 +270,6 @@ async function resolveAuthority(
         publisherClientId: client.id,
         publisherClientName: client.name,
       }
-      const { publisherAuthoritySql } = await import('./publisher-scope.server')
       if (
         !(await db
           .selectFrom('users')

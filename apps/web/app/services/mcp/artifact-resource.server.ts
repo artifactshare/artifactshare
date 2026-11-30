@@ -8,8 +8,12 @@ import { env } from 'cloudflare:workers'
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { displayTitle } from '~/lib/display-title'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { grantMatchEmail, isTeamWorkspaceAdmin } from '~/services/access.server'
-import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
+import { grantMatchEmail } from '~/services/access.server'
+import {
+  visibleShareables,
+  workspaceAccessRevokedSql,
+  isTeamWorkspaceAdmin,
+} from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { MAX_ARTIFACT_SOURCE_CHARS } from '~/services/artifact-readback.server'
 import { getArtifactReadback } from '~/services/artifact-readback-service.server'

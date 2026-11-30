@@ -1,7 +1,6 @@
 import { sql } from 'kysely'
 import { withDb } from './db.server'
 import { runD1BatchWithResults } from '~/lib/d1-batch.server'
-import { projectPlacementSql } from './project-placement.server'
 import {
   PublisherClientNameSchema,
   PublisherApprovalChoiceSchema,
@@ -9,6 +8,7 @@ import {
 import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
 import { nowIso } from '~/lib/datetime'
+import { projectPlacementSql } from '~/modules/access'
 
 export type DeviceAuthorizationIntent = {
   preset: 'unrestricted' | 'agent' | 'publisher'
@@ -420,10 +420,12 @@ export async function loadPublisherApprovalContext(
   userId: string,
   workspaceId: string,
 ) {
-  const intent = await env.DB.prepare(`SELECT deviceName FROM deviceCode
+  const intent = await env.DB.prepare(
+    `SELECT deviceName FROM deviceCode
     WHERE userCode = ? AND userId = ? AND preset = 'publisher' AND status = 'pending' AND expiresAt > ?
     AND EXISTS (SELECT 1 FROM users WHERE id = ? AND workspace_id = ? AND kind = 'human')
-    AND NOT EXISTS (SELECT 1 FROM workspace_members m WHERE m.user_id = deviceCode.userId AND m.status = 'removed' AND m.workspace_id = (SELECT workspace_id FROM users WHERE id = deviceCode.userId))`)
+    AND NOT EXISTS (SELECT 1 FROM workspace_members m WHERE m.user_id = deviceCode.userId AND m.status = 'removed' AND m.workspace_id = (SELECT workspace_id FROM users WHERE id = deviceCode.userId))`,
+  )
     .bind(userCode, userId, nowIso(), userId, workspaceId)
     .first<{ deviceName: string }>()
   if (!intent) return null
@@ -458,11 +460,13 @@ export async function selectPublisherApprovalClient(input: {
   const statements = []
   if (choice.data.mode === 'create-new') {
     statements.push(
-      env.DB.prepare(`INSERT OR IGNORE INTO publisher_clients (id, user_id, workspace_id, name, created_at)
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO publisher_clients (id, user_id, workspace_id, name, created_at)
       SELECT ?, ?, ?, deviceName, ? FROM deviceCode
       WHERE userCode = ? AND userId = ? AND status = 'pending' AND preset = 'publisher'
         AND selectedPublisherClientId IS NULL AND expiresAt > ?
-        AND EXISTS (SELECT 1 FROM users WHERE id = ? AND workspace_id = ? AND kind = 'human')`).bind(
+        AND EXISTS (SELECT 1 FROM users WHERE id = ? AND workspace_id = ? AND kind = 'human')`,
+      ).bind(
         clientId,
         input.userId,
         input.workspaceId,
@@ -476,12 +480,14 @@ export async function selectPublisherApprovalClient(input: {
     )
   }
   statements.push(
-    env.DB.prepare(`UPDATE deviceCode SET selectedPublisherClientId = ?
+    env.DB.prepare(
+      `UPDATE deviceCode SET selectedPublisherClientId = ?
     WHERE userCode = ? AND userId = ? AND status = 'pending' AND preset = 'publisher'
       AND selectedPublisherClientId IS NULL AND expiresAt > ?
       AND EXISTS (SELECT 1 FROM publisher_clients pc JOIN users u ON u.id = pc.user_id
         WHERE pc.id = ? AND pc.user_id = ? AND pc.workspace_id = ? AND u.workspace_id = pc.workspace_id AND u.kind = 'human'
-          AND NOT EXISTS (SELECT 1 FROM workspace_members pm WHERE pm.user_id = u.id AND pm.workspace_id = pc.workspace_id AND pm.status = 'removed'))`).bind(
+          AND NOT EXISTS (SELECT 1 FROM workspace_members pm WHERE pm.user_id = u.id AND pm.workspace_id = pc.workspace_id AND pm.status = 'removed'))`,
+    ).bind(
       clientId,
       input.userCode,
       input.userId,
@@ -499,8 +505,10 @@ export async function clearPublisherApprovalClient(
   userCode: string,
   userId: string,
 ) {
-  await env.DB.prepare(`UPDATE deviceCode SET selectedPublisherClientId = NULL
-    WHERE userCode = ? AND userId = ? AND preset = 'publisher' AND status = 'pending'`)
+  await env.DB.prepare(
+    `UPDATE deviceCode SET selectedPublisherClientId = NULL
+    WHERE userCode = ? AND userId = ? AND preset = 'publisher' AND status = 'pending'`,
+  )
     .bind(userCode, userId)
     .run()
 }
@@ -512,13 +520,15 @@ export async function attachPublisherBootstrapAuthority(
   if (intent.preset !== 'publisher' || !intent.selectedPublisherClientId)
     return false
   const now = nowIso()
-  const result = await env.DB.prepare(`INSERT INTO cli_session_authorities
+  const result = await env.DB.prepare(
+    `INSERT INTO cli_session_authorities
     (session_id, family_id, kind, preset, workspace_id, project_id, agent_profile_id, publisher_client_id, expires_at, bearer_only, created_at)
     SELECT s.id, NULL, 'bootstrap', 'publisher', pc.workspace_id, NULL, NULL, pc.id, min(s.expires_at, ?), 1, ?
     FROM sessions s JOIN users u ON u.id = s.user_id AND u.kind = 'human'
     JOIN publisher_clients pc ON pc.user_id = u.id AND pc.workspace_id = u.workspace_id
     WHERE s.token = ? AND s.expires_at > ? AND pc.id = ?
-      AND NOT EXISTS (SELECT 1 FROM workspace_members m WHERE m.user_id = u.id AND m.workspace_id = pc.workspace_id AND m.status = 'removed')`)
+      AND NOT EXISTS (SELECT 1 FROM workspace_members m WHERE m.user_id = u.id AND m.workspace_id = pc.workspace_id AND m.status = 'removed')`,
+  )
     .bind(
       new Date(Date.now() + 600000).toISOString(),
       now,

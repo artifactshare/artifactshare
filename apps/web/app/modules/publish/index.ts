@@ -3,7 +3,6 @@ import type { Compilable, Kysely } from 'kysely'
 import { visibilityForNewArtifact } from '~/lib/shareable-types'
 import type { Visibility } from '~/lib/shareable-types'
 import { isOrgWorkspace } from '~/lib/user'
-import { isAgentPublishableDestination } from '~/services/agent-scope.server'
 import {
   appendShareable,
   createVersion,
@@ -11,7 +10,6 @@ import {
   type CreateVersionResult,
   type UploadShareableResult,
 } from './operations.server'
-import { findWritableShareable } from '~/services/shareable-write-access.server'
 export { appendShareable, createVersion, uploadShareable }
 export type { CreateVersionResult, UploadShareableResult }
 export {
@@ -27,6 +25,10 @@ import { checkUploadAccess } from '~/services/upload-access.server'
 import { executeBridgePublishIntent } from '~/services/bridge-publish-session.server'
 import type { BridgePublishResult } from '~/services/bridge-publish-types.server'
 import type { DB } from '~/types/db'
+import {
+  isAgentPublishableDestination,
+  findWritableShareable,
+} from '~/modules/access'
 
 export type PublishUser = {
   id: string

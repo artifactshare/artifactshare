@@ -25,7 +25,6 @@ import {
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useT } from '~/hooks/use-t'
 import { requireUser } from '~/middleware/context'
-import { isTeamWorkspaceAdmin } from '~/services/access.server'
 import { createDb } from '~/services/db.server'
 import {
   listArchivedWorkspaceProjects,
@@ -39,6 +38,7 @@ import {
   projectDetailH1ClassName,
 } from '~/components/app/project-detail-styles'
 import { listMainClassName } from '~/components/app/page-shell-styles'
+import { isTeamWorkspaceAdmin } from '~/modules/access'
 type LoaderData = {
   projects: ProjectSummary[]
   userId: string

@@ -5,20 +5,20 @@ import {
   type CliAuthority,
   allowsHumanCliMutation,
 } from '~/lib/cli-authority-policy'
-import { isWorkspaceAccessRevoked } from '~/modules/access'
-import { isTeamWorkspaceAdmin } from './access.server'
 import {
+  isWorkspaceAccessRevoked,
+  isTeamWorkspaceAdmin,
   isBotOwnedArtifactAdmin,
   findWritableShareable,
   writableShareableSql,
-} from './shareable-write-access.server'
+  projectPlacementSql,
+} from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import {
   getOrCreateInboxContainerId,
   INBOX_CONTAINER_NAME,
 } from './projects.server'
 import {
-  projectPlacementSql,
   placementAssertionQueries,
   listPlacementProjects,
 } from './project-placement.server'

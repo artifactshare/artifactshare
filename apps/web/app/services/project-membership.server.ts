@@ -10,6 +10,7 @@ import { nowIso } from '~/lib/datetime'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
+import { activeWorkspaceAdminSql } from '~/modules/access'
 
 type Db = Kysely<DB>
 export type MembershipResult = 'joined' | 'left' | 'not-found' | 'forbidden'
@@ -38,16 +39,11 @@ function visibleProjectContainerToViewerSql(user: SessionUser) {
             WHERE d.project_container_id = c.id
               AND ${lowerEmail('d.email')} = ${grantMatchEmail(user)}
           )
-          OR EXISTS (
-            SELECT 1
-            FROM workspace_members wm
-            INNER JOIN workspaces w2 ON w2.id = wm.workspace_id
-            WHERE wm.workspace_id = c.workspace_id
-              AND wm.user_id = ${user.id}
-              AND wm.role IN ('owner', 'admin')
-              AND wm.status = 'active'
-              AND ${planInTierSql('w2.plan', ['team'])}
-          )
+          OR ${activeWorkspaceAdminSql({
+            workspaceId: sql.ref('c.workspace_id'),
+            userId: user.id,
+            teamPlanOnly: true,
+          })}
         )
       )
       OR (

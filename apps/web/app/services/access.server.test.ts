@@ -5,7 +5,7 @@ import type { DB } from '~/types/db'
 import {
   isTeamWorkspaceAdmin,
   isWorkspaceAdminOnAnyPlan,
-} from './access.server'
+} from '~/modules/access'
 
 async function seedWorkspaces(db: Kysely<DB>) {
   await db

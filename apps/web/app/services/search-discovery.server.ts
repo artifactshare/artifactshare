@@ -195,7 +195,8 @@ export function buildSuggestionSourceQueries(
       .orderBy('g.granted_at', 'desc')
       .limit(SUGGESTION_SOURCE_LIMIT),
     base
-      .where(sql<boolean>`s.id IN (
+      .where(
+        sql<boolean>`s.id IN (
         SELECT ids.value FROM project_members m, json_each((
           SELECT json_group_array(id) FROM (${base
             .where(sql<boolean>`s.container_id=m.container_id`)
@@ -203,12 +204,14 @@ export function buildSuggestionSourceQueries(
             .orderBy('s.id', 'desc')
             .limit(SUGGESTION_SOURCE_LIMIT)})
         )) ids WHERE m.user_id=${viewer.id}
-      )`)
+      )`,
+      )
       .orderBy('s.activity_at', 'desc')
       .orderBy('s.id', 'desc')
       .limit(SUGGESTION_SOURCE_LIMIT),
     base
-      .where(sql<boolean>`s.id IN (
+      .where(
+        sql<boolean>`s.id IN (
         SELECT ids.value FROM project_share_defaults d, json_each((
           SELECT json_group_array(id) FROM (${base
             .where(sql<boolean>`s.container_id=d.project_container_id`)
@@ -217,7 +220,8 @@ export function buildSuggestionSourceQueries(
             .orderBy('s.id', 'desc')
             .limit(SUGGESTION_SOURCE_LIMIT)})
         )) ids WHERE ${lowerEmail('d.email')}=${email}
-      )`)
+      )`,
+      )
       .orderBy('s.activity_at', 'desc')
       .orderBy('s.id', 'desc')
       .limit(SUGGESTION_SOURCE_LIMIT),

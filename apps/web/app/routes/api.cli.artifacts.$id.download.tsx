@@ -1,4 +1,3 @@
-import { loadPublisherArtifact } from '~/services/publisher-scope.server'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { cliReadAuthority } from '~/lib/cli-authority-policy'
 import {
@@ -8,7 +7,10 @@ import {
 import { cliArtifactErrorResponse } from '~/lib/api-errors'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
-import { authorizeAgentArtifactRead } from '~/modules/access'
+import {
+  authorizeAgentArtifactRead,
+  loadPublisherArtifact,
+} from '~/modules/access'
 import {
   getCliDownloadManifest,
   getPublisherDownloadFile,

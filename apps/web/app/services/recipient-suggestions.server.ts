@@ -17,7 +17,7 @@ import {
 } from '~/services/projects.server'
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
-import { workspaceAccessRevokedSql } from '~/modules/access'
+import { ownedShareables } from '~/modules/access'
 import { assertNever } from '~/lib/assert-never'
 
 type Candidate = RecipientSuggestion & {
@@ -212,17 +212,9 @@ async function canUseSuggestionContext(
     }
     case 'shareable':
       return Boolean(
-        await db
-          .selectFrom('shareables')
+        await ownedShareables(db, user.id)
           .select('id')
           .where('id', '=', context.id)
-          .where('owner_user_id', '=', user.id)
-          .where(
-            sql<boolean>`NOT ${workspaceAccessRevokedSql(
-              sql.ref('shareables.workspace_id'),
-              user.id,
-            )}`,
-          )
           .executeTakeFirst(),
       )
     case 'project': {

@@ -1873,7 +1873,10 @@ test.each(['members', 'artifacts'] as const)(
       await act(async () => root.render(<RouterProvider router={router} />))
       await waitForBrowserLayout()
       for (const { label, initialLabel } of fields) {
-        const trigger = page.getByRole('combobox', { name: label, exact: true })
+        const trigger = page.getByRole('combobox', {
+          name: label,
+          exact: true,
+        })
         await expect.element(trigger).toHaveTextContent(initialLabel)
         const fieldLabel = container.querySelector(
           `label[for="${trigger.element().id}"]`,
@@ -1888,7 +1891,10 @@ test.each(['members', 'artifacts'] as const)(
         )
       }
       for (const { label, nextLabel } of fields) {
-        const trigger = page.getByRole('combobox', { name: label, exact: true })
+        const trigger = page.getByRole('combobox', {
+          name: label,
+          exact: true,
+        })
         await trigger.click()
         await page.getByRole('option', { name: nextLabel, exact: true }).click()
         await expect.element(trigger).toHaveTextContent(nextLabel)

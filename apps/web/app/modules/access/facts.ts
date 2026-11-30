@@ -2,7 +2,7 @@ import { sql, type Kysely } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
+import { activeWorkspaceAdminSql } from './workspace-admin'
 
 type AccessSqlValue = string | ReturnType<typeof sql.ref>
 
@@ -170,16 +170,14 @@ export function projectAccessFactSelections(
       accessWorkspace('workspace_id'),
       viewer('id'),
     )} THEN 1 ELSE 0 END`.as('access_workspace_access_revoked'),
-    sql<number>`EXISTS(
-      SELECT 1 FROM workspace_members access_wm
-      JOIN workspaces access_w ON access_w.id = access_wm.workspace_id
-      WHERE ${container('kind')} = 'project'
-        AND access_wm.workspace_id = ${container('workspace_id')}
-        AND access_wm.user_id = ${viewer('id')}
-        AND ${viewer('workspace_id')} = ${container('workspace_id')}
-        AND access_wm.status = 'active'
-        AND access_wm.role IN ('owner', 'admin')
-        AND ${planInTierSql('access_w.plan', ['team'])}
+    sql<number>`(
+      ${container('kind')} = 'project'
+      AND ${viewer('workspace_id')} = ${container('workspace_id')}
+      AND ${activeWorkspaceAdminSql({
+        workspaceId: container('workspace_id'),
+        userId: viewer('id'),
+        teamPlanOnly: true,
+      })}
     )`.as('access_is_project_admin'),
     sql<number>`EXISTS(
       SELECT 1 FROM project_share_defaults access_psd
@@ -258,17 +256,11 @@ export function projectAccessAllowedSql(
               OR ${container('created_by_id')} = ${viewer('id')}
             )
           )
-          OR EXISTS (
-            SELECT 1
-            FROM workspace_members access_allowed_wm
-            JOIN workspaces access_allowed_w
-              ON access_allowed_w.id = access_allowed_wm.workspace_id
-            WHERE access_allowed_wm.workspace_id = ${container('workspace_id')}
-              AND access_allowed_wm.user_id = ${viewer('id')}
-              AND access_allowed_wm.status = 'active'
-              AND access_allowed_wm.role IN ('owner', 'admin')
-              AND ${planInTierSql('access_allowed_w.plan', ['team'])}
-          )
+          OR ${activeWorkspaceAdminSql({
+            workspaceId: container('workspace_id'),
+            userId: viewer('id'),
+            teamPlanOnly: true,
+          })}
           OR (
             ${viewer('email_verified')} = 1
             AND EXISTS (
@@ -360,19 +352,13 @@ function openOrListSql(
           )}
       )`
     : sql<boolean>`1 = 1`
-  const teamAdmin = (
-    workspace: ReturnType<typeof sql.ref>,
-  ) => sql<boolean>`EXISTS (
-    SELECT 1
-    FROM workspace_members open_admin
-    JOIN workspaces open_admin_workspace
-      ON open_admin_workspace.id = open_admin.workspace_id
-    WHERE open_admin.workspace_id = ${workspace}
-      AND open_admin.user_id = open_viewer.id
-      AND open_viewer.workspace_id = ${workspace}
-      AND open_admin.status = 'active'
-      AND open_admin.role IN ('owner', 'admin')
-      AND ${planInTierSql('open_admin_workspace.plan', ['team'])}
+  const teamAdmin = (workspace: ReturnType<typeof sql.ref>) => sql<boolean>`(
+    open_viewer.workspace_id = ${workspace}
+    AND ${activeWorkspaceAdminSql({
+      workspaceId: workspace,
+      userId: sql.ref('open_viewer.id'),
+      teamPlanOnly: true,
+    })}
   )`
   return sql<boolean>`(
     COALESCE(${anonymousLinkAllowedSql(input.now)} AND ${linkHolder}, 0)
@@ -510,15 +496,13 @@ export function viewerAccessFactsQuery(
             AND link_workspace.link_sharing_enabled = 1
         )
         THEN 1 ELSE 0 END`.as('link_suspended'),
-      sql<number>`EXISTS(
-        SELECT 1 FROM workspace_members wm
-        JOIN workspaces w ON w.id = wm.workspace_id
-        WHERE wm.workspace_id = shareables.workspace_id
-          AND wm.user_id = access_viewer.id
-          AND access_viewer.workspace_id = shareables.workspace_id
-          AND wm.status = 'active'
-          AND wm.role IN ('owner', 'admin')
-          AND ${planInTierSql('w.plan', ['team'])}
+      sql<number>`(
+        access_viewer.workspace_id = shareables.workspace_id
+        AND ${activeWorkspaceAdminSql({
+          workspaceId: sql.ref('shareables.workspace_id'),
+          userId: sql.ref('access_viewer.id'),
+          teamPlanOnly: true,
+        })}
       )`.as('is_team_admin'),
       sql<number>`EXISTS(
         SELECT 1 FROM shareable_grants sg

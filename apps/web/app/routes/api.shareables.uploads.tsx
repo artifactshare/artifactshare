@@ -49,7 +49,6 @@ import {
 } from '~/services/artifact-keys.server'
 import { createDb } from '~/services/db.server'
 import { resolveUploadContainer } from '~/services/project-placement.server'
-import { isAgentPublishableDestination } from '~/services/agent-scope.server'
 import { publish, type Principal, type PublishUser } from '~/modules/publish'
 import {
   staticSitePublishResponse,
@@ -66,6 +65,7 @@ import {
 } from '~/lib/product-contracts'
 import type { Route } from './+types/api.shareables.uploads'
 import { assertNever } from '~/lib/assert-never'
+import { isAgentPublishableDestination } from '~/modules/access'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 

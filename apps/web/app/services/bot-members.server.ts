@@ -4,10 +4,7 @@ import {
   botDestinationPlacementSql,
   normalizeBotDestinations,
 } from './bot-destinations.server'
-import {
-  placementAssertionQueries,
-  projectPlacementSql,
-} from './project-placement.server'
+import { placementAssertionQueries } from './project-placement.server'
 import { sql, type Expression, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import {
@@ -23,9 +20,13 @@ import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { REFRESH_CREDENTIAL_TTL_MS } from '~/lib/product-contracts'
 import { computeTextSha256Hex } from '~/lib/sha256'
-import { workspaceAdminQuery } from '~/services/access.server'
 import { requireWorkspaceAdmin } from '~/services/workspace-roles.server'
 import type { DB } from '~/types/db'
+import {
+  activeWorkspaceAdminSql,
+  projectPlacementSql,
+  workspaceAdminQuery,
+} from '~/modules/access'
 
 const FREE_PLAN_ACTIVE_BOT_LIMIT = 1
 const PAID_PLAN_ACTIVE_BOT_LIMIT = 10
@@ -335,9 +336,13 @@ export async function createWorkspaceBot(
         .selectFrom('workspaces')
         .where('workspaces.id', '=', actor.workspaceId)
         .where(projectPlacementSql(actor, input.projectId))
-        .where(sql<boolean>`EXISTS (SELECT 1 FROM workspace_members bot_creator
-          WHERE bot_creator.workspace_id = ${actor.workspaceId} AND bot_creator.user_id = ${actor.id}
-            AND bot_creator.status = 'active' AND bot_creator.role IN ('owner', 'admin'))`)
+        .where(
+          activeWorkspaceAdminSql({
+            workspaceId: actor.workspaceId,
+            userId: actor.id,
+            teamPlanOnly: false,
+          }),
+        )
         .where(
           activeBotCountQuery(db, actor.workspaceId),
           '<',
@@ -1210,7 +1215,7 @@ export async function reissueWorkspaceBotCredential(
         db,
         actor.workspaceId,
         nanoid(),
-        sql<boolean>`EXISTS (SELECT 1 FROM cli_family_authorities WHERE family_id = ${source.family_id} AND status = 'active' AND updated_at = ${source.updated_at}) AND EXISTS (SELECT 1 FROM workspace_members WHERE user_id = ${actor.id} AND workspace_id = ${actor.workspaceId} AND status = 'active' AND role IN ('owner', 'admin'))`,
+        sql<boolean>`EXISTS (SELECT 1 FROM cli_family_authorities WHERE family_id = ${source.family_id} AND status = 'active' AND updated_at = ${source.updated_at}) AND ${activeWorkspaceAdminSql({ workspaceId: actor.workspaceId, userId: actor.id, teamPlanOnly: false })}`,
         now,
       ),
       supersede,

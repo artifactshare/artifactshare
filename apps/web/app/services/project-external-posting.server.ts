@@ -1,9 +1,7 @@
-import { sql, type Kysely, type RawBuilder } from 'kysely'
+import type { Kysely } from 'kysely'
 import { canUseExternalPosting } from '~/lib/link-sharing-policy'
 import { loadWorkspaceLinkPolicy } from '~/services/link-sharing.server'
 import type { DB } from '~/types/db'
-import { PAID_TIERS } from '~/lib/plan-tier'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
 
 export async function isExternalPostingEnabledForWorkspace(
   db: Kysely<DB>,
@@ -11,13 +9,4 @@ export async function isExternalPostingEnabledForWorkspace(
 ): Promise<boolean> {
   const policy = await loadWorkspaceLinkPolicy(db, workspaceId)
   return policy ? canUseExternalPosting(policy) : false
-}
-
-export function externalPostingAllowedSql(
-  workspaceId: string | RawBuilder<unknown>,
-): RawBuilder<boolean> {
-  return sql<boolean>`EXISTS (SELECT 1 FROM workspaces posting_workspace
-    WHERE posting_workspace.id = ${workspaceId}
-      AND ${planInTierSql('posting_workspace.plan', PAID_TIERS)}
-      AND posting_workspace.external_posting_enabled = 1)`
 }

@@ -1,15 +1,13 @@
-import {
-  type PublisherAuthority,
-  isPublisherArtifact,
-  publisherArtifactSql,
-} from '~/services/publisher-scope.server'
 import { type Kysely, type Compilable, sql, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import {
   isWorkspaceAccessRevoked,
   workspaceAccessRevokedSql,
+  type PublisherAuthority,
+  isPublisherArtifact,
+  publisherArtifactSql,
+  isBotOwnedArtifactAdmin,
 } from '~/modules/access'
-import { isBotOwnedArtifactAdmin } from './shareable-write-access.server'
 import { nowIso } from '~/lib/datetime'
 import {
   releasedObjectBytes,
@@ -29,6 +27,7 @@ import {
 } from './projects.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
+import { activeWorkspaceAdminSql } from '~/modules/access'
 
 export type DeleteShareableResult =
   | { kind: 'ok' }
@@ -344,14 +343,11 @@ function shareableDeleteAuthoritySql(
             AND delete_owner_bot.kind = 'bot'
             AND delete_owner_bot.workspace_id = ${user.workspaceId}
         )
-        AND EXISTS (
-          SELECT 1
-          FROM workspace_members delete_bot_admin
-          WHERE delete_bot_admin.workspace_id = ${user.workspaceId}
-            AND delete_bot_admin.user_id = ${user.id}
-            AND delete_bot_admin.role IN ('owner', 'admin')
-            AND delete_bot_admin.status = 'active'
-        )
+        AND ${activeWorkspaceAdminSql({
+          workspaceId: user.workspaceId,
+          userId: user.id,
+          teamPlanOnly: false,
+        })}
       )
       OR (${managerAuthority})
     )`

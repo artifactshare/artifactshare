@@ -100,9 +100,11 @@ async function seedThread(id: string, count: number) {
     .run()
   if (count)
     await database
-      .prepare(`WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n + 1 < ?)
+      .prepare(
+        `WITH RECURSIVE numbers(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM numbers WHERE n + 1 < ?)
     INSERT INTO comment_messages (id, thread_id, body, created_by_id, created_at, updated_at)
-    SELECT ? || '-' || printf('%04d', n), ?, 'Synthetic message', ?, ?, ? FROM numbers`)
+    SELECT ? || '-' || printf('%04d', n), ?, 'Synthetic message', ?, ?, ? FROM numbers`,
+      )
       .bind(count, id, id, actor.id, at, at)
       .run()
 }
@@ -458,9 +460,11 @@ it('reads 50 initial windows in bounded batches on real D1', async () => {
 it('round-trips optional anchor locus through D1 and service reload', async () => {
   await seedThread('locus', 1)
   await database
-    .prepare(`INSERT INTO comment_anchors
+    .prepare(
+      `INSERT INTO comment_anchors
     (id, thread_id, target_path, quoted_text, prefix_text, suffix_text, text_start, text_end, created_at)
-    VALUES ('locus-anchor', 'locus', '/index.html', 'Alice Bob', '', '', 0, 9, ?)`)
+    VALUES ('locus-anchor', 'locus', '/index.html', 'Alice Bob', '', '', 0, 9, ?)`,
+    )
     .bind(at)
     .run()
   const db = createDb(database)
