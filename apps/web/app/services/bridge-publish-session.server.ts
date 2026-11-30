@@ -47,15 +47,17 @@ import type {
 import {
   generateUniqueShareableId,
   prepareUpload,
-  isIgnoredStaticSiteUploadPath,
-  normalizeBundlePath,
   notifyArtifactVersionChanged,
   releaseQuota,
   reserveQuota,
+} from './shareables.server'
+import {
+  isIgnoredStaticSiteUploadPath,
+  normalizeBundlePath,
   staticSiteEntrypointKind,
   staticSiteMimeType,
   staticSiteR2Prefix,
-} from './shareables.server'
+} from '~/lib/static-site-bundle-paths'
 import {
   deleteArtifact,
   deleteArtifactsByPrefix,
