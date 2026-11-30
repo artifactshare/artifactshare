@@ -369,7 +369,7 @@
   "team.bots.token.title": "bot トークン",
   "team.bots.token.body": "このトークンが表示されるのは今回限りです。閉じると再表示できないため、必要な場合は再発行してください。",
   "team.bots.token.boundary": "このトークンは 1 つの自動化処理（1 つの接続）だけで使い、複数の人やジョブで使い回さないでください。漏えいや取り違えが疑われるときは、すぐ再発行して古いトークンを失効させてください。",
-  "team.bots.token.expiry": "180 日間使われない資格情報は期限切れになります。切れた場合は再発行してください。",
+  "team.bots.token.expiry": "{days} 日間使われない資格情報は期限切れになります。切れた場合は再発行してください。",
   "team.bots.token.stdin": "自動化の実行環境で取り込んでください:",
   "team.bots.token.copy": "トークンをコピー",
   "team.bots.token.copied": "コピーしました",

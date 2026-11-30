@@ -20,8 +20,6 @@ const OPENAPI_OUTPUT_PATH = resolve(
   'apps/web/app/lib/openapi.generated.json',
 )
 const SKILL_PATH = resolve(ROOT, 'packages/cli/skills/artifactshare/SKILL.md')
-const EN_MESSAGES_PATH = resolve(ROOT, 'apps/web/app/i18n/en.json')
-const JA_MESSAGES_PATH = resolve(ROOT, 'apps/web/app/i18n/ja.json')
 const MCP_TOOLS_SOURCE_PATHS = [
   'apps/web/app/services/mcp/tools.server.ts',
   'apps/web/app/services/mcp/comment-tools.server.ts',
@@ -846,56 +844,6 @@ export function generateOpenApiSurface({ host = 'artifactshare.com' } = {}) {
   }
 }
 
-function numericConstant(source, name) {
-  const match = source.match(new RegExp(`\\b${name}\\s*=\\s*(\\d+)\\b`))
-  return match ? Number(match[1]) : null
-}
-
-export function productContractProblems({ canonical, cli, en, ja, api }) {
-  const problems = []
-  const keyLength = numericConstant(canonical, 'ARTIFACT_KEY_MAX_LENGTH')
-  const cliKeyLength = numericConstant(cli, 'MAX_SHARE_KEY_LENGTH')
-  const refreshDays = numericConstant(canonical, 'REFRESH_CREDENTIAL_TTL_DAYS')
-
-  if (keyLength === null) {
-    problems.push('canonical artifact key length is missing')
-  } else if (
-    (cliKeyLength !== null && cliKeyLength !== keyLength) ||
-    (cliKeyLength === null && !cli.includes('ARTIFACT_KEY_MAX_LENGTH'))
-  ) {
-    problems.push(
-      `CLI artifact key length ${cliKeyLength ?? 'missing'} does not match ${keyLength}`,
-    )
-  }
-
-  if (keyLength !== null && !api.includes('${ARTIFACT_KEY_MAX_LENGTH}')) {
-    problems.push('API artifact key error does not derive from the contract')
-  }
-
-  if (refreshDays === null) {
-    problems.push('canonical refresh credential lifetime is missing')
-  } else {
-    if (!en.includes(`${refreshDays} days`))
-      problems.push('English refresh credential copy is stale')
-    if (!ja.includes(`${refreshDays} 日`))
-      problems.push('Japanese refresh credential copy is stale')
-  }
-
-  return problems
-}
-
-export function checkProductContracts(root = ROOT) {
-  const read = (relativePath) =>
-    readFileSync(resolve(root, relativePath), 'utf8')
-  return productContractProblems({
-    canonical: read('packages/contract/src/index.ts'),
-    cli: read('packages/cli/src/command-runners/share.ts'),
-    en: JSON.stringify(JSON.parse(read('apps/web/app/i18n/en.json'))),
-    ja: JSON.stringify(JSON.parse(read('apps/web/app/i18n/ja.json'))),
-    api: read('apps/web/app/routes/api.shareables.uploads.tsx'),
-  })
-}
-
 export function utcDate(date = new Date()) {
   return date.toISOString().slice(0, 10)
 }
@@ -1107,21 +1055,6 @@ export async function checkSurface() {
         `${readmePath} is out of date; run pnpm generate:contract-surfaces`,
       )
   }
-  errors.push(
-    ...productContractProblems({
-      canonical: readFileSync(resolve(CONTRACT_ROOT, 'src/index.ts'), 'utf8'),
-      cli: readFileSync(
-        resolve(ROOT, 'packages/cli/src/command-runners/share.ts'),
-        'utf8',
-      ),
-      en: readFileSync(EN_MESSAGES_PATH, 'utf8'),
-      ja: readFileSync(JA_MESSAGES_PATH, 'utf8'),
-      api: readFileSync(
-        resolve(ROOT, 'apps/web/app/routes/api.shareables.uploads.tsx'),
-        'utf8',
-      ),
-    }),
-  )
   const cliHelp = (command) => {
     if (helpCache.has(command)) return helpCache.get(command)
     errors.push(

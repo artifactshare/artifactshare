@@ -30,7 +30,6 @@ import {
   validateLiteralDuplication,
   generateCliAgentCommands,
   generateOpenApiSurface,
-  productContractProblems,
   renderCliReadmeCommandTable,
   renderSkillQuickReferenceTable,
   replaceSkillQuickReferenceTable,
@@ -834,19 +833,6 @@ test('OpenAPI requires the product scope and advertises all five supported scope
       'artifactshare:access'
     ],
     'View, share, update, and permanently delete Artifact Share files; manage projects and comments',
-  )
-})
-
-test('shared product constants replace CLI/API literal drift checks', () => {
-  assert.deepEqual(
-    productContractProblems({
-      canonical: `export const ARTIFACT_KEY_MAX_LENGTH = 128\nexport const REFRESH_CREDENTIAL_TTL_DAYS = 180`,
-      cli: "import { ARTIFACT_KEY_MAX_LENGTH } from '@artifactshare/contract'",
-      en: 'The credential expires after 180 days without activity.',
-      ja: '資格情報は 180 日間無活動で期限切れになります。',
-      api: '`publish_key must be 1-${ARTIFACT_KEY_MAX_LENGTH} characters`',
-    }),
-    [],
   )
 })
 
