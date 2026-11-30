@@ -26,7 +26,7 @@ const PROJECTS_LIST_COMMAND = `${CLI_INVOCATION} projects list --json`
 // bot profile that can never sign in reports it too. `details.reauth_reason`
 // is what separates the two cases for callers, so the reasons are one named
 // union with one reader instead of bare strings on both sides.
-export const REAUTH_REASONS = [
+const REAUTH_REASONS = [
   'bot_credential_invalid',
   'profile_token_invalid_or_expired',
 ] as const
@@ -784,7 +784,7 @@ export function profileReauthRequiredError(
   })
 }
 
-export function deviceAuthErrorDetails(
+function deviceAuthErrorDetails(
   pending: PendingDeviceAuth,
 ): DeviceAuthErrorDetails {
   const openUrl = pending.verification_uri_complete ?? pending.verification_uri

@@ -13,20 +13,6 @@ import { planInTierSql } from '~/lib/plan-tier-sql.server'
 
 type Db = Kysely<DB>
 export type MembershipResult = 'joined' | 'left' | 'not-found' | 'forbidden'
-export type ProjectMembershipRow = {
-  id: string
-  name: string
-  description: string | null
-  baseVisibility: 'workspace' | 'private'
-  fileCount: number
-  updatedAt: string | null
-  newCount: number
-  hasExternal: boolean
-  archivedAt: string | null
-  workspaceId?: string
-  shared?: boolean
-}
-
 export const externalGrantDomainSql = sql<boolean>`w.hd is not null and w.hd <> '' and instr(d.email,'@') > 0 and lower(substr(d.email, instr(d.email,'@')+1)) <> lower(w.hd) and lower(substr(d.email, instr(d.email,'@')+1)) <> 'bots.artifactshare.invalid'`
 
 function visibleProjectContainerToViewerSql(user: SessionUser) {

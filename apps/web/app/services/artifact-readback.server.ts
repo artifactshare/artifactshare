@@ -86,9 +86,7 @@ export function toAgentCommentThread(thread: CommentThreadView) {
   }
 }
 
-export function toAgentCommentMessage(
-  message: CommentThreadView['messages'][number],
-) {
+function toAgentCommentMessage(message: CommentThreadView['messages'][number]) {
   return {
     message_id: message.id,
     author_name: message.author.name,

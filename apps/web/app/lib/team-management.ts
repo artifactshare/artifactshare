@@ -87,8 +87,8 @@ export interface AuditEventsPageResult {
   page: number
 }
 
-export type MemberRoleFilter = 'all' | 'owner' | 'admin' | 'member'
-export type MemberActivityFilter = 'all' | 'active' | 'inactive'
+type MemberRoleFilter = 'all' | 'owner' | 'admin' | 'member'
+type MemberActivityFilter = 'all' | 'active' | 'inactive'
 
 export interface MembersPageFilters {
   query: string

@@ -33,15 +33,15 @@ interface AnnotationsFile {
   batches: PreviewAnnotationBatch[]
 }
 
-export type PreviewStoreError =
+type PreviewStoreError =
   | { ok: false; reason: 'unknown_thread' }
   | { ok: false; reason: 'invalid_status'; status: PreviewAnnotation['status'] }
 
-export type PreviewStoreResult =
+type PreviewStoreResult =
   | { ok: true; annotation: PreviewAnnotation }
   | PreviewStoreError
 
-export type PreviewSubmitResult =
+type PreviewSubmitResult =
   | {
       ok: true
       annotations: PreviewAnnotation[]

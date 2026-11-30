@@ -90,14 +90,14 @@ import { isOrgWorkspace } from '~/lib/user'
 import {
   getOwnedShareableSummary,
   listOwnedShareables,
-} from '~/services/shareables.server'
+} from '~/services/owned-shareables.server'
 import { createVersion, uploadShareable } from '~/modules/publish'
 import {
   createCommentThread,
-  loadCommentAccess,
-  loadCommentThreads,
   setCommentThreadResolved,
 } from '~/services/comments.server'
+import { loadCommentAccess } from '~/services/comment-access.server'
+import { loadCommentThreads } from '~/services/comment-threads.server'
 import { createProjectContainer } from '~/services/project-lifecycle.server'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import type { CommentThreadView } from '~/lib/comments'
@@ -113,12 +113,11 @@ import {
   capSource,
   editShareError,
   inferFormat,
-  projectScopeLabel,
   publishContentHash,
-  scopeLabel,
   singleFileFormat,
   toMcpCommentThread,
 } from './tools.server'
+import { projectScopeLabel, scopeLabel } from './tool-support.server'
 
 test('edit_artifact maps a project placement refusal', () => {
   const result = editShareError({ kind: 'invalid-visibility' })

@@ -23,15 +23,16 @@ const listArtifactVersionsMock = vi.hoisted(() => vi.fn())
 const listOwnedShareablesMock = vi.hoisted(() => vi.fn())
 const findProjectPageMock = vi.hoisted(() => vi.fn())
 
-vi.mock('~/services/comments.server', () => ({
-  COMMENT_THREAD_LIST_LIMIT: 50,
+vi.mock('~/services/comment-access.server', () => ({
   loadCommentAccess: loadCommentAccessMock,
+}))
+vi.mock('~/services/comment-threads.server', () => ({
   loadCommentThreads: loadCommentThreadsMock,
 }))
 vi.mock('~/services/content.server', () => ({
   fetchArtifactSource: fetchArtifactSourceMock,
 }))
-vi.mock('~/services/shareables.server', () => ({
+vi.mock('~/services/owned-shareables.server', () => ({
   listOwnedArtifactVersions: listOwnedArtifactVersionsMock,
   listOwnedShareables: listOwnedShareablesMock,
 }))

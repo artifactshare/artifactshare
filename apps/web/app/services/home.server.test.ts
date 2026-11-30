@@ -5,7 +5,8 @@ import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
 import { searchPalette } from './search-palette.server'
-import { loadCommentThreads, type CommentAccess } from './comments.server'
+import { loadCommentThreads } from './comment-threads.server'
+import { type CommentAccess } from './comment-access.server'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 

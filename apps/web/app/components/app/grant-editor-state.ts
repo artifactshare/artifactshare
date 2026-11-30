@@ -1,6 +1,6 @@
 import { MAX_GRANT_EMAILS, normalizeGrantEmail } from '~/lib/grant-emails'
 
-export interface GrantEditorUser {
+interface GrantEditorUser {
   id: string
   name: string | null
   image: string | null

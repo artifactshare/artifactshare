@@ -160,7 +160,7 @@ function recentShareableAccessPredicate(user: ShareableViewer, now = nowIso()) {
 
 export type RecentRelation = 'all' | 'own' | 'project' | 'shared'
 
-export function recentFilterPredicate(
+function recentFilterPredicate(
   user: ShareableViewer,
   filters: { relation?: RecentRelation; unread?: boolean },
 ) {
@@ -182,7 +182,7 @@ export function recentFilterPredicate(
   return sql<boolean>`(${relationPredicate}) AND ${unread}`
 }
 
-export function recentRowActivitySelects(
+function recentRowActivitySelects(
   eb: ExpressionBuilder<DB, 'shareables'>,
   userId: string,
   containerAlias: string,

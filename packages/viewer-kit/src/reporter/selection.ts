@@ -23,7 +23,7 @@ export function cssPath(ctx: ReporterState, element: Element | null) {
   return path
 }
 
-export function selectedElement(ctx: ReporterState, range: Range) {
+function selectedElement(ctx: ReporterState, range: Range) {
   let node = range.commonAncestorContainer
   return (
     (node.nodeType === 1 ? (node as Element) : node.parentElement) ||

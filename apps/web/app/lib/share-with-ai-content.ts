@@ -8,7 +8,7 @@ import {
 
 export type TaskRoute = 'mcp' | 'cli'
 
-export interface ShareTask {
+interface ShareTask {
   id: string
   title: string
   routes: TaskRoute[]

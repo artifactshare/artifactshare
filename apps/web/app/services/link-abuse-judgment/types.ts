@@ -1,4 +1,4 @@
-export type LinkAbuseRisk = 'low' | 'medium' | 'high'
+type LinkAbuseRisk = 'low' | 'medium' | 'high'
 export type LinkAbuseTrigger =
   | 'view_spike'
   | 'ad_click'

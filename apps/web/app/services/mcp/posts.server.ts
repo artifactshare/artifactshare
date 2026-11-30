@@ -3,7 +3,7 @@ import { nanoid } from 'nanoid'
 import { nowIso } from '~/lib/datetime'
 import type { DB } from '~/types/db'
 
-export type McpPostAction = 'publish' | 'update'
+type McpPostAction = 'publish' | 'update'
 
 export interface RecordArtifactPostInput {
   shareableId: string

@@ -28,7 +28,7 @@ const authorize = vi.hoisted(() =>
     .fn<() => Promise<{ kind: 'ok' | 'forbidden' }>>()
     .mockResolvedValue({ kind: 'ok' }),
 )
-vi.mock('~/services/team-management.server', () => ({
+vi.mock('~/services/workspace-roles.server', () => ({
   requireWorkspaceOwner: authorize,
 }))
 vi.mock('~/services/project-membership.server', () => ({}))

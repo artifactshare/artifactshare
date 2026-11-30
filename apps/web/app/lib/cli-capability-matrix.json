@@ -364,7 +364,7 @@
         },
         "mcp_tools": {
           "kind": "reference",
-          "path": "apps/web/app/services/mcp/tools.server.ts",
+          "path": "apps/web/app/services/mcp/comment-tools.server.ts",
           "identifier": "delete_comment",
           "recovery_identifier": "This cannot be undone",
           "scope": {
@@ -447,7 +447,7 @@
         },
         "mcp_tools": {
           "kind": "reference",
-          "path": "apps/web/app/services/mcp/tools.server.ts",
+          "path": "apps/web/app/services/mcp/comment-tools.server.ts",
           "identifier": "update_comment",
           "recovery_identifier": "you can only edit your own comments",
           "scope": {
@@ -528,7 +528,7 @@
         },
         "mcp_tools": {
           "kind": "reference",
-          "path": "apps/web/app/services/mcp/tools.server.ts",
+          "path": "apps/web/app/services/mcp/comment-tools.server.ts",
           "identifier": "list_comments",
           "recovery_identifier": "If you do not know the id, call list_artifacts first",
           "scope": {
@@ -627,7 +627,7 @@
         },
         "mcp_tools": {
           "kind": "reference",
-          "path": "apps/web/app/services/mcp/tools.server.ts",
+          "path": "apps/web/app/services/mcp/comment-tools.server.ts",
           "identifier": "post_comment",
           "recovery_identifier": "if the same text appears more than once",
           "scope": {
@@ -723,7 +723,7 @@
         },
         "mcp_tools": {
           "kind": "reference",
-          "path": "apps/web/app/services/mcp/tools.server.ts",
+          "path": "apps/web/app/services/mcp/comment-tools.server.ts",
           "identifier": "reopen_comment",
           "recovery_identifier": "The thread author, the artifact owner, or a workspace admin",
           "scope": {
@@ -805,7 +805,7 @@
         },
         "mcp_tools": {
           "kind": "reference",
-          "path": "apps/web/app/services/mcp/tools.server.ts",
+          "path": "apps/web/app/services/mcp/comment-tools.server.ts",
           "identifier": "resolve_comment",
           "recovery_identifier": "The thread author, the artifact owner, or a workspace admin",
           "scope": {
@@ -1958,7 +1958,7 @@
         },
         "mcp_tools": {
           "kind": "reference",
-          "path": "apps/web/app/services/mcp/tools.server.ts",
+          "path": "apps/web/app/services/mcp/project-tools.server.ts",
           "identifier": "create_project",
           "recovery_identifier": "Defaults to \"workspace\"",
           "scope": {
@@ -2041,7 +2041,7 @@
         },
         "mcp_tools": {
           "kind": "reference",
-          "path": "apps/web/app/services/mcp/tools.server.ts",
+          "path": "apps/web/app/services/mcp/project-tools.server.ts",
           "identifier": "edit_project",
           "recovery_identifier": "pass archived: false in the same call",
           "scope": {
@@ -2140,7 +2140,7 @@
         },
         "mcp_tools": {
           "kind": "reference",
-          "path": "apps/web/app/services/mcp/tools.server.ts",
+          "path": "apps/web/app/services/mcp/project-tools.server.ts",
           "identifier": "list_projects",
           "recovery_identifier": "the unfiled inbox is not a project",
           "scope": {

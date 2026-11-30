@@ -156,7 +156,7 @@ function toSharedProjectSummary(
   }
 }
 
-export function insertInboxContainerQuery(
+function insertInboxContainerQuery(
   db: Kysely<DB>,
   id: string,
   workspaceId: string,

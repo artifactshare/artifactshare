@@ -80,7 +80,7 @@ vi.mock('../app/services/auth.server', () => ({
   getBrowserSessionContext: getBrowserSessionContextMock,
 }))
 
-vi.mock('../app/services/comments.server', () => ({
+vi.mock('../app/services/comment-access.server', () => ({
   loadCommentAccess: loadCommentAccessMock,
 }))
 

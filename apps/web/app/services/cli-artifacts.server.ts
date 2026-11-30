@@ -13,7 +13,7 @@ import { shareUrl } from '~/services/artifact-readback.server'
 import { findProjectPage } from '~/services/projects.server'
 import { visibleShareables } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
-import { listOwnedShareables } from '~/services/shareables.server'
+import { listOwnedShareables } from '~/services/owned-shareables.server'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 
@@ -28,7 +28,7 @@ export type AgentArtifactsListResult =
   | CliArtifactsListResult
   | { kind: 'missing-viewer' }
 
-export type CliArtifactsListData = {
+type CliArtifactsListData = {
   artifacts: Array<{
     id: string
     title: string

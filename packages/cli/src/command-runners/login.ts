@@ -66,7 +66,7 @@ export type WhoamiProfile = {
   hosted_domain: string | null
 }
 
-export type DeviceLoginSuccess = {
+type DeviceLoginSuccess = {
   profile: string
   status: 'completed'
   credential_source: 'profile'
@@ -636,7 +636,7 @@ async function issueCliRefreshCredential(
   }
 }
 
-export async function writeProfileConfig(
+async function writeProfileConfig(
   profile: string,
   options: CliOptions,
   tokenStore: TokenStoreKind,

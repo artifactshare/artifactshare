@@ -4,7 +4,7 @@ import { errorResponse } from '~/lib/api-errors'
 import { renderMarkdownDocument } from '~/lib/markdown-render'
 import { staticSitePathCandidates } from '@artifactshare/viewer-kit/reporter/static-site-paths'
 import type { SessionUser } from '~/lib/user'
-import { loadCommentAccess } from '~/services/comments.server'
+import { loadCommentAccess } from '~/services/comment-access.server'
 import { getArtifact, type StoredArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 
@@ -49,7 +49,7 @@ export type ExportSourceFailure =
   | { kind: 'source-unavailable' }
   | { kind: 'non-html-source'; path: string; contentType: string }
 
-export interface ExportSourceData {
+interface ExportSourceData {
   kind: 'markdown' | 'html'
   artifactKind: string
   path: string

@@ -270,7 +270,7 @@ async function deleteShareableWithAuthority(
   return { kind: 'ok' }
 }
 
-export function shareableDeleteAuthoritySql(
+function shareableDeleteAuthoritySql(
   user: {
     id: string
     email?: string | null

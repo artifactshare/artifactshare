@@ -91,7 +91,7 @@ vi.mock('~/modules/access', async (original) => {
     ),
   }
 })
-vi.mock('~/services/shareables.server', () => ({
+vi.mock('~/services/owned-shareables.server', () => ({
   canUpdateShareableVersion: canUpdateShareableVersionMock,
 }))
 vi.mock('~/services/shareable-sharing.server', () => ({

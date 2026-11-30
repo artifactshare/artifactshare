@@ -1,7 +1,7 @@
 import { decodeBasicHtmlEntities } from './html-entities'
 
 const MIN_EXCERPT_CHARS = 20
-export const MAX_EXCERPT_CHARS = 140
+const MAX_EXCERPT_CHARS = 140
 const MAX_SOURCE_SCAN_CHARS = 64 * 1024
 
 export function previewExcerpt(

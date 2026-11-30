@@ -4,8 +4,8 @@ import { htmlExcerpt } from '~/lib/preview-excerpt'
 import type { UpdateDetail, UpdateProduct } from '~/lib/updates-types'
 import { socialMeta } from '~/lib/social-meta'
 
-export const UPDATES_EN_PATH = '/updates'
-export const UPDATES_JA_PATH = '/ja/updates'
+const UPDATES_EN_PATH = '/updates'
+const UPDATES_JA_PATH = '/ja/updates'
 const OG_IMAGE_URL = `https://${APEX_HOST}/og-image`
 
 const VALID_PRODUCTS = new Set<UpdateProduct>([

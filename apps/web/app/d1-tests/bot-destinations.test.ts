@@ -41,7 +41,7 @@ import { createDb } from '../services/db.server'
 import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
-} from '../services/shareables.server'
+} from '../services/static-site-upload-session.server'
 import { uploadShareable, createVersion, publish } from '../modules/publish'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 
@@ -878,7 +878,7 @@ test('private destination audience and bot read/comment access survive posting a
   const { isAgentPublishableDestination } =
     await import('../services/agent-scope.server')
   const { loadShareableViewAccess, loadCommentAccess } =
-    await import('../services/comments.server')
+    await import('../services/comment-access.server')
   const prefix = 'private-audience'
   await seedProject(prefix)
   const db = createDb(database)

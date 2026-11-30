@@ -5,7 +5,7 @@ import type { UserInfo } from '~/lib/user'
 import { BrokenFileIcon } from './broken-file-icon'
 import { ViewerErrorShell } from './viewer-error-shell'
 
-export type UnavailableReason =
+type UnavailableReason =
   | 'missing'
   | 'too-large'
   | 'open-error'

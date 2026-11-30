@@ -22,7 +22,7 @@ import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
   type UploadStaticSiteBundleResult,
-} from '~/services/shareables.server'
+} from '~/services/static-site-upload-session.server'
 import type {
   PublishContent,
   StaticSiteContentSessionContext,

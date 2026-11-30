@@ -36,7 +36,7 @@ vi.mock('~/middleware/context', () => ({
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
 }))
-vi.mock('~/services/shareables.server', () => ({
+vi.mock('~/services/static-site-upload-session.server', () => ({
   beginStaticSiteBundleVersionUploadSession:
     beginStaticSiteBundleVersionUploadSessionMock,
 }))
@@ -602,8 +602,8 @@ describe('/api/shareables/:id/versions', () => {
     // Keep publication mocked here, but exercise production path/extension/MIME
     // validation and storage through the real session before the route commits.
     const { StaticSiteBundleUploadSession } = await vi.importActual<
-      typeof import('~/services/shareables.server')
-    >('~/services/shareables.server')
+      typeof import('~/services/static-site-upload-session.server')
+    >('~/services/static-site-upload-session.server')
     const { db } = createMigratedInMemoryDb()
     onTestFinished(() => db.destroy())
     putBundleFileMock.mockReset().mockResolvedValue(undefined)

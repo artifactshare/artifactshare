@@ -6,7 +6,7 @@ const getArtifactMock = vi.hoisted(() => vi.fn())
 vi.mock('cloudflare:workers', () => ({
   env: { BUCKET: {} },
 }))
-vi.mock('~/services/comments.server', () => ({
+vi.mock('~/services/comment-access.server', () => ({
   loadCommentAccess: loadCommentAccessMock,
 }))
 vi.mock('~/services/storage.server', async (importOriginal) => ({
@@ -351,7 +351,7 @@ describe('getExportSource', () => {
 
   test('refuses to export an uploaded MP4 without reading storage', async () => {
     // Classify a synthetic MP4 the way an upload does, then export it.
-    const { prepareUpload } = await import('~/services/shareables.server')
+    const { prepareUpload } = await import('~/services/upload-quota.server')
     const noWorkspaceRow = {
       selectFrom: () => ({
         select: () => ({

@@ -41,18 +41,18 @@ import {
   userContext,
 } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
+import { commentAccessFromVerifiedShareable } from '~/services/comment-access.server'
 import {
-  commentAccessFromVerifiedShareable,
   latestOtherCommentCreatedAt,
   loadCommentThreads,
-} from '~/services/comments.server'
+} from '~/services/comment-threads.server'
 import { countShareableViewers } from '~/services/viewer-list.server'
 import { getRequesterAccessRequestStatus } from '~/services/access-requests.server'
 import {
   canUseLinkSharing,
   loadWorkspaceLinkPolicy,
 } from '~/services/link-sharing.server'
-import { canUpdateShareableVersion } from '~/services/shareables.server'
+import { canUpdateShareableVersion } from '~/services/owned-shareables.server'
 import {
   listGrants,
   type GrantEntry,

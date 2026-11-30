@@ -1,4 +1,4 @@
-export const ARTIFACT_KINDS = [
+const ARTIFACT_KINDS = [
   'markdown_page',
   'html_page',
   'static_site',

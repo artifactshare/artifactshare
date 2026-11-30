@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   abort: vi.fn(),
 }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/services/shareables.server', () => ({
+vi.mock('~/services/static-site-upload-session.server', () => ({
   beginStaticSiteBundleVersionUploadSession: mocks.begin,
 }))
 import { runStaticSiteVersionUpload } from '~/services/static-site-version-upload.server'

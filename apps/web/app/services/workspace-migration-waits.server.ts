@@ -7,7 +7,7 @@ import { listWorkspaceMigrationCandidates } from './workspace-domain-claims.serv
 export const WORKSPACE_MIGRATION_WAIT_LOG_MARKER =
   'artifactshare_workspace_migration_wait'
 
-export interface WorkspaceMigrationWaitNotification {
+interface WorkspaceMigrationWaitNotification {
   revision: number
 }
 

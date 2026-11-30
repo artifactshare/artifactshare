@@ -53,7 +53,7 @@ export const ANALYTICS_PARAMS = defineUniqueAnalyticsValues({
   viewerState: 'viewer_state',
   accountState: 'account_state',
 } as const)
-export type AnalyticsParamKey =
+type AnalyticsParamKey =
   (typeof ANALYTICS_PARAMS)[keyof typeof ANALYTICS_PARAMS]
 export type AnalyticsRenderType =
   | 'html'
@@ -62,7 +62,6 @@ export type AnalyticsRenderType =
   | 'video'
   | 'static_site'
 
-export type AnalyticsParamValue = string | number | boolean | undefined
 type AnalyticsParamValues = {
   [ANALYTICS_PARAMS.artifactId]: string
   [ANALYTICS_PARAMS.renderType]: AnalyticsRenderType

@@ -24,7 +24,7 @@ export function ensureAnnotateStyles(ctx: ReporterState) {
   ctx.doc.head.appendChild(style)
 }
 
-export function annotateTargetFrom(
+function annotateTargetFrom(
   ctx: ReporterState,
   eventTarget: EventTarget | null,
 ) {
@@ -45,7 +45,7 @@ export function clearAnnotateHover(ctx: ReporterState) {
   }
 }
 
-export function elementLabel(ctx: ReporterState, el: Element) {
+function elementLabel(ctx: ReporterState, el: Element) {
   let quote = function (text: string) {
     return '"' + text + '"'
   }
@@ -64,13 +64,13 @@ export function elementLabel(ctx: ReporterState, el: Element) {
   return tag
 }
 
-export function siblingText(ctx: ReporterState, el: Element | null) {
+function siblingText(ctx: ReporterState, el: Element | null) {
   return el && el.textContent
     ? el.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)
     : ''
 }
 
-export function annotateContextText(ctx: ReporterState, el: Element) {
+function annotateContextText(ctx: ReporterState, el: Element) {
   let own = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100)
   let before = siblingText(ctx, el.previousElementSibling)
   let after = siblingText(ctx, el.nextElementSibling)

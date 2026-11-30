@@ -619,7 +619,7 @@ async function loadRequestContext(
   }
 }
 
-export async function getAccessRequestCapabilities(
+async function getAccessRequestCapabilities(
   db: Kysely<DB>,
   requestId: string,
   user: SessionUser,

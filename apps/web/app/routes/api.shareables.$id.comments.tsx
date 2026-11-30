@@ -6,15 +6,19 @@ import { requireUserApiMiddleware } from '~/middleware/auth'
 import { ctxContext, requireUser } from '~/middleware/context'
 import {
   changeComment,
+  createCommentThread,
+  replyToCommentThread,
+} from '~/services/comments.server'
+import {
   storeAnchorResolutions,
   type CommentAnchorInput,
   type PdfPageAnchorInput,
-  createCommentThread,
-  loadCommentAccess,
+} from '~/services/comment-anchors.server'
+import { loadCommentAccess } from '~/services/comment-access.server'
+import {
   loadCommentThreads,
   loadCommentThreadPage,
-  replyToCommentThread,
-} from '~/services/comments.server'
+} from '~/services/comment-threads.server'
 import { createDb } from '~/services/db.server'
 import type { Route } from './+types/api.shareables.$id.comments'
 

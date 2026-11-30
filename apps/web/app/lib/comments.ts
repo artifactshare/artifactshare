@@ -51,7 +51,7 @@ export type CommentThreadSubject =
       cssPath: string | null
     }
 
-export interface CommentAuthor {
+interface CommentAuthor {
   id: string
   name: string | null
   email: string

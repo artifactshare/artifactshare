@@ -26,7 +26,7 @@ import {
   startInlineEdit,
 } from './inline-edit.js'
 
-export function ready(ctx: ReporterState) {
+function ready(ctx: ReporterState) {
   if (ctx.readyChallenge && ctx.documentToken) {
     if (ctx.previewEdit)
       send(ctx, {

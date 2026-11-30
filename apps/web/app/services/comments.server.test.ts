@@ -23,19 +23,23 @@ import {
   changeComment,
   COMMENT_THREAD_LIST_LIMIT,
   createCommentThread,
-  buildQuoteAnchor,
-  storeAnchorResolutions,
   deleteCommentMessage,
   deleteCommentThread,
-  loadCommentAccess,
-  loadCommentThreads,
-  loadCommentThreadPage,
-  latestOtherCommentCreatedAt,
   replyToCommentThread,
   postArtifactComment,
   setCommentThreadResolved,
   updateCommentMessage,
 } from './comments.server'
+import {
+  buildQuoteAnchor,
+  storeAnchorResolutions,
+} from './comment-anchors.server'
+import { loadCommentAccess } from './comment-access.server'
+import {
+  loadCommentThreads,
+  loadCommentThreadPage,
+  latestOtherCommentCreatedAt,
+} from './comment-threads.server'
 
 const sqliteRef = vi.hoisted(() => ({
   current: null as DatabaseSync | null,

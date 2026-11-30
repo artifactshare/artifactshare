@@ -30,8 +30,6 @@ export const MCP_EMBED_FRAME_ANCESTORS = [
   'vscode-webview:',
 ]
 
-export const SANDBOX_EMBED_TTL_SECONDS = 1800
-
 export function isProduction(env: { APP_ENV: string }): boolean {
   return env.APP_ENV === 'production'
 }
@@ -59,7 +57,7 @@ export function requestHostname(
 }
 
 export const APP_DEV_PORT = 5173
-export const BUNDLE_SANDBOX_DEV_PORT = 5174
+const BUNDLE_SANDBOX_DEV_PORT = 5174
 
 export type DevTopologyEnv = {
   APP_ENV: string

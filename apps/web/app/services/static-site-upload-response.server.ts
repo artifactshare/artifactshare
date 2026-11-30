@@ -13,7 +13,7 @@ import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import type {
   UpdateStaticSiteBundleResult,
   UploadStaticSiteBundleResult,
-} from '~/services/shareables.server'
+} from '~/services/static-site-upload-session.server'
 import { slackReauthorizationWarnings } from '~/services/slack-notifications.server'
 import {
   errorResponse,

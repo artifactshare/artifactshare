@@ -18,14 +18,12 @@ import {
   toAgentCommentThread,
   type ArtifactSourceFormat,
 } from '~/services/artifact-readback.server'
-import {
-  COMMENT_THREAD_LIST_LIMIT,
-  loadCommentAccess,
-  loadCommentThreads,
-} from '~/services/comments.server'
+import { COMMENT_THREAD_LIST_LIMIT } from '~/services/comments.server'
+import { loadCommentAccess } from '~/services/comment-access.server'
+import { loadCommentThreads } from '~/services/comment-threads.server'
 import { fetchArtifactSource } from '~/services/content.server'
 import { listArtifactVersions } from '~/services/artifact-versions.server'
-import { listOwnedArtifactVersions } from '~/services/shareables.server'
+import { listOwnedArtifactVersions } from '~/services/owned-shareables.server'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
 
@@ -38,7 +36,7 @@ export type ArtifactReadbackResult =
   | { kind: 'unsupported-kind'; artifactKind: string }
   | { kind: 'source-unavailable' }
 
-export type ArtifactReadbackData = {
+type ArtifactReadbackData = {
   title: string
   visibility: Visibility
   id: string

@@ -59,7 +59,7 @@ type ProjectCandidate = {
   match: Match
 }
 
-export type CliResolveCandidate =
+type CliResolveCandidate =
   | ArtifactCandidate
   | VersionCandidate
   | ProjectCandidate

@@ -1,6 +1,6 @@
 export type AnalyticsConsentState = 'granted' | 'denied' | 'unset'
 
-export const CONSENT_REQUIRED_COUNTRIES: ReadonlySet<string> = new Set([
+const CONSENT_REQUIRED_COUNTRIES: ReadonlySet<string> = new Set([
   'AT',
   'BE',
   'BG',

@@ -3,7 +3,7 @@ import type { ArtifactVersionsResponse } from '@artifactshare/contract'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
-import { loadCommentAccess } from './comments.server'
+import { loadCommentAccess } from './comment-access.server'
 import { loadArtifactVersionSummaries } from './artifact-version-summary.server'
 
 type Cursor = { artifact: string; created_at: string; id: string }
@@ -104,7 +104,7 @@ export async function getArtifactVersions(
   }
 }
 
-export interface ArtifactVersionSummary {
+interface ArtifactVersionSummary {
   label?: string | null
   versionId: string
   status: string
@@ -120,7 +120,7 @@ export interface ArtifactVersionSummary {
   } | null
 }
 
-export const OWNED_VERSION_LIST_LIMIT = 50
+const OWNED_VERSION_LIST_LIMIT = 50
 
 export interface OwnedArtifactVersions {
   versions: ArtifactVersionSummary[]

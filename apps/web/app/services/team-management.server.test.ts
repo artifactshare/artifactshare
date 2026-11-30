@@ -31,19 +31,12 @@ vi.mock('cloudflare:workers', () => ({
 
 import {
   countWorkspaceContributors,
-  ensureWorkspaceAdmin,
   grantWorkspaceAdmin,
-  loadAuditEventsPage,
   loadRemovedWorkspaceMembers,
   loadWorkspaceOwner,
-  loadWorkspaceInventoryArtifactsPage,
   loadWorkspaceMembersPage,
-  loadWorkspaceInventoryProjectsPage,
-  parseInventoryArtifactsFilters,
   removeWorkspaceMember,
   searchAssetTransferRecipients,
-  requireWorkspaceAdmin,
-  requireWorkspaceOwner,
   revokeWorkspaceAdmin,
   restoreWorkspaceMember,
   revokeWorkspaceMemberCliSessions,
@@ -52,6 +45,17 @@ import {
   updateWorkspaceName,
   WORKSPACE_NAME_MAX_LENGTH,
 } from './team-management.server'
+import {
+  ensureWorkspaceAdmin,
+  requireWorkspaceAdmin,
+  requireWorkspaceOwner,
+} from './workspace-roles.server'
+import { loadAuditEventsPage } from './workspace-audit-events.server'
+import {
+  loadWorkspaceInventoryArtifactsPage,
+  loadWorkspaceInventoryProjectsPage,
+  parseInventoryArtifactsFilters,
+} from './workspace-inventory.server'
 
 describe('team-management service', () => {
   let sqlite: DatabaseSync

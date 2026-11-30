@@ -10,7 +10,7 @@ export type CliSectionId =
   | 'recovery'
   | 'related'
 
-export interface CliReferenceCommand {
+interface CliReferenceCommand {
   path: string
   role: string
   example?: string

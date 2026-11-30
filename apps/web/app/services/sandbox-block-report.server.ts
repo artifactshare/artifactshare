@@ -8,13 +8,13 @@ import { isSameOriginRequest } from '~/lib/same-origin-request'
 import { createDb } from '~/services/db.server'
 import type { ViewerRateLimiter } from './viewer-rate-limit.server'
 
-export const REPORT_ADMISSION_MS = 1_000
-export const REPORT_BODY_MS = 2_000
-export const REPORT_MAX_BYTES = 1024
+const REPORT_ADMISSION_MS = 1_000
+const REPORT_BODY_MS = 2_000
+const REPORT_MAX_BYTES = 1024
 const reportCooldownMs = 60_000
 const reportCooldowns = new Map<string, number>()
 
-export function reportResponse(status: number, body: object) {
+function reportResponse(status: number, body: object) {
   return Response.json(body, {
     status,
     headers: {
@@ -38,7 +38,7 @@ function unavailable() {
   return reportResponse(503, { error: 'report-unavailable' })
 }
 
-export function cancelReportBody(request: Request) {
+function cancelReportBody(request: Request) {
   cancel(() => request.body?.cancel())
 }
 function cancel(operation: () => Promise<unknown> | undefined) {

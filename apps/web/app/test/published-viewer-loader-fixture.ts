@@ -47,17 +47,19 @@ vi.mock('~/modules/access', async (original) => {
     openShareable: openShareableFrom(facts, actual.viewerAccessAllowed),
   }
 })
-vi.mock('~/services/shareables.server', () => ({
+vi.mock('~/services/owned-shareables.server', () => ({
   canUpdateShareableVersion: () => Promise.resolve(false),
 }))
 vi.mock('~/services/shareable-sharing.server', () => ({
   listGrants: vi.fn(() => Promise.resolve({ kind: 'ok', grants: [] })),
 }))
-vi.mock('~/services/comments.server', () => ({
+vi.mock('~/services/comment-access.server', () => ({
   commentAccessFromVerifiedShareable: () =>
     Promise.resolve({
       isTeamWorkspaceAdmin: false,
     }),
+}))
+vi.mock('~/services/comment-threads.server', () => ({
   latestOtherCommentCreatedAt: () => Promise.resolve(null),
   loadCommentThreads: () => Promise.resolve([]),
 }))

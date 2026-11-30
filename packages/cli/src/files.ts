@@ -260,7 +260,7 @@ export function downloadFileSystemError(error: unknown): CliError {
   })
 }
 
-export function contentTypeFor(path: string): string {
+function contentTypeFor(path: string): string {
   if (path.endsWith('.html')) return 'text/html'
   if (path.endsWith('.md')) return 'text/markdown'
   if (path.endsWith('.css')) return 'text/css'
@@ -278,14 +278,14 @@ function artifactKindForFile(path: string): 'html_page' | 'markdown_page' {
   return path.endsWith('.md') ? 'markdown_page' : 'html_page'
 }
 
-export const PDF_CONTENT_TYPE = 'application/pdf'
+const PDF_CONTENT_TYPE = 'application/pdf'
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const
 
 export function isPdfFileName(name: string): boolean {
   return name.toLowerCase().endsWith('.pdf')
 }
 
-export function hasPdfMagic(bytes: Uint8Array): boolean {
+function hasPdfMagic(bytes: Uint8Array): boolean {
   return PDF_MAGIC.every((value, index) => bytes[index] === value)
 }
 
@@ -302,14 +302,14 @@ function notPdfError(name: string): CliError {
   )
 }
 
-export const MP4_CONTENT_TYPE = 'video/mp4'
+const MP4_CONTENT_TYPE = 'video/mp4'
 const FTYP = [0x66, 0x74, 0x79, 0x70] as const
 
 export function isMp4FileName(name: string): boolean {
   return name.toLowerCase().endsWith('.mp4')
 }
 
-export function hasMp4Signature(bytes: Uint8Array): boolean {
+function hasMp4Signature(bytes: Uint8Array): boolean {
   return (
     bytes.length >= 8 &&
     FTYP.every((value, index) => bytes[index + 4] === value)

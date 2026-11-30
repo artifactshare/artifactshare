@@ -55,7 +55,7 @@ interface CopyLabels {
   failed: string
 }
 
-export type ConnectStep =
+type ConnectStep =
   | string
   | {
       text: string

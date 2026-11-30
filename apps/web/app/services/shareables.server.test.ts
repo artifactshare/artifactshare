@@ -109,15 +109,17 @@ vi.mock('nanoid', async () => {
 })
 
 import { listCliArtifacts } from './cli-artifacts.server'
+import { generateUniqueShareableId } from './shareables.server'
 import {
   beginStaticSiteBundleVersionUploadSession,
   beginStaticSiteBundleUploadSession,
+} from './static-site-upload-session.server'
+import {
   canUpdateShareableVersion,
-  generateUniqueShareableId,
   getOwnedShareableSummary,
   listOwnedArtifactVersions,
   listOwnedShareables,
-} from './shareables.server'
+} from './owned-shareables.server'
 import {
   commitDialogChanges,
   listGrants,
@@ -148,7 +150,7 @@ import {
   normalizeArtifactKey,
   resolveArtifactKey,
 } from './artifact-keys.server'
-import { loadCommentAccess } from './comments.server'
+import { loadCommentAccess } from './comment-access.server'
 import { createApiToken, findUserByApiToken } from './api-tokens.server'
 import { resolveUploadContainer } from './project-placement.server'
 import {

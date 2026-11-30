@@ -1,11 +1,22 @@
-import { displayTitle } from '~/lib/display-title'
-import { parseTextLocus, type TextLocus } from '~/lib/csp-reporter'
-import { COMMENT_THREAD_MESSAGE_LIMIT } from '~/lib/comment-limits'
-import type { CommentPageRequest } from '~/lib/comment-page'
 import {
-  loadMessageWindow,
-  loadInitialMessageWindows,
-} from './comment-message-window.server'
+  loadCommentThreadViews,
+  loadCommentThreadRow,
+} from './comment-threads.server'
+import {
+  buildQuoteAnchor,
+  type CommentAnchorInput,
+  canUseQuoteAnchors,
+  MAX_QUOTED_TEXT_LENGTH,
+  MAX_CONTEXT_TEXT_LENGTH,
+  validTextHash,
+  isStaticSiteLocationServed,
+  type PdfPageAnchorInput,
+  type CommentThreadAnchorInput,
+} from './comment-anchors.server'
+import { loadCommentAccess, type CommentAccess } from './comment-access.server'
+import { parseTextLocus } from '~/lib/csp-reporter'
+import { COMMENT_THREAD_MESSAGE_LIMIT } from '~/lib/comment-limits'
+import { loadMessageWindow } from './comment-message-window.server'
 import {
   admitCommentPost,
   commentInsertFailure,
@@ -13,60 +24,25 @@ import {
 } from './comment-post-admission.server'
 import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
-import type { Compilable, Kysely, Selectable } from 'kysely'
+import type { Compilable, Kysely } from 'kysely'
 import { sql } from 'kysely'
 import { nowIso } from '~/lib/datetime'
-import {
-  isCommentLocationServed,
-  parseCommentLocation,
-} from '@artifactshare/viewer-kit/reporter/comment-location'
-import { staticSitePathCandidates } from '@artifactshare/viewer-kit/reporter/static-site-paths'
+import { parseCommentLocation } from '@artifactshare/viewer-kit/reporter/comment-location'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import {
   isPdfPageNumber,
   MAX_COMMENT_BODY_LENGTH,
   type CommentMessageView,
-  type CommentThreadStatus,
-  type CommentThreadSubject,
   type CommentThreadView,
 } from '~/lib/comments'
 import type { Visibility } from '~/lib/shareable-types'
 import type { SessionUser } from '~/lib/user'
-import { isTeamWorkspaceAdmin } from '~/services/access.server'
-import { isWorkspaceAccessRevoked, openShareable } from '~/modules/access'
+import { isWorkspaceAccessRevoked } from '~/modules/access'
 import { commentPostedEventQuery } from './events.server'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
-import type { VersionSummaryArtifact } from './artifact-version-summary.server'
-import {
-  COMMENT_THREAD_LIST_LIMIT,
-  commentThreadWindowExpression,
-} from './comment-thread-window.server'
 
 export { COMMENT_THREAD_LIST_LIMIT } from './comment-thread-window.server'
-export const MAX_QUOTED_TEXT_LENGTH = 1000
-export const MAX_CONTEXT_TEXT_LENGTH = 400
-
-export async function latestOtherCommentCreatedAt(
-  db: Kysely<DB>,
-  shareableId: string,
-  viewerUserId: string,
-): Promise<string | null> {
-  const row = await db
-    .selectFrom('comment_messages')
-    .innerJoin(
-      'comment_threads',
-      'comment_threads.id',
-      'comment_messages.thread_id',
-    )
-    .select((eb) =>
-      eb.fn.max<string | null>('comment_messages.created_at').as('created_at'),
-    )
-    .where('comment_threads.shareable_id', '=', shareableId)
-    .where('comment_messages.created_by_id', '<>', viewerUserId)
-    .executeTakeFirst()
-  return row?.created_at ?? null
-}
 const MAX_CSS_PATH_LENGTH = 1000
 type ArtifactLiveBinding = {
   getByName(name: string): {
@@ -87,71 +63,10 @@ export interface CommentMutationOptions {
   waitUntil?: (promise: Promise<unknown>) => void
 }
 
-export interface CommentAnchorInput {
-  locus?: TextLocus
-  selectorFormat?: 'normalized-v1' | 'quote-v1'
-  textHash?: string | null
-  ambiguousAtCreation?: boolean
-  versionId?: string | null
-  quotedText: string
-  prefixText: string
-  suffixText: string
-  textStart: number | null
-  textEnd: number | null
-  cssPath: string | null
-  targetPath?: string
-}
-
-export interface PdfPageAnchorInput {
-  kind: 'pdf-page'
-  pageNumber: number
-  versionId: string
-}
-
-export type CommentThreadAnchorInput = CommentAnchorInput | PdfPageAnchorInput
-
 function isPdfPageAnchorInput(
   anchor: CommentThreadAnchorInput,
 ): anchor is PdfPageAnchorInput {
   return 'kind' in anchor && anchor.kind === 'pdf-page'
-}
-
-export interface QuoteAnchorInput {
-  quote: string
-  before?: string
-  after?: string
-}
-
-export type BuildQuoteAnchorResult =
-  | { kind: 'ok'; anchor: CommentAnchorInput }
-  | { kind: 'unsupported' }
-  | { kind: 'invalid' }
-
-export interface CommentAccess {
-  shareableId: string
-  workspaceId: string
-  ownerUserId: string
-  visibility: Visibility
-  linkExpiresAt: string | null
-  currentVersionId: string | null
-  artifactKind: string
-  entrypointPath: string | null
-  r2Key: string | null
-  isOwner: boolean
-  isTeamWorkspaceAdmin: boolean
-  projectId?: string | null
-}
-
-export interface VerifiedCommentShareable {
-  id: string
-  workspaceId: string
-  ownerUserId: string
-  visibility: Visibility
-  linkExpiresAt?: string | null
-  currentVersionId: string | null
-  artifactKind: string
-  entrypointPath: string | null
-  r2Key: string | null
 }
 
 export type CommentMutationResult =
@@ -237,217 +152,7 @@ export async function loadCommentAccessForThread(
   return loadCommentAccess(db, user, row.shareable_id)
 }
 
-export interface ShareableViewAccess {
-  title: string
-  id: string
-  workspaceId: string
-  ownerUserId: string
-  visibility: Visibility
-  linkExpiresAt: string | null
-  currentVersionId: string | null
-  artifactKind: string
-  entrypointPath: string | null
-  r2Key: string
-  containerId: string | null
-  projectContainerKind: string | null
-  versionSummarySource: VersionSummaryArtifact
-}
-
-export async function loadShareableViewAccess(
-  db: Kysely<DB>,
-  user: SessionUser,
-  shareableId: string,
-  agentReadAuthorization?: AgentReadAuthorization,
-): Promise<ShareableViewAccess | null> {
-  const opened = await openShareable(
-    db,
-    { shareableId, viewerUserId: user.id, now: nowIso() },
-    (shareable) =>
-      shareable
-        .leftJoin('versions', 'versions.id', 'shareables.current_version_id')
-        .leftJoin(
-          'artifact_containers as project_container',
-          'project_container.id',
-          'shareables.container_id',
-        )
-        .select([
-          'shareables.id',
-          'shareables.workspace_id',
-          'shareables.owner_user_id',
-          'shareables.name',
-          'shareables.derived_title',
-          'shareables.title_override',
-          'shareables.visibility',
-          'shareables.link_expires_at',
-          'shareables.artifact_kind',
-          'shareables.retain_versions',
-          'shareables.container_id',
-          'shareables.current_version_id',
-          'project_container.kind as project_container_kind',
-          'versions.r2_key',
-          'versions.artifact_kind as version_artifact_kind',
-          'versions.entrypoint_path',
-        ]),
-  )
-  if (opened.kind === 'not-found' || !opened.shareable.r2_key) return null
-  const shareable = opened.shareable
-  const r2Key = opened.shareable.r2_key
-  const authorizedByAgent =
-    agentReadAuthorization?.kind === 'agent-read' &&
-    agentReadAuthorization.artifactId === shareable.id &&
-    agentReadAuthorization.viewerUserId === user.id &&
-    agentReadAuthorization.viewerWorkspaceId === shareable.workspace_id
-  if (!authorizedByAgent && opened.kind !== 'open') return null
-
-  return {
-    id: shareable.id,
-    workspaceId: shareable.workspace_id,
-    title: displayTitle({
-      name: shareable.name,
-      derivedTitle: shareable.derived_title,
-      titleOverride: shareable.title_override,
-    }),
-    ownerUserId: shareable.owner_user_id,
-    visibility: shareable.visibility,
-    linkExpiresAt: shareable.link_expires_at,
-    currentVersionId: shareable.current_version_id,
-    artifactKind: shareable.version_artifact_kind ?? shareable.artifact_kind,
-    entrypointPath: shareable.entrypoint_path,
-    r2Key,
-    containerId: shareable.container_id,
-    projectContainerKind: shareable.project_container_kind,
-    versionSummarySource: {
-      id: shareable.id,
-      artifact_kind: shareable.artifact_kind,
-      retain_versions: shareable.retain_versions,
-    },
-  }
-}
-
-export async function loadCommentAccess(
-  db: Kysely<DB>,
-  user: SessionUser,
-  shareableId: string,
-  agentReadAuthorization?: AgentReadAuthorization,
-): Promise<
-  | (CommentAccess & {
-      title: string
-      versionSummarySource: VersionSummaryArtifact
-    })
-  | null
-> {
-  const shareable = await loadShareableViewAccess(
-    db,
-    user,
-    shareableId,
-    agentReadAuthorization,
-  )
-  if (!shareable) return null
-
-  const authorizationUser = agentReadAuthorization
-    ? { ...user, workspaceId: agentReadAuthorization.viewerWorkspaceId }
-    : user
-  const access = await commentAccessFromVerifiedShareable(
-    db,
-    authorizationUser,
-    {
-      id: shareable.id,
-      workspaceId: shareable.workspaceId,
-      ownerUserId: shareable.ownerUserId,
-      visibility: shareable.visibility,
-      linkExpiresAt: shareable.linkExpiresAt,
-      currentVersionId: shareable.currentVersionId,
-      artifactKind: shareable.artifactKind,
-      entrypointPath: shareable.entrypointPath,
-      r2Key: shareable.r2Key,
-    },
-  )
-  return {
-    ...access,
-    title: shareable.title,
-    projectId:
-      shareable.projectContainerKind === 'project'
-        ? shareable.containerId
-        : null,
-    versionSummarySource: shareable.versionSummarySource,
-  }
-}
-
-export async function commentAccessFromVerifiedShareable(
-  db: Kysely<DB>,
-  user: SessionUser,
-  shareable: VerifiedCommentShareable,
-): Promise<CommentAccess> {
-  return {
-    shareableId: shareable.id,
-    workspaceId: shareable.workspaceId,
-    ownerUserId: shareable.ownerUserId,
-    visibility: shareable.visibility,
-    linkExpiresAt: shareable.linkExpiresAt ?? null,
-    currentVersionId: shareable.currentVersionId,
-    artifactKind: shareable.artifactKind,
-    entrypointPath: shareable.entrypointPath,
-    r2Key: shareable.r2Key,
-    isOwner:
-      shareable.ownerUserId === user.id &&
-      !(await isWorkspaceAccessRevoked(db, shareable.workspaceId, user.id)),
-    isTeamWorkspaceAdmin: await isTeamWorkspaceAdmin(
-      db,
-      user,
-      shareable.workspaceId,
-    ),
-  }
-}
-
-export async function loadCommentThreads(
-  db: Kysely<DB>,
-  access: CommentAccess,
-  user: Pick<SessionUser, 'id'>,
-): Promise<CommentThreadView[]> {
-  const rows = await loadCommentThreadRows(db, access.shareableId)
-  return await loadCommentThreadViews(db, access, user, rows)
-}
-
-const COMMENT_THREAD_COLUMNS = [
-  'id',
-  'status',
-  'created_by_id',
-  'resolved_at',
-  'message_count',
-  'created_at',
-  'updated_at',
-] as const
-
-function loadCommentThreadRows(
-  db: Kysely<DB>,
-  shareableId: string,
-): Promise<CommentThreadRow[]> {
-  return db
-    .selectFrom('comment_threads')
-    .select(COMMENT_THREAD_COLUMNS)
-    .where('shareable_id', '=', shareableId)
-    .where(
-      commentThreadWindowExpression(sql.val(shareableId), 'comment_threads'),
-    )
-    .orderBy(sql<boolean>`(status = 'open')`, 'desc')
-    .orderBy('updated_at', 'desc')
-    .orderBy('created_at', 'desc')
-    .orderBy('id', 'asc')
-    .limit(COMMENT_THREAD_LIST_LIMIT)
-    .execute()
-}
-
-type CommentThreadRow = {
-  message_count: number
-  id: string
-  status: CommentThreadStatus
-  created_by_id: string
-  resolved_at: string | null
-  created_at: string
-  updated_at: string
-}
-
-export async function loadCommentThread(
+async function loadCommentThread(
   db: Kysely<DB>,
   access: CommentAccess,
   user: Pick<SessionUser, 'id'>,
@@ -457,106 +162,6 @@ export async function loadCommentThread(
   if (!row) return null
   const threads = await loadCommentThreadViews(db, access, user, [row])
   return threads[0] ?? null
-}
-
-function loadCommentThreadRow(
-  db: Kysely<DB>,
-  shareableId: string,
-  threadId: string,
-) {
-  return db
-    .selectFrom('comment_threads')
-    .select(COMMENT_THREAD_COLUMNS)
-    .where('shareable_id', '=', shareableId)
-    .where('id', '=', threadId)
-    .executeTakeFirst()
-}
-
-export async function loadCommentThreadPage(
-  db: Kysely<DB>,
-  access: CommentAccess,
-  user: Pick<SessionUser, 'id'>,
-  threadId: string,
-  request: CommentPageRequest = {},
-) {
-  const row = await loadCommentThreadRow(db, access.shareableId, threadId)
-  if (!row) return { kind: 'not-found' } as const
-  const window = await loadMessageWindow(
-    db,
-    threadId,
-    user.id,
-    access.isOwner || access.isTeamWorkspaceAdmin,
-    request,
-  )
-  if (window.kind !== 'ok') return window
-  const [thread] = await loadCommentThreadViews(
-    db,
-    access,
-    user,
-    [row],
-    [window],
-  )
-  return { kind: 'ok', thread, page: window.page } as const
-}
-
-async function loadCommentThreadViews(
-  db: Kysely<DB>,
-  access: CommentAccess,
-  user: Pick<SessionUser, 'id'>,
-  rows: CommentThreadRow[],
-  loadedWindows?: Awaited<ReturnType<typeof loadMessageWindow>>[],
-): Promise<CommentThreadView[]> {
-  if (rows.length === 0) return []
-
-  const threadIds = rows.map((row) => row.id)
-  const [windows, anchors] = await Promise.all([
-    loadedWindows ??
-      loadInitialMessageWindows(
-        db,
-        threadIds,
-        user.id,
-        access.isOwner || access.isTeamWorkspaceAdmin,
-      ),
-    db
-      .selectFrom('comment_anchors')
-      .select([
-        'id',
-        'selector_format',
-        'text_hash',
-        'ambiguous_at_creation',
-        'page_number',
-        'thread_id',
-        'version_id',
-        'target_path',
-        'quoted_text',
-        'prefix_text',
-        'locus_headings',
-        'locus_block_text',
-        'suffix_text',
-        'text_start',
-        'text_end',
-        'css_path',
-      ])
-      .where('thread_id', 'in', threadIds)
-      .execute(),
-  ])
-
-  const subjectsByThread = await resolveCommentSubjects(db, access, anchors)
-
-  return rows.map((row, index) => ({
-    id: row.id,
-    status: row.status,
-    subject: subjectsByThread.get(row.id) ?? { kind: 'artifact' },
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    resolvedAt: row.resolved_at,
-    canResolve: canResolveCommentThread(access, user.id, row.created_by_id),
-    messageCount: row.message_count,
-    replyCount: Math.max(0, row.message_count - 1),
-    olderCursor:
-      windows[index].kind === 'ok' ? windows[index].olderCursor : null,
-    messages: windows[index].kind === 'ok' ? windows[index].messages : [],
-  }))
 }
 
 export async function createCommentThread(
@@ -1241,7 +846,7 @@ async function scheduleCommentThreadsChanged(
   await promise
 }
 
-export async function notifyCommentThreadsChanged(
+async function notifyCommentThreadsChanged(
   shareableId: string,
   live: ArtifactLiveBinding | undefined = (
     env as { ARTIFACT_LIVE?: ArtifactLiveBinding }
@@ -1256,18 +861,6 @@ export async function notifyCommentThreadsChanged(
       .getByName(shareableId)
       .notifyCommentsChanged(originMutationId, originUserId, threadId)
   } catch {}
-}
-
-function canResolveCommentThread(
-  access: CommentAccess,
-  userId: string,
-  threadCreatedById: string,
-): boolean {
-  return (
-    (access.isOwner && access.ownerUserId === userId) ||
-    access.isTeamWorkspaceAdmin ||
-    threadCreatedById === userId
-  )
 }
 
 async function liveOwnerAccess(
@@ -1386,39 +979,6 @@ function normalizeCommentAnchor(
   }
 }
 
-async function isStaticSiteLocationServed(
-  db: Kysely<DB>,
-  shareableId: string,
-  versionId: string | null,
-  location: string,
-): Promise<boolean> {
-  const parsed = parseCommentLocation(location)
-  if (!versionId || !parsed) return false
-  const { direct, fallback } = staticSitePathCandidates(parsed.pathname)
-  const candidates = fallback ? [...direct, fallback] : direct
-  const rows = await db
-    .selectFrom('versions')
-    .leftJoin('version_files', (join) =>
-      join
-        .onRef('version_files.version_id', '=', 'versions.id')
-        .on('version_files.path', 'in', candidates),
-    )
-    .select(['versions.fallback_to_index', 'version_files.path'])
-    .where('versions.id', '=', versionId)
-    .where('versions.shareable_id', '=', shareableId)
-    .where('versions.artifact_kind', '=', 'static_site')
-    .execute()
-  if (!rows.length) return false
-  const files = new Set(
-    rows.flatMap((row) => (row.path === null ? [] : [row.path])),
-  )
-  return isCommentLocationServed(
-    location,
-    files,
-    Number(rows[0].fallback_to_index) === 1,
-  )
-}
-
 function isValidPdfPageAnchor(
   access: CommentAccess,
   anchor: PdfPageAnchorInput,
@@ -1433,392 +993,10 @@ function isValidPdfPageAnchor(
   )
 }
 
-function validTextHash(value: unknown): value is string {
-  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
-}
-
 function canUseTextAnchors(access: CommentAccess): boolean {
   if (access.artifactKind === 'static_site')
     return Boolean(access.currentVersionId)
   return canUseQuoteAnchors(access)
-}
-
-function canUseQuoteAnchors(access: CommentAccess): boolean {
-  return (
-    (access.artifactKind === 'html_page' ||
-      access.artifactKind === 'markdown_page') &&
-    Boolean(access.currentVersionId) &&
-    Boolean(access.r2Key)
-  )
-}
-
-type AnchorRow = {
-  page_number: number | null
-  locus_headings: string | null
-  locus_block_text: string | null
-  id: string
-  thread_id: string
-  version_id: string | null
-  target_path: string
-  quoted_text: string
-  prefix_text: string
-  suffix_text: string
-  text_start: number
-  text_end: number
-  css_path: string | null
-  selector_format: 'normalized-v1' | 'quote-v1' | null
-  text_hash: string | null
-  ambiguous_at_creation: number | null
-}
-
-async function resolveCommentSubjects(
-  db: Kysely<DB>,
-  access: CommentAccess,
-  allAnchors: AnchorRow[],
-): Promise<Map<string, CommentThreadSubject>> {
-  const subjects = await resolvePdfPageSubjects(
-    db,
-    access,
-    allAnchors.filter((anchor) => anchor.page_number !== null),
-  )
-  const anchors = allAnchors.filter((anchor) => anchor.page_number === null)
-  type Result = Selectable<DB['comment_anchor_results']>
-  const resultsByAnchor = new Map<string, Result[]>()
-  // Two additional bindings scope the shareable and displayed version.
-  for (let offset = 0; offset < anchors.length; offset += 98) {
-    const rows = await db
-      .selectFrom('comment_anchor_results')
-      .innerJoin('versions', 'versions.id', 'comment_anchor_results.version_id')
-      .selectAll('comment_anchor_results')
-      .where(
-        'anchor_id',
-        'in',
-        anchors.slice(offset, offset + 98).map((anchor) => anchor.id),
-      )
-      .where('versions.shareable_id', '=', access.shareableId)
-      .where('versions.created_at', '<=', (eb) =>
-        eb
-          .selectFrom('versions as displayed')
-          .select('displayed.created_at')
-          .where('displayed.id', '=', access.currentVersionId ?? ''),
-      )
-      .orderBy('comment_anchor_results.updated_at', 'desc')
-      .orderBy('versions.created_at', 'desc')
-      .execute()
-    for (const row of rows) {
-      const results = resultsByAnchor.get(row.anchor_id) ?? []
-      results.push(row)
-      resultsByAnchor.set(row.anchor_id, results)
-    }
-  }
-  for (const anchor of anchors) {
-    const results = resultsByAnchor.get(anchor.id) ?? []
-    const resultPath =
-      access.artifactKind === 'static_site'
-        ? anchor.target_path
-        : (access.entrypointPath ?? '/index.html')
-    const current = results.find(
-      (result) =>
-        result.version_id === access.currentVersionId &&
-        result.target_path === resultPath,
-    )
-    const latest =
-      current ??
-      results.find(
-        (result) =>
-          result.target_path === resultPath && result.text_hash !== null,
-      )
-    const positionState = current?.state ?? 'unchecked'
-    subjects.set(anchor.thread_id, {
-      kind: 'text',
-      state: positionState === 'attached' ? 'attached' : 'orphaned',
-      positionState,
-      quotedText: anchor.quoted_text,
-      ...storedLocus(anchor),
-      prefixText: anchor.prefix_text,
-      suffixText: anchor.suffix_text,
-      targetPath: anchor.target_path,
-      versionId: anchor.version_id,
-      selectorFormat: anchor.selector_format,
-      textHash: latest?.text_hash ?? anchor.text_hash,
-      ambiguousAtCreation: anchor.ambiguous_at_creation === 1,
-      textStart:
-        latest?.hint_start ??
-        (anchor.selector_format === 'normalized-v1' ? anchor.text_start : null),
-      textEnd:
-        latest?.hint_end ??
-        (anchor.selector_format === 'normalized-v1' ? anchor.text_end : null),
-      cssPath: anchor.css_path,
-    })
-  }
-  return subjects
-}
-
-async function resolvePdfPageSubjects(
-  db: Kysely<DB>,
-  access: CommentAccess,
-  anchors: AnchorRow[],
-): Promise<Map<string, CommentThreadSubject>> {
-  const subjects = new Map<string, CommentThreadSubject>()
-  if (anchors.length === 0) return subjects
-  const versionIds = new Set(
-    anchors.flatMap((anchor) =>
-      anchor.version_id === null ? [] : [anchor.version_id],
-    ),
-  )
-  if (access.currentVersionId) versionIds.add(access.currentVersionId)
-  const ids = [...versionIds]
-  const versions = new Map<
-    string,
-    { number: number | null; sha256: string; artifact_kind: string }
-  >()
-  // One binding scopes the shareable.
-  for (let offset = 0; offset < ids.length; offset += 99) {
-    const rows = await db
-      .selectFrom('versions')
-      .select(['id', 'number', 'sha256', 'artifact_kind'])
-      .where('id', 'in', ids.slice(offset, offset + 99))
-      .where('shareable_id', '=', access.shareableId)
-      .execute()
-    for (const row of rows) versions.set(row.id, row)
-  }
-  const current = access.currentVersionId
-    ? versions.get(access.currentVersionId)
-    : undefined
-  for (const anchor of anchors) {
-    const origin =
-      anchor.version_id === null ? undefined : versions.get(anchor.version_id)
-    const canNavigate =
-      access.artifactKind === 'pdf' &&
-      current?.artifact_kind === 'pdf' &&
-      origin?.artifact_kind === 'pdf' &&
-      (anchor.version_id === access.currentVersionId ||
-        origin.sha256 === current.sha256)
-    subjects.set(anchor.thread_id, {
-      kind: 'pdf-page',
-      pageNumber: anchor.page_number!,
-      versionId: origin ? anchor.version_id : null,
-      versionNumber: origin?.number ?? null,
-      canNavigate,
-      navigableVersionId: canNavigate ? access.currentVersionId : null,
-    })
-  }
-  return subjects
-}
-
-export function buildQuoteAnchor(
-  access: CommentAccess,
-  input: QuoteAnchorInput,
-): BuildQuoteAnchorResult {
-  if (!canUseQuoteAnchors(access)) return { kind: 'unsupported' }
-  if (
-    typeof input.quote !== 'string' ||
-    (input.before !== undefined && typeof input.before !== 'string') ||
-    (input.after !== undefined && typeof input.after !== 'string')
-  )
-    return { kind: 'invalid' }
-  const quote = input.quote.replace(/\s+/g, ' ').trim()
-  const before = (input.before ?? '').replace(/\s+/g, ' ')
-  const after = (input.after ?? '').replace(/\s+/g, ' ')
-  if (
-    !quote ||
-    quote.length > MAX_QUOTED_TEXT_LENGTH ||
-    before.length > MAX_CONTEXT_TEXT_LENGTH ||
-    after.length > MAX_CONTEXT_TEXT_LENGTH
-  )
-    return { kind: 'invalid' }
-  return {
-    kind: 'ok',
-    anchor: {
-      quotedText: quote,
-      prefixText: before,
-      suffixText: after,
-      selectorFormat: 'quote-v1',
-      textStart: null,
-      textEnd: null,
-      cssPath: null,
-    },
-  }
-}
-
-export interface AnchorResolutionInput {
-  threadId: string
-  state: 'attached' | 'needs-check'
-  textStart: number | null
-  textEnd: number | null
-  textHash: string | null
-}
-
-export function isAnchorResolution(
-  value: unknown,
-): value is AnchorResolutionInput {
-  if (!value || typeof value !== 'object') return false
-  const v = value as AnchorResolutionInput
-  if (typeof v.threadId !== 'string' || !v.threadId || v.threadId.length > 128)
-    return false
-  if (v.state === 'needs-check')
-    return v.textStart === null && v.textEnd === null && v.textHash === null
-  return (
-    v.state === 'attached' &&
-    Number.isSafeInteger(v.textStart) &&
-    Number.isSafeInteger(v.textEnd) &&
-    v.textStart! >= 0 &&
-    v.textEnd! > v.textStart! &&
-    validTextHash(v.textHash)
-  )
-}
-
-export async function storeAnchorResolutions(
-  db: Kysely<DB>,
-  access: CommentAccess,
-  input: {
-    versionId: string
-    targetPath: string
-    frameToken: string
-    generation: number
-    results: unknown[]
-  },
-): Promise<boolean> {
-  if (
-    !Array.isArray(input.results) ||
-    input.results.length > 100 ||
-    !input.results.every(isAnchorResolution) ||
-    !Number.isSafeInteger(input.generation) ||
-    input.generation < 0 ||
-    !/^[a-f0-9]{64}$/.test(input.frameToken) ||
-    typeof input.targetPath !== 'string' ||
-    input.targetPath.length > 1000
-  )
-    return false
-  const staticSite = access.artifactKind === 'static_site'
-  if (staticSite) {
-    if (
-      !(await isStaticSiteLocationServed(
-        db,
-        access.shareableId,
-        input.versionId,
-        input.targetPath,
-      ))
-    )
-      return false
-  } else {
-    const version = await db
-      .selectFrom('versions')
-      .select(['id', 'entrypoint_path'])
-      .where('id', '=', input.versionId)
-      .where('shareable_id', '=', access.shareableId)
-      .executeTakeFirst()
-    if (
-      !version ||
-      (version.entrypoint_path ?? '/index.html') !== input.targetPath
-    )
-      return false
-  }
-  const writes: Compilable<unknown>[] = []
-  const anchors = input.results.length
-    ? await db
-        .selectFrom('comment_anchors')
-        .innerJoin(
-          'comment_threads',
-          'comment_threads.id',
-          'comment_anchors.thread_id',
-        )
-        .select([
-          'comment_anchors.id',
-          'comment_anchors.thread_id',
-          'comment_anchors.quoted_text',
-          'comment_anchors.selector_format',
-          'comment_anchors.target_path',
-          'comment_threads.shareable_id',
-        ])
-        .where(
-          'thread_id',
-          'in',
-          input.results.map((result) => result.threadId),
-        )
-        .where('comment_anchors.page_number', 'is', null)
-        .execute()
-    : []
-  const anchorsByThread = new Map(
-    anchors.map((anchor) => [anchor.thread_id, anchor]),
-  )
-  for (const anchor of anchors) {
-    if (anchor.shareable_id !== access.shareableId) return false
-    if (staticSite && anchor.target_path !== input.targetPath) return false
-  }
-  for (const result of input.results) {
-    const anchor = anchorsByThread.get(result.threadId)
-    if (!anchor) continue
-    if (anchor.shareable_id !== access.shareableId) return false
-    const quote =
-      anchor.selector_format === 'normalized-v1'
-        ? anchor.quoted_text
-        : anchor.quoted_text.replace(/\s+/g, ' ').trim()
-    if (
-      result.state === 'attached' &&
-      result.textEnd! - result.textStart! !== quote.length
-    )
-      continue
-    const values = {
-      anchor_id: anchor.id,
-      version_id: input.versionId,
-      target_path: input.targetPath,
-      state: result.state,
-      hint_start: result.textStart,
-      hint_end: result.textEnd,
-      text_hash: result.textHash,
-      frame_token: input.frameToken,
-      generation: input.generation,
-      updated_at: nowIso(),
-    }
-    writes.push(
-      db
-        .insertInto('comment_anchor_results')
-        .values(values)
-        .onConflict((oc) =>
-          oc
-            .columns(['anchor_id', 'version_id', 'target_path'])
-            .doUpdateSet(
-              result.state === 'attached'
-                ? values
-                : {
-                    ...values,
-                    hint_start: sql`comment_anchor_results.hint_start`,
-                    hint_end: sql`comment_anchor_results.hint_end`,
-                    text_hash: sql`comment_anchor_results.text_hash`,
-                  },
-            )
-            .where((eb) =>
-              eb.or([
-                eb.and([
-                  eb(
-                    'comment_anchor_results.frame_token',
-                    '=',
-                    input.frameToken,
-                  ),
-                  eb(
-                    'comment_anchor_results.generation',
-                    '<',
-                    input.generation,
-                  ),
-                ]),
-                eb.and([
-                  eb(
-                    'comment_anchor_results.frame_token',
-                    '!=',
-                    input.frameToken,
-                  ),
-                  ...(result.state === 'attached'
-                    ? []
-                    : [eb('comment_anchor_results.state', '!=', 'attached')]),
-                ]),
-              ]),
-            ),
-        ),
-    )
-  }
-  if (writes.length) await runD1Batch(db, ...writes)
-  return true
 }
 
 type LoadedCommentThread = NonNullable<
@@ -1950,17 +1128,5 @@ export async function postArtifactComment(
     changedMessage,
     ...(refreshRequired ? { refreshRequired } : {}),
     visibility: access.visibility,
-  }
-}
-
-function storedLocus(anchor: AnchorRow): { locus?: TextLocus } {
-  try {
-    const locus = parseTextLocus({
-      headings: JSON.parse(anchor.locus_headings ?? 'null'),
-      block_text: anchor.locus_block_text,
-    })
-    return locus ? { locus } : {}
-  } catch {
-    return {}
   }
 }

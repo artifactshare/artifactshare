@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { errorResponse, linkPublishRateLimitedResponse } from '~/lib/api-errors'
-import type { OwnedShareableSummary } from '~/services/shareables.server'
+import type { OwnedShareableSummary } from '~/services/owned-shareables.server'
 import type {
   EditShareableSettingsPayload,
   EditShareableSettingsResult,

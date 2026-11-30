@@ -46,7 +46,7 @@ export type MoveShareableResult =
   | { kind: 'invalid-destination' }
   | { kind: 'bot-home-unavailable' }
 
-export type MoveDestinationOption = {
+type MoveDestinationOption = {
   containerId: string
   name: string
   fileCount: number

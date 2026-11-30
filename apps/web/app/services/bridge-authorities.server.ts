@@ -2,7 +2,7 @@ import { sql, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
-import { requireWorkspaceAdmin } from '~/services/team-management.server'
+import { requireWorkspaceAdmin } from '~/services/workspace-roles.server'
 import type { DB } from '~/types/db'
 
 const SOURCE_KIND_MAX = 64

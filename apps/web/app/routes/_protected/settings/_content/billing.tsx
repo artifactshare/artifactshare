@@ -32,7 +32,7 @@ import {
   isActiveSubscriptionStatus,
 } from '~/lib/billing-plan.server'
 import { createDb } from '~/services/db.server'
-import { requireWorkspaceOwner } from '~/services/team-management.server'
+import { requireWorkspaceOwner } from '~/services/workspace-roles.server'
 import {
   canUseExternalPosting,
   normalizeWorkspaceLinkPolicy,

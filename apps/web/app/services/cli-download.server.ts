@@ -10,7 +10,7 @@ import type { SessionUser } from '~/lib/user'
 import { PDF_MIME_TYPE, VIDEO_MIME_TYPE } from '~/lib/artifact-type'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import { singleFileFormat } from '~/services/artifact-readback.server'
-import { loadCommentAccess } from '~/services/comments.server'
+import { loadCommentAccess } from '~/services/comment-access.server'
 import { getArtifact, type StoredArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
@@ -27,14 +27,14 @@ export type CliDownloadFileResult =
   | { kind: 'unsupported-kind'; artifactKind: string }
   | { kind: 'source-unavailable' }
 
-export type CliDownloadFile = {
+type CliDownloadFile = {
   path: string
   size_bytes: number
   content_type: string
   sha256: string
 }
 
-export type CliDownloadManifest = {
+type CliDownloadManifest = {
   id: string
   share_url: string
   version_id: string

@@ -21,12 +21,12 @@ import type {
 
 export const PREVIEW_HISTORY_MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024
 
-export type PreviewHistorySnapshot =
+type PreviewHistorySnapshot =
   | { size: number; encoding: 'utf8' | 'base64'; content: string }
   | { size: number; omitted: 'too_large' }
   | { size: null; omitted: 'unreadable' }
 
-export interface PreviewHistoryItem {
+interface PreviewHistoryItem {
   thread: string
   generation: number
   comment: string
@@ -35,7 +35,7 @@ export interface PreviewHistoryItem {
   rewrite?: PreviewRewrite
 }
 
-export interface PreviewHistoryReport {
+interface PreviewHistoryReport {
   reported_at: string
   revision: string
   items: Array<{
@@ -47,7 +47,7 @@ export interface PreviewHistoryReport {
   }>
 }
 
-export interface PreviewHistoryRecord {
+interface PreviewHistoryRecord {
   schema_version: 1
   batch_id: string
   file_name: string
@@ -60,7 +60,7 @@ export interface PreviewHistoryRecord {
   snapshots: Record<string, PreviewHistorySnapshot>
 }
 
-export interface PreviewHistorySummary {
+interface PreviewHistorySummary {
   batch_id: string
   file_name: string
   submitted_at: string

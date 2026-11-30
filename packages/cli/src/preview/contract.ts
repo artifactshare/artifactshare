@@ -35,9 +35,9 @@ export type PreviewAnnotationStatus =
   | 'resolved'
   | 'dismissed'
 
-export type PreviewAgentCapability = 'push' | 'wait' | 'manual'
+type PreviewAgentCapability = 'push' | 'wait' | 'manual'
 
-export type PreviewAgentState =
+type PreviewAgentState =
   | 'waiting'
   | 'queued'
   | 'processing'
@@ -68,13 +68,13 @@ export interface PreviewAgentNotificationProjection {
   failure_code?: PreviewAgentFailureCode
 }
 
-export interface PreviewBatchMember {
+interface PreviewBatchMember {
   thread: string
   generation: number
   terminal_result: 'resolved' | 'dismissed' | null
 }
 
-export type PreviewBatchDispatchStatus = 'started' | 'accepted' | 'failed'
+type PreviewBatchDispatchStatus = 'started' | 'accepted' | 'failed'
 
 export interface PreviewAnnotationBatch {
   id: string
@@ -113,7 +113,7 @@ export interface PreviewRewrite {
   proposed: string
 }
 
-export const PREVIEW_REWRITE_MAX_LENGTH = 16_000
+const PREVIEW_REWRITE_MAX_LENGTH = 16_000
 
 export function isPreviewRewrite(value: unknown): value is PreviewRewrite {
   if (typeof value !== 'object' || value === null) return false

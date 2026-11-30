@@ -24,7 +24,7 @@ import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { REFRESH_CREDENTIAL_TTL_MS } from '~/lib/product-contracts'
 import { computeTextSha256Hex } from '~/lib/sha256'
 import { workspaceAdminQuery } from '~/services/access.server'
-import { requireWorkspaceAdmin } from '~/services/team-management.server'
+import { requireWorkspaceAdmin } from '~/services/workspace-roles.server'
 import type { DB } from '~/types/db'
 
 const FREE_PLAN_ACTIVE_BOT_LIMIT = 1

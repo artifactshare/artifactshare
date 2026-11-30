@@ -44,7 +44,11 @@ const { updateWorkspaceName, viewer, adminReads, adminRead } = vi.hoisted(
 )
 vi.mock('~/services/team-management.server', () => ({
   updateWorkspaceName,
+}))
+vi.mock('~/services/workspace-audit-events.server', () => ({
   loadAuditEventsPage: adminRead('activity'),
+}))
+vi.mock('~/services/workspace-inventory.server', () => ({
   loadWorkspaceInventoryProjectsPage: adminRead('inventory projects'),
   loadWorkspaceInventoryArtifactsPage: adminRead('inventory artifacts'),
   parseInventoryArtifactsFilters: () => ({}),

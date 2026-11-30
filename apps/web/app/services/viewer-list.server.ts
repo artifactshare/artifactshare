@@ -1,14 +1,14 @@
 import { type ExpressionBuilder, type Kysely } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { SessionUser } from '~/lib/user'
-import { loadShareableViewAccess } from '~/services/comments.server'
+import { loadShareableViewAccess } from '~/services/comment-access.server'
 import { d1DatabaseFor } from '~/services/db.server'
 import type { DB } from '~/types/db'
 
-export const VIEWER_LIST_DEFAULT_LIMIT = 50
-export const VIEWER_LIST_MAX_LIMIT = 100
+const VIEWER_LIST_DEFAULT_LIMIT = 50
+const VIEWER_LIST_MAX_LIMIT = 100
 
-export interface ViewerListRow {
+interface ViewerListRow {
   userId: string
   name: string | null
   image: string | null

@@ -160,7 +160,7 @@ function upsertViewerRecency(
     `.execute(db)
 }
 
-export async function notifyViewCountChanged(
+async function notifyViewCountChanged(
   shareableId: string,
   viewCount: number,
   live: ViewLiveBinding | undefined = (

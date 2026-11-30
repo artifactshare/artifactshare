@@ -21,7 +21,7 @@ export {
 import type {
   UpdateStaticSiteBundleResult,
   UploadStaticSiteBundleResult,
-} from '~/services/shareables.server'
+} from '~/services/static-site-upload-session.server'
 import { withDb } from '~/services/db.server'
 import { checkUploadAccess } from '~/services/upload-access.server'
 import { executeBridgePublishIntent } from '~/services/bridge-publish-session.server'
@@ -92,7 +92,7 @@ export function publishPrincipal(
   }
 }
 
-export type FileEntry = {
+type FileEntry = {
   path: string
   bytes: ArrayBuffer | ArrayBufferView | Blob
   mediaType?: string
@@ -104,11 +104,11 @@ type PublishAuditQuery = (input: {
   createdAt: string
 }) => Compilable<unknown>
 
-export type PublishDestination =
+type PublishDestination =
   | { kind: 'home'; id?: undefined }
   | { kind: 'project'; id: string }
 
-export type PublishTarget =
+type PublishTarget =
   | { kind: 'create' }
   | {
       kind: 'update'
@@ -171,7 +171,7 @@ export type StaticSiteContentSessionResult =
   | { kind: 'too-many-parts' }
   | { kind: 'invalid-form-data' }
 
-export type StaticSiteContentSessionAdapter = {
+type StaticSiteContentSessionAdapter = {
   publish(
     context: StaticSiteContentSessionContext,
   ): Promise<StaticSiteContentSessionResult>

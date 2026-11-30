@@ -34,12 +34,14 @@ vi.mock('~/services/db.server', () => ({
 }))
 vi.mock('~/services/comments.server', () => ({
   COMMENT_THREAD_LIST_LIMIT: 50,
-  MAX_QUOTED_TEXT_LENGTH: 1000,
-  MAX_CONTEXT_TEXT_LENGTH: 200,
   changeComment: changeCommentMock,
-  loadCommentAccess: loadCommentAccessMock,
-  loadCommentThreads: loadCommentThreadsMock,
   postArtifactComment: postArtifactCommentMock,
+}))
+vi.mock('~/services/comment-access.server', () => ({
+  loadCommentAccess: loadCommentAccessMock,
+}))
+vi.mock('~/services/comment-threads.server', () => ({
+  loadCommentThreads: loadCommentThreadsMock,
 }))
 
 import { action, loader } from './api.cli.artifacts.$id.comments'

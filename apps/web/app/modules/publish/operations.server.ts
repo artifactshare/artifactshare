@@ -58,10 +58,12 @@ import { deleteArtifact, putArtifact } from '~/services/storage.server'
 import {
   generateUniqueShareableId,
   notifyArtifactVersionChanged,
+} from '~/services/shareables.server'
+import {
   prepareUpload,
   releaseQuota,
   reserveQuota,
-} from '~/services/shareables.server'
+} from '~/services/upload-quota.server'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { chunkArray } from '~/lib/chunk-array'
 

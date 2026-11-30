@@ -1,6 +1,6 @@
 import { parsePageParam } from './pagination'
 
-export type RecentRelation = 'all' | 'own' | 'project' | 'shared'
+type RecentRelation = 'all' | 'own' | 'project' | 'shared'
 
 export function recentQuery(params: URLSearchParams) {
   const value = params.get('relation')

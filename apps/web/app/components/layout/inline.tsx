@@ -64,4 +64,4 @@ function Inline(props: InlineProps) {
   )
 }
 
-export { Inline, type InlineProps }
+export { Inline }

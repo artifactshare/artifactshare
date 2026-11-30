@@ -668,7 +668,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function artifactKindForName(fileName: string): string {
+function artifactKindForName(fileName: string): string {
   const extension = extname(fileName).toLowerCase()
   return extension === '.md' || extension === '.markdown'
     ? 'markdown_page'

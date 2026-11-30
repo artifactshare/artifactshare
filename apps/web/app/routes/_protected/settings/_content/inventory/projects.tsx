@@ -1,7 +1,7 @@
 import type { Route } from './+types/projects'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { loadWorkspaceInventoryProjectsPage } from '~/services/team-management.server'
+import { loadWorkspaceInventoryProjectsPage } from '~/services/workspace-inventory.server'
 import { requireSettingsAdminPage } from '../../+lib/settings-admin.server'
 import { parsePageParam } from '~/lib/pagination'
 import ProjectsPage, {

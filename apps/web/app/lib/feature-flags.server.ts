@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { isProduction } from './hosts'
 
-export type FlagshipFlagsBinding = {
+type FlagshipFlagsBinding = {
   getBooleanValue(
     flagKey: string,
     defaultValue: boolean,
@@ -15,7 +15,7 @@ export type FlagSource = {
   FLAGS?: Partial<FlagshipFlagsBinding>
 }
 
-export const FEATURE_FLAGS = {
+const FEATURE_FLAGS = {
   'bot-members': { target: 'workspace' },
   maintenance: { target: 'host' },
 } as const satisfies Record<string, { target: FlagTarget }>

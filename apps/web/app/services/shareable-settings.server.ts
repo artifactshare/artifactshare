@@ -14,12 +14,12 @@ import {
   type MoveDestination,
   moveShareableContainer,
 } from './shareable-move.server'
+import { batchMutationCount } from './shareables.server'
 import {
   type OwnedShareableSummary,
-  batchMutationCount,
   toOwnedShareableSummary,
   getOwnedShareableSummary,
-} from './shareables.server'
+} from './owned-shareables.server'
 import { type Kysely, sql, type Compilable, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import {
