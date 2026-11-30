@@ -5,7 +5,7 @@ import {
   CliMoveRequestSchema,
   CliMoveResponseSchema,
 } from '@artifactshare/contract'
-import { refusalResponse } from '~/lib/api-errors'
+import { refusalResponse, methodNotAllowed } from '~/lib/api-errors'
 import {
   cliMoveErrorResponse,
   cliMoveSuccessBody,
@@ -23,7 +23,7 @@ export const middleware = [requireUserApiWithBearerMiddleware]
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const user = requireUser(context)
   if (cliReadAuthority(getCliAuthority(context)) === 'denied')

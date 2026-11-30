@@ -7,12 +7,16 @@ import { lowerEmail } from '~/lib/grant-emails.server'
 
 const REQUEST_LEASE_MS = 60_000
 
+type BridgeRequestKey = { authorityId: string; requestId: string }
+
 export async function acquireRequestLease(
   db: Kysely<DB>,
-  authorityId: string,
-  requestId: string,
-  digest: string,
-  now: Date,
+  {
+    authorityId,
+    requestId,
+    digest,
+    now,
+  }: BridgeRequestKey & { digest: string; now: Date },
 ): Promise<
   | { kind: 'acquired'; generation: string }
   | { kind: 'completed' }
@@ -77,9 +81,11 @@ export async function acquireRequestLease(
 
 export async function releaseRequestLease(
   db: Kysely<DB>,
-  authorityId: string,
-  requestId: string,
-  generation: string,
+  {
+    authorityId,
+    requestId,
+    generation,
+  }: BridgeRequestKey & { generation: string },
 ) {
   await db
     .updateTable('bridge_requests')
@@ -99,11 +105,17 @@ export async function releaseRequestLease(
 
 export async function readBridgeResult(
   db: Kysely<DB>,
-  authorityId: string,
-  requestId: string,
-  requesterEmail: string,
-  origin: string,
-  replayed: boolean,
+  {
+    authorityId,
+    requestId,
+    requesterEmail,
+    origin,
+    replayed,
+  }: BridgeRequestKey & {
+    requesterEmail: string
+    origin: string
+    replayed: boolean
+  },
 ): Promise<{ kind: 'ok'; result: BridgeRequestSuccess } | null> {
   const row = await db
     .selectFrom('bridge_requests as request')

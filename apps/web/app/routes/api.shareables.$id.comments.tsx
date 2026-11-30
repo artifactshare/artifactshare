@@ -6,6 +6,7 @@ import {
   errorResponse,
   commentPostRefusalResponse,
   refusalResponse,
+  methodNotAllowed,
 } from '~/lib/api-errors'
 import { isPdfPageNumber, MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
 import { requireUserApiMiddleware } from '~/middleware/auth'
@@ -70,7 +71,7 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
 
 export async function action({ request, context, params }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
 
   const user = requireUser(context)

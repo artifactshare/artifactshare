@@ -1,5 +1,9 @@
 import { parseCommentPageQuery } from '~/services/comment-message-window.server'
-import { commentPostRefusalResponse, refusalResponse } from '~/lib/api-errors'
+import {
+  commentPostRefusalResponse,
+  refusalResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import { cliReadAuthority } from '~/lib/cli-authority-policy'
 import {
   ArtifactIdParamsSchema,
@@ -102,7 +106,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
 
 export async function action({ context, params, request }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const rawPayload = await request.json().catch(() => null)
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)

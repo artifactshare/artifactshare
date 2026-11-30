@@ -101,6 +101,41 @@ function mineScopeSql(user: FeedUser) {
   return sql<boolean>`(shareables.workspace_id = ${user.workspaceId} OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.container_id = shareables.container_id AND pm.user_id = ${user.id}))`
 }
 
+type FeedSlice = 'all' | 'mine' | 'project'
+
+type FeedSliceRules = {
+  concernsViewer: boolean
+  viewDigest: boolean
+  foldsRuns: boolean
+}
+
+const FEED_SLICES = {
+  all: { concernsViewer: false, viewDigest: false, foldsRuns: false },
+  project: { concernsViewer: false, viewDigest: false, foldsRuns: false },
+  mine: { concernsViewer: true, viewDigest: true, foldsRuns: true },
+} as const satisfies Record<FeedSlice, FeedSliceRules>
+
+function feedScope(
+  slice: FeedSlice,
+  user: FeedUser,
+  project: ProjectAccess | undefined,
+): ShareableScope {
+  if (slice === 'project') return { kind: 'project', project: project! }
+  if (slice === 'all') return workspaceScope(user)
+  return { kind: 'everywhere', viewerUserId: user.id }
+}
+
+type FeedContext = {
+  db: EventDb
+  user: FeedUser
+  scope: ShareableScope
+  rules: FeedSliceRules
+  timeZone: string
+  now: string
+}
+
+type FeedBatchRow = Awaited<ReturnType<typeof readFeedBatch>>[number]
+
 export async function listFeedEvents(
   db: EventDb,
   {
@@ -122,644 +157,34 @@ export async function listFeedEvents(
     | { slice: 'project'; project: ProjectAccess }
   ),
 ): Promise<FeedEventsResult> {
-  const effectiveTimeZone = resolveFeedTimezone(cursor, timeZone)
-  const now = nowIso()
-  const scope: ShareableScope =
-    slice === 'project'
-      ? { kind: 'project', project }
-      : slice === 'all'
-        ? workspaceScope(user)
-        : { kind: 'everywhere', viewerUserId: user.id }
+  const context: FeedContext = {
+    db,
+    user,
+    scope: feedScope(slice, user, project),
+    rules: FEED_SLICES[slice],
+    timeZone: resolveFeedTimezone(cursor, timeZone),
+    now: nowIso(),
+  }
   const rows: FeedEventRow[] = []
   let current = cursor
   let consumed = 0
   let hasMore = false
   while (rows.length < targetRows && consumed < maxRawEvents) {
     const limit = Math.min(100, maxRawEvents - consumed)
-    let query = db
-      .selectFrom('events')
-      .innerJoin(
-        feedShareables(db, scope, now),
-        'shareables.id',
-        'events.shareable_id',
-      )
-      .leftJoin(
-        'artifact_containers as projectContainers',
-        'projectContainers.id',
-        'shareables.container_id',
-      )
-      .leftJoin('users as actors', 'actors.id', 'events.actor_user_id')
-      .leftJoin('comment_messages', 'comment_messages.id', 'events.subject_id')
-      .leftJoin(
-        'versions as subject_versions',
-        'subject_versions.id',
-        'events.subject_id',
-      )
-      .select([
-        'events.id as id',
-        'events.type as type',
-        'events.shareable_id as shareableId',
-        displayTitleSql('shareables').as('shareableTitle'),
-        'events.actor_user_id as actorId',
-        'actors.name as actorName',
-        'subject_versions.number as versionNumber',
-        'comment_messages.body as commentBody',
-        'events.created_at as createdAt',
-        'shareables.container_id as containerId',
-        'projectContainers.name as containerName',
-        'projectContainers.kind as containerKind',
-        'projectContainers.owner_user_id as containerOwnerId',
-      ])
-      .where('events.type', 'in', FEED_EVENT_TYPES)
-      .where(slice === 'mine' ? mineScopeSql(user) : sql<boolean>`1 = 1`)
-      .where((eb) =>
-        eb.or([
-          eb('events.type', '<>', 'comment_posted'),
-          eb('comment_messages.id', 'is not', null),
-        ]),
-      )
-      .where((eb) =>
-        eb.or([
-          eb('events.type', '<>', 'version_published'),
-          eb.and([
-            eb('subject_versions.id', 'is not', null),
-            eb('subject_versions.created_by_publisher_client_id', 'is', null),
-          ]),
-        ]),
-      )
-      .where((eb) =>
-        slice === 'all' || slice === 'project'
-          ? sql`1 = 1`
-          : eb.or([
-              eb.and([
-                eb('events.type', '=', 'artifact_created'),
-                eb('events.actor_user_id', '<>', user.id),
-                eb.exists(
-                  sql`(select 1 from project_members pm where pm.container_id = shareables.container_id and pm.user_id = ${user.id})`,
-                ),
-              ]),
-              eb.and([
-                eb('shareables.owner_user_id', '=', user.id),
-                sql<boolean>`NOT ${workspaceAccessRevokedSql(
-                  sql.ref('shareables.workspace_id'),
-                  user.id,
-                )}`,
-                eb.or([
-                  eb('events.actor_user_id', 'is', null),
-                  eb('events.actor_user_id', '<>', user.id),
-                ]),
-              ]),
-              eb.and([
-                eb.exists(
-                  sql`(select 1 from shareable_viewer_recency svr where svr.shareable_id = events.shareable_id and svr.viewer_user_id = ${user.id})`,
-                ),
-                eb('events.type', 'in', [
-                  'version_published',
-                  'comment_posted',
-                ]),
-                eb('events.actor_user_id', '<>', user.id),
-              ]),
-            ]),
-      )
-      .orderBy('events.created_at', 'desc')
-      .orderBy('events.id', 'desc')
-      .limit(limit)
-    if (current)
-      query = query.where((eb) =>
-        eb.or([
-          eb('events.created_at', '<', current!.createdAt),
-          eb.and([
-            eb('events.created_at', '=', current!.createdAt),
-            eb('events.id', '<', current!.id),
-          ]),
-        ]),
-      )
-    const batch = await query.execute()
+    const batch = await readFeedBatch(context, current, limit)
     consumed += batch.length
     if (!batch.length) break
-    const viewKeyMap = new Map<string, (typeof batch)[number]>()
-    for (const row of batch) {
-      if (row.type !== 'artifact_viewed') continue
-      const dayKey = localDayKeyFromTimezone(row.createdAt, effectiveTimeZone)
-      const key = slice === 'mine' ? dayKey : `${row.shareableId}:${dayKey}`
-      viewKeyMap.set(key, row)
-    }
-    const viewKeys = Array.from(viewKeyMap.values())
-    const counts = new Map<
-      string,
-      {
-        unique: number
-        anonymous: number
-        files?: number
-        top?: { shareableId: string; title: string; count: number }[]
-      }
-    >()
-    const digestActors = new Map<string, Set<string>>()
-    if (slice === 'mine' && viewKeys.length) {
-      for (
-        let offset = 0;
-        offset < viewKeys.length;
-        offset += VIEW_DIGEST_KEY_CHUNK_SIZE
-      ) {
-        const keyChunk = viewKeys.slice(
-          offset,
-          offset + VIEW_DIGEST_KEY_CHUNK_SIZE,
-        )
-        const countRows = await db
-          .selectFrom('events')
-          .innerJoin(
-            feedShareables(db, workspaceScope(user), now),
-            'shareables.id',
-            'events.shareable_id',
-          )
-          .select([
-            'events.shareable_id as shareableId',
-            'shareables.owner_user_id as ownerId',
-            displayTitleSql('shareables').as('title'),
-            sql<string>`case ${sql.join(
-              keyChunk.map((row) => {
-                const day = localDayKeyFromTimezone(
-                  row.createdAt,
-                  effectiveTimeZone,
-                )
-                const { start, end } = timezoneDayUtcRange(
-                  day,
-                  effectiveTimeZone,
-                )
-                return sql`when events.created_at >= ${start} and events.created_at < ${end} then ${day}`
-              }),
-              sql` `,
-            )} end`.as('day'),
-            'events.actor_user_id as actorId',
-          ])
-          .where('events.type', '=', 'artifact_viewed')
-          .where('shareables.owner_user_id', '=', user.id)
-          .where(
-            sql<boolean>`NOT ${workspaceAccessRevokedSql(
-              sql.ref('shareables.workspace_id'),
-              user.id,
-            )}`,
-          )
-          .where((eb) =>
-            eb.or([
-              eb('events.actor_user_id', 'is', null),
-              eb('events.actor_user_id', '<>', user.id),
-            ]),
-          )
-          .where(
-            sql<boolean>`(${sql.join(
-              keyChunk.map((row) => {
-                const day = localDayKeyFromTimezone(
-                  row.createdAt,
-                  effectiveTimeZone,
-                )
-                const { start, end } = timezoneDayUtcRange(
-                  day,
-                  effectiveTimeZone,
-                )
-                return sql`events.created_at >= ${start} and events.created_at < ${end}`
-              }),
-              sql` or `,
-            )})`,
-          )
-          .execute()
-        const grouped = new Map<
-          string,
-          {
-            title: string
-            actors: Set<string>
-            anonymous: number
-            shareableId: string
-            count: number
-          }
-        >()
-        for (const count of countRows) {
-          const key = `${count.shareableId}:${count.day}`
-          const item = grouped.get(key) ?? {
-            title: count.title,
-            actors: new Set<string>(),
-            anonymous: 0,
-            shareableId: count.shareableId,
-            count: 0,
-          }
-          item.count += 1
-          if (count.actorId && count.actorId !== count.ownerId)
-            item.actors.add(count.actorId)
-          else item.anonymous += 1
-          grouped.set(key, item)
-        }
-        for (const [groupedKey, item] of grouped) {
-          const day = groupedKey.slice(groupedKey.indexOf(':') + 1)
-          const key = day
-          const previous = counts.get(key)
-          const actors = digestActors.get(key) ?? new Set<string>()
-          for (const actor of item.actors) actors.add(actor)
-          digestActors.set(key, actors)
-          const items = [
-            ...(previous?.top ?? []),
-            {
-              shareableId: item.shareableId,
-              title: item.title,
-              count: item.count,
-            },
-          ]
-          counts.set(key, {
-            unique: actors.size,
-            anonymous: (previous?.anonymous ?? 0) + item.anonymous,
-            files: (previous?.files ?? 0) + 1,
-            top: items
-              .sort(
-                (a, b) =>
-                  b.count - a.count ||
-                  a.shareableId.localeCompare(b.shareableId),
-              )
-              .slice(0, 3),
-          })
-        }
-      }
-    } else if (viewKeys.length) {
-      for (
-        let offset = 0;
-        offset < viewKeys.length;
-        offset += RECOUNT_KEY_CHUNK_SIZE
-      ) {
-        const keyChunk = viewKeys.slice(offset, offset + RECOUNT_KEY_CHUNK_SIZE)
-        const countRows = await db
-          .selectFrom('events')
-          .innerJoin(
-            feedShareables(db, scope, now),
-            'shareables.id',
-            'events.shareable_id',
-          )
-          .select([
-            'events.shareable_id as shareableId',
-            sql<string>`case ${sql.join(
-              keyChunk.map((row) => {
-                const day = localDayKeyFromTimezone(
-                  row.createdAt,
-                  effectiveTimeZone,
-                )
-                const { start, end } = timezoneDayUtcRange(
-                  day,
-                  effectiveTimeZone,
-                )
-                return sql`when events.created_at >= ${start} and events.created_at < ${end} then ${day}`
-              }),
-              sql` `,
-            )} end`.as('day'),
-            sql<number>`count(distinct case when events.actor_user_id is not null and events.actor_user_id <> shareables.owner_user_id then events.actor_user_id end)`.as(
-              'unique',
-            ),
-            sql<number>`sum(case when events.actor_user_id is null then 1 else 0 end)`.as(
-              'anonymous',
-            ),
-          ])
-          .where('events.type', '=', 'artifact_viewed')
-          .where(
-            sql<boolean>`(${sql.join(
-              keyChunk.map((row) => {
-                const day = localDayKeyFromTimezone(
-                  row.createdAt,
-                  effectiveTimeZone,
-                )
-                const { start, end } = timezoneDayUtcRange(
-                  day,
-                  effectiveTimeZone,
-                )
-                return sql`events.shareable_id = ${row.shareableId} and events.created_at >= ${start} and events.created_at < ${end}`
-              }),
-              sql` or `,
-            )})`,
-          )
-          .groupBy([
-            sql`events.shareable_id`,
-            sql<string>`case ${sql.join(
-              keyChunk.map((row) => {
-                const day = localDayKeyFromTimezone(
-                  row.createdAt,
-                  effectiveTimeZone,
-                )
-                const { start, end } = timezoneDayUtcRange(
-                  day,
-                  effectiveTimeZone,
-                )
-                return sql`when events.created_at >= ${start} and events.created_at < ${end} then ${day}`
-              }),
-              sql` `,
-            )} end`,
-          ])
-          .execute()
-        for (const count of countRows)
-          counts.set(`${count.shareableId}:${count.day}`, {
-            unique: Number(count.unique),
-            anonymous: Number(count.anonymous),
-          })
-      }
-    }
-    const versionKeyMap = new Map<string, (typeof batch)[number]>()
-    if (slice === 'mine') {
-      for (const row of batch) {
-        if (row.type !== 'version_published') continue
-        versionKeyMap.set(
-          `${row.shareableId}:${localDayKeyFromTimezone(row.createdAt, effectiveTimeZone)}`,
-          row,
-        )
-      }
-    }
-    const versionAggregates = new Map<
-      string,
-      { start: number; end: number; authors: Set<string> } | null
-    >()
-    if (versionKeyMap.size) {
-      const candidates = []
-      const versionKeys = Array.from(versionKeyMap.values())
-      for (
-        let offset = 0;
-        offset < versionKeys.length;
-        offset += VERSION_RECOUNT_KEY_CHUNK_SIZE
-      ) {
-        const keyChunk = versionKeys.slice(
-          offset,
-          offset + VERSION_RECOUNT_KEY_CHUNK_SIZE,
-        )
-        const chunk = await db
-          .selectFrom('events')
-          .innerJoin(
-            feedShareables(db, workspaceScope(user), now),
-            'shareables.id',
-            'events.shareable_id',
-          )
-          .innerJoin('versions', 'versions.id', 'events.subject_id')
-          .select([
-            'events.shareable_id as shareableId',
-            'events.actor_user_id as actorId',
-            'events.created_at as createdAt',
-            'versions.number as versionNumber',
-          ])
-          .where('events.type', '=', 'version_published')
-          .where('versions.created_by_publisher_client_id', 'is', null)
-          .where('shareables.owner_user_id', '<>', user.id)
-          .where((eb) =>
-            eb.exists(
-              sql`(select 1 from shareable_viewer_recency svr where svr.shareable_id = events.shareable_id and svr.viewer_user_id = ${user.id})`,
-            ),
-          )
-          .where('events.actor_user_id', '<>', user.id)
-          .where(
-            (eb) =>
-              sql<boolean>`(${sql.join(
-                keyChunk.map((row) => {
-                  const day = localDayKeyFromTimezone(
-                    row.createdAt,
-                    effectiveTimeZone,
-                  )
-                  const { start, end } = timezoneDayUtcRange(
-                    day,
-                    effectiveTimeZone,
-                  )
-                  return sql`events.shareable_id = ${row.shareableId} and events.created_at >= ${start} and events.created_at < ${end}`
-                }),
-                sql` or `,
-              )})`,
-          )
-          .execute()
-        candidates.push(...chunk)
-      }
-      for (const row of candidates) {
-        const key = `${row.shareableId}:${localDayKeyFromTimezone(row.createdAt, effectiveTimeZone)}`
-        const version = Number(row.versionNumber)
-        const aggregate = versionAggregates.get(key)
-        if (!aggregate)
-          versionAggregates.set(key, {
-            start: version,
-            end: version,
-            authors: new Set(row.actorId ? [row.actorId] : []),
-          })
-        else {
-          aggregate.start = Math.min(aggregate.start, version)
-          aggregate.end = Math.max(aggregate.end, version)
-          if (row.actorId) aggregate.authors.add(row.actorId)
-        }
-      }
-      const candidateCounts = new Map<string, number>()
-      for (const row of candidates) {
-        const key = `${row.shareableId}:${localDayKeyFromTimezone(row.createdAt, effectiveTimeZone)}`
-        candidateCounts.set(key, (candidateCounts.get(key) ?? 0) + 1)
-      }
-      for (const [key, aggregate] of versionAggregates) {
-        const count = candidateCounts.get(key) ?? 0
-        if (
-          aggregate &&
-          (count < 2 || aggregate.end - aggregate.start + 1 !== count)
-        )
-          versionAggregates.set(key, null)
-      }
-    }
-    const commentKeyMap = new Map<string, (typeof batch)[number]>()
-    for (const row of batch)
-      if (row.type === 'comment_posted' && row.actorId)
-        commentKeyMap.set(
-          `${row.actorId}:${row.shareableId}:${localDayKeyFromTimezone(row.createdAt, effectiveTimeZone)}`,
-          row,
-        )
-    const commentAggregates = new Map<string, { count: number; body: string }>()
-    const commentKeys = Array.from(commentKeyMap.values())
-    for (
-      let offset = 0;
-      offset < commentKeys.length;
-      offset += COMMENT_RECOUNT_KEY_CHUNK_SIZE
-    ) {
-      const keyChunk = commentKeys.slice(
-        offset,
-        offset + COMMENT_RECOUNT_KEY_CHUNK_SIZE,
-      )
-      const candidates = await db
-        .selectFrom('events')
-        .innerJoin(
-          'comment_messages',
-          'comment_messages.id',
-          'events.subject_id',
-        )
-        .select([
-          'events.actor_user_id as actorId',
-          'events.shareable_id as shareableId',
-          'events.created_at as createdAt',
-          'events.id as id',
-          'comment_messages.body as body',
-        ])
-        .where('events.type', '=', 'comment_posted')
-        .where(
-          sql<boolean>`(${sql.join(
-            keyChunk.map((row) => {
-              const day = localDayKeyFromTimezone(
-                row.createdAt,
-                effectiveTimeZone,
-              )
-              const { start, end } = timezoneDayUtcRange(day, effectiveTimeZone)
-              return sql`events.actor_user_id = ${row.actorId} and events.shareable_id = ${row.shareableId} and events.created_at >= ${start} and events.created_at < ${end}`
-            }),
-            sql` or `,
-          )})`,
-        )
-        .orderBy('events.created_at', 'desc')
-        .orderBy('events.id', 'desc')
-        .execute()
-      for (const candidate of candidates) {
-        const key = `${candidate.actorId}:${candidate.shareableId}:${localDayKeyFromTimezone(candidate.createdAt, effectiveTimeZone)}`
-        const aggregate = commentAggregates.get(key)
-        if (aggregate) aggregate.count += 1
-        else commentAggregates.set(key, { count: 1, body: candidate.body })
-      }
-    }
-    const addKeyMap = new Map<string, (typeof batch)[number]>()
-    if (slice === 'mine') {
-      for (const row of batch) {
-        if (row.type !== 'artifact_created' || !row.actorId || !row.containerId)
-          continue
-        addKeyMap.set(
-          `${row.actorId}:${row.containerId}:${localDayKeyFromTimezone(row.createdAt, effectiveTimeZone)}`,
-          row,
-        )
-      }
-    }
-    const addAggregates = new Map<string, number>()
-    const addKeys = Array.from(addKeyMap.values())
-    for (
-      let offset = 0;
-      offset < addKeys.length;
-      offset += ADD_RECOUNT_KEY_CHUNK_SIZE
-    ) {
-      const keyChunk = addKeys.slice(
-        offset,
-        offset + ADD_RECOUNT_KEY_CHUNK_SIZE,
-      )
-      const candidates = await db
-        .selectFrom('events')
-        .innerJoin(
-          feedShareables(db, scope, now),
-          'shareables.id',
-          'events.shareable_id',
-        )
-        .select([
-          'events.actor_user_id as actorId',
-          'shareables.container_id as containerId',
-          'events.created_at as createdAt',
-        ])
-        .where('events.type', '=', 'artifact_created')
-        .where('events.actor_user_id', 'is not', null)
-        .where('events.actor_user_id', '<>', user.id)
-        .where(mineScopeSql(user))
-        .where(
-          sql<boolean>`(${sql.join(
-            keyChunk.map((row) => {
-              const day = localDayKeyFromTimezone(
-                row.createdAt,
-                effectiveTimeZone,
-              )
-              const { start, end } = timezoneDayUtcRange(day, effectiveTimeZone)
-              return sql`events.actor_user_id=${row.actorId} and shareables.container_id=${row.containerId} and events.created_at >= ${start} and events.created_at < ${end}`
-            }),
-            sql` or `,
-          )})`,
-        )
-        .execute()
-      for (const candidate of candidates) {
-        const key = `${candidate.actorId}:${candidate.containerId}:${localDayKeyFromTimezone(candidate.createdAt, effectiveTimeZone)}`
-        addAggregates.set(key, (addAggregates.get(key) ?? 0) + 1)
-      }
-    }
+    const aggregates = await readBatchAggregates(context, batch)
     let stoppedMidBatch = false
     for (const [index, row] of batch.entries()) {
       current = {
         createdAt: row.createdAt,
         id: row.id,
-        timeZone: effectiveTimeZone,
+        timeZone: context.timeZone,
       }
-      const dayKey = localDayKeyFromTimezone(row.createdAt, effectiveTimeZone)
-      const key =
-        row.type === 'artifact_viewed'
-          ? slice === 'mine'
-            ? dayKey
-            : `${row.shareableId}:${dayKey}`
-          : null
-      const versionKey =
-        row.type === 'version_published' ? `${row.shareableId}:${dayKey}` : null
-      const versionAggregate = versionKey
-        ? versionAggregates.get(versionKey)
-        : null
-      const commentKey =
-        row.type === 'comment_posted' && row.actorId
-          ? `${row.actorId}:${row.shareableId}:${dayKey}`
-          : null
-      const commentAggregate = commentKey
-        ? commentAggregates.get(commentKey)
-        : null
-      const addKey =
-        row.type === 'artifact_created' && row.actorId && row.containerId
-          ? `${row.actorId}:${row.containerId}:${dayKey}`
-          : null
-      const addCount = addKey ? (addAggregates.get(addKey) ?? 0) : 0
-      if (
-        (key &&
-          rows.some(
-            (r) =>
-              r.type === row.type &&
-              (slice === 'all' || slice === 'project'
-                ? r.shareableId === row.shareableId
-                : true) &&
-              r.dayKey === dayKey,
-          )) ||
-        (versionAggregate &&
-          rows.some(
-            (r) =>
-              r.type === row.type &&
-              r.shareableId === row.shareableId &&
-              r.dayKey === dayKey,
-          )) ||
-        (commentAggregate &&
-          commentAggregate.count >= 2 &&
-          rows.some(
-            (r) =>
-              r.type === row.type &&
-              r.actorId === row.actorId &&
-              r.shareableId === row.shareableId &&
-              r.dayKey === dayKey,
-          )) ||
-        (addCount >= 2 &&
-          rows.some(
-            (r) =>
-              r.addCount != null &&
-              r.actorId === row.actorId &&
-              r.containerId === row.containerId &&
-              r.dayKey === dayKey,
-          ))
-      )
-        continue
-      const { containerOwnerId, ...rowWithoutOwner } = row
-      rows.push({
-        ...rowWithoutOwner,
-        dayKey,
-        isViewerInbox:
-          row.containerKind === 'inbox' && containerOwnerId === user.id,
-        viewUniqueCount: key ? (counts.get(key)?.unique ?? 0) : null,
-        anonymousViewCount: key ? (counts.get(key)?.anonymous ?? 0) : null,
-        viewedFileCount:
-          key && slice === 'mine' ? (counts.get(key)?.files ?? 0) : null,
-        viewTopItems:
-          key && slice === 'mine' ? (counts.get(key)?.top ?? []) : null,
-        commentCount:
-          commentAggregate && commentAggregate.count >= 2
-            ? commentAggregate.count
-            : null,
-        commentBody:
-          commentAggregate && commentAggregate.count >= 2
-            ? commentAggregate.body
-            : row.commentBody,
-        versionStart: versionAggregate?.start ?? null,
-        versionEnd: versionAggregate?.end ?? null,
-        versionAuthorCount: versionAggregate?.authors.size ?? null,
-        addCount: addCount >= 2 ? addCount : null,
-      })
+      const feedRow = toFeedRow(context, row, aggregates)
+      if (isFoldedIntoEarlierRow(rows, feedRow, context.rules)) continue
+      rows.push(feedRow)
       if (rows.length >= targetRows) {
         stoppedMidBatch = index < batch.length - 1
         break
@@ -773,6 +198,640 @@ export async function listFeedEvents(
     nextCursor: current ?? null,
     hasMore: hasMore || consumed >= maxRawEvents,
   }
+}
+
+async function readFeedBatch(
+  { db, user, scope, rules, now }: FeedContext,
+  cursor: FeedCursor | undefined,
+  limit: number,
+) {
+  return await db
+    .selectFrom('events')
+    .innerJoin(
+      feedShareables(db, scope, now),
+      'shareables.id',
+      'events.shareable_id',
+    )
+    .leftJoin(
+      'artifact_containers as projectContainers',
+      'projectContainers.id',
+      'shareables.container_id',
+    )
+    .leftJoin('users as actors', 'actors.id', 'events.actor_user_id')
+    .leftJoin('comment_messages', 'comment_messages.id', 'events.subject_id')
+    .leftJoin(
+      'versions as subject_versions',
+      'subject_versions.id',
+      'events.subject_id',
+    )
+    .select([
+      'events.id as id',
+      'events.type as type',
+      'events.shareable_id as shareableId',
+      displayTitleSql('shareables').as('shareableTitle'),
+      'events.actor_user_id as actorId',
+      'actors.name as actorName',
+      'subject_versions.number as versionNumber',
+      'comment_messages.body as commentBody',
+      'events.created_at as createdAt',
+      'shareables.container_id as containerId',
+      'projectContainers.name as containerName',
+      'projectContainers.kind as containerKind',
+      'projectContainers.owner_user_id as containerOwnerId',
+    ])
+    .where('events.type', 'in', FEED_EVENT_TYPES)
+    .where((eb) =>
+      eb.or([
+        eb('events.type', '<>', 'comment_posted'),
+        eb('comment_messages.id', 'is not', null),
+      ]),
+    )
+    .where((eb) =>
+      eb.or([
+        eb('events.type', '<>', 'version_published'),
+        eb.and([
+          eb('subject_versions.id', 'is not', null),
+          eb('subject_versions.created_by_publisher_client_id', 'is', null),
+        ]),
+      ]),
+    )
+    .$if(rules.concernsViewer, (query) =>
+      query
+        .where(mineScopeSql(user))
+        .where((eb) =>
+          eb.or([
+            eb.and([
+              eb('events.type', '=', 'artifact_created'),
+              eb('events.actor_user_id', '<>', user.id),
+              eb.exists(
+                sql`(select 1 from project_members pm where pm.container_id = shareables.container_id and pm.user_id = ${user.id})`,
+              ),
+            ]),
+            eb.and([
+              eb('shareables.owner_user_id', '=', user.id),
+              sql<boolean>`NOT ${workspaceAccessRevokedSql(
+                sql.ref('shareables.workspace_id'),
+                user.id,
+              )}`,
+              eb.or([
+                eb('events.actor_user_id', 'is', null),
+                eb('events.actor_user_id', '<>', user.id),
+              ]),
+            ]),
+            eb.and([
+              eb.exists(
+                sql`(select 1 from shareable_viewer_recency svr where svr.shareable_id = events.shareable_id and svr.viewer_user_id = ${user.id})`,
+              ),
+              eb('events.type', 'in', ['version_published', 'comment_posted']),
+              eb('events.actor_user_id', '<>', user.id),
+            ]),
+          ]),
+        ),
+    )
+    .$if(cursor !== undefined, (query) =>
+      query.where((eb) =>
+        eb.or([
+          eb('events.created_at', '<', cursor!.createdAt),
+          eb.and([
+            eb('events.created_at', '=', cursor!.createdAt),
+            eb('events.id', '<', cursor!.id),
+          ]),
+        ]),
+      ),
+    )
+    .orderBy('events.created_at', 'desc')
+    .orderBy('events.id', 'desc')
+    .limit(limit)
+    .execute()
+}
+
+type ViewCount = {
+  unique: number
+  anonymous: number
+  files?: number
+  top?: { shareableId: string; title: string; count: number }[]
+}
+type VersionRun = { start: number; end: number; authors: Set<string> }
+type CommentRun = { count: number; body: string }
+
+type BatchAggregates = {
+  views: Map<string, ViewCount>
+  versions: Map<string, VersionRun | null>
+  comments: Map<string, CommentRun>
+  adds: Map<string, number>
+}
+
+function feedKeys(
+  row: Pick<
+    FeedBatchRow,
+    'type' | 'shareableId' | 'actorId' | 'containerId' | 'createdAt'
+  >,
+  { rules, timeZone }: Pick<FeedContext, 'rules' | 'timeZone'>,
+) {
+  const dayKey = localDayKeyFromTimezone(row.createdAt, timeZone)
+  return {
+    dayKey,
+    view:
+      row.type === 'artifact_viewed'
+        ? rules.viewDigest
+          ? dayKey
+          : `${row.shareableId}:${dayKey}`
+        : null,
+    version:
+      row.type === 'version_published' ? `${row.shareableId}:${dayKey}` : null,
+    comment:
+      row.type === 'comment_posted' && row.actorId
+        ? `${row.actorId}:${row.shareableId}:${dayKey}`
+        : null,
+    add:
+      row.type === 'artifact_created' && row.actorId && row.containerId
+        ? `${row.actorId}:${row.containerId}:${dayKey}`
+        : null,
+  }
+}
+
+function representatives(
+  batch: FeedBatchRow[],
+  keyOf: (row: FeedBatchRow) => string | null,
+): FeedBatchRow[] {
+  const byKey = new Map<string, FeedBatchRow>()
+  for (const row of batch) {
+    const key = keyOf(row)
+    if (key !== null) byKey.set(key, row)
+  }
+  return Array.from(byKey.values())
+}
+
+async function readBatchAggregates(
+  context: FeedContext,
+  batch: FeedBatchRow[],
+): Promise<BatchAggregates> {
+  const keys = (row: FeedBatchRow) => feedKeys(row, context)
+  const viewRows = representatives(batch, (row) => keys(row).view)
+  const versionRows = context.rules.foldsRuns
+    ? representatives(batch, (row) => keys(row).version)
+    : []
+  const commentRows = representatives(batch, (row) => keys(row).comment)
+  const addRows = context.rules.foldsRuns
+    ? representatives(batch, (row) => keys(row).add)
+    : []
+  return {
+    views: context.rules.viewDigest
+      ? digestViewCounts(await readOwnedViewEvents(context, viewRows))
+      : await countViewsPerArtifact(context, viewRows),
+    versions: versionRuns(
+      await readVersionRunCandidates(context, versionRows),
+      context.timeZone,
+    ),
+    comments: commentRuns(
+      await readCommentRunCandidates(context, commentRows),
+      context.timeZone,
+    ),
+    adds: addRuns(
+      await readAddRunCandidates(context, addRows),
+      context.timeZone,
+    ),
+  }
+}
+
+function chunks<T>(items: T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let offset = 0; offset < items.length; offset += size)
+    out.push(items.slice(offset, offset + size))
+  return out
+}
+
+function dayWindow(createdAt: string, timeZone: string) {
+  const day = localDayKeyFromTimezone(createdAt, timeZone)
+  return { day, ...timezoneDayUtcRange(day, timeZone) }
+}
+
+function dayCaseSql(rows: FeedBatchRow[], timeZone: string) {
+  return sql<string>`case ${sql.join(
+    rows.map((row) => {
+      const { day, start, end } = dayWindow(row.createdAt, timeZone)
+      return sql`when events.created_at >= ${start} and events.created_at < ${end} then ${day}`
+    }),
+    sql` `,
+  )} end`
+}
+
+function anyDayWindowSql(
+  rows: FeedBatchRow[],
+  timeZone: string,
+  condition: (
+    row: FeedBatchRow,
+    window: { start: string; end: string },
+  ) => RawBuilder<unknown>,
+) {
+  return sql<boolean>`(${sql.join(
+    rows.map((row) => condition(row, dayWindow(row.createdAt, timeZone))),
+    sql` or `,
+  )})`
+}
+
+async function readOwnedViewEvents(
+  { db, user, timeZone, now }: FeedContext,
+  viewRows: FeedBatchRow[],
+) {
+  const out = []
+  for (const keyChunk of chunks(viewRows, VIEW_DIGEST_KEY_CHUNK_SIZE)) {
+    const countRows = await db
+      .selectFrom('events')
+      .innerJoin(
+        feedShareables(db, workspaceScope(user), now),
+        'shareables.id',
+        'events.shareable_id',
+      )
+      .select([
+        'events.shareable_id as shareableId',
+        'shareables.owner_user_id as ownerId',
+        displayTitleSql('shareables').as('title'),
+        dayCaseSql(keyChunk, timeZone).as('day'),
+        'events.actor_user_id as actorId',
+      ])
+      .where('events.type', '=', 'artifact_viewed')
+      .where('shareables.owner_user_id', '=', user.id)
+      .where(
+        sql<boolean>`NOT ${workspaceAccessRevokedSql(
+          sql.ref('shareables.workspace_id'),
+          user.id,
+        )}`,
+      )
+      .where((eb) =>
+        eb.or([
+          eb('events.actor_user_id', 'is', null),
+          eb('events.actor_user_id', '<>', user.id),
+        ]),
+      )
+      .where(
+        anyDayWindowSql(
+          keyChunk,
+          timeZone,
+          (_row, { start, end }) =>
+            sql`events.created_at >= ${start} and events.created_at < ${end}`,
+        ),
+      )
+      .execute()
+    out.push(...countRows)
+  }
+  return out
+}
+
+export function digestViewCounts(
+  events: ReadonlyArray<{
+    shareableId: string
+    ownerId: string
+    title: string
+    day: string
+    actorId: string | null
+  }>,
+): Map<string, ViewCount> {
+  const perFile = new Map<
+    string,
+    {
+      day: string
+      title: string
+      actors: Set<string>
+      anonymous: number
+      shareableId: string
+      count: number
+    }
+  >()
+  for (const event of events) {
+    const key = `${event.shareableId}:${event.day}`
+    const item = perFile.get(key) ?? {
+      day: event.day,
+      title: event.title,
+      actors: new Set<string>(),
+      anonymous: 0,
+      shareableId: event.shareableId,
+      count: 0,
+    }
+    item.count += 1
+    if (event.actorId && event.actorId !== event.ownerId)
+      item.actors.add(event.actorId)
+    else item.anonymous += 1
+    perFile.set(key, item)
+  }
+  const counts = new Map<string, ViewCount>()
+  const actorsByDay = new Map<string, Set<string>>()
+  for (const item of perFile.values()) {
+    const previous = counts.get(item.day)
+    const actors = actorsByDay.get(item.day) ?? new Set<string>()
+    for (const actor of item.actors) actors.add(actor)
+    actorsByDay.set(item.day, actors)
+    counts.set(item.day, {
+      unique: actors.size,
+      anonymous: (previous?.anonymous ?? 0) + item.anonymous,
+      files: (previous?.files ?? 0) + 1,
+      top: [
+        ...(previous?.top ?? []),
+        { shareableId: item.shareableId, title: item.title, count: item.count },
+      ]
+        .sort(
+          (a, b) =>
+            b.count - a.count || a.shareableId.localeCompare(b.shareableId),
+        )
+        .slice(0, 3),
+    })
+  }
+  return counts
+}
+
+async function countViewsPerArtifact(
+  { db, scope, timeZone, now }: FeedContext,
+  viewRows: FeedBatchRow[],
+): Promise<Map<string, ViewCount>> {
+  const counts = new Map<string, ViewCount>()
+  for (const keyChunk of chunks(viewRows, RECOUNT_KEY_CHUNK_SIZE)) {
+    const countRows = await db
+      .selectFrom('events')
+      .innerJoin(
+        feedShareables(db, scope, now),
+        'shareables.id',
+        'events.shareable_id',
+      )
+      .select([
+        'events.shareable_id as shareableId',
+        dayCaseSql(keyChunk, timeZone).as('day'),
+        sql<number>`count(distinct case when events.actor_user_id is not null and events.actor_user_id <> shareables.owner_user_id then events.actor_user_id end)`.as(
+          'unique',
+        ),
+        sql<number>`sum(case when events.actor_user_id is null then 1 else 0 end)`.as(
+          'anonymous',
+        ),
+      ])
+      .where('events.type', '=', 'artifact_viewed')
+      .where(
+        anyDayWindowSql(
+          keyChunk,
+          timeZone,
+          (row, { start, end }) =>
+            sql`events.shareable_id = ${row.shareableId} and events.created_at >= ${start} and events.created_at < ${end}`,
+        ),
+      )
+      .groupBy([sql`events.shareable_id`, dayCaseSql(keyChunk, timeZone)])
+      .execute()
+    for (const count of countRows)
+      counts.set(`${count.shareableId}:${count.day}`, {
+        unique: Number(count.unique),
+        anonymous: Number(count.anonymous),
+      })
+  }
+  return counts
+}
+
+async function readVersionRunCandidates(
+  { db, user, timeZone, now }: FeedContext,
+  versionRows: FeedBatchRow[],
+) {
+  const candidates = []
+  for (const keyChunk of chunks(versionRows, VERSION_RECOUNT_KEY_CHUNK_SIZE)) {
+    const chunk = await db
+      .selectFrom('events')
+      .innerJoin(
+        feedShareables(db, workspaceScope(user), now),
+        'shareables.id',
+        'events.shareable_id',
+      )
+      .innerJoin('versions', 'versions.id', 'events.subject_id')
+      .select([
+        'events.shareable_id as shareableId',
+        'events.actor_user_id as actorId',
+        'events.created_at as createdAt',
+        'versions.number as versionNumber',
+      ])
+      .where('events.type', '=', 'version_published')
+      .where('versions.created_by_publisher_client_id', 'is', null)
+      .where('shareables.owner_user_id', '<>', user.id)
+      .where((eb) =>
+        eb.exists(
+          sql`(select 1 from shareable_viewer_recency svr where svr.shareable_id = events.shareable_id and svr.viewer_user_id = ${user.id})`,
+        ),
+      )
+      .where('events.actor_user_id', '<>', user.id)
+      .where(
+        anyDayWindowSql(
+          keyChunk,
+          timeZone,
+          (row, { start, end }) =>
+            sql`events.shareable_id = ${row.shareableId} and events.created_at >= ${start} and events.created_at < ${end}`,
+        ),
+      )
+      .execute()
+    candidates.push(...chunk)
+  }
+  return candidates
+}
+
+export function versionRuns(
+  candidates: ReadonlyArray<{
+    shareableId: string
+    actorId: string | null
+    createdAt: string
+    versionNumber: number | null
+  }>,
+  timeZone: string,
+): Map<string, VersionRun | null> {
+  const runs = new Map<string, VersionRun | null>()
+  const counts = new Map<string, number>()
+  for (const row of candidates) {
+    const key = `${row.shareableId}:${localDayKeyFromTimezone(row.createdAt, timeZone)}`
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+    const version = Number(row.versionNumber)
+    const run = runs.get(key)
+    if (!run)
+      runs.set(key, {
+        start: version,
+        end: version,
+        authors: new Set(row.actorId ? [row.actorId] : []),
+      })
+    else {
+      run.start = Math.min(run.start, version)
+      run.end = Math.max(run.end, version)
+      if (row.actorId) run.authors.add(row.actorId)
+    }
+  }
+  for (const [key, run] of runs) {
+    const count = counts.get(key) ?? 0
+    if (run && (count < 2 || run.end - run.start + 1 !== count))
+      runs.set(key, null)
+  }
+  return runs
+}
+
+async function readCommentRunCandidates(
+  { db, timeZone }: FeedContext,
+  commentRows: FeedBatchRow[],
+) {
+  const candidates = []
+  for (const keyChunk of chunks(commentRows, COMMENT_RECOUNT_KEY_CHUNK_SIZE)) {
+    const chunk = await db
+      .selectFrom('events')
+      .innerJoin('comment_messages', 'comment_messages.id', 'events.subject_id')
+      .select([
+        'events.actor_user_id as actorId',
+        'events.shareable_id as shareableId',
+        'events.created_at as createdAt',
+        'events.id as id',
+        'comment_messages.body as body',
+      ])
+      .where('events.type', '=', 'comment_posted')
+      .where(
+        anyDayWindowSql(
+          keyChunk,
+          timeZone,
+          (row, { start, end }) =>
+            sql`events.actor_user_id = ${row.actorId} and events.shareable_id = ${row.shareableId} and events.created_at >= ${start} and events.created_at < ${end}`,
+        ),
+      )
+      .orderBy('events.created_at', 'desc')
+      .orderBy('events.id', 'desc')
+      .execute()
+    candidates.push(...chunk)
+  }
+  return candidates
+}
+
+function commentRuns(
+  candidates: ReadonlyArray<{
+    actorId: string | null
+    shareableId: string
+    createdAt: string
+    body: string
+  }>,
+  timeZone: string,
+): Map<string, CommentRun> {
+  const runs = new Map<string, CommentRun>()
+  for (const candidate of candidates) {
+    const key = `${candidate.actorId}:${candidate.shareableId}:${localDayKeyFromTimezone(candidate.createdAt, timeZone)}`
+    const run = runs.get(key)
+    if (run) run.count += 1
+    else runs.set(key, { count: 1, body: candidate.body })
+  }
+  return runs
+}
+
+async function readAddRunCandidates(
+  { db, user, scope, timeZone, now }: FeedContext,
+  addRows: FeedBatchRow[],
+) {
+  const candidates = []
+  for (const keyChunk of chunks(addRows, ADD_RECOUNT_KEY_CHUNK_SIZE)) {
+    const chunk = await db
+      .selectFrom('events')
+      .innerJoin(
+        feedShareables(db, scope, now),
+        'shareables.id',
+        'events.shareable_id',
+      )
+      .select([
+        'events.actor_user_id as actorId',
+        'shareables.container_id as containerId',
+        'events.created_at as createdAt',
+      ])
+      .where('events.type', '=', 'artifact_created')
+      .where('events.actor_user_id', 'is not', null)
+      .where('events.actor_user_id', '<>', user.id)
+      .where(mineScopeSql(user))
+      .where(
+        anyDayWindowSql(
+          keyChunk,
+          timeZone,
+          (row, { start, end }) =>
+            sql`events.actor_user_id=${row.actorId} and shareables.container_id=${row.containerId} and events.created_at >= ${start} and events.created_at < ${end}`,
+        ),
+      )
+      .execute()
+    candidates.push(...chunk)
+  }
+  return candidates
+}
+
+function addRuns(
+  candidates: ReadonlyArray<{
+    actorId: string | null
+    containerId: string | null
+    createdAt: string
+  }>,
+  timeZone: string,
+): Map<string, number> {
+  const runs = new Map<string, number>()
+  for (const candidate of candidates) {
+    const key = `${candidate.actorId}:${candidate.containerId}:${localDayKeyFromTimezone(candidate.createdAt, timeZone)}`
+    runs.set(key, (runs.get(key) ?? 0) + 1)
+  }
+  return runs
+}
+
+function toFeedRow(
+  context: FeedContext,
+  row: FeedBatchRow,
+  aggregates: BatchAggregates,
+): FeedEventRow {
+  const keys = feedKeys(row, context)
+  const view = keys.view ? aggregates.views.get(keys.view) : undefined
+  const version = keys.version ? aggregates.versions.get(keys.version) : null
+  const comment = keys.comment ? aggregates.comments.get(keys.comment) : null
+  const commentRun = comment && comment.count >= 2 ? comment : null
+  const addCount = keys.add ? (aggregates.adds.get(keys.add) ?? 0) : 0
+  const { containerOwnerId, ...rowWithoutOwner } = row
+  return {
+    ...rowWithoutOwner,
+    dayKey: keys.dayKey,
+    isViewerInbox:
+      row.containerKind === 'inbox' && containerOwnerId === context.user.id,
+    viewUniqueCount: keys.view ? (view?.unique ?? 0) : null,
+    anonymousViewCount: keys.view ? (view?.anonymous ?? 0) : null,
+    viewedFileCount:
+      keys.view && context.rules.viewDigest ? (view?.files ?? 0) : null,
+    viewTopItems:
+      keys.view && context.rules.viewDigest ? (view?.top ?? []) : null,
+    commentCount: commentRun?.count ?? null,
+    commentBody: commentRun ? commentRun.body : row.commentBody,
+    versionStart: version?.start ?? null,
+    versionEnd: version?.end ?? null,
+    versionAuthorCount: version?.authors.size ?? null,
+    addCount: addCount >= 2 ? addCount : null,
+  }
+}
+
+function isFoldedIntoEarlierRow(
+  rows: ReadonlyArray<FeedEventRow>,
+  row: FeedEventRow,
+  rules: FeedSliceRules,
+): boolean {
+  const sameDay = (r: FeedEventRow) => r.dayKey === row.dayKey
+  if (row.type === 'artifact_viewed')
+    return rows.some(
+      (r) =>
+        r.type === row.type &&
+        (rules.viewDigest || r.shareableId === row.shareableId) &&
+        sameDay(r),
+    )
+  if (row.versionStart !== null)
+    return rows.some(
+      (r) =>
+        r.type === row.type && r.shareableId === row.shareableId && sameDay(r),
+    )
+  if (row.commentCount !== null)
+    return rows.some(
+      (r) =>
+        r.type === row.type &&
+        r.actorId === row.actorId &&
+        r.shareableId === row.shareableId &&
+        sameDay(r),
+    )
+  if (row.addCount != null)
+    return rows.some(
+      (r) =>
+        r.addCount != null &&
+        r.actorId === row.actorId &&
+        r.containerId === row.containerId &&
+        sameDay(r),
+    )
+  return false
 }
 
 export async function listProjectViewRanking(

@@ -1,13 +1,8 @@
 import { createRequestContext } from '../app/lib/error-diagnostics.server'
 import {
-  dispatchWorkspaceSearch,
-  type SearchEnvironment,
-} from '../app/services/search-index/schedule.server'
-import {
   DECEPTION_PATH,
   deceptionResponse,
   handleDeceptionRequest,
-  drainDeceptionSignals,
 } from '../app/services/security-deception.server'
 import {
   reportArtifactId,
@@ -39,26 +34,15 @@ import {
 } from '../app/services/auth.server'
 import { loadCommentAccess } from '../app/services/comment-access.server'
 import { createDb } from '../app/services/db.server'
-import {
-  createStripeClient,
-  type BillingEnv,
-} from '../app/services/billing.server'
-import {
-  runReconciliation,
-  type ReconciliationOptions,
-} from '../app/services/reconcile.server'
 import { getOwnerInitial } from '../app/lib/user'
 import { MAINTENANCE_REQUEST_HEADER } from '../app/lib/maintenance'
 import { isFlagOn } from '../app/lib/feature-flags.server'
 import { handleD1BackupWorkflow } from './d1-backup-workflow-route'
 import {
-  processSlackNotificationOutbox,
-  scheduledJobForCron,
-} from '../app/services/slack-notifications.server'
-import { nanoid } from 'nanoid'
-import { cleanupExpiredCliRotationReplays } from '../app/services/cli-refresh-credentials.server'
-import { cleanupExpiredAnonymousViewSignals } from '../app/services/link-abuse-signals.server'
-import { cleanupExpiredLinkPublications } from '../app/services/link-sharing.server'
+  reconcileNow,
+  runScheduled,
+  type ScheduledWorkerEnv,
+} from './scheduled-jobs'
 import { extractLinkAbuseContentFromHtml } from '../app/services/link-abuse-judgment/extract-rewriter'
 import {
   checkViewerRateLimit,
@@ -67,6 +51,7 @@ import {
 import { ANON_VIEWER_COOKIE } from '../app/services/views.server'
 import { ANALYTICS_CONSENT_COOKIE } from '../app/lib/analytics-consent.server'
 
+export type { ScheduledWorkerEnv } from './scheduled-jobs'
 export { WorkspaceSearchIndex } from './workspace-search-index'
 export { ArtifactLiveRoom } from './artifact-live-room'
 export { D1BackupWorkflow } from './d1-backup-workflow'
@@ -77,22 +62,6 @@ const requestHandler = createRequestHandler(
   import.meta.env.MODE,
 )
 
-export type ScheduledWorkerEnv = Pick<
-  Cloudflare.Env,
-  'BETTER_AUTH_URL' | 'SLACK_ALERT_WEBHOOK_URL' | 'BUCKET' | keyof BillingEnv
-> &
-  SearchEnvironment
-
-function reconciliationOptionsFromEnv(
-  env: Pick<Cloudflare.Env, keyof BillingEnv>,
-): ReconciliationOptions {
-  const options: ReconciliationOptions = {}
-  if (env.STRIPE_SECRET_KEY) {
-    options.stripe = createStripeClient(env)
-    options.overageProductId = env.STRIPE_PRODUCT_STORAGE_OVERAGE
-  }
-  return options
-}
 const MAINTENANCE_RETRY_AFTER_SECONDS = 300
 
 const MAINTENANCE_HTML = `<!DOCTYPE html>
@@ -114,85 +83,10 @@ h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
 
 export default {
   scheduled(controller, env: ScheduledWorkerEnv, ctx) {
-    // createDb() may throw synchronously if env.DB is misbound. Wrap it inside
-    // the promise so any failure flows through ctx.waitUntil and surfaces on
-    // the dashboard as a failed cron, not a silent success.
     ctx.waitUntil(
-      (async () => {
-        const db = createDb()
-        try {
-          await cleanupExpiredCliRotationReplays(
-            db,
-            new Date(controller.scheduledTime).toISOString(),
-          )
-        } catch (error) {
-          console.error('cli_rotation_replay_cleanup_failed', {
-            error: error instanceof Error ? error.name : 'Error',
-            message: errorMessage(error),
-          })
-        }
-        try {
-          await cleanupExpiredLinkPublications(
-            db,
-            new Date(controller.scheduledTime).toISOString(),
-          )
-        } catch (error) {
-          console.error('link_publication_cleanup_failed', {
-            error: error instanceof Error ? error.name : 'Error',
-            message: errorMessage(error),
-          })
-        }
-        const job = scheduledJobForCron(controller.cron)
-        if (job === null) {
-          // A cron the deploy config added without a job here. Doing nothing
-          // would lose whichever work that trigger was added for, with no
-          // trace, so say which cron it was and fall back to the daily
-          // reconciliation: its steps are idempotent, and a run too many
-          // costs work rather than correctness.
-          console.error('scheduled_cron_unmapped', { cron: controller.cron })
-        }
-        if (job === 'slack-notifications') {
-          const jobs = await Promise.allSettled([
-            Promise.resolve().then(() => dispatchWorkspaceSearch(db, env)),
-            Promise.resolve().then(() =>
-              processSlackNotificationOutbox(db, {
-                origin: env.BETTER_AUTH_URL,
-                now: new Date(controller.scheduledTime),
-                claimToken: nanoid(),
-              }),
-            ),
-            Promise.resolve().then(() =>
-              drainDeceptionSignals(db, env.SLACK_ALERT_WEBHOOK_URL),
-            ),
-          ])
-          if (jobs[2].status === 'rejected')
-            console.error('security_deception_scheduled_failed')
-          if (jobs[0].status === 'rejected')
-            throw new Error('workspace_search_scheduled_failed')
-          if (jobs[1].status === 'rejected') throw jobs[1].reason
-          if (jobs[2].status === 'rejected')
-            throw new Error('security_deception_scheduled_failed')
-        } else {
-          const options = reconciliationOptionsFromEnv(env)
-          try {
-            await cleanupExpiredAnonymousViewSignals(
-              db,
-              new Date(controller.scheduledTime),
-            )
-          } catch (error) {
-            console.error('link_abuse_signal_cleanup_failed', {
-              error: error instanceof Error ? error.name : 'Error',
-              message: errorMessage(error),
-            })
-          }
-          await runReconciliation(
-            db,
-            env.BUCKET,
-            new Date(controller.scheduledTime),
-            options,
-          )
-        }
-      })(),
+      Promise.resolve().then(() =>
+        runScheduled(controller.cron, env, controller.scheduledTime),
+      ),
     )
   },
   async fetch(request, env, ctx) {
@@ -316,13 +210,7 @@ export default {
       if (isProduction(env)) {
         return new Response('not found', { status: 404 })
       }
-      ctx.waitUntil(
-        (async () => {
-          const db = createDb()
-          const options = reconciliationOptionsFromEnv(env)
-          await runReconciliation(db, env.BUCKET, new Date(), options)
-        })(),
-      )
+      ctx.waitUntil(Promise.resolve().then(() => reconcileNow(env, new Date())))
       return new Response('reconcile triggered\n', { status: 200 })
     }
 
@@ -385,15 +273,6 @@ export default {
     return linkShareableId ? withLinkHostRobotsHeader(response) : response
   },
 } satisfies ExportedHandler<Cloudflare.Env>
-
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message
-  try {
-    return String(error)
-  } catch {
-    return 'unknown'
-  }
-}
 
 function isIntegrationTest(env: Cloudflare.Env): boolean {
   return (

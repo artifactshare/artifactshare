@@ -5,7 +5,11 @@ import {
   ProjectEditResponseSchema,
   ProjectIdParamsSchema,
 } from '@artifactshare/contract'
-import { errorResponse, refusalResponse } from '~/lib/api-errors'
+import {
+  errorResponse,
+  refusalResponse,
+  methodNotAllowed,
+} from '~/lib/api-errors'
 import {
   cliProjectEditErrorResponse,
   cliProjectResponse,
@@ -21,7 +25,7 @@ export const middleware = [requireUserApiWithBearerMiddleware]
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const user = requireUser(context)
   if (!allowsHumanCliMutation(getCliAuthority(context)))

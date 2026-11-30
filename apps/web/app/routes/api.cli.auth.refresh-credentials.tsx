@@ -1,4 +1,4 @@
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, methodNotAllowed } from '~/lib/api-errors'
 import {
   CliAuthRefreshCredentialsRequestSchema,
   CliAuthRefreshCredentialsResponseSchema,
@@ -20,7 +20,7 @@ export const middleware = [requireUserApiWithBearerMiddleware]
 
 export async function action({ request }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const bearerToken = readBearerSessionToken(request)
   if (!bearerToken) {

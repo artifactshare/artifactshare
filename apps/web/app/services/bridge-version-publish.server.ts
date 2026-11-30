@@ -176,14 +176,13 @@ export async function publishBridgeFileVersion(
         scheduleWorkspaceSearch(authority.workspaceId)
         await pruneVersionsAfterPublish(db, target.id)
         await notifyArtifactVersionChanged(target.id, prepared.versionId)
-        const result = await readBridgeResult(
-          db,
-          authority.bridgeAuthorityId,
-          context.requestId,
-          context.requester.verifiedEmail,
+        const result = await readBridgeResult(db, {
+          authorityId: authority.bridgeAuthorityId,
+          requestId: context.requestId,
+          requesterEmail: context.requester.verifiedEmail,
           origin,
-          false,
-        )
+          replayed: false,
+        })
         if (result) return result
         return (await bridgeGrantLimitReached(
           db,
@@ -203,14 +202,13 @@ export async function publishBridgeFileVersion(
         failure = { kind: 'artifact-viewer-limit-reached' }
       }
     }
-    replay = await readBridgeResult(
-      db,
-      authority.bridgeAuthorityId,
-      context.requestId,
-      context.requester.verifiedEmail,
+    replay = await readBridgeResult(db, {
+      authorityId: authority.bridgeAuthorityId,
+      requestId: context.requestId,
+      requesterEmail: context.requester.verifiedEmail,
       origin,
-      true,
-    )
+      replayed: true,
+    })
   } catch (error) {
     console.error('bridge_post_stage_failed', {
       request_id: context.requestId,
@@ -293,14 +291,13 @@ export async function publishBridgeStaticSite(
         scheduleWorkspaceSearch(authority.workspaceId)
         await pruneVersionsAfterPublish(db, target.id)
         await notifyArtifactVersionChanged(target.id, staged.prepared.versionId)
-        const result = await readBridgeResult(
-          db,
-          authority.bridgeAuthorityId,
-          context.requestId,
-          context.requester.verifiedEmail,
+        const result = await readBridgeResult(db, {
+          authorityId: authority.bridgeAuthorityId,
+          requestId: context.requestId,
+          requesterEmail: context.requester.verifiedEmail,
           origin,
-          false,
-        )
+          replayed: false,
+        })
         if (result) return result
         return (await bridgeGrantLimitReached(
           db,
@@ -338,14 +335,13 @@ export async function publishBridgeStaticSite(
             shareableId,
             staged.prepared.versionId,
           )
-          const result = await readBridgeResult(
-            db,
-            authority.bridgeAuthorityId,
-            context.requestId,
-            context.requester.verifiedEmail,
+          const result = await readBridgeResult(db, {
+            authorityId: authority.bridgeAuthorityId,
+            requestId: context.requestId,
+            requesterEmail: context.requester.verifiedEmail,
             origin,
-            false,
-          )
+            replayed: false,
+          })
           if (result) return result
           return { kind: 'upload-failed' }
         }
@@ -366,14 +362,13 @@ export async function publishBridgeStaticSite(
         }
       }
     }
-    replay = await readBridgeResult(
-      db,
-      authority.bridgeAuthorityId,
-      context.requestId,
-      context.requester.verifiedEmail,
+    replay = await readBridgeResult(db, {
+      authorityId: authority.bridgeAuthorityId,
+      requestId: context.requestId,
+      requesterEmail: context.requester.verifiedEmail,
       origin,
-      true,
-    )
+      replayed: true,
+    })
   } catch (error) {
     console.error('bridge_static_site_post_stage_failed', {
       request_id: context.requestId,

@@ -9,6 +9,7 @@ import { createDb } from '~/services/db.server'
 import { recordLinkReport } from '~/services/link-reports.server'
 import { anonymousReportViewerId } from '~/services/views.server'
 import type { Route } from './+types/api.shareables.$id.report'
+import { methodNotAllowed } from '~/lib/api-errors'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' } as const
 const MAX_NOTE_LENGTH = 500
@@ -43,12 +44,12 @@ export class ReportCooldownCache {
 const reportCooldowns = new ReportCooldownCache(REPORT_COOLDOWN_CAPACITY)
 
 export function loader() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const linkDomain = context.get(linkDomainContext)
   if (!linkDomain || linkDomain.shareableId !== params.id) return notFound()

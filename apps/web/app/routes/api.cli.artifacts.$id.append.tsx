@@ -10,6 +10,7 @@ import {
   errorResponse,
   selfUploadDisabledResponse,
   refusalResponse,
+  methodNotAllowed,
 } from '~/lib/api-errors'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
@@ -21,8 +22,7 @@ import type { Route } from './+types/api.cli.artifacts.$id.append'
 export const middleware = [requireUserApiWithBearerMiddleware]
 
 export async function action({ request, context, params }: Route.ActionArgs) {
-  if (request.method !== 'POST')
-    return new Response('Method Not Allowed', { status: 405 })
+  if (request.method !== 'POST') return methodNotAllowed()
   const user = requireUser(context)
   if (cliReadAuthority(getCliAuthority(context)) === 'denied')
     return cliScopeDeniedResponse()

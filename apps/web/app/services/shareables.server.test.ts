@@ -115,6 +115,7 @@ import { generateUniqueShareableId } from './shareables.server'
 import {
   beginStaticSiteBundleVersionUploadSession,
   beginStaticSiteBundleUploadSession,
+  type StaticSiteBundleUploadSession,
 } from './static-site-upload-session.server'
 import {
   canUpdateShareableVersion,
@@ -4083,7 +4084,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
           mime: 'application/octet-stream',
         },
       ]
-      const storeFiles = async (session: typeof created.session) => {
+      const storeFiles = async (session: StaticSiteBundleUploadSession) => {
         expect(
           await session.addFile(
             siteTextFile('/index.html', '<p>Dashboard</p>', 'text/html'),
@@ -4136,6 +4137,26 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       await checkRows(updated.session.versionId)
     },
   )
+
+  test('a static site session refuses use after it was committed or aborted', async () => {
+    const committed = await beginStaticSiteBundleUploadSession(db, OWNER)
+    if (committed.kind !== 'ok') throw new Error('expected ok')
+    await committed.session.addFile(siteFile('/index.html', 16, 'text/html'))
+    expect((await committed.session.commit('private')).kind).toBe('ok')
+    await expect(
+      committed.session.addFile(siteFile('/late.html', 8, 'text/html')),
+    ).rejects.toThrow('static_site_upload_session_closed')
+    await expect(committed.session.commit('private')).rejects.toThrow(
+      'static_site_upload_session_closed',
+    )
+
+    const aborted = await beginStaticSiteBundleUploadSession(db, OWNER)
+    if (aborted.kind !== 'ok') throw new Error('expected ok')
+    await aborted.session.abort()
+    await expect(aborted.session.commit('private')).rejects.toThrow(
+      'static_site_upload_session_closed',
+    )
+  })
 
   test('accepts framework sidecars and MP4 video in static site bundles', async () => {
     const begun = await beginStaticSiteBundleUploadSession(db, OWNER)

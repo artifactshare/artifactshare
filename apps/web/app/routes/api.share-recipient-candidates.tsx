@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { z } from 'zod'
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, methodNotAllowed } from '~/lib/api-errors'
 import { readJsonBody } from '~/lib/json-body.server'
 import { normalizeGrantEmailList } from '~/lib/grant-emails'
 import {
@@ -42,12 +42,12 @@ const SuggestionRequestSchema = z.object({
 })
 
 export function loader() {
-  return new Response('Method Not Allowed', { status: 405 })
+  return methodNotAllowed()
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const parsed = await readJsonBody(request, SuggestionRequestSchema)
   if (!parsed) {

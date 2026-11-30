@@ -1,4 +1,4 @@
-import { errorResponse } from '~/lib/api-errors'
+import { errorResponse, methodNotAllowed } from '~/lib/api-errors'
 import {
   CliAuthRevokeRequestSchema,
   CliAuthRevokeResponseSchema,
@@ -9,7 +9,7 @@ import type { Route } from './+types/api.cli.auth.revoke'
 
 export async function action({ request }: Route.ActionArgs) {
   if (request.method !== 'POST') {
-    return new Response('Method Not Allowed', { status: 405 })
+    return methodNotAllowed()
   }
   const payload = CliAuthRevokeRequestSchema.safeParse(
     await request.json().catch(() => null),

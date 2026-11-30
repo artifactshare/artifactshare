@@ -1,4 +1,4 @@
-import type { ScheduledWorkerEnv } from '../../../workers/app'
+import type { ScheduledWorkerEnv } from '../../../workers/scheduled-jobs'
 function unused(): never {
   throw new Error('Unused worker bucket method')
 }

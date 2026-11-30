@@ -12,6 +12,7 @@ import {
   type LinkSuspensionState,
 } from '~/services/link-suspension.server'
 import type { Route } from './+types/ops.link.$id'
+import { methodNotAllowed } from '~/lib/api-errors'
 
 // The token travels in the query string: never leak it as a referrer.
 const NO_STORE = {
@@ -57,8 +58,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
-  if (request.method !== 'POST')
-    return new Response('Method Not Allowed', { status: 405 })
+  if (request.method !== 'POST') return methodNotAllowed()
   const contentType = request.headers.get('content-type') ?? ''
   if (!contentType.startsWith('application/x-www-form-urlencoded'))
     throw notFound()

@@ -80,22 +80,20 @@ export async function executeBridgePublishIntent(input: {
       files: intent.files,
     }),
   )
-  const lease = await acquireRequestLease(
-    db,
-    authority.bridgeAuthorityId,
-    context.requestId,
+  const lease = await acquireRequestLease(db, {
+    authorityId: authority.bridgeAuthorityId,
+    requestId: context.requestId,
     digest,
     now,
-  )
+  })
   if (lease.kind === 'completed') {
-    const replay = await readBridgeResult(
-      db,
-      authority.bridgeAuthorityId,
-      context.requestId,
-      context.requester.verifiedEmail,
+    const replay = await readBridgeResult(db, {
+      authorityId: authority.bridgeAuthorityId,
+      requestId: context.requestId,
+      requesterEmail: context.requester.verifiedEmail,
       origin,
-      true,
-    )
+      replayed: true,
+    })
     if (!replay) return { kind: 'forbidden-target' }
     if (
       intent.requestedAudience === 'private' &&
@@ -158,12 +156,11 @@ export async function executeBridgePublishIntent(input: {
     )
   }
   if (execution.kind !== 'ok') {
-    await releaseRequestLease(
-      db,
-      authority.bridgeAuthorityId,
-      context.requestId,
-      lease.generation,
-    )
+    await releaseRequestLease(db, {
+      authorityId: authority.bridgeAuthorityId,
+      requestId: context.requestId,
+      generation: lease.generation,
+    })
   }
   return execution
 }
