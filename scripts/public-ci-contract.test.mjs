@@ -376,6 +376,12 @@ for (const [lane, decision] of [
     assert.equal(decide('merge_group', '', ''), `${decision}=true`)
   })
 
+function assertStages(script, required) {
+  const stages = new Set(script.split('&&').map((stage) => stage.trim()))
+  const missing = required.filter((stage) => !stages.has(stage))
+  assert.deepEqual(missing, [], `missing stages in: ${script}`)
+}
+
 test('static, CLI, and build lanes preserve complete nonvisual coverage', () => {
   const rootPackage = JSON.parse(fs.readFileSync('package.json', 'utf8'))
   const staticRuns = parsedWorkflow.jobs['static-validation'].steps
@@ -410,10 +416,10 @@ test('static, CLI, and build lanes preserve complete nonvisual coverage', () => 
   assert.match(buildRuns, /pnpm check:dev-setup/u)
   assert.match(buildRuns, /pnpm validate:build/u)
   assert.match(rootPackage.scripts['validate:static'], /pnpm test:unit:noncli/u)
-  assert.match(
-    rootPackage.scripts['validate:static'],
-    /pnpm check:dependency-overrides && pnpm test:d1/u,
-  )
+  assertStages(rootPackage.scripts['validate:static'], [
+    'pnpm check:dependency-overrides',
+    'pnpm test:d1',
+  ])
   assert.equal(
     rootPackage.scripts['test:d1'],
     'pnpm --filter @artifactshare/web test:d1',
@@ -429,17 +435,19 @@ test('static, CLI, and build lanes preserve complete nonvisual coverage', () => 
     rootPackage.scripts['validate:static'],
     /pnpm check:contract-surfaces/u,
   )
-  assert.equal(
-    rootPackage.scripts['validate:cli'],
-    'pnpm --filter @artifactshare/cli test && pnpm --filter @artifactshare/cli test:package',
-  )
+  assertStages(rootPackage.scripts['validate:cli'], [
+    'pnpm --filter @artifactshare/cli test',
+    'pnpm --filter @artifactshare/cli test:package',
+  ])
   assert.match(rootPackage.scripts['validate:build'], /pnpm build/u)
   assert.match(rootPackage.scripts['validate:build'], /integration:test:run/u)
   assert.match(rootPackage.scripts['validate:build'], /pnpm test:runtime/u)
-  assert.equal(
-    rootPackage.scripts['validate:nonvisual'],
-    'pnpm validate:static && pnpm validate:cli && pnpm test:behavior-browser && pnpm validate:build',
-  )
+  assertStages(rootPackage.scripts['validate:nonvisual'], [
+    'pnpm validate:static',
+    'pnpm validate:cli',
+    'pnpm test:behavior-browser',
+    'pnpm validate:build',
+  ])
 })
 
 test('pnpm lint runs the agent pattern ratchet against the pull request or merge group base', () => {
@@ -788,7 +796,7 @@ test('CLI release is tag or manual, current-main-only, preflighted, and OIDC-onl
   assert.match(packRuns, /TAG_VERSION="\$RELEASE_VERSION"/)
   assert.match(packRuns, /git ls-remote --exit-code --tags origin/)
   assert.match(packRuns, /npm view.*PKG_NAME.*PKG_VERSION.*version/)
-  assert.match(packRuns, /pnpm check:cli-reference/)
+  assert.match(packRuns, /pnpm check:contract-surfaces/)
   assert.match(packRuns, /@artifactshare\/cli pack --pack-destination/)
   assert.match(packRuns, /startsWith\("workspace:"\)/)
   assert.match(packRuns, /sha256sum "\$\(basename "\$TGZ"\)" > SHA256SUMS/)

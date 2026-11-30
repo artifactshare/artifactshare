@@ -73,7 +73,7 @@ jobs:
       - run: pnpm --filter @artifactshare/cli test
       - run: pnpm --filter @artifactshare/cli test:package
       - run: pnpm check:cli-changelog
-      - run: pnpm check:cli-reference
+      - run: pnpm check:contract-surfaces
       - name: Pack the tarball and refuse unresolved workspace ranges
         run: |
           set -euo pipefail

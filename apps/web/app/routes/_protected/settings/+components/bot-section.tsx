@@ -1,3 +1,4 @@
+import { REFRESH_CREDENTIAL_TTL_DAYS } from '@artifactshare/contract'
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
 import { useState } from 'react'
 import { useFetcher, useRevalidator } from 'react-router'
@@ -832,7 +833,11 @@ export function BotTokenDialog({
           <TeamMutedParagraph>
             {t('team.bots.token.boundary')}
           </TeamMutedParagraph>
-          <TeamMutedParagraph>{t('team.bots.token.expiry')}</TeamMutedParagraph>
+          <TeamMutedParagraph>
+            {t('team.bots.token.expiry', {
+              days: REFRESH_CREDENTIAL_TTL_DAYS,
+            })}
+          </TeamMutedParagraph>
           <TeamMutedParagraph>
             {t('team.bots.token.stdin')}
             <code className="block break-words">
