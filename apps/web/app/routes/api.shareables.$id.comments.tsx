@@ -240,157 +240,105 @@ type CommentPayload = (
 
 type CommentAnchorPayload = CommentAnchorInput | PdfPageAnchorInput
 
+const CommentIdSchema = z.string().min(1).max(128)
+const CommentBodySchema = z.string().max(MAX_COMMENT_BODY_LENGTH)
+
+const CommentPayloadSchema = z.discriminatedUnion('intent', [
+  z.object({
+    intent: z.literal('create-thread'),
+    body: CommentBodySchema,
+    anchor: z.unknown().optional(),
+  }),
+  z.object({
+    intent: z.literal('reply'),
+    threadId: CommentIdSchema,
+    body: CommentBodySchema,
+  }),
+  z.object({
+    intent: z.enum(['resolve', 'reopen']),
+    threadId: CommentIdSchema,
+  }),
+  z.object({
+    intent: z.literal('update-message'),
+    messageId: CommentIdSchema,
+    body: CommentBodySchema,
+  }),
+  z.object({
+    intent: z.literal('delete-message'),
+    messageId: CommentIdSchema,
+  }),
+  z.object({
+    intent: z.literal('delete-thread'),
+    threadId: CommentIdSchema,
+  }),
+])
+
+const ClientMutationIdSchema = z.object({
+  clientMutationId: CommentIdSchema.optional().catch(undefined),
+})
+
 function parseCommentPayload(body: unknown): CommentPayload | null {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
-  const raw = body as {
-    intent?: unknown
-    threadId?: unknown
-    messageId?: unknown
-    body?: unknown
-    anchor?: unknown
-    clientMutationId?: unknown
-  }
-  const clientMutationId = parseClientMutationId(raw.clientMutationId)
-  if (raw.intent === 'create-thread' && typeof raw.body === 'string') {
-    if (raw.body.length > MAX_COMMENT_BODY_LENGTH) return null
-    const anchor = parseAnchor(raw.anchor)
-    if (raw.anchor !== undefined && !anchor) return null
-    return withClientMutationId(
-      { intent: raw.intent, body: raw.body, ...(anchor ? { anchor } : {}) },
-      clientMutationId,
-    )
-  }
-  if (
-    raw.intent === 'reply' &&
-    typeof raw.threadId === 'string' &&
-    typeof raw.body === 'string'
-  ) {
-    if (
-      !validThreadId(raw.threadId) ||
-      raw.body.length > MAX_COMMENT_BODY_LENGTH
-    ) {
-      return null
-    }
-    return withClientMutationId(
-      { intent: raw.intent, threadId: raw.threadId, body: raw.body },
-      clientMutationId,
-    )
-  }
-  if (
-    (raw.intent === 'resolve' || raw.intent === 'reopen') &&
-    typeof raw.threadId === 'string'
-  ) {
-    if (!validThreadId(raw.threadId)) return null
-    return withClientMutationId(
-      { intent: raw.intent, threadId: raw.threadId },
-      clientMutationId,
-    )
-  }
-  if (
-    raw.intent === 'update-message' &&
-    typeof raw.messageId === 'string' &&
-    typeof raw.body === 'string'
-  ) {
-    if (
-      !validThreadId(raw.messageId) ||
-      raw.body.length > MAX_COMMENT_BODY_LENGTH
-    ) {
-      return null
-    }
-    return withClientMutationId(
-      { intent: raw.intent, messageId: raw.messageId, body: raw.body },
-      clientMutationId,
-    )
-  }
-  if (raw.intent === 'delete-message' && typeof raw.messageId === 'string') {
-    if (!validThreadId(raw.messageId)) return null
-    return withClientMutationId(
-      { intent: raw.intent, messageId: raw.messageId },
-      clientMutationId,
-    )
-  }
-  if (raw.intent === 'delete-thread' && typeof raw.threadId === 'string') {
-    if (!validThreadId(raw.threadId)) return null
-    return withClientMutationId(
-      { intent: raw.intent, threadId: raw.threadId },
-      clientMutationId,
-    )
-  }
-  return null
+  const parsed = CommentPayloadSchema.safeParse(body)
+  if (!parsed.success) return null
+  const { clientMutationId } = ClientMutationIdSchema.parse(body)
+  const mutation = clientMutationId ? { clientMutationId } : {}
+  if (parsed.data.intent !== 'create-thread')
+    return { ...parsed.data, ...mutation }
+  const { anchor: rawAnchor, ...thread } = parsed.data
+  if (rawAnchor === undefined) return { ...thread, ...mutation }
+  const anchor = parseAnchor(rawAnchor)
+  return anchor ? { ...thread, anchor, ...mutation } : null
 }
 
-function withClientMutationId<
-  T extends Omit<CommentPayload, 'clientMutationId'>,
->(
-  payload: T,
-  clientMutationId: string | undefined,
-): T & { clientMutationId?: string } {
-  return clientMutationId ? { ...payload, clientMutationId } : payload
-}
+const PdfPageAnchorSchema = z.strictObject({
+  kind: z.literal('pdf-page'),
+  pageNumber: z.custom<number>(isPdfPageNumber),
+  versionId: CommentIdSchema,
+})
 
-function parseClientMutationId(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined
-  if (value.length === 0 || value.length > 128) return undefined
-  return value
-}
-
-function parsePdfPageAnchor(
-  raw: Record<string, unknown>,
-): PdfPageAnchorInput | null {
-  const keys = Object.keys(raw)
-  if (
-    keys.length !== 3 ||
-    !isPdfPageNumber(raw.pageNumber) ||
-    typeof raw.versionId !== 'string' ||
-    raw.versionId.length === 0 ||
-    raw.versionId.length > 128
+const TextAnchorSchema = z
+  .object({
+    kind: z.undefined().optional(),
+    pageNumber: z.undefined().optional(),
+    selectorFormat: z.literal('normalized-v1').optional(),
+    textHash: z.string().nullable().optional(),
+    locus: z.unknown().optional().transform(parseTextLocus),
+    ambiguousAtCreation: z.boolean().optional(),
+    versionId: z.string().nullable().optional(),
+    quotedText: z.string(),
+    prefixText: z.string(),
+    suffixText: z.string(),
+    textStart: z.number(),
+    textEnd: z.number(),
+    cssPath: z.string().nullable(),
+    targetPath: z.string().optional(),
+  })
+  .refine(
+    (anchor) =>
+      anchor.selectorFormat !== 'normalized-v1' ||
+      typeof anchor.versionId === 'string',
   )
-    return null
-  return {
-    kind: 'pdf-page',
-    pageNumber: raw.pageNumber,
-    versionId: raw.versionId,
-  }
-}
 
 function parseAnchor(value: unknown): CommentAnchorPayload | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const raw = value as Record<string, unknown>
-  if (raw.kind === 'pdf-page') return parsePdfPageAnchor(raw)
-  if (raw.kind !== undefined || raw.pageNumber !== undefined) return null
-  if (
-    (raw.selectorFormat !== undefined &&
-      raw.selectorFormat !== 'normalized-v1') ||
-    (raw.selectorFormat === 'normalized-v1' &&
-      typeof raw.versionId !== 'string') ||
-    typeof raw.quotedText !== 'string' ||
-    typeof raw.prefixText !== 'string' ||
-    typeof raw.suffixText !== 'string' ||
-    typeof raw.textStart !== 'number' ||
-    typeof raw.textEnd !== 'number' ||
-    (raw.cssPath !== null && typeof raw.cssPath !== 'string') ||
-    (raw.targetPath !== undefined && typeof raw.targetPath !== 'string')
-  ) {
-    return null
-  }
+  const pdf = PdfPageAnchorSchema.safeParse(value)
+  if (pdf.success) return pdf.data
+  const text = TextAnchorSchema.safeParse(value)
+  if (!text.success) return null
+  const anchor = text.data
   return {
-    selectorFormat: raw.selectorFormat as CommentAnchorInput['selectorFormat'],
-    textHash: raw.textHash as string | undefined,
-    locus: parseTextLocus(raw.locus),
-    ambiguousAtCreation: raw.ambiguousAtCreation as boolean | undefined,
-    versionId: raw.versionId as string | undefined,
-    quotedText: raw.quotedText,
-    prefixText: raw.prefixText,
-    suffixText: raw.suffixText,
-    textStart: raw.textStart,
-    textEnd: raw.textEnd,
-    cssPath: raw.cssPath,
-    ...(typeof raw.targetPath === 'string'
-      ? { targetPath: raw.targetPath }
-      : {}),
+    selectorFormat: anchor.selectorFormat,
+    textHash: anchor.textHash,
+    locus: anchor.locus,
+    ambiguousAtCreation: anchor.ambiguousAtCreation,
+    versionId: anchor.versionId,
+    quotedText: anchor.quotedText,
+    prefixText: anchor.prefixText,
+    suffixText: anchor.suffixText,
+    textStart: anchor.textStart,
+    textEnd: anchor.textEnd,
+    cssPath: anchor.cssPath,
+    ...(anchor.targetPath === undefined
+      ? {}
+      : { targetPath: anchor.targetPath }),
   }
-}
-
-function validThreadId(value: string): boolean {
-  return value.length > 0 && value.length <= 128
 }

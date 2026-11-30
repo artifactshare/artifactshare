@@ -331,3 +331,30 @@ test('browser page reads check current access before cursor errors and load only
     },
   )
 })
+
+test.each([
+  { textHash: 5 },
+  { ambiguousAtCreation: 'yes' },
+  { selectorFormat: 'normalized-v1' },
+  { cssPath: undefined },
+  { kind: 'pdf-page' },
+])(
+  'rejects a create-thread anchor with a wrongly typed field: %j',
+  async (patch) => {
+    const response = await post({
+      intent: 'create-thread',
+      body: 'Check',
+      anchor: {
+        quotedText: 'word',
+        prefixText: '',
+        suffixText: '',
+        textStart: 0,
+        textEnd: 4,
+        cssPath: null,
+        ...patch,
+      },
+    })
+    expect(response.status).toBe(400)
+    expect(mocks.create).not.toHaveBeenCalled()
+  },
+)
