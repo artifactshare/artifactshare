@@ -764,7 +764,7 @@ export async function deleteProjectContainer(
       .where('workspace_id', '=', workspaceId)
       .where('kind', '=', 'project')
       .executeTakeFirst()
-    if (Number(result.numDeletedRows ?? 0n) !== 1) return 'not-found'
+    if (Number(result.numDeletedRows ?? 0n) === 0) return 'not-found'
     return 'ok'
   } catch (error) {
     if (isContainerNotEmptyTriggerError(error)) return 'not-empty'

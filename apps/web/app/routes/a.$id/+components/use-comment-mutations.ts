@@ -62,6 +62,7 @@ export function useCommentMutations({
   const revalidator = useRevalidator()
   const toastPrefix = useId()
   const errorToasts = useRef(new Map<string, string>())
+  const unansweredPosts = useRef(new Map<string, string>())
   const [pendingKeys, setPendingKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   )
@@ -79,7 +80,14 @@ export function useCommentMutations({
           : 'new-thread'
     const operationKey = `comment-save:${toastPrefix}:${requestShareableId}:${payload.intent}:${target}`
     const priorErrorToastId = errorToasts.current.get(operationKey)
-    const clientMutationId = createClientMutationId()
+    const postKey =
+      payload.intent === 'create-thread' || payload.intent === 'reply'
+        ? `${requestShareableId}:${JSON.stringify(payload)}`
+        : null
+    const clientMutationId =
+      (postKey && unansweredPosts.current.get(postKey)) ||
+      createClientMutationId()
+    if (postKey) unansweredPosts.current.set(postKey, clientMutationId)
     const showError = (
       message: string,
       action?: { label: string; onClick: () => void },
@@ -122,6 +130,7 @@ export function useCommentMutations({
         },
       )
       const response = result.response
+      if (postKey) unansweredPosts.current.delete(postKey)
       if (!response.ok) {
         if (result.body?.error?.code === 'thread-capacity') {
           showError(

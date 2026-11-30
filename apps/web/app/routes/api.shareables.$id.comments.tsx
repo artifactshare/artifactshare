@@ -156,7 +156,11 @@ function handleCommentMutation(
   const mutationOptions = {
     ...options,
     ...(payload.clientMutationId
-      ? { originMutationId: payload.clientMutationId, originUserId: user.id }
+      ? {
+          originMutationId: payload.clientMutationId,
+          originUserId: user.id,
+          clientMutationId: payload.clientMutationId,
+        }
       : {}),
   }
   switch (payload.intent) {

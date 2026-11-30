@@ -160,6 +160,16 @@ CREATE INDEX workspace_members_workspace_status ON workspace_members(workspace_i
 CREATE UNIQUE INDEX workspace_members_single_owner
   ON workspace_members(workspace_id) WHERE role = 'owner';
 
+CREATE TABLE contributor_slot_reservations (
+  id            TEXT PRIMARY KEY,
+  workspace_id  TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at    TEXT NOT NULL,
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX contributor_slot_reservations_member
+  ON contributor_slot_reservations(workspace_id, user_id, expires_at);
+
 CREATE TABLE workspace_migration_waits (
   id                   TEXT PRIMARY KEY,
   user_id              TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -958,9 +968,14 @@ CREATE TABLE comment_messages (
   agent          TEXT CHECK(agent IS NULL OR length(agent) <= 30),
   created_by_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_by_agent_profile_id TEXT REFERENCES agent_profiles(id) ON DELETE RESTRICT,
+  client_mutation_id TEXT
+                 CHECK (client_mutation_id IS NULL OR length(client_mutation_id) BETWEEN 1 AND 128),
   created_at     TEXT NOT NULL,
   updated_at     TEXT NOT NULL
 );
+CREATE UNIQUE INDEX comment_messages_client_mutation
+  ON comment_messages(created_by_id, client_mutation_id)
+  WHERE client_mutation_id IS NOT NULL;
 CREATE INDEX comment_messages_thread_created
   ON comment_messages(thread_id, created_at ASC);
 CREATE INDEX comment_messages_created_by_agent_profile_id ON comment_messages(created_by_agent_profile_id);

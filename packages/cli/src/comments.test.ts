@@ -32,6 +32,13 @@ const THREAD = {
   ],
 }
 
+// A post carries a fresh client mutation id that a resent request reuses.
+function postBody(payload: unknown): Record<string, unknown> {
+  const { client_mutation_id, ...rest } = payload as Record<string, unknown>
+  assert.match(String(client_mutation_id), /^[0-9a-f-]{36}$/)
+  return rest
+}
+
 test('comments list --json fails with auth_required before network checks', () => {
   const result = run(['comments', 'list', 'abc123def4', '--json'], {
     ARTIFACTSHARE_TOKEN: '',
@@ -276,7 +283,7 @@ test('comments post --json creates a new thread', async () => {
   assert.equal(requests[0]?.url, '/api/cli/artifacts/abc123def4/comments')
   assert.equal(requests[0]?.method, 'POST')
   assert.equal(requests[0]?.auth, 'Bearer test-token')
-  assert.deepEqual(requests[0]?.payload, { body: 'First comment' })
+  assert.deepEqual(postBody(requests[0]?.payload), { body: 'First comment' })
 })
 
 test('comments post --json sends reply_to and quote options', async () => {
@@ -337,8 +344,8 @@ test('comments post --json sends reply_to and quote options', async () => {
     },
   )
 
-  assert.deepEqual(payloads[0], { body: 'Done', reply_to: 'thr1' })
-  assert.deepEqual(payloads[1], {
+  assert.deepEqual(postBody(payloads[0]), { body: 'Done', reply_to: 'thr1' })
+  assert.deepEqual(postBody(payloads[1]), {
     body: 'Fix this',
     quote: 'exact text',
     quote_before: 'lead ',
@@ -383,7 +390,7 @@ test('comments post --json accepts values that start with a dash', async () => {
     },
   )
 
-  assert.deepEqual(payloads[0], {
+  assert.deepEqual(postBody(payloads[0]), {
     body: '- fix the first bullet',
     quote: '---',
   })
@@ -743,7 +750,7 @@ for (const action of ['post', 'edit']) {
       },
     )
     assert.deepEqual(
-      received,
+      action === 'edit' ? received : postBody(received),
       action === 'edit' ? { action, message_id: 'msg1', body } : { body },
     )
   })

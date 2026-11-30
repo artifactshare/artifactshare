@@ -1,5 +1,5 @@
 import { workspaceStorageQuotaSql } from '~/lib/billing-plan.server'
-import { type Kysely, sql } from 'kysely'
+import { type Compilable, type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import { MAX_CONTENT_BYTES } from './access.server'
 import {
@@ -23,7 +23,7 @@ import {
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { PAID_TIERS } from '~/lib/plan-tier'
 
-const CONTRIBUTOR_PENDING_GRACE_MS = 60 * 60 * 1000
+const CONTRIBUTOR_RESERVATION_TTL_MS = 60 * 60 * 1000
 
 export async function prepareUpload(
   db: Kysely<DB>,
@@ -112,18 +112,70 @@ export async function prepareUpload(
   }
 }
 
+export type ContributorSlot = {
+  workspaceId: string
+  userId: string
+  reservationId: string | null
+}
+
+export type ContributorSlotReservation =
+  | { kind: 'ok'; slot: ContributorSlot }
+  | { kind: 'workspace-access-revoked' }
+  | { kind: 'over-limit' }
+  | { kind: 'workspace-missing' }
+
+function contributedOrReservedHumansSql(workspaceId: string, now: string) {
+  return sql`
+    SELECT user_id FROM workspace_members
+    WHERE workspace_id = ${workspaceId}
+      AND status != 'removed'
+      AND first_contributed_at IS NOT NULL
+      AND EXISTS (
+        SELECT 1 FROM users
+        WHERE users.id = workspace_members.user_id AND users.kind = 'human'
+      )
+    UNION
+    SELECT user_id FROM contributor_slot_reservations reservation
+    WHERE reservation.workspace_id = ${workspaceId}
+      AND reservation.expires_at > ${now}
+      AND NOT EXISTS (
+        SELECT 1 FROM workspace_members
+        WHERE workspace_members.workspace_id = reservation.workspace_id
+          AND workspace_members.user_id = reservation.user_id
+          AND workspace_members.status = 'removed'
+      )
+      AND EXISTS (
+        SELECT 1 FROM users
+        WHERE users.id = reservation.user_id AND users.kind = 'human'
+      )`
+}
+
 export async function reserveContributorSlot(
   db: Kysely<DB>,
-  workspaceId: string,
-  userId: string,
-  now: string,
-  limit: number,
-  externalPosting = false,
-): Promise<
-  'ok' | 'workspace-access-revoked' | 'over-limit' | 'workspace-missing'
-> {
+  {
+    workspaceId,
+    userId,
+    now,
+    limit,
+    externalPosting = false,
+  }: {
+    workspaceId: string
+    userId: string
+    now: string
+    limit: number
+    externalPosting?: boolean
+  },
+): Promise<ContributorSlotReservation> {
+  const unreserved = {
+    kind: 'ok',
+    slot: { workspaceId, userId, reservationId: null },
+  } as const
   const [, uploader, workspaceAccessRevoked] = await Promise.all([
-    cleanupStaleContributorReservations(db, workspaceId, now),
+    db
+      .deleteFrom('contributor_slot_reservations')
+      .where('workspace_id', '=', workspaceId)
+      .where('expires_at', '<=', now)
+      .execute(),
     db
       .selectFrom('users')
       .select('kind')
@@ -133,133 +185,112 @@ export async function reserveContributorSlot(
   ])
   if (workspaceAccessRevoked) {
     if (!externalPosting || uploader?.kind !== 'human') {
-      return 'workspace-access-revoked'
+      return { kind: 'workspace-access-revoked' }
     }
     const workspace = await db
       .selectFrom('workspaces')
       .select('id')
       .where('id', '=', workspaceId)
       .executeTakeFirst()
-    return workspace ? 'ok' : 'workspace-missing'
+    return workspace ? unreserved : { kind: 'workspace-missing' }
   }
-  if (uploader?.kind === 'bot') return 'ok'
+  if (uploader?.kind === 'bot') return unreserved
 
-  const contributorCountPredicate = sql`
-    status != 'removed'
-    AND (
-      first_contributed_at IS NOT NULL
-      OR pending_uploads > 0
+  const holders = contributedOrReservedHumansSql(workspaceId, now)
+  const reservationId = nanoid()
+  const expiresAt = new Date(
+    new Date(now).getTime() + CONTRIBUTOR_RESERVATION_TTL_MS,
+  ).toISOString()
+  await sql`
+    INSERT INTO contributor_slot_reservations (
+      id, workspace_id, user_id, expires_at, created_at
     )
-    AND EXISTS (
-      SELECT 1 FROM users
-      WHERE users.id = workspace_members.user_id
-        AND users.kind = 'human'
-    )`
-  const contributorGuardrailGate = sql`
+    SELECT ${reservationId}, ${workspaceId}, ${userId}, ${expiresAt}, ${now}
+    WHERE EXISTS (SELECT 1 FROM workspaces WHERE id = ${workspaceId})
+      AND NOT EXISTS (
+        SELECT 1 FROM workspace_members
+        WHERE workspace_id = ${workspaceId}
+          AND user_id = ${userId}
+          AND status = 'removed'
+      )
       AND (
-        EXISTS (
-          SELECT 1 FROM workspace_members
-          WHERE workspace_id = ${workspaceId}
-            AND user_id = ${userId}
-            AND ${contributorCountPredicate}
-        )
-        OR (
-          SELECT COUNT(*) FROM workspace_members
-          WHERE workspace_id = ${workspaceId}
-            AND ${contributorCountPredicate}
-        ) < ${limit}
-      )`
-
-  const result = await sql`
-    INSERT INTO workspace_members (
-      workspace_id,
-      user_id,
-      role,
-      status,
-      first_contributed_at,
-      last_contributed_at,
-      pending_uploads,
-      removed_at,
-      removed_by,
-      created_at,
-      updated_at
-    )
-    SELECT
-      ${workspaceId},
-      ${userId},
-      'member',
-      'active',
-      NULL,
-      NULL,
-      1,
-      NULL,
-      NULL,
-      ${now},
-      ${now}
-    WHERE EXISTS (
-      SELECT 1 FROM workspaces WHERE id = ${workspaceId}
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM workspace_members
-      WHERE workspace_id = ${workspaceId}
-        AND user_id = ${userId}
-        AND status = 'removed'
-    )${contributorGuardrailGate}
-    ON CONFLICT(workspace_id, user_id) DO UPDATE SET
-      pending_uploads = pending_uploads + 1,
-      updated_at = ${now}
-      WHERE workspace_members.status != 'removed'
+        ${userId} IN (${holders})
+        OR (SELECT COUNT(*) FROM (${holders})) < ${limit}
+      )
   `.execute(db)
-  if (Number(result.numAffectedRows ?? 0n) === 1) {
-    return 'ok'
+  const reserved = await db
+    .selectFrom('contributor_slot_reservations')
+    .select('id')
+    .where('id', '=', reservationId)
+    .executeTakeFirst()
+  if (reserved) {
+    await sql`
+      INSERT INTO workspace_members (
+        workspace_id, user_id, role, status, created_at, updated_at
+      )
+      VALUES (${workspaceId}, ${userId}, 'member', 'active', ${now}, ${now})
+      ON CONFLICT(workspace_id, user_id) DO UPDATE SET updated_at = ${now}
+        WHERE workspace_members.status != 'removed'
+    `.execute(db)
+    return { kind: 'ok', slot: { workspaceId, userId, reservationId } }
   }
 
   if (await isWorkspaceAccessRevoked(db, workspaceId, userId)) {
-    return 'workspace-access-revoked'
+    return { kind: 'workspace-access-revoked' }
   }
-
   const exists = await db
     .selectFrom('workspaces')
     .select('id')
     .where('id', '=', workspaceId)
     .executeTakeFirst()
-  return exists ? 'over-limit' : 'workspace-missing'
+  return exists ? { kind: 'over-limit' } : { kind: 'workspace-missing' }
 }
 
-async function cleanupStaleContributorReservations(
+export function finalizeContributorSlotQueries(
   db: Kysely<DB>,
-  workspaceId: string,
+  slot: ContributorSlot,
   now: string,
-): Promise<void> {
-  const cutoff = new Date(
-    new Date(now).getTime() - CONTRIBUTOR_PENDING_GRACE_MS,
-  ).toISOString()
-  await db
-    .updateTable('workspace_members')
-    .set({ pending_uploads: 0, updated_at: now })
-    .where('workspace_id', '=', workspaceId)
-    .where('first_contributed_at', 'is', null)
-    .where('pending_uploads', '>', 0)
-    .where('updated_at', '<', cutoff)
-    .execute()
+): Compilable<unknown>[] {
+  const recordContribution = sql`
+    INSERT INTO workspace_members (
+      workspace_id, user_id, role, status,
+      first_contributed_at, last_contributed_at, created_at, updated_at
+    )
+    SELECT ${slot.workspaceId}, ${slot.userId}, 'member', 'active',
+      ${now}, ${now}, ${now}, ${now}
+    WHERE EXISTS (
+      SELECT 1 FROM users WHERE users.id = ${slot.userId} AND users.kind = 'human'
+    )
+    ON CONFLICT(workspace_id, user_id) DO UPDATE SET
+      first_contributed_at = COALESCE(first_contributed_at, ${now}),
+      last_contributed_at = ${now},
+      updated_at = ${now}
+      WHERE workspace_members.status != 'removed'
+  `
+  const queries: Compilable<unknown>[] = [
+    {
+      compile: () => recordContribution.compile(db),
+      execute: () => recordContribution.execute(db),
+    } as Compilable<unknown>,
+  ]
+  if (slot.reservationId !== null)
+    queries.push(
+      db
+        .deleteFrom('contributor_slot_reservations')
+        .where('id', '=', slot.reservationId),
+    )
+  return queries
 }
 
 export async function releaseContributorSlot(
   db: Kysely<DB>,
-  workspaceId: string,
-  userId: string,
-  now: string,
+  slot: ContributorSlot,
 ): Promise<void> {
-  await sql`
-    UPDATE workspace_members
-    SET pending_uploads = MAX(pending_uploads - 1, 0),
-        updated_at = ${now}
-    WHERE workspace_id = ${workspaceId}
-      AND user_id = ${userId}
-      AND EXISTS (
-        SELECT 1 FROM users WHERE users.id = ${userId} AND users.kind = 'human'
-      )
-  `.execute(db)
+  if (slot.reservationId === null) return
+  await db
+    .deleteFrom('contributor_slot_reservations')
+    .where('id', '=', slot.reservationId)
+    .execute()
 }
 
 function shouldEnforceStorageQuotaPreCheck(

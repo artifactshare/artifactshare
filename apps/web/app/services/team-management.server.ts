@@ -115,6 +115,10 @@ function nameOrEmailCondition(query: string): Expression<SqlBool> {
   ])
 }
 
+function liveReservationSql(now: string) {
+  return sql<SqlBool>`EXISTS (SELECT 1 FROM contributor_slot_reservations reservation WHERE reservation.workspace_id = workspace_members.workspace_id AND reservation.user_id = workspace_members.user_id AND reservation.expires_at > ${now})`
+}
+
 function memberFilterConditions(
   filters: Pick<MembersPageFilters, 'query' | 'role' | 'activity'>,
 ): Expression<SqlBool>[] {
@@ -130,7 +134,7 @@ function memberFilterConditions(
     conditions.push(
       eb.or([
         eb('workspace_members.first_contributed_at', 'is not', null),
-        eb('workspace_members.pending_uploads', '>', 0),
+        liveReservationSql(nowIso()),
       ]),
     )
   }
@@ -138,7 +142,7 @@ function memberFilterConditions(
     conditions.push(
       eb.and([
         eb('workspace_members.first_contributed_at', 'is', null),
-        eb('workspace_members.pending_uploads', '=', 0),
+        eb.not(liveReservationSql(nowIso())),
       ]),
     )
   }
@@ -175,7 +179,9 @@ export async function loadWorkspaceMembersPage(
       'users.image',
       'workspace_members.first_contributed_at',
       'workspace_members.last_contributed_at',
-      'workspace_members.pending_uploads',
+      sql<number>`(SELECT COUNT(*) FROM contributor_slot_reservations reservation WHERE reservation.workspace_id = workspace_members.workspace_id AND reservation.user_id = workspace_members.user_id AND reservation.expires_at > ${nowIso()})`.as(
+        'pending_uploads',
+      ),
       'workspace_members.role',
     ])
     .orderBy('workspace_members.last_contributed_at', 'desc')
@@ -192,7 +198,7 @@ export async function loadWorkspaceMembersPage(
       image: row.image,
       firstContributedAt: row.first_contributed_at,
       lastContributedAt: row.last_contributed_at,
-      pendingUploads: row.pending_uploads,
+      pendingUploads: Number(row.pending_uploads),
       isAdmin: row.role === 'owner',
       role: row.role as WorkspaceMemberRole,
     })),
@@ -216,7 +222,7 @@ export async function countWorkspaceContributors(
     .where((eb) =>
       eb.or([
         eb('workspace_members.first_contributed_at', 'is not', null),
-        eb('workspace_members.pending_uploads', '>', 0),
+        liveReservationSql(nowIso()),
       ]),
     )
     .executeTakeFirstOrThrow()
@@ -1057,7 +1063,6 @@ export async function removeWorkspaceMember(
         status: 'removed',
         removed_at: now,
         removed_by: actor.id,
-        pending_uploads: 0,
         updated_at: now,
       })
       .where('workspace_id', '=', oldWorkspaceId)
