@@ -253,6 +253,7 @@ async function deleteShareableWithAuthority(
   )
   for (const keys of chunkArray(allKeys, OBJECT_REFERENCE_CHUNK)) {
     try {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- chunks run one at a time to bound D1 query parameters and R2 delete load
       const unreferenced = await unreferencedObjectKeys(db, keys)
       await deleteArtifacts(env.BUCKET, unreferenced)
     } catch (err) {
