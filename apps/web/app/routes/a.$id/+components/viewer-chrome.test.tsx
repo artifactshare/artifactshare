@@ -12,6 +12,8 @@ import { copyShareUrl } from '~/lib/clipboard'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import en from '~/i18n/en.json'
 import ja from '~/i18n/ja.json'
+import { LocaleProvider } from '~/hooks/use-t'
+import type { Locale } from '~/i18n/messages'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import {
@@ -24,56 +26,6 @@ vi.mock('~/lib/clipboard', () => ({ copyShareUrl: vi.fn() }))
 
 vi.mock('~/hooks/use-hydrated', () => ({
   useHydrated: () => true,
-}))
-
-let mockDictionary: typeof en | null = null
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: mockDictionary === ja ? 'ja' : 'en',
-    t: (key: string, vars?: Record<string, string | number>) =>
-      mockDictionary?.[key as keyof typeof en] ??
-      {
-        'vw.back': 'Back',
-        'vw.homeLink': 'Artifact Share home',
-        'vw.copyUrl': 'Copy URL',
-        'vw.more': 'More',
-        'vw.versionHistory': 'History & add new version',
-        'vw.versionHistoryReadonly': 'Version history',
-        'vw.changeVisibility': 'Change visibility',
-        'table.visibilityPrivate': 'Specific',
-        'vw.exportGroup': 'Export',
-        'vw.copyMarkdown': 'Copy Markdown',
-        'vw.downloadHtml': 'Download HTML',
-        'vw.downloadMarkdown': 'Download Markdown',
-        'vw.move': 'Move to another place',
-        'vw.collapseChrome': 'Collapse Artifact Share',
-        'vw.expandChrome': 'Show Artifact Share',
-        'vw.editTitleLabel': `Edit title: ${vars?.title ?? ''}`,
-        'vw.editTitleInputLabel': 'Artifact title',
-        'vw.bridgeAttributionOpen': `Show share details for ${vars?.requester ?? ''}`,
-        'vw.bridgeAttributionDetails': 'Share details',
-        'vw.bridgeRequestedBy': 'Requested by',
-        'vw.bridgePublishedVia': 'Published via',
-        'author.external': 'External',
-        'vw.titleEditPlaceholder':
-          'Save empty to restore the auto-extracted title',
-        'menu.remove': 'Remove',
-        'vw.viewerListMenuItem': 'Who viewed',
-        'vw.viewerListEntryLabel': `${vars?.label ?? ''}, show who viewed`,
-        'analyticsConsent.change': 'Change analytics consent',
-        'home.inboxLabel': 'Home',
-      }[key] ??
-      key,
-    tPlural: (key: string, n: number) =>
-      key === 'card.viewCount'
-        ? `${n} views`
-        : key === 'vw.viewerListCount'
-          ? n === 1
-            ? `${n} person`
-            : `${n} people`
-          : `${n}`,
-  }),
 }))
 
 let mockLocationState: unknown = null
@@ -182,11 +134,16 @@ vi.mock('../+hooks/use-edit-title', () => ({
   }),
 }))
 
-function renderChrome(props: ComponentProps<typeof ViewerChrome>) {
+function renderChrome(
+  props: ComponentProps<typeof ViewerChrome>,
+  locale: Locale = 'en',
+) {
   return renderToStaticMarkup(
-    <TooltipProvider>
-      <ViewerChrome {...props} />
-    </TooltipProvider>,
+    <LocaleProvider locale={locale}>
+      <TooltipProvider>
+        <ViewerChrome {...props} />
+      </TooltipProvider>
+    </LocaleProvider>,
   )
 }
 
@@ -196,12 +153,14 @@ describe('ViewerChrome', () => {
   })
 
   test('both visibility chips use owner evidence and keep redacted or unknown grants specific', () => {
-    for (const dictionary of [en, ja]) {
-      mockDictionary = dictionary
-      try {
-        for (const owner of [true, false])
-          for (const evidence of [false, true, undefined]) {
-            const html = renderChrome({
+    for (const [locale, dictionary] of [
+      ['en', en],
+      ['ja', ja],
+    ] as const) {
+      for (const owner of [true, false])
+        for (const evidence of [false, true, undefined]) {
+          const html = renderChrome(
+            {
               artifact: {
                 ...artifact,
                 visibility: 'private',
@@ -217,27 +176,26 @@ describe('ViewerChrome', () => {
                 initial: 'O',
               },
               renderType: 'html',
-            })
-            const expected =
-              dictionary[
-                owner && evidence === false
-                  ? 'table.visibilityOnlyMe'
-                  : 'table.visibilityPrivate'
-              ]
-            const doc = new DOMParser().parseFromString(html, 'text/html')
-            for (const responsive of ['mobile-only', 'desktop-only']) {
-              const chip = doc.querySelector(
-                `[data-regression-responsive="${responsive}"]`,
-              )
-              expect(chip?.textContent).toBe(expected)
-              expect(chip?.getAttribute('title')).toBe(expected)
-              if (owner)
-                expect(chip?.getAttribute('aria-label')).toContain(expected)
-            }
+            },
+            locale,
+          )
+          const expected =
+            dictionary[
+              owner && evidence === false
+                ? 'table.visibilityOnlyMe'
+                : 'table.visibilityPrivate'
+            ]
+          const doc = new DOMParser().parseFromString(html, 'text/html')
+          for (const responsive of ['mobile-only', 'desktop-only']) {
+            const chip = doc.querySelector(
+              `[data-regression-responsive="${responsive}"]`,
+            )
+            expect(chip?.textContent).toBe(expected)
+            expect(chip?.getAttribute('title')).toBe(expected)
+            if (owner)
+              expect(chip?.getAttribute('aria-label')).toContain(expected)
           }
-      } finally {
-        mockDictionary = null
-      }
+        }
     }
   })
 
@@ -291,26 +249,19 @@ describe('ViewerChrome', () => {
   })
 
   test.each([
-    [en, 'Video'],
-    [ja, '動画'],
-  ])(
+    ['en', 'Video'],
+    ['ja', '動画'],
+  ] as const)(
     'labels a video artifact as video in the unchanged header',
-    (dictionary, label) => {
-      mockDictionary = dictionary
-      try {
-        const html = renderChrome({
-          artifact,
-          user: null,
-          renderType: 'video',
-          collapsible: false,
-        })
+    (locale, label) => {
+      const html = renderChrome(
+        { artifact, user: null, renderType: 'video', collapsible: false },
+        locale,
+      )
 
-        expect(html).toContain(`>${label}<`)
-        expect(html).not.toContain('>MP4<')
-        expect(html).toContain('id="viewer-heading"')
-      } finally {
-        mockDictionary = null
-      }
+      expect(html).toContain(`>${label}<`)
+      expect(html).not.toContain('>MP4<')
+      expect(html).toContain('id="viewer-heading"')
     },
   )
 
@@ -322,7 +273,7 @@ describe('ViewerChrome', () => {
       renderType: 'html',
     })
 
-    expect(html).toContain('aria-label="Change analytics consent"')
+    expect(html).toContain('aria-label="Analytics settings"')
   })
 
   test('anonymous link viewer uses a link for cross-domain sign-in', () => {
@@ -335,9 +286,9 @@ describe('ViewerChrome', () => {
     })
 
     expect(html).toMatch(
-      /<a(?=[^>]*href="https:\/\/artifactshare\.com\/sign-in\?next=%2Fa%2Fs1")[^>]*>signin\.cta<\/a>/,
+      /<a(?=[^>]*href="https:\/\/artifactshare\.com\/sign-in\?next=%2Fa%2Fs1")[^>]*>Sign in<\/a>/,
     )
-    expect(html).not.toMatch(/<button[^>]*>signin\.cta<\/button>/)
+    expect(html).not.toMatch(/<button[^>]*>Sign in<\/button>/)
   })
 
   test('anonymous link viewer omits the sign-in href without analytics consent', () => {
@@ -349,7 +300,7 @@ describe('ViewerChrome', () => {
       renderType: 'html',
     })
 
-    expect(html).toMatch(/<button[^>]*>signin\.cta<\/button>/)
+    expect(html).toMatch(/<button[^>]*>Sign in<\/button>/)
     expect(html).not.toContain(
       'href="https://artifactshare.com/sign-in?next=%2Fa%2Fs1"',
     )
@@ -362,7 +313,7 @@ describe('ViewerChrome', () => {
       renderType: 'html',
     })
     const copyButton = html.match(
-      /<button[^>]*aria-label="Copy URL"[^>]*>/,
+      /<button[^>]*aria-label="Copy link"[^>]*>/,
     )?.[0]
 
     expect(copyButton).toBeDefined()
@@ -596,7 +547,7 @@ describe('ViewerChrome', () => {
     })
 
     expect(
-      html.match(/aria-label="Specific · Change visibility"/g),
+      html.match(/aria-label="Specific · Change who can view"/g),
     ).toHaveLength(2)
     expect(
       html.match(/data-regression-responsive="desktop-only"/g),
@@ -871,7 +822,7 @@ const artifact = {
 describe.each([
   ['en', en],
   ['ja', ja],
-] as const)('viewer sharing chips (%s)', (_locale, dictionary) => {
+] as const)('viewer sharing chips (%s)', (locale, dictionary) => {
   const user = {
     id: 'u1',
     email: 'owner@example.com',
@@ -879,13 +830,6 @@ describe.each([
     image: null,
     initial: 'O',
   }
-
-  beforeEach(() => {
-    mockDictionary = dictionary
-    return () => {
-      mockDictionary = null
-    }
-  })
 
   function chips(html: string) {
     return [
@@ -898,16 +842,19 @@ describe.each([
   test.each([true, false])(
     'paused chips preserve edit permission: %s',
     (editable) => {
-      const html = renderChrome({
-        artifact: {
-          ...artifact,
-          visibility: 'link',
-          linkSuspended: true,
-          canChangeVisibility: editable,
+      const html = renderChrome(
+        {
+          artifact: {
+            ...artifact,
+            visibility: 'link',
+            linkSuspended: true,
+            canChangeVisibility: editable,
+          },
+          user: editable ? user : { ...user, id: 'u2' },
+          renderType: 'html',
         },
-        user: editable ? user : { ...user, id: 'u2' },
-        renderType: 'html',
-      })
+        locale,
+      )
       const label = dictionary['vw.linkSharingPaused']
       const name = editable
         ? `${label} · ${dictionary['vw.changeVisibility']}`
@@ -958,16 +905,19 @@ describe.each([
     (visibility, linkSuspended, variant) => {
       for (const editable of [true, false]) {
         const rendered = chips(
-          renderChrome({
-            artifact: {
-              ...artifact,
-              visibility,
-              linkSuspended,
-              canChangeVisibility: editable,
+          renderChrome(
+            {
+              artifact: {
+                ...artifact,
+                visibility,
+                linkSuspended,
+                canChangeVisibility: editable,
+              },
+              user,
+              renderType: 'html',
             },
-            user,
-            renderType: 'html',
-          }),
+            locale,
+          ),
         )
         expect(rendered).toHaveLength(2)
         const label = dictionary[shortVisibilityLabelKey(visibility)]
@@ -995,17 +945,20 @@ describe.each([
     ]) {
       expect(
         chips(
-          renderChrome({
-            artifact: {
-              ...artifact,
-              visibility: props.visibility as ComponentProps<
-                typeof ViewerChrome
-              >['artifact']['visibility'],
-              linkSuspended: true,
+          renderChrome(
+            {
+              artifact: {
+                ...artifact,
+                visibility: props.visibility as ComponentProps<
+                  typeof ViewerChrome
+                >['artifact']['visibility'],
+                linkSuspended: true,
+              },
+              user: props.user,
+              renderType: 'html',
             },
-            user: props.user,
-            renderType: 'html',
-          }),
+            locale,
+          ),
         ),
       ).toHaveLength(0)
     }
@@ -1039,7 +992,7 @@ test.each(['private', 'link'] as const)(
       await act(async () => sync.accept('#current'))
       expect(window.location.hash).toBe('#initial')
       const button = host.querySelector<HTMLButtonElement>(
-        '[aria-label="Copy URL"]',
+        '[aria-label="Copy link"]',
       )!
       expect(button).not.toBeNull()
       await act(async () => button.click())
@@ -1098,14 +1051,16 @@ test('access-request dismissal through ViewerChrome preserves the live fragment'
   }
 })
 
-test.each([en, ja])(
+test.each([
+  ['en', en],
+  ['ja', ja],
+] as const)(
   'body action is inside More for both viewer types in both languages',
-  (dictionary) => {
-    mockDictionary = dictionary
-    try {
-      for (const signedIn of [false, true]) {
-        const host = document.createElement('div')
-        host.innerHTML = renderChrome({
+  (locale, dictionary) => {
+    for (const signedIn of [false, true]) {
+      const host = document.createElement('div')
+      host.innerHTML = renderChrome(
+        {
           artifact,
           user: signedIn
             ? {
@@ -1120,33 +1075,29 @@ test.each([en, ja])(
           renderType: 'html',
           onCopyMarkdown: vi.fn(),
           onDownloadHtml: vi.fn(),
-        })
-        expect(
-          host.querySelector('[data-viewer-more-menu-trigger]'),
-        ).not.toBeNull()
-        const menu = host.querySelector('.dropdown-menu-content')!
-        const link = menu.querySelector('a')!
-        expect(link.getAttribute('href')).toBe(
-          '/a/abc123def4/body?version=older',
-        )
-        expect(link.target).toBe('_blank')
-        expect(link.rel).toBe('noopener')
-        expect(link.textContent).toBe(dictionary['vw.openBody'])
-        expect(host.querySelectorAll('a[href*="/body?"]')).toHaveLength(1)
-        if (!signedIn) {
-          expect(menu.textContent).toBe(dictionary['vw.openBody'])
-          expect(menu.querySelectorAll('button, hr')).toHaveLength(0)
-        }
+        },
+        locale,
+      )
+      expect(
+        host.querySelector('[data-viewer-more-menu-trigger]'),
+      ).not.toBeNull()
+      const menu = host.querySelector('.dropdown-menu-content')!
+      const link = menu.querySelector('a')!
+      expect(link.getAttribute('href')).toBe('/a/abc123def4/body?version=older')
+      expect(link.target).toBe('_blank')
+      expect(link.rel).toBe('noopener')
+      expect(link.textContent).toBe(dictionary['vw.openBody'])
+      expect(host.querySelectorAll('a[href*="/body?"]')).toHaveLength(1)
+      if (!signedIn) {
+        expect(menu.textContent).toBe(dictionary['vw.openBody'])
+        expect(menu.querySelectorAll('button, hr')).toHaveLength(0)
       }
-      const withoutBody = renderChrome({
-        artifact,
-        user: null,
-        renderType: 'html',
-      })
-      expect(withoutBody).not.toContain('data-viewer-more-menu-trigger')
-      expect(withoutBody).not.toContain('/body?version=')
-    } finally {
-      mockDictionary = null
     }
+    const withoutBody = renderChrome(
+      { artifact, user: null, renderType: 'html' },
+      locale,
+    )
+    expect(withoutBody).not.toContain('data-viewer-more-menu-trigger')
+    expect(withoutBody).not.toContain('/body?version=')
   },
 )
