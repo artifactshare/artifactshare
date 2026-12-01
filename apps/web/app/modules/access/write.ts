@@ -5,7 +5,11 @@ import {
   cliWriteAuthority,
 } from '~/lib/cli-authority-policy'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { isWorkspaceAccessRevoked, workspaceAccessRevokedSql } from './facts'
+import {
+  isActiveShareableOwner,
+  isWorkspaceAccessRevoked,
+  workspaceAccessRevokedSql,
+} from './facts'
 import { isPublisherArtifact, publisherArtifactSql } from './publisher'
 import { isAgentPublishableDestination, uploadPlacementSql } from './placement'
 import {
@@ -33,6 +37,17 @@ export async function isBotOwnedArtifactAdmin(
     user.workspaceId,
   ).executeTakeFirst()
   return Boolean(admin)
+}
+
+export async function hasShareableOwnerAuthority(
+  db: Kysely<DB>,
+  user: { id: string; workspaceId: string },
+  shareable: { owner_user_id: string; workspace_id: string },
+): Promise<boolean> {
+  return (
+    (await isActiveShareableOwner(db, shareable, user.id)) ||
+    (await isBotOwnedArtifactAdmin(db, user, shareable.owner_user_id))
+  )
 }
 
 async function lookupWritableShareable(
@@ -92,10 +107,7 @@ async function lookupWritableShareable(
     }
     return shareable
   }
-  if (
-    shareable.owner_user_id === user.id &&
-    !(await isWorkspaceAccessRevoked(db, shareable.workspace_id, user.id))
-  ) {
+  if (await isActiveShareableOwner(db, shareable, user.id)) {
     return shareable
   }
   if (user.workspaceId !== shareable.workspace_id) {

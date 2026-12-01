@@ -3,7 +3,7 @@ import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import {
-  isWorkspaceAccessRevoked,
+  isActiveShareableOwner,
   isWorkspaceAdminOnAnyPlan,
 } from '~/modules/access'
 import { createDb } from '~/services/db.server'
@@ -28,14 +28,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     .select(['owner_user_id', 'workspace_id', 'visibility'])
     .where('id', '=', params.id)
     .executeTakeFirst()
-  const ownerRevoked =
-    shareable?.owner_user_id === user.id &&
-    (await isWorkspaceAccessRevoked(db, shareable.workspace_id, user.id))
   const authorized =
     shareable &&
     shareable.visibility === 'link' &&
     (shareable.owner_user_id === user.id
-      ? !ownerRevoked
+      ? await isActiveShareableOwner(db, shareable, user.id)
       : await isWorkspaceAdminOnAnyPlan(db, user, shareable.workspace_id))
   if (!authorized) {
     return refusalResponse('artifact-not-found')

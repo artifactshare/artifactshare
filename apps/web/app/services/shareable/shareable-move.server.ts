@@ -7,9 +7,9 @@ import {
   allowsHumanCliMutation,
 } from '~/lib/cli-authority-policy'
 import {
-  isWorkspaceAccessRevoked,
+  activeWorkspaceAdminSql,
   isTeamWorkspaceAdmin,
-  isBotOwnedArtifactAdmin,
+  hasShareableOwnerAuthority,
   findWritableShareable,
   writableShareableSql,
   projectPlacementSql,
@@ -23,7 +23,6 @@ import {
   placementAssertionQueries,
   listPlacementProjects,
 } from '../project/project-placement.server'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { visibilityChangedEvent } from '../events.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { isLinkPublicationError } from '../link/link-sharing.server'
@@ -86,6 +85,7 @@ export async function moveShareableContainer(
     .select([
       'id',
       'owner_user_id',
+      'workspace_id',
       'container_id',
       'visibility',
       'link_expires_at',
@@ -96,10 +96,8 @@ export async function moveShareableContainer(
   if (!shareable) return { kind: 'not-found' }
 
   const privileged =
-    (shareable.owner_user_id === user.id &&
-      !(await isWorkspaceAccessRevoked(db, user.workspaceId, user.id))) ||
-    (await isTeamWorkspaceAdmin(db, user, user.workspaceId)) ||
-    (await isBotOwnedArtifactAdmin(db, user, shareable.owner_user_id))
+    (await hasShareableOwnerAuthority(db, user, shareable)) ||
+    (await isTeamWorkspaceAdmin(db, user, user.workspaceId))
   const collaborativeMove =
     (await findWritableShareable(db, user, shareableId, null)) !== null
   const allowed = privileged || collaborativeMove
@@ -139,16 +137,19 @@ export async function moveShareableContainer(
   }
 
   const moved = shareable.container_id !== destContainerId
+  const moveAdmin = (teamPlanOnly: boolean) =>
+    activeWorkspaceAdminSql({
+      workspaceId: sql.ref('shareables.workspace_id'),
+      userId: user.id,
+      teamPlanOnly,
+    })
   const sourceAuthority = sql<boolean>`(
-    ${writableShareableSql(user, null)} OR EXISTS (
-      SELECT 1 FROM workspace_members move_admin
-      JOIN workspaces move_workspace ON move_workspace.id = move_admin.workspace_id
-      JOIN users move_owner ON move_owner.id = shareables.owner_user_id
-      WHERE move_admin.workspace_id = shareables.workspace_id
-        AND move_admin.user_id = ${user.id} AND move_admin.status = 'active'
-        AND move_admin.role IN ('owner', 'admin')
-        AND (${planInTierSql('move_workspace.plan', ['team'])} OR move_owner.kind = 'bot')
-    )
+    ${writableShareableSql(user, null)}
+    OR ${moveAdmin(true)}
+    OR (${moveAdmin(false)} AND EXISTS (
+      SELECT 1 FROM users move_owner
+      WHERE move_owner.id = shareables.owner_user_id AND move_owner.kind = 'bot'
+    ))
   )`
   const sourcePredicate = sql<boolean>`shareables.id = ${shareableId}
     AND shareables.workspace_id = ${user.workspaceId} AND ${sourceAuthority}`
@@ -249,6 +250,7 @@ export async function listMoveDestinations(
     .select([
       'shareables.id',
       'shareables.owner_user_id',
+      'shareables.workspace_id',
       'shareables.name',
       'shareables.title_override',
       'shareables.derived_title',
@@ -261,10 +263,8 @@ export async function listMoveDestinations(
   if (!shareable) return { kind: 'not-found' }
 
   const allowed =
-    (shareable.owner_user_id === user.id &&
-      !(await isWorkspaceAccessRevoked(db, user.workspaceId, user.id))) ||
+    (await hasShareableOwnerAuthority(db, user, shareable)) ||
     (await isTeamWorkspaceAdmin(db, user, user.workspaceId)) ||
-    (await isBotOwnedArtifactAdmin(db, user, shareable.owner_user_id)) ||
     (await findWritableShareable(db, user, shareableId, null)) !== null
   if (!allowed) return { kind: 'not-found' }
 

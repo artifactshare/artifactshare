@@ -2,12 +2,11 @@ import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { type Kysely, type Compilable, sql, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import {
-  isWorkspaceAccessRevoked,
   workspaceAccessRevokedSql,
   type PublisherAuthority,
   isPublisherArtifact,
   publisherArtifactSql,
-  isBotOwnedArtifactAdmin,
+  hasShareableOwnerAuthority,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import {
@@ -116,17 +115,7 @@ async function deleteShareableWithAuthority(
     !(await isPublisherArtifact(db, user.id, publisherAuthority, shareableId))
   )
     return { kind: 'not-found' }
-  const isOwner =
-    shareable.owner_user_id === user.id &&
-    !(await isWorkspaceAccessRevoked(db, shareable.workspace_id, user.id))
-  let authorized = isOwner
-  if (!authorized) {
-    authorized = await isBotOwnedArtifactAdmin(
-      db,
-      user,
-      shareable.owner_user_id,
-    )
-  }
+  let authorized = await hasShareableOwnerAuthority(db, user, shareable)
   if (
     !authorized &&
     allowManagerDelete &&

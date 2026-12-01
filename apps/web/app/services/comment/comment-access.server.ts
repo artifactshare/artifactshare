@@ -6,7 +6,7 @@ import type { SessionUser } from '~/lib/user'
 import {
   type AgentReadAuthorization,
   openShareable,
-  isWorkspaceAccessRevoked,
+  isActiveShareableOwner,
   isTeamWorkspaceAdmin,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
@@ -180,10 +180,15 @@ export async function commentAccessFromVerifiedShareable(
   user: SessionUser,
   shareable: VerifiedCommentShareable,
 ): Promise<CommentAccess> {
-  const [workspaceAccessRevoked, teamWorkspaceAdmin] = await Promise.all([
-    shareable.ownerUserId === user.id
-      ? isWorkspaceAccessRevoked(db, shareable.workspaceId, user.id)
-      : false,
+  const [owner, teamWorkspaceAdmin] = await Promise.all([
+    isActiveShareableOwner(
+      db,
+      {
+        owner_user_id: shareable.ownerUserId,
+        workspace_id: shareable.workspaceId,
+      },
+      user.id,
+    ),
     isTeamWorkspaceAdmin(db, user, shareable.workspaceId),
   ])
   return {
@@ -196,7 +201,7 @@ export async function commentAccessFromVerifiedShareable(
     artifactKind: shareable.artifactKind,
     entrypointPath: shareable.entrypointPath,
     r2Key: shareable.r2Key,
-    isOwner: shareable.ownerUserId === user.id && !workspaceAccessRevoked,
+    isOwner: owner,
     isTeamWorkspaceAdmin: teamWorkspaceAdmin,
   }
 }

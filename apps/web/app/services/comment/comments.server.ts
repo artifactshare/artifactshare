@@ -41,7 +41,7 @@ import {
 } from '~/lib/comments'
 import type { Visibility } from '~/lib/shareable-types'
 import type { SessionUser } from '~/lib/user'
-import { isWorkspaceAccessRevoked } from '~/modules/access'
+import { isActiveShareableOwner } from '~/modules/access'
 import { commentPostedEventQuery } from '../events.server'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
@@ -837,9 +837,10 @@ async function liveOwnerAccess(
   access: CommentAccess,
   userId: string,
 ): Promise<boolean> {
-  return (
-    access.ownerUserId === userId &&
-    !(await isWorkspaceAccessRevoked(db, access.workspaceId, userId))
+  return await isActiveShareableOwner(
+    db,
+    { owner_user_id: access.ownerUserId, workspace_id: access.workspaceId },
+    userId,
   )
 }
 

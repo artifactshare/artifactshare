@@ -9,7 +9,7 @@ import { APEX_HOST, apexManageUrl } from '~/lib/hosts'
 import { constantTimeEqual, hmacSha256Base64Url } from '~/lib/hmac'
 import type { LinkOpsTokenPayload } from '~/lib/link-ops-token'
 import type { DB } from '~/types/db'
-import { isWorkspaceAccessRevoked } from '~/modules/access'
+import { isActiveShareableOwner } from '~/modules/access'
 import { planTier } from '~/lib/plan-tier'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
 
@@ -462,10 +462,7 @@ export async function appealLinkSuspension(
     .where('id', '=', args.shareableId)
     .executeTakeFirst()
   if (!preflight) return { kind: 'not-found' }
-  if (
-    preflight.owner_user_id !== user.id ||
-    (await isWorkspaceAccessRevoked(db, preflight.workspace_id, user.id))
-  )
+  if (!(await isActiveShareableOwner(db, preflight, user.id)))
     return { kind: 'forbidden' }
   if (!preflight.link_suspended_at) return { kind: 'not-suspended' }
   const now = args.now ?? nowIso()

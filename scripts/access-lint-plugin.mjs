@@ -26,10 +26,8 @@ const SHAREABLES_SQL = /\b(?:from|join)\s+shareables\b/iu
 export const SHAREABLE_READ_EXEMPTIONS = {
   management: [
     'apps/web/app/modules/publish/operations.server.ts#appendShareable',
-    'apps/web/app/modules/publish/static-site-request.server.ts#publishStaticSiteUpdate',
     'apps/web/app/routes/api.cli.shareables.$id.edit.tsx#action',
     'apps/web/app/routes/api.shareables.$id.abuse-check.tsx#action',
-    'apps/web/app/routes/api.shareables.$id.versions.tsx#action',
     'apps/web/app/services/access-request/access-requests.server.ts#currentHandlerQuery',
     'apps/web/app/services/access-request/access-requests.server.ts#grantCapacityPredicate',
     'apps/web/app/services/access-request/access-requests.server.ts#loadRequestContext',
@@ -57,7 +55,6 @@ export const SHAREABLE_READ_EXEMPTIONS = {
     'apps/web/app/services/shareable/shareable-settings.server.ts#updateShareableMetadata',
     'apps/web/app/services/shareable/shareable-sharing.server.ts#commitSharingChanges',
     'apps/web/app/services/static-site/static-site-upload-session.server.ts#commitVersion',
-    'apps/web/app/services/static-site/static-site-version-upload.server.ts#runStaticSiteVersionUpload',
     'apps/web/app/services/workspace/team-management.server.ts#loadRemovedWorkspaceMembers',
     'apps/web/app/services/workspace/team-management.server.ts#transferRemovedMemberAssets',
     'apps/web/app/services/viewer/viewer-list.server.ts#audienceConditions',

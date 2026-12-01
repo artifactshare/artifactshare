@@ -10,7 +10,7 @@ import { runD1Batch } from '~/lib/d1-batch.server'
 import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import { canEditProjectContainer } from '../project/projects.server'
 import {
-  isWorkspaceAccessRevoked,
+  isActiveShareableOwner,
   openShareable,
   workspaceAccessRevokedSql,
   workspaceAdminQuery,
@@ -655,8 +655,14 @@ async function capabilitiesForContext(
 ): Promise<{ canGrantArtifact: boolean; canGrantProject: boolean }> {
   const ownerAccess =
     context.ownerKind === 'human' &&
-    context.ownerUserId === user.id &&
-    !(await isWorkspaceAccessRevoked(db, context.workspaceId, user.id))
+    (await isActiveShareableOwner(
+      db,
+      {
+        owner_user_id: context.ownerUserId,
+        workspace_id: context.workspaceId,
+      },
+      user.id,
+    ))
   const canGrantArtifact =
     ownerAccess ||
     (context.ownerKind === 'bot' &&
@@ -1174,14 +1180,11 @@ function scopeCapabilityPredicate(
           current_project.created_by_id = ${user.id}
           AND NOT ${workspaceAccessRevoked}
         )
-        OR EXISTS (
-          SELECT 1 FROM workspace_members current_project_admin
-          WHERE current_project_admin.workspace_id = current_project.workspace_id
-            AND current_project_admin.user_id = ${user.id}
-            AND current_project_admin.role IN ('owner', 'admin')
-            AND current_project_admin.status = 'active'
-            AND ${planInTierSql('current_workspace.plan', ['team'])}
-        )
+        OR ${activeWorkspaceAdminSql({
+          workspaceId: sql.ref('current_project.workspace_id'),
+          userId: user.id,
+          teamPlanOnly: true,
+        })}
         OR (
           current_workspace.plan <> 'free'
           AND current_workspace.external_posting_enabled = 1

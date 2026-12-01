@@ -18,7 +18,7 @@ import { runStaticSiteVersionUpload } from '~/services/static-site/static-site-v
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
-import { openShareable } from '~/modules/access'
+import { openShareable, shareableVisibility } from '~/modules/access'
 import { createDb } from '~/services/db.server'
 import { publish, publishPrincipal } from '~/modules/publish'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
@@ -227,13 +227,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     return refusalResponse('expected-version-required')
   }
   if (result.kind === 'ok') {
-    const shareable = publisher
-      ? null
-      : await db
-          .selectFrom('shareables')
-          .select('visibility')
-          .where('id', '=', id)
-          .executeTakeFirstOrThrow()
+    const visibility = publisher ? 'private' : await shareableVisibility(db, id)
     return Response.json(
       ArtifactVersionUpdateResponseSchema.parse({
         id,
@@ -243,7 +237,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
         shareUrl: shareableUrl(
           new URL(request.url).origin,
           id,
-          shareable?.visibility ?? 'private',
+          visibility,
           isProduction(env),
           devAppPort(env),
         ),
