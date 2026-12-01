@@ -266,7 +266,6 @@ function artifactFixture(id = 's1'): ViewerShellArtifact {
     ownerInitial: 'O',
     viewCount: 7,
     canReplaceFile: false,
-    canViewHistory: true,
     canChangeVisibility: false,
     currentVersionId: 'v1',
     versions: [],

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   decideEnsureTarget,
+  type EnsureTargetDiagnostic,
   type EnsureTargetFacts,
 } from './skill-ensure-plan.js'
 
@@ -76,5 +77,56 @@ describe('decideEnsureTarget', () => {
     expect(
       decideEnsureTarget(facts({}), { ...diagnostic, current: true }),
     ).toEqual({ kind: 'write', action: 'installed', automatic: false })
+  })
+
+  test('never asks for a second diagnostic once one is supplied', () => {
+    const states: EnsureTargetFacts['state'][] = [
+      { kind: 'missing' },
+      { kind: 'missing', hint: 'reinstall' },
+      { kind: 'unmanaged' },
+      { kind: 'unmanaged', hint: 'yours' },
+      { kind: 'broken' },
+      { kind: 'broken', hint: 'repair' },
+      { kind: 'managed', version: 2 },
+      { kind: 'managed', version: 3 },
+      { kind: 'managed', version: 4 },
+    ]
+    const diagnostics: EnsureTargetDiagnostic[] = [
+      diagnostic,
+      { ...diagnostic, current: true },
+      { ...diagnostic, modified_files: ['a.md'] },
+      { ...diagnostic, interrupted_update: true },
+      { ...diagnostic, hint: 'resolve it' },
+      { ...diagnostic, code: 'skill_update_conflict', hint: 'resolve it' },
+      { ...diagnostic, code: 'other_failure' },
+    ]
+    const flags = [false, true]
+    let decided = 0
+    for (const state of states)
+      for (const linkedEntry of flags)
+        for (const unowned of flags)
+          for (const auto of flags)
+            for (const ensureCommand of flags)
+              for (const skipBrokenUserSkills of flags)
+                for (const automaticUpdate of flags)
+                  for (const newerVersion of [undefined, 5])
+                    for (const details of diagnostics) {
+                      const decision = decideEnsureTarget(
+                        facts({
+                          state,
+                          linkedEntry,
+                          unowned,
+                          auto,
+                          ensureCommand,
+                          skipBrokenUserSkills,
+                          automaticUpdate,
+                          newerVersion,
+                        }),
+                        details,
+                      )
+                      expect(decision.kind).not.toBe('needs-diagnostic')
+                      decided += 1
+                    }
+    expect(decided).toBe(states.length * 2 ** 6 * 2 * diagnostics.length)
   })
 })

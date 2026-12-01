@@ -76,7 +76,6 @@ const artifact = {
   modifiedTime: '2026-08-01T00:00:00.000Z',
   viewCount: 7,
   canReplaceFile: false,
-  canViewHistory: false,
   canChangeVisibility: true,
   visibility: 'private' as const,
   availableVisibilities: ['private', 'link'] as const,

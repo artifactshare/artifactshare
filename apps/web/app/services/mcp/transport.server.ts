@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { verifyOAuthJwt, verifyOAuthBinding } from './oauth-verification.server'
 import { env } from 'cloudflare:workers'
+import { methodNotAllowed } from '~/lib/api-errors'
 import { isProduction } from '~/lib/hosts'
 import { mcpResourceUrl } from '~/lib/mcp-metadata'
 import { getLocalJwksWithHangDetection } from '~/services/auth/auth.server'
@@ -93,18 +94,12 @@ function insufficientScope(resource: string): Response {
   })
 }
 
-function methodNotAllowed(): Response {
-  return new Response('Method Not Allowed', {
-    status: 405,
-    headers: { Allow: 'POST' },
-  })
-}
-
 export async function handleMcpRequest(
   request: Request,
   executionContext: ExecutionContext,
 ): Promise<Response> {
-  if (request.method !== 'POST') return methodNotAllowed()
+  if (request.method !== 'POST')
+    return methodNotAllowed({ headers: { Allow: 'POST' } })
 
   const baseUrl = env.BETTER_AUTH_URL
   const resource = mcpResourceUrl(baseUrl)

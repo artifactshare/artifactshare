@@ -23,7 +23,6 @@ const VIEWER_ARTIFACT = {
   projectName:
     'A project name that should truncate without moving the viewer actions',
   canReplaceFile: false,
-  canViewHistory: false,
   canChangeVisibility: false,
   canMove: false,
 }

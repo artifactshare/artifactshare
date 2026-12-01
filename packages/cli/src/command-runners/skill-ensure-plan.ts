@@ -36,6 +36,18 @@ const needsDiagnostic = { kind: 'needs-diagnostic' } as const
 const skip = { kind: 'skip' } as const
 const userOwnedState = { kind: P.union('unmanaged', 'broken') }
 
+export type DiagnosedEnsureTargetDecision = Exclude<
+  EnsureTargetDecision,
+  { kind: 'needs-diagnostic' }
+>
+
+export function decideEnsureTarget(
+  facts: EnsureTargetFacts,
+  diagnostic: EnsureTargetDiagnostic,
+): DiagnosedEnsureTargetDecision
+export function decideEnsureTarget(
+  facts: EnsureTargetFacts,
+): EnsureTargetDecision
 export function decideEnsureTarget(
   facts: EnsureTargetFacts,
   diagnostic?: EnsureTargetDiagnostic,

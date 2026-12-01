@@ -221,9 +221,6 @@ export async function action({ request, context }: Route.ActionArgs) {
         touchArtifactKeyId: resolution.keyId,
         waitUntil,
       })
-      if (updated instanceof Response) {
-        throw new TypeError('File publish unexpectedly returned a response.')
-      }
       if (updated.kind === 'expected-version-required') {
         return refusalResponse('expected-version-required')
       }
@@ -300,9 +297,6 @@ export async function action({ request, context }: Route.ActionArgs) {
       ? { linkExpiresAt: linkExpiry.value }
       : {}),
   })
-  if (result instanceof Response) {
-    throw new TypeError('File publish unexpectedly returned a response.')
-  }
   if (result.kind === 'expected-version-required') {
     return refusalResponse('expected-version-required')
   }
@@ -544,8 +538,8 @@ async function uploadStaticSiteWithSession(
   },
   publishKey: string | null,
   channel: 'web' | 'cli',
-  waitUntil?: (promise: Promise<unknown>) => void,
-  authority?: CliAuthority | null,
+  waitUntil: (promise: Promise<unknown>) => void,
+  authority: CliAuthority | null,
   expectedCurrentVersionId?: string | null,
   queryContainerId?: string,
   keyVisibility?: Visibility,
@@ -652,7 +646,7 @@ async function uploadStaticSiteWithSession(
   const content = staticSiteRequestContent(request, {
     expectedContainerId: containerId,
   })
-  const actor = publishPrincipal(user, authority ?? null)
+  const actor = publishPrincipal(user, authority)
   if (!actor) return errorResponse('forbidden', 'Upload is not allowed.', 403)
   const publishResult =
     target.kind === 'create'
@@ -846,22 +840,19 @@ function parseUploadForm(
   )
     return refused(cliScopeDeniedResponse())
   const rawArtifactKind = form.get('artifact_kind')
-  if (rawArtifactKind !== null && typeof rawArtifactKind !== 'string') {
+  if (rawArtifactKind !== null) {
     return refused(
-      errorResponse(
-        'invalid-artifact-kind',
-        'artifact_kind must be a string.',
-        400,
-      ),
-    )
-  }
-  if (typeof rawArtifactKind === 'string') {
-    return refused(
-      errorResponse(
-        'unknown-artifact-kind',
-        `Unknown artifact_kind: ${rawArtifactKind}`,
-        400,
-      ),
+      typeof rawArtifactKind === 'string'
+        ? errorResponse(
+            'unknown-artifact-kind',
+            `Unknown artifact_kind: ${rawArtifactKind}`,
+            400,
+          )
+        : errorResponse(
+            'invalid-artifact-kind',
+            'artifact_kind must be a string.',
+            400,
+          ),
     )
   }
   const parsedVisibility = ArtifactUploadFormSchema.shape.visibility.safeParse(
@@ -881,9 +872,9 @@ function parseUploadForm(
 
   const parsedForm = ArtifactUploadFormSchema.omit({
     link_expires_at: true,
+    visibility: true,
   }).safeParse({
     file: [form.get('file')],
-    visibility: form.get('visibility') ?? undefined,
     grant_email:
       form.getAll('grant_email').length > 0
         ? form.getAll('grant_email')

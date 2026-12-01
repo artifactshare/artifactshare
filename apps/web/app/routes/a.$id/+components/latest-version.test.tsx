@@ -36,7 +36,6 @@ const artifact: ViewerShellArtifact = {
   viewCount: 0,
   visibility: 'link',
   currentVersionId: 'v1',
-  canViewHistory: false,
 }
 const user = {
   id: 'u1',
@@ -126,6 +125,13 @@ async function bodyRead(count: number) {
 function notice() {
   return host.textContent?.includes('A new version is available')
 }
+function signedInNotice() {
+  return (
+    host.querySelector(
+      'button[aria-label="Version status: v-, new version available"]',
+    ) !== null
+  )
+}
 async function visibility() {
   await act(async () => document.dispatchEvent(new Event('visibilitychange')))
 }
@@ -156,7 +162,6 @@ test.each(
       historical,
     })
     const canViewHistory = persona !== 'anonymous'
-    expect(result.artifact.canViewHistory).toBe(canViewHistory)
     expect(result.artifact.displayedVersionId).toBe(historical ? 'v0' : 'v1')
     expect(result.artifact.isHistoricalVersion).toBe(historical)
     const ssrRouter = createMemoryRouter([
@@ -357,11 +362,11 @@ test('signed-in pointer updates preserve the cooldown and original interval', as
   expect(lookup).toHaveBeenCalledOnce()
   await act(async () => vi.advanceTimersByTimeAsync(1))
   await bodyRead(2)
-  expect(notice()).toBe(false)
+  expect(signedInNotice()).toBe(false)
   await act(async () => vi.advanceTimersByTimeAsync(270_000))
   await bodyRead(3)
   expect(lookup).toHaveBeenCalledTimes(3)
-  expect(notice()).toBe(false)
+  expect(signedInNotice()).toBe(false)
 })
 
 test('signed-in pointer updates abort and invalidate pending responses without restarting polling', async () => {
@@ -381,19 +386,19 @@ test('signed-in pointer updates abort and invalidate pending responses without r
   // The fetch mock deliberately completes despite cancellation.
   await act(async () => resolve(versionResponse('v1')))
   await bodyRead(1)
-  expect(notice()).toBe(false)
+  expect(signedInNotice()).toBe(false)
   expect(signal.aborted).toBe(true)
   await visibility()
   await act(async () => vi.advanceTimersByTimeAsync(19_999))
   expect(lookup).toHaveBeenCalledOnce()
   await act(async () => vi.advanceTimersByTimeAsync(1))
   await bodyRead(2)
-  expect(notice()).toBe(false)
+  expect(signedInNotice()).toBe(false)
   currentVersionId = 'v3'
   await act(async () => vi.advanceTimersByTimeAsync(270_000))
   await bodyRead(3)
   expect(lookup).toHaveBeenCalledTimes(3)
-  expect(notice()).toBe(true)
+  expect(signedInNotice()).toBe(true)
 })
 
 test('anonymous visibility checks respect the initial lookup cooldown', async () => {

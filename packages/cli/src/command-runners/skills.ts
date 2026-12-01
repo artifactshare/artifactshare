@@ -1023,12 +1023,12 @@ export async function ensureSkills(
       newerVersion: await newerInstalledVersion(target, bundled),
       bundledVersion: bundled.version,
     }
-    let decision = decideEnsureTarget(facts)
-    if (decision.kind === 'needs-diagnostic')
-      decision = decideEnsureTarget(facts, await diagnostic(target, bundled))
+    const undiagnosed = decideEnsureTarget(facts)
+    const decision =
+      undiagnosed.kind === 'needs-diagnostic'
+        ? decideEnsureTarget(facts, await diagnostic(target, bundled))
+        : undiagnosed
     switch (decision.kind) {
-      case 'needs-diagnostic':
-        throw new Error('ensure planning asked for a diagnostic twice')
       case 'skip':
         continue
       case 'conflict':

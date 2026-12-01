@@ -250,7 +250,6 @@ describe('/a/:id loader', () => {
       if (result.kind !== 'ok') throw new Error('Expected published viewer')
       expect(result.artifact.displayedVersionId).toBe(historical ? 'v1' : 'v2')
       expect(result.artifact.isHistoricalVersion).toBe(historical)
-      expect(result.artifact.canViewHistory).toBe(!anonymous)
       const router = createMemoryRouter([
         {
           path: '/',
@@ -1958,7 +1957,6 @@ describe('/a/:id loader', () => {
           ownerInitial: 'O',
           modifiedTime: null,
           visibility: 'private',
-          canViewHistory: true,
           versions: [],
           description: null,
           currentVersionId: 'v1',
@@ -1997,7 +1995,6 @@ describe('/a/:id loader', () => {
           visibility: 'private',
           ogImageKey: '2026-06-29T00:00:00Z',
           canReplaceFile: false,
-          canViewHistory: false,
           canChangeVisibility: false,
           canMove: false,
           versions: [],
@@ -2049,7 +2046,6 @@ describe('/a/:id loader', () => {
           visibility: 'link',
           ogImageKey: '2026-06-29T00:00:00Z',
           canReplaceFile: false,
-          canViewHistory: false,
           canChangeVisibility: false,
           canMove: false,
           versions: [],

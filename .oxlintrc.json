@@ -52,6 +52,7 @@
     }
   ],
   "ignorePatterns": [
+    ".claude/worktrees/**",
     ".turbo/**",
     "**/node_modules/**",
     "build/**",

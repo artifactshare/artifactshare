@@ -72,6 +72,7 @@ test.each([
     'version_conflict',
   ],
   [{ kind: 'validation-failed' }, 400, 'validation-failed'],
+  [{ kind: 'workspace-missing' }, 409, 'workspace-missing'],
 ] as const)(
   'preserves begin failure envelopes for %j',
   async (result, status, code) => {
