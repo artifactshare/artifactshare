@@ -143,10 +143,10 @@ describe('comment Session', () => {
     async (failure) => {
       vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
       const expanded = {
-        ...initial[0],
+        ...initial[0]!,
         messages: [
-          ...initial[0].messages,
-          { ...initial[0].messages[0], id: 'reply', body: 'Expanded reply' },
+          ...initial[0]!.messages,
+          { ...initial[0]!.messages[0]!, id: 'reply', body: 'Expanded reply' },
         ],
         messageCount: 2,
         replyCount: 1,
@@ -165,11 +165,11 @@ describe('comment Session', () => {
         }),
       )
       await render()
-      await act(async () => comments.replaceThreads([expanded, initial[1]]))
+      await act(async () => comments.replaceThreads([expanded, initial[1]!]))
       await act(async () => reconcile())
       await until(() =>
         comments.state.threads.some(
-          (row) => row.messages[0].body === 'Remote update',
+          (row) => row.messages[0]!.body === 'Remote update',
         ),
       )
       expect(
@@ -191,13 +191,13 @@ describe('comment Session', () => {
           return Response.json({
             threads: [
               {
-                ...initial[0],
+                ...initial[0]!,
                 messageCount: 2,
                 replyCount: 1,
                 messages: [
-                  ...initial[0].messages,
+                  ...initial[0]!.messages,
                   {
-                    ...initial[0].messages[0],
+                    ...initial[0]!.messages[0],
                     id: 'selected-z1',
                     body: 'Loaded reply',
                   },
@@ -214,7 +214,7 @@ describe('comment Session', () => {
           threads: [
             thread('other', 'Remote update'),
             {
-              ...initial[0],
+              ...initial[0]!,
               messageCount: 5,
               replyCount: 4,
               olderCursor: messageCursor('selected', {
@@ -222,9 +222,9 @@ describe('comment Session', () => {
                 id: 'selected-z3',
               }),
               messages: [
-                ...initial[0].messages,
+                ...initial[0]!.messages,
                 ...[3, 4, 5].map((i) => ({
-                  ...initial[0].messages[0],
+                  ...initial[0]!.messages[0],
                   id: `selected-z${i}`,
                 })),
               ],
@@ -253,7 +253,7 @@ describe('comment Session', () => {
     await until(() => completed)
     resolveList(Response.json({ threads: initial }))
     await until(
-      () => comments.state.threads[0]?.messages[0].body === 'Remote update',
+      () => comments.state.threads[0]?.messages[0]!.body === 'Remote update',
     )
     expect(listCalls).toBe(2)
     expect(
@@ -411,7 +411,7 @@ describe('comment Session', () => {
       await act(async () => reconcile())
       await until(() =>
         comments.state.threads.some(
-          (row) => row.messages[0].body === 'Remote update',
+          (row) => row.messages[0]!.body === 'Remote update',
         ),
       )
       expect(comments.state.threads.map((row) => row.id)).toEqual(['other'])
@@ -456,18 +456,18 @@ describe('comment Session', () => {
 
   const cursor = (id: string) =>
     messageCursor('selected', { createdAt: at, id })
-  const reply = (id: string) => ({ ...initial[0].messages[0], id, body: id })
+  const reply = (id: string) => ({ ...initial[0]!.messages[0]!, id, body: id })
   const windowThread: CommentThreadView = {
-    ...initial[0],
+    ...initial[0]!,
     messageCount: 8,
     replyCount: 7,
     olderCursor: cursor('z7'),
-    messages: [...initial[0].messages, ...['z7', 'z8', 'z9'].map(reply)],
+    messages: [...initial[0]!.messages, ...['z7', 'z8', 'z9'].map(reply)],
   }
   const expandedThread: CommentThreadView = {
     ...windowThread,
     messages: [
-      ...initial[0].messages,
+      ...initial[0]!.messages,
       ...['z1', 'z2', 'z7', 'z8', 'z9'].map(reply),
     ],
     loadedPages: [
@@ -493,7 +493,7 @@ describe('comment Session', () => {
                 messageCount: 7,
                 replyCount: 6,
                 olderCursor: null,
-                messages: [...initial[0].messages, reply('z2')],
+                messages: [...initial[0]!.messages, reply('z2')],
               },
             ],
           })
@@ -512,14 +512,14 @@ describe('comment Session', () => {
       vi.stubGlobal('fetch', fetch)
       await render()
       await act(async () =>
-        comments.replaceThreads([expandedThread, initial[1]]),
+        comments.replaceThreads([expandedThread, initial[1]!]),
       )
       if (mode === 'unselected loaded range')
         await act(async () => comments.targetThread('other'))
       await act(async () => reconcile('selected'))
       await until(() => comments.targetFetchFailed)
       expect(
-        comments.state.threads.find((row) => row.id === 'other')?.messages[0]
+        comments.state.threads.find((row) => row.id === 'other')?.messages[0]!
           .body,
       ).toBe('Independent update')
       expect(
@@ -572,7 +572,7 @@ describe('comment Session', () => {
       resolveSelected(Response.json({}, { status: 503 }))
       await until(() =>
         comments.state.threads.some(
-          (row) => row.messages[0].body === 'Independent update',
+          (row) => row.messages[0]!.body === 'Independent update',
         ),
       )
       expect(lists).toBe(1)
@@ -619,12 +619,12 @@ describe('comment Session', () => {
       )
       await render()
       await act(async () =>
-        comments.replaceThreads([expandedThread, initial[1]]),
+        comments.replaceThreads([expandedThread, initial[1]!]),
       )
       await act(async () => reconcile('selected'))
       await until(() => comments.state.targetThreadId === null)
       expect(comments.state.threads.map((row) => row.id)).toEqual(['other'])
-      expect(comments.state.threads[0].messages[0].body).toBe(
+      expect(comments.state.threads[0]!.messages[0]!.body).toBe(
         'Independent update',
       )
       expect(comments.targetFetchFailed).toBe(false)
@@ -675,14 +675,14 @@ describe('comment Session', () => {
           {
             ...windowThread,
             olderCursor: null,
-            messages: [...initial[0].messages, reply('z1'), reply('z2')],
+            messages: [...initial[0]!.messages, reply('z1'), reply('z2')],
           },
         ],
       }),
     )
     await until(() =>
       comments.state.threads.some(
-        (row) => row.messages[0].body === 'Independent update',
+        (row) => row.messages[0]!.body === 'Independent update',
       ),
     )
     expect(comments.state.targetThreadId).toBe('other')
@@ -699,7 +699,7 @@ describe('comment Session', () => {
     )
     await until(() =>
       comments.state.threads.some(
-        (row) => row.messages[0].body === 'Reconciled target',
+        (row) => row.messages[0]!.body === 'Reconciled target',
       ),
     )
     expect(comments.state.targetThreadId).toBe('other')
@@ -723,7 +723,7 @@ describe('comment Session', () => {
                   {
                     ...windowThread,
                     olderCursor: null,
-                    messages: [...initial[0].messages, reply('z2')],
+                    messages: [...initial[0]!.messages, reply('z2')],
                   },
                 ],
               })
@@ -734,11 +734,13 @@ describe('comment Session', () => {
       }),
     )
     await render()
-    await act(async () => comments.replaceThreads([expandedThread, initial[1]]))
+    await act(async () =>
+      comments.replaceThreads([expandedThread, initial[1]!]),
+    )
     await act(async () => reconcile('selected'))
     await until(() =>
       comments.state.threads.some(
-        (row) => row.messages[0].body === 'Independent update',
+        (row) => row.messages[0]!.body === 'Independent update',
       ),
     )
     expect(comments.state.targetThreadId).toBe('selected')
@@ -778,7 +780,7 @@ describe('comment Session', () => {
                     {
                       ...windowThread,
                       olderCursor: null,
-                      messages: [...initial[0].messages, reply('z2')],
+                      messages: [...initial[0]!.messages, reply('z2')],
                     },
                   ],
                 })
@@ -790,7 +792,7 @@ describe('comment Session', () => {
       try {
         await render()
         await act(async () =>
-          comments.replaceThreads([expandedThread, initial[1]]),
+          comments.replaceThreads([expandedThread, initial[1]!]),
         )
         await act(async () => reconcile('selected'))
         await until(() => ranges === 1)
@@ -802,11 +804,11 @@ describe('comment Session', () => {
         await until(
           () =>
             ranges === 2 &&
-            !comments.state.threads[0].messages.some((row) => row.id === 'z1'),
+            !comments.state.threads[0]!.messages.some((row) => row.id === 'z1'),
         )
         expect(lists).toBe(2)
         expect(comments.state.targetThreadId).toBe('selected')
-        expect(comments.state.threads[0].loadedPages).toHaveLength(1)
+        expect(comments.state.threads[0]!.loadedPages).toHaveLength(1)
       } finally {
         vi.useRealTimers()
       }
@@ -893,7 +895,7 @@ describe('comment Session', () => {
     const draft = container.querySelector('textarea')!
     draft.value = 'unsent reply'
     const oldSocket = ReconnectSocket.instances[0]
-    await act(async () => oldSocket.open())
+    await act(async () => oldSocket!.open())
     await act(async () =>
       root!.render(
         <LocaleProvider locale="en">
@@ -901,14 +903,14 @@ describe('comment Session', () => {
         </LocaleProvider>,
       ),
     )
-    expect(oldSocket.readyState).toBe(3)
+    expect(oldSocket!.readyState).toBe(3)
     expect(ReconnectSocket.instances).toHaveLength(2)
     expect(comments.pageSession).toBe(owner)
     expect(comments.replaceThreads).toBe(replace)
     expect(container.querySelector('textarea')).toBe(draft)
     expect(draft.value).toBe('unsent reply')
-    await act(async () => ReconnectSocket.instances[1].open())
-    expect(ReconnectSocket.instances[1].readyState).toBe(1)
+    await act(async () => ReconnectSocket.instances[1]!.open())
+    expect(ReconnectSocket.instances[1]!.readyState).toBe(1)
   })
 
   test('visibility recovery between layout detach and passive cleanup cannot read the old owner', async () => {
@@ -941,12 +943,12 @@ describe('comment Session', () => {
         ),
       )
       const oldSocket = ReconnectSocket.instances[0]
-      await act(async () => oldSocket.open())
+      await act(async () => oldSocket!.open())
       await act(async () => {
         visibility.mockReturnValue('hidden')
         document.dispatchEvent(new Event('visibilitychange'))
       })
-      expect(oldSocket.readyState).toBe(3)
+      expect(oldSocket!.readyState).toBe(3)
       const before = fetch.mock.calls.length
       await act(async () => root!.unmount())
       root = undefined
@@ -1002,9 +1004,9 @@ describe('comment Session', () => {
         expect(fetch).toHaveBeenCalledTimes(1)
         await act(async () => root!.unmount())
         root = undefined
-        expect(requests[0].signal.aborted).toBe(true)
+        expect(requests[0]!.signal.aborted).toBe(true)
         await act(async () =>
-          requests[0].answer(Response.json({ threads: initial })),
+          requests[0]!.answer(Response.json({ threads: initial })),
         )
         expect(fetch).toHaveBeenCalledTimes(1)
         await render()
@@ -1037,19 +1039,21 @@ describe('comment Session', () => {
       comments.retryTargetFetch()
       // This is the shared data-adoption API, without a POST settlement (which
       // intentionally cancels pending work in both implementations).
-      comments.replaceThreads([thread('selected', 'adopted'), initial[1]])
+      comments.replaceThreads([thread('selected', 'adopted'), initial[1]!])
     })
     expect(requests).toHaveLength(1)
-    expect(requests[0].signal.aborted).toBe(true)
+    expect(requests[0]!.signal.aborted).toBe(true)
     await act(async () =>
-      requests[0].answer(Response.json({ threads: initial })),
+      requests[0]!.answer(Response.json({ threads: initial })),
     )
     await until(() => requests.length === 2)
-    expect(comments.state.threads[0].messages[0].body).toBe('adopted')
-    requests[1].answer(
+    expect(comments.state.threads[0]!.messages[0]!.body).toBe('adopted')
+    requests[1]!.answer(
       Response.json({ threads: [thread('selected', 'retried'), initial[1]] }),
     )
-    await until(() => comments.state.threads[0].messages[0].body === 'retried')
+    await until(
+      () => comments.state.threads[0]!.messages[0]!.body === 'retried',
+    )
     expect(requests).toHaveLength(2)
   })
 
@@ -1076,7 +1080,7 @@ describe('comment Session', () => {
                   ...windowThread,
                   olderCursor: null,
                   messages: [
-                    ...initial[0].messages,
+                    ...initial[0]!.messages,
                     ...(!deleted ? [reply('z1')] : []),
                     reply('z2'),
                   ],
@@ -1103,13 +1107,14 @@ describe('comment Session', () => {
         const draft = container.querySelector('textarea')!
         draft.value = 'Keep this unsent reply'
         await act(async () =>
-          comments.replaceThreads([expandedThread, initial[1]]),
+          comments.replaceThreads([expandedThread, initial[1]!]),
         )
         const socket = ReconnectSocket.instances.at(-1)!
         await act(async () => socket.open())
         await until(
           () =>
-            ranges === 1 && comments.state.threads[0].loadedPages?.length === 1,
+            ranges === 1 &&
+            comments.state.threads[0]!.loadedPages?.length === 1,
         )
         // An unsuccessful refresh leaves only the unrelated thread dirty.
         failing = true
@@ -1129,14 +1134,14 @@ describe('comment Session', () => {
         }
         await until(
           () =>
-            !comments.state.threads[0].messages.some((row) => row.id === 'z1'),
+            !comments.state.threads[0]!.messages.some((row) => row.id === 'z1'),
         )
         expect(container.querySelector('textarea')!.value).toBe(
           'Keep this unsent reply',
         )
         expect(ranges).toBe(2)
         expect(
-          comments.state.threads[0].messages.some((row) => row.id === 'z2'),
+          comments.state.threads[0]!.messages.some((row) => row.id === 'z2'),
         ).toBe(true)
         expect(comments.state.threads.map((row) => row.id)).toEqual([
           'selected',
@@ -1173,7 +1178,7 @@ describe('comment Session', () => {
                 ...windowThread,
                 olderCursor: null,
                 messages: [
-                  ...initial[0].messages,
+                  ...initial[0]!.messages,
                   ...(!committed ? [reply('z1')] : []),
                   reply('z2'),
                 ],
@@ -1186,11 +1191,11 @@ describe('comment Session', () => {
       vi.stubGlobal('fetch', fetch)
       await render()
       await act(async () =>
-        comments.replaceThreads([expandedThread, initial[1]]),
+        comments.replaceThreads([expandedThread, initial[1]!]),
       )
       // Start from a completed targeted refresh, with no outstanding dirty scope.
       await act(async () => reconcile('other'))
-      await until(() => comments.state.threads[0].latestReplyIds?.length === 3)
+      await until(() => comments.state.threads[0]!.latestReplyIds?.length === 3)
       expect(rangeReads).toBe(0)
       let result: boolean | undefined
       await act(async () => {
@@ -1202,18 +1207,18 @@ describe('comment Session', () => {
       expect(result).toBe(false)
       await until(
         () =>
-          !comments.state.threads[0].messages.some((row) => row.id === 'z1'),
+          !comments.state.threads[0]!.messages.some((row) => row.id === 'z1'),
       )
       expect(rangeReads).toBe(1)
-      expect(comments.state.threads[0].messages.map((row) => row.id)).toEqual([
+      expect(comments.state.threads[0]!.messages.map((row) => row.id)).toEqual([
         'selected-message',
         'z2',
         'z7',
         'z8',
         'z9',
       ])
-      expect(comments.state.threads[0].loadedPages).toHaveLength(1)
-      expect(comments.state.threads[1]).toMatchObject(initial[1])
+      expect(comments.state.threads[0]!.loadedPages).toHaveLength(1)
+      expect(comments.state.threads[1]).toMatchObject(initial[1]!)
       expect(comments.state.targetThreadId).toBe('selected')
       expect(
         fetch.mock.calls.filter(([, init]) => init?.method === 'POST'),
@@ -1242,7 +1247,7 @@ describe('comment Session', () => {
       try {
         await render()
         await act(async () =>
-          comments.replaceThreads([expandedThread, initial[1]]),
+          comments.replaceThreads([expandedThread, initial[1]!]),
         )
         await act(async () => reconcile('selected'))
         await until(() => targets === 1)
@@ -1270,7 +1275,7 @@ describe('comment Session', () => {
     let resolvePage!: (response: Response) => void
     let lists = 0
     const anchored: CommentThreadView = {
-      ...initial[0],
+      ...initial[0]!,
       subject: {
         kind: 'text',
         state: 'attached',
@@ -1306,7 +1311,7 @@ describe('comment Session', () => {
         </LocaleProvider>,
       ),
     )
-    await act(async () => comments.replaceThreads([anchored, initial[1]]))
+    await act(async () => comments.replaceThreads([anchored, initial[1]!]))
     await act(async () => {
       void paging.load({ aroundMessageId: 'z2', limit: 50 })
     })
@@ -1322,7 +1327,7 @@ describe('comment Session', () => {
         },
       ]),
     )
-    expect(comments.state.threads[0].subject).toMatchObject({
+    expect(comments.state.threads[0]!.subject).toMatchObject({
       positionState: 'needs-check',
     })
     const socket = ReconnectSocket.instances.at(-1)!
@@ -1334,10 +1339,10 @@ describe('comment Session', () => {
       Response.json({
         threads: [
           {
-            ...initial[0],
+            ...initial[0]!,
             messageCount: 2,
             replyCount: 1,
-            messages: [...initial[0].messages, reply('z2')],
+            messages: [...initial[0]!.messages, reply('z2')],
           },
         ],
         page: { through: cursor('z2') },
@@ -1389,7 +1394,7 @@ describe('comment Session', () => {
     await until(() => pages === 1 && !paging.pending)
     expect(paging.failed).toBe(false)
     expect(
-      comments.state.threads[0].messages.some((row) => row.id === 'z1'),
+      comments.state.threads[0]!.messages.some((row) => row.id === 'z1'),
     ).toBe(true)
   })
 
@@ -1430,7 +1435,7 @@ describe('comment Session', () => {
                   ...windowThread,
                   olderCursor: null,
                   messages: [
-                    ...initial[0].messages,
+                    ...initial[0]!.messages,
                     ...(!deleted ? [reply('z1')] : []),
                     reply('z2'),
                   ],
@@ -1458,7 +1463,7 @@ describe('comment Session', () => {
         await act(async () =>
           comments.replaceThreads([
             mode === 'recovery window' ? windowThread : expandedThread,
-            initial[1],
+            initial[1]!,
           ]),
         )
         const socket = ReconnectSocket.instances.at(-1)!
@@ -1466,7 +1471,7 @@ describe('comment Session', () => {
         await until(
           () =>
             lists === 1 &&
-            comments.state.threads[0].messages.some((row) => row.id === 'z9'),
+            comments.state.threads[0]!.messages.some((row) => row.id === 'z9'),
         )
         const unchangedThread = comments.state.threads.find(
           (row) => row.id === 'other',
@@ -1563,7 +1568,7 @@ describe('comment Session', () => {
       const fetched = {
         ...windowThread,
         olderCursor: null,
-        messages: [...initial[0].messages, reply('z1'), reply('z2')],
+        messages: [...initial[0]!.messages, reply('z1'), reply('z2')],
       }
       vi.stubGlobal(
         'fetch',
@@ -1599,7 +1604,7 @@ describe('comment Session', () => {
       await until(
         () =>
           lists === 1 &&
-          comments.state.threads[0].messageCount === windowThread.messageCount,
+          comments.state.threads[0]!.messageCount === windowThread.messageCount,
       )
       const unchangedThread = comments.state.threads[1]
       await act(async () => {
@@ -1629,21 +1634,21 @@ describe('comment Session', () => {
       await until(() => loading && !!resolveRefresh)
       expect(paging.failed).toBe(false)
       expect(
-        comments.state.threads[0].messages.some((row) => row.id === 'z1'),
+        comments.state.threads[0]!.messages.some((row) => row.id === 'z1'),
       ).toBe(true)
       resolveRefresh(
         Response.json({
           threads: [
-            { ...fetched, messages: [...initial[0].messages, reply('z2')] },
+            { ...fetched, messages: [...initial[0]!.messages, reply('z2')] },
           ],
         }),
       )
       await until(
         () =>
-          !comments.state.threads[0].messages.some((row) => row.id === 'z1'),
+          !comments.state.threads[0]!.messages.some((row) => row.id === 'z1'),
       )
       expect(
-        comments.state.threads[0].messages.some((row) => row.id === 'z2'),
+        comments.state.threads[0]!.messages.some((row) => row.id === 'z2'),
       ).toBe(true)
       expect(comments.state.threads[1]).toEqual(unchangedThread)
     },
@@ -1713,7 +1718,7 @@ describe('comment Session', () => {
       // prevent the unrelated dirty thread from receiving its replacement read.
       resolveList(Response.json({ threads: initial }))
       await until(
-        () => comments.state.threads[0]?.messages[0].body === 'Remote update',
+        () => comments.state.threads[0]?.messages[0]!.body === 'Remote update',
       )
       expect(listCalls).toBe(2)
       expect(comments.state.threads.map((row) => row.id)).toEqual(['other'])
@@ -1764,7 +1769,7 @@ describe('comment Session', () => {
       unavailable = true
       await act(async () => reconcile())
       await until(
-        () => comments.state.threads[0].messages[0].body === 'HTTP recovery',
+        () => comments.state.threads[0]!.messages[0]!.body === 'HTTP recovery',
       )
       expect(fetch).toHaveBeenCalledTimes(3)
       expect(ReconnectSocket.instances).toHaveLength(1)

@@ -138,7 +138,7 @@ test.each(['token', 'session', 'session-noop'] as const)(
       ].find((b) => b.textContent === 'Revoke')!
       await act(async () => confirm.click())
       await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1))
-      expect(Object.fromEntries(submissions[0])).toEqual(
+      expect(Object.fromEntries(submissions[0]!)).toEqual(
         kind === 'token'
           ? { intent: 'revoke', tokenId: 'token-a' }
           : { intent: 'revoke-cli-family', familyId: 'session-12345678' },

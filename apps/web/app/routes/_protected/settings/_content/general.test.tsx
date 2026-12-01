@@ -82,7 +82,7 @@ test('reads the workspace owner', async () => {
   })
   expect(result).toEqual({ owner })
   expect(
-    serviceCallValues(services.loadWorkspaceOwner.mock.calls[0]),
+    serviceCallValues(services.loadWorkspaceOwner.mock.calls[0]!),
   ).toContain('workspace')
 })
 

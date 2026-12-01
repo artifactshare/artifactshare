@@ -339,8 +339,8 @@ it('denied index growth does not expand typeahead source reads', async () => {
       .prepare(query.sql)
       .bind(...query.parameters)
       .all()
-    expect(after.results).toEqual(before[i].results)
-    expect(after.meta.rows_read).toBe(before[i].meta.rows_read)
+    expect(after.results).toEqual(before[i]!.results)
+    expect(after.meta.rows_read).toBe(before[i]!.meta.rows_read)
     expect(after.results.length).toBeLessThanOrEqual(2000)
   }
 })

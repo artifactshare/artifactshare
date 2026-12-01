@@ -100,10 +100,10 @@ describe('useViewerList', () => {
     await openPanel('a1')
     expect(latest.status).toBe('loading')
     expect(pending).toHaveLength(1)
-    expect(pending[0].url).toBe('/api/shareables/a1/viewers')
-    expect(pending[0].init?.cache).toBe('no-store')
+    expect(pending[0]!.url).toBe('/api/shareables/a1/viewers')
+    expect(pending[0]!.init?.cache).toBe('no-store')
     await React.act(async () => {
-      pending[0].resolve(viewersBody(['v1', 'v2'], { totalViewers: 2 }))
+      pending[0]!.resolve(viewersBody(['v1', 'v2'], { totalViewers: 2 }))
     })
     expect(latest.status).toBe('loaded')
     expect(latest.rows.map((row) => row.userId)).toEqual(['v1', 'v2'])
@@ -114,7 +114,7 @@ describe('useViewerList', () => {
     await render('a1', false)
     await openPanel('a1')
     await React.act(async () => {
-      pending[0].resolve(viewersBody(['v1']))
+      pending[0]!.resolve(viewersBody(['v1']))
     })
     expect(latest.rows).toHaveLength(1)
     await render('a1', false)
@@ -129,7 +129,7 @@ describe('useViewerList', () => {
     await render('a1', false)
     await openPanel('a1')
     await React.act(async () => {
-      pending[0].reject()
+      pending[0]!.reject()
     })
     expect(latest.status).toBe('error')
     await React.act(async () => {
@@ -141,12 +141,12 @@ describe('useViewerList', () => {
     expect(pending).toHaveLength(3)
     // The last retry resolves first and wins.
     await React.act(async () => {
-      pending[2].resolve(viewersBody(['winner']))
+      pending[2]!.resolve(viewersBody(['winner']))
     })
     expect(latest.rows.map((row) => row.userId)).toEqual(['winner'])
     // The earlier retry resolving later is discarded (it was also aborted).
     await React.act(async () => {
-      pending[1].resolve(viewersBody(['stale']))
+      pending[1]!.resolve(viewersBody(['stale']))
     })
     expect(latest.rows.map((row) => row.userId)).toEqual(['winner'])
   })
@@ -155,7 +155,7 @@ describe('useViewerList', () => {
     await render('a1', false)
     await openPanel('a1')
     await React.act(async () => {
-      pending[0].resolve(viewersBody(['v1'], { nextCursor: 'c1' }))
+      pending[0]!.resolve(viewersBody(['v1'], { nextCursor: 'c1' }))
     })
     await React.act(async () => {
       latest.loadMore()
@@ -164,7 +164,7 @@ describe('useViewerList', () => {
     // The second synchronous click is ignored while the first is in flight.
     expect(pending).toHaveLength(2)
     await React.act(async () => {
-      pending[1].resolve(viewersBody(['v2']))
+      pending[1]!.resolve(viewersBody(['v2']))
     })
     expect(latest.rows.map((row) => row.userId)).toEqual(['v1', 'v2'])
   })
@@ -173,13 +173,13 @@ describe('useViewerList', () => {
     await render('a1', false)
     await openPanel('a1')
     await React.act(async () => {
-      pending[0].resolve(viewersBody(['v1'], { nextCursor: 'c1' }))
+      pending[0]!.resolve(viewersBody(['v1'], { nextCursor: 'c1' }))
     })
     await React.act(async () => {
       latest.loadMore()
     })
     await React.act(async () => {
-      pending[1].reject()
+      pending[1]!.reject()
     })
     expect(latest.status).toBe('loaded')
     expect(latest.loadingMore).toBe(false)
@@ -189,7 +189,7 @@ describe('useViewerList', () => {
     })
     expect(pending).toHaveLength(3)
     await React.act(async () => {
-      pending[2].resolve(viewersBody(['v2']))
+      pending[2]!.resolve(viewersBody(['v2']))
     })
     expect(latest.rows.map((row) => row.userId)).toEqual(['v1', 'v2'])
   })
@@ -202,7 +202,7 @@ describe('useViewerList', () => {
     // list must be discarded even if the old response arrives afterwards.
     await render('a2', false)
     await React.act(async () => {
-      pending[0].resolve(viewersBody(['old-artifact']))
+      pending[0]!.resolve(viewersBody(['old-artifact']))
     })
     expect(latest.rows).toHaveLength(0)
     expect(latest.status).toBe('idle')
@@ -213,7 +213,7 @@ describe('useViewerList', () => {
     await openPanel('a1')
     await render('a1', false)
     await React.act(async () => {
-      pending[0].resolve(viewersBody(['late']))
+      pending[0]!.resolve(viewersBody(['late']))
     })
     expect(latest.rows).toHaveLength(0)
     expect(latest.status).not.toBe('loaded')

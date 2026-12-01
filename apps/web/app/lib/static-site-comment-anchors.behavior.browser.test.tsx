@@ -485,8 +485,8 @@ test('a deep-linked verdict sent before ready is delivered again after the real 
 
 // The response has been read once fetchJsonWithViewerTimeout consumed it.
 async function deliver(index: number) {
-  renewals[index].release()
-  await waitFor(() => expect(renewals[index].response.bodyUsed).toBe(true))
+  renewals[index]!.release()
+  await waitFor(() => expect(renewals[index]!.response.bodyUsed).toBe(true))
   await act(async () => {})
 }
 
@@ -915,7 +915,7 @@ test('hash routes with #/ and #!/ prefixes are distinct locations', async ({
     ['#!/settings', 'Bang settings'],
   ]) {
     loopIndex = saved.length
-    expectedHash = hash
+    expectedHash = hash!
     phase = 'set loop route hash'
     if (saved.length) await frame(`location.hash = '${hash}'`)
     phase = 'wait for loop location and ready'
@@ -930,14 +930,14 @@ test('hash routes with #/ and #!/ prefixes are distinct locations', async ({
     phase = 'select common hash text'
     selectionAttempt = {
       countBefore: capturedSelections.length,
-      expectedHash: hash,
+      expectedHash: hash!,
     }
     const selection = await select('#route', 'Common hash', (substep) => {
       selectionSubstep = substep
     })
     phase = 'selection target assertion'
     expect(selection.targetPath).toBe('/index.html' + hash)
-    saved.push(posted(hash, selection))
+    saved.push(posted(hash!, selection))
   }
   loopIndex = null
   expectedHash = '#/settings'

@@ -207,13 +207,13 @@ test('real D1 coalesces with new acknowledgement identities without resetting di
     await rows(
       "SELECT id FROM search_index_changes WHERE workspace_id='triggers'",
     )
-  )[0].id
+  )[0]!.id
   await run("UPDATE shareables SET name='Renamed' WHERE id='triggers-000'")
   const { id: fresh, recorded_at: recordedAt } = (
     await rows(
       "SELECT id, recorded_at FROM search_index_changes WHERE workspace_id='triggers'",
     )
-  )[0]
+  )[0]!
   expect(fresh).toBe(Number(old) + 1)
   expect(recordedAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/)
   expect(recordedAt).not.toBe('2000-01-01T00:00:00.000Z')
@@ -252,7 +252,7 @@ test('real D1 coalesces with new acknowledgement identities without resetting di
       await rows(
         "SELECT id FROM search_index_changes WHERE workspace_id='triggers'",
       )
-    )[0].id,
+    )[0]!.id,
   ).toBeGreaterThan(fresh as number)
   await run("DELETE FROM search_index_changes WHERE workspace_id='triggers'")
   await run("DELETE FROM versions WHERE id='triggers-000-v'")
@@ -269,7 +269,7 @@ test('outer shareable UPSERT coalesces with a fresh identity and restores ready 
     await rows(
       "SELECT id FROM search_index_changes WHERE workspace_id='upsert'",
     )
-  )[0].id
+  )[0]!.id
   await run("DELETE FROM search_index_ready WHERE workspace_id='upsert'")
   const upsert = `INSERT INTO shareables(id,workspace_id,owner_user_id,name,container_id,artifact_kind,visibility,current_version_id,created_at,updated_at)
     VALUES('upsert-000','upsert','upsert-user','Updated','upsert-inbox','html_page','private','upsert-000-v','${now}','${now}')
@@ -279,7 +279,7 @@ test('outer shareable UPSERT coalesces with a fresh identity and restores ready 
     await rows(
       "SELECT id FROM search_index_changes WHERE workspace_id='upsert'",
     )
-  )[0].id
+  )[0]!.id
   expect(fresh).toBeGreaterThan(original as number)
   expect(
     await rows(
@@ -294,7 +294,7 @@ test('outer shareable UPSERT coalesces with a fresh identity and restores ready 
     await rows(
       "SELECT id FROM search_index_changes WHERE workspace_id='upsert'",
     )
-  )[0].id
+  )[0]!.id
   expect(newest).toBeGreaterThan(fresh as number)
   await run(`DELETE FROM search_index_changes WHERE id=${fresh}`)
   expect(
@@ -402,7 +402,7 @@ test('ack failure preserves the durable handoff and concurrent replacement canno
     await rows(
       "SELECT id FROM search_index_changes WHERE workspace_id='handoff'",
     )
-  )[0].id
+  )[0]!.id
   await invoke('handoff', 'pauseAck')
   const running = invoke('handoff', 'alarm')
   try {
@@ -420,7 +420,7 @@ test('ack failure preserves the durable handoff and concurrent replacement canno
     await rows(
       "SELECT id FROM search_index_changes WHERE workspace_id='handoff'",
     )
-  )[0].id
+  )[0]!.id
   expect(fresh).toBeGreaterThan(old as number)
   await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {
     name: 'handoff:0@apac-ne',
@@ -661,10 +661,10 @@ test('a file that keeps failing for an hour stops blocking rebuild completion an
     given_up: number
     retry_at: number
   }>
-  expect(waiting.id).toBe('giveup-000')
-  expect(waiting.failed_count).toBe(3)
-  expect(waiting.given_up).toBe(1)
-  expect(waiting.retry_at).toBeGreaterThan(Date.now() + 23 * 60 * 60_000)
+  expect(waiting!.id).toBe('giveup-000')
+  expect(waiting!.failed_count).toBe(3)
+  expect(waiting!.given_up).toBe(1)
+  expect(waiting!.retry_at).toBeGreaterThan(Date.now() + 23 * 60 * 60_000)
   expect(
     await rows(
       "SELECT completed FROM search_index_workspace_rebuilds WHERE workspace_id='giveup'",
@@ -684,7 +684,7 @@ test('a file that keeps failing for an hour stops blocking rebuild completion an
   ).toEqual(['giveup-001'])
   expect(
     await index.exec("SELECT retry_at FROM pending WHERE id='giveup-000'"),
-  ).toEqual([{ retry_at: waiting.retry_at }])
+  ).toEqual([{ retry_at: waiting!.retry_at }])
   // A change to the file resets its count and retries it at once.
   await bucket.put('giveup-000', '<p>giveupneedle</p>')
   await run("UPDATE versions SET sha256='recovered' WHERE id='giveup-000-v'")
@@ -773,7 +773,7 @@ test('typed policy handoff survives failed ack, eviction and concurrent coalesci
     await rows(
       "SELECT id FROM search_index_policy_changes WHERE workspace_id='policy-handoff'",
     )
-  )[0].id
+  )[0]!.id
   await invoke(workspace, 'pauseAck')
   const running = invoke(workspace, 'alarm')
   try {
@@ -792,7 +792,7 @@ test('typed policy handoff survives failed ack, eviction and concurrent coalesci
       await rows(
         "SELECT id FROM search_index_policy_changes WHERE workspace_id='policy-handoff'",
       )
-    )[0].id,
+    )[0]!.id,
   ).toBeGreaterThan(old as number)
   await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {
     name: 'policy-handoff:0@apac-ne',
@@ -954,7 +954,7 @@ test('bounded migration-first seeding resumes interrupted pages, includes delete
     await rows(
       `SELECT cursor FROM search_index_rebuilds WHERE target=${INDEX_FORMAT_VERSION}`,
     )
-  )[0].cursor
+  )[0]!.cursor
   await run(
     "UPDATE search_index_workspace_rebuilds SET completed=1 WHERE workspace_id='seed-001'",
   )
@@ -966,7 +966,7 @@ test('bounded migration-first seeding resumes interrupted pages, includes delete
       await rows(
         `SELECT cursor FROM search_index_rebuilds WHERE target=${INDEX_FORMAT_VERSION}`,
       )
-    )[0].cursor,
+    )[0]!.cursor,
   ).toBe(checkpoint)
   expect(
     await rows(
@@ -1119,7 +1119,7 @@ test('a next-format Worker resumes the migration target and rollback leaves newe
     await seedSearchRebuild(db, INDEX_FORMAT_VERSION + 1)
   await invoke('rebuild')
   const index = await storage('rebuild')
-  expect((await index.exec('SELECT target FROM rebuild'))[0].target).toBe(
+  expect((await index.exec('SELECT target FROM rebuild'))[0]!.target).toBe(
     INDEX_FORMAT_VERSION + 1,
   )
   await worker.evictDurableObject('WORKSPACE_SEARCH_INDEX', {

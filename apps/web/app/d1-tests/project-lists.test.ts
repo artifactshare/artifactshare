@@ -220,10 +220,10 @@ describe('project lists on D1', () => {
         activity: opens,
         ranking: opens,
         cli: opens,
-        counts: [opens.length, opens.length, opens.length],
+        counts: [opens!.length, opens!.length, opens!.length],
         newCounts: [
-          opens.filter((id) => !owned.includes(id)).length,
-          opens.filter((id) => !owned.includes(id)).length,
+          opens!.filter((id) => !owned.includes(id)).length,
+          opens!.filter((id) => !owned.includes(id)).length,
         ],
       })
 

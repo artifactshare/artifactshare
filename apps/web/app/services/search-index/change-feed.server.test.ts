@@ -46,12 +46,12 @@ test.each(['schema', 'migrations'])(
       upsert.run('Concurrent edit')
       const newest = change().id
       expect(newest).toBeGreaterThan(fresh as number)
-      sqlite.prepare('DELETE FROM search_index_changes WHERE id=?').run(fresh)
+      sqlite.prepare('DELETE FROM search_index_changes WHERE id=?').run(fresh!)
       expect(change().id).toBe(newest)
       expect(
         sqlite.prepare('SELECT dispatched_at FROM search_index_ready').all(),
       ).toEqual([{ dispatched_at: 'keep' }])
-      sqlite.prepare('DELETE FROM search_index_changes WHERE id=?').run(newest)
+      sqlite.prepare('DELETE FROM search_index_changes WHERE id=?').run(newest!)
       upsert.run('After acknowledgement')
       expect(change().id).toBeGreaterThan(newest as number)
     } finally {

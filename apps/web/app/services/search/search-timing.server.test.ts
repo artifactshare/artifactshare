@@ -59,10 +59,10 @@ test('overlapping statements count the time any was in flight, plus D1 SQL time'
   clock = 10
   const second = timed.prepare('select 2').bind(1).all()
   clock = 30
-  releases[0]()
+  releases[0]!()
   await first
   clock = 50
-  releases[1]()
+  releases[1]!()
   await second
   expect(timings.d1).toMatchObject({ count: 2, busyMs: 50, sqlMs: 6 })
   // Methods the timing does not cover still reach the binding.
@@ -76,7 +76,7 @@ test('overlapping statements count the time any was in flight, plus D1 SQL time'
   ])
   clock = 120
   await pending
-  expect(batch.mock.calls[0][0]).toEqual([statement, statement])
+  expect(batch.mock.calls[0]![0]).toEqual([statement, statement])
   expect(timings.d1).toMatchObject({ count: 4, busyMs: 70, sqlMs: 8 })
 })
 
@@ -131,7 +131,7 @@ test('a failed search logs its breakdown and rethrows', async () => {
   await expect(
     withSearchTiming('search', () => Promise.reject(new Error('d1 timeout'))),
   ).rejects.toThrow('d1 timeout')
-  expect(JSON.parse(String(warn.mock.calls[0][0]))).toMatchObject({
+  expect(JSON.parse(String(warn.mock.calls[0]![0]))).toMatchObject({
     event: 'search_timing_failed',
     route: 'search',
     serverTiming: expect.stringContaining('search;dur='),
@@ -153,10 +153,10 @@ test('each index method reports its fastest and slowest call', async () => {
   clock = 40
   const fast = indexes('b').details({} as never, ['b'])
   clock = 60
-  releases[1]()
+  releases[1]!()
   await fast
   clock = 400
-  releases[0]()
+  releases[0]!()
   await slow
   expect(timings.indexCalls.details).toEqual({
     count: 2,

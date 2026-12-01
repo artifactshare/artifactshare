@@ -175,7 +175,7 @@ test('pending and failed older pages retain replies and allow an actionable retr
     .element(page.getByText('Review message 9', { exact: true }))
     .toBeVisible()
   expect(fetch).toHaveBeenCalledTimes(2)
-  const requested = new URL(String(fetch.mock.calls[0][0]), location.origin)
+  const requested = new URL(String(fetch.mock.calls[0]![0]), location.origin)
   expect(requested.searchParams.get('thread_id')).toBe('thread')
   expect(requested.searchParams.get('before')).toBe(olderCursor)
   expect(requested.searchParams.get('limit')).toBe('50')
@@ -477,7 +477,7 @@ test.each([
         intent: 'create-thread',
         body: a,
       })
-      expect(held.requests[0].anchor).toEqual(
+      expect(held.requests[0]!.anchor).toEqual(
         surface === 'popover' ? anchor : undefined,
       )
       await draft.fill(b)
@@ -492,7 +492,7 @@ test.each([
         intent: 'create-thread',
         body: b,
       })
-      expect(held.requests[1].anchor).toEqual(held.requests[0].anchor)
+      expect(held.requests[1]!.anchor).toEqual(held.requests[0]!.anchor)
       await held.settle()
       if (surface === 'panel') await expect.element(draft).toHaveValue('')
       else await expect.element(draft).not.toBeInTheDocument()
@@ -706,7 +706,7 @@ test('disjoint target and latest ranges expose a bounded interior-gap action wit
     .toBeVisible()
   await expect.element(draft).toHaveValue('Keep this draft')
   expect(requests).toHaveLength(2)
-  expect(requests[1].searchParams.get('before')).toBe(cursor(298))
+  expect(requests[1]!.searchParams.get('before')).toBe(cursor(298))
   expect(requests.every((url) => url.searchParams.get('limit') === '50')).toBe(
     true,
   )
@@ -892,7 +892,7 @@ describe('comment pagination reconciliation', () => {
   }
   const otherUpdated = {
     ...otherThread,
-    messages: [{ ...otherThread.messages[0], body: 'Other updated' }],
+    messages: [{ ...otherThread.messages[0]!, body: 'Other updated' }],
   }
 
   test.each(['selected read', 'loaded range'])(

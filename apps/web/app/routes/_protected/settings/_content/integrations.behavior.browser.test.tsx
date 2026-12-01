@@ -41,7 +41,7 @@ test.each(['retry', 'dismiss and reopen'] as const)(
     )
     const release = async (call: number, result: { kind: string }) => {
       await vi.waitFor(() => expect(calls).toHaveLength(call))
-      await act(async () => calls[call - 1](result))
+      await act(async () => calls[call - 1]!(result))
     }
     const router = createMemoryRouter(
       [

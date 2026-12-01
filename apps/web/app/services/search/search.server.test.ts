@@ -126,7 +126,7 @@ test('authorized groups, metadata and snippets exclude denied rows; cursors and 
       fixture.db,
       'owner',
       first.searchLogId,
-      first.items[0].receipt,
+      first.items[0]!.receipt,
     ),
   ).toBe(false)
   expect(
@@ -134,7 +134,7 @@ test('authorized groups, metadata and snippets exclude denied rows; cursors and 
       fixture.db,
       'viewer',
       first.searchLogId,
-      first.items[0].receipt,
+      first.items[0]!.receipt,
     ),
   ).toBe(true)
   expect(await readSearchLogs(fixture.db, 'owner')).toEqual([])
@@ -201,7 +201,7 @@ test.each(['old title', ''])(
         fixture.db,
         () => stub,
         'viewer',
-        result.items[0].receipt,
+        result.items[0]!.receipt,
       ),
     ).toMatchObject({
       items: [{ id: 'c', title: 'Alpha 2' }],
@@ -253,7 +253,7 @@ test('retention keeps the exact cutoff and cascades opens', async () => {
     fixture.db,
     'viewer',
     first.searchLogId,
-    first.items[0].receipt,
+    first.items[0]!.receipt,
   )
   fixture.sqlite.exec(`UPDATE search_logs SET created_at='${now}'`)
   expect(await pruneSearchLogs(fixture.db, now)).toBe(0)
@@ -674,7 +674,7 @@ test('returned groups include duplicates after the count witness and beyond cand
   ])
   // A completion adapter that stops at the ranking witness loses both tail duplicates.
   vi.mocked(stub.groupMembers).mockResolvedValue({
-    items: [candidates[0]],
+    items: [candidates[0]!],
     visibilityProtocol: 2,
     nextCursor: null,
   })
@@ -988,7 +988,7 @@ test('group expansion rechecks permission and binds cursors to actor and represe
     fixture.db,
     () => index(),
     'viewer',
-    result.items[0].receipt,
+    result.items[0]!.receipt,
   )
   expect(group).toMatchObject({
     items: [{ id: 'c', title: 'Alpha 2' }],
@@ -999,7 +999,7 @@ test('group expansion rechecks permission and binds cursors to actor and represe
       fixture.db,
       () => index(),
       'owner',
-      result.items[0].receipt,
+      result.items[0]!.receipt,
     ),
   ).toHaveProperty('error')
   fixture.sqlite.exec(
@@ -1009,7 +1009,7 @@ test('group expansion rechecks permission and binds cursors to actor and represe
     fixture.db,
     () => index(),
     'viewer',
-    result.items[0].receipt,
+    result.items[0]!.receipt,
   )
   expect(revoked).toMatchObject({
     items: [],
@@ -1080,17 +1080,17 @@ test('same-title pages are ordered and their cursor rejects a renamed representa
     fixture.db,
     () => index(),
     'viewer',
-    first.items[0].receipt,
+    first.items[0]!.receipt,
   )
   if ('error' in group) throw new Error('group failed')
   expect(group.items).toHaveLength(20)
-  expect(group.items[0].id).toBe('c')
+  expect(group.items[0]!.id).toBe('c')
   expect(group.total).toEqual({ value: 27, relation: 'eq' })
   const tail = await searchGroup(
     fixture.db,
     () => index(),
     'viewer',
-    first.items[0].receipt,
+    first.items[0]!.receipt,
     group.nextCursor!,
   )
   if ('error' in tail) throw new Error('group continuation failed')
@@ -1107,7 +1107,7 @@ test('same-title pages are ordered and their cursor rejects a renamed representa
       fixture.db,
       () => index(),
       'viewer',
-      first.items[0].receipt,
+      first.items[0]!.receipt,
       group.nextCursor!,
     ),
   ).toHaveProperty('error.code', 'invalid_cursor')
@@ -1152,14 +1152,14 @@ test('zero results and history resolve selected scope only from currently discov
   ])
   expect(JSON.stringify(result)).not.toContain('Secret Owner')
   const logs = await readSearchLogs(fixture.db, 'viewer')
-  expect(logs[0].selectedScope.owners).toEqual([
+  expect(logs[0]!.selectedScope.owners).toEqual([
     { id: 'viewer', name: 'Viewer' },
   ])
   fixture.sqlite.exec(
     "UPDATE workspace_members SET status='removed' WHERE user_id='viewer'",
   )
   const revoked = await readSearchLogs(fixture.db, 'viewer')
-  expect(revoked[0].selectedScope.owners).toEqual([])
+  expect(revoked[0]!.selectedScope.owners).toEqual([])
 })
 
 test('suggestions batch authorized detail IDs and fill recent history after discovery', async () => {
@@ -1416,7 +1416,7 @@ test('credential discovery intersection excludes home and forbidden siblings bef
     )
     if ('error' in scoped) throw new Error('scoped search failed')
     expect(scoped.items.map((row) => row.id)).toEqual(['b'])
-    expect(scoped.items[0].groupSize).toBe(1)
+    expect(scoped.items[0]!.groupSize).toBe(1)
     expect(scoped.total).toEqual({ value: 1, relation: 'eq' })
     expect(JSON.stringify(scoped)).not.toContain('Secret')
     expect(scopedIndex.details).toHaveBeenCalledWith(expect.anything(), ['b'])
@@ -1483,7 +1483,7 @@ test('continuations bind source, credential family and live access', async () =>
     'cli',
   )
   if ('error' in next) throw new Error('healthy continuation failed')
-  expect(next.items[0].id).not.toBe(first.items[0].id)
+  expect(next.items[0]!.id).not.toBe(first.items[0]!.id)
   fixture.sqlite.exec(
     `UPDATE artifact_containers SET archived_at='${now}' WHERE id='project'`,
   )
@@ -1580,7 +1580,7 @@ test('list adapter combines owner, home/project and updated/viewed periods witho
   )
   if (home.kind !== 'ok') throw new Error('home search failed')
   expect(home.data.artifacts.map((row) => row.id)).toEqual(['a'])
-  expect(home.data.artifacts[0].group_size).toBe(2)
+  expect(home.data.artifacts[0]!.group_size).toBe(2)
   const restricted = await searchCliArtifacts(
     fixture.db,
     () => index(),
@@ -1982,7 +1982,7 @@ test('valid group receipts consume admission while invalid representatives retai
   const stub = index()
   const result = await search(fixture.db, () => stub, 'viewer', input)
   if ('error' in result) throw new Error('Expected results')
-  const receipt = result.items[0].receipt
+  const receipt = result.items[0]!.receipt
   await fixture.db
     .updateTable('search_actor_daily_usage')
     .set({ requests: 1000 })
@@ -1995,7 +1995,7 @@ test('valid group receipts consume admission while invalid representatives retai
   expect(stub.search).not.toHaveBeenCalled()
   await fixture.db
     .deleteFrom('shareables')
-    .where('id', '=', result.items[0].id)
+    .where('id', '=', result.items[0]!.id)
     .execute()
   await expect(
     searchGroup(fixture.db, () => stub, 'viewer', receipt),
@@ -2172,7 +2172,7 @@ test('a revoked first representative refills page one without losing a cursor sl
       await readSearchToken(
         fixture.db,
         'viewer',
-        result.items[0].receipt,
+        result.items[0]!.receipt,
         'open',
         new Date().toISOString(),
       )
@@ -2322,7 +2322,7 @@ test('returning to a screen search reuses its log and daily count, rechecks acce
       fixture.db,
       'viewer',
       first.searchLogId,
-      back.items[0].receipt,
+      back.items[0]!.receipt,
     ),
   ).toBe(true)
   // Access removed in between is rechecked.

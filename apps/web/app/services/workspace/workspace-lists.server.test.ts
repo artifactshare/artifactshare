@@ -353,7 +353,7 @@ test('every workspace and global list shows the files canListSql lists, plus the
           files,
           (file) =>
             MCP_CONTAINERS.has(containerIndex(file)) &&
-            ['open', 'sharingOff'].includes(file.id.split('/')[3]) &&
+            ['open', 'sharingOff'].includes(file.id.split('/')[3]!) &&
             file.list === 1 &&
             (owned(user, file) ||
               file.grant === 1 ||
@@ -395,8 +395,8 @@ test('every workspace and global list shows the files canListSql lists, plus the
         file.revoked === 0 &&
         (file.visibility === 'workspace' ||
           (file.visibility === 'project' &&
-            (container.base === 'workspace' ||
-              (user.emailVerified && container.audience))))
+            (container!.base === 'workspace' ||
+              (user.emailVerified && container!.audience))))
       )
     }
     record(

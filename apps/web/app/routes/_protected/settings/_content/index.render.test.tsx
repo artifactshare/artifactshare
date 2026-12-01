@@ -111,7 +111,7 @@ test('only managers can transfer artifacts from a removed member', () => {
       (button) => button.textContent === t('team.removedMembers.transfer'),
     )
     expect(buttons).toHaveLength(role === 'admin' ? 1 : 0)
-    if (role === 'admin') expect(buttons[0].disabled).toBe(false)
+    if (role === 'admin') expect(buttons[0]!.disabled).toBe(false)
   }
 })
 

@@ -32,7 +32,7 @@ function setup() {
 test('retained recovery is consumed once and cannot survive detach/reattach', () => {
   const { session, detach } = setup()
   const recovered = [commentFixture('one', 'recovered')]
-  const accepted = [{ ...recovered[0], latestReplyIds: [], loadedPages: [] }]
+  const accepted = [{ ...recovered[0]!, latestReplyIds: [], loadedPages: [] }]
   let detachAgain: (() => void) | undefined
   try {
     session.retainRecovery(session.captureRecovery(), recovered)
@@ -69,7 +69,7 @@ test('retained recovery defers to pending settlement and rejects rows captured b
     job.settle({ appliedThreads: true, threadId: 'one' })
     expect(session.hasStaleRecovery()).toBe(true)
     expect(session.applyRecovery()).toBe(false)
-    expect(session.getSnapshot().threads[0].messages[0].body).toBe('posted')
+    expect(session.getSnapshot().threads[0]!.messages[0]!.body).toBe('posted')
     expect(session.hasStaleRecovery()).toBe(false)
   } finally {
     job.settle({ appliedThreads: false, threadId: 'one' })
@@ -107,7 +107,7 @@ test('an authoritative summary controls membership while a stale superseded resp
   const { session, detach } = setup()
   const seen: string[] = []
   const unsubscribe = session.subscribe(() =>
-    seen.push(...session.getSnapshot().threads.map((t) => t.messages[0].body)),
+    seen.push(...session.getSnapshot().threads.map((t) => t.messages[0]!.body)),
   )
   try {
     const first = session.requestRefresh()
@@ -115,13 +115,13 @@ test('an authoritative summary controls membership while a stale superseded resp
       threadId: 'one',
     })
     const replacement = session.requestRefresh()
-    requests[0](Response.json({ threads: [commentFixture('one', 'stale')] }))
+    requests[0]!(Response.json({ threads: [commentFixture('one', 'stale')] }))
     await waitForRealTaskCondition(
       () => requests.length === 2,
       'replacement summary requested',
     )
-    expect(session.getSnapshot().threads[0].messages[0].body).toBe('posted')
-    requests[1](
+    expect(session.getSnapshot().threads[0]!.messages[0]!.body).toBe('posted')
+    requests[1]!(
       Response.json({ threads: [commentFixture('two', 'authoritative')] }),
     )
     await Promise.all([first, replacement])
@@ -147,12 +147,12 @@ test('changing selection during a targeted read preserves the valid summary and 
   try {
     select('outside')
     const done = session.requestRefresh()
-    requests[0].answer(
+    requests[0]!.answer(
       Response.json({ threads: [commentFixture('two', 'summary')] }),
     )
     await waitForRealTaskCondition(() => requests.length === 2, 'selected read')
     select('another')
-    requests[1].answer(
+    requests[1]!.answer(
       Response.json({
         threads: [commentFixture('outside', 'obsolete selection')],
       }),
@@ -162,24 +162,26 @@ test('changing selection during a targeted read preserves the valid summary and 
       'follow-up summary',
     )
     expect(
-      session.getSnapshot().threads.map((t) => t.messages[0].body),
+      session.getSnapshot().threads.map((t) => t.messages[0]!.body),
     ).toEqual(['summary'])
-    requests[2].answer(
+    requests[2]!.answer(
       Response.json({ threads: [commentFixture('two', 'updated summary')] }),
     )
     await waitForRealTaskCondition(
       () => requests.length === 4,
       'current selected read',
     )
-    expect(requests[3].url).toBe('/api/shareables/a/comments?thread_id=another')
-    requests[3].answer(
+    expect(requests[3]!.url).toBe(
+      '/api/shareables/a/comments?thread_id=another',
+    )
+    requests[3]!.answer(
       Response.json({
         threads: [commentFixture('another', 'current selection')],
       }),
     )
     await done
     expect(
-      session.getSnapshot().threads.map((t) => t.messages[0].body),
+      session.getSnapshot().threads.map((t) => t.messages[0]!.body),
     ).toEqual(['updated summary', 'current selection'])
     expect(session.getSnapshot().failedThreadIds).toEqual([])
   } finally {
@@ -207,7 +209,7 @@ test('recovery authorization is separate from data adoption and a settlement inv
       ]),
     ).toEqual({ kind: 'applied' })
     expect(
-      session.getSnapshot().threads.map((t) => t.messages[0].body),
+      session.getSnapshot().threads.map((t) => t.messages[0]!.body),
     ).toEqual(['authorized current rows'])
     writer.release()
   } finally {
@@ -294,7 +296,7 @@ function pageFixture() {
     messages: [
       row.messages[0],
       {
-        ...row.messages[0],
+        ...row.messages[0]!,
         id: 'reply',
         createdAt: '2026-05-02T00:00:00.000Z',
       },
@@ -320,7 +322,7 @@ test('consumer construction and inactive loads are read-only; a valid page merge
   const through = btoa(
     JSON.stringify([1, 'one', '2026-05-02T00:00:00.000Z', 'reply']),
   ).replace(/=+$/, '')
-  requests[0].answer(
+  requests[0]!.answer(
     Response.json({
       threads: [pageFixture(), commentFixture('outside')],
       page: { through },
@@ -328,7 +330,7 @@ test('consumer construction and inactive loads are read-only; a valid page merge
   )
   expect(await done).toBe(true)
   expect(session.getSnapshot().threads.map((t) => t.id)).toEqual(['one', 'two'])
-  expect(session.getSnapshot().threads[0].loadedPages?.[0]).toMatchObject({
+  expect(session.getSnapshot().threads[0]!.loadedPages?.[0]).toMatchObject({
     through,
     limit: 1,
   })
@@ -344,43 +346,43 @@ test('newer dirty intent survives an older summary completion and revalidates th
   try {
     consumer.activate()
     const loaded = consumer.load(around)
-    requests[0].answer(Response.json({ threads: [pageFixture()] }))
+    requests[0]!.answer(Response.json({ threads: [pageFixture()] }))
     expect(await loaded).toBe(true)
-    expect(session.getSnapshot().threads[0].loadedPages).toHaveLength(1)
+    expect(session.getSnapshot().threads[0]!.loadedPages).toHaveLength(1)
     select('one')
 
     const refreshed = session.requestRefresh()
     expect(requests).toHaveLength(2)
-    expect(requests[1].url).toBe('/api/shareables/a/comments')
+    expect(requests[1]!.url).toBe('/api/shareables/a/comments')
     session.retryTarget()
     expect(requests).toHaveLength(2)
-    expect(requests[1].signal.aborted).toBe(false)
+    expect(requests[1]!.signal.aborted).toBe(false)
 
-    requests[1].answer(Response.json({ threads: [pageFixture(), initial[1]] }))
+    requests[1]!.answer(Response.json({ threads: [pageFixture(), initial[1]] }))
     await waitForRealTaskCondition(
       () => requests.length === 3,
       'queued summary follows the older completion',
     )
-    expect(requests[2].url).toBe('/api/shareables/a/comments')
-    expect(session.getSnapshot().threads[0].messages).toEqual(
+    expect(requests[2]!.url).toBe('/api/shareables/a/comments')
+    expect(session.getSnapshot().threads[0]!.messages).toEqual(
       pageFixture().messages,
     )
-    requests[2].answer(Response.json({ threads: [pageFixture(), initial[1]] }))
+    requests[2]!.answer(Response.json({ threads: [pageFixture(), initial[1]] }))
     await waitForRealTaskCondition(
       () => requests.length === 4,
       'newer dirty intent revalidates the retained page',
     )
-    expect(requests[3].url).toBe(requests[0].url)
+    expect(requests[3]!.url).toBe(requests[0]!.url)
     const updated = pageFixture()
-    updated.messages[1].body = 'updated retained reply'
-    requests[3].answer(Response.json({ threads: [updated] }))
+    updated.messages[1]!.body = 'updated retained reply'
+    requests[3]!.answer(Response.json({ threads: [updated] }))
     expect(await refreshed).toBe('keep-connection')
     expect(requests).toHaveLength(4)
     expect(session.getSnapshot().threads.map((thread) => thread.id)).toEqual([
       'one',
       'two',
     ])
-    expect(session.getSnapshot().threads[0].messages).toEqual(updated.messages)
+    expect(session.getSnapshot().threads[0]!.messages).toEqual(updated.messages)
     expect(session.getSnapshot().failedThreadIds).toEqual([])
   } finally {
     consumer.cleanup()
@@ -397,18 +399,18 @@ test.each(['one', 'two'])(
     consumer.activate()
     const done = consumer.load(around)
     session.remoteChanged({ threadId })
-    requests[0].answer(Response.json({ threads: [pageFixture()] }))
+    requests[0]!.answer(Response.json({ threads: [pageFixture()] }))
     expect(await done).toBe(true)
-    expect(session.getSnapshot().threads[0].messages).toHaveLength(2)
+    expect(session.getSnapshot().threads[0]!.messages).toHaveLength(2)
     expect(requests).toHaveLength(threadId === 'one' ? 2 : 1)
     if (threadId === 'one') {
-      requests[1].answer(Response.json({ threads: initial }))
+      requests[1]!.answer(Response.json({ threads: initial }))
       await waitForRealTaskCondition(
         () => requests.length === 3,
         'dirty retained page requested',
       )
-      expect(requests[2].url).toContain('around_message_id=reply')
-      requests[2].answer(Response.json({ threads: [pageFixture()] }))
+      expect(requests[2]!.url).toContain('around_message_id=reply')
+      requests[2]!.answer(Response.json({ threads: [pageFixture()] }))
     }
     detach()
   },
@@ -425,13 +427,13 @@ test.each(['patch', 'summary', 'recovery'] as const)(
     if (method === 'patch')
       session.applyMutation([], { threadId: 'one', deletedThreadId: 'one' })
     else if (method === 'recovery')
-      session.offerRecovery(session.captureRecovery(), [initial[1]])
+      session.offerRecovery(session.captureRecovery(), [initial[1]!])
     else {
       const refreshed = session.requestRefresh()
-      requests[1].answer(Response.json({ threads: [initial[1]] }))
+      requests[1]!.answer(Response.json({ threads: [initial[1]] }))
       await refreshed
     }
-    requests[0].answer(Response.json({ threads: [pageFixture()] }))
+    requests[0]!.answer(Response.json({ threads: [pageFixture()] }))
     await done
     expect(session.getSnapshot().threads.map((t) => t.id)).toEqual(['two'])
     detach()
@@ -446,7 +448,7 @@ test.each([404, 410])(
     const consumer = session.createPageConsumer({ threadId: 'one' })
     consumer.activate()
     const done = consumer.load({ before: 'cursor' })
-    requests[0].answer(Response.json({}, { status }))
+    requests[0]!.answer(Response.json({}, { status }))
     expect(await done).toBe(true)
     expect(requests).toHaveLength(1)
     expect(session.getSnapshot().threads.map((t) => t.id)).toEqual(['two'])
@@ -466,13 +468,13 @@ test.each([200, 404, 410, 500])(
     })
     consumer.activate()
     const done = consumer.load(around)
-    requests[0].answer(Response.json({}, { status: 404 }))
+    requests[0]!.answer(Response.json({}, { status: 404 }))
     await waitForRealTaskCondition(
       () => requests.length === 2,
       'thread confirmation',
     )
-    expect(requests[1].url).toBe('/api/shareables/a/comments?thread_id=one')
-    requests[1].answer(Response.json({ threads: [initial[0]] }, { status }))
+    expect(requests[1]!.url).toBe('/api/shareables/a/comments?thread_id=one')
+    requests[1]!.answer(Response.json({ threads: [initial[0]] }, { status }))
     expect(await done).toBe(status !== 500)
     expect(missing.mock.calls).toEqual(status === 200 ? [['reply']] : [])
     expect(session.getSnapshot().threads.some((t) => t.id === 'one')).toBe(
@@ -498,12 +500,12 @@ test('any pending local mutation defers the explicit page until the last settlem
   expect(requests).toHaveLength(0)
   two.settle({ appliedThreads: false, threadId: 'two' })
   expect(requests).toHaveLength(1)
-  requests[0].answer(Response.json({ threads: [pageFixture()] }))
+  requests[0]!.answer(Response.json({ threads: [pageFixture()] }))
   await waitForRealTaskCondition(
     () => !consumer.getSnapshot().pending,
     'deferred page adopted',
   )
-  expect(session.getSnapshot().threads[0].messages).toHaveLength(2)
+  expect(session.getSnapshot().threads[0]!.messages).toHaveLength(2)
   writer.release()
   detach()
 })
@@ -518,24 +520,24 @@ test('same-thread consumers are isolated; disposal and Session detach abort and 
   const old = first.load(around)
   const current = second.load(around)
   first.cleanup()
-  expect(requests[0].signal.aborted).toBe(true)
-  expect(requests[1].signal.aborted).toBe(false)
-  requests[1].answer(Response.json({ threads: [pageFixture()] }))
+  expect(requests[0]!.signal.aborted).toBe(true)
+  expect(requests[1]!.signal.aborted).toBe(false)
+  requests[1]!.answer(Response.json({ threads: [pageFixture()] }))
   expect(await current).toBe(true)
-  requests[0].answer(
+  requests[0]!.answer(
     Response.json({ threads: [commentFixture('one', 'stale')] }),
   )
   expect(await old).toBe(false)
-  expect(session.getSnapshot().threads[0].messages).toHaveLength(2)
+  expect(session.getSnapshot().threads[0]!.messages).toHaveLength(2)
   const unanswered = second.load(around)
   session.remoteChanged({ threadId: 'one' })
   detach()
-  expect(requests[2].signal.aborted).toBe(true)
+  expect(requests[2]!.signal.aborted).toBe(true)
   expect(second.getSnapshot().pending).toBe(false)
   const fresh = runtime.acquire('a')
   expect(fresh.getEpoch('one')).toBe(0)
   fresh.release()
-  requests[2].answer(
+  requests[2]!.answer(
     Response.json({ threads: [commentFixture('one', 'detached')] }),
   )
   expect(await unanswered).toBe(false)
@@ -550,12 +552,12 @@ test('target changes abort old around ownership and each automatic target is att
   })
   consumer.activate()
   consumer.setTarget('new')
-  expect(requests[0].signal.aborted).toBe(true)
-  expect(requests[1].url).toContain('around_message_id=new')
-  requests[0].answer(
+  expect(requests[0]!.signal.aborted).toBe(true)
+  expect(requests[1]!.url).toContain('around_message_id=new')
+  requests[0]!.answer(
     Response.json({ threads: [commentFixture('one', 'stale')] }),
   )
-  requests[1].answer(Response.json({}, { status: 500 }))
+  requests[1]!.answer(Response.json({}, { status: 500 }))
   await waitForRealTaskCondition(
     () => consumer.getSnapshot().failed,
     'target failure',
@@ -564,7 +566,7 @@ test('target changes abort old around ownership and each automatic target is att
   consumer.setTarget('new')
   expect(requests).toHaveLength(2)
   const retry = consumer.load(consumer.getSnapshot().failedRequest!)
-  requests[2].answer(Response.json({ threads: [pageFixture()] }))
+  requests[2]!.answer(Response.json({ threads: [pageFixture()] }))
   expect(await retry).toBe(true)
   expect(requests).toHaveLength(3)
   detach()
@@ -588,7 +590,7 @@ test.each([401, 403])(
     const consumer = session.createPageConsumer({ threadId: 'one' })
     consumer.activate()
     const done = consumer.load(around)
-    requests[0].answer(Response.json({}, { status }))
+    requests[0]!.answer(Response.json({}, { status }))
     expect(await done).toBe(false)
     expect(recover).toHaveBeenCalledOnce()
     expect(session.getSnapshot().threads).toEqual(initial)
@@ -624,12 +626,12 @@ test.each([401, 403])(
     })
     consumer.activate()
     const done = consumer.load(around)
-    requests[0].answer(Response.json({}, { status: 404 }))
+    requests[0]!.answer(Response.json({}, { status: 404 }))
     await waitForRealTaskCondition(
       () => requests.length === 2,
       'confirmation read',
     )
-    requests[1].answer(Response.json({}, { status }))
+    requests[1]!.answer(Response.json({}, { status }))
     expect(await done).toBe(false)
     expect(missing).not.toHaveBeenCalled()
     expect(recover).toHaveBeenCalledOnce()

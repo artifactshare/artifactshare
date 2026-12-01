@@ -73,7 +73,7 @@ describe('/files loader', () => {
     queries.mockClear()
     expect(first.total).toBe(29)
     expect(first.files).toHaveLength(20)
-    expect(first.files[0].id).toBe('own-00')
+    expect(first.files[0]!.id).toBe('own-00')
     expect(first.files.every((f) => f.ownerId === 'u-owner')).toBe(true)
     const second = await load('/files?page=2')
     expect(queries.mock.calls).toHaveLength(firstPageQueryCount)
@@ -141,7 +141,7 @@ describe('/files loader', () => {
       ['own-00', VIEWER.id],
       ['own-01', 'u-other'],
       ['own-24', VIEWER.id],
-    ]) {
+    ] as const) {
       await db
         .insertInto('versions')
         .values({
@@ -161,7 +161,7 @@ describe('/files loader', () => {
       await db
         .updateTable('shareables')
         .set({ current_version_id: `v-${id}` })
-        .where('id', '=', id)
+        .where('id', '=', id!)
         .execute()
     }
     await db

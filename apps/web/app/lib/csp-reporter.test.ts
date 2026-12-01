@@ -525,7 +525,7 @@ test('payload copying never invokes replaceable key-array iterators', () => {
         keys[Symbol.iterator] = function* () {
           iteratorCalls++
           yield 'injected'
-          for (let index = 0; index < keys.length; index++) yield keys[index]
+          for (let index = 0; index < keys.length; index++) yield keys[index]!
           return undefined
         }
         return keys
@@ -685,7 +685,7 @@ test('buffers parse-time diagnostics until the first valid parent check, then se
   expect(post).toHaveBeenCalledTimes(1)
   report('after hydration')
   expect(post).toHaveBeenCalledTimes(2)
-  expect(post.mock.calls[1][1]).toMatchObject({ sample: 'after hydration' })
+  expect(post.mock.calls[1]![1]).toMatchObject({ sample: 'after hydration' })
 })
 
 test('bounds diagnostics while waiting for a parent and releases the queue', () => {
@@ -720,8 +720,8 @@ test('bounds diagnostics while waiting for a parent and releases the queue', () 
     }),
   )
   expect(post).toHaveBeenCalledTimes(100)
-  expect(post.mock.calls[0][1]).toMatchObject({ sample: 'early-0' })
-  expect(post.mock.calls[99][1]).toMatchObject({ sample: 'early-99' })
+  expect(post.mock.calls[0]![1]).toMatchObject({ sample: 'early-0' })
+  expect(post.mock.calls[99]![1]).toMatchObject({ sample: 'early-99' })
   expect(ctx.pendingCspViolationCount).toBe(0)
   expect(Object.keys(ctx.pendingCspViolations)).toHaveLength(0)
 })

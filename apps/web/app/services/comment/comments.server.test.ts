@@ -542,8 +542,8 @@ describe('comments server', () => {
       )
       expect(created.kind).toBe('ok')
       const [thread] = await loadCommentThreads(fixture.db, access, viewerUser)
-      expect(thread.subject).not.toHaveProperty('locus')
-      expect(toAgentCommentThread(thread).anchor).not.toHaveProperty('locus')
+      expect(thread!.subject).not.toHaveProperty('locus')
+      expect(toAgentCommentThread(thread!).anchor).not.toHaveProperty('locus')
       const row = await fixture.db
         .selectFrom('comment_anchors')
         .selectAll()
@@ -568,8 +568,8 @@ describe('comments server', () => {
       ).kind,
     ).toBe('ok')
     const [thread] = await loadCommentThreads(fixture.db, access, viewerUser)
-    expect(thread.subject).toMatchObject({ locus })
-    expect(toAgentCommentThread(thread).anchor).toMatchObject({ locus })
+    expect(thread!.subject).toMatchObject({ locus })
+    expect(toAgentCommentThread(thread!).anchor).toMatchObject({ locus })
     const row = await fixture.db
       .selectFrom('comment_anchors')
       .selectAll()
@@ -585,7 +585,7 @@ describe('comments server', () => {
       access,
       viewerUser,
     )
-    expect(toAgentCommentThread(invalidStored).anchor).not.toHaveProperty(
+    expect(toAgentCommentThread(invalidStored!).anchor).not.toHaveProperty(
       'locus',
     )
   })
@@ -610,7 +610,7 @@ describe('comments server', () => {
     )
     expect(created.kind).toBe('ok')
     const [thread] = await loadCommentThreads(fixture.db, access, viewerUser)
-    expect(toAgentCommentThread(thread).anchor).not.toHaveProperty('locus')
+    expect(toAgentCommentThread(thread!).anchor).not.toHaveProperty('locus')
   })
 
   test('old viewer payloads create legacy selectors whose offsets remain untrusted', async () => {
@@ -636,7 +636,7 @@ describe('comments server', () => {
     ).toBe('ok')
     const subject = (
       await loadCommentThreads(fixture.db, access, viewerUser)
-    )[0].subject
+    )[0]!.subject
     expect(subject).toMatchObject({
       selectorFormat: null,
       positionState: 'unchecked',
@@ -778,7 +778,7 @@ describe('comments server', () => {
     const current = await addVersion('v2', 1)
     const read = async () =>
       toAgentCommentThread(
-        (await loadCommentThreads(fixture.db, current, viewerUser))[0],
+        (await loadCommentThreads(fixture.db, current, viewerUser))[0]!,
       ).anchor
     const metadata = {
       locus: { headings: ['Teams', 'Training'], block_text: 'selected words' },
@@ -859,17 +859,17 @@ describe('comments server', () => {
       })
     expect(await write('v1', 1, attached(24))).toBe(true)
     expect(
-      (await loadCommentThreads(fixture.db, access, viewerUser))[0].subject,
+      (await loadCommentThreads(fixture.db, access, viewerUser))[0]!.subject,
     ).toMatchObject({ state: 'attached', positionState: 'attached' })
     const v2 = await addVersion('v2', 1)
     expect(
-      (await loadCommentThreads(fixture.db, v2, viewerUser))[0].subject,
+      (await loadCommentThreads(fixture.db, v2, viewerUser))[0]!.subject,
     ).toMatchObject({ positionState: 'unchecked', textStart: 24 })
     expect(await write('v2', 2, attached(100))).toBe(true)
     expect(await write('v2', 1, attached(999))).toBe(true)
     expect(await write('v2', 2, attached(888))).toBe(true)
     expect(
-      (await loadCommentThreads(fixture.db, v2, viewerUser))[0].subject,
+      (await loadCommentThreads(fixture.db, v2, viewerUser))[0]!.subject,
     ).toMatchObject({ positionState: 'attached', textStart: 100 })
     // A later write on an older version must not replace this version's hints.
     expect(
@@ -881,7 +881,7 @@ describe('comments server', () => {
       .where('version_id', '=', 'v1')
       .execute()
     expect(
-      (await loadCommentThreads(fixture.db, v2, viewerUser))[0].subject,
+      (await loadCommentThreads(fixture.db, v2, viewerUser))[0]!.subject,
     ).toMatchObject({ textStart: 100, textHash: 'c'.repeat(64) })
     await fixture.db
       .updateTable('comment_anchor_results')
@@ -899,14 +899,14 @@ describe('comments server', () => {
     ).toBe(true)
     const v3 = await addVersion('v3', 2)
     expect(
-      (await loadCommentThreads(fixture.db, v3, viewerUser))[0].subject,
+      (await loadCommentThreads(fixture.db, v3, viewerUser))[0]!.subject,
     ).toMatchObject({
       positionState: 'unchecked',
       textStart: 100,
       textHash: 'c'.repeat(64),
     })
     expect(
-      (await loadCommentThreads(fixture.db, access, viewerUser))[0].subject,
+      (await loadCommentThreads(fixture.db, access, viewerUser))[0]!.subject,
     ).toMatchObject({ positionState: 'attached', textStart: 24 })
     const row = await fixture.db
       .selectFrom('comment_anchors')
@@ -988,7 +988,7 @@ describe('comments server', () => {
       {
         results: [
           ...input.results,
-          { ...input.results[0], threadId: 'other-thread' },
+          { ...input.results[0]!, threadId: 'other-thread' },
         ],
       },
       { versionId: 'other-version' },
@@ -1195,14 +1195,14 @@ describe('comments server', () => {
     // path outside the version or another version.
     expect(
       await write('/docs/page.html', [
-        ids['/docs/page.html'],
-        ids['/settings'],
+        ids['/docs/page.html']!,
+        ids['/settings']!,
       ]),
     ).toBe(false)
-    expect(await write('/settings', [ids['/docs/page.html']])).toBe(false)
+    expect(await write('/settings', [ids['/docs/page.html']!])).toBe(false)
     expect(await write('/missing.html', [])).toBe(false)
     expect(await write('/docs/page.html#intro', [])).toBe(false)
-    expect(await write('/settings#/\ud800', [ids['/settings']])).toBe(false)
+    expect(await write('/settings#/\ud800', [ids['/settings']!])).toBe(false)
     expect(
       await storeAnchorResolutions(fixture.db, access, {
         versionId: 'v1',
@@ -1218,7 +1218,7 @@ describe('comments server', () => {
         .selectAll()
         .execute(),
     ).toEqual([])
-    expect(await write('/docs/page.html', [ids['/docs/page.html']])).toBe(true)
+    expect(await write('/docs/page.html', [ids['/docs/page.html']!])).toBe(true)
     const threads = await loadCommentThreads(fixture.db, access, viewerUser)
     expect(
       threads.find((thread) => thread.id === ids['/docs/page.html'])?.subject,
@@ -1289,10 +1289,10 @@ describe('comments server', () => {
         frameToken,
         generation: 1,
         results: [
-          result(ids[0]),
+          result(ids[0]!),
           result(invalid.threadId, 99),
-          result(ids[1]),
-          result(ids[2]),
+          result(ids[1]!),
+          result(ids[2]!),
         ],
       }),
     ).toBe(true)
@@ -1998,16 +1998,16 @@ describe('comments server', () => {
       const access = await seedHistory(replies + 1)
       const prepare = vi.spyOn(fixture.sqlite, 'prepare')
       const [thread] = await loadCommentThreads(fixture.db, access, viewerUser)
-      expect(thread.messageCount).toBe(replies + 1)
-      expect(thread.replyCount).toBe(replies)
-      expect(thread.messages.map((message) => message.body)).toEqual([
+      expect(thread!.messageCount).toBe(replies + 1)
+      expect(thread!.replyCount).toBe(replies)
+      expect(thread!.messages.map((message) => message.body)).toEqual([
         'Message 0',
         ...Array.from(
           { length: Math.min(3, replies) },
           (_, i) => `Message ${Math.max(1, replies - 2) + i}`,
         ),
       ])
-      expect(Boolean(thread.olderCursor)).toBe(replies > 3)
+      expect(Boolean(thread!.olderCursor)).toBe(replies > 3)
       const bodies = prepare.mock.calls
         .map(([query]) => query)
         .filter((query) => query.includes('"comment_messages"."body"'))
@@ -2098,7 +2098,7 @@ describe('comments server', () => {
   test('keyset pages handle ties, deleted cursor rows and concurrent additions without duplicates', async () => {
     const access = await seedHistory(105)
     const [initial] = await loadCommentThreads(fixture.db, access, viewerUser)
-    const cursor = initial.olderCursor!
+    const cursor = initial!.olderCursor!
     await fixture.db
       .deleteFrom('comment_messages')
       .where('id', '=', 'history-0102')
@@ -2113,7 +2113,7 @@ describe('comments server', () => {
     expect(first.kind).toBe('ok')
     if (first.kind !== 'ok') throw new Error('page failed')
     expect(first.thread.messages).toHaveLength(51)
-    expect(first.thread.messages[1].id).toBe('history-0052')
+    expect(first.thread.messages[1]!.id).toBe('history-0052')
     expect(first.thread.messages.at(-1)?.id).toBe('history-0101')
     await replyToCommentThread(
       fixture.db,
@@ -2139,7 +2139,7 @@ describe('comments server', () => {
     )
     if (second.kind !== 'ok') throw new Error('page failed')
     expect(second.thread.messages).toHaveLength(51)
-    expect(second.thread.messages[1].id).toBe('history-0001')
+    expect(second.thread.messages[1]!.id).toBe('history-0001')
     expect(second.thread.messages.at(-1)?.id).toBe('history-0051')
     expect(second.thread.olderCursor).toBeNull()
     expect(
@@ -2289,7 +2289,7 @@ describe('comments server', () => {
     expect(deleted.kind).toBe('ok')
     if (deleted.kind !== 'ok') throw new Error('delete failed')
     expect(deleted.threads).toHaveLength(1)
-    expect(deleted.threads[0].messages[0].id).toBe('history-0001')
+    expect(deleted.threads[0]!.messages[0]!.id).toBe('history-0001')
     const reply = await replyToCommentThread(
       fixture.db,
       access,
@@ -2299,8 +2299,8 @@ describe('comments server', () => {
     )
     if (reply.kind !== 'ok') throw new Error('reply failed')
     expect(reply.threads).toHaveLength(1)
-    expect(reply.threads[0].messageCount).toBe(500)
-    expect(reply.threads[0].messages).toHaveLength(4)
+    expect(reply.threads[0]!.messageCount).toBe(500)
+    expect(reply.threads[0]!.messages).toHaveLength(4)
     expect(reply.changedMessage?.body).toBe('One free slot')
     expect(
       await replyToCommentThread(
@@ -2559,7 +2559,7 @@ describe('comments server', () => {
     const access = (await loadCommentAccess(fixture.db, viewerUser, 's1'))!
     expect(
       toAgentCommentThread(
-        (await loadCommentThreads(fixture.db, access, viewerUser))[0],
+        (await loadCommentThreads(fixture.db, access, viewerUser))[0]!,
       ).anchor,
     ).toEqual(expected)
   })

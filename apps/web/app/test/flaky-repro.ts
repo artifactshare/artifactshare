@@ -25,14 +25,14 @@ function parseDelays(source: string | undefined) {
   for (const entry of source?.split(',') ?? []) {
     if (!entry) continue
     const [point, value] = entry.split('=')
-    if (!Object.hasOwn(points, point))
+    if (!Object.hasOwn(points, point!))
       throw new Error(
         `Unknown repro delay point ${point}; known points: ${Object.keys(points).join(', ')}`,
       )
     const ms = Number(value)
     if (!Number.isInteger(ms) || ms <= 0)
       throw new Error(`Repro delay for ${point} must be whole milliseconds`)
-    delays.set(point, ms)
+    delays.set(point!, ms)
   }
   return delays
 }

@@ -47,7 +47,7 @@ test('a successful retry dismisses only the error of its producer and operation'
   async function post(writer: number, threadId: string) {
     let success = false
     await act(async () => {
-      success = await writers[writer].mutate({
+      success = await writers[writer]!.mutate({
         intent: 'reply',
         threadId,
         body: 'Review',
@@ -285,7 +285,7 @@ test.each(['reply', 'update-message', 'delete-message', 'resolve'] as const)(
         await waitForRealTaskCondition(() => done, 'refusal settled')
       })
       expect(settled).toHaveBeenCalledOnce()
-      expect(settled.mock.calls[0][0].threadId).toBe('thread-a')
+      expect(settled.mock.calls[0]![0].threadId).toBe('thread-a')
     } finally {
       runtime.release()
       await act(async () => root.unmount())

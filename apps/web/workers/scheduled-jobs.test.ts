@@ -31,7 +31,7 @@ describe('scheduledJobForCron', () => {
     const cronsBlock = raw.match(/"crons":\s*\[([^\]]*)\]/)?.[1] ?? ''
     const crons = [...cronsBlock.matchAll(/"([^"]+)"/g)].map((m) => m[1])
     expect(crons.length).toBeGreaterThan(0)
-    const jobs = crons.map((cron) => scheduledJobForCron(cron))
+    const jobs = crons.map((cron) => scheduledJobForCron(cron!))
     expect(jobs.filter((j) => j === 'slack-notifications')).toHaveLength(1)
     expect(jobs.filter((j) => j === 'reconciliation')).toHaveLength(1)
     // 本番の cron に、どの job にも対応しないものがない。

@@ -82,7 +82,7 @@ describe.each(['en', 'ja'] as const)('CliReferencePage (%s)', (locale) => {
     ]
     expect(nodes).toHaveLength(commands.length + 1)
     nodes.forEach((node, index) => {
-      expect(node[2].replace(/<[^>]+>/g, '')).toBe(
+      expect(node[2]!.replace(/<[^>]+>/g, '')).toBe(
         renderToStaticMarkup(<>{usages[index]}</>),
       )
     })
@@ -93,7 +93,7 @@ describe.each(['en', 'ja'] as const)('CliReferencePage (%s)', (locale) => {
     expect(blocks).toHaveLength(examples.length)
     blocks.forEach((block, index) => {
       expect(block[1]).toBe(
-        renderToStaticMarkup(<>{examples[index].example}</>),
+        renderToStaticMarkup(<>{examples[index]!.example}</>),
       )
     })
   })
@@ -134,12 +134,12 @@ describe.each(['en', 'ja'] as const)('CliReferencePage (%s)', (locale) => {
       const sectionHtml = html.match(
         new RegExp(`<section[^>]*id="${id}"[^>]*>([\\s\\S]*?)</section>`),
       )![1]
-      const paragraphs = [...sectionHtml.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)]
+      const paragraphs = [...sectionHtml!.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g)]
       const texts = Array.isArray(section.body) ? section.body : [section.body]
       if (id === 'recovery') expect(paragraphs).toHaveLength(9)
       for (const [index, text] of texts.entries()) {
-        const body = paragraphs[index][1]
-        expect(body.replace(/<[^>]+>/g, '')).toBe(
+        const body = paragraphs[index]![1]
+        expect(body!.replace(/<[^>]+>/g, '')).toBe(
           renderToStaticMarkup(<>{text}</>),
         )
         for (const flag of text.match(/--[\w-]+/g) ?? []) {
@@ -176,7 +176,7 @@ describe.each(['en', 'ja'] as const)('CliReferencePage (%s)', (locale) => {
           )
           .join(' · '),
       )
-      expect(paragraphs[index].replace(/<[^>]+>/g, '')).toBe(
+      expect(paragraphs[index]!.replace(/<[^>]+>/g, '')).toBe(
         options.join(' · '),
       )
     })
@@ -187,17 +187,17 @@ describe.each(['en', 'ja'] as const)('CliReferencePage (%s)', (locale) => {
     expect(role).toContain(
       '<span class="whitespace-nowrap">--expected-version</span>',
     )
-    expect(role.replace(/<[^>]+>/g, '')).toContain(
+    expect(role!.replace(/<[^>]+>/g, '')).toContain(
       locale === 'en'
         ? 'Empty labels, control characters, and invalid, invisible-only, or repeated --label values fail locally with validation_failed before authentication.'
         : '--label が空・制御文字を含む・不正・不可視文字のみ・重複指定のいずれかだと、認証前にローカルで validation_failed になります。',
     )
-    expect(role.replace(/<[^>]+>/g, '')).toContain(
+    expect(role!.replace(/<[^>]+>/g, '')).toContain(
       locale === 'en'
         ? 'Successful JSON includes the stored label at data.version.label, or null when omitted. data.version.number matches the Viewer version number (v{number}); older servers may omit it.'
         : '成功時の JSON では data.version.label に保存されたラベル（省略時は null）、data.version.number に共有ページのバージョン番号（v{number}）が返ります（古いサーバーでは省略される場合があります）。',
     )
-    expect(role.replace(/<[^>]+>/g, '')).toBe(
+    expect(role!.replace(/<[^>]+>/g, '')).toBe(
       renderToStaticMarkup(
         <>
           {
@@ -224,7 +224,7 @@ test.each(['en', 'ja'] as const)(
     const shareRole = html.match(
       /<h3[^>]*>share<\/h3><p[^>]*>([\s\S]*?)<\/p>/,
     )![1]
-    expect(shareRole.replace(/<[^>]+>/g, '')).toBe(
+    expect(shareRole!.replace(/<[^>]+>/g, '')).toBe(
       locale === 'en'
         ? 'Share a local file (HTML, Markdown, PDF, or MP4 video up to 25 MiB; a .pdf must start with %PDF-, a .mp4 needs an ftyp box), folder, or static site. A share --key resend preserves visibility. If --visibility differs after normalization (at home, project compares as private), the command fails with key_visibility_mismatch before creating a version. Use edit &lt;id&gt; --visibility &lt;value&gt; --json to change it, and artifacts get &lt;id&gt; --json to check it for HTML and Markdown artifacts. Profiles logged in with login --preset agent must also pass --expected-version when republishing with --key (see Failures and recovery).'
         : 'ローカルのファイル（HTML、Markdown、25 MiB までの PDF・MP4 動画。.pdf は先頭が %PDF-、.mp4 は ftyp box を持つ必要があります）、フォルダ、静的サイトを共有します。share --key は既存の共有範囲を変更せず、home の project 指定は private として比較します。正規化後の --visibility が現在の値と違う場合は新しいバージョンを作らず key_visibility_mismatch で失敗するため、変更には edit &lt;id&gt; --visibility &lt;value&gt; --json、HTML・Markdown の共有範囲確認には artifacts get &lt;id&gt; --json を使います。login --preset agent のプロファイルで --key を使って再公開するときは、--expected-version の指定も必要です（「失敗と復旧」を参照）。',

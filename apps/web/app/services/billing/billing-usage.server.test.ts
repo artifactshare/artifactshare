@@ -74,7 +74,7 @@ async function seedEveryDayOfMonth(
   },
 ) {
   const [year, monthNumber] = args.month.split('-').map(Number)
-  const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+  const days = new Date(Date.UTC(year!, monthNumber!, 0)).getUTCDate()
   for (let day = 1; day <= days; day++) {
     await seedDailyUsage(db, {
       workspaceId: args.workspaceId,

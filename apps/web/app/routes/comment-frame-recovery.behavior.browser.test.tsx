@@ -119,8 +119,8 @@ function Harness({
       </CommentPageSessionContext>
       <output
         hidden
-        data-panel-subject={JSON.stringify(comments.panelThreads[0].subject)}
-        data-saved-subject={JSON.stringify(comments.state.threads[0].subject)}
+        data-panel-subject={JSON.stringify(comments.panelThreads[0]!.subject)}
+        data-saved-subject={JSON.stringify(comments.state.threads[0]!.subject)}
       />
     </TooltipProvider>
   )
@@ -325,7 +325,7 @@ for (const width of [1280, 390]) {
       const savedSubject = host
         .querySelector('[data-saved-subject]')!
         .getAttribute('data-saved-subject')
-      expect(savedSubject).toBe(JSON.stringify(threads[0].subject))
+      expect(savedSubject).toBe(JSON.stringify(threads[0]!.subject))
       observe('first screenshot', host)
       const beforePath = await page.screenshot({
         path: `__screenshots__/comment-recovery-${failure}-${width}-before.png`,
@@ -473,7 +473,7 @@ for (const width of [1280, 390]) {
         host
           .querySelector('[data-saved-subject]')!
           .getAttribute('data-saved-subject'),
-      ).toBe(JSON.stringify(threads[0].subject))
+      ).toBe(JSON.stringify(threads[0]!.subject))
       expect(transport.mock.calls).toHaveLength(0)
       await page.screenshot({
         path: `__screenshots__/comment-presence-${scenario}-${width}.png`,
@@ -512,12 +512,12 @@ test('a frame starts checking on the first render before availability effects', 
     rendered
       .querySelector('[data-panel-subject]')!
       .getAttribute('data-panel-subject'),
-  ).toBe(JSON.stringify(threads[0].subject))
+  ).toBe(JSON.stringify(threads[0]!.subject))
   expect(
     rendered
       .querySelector('[data-saved-subject]')!
       .getAttribute('data-saved-subject'),
-  ).toBe(JSON.stringify(threads[0].subject))
+  ).toBe(JSON.stringify(threads[0]!.subject))
   expect(availability).not.toHaveBeenCalled()
   expect(transport).not.toHaveBeenCalled()
 

@@ -84,7 +84,7 @@ test('scripted sign-in reads the fragment at activation and keeps the trusted ap
   })
   try {
     control.props.onClick()
-    const url = new URL(assign.mock.calls[0][0])
+    const url = new URL(assign.mock.calls[0]![0])
     expect(url.origin).toBe('https://example.test')
     expect(url.pathname).toBe('/sign-in')
     expect(url.hash).toBe('')

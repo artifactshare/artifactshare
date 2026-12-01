@@ -246,7 +246,9 @@ test('the first panel render checks an unchecked thread only when a frame is pre
       targetCommentId: null,
       liveEnabled: false,
     })
-    expect(comments.state.threads[0].subject).toEqual(initialThreads[0].subject)
+    expect(comments.state.threads[0]!.subject).toEqual(
+      initialThreads[0]!.subject,
+    )
     return (
       <CommentPageSessionContext value={comments.pageSession}>
         <CommentPanelView
@@ -562,7 +564,7 @@ test('expansion reveals cached replies without fetching and retains all 53 when 
     await act(async () => earlier('Show 247 earlier replies').click())
     expect(fetchPage).toHaveBeenCalledTimes(1)
     const url = new URL(
-      String(fetchPage.mock.calls[0][0]),
+      String(fetchPage.mock.calls[0]![0]),
       'https://example.com',
     )
     expect(url.searchParams.get('before')).toBe(thread.olderCursor)
@@ -592,7 +594,7 @@ test('a deleted unread target advances to the next surviving unloaded reply with
       if (url.searchParams.get('around_message_id') === 'message-070')
         return Response.json({
           threads: [history],
-          page: { through: messageCursor('thread', history.messages[1]) },
+          page: { through: messageCursor('thread', history.messages[1]!) },
         })
       return Response.json({ threads: [initial] })
     })
@@ -659,7 +661,7 @@ test.each([100, 201])(
         const page = pagedThread(start, start + 49)
         return Response.json({
           threads: [page],
-          page: { through: messageCursor('thread', page.messages[50]) },
+          page: { through: messageCursor('thread', page.messages[50]!) },
         })
       })
     function Harness() {
@@ -696,7 +698,7 @@ test.each([100, 201])(
       }, 'first unread page displayed')
       expect(fetchPage).toHaveBeenCalledTimes(1)
       const url = new URL(
-        String(fetchPage.mock.calls[0][0]),
+        String(fetchPage.mock.calls[0]![0]),
         'https://example.com',
       )
       expect(url.searchParams.get('around_message_id')).toBe(
@@ -777,14 +779,14 @@ test('a failed interior gap keeps the older control normal and retries the same 
       host.textContent!.indexOf(en['comments.errorGapReplies']),
     ).toBeGreaterThan(host.textContent!.indexOf('Paged reply 149.'))
     expect(host.textContent).not.toContain(en['comments.retryReplies'])
-    const failedGap = String(fetchPage.mock.calls[0][0])
+    const failedGap = String(fetchPage.mock.calls[0]![0])
     expect(
       new URL(failedGap, 'https://example.com').searchParams.get('before'),
     ).not.toBe(initial.olderCursor)
     await act(async () => button('Show 247 more replies').click())
     await settled('comments.errorReplies')
     const older = new URL(
-      String(fetchPage.mock.calls[1][0]),
+      String(fetchPage.mock.calls[1]![0]),
       'https://example.com',
     )
     expect(older.searchParams.get('before')).toBe(initial.olderCursor)
@@ -794,7 +796,7 @@ test('a failed interior gap keeps the older control normal and retries the same 
       await act(async () => {})
       return host.textContent?.includes('Paged reply 248.') === true
     }, 'gap replies recovered')
-    expect(String(fetchPage.mock.calls[2][0])).toBe(failedGap)
+    expect(String(fetchPage.mock.calls[2]![0])).toBe(failedGap)
     expect(host.textContent!.indexOf('Paged reply 149.')).toBeLessThan(
       host.textContent!.indexOf('Paged reply 248.'),
     )
@@ -873,11 +875,11 @@ test('a failed older page retains its normal expand label and offers an exact re
       return host.textContent?.includes('Paged reply 198.') === true
     }, 'older page recovered')
     expect(fetchPage).toHaveBeenCalledTimes(2)
-    expect(String(fetchPage.mock.calls[1][0])).toBe(
-      String(fetchPage.mock.calls[0][0]),
+    expect(String(fetchPage.mock.calls[1]![0])).toBe(
+      String(fetchPage.mock.calls[0]![0]),
     )
     const requested = new URL(
-      String(fetchPage.mock.calls[1][0]),
+      String(fetchPage.mock.calls[1]![0]),
       'https://example.com',
     )
     expect(requested.searchParams.get('before')).toBe(initial.olderCursor)

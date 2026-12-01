@@ -944,7 +944,7 @@ describe('CSP reporter runtime behavior', () => {
         source: 'artifactshare-parent',
         kind: 'mermaid-rendered',
         renderToken: 'previous-document',
-        results: [{ id: request!.diagrams![0].id, svg }],
+        results: [{ id: request!.diagrams![0]!.id, svg }],
       },
       '*',
     )
@@ -956,7 +956,7 @@ describe('CSP reporter runtime behavior', () => {
         source: 'artifactshare-parent',
         kind: 'mermaid-rendered',
         renderToken: request!.renderToken,
-        results: [{ id: request!.diagrams![0].id, svg }],
+        results: [{ id: request!.diagrams![0]!.id, svg }],
       },
       '*',
     )
@@ -1003,15 +1003,15 @@ describe('CSP reporter runtime behavior', () => {
     ).CSS.highlights
     const ranges = [...registry.values()].flatMap((highlight) => [...highlight])
     expect(ranges).toHaveLength(1)
-    expect(ranges[0].startContainer).toBe(
+    expect(ranges[0]!.startContainer).toBe(
       doc.querySelector('pre code')!.firstChild,
     )
-    expect(ranges[0].endContainer).toBe(ranges[0].startContainer)
-    expect(ranges[0].startOffset).toBe(0)
-    expect(ranges[0].endOffset).toBe(source.length)
-    expect([...ranges[0].getClientRects()].some((rect) => rect.width > 0)).toBe(
-      false,
-    )
+    expect(ranges[0]!.endContainer).toBe(ranges[0]!.startContainer)
+    expect(ranges[0]!.startOffset).toBe(0)
+    expect(ranges[0]!.endOffset).toBe(source.length)
+    expect(
+      [...ranges[0]!.getClientRects()].some((rect) => rect.width > 0),
+    ).toBe(false)
     // Rendering a real Mermaid diagram takes about 12 s on Firefox and WebKit,
     // close to the 15 s default.
   }, 45_000)
@@ -1092,13 +1092,13 @@ describe('CSP reporter runtime behavior', () => {
     const ranges = () => [...registry.values()].flatMap((paint) => [...paint])
     const a = doc.querySelector<HTMLElement>('#a')!
     const b = doc.querySelector<HTMLElement>('#b')!
-    expect(ranges()[0].startContainer).toBe(a.firstChild)
+    expect(ranges()[0]!.startContainer).toBe(a.firstChild)
     a.setAttribute('data-anchor-ignore', '')
     b.removeAttribute('data-anchor-ignore')
     await applyHighlights([{ ...highlight, count: 2 }])
     expect(ranges()).toHaveLength(1)
-    expect(ranges()[0].startContainer).toBe(b.firstChild)
-    expect(ranges()[0].endContainer).toBe(b.firstChild)
+    expect(ranges()[0]!.startContainer).toBe(b.firstChild)
+    expect(ranges()[0]!.endContainer).toBe(b.firstChild)
     expect(ranges().some((range) => a.contains(range.startContainer))).toBe(
       false,
     )
@@ -1610,10 +1610,10 @@ describe('CSP reporter runtime behavior', () => {
         messages.filter((message) => message.kind === 'anchor-resolutions'),
       ).toHaveLength(messageCount)
 
-      const range = [...refreshedHighlight][0]
-      const rect = range.getBoundingClientRect()
+      const range = [...refreshedHighlight!][0]
+      const rect = range!.getBoundingClientRect()
       expect(rect.width).toBeGreaterThan(0)
-      range.startContainer.parentElement!.dispatchEvent(
+      range!.startContainer.parentElement!.dispatchEvent(
         new MouseEvent('click', {
           bubbles: true,
           cancelable: true,
@@ -1672,10 +1672,10 @@ describe('CSP reporter runtime behavior', () => {
         lastVisible: boolean,
       ) => {
         if (kind !== 'svg') return
-        expect(doc.defaultView!.getComputedStyle(overlays[0]).display).toBe(
+        expect(doc.defaultView!.getComputedStyle(overlays[0]!).display).toBe(
           firstVisible ? 'inline' : 'none',
         )
-        expect(doc.defaultView!.getComputedStyle(overlays[1]).display).toBe(
+        expect(doc.defaultView!.getComputedStyle(overlays[1]!).display).toBe(
           lastVisible ? 'inline' : 'none',
         )
       }
@@ -1957,7 +1957,7 @@ test.each([
         disposition: 'enforce',
       })
     } else {
-      expect(new URL(result.reports[0].blockedURI).origin).toBe(
+      expect(new URL(result.reports[0]!.blockedURI).origin).toBe(
         'https://example.com',
       )
     }
@@ -2028,12 +2028,12 @@ test('reports fragments only after ready, then tracks anchors and both history m
     index <= messages.indexOf(snapshot);
     index++
   ) {
-    if (messages[index].kind !== 'hash-changed') continue
+    if (messages[index]!.kind !== 'hash-changed') continue
     // Only a ready response may resend an unchanged snapshot. An extra report
     // from either history wrapper would have no preceding ready response.
-    expect(messages[index - 1].kind).toBe('ready')
-    expect(messages[index].hash).toBe('#replaced')
-    expect(messages[index].token).toBe(messages[index - 1].token)
+    expect(messages[index - 1]!.kind).toBe('ready')
+    expect(messages[index]!.hash).toBe('#replaced')
+    expect(messages[index]!.token).toBe(messages[index - 1]!.token)
   }
   expect(() =>
     win.history.replaceState.call({} as History, null, '', '#invalid'),
@@ -2180,7 +2180,7 @@ describe('Mermaid document presentation', () => {
               const small = doc.querySelectorAll<SVGSVGElement>(
                 '.mermaid-diagram svg',
               )[1]
-              expect(small.getBoundingClientRect().width).toBeLessThan(
+              expect(small!.getBoundingClientRect().width).toBeLessThan(
                 container.clientWidth,
               )
             }
@@ -2209,7 +2209,7 @@ describe('Mermaid document presentation', () => {
                 })
                 .reduce(
                   (sum, value, index) =>
-                    sum + value * [0.2126, 0.7152, 0.0722][index],
+                    sum + value * [0.2126, 0.7152, 0.0722][index]!,
                   0,
                 )
             }
@@ -2298,7 +2298,7 @@ describe('Mermaid document presentation', () => {
             'mermaid-render-request',
           )) as unknown as MermaidRenderRequestMessage
           const results = await renderMermaidRequest(request)
-          expect(results[0].svg).toBe('')
+          expect(results[0]!.svg).toBe('')
           frame!.contentWindow!.postMessage(
             {
               source: 'artifactshare-parent',

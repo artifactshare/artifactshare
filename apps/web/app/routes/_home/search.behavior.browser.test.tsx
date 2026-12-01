@@ -345,7 +345,7 @@ test('failed continuation retains old results and retry appends once', async () 
       Response.json({
         ...result,
         items: [
-          { ...result.items[0], id: 'file-b', title: 'Beta report', rank: 2 },
+          { ...result.items[0]!, id: 'file-b', title: 'Beta report', rank: 2 },
         ],
         nextCursor: null,
       }),
@@ -393,7 +393,7 @@ test('failed continuation retains old results and retry appends once', async () 
 test('Back and viewer return reload later pages before restoring their visible anchor; only a new Enter focuses the heading', async () => {
   await page.viewport(1000, 700)
   const rows = Array.from({ length: 40 }, (_, index) => ({
-    ...result.items[0],
+    ...result.items[0]!,
     id: `file-${index}`,
     title: `Row ${index}`,
     rank: index + 1,
@@ -855,7 +855,7 @@ test('each filter updates URL and loader results immediately and preserves the o
             ...result,
             items: [
               {
-                ...result.items[0],
+                ...result.items[0]!,
                 title:
                   params.get('sort') === 'newest'
                     ? 'Newest response'
@@ -956,7 +956,7 @@ test('changing filters rejects a completed continuation from the previous condit
             ...result,
             items: [
               {
-                ...result.items[0],
+                ...result.items[0]!,
                 title: filtered ? 'Current owner response' : 'Alpha report',
               },
             ],
@@ -995,7 +995,7 @@ test('changing filters rejects a completed continuation from the previous condit
     Response.json({
       ...result,
       items: [
-        { ...result.items[0], id: 'obsolete', title: 'Obsolete continuation' },
+        { ...result.items[0]!, id: 'obsolete', title: 'Obsolete continuation' },
       ],
     }),
   )
@@ -1133,7 +1133,7 @@ test('any-word rows label matched terms and capped notice follows explicit sort'
               result={{
                 ...result,
                 tier: 'any',
-                items: [{ ...result.items[0], tier: 'any' }],
+                items: [{ ...result.items[0]!, tier: 'any' }],
                 total: { value: 1000, relation: 'gte' },
               }}
             />
@@ -1286,7 +1286,7 @@ test('expired group cursors restart with fresh receipts and retain members throu
   await expect
     .element(page.getByRole('link', { name: 'Member B', exact: true }))
     .toBeVisible()
-  recoveries[0](new Response(null, { status: 503 }))
+  recoveries[0]!(new Response(null, { status: 503 }))
   await expect
     .element(page.getByRole('button', { name: 'Restart search' }))
     .toBeEnabled()
@@ -1298,11 +1298,11 @@ test('expired group cursors restart with fresh receipts and retain members throu
   await expect
     .element(page.getByRole('link', { name: 'Member B', exact: true }))
     .toBeVisible()
-  recoveries[1](
+  recoveries[1]!(
     Response.json({
       ...result,
       searchLogId: 'fresh-log',
-      items: [{ ...result.items[0], receipt: 'fresh-receipt' }],
+      items: [{ ...result.items[0]!, receipt: 'fresh-receipt' }],
     }),
   )
   await expect

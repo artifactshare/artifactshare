@@ -157,7 +157,7 @@ test('result API validates inputs, paginates opaquely, logs once and accepts onl
       method: 'POST',
       headers: { Origin: openUrl.origin, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        receipt: body.items[0].receipt,
+        receipt: body.items[0]!.receipt,
         rank: 999,
         shareableId: 'other',
       }),
@@ -225,8 +225,8 @@ test('cookie authentication errors are also private and non-cacheable', async ()
     context,
   }
   try {
-    await middleware[0](args, async () => {
-      await middleware[1](args, async () => new Response())
+    await middleware[0]!(args, async () => {
+      await middleware[1]!(args, async () => new Response())
       return new Response()
     })
     throw new Error('authentication unexpectedly succeeded')
@@ -323,7 +323,7 @@ test('same-workspace administrators cannot read or open a member search log', as
             Origin: openUrl.origin,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ receipt: body.items[0].receipt }),
+          body: JSON.stringify({ receipt: body.items[0]!.receipt }),
         }),
       })
     ).status,
@@ -382,13 +382,13 @@ test('index capacity errors return a private failure instead of a partial search
     params: {},
     context,
   }
-  const healthy = await middleware[0](args, () => loader(args))
+  const healthy = await middleware[0]!(args, () => loader(args))
   if (!(healthy instanceof Response)) throw new Error('Expected a response')
   expect(healthy.status).toBe(200)
   rpc.search.mockResolvedValueOnce({
     error: { code: 'search_capacity_exceeded' },
   })
-  const response = await middleware[0](args, () => loader(args))
+  const response = await middleware[0]!(args, () => loader(args))
   if (!(response instanceof Response)) throw new Error('Expected a response')
   expect(response.status).toBe(503)
   expect(response.headers.get('Cache-Control')).toBe('private, no-store')
@@ -416,7 +416,7 @@ test('typeahead bounds ranked candidate checks without enumerating the current w
       await response.json<Awaited<ReturnType<typeof searchSuggestions>>>()
     expect(body.files.map((row) => row.id)).toContain('file-0')
     expect(owners).toHaveBeenCalledTimes(1)
-    expect(owners.mock.calls[0][1]).toMatchObject({ viewerUserId: 'viewer' })
+    expect(owners.mock.calls[0]![1]).toMatchObject({ viewerUserId: 'viewer' })
     for (const [request] of rpc.search.mock.calls) {
       expect(request.allowedIds?.length).toBeLessThanOrEqual(10000)
       expect(request.limit).toBe(6)
@@ -470,7 +470,7 @@ test('daily refusal preserves HTTP reset metadata on results and suggestions', a
       params: {},
       context,
     }
-    const response = await middleware[0](args, () => run(args))
+    const response = await middleware[0]!(args, () => run(args))
     if (!(response instanceof Response)) throw new Error('Expected response')
     expect(response.status).toBe(429)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
@@ -517,7 +517,7 @@ test('resource loaders return quota responses directly before framework error ha
     ] as const) {
       const resourceUrl = new URL(path, 'https://example.com')
       resourceUrl.searchParams.set('q', 'alpha')
-      resourceUrl.searchParams.set('receipt', initial.items[0].receipt)
+      resourceUrl.searchParams.set('receipt', initial.items[0]!.receipt)
       // Call the loader itself: React Router would turn an escaped Error into 500.
       const response = await run({
         ...args,
@@ -561,7 +561,7 @@ test('resource loaders return capacity responses directly before framework error
     await loader(args)
   ).json<Awaited<ReturnType<typeof search>>>()
   if ('error' in initial) throw new Error('unexpected search error')
-  url.searchParams.set('receipt', initial.items[0].receipt)
+  url.searchParams.set('receipt', initial.items[0]!.receipt)
   for (const run of [loader, suggestions, groups]) {
     rpc.search.mockResolvedValueOnce({
       error: { code: 'search_capacity_exceeded' },
@@ -588,7 +588,7 @@ test('workspace accounting failure escapes as a storage error after admission, n
     context,
   }
   try {
-    await expect(middleware[0](args, () => loader(args))).rejects.toThrow(
+    await expect(middleware[0]!(args, () => loader(args))).rejects.toThrow(
       'Search usage storage failed',
     )
     expect(diagnostic).toHaveBeenCalledExactlyOnceWith(

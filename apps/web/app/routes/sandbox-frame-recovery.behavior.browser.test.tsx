@@ -311,7 +311,7 @@ describe('SandboxFrame recovery', () => {
         'recovery token request',
       )
       await act(async () =>
-        tokenRequests[0].resolve(
+        tokenRequests[0]!.resolve(
           Response.json({
             sandboxUrl: `${freshOrigin}/sandbox-frame-test?__as_token=fresh`,
             renderType: 'html',
@@ -375,7 +375,7 @@ describe('SandboxFrame recovery', () => {
     const callsAfterDeadline = checking.mock.calls.length
 
     await act(async () => {
-      tokenRequests[0].resolve(
+      tokenRequests[0]!.resolve(
         Response.json({
           sandboxUrl:
             'https://l-abc123def4--v-7632.usercontent.localhost:5174/sandbox-frame-test?__as_token=fresh',
@@ -410,7 +410,7 @@ describe('SandboxFrame recovery', () => {
     expect(tokenRequests).toHaveLength(2)
 
     await act(async () => {
-      tokenRequests[1].resolve(
+      tokenRequests[1]!.resolve(
         Response.json({
           sandboxUrl:
             'https://l-abc123def4--v-7632.usercontent.localhost:5174/sandbox-frame-test?__as_token=retry',
@@ -482,7 +482,7 @@ describe('SandboxFrame recovery', () => {
     )
     await expectFrameState(host, 'resuming')
     await act(async () =>
-      tokenRequests[0].resolve(
+      tokenRequests[0]!.resolve(
         Response.json({
           sandboxUrl: `${sandboxOrigin}/sandbox-frame-test?__as_token=fresh`,
           renderType: 'html',
@@ -583,7 +583,7 @@ describe('SandboxFrame recovery', () => {
       staleBodyRead = true
       return body
     }
-    await act(async () => tokenRequests[0].resolve(staleResponse))
+    await act(async () => tokenRequests[0]!.resolve(staleResponse))
     await waitForRealTaskCondition(async () => {
       await act(async () => {})
       return staleBodyRead
@@ -640,7 +640,7 @@ describe('SandboxFrame recovery', () => {
     expect(tokenRequests).toHaveLength(1)
 
     await act(async () => {
-      tokenRequests[0].resolve(
+      tokenRequests[0]!.resolve(
         Response.json({ sandboxUrl: 'not a URL', renderType: 'html' }),
       )
     })
@@ -1213,14 +1213,14 @@ test.each([
     const thread: CommentThreadView = {
       id: 'inline-thread',
       status: 'open',
-      createdAt: messages[0].createdAt,
-      updatedAt: messages[6].createdAt,
+      createdAt: messages[0]!.createdAt,
+      updatedAt: messages[6]!.createdAt,
       resolvedAt: null,
       canResolve: false,
       messageCount: 7,
       replyCount: 6,
       olderCursor: 'older-page',
-      messages: [messages[0], ...messages.slice(-3)],
+      messages: [messages[0]!, ...messages.slice(-3)],
       subject: {
         kind: 'text',
         state: 'attached',

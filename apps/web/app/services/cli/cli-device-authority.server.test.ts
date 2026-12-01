@@ -218,7 +218,7 @@ describe('CLI device authorization intent', () => {
             },
           )
           // Inspection must leave the original body available to the handler.
-          const delegated = authHandlerMock.mock.calls[0][0] as Request
+          const delegated = authHandlerMock.mock.calls[0]![0] as Request
           expect(await delegated.text()).toContain('Dashboard')
         },
       )

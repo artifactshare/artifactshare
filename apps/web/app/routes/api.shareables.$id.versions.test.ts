@@ -726,7 +726,7 @@ describe('/api/shareables/:id/versions', () => {
       'engine.WASM',
       'data/rows.PARQUET',
     ].entries()) {
-      const file = addFile.mock.calls[offset + 2][0]
+      const file = addFile.mock.calls[offset + 2]![0]
       expect(file.name).toBe(name)
       expect(new Uint8Array(await file.arrayBuffer())).toEqual(binary)
       expect(putBundleFileMock).toHaveBeenCalledWith(

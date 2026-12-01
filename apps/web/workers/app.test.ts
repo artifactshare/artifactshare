@@ -518,7 +518,7 @@ describe('app worker scheduled cleanup', () => {
         workerEnv(),
         ctx,
       )
-      await expect(vi.mocked(ctx.waitUntil).mock.calls[0][0]).rejects.toThrow()
+      await expect(vi.mocked(ctx.waitUntil).mock.calls[0]![0]).rejects.toThrow()
       expect(dispatchSearchMock).toHaveBeenCalledTimes(1)
       expect(processSlackNotificationOutboxMock).toHaveBeenCalledTimes(1)
       expect(drainDeceptionMock).toHaveBeenCalledTimes(1)

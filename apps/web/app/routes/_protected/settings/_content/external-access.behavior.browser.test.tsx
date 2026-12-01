@@ -222,7 +222,7 @@ test.each([
               loader: async () => {
                 if (
                   submissions.length === 1 &&
-                  submissions[0].get('intent') === 'preview-external-access'
+                  submissions[0]!.get('intent') === 'preview-external-access'
                 )
                   await previewReload
                 return policy
@@ -338,12 +338,14 @@ test.each([
         'update-external-access',
         'update-external-access',
       ])
-      expect(submissions[3].get('maxDays')).toBe(String(proposed + 10))
-      expect(submissions[3].get('confirmedMaximum')).toBe(String(proposed + 10))
-      expect(submissions[3].get('confirmedPreviousMaximum')).toBe(
+      expect(submissions[3]!.get('maxDays')).toBe(String(proposed + 10))
+      expect(submissions[3]!.get('confirmedMaximum')).toBe(
+        String(proposed + 10),
+      )
+      expect(submissions[3]!.get('confirmedPreviousMaximum')).toBe(
         String(proposed === 120 ? 180 : maximum),
       )
-      expect(submissions[3].getAll('linkSharingEnabled')).toEqual(['false'])
+      expect(submissions[3]!.getAll('linkSharingEnabled')).toEqual(['false'])
       expect(policy.linkExpiryMaxDays).toBe(proposed + 10)
       await maxInput.fill('30')
       await page
@@ -945,7 +947,7 @@ test('permission-disabled product checkboxes retain their state and submit no va
       '[data-slot="checkbox"]',
     )
     expect(controls).toHaveLength(4)
-    const values = new FormData(controls[0].closest('form')!)
+    const values = new FormData(controls[0]!.closest('form')!)
     for (const control of controls) {
       expect(control.disabled).toBe(true)
       expect(control.getAttribute('aria-checked')).toBe('true')

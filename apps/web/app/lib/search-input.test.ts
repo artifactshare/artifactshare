@@ -122,8 +122,8 @@ test('highlight spans preserve Japanese segmented, prefix and normalized source 
     ['ｺﾝﾋﾟｭｰﾀの募集', 'コンピューター', 'ｺﾝﾋﾟｭｰﾀ'],
   ]) {
     expect(
-      searchMatchSpans(body, query).map(([a, b]) => body.slice(a, b)),
+      searchMatchSpans(body!, query!).map(([a, b]) => body!.slice(a, b)),
     ).toContain(expected)
-    expect(searchMatchSpans(body, 'unmatched')).toEqual([])
+    expect(searchMatchSpans(body!, 'unmatched')).toEqual([])
   }
 })

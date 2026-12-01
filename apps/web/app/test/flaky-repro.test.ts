@@ -62,8 +62,8 @@ test('a run that was asked for no hold does not touch the page', async () => {
   ]) {
     const { holdAtReproPoint } = await instruments(variables)
     const { page, installed } = fakePage()
-    await holdAtReproPoint(page, held, install)
-    await holdAtReproPoint(page, held, install, { onLoad: true })
+    await holdAtReproPoint(page, held!, install)
+    await holdAtReproPoint(page, held!, install, { onLoad: true })
     expect(installed).toEqual([])
   }
 })
@@ -73,7 +73,7 @@ test('a configured hold is installed with the delays of this run', async () => {
     delays: `${held}=400,${other}=500`,
   })
   const { page, installed } = fakePage()
-  await holdAtReproPoint(page, held, install)
+  await holdAtReproPoint(page, held!, install)
   expect(installed).toEqual([
     {
       how: 'evaluate',
@@ -85,7 +85,7 @@ test('a configured hold is installed with the delays of this run', async () => {
     { how: 'evaluate', argument: held },
   ])
   const onLoad = fakePage()
-  await holdAtReproPoint(onLoad.page, other, install, { onLoad: true })
+  await holdAtReproPoint(onLoad.page, other!, install, { onLoad: true })
   expect(onLoad.installed.map((entry) => entry.how)).toEqual([
     'addInitScript',
     'addInitScript',
@@ -104,7 +104,7 @@ test('a delay that names nothing it can hold is refused, not ignored', async () 
   ]) {
     const { holdAtReproPoint } = await instruments({ delays })
     const { page, installed } = fakePage()
-    await expect(holdAtReproPoint(page, held, install)).rejects.toThrow(
+    await expect(holdAtReproPoint(page, held!, install)).rejects.toThrow(
       /Unknown repro delay point|whole milliseconds/u,
     )
     expect(installed).toEqual([])
@@ -117,7 +117,7 @@ test('the holds a repetition recorded are kept beside its report', async () => {
     delays: `${held}=400`,
     directory,
   })
-  const { page } = fakePage({ [held]: 3 })
+  const { page } = fakePage({ [held!]: 3 })
   await recordReproHolds(page)
   await recordReproHolds(page)
   expect(readFileSync(join(directory, 'holds.jsonl'), 'utf8')).toBe(
@@ -128,10 +128,10 @@ test('the holds a repetition recorded are kept beside its report', async () => {
 test('a run with no hold or no directory records no holds', async () => {
   const directory = temporary()
   const withoutDelays = await instruments({ directory })
-  const unheld = fakePage({ [held]: 3 })
+  const unheld = fakePage({ [held!]: 3 })
   await withoutDelays.recordReproHolds(unheld.page)
   const withoutDirectory = await instruments({ delays: `${held}=400` })
-  const uncollected = fakePage({ [held]: 3 })
+  const uncollected = fakePage({ [held!]: 3 })
   await withoutDirectory.recordReproHolds(uncollected.page)
   expect([unheld.installed, uncollected.installed, readdirSync(directory)]) //
     .toEqual([[], [], []])

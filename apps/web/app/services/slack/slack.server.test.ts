@@ -86,7 +86,7 @@ describe('processSlackLinkShared', () => {
     const calls = await runUnfurl(db, linkUrl)
     expect(calls).toHaveLength(1)
 
-    const blocks = getUnfurlBlocks(calls[0], linkUrl)
+    const blocks = getUnfurlBlocks(calls[0]!, linkUrl)
     const serialized = JSON.stringify(blocks)
 
     expect(blocks[0]).toMatchObject({ type: 'context' })
@@ -119,7 +119,7 @@ describe('processSlackLinkShared', () => {
 
     const linkUrl = 'https://artifactshare.com/a/md123abc'
     const calls = await runUnfurl(db, linkUrl)
-    const serialized = JSON.stringify(getUnfurlBlocks(calls[0], linkUrl))
+    const serialized = JSON.stringify(getUnfurlBlocks(calls[0]!, linkUrl))
     expect(serialized).toContain('|手入力タイトル>')
   })
 
@@ -139,7 +139,7 @@ describe('processSlackLinkShared', () => {
 
     const linkUrl = 'https://artifactshare.com/a/md123abc'
     const calls = await runUnfurl(db, linkUrl)
-    const serialized = JSON.stringify(getUnfurlBlocks(calls[0], linkUrl))
+    const serialized = JSON.stringify(getUnfurlBlocks(calls[0]!, linkUrl))
 
     expect(serialized).toContain('*Bold* &lt;https://evil|x&gt;')
     expect(serialized).toContain('_Italic_ &lt;https://evil|y&gt;')
@@ -152,7 +152,7 @@ describe('processSlackLinkShared', () => {
     const calls = await runUnfurl(db, linkUrl)
     expect(calls).toHaveLength(1)
 
-    const blocks = getUnfurlBlocks(calls[0], linkUrl)
+    const blocks = getUnfurlBlocks(calls[0]!, linkUrl)
     const serialized = JSON.stringify(blocks)
 
     // 本文抜粋は出さない (private)。種別アイコンは中身を晒さないので全共有範囲で出す。
@@ -175,7 +175,7 @@ describe('processSlackLinkShared', () => {
 
     const linkUrl = 'https://artifactshare.com/a/md123abc'
     const calls = await runUnfurl(db, linkUrl)
-    const serialized = JSON.stringify(getUnfurlBlocks(calls[0], linkUrl))
+    const serialized = JSON.stringify(getUnfurlBlocks(calls[0]!, linkUrl))
 
     expect(serialized).toContain(MESSAGES.ja['slack.open'])
     expect(serialized).toContain(MESSAGES.ja['slack.kind.markdown_page'])
@@ -184,7 +184,7 @@ describe('processSlackLinkShared', () => {
   test('labels static site bundles as Site in rich unfurls', async () => {
     const linkUrl = 'https://artifactshare.com/a/site123abc'
     const calls = await runUnfurl(db, linkUrl)
-    const serialized = JSON.stringify(getUnfurlBlocks(calls[0], linkUrl))
+    const serialized = JSON.stringify(getUnfurlBlocks(calls[0]!, linkUrl))
 
     expect(serialized).toContain('Site')
     expect(serialized).not.toContain('preview.png')
@@ -215,7 +215,7 @@ describe('processSlackLinkShared', () => {
 
     expect(calls).toHaveLength(1)
     const serialized = JSON.stringify(
-      getUnfurlBlocks(calls[0], 'https://artifactshare.com/a/site123abc'),
+      getUnfurlBlocks(calls[0]!, 'https://artifactshare.com/a/site123abc'),
     )
     expect(serialized).toContain('Site')
   })
@@ -242,8 +242,8 @@ describe('processSlackLinkShared', () => {
 
     expect(calls).toHaveLength(1)
     const payload = calls[0]
-    expect(payload.user_auth_required).toBe(true)
-    if (!('user_auth_required' in payload) || !payload.user_auth_required) {
+    expect(payload!.user_auth_required).toBe(true)
+    if (!('user_auth_required' in payload!) || !payload.user_auth_required) {
       throw new Error('expected Connect CTA payload')
     }
     expect(payload.user_auth_message).toBe(MESSAGES.en['slack.connect.text'])
@@ -295,7 +295,7 @@ describe('processSlackLinkShared', () => {
 
     const linkUrl = 'https://artifactshare.com/a/md123abc'
     const calls = await runUnfurl(db, linkUrl)
-    const blocks = getUnfurlBlocks(calls[0], linkUrl)
+    const blocks = getUnfurlBlocks(calls[0]!, linkUrl)
     const titleSection = blocks.find(
       (block) => block.type === 'section' && 'accessory' in block,
     )

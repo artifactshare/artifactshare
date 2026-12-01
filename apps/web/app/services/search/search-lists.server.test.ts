@@ -132,16 +132,18 @@ function localIndexes(sqlite: DatabaseSync) {
       )
       .all(workspaceId) as Array<Record<string, string | null>>
     for (const file of files) {
-      local.prepare('INSERT INTO documents (shareable) VALUES (?)').run(file.id)
+      local
+        .prepare('INSERT INTO documents (shareable) VALUES (?)')
+        .run(file.id!)
       local
         .prepare('INSERT INTO file_policy VALUES (?, ?, ?, ?, ?, ?)')
         .run(
-          file.id,
-          file.owner_user_id,
-          file.container_id,
-          file.visibility,
-          file.link_expires_at,
-          file.link_suspended_at,
+          file.id!,
+          file.owner_user_id!,
+          file.container_id!,
+          file.visibility!,
+          file.link_expires_at!,
+          file.link_suspended_at!,
         )
     }
     const containers = sqlite
@@ -152,7 +154,13 @@ function localIndexes(sqlite: DatabaseSync) {
     for (const c of containers)
       local
         .prepare('INSERT INTO container_policy VALUES (?, ?, ?, ?, ?)')
-        .run(c.id, c.kind, c.base_visibility, c.created_by_id, c.archived_at)
+        .run(
+          c.id!,
+          c.kind!,
+          c.base_visibility!,
+          c.created_by_id!,
+          c.archived_at!,
+        )
     const workspace = sqlite
       .prepare('SELECT link_sharing_enabled FROM workspaces WHERE id = ?')
       .get(workspaceId) as { link_sharing_enabled: number }
@@ -293,7 +301,7 @@ test('every search path returns the files canListSql lists or the viewer viewed 
         file.revoked === 0 &&
         (file.visibility === 'workspace' ||
           (file.visibility === 'project' &&
-            (container.base === 'workspace' || file.audience === 1)))
+            (container!.base === 'workspace' || file.audience === 1)))
       )
     }
     record(
@@ -328,7 +336,8 @@ test('every search path returns the files canListSql lists or the viewer viewed 
     const shownWrong = shown.files
       .map((file) => file.id)
       .filter(
-        (shownId) => !dump[`palette suggestion domain ${id}`].includes(shownId),
+        (shownId) =>
+          !dump[`palette suggestion domain ${id}`]!.includes(shownId),
       )
     mismatches.set('palette suggestions shown', [
       ...(mismatches.get('palette suggestions shown') ?? []),

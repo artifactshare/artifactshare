@@ -192,9 +192,9 @@ function settingsServer() {
               path: route.path,
               index: route.index,
               module: `/${route.id}.js`,
-              hasAction: 'action' in modules[route.id],
-              hasLoader: 'loader' in modules[route.id],
-              hasErrorBoundary: 'ErrorBoundary' in modules[route.id],
+              hasAction: 'action' in modules[route.id]!,
+              hasLoader: 'loader' in modules[route.id]!,
+              hasErrorBoundary: 'ErrorBoundary' in modules[route.id]!,
             },
           ]),
         ),
@@ -310,7 +310,7 @@ async function hydrationData(html: string) {
   const chunks = [
     ...html.matchAll(/streamController\.enqueue\(("(?:[^"\\]|\\.)*")\);/g),
   ].map(([, literal]) => {
-    const chunk: unknown = JSON.parse(literal)
+    const chunk: unknown = JSON.parse(literal!)
     if (typeof chunk !== 'string') throw new Error('unexpected stream chunk')
     return chunk
   })
@@ -406,7 +406,7 @@ describe('a viewer who is not an active admin', () => {
         globalThis,
       )
       expect(decoded.value, url).toEqual({
-        [routeId]: { error: expect.objectContaining({ status: 403 }) },
+        [routeId!]: { error: expect.objectContaining({ status: 403 }) },
       })
     }
     expect(botService.listWorkspaceBots).not.toHaveBeenCalled()

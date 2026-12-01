@@ -238,7 +238,7 @@ for (const locale of ['en', 'ja'] as const)
       }
       if (intent !== 'revoke')
         data.cliFamilies.push({
-          ...data.cliFamilies[0],
+          ...data.cliFamilies[0]!,
           familyId: 'family-87654321',
           deviceName: 'Laptop',
         })
@@ -318,7 +318,7 @@ for (const locale of ['en', 'ja'] as const)
           return response
         },
       })
-      routes[0].loader = async () => {
+      routes[0]!.loader = async () => {
         if (currentData !== data) {
           reloadStarted = true
           await loaderGate

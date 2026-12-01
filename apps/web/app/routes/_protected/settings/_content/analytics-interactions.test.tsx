@@ -38,17 +38,17 @@ test('consent controls submit the existing flow and reflect the revalidated brow
     )
     const [enable, disable] =
       container.querySelectorAll<HTMLButtonElement>('button')
-    expect(enable.getAttribute('aria-pressed')).toBe('false')
-    await act(async () => enable.click())
+    expect(enable!.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => enable!.click())
     await vi.waitFor(() =>
-      expect(enable.getAttribute('aria-pressed')).toBe('true'),
+      expect(enable!.getAttribute('aria-pressed')).toBe('true'),
     )
-    expect(disable.getAttribute('aria-pressed')).toBe('false')
-    await act(async () => disable.click())
+    expect(disable!.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => disable!.click())
     await vi.waitFor(() =>
-      expect(disable.getAttribute('aria-pressed')).toBe('true'),
+      expect(disable!.getAttribute('aria-pressed')).toBe('true'),
     )
-    expect(enable.getAttribute('aria-pressed')).toBe('false')
+    expect(enable!.getAttribute('aria-pressed')).toBe('false')
     expect(submit).toHaveBeenCalledTimes(2)
   } finally {
     await act(async () => root.unmount())

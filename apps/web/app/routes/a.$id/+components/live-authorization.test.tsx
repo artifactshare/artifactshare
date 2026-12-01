@@ -138,8 +138,8 @@ function initialWindow(thread: CommentThreadView): CommentThreadView {
   return thread.loadedPages?.length
     ? {
         ...thread,
-        messages: [thread.messages[0], ...thread.messages.slice(-3)],
-        olderCursor: thread.loadedPages[0].before!,
+        messages: [thread.messages[0]!, ...thread.messages.slice(-3)],
+        olderCursor: thread.loadedPages[0]!.before!,
         loadedPages: undefined,
       }
     : thread
@@ -358,11 +358,11 @@ describe('bounded live authorization lifecycle', () => {
       const changed =
         intent === 'create-thread'
           ? added
-          : { ...initial[0], status: 'resolved' as const }
+          : { ...initial[0]!, status: 'resolved' as const }
       const payload: CommentMutationPayload =
         intent === 'create-thread'
           ? { intent, body: 'New thread' }
-          : { intent, threadId: initial[0].id }
+          : { intent, threadId: initial[0]!.id }
       await act(async () =>
         root.render(
           <LocaleProvider locale="en">
@@ -410,8 +410,8 @@ describe('bounded live authorization lifecycle', () => {
               intent === 'delete-thread'
                 ? {
                     threads: [],
-                    threadId: initial[0].id,
-                    deletedThreadId: initial[0].id,
+                    threadId: initial[0]!.id,
+                    deletedThreadId: initial[0]!.id,
                   }
                 : { threads: [changed], threadId: changed.id },
             )
@@ -464,7 +464,7 @@ describe('bounded live authorization lifecycle', () => {
           ? [
               '/api/shareables/artifact-1/comments',
               '/api/shareables/artifact-1/comments',
-              `/api/shareables/artifact-1/comments?thread_id=${retained.id}&before=${encodeURIComponent(retained.loadedPages![0].before!)}&limit=50`,
+              `/api/shareables/artifact-1/comments?thread_id=${retained.id}&before=${encodeURIComponent(retained.loadedPages![0]!.before!)}&limit=50`,
             ]
           : ['/api/shareables/artifact-1/comments'],
       )
@@ -481,13 +481,13 @@ describe('bounded live authorization lifecycle', () => {
       const base = expandedFixture()
       const first = size === 3 ? 101 : 51
       const makeMessage = (i: number) => ({
-        ...base.messages[0],
+        ...base.messages[0]!,
         id: `message-${String(i).padStart(3, '0')}`,
         body: `Reply ${i}`,
       })
       const cursor = (id: string) =>
         btoa(
-          JSON.stringify([1, base.id, base.messages[0].createdAt, id]),
+          JSON.stringify([1, base.id, base.messages[0]!.createdAt, id]),
         ).replace(/=+$/, '')
       const indices = Array.from({ length: size }, (_, i) => first + i)
       const initial: CommentThreadView = {
@@ -528,7 +528,7 @@ describe('bounded live authorization lifecycle', () => {
           messageCount: stored.length + 1,
           replyCount: stored.length,
           olderCursor:
-            rows[0] && stored.some((m) => m.id < rows[0].id)
+            rows[0] && stored.some((m) => m.id < rows[0]!.id)
               ? cursor(rows[0].id)
               : null,
         }
@@ -762,7 +762,7 @@ describe('bounded live authorization lifecycle', () => {
           type: 'comments-changed',
           threadId: added.id,
           originUserId: 'another-user',
-          originMutationId: `change-${selected[0].id}`,
+          originMutationId: `change-${selected[0]!.id}`,
         }),
       )
       await waitForThreads(selected.map((thread) => thread.id).join(','))

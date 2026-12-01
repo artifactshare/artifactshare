@@ -179,17 +179,17 @@ test.each([390, 1280])(
     )!
     expect(external).toBeDefined()
     if (width === 390) {
-      expect(motion.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      expect(motion!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         external.getBoundingClientRect().bottom,
       )
       expect(
-        motion.closest('[data-regression-responsive="mobile-only"]'),
+        motion!.closest('[data-regression-responsive="mobile-only"]'),
       ).not.toBeNull()
-      expect(getComputedStyle(motion).gridColumn).toBe('span 2 / span 2')
+      expect(getComputedStyle(motion!).gridColumn).toBe('span 2 / span 2')
     } else {
       expect(
         Math.abs(
-          motion.getBoundingClientRect().top -
+          motion!.getBoundingClientRect().top -
             external.getBoundingClientRect().top,
         ),
       ).toBeLessThan(4)

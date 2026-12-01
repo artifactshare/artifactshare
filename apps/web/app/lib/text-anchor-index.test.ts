@@ -116,7 +116,7 @@ test('locus centers a bounded window on the selected later duplicate and clamps 
       end,
     )
     expect(locus?.block_text).toBe(
-      block.slice(expectedStart, expectedStart + 600),
+      block.slice(expectedStart, expectedStart! + 600),
     )
   }
 })

@@ -240,8 +240,8 @@ describe('groupByDay', () => {
       'UTC',
     )
 
-    expect(groups[0].items.map((item) => item.id)).toEqual(['first', 'second'])
-    expect(groups[0].heading).toBe('今日')
+    expect(groups[0]!.items.map((item) => item.id)).toEqual(['first', 'second'])
+    expect(groups[0]!.heading).toBe('今日')
   })
 })
 
@@ -325,8 +325,8 @@ describe('groupByDayKey', () => {
 
     const groups = groupByDayKey(items, (item) => item.dayKey, 'ja', groupAt)
 
-    expect(groups[0].key).toBe('2026-07-30')
-    expect(groups[0].heading).toBe('7月30日(木)')
+    expect(groups[0]!.key).toBe('2026-07-30')
+    expect(groups[0]!.heading).toBe('7月30日(木)')
   })
 
   test('headings match Today, Yesterday, same-year, and year-boundary labels', () => {
@@ -340,10 +340,10 @@ describe('groupByDayKey', () => {
     const groups = groupByDayKey(items, (item) => item.dayKey, 'ja', dayAt)
 
     expect(groups).toHaveLength(4)
-    expect(groups[0].heading).toBe('今日')
-    expect(groups[1].heading).toBe('昨日')
-    expect(groups[2].heading).toBe('6月10日(水)')
-    expect(groups[3].heading).toBe('2025年12月31日(水)')
+    expect(groups[0]!.heading).toBe('今日')
+    expect(groups[1]!.heading).toBe('昨日')
+    expect(groups[2]!.heading).toBe('6月10日(水)')
+    expect(groups[3]!.heading).toBe('2025年12月31日(水)')
   })
 
   test('merges adjacent items with the same day key', () => {
@@ -357,7 +357,7 @@ describe('groupByDayKey', () => {
     const groups = groupByDayKey(items, (item) => item.dayKey, 'en', groupAt)
 
     expect(groups).toHaveLength(2)
-    expect(groups[0].items.map((item) => item.id)).toEqual(['a', 'b'])
-    expect(groups[1].items.map((item) => item.id)).toEqual(['c'])
+    expect(groups[0]!.items.map((item) => item.id)).toEqual(['a', 'b'])
+    expect(groups[1]!.items.map((item) => item.id)).toEqual(['c'])
   })
 })

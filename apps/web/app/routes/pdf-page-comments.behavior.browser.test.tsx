@@ -284,7 +284,7 @@ test.each(['body', 'attachment intent'] as const)(
         intent: 'create-thread',
         body: a,
       })
-      expect(held.requests[0].anchor).toEqual(
+      expect(held.requests[0]!.anchor).toEqual(
         change === 'body'
           ? undefined
           : { kind: 'pdf-page', pageNumber: 1, versionId: 'v1' },
@@ -301,7 +301,7 @@ test.each(['body', 'attachment intent'] as const)(
         intent: 'create-thread',
         body: b,
       })
-      expect(held.requests[1].anchor).toBeUndefined()
+      expect(held.requests[1]!.anchor).toBeUndefined()
       await held.settle()
       await expect.element(draft).toHaveValue('')
       await expect.element(remove).toBeVisible()

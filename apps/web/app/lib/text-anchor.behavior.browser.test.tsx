@@ -108,8 +108,8 @@ describe('the injected normalized anchor engine', () => {
       expect(engine.resolve(selector)).toEqual({ textStart: 0, textEnd: 3 })
       const ranges = engine.ranges(0, 3)
       expect(ranges.map((piece) => piece.toString())).toEqual(['a', 'b'])
-      expect(ranges[0].startContainer).toBe(root.firstChild!.firstChild)
-      expect(ranges[1].endContainer).toBe(root.lastChild!.firstChild)
+      expect(ranges[0]!.startContainer).toBe(root.firstChild!.firstChild)
+      expect(ranges[1]!.endContainer).toBe(root.lastChild!.firstChild)
       root.innerHTML = `<${tag}>a <${tag}><${tag}> b`
       expect(build(root).text).toBe('a b')
     },
@@ -144,12 +144,12 @@ describe('the injected normalized anchor engine', () => {
       const paints = engine.ranges(selector.textStart, selector.textEnd)
       expect(paints).toHaveLength(1)
       const [paint] = paints
-      expect(paint.startContainer).toBe(code.firstChild)
-      expect(paint.endContainer).toBe(code.firstChild)
-      expect(paint.startOffset).toBe(start)
-      expect(paint.endOffset).toBe(end)
+      expect(paint!.startContainer).toBe(code.firstChild)
+      expect(paint!.endContainer).toBe(code.firstChild)
+      expect(paint!.startOffset).toBe(start)
+      expect(paint!.endOffset).toBe(end)
       expect(
-        Array.from(paint.getClientRects()).some((rect) => rect.width > 0),
+        Array.from(paint!.getClientRects()).some((rect) => rect.width > 0),
       ).toBe(true)
     },
   )
@@ -160,7 +160,7 @@ describe('the injected normalized anchor engine', () => {
     root.querySelector('#p3')!.prepend('Look! ')
     const updated = build(root)
     expect(updated.resolve(selector)).toEqual({ textStart: 18, textEnd: 23 })
-    expect(updated.ranges(18, 23)[0].startContainer.parentElement?.id).toBe(
+    expect(updated.ranges(18, 23)[0]!.startContainer.parentElement?.id).toBe(
       'p4',
     )
   })

@@ -611,7 +611,7 @@ test.each([
       expect(submissions).toHaveLength(1)
       expect(status.textContent).toBe('')
       const scroll = window.scrollY
-      await act(async () => submissions[0]({ kind: 'forbidden' }))
+      await act(async () => submissions[0]!({ kind: 'forbidden' }))
       const alert = dialog.getByRole('alert')
       await expect.element(alert).toBeVisible()
       await waitForBrowserLayout()
@@ -633,7 +633,7 @@ test.each([
       await vi.waitFor(() => expect(submissions).toHaveLength(2))
       finished = true
       await act(async () =>
-        submissions[1]({
+        submissions[1]!({
           kind: 'ok',
           ...(intent === 'reissue'
             ? { token: 'synthetic-reissued-token' }

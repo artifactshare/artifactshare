@@ -248,10 +248,10 @@ function syntheticPdf(
         boxes += `0.${b % 10} g ${b % 600} ${Math.floor(b / 600) % 300} 1 1 re f\n`
     const stream =
       text === null
-        ? `0.4 g 48 48 ${size[0] - 96} ${size[1] - 96} re f`
-        : `${boxes}BT /F1 28 Tf 48 ${size[1] - 96} Td (${text}) Tj ET`
+        ? `0.4 g 48 48 ${size![0] - 96} ${size![1] - 96} re f`
+        : `${boxes}BT /F1 28 Tf 48 ${size![1] - 96} Td (${text}) Tj ET`
     objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${size[0]} ${size[1]}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${size![0]} ${size![1]}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
       `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
     )
   })

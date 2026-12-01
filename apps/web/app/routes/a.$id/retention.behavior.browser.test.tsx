@@ -169,7 +169,7 @@ test.each([false, true])(
     )
     await page.getByRole('button', { name: 'Remove versions and save' }).click()
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toEqual({
       operation: 'save',
       retain_versions: 1,
       snapshot: 'snapshot',
@@ -213,7 +213,7 @@ test('zero-removal changes save directly, clearing sends null, and failures reta
   expect(document.querySelector('[role="alertdialog"]')).toBeNull()
   await submit()
   await vi.waitFor(() => expect(state.revalidate).toHaveBeenCalledTimes(1))
-  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+  expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toEqual({
     operation: 'save',
     retain_versions: null,
   })
@@ -326,7 +326,7 @@ test('edits a valid count and saves zero-removal settings without confirmation',
   save.focus()
   await userEvent.keyboard('{Enter}')
   await vi.waitFor(() => expect(state.revalidate).toHaveBeenCalledTimes(1))
-  expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+  expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
     operation: 'save',
     retain_versions: 5,
   })
@@ -502,7 +502,7 @@ test('failed submissions retain their edited value through refresh and retry, th
     expect(host.querySelector('[role="status"]')?.textContent).toBe('Saved'),
   )
   expect((saveButton().element() as HTMLButtonElement).disabled).toBe(true)
-  expect(JSON.parse(fetchMock.mock.calls[1][1].body).retain_versions).toBe(2)
+  expect(JSON.parse(fetchMock.mock.calls[1]![1].body).retain_versions).toBe(2)
   await mount(6)
   expect(
     host.querySelector<HTMLInputElement>('input[type="number"]')?.value,
@@ -786,7 +786,7 @@ test.each([
         ? `${count} scheduled ${count === 1 ? 'version' : 'versions'} will be removed. All versions people added are kept. This cannot be undone.`
         : `定期更新の古いバージョンを ${count} 件削除します。人が追加したバージョンはすべて残します。この操作は取り消せません。`,
     )
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toMatchObject({
       retain_versions: 1,
     })
     await userEvent.keyboard('{Escape}')

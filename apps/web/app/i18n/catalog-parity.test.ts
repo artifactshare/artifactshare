@@ -31,8 +31,8 @@ test('a key interpolates the same placeholders in both catalogs', () => {
     .filter((key) => key in catalogs.ja)
     .map((key) => ({
       key,
-      en: placeholders(catalogs.en[key]),
-      ja: placeholders(catalogs.ja[key]),
+      en: placeholders(catalogs.en[key]!),
+      ja: placeholders(catalogs.ja[key]!),
     }))
     .filter(({ en: inEn, ja: inJa }) => String(inEn) !== String(inJa))
 
@@ -42,7 +42,7 @@ test('a key interpolates the same placeholders in both catalogs', () => {
 test('no catalog value contains a literal backtick', () => {
   const quoted = (['en', 'ja'] as const).flatMap((locale) =>
     keys(locale)
-      .filter((key) => catalogs[locale][key].includes('`'))
+      .filter((key) => catalogs[locale][key]!.includes('`'))
       .map(
         (key) =>
           `${locale} ${key}: drop the backticks and leave the value as plain text`,
@@ -57,7 +57,7 @@ test('Japanese copy is present wherever English has copy', () => {
   // (`lp.uc.*.statPost`), and a few keys are blank in both on purpose.
   const blankInJa = keys('en').filter(
     (key) =>
-      catalogs.en[key].trim() !== '' && (catalogs.ja[key] ?? '').trim() === '',
+      catalogs.en[key]!.trim() !== '' && (catalogs.ja[key] ?? '').trim() === '',
   )
   expect(blankInJa).toEqual([])
 })

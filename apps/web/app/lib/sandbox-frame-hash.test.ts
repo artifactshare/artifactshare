@@ -147,7 +147,7 @@ test.each(['#final', ''])(
     expect(window.history.state).toEqual({ retained: true })
     expect(window.history.length).toBe(length)
     expect(dispatch).toHaveBeenCalledTimes(2)
-    expect(dispatch.mock.calls[0][0].type).toBe('artifactshare:hash-changed')
+    expect(dispatch.mock.calls[0]![0].type).toBe('artifactshare:hash-changed')
     vi.advanceTimersByTime(DELAY * 5)
     expect(replace).toHaveBeenCalledTimes(3)
   },

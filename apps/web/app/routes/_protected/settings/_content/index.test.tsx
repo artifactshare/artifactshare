@@ -120,7 +120,7 @@ vi.mock('~/hooks/use-t', () => ({
           'team.upgrade': 'アップグレード',
         },
       }
-      return labels[pageState.locale][key] ?? key
+      return labels[pageState.locale]![key] ?? key
     },
   }),
 }))

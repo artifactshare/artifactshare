@@ -156,7 +156,7 @@ describe('D1 comment bounds', () => {
     })
     const page = await loadCommentThreadPage(db, access, actor, 'capacity')
     if (page.kind !== 'ok') throw new Error('page missing')
-    expect(page.thread.messages[0].id).toBe('capacity-0001')
+    expect(page.thread.messages[0]!.id).toBe('capacity-0001')
     expect(
       (
         await replyToCommentThread(
@@ -369,7 +369,7 @@ describe('D1 comment bounds', () => {
       .selectAll()
       .execute()
     expect(rows).toHaveLength(1)
-    expect(rows[0].admissions).toBe(1)
+    expect(rows[0]!.admissions).toBe(1)
     await db.destroy()
   })
 

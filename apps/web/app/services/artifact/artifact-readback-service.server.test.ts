@@ -188,7 +188,7 @@ test('included comments retain stored text metadata through the response contrac
   )
   if (result.kind !== 'ok') throw new Error('expected ok')
   expect(
-    ArtifactReadResponseSchema.parse(result.data).comments?.[0].anchor,
+    ArtifactReadResponseSchema.parse(result.data).comments?.[0]!.anchor,
   ).toEqual({
     kind: 'text',
     quoted_text: 'word',

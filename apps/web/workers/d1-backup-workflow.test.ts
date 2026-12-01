@@ -354,7 +354,7 @@ describe('D1BackupWorkflow', () => {
         method: 'POST',
       }),
     )
-    const [, init] = fetchMock.mock.calls[1]
+    const [, init] = fetchMock.mock.calls[1]!
     const body = JSON.stringify(JSON.parse(String(init?.body)))
     expect(body).toContain('artifactshare-d1-backup')
     expect(body).toContain('Error')

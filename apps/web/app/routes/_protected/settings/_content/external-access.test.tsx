@@ -489,7 +489,7 @@ test.each(['en', 'ja'] as const)(
             restricted || (name === 'maxDays' && linkExpiryMaxDays === null),
           )
           const ids = input.getAttribute('aria-describedby')!.split(' ')
-          expect(doc.getElementById(ids[0])?.textContent).toBe(
+          expect(doc.getElementById(ids[0]!)?.textContent).toBe(
             t('externalAccess.expiry.days'),
           )
           expect(ids.slice(1)).toEqual(restricted ? [guidance!.id] : [])

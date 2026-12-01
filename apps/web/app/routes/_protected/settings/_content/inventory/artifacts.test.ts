@@ -31,7 +31,7 @@ describe('inventory artifacts loader', () => {
         'https://x/settings/inventory/artifacts?visibility=link&sort=size',
       ),
     } as never)
-    expect(serviceCallValues(mocks.artifacts.mock.calls[0])).toEqual(
+    expect(serviceCallValues(mocks.artifacts.mock.calls[0]!)).toEqual(
       expect.arrayContaining(['ws1', 'link', 'size', 1]),
     )
     expect(mocks.projects).not.toHaveBeenCalled()

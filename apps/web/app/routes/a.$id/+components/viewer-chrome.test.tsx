@@ -683,7 +683,7 @@ describe('ViewerChrome', () => {
     expect(entry).toContain('aria-expanded="false"')
     expect(entry).toContain('data-slot="button"')
     expect(entry).toContain('data-size="xs"')
-    expect(entry?.match(/class="([^"]*)"/)?.[1].split(/\s+/)).toContain(
+    expect(entry?.match(/class="([^"]*)"/)?.[1]!.split(/\s+/)).toContain(
       'shrink',
     )
     expect(entry).toContain('max-phone:shrink-0')

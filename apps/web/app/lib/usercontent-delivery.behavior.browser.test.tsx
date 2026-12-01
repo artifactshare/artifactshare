@@ -29,7 +29,7 @@ test('real cross-site Worker delivery preserves identity and uploads with third-
         navigation.reports.some(
           ({ origin, state }) =>
             navigation.executionUrls.some(
-              (url) => new URL(url).origin === origin,
+              (url) => new URL(url!).origin === origin,
             ) &&
             state.heading === 'Local delivery' &&
             state.nonce.length > 0,
@@ -38,15 +38,15 @@ test('real cross-site Worker delivery preserves identity and uploads with third-
     }
     expect(
       navigation.executionUrls.some((url) => {
-        if (!URL.canParse(url)) return false
-        const { protocol, hostname } = new URL(url)
+        if (!URL.canParse(url!)) return false
+        const { protocol, hostname } = new URL(url!)
         const [label, ...domain] = hostname.split('.')
-        const [artifact, version, extra] = label.split('--v-')
+        const [artifact, version, extra] = label!.split('--v-')
         return (
           protocol === 'https:' &&
           domain.join('.') === 'usercontent.example' &&
-          artifact.startsWith(`${prefix}-`) &&
-          /^[a-z0-9]+$/.test(artifact.slice(2)) &&
+          artifact!.startsWith(`${prefix}-`) &&
+          /^[a-z0-9]+$/.test(artifact!.slice(2)) &&
           /^[a-f0-9]+$/.test(version ?? '') &&
           extra === undefined
         )

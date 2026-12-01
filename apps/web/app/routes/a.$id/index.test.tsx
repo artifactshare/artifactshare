@@ -503,10 +503,12 @@ describe('/a/:id loader', () => {
         .split('<aside')
         .slice(1)
         .find((part) =>
-          part.split('>')[0].includes(bindI18n(locale).t('vw.activityStatus')),
+          part.split('>')[0]!.includes(bindI18n(locale).t('vw.activityStatus')),
         )
       expect(activityAside).toBeDefined()
-      expect(activityAside!.split('>')[0].includes('hidden=""')).toBe(anonymous)
+      expect(activityAside!.split('>')[0]!.includes('hidden=""')).toBe(
+        anonymous,
+      )
       if (!anonymous) expect(html).toContain('aria-expanded="false"')
     },
   )
@@ -702,7 +704,9 @@ describe('/a/:id loader', () => {
       sqlite.exec(`DELETE FROM versions WHERE id = 'v1'`)
       await expect(
         openViewer(context, ARTIFACT, '?version=v1'),
-      ).rejects.toMatchObject({ status: 404 })
+      ).rejects.toMatchObject({
+        status: 404,
+      })
       // Historical versions never query or expose the viewer list.
       expect(result.artifact).toMatchObject({
         showViewerListMetaEntry: false,
@@ -1963,10 +1967,14 @@ describe('removed-version nondisclosure', () => {
     // A removal record for another file never explains this file's version.
     await expect(
       openViewer(context, ARTIFACT, '?version=v1'),
-    ).rejects.toMatchObject({ status: 404 })
+    ).rejects.toMatchObject({
+      status: 404,
+    })
     await expect(
       openViewer(context, ARTIFACT, '?version=unknown'),
-    ).rejects.toMatchObject({ status: 404 })
+    ).rejects.toMatchObject({
+      status: 404,
+    })
 
     sqlite.exec(`DELETE FROM version_retention_tombstones`)
     seedTombstone(sqlite, ARTIFACT, 'v1')
@@ -2054,7 +2062,10 @@ test('anonymous removed and unknown versions have the same app-to-link redirect'
   for (const version of ['removed', 'unknown'])
     await expect(
       openViewer(context, ARTIFACT, `?version=${version}`),
-    ).rejects.toMatchObject({ status: 301, headers: expect.any(Headers) })
+    ).rejects.toMatchObject({
+      status: 301,
+      headers: expect.any(Headers),
+    })
   expect(d1.statements.length).toBeGreaterThan(0)
   expect(openedTombstones()).toEqual([])
 })

@@ -91,7 +91,7 @@ test('resolution signatures never expose the token to authored serialization', (
   const stringify = vi.spyOn(JSON, 'stringify')
   f.apply()
   expect(f.send).toHaveBeenCalledOnce()
-  expect(f.send.mock.calls[0][0].token).toBe('synthetic-token')
+  expect(f.send.mock.calls[0]![0].token).toBe('synthetic-token')
   // Identical highlights still deduplicate resolution messages.
   f.apply()
   expect(f.send).toHaveBeenCalledOnce()
@@ -453,10 +453,10 @@ test.each([
         .map((call) => call[1])
         .filter((message) => message.kind === kind)
         .at(-1)
-      expect(last[field]).toEqual([
+      expect(last[field!]).toEqual([
         expect.objectContaining({
-          [id]: kind === 'anchor-resolutions' ? 'hosted' : 'preview',
-          [state]: 'needs-check',
+          [id!]: kind === 'anchor-resolutions' ? 'hosted' : 'preview',
+          [state!]: 'needs-check',
         }),
       ])
     }
