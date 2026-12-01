@@ -4,7 +4,7 @@ import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { sessionUser } from '~/test/auth-fixtures'
 
 const bucket = vi.hoisted(() => ({
-  objects: new Map<string, Uint8Array>(),
+  objects: new Map<string, Uint8Array<ArrayBuffer>>(),
   requested: [] as string[],
 }))
 
