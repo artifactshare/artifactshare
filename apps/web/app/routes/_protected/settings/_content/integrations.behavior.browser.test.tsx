@@ -1,3 +1,5 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -5,7 +7,6 @@ import {
   createMemoryRouter,
   Outlet,
   RouterProvider,
-  RouterContextProvider,
   useLoaderData,
 } from 'react-router'
 import { expect, test, vi } from 'vitest'
@@ -15,12 +16,11 @@ import { bindI18n } from '~/lib/i18n'
 import IntegrationsPage, { action as disconnect } from './integrations'
 import '~/app.css'
 
+const viewer = sessionUser({ id: 'owner' })
+
 const services = vi.hoisted(() => ({ deleteWorkspaceSlackConnection: vi.fn() }))
 vi.mock('~/services/slack/slack.server', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner' }),
-}))
 
 // Real dialog/form boundary; the controlled action never contacts Slack.
 test.each(['retry', 'dismiss and reopen'] as const)(
@@ -72,7 +72,7 @@ test.each(['retry', 'dismiss and reopen'] as const)(
                 })
                 return disconnect({
                   request,
-                  context: new RouterContextProvider(),
+                  context: routeContext({ user: viewer }),
                   params: {},
                   url: new URL(request.url),
                   pattern: '/settings/integrations',
@@ -225,7 +225,7 @@ test.each(['forbidden', 'not-found'] as const)(
               action: ({ request }) =>
                 disconnect({
                   request,
-                  context: new RouterContextProvider(),
+                  context: routeContext({ user: viewer }),
                   params: {},
                   url: new URL(request.url),
                   pattern: '/settings/integrations',

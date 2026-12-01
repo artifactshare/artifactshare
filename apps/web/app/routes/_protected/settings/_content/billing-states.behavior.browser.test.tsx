@@ -1,11 +1,8 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  createMemoryRouter,
-  Outlet,
-  RouterContextProvider,
-  RouterProvider,
-} from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { LocaleProvider } from '~/hooks/use-t'
 import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -21,9 +18,6 @@ vi.mock('~/services/billing/billing.server', () => ({
   isBillingConfigured: () => false,
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner' }),
-}))
 const authorize = vi.hoisted(() =>
   vi
     .fn<() => Promise<{ kind: 'ok' | 'forbidden' }>>()
@@ -32,8 +26,11 @@ const authorize = vi.hoisted(() =>
 vi.mock('~/services/workspace/workspace-roles.server', () => ({
   requireWorkspaceOwner: authorize,
 }))
+
 vi.mock('~/services/project/project-membership.server', () => ({}))
 vi.mock('~/services/billing/billing-usage.server', () => ({}))
+
+const viewer = sessionUser({ id: 'owner' })
 
 // Waits until every selector matches an element the user can see.
 async function expectVisible(...selectors: string[]) {
@@ -205,7 +202,7 @@ test.each(Object.keys(outcomes) as Array<keyof typeof outcomes>)(
                   billingAction({
                     request,
                     params,
-                    context: new RouterContextProvider(),
+                    context: routeContext({ user: viewer }),
                     url: new URL(request.url),
                     pattern: '/settings/billing',
                   }),

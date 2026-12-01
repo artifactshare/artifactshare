@@ -1,13 +1,10 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { LocaleProvider } from '~/hooks/use-t'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  createMemoryRouter,
-  RouterProvider,
-  RouterContextProvider,
-  useLoaderData,
-} from 'react-router'
+import { createMemoryRouter, RouterProvider, useLoaderData } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { bindI18n } from '~/lib/i18n'
@@ -25,19 +22,20 @@ const services = vi.hoisted(() => ({
 vi.mock('~/services/bot/bot-members.server', () => services)
 vi.mock('~/services/bot/bot-destinations.server', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'admin', workspaceId: 'workspace' }),
-}))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: () => true,
 }))
+
 vi.mock('~/services/workspace/team-management.server', () => ({}))
+
+const viewer = sessionUser({ id: 'admin', workspaceId: 'workspace' })
+
 function submitBot({
   request,
   params,
 }: Pick<Parameters<typeof botAction>[0], 'request' | 'params'>) {
   // The admin gate admitted this admin; the gate has its own tests.
-  const context = new RouterContextProvider()
+  const context = routeContext({ user: viewer })
   context.set(settingsAdminGate, 'allowed')
   return botAction({
     request,

@@ -48,7 +48,6 @@ vi.mock('~/services/project/project-membership.server', () => ({
 vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: vi.fn(),
 }))
-vi.mock('~/middleware/context', () => ({ requireUser: vi.fn() }))
 vi.mock('~/lib/feature-flags.server', () => ({}))
 
 const row = (overrides: Record<string, unknown> = {}) => ({
