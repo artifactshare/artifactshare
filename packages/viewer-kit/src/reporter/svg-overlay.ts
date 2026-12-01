@@ -6,67 +6,17 @@ import type {
   ReporterState,
 } from './state.js'
 import {
-  refreshTextPaints,
   ensureCommentStyles,
   highlightPalette,
   isDarkBackgroundForSvgText,
   commentLabel,
+  setSvgHighlightState,
 } from './comment-style.js'
 import {
   isBadgeAnchorVisible,
   takeBadge,
   badgeStyleForHighlight,
 } from './badges.js'
-
-export function setSvgHighlightState(
-  ctx: ReporterState,
-  threadId: string,
-  active: boolean,
-) {
-  ctx.textPaints.forEach(function (paint) {
-    if (paint.threadId === threadId) paint.active = active || paint.target
-  })
-  refreshTextPaints(ctx)
-  let overlays = ctx.doc.querySelectorAll<SVGElement>(
-    '.ash-comment-highlight-svg[data-thread-id="' +
-      ctx.win.CSS.escape(threadId) +
-      '"]',
-  )
-  for (let i = 0; i < overlays.length; i++) {
-    let overlay = overlays[i]
-    if (!overlay) continue
-    let palette = overlay.dataset.palette
-    if (!palette) continue
-    let parts = palette.split('|')
-    let normalFill = parts[0]
-    let outline = parts[1]
-    if (!normalFill || !outline) continue
-    let target = overlay.dataset.target === 'true'
-    let state = active || target ? 'active' : 'normal'
-    let applied = ctx.svgOverlayStyles.get(overlay)
-    if (overlay.dataset.state !== state) overlay.dataset.state = state
-    if (
-      applied &&
-      applied.state === state &&
-      overlay.getAttribute('style') === applied.style
-    )
-      continue
-    if (active || target) {
-      overlay.style.fill = normalFill
-      overlay.style.stroke = outline
-      overlay.style.strokeWidth = '2'
-      overlay.style.vectorEffect = 'non-scaling-stroke'
-    } else {
-      overlay.style.fill = normalFill
-      overlay.style.stroke = 'none'
-      overlay.style.strokeWidth = '0'
-    }
-    ctx.svgOverlayStyles.set(overlay, {
-      state: state,
-      style: overlay.getAttribute('style'),
-    })
-  }
-}
 
 export function svgTextRange(ctx: ReporterState, ranges: Range[]) {
   return ranges.flatMap(function (range) {

@@ -5,12 +5,14 @@ import {
   createReporterState,
   type BadgeEntry,
 } from '../../../../packages/viewer-kit/src/reporter/state.js'
-import { verifyAnchors } from '../../../../packages/viewer-kit/src/reporter/annotate.js'
 import { installMessageListener } from '../../../../packages/viewer-kit/src/reporter/messaging.js'
 import * as engines from '../../../../packages/viewer-kit/src/reporter/anchor-engine.js'
 import * as svg from '../../../../packages/viewer-kit/src/reporter/svg-overlay.js'
 import * as badges from '../../../../packages/viewer-kit/src/reporter/badges.js'
-import { applyHighlights } from '../../../../packages/viewer-kit/src/reporter/highlights.js'
+import {
+  applyHighlights,
+  verifyAnchors,
+} from '../../../../packages/viewer-kit/src/reporter/highlights.js'
 import { handleMutations } from '../../../../packages/viewer-kit/src/reporter/mutations.js'
 
 function fixture() {

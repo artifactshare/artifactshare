@@ -16,14 +16,13 @@ import {
   rectFromPointer,
   sendOutsidePointerDown,
 } from './badges.js'
-import { clearMarks, applyHighlights } from './highlights.js'
+import { clearMarks, applyHighlights, verifyAnchors } from './highlights.js'
 import { installScreenTracking } from './screen.js'
 import {
   clearAnnotateHover,
   markOperating,
   onAnnotateHover,
   onAnnotateClick,
-  verifyAnchors,
 } from './annotate.js'
 import { prepareLinkClick, finishLinkClick } from './links.js'
 import { endInlineEdit, installInlineEditGuard } from './inline-edit.js'

@@ -2,9 +2,10 @@ import type { EditKeyMessage } from '../reporter-protocol.js'
 import type { ReporterState } from './state.js'
 
 type EditKey = EditKeyMessage['key']
-import { ensureAnnotateStyles, ownText } from './annotate.js'
+import { ensureAnnotateStyles } from './comment-style.js'
+import { ownText } from './element-identity.js'
 import { send } from './send.js'
-import { rebuildAfterMutations } from './mutations.js'
+import { rebuildAfterMutations } from './highlights.js'
 
 const INLINE_EDIT_MAX_LENGTH = 16_000
 

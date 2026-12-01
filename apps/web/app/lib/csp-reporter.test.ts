@@ -27,10 +27,8 @@ import {
   handleMutations,
   installAnchorObserver,
 } from '../../../../packages/viewer-kit/src/reporter/mutations.js'
-import {
-  svgTextRange,
-  setSvgHighlightState,
-} from '../../../../packages/viewer-kit/src/reporter/svg-overlay.js'
+import { svgTextRange } from '../../../../packages/viewer-kit/src/reporter/svg-overlay.js'
+import { setSvgHighlightState } from '../../../../packages/viewer-kit/src/reporter/comment-style.js'
 import { installMermaidResults } from '../../../../packages/viewer-kit/src/reporter/mermaid.js'
 
 import { VIOLATION_REPORTER_SCRIPT_BODY } from '../../../../packages/viewer-kit/src/reporter.generated.js'

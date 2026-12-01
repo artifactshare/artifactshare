@@ -1,10 +1,10 @@
 import { apiGet } from './api.js'
-import type { VisibilityResolution } from './destination.js'
 import type {
   ApiErrorOptions,
   CliError,
   CliOptions,
   FetchInit,
+  VisibilityResolution,
 } from './types.js'
 import { isRecord } from './validators.js'
 

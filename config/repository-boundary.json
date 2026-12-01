@@ -120,7 +120,6 @@
     ".oxlintrc.json",
     ".oxlintrc.type-aware.json",
     ".dependency-cruiser.cjs",
-    ".dependency-cruiser-known-violations.json",
     "knip.json",
     "scripts/link-abuse-eval.mjs",
     "scripts/ci/flaky-runs.mjs",

@@ -1,4 +1,4 @@
-import { findElement } from '../../../../packages/viewer-kit/src/reporter/annotate'
+import { findElement } from '../../../../packages/viewer-kit/src/reporter/element-identity'
 import { textHash } from '../../../../packages/viewer-kit/src/reporter/text-hash'
 import type { ReporterState } from '../../../../packages/viewer-kit/src/reporter/state'
 import { afterEach, expect, test, vi } from 'vitest'

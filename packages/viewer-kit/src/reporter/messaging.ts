@@ -4,7 +4,7 @@ import {
   READY_CHECK_MESSAGE_KIND,
   PARENT_MESSAGE_SOURCE,
 } from '../reporter-constants.js'
-import { applyHighlights, scrollToThread } from './highlights.js'
+import { applyHighlights, scrollToThread, verifyAnchors } from './highlights.js'
 import { setCommentLabels } from './comment-style.js'
 import { installMermaidResults, requestMermaidRendering } from './mermaid.js'
 import {
@@ -12,7 +12,6 @@ import {
   setAnnotateMode,
   pingElement,
   flashElement,
-  verifyAnchors,
 } from './annotate.js'
 import type { ReporterState } from './state.js'
 import { send } from './send.js'

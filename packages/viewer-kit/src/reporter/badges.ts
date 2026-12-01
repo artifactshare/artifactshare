@@ -4,8 +4,7 @@ import type {
   ReporterPointerEvent,
   ReporterState,
 } from './state.js'
-import { highlightPalette } from './comment-style.js'
-import { setSvgHighlightState } from './svg-overlay.js'
+import { highlightPalette, setSvgHighlightState } from './comment-style.js'
 import { send, trusted } from './send.js'
 
 export function badgeStyleForHighlight(
