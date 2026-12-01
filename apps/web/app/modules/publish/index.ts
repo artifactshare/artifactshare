@@ -366,7 +366,7 @@ async function publishWithDb(
       db,
       normalizedUser,
       intent.target.artifactId,
-      authority ?? null,
+      authority,
       'version',
     )
     if (!shareable) return { kind: 'not-found' }
