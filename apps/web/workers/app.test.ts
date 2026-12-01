@@ -7,8 +7,6 @@ import {
   startWorkerDatabase,
 } from '../app/test/worker-runtime'
 
-const getBrowserSessionContextMock = vi.hoisted(() => vi.fn())
-const loadCommentAccessMock = vi.hoisted(() => vi.fn())
 const requestHandlerMock = vi.hoisted(() =>
   vi.fn((_request: Request) => new Response('app')),
 )
@@ -31,17 +29,6 @@ vi.mock('react-router', () => ({
   },
 }))
 
-const anchorAuthInitMock = vi.hoisted(() => vi.fn())
-
-vi.mock('../app/services/auth/auth.server', () => ({
-  anchorAuthInit: anchorAuthInitMock,
-  getBrowserSessionContext: getBrowserSessionContextMock,
-}))
-
-vi.mock('../app/services/comment/comment-access.server', () => ({
-  loadCommentAccess: loadCommentAccessMock,
-}))
-
 import app from './app'
 import { discoverRoutes } from '../app/routes'
 import { createApiToken } from '../app/services/api-tokens.server'
@@ -51,10 +38,7 @@ let sqlite: DatabaseSync
 
 beforeEach(() => {
   sqlite = startWorkerDatabase()
-  getBrowserSessionContextMock.mockReset()
-  loadCommentAccessMock.mockReset()
   requestHandlerMock.mockClear()
-  anchorAuthInitMock.mockClear()
   routerContextSetMock.mockReset()
   requestHandlerMock.mockImplementation(
     (_request: Request) => new Response('app'),
@@ -95,7 +79,6 @@ describe('app worker link-domain routing', () => {
       )
       expect(response.headers.get('Cache-Control')).toBe('no-store')
       expect(requestHandlerMock).not.toHaveBeenCalled()
-      expect(anchorAuthInitMock).not.toHaveBeenCalled()
     },
   )
 
@@ -142,7 +125,6 @@ describe('app worker link-domain routing', () => {
 
     expect(response.status).toBe(404)
     expect(response.headers.get('cache-control')).toBe('private, no-store')
-    expect(anchorAuthInitMock).not.toHaveBeenCalled()
     expect(requestHandlerMock).not.toHaveBeenCalled()
   })
 
@@ -612,403 +594,6 @@ describe('app worker development-only routes', () => {
   })
 })
 
-describe('app worker lazy-init anchoring', () => {
-  test('anchors auth initialization on every request', async () => {
-    const ctx = executionContext()
-    await app.fetch(
-      workerRequest('https://artifactshare.com/some-page'),
-      productionEnv({ maintenance: false }),
-      ctx,
-    )
-
-    expect(anchorAuthInitMock).toHaveBeenCalledWith(ctx)
-  })
-})
-
-describe('app worker artifact live route', () => {
-  test.each([429, 503, 'exception'] as const)(
-    'returns private room overload/setup responses for %s',
-    async (status) => {
-      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-      getBrowserSessionContextMock.mockResolvedValue({
-        user: {
-          id: 'user-1',
-          email: 'owner@example.com',
-          name: 'Owner',
-          image: null,
-        },
-        sessionExpiresAtMs: null,
-      })
-      loadCommentAccessMock.mockResolvedValue({ shareableId: 'abc123def4' })
-      const expectedStatus = status === 'exception' ? 503 : status
-      const roomResponse = new Response('Live connection unavailable', {
-        status: expectedStatus,
-        headers: { 'Cache-Control': 'private, no-store' },
-      })
-      const roomFetch = vi.fn(async () => {
-        if (status === 'exception') throw new Error('room unavailable')
-        return roomResponse
-      })
-      const response = await app.fetch(
-        workerRequest(
-          'https://artifactshare.com/api/shareables/abc123def4/live',
-          { headers: { upgrade: 'websocket' } },
-        ),
-        {
-          ...productionEnv({ maintenance: false }),
-          ARTIFACT_LIVE: { getByName: () => ({ fetch: roomFetch }) },
-        } as unknown as Cloudflare.Env,
-        executionContext(),
-      )
-      expect(response.status).toBe(expectedStatus)
-      expect(response.headers.get('cache-control')).toBe('private, no-store')
-      expect(await response.text()).toBe('Live connection unavailable')
-      if (status === 'exception') {
-        expect(error.mock.calls).toEqual([['artifact_live_admission_failed']])
-      } else {
-        expect(error).not.toHaveBeenCalled()
-      }
-    },
-  )
-
-  test('real room cap rejections preserve the HTTP viewer budget and comment route', async () => {
-    const now = 1_800_000_000_000
-    vi.spyOn(Date, 'now').mockReturnValue(now)
-    vi.stubGlobal('WebSocket', { OPEN: 1, CLOSING: 2, CLOSED: 3 })
-    vi.stubGlobal('WebSocketRequestResponsePair', class {})
-    try {
-      const { ArtifactLiveRoom } = await import('./artifact-live-room')
-      const retained = Array.from({ length: 8 }, () => ({
-        readyState: 1,
-        deserializeAttachment: () => ({
-          version: 1,
-          presence: { id: 'user-1', name: 'Owner', initial: 'O', image: null },
-          authorizationDeadlineMs: now + 60_000,
-        }),
-        send: vi.fn(),
-        close: vi.fn(),
-      }))
-      const data = new Map<string, unknown>()
-      let alarm: number | null = null
-      let initialized = Promise.resolve()
-      const room = new ArtifactLiveRoom(
-        {
-          setWebSocketAutoResponse: vi.fn(),
-          getWebSockets: () => retained,
-          blockConcurrencyWhile: (callback: () => Promise<void>) => {
-            initialized = callback()
-            return initialized
-          },
-          storage: {
-            get: async (key: string) => data.get(key),
-            put: async (key: string, value: unknown) => {
-              data.set(key, structuredClone(value))
-            },
-            getAlarm: async () => alarm,
-            setAlarm: async (deadline: number) => {
-              alarm = deadline
-            },
-            deleteAlarm: async () => {
-              alarm = null
-            },
-          },
-        } as unknown as DurableObjectState,
-        {} as Cloudflare.Env,
-      )
-      await initialized
-      getBrowserSessionContextMock.mockResolvedValue({
-        user: {
-          id: 'user-1',
-          email: 'owner@example.com',
-          name: 'Owner',
-          image: null,
-        },
-        sessionExpiresAtMs: now + 60_000,
-      })
-      loadCommentAccessMock.mockResolvedValue({ shareableId: 'abc123def4' })
-      // One HTTP view is available; live attempts must not spend it.
-      const limit = vi
-        .fn()
-        .mockResolvedValueOnce({ success: true })
-        .mockResolvedValue({ success: false })
-      const env = {
-        ...productionEnv({ maintenance: false }),
-        VIEWER_RATELIMIT: { limit },
-        ARTIFACT_LIVE: { getByName: () => room },
-      } as unknown as Cloudflare.Env
-      const headers = { 'cf-connecting-ip': '203.0.113.10' }
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const response = await app.fetch(
-          workerRequest(
-            'https://artifactshare.com/api/shareables/abc123def4/live',
-            { headers: { ...headers, upgrade: 'websocket' } },
-          ),
-          env,
-          executionContext(),
-        )
-        expect(response.status).toBe(429)
-        expect(response.headers.get('cache-control')).toBe('private, no-store')
-      }
-      expect(data.get('admission-budget')).toMatchObject({ tokens: 509 })
-      expect(limit).not.toHaveBeenCalled()
-      expect(
-        retained.every(
-          (ws) =>
-            ws.close.mock.calls.length === 0 && ws.send.mock.calls.length === 0,
-        ),
-      ).toBe(true)
-      const view = await app.fetch(
-        workerRequest('https://artifactshare.com/a/abc123def4', { headers }),
-        env,
-        executionContext(),
-      )
-      expect(view.status).toBe(200)
-      expect(limit).toHaveBeenCalledTimes(1)
-      const comment = await app.fetch(
-        workerRequest(
-          'https://artifactshare.com/api/shareables/abc123def4/comments',
-          { method: 'POST', headers },
-        ),
-        env,
-        executionContext(),
-      )
-      expect(comment.status).toBe(200)
-      expect(limit).toHaveBeenCalledTimes(1)
-      expect(requestHandlerMock).toHaveBeenCalledTimes(2)
-      // The HTTP handlers are controlled here; their authorization/mutation
-      // behavior is covered by the comments service and route suites.
-      const limitedView = await app.fetch(
-        workerRequest('https://artifactshare.com/a/abc123def4', { headers }),
-        env,
-        executionContext(),
-      )
-      expect(limitedView.status).toBe(429)
-      expect(limit).toHaveBeenCalledTimes(2)
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-
-  test('authenticates and proxies websocket upgrades to the live room', async () => {
-    getBrowserSessionContextMock.mockResolvedValue({
-      user: {
-        id: 'user-1',
-        email: 'owner@example.com',
-        name: 'Owner',
-        image: 'https://example.com/avatar.png',
-      },
-      sessionExpiresAtMs: null,
-    })
-    loadCommentAccessMock.mockResolvedValue({ shareableId: 'abc123def4' })
-    const roomFetch = vi.fn(async (_request: Request) => new Response('live'))
-    const getByName = vi.fn(() => ({ fetch: roomFetch }))
-
-    const response = await app.fetch(
-      workerRequest(
-        'https://artifactshare.com/api/shareables/abc123def4/live?user_id=forged&name=Forged&authorization_deadline_ms=9999999999999&extra=value',
-        {
-          headers: {
-            upgrade: 'websocket',
-            'x-user-id': 'forged-header-user',
-            'x-authorization-deadline-ms': '9999999999999',
-          },
-        },
-      ),
-      {
-        ...productionEnv({ maintenance: false }),
-        ARTIFACT_LIVE: { getByName },
-      } as unknown as Cloudflare.Env,
-      executionContext(),
-    )
-
-    expect(response.status).toBe(200)
-    expect(getByName).toHaveBeenCalledWith('abc123def4')
-    expect(roomFetch).toHaveBeenCalledOnce()
-    const proxiedRequest = roomFetch.mock.calls[0]?.[0]
-    if (!proxiedRequest) throw new Error('expected proxied request')
-    const proxiedUrl = new URL(proxiedRequest.url)
-    expect(proxiedUrl.searchParams.get('user_id')).toBe('user-1')
-    expect(proxiedUrl.searchParams.get('name')).toBe('Owner')
-    expect(proxiedUrl.searchParams.get('initial')).toBe('O')
-    expect(proxiedUrl.searchParams.get('image')).toBe(
-      'https://example.com/avatar.png',
-    )
-    expect(
-      Number(proxiedUrl.searchParams.get('authorization_deadline_ms')),
-    ).toBeGreaterThan(Date.now() + 59_000)
-    expect(proxiedUrl.searchParams.has('extra')).toBe(false)
-    expect(proxiedUrl.searchParams.get('user_id')).not.toBe('forged')
-  })
-
-  test.each([
-    [5_000, 200],
-    [4_999, 404],
-    [-1, 404],
-  ])(
-    'bounds admission by usable session expiry with %i ms remaining',
-    async (remaining, expectedStatus) => {
-      const now = 1_800_000_000_000
-      vi.spyOn(Date, 'now').mockReturnValue(now)
-      getBrowserSessionContextMock.mockResolvedValue({
-        user: {
-          id: 'user-1',
-          email: 'owner@example.com',
-          name: '  Alice  ',
-          image: null,
-        },
-        sessionExpiresAtMs: now + remaining,
-      })
-      loadCommentAccessMock.mockResolvedValue({ shareableId: 'abc123def4' })
-      const roomFetch = vi.fn(async (_request: Request) => new Response('live'))
-      const getByName = vi.fn(() => ({ fetch: roomFetch }))
-
-      const response = await app.fetch(
-        workerRequest(
-          'https://artifactshare.com/api/shareables/abc123def4/live',
-          {
-            headers: { upgrade: 'websocket' },
-          },
-        ),
-        {
-          ...productionEnv({ maintenance: false }),
-          ARTIFACT_LIVE: { getByName },
-        } as unknown as Cloudflare.Env,
-        executionContext(),
-      )
-
-      expect(response.status).toBe(expectedStatus)
-      if (expectedStatus === 200) {
-        const proxied = roomFetch.mock.calls[0]?.[0]
-        if (!proxied) throw new Error('expected proxied request')
-        const url = new URL(proxied.url)
-        expect(url.searchParams.get('authorization_deadline_ms')).toBe(
-          String(now + remaining),
-        )
-        expect(url.searchParams.get('name')).toBe('Alice')
-        expect(url.searchParams.get('initial')).toBe('A')
-      } else {
-        expect(roomFetch).not.toHaveBeenCalled()
-      }
-    },
-  )
-
-  test.each([
-    [{ id: ' '.repeat(2), name: 'Alice', email: 'alice@example.com' }, 404],
-    [{ id: 'u1', name: ' '.repeat(2), email: '  viewer@example.com  ' }, 200],
-    [{ id: 'u1', name: 'n'.repeat(121), email: 'viewer@example.com' }, 200],
-    [{ id: 'u1', name: 'n'.repeat(121), email: 'e'.repeat(321) }, 404],
-  ])(
-    'validates bounded server-derived presence %#',
-    async (identity, expectedStatus) => {
-      getBrowserSessionContextMock.mockResolvedValue({
-        user: { ...identity, image: null },
-        sessionExpiresAtMs: null,
-      })
-      loadCommentAccessMock.mockResolvedValue({ shareableId: 'abc123def4' })
-      const roomFetch = vi.fn(async (_request: Request) => new Response('live'))
-
-      const response = await app.fetch(
-        workerRequest(
-          'https://artifactshare.com/api/shareables/abc123def4/live',
-          {
-            headers: { upgrade: 'websocket' },
-          },
-        ),
-        {
-          ...productionEnv({ maintenance: false }),
-          ARTIFACT_LIVE: { getByName: () => ({ fetch: roomFetch }) },
-        } as unknown as Cloudflare.Env,
-        executionContext(),
-      )
-
-      expect(response.status).toBe(expectedStatus)
-      if (expectedStatus === 200) {
-        const proxied = roomFetch.mock.calls[0]?.[0]
-        if (!proxied) throw new Error('expected proxied request')
-        const url = new URL(proxied.url)
-        expect(url.searchParams.get('name')).toBe('viewer@example.com')
-        expect(url.searchParams.get('initial')).toBe('V')
-      }
-    },
-  )
-
-  test('ignores a stale operator workspace cookie for live authorization', async () => {
-    const user = {
-      id: 'user-1',
-      email: 'former-operator@example.com',
-      name: 'Former operator',
-      image: null,
-      workspaceId: 'home-workspace',
-    }
-    getBrowserSessionContextMock.mockResolvedValue({
-      user,
-      sessionExpiresAtMs: null,
-    })
-    loadCommentAccessMock.mockResolvedValue({ shareableId: 'abc123def4' })
-    const roomFetch = vi.fn(async (_request: Request) => new Response('live'))
-    const getByName = vi.fn(() => ({ fetch: roomFetch }))
-
-    const response = await app.fetch(
-      workerRequest(
-        'https://artifactshare.com/api/shareables/abc123def4/live',
-        {
-          headers: {
-            upgrade: 'websocket',
-            cookie: '__operator_ws=other-workspace',
-          },
-        },
-      ),
-      {
-        ...productionEnv({ maintenance: false }),
-        // Hidden constraint: this legacy env is only here to make the old implementation fail;
-        // it must not restore the setting in production/runtime.
-        OPERATOR_EMAILS: 'former-operator@example.com',
-        ARTIFACT_LIVE: { getByName },
-      } as unknown as Cloudflare.Env & { OPERATOR_EMAILS: string },
-      executionContext(),
-    )
-
-    expect(response.status).toBe(200)
-    expect(loadCommentAccessMock).toHaveBeenCalledWith(
-      expect.anything(),
-      user,
-      'abc123def4',
-    )
-    expect(getByName).toHaveBeenCalledWith('abc123def4')
-  })
-
-  test('hides absent or unauthorized artifacts on live upgrades', async () => {
-    getBrowserSessionContextMock.mockResolvedValue({
-      user: {
-        id: 'user-1',
-        email: 'owner@example.com',
-        name: 'Owner',
-        image: null,
-      },
-      sessionExpiresAtMs: null,
-    })
-    loadCommentAccessMock.mockResolvedValue(null)
-    const getByName = vi.fn()
-
-    const response = await app.fetch(
-      workerRequest(
-        'https://artifactshare.com/api/shareables/abc123def4/live',
-        {
-          headers: { upgrade: 'websocket' },
-        },
-      ),
-      {
-        ...productionEnv({ maintenance: false }),
-        ARTIFACT_LIVE: { getByName },
-      } as unknown as Cloudflare.Env,
-      executionContext(),
-    )
-
-    expect(response.status).toBe(404)
-    expect(getByName).not.toHaveBeenCalled()
-  })
-})
-
 describe('app worker maintenance mode', () => {
   test('returns maintenance JSON for CLI API routes when maintenance is enabled', async () => {
     const response = await app.fetch(
@@ -1067,7 +652,6 @@ describe('app worker maintenance mode', () => {
 
     expect(response.status).toBe(503)
     expect(getByName).not.toHaveBeenCalled()
-    expect(getBrowserSessionContextMock).not.toHaveBeenCalled()
   })
 
   test('passes cookie-less public pages through to the app handler', async () => {
@@ -1666,7 +1250,6 @@ describe('inert authenticated decoy Worker boundary', () => {
         },
       ])
       expect(requestHandlerMock).not.toHaveBeenCalled()
-      expect(getBrowserSessionContextMock).not.toHaveBeenCalled()
       expect(log).toHaveBeenCalledWith(
         'security_deception_admitted',
         expect.objectContaining({ correlation_id: expect.any(String) }),

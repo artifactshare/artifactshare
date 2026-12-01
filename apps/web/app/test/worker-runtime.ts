@@ -81,7 +81,7 @@ export function seedWorkspaceMember(
     )
 }
 
-export function inboxContainerId(userId: string): string {
+function inboxContainerId(userId: string): string {
   return `inbox-${userId}`
 }
 
@@ -92,11 +92,13 @@ export function seedShareable(
     workspaceId,
     ownerUserId,
     visibility = 'workspace',
+    published = false,
   }: {
     shareableId: string
     workspaceId: string
     ownerUserId: string
     visibility?: string
+    published?: boolean
   },
 ): void {
   sqlite
@@ -114,4 +116,18 @@ export function seedShareable(
       CREATED_AT,
       CREATED_AT,
     )
+  if (!published) return
+  const versionId = `v-${shareableId}`
+  sqlite
+    .prepare(
+      `INSERT INTO versions
+         (id, shareable_id, artifact_kind, status, entrypoint_path, r2_key,
+          size_bytes, sha256, created_by_id, created_at, published_at)
+       VALUES (?, ?, 'markdown_page', 'published', '/index.md', ?, 12, 'sha',
+         ?, ?, ?)`,
+    )
+    .run(versionId, shareableId, versionId, ownerUserId, CREATED_AT, CREATED_AT)
+  sqlite
+    .prepare('UPDATE shareables SET current_version_id = ? WHERE id = ?')
+    .run(versionId, shareableId)
 }
