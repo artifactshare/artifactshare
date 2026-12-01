@@ -1,28 +1,20 @@
-import {
-  ArtifactsListQuerySchema,
-  CLI_STATIC_METADATA_HEADER,
-} from '@artifactshare/contract'
+import { CLI_STATIC_METADATA_HEADER } from '@artifactshare/contract'
 import type { ArtifactGetResponse } from '@artifactshare/contract'
 import type { CliError, OutputMode, ParsedArgs } from '../types.js'
 import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
-  mapApiError,
-  networkError,
-  serviceError,
-  validationError,
-} from '../errors.js'
+  ARTIFACTS_LIST_OPTIONS,
+  ARTIFACT_READ_OPTIONS,
+  parseCommandOptions,
+} from '../command-options.js'
+import { mapApiError, networkError, serviceError } from '../errors.js'
 import {
   artifactGetSuccessFields,
   artifactsListSuccessFields,
   writeFailure,
   writeSuccess,
 } from '../output.js'
-import {
-  hasProjectIdHomeConflict,
-  parseArtifactTarget,
-  parseIncludeOptions,
-  parseOffsetOption,
-} from '../shared.js'
+import { parseArtifactTarget } from '../shared.js'
 import {
   withAuthenticatedClient,
   type AuthenticatedCall,
@@ -31,7 +23,7 @@ import {
 export type ArtifactReadTarget = {
   artifactId: string
   include: string[]
-  versionId?: string | undefined
+  versionId: string | undefined
   offset: string | undefined
 }
 
@@ -73,29 +65,9 @@ function parseArtifactReadTarget(
     'Pass an artifact ID or share URL to read.',
   )
   if (target.error) return { error: target.error }
-  const artifactId = target.artifactId
-
-  const versionId = parsed.options.artifactVersion?.trim()
-  if (parsed.options.artifactVersion !== undefined && !versionId)
-    return {
-      error: validationError(
-        '--version must not be empty.',
-        'Pass --version <version-id> or omit it for current content.',
-      ),
-    }
-  const offset = parseOffsetOption(parsed.options.offset)
-  if (offset.error) return { error: offset.error }
-  const include = parseIncludeOptions(parsed.options.include)
-  if (include.error) return { error: include.error }
-
-  return {
-    value: {
-      artifactId,
-      versionId,
-      include: include.values,
-      offset: offset.value,
-    },
-  }
+  const options = parseCommandOptions(ARTIFACT_READ_OPTIONS, parsed.options)
+  if (options.error) return { error: options.error }
+  return { value: { artifactId: target.artifactId, ...options.value } }
 }
 
 export async function fetchArtifact(
@@ -150,66 +122,9 @@ export async function runArtifactsList(
   mode: OutputMode,
 ): Promise<void> {
   const command = 'artifacts list'
-  const hasProjectId = parsed.options.projectId !== undefined
-  const projectId = parsed.options.projectId?.trim() ?? ''
-  const home = Boolean(parsed.options.home)
-  if (hasProjectId && !projectId) {
-    return writeFailure(
-      command,
-      validationError(
-        '--project-id must not be empty.',
-        'Pass --project-id <id>, use --home, or omit the destination filter.',
-      ),
-      mode,
-    )
-  }
-  if (hasProjectIdHomeConflict(parsed.options)) {
-    return writeFailure(
-      command,
-      validationError(
-        'Artifact list destination is ambiguous.',
-        'Choose only one destination filter: --project-id <id> or --home.',
-        'destination_conflict',
-      ),
-      mode,
-    )
-  }
-  const query = parsed.options.query?.trim()
-  if (parsed.options.query !== undefined && !query) {
-    return writeFailure(
-      command,
-      validationError(
-        '--query must not be empty.',
-        'Pass --query <text> or omit --query.',
-      ),
-      mode,
-    )
-  }
-
-  const searchFields = {
-    q: parsed.options.q?.trim(),
-    owner_user_ids: parsed.options.ownerUserIds?.map((id) => id.trim()),
-    date_field: parsed.options.dateField?.trim(),
-    days: parsed.options.days?.trim(),
-    from: parsed.options.from?.trim(),
-    to: parsed.options.to?.trim(),
-  }
-  const validated = ArtifactsListQuerySchema.safeParse({
-    ...searchFields,
-    query,
-  })
-  if (
-    !validated.success ||
-    Object.values(searchFields).some((value) => value === '')
-  )
-    return writeFailure(
-      command,
-      validationError(
-        'Invalid search filters.',
-        'Use --q for body search or --query for titles, not both; supply nonblank values and a valid period.',
-      ),
-      mode,
-    )
+  const options = parseCommandOptions(ARTIFACTS_LIST_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
+  const { home, projectId, query, search, cursor } = options.value
 
   const client = await withAuthenticatedClient({
     command,
@@ -222,14 +137,12 @@ export async function runArtifactsList(
   if (home) url.searchParams.set('project_id', '')
   else if (projectId) url.searchParams.set('project_id', projectId)
   if (query) url.searchParams.set('query', query)
-  for (const [key, value] of Object.entries(searchFields)) {
+  for (const [key, value] of Object.entries(search)) {
     if (Array.isArray(value))
       for (const id of value) url.searchParams.append(key, id)
     else if (value !== undefined) url.searchParams.set(key, value)
   }
-  if (parsed.options.cursor?.trim()) {
-    url.searchParams.set('cursor', parsed.options.cursor.trim())
-  }
+  if (cursor) url.searchParams.set('cursor', cursor)
 
   const result = await client.run(async (call) => {
     const response = await cliFetch(url, {

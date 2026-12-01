@@ -3,7 +3,6 @@ import {
   ProjectCreateResponseSchema,
   ProjectEditResponseSchema,
   type ProjectCreateRequest,
-  type ProjectEditRequest,
 } from '@artifactshare/contract'
 import type {
   ApiErrorOptions,
@@ -23,9 +22,13 @@ import {
   resolveProjectConfig,
   resolveSharedProjectConfig,
 } from '../destination.js'
+import {
+  PROJECTS_CREATE_OPTIONS,
+  PROJECTS_EDIT_OPTIONS,
+  parseCommandOptions,
+} from '../command-options.js'
 import { serviceError, validationError } from '../errors.js'
 import { writeFailure, writeSuccess, writeText } from '../output.js'
-import { arrayOption } from '../shared.js'
 import { isRecord } from '../validators.js'
 import { withAuthenticatedClient } from './authenticated-client.js'
 
@@ -139,21 +142,9 @@ export async function runProjectsCreate(
       mode,
     )
   }
-  const visibility = parsed.options.visibility
-  if (
-    visibility !== undefined &&
-    visibility !== 'workspace' &&
-    visibility !== 'private'
-  ) {
-    return writeFailure(
-      command,
-      validationError(
-        '--visibility must be workspace or private.',
-        'Retry with --visibility workspace or --visibility private.',
-      ),
-      mode,
-    )
-  }
+  const options = parseCommandOptions(PROJECTS_CREATE_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
+  const { visibility, description } = options.value
 
   const projectConfig = await resolveProjectConfig()
   const defaultVisibility = visibility
@@ -179,7 +170,7 @@ export async function runProjectsCreate(
       call.token,
       {
         name,
-        description: parsed.options.description ?? null,
+        description: description ?? null,
         base_visibility: visibility ?? defaultVisibility!.value,
       } satisfies ProjectCreateRequest,
       parsed.options,
@@ -235,7 +226,7 @@ export async function runProjectsEdit(
     )
   }
 
-  const payload = buildProjectsEditPayload(parsed)
+  const payload = parseCommandOptions(PROJECTS_EDIT_OPTIONS, parsed.options)
   if (payload.error) return writeFailure(command, payload.error, mode)
 
   const projectConfig = await resolveProjectConfig()
@@ -251,7 +242,7 @@ export async function runProjectsEdit(
     const edited = await apiPost(
       `/api/cli/projects/${encodeURIComponent(projectId)}`,
       call.token,
-      payload.body,
+      payload.value,
       parsed.options,
       call.init,
       { ...call.errors, projectTarget: true },
@@ -271,110 +262,6 @@ export async function runProjectsEdit(
     )
   }
   writeSuccess(command, data, mode)
-}
-
-function buildProjectsEditPayload(parsed: ParsedArgs):
-  | {
-      body: ProjectEditRequest
-      error?: never
-    }
-  | { error: ReturnType<typeof validationError>; body?: never } {
-  const body: ProjectEditRequest = {}
-  let hasChange = false
-
-  if (parsed.options.name !== undefined) {
-    const name = parsed.options.name.trim()
-    if (!name) {
-      return {
-        error: validationError(
-          '--name must not be blank.',
-          'Retry with a non-empty project name.',
-        ),
-      }
-    }
-    body.name = name
-    hasChange = true
-  }
-
-  if (parsed.options.description !== undefined) {
-    body.description = parsed.options.description
-    hasChange = true
-  }
-
-  if (parsed.options.visibility !== undefined) {
-    const visibility = parsed.options.visibility.trim()
-    if (visibility !== 'workspace' && visibility !== 'private') {
-      return {
-        error: validationError(
-          '--visibility must be workspace or private.',
-          'Retry with --visibility workspace or --visibility private.',
-        ),
-      }
-    }
-    body.base_visibility = visibility
-    hasChange = true
-  }
-
-  const addEmails = normalizedEmailOptions(parsed.options.addEmail)
-  if (addEmails.error) return { error: addEmails.error }
-  if (parsed.options.addEmail !== undefined) {
-    body.add_emails = addEmails.values
-    hasChange = true
-  }
-
-  const removeEmails = normalizedEmailOptions(parsed.options.removeEmail)
-  if (removeEmails.error) return { error: removeEmails.error }
-  if (parsed.options.removeEmail !== undefined) {
-    body.remove_emails = removeEmails.values
-    hasChange = true
-  }
-
-  if (parsed.options.archive && parsed.options.unarchive) {
-    return {
-      error: validationError(
-        'Archive state is conflicting.',
-        'Choose either --archive or --unarchive.',
-      ),
-    }
-  }
-  if (parsed.options.archive) {
-    body.archived = true
-    hasChange = true
-  }
-  if (parsed.options.unarchive) {
-    body.archived = false
-    hasChange = true
-  }
-
-  if (!hasChange) {
-    return {
-      error: validationError(
-        'At least one project edit option is required.',
-        'Pass --name, --description, --visibility, --add-email, --remove-email, --archive, or --unarchive.',
-      ),
-    }
-  }
-
-  return { body }
-}
-
-function normalizedEmailOptions(
-  value: string | string[] | undefined,
-):
-  | { values: string[]; error?: never }
-  | { error: ReturnType<typeof validationError>; values?: never } {
-  const values = arrayOption(value)
-    .map((email) => email.trim())
-    .filter(Boolean)
-  if (value !== undefined && values.length === 0) {
-    return {
-      error: validationError(
-        'Email option must not be blank.',
-        'Pass a non-empty email address.',
-      ),
-    }
-  }
-  return { values }
 }
 
 function parseProjectsEditData(body: unknown): ProjectsEditData | null {

@@ -2,11 +2,7 @@ import {
   resolveAccountHomeVisibility,
   PRIVATE_DEFAULT_HINT,
 } from '../home-visibility.js'
-import {
-  ARTIFACT_KEY_MAX_LENGTH,
-  VisibilitySchema,
-  type ArtifactUploadQuery,
-} from '@artifactshare/contract'
+import type { ArtifactUploadQuery } from '@artifactshare/contract'
 import type {
   CliError,
   CliOptions,
@@ -15,6 +11,7 @@ import type {
   ShareData,
 } from '../types.js'
 import { apiUrl, baseUrlOf } from '../api.js'
+import { SHARE_OPTIONS, parseCommandOptions } from '../command-options.js'
 import {
   destinationConflictError,
   resolveProjectConfig,
@@ -35,9 +32,6 @@ import { withAuthenticatedClient } from './authenticated-client.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import { fetchProjects } from './projects.js'
 import { arrayOption } from '../shared.js'
-import { nonEmpty } from '../validators.js'
-
-const MAX_SHARE_KEY_LENGTH = ARTIFACT_KEY_MAX_LENGTH
 
 export async function runShare(
   parsed: ParsedArgs,
@@ -59,34 +53,16 @@ export async function runShare(
       mode,
     )
   }
-  if (
-    parsed.options.linkExpiresAt !== undefined &&
-    parsed.options.noLinkExpiry === true
-  ) {
-    return writeFailure(
-      command,
-      validationError(
-        'Choose only one link expiry option.',
-        'Pass --link-expires-at <RFC3339 UTC> or --no-link-expiry, not both.',
-      ),
-      mode,
-    )
-  }
-  let shareKey: string | null = null
-  if ('key' in parsed.options) {
-    const raw = typeof parsed.options.key === 'string' ? parsed.options.key : ''
-    shareKey = raw.trim()
-    if (shareKey.length === 0 || shareKey.length > MAX_SHARE_KEY_LENGTH) {
-      return writeFailure(
-        command,
-        validationError(
-          `--key must be 1-${MAX_SHARE_KEY_LENGTH} characters after trimming.`,
-          'Pass a short stable identifier, like a job name or PR number.',
-        ),
-        mode,
-      )
-    }
-  }
+  const options = parseCommandOptions(SHARE_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
+  const {
+    shareKey,
+    linkExpiresAt: requestedExpiry,
+    noLinkExpiry,
+    projectName,
+    visibility: visibilityOption,
+    keyVisibility,
+  } = options.value
 
   const conflict = destinationConflictError(parsed.options)
   if (conflict) return writeFailure(command, conflict, mode)
@@ -97,25 +73,9 @@ export async function runShare(
   const project = await resolveProjectConfig()
   const baseUrl = baseUrlOf(parsed.options)
 
-  const hasProjectFlag = 'project' in parsed.options
   let destinationOptions: CliOptions = parsed.options
-  let projectName: string | undefined
 
-  if (hasProjectFlag) {
-    projectName = nonEmpty(
-      typeof parsed.options.project === 'string' ? parsed.options.project : '',
-    )
-    if (!projectName) {
-      return writeFailure(
-        command,
-        validationError(
-          '--project requires a value.',
-          'Pass --project <name> and retry.',
-        ),
-        mode,
-      )
-    }
-  } else {
+  if (projectName === undefined) {
     const earlyDestination = resolveDestination(parsed.options, project.config)
     if (earlyDestination.error)
       return writeFailure(command, earlyDestination.error, mode)
@@ -133,11 +93,10 @@ export async function runShare(
   })
   if (!client) return
 
-  if (hasProjectFlag && projectName !== undefined) {
-    const named = projectName
+  if (projectName !== undefined) {
     const resolved = await client.run(async (call) => {
       const found = await resolveProjectIdByName(
-        named,
+        projectName,
         call.token,
         parsed.options,
         call.init,
@@ -158,7 +117,7 @@ export async function runShare(
     initialForm.append(name, value)
   const grantEmails = arrayOption(parsed.options.grantEmail)
   const defaultVisibility =
-    parsed.options.visibility || destination.containerId
+    visibilityOption || destination.containerId
       ? null
       : await resolveDefaultVisibility(
           'home_audience',
@@ -184,7 +143,7 @@ export async function runShare(
   if (accountVisibility?.error) return await accountVisibility.recover()
   const homeVisibility = accountVisibility?.data
   const requestedVisibility =
-    parsed.options.visibility ??
+    visibilityOption ??
     (destination.containerId ? 'project' : homeVisibility!.value)
   initialForm.set('visibility', requestedVisibility)
   for (const email of grantEmails) {
@@ -193,9 +152,9 @@ export async function runShare(
   if (destination.containerId) {
     initialForm.set('container_id', destination.containerId)
   }
-  if (parsed.options.linkExpiresAt !== undefined) {
-    initialForm.set('link_expires_at', parsed.options.linkExpiresAt)
-  } else if (parsed.options.noLinkExpiry === true) {
+  if (requestedExpiry !== undefined) {
+    initialForm.set('link_expires_at', requestedExpiry)
+  } else if (noLinkExpiry) {
     initialForm.set('link_expires_at', 'null')
   }
   if (parsed.options.noSlackNotify === true) {
@@ -205,22 +164,7 @@ export async function runShare(
   const uploadQuery: ArtifactUploadQuery = {}
   if (shareKey !== null) {
     uploadQuery.publish_key = shareKey
-    if (parsed.options.visibility !== undefined) {
-      const explicitVisibility = VisibilitySchema.safeParse(
-        parsed.options.visibility,
-      )
-      if (!explicitVisibility.success) {
-        return writeFailure(
-          command,
-          validationError(
-            'Invalid visibility.',
-            'Use private, workspace, project, or link.',
-          ),
-          mode,
-        )
-      }
-      uploadQuery.key_visibility = explicitVisibility.data
-    }
+    if (keyVisibility !== undefined) uploadQuery.key_visibility = keyVisibility
   }
   if (parsed.options.expectedVersion) {
     uploadQuery.expected_version = parsed.options.expectedVersion
@@ -249,8 +193,8 @@ export async function runShare(
             ? {
                 artifactTarget: true,
                 operation: 'share' as const,
-                linkExpiresAt: parsed.options.linkExpiresAt,
-                noLinkExpiry: parsed.options.noLinkExpiry,
+                linkExpiresAt: requestedExpiry,
+                noLinkExpiry,
               }
             : {}),
         },

@@ -48,6 +48,7 @@ export async function runOpen(
     fetchArtifact(call, parsed, {
       artifactId: target.artifactId,
       include: [],
+      versionId: undefined,
       offset: undefined,
     }),
   )

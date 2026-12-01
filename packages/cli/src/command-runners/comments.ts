@@ -20,8 +20,16 @@ import type {
   ParsedArgs,
 } from '../types.js'
 import { apiGet, apiPost } from '../api.js'
+import {
+  COMMENTS_DELETE_OPTIONS,
+  COMMENTS_EDIT_OPTIONS,
+  COMMENTS_LIST_OPTIONS,
+  COMMENTS_POST_OPTIONS,
+  COMMENTS_THREAD_OPTIONS,
+  parseCommandOptions,
+} from '../command-options.js'
 import { configString } from '../destination.js'
-import { serviceError, validationError } from '../errors.js'
+import { serviceError } from '../errors.js'
 import { writeFailure, writeSuccess, writeText } from '../output.js'
 import { parseArtifactTarget } from '../shared.js'
 import { isContract, isRecord } from '../validators.js'
@@ -40,33 +48,11 @@ export async function runCommentsList(
   if (target.error) return writeFailure(command, target.error, mode)
   const artifactId = target.artifactId
 
+  const options = parseCommandOptions(COMMENTS_LIST_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
   const page = new URLSearchParams()
-  for (const [key, value] of Object.entries({
-    thread_id: parsed.options.threadId,
-    before: parsed.options.before,
-    limit: parsed.options.limit,
-    around_message_id: parsed.options.aroundMessageId,
-  })) {
+  for (const [key, value] of Object.entries(options.value)) {
     if (value !== undefined) page.set(key, value)
-  }
-  if (
-    [...page.values()].some((value) => value.length === 0) ||
-    (page.size > 0 && !parsed.options.threadId) ||
-    (parsed.options.before !== undefined &&
-      parsed.options.aroundMessageId !== undefined) ||
-    (parsed.options.limit !== undefined &&
-      (!/^[1-9]\d*$/.test(parsed.options.limit) ||
-        Number(parsed.options.limit) > 50 ||
-        (!parsed.options.before && !parsed.options.aroundMessageId)))
-  ) {
-    return writeFailure(
-      command,
-      validationError(
-        'Invalid comment page options.',
-        'Use --thread-id with --before or --around-message-id and a limit from 1 to 50.',
-      ),
-      mode,
-    )
   }
 
   const client = await withAuthenticatedClient({
@@ -125,43 +111,9 @@ export async function runCommentsPost(
   if (target.error) return writeFailure(command, target.error, mode)
   const artifactId = target.artifactId
 
-  const body = parsed.options.body
-  if (!body || !body.trim()) {
-    return writeFailure(
-      command,
-      validationError(
-        'A comment body is required.',
-        'Retry with --body <text>.',
-      ),
-      mode,
-    )
-  }
-  const replyTo = parsed.options.replyTo
-  const quote = parsed.options.quote
-  if (quote !== undefined && replyTo !== undefined) {
-    return writeFailure(
-      command,
-      validationError(
-        'Choose either --quote or --reply-to.',
-        'A quote anchors a new thread; a reply joins an existing thread. Remove one and retry.',
-      ),
-      mode,
-    )
-  }
-  if (
-    quote === undefined &&
-    (parsed.options.quoteBefore !== undefined ||
-      parsed.options.quoteAfter !== undefined)
-  ) {
-    return writeFailure(
-      command,
-      validationError(
-        '--quote-before and --quote-after require --quote.',
-        'Add --quote <text>, or remove the context options.',
-      ),
-      mode,
-    )
-  }
+  const options = parseCommandOptions(COMMENTS_POST_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
+  const { body, replyTo, quote, quoteBefore, quoteAfter, agent } = options.value
 
   const client = await withAuthenticatedClient({
     command,
@@ -170,7 +122,6 @@ export async function runCommentsPost(
   })
   if (!client) return
 
-  const agent = parsed.options.agent
   const clientMutationId = randomUUID()
   const result = await client.run(async (call) => {
     const posted = await apiPost(
@@ -180,8 +131,8 @@ export async function runCommentsPost(
         body,
         reply_to: replyTo,
         quote,
-        quote_before: parsed.options.quoteBefore,
-        quote_after: parsed.options.quoteAfter,
+        quote_before: quoteBefore,
+        quote_after: quoteAfter,
         ...(agent ? { agent } : {}),
         client_mutation_id: clientMutationId,
       } satisfies CommentPostRequest,
@@ -234,18 +185,8 @@ export async function runCommentsEdit(
     'Pass an artifact ID or share URL.',
   )
   if (target.error) return writeFailure(command, target.error, mode)
-  const messageId = requiredOption(
-    parsed.options.messageId,
-    '--message-id is required.',
-    'Run comments list and retry with a listed message_id.',
-  )
-  if (messageId.error) return writeFailure(command, messageId.error, mode)
-  const body = requiredOption(
-    parsed.options.body,
-    '--body is required.',
-    'Pass --body <text> with the updated comment.',
-  )
-  if (body.error) return writeFailure(command, body.error, mode)
+  const options = parseCommandOptions(COMMENTS_EDIT_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
 
   const result = await postCommentAction(
     parsed,
@@ -253,8 +194,8 @@ export async function runCommentsEdit(
     target.artifactId,
     {
       action: 'edit',
-      message_id: messageId.value,
-      body: body.value,
+      message_id: options.value.messageId,
+      body: options.value.body,
     } satisfies CommentActionRequest,
     mode,
   )
@@ -317,32 +258,15 @@ export async function runCommentsDelete(
     'Pass an artifact ID or share URL.',
   )
   if (target.error) return writeFailure(command, target.error, mode)
-  const threadId = requiredOption(
-    parsed.options.threadId,
-    '--thread-id is required.',
-    'Run comments list and retry with a listed thread_id.',
-  )
-  if (threadId.error) return writeFailure(command, threadId.error, mode)
+  const options = parseCommandOptions(COMMENTS_DELETE_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
 
   let payload: CommentActionRequest = {
     action: 'delete',
-    thread_id: threadId.value,
+    thread_id: options.value.threadId,
   }
-  if (parsed.options.messageId !== undefined) {
-    if (!parsed.options.messageId.trim()) {
-      return writeFailure(
-        command,
-        validationError(
-          '--message-id cannot be empty.',
-          'Run comments list and retry with a listed message_id.',
-        ),
-        mode,
-      )
-    }
-    payload = {
-      ...payload,
-      message_id: parsed.options.messageId.trim(),
-    }
+  if (options.value.messageId !== undefined) {
+    payload = { ...payload, message_id: options.value.messageId }
   }
 
   const result = await postCommentAction(
@@ -405,26 +329,17 @@ async function runCommentsStatus(
     'Pass an artifact ID or share URL.',
   )
   if (target.error) return writeFailure(command, target.error, mode)
-  const threadId = requiredOption(
-    parsed.options.threadId,
-    '--thread-id is required.',
-    'Run comments list and retry with a listed thread_id.',
-  )
-  if (threadId.error) return writeFailure(command, threadId.error, mode)
+  const options = parseCommandOptions(COMMENTS_THREAD_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
+  const threadId = options.value.threadId
 
   const result = await postCommentAction(
     parsed,
     command,
     target.artifactId,
     action === 'resolve'
-      ? ({
-          action,
-          thread_id: threadId.value,
-        } satisfies CommentResolveRequest)
-      : ({
-          action,
-          thread_id: threadId.value,
-        } satisfies CommentReopenRequest),
+      ? ({ action, thread_id: threadId } satisfies CommentResolveRequest)
+      : ({ action, thread_id: threadId } satisfies CommentReopenRequest),
     mode,
   )
   if (!result) return
@@ -524,17 +439,4 @@ function hasMalformedPageAnchor(threads: unknown[]): boolean {
 
 function malformedPageError() {
   return serviceError('A comment had incomplete or invalid PDF page fields.')
-}
-
-function requiredOption(
-  value: string | undefined,
-  message: string,
-  hint: string,
-):
-  | { value: string; error?: never }
-  | { error: ReturnType<typeof validationError> } {
-  if (!value || !value.trim()) {
-    return { error: validationError(message, hint) }
-  }
-  return { value: value.trim() }
 }

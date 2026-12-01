@@ -1,13 +1,13 @@
 import {
   CliMoveResponseSchema,
-  type CliMoveRequest,
   type CliMoveResponse,
 } from '@artifactshare/contract'
 import { apiPost } from '../api.js'
-import { serviceError, validationError } from '../errors.js'
+import { MOVE_OPTIONS, parseCommandOptions } from '../command-options.js'
+import { serviceError } from '../errors.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import type { OutputMode, ParsedArgs } from '../types.js'
-import { hasProjectIdHomeConflict, parseArtifactTarget } from '../shared.js'
+import { parseArtifactTarget } from '../shared.js'
 import { withAuthenticatedClient } from './authenticated-client.js'
 
 export async function runMove(
@@ -22,21 +22,8 @@ export async function runMove(
   )
   if (target.error) return writeFailure(command, target.error, mode)
 
-  const hasProjectId = parsed.options.projectId !== undefined
-  const projectId = parsed.options.projectId?.trim() ?? ''
-  const home = Boolean(parsed.options.home)
-  const destinationConflict = hasProjectIdHomeConflict(parsed.options)
-  if (destinationConflict || (!projectId && !home)) {
-    return writeFailure(
-      command,
-      validationError(
-        'Move destination is required.',
-        'Choose exactly one destination: --project-id <id> or --home.',
-        destinationConflict ? 'destination_conflict' : 'invalid_destination',
-      ),
-      mode,
-    )
-  }
+  const options = parseCommandOptions(MOVE_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
 
   const client = await withAuthenticatedClient({
     command,
@@ -49,7 +36,7 @@ export async function runMove(
     const moved = await apiPost(
       `/api/cli/shareables/${encodeURIComponent(target.artifactId)}/move`,
       call.token,
-      buildMovePayload(home, projectId),
+      options.value,
       parsed.options,
       call.init,
       { ...call.errors, artifactTarget: true },
@@ -69,13 +56,6 @@ export async function runMove(
     )
   }
   writeSuccess(command, data, mode)
-}
-
-function buildMovePayload(home: boolean, projectId: string): CliMoveRequest {
-  const payload: CliMoveRequest = {
-    destination: home ? 'home' : { project_id: projectId },
-  }
-  return payload
 }
 
 function parseMoveData(body: unknown): CliMoveResponse | null {

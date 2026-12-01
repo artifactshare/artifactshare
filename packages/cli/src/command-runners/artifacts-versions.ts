@@ -1,10 +1,9 @@
 import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
-  mapApiError,
-  networkError,
-  serviceError,
-  validationError,
-} from '../errors.js'
+  ARTIFACTS_VERSIONS_OPTIONS,
+  parseCommandOptions,
+} from '../command-options.js'
+import { mapApiError, networkError, serviceError } from '../errors.js'
 import {
   artifactVersionsSuccessFields,
   writeFailure,
@@ -26,16 +25,11 @@ export async function runArtifactsVersions(
     'Pass an artifact ID or share URL to list versions.',
   )
   if (target.error) return writeFailure(command, target.error, mode)
-  const cursor = parsed.options.cursor?.trim()
-  if (parsed.options.cursor !== undefined && !cursor)
-    return writeFailure(
-      command,
-      validationError(
-        '--cursor must not be empty.',
-        'Restart without --cursor.',
-      ),
-      mode,
-    )
+  const options = parseCommandOptions(
+    ARTIFACTS_VERSIONS_OPTIONS,
+    parsed.options,
+  )
+  if (options.error) return writeFailure(command, options.error, mode)
   const client = await withAuthenticatedClient({
     command,
     options: parsed.options,
@@ -52,7 +46,7 @@ export async function runArtifactsVersions(
     `/api/cli/artifacts/${encodeURIComponent(target.artifactId)}/versions`,
     baseUrlOf(parsed.options),
   )
-  if (cursor) url.searchParams.set('cursor', cursor)
+  if (options.value.cursor) url.searchParams.set('cursor', options.value.cursor)
   const result = await client.run(async (call) => {
     const response = await cliFetch(url, {
       headers: { Authorization: `Bearer ${call.token}` },
