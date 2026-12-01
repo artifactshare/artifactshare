@@ -66,18 +66,16 @@ export async function runOpen(
     return writeFailure(command, result.error, mode)
   }
 
-  if (!('content' in result.data))
-    return writeSuccess(
-      command,
-      {
-        skills,
-        open: {
-          kind: 'download_required',
-          next_command: agentDownloadCommand(target.artifactId),
-        },
+  if (!('content' in result.data)) {
+    const unsupported: OpenData = {
+      skills,
+      open: {
+        kind: 'download_required',
+        next_command: agentDownloadCommand(target.artifactId),
       },
-      mode,
-    )
+    }
+    return writeSuccess(command, unsupported, mode)
+  }
 
   const data: OpenData = {
     skills,

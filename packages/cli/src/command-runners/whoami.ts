@@ -1,4 +1,4 @@
-import type { OutputMode, ParsedArgs } from '../types.js'
+import type { OutputMode, ParsedArgs, WhoamiRenewal } from '../types.js'
 import { CliWhoamiResponseSchema } from '@artifactshare/contract'
 import { apiGet } from '../api.js'
 import { writeSuccess } from '../output.js'
@@ -50,7 +50,7 @@ export async function runWhoami(
 async function renewalDetails(
   credential: AuthenticatedCredential,
   options: ParsedArgs['options'],
-): Promise<Record<string, unknown>> {
+): Promise<WhoamiRenewal> {
   if (credential.profileCredentialKind !== 'session' || !credential.profile) {
     return { renewal: { kind: 'none' } }
   }

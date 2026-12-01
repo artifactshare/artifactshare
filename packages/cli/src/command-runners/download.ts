@@ -8,7 +8,14 @@ import {
   ArtifactsListResponseSchema,
   isArtifactId,
 } from '@artifactshare/contract'
-import type { CliError, OutputMode, ParsedArgs } from '../types.js'
+import type {
+  CliError,
+  DownloadArtifactData,
+  DownloadProjectArtifact,
+  DownloadProjectData,
+  OutputMode,
+  ParsedArgs,
+} from '../types.js'
 import {
   apiUrl,
   baseUrlOf,
@@ -63,18 +70,6 @@ function fileDownloadError(
       ? `Retry the download. If it fails again, check file "${path}" in the artifact.`
       : `File "${path}": ${error.hint}`,
   }
-}
-
-type ProjectResult = {
-  id: string
-  title: string
-  owner_email?: string
-  updated_at: string
-  share_url: string
-  version_id?: string
-  status: string
-  path?: string
-  reason?: string
 }
 
 function validateIds(entries: unknown[]): void {
@@ -298,28 +293,25 @@ async function runDownloadInternal(
   boundary.keep(plan.value.root)
 
   await boundary.cleanup()
-  return writeSuccess(
-    command,
-    {
-      backup_paths: boundary.backupPaths,
-      artifact: {
-        id: body.id,
-        url: body.share_url,
-        kind: body.artifact_kind,
-      },
-      version: {
-        id: body.version_id,
-      },
-      destination: {
-        path: plan.value.root,
-      },
-      files: {
-        count: plan.value.files.length,
-        total_size_bytes: body.total_size_bytes,
-      },
+  const data: DownloadArtifactData = {
+    backup_paths: boundary.backupPaths,
+    artifact: {
+      id: body.id,
+      url: body.share_url,
+      kind: body.artifact_kind,
     },
-    mode,
-  )
+    version: {
+      id: body.version_id,
+    },
+    destination: {
+      path: plan.value.root,
+    },
+    files: {
+      count: plan.value.files.length,
+      total_size_bytes: body.total_size_bytes,
+    },
+  }
+  return writeSuccess(command, data, mode)
 }
 
 async function runProjectDownload(
@@ -477,7 +469,7 @@ async function runProjectDownload(
   await boundary.directory(output)
   boundary.keep(output)
   boundary.workspace = await boundary.privateDirectory(output)
-  const results: ProjectResult[] = entries.map((item) => ({
+  const results: DownloadProjectArtifact[] = entries.map((item) => ({
     id: item.id as string,
     title: String(item.title ?? ''),
     ...(typeof item.owner_email === 'string'
@@ -625,17 +617,14 @@ async function runProjectDownload(
   }
   await boundary.cleanup()
   process.exitCode = counts.failed > 0 ? 1 : 0
-  return writeSuccess(
-    command,
-    {
-      project_id: projectId,
-      backup_paths: boundary.backupPaths,
-      ...counts,
-      failures: results
-        .filter((r) => r.status === 'failed')
-        .map((r) => ({ id: r.id, reason: r.reason })),
-      artifacts: results,
-    },
-    mode,
-  )
+  const data: DownloadProjectData = {
+    project_id: projectId,
+    backup_paths: boundary.backupPaths,
+    ...counts,
+    failures: results
+      .filter((r) => r.status === 'failed')
+      .map((r) => ({ id: r.id, reason: r.reason })),
+    artifacts: results,
+  }
+  return writeSuccess(command, data, mode)
 }

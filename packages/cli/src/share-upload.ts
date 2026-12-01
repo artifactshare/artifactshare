@@ -1,6 +1,11 @@
 import type { FormData } from 'undici'
 import { ArtifactUploadResponseSchema } from '@artifactshare/contract'
-import type { ApiErrorOptions, CliError, FetchInit } from './types.js'
+import type {
+  ApiErrorOptions,
+  CliError,
+  FetchInit,
+  ShareWarning,
+} from './types.js'
 import { cliFetch, readJson } from './api.js'
 import { mapApiError, networkError } from './errors.js'
 import { isContract, isRecord } from './validators.js'
@@ -21,7 +26,7 @@ export interface ShareUploadBody {
   visibility: string | null
   linkExpiresAt: string | null
   created: boolean
-  warnings: { code: 'slack_reauthorization_required'; message: string }[]
+  warnings: ShareWarning[]
 }
 
 export async function postShareUpload(

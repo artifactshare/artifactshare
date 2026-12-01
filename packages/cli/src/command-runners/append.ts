@@ -9,7 +9,7 @@ import {
   type ArtifactAppendRequest,
   ArtifactAppendResponseSchema,
 } from '@artifactshare/contract'
-import type { OutputMode, ParsedArgs } from '../types.js'
+import type { AppendData, OutputMode, ParsedArgs } from '../types.js'
 import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
   appendOutcomeUnknownError,
@@ -150,7 +150,7 @@ export async function runAppend(
   const responseBody = isContract(ArtifactAppendResponseSchema, body)
     ? body
     : null
-  const success = {
+  const success: AppendData = {
     artifact: {
       id: responseBody?.id ?? id,
       url: responseBody?.shareUrl ?? `${baseUrlOf(parsed.options)}/a/${id}`,

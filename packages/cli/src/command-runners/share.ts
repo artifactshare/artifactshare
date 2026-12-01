@@ -7,7 +7,13 @@ import {
   VisibilitySchema,
   type ArtifactUploadQuery,
 } from '@artifactshare/contract'
-import type { CliError, CliOptions, OutputMode, ParsedArgs } from '../types.js'
+import type {
+  CliError,
+  CliOptions,
+  OutputMode,
+  ParsedArgs,
+  ShareData,
+} from '../types.js'
 import { apiUrl, baseUrlOf } from '../api.js'
 import {
   destinationConflictError,
@@ -271,39 +277,34 @@ export async function runShare(
     created,
     warnings,
   } = uploaded.data
-  return writeSuccess(
-    command,
-    {
-      artifact: {
-        id,
-        url,
-        kind: artifactKind,
-      },
-      version: {
-        id: versionId,
-      },
-      result: { created },
-      ...(shareKey !== null ? { key: shareKey } : {}),
-      destination: destination.containerId
-        ? { type: 'project', project_id: destination.containerId }
-        : { type: 'home' },
-      share: {
-        visibility: visibility ?? requestedVisibility,
-        ...(homeVisibility?.privateDefault &&
-        created &&
-        visibility === 'private'
-          ? {
-              visibility_source: 'product_default_private',
-              visibility_hint: PRIVATE_DEFAULT_HINT,
-            }
-          : {}),
-        grant_emails: grantEmails,
-        link_expires_at: linkExpiresAt,
-      },
-      ...(warnings.length > 0 ? { warnings } : {}),
+  const data: ShareData = {
+    artifact: {
+      id,
+      url,
+      kind: artifactKind,
     },
-    mode,
-  )
+    version: {
+      id: versionId,
+    },
+    result: { created },
+    ...(shareKey !== null ? { key: shareKey } : {}),
+    destination: destination.containerId
+      ? { type: 'project', project_id: destination.containerId }
+      : { type: 'home' },
+    share: {
+      visibility: visibility ?? requestedVisibility,
+      ...(homeVisibility?.privateDefault && created && visibility === 'private'
+        ? {
+            visibility_source: 'product_default_private',
+            visibility_hint: PRIVATE_DEFAULT_HINT,
+          }
+        : {}),
+      grant_emails: grantEmails,
+      link_expires_at: linkExpiresAt,
+    },
+    ...(warnings.length > 0 ? { warnings } : {}),
+  }
+  return writeSuccess(command, data, mode)
 }
 
 async function resolveProjectIdByName(

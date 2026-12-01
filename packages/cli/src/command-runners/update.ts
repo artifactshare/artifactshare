@@ -3,7 +3,7 @@ import {
   VersionLabelInputSchema,
   ArtifactVersionUpdateResponseSchema,
 } from '@artifactshare/contract'
-import type { OutputMode, ParsedArgs } from '../types.js'
+import type { OutputMode, ParsedArgs, UpdateData } from '../types.js'
 import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
   mapApiError,
@@ -154,7 +154,7 @@ export async function runUpdate(
     responseBody?.shareUrl ??
     (id ? `${baseUrl.replace(/\/$/, '')}/a/${id}` : null)
   const artifactKind = responseBody?.artifactKind ?? upload.payload.kind
-  const result = {
+  const result: UpdateData = {
     artifact: {
       id,
       url,

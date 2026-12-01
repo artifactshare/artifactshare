@@ -2,7 +2,9 @@ import { join, resolve } from 'node:path'
 import type {
   ArtifactVisibility,
   CliError,
+  ConfigGetData,
   ConfigKey,
+  ConfigMutationData,
   GlobalConfig,
   HomeAudienceConfigKey,
   OutputMode,
@@ -156,7 +158,7 @@ export async function runConfigGet(
   }
   const user = scope === 'user' ? await readUserConfig() : { config: {} }
   if ('error' in user) return writeFailure(command, user.error, mode)
-  const data: Record<string, unknown> = {}
+  const data: ConfigGetData = {}
   for (const key of keys) {
     if (effective) {
       const item = await resolveDefaultVisibility(key, shared)
@@ -349,7 +351,12 @@ async function runMutation(
       mode,
     )
   }
-  return writeSuccess(command, { scope, path: written.path, [key]: item }, mode)
+  const data: ConfigMutationData = {
+    scope,
+    path: written.path,
+    [key]: item,
+  }
+  return writeSuccess(command, data, mode)
 }
 
 export function runConfigSet(parsed: ParsedArgs, mode: OutputMode) {
