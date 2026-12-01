@@ -65,7 +65,6 @@ describe('text selection comments', () => {
       type: 'comment-location-changed',
     })
     expect(moved.overlay).toEqual({ kind: 'none' })
-    expect(moved.panelOpen).toBe(true)
     expect(moved.targetThreadId).toBe('t1')
   })
 })
@@ -463,80 +462,81 @@ async function nextMicrotask() {
   await Promise.resolve()
 }
 
-describe('viewerShellReducer viewer list exclusivity', () => {
+describe('viewerShellReducer panel exclusivity', () => {
   const base = createViewerShellState('artifact-1')
+  const panels = ['comments', 'history', 'viewers', 'access-requests'] as const
 
-  test('opening the viewer list closes history', () => {
-    const state = viewerShellReducer(
-      { ...base, historyOpen: true },
-      { type: 'viewer-list-open-changed', open: true },
-    )
-    expect(state.viewerListOpen).toBe(true)
-    expect(state.historyOpen).toBe(false)
+  test.each(panels)('opening %s leaves no other panel open', (panel) => {
+    for (const previous of panels) {
+      const state = viewerShellReducer(
+        { ...base, openPanel: previous },
+        { type: 'panel-opened', panel },
+      )
+      expect(state.openPanel).toBe(panel)
+    }
   })
 
   test('closing the viewer list records a user close reason', () => {
     const state = viewerShellReducer(
-      { ...base, viewerListOpen: true },
-      { type: 'viewer-list-open-changed', open: false },
+      { ...base, openPanel: 'viewers' },
+      { type: 'panel-closed', panel: 'viewers' },
     )
-    expect(state.viewerListOpen).toBe(false)
+    expect(state.openPanel).toBe(null)
     expect(state.viewerListCloseReason).toBe('user')
   })
 
-  test('records a forced close reason when passed explicitly', () => {
-    const state = viewerShellReducer(
-      { ...base, viewerListOpen: true },
-      { type: 'viewer-list-open-changed', open: false, reason: 'forced' },
-    )
-    expect(state.viewerListOpen).toBe(false)
-    expect(state.viewerListCloseReason).toBe('forced')
-  })
+  test.each(['comments', 'history', 'access-requests'] as const)(
+    'opening %s forces the viewer list closed',
+    (panel) => {
+      const state = viewerShellReducer(
+        { ...base, openPanel: 'viewers' },
+        { type: 'panel-opened', panel },
+      )
+      expect(state.viewerListCloseReason).toBe('forced')
+    },
+  )
 
-  test('reopening clears the recorded close reason', () => {
+  test('reopening the viewer list clears the recorded close reason', () => {
     const state = viewerShellReducer(
       { ...base, viewerListCloseReason: 'forced' },
-      { type: 'viewer-list-open-changed', open: true },
+      { type: 'panel-opened', panel: 'viewers' },
     )
-    expect(state.viewerListOpen).toBe(true)
+    expect(state.openPanel).toBe('viewers')
     expect(state.viewerListCloseReason).toBe(null)
   })
 
-  test('opening history closes the viewer list', () => {
+  test('closing a panel that is no longer open leaves the open one alone', () => {
     const state = viewerShellReducer(
-      { ...base, viewerListOpen: true },
-      { type: 'history-open-changed', open: true },
+      { ...base, openPanel: 'viewers' },
+      { type: 'panel-closed', panel: 'history' },
     )
-    expect(state.historyOpen).toBe(true)
-    expect(state.viewerListOpen).toBe(false)
-    expect(state.viewerListCloseReason).toBe('forced')
+    expect(state.openPanel).toBe('viewers')
+    expect(state.viewerListCloseReason).toBe(null)
   })
 
-  test('closing history leaves the viewer list untouched', () => {
+  test('file drag opens history and closes the viewer list', () => {
     const state = viewerShellReducer(
-      { ...base, viewerListOpen: true },
-      { type: 'history-open-changed', open: false },
-    )
-    expect(state.viewerListOpen).toBe(true)
-  })
-
-  test('file drag opening history closes the viewer list', () => {
-    const state = viewerShellReducer(
-      { ...base, viewerListOpen: true },
+      { ...base, openPanel: 'viewers' },
       { type: 'file-drag-entered' },
     )
-    expect(state.historyOpen).toBe(true)
-    expect(state.viewerListOpen).toBe(false)
+    expect(state.openPanel).toBe('history')
+    expect(state.dropCatcherVisible).toBe(true)
   })
 
-  test('artifact change closes the viewer list and tracks the new id', () => {
+  test('artifact change closes every panel and tracks the new id', () => {
     const state = viewerShellReducer(
-      { ...base, viewerListOpen: true },
+      { ...base, openPanel: 'viewers' },
       { type: 'artifact-changed', artifactId: 'artifact-2' },
     )
     expect(state.artifactId).toBe('artifact-2')
-    expect(state.viewerListOpen).toBe(false)
+    expect(state.openPanel).toBe(null)
     expect(state.viewerListCloseReason).toBe('forced')
+  })
+
+  test('an access request in the URL opens its panel on the first render', () => {
+    expect(
+      createViewerShellState('artifact-1', 'access-requests').openPanel,
+    ).toBe('access-requests')
   })
 })
 
@@ -637,7 +637,6 @@ describe('opening an existing comment target', () => {
         open: true,
       })
       expect(opened).toMatchObject({
-        panelOpen: true,
         targetThreadId: 'thread-1',
         targetThreadScroll: scroll,
         focusTargetOnOpen: false,
@@ -720,7 +719,6 @@ describe('opening an existing comment target', () => {
         revisitThreadId,
       })
       expect(opened).toMatchObject({
-        panelOpen: true,
         targetThreadId: 'thread-1',
         targetThreadScroll: source === 'deep-link' ? 'start' : 'center',
         focusTargetOnOpen: false,

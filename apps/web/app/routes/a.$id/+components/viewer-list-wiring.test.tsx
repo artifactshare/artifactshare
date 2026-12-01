@@ -206,11 +206,9 @@ vi.mock('~/components/ui/tooltip', () => ({
 
 vi.mock('~/components/app/avatar-menu', () => ({
   AvatarMenu: ({
-    onAccessRequestsOpen,
     accessRequestsOpen,
     onAccessRequestsOpenChange,
   }: {
-    onAccessRequestsOpen?: () => void
     accessRequestsOpen?: boolean
     onAccessRequestsOpenChange?: (open: boolean) => void
   }) => (
@@ -218,10 +216,7 @@ vi.mock('~/components/app/avatar-menu', () => ({
       <button
         type="button"
         data-testid="open-access-requests"
-        onClick={() => {
-          onAccessRequestsOpen?.()
-          onAccessRequestsOpenChange?.(true)
-        }}
+        onClick={() => onAccessRequestsOpenChange?.(true)}
       >
         Account
       </button>

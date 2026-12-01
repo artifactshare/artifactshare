@@ -2,12 +2,13 @@ import { assertNever } from '~/lib/assert-never'
 
 export type ViewerListOpenedFrom = 'meta' | 'menu'
 
+export type ViewerPanel = 'comments' | 'history' | 'viewers' | 'access-requests'
+
 type ViewerListCloseReason = 'user' | 'forced'
 
 interface ViewerShellState {
   chromeCollapsed: boolean
-  historyOpen: boolean
-  viewerListOpen: boolean
+  openPanel: ViewerPanel | null
   viewerListCloseReason: ViewerListCloseReason | null
   artifactId: string
   dropActive: boolean
@@ -17,28 +18,37 @@ interface ViewerShellState {
 
 type ViewerShellAction =
   | { type: 'chrome-collapsed-changed'; collapsed: boolean }
-  | { type: 'history-open-changed'; open: boolean }
-  | {
-      type: 'viewer-list-open-changed'
-      open: boolean
-      reason?: ViewerListCloseReason
-    }
+  | { type: 'panel-opened'; panel: ViewerPanel }
+  | { type: 'panel-closed'; panel: ViewerPanel }
   | { type: 'artifact-changed'; artifactId: string }
   | { type: 'file-drag-entered' }
   | { type: 'drop-active-changed'; active: boolean }
   | { type: 'drop-finished' }
   | { type: 'uploading-changed'; uploading: boolean }
 
-export function createViewerShellState(artifactId: string): ViewerShellState {
+export function createViewerShellState(
+  artifactId: string,
+  openPanel: ViewerPanel | null = null,
+): ViewerShellState {
   return {
     chromeCollapsed: false,
-    historyOpen: false,
-    viewerListOpen: false,
+    openPanel,
     viewerListCloseReason: null,
     artifactId,
     dropActive: false,
     dropCatcherVisible: false,
     uploading: false,
+  }
+}
+
+function withOpenPanel(
+  state: ViewerShellState,
+  panel: ViewerPanel,
+): ViewerShellState {
+  return {
+    ...state,
+    openPanel: panel,
+    viewerListCloseReason: panel === 'viewers' ? null : 'forced',
   }
 }
 
@@ -49,41 +59,27 @@ export function viewerShellReducer(
   switch (action.type) {
     case 'chrome-collapsed-changed':
       return { ...state, chromeCollapsed: action.collapsed }
-    case 'history-open-changed':
-      return action.open
+    case 'panel-opened':
+      return withOpenPanel(state, action.panel)
+    case 'panel-closed':
+      return state.openPanel === action.panel
         ? {
             ...state,
-            historyOpen: true,
-            viewerListOpen: false,
-            viewerListCloseReason: 'forced',
+            openPanel: null,
+            viewerListCloseReason:
+              action.panel === 'viewers' ? 'user' : state.viewerListCloseReason,
           }
-        : { ...state, historyOpen: false }
-    case 'viewer-list-open-changed':
-      return action.open
-        ? {
-            ...state,
-            viewerListOpen: true,
-            viewerListCloseReason: null,
-            historyOpen: false,
-          }
-        : {
-            ...state,
-            viewerListOpen: false,
-            viewerListCloseReason: action.reason ?? 'user',
-          }
+        : state
     case 'artifact-changed':
       return {
         ...state,
         artifactId: action.artifactId,
-        viewerListOpen: false,
+        openPanel: null,
         viewerListCloseReason: 'forced',
       }
     case 'file-drag-entered':
       return {
-        ...state,
-        historyOpen: true,
-        viewerListOpen: false,
-        viewerListCloseReason: 'forced',
+        ...withOpenPanel(state, 'history'),
         dropActive: true,
         dropCatcherVisible: true,
       }

@@ -185,7 +185,6 @@ interface ViewerChromeProps {
   onCopyMarkdown?: () => void
   onDownloadHtml?: () => void
   onDownloadMarkdown?: () => void
-  onAccessRequestsOpen?: () => void
   accessRequestsOpen?: boolean
   onAccessRequestsOpenChange?: (open: boolean) => void
   collapsible?: boolean
@@ -269,7 +268,6 @@ export function ViewerChrome({
   onCopyMarkdown,
   onDownloadHtml,
   onDownloadMarkdown,
-  onAccessRequestsOpen,
   accessRequestsOpen,
   onAccessRequestsOpenChange,
   collapsible = true,
@@ -408,7 +406,6 @@ export function ViewerChrome({
           onCopyMarkdown={onCopyMarkdown}
           onDownloadHtml={onDownloadHtml}
           onDownloadMarkdown={onDownloadMarkdown}
-          onAccessRequestsOpen={onAccessRequestsOpen}
           accessRequestsOpen={accessRequestsOpen}
           onAccessRequestsOpenChange={onAccessRequestsOpenChange}
           onAccessRequestDismiss={dismissAccessRequest}
@@ -983,7 +980,6 @@ interface ViewerActionsProps {
   onCopyMarkdown?: () => void
   onDownloadHtml?: () => void
   onDownloadMarkdown?: () => void
-  onAccessRequestsOpen?: () => void
   accessRequestsOpen?: boolean
   onAccessRequestsOpenChange?: (open: boolean) => void
   onAccessRequestDismiss: () => void
@@ -1018,7 +1014,6 @@ function ViewerActions(props: ViewerActionsProps) {
     onCopyMarkdown,
     onDownloadHtml,
     onDownloadMarkdown,
-    onAccessRequestsOpen,
     accessRequestsOpen,
     onAccessRequestsOpenChange,
     onAccessRequestDismiss,
@@ -1159,7 +1154,6 @@ function ViewerActions(props: ViewerActionsProps) {
           initialAccessRequestId={accessRequestId}
           accessRequestsOpen={accessRequestsOpen}
           onAccessRequestsOpenChange={onAccessRequestsOpenChange}
-          onAccessRequestsOpen={onAccessRequestsOpen}
           onAccessRequestDismiss={onAccessRequestDismiss}
         />
       ) : (

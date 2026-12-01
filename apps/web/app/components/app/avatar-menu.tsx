@@ -39,7 +39,6 @@ interface AvatarMenuProps {
   accessRequestsOpen?: boolean
   onAccessRequestsOpenChange?: (open: boolean) => void
   onAccessRequestDismiss?: () => void
-  onAccessRequestsOpen?: () => void
   topbarCollapsed?: boolean
   accessRequestsTopbar?: SidePanelTopbar
 }
@@ -57,7 +56,6 @@ export function AvatarMenu({
   accessRequestsOpen: controlledAccessRequestsOpen,
   onAccessRequestsOpenChange,
   onAccessRequestDismiss,
-  onAccessRequestsOpen,
   topbarCollapsed = false,
   accessRequestsTopbar,
 }: AvatarMenuProps) {
@@ -157,7 +155,6 @@ export function AvatarMenu({
 
   const handleAccessRequestsOpen = () => {
     openingAccessRequests.current = true
-    onAccessRequestsOpen?.()
     setAccessRequestsOpen(true)
   }
 

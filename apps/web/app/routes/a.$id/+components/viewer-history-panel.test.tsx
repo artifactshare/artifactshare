@@ -48,17 +48,16 @@ function panelBody(artifact: {
     <ViewerHistoryPanel
       artifact={{ id: 's1', retainVersions: 2, versions: [], ...artifact }}
       state={{
-        historyOpen: true,
+        openPanel: 'history',
         chromeCollapsed: false,
         uploading: false,
         dropActive: false,
       }}
-      dispatch={() => {}}
+      onOpen={() => {}}
+      onClose={() => {}}
       canReplaceFile={false}
       submitReplaceVersion={() => {}}
       replaceMode="single"
-      closeAccessRequests={() => {}}
-      comments={{ changePanelOpen: () => {} }}
       historyReturnFocusRef={{ current: null }}
       collapseToggleRef={{ current: null }}
     />,
