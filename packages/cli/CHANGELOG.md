@@ -3,7 +3,7 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
-## 0.24.5 - 2026-11-30
+## 0.24.5 - 2026-12-01
 
 - Never lose profiles when `config.json` cannot be read. A truncated or hand-edited file used to read as empty, so the next `login`, `profiles use`, or `profiles delete` rewrote it with one profile and silently dropped every other profile, the default profile, and the home audience. These commands now stop with `config_corrupt` and name the file to fix, and every reader of the file applies the same check.
 
