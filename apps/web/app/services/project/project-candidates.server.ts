@@ -1,4 +1,5 @@
 import { sql } from 'kysely'
+import { z } from 'zod'
 import { withDb } from '../db.server'
 import { env } from 'cloudflare:workers'
 import type { SessionUser } from '~/lib/user'
@@ -10,7 +11,12 @@ import { projectPlacementSql } from '~/modules/access'
 
 export const PROJECT_CANDIDATE_PAGE_SIZE = 20
 export { PROJECT_CANDIDATE_SEARCH_THRESHOLD }
-export type ProjectCandidatePurpose = 'bot-destination' | 'agent-approval'
+const PROJECT_CANDIDATE_PURPOSES = [
+  'bot-destination',
+  'agent-approval',
+] as const
+export type ProjectCandidatePurpose =
+  (typeof PROJECT_CANDIDATE_PURPOSES)[number]
 export type ProjectCandidate = {
   id: string
   name: string
@@ -22,13 +28,14 @@ export type ProjectCandidatesResponse = Awaited<
   ReturnType<typeof listProjectCandidates>
 >
 
-type Cursor = {
-  purpose: ProjectCandidatePurpose
-  query: string
-  name: string
-  id: string
-  preferredProjectId: string | null
-}
+const CursorSchema = z.strictObject({
+  purpose: z.enum(PROJECT_CANDIDATE_PURPOSES),
+  query: z.string(),
+  name: z.string(),
+  id: z.string().min(1),
+  preferredProjectId: z.string().min(1).nullable().default(null),
+})
+type Cursor = z.infer<typeof CursorSchema>
 
 export function normalizeProjectCandidateQuery(value: string | null): string {
   return Array.from((value ?? '').trim().replace(/\s+/g, ' '))
@@ -46,26 +53,10 @@ export function decodeProjectCandidateCursor(
   query: string,
 ): Cursor | null | 'invalid' {
   if (!value) return null
-  const parsed = decodeJsonCursor(value)
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+  const parsed = decodeJsonCursor(value, CursorSchema)
+  if (!parsed || parsed.purpose !== purpose || parsed.query !== query)
     return 'invalid'
-  const row = parsed as Record<string, unknown>
-  const keys = Object.keys(row).sort().join(',')
-  const preferredProjectId =
-    row.preferredProjectId === undefined ? null : row.preferredProjectId
-  if (
-    (keys !== 'id,name,preferredProjectId,purpose,query' &&
-      keys !== 'id,name,purpose,query') ||
-    row.purpose !== purpose ||
-    row.query !== query ||
-    typeof row.name !== 'string' ||
-    typeof row.id !== 'string' ||
-    (preferredProjectId !== null &&
-      (typeof preferredProjectId !== 'string' || !preferredProjectId)) ||
-    !row.id
-  )
-    return 'invalid'
-  return { ...row, preferredProjectId } as Cursor
+  return parsed
 }
 
 export async function isWorkspaceAdmin(user: SessionUser): Promise<boolean> {
