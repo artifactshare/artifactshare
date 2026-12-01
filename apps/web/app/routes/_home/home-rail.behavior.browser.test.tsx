@@ -6,20 +6,6 @@ import { userEvent } from 'vitest/browser'
 import { HomeRail } from './+components/home-rail'
 import type { FileRowData } from '~/lib/file-row-data'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string) =>
-      ({
-        'home.myFiles': 'My files',
-        'home.projects': 'Projects',
-        'home.seeAll': 'See all',
-        'home.noRecent': 'No recent files',
-      })[key] ?? key,
-    tPlural: (key: string, count: number) => `${key}:${count}`,
-  }),
-}))
-
 vi.mock('~/hooks/use-viewer-calendar', () => ({
   useViewerCalendar: () => ({ hydrated: true, timeZone: 'UTC' }),
 }))

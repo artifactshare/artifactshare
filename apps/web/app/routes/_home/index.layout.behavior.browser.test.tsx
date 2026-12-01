@@ -37,19 +37,6 @@ vi.mock('react-router', async (importOriginal) => {
   }
 })
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string) =>
-      key === 'tb.addFile'
-        ? 'ファイルを追加'
-        : key === 'upload.cta.primary'
-          ? 'アップロード'
-          : key,
-    tPlural: (key: string, count: number) => `${key}:${count}`,
-  }),
-}))
-
 vi.mock('~/components/app/page-breadcrumb', () => ({
   PageBreadcrumb: ({ children, ...props }: { children: ReactNode }) =>
     createElement('nav', props, children),
@@ -85,7 +72,7 @@ vi.mock('./+components/empty-state', () => ({
       'div',
       { 'data-testid': 'empty' },
       showUploadAction && variant === 'files'
-        ? createElement('button', { type: 'button' }, 'アップロード')
+        ? createElement('button', { type: 'button' }, 'Upload file')
         : null,
     ),
 }))
@@ -237,7 +224,7 @@ describe('home page shell spacing', () => {
     expect(document.querySelector('[data-testid="empty"]')).not.toBeNull()
     expect(
       Array.from(document.querySelectorAll('button')).filter(
-        (button) => button.textContent?.trim() === 'ファイルを追加',
+        (button) => button.textContent?.trim() === 'Add a file',
       ),
     ).toHaveLength(1)
   })
@@ -245,9 +232,7 @@ describe('home page shell spacing', () => {
   test('keeps Home breadcrumb-free and aligns the Home and Files left edge', async () => {
     const homeLayout = await mount(home())
 
-    expect(
-      document.querySelector('nav[aria-label="project.location"]'),
-    ).toBeNull()
+    expect(document.querySelector('nav[aria-label="Location"]')).toBeNull()
     expect(document.querySelectorAll('h1')).toHaveLength(1)
 
     const grid = document.querySelector('aside')?.parentElement as HTMLElement
@@ -267,7 +252,7 @@ describe('home page shell spacing', () => {
     await mount(home())
 
     const homeButton = Array.from(document.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === 'ファイルを追加',
+      (button) => button.textContent?.trim() === 'Add a file',
     )
     expect(homeButton).toBeDefined()
     homeButton!.click()
@@ -279,7 +264,7 @@ describe('home page shell spacing', () => {
     await mount(files())
 
     const filesButton = Array.from(document.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === 'ファイルを追加',
+      (button) => button.textContent?.trim() === 'Add a file',
     )
     expect(filesButton).toBeDefined()
     filesButton!.click()

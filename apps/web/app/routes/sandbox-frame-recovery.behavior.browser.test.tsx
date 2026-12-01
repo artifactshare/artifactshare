@@ -3,6 +3,8 @@ import { act, Profiler, type ProfilerOnRenderCallback } from 'react'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { LocaleProvider } from '~/hooks/use-t'
+import type { Locale } from '~/i18n/messages'
 import type { CommentThreadView } from '~/lib/comments'
 import { VIOLATION_REPORTER_SCRIPT_BODY } from '~/lib/csp-reporter'
 import { SandboxFrame } from './a.$id/+components/sandbox-frame'
@@ -22,11 +24,6 @@ const reloadViewerPage = vi.hoisted(() => vi.fn())
 vi.mock('./a.$id/+components/reload-viewer-page', () => ({ reloadViewerPage }))
 
 const i18n = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n(i18n.locale) }
-})
 
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
@@ -50,7 +47,6 @@ let root: Root | undefined
 
 afterEach(async () => {
   reloadViewerPage.mockClear()
-  i18n.locale = 'en'
   vi.useRealTimers()
   vi.unstubAllGlobals()
   if (root) await act(async () => root?.unmount())
@@ -75,12 +71,12 @@ describe('SandboxFrame recovery', () => {
   ] as const)(
     'shows cutover unavailability without probing or recovery in %s',
     async (locale, title, message, reloadLabel) => {
-      i18n.locale = locale
       vi.useFakeTimers()
       const fetchMock = vi.fn()
       vi.stubGlobal('fetch', fetchMock)
       const host = await renderFrame(undefined, false, false, undefined, {
         url: 'https://a-abc123def4--v-7631.usercontent.localhost:5174/.well-known/artifactshare-delivery-unavailable',
+        locale,
       })
       expect(stateOf(host)).toBe('delivery-unavailable')
       expect(host.querySelector('[role=heading]')?.textContent).toBe(title)
@@ -177,11 +173,11 @@ describe('SandboxFrame recovery', () => {
         'fetch',
         vi.fn(() => new Promise<Response>(() => {})),
       )
-      i18n.locale = 'ja'
       document.documentElement.dataset.theme = 'dark'
       try {
         const host = await renderFrame(undefined, false, false, undefined, {
           renderType,
+          locale: 'ja',
         })
         const frame = host.querySelector('iframe')!
         await act(async () => {
@@ -225,10 +221,10 @@ describe('SandboxFrame recovery', () => {
           locale: 'ja',
           theme: 'light',
         })
-        i18n.locale = 'en'
         await renderFrame(undefined, false, false, undefined, {
           host,
           renderType,
+          locale: 'en',
         })
         expect(sent().at(-1)?.message).toMatchObject({
           locale: 'en',
@@ -679,6 +675,7 @@ async function renderFrame(
     url?: string
     commentThreads?: CommentThreadView[]
     renderType?: string | null
+    locale?: Locale
     beforeHydrate?: (host: HTMLElement) => void
   } = {},
 ) {
@@ -689,39 +686,42 @@ async function renderFrame(
   }
   await act(async () => {
     const view = (
-      <Profiler id="sandbox-frame" onRender={onRender}>
-        <SandboxFrame
-          renderType={
-            options.renderType === undefined
-              ? siteNavigation
-                ? 'static_site'
-                : 'html'
-              : options.renderType
-          }
-          canViewEnvironmentDiagnostics={canViewEnvironmentDiagnostics}
-          onAnchorCheckingChange={onAnchorCheckingChange}
-          shareableId="abc123def4"
-          versionId="v1"
-          url={
-            options.url ?? `${window.location.origin}/sandbox-frame-test?t=old`
-          }
-          name="Recovery test"
-          mermaidEnabled={false}
-          textAnchorsEnabled={Boolean(options.commentThreads)}
-          linkNavigationMode={siteNavigation ? 'site' : 'document'}
-          bundlePaths={siteNavigation ? ['/next.html'] : []}
-          fallbackToIndex={false}
-          commentThreads={options.commentThreads ?? []}
-          targetThreadId={null}
-          highlightThreadId={null}
-          followsAppTheme={false}
-          onTextSelection={() => {}}
-          onTextSelectionClear={() => {}}
-          onThreadSelect={() => {}}
-          onOutsidePointerDown={() => {}}
-          sandboxPermissions="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"
-        />
-      </Profiler>
+      <LocaleProvider locale={options.locale ?? 'en'}>
+        <Profiler id="sandbox-frame" onRender={onRender}>
+          <SandboxFrame
+            renderType={
+              options.renderType === undefined
+                ? siteNavigation
+                  ? 'static_site'
+                  : 'html'
+                : options.renderType
+            }
+            canViewEnvironmentDiagnostics={canViewEnvironmentDiagnostics}
+            onAnchorCheckingChange={onAnchorCheckingChange}
+            shareableId="abc123def4"
+            versionId="v1"
+            url={
+              options.url ??
+              `${window.location.origin}/sandbox-frame-test?t=old`
+            }
+            name="Recovery test"
+            mermaidEnabled={false}
+            textAnchorsEnabled={Boolean(options.commentThreads)}
+            linkNavigationMode={siteNavigation ? 'site' : 'document'}
+            bundlePaths={siteNavigation ? ['/next.html'] : []}
+            fallbackToIndex={false}
+            commentThreads={options.commentThreads ?? []}
+            targetThreadId={null}
+            highlightThreadId={null}
+            followsAppTheme={false}
+            onTextSelection={() => {}}
+            onTextSelectionClear={() => {}}
+            onThreadSelect={() => {}}
+            onOutsidePointerDown={() => {}}
+            sandboxPermissions="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"
+          />
+        </Profiler>
+      </LocaleProvider>
     )
     if (options.beforeHydrate) {
       host.replaceChildren(
@@ -1194,7 +1194,6 @@ test.each([
 ] as const)(
   'inline totals stay stable as older replies load (%s)',
   async (locale, label) => {
-    i18n.locale = locale
     const messages = Array.from({ length: 7 }, (_, index) => ({
       id: `message-${index}`,
       body: `Comment ${index}`,
@@ -1236,6 +1235,7 @@ test.each([
     }
     const host = await renderFrame(undefined, false, false, undefined, {
       commentThreads: [thread],
+      locale,
     })
     const frame = host.querySelector('iframe')!
     await act(async () => {
@@ -1257,6 +1257,7 @@ test.each([
       await renderFrame(undefined, false, false, undefined, {
         host,
         commentThreads: [{ ...thread, messages, olderCursor: null }],
+        locale,
       })
       await vi.waitFor(() =>
         expect(

@@ -1,4 +1,3 @@
-import { bindI18n } from '~/lib/i18n'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
 import type { ReactNode } from 'react'
@@ -10,37 +9,6 @@ import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 
 const submitMock = vi.hoisted(() => vi.fn())
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string, vars?: Record<string, string | number>) => {
-      const labels: Record<string, string> = {
-        'tb.home': 'Home',
-        'project.location': 'Project location',
-        'project.projects': 'Projects',
-        'project.create': 'Create project',
-        'project.workspaceNote': `Projects are created in the ${vars?.workspaceName} workspace, not in a personal folder.`,
-        'project.joinedSection': 'Joined',
-        'project.joinableSection': 'Projects you can join',
-        'project.sharedProjects': 'Shared projects',
-        'project.sharedProjectsNote':
-          'Shared from another workspace as a project member.',
-        'project.showArchived': `Show archived (${vars?.count})`,
-        'project.search': 'Search projects',
-        'project.emptyTitle': 'No projects yet',
-        'project.emptyBody': 'Create your first project.',
-        'project.createTitle': 'Create project',
-        'project.createDescription': `Create a project in ${vars?.workspaceName}.`,
-        'project.newBadge': `${vars?.count} new`,
-        'project.join': 'Join',
-        'project.joinedLabel': 'Joined',
-      }
-      return labels[key] ?? key
-    },
-    tPlural: bindI18n('en').tPlural,
-    locale: 'en',
-  }),
-}))
 
 vi.mock('react-router', async () => {
   const actual =
@@ -199,7 +167,7 @@ describe('projects structure', () => {
       ?.closest('section')
       ?.querySelectorAll('button')
     expect(primaryCreateButtons).toHaveLength(1)
-    expect(primaryCreateButtons?.[0]).toHaveTextContent('Create project')
+    expect(primaryCreateButtons?.[0]).toHaveTextContent('Create')
   })
 
   test('empty state has one primary Create action', async () => {
@@ -208,26 +176,25 @@ describe('projects structure', () => {
       rows: [],
     })
     expect(host.querySelector('h1')?.textContent).toBe('Projects')
-    expect(host.textContent).toContain('No projects yet')
+    expect(host.textContent).toContain('Create a project')
     expect(
       Array.from(host.querySelectorAll('button')).filter(
-        (button) => button.textContent?.trim() === 'Create project',
+        (button) => button.textContent?.trim() === 'Create',
       ),
     ).toHaveLength(1)
   })
 
   test('empty state opens the existing create dialog', async () => {
-    const host = await mount({
-      sharedProjects: [],
-      rows: [],
-    })
-    const create = page.getByRole('button', { name: 'Create project' })
+    await mount({ sharedProjects: [], rows: [] })
+    const create = page.getByRole('button', { name: 'Create' })
     expect(await create.all()).toHaveLength(1)
     await create.click()
     const dialog = page.getByRole('dialog')
     expect(await dialog.all()).toHaveLength(1)
     await expect.element(dialog).toBeVisible()
-    expect(host.textContent).toContain('Create project')
+    await expect
+      .element(page.getByRole('heading', { name: 'Create project' }))
+      .toBeVisible()
   })
 
   test('create query opens the existing create dialog', async () => {

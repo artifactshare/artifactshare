@@ -1,22 +1,10 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
+import { LocaleProvider } from '~/hooks/use-t'
 import { FileRowMenu } from './+components/file-row-menu'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string) =>
-      ({
-        'vw.more': 'その他',
-        'fileRowMenu.copyUrl': 'リンクをコピー',
-        'fileRowMenu.rename': '名前を変更',
-        'fileRowMenu.move': '移動',
-        'fileRowMenu.visibility': '共有範囲',
-        'fileRowMenu.remove': '削除',
-      })[key] ?? key,
-  }),
-}))
 let root: Root | undefined
 
 afterEach(() => {
@@ -32,7 +20,11 @@ async function openMenu(
   const host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  root.render(<FileRowMenu onCopyUrl={onCopyUrl} onAction={onAction} />)
+  root.render(
+    <LocaleProvider locale="ja">
+      <FileRowMenu onCopyUrl={onCopyUrl} onAction={onAction} />
+    </LocaleProvider>,
+  )
 
   const trigger = await vi.waitFor(() => {
     const button = document.querySelector<HTMLButtonElement>(

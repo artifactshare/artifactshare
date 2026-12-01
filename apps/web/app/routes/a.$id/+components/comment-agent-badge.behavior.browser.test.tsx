@@ -1,11 +1,10 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, test } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
 import { page } from 'vitest/browser'
 import { CommentMessageItem } from './comment-message-item'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 
-vi.mock('~/hooks/use-t', () => ({ useT: () => ({ t: (key: string) => key }) }))
 let root: Root | undefined
 afterEach(() => {
   root?.unmount()

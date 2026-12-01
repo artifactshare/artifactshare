@@ -17,10 +17,6 @@ import {
 } from '~/components/ui/dropdown-menu'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ locale: 'en', t: (key: string) => key }),
-}))
-
 function Harness({ topbar }: { topbar: SidePanelTopbar }) {
   const [open, setOpen] = useState(true)
   const [actionCount, setActionCount] = useState(0)
