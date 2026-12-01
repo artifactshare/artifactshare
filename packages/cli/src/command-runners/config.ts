@@ -1,5 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import type {
   ArtifactVisibility,
   CliError,
@@ -15,6 +14,7 @@ import {
   resolveDefaultVisibility,
   resolveSharedProjectConfig,
   resolveVisibility,
+  type ProjectConfigResolution,
 } from '../destination.js'
 import {
   configHome,
@@ -22,8 +22,8 @@ import {
   updateGlobalConfig,
 } from '../token-store.js'
 import { validationError } from '../errors.js'
+import { writeJsonAtomic } from '../json-file.js'
 import { writeFailure, writeSuccess } from '../output.js'
-import { isRecord } from '../validators.js'
 
 const KEYS: ConfigKey[] = ['home_audience', 'default_project_visibility']
 const ACCEPTED_KEYS: ConfigKey[] = [
@@ -182,59 +182,15 @@ export async function runConfigGet(
 async function writeRepository(
   key: ConfigKey,
   value: ArtifactVisibility | null,
+  shared: ProjectConfigResolution,
 ): Promise<{ path: string } | { error: CliError }> {
-  let directory = resolve(process.cwd())
-  const root = resolve(directory, '/')
-  let path = join(directory, PROJECT_CONFIG_PATH)
-  let current: Record<string, unknown> = {}
-
-  while (true) {
-    path = join(directory, PROJECT_CONFIG_PATH)
-    try {
-      const text = await readFile(path, 'utf8')
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(text)
-      } catch {
-        return {
-          error: invalid(
-            'Repository config contains invalid JSON.',
-            `Fix ${path} before changing repository settings.`,
-          ),
-        }
-      }
-      if (!isRecord(parsed)) {
-        return {
-          error: invalid(
-            'Repository config must contain a JSON object.',
-            `Fix ${path} before changing repository settings.`,
-          ),
-        }
-      }
-      current = parsed
-      break
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        return {
-          error: invalid(
-            'Repository config could not be read.',
-            `Check access to ${path} before changing repository settings.`,
-          ),
-        }
-      }
-    }
-    if (directory === root) {
-      directory = resolve(process.cwd())
-      path = join(directory, PROJECT_CONFIG_PATH)
-      break
-    }
-    directory = dirname(directory)
-  }
-
-  const next = withConfigValue(current, key, value)
+  const directory =
+    shared.kind === 'shared' && shared.directory
+      ? shared.directory
+      : resolve(process.cwd())
+  const path = join(directory, PROJECT_CONFIG_PATH)
   try {
-    await mkdir(dirname(path), { recursive: true })
-    await writeFile(path, `${JSON.stringify(next, null, 2)}\n`)
+    await writeJsonAtomic(path, withConfigValue(shared.raw ?? {}, key, value))
   } catch {
     return {
       error: invalid(
@@ -250,8 +206,9 @@ async function writeConfig(
   scope: Scope,
   key: ConfigKey,
   value: ArtifactVisibility | null,
+  shared: ProjectConfigResolution,
 ): Promise<{ path: string } | { path: null } | { error: CliError }> {
-  if (scope === 'repository') return writeRepository(key, value)
+  if (scope === 'repository') return writeRepository(key, value, shared)
   const home = configHome()
   if (!home) return { path: null }
   const path = join(home, 'config.json')
@@ -352,7 +309,7 @@ async function runMutation(
     if (userValueError) return writeFailure(command, userValueError, mode)
   }
   const writtenValue = unset ? null : (value as ArtifactVisibility)
-  const written = await writeConfig(scope, key, writtenValue)
+  const written = await writeConfig(scope, key, writtenValue, shared)
   if ('error' in written) return writeFailure(command, written.error, mode)
   if (!written.path)
     return writeFailure(

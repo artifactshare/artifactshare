@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdtemp, readFile, writeFile, mkdir } from 'node:fs/promises'
+import {
+  chmod,
+  mkdtemp,
+  readdir,
+  readFile,
+  writeFile,
+  mkdir,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
@@ -203,6 +210,39 @@ test('config repository mutations preserve unrelated keys and missing unset succ
     default_project_id: 'prj-existing',
     home_audience: 'private',
     keep: { owner: 'test' },
+  })
+})
+
+test('config repository mutation from a subdirectory updates the ancestor config in place', async () => {
+  const work = await mkdtemp(join(tmpdir(), 'artifactshare-config-ancestor-'))
+  const configHome = await mkdtemp(
+    join(tmpdir(), 'artifactshare-config-global-'),
+  )
+  await mkdir(join(work, '.artifactshare'))
+  const configPath = join(work, '.artifactshare', 'config.json')
+  await writeFile(configPath, JSON.stringify({ keep: 'yes' }))
+  const nested = join(work, 'packages', 'app')
+  await mkdir(nested, { recursive: true })
+
+  expectSuccess(
+    run(
+      ['config', 'set', 'home_audience', 'private', '--scope', 'repository'],
+      {
+        ARTIFACTSHARE_CONFIG_HOME: configHome,
+        ARTIFACTSHARE_DISABLE_NATIVE_TOKEN_STORE: '1',
+      },
+      { cwd: nested },
+    ),
+    'config set',
+  )
+
+  assert.deepEqual(JSON.parse(await readFile(configPath, 'utf8')), {
+    keep: 'yes',
+    home_audience: 'private',
+  })
+  assert.deepEqual(await readdir(join(work, '.artifactshare')), ['config.json'])
+  await assert.rejects(readdir(join(nested, '.artifactshare')), {
+    code: 'ENOENT',
   })
 })
 
