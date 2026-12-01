@@ -21,6 +21,7 @@ import {
 } from '~/components/ui/dialog'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
+import { displayTitle } from '~/lib/display-title'
 import { cn } from '~/lib/utils'
 import { dialogNoteWarnClassName } from '../../a.$id/+components/dialog-note-styles'
 import {
@@ -55,7 +56,13 @@ function BulkBarContent({ bulk, files, homeOwnerName }: BulkBarProps) {
   const overLimit = bulk.selected.length > BULK_ACTION_LIMIT
   const titleOf = (id: string) => {
     const file = files.find((f) => f.id === id)
-    return file?.titleOverride ?? file?.derivedTitle ?? file?.fileName ?? id
+    return file
+      ? displayTitle({
+          titleOverride: file.titleOverride,
+          derivedTitle: file.derivedTitle,
+          name: file.fileName,
+        })
+      : id
   }
   const reportResult = (
     key: 'bulk.movedResult' | 'bulk.removedResult',

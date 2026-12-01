@@ -26,14 +26,14 @@ import {
 import { workspaceSearchIndexes } from '../search-index/indexes.server'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
-  ARTIFACT_APPEND_REQUEST_SCHEMA,
-  ARTIFACT_DELETE_RESPONSE_SCHEMA,
-  ARTIFACT_READ_RESPONSE_SCHEMA,
-  ARTIFACTS_LIST_RESPONSE_SCHEMA,
-  ARTIFACT_UPLOAD_RESPONSE_SCHEMA,
-  ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA,
-  CLI_EDIT_REQUEST_SCHEMA,
-  CLI_EDIT_RESPONSE_SCHEMA,
+  ArtifactAppendRequestSchema,
+  ArtifactDeleteResponseSchema,
+  ArtifactReadResponseSchema,
+  ArtifactsListResponseSchema,
+  ArtifactUploadResponseSchema,
+  ArtifactVersionUpdateResponseSchema,
+  CliEditRequestSchema,
+  CliEditResponseSchema,
   ArtifactIdParamsSchema,
   ArtifactIncludeSchema,
   ArtifactVersionSchema,
@@ -118,37 +118,37 @@ const IDEMPOTENCY_WINDOW_MS = 10 * 60_000
 const CONNECT_AI_AGENTS_URL = `https://${APEX_HOST}/connect#${CONNECT_AI_AGENTS_ANCHOR}`
 
 const ARTIFACT_OUTPUT_SCHEMA = {
-  id: mcpOutputField(z.string(), ARTIFACT_UPLOAD_RESPONSE_SCHEMA.shape.id),
+  id: mcpOutputField(z.string(), ArtifactUploadResponseSchema.shape.id),
   share_url: mcpOutputField(
     z.string(),
-    ARTIFACT_UPLOAD_RESPONSE_SCHEMA.shape.shareUrl,
+    ArtifactUploadResponseSchema.shape.shareUrl,
   ),
   title: z.string().nullable(),
   visibility: VisibilitySchema,
   link_expires_at: mcpOutputField(
     z.string().nullable(),
-    ARTIFACT_UPLOAD_RESPONSE_SCHEMA.shape.link_expires_at.unwrap(),
+    ArtifactUploadResponseSchema.shape.link_expires_at.unwrap(),
   ),
   visibility_label: z.string(),
-  warnings: ARTIFACT_UPLOAD_RESPONSE_SCHEMA.shape.warnings,
+  warnings: ArtifactUploadResponseSchema.shape.warnings,
 }
 
 const UPDATE_OUTPUT_SCHEMA = {
-  id: mcpOutputField(z.string(), ARTIFACT_UPLOAD_RESPONSE_SCHEMA.shape.id),
+  id: mcpOutputField(z.string(), ArtifactUploadResponseSchema.shape.id),
   share_url: mcpOutputField(
     z.string(),
-    ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA.shape.shareUrl.unwrap(),
+    ArtifactVersionUpdateResponseSchema.shape.shareUrl.unwrap(),
   ),
   title: z.string().nullable(),
   visibility: VisibilitySchema.nullable(),
   link_expires_at: mcpOutputField(
     z.string().nullable(),
-    ARTIFACT_UPLOAD_RESPONSE_SCHEMA.shape.link_expires_at.unwrap(),
+    ArtifactUploadResponseSchema.shape.link_expires_at.unwrap(),
   ),
   visibility_label: z.string().nullable(),
   version_id: mcpOutputField(
     z.string(),
-    ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA.shape.versionId,
+    ArtifactVersionUpdateResponseSchema.shape.versionId,
   ),
 }
 
@@ -157,12 +157,12 @@ const LIST_OUTPUT_SCHEMA = {
     .object({
       value: mcpOutputField(
         z.number(),
-        ARTIFACTS_LIST_RESPONSE_SCHEMA.shape.total.unwrap().shape.value,
+        ArtifactsListResponseSchema.shape.total.unwrap().shape.value,
       ),
       relation: z.enum(['eq', 'gte']),
     })
     .optional(),
-  search_hint: ARTIFACTS_LIST_RESPONSE_SCHEMA.shape.search_hint,
+  search_hint: ArtifactsListResponseSchema.shape.search_hint,
   artifacts: z.array(
     z.object({
       id: mcpOutputField(z.string(), ArtifactsListEntrySchema.shape.id),
@@ -196,8 +196,8 @@ const LIST_OUTPUT_SCHEMA = {
       group_size_relation: ArtifactsListEntrySchema.shape.group_size_relation,
     }),
   ),
-  has_more: ARTIFACTS_LIST_RESPONSE_SCHEMA.shape.has_more,
-  next_cursor: ARTIFACTS_LIST_RESPONSE_SCHEMA.shape.next_cursor,
+  has_more: ArtifactsListResponseSchema.shape.has_more,
+  next_cursor: ArtifactsListResponseSchema.shape.next_cursor,
 }
 
 const VERSION_ITEM_SCHEMA = mcpOutputField(
@@ -222,54 +222,51 @@ const VERSION_ITEM_SCHEMA = mcpOutputField(
 )
 
 const GET_ARTIFACT_OUTPUT_SCHEMA = {
-  id: mcpOutputField(z.string(), ARTIFACT_READ_RESPONSE_SCHEMA.shape.id),
+  id: mcpOutputField(z.string(), ArtifactReadResponseSchema.shape.id),
   share_url: mcpOutputField(
     z.string(),
-    ARTIFACT_READ_RESPONSE_SCHEMA.shape.share_url,
+    ArtifactReadResponseSchema.shape.share_url,
   ),
-  title: ARTIFACT_READ_RESPONSE_SCHEMA.shape.title,
-  visibility: ARTIFACT_READ_RESPONSE_SCHEMA.shape.visibility,
+  title: ArtifactReadResponseSchema.shape.title,
+  visibility: ArtifactReadResponseSchema.shape.visibility,
   version_id: mcpOutputField(
     z.string(),
-    ARTIFACT_READ_RESPONSE_SCHEMA.shape.version_id,
+    ArtifactReadResponseSchema.shape.version_id,
   ),
-  format: ARTIFACT_READ_RESPONSE_SCHEMA.shape.format,
-  content: mcpOutputField(
-    z.string(),
-    ARTIFACT_READ_RESPONSE_SCHEMA.shape.content,
-  ),
+  format: ArtifactReadResponseSchema.shape.format,
+  content: mcpOutputField(z.string(), ArtifactReadResponseSchema.shape.content),
   size_bytes: mcpOutputField(
     z.number(),
-    ARTIFACT_READ_RESPONSE_SCHEMA.shape.size_bytes,
+    ArtifactReadResponseSchema.shape.size_bytes,
   ),
   truncated: mcpOutputField(
     z.boolean(),
-    ARTIFACT_READ_RESPONSE_SCHEMA.shape.truncated,
+    ArtifactReadResponseSchema.shape.truncated,
   ),
   next_offset: mcpOutputField(
     z.number().nullable(),
-    ARTIFACT_READ_RESPONSE_SCHEMA.shape.next_offset,
+    ArtifactReadResponseSchema.shape.next_offset,
   ),
   link_expires_at: mcpOutputField(
     z.string().nullable(),
-    ARTIFACT_READ_RESPONSE_SCHEMA.shape.link_expires_at.unwrap(),
+    ArtifactReadResponseSchema.shape.link_expires_at.unwrap(),
   ),
   versions: z.array(VERSION_ITEM_SCHEMA).optional(),
-  versions_has_more: ARTIFACT_READ_RESPONSE_SCHEMA.shape.versions_has_more,
+  versions_has_more: ArtifactReadResponseSchema.shape.versions_has_more,
 }
 
 const PREVIEW_OUTPUT_SCHEMA = {
-  id: mcpOutputField(z.string(), ARTIFACT_UPLOAD_RESPONSE_SCHEMA.shape.id),
+  id: mcpOutputField(z.string(), ArtifactUploadResponseSchema.shape.id),
   share_url: mcpOutputField(
     z.string(),
-    ARTIFACT_UPLOAD_RESPONSE_SCHEMA.shape.shareUrl,
+    ArtifactUploadResponseSchema.shape.shareUrl,
   ),
   title: z.string().nullable(),
   artifact_kind: z.string(),
   locale: z.string(),
 }
-const CLI_EDIT_ARTIFACT_FIELDS = CLI_EDIT_RESPONSE_SCHEMA.shape.artifact.shape
-const CLI_EDIT_SHARE_FIELDS = CLI_EDIT_RESPONSE_SCHEMA.shape.share.shape
+const CLI_EDIT_ARTIFACT_FIELDS = CliEditResponseSchema.shape.artifact.shape
+const CLI_EDIT_SHARE_FIELDS = CliEditResponseSchema.shape.share.shape
 
 const EDIT_OUTPUT_SCHEMA = {
   id: mcpOutputField(z.string(), CLI_EDIT_ARTIFACT_FIELDS.id),
@@ -277,17 +274,17 @@ const EDIT_OUTPUT_SCHEMA = {
     z.string(),
     CLI_EDIT_ARTIFACT_FIELDS.url.unwrap().unwrap(),
   ),
-  title: CLI_EDIT_RESPONSE_SCHEMA.shape.title,
+  title: CliEditResponseSchema.shape.title,
   visibility: CLI_EDIT_SHARE_FIELDS.visibility,
   visibility_label: z.string(),
   project_id: z.string().nullable(),
 }
 
 const DELETE_OUTPUT_SCHEMA = {
-  id: mcpOutputField(z.string(), ARTIFACT_DELETE_RESPONSE_SCHEMA.shape.id),
+  id: mcpOutputField(z.string(), ArtifactDeleteResponseSchema.shape.id),
   deleted: mcpOutputField(
     z.boolean(),
-    ARTIFACT_DELETE_RESPONSE_SCHEMA.shape.deleted,
+    ArtifactDeleteResponseSchema.shape.deleted,
   ),
 }
 
@@ -705,7 +702,7 @@ export function registerArtifactTools(
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from share_artifact or list_artifacts.',
         ),
-        content: ARTIFACT_APPEND_REQUEST_SCHEMA.shape.content.describe(
+        content: ArtifactAppendRequestSchema.shape.content.describe(
           'Non-empty content to insert without adding a separator. Markdown places it at the end of the current source. HTML places it immediately before an ASCII case-insensitive </body> closing tag, or at the end when that tag is absent.',
         ),
       },
@@ -1065,7 +1062,7 @@ export function registerArtifactTools(
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from list_artifacts or share_artifact.',
         ),
-        title: CLI_EDIT_REQUEST_SCHEMA.shape.title.describe(
+        title: CliEditRequestSchema.shape.title.describe(
           'New display title. Pass an empty string to clear it and fall back to the title in the content.',
         ),
         visibility: VisibilitySchema.extract(['workspace', 'private', 'link'])
@@ -1073,13 +1070,13 @@ export function registerArtifactTools(
           .describe(
             'Who can view it. "workspace" = everyone in the company; "private" = only the people shared with; "link" = anyone with the URL.',
           ),
-        link_expires_at: CLI_EDIT_REQUEST_SCHEMA.shape.link_expires_at.describe(
+        link_expires_at: CliEditRequestSchema.shape.link_expires_at.describe(
           'For link visibility, a future RFC3339 UTC timestamp sets a finite expiry, null means unlimited expiry. Omit to preserve an existing link expiry or use the workspace default when changing a non-link artifact to link.',
         ),
-        add_emails: CLI_EDIT_REQUEST_SCHEMA.shape.add_emails.describe(
+        add_emails: CliEditRequestSchema.shape.add_emails.describe(
           'Email addresses to grant view access to.',
         ),
-        remove_emails: CLI_EDIT_REQUEST_SCHEMA.shape.remove_emails.describe(
+        remove_emails: CliEditRequestSchema.shape.remove_emails.describe(
           'Email addresses to revoke view access from.',
         ),
         project_id: z

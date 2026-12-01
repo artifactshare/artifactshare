@@ -1,6 +1,6 @@
 import {
-  PROJECT_CREATE_RESPONSE_SCHEMA,
-  PROJECT_EDIT_RESPONSE_SCHEMA,
+  ProjectCreateResponseSchema,
+  ProjectEditResponseSchema,
   ProjectBaseVisibilitySchema,
   ProjectListEntrySchema,
   ProjectCreateRequestSchema,
@@ -40,9 +40,9 @@ import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { isSupportedLocale, DEFAULT_LOCALE } from '~/i18n/messages'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 
-const PROJECT_CREATE_FIELDS = PROJECT_CREATE_RESPONSE_SCHEMA.shape.project.shape
+const PROJECT_CREATE_FIELDS = ProjectCreateResponseSchema.shape.project.shape
 
-const PROJECT_EDIT_FIELDS = PROJECT_EDIT_RESPONSE_SCHEMA.shape.project.shape
+const PROJECT_EDIT_FIELDS = ProjectEditResponseSchema.shape.project.shape
 
 const PROJECT_OUTPUT_FIELDS = {
   id: mcpOutputField(z.string(), PROJECT_CREATE_FIELDS.id),
@@ -73,7 +73,7 @@ const EDIT_PROJECT_OUTPUT_SCHEMA = {
     PROJECT_EDIT_FIELDS.file_count.unwrap(),
   ),
   archived: PROJECT_EDIT_FIELDS.archived,
-  audience: PROJECT_EDIT_RESPONSE_SCHEMA.shape.audience,
+  audience: ProjectEditResponseSchema.shape.audience,
 }
 
 export function registerProjectTools(

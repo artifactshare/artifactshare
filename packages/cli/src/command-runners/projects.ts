@@ -1,7 +1,7 @@
 import {
-  PROJECTS_LIST_RESPONSE_SCHEMA,
-  PROJECT_CREATE_RESPONSE_SCHEMA,
-  PROJECT_EDIT_RESPONSE_SCHEMA,
+  ProjectsListResponseSchema,
+  ProjectCreateResponseSchema,
+  ProjectEditResponseSchema,
   type ProjectCreateRequest,
   type ProjectEditRequest,
 } from '@artifactshare/contract'
@@ -56,7 +56,7 @@ export async function fetchProjects(
   )
   if (result.error) return { error: result.error }
 
-  const contracted = PROJECTS_LIST_RESPONSE_SCHEMA.safeParse(result.body)
+  const contracted = ProjectsListResponseSchema.safeParse(result.body)
   const rawProjects = contracted.success
     ? contracted.data.projects
     : isRecord(result.body) && Array.isArray(result.body.projects)
@@ -190,7 +190,7 @@ export async function runProjectsCreate(
   })
   if (result.error) return writeFailure(command, result.error, mode)
 
-  const contracted = PROJECT_CREATE_RESPONSE_SCHEMA.safeParse(result.data)
+  const contracted = ProjectCreateResponseSchema.safeParse(result.data)
   const rawProject = isRecord(result.data) ? result.data.project : undefined
   const project = contracted.success
     ? contracted.data.project
@@ -378,7 +378,7 @@ function normalizedEmailOptions(
 }
 
 function parseProjectsEditData(body: unknown): ProjectsEditData | null {
-  const contracted = PROJECT_EDIT_RESPONSE_SCHEMA.safeParse(body)
+  const contracted = ProjectEditResponseSchema.safeParse(body)
   if (contracted.success) {
     return {
       project: contracted.data.project,

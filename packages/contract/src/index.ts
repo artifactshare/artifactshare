@@ -1539,47 +1539,6 @@ export const CLI_API_ENDPOINTS = {
 export type CliApiEndpoint =
   (typeof CLI_API_ENDPOINTS)[keyof typeof CLI_API_ENDPOINTS]
 
-export const API_ERROR_SCHEMA = ApiErrorSchema
-export const API_ERROR_RESPONSE_SCHEMA = ApiErrorResponseSchema
-export const CLI_AUTH_REFRESH_REQUEST_SCHEMA = CliAuthRefreshRequestSchema
-export const LEGACY_CLI_AUTH_REFRESH_RESPONSE_SCHEMA =
-  LegacyCliAuthRefreshResponseSchema
-export const CLI_AUTH_REFRESH_RESPONSE_SCHEMA = CliAuthRefreshResponseSchema
-export const CLI_AUTH_REFRESH_CREDENTIALS_REQUEST_SCHEMA =
-  CliAuthRefreshCredentialsRequestSchema
-export const CLI_AUTH_REFRESH_CREDENTIALS_RESPONSE_SCHEMA =
-  CliAuthRefreshCredentialsResponseSchema
-export const CLI_AUTH_REVOKE_REQUEST_SCHEMA = CliAuthRevokeRequestSchema
-export const CLI_AUTH_REVOKE_RESPONSE_SCHEMA = CliAuthRevokeResponseSchema
-export const DEVICE_CODE_REQUEST_SCHEMA = DeviceCodeRequestSchema
-export const DEVICE_CODE_RESPONSE_SCHEMA = DeviceCodeResponseSchema
-export const DEVICE_TOKEN_REQUEST_SCHEMA = DeviceTokenRequestSchema
-export const DEVICE_TOKEN_RESPONSE_SCHEMA = DeviceTokenResponseSchema
-export const CLI_WHOAMI_RESPONSE_SCHEMA = CliWhoamiResponseSchema
-export const CLI_DOCTOR_RESPONSE_SCHEMA = CliDoctorResponseSchema
-export const ARTIFACT_UPLOAD_RESPONSE_SCHEMA = ArtifactUploadResponseSchema
-export const ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA =
-  ArtifactVersionUpdateResponseSchema
-export const ARTIFACT_READ_RESPONSE_SCHEMA = ArtifactReadResponseSchema
-export const ARTIFACT_DELETE_RESPONSE_SCHEMA = ArtifactDeleteResponseSchema
-export const ARTIFACT_APPEND_REQUEST_SCHEMA = ArtifactAppendRequestSchema
-export const ARTIFACT_APPEND_RESPONSE_SCHEMA = ArtifactAppendResponseSchema
-export const ARTIFACTS_LIST_RESPONSE_SCHEMA = ArtifactsListResponseSchema
-export const DOWNLOAD_MANIFEST_RESPONSE_SCHEMA = DownloadManifestResponseSchema
-export const COMMENT_REQUEST_SCHEMA = CommentRequestSchema
-export const COMMENTS_LIST_RESPONSE_SCHEMA = CommentsListResponseSchema
-export const COMMENT_POST_RESPONSE_SCHEMA = CommentPostResponseSchema
-export const COMMENT_ACTION_RESPONSE_SCHEMA = CommentActionResponseSchema
-export const COMMENT_DELETE_RESPONSE_SCHEMA = CommentDeleteResponseSchema
-export const PROJECTS_LIST_RESPONSE_SCHEMA = ProjectsListResponseSchema
-export const PROJECT_CREATE_RESPONSE_SCHEMA = ProjectCreateResponseSchema
-export const PROJECT_EDIT_RESPONSE_SCHEMA = ProjectEditResponseSchema
-export const CLI_EDIT_REQUEST_SCHEMA = CliEditRequestSchema
-export const CLI_EDIT_RESPONSE_SCHEMA = CliEditResponseSchema
-export const CLI_MOVE_REQUEST_SCHEMA = CliMoveRequestSchema
-export const CLI_MOVE_RESPONSE_SCHEMA = CliMoveResponseSchema
-export const RESOLVE_RESPONSE_SCHEMA = ResolveResponseSchema
-
 export const SkillLegacyDiagnosticSchema = z.object({
   path: z.string(),
   present: z.boolean(),

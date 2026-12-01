@@ -2,7 +2,7 @@ import { withDb } from '~/services/db.server'
 import { isOrgWorkspace } from '~/lib/user'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { cliReadAuthority } from '~/lib/cli-authority-policy'
-import { CLI_DOCTOR_RESPONSE_SCHEMA } from '@artifactshare/contract'
+import { CliDoctorResponseSchema } from '@artifactshare/contract'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
@@ -79,7 +79,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   if (permission.kind !== 'allowed') {
     return Response.json(
-      CLI_DOCTOR_RESPONSE_SCHEMA.parse({
+      CliDoctorResponseSchema.parse({
         ...payload,
         upload: {
           ok: false,
@@ -90,7 +90,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   }
 
   return Response.json(
-    CLI_DOCTOR_RESPONSE_SCHEMA.parse({
+    CliDoctorResponseSchema.parse({
       ...payload,
       upload: {
         ok: true,

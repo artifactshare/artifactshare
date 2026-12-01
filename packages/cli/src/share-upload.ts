@@ -1,5 +1,5 @@
 import type { FormData } from 'undici'
-import { ARTIFACT_UPLOAD_RESPONSE_SCHEMA } from '@artifactshare/contract'
+import { ArtifactUploadResponseSchema } from '@artifactshare/contract'
 import type { ApiErrorOptions, CliError, FetchInit } from './types.js'
 import { cliFetch, readJson } from './api.js'
 import { mapApiError, networkError } from './errors.js'
@@ -42,7 +42,7 @@ export async function postShareUpload(
   if (!response.ok) {
     return { error: mapApiError(response.status, body, args.errorOptions) }
   }
-  const contractBody = isContract(ARTIFACT_UPLOAD_RESPONSE_SCHEMA, body)
+  const contractBody = isContract(ArtifactUploadResponseSchema, body)
     ? body
     : null
   const recordBody = isRecord(body) ? body : null

@@ -5,6 +5,7 @@ import { parseSearchInput } from '~/lib/search-input'
 import { search, type SearchIndexes } from '../search/search.server'
 import { loadArtifactVersionSummaries } from '../artifact/artifact-version-summary.server'
 import { sql, type Kysely } from 'kysely'
+import { z } from 'zod'
 import type { SessionUser } from '~/lib/user'
 import type { ArtifactKind } from '~/lib/shareable-types'
 import { isArtifactKind } from '~/lib/shareable-types'
@@ -348,20 +349,15 @@ export async function listAgentReadableArtifacts(
   }
 }
 
-type Cursor = { updated_at: string; id: string; filter: string }
+const CursorSchema = z.strictObject({
+  updated_at: z.string(),
+  id: z.string(),
+  filter: z.string(),
+})
+type Cursor = z.infer<typeof CursorSchema>
 const encodeCursor = (cursor: Cursor) => encodeJsonCursor(cursor)
 function decodeCursor(value: string): Cursor | null {
-  const decoded = decodeJsonCursor(value)
-  if (!decoded || typeof decoded !== 'object' || Array.isArray(decoded))
-    return null
-  const row = decoded as Record<string, unknown>
-  if (
-    typeof row.updated_at !== 'string' ||
-    typeof row.id !== 'string' ||
-    typeof row.filter !== 'string'
-  )
-    return null
-  return { updated_at: row.updated_at, id: row.id, filter: row.filter }
+  return decodeJsonCursor(value, CursorSchema) ?? null
 }
 
 export function isArtifactsSearch(args: ArtifactsListQuery) {

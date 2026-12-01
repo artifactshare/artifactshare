@@ -3,6 +3,7 @@ import type { AnyMessageBlock } from 'slack-cloudflare-workers'
 import { APEX_HOST } from '~/lib/hosts'
 import { DEFAULT_LOCALE, isSupportedLocale, type Locale } from '~/i18n/messages'
 import { t } from '~/lib/i18n'
+import { displayTitle } from '~/lib/display-title'
 import { deliverAuditedAccessRequestNotification } from './access-request-audit.server'
 import type { Db } from '../db.server'
 import { hasSlackBotScope, postSlackDirectMessage } from '../slack/slack.server'
@@ -119,7 +120,7 @@ async function loadResolutionContext(
     requesterEmail: row.requesterEmail,
     requesterLocale: row.requesterLocale,
     shareableId: row.shareableId,
-    shareableTitle: row.titleOverride ?? row.derivedTitle ?? row.name,
+    shareableTitle: displayTitle(row),
     workspaceId: row.workspaceId,
   }
 }

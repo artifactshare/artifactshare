@@ -2,7 +2,7 @@ import type { CredentialResolution } from '../credentials.js'
 import { randomUUID } from 'node:crypto'
 import {
   type CliAuthRefreshRequest,
-  CLI_AUTH_REFRESH_RESPONSE_SCHEMA,
+  CliAuthRefreshResponseSchema,
 } from '@artifactshare/contract'
 import type { CliError, CliOptions, OutputMode } from '../types.js'
 import { isProfileCredentialSource } from '../types.js'
@@ -290,7 +290,7 @@ async function refreshStoredProfileSession(
       }),
     }
   }
-  const refreshResponse = CLI_AUTH_REFRESH_RESPONSE_SCHEMA.safeParse(body)
+  const refreshResponse = CliAuthRefreshResponseSchema.safeParse(body)
   if (
     !refreshResponse.success ||
     refreshResponse.data.token_type.toLowerCase() !== 'bearer'

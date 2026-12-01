@@ -1,5 +1,5 @@
 import type { OutputMode, ParsedArgs } from '../types.js'
-import { CLI_WHOAMI_RESPONSE_SCHEMA } from '@artifactshare/contract'
+import { CliWhoamiResponseSchema } from '@artifactshare/contract'
 import { apiGet } from '../api.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import { readProfileToken } from '../token-store.js'
@@ -30,7 +30,7 @@ export async function runWhoami(
   })
   if (whoami.error) return writeFailure(command, whoami.error, mode)
   const renewal = await renewalDetails(credential, parsed.options)
-  const identity = CLI_WHOAMI_RESPONSE_SCHEMA.safeParse(whoami.data)
+  const identity = CliWhoamiResponseSchema.safeParse(whoami.data)
   const data = identity.success
     ? identity.data
     : isRecord(whoami.data)

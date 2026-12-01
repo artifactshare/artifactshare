@@ -53,7 +53,7 @@ import { MoveShareableDialog } from './move-shareable-dialog'
 import { RemoveConfirmDialog } from './remove-confirm-dialog'
 import { VisibilityChip } from '~/components/app/visibility-chip'
 import { VisibilityDialog } from './visibility-dialog'
-import { displayTitle } from '~/lib/display-title'
+import { displayTitle, editableTitle } from '~/lib/display-title'
 import {
   availableVisibilitiesFor,
   isVisibility,
@@ -317,10 +317,7 @@ export function ViewerChrome({
     artifact.canReplaceFile ? 'vw.versionHistory' : 'vw.versionHistoryReadonly',
   )
   const title = displayTitle(artifact)
-  const editTitle = useEditTitle(
-    artifact.id,
-    artifact.titleOverride ?? artifact.derivedTitle,
-  )
+  const editTitle = useEditTitle(artifact.id, editableTitle(artifact))
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const titleButtonRef = useRef<HTMLButtonElement | null>(null)
   const moreButtonRef = useRef<HTMLButtonElement | null>(null)

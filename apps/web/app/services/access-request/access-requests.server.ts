@@ -3,6 +3,7 @@ import { sql, type Compilable, type Kysely } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { MAX_GRANT_EMAILS, normalizeGrantEmail } from '~/lib/grant-emails'
 import { nowIso } from '~/lib/datetime'
+import { displayTitle } from '~/lib/display-title'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
@@ -148,8 +149,11 @@ export async function createAccessRequest(
     projectCreatorUserId: target.container_created_by_id,
     containerArchivedAt: target.container_archived_at,
     projectName: target.container_name,
-    shareableTitle:
-      target.title_override ?? target.derived_title ?? target.name,
+    shareableTitle: displayTitle({
+      titleOverride: target.title_override,
+      derivedTitle: target.derived_title,
+      name: target.name,
+    }),
     requesterUserId: user.id,
     requesterName: user.name,
     requesterEmail: user.email,
@@ -329,8 +333,11 @@ export async function listReceivedAccessRequests(
         requesterName: row.requester_name,
         requesterEmail: row.requester_email,
         shareableId: row.shareable_id,
-        shareableTitle:
-          row.title_override ?? row.derived_title ?? row.shareable_name,
+        shareableTitle: displayTitle({
+          titleOverride: row.title_override,
+          derivedTitle: row.derived_title,
+          name: row.shareable_name,
+        }),
         projectId: row.project_id,
         projectName: row.project_name,
         canGrantArtifact: capabilities.canGrantArtifact,
@@ -616,8 +623,11 @@ async function loadRequestContext(
     projectCreatorUserId: row.project_creator_user_id,
     containerArchivedAt: row.container_archived_at,
     projectName: row.project_name,
-    shareableTitle:
-      row.title_override ?? row.derived_title ?? row.shareable_name,
+    shareableTitle: displayTitle({
+      titleOverride: row.title_override,
+      derivedTitle: row.derived_title,
+      name: row.shareable_name,
+    }),
     requesterUserId: row.requester_user_id,
     requesterName: row.requester_name,
     requesterEmail: row.requester_email,

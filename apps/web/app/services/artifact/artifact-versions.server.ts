@@ -1,4 +1,5 @@
 import { sql, type Kysely } from 'kysely'
+import { z } from 'zod'
 import type { ArtifactVersionsResponse } from '@artifactshare/contract'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
@@ -7,20 +8,15 @@ import { loadCommentAccess } from '../comment/comment-access.server'
 import { loadArtifactVersionSummaries } from './artifact-version-summary.server'
 import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 
-type Cursor = { artifact: string; created_at: string; id: string }
+const CursorSchema = z.strictObject({
+  artifact: z.string(),
+  created_at: z.string().refine((value) => Number.isFinite(Date.parse(value))),
+  id: z.string().min(1),
+})
+type Cursor = z.infer<typeof CursorSchema>
 function decodeCursor(value: string, artifact: string): Cursor | null {
-  const parsed = decodeJsonCursor(value) as Partial<Cursor> | undefined
-  if (
-    !parsed ||
-    typeof parsed !== 'object' ||
-    parsed.artifact !== artifact ||
-    typeof parsed.id !== 'string' ||
-    !parsed.id ||
-    typeof parsed.created_at !== 'string' ||
-    !Number.isFinite(Date.parse(parsed.created_at))
-  )
-    return null
-  return parsed as Cursor
+  const parsed = decodeJsonCursor(value, CursorSchema)
+  return parsed && parsed.artifact === artifact ? parsed : null
 }
 const encodeCursor = (cursor: Cursor) => encodeJsonCursor(cursor)
 

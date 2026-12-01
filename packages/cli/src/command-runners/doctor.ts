@@ -1,5 +1,5 @@
 import {
-  CLI_DOCTOR_RESPONSE_SCHEMA,
+  CliDoctorResponseSchema,
   CliWorkspaceSchema,
   type DoctorAuthority as ContractDoctorAuthority,
 } from '@artifactshare/contract'
@@ -214,7 +214,7 @@ export async function runDoctor(
   data.network.ok = true
   const rawBody = result.data.body
 
-  const body = isContract(CLI_DOCTOR_RESPONSE_SCHEMA, rawBody)
+  const body = isContract(CliDoctorResponseSchema, rawBody)
     ? rawBody
     : isRecord(rawBody)
       ? rawBody

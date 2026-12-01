@@ -5,6 +5,7 @@ import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { recentShownSql } from '../home/home.server'
 import { nowIso } from '~/lib/datetime'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
 
 function normalizePaletteQuery(value: string | null) {
@@ -18,7 +19,7 @@ export async function searchPalette(
   now = nowIso(),
 ) {
   const q = normalizePaletteQuery(rawQuery)
-  const title = sql<string>`coalesce(nullif(shareables.title_override,''), nullif(shareables.derived_title,''), shareables.name)`
+  const title = displayTitleSql('shareables')
   const ownQuery = visibleShareables(
     db,
     { kind: 'everywhere', viewerUserId: user.id },

@@ -1,7 +1,7 @@
 import {
   type ArtifactVersionUpdateQuery,
   VersionLabelInputSchema,
-  ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA,
+  ArtifactVersionUpdateResponseSchema,
 } from '@artifactshare/contract'
 import type { OutputMode, ParsedArgs } from '../types.js'
 import { apiUrl, baseUrlOf, cliFetch, readJson, requestConfig } from '../api.js'
@@ -165,7 +165,7 @@ export async function runUpdate(
     )
   }
 
-  const responseBody = isContract(ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA, body)
+  const responseBody = isContract(ArtifactVersionUpdateResponseSchema, body)
     ? body
     : null
   const id = responseBody?.id ?? artifactId

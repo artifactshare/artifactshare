@@ -2,12 +2,12 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import { arch, platform } from 'node:os'
 import {
-  CLI_AUTH_REFRESH_CREDENTIALS_RESPONSE_SCHEMA,
+  CliAuthRefreshCredentialsResponseSchema,
   type CliAuthRefreshCredentialsRequest,
   type DeviceCodeRequest,
-  DEVICE_CODE_RESPONSE_SCHEMA,
+  DeviceCodeResponseSchema,
   type DeviceTokenRequest,
-  DEVICE_TOKEN_RESPONSE_SCHEMA,
+  DeviceTokenResponseSchema,
   OAuthErrorResponseSchema,
   CliWhoamiResponseSchema,
   DoctorAuthoritySchema,
@@ -630,9 +630,7 @@ async function issueCliRefreshCredential(
     },
   )
   if (result.error) return { error: result.error }
-  const refresh = CLI_AUTH_REFRESH_CREDENTIALS_RESPONSE_SCHEMA.safeParse(
-    result.body,
-  )
+  const refresh = CliAuthRefreshCredentialsResponseSchema.safeParse(result.body)
   if (refresh.success) {
     return {
       refresh_token: refresh.data.refresh_token,
@@ -758,11 +756,11 @@ function loginProjectSelector(
 }
 
 function isDeviceCodeResponse(body: unknown): body is DeviceCodeResponse {
-  return DEVICE_CODE_RESPONSE_SCHEMA.safeParse(body).success
+  return DeviceCodeResponseSchema.safeParse(body).success
 }
 
 function isDeviceTokenResponse(body: unknown): body is DeviceTokenResponse {
-  return DEVICE_TOKEN_RESPONSE_SCHEMA.safeParse(body).success
+  return DeviceTokenResponseSchema.safeParse(body).success
 }
 
 function deviceTokenError(body: unknown): string | null {

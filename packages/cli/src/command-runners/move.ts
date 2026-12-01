@@ -1,5 +1,5 @@
 import {
-  CLI_MOVE_RESPONSE_SCHEMA,
+  CliMoveResponseSchema,
   type CliMoveRequest,
   type CliMoveResponse,
 } from '@artifactshare/contract'
@@ -77,7 +77,7 @@ function buildMovePayload(home: boolean, projectId: string): CliMoveRequest {
 }
 
 function parseMoveData(body: unknown): CliMoveResponse | null {
-  const result = CLI_MOVE_RESPONSE_SCHEMA.safeParse(body)
+  const result = CliMoveResponseSchema.safeParse(body)
   if (!result.success) return null
   return {
     ...result.data,

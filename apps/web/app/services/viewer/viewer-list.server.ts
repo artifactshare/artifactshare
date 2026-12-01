@@ -1,4 +1,5 @@
 import { type ExpressionBuilder, type Kysely } from 'kysely'
+import { z } from 'zod'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 import type { SessionUser } from '~/lib/user'
@@ -177,26 +178,22 @@ function encodeViewerCursor(cursor: ViewerCursor & { filter: string }): string {
   return encodeJsonCursor(cursor)
 }
 
+const ViewerCursorSchema = z.strictObject({
+  last_viewed_at: z.string(),
+  viewer_user_id: z.string(),
+  filter: z.string(),
+})
+
 function decodeViewerCursor(
   raw: string,
   shareableId: string,
 ): ViewerCursor | 'invalid' {
-  const parsed = decodeJsonCursor(raw)
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return 'invalid'
+  const parsed = decodeJsonCursor(raw, ViewerCursorSchema)
+  if (!parsed || parsed.filter !== shareableId) return 'invalid'
+  return {
+    last_viewed_at: parsed.last_viewed_at,
+    viewer_user_id: parsed.viewer_user_id,
   }
-  const record = parsed as Record<string, unknown>
-  if (Object.keys(record).length !== 3) return 'invalid'
-  const { last_viewed_at, viewer_user_id, filter } = record
-  if (
-    typeof last_viewed_at !== 'string' ||
-    typeof viewer_user_id !== 'string' ||
-    typeof filter !== 'string'
-  ) {
-    return 'invalid'
-  }
-  if (filter !== shareableId) return 'invalid'
-  return { last_viewed_at, viewer_user_id }
 }
 
 function parseViewerListLimit(raw: string | null): number | 'invalid' {
