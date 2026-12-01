@@ -8,6 +8,7 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
+import { LocaleProvider } from '~/hooks/use-t'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
@@ -28,102 +29,7 @@ vi.mock('~/middleware/context', () => ({
 }))
 vi.mock('~/services/workspace/team-management.server', () => services)
 
-const pageState = vi.hoisted(() => ({
-  context: null as unknown,
-  locale: 'en' as 'en' | 'ja',
-}))
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: pageState.locale,
-    t: (key: string, vars?: Record<string, string | number>) => {
-      const labels: Record<string, Record<string, string>> = {
-        en: {
-          'team.workspace.name': 'Display name',
-          'team.workspace.name.body':
-            'Change the display name for this workspace.',
-          'team.workspace.name.label': 'Display name',
-          'team.workspace.name.save': 'Save',
-          'team.members': 'Members',
-          'team.members.body': 'Manage members in this workspace.',
-          'team.members.user': 'User',
-          'team.members.lastUpload': 'Last upload',
-          'team.members.actions': 'Actions',
-          'team.members.owner': 'Workspace owner',
-          'team.members.role.owner': 'Owner',
-          'team.members.role.admin': 'Admin',
-          'team.members.makeAdmin': 'Make admin',
-          'team.members.removeAdmin': 'Remove admin',
-          'team.members.transferOwner': 'Transfer ownership',
-          'team.members.menu': 'Member actions menu',
-          'team.members.remove': 'Remove',
-          'team.members.revokeCliSessions': 'Revoke CLI sessions',
-          'team.members.revokeCliSessionsConfirm.title': `Revoke CLI sessions for ${vars?.name ?? ''}?`,
-          'team.members.revokeCliSessionsConfirm.body': 'Sign in again.',
-          'team.members.empty': 'No members yet.',
-          'team.guides.title': 'Role guides',
-          'team.guides.body': 'Read the guide for your workspace role.',
-          'team.guides.admin': 'Admin guide',
-          'team.guides.admin.primary':
-            'Admin guide — day-to-day member management',
-          'team.guides.owner': 'Owner guide',
-          'team.guides.owner.reference': 'Owner guide — owner-only procedures',
-          'team.members.transferOwnerConfirm.title': `Transfer ownership to ${vars?.name ?? ''}?`,
-          'team.members.transferOwnerConfirm.body':
-            'You will become an admin after this transfer. You will no longer be the owner.',
-          'team.members.transferOwnerConfirm.action': 'Transfer ownership',
-          'confirm.cancel': 'Cancel',
-          'team.removedMembers': 'Removed members',
-          'team.removedMembers.body': 'Restore removed members.',
-          'team.removedMembers.artifacts': 'Artifacts',
-          'team.upgrade': 'Upgrade',
-        },
-        ja: {
-          'team.workspace.name': '表示名',
-          'team.workspace.name.body': 'ワークスペースの表示名を変更します。',
-          'team.workspace.name.label': '表示名',
-          'team.workspace.name.save': '保存',
-          'team.members': 'メンバー',
-          'team.members.body': 'このワークスペースのメンバーを管理します。',
-          'team.members.user': 'ユーザー',
-          'team.members.lastUpload': '最終アップロード',
-          'team.members.actions': '操作',
-          'team.members.owner': 'ワークスペースのオーナー',
-          'team.members.role.owner': 'オーナー',
-          'team.members.role.admin': '管理者',
-          'team.members.makeAdmin': '管理者にする',
-          'team.members.removeAdmin': '管理者を解除',
-          'team.members.transferOwner': 'オーナーを移譲',
-          'team.members.menu': 'メンバー操作メニュー',
-          'team.members.remove': '削除',
-          'team.members.revokeCliSessions': 'CLI セッションを失効',
-          'team.members.revokeCliSessionsConfirm.title': `${vars?.name ?? ''} のCLIセッションを失効させますか？`,
-          'team.members.revokeCliSessionsConfirm.body':
-            '再ログインが必要です。',
-          'team.members.empty': 'メンバーはまだいません。',
-          'team.guides.title': '役割別ガイド',
-          'team.guides.body':
-            'ワークスペース内の役割に合わせたガイドをご覧いただけます。',
-          'team.guides.admin': '管理者ガイド',
-          'team.guides.admin.primary': '管理者ガイド — 日常のメンバー管理',
-          'team.guides.owner': 'オーナーガイド',
-          'team.guides.owner.reference':
-            'オーナーガイド — オーナーだけの手続き',
-          'team.members.transferOwnerConfirm.title': `${vars?.name ?? ''} にオーナーを移譲しますか？`,
-          'team.members.transferOwnerConfirm.body':
-            '移譲すると、あなたはオーナーから管理者へ切り替わります。',
-          'team.members.transferOwnerConfirm.action': 'オーナーを移譲',
-          'confirm.cancel': 'キャンセル',
-          'team.removedMembers': '削除済みメンバー',
-          'team.removedMembers.body': '削除済みメンバーを復元します。',
-          'team.removedMembers.artifacts': '成果物',
-          'team.upgrade': 'アップグレード',
-        },
-      }
-      return labels[pageState.locale]![key] ?? key
-    },
-  }),
-}))
+const pageState = vi.hoisted(() => ({ context: null as unknown }))
 
 vi.mock('~/components/ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => (
@@ -243,7 +149,6 @@ function renderPage({
   members: TeamContributor[]
   locale?: 'en' | 'ja'
 }) {
-  pageState.locale = locale
   pageState.context = {
     kind: 'team',
     workspace: { id: 'workspace', name: 'Example', plan: 'team' },
@@ -262,19 +167,21 @@ function renderPage({
     filters: { query: '', role: 'all', activity: 'all', page: 1 },
   } satisfies Parameters<typeof TeamMembersPage>[0]['loaderData']
   return renderToStaticMarkup(
-    <RouterProvider
-      router={createMemoryRouter([
-        {
-          element: <Outlet context={pageState.context} />,
-          children: [
-            {
-              path: '/',
-              element: <TeamMembersPage loaderData={loaderData} />,
-            },
-          ],
-        },
-      ])}
-    />,
+    <LocaleProvider locale={locale}>
+      <RouterProvider
+        router={createMemoryRouter([
+          {
+            element: <Outlet context={pageState.context} />,
+            children: [
+              {
+                path: '/',
+                element: <TeamMembersPage loaderData={loaderData} />,
+              },
+            ],
+          },
+        ])}
+      />
+    </LocaleProvider>,
   )
 }
 
@@ -492,30 +399,31 @@ describe('ownership transfer confirmation', () => {
     ['en', 'You will become an admin after this transfer.'],
     ['ja', '移譲すると、あなたはオーナーから管理者へ切り替わります。'],
   ] as const)('renders the %s ownership consequence', (locale, copy) => {
-    pageState.locale = locale
     const html = renderToStaticMarkup(
-      <RouterProvider
-        router={createMemoryRouter([
-          {
-            path: '/',
-            Component: function Confirmation() {
-              const fetcher = useFetcher<typeof action>()
-              return (
-                <MemberConfirmation
-                  target={{
-                    intent: 'transfer-owner',
-                    member: member('target', 'member'),
-                    triggerId: 'transfer',
-                  }}
-                  currentUser={member('owner', 'owner')}
-                  close={() => {}}
-                  fetcher={fetcher}
-                />
-              )
+      <LocaleProvider locale={locale}>
+        <RouterProvider
+          router={createMemoryRouter([
+            {
+              path: '/',
+              Component: function Confirmation() {
+                const fetcher = useFetcher<typeof action>()
+                return (
+                  <MemberConfirmation
+                    target={{
+                      intent: 'transfer-owner',
+                      member: member('target', 'member'),
+                      triggerId: 'transfer',
+                    }}
+                    currentUser={member('owner', 'owner')}
+                    close={() => {}}
+                    fetcher={fetcher}
+                  />
+                )
+              },
             },
-          },
-        ])}
-      />,
+          ])}
+        />
+      </LocaleProvider>,
     )
 
     expect(html).toContain(copy)
@@ -541,14 +449,16 @@ describe('/settings/bots page', () => {
       botCreationEnabled: true,
     }
     return renderToStaticMarkup(
-      <RouterProvider
-        router={createMemoryRouter([
-          {
-            path: '/',
-            element: <BotsPage loaderData={loaderData} />,
-          },
-        ])}
-      />,
+      <LocaleProvider locale="en">
+        <RouterProvider
+          router={createMemoryRouter([
+            {
+              path: '/',
+              element: <BotsPage loaderData={loaderData} />,
+            },
+          ])}
+        />
+      </LocaleProvider>,
     )
   }
 
@@ -577,26 +487,26 @@ describe('/settings/bots page', () => {
     ])
     expect(html).toContain('Reports')
     expect(html).toContain('Management')
-    expect(html).toContain('team.bots.primary')
-    expect(html).toContain('team.bots.unavailable')
-    expect(html).toContain('team.bots.editDestinations')
+    expect(html).toContain('Primary')
+    expect(html).toContain('Unavailable')
+    expect(html).toContain('Edit destinations')
   })
 
   test('active bots render badge, status, email, destination, and actions', () => {
     const html = renderWithBots([activeBot])
     expect(html).toContain('bot-badge')
-    expect(html).toContain('team.bots.status.active')
+    expect(html).toContain('Active')
     expect(html).toContain('bot-abc@bots.artifactshare.invalid')
     expect(html).toContain('Project 1')
-    expect(html).toContain('team.bots.stop')
-    expect(html).toContain('team.bots.reissue')
+    expect(html).toContain('Stop')
+    expect(html).toContain('Reissue token')
   })
 
   test('expired badge takes priority over active; stopped hides actions', () => {
     const expired = { ...activeBot, credentialLive: false }
     const expiredHtml = renderWithBots([expired])
-    expect(expiredHtml).toContain('team.bots.status.expired')
-    expect(expiredHtml).not.toContain('team.bots.status.active')
+    expect(expiredHtml).toContain('Credentials expired')
+    expect(expiredHtml).not.toContain('Active')
 
     const stopped = {
       ...activeBot,
@@ -604,8 +514,8 @@ describe('/settings/bots page', () => {
       credentialLive: false,
     }
     const stoppedHtml = renderWithBots([stopped])
-    expect(stoppedHtml).toContain('team.bots.status.stopped')
-    expect(stoppedHtml).not.toContain('>team.bots.reissue<')
+    expect(stoppedHtml).toContain('Stopped')
+    expect(stoppedHtml).not.toContain('>Reissue token<')
     // Stopped rows expose no stop/reissue buttons.
     expect(stoppedHtml).not.toContain('>team.bots.stop<')
   })
@@ -618,6 +528,6 @@ describe('/settings/bots page', () => {
       projectNameSnapshot: 'Old project',
     }
     const html = renderWithBots([orphaned])
-    expect(html).toContain('team.bots.destinationDeleted')
+    expect(html).toContain('Old project (deleted)')
   })
 })
