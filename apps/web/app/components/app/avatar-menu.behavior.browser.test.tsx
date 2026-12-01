@@ -95,7 +95,7 @@ describe('AvatarMenu access requests', () => {
     )
 
     const host = document.createElement('div')
-    const onAccessRequestsOpen = vi.fn()
+    const onAccessRequestsOpenChange = vi.fn()
     document.body.appendChild(host)
     root = createRoot(host)
     root.render(
@@ -114,7 +114,7 @@ describe('AvatarMenu access requests', () => {
             }}
             variant={menuProps.variant}
             accessRequestsTopbar={menuProps.accessRequestsTopbar}
-            onAccessRequestsOpen={onAccessRequestsOpen}
+            onAccessRequestsOpenChange={onAccessRequestsOpenChange}
           />
         </AppTopbar>
       </TooltipProvider>,
@@ -135,7 +135,7 @@ describe('AvatarMenu access requests', () => {
       topbar?.getBoundingClientRect().bottom,
     )
     expect(document.querySelector('[data-slot="sheet-overlay"]')).toBeNull()
-    expect(onAccessRequestsOpen).toHaveBeenCalledOnce()
+    expect(onAccessRequestsOpenChange).toHaveBeenCalledExactlyOnceWith(true)
     const headerAction = document.querySelector<HTMLButtonElement>(
       '[data-home-header-action]',
     )!

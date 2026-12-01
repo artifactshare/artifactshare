@@ -121,22 +121,23 @@ function Harness({ ownerName = artifact.ownerName }: { ownerName?: string }) {
     artifact.id,
     createViewerShellState,
   )
+  const viewerListOpen = state.openPanel === 'viewers'
   const viewerList = useViewerList({
     artifactId: artifact.id,
-    open: state.viewerListOpen,
+    open: viewerListOpen,
   })
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const handleEntry = (
     from: ViewerListOpenedFrom,
     returnFocusTo: HTMLElement | null,
   ) => {
-    if (from === 'meta' && state.viewerListOpen) {
-      dispatch({ type: 'viewer-list-open-changed', open: false })
+    if (from === 'meta' && viewerListOpen) {
+      dispatch({ type: 'panel-closed', panel: 'viewers' })
       return
     }
     returnFocusRef.current = returnFocusTo
     viewerList.openFetch()
-    dispatch({ type: 'viewer-list-open-changed', open: true })
+    dispatch({ type: 'panel-opened', panel: 'viewers' })
   }
   return (
     <TooltipProvider>
@@ -144,15 +145,19 @@ function Harness({ ownerName = artifact.ownerName }: { ownerName?: string }) {
         artifact={{ ...artifact, ownerName }}
         user={user}
         renderType="html"
-        viewerListOpen={state.viewerListOpen}
+        viewerListOpen={viewerListOpen}
         onViewerListEntrySelect={handleEntry}
         collapsible={false}
       />
       <ViewerListPanel
-        open={state.viewerListOpen}
+        open={viewerListOpen}
         onOpenChange={(open) => {
-          if (open) viewerList.openFetch()
-          dispatch({ type: 'viewer-list-open-changed', open })
+          if (!open) {
+            dispatch({ type: 'panel-closed', panel: 'viewers' })
+            return
+          }
+          viewerList.openFetch()
+          dispatch({ type: 'panel-opened', panel: 'viewers' })
         }}
         rows={viewerList.rows}
         totalViewers={viewerList.totalViewers}

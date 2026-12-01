@@ -23,6 +23,7 @@ import {
   createViewerShellState,
   viewerShellReducer,
   type ViewerListOpenedFrom,
+  type ViewerPanel,
 } from './viewer-shell-state'
 import { useLatestVersionNotice } from '../+hooks/use-latest-version-notice'
 import { useViewerComments } from '../+hooks/use-viewer-comments'
@@ -142,10 +143,14 @@ function useViewerShellController({
   const routerLocation = useLocation()
   const navigate = useNavigate()
   const revalidator = useRevalidator()
-  const [state, dispatch] = useReducer(
-    viewerShellReducer,
-    artifact.id,
-    createViewerShellState,
+  const search = new URLSearchParams(routerLocation.search)
+  const accessRequestId = search.get('access-request')
+  const targetCommentId = search.get('comment')
+  const [state, dispatch] = useReducer(viewerShellReducer, null, () =>
+    createViewerShellState(
+      artifact.id,
+      accessRequestId === null ? null : 'access-requests',
+    ),
   )
   if (state.artifactId !== artifact.id) {
     dispatch({ type: 'artifact-changed', artifactId: artifact.id })
@@ -165,20 +170,7 @@ function useViewerShellController({
   const frameTitle = displayTitle(artifact)
   const viewerRef = useRef<HTMLDivElement | null>(null)
   const historyReturnFocusRef = useRef<HTMLElement | null>(null)
-  const accessRequestId = new URLSearchParams(routerLocation.search).get(
-    'access-request',
-  )
-  const targetCommentId = new URLSearchParams(routerLocation.search).get(
-    'comment',
-  )
-  const [accessRequestsOpen, setAccessRequestsOpen] = useState(
-    accessRequestId !== null,
-  )
-  useAdjustOnChange(accessRequestId, (id) => {
-    if (id !== null) setAccessRequestsOpen(true)
-  })
-  const closeAccessRequests = useCallback(() => {
-    setAccessRequestsOpen(false)
+  const clearAccessRequestParam = useCallback(() => {
     if (accessRequestId === null) return
     const params = new URLSearchParams(routerLocation.search)
     params.delete('access-request')
@@ -198,6 +190,10 @@ function useViewerShellController({
     routerLocation.search,
     targetCommentId,
   ])
+  const closeAccessRequests = useCallback(() => {
+    dispatch({ type: 'panel-closed', panel: 'access-requests' })
+    clearAccessRequestParam()
+  }, [clearAccessRequestParam])
   const [liveConnected, setLiveConnected] = useState(false)
   const latestVersion = useLatestVersionNotice(
     latestVersionOptions(
@@ -227,15 +223,17 @@ function useViewerShellController({
     },
     [artifact],
   )
-  const handleCommentsPanelOpened = useCallback(() => {
-    closeAccessRequests()
-    dispatch({ type: 'history-open-changed', open: false })
-    dispatch({
-      type: 'viewer-list-open-changed',
-      open: false,
-      reason: 'forced',
-    })
-  }, [closeAccessRequests])
+  const handleCommentsPanelOpenChange = useCallback(
+    (open: boolean) => {
+      if (!open) {
+        dispatch({ type: 'panel-closed', panel: 'comments' })
+        return
+      }
+      clearAccessRequestParam()
+      dispatch({ type: 'panel-opened', panel: 'comments' })
+    },
+    [clearAccessRequestParam],
+  )
   const textAnchorsEnabled = viewerTextAnchorsEnabled(
     renderType,
     isHistoricalVersion,
@@ -278,7 +276,27 @@ function useViewerShellController({
     onVersionChanged: latestVersion.markVersionChanged,
     onVersionReconcile: latestVersion.reconcile,
     onLiveConnectionChanged: setLiveConnected,
-    onPanelOpened: handleCommentsPanelOpened,
+    onPanelOpenChange: handleCommentsPanelOpenChange,
+  })
+  const openViewerPanel = useCallback(
+    (panel: Exclude<ViewerPanel, 'comments'>) => {
+      if (panel === 'access-requests') {
+        comments.returnFocusRef.current = null
+        historyReturnFocusRef.current = null
+      } else {
+        clearAccessRequestParam()
+      }
+      comments.changePanelOpen(false)
+      dispatch({ type: 'panel-opened', panel })
+    },
+    [
+      clearAccessRequestParam,
+      comments.changePanelOpen,
+      comments.returnFocusRef,
+    ],
+  )
+  useAdjustOnChange(accessRequestId, (id) => {
+    if (id !== null) openViewerPanel('access-requests')
   })
   const { clearLocationComments } = comments
   const handleCommentLocationChange = useCallback(
@@ -290,40 +308,33 @@ function useViewerShellController({
   )
   const viewerListAvailable = artifact.showViewerListMetaEntry === true
   const viewerListReturnFocusRef = useRef<HTMLElement | null>(null)
+  const viewerListOpen = state.openPanel === 'viewers'
   const viewerList = useViewerList({
     artifactId: artifact.id,
-    open: state.viewerListOpen,
+    open: viewerListOpen,
   })
-  const viewerListOpen = state.viewerListOpen
   const changeViewerListOpen = useCallback(
     (open: boolean) => {
-      if (open) {
-        closeAccessRequests()
-        comments.changePanelOpen(false)
-        viewerList.openFetch()
+      if (!open) {
+        dispatch({ type: 'panel-closed', panel: 'viewers' })
+        return
       }
-      dispatch({ type: 'viewer-list-open-changed', open })
+      viewerList.openFetch()
+      openViewerPanel('viewers')
     },
-    [closeAccessRequests, comments.changePanelOpen, viewerList.openFetch],
+    [openViewerPanel, viewerList.openFetch],
   )
   const handleViewerListEntrySelect = useCallback(
     (from: ViewerListOpenedFrom, returnFocusTo: HTMLElement | null) => {
       if (from === 'meta' && viewerListOpen) {
-        dispatch({ type: 'viewer-list-open-changed', open: false })
+        dispatch({ type: 'panel-closed', panel: 'viewers' })
         return
       }
       viewerListReturnFocusRef.current = returnFocusTo ?? getActiveElement()
-      closeAccessRequests()
-      comments.changePanelOpen(false)
       viewerList.openFetch()
-      dispatch({ type: 'viewer-list-open-changed', open: true })
+      openViewerPanel('viewers')
     },
-    [
-      closeAccessRequests,
-      comments.changePanelOpen,
-      viewerList.openFetch,
-      viewerListOpen,
-    ],
+    [openViewerPanel, viewerList.openFetch, viewerListOpen],
   )
   const initialExportPath = useMemo(
     () => defaultExportPath(artifact.entrypointPath, renderType),
@@ -444,7 +455,7 @@ function useViewerShellController({
   const scheduleClosePanel = useCallback(() => {
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
     closeTimerRef.current = setTimeout(() => {
-      dispatch({ type: 'history-open-changed', open: false })
+      dispatch({ type: 'panel-closed', panel: 'history' })
       closeTimerRef.current = null
     }, 1200)
   }, [])
@@ -554,8 +565,7 @@ function useViewerShellController({
     currentVersionHref,
     frameTitle,
     historyReturnFocusRef,
-    accessRequestsOpen,
-    setAccessRequestsOpen,
+    openViewerPanel,
     closeAccessRequests,
     latestVersion,
     comments,
@@ -617,8 +627,7 @@ function ViewerShellView(controller: ViewerShellController) {
     currentVersionHref,
     frameTitle,
     historyReturnFocusRef,
-    accessRequestsOpen,
-    setAccessRequestsOpen,
+    openViewerPanel,
     closeAccessRequests,
     latestVersion,
     comments,
@@ -661,36 +670,25 @@ function ViewerShellView(controller: ViewerShellController) {
         appOrigin={appOrigin}
         analyticsMode={analyticsMode}
         onHistoryOpenChange={(open, options) => {
-          if (open) {
-            historyReturnFocusRef.current =
-              options?.returnFocusTo ?? getActiveElement()
-            closeAccessRequests()
+          if (!open) {
+            dispatch({ type: 'panel-closed', panel: 'history' })
+            return
           }
-          if (open) comments.changePanelOpen(false)
-          dispatch({ type: 'history-open-changed', open })
+          historyReturnFocusRef.current =
+            options?.returnFocusTo ?? getActiveElement()
+          openViewerPanel('history')
         }}
         commentCount={comments.totalCount}
         presence={comments.presence}
         onCommentsOpen={commentsEnabled ? comments.openPanel : undefined}
-        viewerListOpen={state.viewerListOpen}
+        viewerListOpen={state.openPanel === 'viewers'}
         onViewerListEntrySelect={
           viewerListAvailable ? handleViewerListEntrySelect : undefined
         }
-        accessRequestsOpen={accessRequestsOpen}
+        accessRequestsOpen={state.openPanel === 'access-requests'}
         onAccessRequestsOpenChange={(open) => {
-          if (open) setAccessRequestsOpen(true)
+          if (open) openViewerPanel('access-requests')
           else closeAccessRequests()
-        }}
-        onAccessRequestsOpen={() => {
-          comments.returnFocusRef.current = null
-          historyReturnFocusRef.current = null
-          comments.changePanelOpen(false)
-          dispatch({ type: 'history-open-changed', open: false })
-          dispatch({
-            type: 'viewer-list-open-changed',
-            open: false,
-            reason: 'forced',
-          })
         }}
         collapsible={sandboxUrl !== null}
         collapsed={state.chromeCollapsed}
@@ -727,9 +725,7 @@ function ViewerShellView(controller: ViewerShellController) {
         onShowLatest={showLatestVersion}
         onOpenHistory={(returnFocusTo) => {
           historyReturnFocusRef.current = returnFocusTo ?? getActiveElement()
-          closeAccessRequests()
-          dispatch({ type: 'history-open-changed', open: true })
-          comments.changePanelOpen(false)
+          openViewerPanel('history')
         }}
         revisitContext={artifact.revisitContext}
         onCommentsOpen={commentsEnabled ? comments.openPanel : undefined}
@@ -738,12 +734,11 @@ function ViewerShellView(controller: ViewerShellController) {
         <ViewerHistoryPanel
           artifact={artifact}
           state={state}
-          dispatch={dispatch}
+          onOpen={() => openViewerPanel('history')}
+          onClose={() => dispatch({ type: 'panel-closed', panel: 'history' })}
           canReplaceFile={canReplaceFile}
           submitReplaceVersion={submitReplaceVersion}
           replaceMode={replaceMode}
-          closeAccessRequests={closeAccessRequests}
-          comments={comments}
           historyReturnFocusRef={historyReturnFocusRef}
           collapseToggleRef={collapseToggleRef}
         />
@@ -764,7 +759,7 @@ function ViewerShellView(controller: ViewerShellController) {
       ) : null}
       {viewerListAvailable && user ? (
         <ViewerListPanel
-          open={state.viewerListOpen}
+          open={state.openPanel === 'viewers'}
           onOpenChange={changeViewerListOpen}
           rows={viewerList.rows}
           totalViewers={viewerList.totalViewers}
@@ -811,7 +806,7 @@ function ViewerCommentPanel({
         threads={comments.panelThreads}
         onThreadsChange={comments.replaceThreads}
         isCurrentShareableId={comments.isCurrentArtifactId}
-        open={comments.state.panelOpen}
+        open={state.openPanel === 'comments'}
         onOpenChange={comments.changePanelOpen}
         targetFetchFailed={comments.targetFetchFailed}
         onRetryTarget={comments.retryTargetFetch}

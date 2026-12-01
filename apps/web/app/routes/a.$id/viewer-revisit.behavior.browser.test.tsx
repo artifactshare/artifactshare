@@ -133,6 +133,7 @@ function Harness({
 }) {
   const [context, setContext] = useState(entry)
   const [updates, setUpdates] = useState(0)
+  const [panelOpen, setPanelOpen] = useState(false)
   const comments = useViewerComments({
     framePresent: true,
     artifactId,
@@ -142,6 +143,7 @@ function Harness({
     entryNewCommentMessages: context.newCommentMessages,
     targetCommentId,
     liveEnabled: false,
+    onPanelOpenChange: setPanelOpen,
   })
   return (
     <TooltipProvider>
@@ -204,7 +206,7 @@ function Harness({
           threads={comments.panelThreads}
           onThreadsChange={comments.replaceThreads}
           isCurrentShareableId={comments.isCurrentArtifactId}
-          open={comments.state.panelOpen}
+          open={panelOpen}
           onOpenChange={comments.changePanelOpen}
           targetThreadId={comments.state.targetThreadId}
           targetThreadScroll={comments.state.targetThreadScroll}

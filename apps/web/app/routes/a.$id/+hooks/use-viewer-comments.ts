@@ -37,7 +37,6 @@ export interface ViewerCommentState {
   currentVersionId: string | null
   threads: ReadonlyArray<CommentThreadView>
   presence: ReadonlyArray<ViewerPresence>
-  panelOpen: boolean
   panelHasOpened: boolean
   focusTargetOnOpen: boolean
   targetThreadId: string | null
@@ -108,7 +107,6 @@ export function createViewerCommentState(
     currentVersionId,
     threads,
     presence: emptyPresence,
-    panelOpen: false,
     panelHasOpened: false,
     focusTargetOnOpen: false,
     targetThreadId,
@@ -169,7 +167,6 @@ export function viewerCommentReducer(
       return action.open
         ? {
             ...state,
-            panelOpen: true,
             panelHasOpened: true,
             targetThreadId: action.revisitThreadId ?? state.targetThreadId,
             targetThreadScroll:
@@ -181,7 +178,6 @@ export function viewerCommentReducer(
           }
         : {
             ...state,
-            panelOpen: false,
             focusTargetOnOpen: false,
             targetThreadId: null,
             targetThreadScroll: 'start',
@@ -190,7 +186,6 @@ export function viewerCommentReducer(
     case 'thread-targeted':
       return {
         ...state,
-        panelOpen: true,
         panelHasOpened: true,
         targetThreadId: action.threadId,
         targetThreadRequest: state.targetThreadRequest + 1,
@@ -202,7 +197,6 @@ export function viewerCommentReducer(
     case 'text-selection-started':
       return {
         ...state,
-        panelOpen: false,
         focusTargetOnOpen: false,
         targetThreadId: null,
         targetThreadScroll: 'start',
@@ -263,7 +257,7 @@ export type ViewerCommentsInput = {
   onVersionChanged?: (currentVersionId: string) => void
   onVersionReconcile?: () => void
   onLiveConnectionChanged?: (connected: boolean) => void
-  onPanelOpened?: () => void
+  onPanelOpenChange?: (open: boolean) => void
 }
 
 export type ViewerComments = {
@@ -319,7 +313,7 @@ export function useViewerComments({
   onVersionChanged,
   onVersionReconcile,
   onLiveConnectionChanged,
-  onPanelOpened,
+  onPanelOpenChange,
   commentLocation,
 }: ViewerCommentsInput): ViewerComments {
   const committedSession = useRef<CommentSession | null>(null)
@@ -327,7 +321,7 @@ export function useViewerComments({
   const requestedFilterRef = useRef<'all' | undefined>(undefined)
   const artifactIdRef = useLatestRef(artifactId)
   const currentUserIdRef = useLatestRef(currentUserId)
-  const onPanelOpenedRef = useLatestRef(onPanelOpened)
+  const onPanelOpenChangeRef = useLatestRef(onPanelOpenChange)
   const [appliedCommentMutationEchoes] = useState<AppliedCommentMutationEchoes>(
     () => new Map(),
   )
@@ -361,9 +355,9 @@ export function useViewerComments({
   useEffect(() => {
     if (!targetCommentId) return
     returnFocusRef.current = null
-    onPanelOpenedRef.current?.()
+    onPanelOpenChangeRef.current?.(true)
     dispatchComment({ type: 'thread-targeted', threadId: targetCommentId })
-  }, [onPanelOpenedRef, targetCommentId])
+  }, [onPanelOpenChangeRef, targetCommentId])
 
   const isCurrentArtifactId = useCallback(
     (requestArtifactId: string) => artifactIdRef.current === requestArtifactId,
@@ -379,10 +373,10 @@ export function useViewerComments({
       if (!open) {
         requestedFilterRef.current = undefined
       }
-      if (open) onPanelOpenedRef.current?.()
+      onPanelOpenChangeRef.current?.(open)
       dispatchComment({ type: 'panel-open-changed', open })
     },
-    [onPanelOpenedRef],
+    [onPanelOpenChangeRef],
   )
 
   const targetThread = useCallback(
@@ -390,20 +384,24 @@ export function useViewerComments({
       threadId: string,
       options?: { scroll?: ViewerCommentState['targetThreadScroll'] },
     ) => {
-      onPanelOpenedRef.current?.()
+      onPanelOpenChangeRef.current?.(true)
       dispatchComment({
         type: 'thread-targeted',
         threadId,
         scroll: options?.scroll,
       })
     },
-    [onPanelOpenedRef],
+    [onPanelOpenChangeRef],
   )
 
-  const startTextSelection = useCallback((anchor: PendingTextAnchor) => {
-    returnFocusRef.current = null
-    dispatchComment({ type: 'text-selection-started', anchor })
-  }, [])
+  const startTextSelection = useCallback(
+    (anchor: PendingTextAnchor) => {
+      returnFocusRef.current = null
+      onPanelOpenChangeRef.current?.(false)
+      dispatchComment({ type: 'text-selection-started', anchor })
+    },
+    [onPanelOpenChangeRef],
+  )
 
   const openPendingComposer = useCallback(() => {
     dispatchComment({ type: 'pending-composer-opened' })
@@ -465,7 +463,7 @@ export function useViewerComments({
           ? undefined
           : firstNewCommentThread(panelThreads, pairs)
       requestedFilterRef.current = threadId ? 'all' : requestedFilter
-      onPanelOpenedRef.current?.()
+      onPanelOpenChangeRef.current?.(true)
       dispatchComment({
         type: 'panel-open-changed',
         open: true,
@@ -473,7 +471,7 @@ export function useViewerComments({
       })
     },
     [
-      onPanelOpenedRef,
+      onPanelOpenChangeRef,
       panelThreads,
       entryNewCommentMessages,
       state.panelHasOpened,

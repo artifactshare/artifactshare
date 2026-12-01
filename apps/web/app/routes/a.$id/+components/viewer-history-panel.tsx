@@ -1,6 +1,7 @@
 import { HistoryPanel } from './history-panel'
 import type { ComponentProps, RefObject } from 'react'
 import type { ViewerShellArtifact } from './viewer-shell'
+import type { ViewerPanel } from './viewer-shell-state'
 
 type HistoryProps = ComponentProps<typeof HistoryPanel>
 type ViewerHistoryPanelProps = {
@@ -14,17 +15,16 @@ type ViewerHistoryPanelProps = {
     | 'versions'
   >
   state: {
-    historyOpen: boolean
+    openPanel: ViewerPanel | null
     chromeCollapsed: boolean
     uploading: boolean
     dropActive: boolean
   }
-  dispatch: (action: { type: 'history-open-changed'; open: boolean }) => void
+  onOpen: () => void
+  onClose: () => void
   canReplaceFile: boolean
   submitReplaceVersion: HistoryProps['onSubmit']
   replaceMode: HistoryProps['replaceMode']
-  closeAccessRequests: () => void
-  comments: { changePanelOpen: (open: boolean) => void }
   historyReturnFocusRef: RefObject<HTMLElement | null>
   collapseToggleRef: RefObject<HTMLButtonElement | null>
 }
@@ -32,12 +32,11 @@ type ViewerHistoryPanelProps = {
 export function ViewerHistoryPanel({
   artifact,
   state,
-  dispatch,
+  onOpen,
+  onClose,
   canReplaceFile,
   submitReplaceVersion,
   replaceMode,
-  closeAccessRequests,
-  comments,
   historyReturnFocusRef,
   collapseToggleRef,
 }: ViewerHistoryPanelProps) {
@@ -49,14 +48,8 @@ export function ViewerHistoryPanel({
       publisherManaged={artifact.publisherManaged}
       extraProtectedCurrentVersion={artifact.extraProtectedCurrentVersion}
       versions={artifact.versions ?? []}
-      open={state.historyOpen}
-      onOpenChange={(open) => {
-        if (open) {
-          closeAccessRequests()
-          comments.changePanelOpen(false)
-        }
-        dispatch({ type: 'history-open-changed', open })
-      }}
+      open={state.openPanel === 'history'}
+      onOpenChange={(open) => (open ? onOpen() : onClose())}
       returnFocusRef={historyReturnFocusRef}
       collapsedFallbackRef={collapseToggleRef}
       topbarCollapsed={state.chromeCollapsed}
