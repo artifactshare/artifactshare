@@ -1,4 +1,5 @@
 import { data } from 'react-router'
+import { z } from 'zod'
 import { readSlackInstallFailure } from '~/lib/slack-install-notice.server'
 import { settingsFailure } from '~/lib/settings-submission'
 import {
@@ -6,7 +7,7 @@ import {
   runConfirmedMutation,
 } from '~/lib/settings-confirmation'
 import type { Route } from './+types/integrations'
-import { stringValue } from '~/lib/form'
+import { parseForm, stringValue } from '~/lib/form'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import {
@@ -32,14 +33,19 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   )
 }
 
+const IntegrationsFormSchema = z.object({
+  intent: z.literal('disconnect-slack'),
+  connectionId: z.string().min(1),
+})
+
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
+  const submission = parseForm(form, IntegrationsFormSchema)
   const submit = async () => {
     const user = requireUser(context)
-    if (intent !== 'disconnect-slack') return settingsFailure(intent, 'invalid')
-    const connectionId = stringValue(form.get('connectionId'))
-    if (!connectionId) return settingsFailure(intent, 'invalid')
+    if (!submission) return settingsFailure(intent, 'invalid')
+    const { connectionId } = submission
     const result = await deleteWorkspaceSlackConnection(
       createDb(),
       user,

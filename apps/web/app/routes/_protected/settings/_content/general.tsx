@@ -1,6 +1,7 @@
 import { data } from 'react-router'
+import { z } from 'zod'
 import type { Route } from './+types/general'
-import { stringValue } from '~/lib/form'
+import { parseForm, stringValue } from '~/lib/form'
 import { settingsFailure } from '~/lib/settings-submission'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -23,19 +24,28 @@ export async function loader({
   return { owner: await loadWorkspaceOwner(db, user.workspaceId) }
 }
 
+const GeneralFormSchema = z.object({
+  intent: z.literal('update-workspace-name'),
+  workspaceName: z.string().default(''),
+})
+
 export async function action({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
-  if (intent !== 'update-workspace-name') {
+  const submission = parseForm(form, GeneralFormSchema)
+  if (!submission) {
     return data({ ok: false, intent, code: 'invalid' }, { status: 400 })
   }
   const result = await updateWorkspaceName(
     createDb(),
     user,
-    stringValue(form.get('workspaceName')) ?? '',
+    submission.workspaceName,
   )
   return result.kind === 'ok'
-    ? data({ ok: true as const, intent, code: result.kind }, { status: 200 })
-    : settingsFailure(intent, result.kind)
+    ? data(
+        { ok: true as const, intent: submission.intent, code: result.kind },
+        { status: 200 },
+      )
+    : settingsFailure(submission.intent, result.kind)
 }

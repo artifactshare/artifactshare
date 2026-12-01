@@ -11,6 +11,7 @@ import {
   useViewTransitionState,
 } from 'react-router'
 import { IconDots, IconPlus, IconStack2 as Layers } from '@tabler/icons-react'
+import { z } from 'zod'
 import type { Route } from './+types/projects.$id'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { IconButton } from '~/components/app/icon-button'
@@ -62,6 +63,7 @@ import {
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { isLinkSharingAllowedByPolicy } from '~/services/link/link-sharing.server'
+import { parseFormBody } from '~/lib/form'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import {
   canEditProjectContainer,
@@ -425,44 +427,57 @@ async function loadSharedProject(
   }
 }
 
+const ProjectDetailFormSchema = z.discriminatedUnion('intent', [
+  z.object({ intent: z.literal('seen') }),
+  z.object({ intent: z.literal('join-project') }),
+  z.object({ intent: z.literal('leave-project') }),
+  z.object({ intent: z.literal('pin'), shareableId: z.string().min(1) }),
+  z.object({ intent: z.literal('unpin'), shareableId: z.string().min(1) }),
+  z.object({
+    intent: z.literal('update-project'),
+    name: z.string().optional(),
+    description: z.string().optional(),
+    base_visibility: z.string().optional(),
+  }),
+])
+
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context)
   const projectId = params.id
   if (!projectId) throw new Response('Not found', { status: 404 })
 
-  const form = await request.formData()
-  const intent = form.get('intent')
+  const submission = await parseFormBody(request, ProjectDetailFormSchema)
+  if (!submission) throw new Response('Invalid form', { status: 400 })
+  if (submission.intent === 'seen') {
+    await touchProjectSeen(createDb(), {
+      containerId: projectId,
+      userId: user.id,
+    })
+    return { intent: submission.intent, ok: true } as const
+  }
   if (
-    intent === 'seen' ||
-    intent === 'join-project' ||
-    intent === 'leave-project'
+    submission.intent === 'join-project' ||
+    submission.intent === 'leave-project'
   ) {
     const db = createDb()
-    if (intent === 'seen') {
-      await touchProjectSeen(db, { containerId: projectId, userId: user.id })
-      return { intent, ok: true } as const
-    }
     const result =
-      intent === 'join-project'
+      submission.intent === 'join-project'
         ? await joinProject(db, { containerId: projectId, user })
         : await leaveProject(db, { containerId: projectId, user })
     if (result === 'not-found') throw new Response('Not found', { status: 404 })
-    return { intent, result } as const
+    return { intent: submission.intent, result } as const
   }
-  if (intent === 'pin' || intent === 'unpin') {
+  if (submission.intent === 'pin' || submission.intent === 'unpin') {
     const result = await setProjectPin(createDb(), user, {
       projectId,
-      shareableId: String(form.get('shareableId') ?? ''),
-      pinned: intent === 'pin',
+      shareableId: submission.shareableId,
+      pinned: submission.intent === 'pin',
     })
     if (result === 'not-found') throw new Response('Not found', { status: 404 })
     if (result === 'forbidden') throw new Response('Forbidden', { status: 403 })
     if (result === 'limit-reached')
       throw new Response('Pin limit reached', { status: 400 })
-    return { intent, ok: true } as const
-  }
-  if (intent !== 'update-project') {
-    throw new Response('Unknown intent', { status: 400 })
+    return { intent: submission.intent, ok: true } as const
   }
 
   const db = createDb()
@@ -486,20 +501,20 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   )
   if (!canEditProject) {
     return {
-      intent,
+      intent: submission.intent,
       errorKey: 'project.errorEditForbidden',
     } as const
   }
 
-  const name = normalizeProjectName(form.get('name'))
+  const name = normalizeProjectName(submission.name)
   if (!name) {
     return {
       intent: 'update-project',
       errorKey: 'project.errorNameRequired',
     } as const
   }
-  const description = normalizeProjectDescription(form.get('description'))
-  const baseVisibility = parseProjectBaseVisibility(form.get('base_visibility'))
+  const description = normalizeProjectDescription(submission.description)
+  const baseVisibility = parseProjectBaseVisibility(submission.base_visibility)
   const updated = await updateProjectContainer(
     db,
     user.workspaceId,

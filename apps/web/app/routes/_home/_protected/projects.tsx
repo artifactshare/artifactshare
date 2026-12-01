@@ -11,6 +11,7 @@ import {
 } from 'react-router'
 import { env } from 'cloudflare:workers'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { IconPlus, IconStack2 as Layers } from '@tabler/icons-react'
 import type { Route } from './+types/projects'
 import { ProjectScopeField } from '~/components/app/project-scope-field'
@@ -33,6 +34,7 @@ import { Field, FieldGroup, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
 import { useT } from '~/hooks/use-t'
+import { parseFormBody } from '~/lib/form'
 import type { TKey } from '~/lib/i18n'
 import { getLocale } from '~/lib/i18n.server'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
@@ -88,24 +90,33 @@ export async function loader({
   }
 }
 
+const ProjectsIndexFormSchema = z.discriminatedUnion('intent', [
+  z.object({
+    intent: z.enum(['join-project', 'leave-project']),
+    projectId: z.string().min(1),
+  }),
+  z.object({
+    intent: z.literal('create-project'),
+    name: z.string().optional(),
+    description: z.string().optional(),
+    base_visibility: z.string().optional(),
+  }),
+])
+
 export async function action({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
   const db = createDb()
 
-  const form = await request.formData()
-  const intent = form.get('intent')
-  if (intent === 'join-project' || intent === 'leave-project') {
-    const projectId = String(form.get('projectId') ?? '')
-    if (!projectId) throw new Response('Not found', { status: 404 })
+  const submission = await parseFormBody(request, ProjectsIndexFormSchema)
+  if (!submission) throw new Response('Invalid form', { status: 400 })
+  if (submission.intent !== 'create-project') {
+    const { intent, projectId } = submission
     const result =
       intent === 'join-project'
         ? await joinProject(db, { containerId: projectId, user })
         : await leaveProject(db, { containerId: projectId, user })
     if (result === 'not-found') throw new Response('Not found', { status: 404 })
     return { intent, result } as const
-  }
-  if (intent !== 'create-project') {
-    throw new Response('Unknown intent', { status: 400 })
   }
   const permission = await checkUploadAccess(user)
   if (permission.kind !== 'allowed') {
@@ -115,15 +126,15 @@ export async function action({ request, context }: Route.ActionArgs) {
     } as const
   }
 
-  const name = normalizeProjectName(form.get('name'))
+  const name = normalizeProjectName(submission.name)
   if (!name) {
     return {
       intent: 'create-project',
       errorKey: 'project.errorNameRequired',
     } as const
   }
-  const description = normalizeProjectDescription(form.get('description'))
-  const baseVisibility = parseProjectBaseVisibility(form.get('base_visibility'))
+  const description = normalizeProjectDescription(submission.description)
+  const baseVisibility = parseProjectBaseVisibility(submission.base_visibility)
 
   const result = await createProjectContainer(db, user.workspaceId, user.id, {
     name,

@@ -1,6 +1,12 @@
 import { data } from 'react-router'
+import { z } from 'zod'
 import { analyticsConsentCookieHeader } from '~/lib/analytics-consent.server'
+import { parseFormBody } from '~/lib/form'
 import type { Route } from './+types/set-analytics-consent'
+
+const AnalyticsConsentFormSchema = z.object({
+  consent: z.enum(['granted', 'denied']),
+})
 
 export async function action({ request }: Route.ActionArgs) {
   const site = request.headers.get('Sec-Fetch-Site')
@@ -12,14 +18,15 @@ export async function action({ request }: Route.ActionArgs) {
       return data(null, { status: 403 })
   }
 
-  const form = await request.formData()
-  const value = form.get('consent')
-  if (value !== 'granted' && value !== 'denied') {
-    return data(null, { status: 400 })
-  }
+  const submission = await parseFormBody(request, AnalyticsConsentFormSchema)
+  if (!submission) return data(null, { status: 400 })
 
   return data(
-    { consent: value },
-    { headers: { 'Set-Cookie': analyticsConsentCookieHeader(value) } },
+    { consent: submission.consent },
+    {
+      headers: {
+        'Set-Cookie': analyticsConsentCookieHeader(submission.consent),
+      },
+    },
   )
 }

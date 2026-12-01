@@ -9,8 +9,9 @@ import {
   confirmationResult,
   runConfirmedMutation,
 } from '~/lib/settings-confirmation'
+import { z } from 'zod'
 import type { Route } from './+types/billing'
-import { stringValue } from '~/lib/form'
+import { parseForm, stringValue } from '~/lib/form'
 import { getLocale } from '~/lib/i18n.server'
 import { requireUser } from '~/middleware/context'
 import {
@@ -24,7 +25,6 @@ import {
   parseCheckoutCurrency,
   parseCheckoutPlan,
   resolveCheckoutCurrency,
-  type CheckoutCurrency,
   resolveMonthlyEstimate,
 } from '~/services/billing/billing.server'
 import {
@@ -149,10 +149,31 @@ export async function loader({
 
 export const shouldRevalidate = settingsShellShouldRevalidate
 
+const PlanSelectionFields = {
+  plan: z.enum(['plus', 'team']),
+  interval: z.enum(['monthly', 'yearly']),
+}
+
+const BillingFormSchema = z.discriminatedUnion('intent', [
+  z.object({
+    intent: z.literal('checkout'),
+    ...PlanSelectionFields,
+    currency: z
+      .enum(['jpy', 'usd', ''])
+      .optional()
+      .transform((value) => value || undefined),
+  }),
+  z.object({ intent: z.literal('change-plan'), ...PlanSelectionFields }),
+  z.object({ intent: z.literal('portal') }),
+])
+
+type BillingSubmission = z.infer<typeof BillingFormSchema>
+
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
-  const submit = () => submitBilling(request, context, form, intent)
+  const submission = parseForm(form, BillingFormSchema)
+  const submit = () => submitBilling(request, context, intent, submission)
   return intent === 'change-plan' ? runConfirmedMutation(submit) : submit()
 }
 
@@ -169,15 +190,14 @@ export async function clientAction({
 async function submitBilling(
   request: Request,
   context: Route.ActionArgs['context'],
-  form: FormData,
   intent: string,
+  submission: BillingSubmission | null,
 ) {
   const user = requireUser(context)
   const db = createDb()
   const authorized = await requireWorkspaceOwner(db, user)
   if (authorized.kind !== 'ok') return settingsFailure(intent, authorized.kind)
-  if (!['change-plan', 'checkout', 'portal'].includes(intent))
-    return settingsFailure(intent, 'invalid')
+  if (!submission) return settingsFailure(intent, 'invalid')
   const origin = env.BETTER_AUTH_URL ?? new URL(request.url).origin
 
   if (!isBillingConfigured(env)) {
@@ -203,34 +223,17 @@ async function submitBilling(
 
   const stripe = createStripeClient(env)
 
-  if (intent === 'checkout') {
-    const plan = parseCheckoutPlan(stringValue(form.get('plan')))
-    const interval = parseBillingInterval(stringValue(form.get('interval')))
-    if (!plan || !interval) {
-      return settingsFailure(intent, 'invalid')
-    }
-
-    const currencyField = stringValue(form.get('currency'))
-    let currency: CheckoutCurrency
-    if (currencyField === null) {
-      currency = resolveCheckoutCurrency(request.cf?.country)
-    } else {
-      const parsedCurrency = parseCheckoutCurrency(currencyField)
-      if (!parsedCurrency) {
-        return settingsFailure(intent, 'invalid')
-      }
-      currency = parsedCurrency
-    }
+  if (submission.intent === 'checkout') {
     const locale = getLocale(request, user.locale)
     const result = await createCheckoutSession(
       db,
       stripe,
       env,
       workspace,
-      plan,
-      interval,
+      submission.plan,
+      submission.interval,
       origin,
-      currency,
+      submission.currency ?? resolveCheckoutCurrency(request.cf?.country),
       locale,
     )
     if (result.kind === 'ok' || result.kind === 'portal')
@@ -238,7 +241,7 @@ async function submitBilling(
     return settingsFailure(intent, result.kind)
   }
 
-  if (intent === 'portal') {
+  if (submission.intent === 'portal') {
     if (!workspace.stripe_customer_id) {
       return settingsFailure(intent, 'invalid')
     }
@@ -252,21 +255,17 @@ async function submitBilling(
     return settingsFailure(intent, result.kind)
   }
 
-  if (intent === 'change-plan') {
-    const plan = parseCheckoutPlan(stringValue(form.get('plan')))
-    const interval = parseBillingInterval(stringValue(form.get('interval')))
-    if (!plan || !interval) {
-      return settingsFailure(intent, 'invalid')
-    }
-
-    const result = await changePlan(stripe, env, workspace, plan, interval)
-    if (result.kind === 'accepted')
-      return actionData(
-        { ok: true as const, code: 'plan-change-requested', intent },
-        { status: 202 },
-      )
-    return settingsFailure(intent, result.kind)
-  }
-
-  return settingsFailure(intent, 'invalid')
+  const result = await changePlan(
+    stripe,
+    env,
+    workspace,
+    submission.plan,
+    submission.interval,
+  )
+  if (result.kind === 'accepted')
+    return actionData(
+      { ok: true as const, code: 'plan-change-requested', intent },
+      { status: 202 },
+    )
+  return settingsFailure(intent, result.kind)
 }
