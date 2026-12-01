@@ -15,6 +15,7 @@ import {
 import type { Kysely } from 'kysely'
 import type { ArtifactType } from '../app/lib/artifact-type'
 import { decodeBase64Url, encodeBase64Url } from '../app/lib/base64url'
+import { constantTimeEqual, hmacSha256Base64Url } from '../app/lib/hmac'
 import {
   APEX_HOST,
   DELIVERY_UNAVAILABLE_PATH,
@@ -1394,7 +1395,7 @@ async function signBundleCookie(
   secret: string,
 ): Promise<string> {
   const body = encodeBase64Url(ENCODER.encode(JSON.stringify(payload)))
-  const sig = encodeBase64Url(await hmac(secret, body))
+  const sig = await hmacSha256Base64Url(secret, body)
   return `${body}.${sig}`
 }
 
@@ -1410,7 +1411,7 @@ async function verifyBundleCookie(
   if (dot < 0) return { kind: 'absent-or-invalid' }
   const body = value.slice(0, dot)
   const sig = value.slice(dot + 1)
-  const expected = encodeBase64Url(await hmac(secret, body))
+  const expected = await hmacSha256Base64Url(secret, body)
   if (!constantTimeEqual(sig, expected)) return { kind: 'absent-or-invalid' }
 
   let payload: BundleCookiePayload
@@ -1439,35 +1440,4 @@ async function verifyBundleCookie(
     kind: payload.exp <= Math.floor(Date.now() / 1000) ? 'expired' : 'valid',
     payload,
   }
-}
-
-const keyCache = new Map<string, Promise<CryptoKey>>()
-
-function getKey(secret: string): Promise<CryptoKey> {
-  let cached = keyCache.get(secret)
-  if (!cached) {
-    cached = crypto.subtle.importKey(
-      'raw',
-      ENCODER.encode(secret),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign'],
-    )
-    keyCache.set(secret, cached)
-  }
-  return cached
-}
-
-async function hmac(secret: string, message: string): Promise<ArrayBuffer> {
-  const key = await getKey(secret)
-  return crypto.subtle.sign('HMAC', key, ENCODER.encode(message))
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false
-  let diff = 0
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
-  }
-  return diff === 0
 }
