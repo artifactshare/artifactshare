@@ -1,7 +1,7 @@
-import { bindI18n } from '~/lib/i18n'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test, vi } from 'vitest'
+import { LocaleProvider } from '~/hooks/use-t'
 import {
   ACCEPTED_FILE_UPLOAD_TYPES,
   ACCEPTED_SITE_UPLOAD_TYPES,
@@ -24,10 +24,6 @@ import {
   shouldShowSlackNotification,
 } from './upload-artifact-dialog'
 
-let copyLocale: 'en' | 'ja' = 'en'
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => bindI18n(copyLocale),
-}))
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useNavigate: () => () => {},
@@ -78,26 +74,37 @@ describe('UploadInitialGrants', () => {
 })
 
 describe('UploadArtifactDialog upload validation', () => {
-  test.each(['en', 'ja'] as const)(
+  test.each([
+    [
+      'en',
+      'Share HTML, Markdown, PDF, MP4 video, or a built site folder. Viewers can sign in with Google, Microsoft, or an email code. Uploading requires Google or Microsoft.',
+    ],
+    [
+      'ja',
+      'HTML、Markdown、PDF、MP4 動画、ビルド済みのサイト一式を共有できます。見るだけなら Google、Microsoft、メールコードでログインできます。アップロードには Google または Microsoft が必要です。',
+    ],
+  ] as const)(
     'explains viewer methods and upload requirements (%s)',
-    (locale) => {
-      copyLocale = locale
+    (locale, subtitleCopy) => {
       const subtitle = renderToStaticMarkup(
-        createElement(UploadArtifactDialog, {
-          open: true,
-          onOpenChange: () => {},
-          defaultVisibility: 'private',
-          availableVisibilities: ['private'],
-          user: {
-            id: 'u-owner',
-            email: 'owner@example.com',
-            name: 'Owner',
-            image: null,
-            initial: 'O',
-          },
+        createElement(LocaleProvider, {
+          locale,
+          children: createElement(UploadArtifactDialog, {
+            open: true,
+            onOpenChange: () => {},
+            defaultVisibility: 'private',
+            availableVisibilities: ['private'],
+            user: {
+              id: 'u-owner',
+              email: 'owner@example.com',
+              name: 'Owner',
+              image: null,
+              initial: 'O',
+            },
+          }),
         }),
       )
-      expect(subtitle).toContain(bindI18n(locale).t('upload.hero.subtitle'))
+      expect(subtitle).toContain(subtitleCopy)
     },
   )
 

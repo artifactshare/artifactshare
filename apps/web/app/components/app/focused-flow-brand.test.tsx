@@ -1,21 +1,6 @@
-import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, test, vi } from 'vitest'
-import { MemoryRouter } from 'react-router'
+import { describe, expect, test } from 'vitest'
+import { renderLocaleMarkup } from '~/test/locale-render'
 import { FocusedFlowBrand } from './focused-flow-brand'
-
-let mockedLocale = 'en' as 'en' | 'ja'
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: mockedLocale,
-    t: (key: string) =>
-      key === 'vw.homeLink'
-        ? mockedLocale === 'ja'
-          ? 'Artifact Share のホーム'
-          : 'Artifact Share home'
-        : key,
-  }),
-}))
 
 describe('FocusedFlowBrand', () => {
   test.each([
@@ -24,12 +9,7 @@ describe('FocusedFlowBrand', () => {
   ] as const)(
     'renders the shared brand contract for %s',
     (locale, homeLabel) => {
-      mockedLocale = locale
-      const html = renderToStaticMarkup(
-        <MemoryRouter>
-          <FocusedFlowBrand />
-        </MemoryRouter>,
-      )
+      const html = renderLocaleMarkup(<FocusedFlowBrand />, { locale })
 
       expect(html).toContain('href="/"')
       expect(html).toContain(`aria-label="${homeLabel}"`)

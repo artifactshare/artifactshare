@@ -1,10 +1,9 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
+import { LocaleProvider } from '~/hooks/use-t'
 import { UpdatesDetailPage, UpdatesListPage } from './updates-page'
-
-const currentLocale = vi.hoisted(() => ({ value: 'en' as 'en' | 'ja' }))
 
 vi.mock('react-router', () => ({
   Link: ({
@@ -24,18 +23,6 @@ vi.mock('react-router', () => ({
   useRouteLoaderData: () => ({ appTheme: 'system' }),
 }))
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: currentLocale.value,
-    t: (key: string) => {
-      if (key === 'updates.details') {
-        return currentLocale.value === 'ja' ? '詳細を見る' : 'View details'
-      }
-      return key
-    },
-  }),
-}))
-
 import { trustedHtmlFixture } from '~/test/trusted-html'
 const baseEntry = {
   slug: 'structured-details',
@@ -48,27 +35,25 @@ const baseEntry = {
 }
 
 describe('Updates details links', () => {
-  beforeEach(() => {
-    currentLocale.value = 'en'
-  })
-
   test('renders the resolved link in the list and omits it when absent', () => {
     const html = renderToStaticMarkup(
-      <UpdatesListPage
-        locale="en"
-        entries={[
-          {
-            ...baseEntry,
-            products: [...baseEntry.products],
-            detailsHref: '/guides/cli',
-          },
-          {
-            ...baseEntry,
-            slug: 'without-details',
-            products: [...baseEntry.products],
-          },
-        ]}
-      />,
+      <LocaleProvider locale="en">
+        <UpdatesListPage
+          locale="en"
+          entries={[
+            {
+              ...baseEntry,
+              products: [...baseEntry.products],
+              detailsHref: '/guides/cli',
+            },
+            {
+              ...baseEntry,
+              slug: 'without-details',
+              products: [...baseEntry.products],
+            },
+          ]}
+        />
+      </LocaleProvider>,
     )
 
     expect(html).toContain('href="/guides/cli"')
@@ -77,17 +62,18 @@ describe('Updates details links', () => {
   })
 
   test('renders the Japanese resolved link on the detail page', () => {
-    currentLocale.value = 'ja'
     const html = renderToStaticMarkup(
-      <UpdatesDetailPage
-        locale="ja"
-        entry={{
-          ...baseEntry,
-          products: [...baseEntry.products],
-          bodyHtml: trustedHtmlFixture('<p>本文</p>'),
-          detailsHref: '/ja/guides/cli',
-        }}
-      />,
+      <LocaleProvider locale="ja">
+        <UpdatesDetailPage
+          locale="ja"
+          entry={{
+            ...baseEntry,
+            products: [...baseEntry.products],
+            bodyHtml: trustedHtmlFixture('<p>本文</p>'),
+            detailsHref: '/ja/guides/cli',
+          }}
+        />
+      </LocaleProvider>,
     )
 
     expect(html).toContain('href="/ja/guides/cli"')
