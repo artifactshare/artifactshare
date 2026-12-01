@@ -6,6 +6,15 @@ const SERVER_BUILD_ID = 'virtual:react-router/server-build'
 export default defineConfig({
   plugins: [
     {
+      name: 'unit-woff2-as-wrangler-data-module',
+      enforce: 'pre' as const,
+      load(id) {
+        return id.endsWith('.woff2')
+          ? `import { readFileSync } from 'node:fs'\nexport default new Uint8Array(readFileSync(${JSON.stringify(id)}))`
+          : null
+      },
+    },
+    {
       // Happy DOM uses Vite import analysis; allow the loader fixture's existing
       // explicit mock to resolve the Workers-only external module.
       name: 'unit-cloudflare-workers',
