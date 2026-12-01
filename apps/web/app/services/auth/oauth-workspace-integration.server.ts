@@ -9,6 +9,7 @@ import {
   isPublicEmailDomain,
   normalizeEmailDomain,
 } from '~/lib/workspace-domains'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { nowIso } from '~/lib/datetime'
 import { decodeBase64Url } from '~/lib/base64url'
 import { runD1Batch } from '~/lib/d1-batch.server'
@@ -37,11 +38,11 @@ export interface OAuthWorkspaceIntegrationPlan {
     providerTenantId: string | null
     willCreate: boolean
   }
-  sourceWorkspace: { id: string; name: string; plan: string } | null
+  sourceWorkspace: { id: string; name: string; plan: BillingPlan } | null
   targetWorkspace: {
     id: string
     name: string
-    plan: string
+    plan: BillingPlan
     willCreate: boolean
   } | null
   user: {
@@ -1034,7 +1035,7 @@ async function buildPlan(
     nanoid()
   const proposedTargetWorkspace =
     rawInput.source === 'google_hd' && !claimRow && domain
-      ? { id: targetId, name: domain, plan: 'free', willCreate: true }
+      ? { id: targetId, name: domain, plan: 'free' as const, willCreate: true }
       : undefined
   const existingTargetWorkspace =
     microsoftTenantWorkspace ??
@@ -1442,7 +1443,7 @@ async function buildPlan(
     projects: [] as OAuthWorkspaceIntegrationProjectConfirmation[],
   }
   const loadTeamAdminAudience = (
-    workspace: { id: string; plan: string } | undefined,
+    workspace: { id: string; plan: BillingPlan } | undefined,
   ) => {
     if (!workspace || planTier(workspace.plan) !== 'team') return []
     return db

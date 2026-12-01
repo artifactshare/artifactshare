@@ -1,3 +1,4 @@
+import type { BillingPlan } from '~/lib/billing-prices'
 import { Window } from 'happy-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
@@ -77,7 +78,7 @@ function renderBillingPage(
   contract = projectLimit === null ? teamMonthlyContract : null,
   overrides: Partial<
     Parameters<typeof BillingPage>[0]['loaderData'] & {
-      plan: string
+      plan: BillingPlan
       storageUsedBytes: number
       storageQuotaBytes: number
     }
@@ -450,15 +451,6 @@ test.each([
     expect(html).not.toContain('data-plan="plus"')
   },
 )
-
-test('a workspace whose stored plan is not a known paid plan keeps checkout as Free', () => {
-  const html = renderBillingPage(1, null, {
-    plan: 'legacy',
-    hasSubscription: false,
-    stripeSubscriptionStatus: 'none',
-  })
-  expect(html).toContain('value="checkout"')
-})
 
 test('near-limit owner gets no billing next step when billing is unavailable', () => {
   const html = renderBillingPage(1, null, {

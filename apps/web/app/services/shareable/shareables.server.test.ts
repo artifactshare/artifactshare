@@ -5479,8 +5479,10 @@ describe('StaticSiteBundleVersionUploadSession', () => {
           .executeTakeFirstOrThrow(),
       ).toEqual({ current_version_id: begun.session.versionId })
       expect(log).toHaveBeenCalledWith(
-        'version_retention_after_publish_failed',
-        expect.objectContaining({ shareable_id: 'bundle1' }),
+        expect.objectContaining({
+          operation: 'version_retention_after_publish_failed',
+          shareable_id: 'bundle1',
+        }),
       )
     } finally {
       log.mockRestore()
@@ -6071,8 +6073,10 @@ describe('createVersion', () => {
             .executeTakeFirstOrThrow(),
         ).toEqual({ current_version_id: result.versionId })
         expect(log).toHaveBeenCalledWith(
-          'version_retention_after_publish_failed',
-          expect.objectContaining({ shareable_id: 'share1' }),
+          expect.objectContaining({
+            operation: 'version_retention_after_publish_failed',
+            shareable_id: 'share1',
+          }),
         )
       } finally {
         lookup?.mockRestore()
@@ -6881,12 +6885,12 @@ describe('createVersion', () => {
       if (result.kind !== 'ok') throw new Error('expected ok')
       expect(artifactLiveMock.getByName).toHaveBeenCalledWith('share1')
       expect(errorSpy).toHaveBeenCalledWith(
-        'artifact_live_notify_failed',
         expect.objectContaining({
+          operation: 'artifact_live_notify_failed',
+          cause: 'Error',
           event: 'version_changed',
           shareable_id: 'share1',
           current_version_id: result.versionId,
-          err: expect.any(Error),
         }),
       )
     } finally {
@@ -8350,11 +8354,14 @@ describe('cross-workspace owner operations', () => {
 
     expect(result).toEqual({ kind: 'ok', shareable: before })
     expect(console.error).toHaveBeenCalledWith(
-      'shareable_edit_summary_failed',
-      {
+      expect.objectContaining({
+        operation: 'shareable_edit_summary_failed',
+        cause: 'Error',
         shareableId: uploaded.id,
-        err: expect.objectContaining({ message: 'summary read failed' }),
-      },
+      }),
+    )
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
+      'summary read failed',
     )
     await expect(
       db

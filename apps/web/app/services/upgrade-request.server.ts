@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import type { Kysely } from 'kysely'
 
 import { isValidGrantEmail } from '~/lib/grant-emails'
@@ -250,9 +251,8 @@ export async function buildUpgradeRequest(
       }),
     }
   } catch (error) {
-    console.error('upgrade_request_enrichment_failed', {
+    logErrorDiagnostic('upgrade_request_enrichment_failed', error, {
       workspaceId: input.billingWorkspaceId,
-      cause: error instanceof Error ? error.message : 'unknown',
     })
     return null
   }

@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { env } from 'cloudflare:workers'
 import type { Kysely } from 'kysely'
 import Stripe from 'stripe'
@@ -119,10 +120,9 @@ export const action = async ({ request }: Route.ActionArgs) => {
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'billing_sync_failed'
-      console.error('stripe_webhook_sync_failed', {
+      logErrorDiagnostic('stripe_webhook_sync_failed', error, {
         eventId: event.id,
         eventType: event.type,
-        error,
       })
       await markWebhookError(db, event.id, message)
       return new Response(null, { status: 500 })

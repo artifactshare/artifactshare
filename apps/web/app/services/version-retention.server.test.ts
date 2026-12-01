@@ -93,8 +93,10 @@ test('retention removes old versions and quota, preserves numbers, and clears to
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
   expect(await pruneVersions(db, 's1')).toBe(1)
   expect(log).toHaveBeenCalledWith(
-    'r2_orphan_after_version_retention',
-    expect.objectContaining({ r2_key: 'key5' }),
+    expect.objectContaining({
+      operation: 'r2_orphan_after_version_retention',
+      r2_key: 'key5',
+    }),
   )
   expect(sqlite.prepare('SELECT id, number FROM versions').all()).toEqual([
     { id: 'v4', number: 4 },
@@ -294,10 +296,14 @@ test('a post-publication lookup failure is logged without rejecting committed su
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
   try {
     await expect(pruneVersionsAfterPublish(db, 's1')).resolves.toBeUndefined()
-    expect(log).toHaveBeenCalledWith('version_retention_after_publish_failed', {
-      shareable_id: 's1',
-      err: error,
-    })
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'version_retention_after_publish_failed',
+        cause: 'Error',
+        shareable_id: 's1',
+      }),
+    )
+    expect(JSON.stringify(log.mock.calls)).not.toContain(error.message)
   } finally {
     lookup.mockRestore()
     log.mockRestore()

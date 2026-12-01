@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-plan.server'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
@@ -18,7 +19,7 @@ async function seedWorkspace(
   db: Kysely<DB>,
   args: {
     id?: string
-    plan?: string
+    plan?: BillingPlan
     storageUsedBytes?: number
     stripeCustomerId?: string | null
     stripeSubscriptionId?: string | null

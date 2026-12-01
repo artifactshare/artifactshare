@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { useMemo, useState } from 'react'
 import { Link, useFetcher } from 'react-router'
 import type { Route } from './+types/projects.$id.activity'
@@ -83,7 +84,7 @@ export async function loader({
     })
     return { ctx, ...result, timeZone, now }
   } catch (error) {
-    console.error('project.activity-load-failed', error)
+    logErrorDiagnostic('project.activity-load-failed', error)
     return {
       ctx,
       rows: [],

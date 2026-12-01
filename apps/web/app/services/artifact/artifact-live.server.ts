@@ -1,4 +1,8 @@
 import { env } from 'cloudflare:workers'
+import {
+  logErrorDiagnostic,
+  type ErrorDiagnosticDetail,
+} from '~/lib/error-diagnostics.server'
 
 interface ArtifactLiveRoomRpc {
   notifyVersionChanged(currentVersionId: string): Promise<void> | void
@@ -24,17 +28,16 @@ export async function notifyArtifactLive<Room>(
   shareableId: string,
   event: string,
   send: (room: Room) => Promise<void> | void,
-  detail: Record<string, unknown> = {},
+  detail: ErrorDiagnosticDetail = {},
 ): Promise<void> {
   if (!live) return
   try {
     await send(live.getByName(shareableId))
   } catch (err) {
-    console.error('artifact_live_notify_failed', {
+    logErrorDiagnostic('artifact_live_notify_failed', err, {
       event,
       shareable_id: shareableId,
       ...detail,
-      err,
     })
   }
 }

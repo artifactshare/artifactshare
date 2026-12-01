@@ -6,6 +6,7 @@ import {
   ApplicationOriginContext,
 } from '~/lib/error-document'
 import {
+  httpMethod,
   logErrorDiagnostic,
   routerRequestContext,
 } from '~/lib/error-diagnostics.server'
@@ -58,7 +59,10 @@ function report(error: unknown, request: Request, routeId?: string) {
   if (errors.has(error)) return
   errors.add(error)
   reported.set(request, errors)
-  logErrorDiagnostic('router.error', error, request.method, routeId)
+  logErrorDiagnostic('router.error', error, {
+    method: httpMethod(request.method),
+    ...(routeId && { routeId }),
+  })
 }
 
 export const handleError: HandleErrorFunction = (error, { request }) =>

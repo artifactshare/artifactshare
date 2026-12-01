@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
   boundArtifactLive,
   notifyArtifactLive,
@@ -87,9 +88,8 @@ export async function recordView(
         viewedAt,
       }).execute()
     } catch (err) {
-      console.error('view_event_write_failed', {
+      logErrorDiagnostic('view_event_write_failed', err, {
         shareable_id: shareableId,
-        err,
       })
     }
   }

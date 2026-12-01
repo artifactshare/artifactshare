@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { z } from 'zod'
 import type { UpgradeRequest } from '~/services/upgrade-request.server'
 import type { RateLimiter, McpRequestContext } from './identity.server'
@@ -104,7 +105,7 @@ async function rateLimitGuard(
     const { success } = await limiter.limit({ key })
     return success ? null : rateLimitError()
   } catch (err) {
-    console.error('mcp_rate_limit_failed', err)
+    logErrorDiagnostic('mcp_rate_limit_failed', err)
     return null
   }
 }

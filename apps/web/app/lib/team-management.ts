@@ -1,3 +1,4 @@
+import type { BillingPlan } from './billing-prices'
 import type { ProjectBaseVisibility, Visibility } from './shareable-types'
 
 export const WORKSPACE_NAME_MAX_LENGTH = 100
@@ -8,7 +9,7 @@ interface TeamWorkspace {
   id: string
   name: string
   hd: string | null
-  plan: string
+  plan: BillingPlan
   storageUsedBytes: number
   storageQuotaBytes: number
 }

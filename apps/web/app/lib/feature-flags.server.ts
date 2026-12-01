@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from './error-diagnostics.server'
 import { env } from 'cloudflare:workers'
 import { isProduction } from './hosts'
 
@@ -62,7 +63,7 @@ export async function isFlagKeyOn(
   try {
     return await source.FLAGS.getBooleanValue(flagKey, false, context)
   } catch (error) {
-    console.error('feature_flag_evaluation_failed', flagKey, error)
+    logErrorDiagnostic('feature_flag_evaluation_failed', error, { flagKey })
     return false
   }
 }

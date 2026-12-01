@@ -13,6 +13,7 @@ import {
   test,
   vi,
 } from 'vitest'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { createD1BatchFixture } from '~/test/d1-batch-mock'
 import type { DB } from '~/types/db'
 
@@ -583,7 +584,7 @@ const NOW = '2026-05-22T00:00:00.000Z'
 
 async function seedWorkspace(
   db: Kysely<DB>,
-  args: { id: string; hd: string | null; plan?: string },
+  args: { id: string; hd: string | null; plan?: BillingPlan },
 ) {
   await db
     .insertInto('workspaces')

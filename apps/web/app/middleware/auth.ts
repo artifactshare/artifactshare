@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { settingsSubmissionMiddleware } from '~/lib/settings-confirmation'
 import { redirect, type MiddlewareFunction } from 'react-router'
 import {
@@ -147,7 +148,7 @@ export const requireBridgeBearerMiddleware: MiddlewareFunction = async (
           403,
         )
       }
-      console.error('bridge_auth_failed', error)
+      logErrorDiagnostic('bridge_auth_failed', error)
       return bridgeErrorResponse(
         'internal-error',
         'The bridge authentication check failed.',

@@ -19,6 +19,7 @@ import {
   PLAN_DISPLAY,
   PLAN_PROJECT_LIMITS,
   PLAN_STORAGE_QUOTA_BYTES,
+  type BillingPlan,
 } from '~/lib/billing-prices'
 import {
   formatStorageOveragePrice,
@@ -69,7 +70,7 @@ import {
 
 type BillingView = UsageLoaderData & {
   canManage: boolean
-  plan: string
+  plan: BillingPlan
   stripeSubscriptionStatus: string
   hasSubscription: boolean
   billingConfigured: boolean
@@ -148,7 +149,7 @@ export default function BillingPage({
       >
         <SettingsSubsection title={t('billing.currentPlan')}>
           <CurrentPlanCard
-            plan={planLabel}
+            planLabel={planLabel}
             status={loaderData.stripeSubscriptionStatus}
             hasSubscription={loaderData.hasSubscription}
             canManage={loaderData.canManage}
@@ -319,7 +320,7 @@ function subscriptionBadgeVariant(
 }
 
 function CurrentPlanCard({
-  plan,
+  planLabel,
   status,
   hasSubscription,
   canManage,
@@ -327,7 +328,7 @@ function CurrentPlanCard({
   storageUsedBytes,
   activeProjectCount,
 }: {
-  plan: string
+  planLabel: string
   status: string
   hasSubscription: boolean
   canManage: boolean
@@ -342,7 +343,7 @@ function CurrentPlanCard({
         <CardTitle className="flex items-center gap-[var(--spacing-2)]">
           {hasSubscription && contract
             ? t(`billing.plan.${contract.plan}`)
-            : plan}
+            : planLabel}
           <Badge variant={subscriptionBadgeVariant(status)}>
             {subscriptionStatusLabel(status, t)}
           </Badge>
@@ -481,7 +482,7 @@ export function shouldShowBillingContext({
   entryContext,
 }: {
   canManage: boolean
-  plan: string
+  plan: BillingPlan
   entryContext: BillingView['entryContext']
   awaitingCheckoutReflection: boolean
 }): boolean {
@@ -880,7 +881,7 @@ export function DowngradeImpact({
 }
 
 function planDisplayName(
-  plan: string,
+  plan: BillingPlan,
   t: ReturnType<typeof useT>['t'],
 ): string {
   if (plan === 'plus') return t('billing.plan.plus')

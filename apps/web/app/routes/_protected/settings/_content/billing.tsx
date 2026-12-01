@@ -44,7 +44,6 @@ import {
 import { settingsShellShouldRevalidate } from '../+lib/shell-revalidation'
 import { checkoutReturnMiddleware } from '../+lib/checkout-return.server'
 import { projectLimitForPlan } from '~/lib/billing-plan.server'
-import { normalizePlan } from '~/lib/plan-tier'
 import { countActiveProjects } from '~/services/project/projects.server'
 import BillingPage, {
   type BillingLoaderData,
@@ -114,14 +113,13 @@ export async function loader({
   const initialCurrency =
     parseCheckoutCurrency(query.get('currency')) ??
     resolveCheckoutCurrency(request.cf?.country)
-  const normalizedPlan = normalizePlan(workspace.plan)
   const storageQuotaBytes = workspace.storage_quota_bytes
   const entryContext =
     query.get('reason') === 'project_limit'
       ? ('projectLimit' as const)
       : query.get('source') === 'usage'
         ? ('usage' as const)
-        : normalizedPlan === 'plus' &&
+        : workspace.plan === 'plus' &&
             workspace.storage_used_bytes > storageQuotaBytes
           ? ('plusOverage' as const)
           : ('default' as const)
@@ -139,7 +137,7 @@ export async function loader({
     initialPlan,
     initialInterval,
     activeProjectCount,
-    projectLimit: projectLimitForPlan(normalizedPlan),
+    projectLimit: projectLimitForPlan(workspace.plan),
     entryContext,
     externalPostingEnabled,
     contract,

@@ -61,9 +61,12 @@ describe('checkViewerRateLimit', () => {
     await expect(
       checkViewerRateLimit(request('GET', '203.0.113.10'), limiter),
     ).resolves.toBeNull()
-    expect(consoleError).toHaveBeenCalledWith('viewer_rate_limit_failed', {
-      error,
-    })
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'viewer_rate_limit_failed',
+        cause: 'Error',
+      }),
+    )
     expect(consoleError.mock.calls.flat().join(' ')).not.toContain('/a/')
     consoleError.mockRestore()
   })

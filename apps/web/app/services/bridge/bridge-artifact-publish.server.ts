@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { type Kysely, type Compilable, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import {
@@ -163,9 +164,8 @@ export async function publishBridgeFile(
       replayed: true,
     })
   } catch (error) {
-    console.error('bridge_publish_post_stage_failed', {
+    logErrorDiagnostic('bridge_publish_post_stage_failed', error, {
       request_id: context.requestId,
-      error,
     })
     lastFailure = { kind: 'internal-error' }
   }
@@ -344,11 +344,10 @@ export async function commitBridgePublish(
     await runD1Batch(db, ...queries)
     return { kind: 'ok' }
   } catch (error) {
-    console.error('bridge_publish_commit_failed', {
+    logErrorDiagnostic('bridge_publish_commit_failed', error, {
       authority_id: authority.bridgeAuthorityId,
       request_id: context.requestId,
       shareable_id: input.shareableId,
-      error,
     })
     await cleanupFailedShareable(
       db,

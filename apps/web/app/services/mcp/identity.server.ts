@@ -1,4 +1,5 @@
 import { workspaceStorageQuotaSql } from '~/lib/billing-plan.server'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { type Kysely, sql } from 'kysely'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
@@ -26,7 +27,7 @@ export interface McpRequestContext {
 }
 
 export type McpUser = Omit<SessionUser, 'image'> & {
-  plan: string
+  plan: BillingPlan
   workspaceName: string
   storageUsedBytes: number
   storageQuotaBytes: number

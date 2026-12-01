@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
   OBJECT_REFERENCE_CHUNK,
   unreferencedObjectKeys,
@@ -156,10 +157,9 @@ export async function pruneVersions(
         await deleteArtifacts(env.BUCKET, unreferenced)
       } catch (err) {
         for (const key of chunk) {
-          console.error('r2_orphan_after_version_retention', {
+          logErrorDiagnostic('r2_orphan_after_version_retention', err, {
             shareable_id: shareableId,
             r2_key: key,
-            err,
           })
         }
       }
@@ -176,9 +176,8 @@ export async function pruneVersionsAfterPublish(
   try {
     await pruneVersions(db, shareableId)
   } catch (err) {
-    console.error('version_retention_after_publish_failed', {
+    logErrorDiagnostic('version_retention_after_publish_failed', err, {
       shareable_id: shareableId,
-      err,
     })
   }
 }

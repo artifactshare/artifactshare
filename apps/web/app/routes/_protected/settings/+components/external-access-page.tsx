@@ -21,6 +21,7 @@ import { TeamMutedParagraph } from '~/components/form/team-muted'
 import { useT } from '~/hooks/use-t'
 import { stringValue } from '~/lib/form'
 import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { isPlanInTier, planTier } from '~/lib/plan-tier'
 
 export interface ExternalAccessLoaderData {
@@ -692,7 +693,7 @@ function PlusPolicyStatus({
 }
 
 function toggleDescription(
-  plan: string,
+  plan: BillingPlan,
   kind: 'linkSharing' | 'externalPosting',
   canEdit: boolean,
   t: ReturnType<typeof useT>['t'],

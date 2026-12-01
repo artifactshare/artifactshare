@@ -1,5 +1,5 @@
 import { sql } from 'kysely'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { planInTierSql } from './plan-tier-sql.server'
 import {
@@ -11,34 +11,27 @@ import {
 } from './plan-tier'
 
 describe('plan-tier', () => {
-  test('normalizePlan falls back unknown values to free and logs them', () => {
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  test('normalizePlan keeps every plan and reads a missing workspace as free', () => {
+    expect(normalizePlan('free')).toBe('free')
     expect(normalizePlan('plus')).toBe('plus')
     expect(normalizePlan('team')).toBe('team')
-    expect(normalizePlan('enterprise')).toBe('free')
-    expect(normalizePlan('toString')).toBe('free')
     expect(normalizePlan(null)).toBe('free')
     expect(normalizePlan(undefined)).toBe('free')
-    expect(errorSpy.mock.calls).toEqual([
-      ['unknown_billing_plan', { plan: 'enterprise' }],
-      ['unknown_billing_plan', { plan: 'toString' }],
-    ])
-    errorSpy.mockRestore()
   })
 
-  test('each plan belongs to one tier, and unknown plans are free', () => {
+  test('each plan belongs to one tier, and a missing workspace is free', () => {
     expect(planTier('free')).toBe('free')
     expect(planTier('plus')).toBe('individual')
     expect(planTier('team')).toBe('team')
-    expect(planTier('unknown')).toBe('free')
     expect(planTier(null)).toBe('free')
+    expect(planTier(undefined)).toBe('free')
   })
 
   test('isPaidPlan is true for plus and team only', () => {
     expect(isPaidPlan('free')).toBe(false)
     expect(isPaidPlan('plus')).toBe(true)
     expect(isPaidPlan('team')).toBe(true)
-    expect(isPaidPlan('unknown')).toBe(false)
+    expect(isPaidPlan(null)).toBe(false)
   })
 
   test('isPlanInTier matches the plan table', () => {

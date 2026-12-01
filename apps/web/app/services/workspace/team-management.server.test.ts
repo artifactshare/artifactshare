@@ -1,3 +1,4 @@
+import type { BillingPlan } from '~/lib/billing-prices'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -2437,7 +2438,11 @@ function filters(
   }
 }
 
-function seedWorkspace(db: DatabaseSync, plan: string, workspaceId = 'ws1') {
+function seedWorkspace(
+  db: DatabaseSync,
+  plan: BillingPlan,
+  workspaceId = 'ws1',
+) {
   db.prepare(
     `INSERT INTO workspaces (
       id, hd, name, created_at, plan, storage_used_bytes,

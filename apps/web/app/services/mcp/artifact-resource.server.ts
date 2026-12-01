@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
   ResourceTemplate,
   type McpServer,
@@ -61,7 +62,7 @@ async function enforcePerUserLimit(ctx: McpRequestContext): Promise<void> {
     })
     success = result.success
   } catch (error) {
-    console.error('mcp_rate_limit_failed', error)
+    logErrorDiagnostic('mcp_rate_limit_failed', error)
     return
   }
 

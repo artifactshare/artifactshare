@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { sql, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { runD1Batch, runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitle } from '~/lib/display-title'
@@ -310,9 +311,7 @@ async function transitionLink(
                 >`(SELECT visibility FROM shareables WHERE id = ${row.id})`.as(
                   'current_visibility',
                 ),
-                sql<
-                  string | null
-                >`(SELECT workspaces.plan FROM shareables JOIN workspaces ON workspaces.id = shareables.workspace_id WHERE shareables.id = ${row.id})`.as(
+                sql<BillingPlan | null>`(SELECT workspaces.plan FROM shareables JOIN workspaces ON workspaces.id = shareables.workspace_id WHERE shareables.id = ${row.id})`.as(
                   'current_workspace_plan',
                 ),
               ])

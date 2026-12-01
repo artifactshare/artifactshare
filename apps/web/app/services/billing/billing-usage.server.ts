@@ -4,6 +4,7 @@ import {
   allowsStorageOverage,
   isActiveSubscriptionStatus,
   storageQuotaForPlan,
+  type BillingPlan,
 } from '~/lib/billing-plan.server'
 import type { DB } from '~/types/db'
 import { STORAGE_OVERAGE_PRICES } from '~/lib/billing-prices'
@@ -67,7 +68,7 @@ function isStripeResourceMissing(err: unknown): boolean {
 }
 
 function computeBillableOverageGb(
-  plan: string,
+  plan: BillingPlan,
   stripeSubscriptionStatus: string,
   usedBytes: number,
   includedBytes: number,

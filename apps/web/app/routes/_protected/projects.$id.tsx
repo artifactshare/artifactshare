@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { cn } from '~/lib/utils'
 import {
@@ -223,7 +224,7 @@ async function loadProjectActivity(
     joinedRow,
   ] = await Promise.all([
     listProjectPins(db, project, now).catch((error) => {
-      console.error('project.pins-load-failed', error)
+      logErrorDiagnostic('project.pins-load-failed', error)
       return []
     }),
     listFeedEvents(db, {
@@ -234,11 +235,11 @@ async function loadProjectActivity(
       targetRows: 6,
       maxRawEvents: 1000,
     }).catch((error) => {
-      console.error('project.feed-load-failed', error)
+      logErrorDiagnostic('project.feed-load-failed', error)
       return null
     }),
     listProjectViewRanking(db, { project, now }).catch((error) => {
-      console.error('project.ranking-load-failed', error)
+      logErrorDiagnostic('project.ranking-load-failed', error)
       return []
     }),
     countProjectParticipants(db, containerId).catch(() => 0),

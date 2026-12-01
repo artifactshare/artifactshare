@@ -55,7 +55,7 @@ export function linkExpiryStartingColumns(): {
 }
 
 export function normalizeWorkspaceLinkPolicy(row: {
-  plan: string | null | undefined
+  plan: BillingPlan | null | undefined
   link_sharing_enabled: number | null | undefined
   external_posting_enabled: number | null | undefined
   link_expiry_default_days: number | null | undefined

@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { scheduleWorkspaceSearch } from '../../services/search-index/schedule.server'
 import {
   cliWriteAuthority,
@@ -534,10 +535,9 @@ export async function createVersion(
     number = batchRows<{ number: number }>(results.at(-1))[0]?.number
   } catch (err) {
     await deleteArtifact(env.BUCKET, prepared.r2Key).catch((deleteError) => {
-      console.error('r2_compensation_failed', {
+      logErrorDiagnostic('r2_compensation_failed', deleteError, {
         shareable_id: shareableId,
         r2_key: prepared.r2Key,
-        err: deleteError,
       })
     })
     await releaseQuota(
@@ -933,10 +933,9 @@ async function createNewShareableFromFile(
     } catch (err) {
       await Promise.all([
         deleteArtifact(env.BUCKET, prepared.r2Key).catch((deleteErr) => {
-          console.error('r2_compensation_failed', {
+          logErrorDiagnostic('r2_compensation_failed', deleteErr, {
             shareable_id: shareableId,
             r2_key: prepared.r2Key,
-            err: deleteErr,
           })
         }),
         releaseContributorSlot(db, contributorSlot),

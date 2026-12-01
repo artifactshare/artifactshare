@@ -86,11 +86,19 @@ function stackFrames(error: Error) {
   return frames
 }
 
+export type ErrorDiagnosticDetail = Record<
+  string,
+  string | number | boolean | null
+>
+
+export function httpMethod(method: string): string {
+  return METHODS.includes(method) ? method : 'OTHER'
+}
+
 export function logErrorDiagnostic(
   operation: string,
   error: unknown,
-  method?: string,
-  routeId?: string,
+  detail?: ErrorDiagnosticDetail,
 ) {
   const inner = error instanceof Error ? error.cause : undefined
   const code = resultCode(error) ?? resultCode(inner)
@@ -101,7 +109,6 @@ export function logErrorDiagnostic(
     ...(inner instanceof Error && { innerCause: errorName(inner) }),
     ...(code && { code }),
     ...(frames.length > 0 && { frames }),
-    ...(method && { method: METHODS.includes(method) ? method : 'OTHER' }),
-    ...(routeId && { routeId }),
+    ...detail,
   })
 }

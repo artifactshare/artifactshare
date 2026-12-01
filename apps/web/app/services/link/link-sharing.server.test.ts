@@ -2,6 +2,7 @@ import { checkAnonymousLinkAccess } from '~/modules/access'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { createD1BatchDbMock, createD1BatchFixture } from '~/test/d1-batch-mock'
 import type { DB } from '~/types/db'
 
@@ -264,7 +265,7 @@ describe('workspace link-sharing service', () => {
       expectedApplies: 1,
       expectedWindowStart: '2026-09-07T12:00:00.000Z',
     },
-  ])(
+  ] as const)(
     'builds a plain unconsumed publication attempt for $name',
     async ({
       workspaceId,
@@ -1010,7 +1011,9 @@ describe('workspace link-sharing service', () => {
     const judge = vi.fn<typeof startLinkAbuseJudgment>(async () => ({
       kind: 'started' as const,
     }))
-    const write = (overrides: { dailyLimit?: number; plan?: string } = {}) =>
+    const write = (
+      overrides: { dailyLimit?: number; plan?: BillingPlan } = {},
+    ) =>
       resolveLinkSharingWrite(db, {
         workspaceId: 'ws-free',
         shareableId: 'free-d',

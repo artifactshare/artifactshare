@@ -2,6 +2,7 @@
 // SQLite stores: TEXT for ISO 8601 datetimes, INTEGER 0/1 for booleans.
 
 import type { Generated } from 'kysely'
+import type { BillingPlan } from '~/lib/billing-prices'
 import type {
   ArtifactKind,
   ProjectShareRole,
@@ -260,7 +261,7 @@ interface WorkspacesTable {
   email_domain: string | null
   name: string
   created_at: string
-  plan: Generated<string>
+  plan: Generated<BillingPlan>
   self_upload_enabled: Generated<number>
   storage_used_bytes: Generated<number>
   storage_updated_at: Generated<string>

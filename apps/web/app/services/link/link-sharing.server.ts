@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import type { Compilable, Kysely, ExpressionBuilder } from 'kysely'
 import { nanoid } from 'nanoid'
 import {
@@ -19,7 +20,8 @@ import type { startLinkAbuseJudgment } from './link-abuse-signals.server'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
 import { isWorkspaceAccessRevoked } from '~/modules/access'
-import { normalizePlan, planTier } from '~/lib/plan-tier'
+import type { BillingPlan } from '~/lib/billing-prices'
+import { planTier } from '~/lib/plan-tier'
 
 export type LinkSharingWriteFailure =
   | { kind: 'link-sharing-disabled' }
@@ -97,7 +99,7 @@ async function checkLinkPublishRateLimit(
   args: {
     workspaceId: string
     shareableId?: string
-    plan: string
+    plan: BillingPlan
     now: string
     rateLimit: LinkPublishRateLimit
     judge: typeof startLinkAbuseJudgment
@@ -224,9 +226,8 @@ export async function buildLinkPublishRateLimitFailure(
         detail: `At least ${published.length} link publications in 24h by a workspace younger than ${rateLimit.accountAgeDays} days (limit ${rateLimit.dailyLimit})`,
       })
     } catch (err) {
-      console.error('link_publish_burst_judgment_failed', {
+      logErrorDiagnostic('link_publish_burst_judgment_failed', err, {
         shareable_id: judgmentCandidate.shareable_id,
-        err,
       })
     }
   }
@@ -473,7 +474,7 @@ async function resolveWorkspaceExternalAccessPolicy(
   }
 
   const next: WorkspaceLinkPolicy = {
-    plan: normalizePlan(current.plan),
+    plan: current.plan,
     linkSharingEnabled:
       patch.linkSharingEnabled !== undefined
         ? patch.linkSharingEnabled
