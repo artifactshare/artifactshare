@@ -6,7 +6,6 @@ const loadCommentAccessMock = vi.hoisted(() => vi.fn())
 const requestHandlerMock = vi.hoisted(() =>
   vi.fn((_request: Request) => new Response('app')),
 )
-const sandboxHandlerMock = vi.hoisted(() => vi.fn())
 const routerContextSetMock = vi.hoisted(() => vi.fn())
 const cleanupExpiredCliRotationReplaysMock = vi.hoisted(() => vi.fn())
 const cleanupExpiredAnonymousViewSignalsMock = vi.hoisted(() => vi.fn())
@@ -53,10 +52,6 @@ vi.mock('react-router', () => ({
       routerContextSetMock(...args)
     }
   },
-}))
-
-vi.mock('./bundle-sandbox', () => ({
-  handleArtifactSandboxRequest: sandboxHandlerMock,
 }))
 
 const reportQuery = vi.hoisted(() => vi.fn(async () => undefined))
@@ -128,7 +123,6 @@ beforeEach(() => {
   loadCommentAccessMock.mockReset()
   requestHandlerMock.mockClear()
   anchorAuthInitMock.mockClear()
-  sandboxHandlerMock.mockReset()
   routerContextSetMock.mockReset()
   cleanupExpiredCliRotationReplaysMock.mockReset().mockResolvedValue(0)
   cleanupExpiredAnonymousViewSignalsMock.mockReset().mockResolvedValue(0)
@@ -169,20 +163,17 @@ describe('app worker link-domain routing', () => {
   )
 
   test('refuses legacy versioned content hosts before app routing', async () => {
-    sandboxHandlerMock.mockResolvedValue(new Response('bundle'))
-    const request = workerRequest(
-      'https://abc123def4--v-7631.artifactshare.link/index.html?t=token',
-    )
-    const ctx = executionContext()
-
     const response = await app.fetch(
-      request,
+      workerRequest(
+        'https://abc123def4--v-7631.artifactshare.link/index.html?t=token',
+      ),
       productionEnv({ maintenance: false }),
-      ctx,
+      executionContext(),
     )
 
     expect(response.status).toBe(404)
-    expect(sandboxHandlerMock).not.toHaveBeenCalled()
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    await expect(response.text()).resolves.toBe('Not found')
     expect(requestHandlerMock).not.toHaveBeenCalled()
   })
 
