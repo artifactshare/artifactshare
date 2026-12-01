@@ -265,7 +265,14 @@ export type EditProjectContainerSettingsResult =
     }
   | { kind: 'too-many-grants' }
   | { kind: 'validation-failed' }
-  | { kind: 'bot-grant-rejected'; code: string }
+  | {
+      kind: 'bot-grant-rejected'
+      code:
+        | 'bot-stopped-grant-rejected'
+        | 'bot-grant-role-invalid'
+        | 'bot-grant-workspace-invalid'
+        | 'grant-target-invalid'
+    }
 
 export async function editProjectContainerSettings(
   db: Kysely<DB>,

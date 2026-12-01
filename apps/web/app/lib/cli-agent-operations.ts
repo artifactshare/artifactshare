@@ -1,3 +1,4 @@
+import type { ApiErrorCode } from '@artifactshare/contract'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 
 type Rule = { method: string; pattern: RegExp }
@@ -76,7 +77,7 @@ export function cliScopeDeniedResponse() {
   return Response.json(
     {
       error: {
-        code: 'scope-denied',
+        code: 'scope-denied' satisfies ApiErrorCode,
         message: 'This credential cannot perform that operation.',
         why: 'The operation is outside the approved agent scope.',
         hint: 'Use an approved operation or ask a person to perform this action.',

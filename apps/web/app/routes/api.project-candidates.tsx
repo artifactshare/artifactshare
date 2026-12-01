@@ -1,3 +1,4 @@
+import type { ApiErrorCode } from '@artifactshare/contract'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import {
@@ -17,28 +18,22 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const params = new URL(request.url).searchParams
   const purpose = params.get('purpose')
   if (purpose !== 'bot-destination' && purpose !== 'agent-approval') {
-    return Response.json(
-      { error: { code: 'unknown-purpose' } },
-      { status: 400 },
-    )
+    return candidateError('unknown-purpose', 400)
   }
   let agentUserCode: string | undefined
   if (purpose === 'bot-destination') {
     if (!(await isWorkspaceAdmin(user))) {
-      return Response.json({ error: { code: 'forbidden' } }, { status: 403 })
+      return candidateError('forbidden', 403)
     }
   } else {
     agentUserCode = (params.get('user_code') ?? '')
       .replace(/[^A-Za-z0-9]/g, '')
       .toUpperCase()
     if (agentUserCode.length !== 8) {
-      return Response.json(
-        { error: { code: 'invalid-user-code' } },
-        { status: 400 },
-      )
+      return candidateError('invalid-user-code', 400)
     }
     if (!(await isOwnedPendingAgentCode(user, agentUserCode))) {
-      return Response.json({ error: { code: 'not-found' } }, { status: 404 })
+      return candidateError('not-found', 404)
     }
   }
   const query = normalizeProjectCandidateQuery(params.get('q'))
@@ -48,7 +43,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     query,
   )
   if (cursor === 'invalid') {
-    return Response.json({ error: { code: 'invalid-cursor' } }, { status: 400 })
+    return candidateError('invalid-cursor', 400)
   }
   return Response.json(
     await listProjectCandidates({
@@ -60,4 +55,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     }),
     { headers: { 'Cache-Control': 'private, no-store' } },
   )
+}
+
+function candidateError(code: ApiErrorCode, status: number): Response {
+  return Response.json({ error: { code } }, { status })
 }

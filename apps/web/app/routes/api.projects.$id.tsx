@@ -1,3 +1,4 @@
+import type { ApiErrorCode } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
 import type { Kysely } from 'kysely'
 import { z } from 'zod'
@@ -72,7 +73,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return Response.json(
         {
           error: {
-            code: 'project-has-agent-credentials',
+            code: 'project-has-agent-credentials' satisfies ApiErrorCode,
             message: `Agent CLI credentials held by ${holder} still target this project.`,
             hint: 'Stop or revoke those credentials, then delete the project again.',
             recovery: { kind: 'ask_human' },

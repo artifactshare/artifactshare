@@ -1,9 +1,10 @@
+import type { ApiErrorCode } from '@artifactshare/contract'
 import { sql } from 'kysely'
 import type { Db } from '../db.server'
 import type { SearchIndexes } from '../search-index/query'
 
 export class SearchDailyLimitError extends Error {
-  readonly code = 'search_daily_limit_exceeded'
+  readonly code = 'search_daily_limit_exceeded' satisfies ApiErrorCode
   readonly retry_at: string
   readonly retry_after_seconds: number
   constructor(now: string) {

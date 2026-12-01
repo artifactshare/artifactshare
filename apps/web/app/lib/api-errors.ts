@@ -1,6 +1,7 @@
+import type { ApiErrorCode } from '@artifactshare/contract'
 import { COMMENT_THREAD_MESSAGE_LIMIT } from '~/lib/comment-limits'
 export function errorResponse(
-  code: string,
+  code: ApiErrorCode,
   message: string,
   status: number,
   options?: { details?: Record<string, unknown>; headers?: HeadersInit },
@@ -37,7 +38,7 @@ const REFUSALS = {
     400,
   ],
   'invalid-destination': ['invalid-destination', 'Invalid destination.', 400],
-} as const satisfies Record<string, readonly [string, string, number]>
+} as const satisfies Record<string, readonly [ApiErrorCode, string, number]>
 
 export type Refusal = keyof typeof REFUSALS
 

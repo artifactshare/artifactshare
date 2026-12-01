@@ -251,15 +251,11 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     )
   }
   if (result.kind === 'version-conflict')
-    return Response.json(
-      {
-        error: {
-          code: 'version_conflict',
-          message: 'The artifact changed before the update was committed.',
-          details: { current_version_id: result.currentVersionId },
-        },
-      },
-      { status: 409 },
+    return errorResponse(
+      'version_conflict',
+      'The artifact changed before the update was committed.',
+      409,
+      { details: { current_version_id: result.currentVersionId } },
     )
   return createVersionFailureResponse(result, () =>
     errorResponse('copy-forbidden', 'This file cannot be copied.', 403),

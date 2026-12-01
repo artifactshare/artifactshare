@@ -1,3 +1,4 @@
+import type { ApiErrorCode } from '@artifactshare/contract'
 import { createRequestContext } from '../app/lib/error-diagnostics.server'
 import {
   DECEPTION_PATH,
@@ -680,7 +681,7 @@ function maintenanceCliApiResponse(): Response {
   return Response.json(
     {
       error: {
-        code: 'maintenance',
+        code: 'maintenance' satisfies ApiErrorCode,
         message: 'Artifact Share is currently under maintenance.',
       },
     },
