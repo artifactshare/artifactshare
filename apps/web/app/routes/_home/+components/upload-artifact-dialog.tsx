@@ -1,5 +1,4 @@
-import type { ArtifactUploadResponse } from '@artifactshare/contract'
-import { responseJson } from '~/lib/response-json'
+import { ArtifactUploadResponseSchema } from '@artifactshare/contract'
 import {
   useCallback,
   useReducer,
@@ -319,13 +318,16 @@ export function UploadArtifactDialog({
           return
         }
 
-        const data = await responseJson<ArtifactUploadResponse>(res)
+        const uploaded = ArtifactUploadResponseSchema.safeParse(
+          await res.json(),
+        )
+        if (!uploaded.success) throw new Error(t('upload.error.generic'))
         toast.success(t('upload.toast.uploaded'), { id: toastId })
 
         onOpenChange(false)
         dispatch({ type: 'grants-cleared' })
         revalidator.revalidate()
-        navigate(`/a/${data.id}`, {
+        navigate(`/a/${uploaded.data.id}`, {
           state: { galleryReturnTo: uploadReturnTo(location) },
         })
       } catch (err) {

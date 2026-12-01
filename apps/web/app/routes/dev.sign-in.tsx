@@ -1,13 +1,20 @@
 import { redirect } from 'react-router'
+import { z } from 'zod'
 import type { Route } from './+types/dev.sign-in'
 import { AuthCard, AuthFormStack } from '~/components/app/auth-card'
 import { DevSignInOption } from '~/components/app/dev-sign-in-option'
+import { parseFormBody } from '~/lib/form'
 import { isViteDev } from '~/lib/is-vite-dev'
 import { safeInternalNext } from '~/lib/safe-next'
 import { authHandlerWithHangDetection } from '~/services/auth/auth.server'
 import { IconShield, IconUser } from '@tabler/icons-react'
 
 const DEFAULT_NEXT = '/settings/tokens'
+
+const DevSignInFormSchema = z.object({
+  persona: z.enum(['free-owner', 'plus-owner', 'team-owner', 'team-member']),
+  next: z.string().optional(),
+})
 
 function safeDevSignInTarget(next: unknown): string {
   if (next == null) return DEFAULT_NEXT
@@ -34,18 +41,9 @@ export function loader({ request }: Route.LoaderArgs) {
 
 export async function action({ request }: Route.ActionArgs) {
   if (!isViteDev()) throw new Response(null, { status: 404 })
-  const form = await request.formData()
-  const persona = form.get('persona')?.toString()
-  const validPersonas = [
-    'free-owner',
-    'plus-owner',
-    'team-owner',
-    'team-member',
-  ] as const
-  if (!validPersonas.includes(persona as (typeof validPersonas)[number])) {
-    throw new Response('Bad request', { status: 400 })
-  }
-  const safeNext = safeDevSignInTarget(form.get('next'))
+  const submission = await parseFormBody(request, DevSignInFormSchema)
+  if (!submission) throw new Response('Bad request', { status: 400 })
+  const safeNext = safeDevSignInTarget(submission.next)
   const headers = new Headers()
   copyHeader(request.headers, headers, 'user-agent')
   copyHeader(request.headers, headers, 'sec-fetch-site')
@@ -59,7 +57,7 @@ export async function action({ request }: Route.ActionArgs) {
     new Request(new URL('/api/auth/dev/sign-in', request.url), {
       method: 'POST',
       headers,
-      body: JSON.stringify({ persona }),
+      body: JSON.stringify({ persona: submission.persona }),
     }),
   )
 

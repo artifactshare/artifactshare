@@ -1,4 +1,5 @@
 import { data as actionData } from 'react-router'
+import { z } from 'zod'
 import type { Route } from './+types/index'
 import { NO_ASSET_TRANSFER } from '../+components/recipient-picker'
 import { settingsFailure } from '~/lib/settings-submission'
@@ -7,7 +8,7 @@ import {
   runConfirmedMutation,
 } from '~/lib/settings-confirmation'
 import { isMemberConfirmation } from '../+components/member-confirmation'
-import { stringValue } from '~/lib/form'
+import { parseForm, stringValue } from '~/lib/form'
 import type { TeamMutationResult } from '~/lib/team-management'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -48,46 +49,63 @@ export async function loader({
   return { membersPage, removedMembers, filters }
 }
 
+const MemberIdSchema = z.string().min(1)
+const AssetRecipientIdSchema = MemberIdSchema.refine(
+  (value) => value !== NO_ASSET_TRANSFER,
+)
+
+const MembersFormSchema = z.discriminatedUnion('intent', [
+  z.object({
+    intent: z.enum([
+      'transfer-owner',
+      'grant-admin',
+      'revoke-admin',
+      'revoke-cli-sessions',
+      'restore-member',
+    ]),
+    userId: MemberIdSchema,
+  }),
+  z.object({
+    intent: z.literal('remove-member'),
+    userId: MemberIdSchema,
+    recipientUserId: AssetRecipientIdSchema.optional().catch(undefined),
+  }),
+  z.object({
+    intent: z.literal('transfer-removed-assets'),
+    userId: MemberIdSchema,
+    recipientUserId: AssetRecipientIdSchema,
+  }),
+])
+
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
+  const submission = parseForm(form, MembersFormSchema)
   return runConfirmedMutation(async () => {
     const user = requireUser(context)
+    if (!submission) return settingsFailure(intent, 'invalid')
 
     const db = createDb()
+    const { userId } = submission
     let result: TeamMutationResult
-    switch (intent) {
-      case 'transfer-owner': {
-        const userId = stringValue(form.get('userId'))
-        if (!userId) return settingsFailure(intent, 'invalid')
+    switch (submission.intent) {
+      case 'transfer-owner':
         result = await transferWorkspaceOwner(db, user, userId)
         break
-      }
-      case 'grant-admin': {
-        const userId = stringValue(form.get('userId'))
-        if (!userId) return settingsFailure(intent, 'invalid')
+      case 'grant-admin':
         result = await grantWorkspaceAdmin(db, user, userId)
         break
-      }
-      case 'revoke-admin': {
-        const userId = stringValue(form.get('userId'))
-        if (!userId) return settingsFailure(intent, 'invalid')
+      case 'revoke-admin':
         result = await revokeWorkspaceAdmin(db, user, userId)
         break
-      }
-      case 'revoke-cli-sessions': {
-        const userId = stringValue(form.get('userId'))
-        if (!userId) return settingsFailure(intent, 'invalid')
+      case 'revoke-cli-sessions':
         result = await revokeWorkspaceMemberCliSessions(db, user, userId)
         break
-      }
       case 'remove-member': {
-        const userId = stringValue(form.get('userId'))
-        if (!userId) return settingsFailure(intent, 'invalid')
         result = await removeWorkspaceMember(db, user, userId)
         if (result.kind === 'ok') {
-          const recipientUserId = stringValue(form.get('recipientUserId'))
-          if (recipientUserId && recipientUserId !== NO_ASSET_TRANSFER) {
+          const { recipientUserId } = submission
+          if (recipientUserId) {
             const transferResult = await transferRemovedMemberAssets(
               db,
               user,
@@ -113,35 +131,20 @@ export async function action({ request, context }: Route.ActionArgs) {
         }
         break
       }
-      case 'transfer-removed-assets': {
-        const userId = stringValue(form.get('userId'))
-        const recipientUserId = stringValue(form.get('recipientUserId'))
-        if (
-          !userId ||
-          !recipientUserId ||
-          recipientUserId === NO_ASSET_TRANSFER
-        ) {
-          return settingsFailure(intent, 'invalid')
-        }
+      case 'transfer-removed-assets':
         result = await transferRemovedMemberAssets(
           db,
           user,
           userId,
-          recipientUserId,
+          submission.recipientUserId,
         )
         break
-      }
-      case 'restore-member': {
-        const userId = stringValue(form.get('userId'))
-        if (!userId) return settingsFailure(intent, 'invalid')
+      case 'restore-member':
         result = await restoreWorkspaceMember(db, user, userId)
         if (result.kind === 'not-found') {
           return settingsFailure(intent, 'restore-unavailable')
         }
         break
-      }
-      default:
-        return settingsFailure(intent, 'invalid')
     }
 
     return result.kind === 'ok'
