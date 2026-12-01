@@ -1,25 +1,21 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  createMemoryRouter,
-  RouterProvider,
-  RouterContextProvider,
-} from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import SettingsLayout from './_protected/settings/_layout'
 import IntegrationsPage, {
   loader as integrationsLoader,
 } from './_protected/settings/_content/integrations'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
-vi.mock('~/middleware/context', async (original) => ({
-  ...(await original<typeof import('~/middleware/context')>()),
-  requireUser: () => ({ workspaceId: 'workspace-a', id: 'admin-a' }),
-}))
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
 const dbState = vi.hoisted(() => ({ db: null as Kysely<DB> | null }))
+
+const admin = sessionUser({ id: 'admin-a', workspaceId: 'workspace-a' })
 
 vi.mock('cloudflare:workers', () => ({
   env: {
@@ -86,7 +82,7 @@ describe('/api/slack/oauth/callback', () => {
     const url = new URL(destination, 'https://example.test')
     const loaded = await integrationsLoader({
       request: new Request(url),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: admin }),
       url,
       params: {},
       pattern: '/settings/integrations',

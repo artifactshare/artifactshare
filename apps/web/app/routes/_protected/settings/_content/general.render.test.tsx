@@ -7,7 +7,6 @@ import { expect, test, vi } from 'vitest'
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
 vi.mock('~/services/workspace/team-management.server', () => ({}))
 vi.mock('~/services/db.server', () => ({}))
-vi.mock('~/middleware/context', () => ({}))
 import GeneralPage from './general'
 
 test.each(['en', 'ja'] as const)(

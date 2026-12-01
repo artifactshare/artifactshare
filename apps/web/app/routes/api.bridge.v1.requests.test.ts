@@ -1,18 +1,15 @@
+import type { SessionUser } from '~/lib/user'
+import { bridgeAuthority, sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import * as authorityPolicy from '~/lib/cli-authority-policy'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const executeBridgeRequestMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireBridgeBearerMiddleware: vi.fn(),
-}))
-vi.mock('~/middleware/context', () => ({
-  getCliAuthority: getCliAuthorityMock,
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({ createDb: createDbMock }))
 vi.mock('~/services/bridge/bridge-publishing.server', () => ({
@@ -21,30 +18,22 @@ vi.mock('~/services/bridge/bridge-publishing.server', () => ({
 
 import { action } from './api.bridge.v1.requests'
 
-const authority = {
-  kind: 'bridge' as const,
-  familyId: 'family-1',
-  bridgeAuthorityId: 'bridge-1',
-  workspaceId: 'ws1',
+const bridgeCredential = bridgeAuthority({
   fallbackProjectId: 'fallback-1',
-  agentProfileId: 'agent-1',
   sourceKind: 'qm',
-  sourceInstallationId: 'install-1',
   externalWorkspaceId: 'slack-ws-1',
-}
+})
 
 // The compiler regression covers this shared guard; keep both routes using it.
 const bridgeGuardSpy = vi.spyOn(authorityPolicy, 'bridgeCliAuthority')
 
+let viewer: SessionUser = sessionUser()
+let authority: CliAuthority | null = null
+
 beforeEach(() => {
   bridgeGuardSpy.mockClear()
-  getCliAuthorityMock.mockReset().mockReturnValue(authority)
-  requireUserMock.mockReset().mockReturnValue({
-    id: 'bot1',
-    workspaceId: 'ws1',
-    emailVerified: true,
-    hd: 'example.com',
-  })
+  authority = bridgeCredential
+  viewer = sessionUser({ id: 'bot1', hd: 'example.com' })
   createDbMock.mockReset().mockReturnValue({})
   executeBridgeRequestMock.mockReset().mockResolvedValue({
     kind: 'ok',
@@ -75,7 +64,7 @@ describe('/api/bridge/v1/requests', () => {
     )
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request(
         'https://artifactshare.test/api/bridge/v1/requests',
         {
@@ -114,9 +103,9 @@ describe('/api/bridge/v1/requests', () => {
   })
 
   test('rejects non-bridge credentials before parsing the body', async () => {
-    getCliAuthorityMock.mockReturnValue({ kind: 'unrestricted' })
+    authority = { kind: 'unrestricted' }
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request(
         'https://artifactshare.test/api/bridge/v1/requests',
         {
@@ -144,7 +133,7 @@ describe('/api/bridge/v1/requests', () => {
       '',
     ].join('\r\n')
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request(
         'https://artifactshare.test/api/bridge/v1/requests',
         {
@@ -166,7 +155,7 @@ describe('/api/bridge/v1/requests', () => {
 
   test('returns bridge JSON for malformed multipart input', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request(
         'https://artifactshare.test/api/bridge/v1/requests',
         {
@@ -192,7 +181,7 @@ describe('/api/bridge/v1/requests', () => {
     form.append('metadata', JSON.stringify({ schema_version: 1 }))
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request(
         'https://artifactshare.test/api/bridge/v1/requests',
         { method: 'POST', body: form },
@@ -213,7 +202,7 @@ describe('/api/bridge/v1/requests', () => {
     form.set('metadata', JSON.stringify({ schema_version: 1 }))
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request(
         'https://artifactshare.test/api/bridge/v1/requests',
         { method: 'POST', body: form },
@@ -239,7 +228,7 @@ describe('/api/bridge/v1/requests', () => {
     const form = new FormData()
     form.set('metadata', JSON.stringify({ schema_version: 1 }))
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request(
         'https://artifactshare.test/api/bridge/v1/requests',
         {
@@ -268,7 +257,7 @@ describe('/api/bridge/v1/requests', () => {
     const form = new FormData()
     form.set('metadata', JSON.stringify({ schema_version: 1 }))
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request(
         'https://artifactshare.test/api/bridge/v1/requests',
         {
@@ -291,14 +280,15 @@ describe('/api/bridge/v1/requests', () => {
 test.each([null, 'unrestricted', 'bootstrap', 'agent', 'unknown'])(
   'rejects %s before bridge execution or body consumption',
   async (kind) => {
-    getCliAuthorityMock.mockReturnValue(
-      kind === null ? null : ({ kind } as unknown as CliAuthority),
-    )
+    authority = kind === null ? null : ({ kind } as unknown as CliAuthority)
     const request = new Request('https://example.test/api/bridge/v1/requests', {
       method: 'POST',
       body: 'unconsumed',
     })
-    const response = await action({ context: new Map(), request } as never)
+    const response = await action({
+      context: routeContext({ user: viewer, cliAuthority: authority }),
+      request,
+    } as never)
     expect(bridgeGuardSpy).toHaveBeenCalledWith(kind === null ? null : { kind })
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toMatchObject({

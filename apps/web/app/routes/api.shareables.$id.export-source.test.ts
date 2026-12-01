@@ -1,7 +1,9 @@
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const requireUserApiMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const getExportSourceMock = vi.hoisted(() => vi.fn())
 
@@ -10,9 +12,6 @@ vi.mock('cloudflare:workers', () => ({
 }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiMiddleware: requireUserApiMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -24,14 +23,15 @@ vi.mock('~/services/export-source.server', async (importOriginal) => ({
 
 import { loader } from './api.shareables.$id.export-source'
 
+let viewer: SessionUser = sessionUser()
+
 describe('/api/shareables/:id/export-source', () => {
   beforeEach(() => {
     requireUserApiMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
     createDbMock.mockReset()
     getExportSourceMock.mockReset()
     createDbMock.mockReturnValue({})
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'viewer@example.com',
       name: 'Viewer',
@@ -68,15 +68,7 @@ describe('/api/shareables/:id/export-source', () => {
     expect(body.fileName).toBe('report.md')
     expect(getExportSourceMock).toHaveBeenCalledWith(
       expect.anything(),
-      {
-        id: 'u1',
-        email: 'viewer@example.com',
-        name: 'Viewer',
-        image: null,
-        workspaceId: 'ws1',
-        hd: 'example.com',
-        locale: 'en',
-      },
+      viewer,
       { id: 'abc123def4', path: null },
     )
   })
@@ -167,7 +159,7 @@ describe('/api/shareables/:id/export-source', () => {
 
 function loaderArgs(id: string, url?: string) {
   return {
-    context: new Map(),
+    context: routeContext({ user: viewer }),
     params: { id },
     request: new Request(
       url ?? `https://artifactshare.test/api/shareables/${id}/export-source`,

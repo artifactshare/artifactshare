@@ -1,3 +1,5 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, expect, test, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   access: vi.fn(),
@@ -7,10 +9,6 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'viewer' }),
-  ctxContext: {},
-}))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/services/comment/comments.server', async (importOriginal) => ({
   ...(await importOriginal<
@@ -75,6 +73,8 @@ function post(body: unknown) {
     context: { get: () => ({ waitUntil: vi.fn() }) },
   } as unknown as Parameters<typeof action>[0])
 }
+const viewer = sessionUser({ id: 'viewer' })
+
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.access.mockResolvedValue({
@@ -318,7 +318,7 @@ test('browser page reads check current access before cursor errors and load only
       ),
       request: new Request('https://example.com/raw-path?thread_id=wrong'),
       params: { id: 'artifact' },
-      context: new Map(),
+      context: routeContext({ user: viewer }),
     } as never)
   mocks.access.mockResolvedValue(null)
   expect((await get()).status).toBe(404)
@@ -329,7 +329,7 @@ test('browser page reads check current access before cursor errors and load only
   expect(mocks.page).toHaveBeenCalledWith(
     {},
     { shareableId: 'artifact' },
-    { id: 'viewer' },
+    viewer,
     'thread',
     {
       before: 'cursor',

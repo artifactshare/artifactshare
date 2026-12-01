@@ -1,3 +1,6 @@
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
@@ -13,17 +16,11 @@ vi.mock('cloudflare:workers', () => ({
 }))
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const authorityMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const editShareableSettingsMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  getCliAuthority: authorityMock,
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -36,15 +33,17 @@ vi.mock('~/services/shareable/shareable-settings.server', () => ({
 import { moveShareableContainer } from '~/services/shareable/shareable-move.server'
 import { action } from './api.cli.shareables.$id.edit'
 
+let viewer: SessionUser = sessionUser()
+let authority: CliAuthority | null = null
+
 describe('/api/cli/shareables/:id/edit', () => {
   beforeEach(() => {
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    authorityMock.mockReset().mockReturnValue(null)
-    requireUserMock.mockReset()
+    authority = null
     createDbMock.mockReset()
     editShareableSettingsMock.mockReset()
     createDbMock.mockReturnValue({})
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'owner@example.com',
       workspaceId: 'ws1',
@@ -63,9 +62,9 @@ describe('/api/cli/shareables/:id/edit', () => {
   })
 
   test('denies unknown authority before mutation', async () => {
-    authorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const request = new Request(
       'https://example.test/api/cli/shareables/abc123def4/edit',
       {
@@ -77,7 +76,7 @@ describe('/api/cli/shareables/:id/edit', () => {
       },
     )
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       url: new URL(
         'https://artifactshare.test/api/cli/shareables/abc123def4/edit',
       ),
@@ -94,7 +93,7 @@ describe('/api/cli/shareables/:id/edit', () => {
 
   test('edits title, sharing, and destination for the authenticated owner', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       url: new URL(
         'https://artifactshare.test/api/cli/shareables/abc123def4/edit',
       ),
@@ -158,7 +157,7 @@ describe('/api/cli/shareables/:id/edit', () => {
     })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       url: new URL(
         'https://artifactshare.test/api/cli/shareables/abc123def4/edit',
       ),
@@ -180,7 +179,7 @@ describe('/api/cli/shareables/:id/edit', () => {
     editShareableSettingsMock.mockResolvedValue({ kind: 'not-found' })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       url: new URL(
         'https://artifactshare.test/api/cli/shareables/abc123def4/edit',
       ),
@@ -200,7 +199,7 @@ describe('/api/cli/shareables/:id/edit', () => {
     editShareableSettingsMock.mockResolvedValue({ kind: 'invalid-destination' })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       url: new URL(
         'https://artifactshare.test/api/cli/shareables/abc123def4/edit',
       ),
@@ -236,7 +235,7 @@ describe('/api/cli/shareables/:id/edit', () => {
     editShareableSettingsMock.mockResolvedValue(result)
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       url: new URL(
         'https://artifactshare.test/api/cli/shareables/abc123def4/edit',
       ),
@@ -254,7 +253,7 @@ describe('/api/cli/shareables/:id/edit', () => {
 
   test('rejects requests with no changes', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       url: new URL(
         'https://artifactshare.test/api/cli/shareables/abc123def4/edit',
       ),
@@ -284,8 +283,8 @@ describe('owner version retention API', () => {
     fixture = createD1BatchFixture({ sqlite: sqliteRef })
     sqliteRef.current = fixture.sqlite
     createDbMock.mockReturnValue(fixture.db)
-    authorityMock.mockReturnValue({ kind: 'unrestricted' })
-    requireUserMock.mockReturnValue({
+    authority = { kind: 'unrestricted' }
+    viewer = sessionUser({
       id: 'u1',
       email: 'owner@example.com',
       workspaceId: 'ws1',
@@ -319,7 +318,7 @@ describe('owner version retention API', () => {
   })
   const request = (retain_versions: unknown) =>
     action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       url: new URL(
         'https://artifactshare.test/api/cli/shareables/abc123def4/edit',
       ),
@@ -343,7 +342,7 @@ describe('owner version retention API', () => {
 
   function editRequest(body: object) {
     return action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       url: new URL(
         'https://artifactshare.test/api/cli/shareables/abc123def4/edit',
       ),
@@ -652,7 +651,7 @@ describe('owner version retention API', () => {
   test.each(['agent', 'bridge', 'bootstrap'])(
     'rejects %s credentials before editing or pruning',
     async (kind) => {
-      authorityMock.mockReturnValue({ kind, preset: 'agent' })
+      authority = { kind, preset: 'agent' } as unknown as CliAuthority
       const response = await request(1)
       expect(response.status).toBe(403)
       expect(await response.text()).toContain('unrestricted owner credentials')
@@ -663,7 +662,7 @@ describe('owner version retention API', () => {
     },
   )
   test('rejects a non-owner', async () => {
-    requireUserMock.mockReturnValue({ id: 'other', workspaceId: 'ws1' })
+    viewer = sessionUser({ id: 'other', workspaceId: 'ws1' })
     const response = await request(1)
     expect(response.status).toBe(403)
     expect(await response.text()).toContain('Only the artifact owner')

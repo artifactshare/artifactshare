@@ -19,20 +19,7 @@ export type RouteContextInit = {
   authSource?: 'cookie' | 'bearer' | null
   cliAuthority?: CliAuthority | null
   linkDomain?: { shareableId: string } | null
-  ctx?: ExecutionContext
-}
-
-/** An `ExecutionContext` that records what the route deferred. */
-export function recordingExecutionContext() {
-  const deferred: Promise<unknown>[] = []
-  const ctx = {
-    waitUntil: (promise: Promise<unknown>) => {
-      deferred.push(promise)
-    },
-    passThroughOnException: () => {},
-    props: {},
-  } as unknown as ExecutionContext
-  return { ctx, deferred }
+  ctx?: Partial<ExecutionContext>
 }
 
 /**
@@ -45,7 +32,11 @@ export function routeContext(init: RouteContextInit = {}) {
   context.set(authSourceContext, init.authSource ?? null)
   context.set(cliAuthorityContext, init.cliAuthority ?? null)
   context.set(linkDomainContext, init.linkDomain ?? null)
-  context.set(ctxContext, init.ctx ?? recordingExecutionContext().ctx)
+  context.set(ctxContext, {
+    waitUntil: () => {},
+    passThroughOnException: () => {},
+    ...init.ctx,
+  } as unknown as ExecutionContext)
   return context
 }
 

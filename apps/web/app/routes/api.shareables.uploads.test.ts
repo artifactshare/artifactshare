@@ -1,10 +1,11 @@
+import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
 const isAgentPublishableDestinationMock = vi.hoisted(() => vi.fn())
 const uploadShareableMock = vi.hoisted(() => vi.fn())
 const createVersionMock = vi.hoisted(() => vi.fn())
@@ -12,9 +13,6 @@ const resolveArtifactKeyMock = vi.hoisted(() => vi.fn())
 const beginStaticSiteBundleUploadSessionMock = vi.hoisted(() => vi.fn())
 const beginStaticSiteBundleVersionUploadSessionMock = vi.hoisted(() => vi.fn())
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
-const ctxContextMock = vi.hoisted(() => Symbol('ctxContext'))
-const authSourceContextMock = vi.hoisted(() => Symbol('authSourceContext'))
 const waitUntilMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const checkUploadAccessMock = vi.hoisted(() => vi.fn())
@@ -26,12 +24,6 @@ vi.mock('cloudflare:workers', () => ({
 }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  ctxContext: ctxContextMock,
-  authSourceContext: authSourceContextMock,
-  getCliAuthority: getCliAuthorityMock,
-  requireUser: requireUserMock,
 }))
 vi.mock('~/modules/access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/access')>()),
@@ -78,6 +70,14 @@ import {
   LEGACY_MULTIPART_UPLOAD_ENVELOPE,
 } from './api.shareables.uploads'
 
+const owner = sessionUser({
+  email: 'owner@example.com',
+  hd: 'example.com',
+})
+
+let viewer = owner
+let authority: CliAuthority | null = null
+
 function actionArgs(form: FormData) {
   return actionArgsFor(
     'https://artifactshare.test/api/shareables/uploads',
@@ -91,7 +91,11 @@ function actionArgsFor(url: string, form: FormData) {
       method: 'POST',
       body: form,
     }),
-    context: new Map([[ctxContextMock, { waitUntil: waitUntilMock }]]),
+    context: routeContext({
+      user: viewer,
+      cliAuthority: authority,
+      ctx: { waitUntil: waitUntilMock },
+    }),
   } as never
 }
 
@@ -103,9 +107,9 @@ describe('/api/shareables/uploads', () => {
   test.each(['', '?artifact_kind=static_site'])(
     'denies unknown authority before upload parsing %s',
     async (query) => {
-      getCliAuthorityMock.mockReturnValue({
+      authority = {
         kind: 'unknown',
-      } as unknown as CliAuthority)
+      } as unknown as CliAuthority
       const form = new FormData()
       form.set(
         'file',
@@ -132,7 +136,7 @@ describe('/api/shareables/uploads', () => {
   )
 
   beforeEach(() => {
-    getCliAuthorityMock.mockReset().mockReturnValue(null)
+    authority = null
     isAgentPublishableDestinationMock.mockReset().mockResolvedValue(true)
     uploadShareableMock.mockReset()
     createVersionMock.mockReset()
@@ -207,7 +211,6 @@ describe('/api/shareables/uploads', () => {
     beginStaticSiteBundleUploadSessionMock.mockReset()
     beginStaticSiteBundleVersionUploadSessionMock.mockReset()
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
     createDbMock.mockReset().mockReturnValue({ mocked: true })
     waitUntilMock.mockReset()
     checkUploadAccessMock.mockReset()
@@ -220,12 +223,7 @@ describe('/api/shareables/uploads', () => {
       workspaceId: 'ws1',
       isExternalPosting: false,
     })
-    requireUserMock.mockReturnValue({
-      id: 'u1',
-      email: 'owner@example.com',
-      workspaceId: 'ws1',
-      hd: 'example.com',
-    })
+    viewer = owner
   })
 
   test('single-file upload uses the first file when a later file entry is text', async () => {
@@ -258,10 +256,7 @@ describe('/api/shareables/uploads', () => {
   ])(
     '%s preserves agent error precedence with file-valued %s',
     async (mode, field, status, code) => {
-      getCliAuthorityMock.mockReturnValue({
-        kind: 'agent',
-        agentProfileId: 'agent-1',
-      })
+      authority = agentAuthority({ agentProfileId: 'agent-1' })
       const abort = vi.fn()
       const commit = vi.fn()
       beginStaticSiteBundleUploadSessionMock.mockResolvedValue({
@@ -369,7 +364,7 @@ describe('/api/shareables/uploads', () => {
     expect(uploadCall?.[1]).toEqual({
       id: 'u1',
       email: 'owner@example.com',
-      emailVerified: false,
+      emailVerified: true,
       workspaceId: 'ws1',
       hd: 'example.com',
       msTenantId: null,
@@ -445,7 +440,7 @@ describe('/api/shareables/uploads', () => {
   )
 
   test('rejects unavailable workspace visibility before a missing file', async () => {
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'owner@example.com',
       workspaceId: 'ws1',
@@ -1183,7 +1178,7 @@ describe('/api/shareables/uploads', () => {
       {
         id: 'u1',
         email: 'owner@example.com',
-        emailVerified: false,
+        emailVerified: true,
         workspaceId: 'ws1',
         hd: 'example.com',
         msTenantId: null,
@@ -1920,10 +1915,7 @@ describe('/api/shareables/uploads', () => {
     '%s keyed visibility mismatch refuses before publishing',
     async (kind, requiresHuman) => {
       if (requiresHuman)
-        getCliAuthorityMock.mockReturnValue({
-          kind: 'agent',
-          agentProfileId: 'agent-1',
-        })
+        authority = agentAuthority({ agentProfileId: 'agent-1' })
       for (const [current, requested, effective, containerKind] of [
         ['private', 'workspace', 'workspace', 'inbox'],
         ['link', 'private', 'private', 'inbox'],

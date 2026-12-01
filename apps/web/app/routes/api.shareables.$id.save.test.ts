@@ -1,14 +1,13 @@
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const commitDialogChangesMock = vi.hoisted(() => vi.fn())
 const requireUserApiMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiMiddleware: requireUserApiMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: () => ({ mocked: true }),
@@ -39,7 +38,7 @@ function actionArgs(method: string, body?: unknown) {
   return {
     request: request(method, body),
     params: { id: 'share1' },
-    context: new Map(),
+    context: routeContext({ user: viewer }),
   } as never
 }
 
@@ -47,12 +46,13 @@ async function json(response: Response) {
   return await response.json()
 }
 
+let viewer: SessionUser = sessionUser()
+
 describe('/api/shareables/:id/save', () => {
   beforeEach(() => {
     commitDialogChangesMock.mockReset()
     requireUserApiMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'owner@example.com',
       workspaceId: 'ws1',
@@ -83,12 +83,7 @@ describe('/api/shareables/:id/save', () => {
     })
     expect(commitDialogChangesMock).toHaveBeenCalledWith(
       { mocked: true },
-      {
-        id: 'u1',
-        email: 'owner@example.com',
-        workspaceId: 'ws1',
-        hd: 'example.com',
-      },
+      viewer,
       'share1',
       {
         visibility: 'workspace',

@@ -1,10 +1,9 @@
-import { RouterContextProvider } from 'react-router'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs, type RouteArgsInit } from '~/test/route-args'
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 vi.mock('cloudflare:workers', () => ({
   env: { WORKSPACE_SEARCH_INDEX: { getByName: vi.fn() } },
@@ -15,10 +14,6 @@ const listAgentReadableArtifactsMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-  getCliAuthority: getCliAuthorityMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -35,12 +30,30 @@ vi.mock('~/services/cli/cli-artifacts.server', async (importOriginal) => ({
 
 import { loader } from './api.cli.artifacts'
 
+const owner = sessionUser({ email: 'owner@example.com', hd: 'example.com' })
+
+const agentAuthority: CliAuthority = {
+  kind: 'agent',
+  familyId: 'family-1',
+  workspaceId: 'ws1',
+  projectId: 'project-1',
+  projectNameSnapshot: 'Approved project',
+  agentProfileId: 'agent-1',
+}
+
+function listArtifacts(init: RouteArgsInit = {}) {
+  return loader(
+    loaderArgs({
+      url: 'https://example.test/api/cli/artifacts',
+      user: owner,
+      ...init,
+    }),
+  )
+}
+
 describe('/api/cli/artifacts', () => {
   beforeEach(() => {
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
-    getCliAuthorityMock.mockReset()
-    getCliAuthorityMock.mockReturnValue(null)
     createDbMock.mockReset()
     searchCliArtifactsMock.mockReset()
     listCliArtifactsMock.mockReset()
@@ -48,26 +61,14 @@ describe('/api/cli/artifacts', () => {
     createDbMock.mockReturnValue({
       destroy: vi.fn().mockResolvedValue(undefined),
     })
-    requireUserMock.mockReturnValue({
-      id: 'u1',
-      email: 'owner@example.com',
-      workspaceId: 'ws1',
-      hd: 'example.com',
-    })
   })
 
   test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
-      kind: 'unknown',
-    } as unknown as CliAuthority)
-    const response = await loader({
-      context: new Map(),
+    const response = await listArtifacts({
+      url: 'https://example.test/api/cli/artifacts/abc123def4?q=report',
       params: { id: 'abc123def4', '*': 'index.md' },
-      request: new Request(
-        'https://example.test/api/cli/artifacts/abc123def4?q=report',
-        { method: 'GET' },
-      ),
-    } as never)
+      cliAuthority: { kind: 'unknown' } as unknown as CliAuthority,
+    })
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toMatchObject({
       error: { code: 'scope-denied' },
@@ -79,13 +80,9 @@ describe('/api/cli/artifacts', () => {
   test.each(['publisher', 'bridge', 'bootstrap'])(
     'denies %s search before data access',
     async (kind) => {
-      getCliAuthorityMock.mockReturnValue({ kind })
-      const response = await loader({
-        context: new RouterContextProvider(),
-        url: new URL('https://example.test/api/cli/artifacts'),
-        pattern: '/api/cli/artifacts',
-        params: {},
-        request: new Request('https://example.test/api/cli/artifacts?q=body'),
+      const response = await listArtifacts({
+        url: 'https://example.test/api/cli/artifacts?q=body',
+        cliAuthority: { kind } as unknown as CliAuthority,
       })
       expect(response.status).toBe(403)
       expect(createDbMock).not.toHaveBeenCalled()
@@ -98,12 +95,8 @@ describe('/api/cli/artifacts', () => {
     'q=body&query=title',
     'owner_user_ids=u1&query=title',
   ])('rejects mixed search and legacy mode: %s', async (query) => {
-    const response = await loader({
-      context: new RouterContextProvider(),
-      url: new URL('https://example.test/api/cli/artifacts'),
-      pattern: '/api/cli/artifacts',
-      params: {},
-      request: new Request(`https://example.test/api/cli/artifacts?${query}`),
+    const response = await listArtifacts({
+      url: `https://example.test/api/cli/artifacts?${query}`,
     })
     expect(response.status).toBe(400)
     await expect(response.json()).resolves.toMatchObject({
@@ -114,12 +107,8 @@ describe('/api/cli/artifacts', () => {
 
   test('returns recoverable capacity errors instead of empty success', async () => {
     searchCliArtifactsMock.mockResolvedValue({ kind: 'capacity-exceeded' })
-    const response = await loader({
-      context: new RouterContextProvider(),
-      url: new URL('https://example.test/api/cli/artifacts'),
-      pattern: '/api/cli/artifacts',
-      params: {},
-      request: new Request('https://example.test/api/cli/artifacts?q=body'),
+    const response = await listArtifacts({
+      url: 'https://example.test/api/cli/artifacts?q=body',
     })
     expect(response.status).toBe(503)
     expect(await response.json()).toMatchObject({
@@ -138,12 +127,8 @@ describe('/api/cli/artifacts', () => {
       kind: 'daily-limit',
       limit: new SearchDailyLimitError('2026-11-20T23:59:00.000Z'),
     })
-    const response = await loader({
-      context: new RouterContextProvider(),
-      url: new URL('https://example.test/api/cli/artifacts'),
-      pattern: '/api/cli/artifacts',
-      params: {},
-      request: new Request('https://example.test/api/cli/artifacts?q=body'),
+    const response = await listArtifacts({
+      url: 'https://example.test/api/cli/artifacts?q=body',
     })
     expect(response.status).toBe(429)
     expect(response.headers.get('Retry-After')).toBe('60')
@@ -171,14 +156,8 @@ describe('/api/cli/artifacts', () => {
         'Rephrase the query and search again before concluding that nothing exists.',
     }
     searchCliArtifactsMock.mockResolvedValue({ kind: 'ok', data })
-    const response = await loader({
-      context: new RouterContextProvider(),
-      url: new URL('https://example.test/api/cli/artifacts'),
-      pattern: '/api/cli/artifacts',
-      params: {},
-      request: new Request(
-        'https://example.test/api/cli/artifacts?q=body&owner_user_ids=u2&owner_user_ids=u1&date_field=updated&days=7',
-      ),
+    const response = await listArtifacts({
+      url: 'https://example.test/api/cli/artifacts?q=body&owner_user_ids=u2&owner_user_ids=u1&date_field=updated&days=7',
     })
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual(data)
@@ -209,13 +188,9 @@ describe('/api/cli/artifacts', () => {
         agentProfileId: 'agent-1',
         ordinaryBot,
       }
-      getCliAuthorityMock.mockReturnValue(authority)
-      const user = {
-        id: ordinaryBot ? 'bot-1' : 'u1',
-        email: ordinaryBot ? 'bot@example.com' : 'owner@example.com',
-        workspaceId: 'ws1',
-      }
-      requireUserMock.mockReturnValue(user)
+      const user = ordinaryBot
+        ? sessionUser({ id: 'bot-1', email: 'bot@example.com' })
+        : owner
       searchCliArtifactsMock.mockResolvedValue({
         kind: 'ok',
         data: {
@@ -226,12 +201,10 @@ describe('/api/cli/artifacts', () => {
           total: { value: 0, relation: 'eq' },
         },
       })
-      const response = await loader({
-        context: new RouterContextProvider(),
-        url: new URL('https://example.test/api/cli/artifacts?q=body'),
-        pattern: '/api/cli/artifacts',
-        params: {},
-        request: new Request('https://example.test/api/cli/artifacts?q=body'),
+      const response = await listArtifacts({
+        url: 'https://example.test/api/cli/artifacts?q=body',
+        user,
+        cliAuthority: authority,
       })
       expect(response.status).toBe(200)
       expect(searchCliArtifactsMock).toHaveBeenCalledWith(
@@ -265,12 +238,9 @@ describe('/api/cli/artifacts', () => {
       },
     })
 
-    const response = await loader({
-      context: new Map(),
-      request: new Request(
-        'https://example.test/api/cli/artifacts?project_id=&query=report',
-      ),
-    } as never)
+    const response = await listArtifacts({
+      url: 'https://example.test/api/cli/artifacts?project_id=&query=report',
+    })
     const body = (await response.json()) as {
       artifacts: Array<{ id: string }>
       has_more: boolean
@@ -281,12 +251,7 @@ describe('/api/cli/artifacts', () => {
     expect(body.has_more).toBe(false)
     expect(listCliArtifactsMock).toHaveBeenCalledWith(
       expect.anything(),
-      {
-        id: 'u1',
-        email: 'owner@example.com',
-        workspaceId: 'ws1',
-        hd: 'example.com',
-      },
+      owner,
       {
         baseUrl: 'https://example.test',
         includeVersionSummaries: true,
@@ -299,12 +264,9 @@ describe('/api/cli/artifacts', () => {
   test('maps invalid cursors to validation_failed', async () => {
     listCliArtifactsMock.mockResolvedValue({ kind: 'invalid-cursor' })
 
-    const response = await loader({
-      context: new Map(),
-      request: new Request(
-        'https://example.test/api/cli/artifacts?cursor=broken',
-      ),
-    } as never)
+    const response = await listArtifacts({
+      url: 'https://example.test/api/cli/artifacts?cursor=broken',
+    })
     const body = (await response.json()) as { error: { code: string } }
 
     expect(response.status).toBe(400)
@@ -317,25 +279,15 @@ describe('/api/cli/artifacts', () => {
   })
 
   test('routes agent listings through the widened read scope, including other projects', async () => {
-    getCliAuthorityMock.mockReturnValue({
-      kind: 'agent',
-      familyId: 'family-1',
-      workspaceId: 'ws1',
-      projectId: 'project-1',
-      projectNameSnapshot: 'Approved project',
-      agentProfileId: 'agent-1',
-    })
     listAgentReadableArtifactsMock.mockResolvedValue({
       kind: 'ok',
       data: { artifacts: [], limit: 50, has_more: false, next_cursor: null },
     })
 
-    const response = await loader({
-      context: new Map(),
-      request: new Request(
-        'https://example.test/api/cli/artifacts?project_id=project-2',
-      ),
-    } as never)
+    const response = await listArtifacts({
+      url: 'https://example.test/api/cli/artifacts?project_id=project-2',
+      cliAuthority: agentAuthority,
+    })
 
     expect(response.status).toBe(200)
     expect(listAgentReadableArtifactsMock).toHaveBeenCalledWith(
@@ -352,20 +304,9 @@ describe('/api/cli/artifacts', () => {
     ['invalid-project', 400, 'invalid-destination'],
     ['invalid-cursor', 400, 'validation_failed'],
   ] as const)('maps Agent %s to HTTP %i', async (kind, status, code) => {
-    getCliAuthorityMock.mockReturnValue({
-      kind: 'agent',
-      familyId: 'family-1',
-      workspaceId: 'ws1',
-      projectId: 'project-1',
-      projectNameSnapshot: 'Approved project',
-      agentProfileId: 'agent-1',
-    })
     listAgentReadableArtifactsMock.mockResolvedValue({ kind })
 
-    const response = await loader({
-      context: new Map(),
-      request: new Request('https://example.test/api/cli/artifacts'),
-    } as never)
+    const response = await listArtifacts({ cliAuthority: agentAuthority })
 
     expect(response.status).toBe(status)
     if (code) {
@@ -378,12 +319,9 @@ describe('/api/cli/artifacts', () => {
   test('maps invalid project filters to invalid-destination', async () => {
     listCliArtifactsMock.mockResolvedValue({ kind: 'invalid-project' })
 
-    const response = await loader({
-      context: new Map(),
-      request: new Request(
-        'https://example.test/api/cli/artifacts?project_id=missing',
-      ),
-    } as never)
+    const response = await listArtifacts({
+      url: 'https://example.test/api/cli/artifacts?project_id=missing',
+    })
     const body = (await response.json()) as {
       error: { code: string; message: string }
     }

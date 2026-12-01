@@ -1,9 +1,9 @@
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs, type RouteArgsInit } from '~/test/route-args'
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
 const checkUploadAccessMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const isAgentPublishableDestinationMock = vi.hoisted(() => vi.fn())
@@ -15,10 +15,6 @@ vi.mock('~/modules/access', async (importOriginal) => ({
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
 }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-  getCliAuthority: getCliAuthorityMock,
-}))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
@@ -29,23 +25,27 @@ vi.mock('~/services/upload/upload-access.server', () => ({
 
 import { loader } from './api.cli.doctor'
 
+const owner = sessionUser({ email: 'owner@example.com', hd: 'example.com' })
+
+function doctor(init: RouteArgsInit = {}) {
+  return loader(
+    loaderArgs({
+      url: 'https://example.test/api/cli/doctor',
+      user: owner,
+      cliAuthority: { kind: 'unrestricted' },
+      ...init,
+    }),
+  )
+}
+
 describe('/api/cli/doctor', () => {
   beforeEach(() => {
     isAgentPublishableDestinationMock.mockReset().mockResolvedValue(true)
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
-    getCliAuthorityMock.mockReset()
     checkUploadAccessMock.mockReset()
     createDbMock.mockReturnValue({
       destroy: vi.fn().mockResolvedValue(undefined),
     })
-    requireUserMock.mockReturnValue({
-      id: 'u1',
-      email: 'owner@example.com',
-      workspaceId: 'ws1',
-      hd: 'example.com',
-    })
-    getCliAuthorityMock.mockReturnValue({ kind: 'unrestricted' })
   })
 
   test.each([
@@ -56,15 +56,10 @@ describe('/api/cli/doctor', () => {
   ])(
     'reports workspace capability for %s',
     async (_name, hd, msTenantId, available) => {
-      requireUserMock.mockReturnValue({
-        id: 'u1',
-        email: 'user@example.com',
-        workspaceId: 'ws1',
-        hd,
-        msTenantId,
-      })
       checkUploadAccessMock.mockResolvedValue({ kind: 'allowed' })
-      const response = await loader({ context: new Map() } as never)
+      const response = await doctor({
+        user: sessionUser({ email: 'user@example.com', hd, msTenantId }),
+      })
       const body = (await response.json()) as {
         workspace: {
           id: string
@@ -82,16 +77,9 @@ describe('/api/cli/doctor', () => {
   )
 
   test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
-      kind: 'unknown',
-    } as unknown as CliAuthority)
-    const response = await loader({
-      context: new Map(),
-      params: {},
-      request: new Request('https://example.test/api/cli/doctor', {
-        method: 'GET',
-      }),
-    } as never)
+    const response = await doctor({
+      cliAuthority: { kind: 'unknown' } as unknown as CliAuthority,
+    })
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toMatchObject({
       error: { code: 'scope-denied' },
@@ -104,16 +92,16 @@ describe('/api/cli/doctor', () => {
     isAgentPublishableDestinationMock.mockImplementation(
       async (_db, _user, _authority, projectId) => projectId === 'a',
     )
-    getCliAuthorityMock.mockReturnValue({
-      kind: 'agent',
-      projectId: 'a',
-      ordinaryBot: true,
-      approvedProjects: [
-        { id: 'a', name: 'A' },
-        { id: 'b', name: 'B' },
-      ],
+    const response = await doctor({
+      cliAuthority: agentAuthority({
+        projectId: 'a',
+        ordinaryBot: true,
+        approvedProjects: [
+          { id: 'a', name: 'A' },
+          { id: 'b', name: 'B' },
+        ],
+      }),
     })
-    const response = await loader({ context: new Map() } as never)
     expect(
       ((await response.json()) as { auth: { authority: unknown } }).auth
         .authority,
@@ -127,12 +115,9 @@ describe('/api/cli/doctor', () => {
 
   test('reports the project selected by an agent credential', async () => {
     checkUploadAccessMock.mockResolvedValue({ kind: 'allowed' })
-    getCliAuthorityMock.mockReturnValue({
-      kind: 'agent',
-      projectId: 'prj-agent',
+    const response = await doctor({
+      cliAuthority: agentAuthority({ projectId: 'prj-agent' }),
     })
-
-    const response = await loader({ context: new Map() } as never)
     const body = (await response.json()) as {
       auth: {
         authority: { preset: string; project_id: string | null }
@@ -148,7 +133,7 @@ describe('/api/cli/doctor', () => {
   test('returns upload ok when publish is allowed', async () => {
     checkUploadAccessMock.mockResolvedValue({ kind: 'allowed' })
 
-    const response = await loader({ context: new Map() } as never)
+    const response = await doctor()
     const body = (await response.json()) as {
       auth: { ok: boolean }
       upload: { ok: boolean }
@@ -164,7 +149,7 @@ describe('/api/cli/doctor', () => {
   test('returns self-upload disabled diagnostic without throwing', async () => {
     checkUploadAccessMock.mockResolvedValue({ kind: 'self-upload-disabled' })
 
-    const response = await loader({ context: new Map() } as never)
+    const response = await doctor()
     const body = (await response.json()) as {
       upload: { ok: boolean; code: string }
     }

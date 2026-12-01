@@ -1,20 +1,17 @@
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const editProjectContainerSettingsMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-  getCliAuthority: getCliAuthorityMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -41,14 +38,16 @@ const activeProject = {
   archivedAt: null,
 }
 
+let viewer: SessionUser = sessionUser()
+let authority: CliAuthority | null = null
+
 describe('/api/cli/projects/:id', () => {
   beforeEach(() => {
-    getCliAuthorityMock.mockReset().mockReturnValue(null)
-    requireUserMock.mockReset()
+    authority = null
     createDbMock.mockReset()
     editProjectContainerSettingsMock.mockReset()
     createDbMock.mockReturnValue({})
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'owner@example.com',
       workspaceId: 'ws1',
@@ -62,11 +61,11 @@ describe('/api/cli/projects/:id', () => {
   })
 
   test('denies an unknown authority for POST before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'prj1' },
       request: new Request('https://example.test/api/cli/projects/prj1', {
         method: 'POST',
@@ -83,7 +82,7 @@ describe('/api/cli/projects/:id', () => {
 
   test('updates metadata and audience for the authenticated workspace', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'prj1' },
       request: new Request('https://artifactshare.test/api/cli/projects/prj1', {
         method: 'POST',
@@ -106,12 +105,7 @@ describe('/api/cli/projects/:id', () => {
       expect.anything(),
       'ws1',
       'prj1',
-      {
-        id: 'u1',
-        email: 'owner@example.com',
-        workspaceId: 'ws1',
-        hd: 'example.com',
-      },
+      viewer,
       {
         name: ' Launch review ',
         description: '',
@@ -134,7 +128,7 @@ describe('/api/cli/projects/:id', () => {
     })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'prj1' },
       request: new Request('https://artifactshare.test/api/cli/projects/prj1', {
         method: 'POST',
@@ -153,7 +147,7 @@ describe('/api/cli/projects/:id', () => {
     })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'prj1' },
       request: new Request('https://artifactshare.test/api/cli/projects/prj1', {
         method: 'POST',
@@ -168,7 +162,7 @@ describe('/api/cli/projects/:id', () => {
 
   test('unarchives before applying edits', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'prj1' },
       request: new Request('https://artifactshare.test/api/cli/projects/prj1', {
         method: 'POST',
@@ -197,7 +191,7 @@ describe('/api/cli/projects/:id', () => {
     })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'prj1' },
       request: new Request('https://artifactshare.test/api/cli/projects/prj1', {
         method: 'POST',
@@ -218,7 +212,7 @@ describe('/api/cli/projects/:id', () => {
     })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'prj1' },
       request: new Request('https://artifactshare.test/api/cli/projects/prj1', {
         method: 'POST',

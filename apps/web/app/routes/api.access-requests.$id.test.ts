@@ -1,20 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 
-const ctxContextMock = vi.hoisted(() => Symbol('ctx'))
 const processAccessRequestMock = vi.hoisted(() => vi.fn())
 const countReceivedAccessRequestsMock = vi.hoisted(() => vi.fn())
 const sendResolutionMock = vi.hoisted(() => vi.fn())
 const dbMock = vi.hoisted(() => ({ kind: 'db' }))
 
-vi.mock('~/middleware/context', () => ({
-  ctxContext: ctxContextMock,
-  requireUser: () => ({
-    id: 'handler',
-    email: 'handler@example.com',
-    emailVerified: true,
-    workspaceId: 'workspace-a',
-  }),
-}))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => dbMock }))
 vi.mock('~/services/access-request/access-requests.server', () => ({
@@ -29,6 +21,12 @@ vi.mock(
 )
 
 import { action } from './api.access-requests.$id'
+
+const handler = sessionUser({
+  id: 'handler',
+  email: 'handler@example.com',
+  workspaceId: 'workspace-a',
+})
 
 describe('access request decision API', () => {
   beforeEach(() => {
@@ -82,7 +80,7 @@ async function actionArgs(waitUntil: (promise: Promise<unknown>) => void) {
       },
     ),
     params: { id: 'request-1' },
-    context: new Map([[ctxContextMock, { waitUntil }]]),
+    context: routeContext({ user: handler, ctx: { waitUntil } }),
     url: new URL('https://artifactshare.test/api/access-requests/request-1'),
   } as never)
 }

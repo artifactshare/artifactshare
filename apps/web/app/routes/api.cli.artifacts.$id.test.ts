@@ -1,9 +1,14 @@
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import type { SessionUser } from '~/lib/user'
+import {
+  agentAuthority,
+  publisherAuthority,
+  sessionUser,
+} from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const getArtifactReadbackMock = vi.hoisted(() => vi.fn())
 const getPublisherArtifactReadbackMock = vi.hoisted(() => vi.fn())
@@ -12,10 +17,6 @@ const authorizeAgentArtifactReadMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-  getCliAuthority: getCliAuthorityMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -35,12 +36,21 @@ vi.mock('~/modules/access', async (original) => ({
 
 import { action, loader } from './api.cli.artifacts.$id'
 
+const owner = sessionUser({
+  email: 'owner@example.com',
+  name: 'Owner',
+  hd: 'example.com',
+  locale: 'en',
+})
+
+let viewer: SessionUser = owner
+let authority: CliAuthority | null = null
+
 describe('/api/cli/artifacts/:id', () => {
   beforeEach(() => {
+    viewer = owner
+    authority = null
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
-    getCliAuthorityMock.mockReset()
-    getCliAuthorityMock.mockReturnValue(null)
     createDbMock.mockReset()
     getArtifactReadbackMock.mockReset()
     getPublisherArtifactReadbackMock.mockReset()
@@ -49,22 +59,13 @@ describe('/api/cli/artifacts/:id', () => {
     createDbMock.mockReturnValue({
       destroy: vi.fn().mockResolvedValue(undefined),
     })
-    requireUserMock.mockReturnValue({
-      id: 'u1',
-      email: 'owner@example.com',
-      name: 'Owner',
-      image: null,
-      workspaceId: 'ws1',
-      hd: 'example.com',
-      locale: 'en',
-    })
   })
 
   test.each(['human', 'agent'])(
     '%s static metadata requires explicit negotiation',
     async (kind) => {
       if (kind === 'agent') {
-        getCliAuthorityMock.mockReturnValue({ kind: 'agent' })
+        authority = agentAuthority()
         authorizeAgentArtifactReadMock.mockResolvedValue({
           kind: 'authorized',
           authorization: { viewerWorkspaceId: 'ws1' },
@@ -91,7 +92,7 @@ describe('/api/cli/artifacts/:id', () => {
       for (const optIn of [false, true]) {
         const url = new URL('https://example.com/api/cli/artifacts/abc123def4')
         const response = await loader({
-          context: new Map(),
+          context: routeContext({ user: viewer, cliAuthority: authority }),
           params: { id: 'abc123def4' },
           url,
           request: new Request(url, {
@@ -108,12 +109,12 @@ describe('/api/cli/artifacts/:id', () => {
 
   for (const version of ['', 'v1']) {
     test(`publisher rejects presence of version_id=${version} before validation or source lookup`, async () => {
-      getCliAuthorityMock.mockReturnValue({ kind: 'publisher' })
+      authority = publisherAuthority()
       const response = await loader({
         request: new Request(
           'https://example.com/api/cli/artifacts/abc123def4',
         ),
-        context: new Map(),
+        context: routeContext({ user: viewer, cliAuthority: authority }),
         params: { id: 'abc123def4' },
         url: new URL(
           `https://example.test/api/cli/artifacts/abc123def4?version_id=${version}`,
@@ -128,7 +129,7 @@ describe('/api/cli/artifacts/:id', () => {
   }
   for (const include of ['versions', 'comments']) {
     test(`publisher is refused include=${include} before any readback`, async () => {
-      getCliAuthorityMock.mockReturnValue({ kind: 'publisher' })
+      authority = publisherAuthority()
       getPublisherArtifactReadbackMock.mockResolvedValue({
         kind: 'ok',
         data: { id: 'abc123def4' },
@@ -138,7 +139,7 @@ describe('/api/cli/artifacts/:id', () => {
       )
       const response = await loader({
         request: new Request(url),
-        context: new Map(),
+        context: routeContext({ user: viewer, cliAuthority: authority }),
         params: { id: 'abc123def4' },
         url,
       } as never)
@@ -153,7 +154,7 @@ describe('/api/cli/artifacts/:id', () => {
     getArtifactReadbackMock.mockResolvedValue({ kind: 'version-removed' })
     const response = await loader({
       request: new Request('https://example.com/api/cli/artifacts/abc123def4'),
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       url: new URL(
         'https://example.test/api/cli/artifacts/abc123def4?version_id=%20v1%20',
@@ -172,7 +173,7 @@ describe('/api/cli/artifacts/:id', () => {
   test('blank historical selection is invalid, never a current read', async () => {
     const response = await loader({
       request: new Request('https://example.com/api/cli/artifacts/abc123def4'),
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       url: new URL(
         'https://example.test/api/cli/artifacts/abc123def4?version_id=%20',
@@ -185,11 +186,11 @@ describe('/api/cli/artifacts/:id', () => {
     expect(getArtifactReadbackMock).not.toHaveBeenCalled()
   })
   test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4', '*': 'index.md' },
       url: new URL(
         'https://example.test/api/cli/artifacts/abc123def4?q=report',
@@ -208,11 +209,11 @@ describe('/api/cli/artifacts/:id', () => {
   })
 
   test('denies an unknown authority for DELETE before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4', '*': 'index.md' },
       request: new Request(
         'https://example.test/api/cli/artifacts/abc123def4?q=report',
@@ -228,7 +229,7 @@ describe('/api/cli/artifacts/:id', () => {
 
   test('rejects invalid offset before opening the database', async () => {
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       url: new URL(
         'https://artifactshare.test/api/cli/artifacts/abc123def4?offset=-1',
@@ -248,7 +249,7 @@ describe('/api/cli/artifacts/:id', () => {
 
   test('rejects invalid include values before opening the database', async () => {
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       url: new URL(
         'https://artifactshare.test/api/cli/artifacts/abc123def4?include=owners',
@@ -296,7 +297,7 @@ describe('/api/cli/artifacts/:id', () => {
     })
 
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       url: new URL(
         'https://artifactshare.test/api/cli/artifacts/abc123def4?offset=200000&include=versions,comments',
@@ -320,15 +321,7 @@ describe('/api/cli/artifacts/:id', () => {
     expect(body.content).toBe('# Report')
     expect(getArtifactReadbackMock).toHaveBeenCalledWith(
       expect.anything(),
-      {
-        id: 'u1',
-        email: 'owner@example.com',
-        name: 'Owner',
-        image: null,
-        workspaceId: 'ws1',
-        hd: 'example.com',
-        locale: 'en',
-      },
+      owner,
       {
         id: 'abc123def4',
         baseUrl: 'https://artifactshare.test',
@@ -346,9 +339,8 @@ describe('/api/cli/artifacts/:id', () => {
       viewerUserId: 'u1',
       viewerWorkspaceId: 'ws1',
     }
-    getCliAuthorityMock.mockReturnValue({ kind: 'agent', workspaceId: 'ws1' })
-    requireUserMock.mockReturnValue({
-      id: 'u1',
+    authority = agentAuthority({ workspaceId: 'ws1' })
+    viewer = sessionUser({
       email: 'stale@example.test',
       emailVerified: false,
       workspaceId: 'stale-workspace',
@@ -374,7 +366,7 @@ describe('/api/cli/artifacts/:id', () => {
     })
 
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       url: new URL('https://artifactshare.test/api/cli/artifacts/abc123def4'),
       request: new Request(
@@ -394,11 +386,11 @@ describe('/api/cli/artifacts/:id', () => {
     ['missing-viewer', 401],
     ['denied', 404],
   ] as const)('maps Agent point-read %s to %s', async (kind, status) => {
-    getCliAuthorityMock.mockReturnValue({ kind: 'agent', workspaceId: 'ws1' })
+    authority = agentAuthority({ workspaceId: 'ws1' })
     authorizeAgentArtifactReadMock.mockResolvedValue({ kind })
 
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       url: new URL('https://artifactshare.test/api/cli/artifacts/abc123def4'),
       request: new Request(
@@ -414,7 +406,7 @@ describe('/api/cli/artifacts/:id', () => {
     getArtifactReadbackMock.mockResolvedValue({ kind: 'not-found' })
 
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'nope' },
       url: new URL('https://artifactshare.test/api/cli/artifacts/nope'),
       request: new Request('https://artifactshare.test/api/cli/artifacts/nope'),
@@ -432,7 +424,7 @@ describe('/api/cli/artifacts/:id', () => {
     })
 
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'site123abc' },
       url: new URL('https://artifactshare.test/api/cli/artifacts/site123abc'),
       request: new Request(
@@ -449,7 +441,7 @@ describe('/api/cli/artifacts/:id', () => {
     deleteShareableMock.mockResolvedValue({ kind: 'ok' })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://artifactshare.test/api/cli/artifacts/abc123def4',
@@ -462,15 +454,7 @@ describe('/api/cli/artifacts/:id', () => {
     expect(body).toEqual({ id: 'abc123def4', deleted: true })
     expect(deleteShareableMock).toHaveBeenCalledWith(
       expect.anything(),
-      {
-        id: 'u1',
-        email: 'owner@example.com',
-        name: 'Owner',
-        image: null,
-        workspaceId: 'ws1',
-        hd: 'example.com',
-        locale: 'en',
-      },
+      owner,
       'abc123def4',
     )
   })
@@ -479,7 +463,7 @@ describe('/api/cli/artifacts/:id', () => {
     deleteShareableMock.mockResolvedValue({ kind: 'not-found' })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'nope' },
       request: new Request(
         'https://artifactshare.test/api/cli/artifacts/nope',
@@ -498,7 +482,7 @@ describe('/api/cli/artifacts/:id', () => {
     deleteShareableMock.mockResolvedValue({ kind: 'delete-failed' })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://artifactshare.test/api/cli/artifacts/abc123def4',
@@ -513,7 +497,7 @@ describe('/api/cli/artifacts/:id', () => {
 
   test('rejects unsupported methods for write requests', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://artifactshare.test/api/cli/artifacts/abc123def4',

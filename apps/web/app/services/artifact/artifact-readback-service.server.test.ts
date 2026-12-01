@@ -18,6 +18,10 @@ const selectVersion = vi.hoisted(() => vi.fn())
 vi.mock('./artifact-version-selection.server', () => ({
   selectArtifactVersion: selectVersion,
 }))
+import type { CliAuthority } from '~/lib/cli-authority-policy'
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { ArtifactReadResponseSchema } from '@artifactshare/contract'
 
@@ -46,10 +50,6 @@ vi.mock('~/services/artifact/artifact-versions.server', () => ({
 }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: vi.fn(),
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'u1', workspaceId: 'ws1' }),
-  getCliAuthority: () => null,
 }))
 vi.mock('~/services/db.server', () => ({
   withDb: (fn: (db: unknown) => unknown) => fn({}),
@@ -130,6 +130,9 @@ for (const workspaceId of ['ws1', 'ws2']) {
     )
   })
 }
+
+let viewer: SessionUser = sessionUser()
+let authority: CliAuthority | null = null
 
 test('unauthorized read never loads labels or source', async () => {
   access.mockResolvedValue(null)
@@ -387,7 +390,7 @@ test.each(['html_page', 'static_site'])(
     // response behavior, rather than on an unavailable service export.
     const url = new URL('https://artifactshare.test/api/cli/artifacts/s1')
     const response = await readArtifact({
-      context: {},
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 's1' },
       url,
       request: new Request(url, {

@@ -1,20 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
-const h = vi.hoisted(() => ({
-  db: null as any,
-  user: {
-    id: 'u1',
-    workspaceId: 'w1',
-    email: 'u1@example.com',
-    emailVerified: true,
-    name: 'User',
-    hd: null,
-  },
-}))
+const h = vi.hoisted(() => ({ db: null as any }))
 vi.mock('~/services/db.server', () => ({ createDb: () => h.db }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: () => {} }))
-vi.mock('~/middleware/context', () => ({ requireUser: (c: any) => h.user }))
 vi.mock('~/services/link/link-sharing.server', () => ({
   loadWorkspaceLinkPolicy: async () => null,
 }))
@@ -77,21 +68,32 @@ async function setup() {
     })
     .execute()
 }
-const args = (id: string, user = h.user) =>
+const owner = sessionUser({
+  workspaceId: 'w1',
+  email: 'u1@example.com',
+  name: 'User',
+})
+
+let viewer = owner
+
+const args = (id: string, user = viewer) =>
   ({
     params: { id },
-    context: new Map(),
+    context: routeContext({ user }),
     request: new Request('https://x'),
   }) as never
 describe('sharing context loader', () => {
-  beforeEach(setup)
+  beforeEach(async () => {
+    viewer = owner
+    await setup()
+  })
   test('owner gets 200 and grants', async () => {
     const r = await loader(args('s1'))
     expect(r.status).toBe(200)
     expect(((await r.json()) as { grants: unknown[] }).grants).toEqual([])
   })
   test('non-owner 404', async () => {
-    h.user = { ...h.user, id: 'u2' }
+    viewer = sessionUser({ ...owner, id: 'u2' })
     await expect(loader(args('s1'))).rejects.toMatchObject({ status: 404 })
   })
   test('missing id 404', async () => {

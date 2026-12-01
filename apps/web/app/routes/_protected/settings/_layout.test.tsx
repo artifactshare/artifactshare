@@ -9,9 +9,6 @@ import SettingsLayout from './_layout'
 vi.mock('./+lib/settings-request.server', () => ({
   loadSettingsShell: () => ({}),
 }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner', email: 'owner@example.test' }),
-}))
 
 test.each(['checkout-success', 'forbidden', 'ok', 'unknown'])(
   '%s notice is in the settings content column after navigation',

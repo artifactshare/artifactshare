@@ -1,10 +1,11 @@
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-const requireUserMock = vi.hoisted(() => vi.fn())
 const appealLinkSuspension = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
-vi.mock('~/middleware/context', () => ({ requireUser: requireUserMock }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/services/link/link-suspension.server', () => ({
   LINK_APPEAL_MESSAGE_MAX: 1000,
@@ -25,9 +26,11 @@ function post(body: unknown) {
 }
 const params = { id: 'abc123def4' }
 
+let viewer: SessionUser = sessionUser()
+
 describe('link appeal route', () => {
   beforeEach(() => {
-    requireUserMock.mockReset().mockReturnValue({ id: 'owner-1' })
+    viewer = sessionUser({ id: 'owner-1' })
     appealLinkSuspension.mockReset().mockResolvedValue({ kind: 'appealed' })
   })
 
@@ -42,7 +45,7 @@ describe('link appeal route', () => {
       const response = await action({
         request: post(body),
         params,
-        context: {},
+        context: routeContext({ user: viewer }),
       } as never)
       expect(response.status).toBe(400)
     }
@@ -53,12 +56,12 @@ describe('link appeal route', () => {
     const ok = await action({
       request: post({ message: ' Our report. ' }),
       params,
-      context: {},
+      context: routeContext({ user: viewer }),
     } as never)
     expect(ok.status).toBe(200)
     expect(appealLinkSuspension).toHaveBeenCalledWith(
       expect.anything(),
-      { id: 'owner-1' },
+      viewer,
       { shareableId: 'abc123def4', message: 'Our report.' },
     )
     for (const [kind, status] of [
@@ -71,7 +74,7 @@ describe('link appeal route', () => {
       const response = await action({
         request: post({ message: 'again' }),
         params,
-        context: {},
+        context: routeContext({ user: viewer }),
       } as never)
       expect(response.status).toBe(status)
     }

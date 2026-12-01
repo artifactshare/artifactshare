@@ -1,10 +1,11 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const moveShareableContainer = vi.hoisted(() => vi.fn())
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
-vi.mock('~/middleware/context', () => ({ requireUser: () => ({ id: 'u1' }) }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock(
   '~/services/shareable/shareable-move.server',
@@ -18,6 +19,8 @@ vi.mock(
 
 import { action } from './api.shareables.$id.move'
 
+const viewer = sessionUser()
+
 function move(body: unknown) {
   return action({
     request: new Request('https://artifactshare.com/api/shareables/s1/move', {
@@ -26,7 +29,7 @@ function move(body: unknown) {
       body: typeof body === 'string' ? body : JSON.stringify(body),
     }),
     params: { id: 's1' },
-    context: {},
+    context: routeContext({ user: viewer }),
   } as never)
 }
 
@@ -47,7 +50,7 @@ describe('web move route', () => {
     expect(response.status).toBe(200)
     expect(moveShareableContainer).toHaveBeenCalledWith(
       {},
-      { id: 'u1' },
+      viewer,
       's1',
       expected,
     )

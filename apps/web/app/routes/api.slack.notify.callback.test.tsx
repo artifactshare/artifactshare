@@ -1,3 +1,5 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import type { Kysely } from 'kysely'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
@@ -17,7 +19,6 @@ const setChannel = vi.hoisted(() => vi.fn())
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
 vi.mock('~/middleware/auth', () => ({ requireUserMiddleware: {} }))
-vi.mock('~/middleware/context', () => ({ requireUser: () => state.user }))
 vi.mock('~/services/slack/slack.server', () => slack)
 vi.mock('~/services/slack/slack-notifications.server', () => ({
   setContainerSlackChannel: setChannel,
@@ -30,7 +31,7 @@ const callback = (query: string) =>
     request: new Request(
       `https://example.com/api/slack/notify/callback?${query}`,
     ),
-    context: new Map(),
+    context: routeContext({ user: sessionUser(state.user) }),
   } as never)
 
 async function fixture() {

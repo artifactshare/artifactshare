@@ -1,28 +1,22 @@
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 
 vi.mock('cloudflare:workers', () => ({
   env: { APP_ENV: 'production' },
 }))
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const changeCommentMock = vi.hoisted(() => vi.fn())
 const loadCommentAccessMock = vi.hoisted(() => vi.fn())
 const loadCommentThreadsMock = vi.hoisted(() => vi.fn())
 const postArtifactCommentMock = vi.hoisted(() => vi.fn())
-const ctxContextMock = vi.hoisted(() => ({}))
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
 const authorizeAgentArtifactReadMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  ctxContext: ctxContextMock,
-  getCliAuthority: getCliAuthorityMock,
-  requireUser: requireUserMock,
 }))
 vi.mock('~/modules/access', async (original) => ({
   ...(await original<typeof import('~/modules/access')>()),
@@ -102,7 +96,11 @@ const AGENT_THREAD = {
 function postArgs(payload: unknown) {
   const waitUntil = vi.fn()
   return {
-    context: new Map([[ctxContextMock, { waitUntil }]]),
+    context: routeContext({
+      user: viewer,
+      cliAuthority: authority,
+      ctx: { waitUntil },
+    }),
     params: { id: 'abc123def4' },
     request: new Request(
       'https://example.com/api/cli/artifacts/abc123def4/comments',
@@ -113,6 +111,14 @@ function postArgs(payload: unknown) {
     ),
   } as never
 }
+
+const owner = sessionUser({
+  email: 'owner@example.com',
+  hd: 'example.com',
+})
+
+let viewer = owner
+let authority: CliAuthority | null = null
 
 describe('/api/cli/artifacts/:id/comments', () => {
   test('returns Retry-After and structured timing for shared posting admission refusal', async () => {
@@ -136,23 +142,17 @@ describe('/api/cli/artifacts/:id/comments', () => {
   })
 
   beforeEach(() => {
+    viewer = owner
+    authority = null
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
     createDbMock.mockReset()
     changeCommentMock.mockReset()
     loadCommentAccessMock.mockReset()
     loadCommentThreadsMock.mockReset()
     postArtifactCommentMock.mockReset()
-    getCliAuthorityMock.mockReset()
     authorizeAgentArtifactReadMock.mockReset()
-    getCliAuthorityMock.mockReturnValue(null)
+    authority = null
     createDbMock.mockReturnValue({})
-    requireUserMock.mockReturnValue({
-      id: 'u1',
-      email: 'owner@example.com',
-      workspaceId: 'ws1',
-      hd: 'example.com',
-    })
     loadCommentAccessMock.mockResolvedValue({
       shareableId: 'abc123def4',
       visibility: 'private',
@@ -198,7 +198,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
     }
     loadCommentThreadsMock.mockResolvedValue([thread])
     const listed = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.com/api/cli/artifacts/abc123def4/comments',
@@ -236,7 +236,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
     }
     loadCommentThreadsMock.mockResolvedValue([thread, THREAD])
     const listed = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.com/api/cli/artifacts/abc123def4/comments',
@@ -277,7 +277,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
     }
     loadCommentThreadsMock.mockResolvedValue([thread, THREAD])
     const listed = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.com/api/cli/artifacts/abc123def4/comments',
@@ -301,11 +301,11 @@ describe('/api/cli/artifacts/:id/comments', () => {
   })
 
   test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4', '*': 'index.md' },
       request: new Request(
         'https://example.test/api/cli/artifacts/abc123def4?q=report',
@@ -321,11 +321,11 @@ describe('/api/cli/artifacts/:id/comments', () => {
   })
 
   test('denies an unknown authority for POST before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4', '*': 'index.md' },
       request: new Request(
         'https://example.test/api/cli/artifacts/abc123def4?q=report',
@@ -346,7 +346,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
 
   test('loader returns the agent-shaped threads', async () => {
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.com/api/cli/artifacts/abc123def4/comments',
@@ -369,11 +369,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
       viewerUserId: 'u1',
       viewerWorkspaceId: 'ws1',
     }
-    getCliAuthorityMock.mockReturnValue({
-      kind: 'agent',
-      workspaceId: 'ws1',
-      agentProfileId: 'agent-1',
-    })
+    authority = agentAuthority({ agentProfileId: 'agent-1' })
     authorizeAgentArtifactReadMock.mockResolvedValue({
       kind: 'authorized',
       authorization,
@@ -387,7 +383,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
     })
 
     const listed = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.com/api/cli/artifacts/abc123def4/comments',
@@ -427,13 +423,13 @@ describe('/api/cli/artifacts/:id/comments', () => {
   })
 
   test('Agent missing DB viewer returns 401 before final comment response', async () => {
-    getCliAuthorityMock.mockReturnValue({ kind: 'agent', workspaceId: 'ws1' })
+    authority = agentAuthority()
     authorizeAgentArtifactReadMock.mockResolvedValue({
       kind: 'missing-viewer',
     })
 
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.com/api/cli/artifacts/abc123def4/comments',
@@ -451,7 +447,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
     })
 
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.com/api/cli/artifacts/abc123def4/comments',
@@ -467,7 +463,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
     loadCommentAccessMock.mockResolvedValue(null)
 
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.com/api/cli/artifacts/abc123def4/comments',

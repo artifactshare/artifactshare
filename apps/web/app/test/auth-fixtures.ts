@@ -1,3 +1,4 @@
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { SettingsShellData } from '~/lib/team-management'
 import type { SessionUser } from '~/lib/user'
 import type { SettingsWorkspaceSnapshot } from '~/routes/_protected/settings/+lib/settings-request.server'
@@ -69,6 +70,56 @@ export function settingsShell(
     },
     currentUserIsAdmin: false,
     currentUserRole: 'member',
+    ...overrides,
+  }
+}
+
+type AuthorityOf<K extends CliAuthority['kind']> = Extract<
+  CliAuthority,
+  { kind: K }
+>
+
+/** A complete agent credential, as `resolveCliAuthority` returns one. */
+export function agentAuthority(
+  overrides: Partial<AuthorityOf<'agent'>> = {},
+): CliAuthority {
+  return {
+    kind: 'agent',
+    familyId: 'family-1',
+    workspaceId: 'ws1',
+    projectId: 'project-1',
+    projectNameSnapshot: 'Approved project',
+    agentProfileId: 'agent-1',
+    ...overrides,
+  }
+}
+
+export function publisherAuthority(
+  overrides: Partial<AuthorityOf<'publisher'>> = {},
+): CliAuthority {
+  return {
+    kind: 'publisher',
+    familyId: 'family-1',
+    workspaceId: 'ws1',
+    publisherClientId: 'client-1',
+    publisherClientName: 'Reports',
+    ...overrides,
+  }
+}
+
+export function bridgeAuthority(
+  overrides: Partial<AuthorityOf<'bridge'>> = {},
+): CliAuthority {
+  return {
+    kind: 'bridge',
+    familyId: 'family-1',
+    bridgeAuthorityId: 'bridge-1',
+    workspaceId: 'ws1',
+    fallbackProjectId: 'project-1',
+    agentProfileId: 'agent-1',
+    sourceKind: 'slack',
+    sourceInstallationId: 'install-1',
+    externalWorkspaceId: 'external-1',
     ...overrides,
   }
 }
