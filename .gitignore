@@ -44,3 +44,6 @@ apps/web/.app-css-base-*/
 
 # Reports, captured page state and summaries from pnpm test:flaky-repro.
 .flaky-repro/
+
+# Git worktrees that Claude Code agents create for parallel work.
+.claude/worktrees/
