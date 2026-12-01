@@ -1,0 +1,101 @@
+import { sql, type Kysely } from 'kysely'
+import { listProjectsForIndex } from '../project/project-membership.server'
+import { listSharedProjects } from '../project/projects.server'
+import type { SessionUser } from '~/lib/user'
+import type { DB } from '~/types/db'
+import { recentShownSql } from '../home/home.server'
+import { nowIso } from '~/lib/datetime'
+import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
+
+function normalizePaletteQuery(value: string | null) {
+  return (value ?? '').trim().replace(/\s+/g, ' ').slice(0, 100)
+}
+
+export async function searchPalette(
+  db: Kysely<DB>,
+  user: SessionUser,
+  rawQuery: string | null,
+  now = nowIso(),
+) {
+  const q = normalizePaletteQuery(rawQuery)
+  const title = sql<string>`coalesce(nullif(shareables.title_override,''), nullif(shareables.derived_title,''), shareables.name)`
+  const ownQuery = visibleShareables(
+    db,
+    { kind: 'everywhere', viewerUserId: user.id },
+    now,
+  )
+    .innerJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
+    .select([
+      'shareables.id',
+      title.as('title'),
+      'shareables.created_at as createdAt',
+      'c.kind as containerKind',
+      'c.name as containerName',
+    ])
+    .where('shareables.owner_user_id', '=', user.id)
+    .where(
+      sql<boolean>`NOT ${workspaceAccessRevokedSql(
+        sql.ref('shareables.workspace_id'),
+        user.id,
+      )}`,
+    )
+    .where(sql<boolean>`instr(lower(${title}), lower(${q})) > 0`)
+    .orderBy('shareables.created_at', 'desc')
+    .orderBy('shareables.id', 'desc')
+    .limit(5)
+  const recentQuery = visibleShareables(
+    db,
+    { kind: 'viewed', viewerUserId: user.id },
+    now,
+  )
+    .innerJoin(
+      'shareable_viewer_recency as r',
+      'r.shareable_id',
+      'shareables.id',
+    )
+    .innerJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
+    .innerJoin('users as owner', 'owner.id', 'shareables.owner_user_id')
+    .select([
+      'shareables.id',
+      title.as('title'),
+      'r.last_viewed_at as viewedAt',
+      'owner.name as ownerName',
+    ])
+    .where('r.viewer_user_id', '=', user.id)
+    .where(sql<boolean>`instr(lower(${title}), lower(${q})) > 0`)
+    .where(recentShownSql(user, 'c', now))
+    .orderBy('r.last_viewed_at', 'desc')
+    .orderBy('shareables.id', 'asc')
+    .limit(5)
+  const [own, recent, indexed, shared] = await Promise.all([
+    ownQuery.execute(),
+    recentQuery.execute(),
+    listProjectsForIndex(db, user),
+    listSharedProjects(db, user),
+  ])
+  const lowered = q.toLocaleLowerCase()
+  const merged = [...indexed.filter((p) => !p.archivedAt), ...shared]
+  const projects = merged
+    .filter(
+      (p, i) =>
+        merged.findIndex((x) => x.id === p.id) === i &&
+        (!q || p.name.toLocaleLowerCase().includes(lowered)),
+    )
+    .sort(
+      (a, b) =>
+        (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') ||
+        b.id.localeCompare(a.id),
+    )
+    .slice(0, 5)
+  return {
+    ownFiles: own,
+    recent: recent,
+    projects: projects.map((p) => ({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      updatedAt: p.updatedAt,
+      fileCount: p.fileCount,
+    })),
+  }
+}

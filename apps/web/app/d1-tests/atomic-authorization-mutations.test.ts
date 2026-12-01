@@ -28,21 +28,21 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 
-import { removeWorkspaceMember } from '../services/team-management.server'
+import { removeWorkspaceMember } from '../services/workspace/team-management.server'
 import {
   createApiToken,
   findUserByApiToken,
 } from '../services/api-tokens.server'
-import { issueCliRefreshCredential } from '../services/cli-refresh-credentials.server'
+import { issueCliRefreshCredential } from '../services/cli/cli-refresh-credentials.server'
 import { createDb } from '../services/db.server'
-import { saveProjectShareDefaults } from '../services/project-share-defaults.server'
+import { saveProjectShareDefaults } from '../services/project/project-share-defaults.server'
 import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
-} from '../services/static-site-upload-session.server'
-import { editShareableSettings } from '../services/shareable-settings.server'
-import { deleteShareable } from '../services/shareable-delete.server'
-import { moveShareableContainer } from '../services/shareable-move.server'
+} from '../services/static-site/static-site-upload-session.server'
+import { editShareableSettings } from '../services/shareable/shareable-settings.server'
+import { deleteShareable } from '../services/shareable/shareable-delete.server'
+import { moveShareableContainer } from '../services/shareable/shareable-move.server'
 import { uploadShareable, createVersion } from '../modules/publish'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 

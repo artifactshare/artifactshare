@@ -35,7 +35,7 @@ vi.mock('~/services/db.server', () => ({
   },
 }))
 
-import { signSlackInstallState } from '~/services/slack.server'
+import { signSlackInstallState } from '~/services/slack/slack.server'
 import { loader } from './api.slack.oauth.callback'
 
 describe('/api/slack/oauth/callback', () => {

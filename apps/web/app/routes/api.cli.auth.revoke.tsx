@@ -3,7 +3,7 @@ import {
   CliAuthRevokeRequestSchema,
   CliAuthRevokeResponseSchema,
 } from '@artifactshare/contract'
-import { revokeCliRefreshCredential } from '~/services/cli-refresh-credentials.server'
+import { revokeCliRefreshCredential } from '~/services/cli/cli-refresh-credentials.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/api.cli.auth.revoke'
 

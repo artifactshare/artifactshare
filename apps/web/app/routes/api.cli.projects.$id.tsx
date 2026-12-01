@@ -13,12 +13,12 @@ import {
 import {
   cliProjectEditErrorResponse,
   cliProjectResponse,
-} from '~/services/project-actions-adapter.server'
+} from '~/services/project/project-actions-adapter.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
-import { parseProjectBaseVisibility } from '~/services/projects.server'
-import { editProjectContainerSettings } from '~/services/project-lifecycle.server'
+import { parseProjectBaseVisibility } from '~/services/project/projects.server'
+import { editProjectContainerSettings } from '~/services/project/project-lifecycle.server'
 import type { Route } from './+types/api.cli.projects.$id'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

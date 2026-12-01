@@ -12,7 +12,7 @@ vi.mock('~/services/db.server', () => ({
   withDb: withDbMock,
 }))
 
-vi.mock('~/services/cli-refresh-credentials.server', () => ({
+vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   refreshCliSession: refreshCliSessionMock,
 }))
 

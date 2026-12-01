@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { createDb } from '../services/db.server'
-import { executeBridgeRequest } from '../services/bridge-publishing.server'
+import { executeBridgeRequest } from '../services/bridge/bridge-publishing.server'
 
 const objects = vi.hoisted(() => new Map<string, Blob>())
 

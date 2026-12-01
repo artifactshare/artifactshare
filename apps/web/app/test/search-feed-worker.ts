@@ -1,5 +1,5 @@
-import { search } from '../services/search.server'
-import { searchVisibilitySources } from '../services/search-visibility.server'
+import { search } from '../services/search/search.server'
+import { searchVisibilitySources } from '../services/search/search-visibility.server'
 import { createDb } from '../services/db.server'
 import { dispatchWorkspaceSearch } from '../services/search-index/schedule.server'
 import { WorkspaceSearchIndex as BaseIndex } from '../../workers/workspace-search-index'

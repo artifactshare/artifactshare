@@ -1,6 +1,6 @@
 ---
 name: verify-billing-sync
-description: Model-check Stripe Checkout creation and the webhook subscription sync with TLA+ (TLC) after a change to apps/web/app/services/billing.server.ts createCheckoutSession, apps/web/app/services/billing-sync.server.ts, or the Stripe webhook route. Use before you call such a change done, and when a plan or double-subscription race is suspected.
+description: Model-check Stripe Checkout creation and the webhook subscription sync with TLA+ (TLC) after a change to apps/web/app/services/billing/billing.server.ts createCheckoutSession, apps/web/app/services/billing/billing-sync.server.ts, or the Stripe webhook route. Use before you call such a change done, and when a plan or double-subscription race is suspected.
 ---
 
 # Verify billing sync
@@ -24,11 +24,11 @@ Run the check when a change touches any of these. The model describes them as of
 
 | Code | Model actions |
 | --- | --- |
-| `apps/web/app/services/billing.server.ts` `createCheckoutSession` | `TabReadWorkspace`, `TabAcquireLease`, `TabListOpen`, `TabExpire`, `TabListSubscriptions`, `TabEnsureCustomer`, `TabCreateSession`, `TabReleaseLease` |
+| `apps/web/app/services/billing/billing.server.ts` `createCheckoutSession` | `TabReadWorkspace`, `TabAcquireLease`, `TabListOpen`, `TabExpire`, `TabListSubscriptions`, `TabEnsureCustomer`, `TabCreateSession`, `TabReleaseLease` |
 | same file, `acquireCheckoutLease`, `releaseCheckoutLease` (`workspaces.checkout_lease_token`, `checkout_lease_expires_at`) | `ws.lease`, `TabAcquireLease`, `TabReleaseLease` |
 | same file, `ensureStripeCustomer` | `TabEnsureCustomer` |
 | same file, `BILLABLE_SUBSCRIPTION_STATUSES`; `apps/web/app/lib/billing-plan.server.ts` `ACTIVE_SUBSCRIPTION_STATUSES` | `BillableStatuses`, `ActiveStatuses` |
-| `apps/web/app/services/billing-sync.server.ts` `syncWorkspaceSubscription`, `resolveWorkspaceForSubscription`, `readWorkspaceSubscriptionRow`, `derivePlanFromSubscription` | `SyncReadWorkspace`, `SyncRetrieve`, `DerivedPlan` |
+| `apps/web/app/services/billing/billing-sync.server.ts` `syncWorkspaceSubscription`, `resolveWorkspaceForSubscription`, `readWorkspaceSubscriptionRow`, `derivePlanFromSubscription` | `SyncReadWorkspace`, `SyncRetrieve`, `DerivedPlan` |
 | same file, `writeWorkspaceSubscription`, `commitSync`, `processedMark` (`workspaces.stripe_sync_token`) | `SyncWrite`, `ws.ver` |
 | same file, `syncReturnedCheckout` (calls the same sync without an event) | covered by the sync actions |
 | `apps/web/app/routes/api.stripe.webhook.tsx` `action`, `recordWebhookEvent` (an event stays pending until its sync commits; a `conflict` answers 500 so Stripe delivers it again) | `pending`, `SyncReadWorkspace`, `SyncWrite` |
@@ -67,8 +67,8 @@ Read every TLC result with the pstack `/statechart` skill. Give it `model/Billin
 
 Then decide whether the path is a real bug or a modeling error. Replay it against the code, one step per action:
 
-- Sync paths: `apps/web/app/services/billing-sync.server.test.ts` mocks `runD1Batch` so that `beforeNextWrite.run` runs a step of your choice after a sync has read the workspace and Stripe and before it writes. The tests under "a webhook that read Stripe before a later change" show the pattern: a mutable subscription behind `stripe.subscriptions.retrieve`, and the second sync inside `beforeNextWrite.run`.
-- Checkout paths: the tests under "createCheckoutSession with two presses of Upgrade" in `apps/web/app/services/billing.server.test.ts` use a fake Stripe whose `checkout.sessions.list`, `expire`, `create`, and `subscriptions.list` share one in-memory list, and start two calls with `Promise.all`. The awaits interleave the calls the way two Workers requests do.
+- Sync paths: `apps/web/app/services/billing/billing-sync.server.test.ts` mocks `runD1Batch` so that `beforeNextWrite.run` runs a step of your choice after a sync has read the workspace and Stripe and before it writes. The tests under "a webhook that read Stripe before a later change" show the pattern: a mutable subscription behind `stripe.subscriptions.retrieve`, and the second sync inside `beforeNextWrite.run`.
+- Checkout paths: the tests under "createCheckoutSession with two presses of Upgrade" in `apps/web/app/services/billing/billing.server.test.ts` use a fake Stripe whose `checkout.sessions.list`, `expire`, `create`, and `subscriptions.list` share one in-memory list, and start two calls with `Promise.all`. The awaits interleave the calls the way two Workers requests do.
 
 If the code does what the path says, it is a real bug: report it with that test, and add it to `KNOWN_FINDINGS` only if the user decides not to fix it now. If the code does not, the model is wrong: fix the model so it matches the code. Never weaken a rule or remove a step to make a check pass.
 

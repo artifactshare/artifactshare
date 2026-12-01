@@ -5,7 +5,7 @@ import * as artifactTypes from '~/lib/artifact-type'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { ViewerShell } from './+components/viewer-shell'
 import { createViewerRevisitFixture } from '~/test/viewer-revisit-fixture'
-import * as viewerRevisitService from '~/services/viewer-revisit.server'
+import * as viewerRevisitService from '~/services/viewer/viewer-revisit.server'
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
 import { VersionRows } from './+components/version-rows'
 import { bindI18n } from '~/lib/i18n'
@@ -94,18 +94,18 @@ vi.mock('~/modules/access', async (original) => {
 vi.mock('~/services/owned-shareables.server', () => ({
   canUpdateShareableVersion: canUpdateShareableVersionMock,
 }))
-vi.mock('~/services/shareable-sharing.server', () => ({
+vi.mock('~/services/shareable/shareable-sharing.server', () => ({
   listGrants: listGrantsMock,
 }))
-vi.mock('~/services/viewer-list.server', () => ({
+vi.mock('~/services/viewer/viewer-list.server', () => ({
   countShareableViewers: countShareableViewersMock,
 }))
-vi.mock('~/services/views.server', () => ({
+vi.mock('~/services/viewer/views.server', () => ({
   anonymousViewIdentifier: anonymousViewIdentifierMock,
   recordViewerRecency: recordViewerRecencyMock,
   recordViewAndNotifyViewCount: recordViewAndNotifyViewCountMock,
 }))
-vi.mock('~/services/link-abuse-signals.server', () => ({
+vi.mock('~/services/link/link-abuse-signals.server', () => ({
   logLinkAbuseSignalFailure: logLinkAbuseSignalFailureMock,
   recordAnonymousViewSignalAndMaybeJudge:
     recordAnonymousViewSignalAndMaybeJudgeMock,
@@ -1509,8 +1509,8 @@ describe('/a/:id loader', () => {
     const fixture = createViewerRevisitFixture('html123abc')
     const realLoad = viewerRevisitService.loadViewerRevisitContext
     const { recordViewerRecency } = await vi.importActual<
-      typeof import('~/services/views.server')
-    >('~/services/views.server')
+      typeof import('~/services/viewer/views.server')
+    >('~/services/viewer/views.server')
     const { context } = setupHtmlShareable()
     fixture.sqlite.exec(`
       INSERT INTO comment_threads (id, shareable_id, status, created_by_id, created_at, updated_at)

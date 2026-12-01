@@ -16,7 +16,7 @@ import SettingsLayout from '../_layout'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import BillingPage, { action as billingAction } from './billing'
 
-vi.mock('~/services/billing.server', () => ({
+vi.mock('~/services/billing/billing.server', () => ({
   isBillingConfigured: () => false,
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
@@ -28,11 +28,11 @@ const authorize = vi.hoisted(() =>
     .fn<() => Promise<{ kind: 'ok' | 'forbidden' }>>()
     .mockResolvedValue({ kind: 'ok' }),
 )
-vi.mock('~/services/workspace-roles.server', () => ({
+vi.mock('~/services/workspace/workspace-roles.server', () => ({
   requireWorkspaceOwner: authorize,
 }))
-vi.mock('~/services/project-membership.server', () => ({}))
-vi.mock('~/services/billing-usage.server', () => ({}))
+vi.mock('~/services/project/project-membership.server', () => ({}))
+vi.mock('~/services/billing/billing-usage.server', () => ({}))
 
 // Waits until every selector matches an element the user can see.
 async function expectVisible(...selectors: string[]) {

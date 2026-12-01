@@ -146,9 +146,9 @@ const {
   listWorkspaceBots,
   reissueWorkspaceBotCredential,
   stopWorkspaceBot,
-} = await import('../app/services/bot-members.server')
+} = await import('../app/services/bot/bot-members.server')
 const { refreshCliSession } =
-  await import('../app/services/cli-refresh-credentials.server')
+  await import('../app/services/cli/cli-refresh-credentials.server')
 const { createDb } = await import('../app/services/db.server')
 
 async function applyProductionD1Schema() {
@@ -808,7 +808,7 @@ describe('bot member lifecycle on real D1', () => {
 
   test('grant pre-read → stop commit → grant write: the grant does not come back', async () => {
     const { saveProjectShareDefaults } =
-      await import('../app/services/project-share-defaults.server')
+      await import('../app/services/project/project-share-defaults.server')
     const created = await createWorkspaceBot(db, ADMIN, {
       name: 'Bot',
       projectId: 'proj1',
@@ -841,7 +841,7 @@ describe('bot member lifecycle on real D1', () => {
 
   test('mixed bulk save (bot + human) is all-or-nothing when a stop wins the race', async () => {
     const { saveProjectShareDefaults } =
-      await import('../app/services/project-share-defaults.server')
+      await import('../app/services/project/project-share-defaults.server')
     const botA = await createWorkspaceBot(db, ADMIN, {
       name: 'Bot A',
       projectId: 'proj1',

@@ -11,7 +11,7 @@ import {
   appealLinkSuspension,
   resumeLink,
   suspendLink,
-} from '../services/link-suspension.server'
+} from '../services/link/link-suspension.server'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),

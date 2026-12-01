@@ -36,7 +36,7 @@ import { nowIso } from '~/lib/datetime'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import { isOrgWorkspace } from '~/lib/user'
 import { visibilityForContainer, type Visibility } from '~/lib/shareable-types'
-import { checkUploadAccess } from '~/services/upload-access.server'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
 import * as middlewareContext from '~/middleware/context'
@@ -47,15 +47,15 @@ import {
   normalizeArtifactKey,
   resolveArtifactKey,
   type ResolveArtifactKeyResult,
-} from '~/services/artifact-keys.server'
+} from '~/services/artifact/artifact-keys.server'
 import { createDb } from '~/services/db.server'
-import { resolveUploadContainer } from '~/services/project-placement.server'
+import { resolveUploadContainer } from '~/services/project/project-placement.server'
 import { publish, publishPrincipal } from '~/modules/publish'
 import {
   staticSitePublishResponse,
   staticSiteRequestContent,
 } from '~/modules/publish'
-import { slackReauthorizationWarnings } from '~/services/slack-notifications.server'
+import { slackReauthorizationWarnings } from '~/services/slack/slack-notifications.server'
 import type { Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'

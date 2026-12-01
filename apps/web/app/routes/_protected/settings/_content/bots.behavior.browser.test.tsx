@@ -21,8 +21,8 @@ const services = vi.hoisted(() => ({
   cancelWorkspaceBot: vi.fn(),
   reissueWorkspaceBotCredential: vi.fn(),
 }))
-vi.mock('~/services/bot-members.server', () => services)
-vi.mock('~/services/bot-destinations.server', () => services)
+vi.mock('~/services/bot/bot-members.server', () => services)
+vi.mock('~/services/bot/bot-destinations.server', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'admin', workspaceId: 'workspace' }),
@@ -30,7 +30,7 @@ vi.mock('~/middleware/context', () => ({
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: () => true,
 }))
-vi.mock('~/services/team-management.server', () => ({}))
+vi.mock('~/services/workspace/team-management.server', () => ({}))
 function submitBot({
   request,
   params,

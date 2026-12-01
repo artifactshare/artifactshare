@@ -46,7 +46,7 @@ import { z } from 'zod'
 import { CONNECT_AI_AGENTS_ANCHOR } from '~/lib/connect-link'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
 import { APEX_HOST } from '~/lib/hosts'
-import { checkUploadAccess } from '~/services/upload-access.server'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import {
   visibilityForNewArtifact,
   type Visibility,
@@ -55,8 +55,8 @@ import { isOrgWorkspace } from '~/lib/user'
 import { DEFAULT_LOCALE, isSupportedLocale } from '~/i18n/messages'
 import { computeTextSha256 } from '~/lib/sha256'
 import { isoMsAgo } from '~/lib/datetime'
-import { payloadFromMcpEditArgs } from '~/services/shareable-settings-adapter.server'
-import { deleteArtifactSuccessBody } from '~/services/project-actions-adapter.server'
+import { payloadFromMcpEditArgs } from '~/services/shareable/shareable-settings-adapter.server'
+import { deleteArtifactSuccessBody } from '~/services/project/project-actions-adapter.server'
 import {
   getOwnedShareableSummary,
   type OwnedShareableSummary,
@@ -65,8 +65,8 @@ import {
   editShareableSettings,
   updateShareableMetadata,
   type EditShareableSettingsResult,
-} from '~/services/shareable-settings.server'
-import { deleteShareable } from '~/services/shareable-delete.server'
+} from '~/services/shareable/shareable-settings.server'
+import { deleteShareable } from '~/services/shareable/shareable-delete.server'
 import { publish, publishPrincipal, type Principal } from '~/modules/publish'
 import type {
   CreateVersionResult,
@@ -75,7 +75,7 @@ import type {
 import {
   loadCommentAccess,
   loadShareableViewAccess,
-} from '~/services/comment-access.server'
+} from '~/services/comment/comment-access.server'
 import {
   loadMcpUser,
   mcpUserAsSessionUser,
@@ -84,15 +84,15 @@ import {
 } from './identity.server'
 import { findRecentPublish, recordArtifactPost } from './posts.server'
 import { ARTIFACT_PREVIEW_TEMPLATE_URI } from './preview-widget.server'
-import { getArtifactReadback } from '~/services/artifact-readback-service.server'
+import { getArtifactReadback } from '~/services/artifact/artifact-readback-service.server'
 import { recordFirstArtifactPost } from '~/services/first-post-analytics.server'
-import { securityAuditInsertQuery } from '~/services/security-audit.server'
+import { securityAuditInsertQuery } from '~/services/security/security-audit.server'
 import {
   isArtifactsSearch,
   searchCliArtifacts,
   listCliArtifacts,
-} from '~/services/cli-artifacts.server'
-import { slackReauthorizationWarnings } from '~/services/slack-notifications.server'
+} from '~/services/cli/cli-artifacts.server'
+import { slackReauthorizationWarnings } from '~/services/slack/slack-notifications.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { assertNever } from '~/lib/assert-never'
 
@@ -100,7 +100,7 @@ export {
   capSource,
   singleFileFormat,
   toAgentCommentThread as toMcpCommentThread,
-} from '~/services/artifact-readback.server'
+} from '~/services/artifact/artifact-readback.server'
 
 type Format = 'html' | 'markdown'
 

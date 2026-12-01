@@ -12,7 +12,7 @@ import { createDb } from '~/services/db.server'
 import {
   lookupGrantUsers,
   type GrantLookupResult,
-} from '~/services/shareable-sharing.server'
+} from '~/services/shareable/shareable-sharing.server'
 import type { Route } from './+types/api.shareables.$id.grants.lookup'
 
 export const middleware = [requireUserApiMiddleware]

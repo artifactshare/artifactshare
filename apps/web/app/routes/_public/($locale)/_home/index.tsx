@@ -27,7 +27,7 @@ import {
   listRailProjects,
   recentHistoryCardinality,
   type RailProject,
-} from '~/services/home.server'
+} from '~/services/home/home.server'
 import { HomeRail } from '../../../_home/+components/home-rail'
 import { requestJoinedProjects } from '../../../_protected/+lib/app-shell.server'
 import {

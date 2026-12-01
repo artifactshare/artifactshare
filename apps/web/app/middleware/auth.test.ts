@@ -15,13 +15,13 @@ const readBearerSessionTokenMock = vi.hoisted(() =>
 )
 const createDbMock = vi.hoisted(() => vi.fn())
 
-vi.mock('~/services/auth.server', () => ({
+vi.mock('~/services/auth/auth.server', () => ({
   getSessionUser: getSessionUserMock,
   getSessionUserFromBearer: getSessionUserFromBearerMock,
   readBearerSessionToken: readBearerSessionTokenMock,
 }))
 
-vi.mock('~/services/cli-authority.server', () => ({
+vi.mock('~/services/cli/cli-authority.server', () => ({
   resolveCliAuthorityBySessionToken: resolveCliAuthorityBySessionTokenMock,
 }))
 

@@ -15,7 +15,7 @@ vi.mock('~/services/db.server', () => ({ createDb: () => h.db }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: () => {} }))
 vi.mock('~/middleware/context', () => ({ requireUser: (c: any) => h.user }))
-vi.mock('~/services/link-sharing.server', () => ({
+vi.mock('~/services/link/link-sharing.server', () => ({
   loadWorkspaceLinkPolicy: async () => null,
 }))
 import { loader } from './api.artifacts.$id.sharing-context'

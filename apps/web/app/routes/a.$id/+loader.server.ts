@@ -2,7 +2,7 @@ import { hasExtraProtectedCurrentVersion } from '~/services/version-retention.se
 import {
   selectArtifactVersion,
   isRemovedArtifactVersion,
-} from '~/services/artifact-version-selection.server'
+} from '~/services/artifact/artifact-version-selection.server'
 import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
 import { data } from 'react-router'
@@ -18,7 +18,7 @@ import { isExternalAuthorEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { isProduction, linkViewerUrl, devAppPort } from '~/lib/hosts'
 import { isPrefetchRequest } from '~/lib/prefetch-request.server'
-import { anonymousLinkLowTrust } from '~/services/link-trust.server'
+import { anonymousLinkLowTrust } from '~/services/link/link-trust.server'
 import { linkViewerHistoryUrl } from '~/lib/link-viewer-history'
 import { signSandboxUrl } from '~/lib/sandbox-token'
 import { normalizeEmailDomain } from '~/lib/workspace-domains'
@@ -41,30 +41,30 @@ import {
   userContext,
 } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { commentAccessFromVerifiedShareable } from '~/services/comment-access.server'
+import { commentAccessFromVerifiedShareable } from '~/services/comment/comment-access.server'
 import {
   latestOtherCommentCreatedAt,
   loadCommentThreads,
-} from '~/services/comment-threads.server'
-import { countShareableViewers } from '~/services/viewer-list.server'
-import { getRequesterAccessRequestStatus } from '~/services/access-requests.server'
-import { loadWorkspaceLinkPolicy } from '~/services/link-sharing.server'
+} from '~/services/comment/comment-threads.server'
+import { countShareableViewers } from '~/services/viewer/viewer-list.server'
+import { getRequesterAccessRequestStatus } from '~/services/access-request/access-requests.server'
+import { loadWorkspaceLinkPolicy } from '~/services/link/link-sharing.server'
 import { canUpdateShareableVersion } from '~/services/owned-shareables.server'
 import {
   listGrants,
   type GrantEntry,
-} from '~/services/shareable-sharing.server'
+} from '~/services/shareable/shareable-sharing.server'
 import {
   anonymousViewIdentifier,
   recordViewerRecency,
   recordViewAndNotifyViewCount,
-} from '~/services/views.server'
+} from '~/services/viewer/views.server'
 import {
   logLinkAbuseSignalFailure,
   recordAnonymousViewSignalAndMaybeJudge,
-} from '~/services/link-abuse-signals.server'
-import { findWorkspaceIdByDomainClaim } from '~/services/workspace-domain-claims.server'
-import { loadViewerRevisitContext } from '~/services/viewer-revisit.server'
+} from '~/services/link/link-abuse-signals.server'
+import { findWorkspaceIdByDomainClaim } from '~/services/workspace/workspace-domain-claims.server'
+import { loadViewerRevisitContext } from '~/services/viewer/viewer-revisit.server'
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
 import type { Route } from './+types/index'
 

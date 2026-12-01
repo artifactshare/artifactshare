@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 
 const fetchPrivateMobileDesignHandoffOgImageMock = vi.hoisted(() => vi.fn())
 
-vi.mock('~/services/og-image-worker.server', () => ({
+vi.mock('~/services/og/og-image-worker.server', () => ({
   fetchPrivateMobileDesignHandoffOgImage:
     fetchPrivateMobileDesignHandoffOgImageMock,
 }))

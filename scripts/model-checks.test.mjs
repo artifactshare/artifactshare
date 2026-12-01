@@ -17,7 +17,9 @@ const none = { access: false, billing: false, 'cli-refresh': false }
 test('a pull request runs the models whose covered code, model, or runner it changes', async () => {
   assert.deepEqual(await selectModels(['README.md']), none)
   assert.deepEqual(
-    await selectModels(['apps/web/app/services/billing-sync.server.ts']),
+    await selectModels([
+      'apps/web/app/services/billing/billing-sync.server.ts',
+    ]),
     { ...none, billing: true },
   )
   assert.deepEqual(
@@ -36,7 +38,9 @@ test('a pull request runs the models whose covered code, model, or runner it cha
     'cli-refresh': true,
   })
   assert.deepEqual(
-    await selectModels(['apps/web/app/services/billing.server.test.ts']),
+    await selectModels([
+      'apps/web/app/services/billing/billing.server.test.ts',
+    ]),
     none,
   )
 })

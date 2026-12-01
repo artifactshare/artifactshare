@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers'
-import { verifySlackRequestSignature } from '~/services/slack.server'
+import { verifySlackRequestSignature } from '~/services/slack/slack.server'
 import type { Route } from './+types/api.slack.interactivity'
 
 export const loader = () => new Response('Not found', { status: 404 })

@@ -22,7 +22,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import * as entry from '~/entry.server'
 import { userContext } from '~/middleware/context'
 import { discoverRoutes } from '~/routes'
-import * as billingUsage from '~/services/billing-usage.server'
+import * as billingUsage from '~/services/billing/billing-usage.server'
 import { seedUser, seedWorkspace } from '~/test/db-seed-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import * as protectedLayout from '../_layout'
@@ -52,13 +52,13 @@ vi.mock('~/services/db.server', () => ({
       transformResult: async ({ result }) => result,
     }),
 }))
-vi.mock('~/services/link-sharing.server', async (original) => ({
-  ...(await original<typeof import('~/services/link-sharing.server')>()),
+vi.mock('~/services/link/link-sharing.server', async (original) => ({
+  ...(await original<typeof import('~/services/link/link-sharing.server')>()),
   loadWorkspaceLinkPolicy: policyReads,
 }))
 const joined = vi.hoisted(() => vi.fn(async () => []))
 const policyReads = vi.hoisted(() => vi.fn())
-vi.mock('~/services/project-membership.server', () => ({
+vi.mock('~/services/project/project-membership.server', () => ({
   listJoinedProjectsForDropdown: joined,
 }))
 vi.mock('~/lib/feature-flags.server', () => ({
@@ -72,8 +72,8 @@ const contract = {
   renewsAt: '2030-01-01T00:00:00.000Z',
   cancelAtPeriodEnd: false,
 }
-vi.mock('~/services/billing.server', async (original) => ({
-  ...(await original<typeof import('~/services/billing.server')>()),
+vi.mock('~/services/billing/billing.server', async (original) => ({
+  ...(await original<typeof import('~/services/billing/billing.server')>()),
   isBillingConfigured: () => true,
   createStripeClient: () => ({}),
   loadSubscriptionContract: async () => contract,

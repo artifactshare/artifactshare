@@ -12,7 +12,7 @@ import { createDb } from '~/services/db.server'
 import {
   deleteWorkspaceSlackConnection,
   listWorkspaceSlackConnections,
-} from '~/services/slack.server'
+} from '~/services/slack/slack.server'
 import IntegrationsPage, {
   type IntegrationsLoaderData,
 } from '../+components/integrations-page'

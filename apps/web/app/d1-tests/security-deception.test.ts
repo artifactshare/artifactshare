@@ -11,18 +11,20 @@ vi.mock('cloudflare:workers', () => ({
     },
   },
 }))
-vi.mock('../services/auth.server', () => ({ readBearerSessionToken: vi.fn() }))
+vi.mock('../services/auth/auth.server', () => ({
+  readBearerSessionToken: vi.fn(),
+}))
 const send = vi.hoisted(() => vi.fn(async () => ({ ok: true })))
-vi.mock('../services/slack.server', () => ({ postSlackWebhook: send }))
+vi.mock('../services/slack/slack.server', () => ({ postSlackWebhook: send }))
 import { createDb, type Db } from '../services/db.server'
 import {
   admitDeceptionSignal,
   claimDeceptionSignals,
   drainDeceptionSignals,
   reserveDeceptionDelivery,
-} from '../services/security-deception.server'
-import { cleanupExpiredDeceptionSignals } from '../services/security-audit.server'
-import type { DeceptionPrincipal } from '../services/security-deception-auth.server'
+} from '../services/security/security-deception.server'
+import { cleanupExpiredDeceptionSignals } from '../services/security/security-audit.server'
+import type { DeceptionPrincipal } from '../services/security/security-deception-auth.server'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),

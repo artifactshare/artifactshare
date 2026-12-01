@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { previewExcerpt } from '~/lib/preview-excerpt'
 import type { ArtifactKind } from '~/lib/shareable-types'
-import { singleFileFormat } from './artifact-readback.server'
+import { singleFileFormat } from './artifact/artifact-readback.server'
 import { getArtifact, getArtifactPrefixText } from './storage.server'
 
 const MAX_SOURCE_SCAN_BYTES = 64 * 1024

@@ -35,7 +35,7 @@ import { Textarea } from '~/components/ui/textarea'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/lib/i18n'
 import { getLocale } from '~/lib/i18n.server'
-import { checkUploadAccess } from '~/services/upload-access.server'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
@@ -45,14 +45,14 @@ import {
   normalizeProjectName,
   parseProjectBaseVisibility,
   type SharedProjectSummary,
-} from '~/services/projects.server'
-import { createProjectContainer } from '~/services/project-lifecycle.server'
+} from '~/services/project/projects.server'
+import { createProjectContainer } from '~/services/project/project-lifecycle.server'
 import type { HomeLayoutContext } from '../+components/home-main'
 import {
   joinProject,
   leaveProject,
   listProjectsForIndex,
-} from '~/services/project-membership.server'
+} from '~/services/project/project-membership.server'
 import { RedesignedProjectsIndex } from '../+components/projects-redesign'
 import { AppEmptyState } from '~/components/app/app-empty-state'
 import {

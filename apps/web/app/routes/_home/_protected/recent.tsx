@@ -17,7 +17,7 @@ import {
   listRecentArtifactsPage,
   countRecentArtifacts,
   recentHistoryCardinality,
-} from '~/services/home.server'
+} from '~/services/home/home.server'
 import { recentQuery, recentUrl } from '~/lib/recent-query'
 import { getLocale } from '~/lib/i18n.server'
 import { t } from '~/lib/i18n'

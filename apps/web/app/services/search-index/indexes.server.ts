@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers'
-import type { SearchIndexes } from '../search.server'
+import type { SearchIndexes } from '../search/search.server'
 import type { WorkspaceSearchIndex } from '../../../workers/workspace-search-index'
 import { workspaceSearchIndex } from './names'
 

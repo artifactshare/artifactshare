@@ -3,7 +3,7 @@ import { settingsSubmissionMiddleware } from '~/lib/settings-confirmation'
 import {
   handleSandboxBlockReport,
   reportArtifactId,
-} from '~/services/sandbox-block-report.server'
+} from '~/services/sandbox/sandbox-block-report.server'
 
 export const sandboxBlockReportMiddleware = settingsSubmissionMiddleware(
   ({ request, url }, next) => {

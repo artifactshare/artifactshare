@@ -3,7 +3,7 @@ import type { Route } from './+types/api.shareables.$id.sandbox-block-report'
 import {
   handleSandboxBlockReport,
   reportMethodNotAllowed,
-} from '~/services/sandbox-block-report.server'
+} from '~/services/sandbox/sandbox-block-report.server'
 
 export function loader() {
   return reportMethodNotAllowed()

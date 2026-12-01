@@ -3,7 +3,7 @@ import { openShareable } from '~/modules/access'
 import { createDb } from '~/services/db.server'
 import { env } from 'cloudflare:workers'
 import { isProduction, linkViewerUrl, devAppPort } from '~/lib/hosts'
-import { fetchShareOgImage } from '~/services/og-image-worker.server'
+import { fetchShareOgImage } from '~/services/og/og-image-worker.server'
 
 export async function loader({
   params,

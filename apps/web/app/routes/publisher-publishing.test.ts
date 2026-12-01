@@ -83,7 +83,7 @@ vi.mock('~/middleware/context', () => ({
     hd: 'example.test',
   }),
 }))
-vi.mock('~/services/upload-access.server', () => ({
+vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: async () => ({ kind: 'allowed' }),
 }))
 

@@ -14,8 +14,8 @@ const { updateWorkspaceName, createApiToken, stripe } = vi.hoisted(() => ({
   createApiToken: vi.fn(),
   stripe: { configured: false, createCheckoutSession: vi.fn() },
 }))
-vi.mock('~/services/billing.server', async (original) => ({
-  ...(await original<typeof import('~/services/billing.server')>()),
+vi.mock('~/services/billing/billing.server', async (original) => ({
+  ...(await original<typeof import('~/services/billing/billing.server')>()),
   isBillingConfigured: () => stripe.configured,
   createStripeClient: () => ({}),
   createCheckoutSession: stripe.createCheckoutSession,
@@ -64,12 +64,16 @@ vi.mock('~/services/db.server', () => ({
     }),
   }),
 }))
-vi.mock('~/services/team-management.server', async (original) => ({
-  ...(await original<typeof import('~/services/team-management.server')>()),
+vi.mock('~/services/workspace/team-management.server', async (original) => ({
+  ...(await original<
+    typeof import('~/services/workspace/team-management.server')
+  >()),
   updateWorkspaceName,
 }))
-vi.mock('~/services/workspace-roles.server', async (original) => ({
-  ...(await original<typeof import('~/services/workspace-roles.server')>()),
+vi.mock('~/services/workspace/workspace-roles.server', async (original) => ({
+  ...(await original<
+    typeof import('~/services/workspace/workspace-roles.server')
+  >()),
   requireWorkspaceOwner: () => ({ kind: 'ok' }),
 }))
 vi.mock('~/services/api-tokens.server', async (original) => ({

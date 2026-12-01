@@ -33,7 +33,7 @@ import {
   versionCountSelect,
   latestPublishedAtSelect,
   currentVersionNumberSelect,
-} from '~/services/home.server'
+} from '~/services/home/home.server'
 import { createDb } from '~/services/db.server'
 import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
 import { recentQuery } from '~/lib/recent-query'

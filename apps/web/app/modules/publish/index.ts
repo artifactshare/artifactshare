@@ -19,11 +19,11 @@ export {
 import type {
   UpdateStaticSiteBundleResult,
   UploadStaticSiteBundleResult,
-} from '~/services/static-site-upload-session.server'
+} from '~/services/static-site/static-site-upload-session.server'
 import { withDb } from '~/services/db.server'
-import { checkUploadAccess } from '~/services/upload-access.server'
-import { executeBridgePublishIntent } from '~/services/bridge-publish-session.server'
-import type { BridgePublishResult } from '~/services/bridge-publish-types.server'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
+import { executeBridgePublishIntent } from '~/services/bridge/bridge-publish-session.server'
+import type { BridgePublishResult } from '~/services/bridge/bridge-publish-types.server'
 import type { DB } from '~/types/db'
 import {
   isAgentPublishableDestination,

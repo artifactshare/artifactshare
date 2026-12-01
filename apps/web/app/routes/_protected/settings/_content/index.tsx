@@ -23,7 +23,7 @@ import {
   revokeWorkspaceMemberCliSessions,
   transferRemovedMemberAssets,
   transferWorkspaceOwner,
-} from '~/services/team-management.server'
+} from '~/services/workspace/team-management.server'
 import TeamMembersPage, {
   type MembersLoaderData,
 } from '../+components/members-page'

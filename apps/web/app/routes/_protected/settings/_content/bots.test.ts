@@ -18,7 +18,7 @@ vi.mock('~/middleware/context', () => ({
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: services.isFlagOn,
 }))
-vi.mock('~/services/bot-members.server', () => ({
+vi.mock('~/services/bot/bot-members.server', () => ({
   listWorkspaceBots: vi.fn(),
   cancelWorkspaceBot: vi.fn(),
   createWorkspaceBot: vi.fn(),
@@ -26,7 +26,7 @@ vi.mock('~/services/bot-members.server', () => ({
   stopWorkspaceBot: vi.fn(),
 }))
 
-vi.mock('~/services/bot-destinations.server', () => ({
+vi.mock('~/services/bot/bot-destinations.server', () => ({
   updateWorkspaceBotDestinations: services.updateWorkspaceBotDestinations,
 }))
 

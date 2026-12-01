@@ -18,7 +18,7 @@ const services = vi.hoisted(() => ({
   revokeCliRefreshCredentialFamily: vi.fn(),
 }))
 vi.mock('~/services/api-tokens.server', () => services)
-vi.mock('~/services/cli-refresh-credentials.server', () => services)
+vi.mock('~/services/cli/cli-refresh-credentials.server', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner' }),

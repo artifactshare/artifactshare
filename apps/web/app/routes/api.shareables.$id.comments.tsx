@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { parseTextLocus } from '~/lib/csp-reporter'
 import { readJson } from '~/lib/json-body.server'
-import { parseCommentPageQuery } from '~/services/comment-message-window.server'
+import { parseCommentPageQuery } from '~/services/comment/comment-message-window.server'
 import {
   errorResponse,
   commentPostRefusalResponse,
@@ -15,18 +15,18 @@ import {
   changeComment,
   createCommentThread,
   replyToCommentThread,
-} from '~/services/comments.server'
+} from '~/services/comment/comments.server'
 import {
   parseAnchorResolutionsPayload,
   storeAnchorResolutions,
   type CommentAnchorInput,
   type PdfPageAnchorInput,
-} from '~/services/comment-anchors.server'
-import { loadCommentAccess } from '~/services/comment-access.server'
+} from '~/services/comment/comment-anchors.server'
+import { loadCommentAccess } from '~/services/comment/comment-access.server'
 import {
   loadCommentThreads,
   loadCommentThreadPage,
-} from '~/services/comment-threads.server'
+} from '~/services/comment/comment-threads.server'
 import { createDb } from '~/services/db.server'
 import type { Route } from './+types/api.shareables.$id.comments'
 import { assertNever } from '~/lib/assert-never'

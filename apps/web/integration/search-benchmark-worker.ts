@@ -1,9 +1,9 @@
 import { workspaceSearchIndex } from '../app/services/search-index/names'
-import { searchPalette } from '../app/services/search-palette.server'
+import { searchPalette } from '../app/services/search/search-palette.server'
 import type { SessionUser } from '../app/lib/user'
 import { sql } from 'kysely'
 import { createDb } from '../app/services/db.server'
-import { search, searchSuggestions } from '../app/services/search.server'
+import { search, searchSuggestions } from '../app/services/search/search.server'
 
 /** Setup is outside timed samples. All search timing stays inside the Worker. */
 export async function seedSearchBenchmark(

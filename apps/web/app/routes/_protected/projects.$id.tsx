@@ -17,7 +17,7 @@ import { IconButton } from '~/components/app/icon-button'
 import { ProjectScopeField } from '~/components/app/project-scope-field'
 import { ProjectAudienceDialog } from '~/components/app/project-audience-dialog'
 import { ProjectSlackDialog } from './+components/project-slack-dialog'
-import { getContainerSlackChannel } from '~/services/slack-notifications.server'
+import { getContainerSlackChannel } from '~/services/slack/slack-notifications.server'
 import {
   ArchiveProjectDialog,
   DeleteProjectDialog,
@@ -52,7 +52,7 @@ import {
   availableVisibilitiesFor,
   defaultVisibilityFor,
 } from '~/lib/shareable-types'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import {
   toUserInfo,
   isOrgWorkspace,
@@ -61,7 +61,7 @@ import {
 } from '~/lib/user'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { isLinkSharingAllowedByPolicy } from '~/services/link-sharing.server'
+import { isLinkSharingAllowedByPolicy } from '~/services/link/link-sharing.server'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import {
   canEditProjectContainer,
@@ -74,13 +74,13 @@ import {
   parseProjectBaseVisibility,
   type ProjectSummary,
   type SharedProjectSummary,
-} from '~/services/projects.server'
-import { canPlaceIntoProject } from '~/services/project-placement.server'
+} from '~/services/project/projects.server'
+import { canPlaceIntoProject } from '~/services/project/project-placement.server'
 import {
   listProjectShareDefaults,
   type ProjectShareDefault,
-} from '~/services/project-share-defaults.server'
-import { updateProjectContainer } from '~/services/project-lifecycle.server'
+} from '~/services/project/project-share-defaults.server'
+import { updateProjectContainer } from '~/services/project/project-lifecycle.server'
 import { toFileRowData, type FileRowData } from '~/lib/file-row-data'
 import { FileRow } from '../_home/+components/file-row'
 import {
@@ -112,14 +112,17 @@ import {
 import { projectFileRowsQuery } from './+lib/project-subpage.server'
 import { getViewerTimezone } from '~/lib/viewer-timezone.server'
 import type { ProjectAccess } from '~/modules/access'
-import { listProjectPins, setProjectPin } from '~/services/project-pins.server'
+import {
+  listProjectPins,
+  setProjectPin,
+} from '~/services/project/project-pins.server'
 import {
   countProjectParticipants,
   joinProject,
   leaveProject,
   listProjectParticipants,
   touchProjectSeen,
-} from '~/services/project-membership.server'
+} from '~/services/project/project-membership.server'
 import {
   listFeedEvents,
   listProjectViewRanking,

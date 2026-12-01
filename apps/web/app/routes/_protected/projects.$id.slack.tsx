@@ -1,11 +1,11 @@
 import type { Route } from './+types/projects.$id.slack'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { findWorkspaceProject } from '~/services/projects.server'
+import { findWorkspaceProject } from '~/services/project/projects.server'
 import {
   clearContainerSlackChannel,
   getContainerSlackChannel,
-} from '~/services/slack-notifications.server'
+} from '~/services/slack/slack-notifications.server'
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const user = requireUser(context)

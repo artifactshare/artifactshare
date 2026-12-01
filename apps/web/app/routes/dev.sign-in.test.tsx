@@ -9,7 +9,7 @@ vi.mock('~/lib/is-vite-dev', () => ({
   isViteDev: isViteDevMock,
 }))
 
-vi.mock('~/services/auth.server', () => ({
+vi.mock('~/services/auth/auth.server', () => ({
   authHandlerWithHangDetection: authHandlerMock,
 }))
 

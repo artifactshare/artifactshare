@@ -42,27 +42,27 @@ const { updateWorkspaceName, viewer, adminReads, adminRead } = vi.hoisted(
     }
   },
 )
-vi.mock('~/services/team-management.server', () => ({
+vi.mock('~/services/workspace/team-management.server', () => ({
   updateWorkspaceName,
 }))
-vi.mock('~/services/workspace-audit-events.server', () => ({
+vi.mock('~/services/workspace/workspace-audit-events.server', () => ({
   loadAuditEventsPage: adminRead('activity'),
 }))
-vi.mock('~/services/workspace-inventory.server', () => ({
+vi.mock('~/services/workspace/workspace-inventory.server', () => ({
   loadWorkspaceInventoryProjectsPage: adminRead('inventory projects'),
   loadWorkspaceInventoryArtifactsPage: adminRead('inventory artifacts'),
   parseInventoryArtifactsFilters: () => ({}),
 }))
-vi.mock('~/services/bot-members.server', () => ({
+vi.mock('~/services/bot/bot-members.server', () => ({
   listWorkspaceBots: adminRead('bots'),
 }))
-vi.mock('~/services/bot-destinations.server', () => ({}))
+vi.mock('~/services/bot/bot-destinations.server', () => ({}))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: async () => false,
 }))
-vi.mock('~/services/project-membership.server', () => ({}))
-vi.mock('~/services/billing.server', () => ({}))
-vi.mock('~/services/billing-usage.server', () => ({}))
+vi.mock('~/services/project/project-membership.server', () => ({}))
+vi.mock('~/services/billing/billing.server', () => ({}))
+vi.mock('~/services/billing/billing-usage.server', () => ({}))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner', workspaceId: 'ws' }),

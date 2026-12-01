@@ -20,7 +20,7 @@ test('keeps the result code and source frames and drops message text', () => {
   )
   error.stack = [
     `Error: ${error.message}`,
-    '    at createDestination (app/services/bot-destinations.server.ts:251:11)',
+    '    at createDestination (app/services/bot/bot-destinations.server.ts:251:11)',
     '    at https://app.example/s/synthetic-share-id?token=synthetic-token:1:2',
     '    at action (/build/assets/bots-abc.js?v=synthetic-query#frag:12:34)',
     '    at async callRouteHandler (index.js:9:8)',
@@ -33,7 +33,7 @@ test('keeps the result code and source frames and drops message text', () => {
     cause: 'Error',
     code: 'D1_ERROR',
     frames: [
-      'createDestination (app/services/bot-destinations.server.ts:251:11)',
+      'createDestination (app/services/bot/bot-destinations.server.ts:251:11)',
       'action (/build/assets/bots-abc.js:12:34)',
       'async callRouteHandler (index.js:9:8)',
     ],
@@ -51,11 +51,11 @@ test('never reads frames or codes out of the message text', () => {
   const error = new Error(
     'upstream said:\n    at synthetic-token-value (synthetic-path.ts:1:2)\nSQLITE_SYNTHETIC_TOKEN',
   )
-  error.stack = `Error: ${error.message}\n    at handler (app/services/slack.server.ts:290:9)`
+  error.stack = `Error: ${error.message}\n    at handler (app/services/slack/slack.server.ts:290:9)`
   expect(logged(error)).toEqual({
     operation: 'test.operation',
     cause: 'Error',
-    frames: ['handler (app/services/slack.server.ts:290:9)'],
+    frames: ['handler (app/services/slack/slack.server.ts:290:9)'],
   })
 
   const rewritten = new Error('synthetic-message')

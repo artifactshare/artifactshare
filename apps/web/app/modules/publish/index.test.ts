@@ -28,7 +28,7 @@ vi.mock('~/modules/access', async (importOriginal) => ({
   findWritableShareable: findWritableShareableMock,
   isAgentPublishableDestination: isAgentPublishableDestinationMock,
 }))
-vi.mock('~/services/bridge-publish-session.server', () => ({
+vi.mock('~/services/bridge/bridge-publish-session.server', () => ({
   executeBridgePublishIntent: executeBridgePublishIntentMock,
 }))
 

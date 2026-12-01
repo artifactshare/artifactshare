@@ -4,7 +4,7 @@ import {
 } from '~/lib/shareable-types'
 import { isOrgWorkspace, type SessionUser } from '~/lib/user'
 import type { Db } from '~/services/db.server'
-import { isLinkSharingAllowedByPolicy } from '~/services/link-sharing.server'
+import { isLinkSharingAllowedByPolicy } from '~/services/link/link-sharing.server'
 import type { HomeUploadData } from '../+components/home-main'
 
 export async function loadHomeUpload(

@@ -4,7 +4,7 @@ const { fetchHomeOgImageMock } = vi.hoisted(() => ({
   fetchHomeOgImageMock: vi.fn(),
 }))
 
-vi.mock('~/services/og-image-worker.server', () => ({
+vi.mock('~/services/og/og-image-worker.server', () => ({
   fetchHomeOgImage: fetchHomeOgImageMock,
 }))
 

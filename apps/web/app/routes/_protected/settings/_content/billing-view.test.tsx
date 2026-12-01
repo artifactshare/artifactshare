@@ -15,7 +15,7 @@ import { formatBytes } from '~/lib/format'
 import { t, type TKey } from '~/lib/i18n'
 import { MESSAGES } from '~/i18n/messages'
 import { EXTERNAL_POSTING_FEATURE, PRICING_COPY } from '~/lib/pricing-content'
-import type { SubscriptionContract } from '~/services/billing.server'
+import type { SubscriptionContract } from '~/services/billing/billing.server'
 
 function renderCheckout(
   initialPlan: 'plus' | 'team',

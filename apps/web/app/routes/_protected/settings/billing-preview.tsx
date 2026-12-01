@@ -15,8 +15,8 @@ import {
   parseCheckoutPlan,
   previewPlanChange,
   type PlanChangePreview,
-} from '~/services/billing.server'
-import { requireWorkspaceOwner } from '~/services/workspace-roles.server'
+} from '~/services/billing/billing.server'
+import { requireWorkspaceOwner } from '~/services/workspace/workspace-roles.server'
 
 export const middleware = [requireUserApiMiddleware]
 

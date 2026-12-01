@@ -26,7 +26,7 @@ vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner', workspaceId: 'workspace' }),
 }))
-vi.mock('~/services/team-management.server', () => services)
+vi.mock('~/services/workspace/team-management.server', () => services)
 
 const pageState = vi.hoisted(() => ({
   context: null as unknown,
@@ -206,7 +206,7 @@ import TeamMembersPage from './index'
 import BotsPage from './bots'
 import { MemberConfirmation } from '../+components/member-confirmation'
 import type { TeamContributor } from '~/lib/team-management'
-import type { WorkspaceBotRow } from '~/services/bot-members.server'
+import type { WorkspaceBotRow } from '~/services/bot/bot-members.server'
 
 function postForm(fields: Record<string, string>) {
   const form = new URLSearchParams(fields)

@@ -15,8 +15,8 @@ import {
   isTeamWorkspaceAdmin,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
-import { MAX_ARTIFACT_SOURCE_CHARS } from '~/services/artifact-readback.server'
-import { getArtifactReadback } from '~/services/artifact-readback-service.server'
+import { MAX_ARTIFACT_SOURCE_CHARS } from '~/services/artifact/artifact-readback.server'
+import { getArtifactReadback } from '~/services/artifact/artifact-readback-service.server'
 import {
   loadMcpUser,
   mcpUserAsSessionUser,

@@ -60,7 +60,7 @@ vi.mock('~/middleware/context', () => ({
   requireUser: () => userState.user,
   userContext: Symbol('userContext'),
 }))
-vi.mock('~/services/link-sharing.server', () => ({
+vi.mock('~/services/link/link-sharing.server', () => ({
   isLinkSharingAllowedByPolicy: async () => false,
   loadWorkspaceLinkPolicy: async () => null,
 }))

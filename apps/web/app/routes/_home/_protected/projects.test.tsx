@@ -26,7 +26,7 @@ vi.mock('~/middleware/context', () => ({
   userContext: Symbol('userContext'),
 }))
 const uploadAccess = vi.hoisted(() => ({ kind: 'allowed' as string }))
-vi.mock('~/services/upload-access.server', () => ({
+vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: async () => ({ kind: uploadAccess.kind }),
 }))
 

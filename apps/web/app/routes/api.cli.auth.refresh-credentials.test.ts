@@ -20,7 +20,7 @@ vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
 }))
 
-vi.mock('~/services/auth.server', () => ({
+vi.mock('~/services/auth/auth.server', () => ({
   getSessionUserFromBearer: getSessionUserFromBearerMock,
   readBearerSessionToken: readBearerSessionTokenMock,
 }))
@@ -29,7 +29,7 @@ vi.mock('~/services/db.server', () => ({
   withDb: withDbMock,
 }))
 
-vi.mock('~/services/cli-refresh-credentials.server', () => ({
+vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   isCliRefreshedSessionToken: isCliRefreshedSessionTokenMock,
   issueCliRefreshCredential: issueCliRefreshCredentialMock,
 }))

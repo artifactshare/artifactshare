@@ -16,7 +16,7 @@ vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'current-user' }),
 }))
-vi.mock('~/services/cli-refresh-credentials.server', () => ({
+vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   listCliRefreshCredentialFamilies: vi.fn(),
   revokeAllCliRefreshCredentialFamilies:
     services.revokeAllCliRefreshCredentialFamilies,

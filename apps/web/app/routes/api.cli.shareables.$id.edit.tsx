@@ -18,12 +18,12 @@ import {
 import {
   cliEditErrorResponse,
   cliEditSuccessBody,
-} from '~/services/shareable-settings-adapter.server'
+} from '~/services/shareable/shareable-settings-adapter.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { saveRetention } from '~/services/retention-settings.server'
 import { withDb } from '~/services/db.server'
-import { editShareableSettings } from '~/services/shareable-settings.server'
+import { editShareableSettings } from '~/services/shareable/shareable-settings.server'
 import type { Route } from './+types/api.cli.shareables.$id.edit'
 import { publisherArtifactSql } from '~/modules/access'
 

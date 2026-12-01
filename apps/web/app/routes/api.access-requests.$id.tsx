@@ -11,8 +11,8 @@ import { createDb } from '~/services/db.server'
 import {
   countReceivedAccessRequests,
   processAccessRequest,
-} from '~/services/access-requests.server'
-import { sendAccessRequestResolutionNotifications } from '~/services/access-request-resolution-notifications.server'
+} from '~/services/access-request/access-requests.server'
+import { sendAccessRequestResolutionNotifications } from '~/services/access-request/access-request-resolution-notifications.server'
 import type { Route } from './+types/api.access-requests.$id'
 
 export const middleware = [requireUserApiMiddleware]

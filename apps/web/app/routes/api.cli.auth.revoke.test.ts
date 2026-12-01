@@ -5,7 +5,7 @@ const withDbMock = vi.hoisted(() => vi.fn())
 const revokeMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/services/db.server', () => ({ withDb: withDbMock }))
-vi.mock('~/services/cli-refresh-credentials.server', () => ({
+vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   revokeCliRefreshCredential: revokeMock,
 }))
 

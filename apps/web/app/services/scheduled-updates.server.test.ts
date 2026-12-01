@@ -1,16 +1,16 @@
-import { loadWorkspaceInventoryArtifactsPage } from './workspace-inventory.server'
+import { loadWorkspaceInventoryArtifactsPage } from './workspace/workspace-inventory.server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.server'
 import { toFileRowData } from '~/lib/file-row-data'
 import { versionBadgeLabel } from '~/lib/version-badge'
-import { listCliArtifacts } from './cli-artifacts.server'
-import { listProjectPins } from './project-pins.server'
+import { listCliArtifacts } from './cli/cli-artifacts.server'
+import { listProjectPins } from './project/project-pins.server'
 import { testProjectAccess } from '~/test/project-access'
-import { listRecentArtifactsLimited } from './home.server'
+import { listRecentArtifactsLimited } from './home/home.server'
 import { listOwnedShareables } from './owned-shareables.server'
 import { versionPublishedEventQuery, listFeedEvents } from './events.server'
-import { loadViewerRevisitContext } from './viewer-revisit.server'
+import { loadViewerRevisitContext } from './viewer/viewer-revisit.server'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 let fixture: ReturnType<typeof createMigratedInMemoryDb>

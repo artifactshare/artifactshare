@@ -1,6 +1,6 @@
 ---
 name: verify-cli-refresh-rotation
-description: Model-check CLI refresh-token rotation, logout, and "sign out every CLI" with TLA+ (TLC) after a change to apps/web/app/services/cli-refresh-credentials.server.ts or the CLI device-login session. Use before you call such a change done, and when a refresh or revoke race is suspected.
+description: Model-check CLI refresh-token rotation, logout, and "sign out every CLI" with TLA+ (TLC) after a change to apps/web/app/services/cli/cli-refresh-credentials.server.ts or the CLI device-login session. Use before you call such a change done, and when a refresh or revoke race is suspected.
 ---
 
 # Verify CLI refresh rotation
@@ -28,12 +28,12 @@ Run the check when a change touches any of these. The model describes them as of
 
 | Code | Model actions |
 | --- | --- |
-| `apps/web/app/services/cli-refresh-credentials.server.ts` `refreshCliSession` | `RotateRead`, `RotateBatch` |
+| `apps/web/app/services/cli/cli-refresh-credentials.server.ts` `refreshCliSession` | `RotateRead`, `RotateBatch` |
 | same file, `readRotationReplay` | `RotateReplay` |
 | same file, `refreshLegacyCliSession` | `LegacyRead`, `LegacyBatch`, `LegacyCheck` |
 | same file, `revokeCliRefreshCredential`, `revokeCliRefreshCredentialFamily`, `revokeCliRefreshCredentialFamilyAtomic`, `matchingFamilyQuery` | `LogoutPrecheck`, `LogoutBatch` |
 | same file, `revokeAllCliRefreshCredentialFamilies`, `buildCliRefreshCredentialRevocationStatements`, `unlinkedCliSessionIds` | `SignOutAllBatch` |
-| `apps/web/app/services/auth.server.ts`, the `databaseHooks.session.create.before` hook that sets `CLI_DEVICE_SESSION_USER_AGENT` | `DeviceLogin` |
+| `apps/web/app/services/auth/auth.server.ts`, the `databaseHooks.session.create.before` hook that sets `CLI_DEVICE_SESSION_USER_AGENT` | `DeviceLogin` |
 | `apps/web/app/lib/d1-batch.server.ts` `runD1Batch` (one batch = one atomic step) | every `*Batch` action |
 
 **Sync commit: `eefce1b27e8020aa9a2993b58cd7a7f636a45603`.** To see whether covered code moved since then:
@@ -66,7 +66,7 @@ It ends with `All checks behaved as recorded.` and exit code 0, or names each ch
 
 Read every TLC result with the pstack `/statechart` skill. Give it `model/CliRefreshRotation.tla`, the config, and `model/statechart-view.mjs` as the view. It prints the shortest path to each broken rule in plain words, and when everything holds it draws how the family moves between states. Shrink the constants in a scratch copy of the config if the chart is too busy.
 
-Then decide whether the path is a real bug or a modeling error. Replay it against the code, one step per action, as a test in `apps/web/app/services/cli-refresh-credentials.server.test.ts`. That file runs the service on SQLite through `createD1BatchFixture`, and `sqliteRef.beforeNextBatch` runs a step of your choice right before the next batch, which is how you put a logout or another refresh between a read and its batch. The hook may be async and call the service itself:
+Then decide whether the path is a real bug or a modeling error. Replay it against the code, one step per action, as a test in `apps/web/app/services/cli/cli-refresh-credentials.server.test.ts`. That file runs the service on SQLite through `createD1BatchFixture`, and `sqliteRef.beforeNextBatch` runs a step of your choice right before the next batch, which is how you put a logout or another refresh between a read and its batch. The hook may be async and call the service itself:
 
 ```ts
 sqliteRef.beforeNextBatch = async () => {

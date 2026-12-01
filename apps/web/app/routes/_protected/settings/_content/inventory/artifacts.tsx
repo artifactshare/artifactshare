@@ -4,7 +4,7 @@ import { createDb } from '~/services/db.server'
 import {
   loadWorkspaceInventoryArtifactsPage,
   parseInventoryArtifactsFilters,
-} from '~/services/workspace-inventory.server'
+} from '~/services/workspace/workspace-inventory.server'
 import { requireSettingsAdminPage } from '../../+lib/settings-admin.server'
 import ArtifactsPage, {
   type InventoryArtifactsLoaderData,

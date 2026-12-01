@@ -1,11 +1,11 @@
 import { env } from 'cloudflare:workers'
 import type { MiddlewareFunction } from 'react-router'
 import { requireUser } from '~/middleware/context'
-import { syncReturnedCheckout } from '~/services/billing-sync.server'
+import { syncReturnedCheckout } from '~/services/billing/billing-sync.server'
 import {
   createStripeClient,
   isBillingConfigured,
-} from '~/services/billing.server'
+} from '~/services/billing/billing.server'
 import { createDb } from '~/services/db.server'
 import { settingsActiveRole } from './settings-request.server'
 

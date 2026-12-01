@@ -40,7 +40,7 @@ import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { writeClipboardText } from '~/lib/clipboard'
 import type { TKey } from '~/i18n/messages'
-import type { WorkspaceBotRow } from '~/services/bot-members.server'
+import type { WorkspaceBotRow } from '~/services/bot/bot-members.server'
 
 type BotActionResponse = {
   ok: boolean

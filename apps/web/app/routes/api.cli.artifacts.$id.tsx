@@ -22,7 +22,7 @@ import {
 import {
   cliDeleteArtifactErrorResponse,
   deleteArtifactSuccessBody,
-} from '~/services/project-actions-adapter.server'
+} from '~/services/project/project-actions-adapter.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { authorizeAgentArtifactRead } from '~/modules/access'
@@ -30,9 +30,9 @@ import {
   getCliArtifactReadback,
   getPublisherArtifactReadback,
   type ArtifactReadbackInclude,
-} from '~/services/artifact-readback-service.server'
+} from '~/services/artifact/artifact-readback-service.server'
 import { withDb } from '~/services/db.server'
-import { deleteShareable } from '~/services/shareable-delete.server'
+import { deleteShareable } from '~/services/shareable/shareable-delete.server'
 import type { Route } from './+types/api.cli.artifacts.$id'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

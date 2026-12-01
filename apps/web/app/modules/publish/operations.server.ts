@@ -40,18 +40,18 @@ import {
   linkPublicationAttemptValues,
   resolveLinkSharingWrite,
   type LinkSharingWriteFailure,
-} from '~/services/link-sharing.server'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project-external-posting.server'
+} from '~/services/link/link-sharing.server'
+import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import {
   resolveUploadContainer,
   placementAssertionQueries,
-} from '~/services/project-placement.server'
-import { slackNotificationEnqueueQuery } from '~/services/slack-notifications.server'
+} from '~/services/project/project-placement.server'
+import { slackNotificationEnqueueQuery } from '~/services/slack/slack-notifications.server'
 import { deleteArtifact, putArtifact } from '~/services/storage.server'
 import {
   generateUniqueShareableId,
   notifyArtifactVersionChanged,
-} from '~/services/shareables.server'
+} from '~/services/shareable/shareables.server'
 import {
   finalizeContributorSlotQueries,
   prepareUpload,
@@ -59,7 +59,7 @@ import {
   releaseQuota,
   reserveContributorSlot,
   reserveQuota,
-} from '~/services/upload-quota.server'
+} from '~/services/upload/upload-quota.server'
 import { chunkArray } from '~/lib/chunk-array'
 
 const MAX_SHAREABLE_ID_ATTEMPTS = 5

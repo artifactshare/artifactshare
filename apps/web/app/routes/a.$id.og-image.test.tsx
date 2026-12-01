@@ -8,7 +8,7 @@ vi.mock('cloudflare:workers', () => ({
   env: { APP_ENV: 'production', BETTER_AUTH_URL: 'https://artifactshare.com' },
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
-vi.mock('~/services/og-image-worker.server', () => ({
+vi.mock('~/services/og/og-image-worker.server', () => ({
   fetchShareOgImage: fetchShareOgImageMock,
 }))
 

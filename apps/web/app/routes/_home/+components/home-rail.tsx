@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { IconEye, IconMessage, IconStack2 as Layers } from '@tabler/icons-react'
 import type { FileRowData } from '~/lib/file-row-data'
-import type { RailProject } from '~/services/home.server'
+import type { RailProject } from '~/services/home/home.server'
 import { displayTitle } from '~/lib/display-title'
 import { formatDayHeading, TODAY, YESTERDAY } from '~/lib/datetime'
 import { versionBadgeLabel } from '~/lib/version-badge'

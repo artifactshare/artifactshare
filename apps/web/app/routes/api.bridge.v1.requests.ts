@@ -14,7 +14,7 @@ import {
 import { bridgeErrorResponse } from '~/lib/bridge-api.server'
 import { requireBridgeBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
-import { executeBridgeRequest } from '~/services/bridge-publishing.server'
+import { executeBridgeRequest } from '~/services/bridge/bridge-publishing.server'
 import { createDb } from '~/services/db.server'
 import type { Route } from './+types/api.bridge.v1.requests'
 

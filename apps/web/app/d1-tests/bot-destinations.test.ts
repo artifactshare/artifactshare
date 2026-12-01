@@ -41,7 +41,7 @@ import { createDb } from '../services/db.server'
 import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
-} from '../services/static-site-upload-session.server'
+} from '../services/static-site/static-site-upload-session.server'
 import { uploadShareable, createVersion, publish } from '../modules/publish'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 
@@ -188,9 +188,9 @@ describe(
       'enforces live approval, credential and placement for %s',
       async (operation) => {
         const { createWorkspaceBot, listWorkspaceBots, stopWorkspaceBot } =
-          await import('../services/bot-members.server')
+          await import('../services/bot/bot-members.server')
         const { updateWorkspaceBotDestinations } =
-          await import('../services/bot-destinations.server')
+          await import('../services/bot/bot-destinations.server')
         for (const change of [
           'allowed',
           'remove',
@@ -446,9 +446,9 @@ test.each(['demotion', 'stop', 'edit', 'reissue', 'quota', 'archive'] as const)(
       listWorkspaceBots,
       stopWorkspaceBot,
       reissueWorkspaceBotCredential,
-    } = await import('../services/bot-members.server')
+    } = await import('../services/bot/bot-members.server')
     const { updateWorkspaceBotDestinations } =
-      await import('../services/bot-destinations.server')
+      await import('../services/bot/bot-destinations.server')
     const prefix = `edit-${change}`
     await seedProject(prefix)
     const actor = { id: `${prefix}-owner`, workspaceId: `${prefix}-ws` }
@@ -722,12 +722,13 @@ test('migration backfills only ordinary bot families without changing issued aut
     )
   }
   const { resolveCliAuthorityBySessionToken } =
-    await import('../services/cli-authority.server')
+    await import('../services/cli/cli-authority.server')
   const { refreshCliSession } =
-    await import('../services/cli-refresh-credentials.server')
-  const { listWorkspaceBots } = await import('../services/bot-members.server')
+    await import('../services/cli/cli-refresh-credentials.server')
+  const { listWorkspaceBots } =
+    await import('../services/bot/bot-members.server')
   const { updateWorkspaceBotDestinations } =
-    await import('../services/bot-destinations.server')
+    await import('../services/bot/bot-destinations.server')
   const original = await resolveCliAuthorityBySessionToken('ordinary-token')
   if (!original || original === 'denied' || original.kind !== 'agent')
     throw new Error('migrated session did not authenticate')
@@ -876,13 +877,13 @@ test('migration backfills only ordinary bot families without changing issued aut
 
 test('private destination audience and bot read/comment access survive posting approval removal', async () => {
   const { createWorkspaceBot, listWorkspaceBots } =
-    await import('../services/bot-members.server')
+    await import('../services/bot/bot-members.server')
   const { updateWorkspaceBotDestinations } =
-    await import('../services/bot-destinations.server')
+    await import('../services/bot/bot-destinations.server')
   const { authorizeAgentArtifactRead } = await import('../modules/access')
   const { isAgentPublishableDestination } = await import('../modules/access')
   const { loadShareableViewAccess, loadCommentAccess } =
-    await import('../services/comment-access.server')
+    await import('../services/comment/comment-access.server')
   const prefix = 'private-audience'
   await seedProject(prefix)
   const db = createDb(database)
@@ -1038,15 +1039,15 @@ test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
   'existing bot session placement follows %s',
   async (change) => {
     const { createWorkspaceBot, listWorkspaceBots } =
-      await import('../services/bot-members.server')
+      await import('../services/bot/bot-members.server')
     const { updateWorkspaceBotDestinations } =
-      await import('../services/bot-destinations.server')
+      await import('../services/bot/bot-destinations.server')
     const { refreshCliSession } =
-      await import('../services/cli-refresh-credentials.server')
+      await import('../services/cli/cli-refresh-credentials.server')
     const { resolveCliAuthorityBySessionToken } =
-      await import('../services/cli-authority.server')
+      await import('../services/cli/cli-authority.server')
     const { deleteProjectContainer } =
-      await import('../services/project-lifecycle.server')
+      await import('../services/project/project-lifecycle.server')
     const prefix = `session-${change}`
     await seedProject(prefix)
     const actor = { id: `${prefix}-owner`, workspaceId: `${prefix}-ws` }

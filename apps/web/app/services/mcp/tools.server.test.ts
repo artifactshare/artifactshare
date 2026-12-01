@@ -92,10 +92,13 @@ import {
   listOwnedShareables,
 } from '~/services/owned-shareables.server'
 import { createVersion, uploadShareable } from '~/modules/publish'
-import { changeComment, createCommentThread } from '~/services/comments.server'
-import { loadCommentAccess } from '~/services/comment-access.server'
-import { loadCommentThreads } from '~/services/comment-threads.server'
-import { createProjectContainer } from '~/services/project-lifecycle.server'
+import {
+  changeComment,
+  createCommentThread,
+} from '~/services/comment/comments.server'
+import { loadCommentAccess } from '~/services/comment/comment-access.server'
+import { loadCommentThreads } from '~/services/comment/comment-threads.server'
+import { createProjectContainer } from '~/services/project/project-lifecycle.server'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import type { CommentThreadView } from '~/lib/comments'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'

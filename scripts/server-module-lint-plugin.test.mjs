@@ -86,7 +86,7 @@ test('scope covers client directories and leaves server and test files out', () 
     'apps/web/app/lib/plan-tier.spec.ts',
     'apps/web/app/test/open-shareable-mock.ts',
     'apps/web/app/d1-tests/events.ts',
-    'apps/web/app/services/shareables.server.ts',
+    'apps/web/app/services/shareable/shareables.server.ts',
     'apps/web/app/modules/access/facts.ts',
     'apps/web/app/middleware/auth.ts',
     'apps/web/app/services/mcp/tools.server.ts',

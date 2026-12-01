@@ -1,5 +1,5 @@
 import { responseJson } from '~/lib/response-json'
-import type { ShareDefaultsLookupResponse } from '~/services/project-share-defaults.server'
+import type { ShareDefaultsLookupResponse } from '~/services/project/project-share-defaults.server'
 import { useReducer, useState } from 'react'
 import { useRevalidator } from 'react-router'
 import { toast } from 'sonner'
@@ -43,7 +43,7 @@ import {
   parseGrantEmails,
 } from '~/lib/grant-emails'
 import type { ProjectShareRole } from '~/lib/shareable-types'
-import type { ProjectShareDefault } from '~/services/project-share-defaults.server'
+import type { ProjectShareDefault } from '~/services/project/project-share-defaults.server'
 
 interface ProjectAudienceDialogProps {
   open: boolean

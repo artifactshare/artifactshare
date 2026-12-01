@@ -7,7 +7,7 @@ import { createDb } from '~/services/db.server'
 import {
   loadWorkspaceOwner,
   updateWorkspaceName,
-} from '~/services/team-management.server'
+} from '~/services/workspace/team-management.server'
 import GeneralPage, {
   type GeneralLoaderData,
 } from '../+components/general-page'

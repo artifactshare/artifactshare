@@ -14,8 +14,8 @@ import {
   refusalResponse,
 } from '~/lib/api-errors'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
-import { runStaticSiteVersionUpload } from '~/services/static-site-version-upload.server'
-import { checkUploadAccess } from '~/services/upload-access.server'
+import { runStaticSiteVersionUpload } from '~/services/static-site/static-site-version-upload.server'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
 import { openShareable } from '~/modules/access'

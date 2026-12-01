@@ -26,8 +26,10 @@ vi.mock('~/middleware/context', () => ({
   requireUser: () => userState.user,
   userContext: Symbol('userContext'),
 }))
-vi.mock('~/services/link-sharing.server', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/services/link-sharing.server')>()),
+vi.mock('~/services/link/link-sharing.server', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('~/services/link/link-sharing.server')
+  >()),
   isLinkSharingAllowedByPolicy: async () => false,
 }))
 vi.mock('react-router', async (importOriginal) => {

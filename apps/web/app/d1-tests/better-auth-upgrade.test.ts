@@ -10,7 +10,7 @@ import {
 vi.mock('cloudflare:workers', async () => ({
   env: (await import('../test/better-auth-upgrade-fixture')).upgradeEnvironment,
 }))
-import { createAuth } from '../services/auth.server'
+import { createAuth } from '../services/auth/auth.server'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),

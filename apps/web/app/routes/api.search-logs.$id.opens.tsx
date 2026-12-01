@@ -1,11 +1,11 @@
 import { z } from 'zod'
-import { searchNoStoreMiddleware } from '~/services/search-response.server'
+import { searchNoStoreMiddleware } from '~/services/search/search-response.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
 import { readJsonBody } from '~/lib/json-body.server'
 import { withDb } from '~/services/db.server'
-import { recordSearchOpen } from '~/services/search-logs.server'
+import { recordSearchOpen } from '~/services/search/search-logs.server'
 import type { Route } from './+types/api.search-logs.$id.opens'
 export const middleware = [searchNoStoreMiddleware, requireUserApiMiddleware]
 const OpenSchema = z.object({ receipt: z.string().max(1024) })

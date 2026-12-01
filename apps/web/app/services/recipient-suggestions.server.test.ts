@@ -7,7 +7,7 @@ import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
 vi.mock('cloudflare:workers', () => ({ env: { APP_ENV: 'development' } }))
-vi.mock('~/services/upload-access.server', () => ({
+vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: vi.fn(async () => ({ kind: 'allowed' })),
 }))
 

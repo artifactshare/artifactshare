@@ -7,12 +7,12 @@ import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import {
   getSessionUserFromBearer,
   readBearerSessionToken,
-} from '~/services/auth.server'
+} from '~/services/auth/auth.server'
 import { isApiToken } from '~/services/api-tokens.server'
 import {
   isCliRefreshedSessionToken,
   issueCliRefreshCredential,
-} from '~/services/cli-refresh-credentials.server'
+} from '~/services/cli/cli-refresh-credentials.server'
 import { withDb } from '~/services/db.server'
 import type { Route } from './+types/api.cli.auth.refresh-credentials'
 

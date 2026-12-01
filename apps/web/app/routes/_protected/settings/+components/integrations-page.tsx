@@ -35,7 +35,7 @@ import { useFetcherResult } from '~/hooks/use-fetcher-result'
 import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
 import { useRelativeTime } from '~/components/app/render-clock'
-import type { SlackConnectionListItem } from '~/services/slack.server'
+import type { SlackConnectionListItem } from '~/services/slack/slack.server'
 
 export interface IntegrationsLoaderData {
   connections: SlackConnectionListItem[]

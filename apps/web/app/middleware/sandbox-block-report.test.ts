@@ -11,7 +11,7 @@ const readBearerSessionToken = vi.hoisted(() =>
       request.headers.get('authorization')?.replace(/^Bearer /u, '') ?? null,
   ),
 )
-vi.mock('~/services/auth.server', () => ({
+vi.mock('~/services/auth/auth.server', () => ({
   getSessionUser,
   readBearerSessionToken,
 }))

@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { runModelChecks } from '../../../scripts/lib/tlc-check.mjs'
 
 export const COVERS = [
-  'apps/web/app/services/billing.server.ts',
-  'apps/web/app/services/billing-sync.server.ts',
+  'apps/web/app/services/billing/billing.server.ts',
+  'apps/web/app/services/billing/billing-sync.server.ts',
   'apps/web/app/routes/api.stripe.webhook.tsx',
   'apps/web/app/lib/billing-plan.server.ts',
   'apps/web/app/routes/_protected/settings/_content/billing.tsx',

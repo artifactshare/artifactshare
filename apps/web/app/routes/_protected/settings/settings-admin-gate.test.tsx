@@ -46,14 +46,14 @@ const botService = vi.hoisted(() => ({
   listWorkspaceBots: vi.fn(async () => [{ id: 'bot-1', name: 'Nightly' }]),
   reissue: vi.fn(async () => ({ kind: 'ok' as const, token: 'bot-secret' })),
 }))
-vi.mock('~/services/bot-members.server', () => ({
+vi.mock('~/services/bot/bot-members.server', () => ({
   listWorkspaceBots: botService.listWorkspaceBots,
   reissueWorkspaceBotCredential: botService.reissue,
   cancelWorkspaceBot: vi.fn(),
   createWorkspaceBot: vi.fn(),
   stopWorkspaceBot: vi.fn(),
 }))
-vi.mock('~/services/project-membership.server', () => ({
+vi.mock('~/services/project/project-membership.server', () => ({
   listJoinedProjectsForDropdown: async () => [],
 }))
 

@@ -11,8 +11,8 @@ import {
   buildSuggestionOwnersQuery,
   SUGGESTION_SOURCE_LIMIT,
   loadDiscoveryViewer,
-} from '~/services/search-discovery.server'
-import { searchVisibilitySources } from '~/services/search-visibility.server'
+} from '~/services/search/search-discovery.server'
+import { searchVisibilitySources } from '~/services/search/search-visibility.server'
 import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
@@ -220,7 +220,8 @@ it('bounds real D1 reads for 2000 ownership, direct/project, link and denied can
 })
 
 it('retains cutoff logs and cascades more than one bounded deletion batch', async () => {
-  const { pruneSearchLogs } = await import('~/services/search-logs.server')
+  const { pruneSearchLogs } =
+    await import('~/services/search/search-logs.server')
   await binding
     .prepare(`WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<501)
     INSERT INTO search_logs(id,actor_id,created_at,query,filters_json,result_count,count_relation,tier,duration_ms,discoverable_count,source)
@@ -393,7 +394,7 @@ it('owner-name suggestions stop after three findable owners without sorting all 
 })
 
 it('search presentation joins keep actor recency and authorized facet counts on D1', async () => {
-  const { search } = await import('~/services/search.server')
+  const { search } = await import('~/services/search/search.server')
   const actor = 'presentation-viewer'
   await binding.batch([
     binding.prepare(
@@ -455,7 +456,7 @@ it('search presentation joins keep actor recency and authorized facet counts on 
   })
   expect(JSON.stringify(result)).not.toContain('Presentation denied sentinel')
   const { resolveSearchSelections } =
-    await import('~/services/search-discovery.server')
+    await import('~/services/search/search-discovery.server')
   const labels = await resolveSearchSelections(
     db,
     actor,
@@ -471,7 +472,7 @@ it('search presentation joins keep actor recency and authorized facet counts on 
 
 it('daily admission is atomic on D1 and cleanup batches use day indexes', async () => {
   const { admitSearch, pruneSearchUsage } =
-    await import('~/services/search-quota.server')
+    await import('~/services/search/search-quota.server')
   await db
     .insertInto('search_actor_daily_usage')
     .values({ actor_id: 'viewer', day: '2026-11-20', requests: 998 })
@@ -530,10 +531,12 @@ it('daily admission is atomic on D1 and cleanup batches use day indexes', async 
 })
 
 it('every search path reads shareables through an id, container or owner index search on D1', async () => {
-  const { search, searchSuggestions } = await import('~/services/search.server')
-  const { readSearchLogs } = await import('~/services/search-logs.server')
+  const { search, searchSuggestions } =
+    await import('~/services/search/search.server')
+  const { readSearchLogs } =
+    await import('~/services/search/search-logs.server')
   const { resolveSearchSelections } =
-    await import('~/services/search-discovery.server')
+    await import('~/services/search/search-discovery.server')
   await binding.prepare("DELETE FROM search_logs WHERE id='cutoff'").run()
   const { database, statements } = recording(binding)
   const recorded = new Kysely<DB>({
@@ -636,7 +639,7 @@ it('every search path reads shareables through an id, container or owner index s
 
 it('agent artifact lists read shareables through the workspace or container index on D1', async () => {
   const { listAgentReadableArtifacts } =
-    await import('~/services/cli-artifacts.server')
+    await import('~/services/cli/cli-artifacts.server')
   const { database, statements } = recording(binding)
   const recorded = new Kysely<DB>({
     dialect: new D1Dialect({ database }),

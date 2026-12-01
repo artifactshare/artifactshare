@@ -1,7 +1,7 @@
-import { listMoveDestinations } from '~/services/shareable-move.server'
+import { listMoveDestinations } from '~/services/shareable/shareable-move.server'
 import { env } from 'cloudflare:workers'
 import type { SessionUser } from '~/lib/user'
-import { listProjectCandidates } from '~/services/project-candidates.server'
+import { listProjectCandidates } from '~/services/project/project-candidates.server'
 import {
   createD1MockFromSqliteRef,
   createMigratedInMemoryDb,

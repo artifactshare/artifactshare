@@ -4,7 +4,7 @@ import { escapeXml, loader } from './sitemap[.]xml'
 
 const getVisibleUpdatesMock = vi.hoisted(() => vi.fn())
 
-vi.mock('~/services/updates-visibility.server', () => ({
+vi.mock('~/services/updates/updates-visibility.server', () => ({
   getVisibleUpdates: getVisibleUpdatesMock,
 }))
 

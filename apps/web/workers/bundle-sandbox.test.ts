@@ -36,7 +36,7 @@ vi.mock('../app/services/db.server', () => ({
 }))
 
 vi.mock('../app/services/storage.server', () => storageMock)
-vi.mock('../app/services/sandbox-jti.server', () => ({
+vi.mock('../app/services/sandbox/sandbox-jti.server', () => ({
   consumeJti: consumeJtiMock,
 }))
 

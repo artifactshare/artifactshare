@@ -32,15 +32,15 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/comments.server', () => ({
+vi.mock('~/services/comment/comments.server', () => ({
   COMMENT_THREAD_LIST_LIMIT: 50,
   changeComment: changeCommentMock,
   postArtifactComment: postArtifactCommentMock,
 }))
-vi.mock('~/services/comment-access.server', () => ({
+vi.mock('~/services/comment/comment-access.server', () => ({
   loadCommentAccess: loadCommentAccessMock,
 }))
-vi.mock('~/services/comment-threads.server', () => ({
+vi.mock('~/services/comment/comment-threads.server', () => ({
   loadCommentThreads: loadCommentThreadsMock,
 }))
 

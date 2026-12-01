@@ -16,11 +16,11 @@ vi.mock('~/middleware/context', () => ({
 vi.mock('./settings-request.server', () => ({
   settingsActiveRole: async () => state.role,
 }))
-vi.mock('~/services/billing.server', () => ({
+vi.mock('~/services/billing/billing.server', () => ({
   createStripeClient: () => ({}),
   isBillingConfigured: () => state.configured,
 }))
-vi.mock('~/services/billing-sync.server', () => ({
+vi.mock('~/services/billing/billing-sync.server', () => ({
   syncReturnedCheckout: (...args: unknown[]) => {
     state.order.push('sync')
     return state.sync(...args)

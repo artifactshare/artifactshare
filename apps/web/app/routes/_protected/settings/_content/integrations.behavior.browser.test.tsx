@@ -15,7 +15,7 @@ import IntegrationsPage, { action as disconnect } from './integrations'
 import '~/app.css'
 
 const services = vi.hoisted(() => ({ deleteWorkspaceSlackConnection: vi.fn() }))
-vi.mock('~/services/slack.server', () => services)
+vi.mock('~/services/slack/slack.server', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner' }),

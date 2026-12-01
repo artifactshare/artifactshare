@@ -21,7 +21,7 @@ vi.mock('../app/services/search-index/schedule.server', () => ({
 
 const handleDeceptionMock = vi.hoisted(() => vi.fn())
 const drainDeceptionMock = vi.hoisted(() => vi.fn())
-vi.mock('../app/services/security-deception.server', () => ({
+vi.mock('../app/services/security/security-deception.server', () => ({
   DECEPTION_PATH: '/api/internal/credential-inventory',
   deceptionResponse: () =>
     new Response(null, {
@@ -75,12 +75,12 @@ vi.mock('../app/services/db.server', () => ({ createDb: reportDb }))
 
 const anchorAuthInitMock = vi.hoisted(() => vi.fn())
 
-vi.mock('../app/services/auth.server', () => ({
+vi.mock('../app/services/auth/auth.server', () => ({
   anchorAuthInit: anchorAuthInitMock,
   getBrowserSessionContext: getBrowserSessionContextMock,
 }))
 
-vi.mock('../app/services/comment-access.server', () => ({
+vi.mock('../app/services/comment/comment-access.server', () => ({
   loadCommentAccess: loadCommentAccessMock,
 }))
 
@@ -89,24 +89,24 @@ vi.mock('../app/services/reconcile.server', () => ({
 }))
 
 vi.mock(
-  '../app/services/slack-notifications.server',
+  '../app/services/slack/slack-notifications.server',
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import('../app/services/slack-notifications.server')
+      typeof import('../app/services/slack/slack-notifications.server')
     >()),
     processSlackNotificationOutbox: processSlackNotificationOutboxMock,
   }),
 )
 
-vi.mock('../app/services/cli-refresh-credentials.server', () => ({
+vi.mock('../app/services/cli/cli-refresh-credentials.server', () => ({
   cleanupExpiredCliRotationReplays: cleanupExpiredCliRotationReplaysMock,
 }))
 
-vi.mock('../app/services/link-abuse-signals.server', () => ({
+vi.mock('../app/services/link/link-abuse-signals.server', () => ({
   cleanupExpiredAnonymousViewSignals: cleanupExpiredAnonymousViewSignalsMock,
 }))
 
-vi.mock('../app/services/link-sharing.server', () => ({
+vi.mock('../app/services/link/link-sharing.server', () => ({
   cleanupExpiredLinkPublications: cleanupExpiredLinkPublicationsMock,
 }))
 

@@ -3,13 +3,13 @@ import { Button } from '~/components/ui/button'
 import { requireUser } from '~/middleware/context'
 import { parseSearchQuery } from '~/lib/search-query'
 import { continueReturnedSearch } from '~/lib/search-view-state'
-import { search } from '~/services/search.server'
-import { withSearchTiming } from '~/services/search-timing.server'
+import { search } from '~/services/search/search.server'
+import { withSearchTiming } from '~/services/search/search-timing.server'
 import { data, type HeadersFunction } from 'react-router'
 import {
   searchFailure,
   searchNoStoreMiddleware,
-} from '~/services/search-response.server'
+} from '~/services/search/search-response.server'
 import { SearchResults } from '~/components/app/search-results'
 import type { Route } from './+types/search'
 

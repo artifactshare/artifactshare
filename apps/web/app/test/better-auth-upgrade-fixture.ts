@@ -45,7 +45,7 @@ export async function applyPreUpgradeSchema(
 
 export async function assertBetterAuthUpgrade(
   database: D1Database,
-  createAuth: typeof import('../services/auth.server').createAuth,
+  createAuth: typeof import('../services/auth/auth.server').createAuth,
 ) {
   const executeSql = (sql: string) => executeSqlBatch(database, sql)
   const keys = generateKeyPairSync('rsa', { modulusLength: 2048 })

@@ -12,7 +12,7 @@ vi.mock('~/middleware/context', () => ({
   requireUser: requireUserMock,
 }))
 
-vi.mock('~/services/cli-device-authority.server', () => ({
+vi.mock('~/services/cli/cli-device-authority.server', () => ({
   isPendingUnrestrictedDeviceApproval: vi.fn().mockResolvedValue(true),
   loadAgentApprovalContext: loadAgentApprovalContextMock,
   loadPublisherApprovalContext: vi.fn().mockResolvedValue(null),
@@ -112,7 +112,7 @@ describe('/api/cli/device-approval', () => {
 })
 
 test('missing publisher context is unavailable, never unrestricted approval', async () => {
-  const authority = await import('~/services/cli-device-authority.server')
+  const authority = await import('~/services/cli/cli-device-authority.server')
   vi.mocked(
     authority.isPendingUnrestrictedDeviceApproval,
   ).mockResolvedValueOnce(false)

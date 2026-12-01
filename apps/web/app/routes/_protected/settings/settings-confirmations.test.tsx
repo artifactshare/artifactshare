@@ -32,7 +32,7 @@ const { mutate, requireUser, getSessionUser } = vi.hoisted(() => ({
   mutate: vi.fn(),
   requireUser: vi.fn(() => ({ id: 'owner', workspaceId: 'workspace' })),
 }))
-vi.mock('~/services/auth.server', () => ({
+vi.mock('~/services/auth/auth.server', () => ({
   getSessionUser,
   readBearerSessionToken: () => null,
 }))
@@ -49,7 +49,7 @@ vi.mock('~/services/db.server', () => ({
     }),
   }),
 }))
-vi.mock('~/services/team-management.server', () => ({
+vi.mock('~/services/workspace/team-management.server', () => ({
   transferWorkspaceOwner: mutate,
   grantWorkspaceAdmin: mutate,
   revokeWorkspaceAdmin: mutate,
@@ -58,24 +58,24 @@ vi.mock('~/services/team-management.server', () => ({
   restoreWorkspaceMember: mutate,
   transferRemovedMemberAssets: mutate,
 }))
-vi.mock('~/services/workspace-roles.server', () => ({
+vi.mock('~/services/workspace/workspace-roles.server', () => ({
   requireWorkspaceOwner: () => ({ kind: 'ok' }),
 }))
-vi.mock('~/services/bot-members.server', () => ({
+vi.mock('~/services/bot/bot-members.server', () => ({
   cancelWorkspaceBot: mutate,
   stopWorkspaceBot: mutate,
   reissueWorkspaceBotCredential: mutate,
 }))
-vi.mock('~/services/bot-destinations.server', () => ({}))
+vi.mock('~/services/bot/bot-destinations.server', () => ({}))
 vi.mock('~/lib/feature-flags.server', () => ({}))
 vi.mock('~/services/api-tokens.server', () => ({ revokeApiToken: mutate }))
-vi.mock('~/services/cli-refresh-credentials.server', () => ({
+vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   revokeAllCliRefreshCredentialFamilies: mutate,
   revokeCliRefreshCredentialFamily: mutate,
 }))
-vi.mock('~/services/billing.server', async (original) => {
+vi.mock('~/services/billing/billing.server', async (original) => {
   const { parseBillingInterval, parseCheckoutPlan } =
-    await original<typeof import('~/services/billing.server')>()
+    await original<typeof import('~/services/billing/billing.server')>()
   return {
     isBillingConfigured: () => true,
     createStripeClient: () => ({}),
@@ -87,11 +87,11 @@ vi.mock('~/services/billing.server', async (original) => {
 vi.mock('cloudflare:workers', () => ({
   env: { STRIPE_SECRET_KEY: 'local-test-only' },
 }))
-vi.mock('~/services/billing-usage.server', () => ({}))
-vi.mock('~/services/slack.server', () => ({
+vi.mock('~/services/billing/billing-usage.server', () => ({}))
+vi.mock('~/services/slack/slack.server', () => ({
   deleteWorkspaceSlackConnection: mutate,
 }))
-vi.mock('~/services/link-sharing.server', () => ({
+vi.mock('~/services/link/link-sharing.server', () => ({
   updateWorkspaceExternalAccessPolicy: mutate,
   previewWorkspaceExternalAccessPolicy: () => ({
     kind: 'preview',

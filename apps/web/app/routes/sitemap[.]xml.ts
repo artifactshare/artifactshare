@@ -1,5 +1,5 @@
 import { APEX_HOST } from '~/lib/hosts'
-import { getVisibleUpdates } from '~/services/updates-visibility.server'
+import { getVisibleUpdates } from '~/services/updates/updates-visibility.server'
 import { getPublicPagePairs } from '~/lib/public-pages'
 
 const BASE = `https://${APEX_HOST}`

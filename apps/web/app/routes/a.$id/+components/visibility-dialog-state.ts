@@ -7,7 +7,7 @@ import {
   hasGrantEditorChanges,
 } from '~/components/app/grant-editor-state'
 import type { EditableVisibility, Visibility } from '~/lib/shareable-types'
-import type { GrantEntry } from '~/services/shareable-sharing.server'
+import type { GrantEntry } from '~/services/shareable/shareable-sharing.server'
 
 export interface VisibilityDialogState {
   selected: EditableVisibility

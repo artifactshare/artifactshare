@@ -12,30 +12,38 @@ vi.mock('~/middleware/context', () => ({
   ctxContext: {},
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/comments.server', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/services/comments.server')>()),
+vi.mock('~/services/comment/comments.server', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('~/services/comment/comments.server')
+  >()),
   createCommentThread: mocks.create,
 }))
-vi.mock('~/services/comment-access.server', async (importOriginal) => ({
+vi.mock('~/services/comment/comment-access.server', async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import('~/services/comment-access.server')
+    typeof import('~/services/comment/comment-access.server')
   >()),
   loadCommentAccess: mocks.access,
 }))
-vi.mock('~/services/comment-anchors.server', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('~/services/comment-anchors.server')
-  >()),
-  storeAnchorResolutions: mocks.write,
-}))
-vi.mock('~/services/comment-threads.server', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('~/services/comment-threads.server')
-  >()),
-  loadCommentThreadPage: mocks.page,
-}))
+vi.mock(
+  '~/services/comment/comment-anchors.server',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('~/services/comment/comment-anchors.server')
+    >()),
+    storeAnchorResolutions: mocks.write,
+  }),
+)
+vi.mock(
+  '~/services/comment/comment-threads.server',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('~/services/comment/comment-threads.server')
+    >()),
+    loadCommentThreadPage: mocks.page,
+  }),
+)
 import { action, loader } from './api.shareables.$id.comments'
-import { isAnchorResolution } from '~/services/comment-anchors.server'
+import { isAnchorResolution } from '~/services/comment/comment-anchors.server'
 
 const payload = {
   intent: 'anchor-resolutions',

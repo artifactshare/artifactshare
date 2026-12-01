@@ -2,7 +2,7 @@ import { bridgeCliAuthority } from '~/lib/cli-authority-policy'
 import { bridgeErrorResponse } from '~/lib/bridge-api.server'
 import { requireBridgeBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority } from '~/middleware/context'
-import { readLiveBridgeAuthority } from '~/services/bridge-authorities.server'
+import { readLiveBridgeAuthority } from '~/services/bridge/bridge-authorities.server'
 import { createDb } from '~/services/db.server'
 import type { Route } from './+types/api.bridge.v1.health'
 

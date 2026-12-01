@@ -13,7 +13,7 @@ vi.mock('~/middleware/context', () => ({
   getCliAuthority: getCliAuthorityMock,
 }))
 vi.mock('~/services/db.server', () => ({ createDb: createDbMock }))
-vi.mock('~/services/bridge-authorities.server', () => ({
+vi.mock('~/services/bridge/bridge-authorities.server', () => ({
   readLiveBridgeAuthority: readLiveBridgeAuthorityMock,
 }))
 

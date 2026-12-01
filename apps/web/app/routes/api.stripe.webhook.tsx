@@ -3,8 +3,11 @@ import type { Kysely } from 'kysely'
 import Stripe from 'stripe'
 import { nowIso } from '~/lib/datetime'
 import { isSqliteConstraintError } from '~/lib/d1-errors.server'
-import { createStripeClient, type BillingEnv } from '~/services/billing.server'
-import { syncWorkspaceSubscription } from '~/services/billing-sync.server'
+import {
+  createStripeClient,
+  type BillingEnv,
+} from '~/services/billing/billing.server'
+import { syncWorkspaceSubscription } from '~/services/billing/billing-sync.server'
 import { createDb } from '~/services/db.server'
 import type { DB } from '~/types/db'
 import type { Route } from './+types/api.stripe.webhook'

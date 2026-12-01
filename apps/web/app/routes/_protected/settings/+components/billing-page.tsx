@@ -59,7 +59,7 @@ import type {
   MonthlyEstimate,
   PlanChangePreview,
   SubscriptionContract,
-} from '~/services/billing.server'
+} from '~/services/billing/billing.server'
 import { formatBytes } from '~/lib/format'
 import {
   isSessionExpired,

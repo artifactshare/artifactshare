@@ -8,7 +8,7 @@ vi.mock('cloudflare:workers', () => ({ env: { APP_ENV: 'development' } }))
 
 const beginCreate = vi.hoisted(() => vi.fn())
 const beginUpdate = vi.hoisted(() => vi.fn())
-vi.mock('~/services/static-site-upload-session.server', () => ({
+vi.mock('~/services/static-site/static-site-upload-session.server', () => ({
   beginStaticSiteBundleUploadSession: beginCreate,
   beginStaticSiteBundleVersionUploadSession: beginUpdate,
 }))

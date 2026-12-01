@@ -9,7 +9,7 @@ import {
   finalizeContributorSlotQueries,
   releaseContributorSlot,
   reserveContributorSlot,
-} from './upload-quota.server'
+} from './upload/upload-quota.server'
 
 const NOW = '2026-11-30T00:00:00.000Z'
 

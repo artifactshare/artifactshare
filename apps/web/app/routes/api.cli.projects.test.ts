@@ -29,25 +29,25 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/project-lifecycle.server', async () => {
+vi.mock('~/services/project/project-lifecycle.server', async () => {
   const actual = await vi.importActual<
-    typeof import('~/services/project-lifecycle.server')
-  >('~/services/project-lifecycle.server')
+    typeof import('~/services/project/project-lifecycle.server')
+  >('~/services/project/project-lifecycle.server')
   return {
     ...actual,
     createProjectContainer: createProjectContainerMock,
   }
 })
-vi.mock('~/services/project-placement.server', async () => {
+vi.mock('~/services/project/project-placement.server', async () => {
   const actual = await vi.importActual<
-    typeof import('~/services/project-placement.server')
-  >('~/services/project-placement.server')
+    typeof import('~/services/project/project-placement.server')
+  >('~/services/project/project-placement.server')
   return {
     ...actual,
     listPlacementProjects: listPlacementProjectsMock,
   }
 })
-vi.mock('~/services/upload-access.server', () => ({
+vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: checkUploadAccessMock,
 }))
 

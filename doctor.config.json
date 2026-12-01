@@ -57,7 +57,7 @@
       },
       {
         "files": [
-          "app/services/shareables.server.ts",
+          "app/services/shareable/shareables.server.ts",
           "app/services/reconcile.server.ts",
           "app/services/storage.server.ts",
           "app/lib/upload-drop-items.ts"
@@ -65,7 +65,7 @@
         "rules": ["react-doctor/async-await-in-loop"]
       },
       {
-        "files": ["app/services/shareables.server.ts"],
+        "files": ["app/services/shareable/shareables.server.ts"],
         "rules": ["react-doctor/async-defer-await"]
       },
       {

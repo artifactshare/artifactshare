@@ -12,11 +12,11 @@ import {
 } from '~/lib/shareable-types'
 import { nowIso } from '~/lib/datetime'
 import { displayTitle } from '~/lib/display-title'
-import type { VersionSummaryArtifact } from './artifact-version-summary.server'
+import type { VersionSummaryArtifact } from './artifact/artifact-version-summary.server'
 import {
   type OwnedArtifactVersions,
   listArtifactVersions,
-} from './artifact-versions.server'
+} from './artifact/artifact-versions.server'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 
 async function findOwnedShareable(

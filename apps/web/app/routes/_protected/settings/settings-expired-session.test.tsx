@@ -63,15 +63,15 @@ const services = vi.hoisted(() => ({
   search: vi.fn(),
   preview: vi.fn(),
 }))
-vi.mock('~/services/team-management.server', () => ({
+vi.mock('~/services/workspace/team-management.server', () => ({
   searchAssetTransferRecipients: services.search,
 }))
-vi.mock('~/services/workspace-roles.server', () => ({
+vi.mock('~/services/workspace/workspace-roles.server', () => ({
   requireWorkspaceAdmin: async () => ({ kind: 'ok' }),
   requireWorkspaceOwner: async () => ({ kind: 'ok' }),
 }))
-vi.mock('~/services/billing.server', async (original) => ({
-  ...(await original<typeof import('~/services/billing.server')>()),
+vi.mock('~/services/billing/billing.server', async (original) => ({
+  ...(await original<typeof import('~/services/billing/billing.server')>()),
   isBillingConfigured: () => true,
   createStripeClient: () => ({}),
   previewPlanChange: services.preview,

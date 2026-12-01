@@ -8,7 +8,7 @@ import {
   getLatestVisibleNotice,
   getVisibleUpdateBySlug,
   toDetail,
-} from '~/services/updates-visibility.server'
+} from '~/services/updates/updates-visibility.server'
 import type { Route } from './+types/updates.$slug'
 
 export async function loader({ params, request }: Route.LoaderArgs) {

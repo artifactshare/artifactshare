@@ -13,14 +13,14 @@ vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'u1', email: 'owner@example.com' }),
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/project-external-posting.server', () => ({
+vi.mock('~/services/project/project-external-posting.server', () => ({
   isExternalPostingEnabledForWorkspace: async () => true,
 }))
-vi.mock('~/services/projects.server', () => ({
+vi.mock('~/services/project/projects.server', () => ({
   canEditProjectContainer: mocks.canEdit,
   getProjectContainerWorkspaceId: mocks.workspace,
 }))
-vi.mock('~/services/project-share-defaults.server', () => ({
+vi.mock('~/services/project/project-share-defaults.server', () => ({
   lookupProjectShareDefaultUsers: mocks.lookup,
   saveProjectShareDefaults: mocks.save,
 }))

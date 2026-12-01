@@ -9,7 +9,7 @@ vi.mock('cloudflare:workers', () => ({
 import type { SessionUser } from '../lib/user'
 import { createDb } from '../services/db.server'
 import { projectFileRowsQuery } from '../routes/_protected/+lib/project-subpage.server'
-import { listCliArtifacts } from '../services/cli-artifacts.server'
+import { listCliArtifacts } from '../services/cli/cli-artifacts.server'
 import {
   listFeedEvents,
   listProjectViewRanking,
@@ -17,14 +17,14 @@ import {
 import {
   listJoinedProjectsForDropdown,
   listProjectsForIndex,
-} from '../services/project-membership.server'
-import { listProjectPins } from '../services/project-pins.server'
+} from '../services/project/project-membership.server'
+import { listProjectPins } from '../services/project/project-pins.server'
 import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
 import {
   findProjectPage,
   listSharedProjects,
   listWorkspaceProjects,
-} from '../services/projects.server'
+} from '../services/project/projects.server'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),

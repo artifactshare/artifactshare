@@ -1,7 +1,7 @@
 import { PublisherClientNameSchema } from '@artifactshare/contract'
 import { ctxContext } from '~/middleware/context'
-import { authHandlerWithHangDetection } from '~/services/auth.server'
-import { getSessionUser } from '~/services/auth.server'
+import { authHandlerWithHangDetection } from '~/services/auth/auth.server'
+import { getSessionUser } from '~/services/auth/auth.server'
 import {
   attachAgentBootstrapAuthority,
   attachPublisherBootstrapAuthority,
@@ -15,7 +15,7 @@ import {
   revokeSessionToken,
   selectAgentApprovalProject,
   storeDeviceAuthorizationIntent,
-} from '~/services/cli-device-authority.server'
+} from '~/services/cli/cli-device-authority.server'
 import type { Route } from './+types/api.auth.$'
 
 const CLEAR_SITE_DATA = '"cookies", "storage"'

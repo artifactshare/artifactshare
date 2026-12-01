@@ -4,11 +4,11 @@ import type { DB } from '../app/types/db'
 import {
   createStripeClient,
   type BillingEnv,
-} from '../app/services/billing.server'
-import { cleanupExpiredCliRotationReplays } from '../app/services/cli-refresh-credentials.server'
+} from '../app/services/billing/billing.server'
+import { cleanupExpiredCliRotationReplays } from '../app/services/cli/cli-refresh-credentials.server'
 import { createDb } from '../app/services/db.server'
-import { cleanupExpiredAnonymousViewSignals } from '../app/services/link-abuse-signals.server'
-import { cleanupExpiredLinkPublications } from '../app/services/link-sharing.server'
+import { cleanupExpiredAnonymousViewSignals } from '../app/services/link/link-abuse-signals.server'
+import { cleanupExpiredLinkPublications } from '../app/services/link/link-sharing.server'
 import {
   runReconciliation,
   type ReconciliationOptions,
@@ -17,8 +17,8 @@ import {
   dispatchWorkspaceSearch,
   type SearchEnvironment,
 } from '../app/services/search-index/schedule.server'
-import { drainDeceptionSignals } from '../app/services/security-deception.server'
-import { processSlackNotificationOutbox } from '../app/services/slack-notifications.server'
+import { drainDeceptionSignals } from '../app/services/security/security-deception.server'
+import { processSlackNotificationOutbox } from '../app/services/slack/slack-notifications.server'
 
 export type ScheduledWorkerEnv = Pick<
   Cloudflare.Env,

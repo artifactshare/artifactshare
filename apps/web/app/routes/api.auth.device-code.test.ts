@@ -1,11 +1,11 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/services/auth.server', () => ({
+vi.mock('~/services/auth/auth.server', () => ({
   authHandlerWithHangDetection: vi.fn(),
   getSessionUser: vi.fn(),
 }))
-import { authHandlerWithHangDetection } from '~/services/auth.server'
+import { authHandlerWithHangDetection } from '~/services/auth/auth.server'
 import { action } from './api.auth.$'
 
 beforeEach(() => vi.clearAllMocks())

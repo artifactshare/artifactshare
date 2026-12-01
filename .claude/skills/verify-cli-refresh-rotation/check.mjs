@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url'
 import { runModelChecks } from '../../../scripts/lib/tlc-check.mjs'
 
 export const COVERS = [
-  'apps/web/app/services/cli-refresh-credentials.server.ts',
-  'apps/web/app/services/auth.server.ts',
+  'apps/web/app/services/cli/cli-refresh-credentials.server.ts',
+  'apps/web/app/services/auth/auth.server.ts',
   'apps/web/app/lib/d1-batch.server.ts',
 ]
 
