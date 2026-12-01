@@ -86,6 +86,7 @@ const NOT_PRODUCT =
 const SCRIPT_DIRECTORY = /(?:^|\/)scripts\//
 const WEB_TEST_FILE = /^apps\/web\/.*\.(?:test|spec)\.[cm]?[jt]sx?$/
 const MOCK_CALLS = new Set(['mock', 'doMock'])
+const PER_FILE_RULES = new Set(['mock'])
 const INTERNAL_MODULE = /^(?:~\/|\.\.?\/)/
 const HOOKS_DIRECTORY = 'apps/web/app/hooks'
 
@@ -122,7 +123,7 @@ const FIXES = {
   timer: (hooks) =>
     `wait for an observed condition instead of a delay: an event or an acknowledgment message for frame and network ordering, a ref callback or flushSync for render, AbortSignal.timeout(ms) for a deadline, or a named hook from ${HOOKS_DIRECTORY}${hooks.includes('useCopyState') ? ' such as useCopyState for a reset after a delay' : ''}. If the timer must stay, put // agent-allow(timer): <reason> on the line above it`,
   mock: () =>
-    `test through the module's real collaborators: use createMigratedInMemoryDb from ~/test/sqlite-fixture for the database, and mock only an external boundary (cloudflare:workers, a vendor SDK, fetch). The count is vi.mock and vi.doMock calls on an app module (~/ or a relative path) in apps/web tests, and it can only go down`,
+    `test through the module's real collaborators: use createMigratedInMemoryDb from ~/test/sqlite-fixture for the database, and mock only an external boundary (cloudflare:workers, a vendor SDK, fetch). The count is vi.mock and vi.doMock calls on an app module (~/ or a relative path) in apps/web tests. It is compared per file, a file absent from the base counts from 0, and a file keeps its count across a rename, so removing mocks from one test file never pays for new ones in another`,
   comment: () =>
     `put the reason in a name, a type, a test, or the PR body. The count is comment lines, so growing a comment fails too. JSDoc types in a .js file do not count, and neither does a comment of at most ${TAG_LINES} lines that starts with a tool directive with a reason (oxlint-disable-next-line <rule> -- <reason>, react-doctor-disable-next-line <rule> -- <reason>, @ts-expect-error <reason>), /// <reference>, @vite-ignore, quirk(<vendor>): about the behavior of ${QUIRK_VENDORS.join(', ')}, compat: about a shipped CLI or wire format, or invariant: <what holds> (test: <path of a tracked test file>). If the comment must stay, start it with agent-allow(comment): <reason>`,
 }
@@ -606,6 +607,32 @@ function nameList(output) {
   return output.split('\0').filter(Boolean)
 }
 
+function changedPaths(root, base, head) {
+  const fields = git(root, [
+    '-c',
+    'core.quotepath=off',
+    'diff',
+    '--name-status',
+    '-M',
+    '--no-relative',
+    '-z',
+    base,
+    ...(head ? [head] : []),
+    '--',
+  ]).split('\0')
+  const sources = new Map()
+  let index = 0
+  while (index < fields.length) {
+    const status = fields[index++]
+    if (!status) break
+    const first = fields[index++]
+    const copied = status.startsWith('C')
+    const path = copied || status.startsWith('R') ? fields[index++] : first
+    sources.set(path, status === 'A' || copied ? null : first)
+  }
+  return sources
+}
+
 function addedLines(root, base, head) {
   const added = new Map()
   let current = null
@@ -697,27 +724,16 @@ function ratchet({ root, base, head, env = {} }) {
       throw new RatchetError(`--head ${head} is not a commit in this clone`)
     }
   const mergeBase = resolveBase(root, base, head, env)
-  const tracked = nameList(
-    git(root, [
-      'diff',
-      '--name-only',
-      '--no-renames',
-      '--no-relative',
-      '-z',
-      mergeBase,
-      ...(head ? [head] : []),
-      '--',
-    ]),
-  )
+  const tracked = changedPaths(root, mergeBase, head)
   const untracked = head
     ? []
     : nameList(git(root, ['ls-files', '--others', '--exclude-standard', '-z']))
-  const paths = [...new Set([...tracked, ...untracked])].filter(
+  const paths = [...new Set([...tracked.keys(), ...untracked])].filter(
     (path) => rulesFor(path).length > 0,
   )
   const baseSources = readBlobs(
     root,
-    paths.map((path) => `${mergeBase}:${path}`),
+    paths.map((path) => `${mergeBase}:${tracked.get(path) ?? path}`),
   )
   const headSources = head
     ? readBlobs(
@@ -778,24 +794,45 @@ function changed({ files, base }) {
   return `${files} changed file${files === 1 ? '' : 's'} since ${base.slice(0, 12)}`
 }
 
+function occurrenceLines(total, path) {
+  return total.added
+    .filter((occurrence) => path === undefined || occurrence.path === path)
+    .map(
+      ({ path: at, line, label, hint }) =>
+        `  ${at}:${line} ${label}${hint ? ` (${hint})` : ''}`,
+    )
+}
+
+function detail(rule, total) {
+  if (PER_FILE_RULES.has(rule))
+    return total.files.flatMap(({ path, base, head }) => [
+      `  ${path}: ${base} -> ${head}`,
+      ...occurrenceLines(total, path),
+    ])
+  if (total.added.length) return occurrenceLines(total)
+  return total.files.map(
+    ({ path, base, head }) => `  ${path}: ${base} -> ${head}`,
+  )
+}
+
+function rose(rule, total) {
+  return PER_FILE_RULES.has(rule)
+    ? total.files.length > 0
+    : total.head > total.base
+}
+
 function report(result, hooks = []) {
-  const failures = Object.entries(result.rules).filter(
-    ([, total]) => total.head > total.base,
+  const failures = Object.entries(result.rules).filter(([rule, total]) =>
+    rose(rule, total),
   )
   const lines = []
   for (const [rule, total] of failures) {
     lines.push(
-      `agent-pattern-ratchet: ${rule} rose from ${total.base} to ${total.head} in ${changed(result)}`,
+      PER_FILE_RULES.has(rule)
+        ? `agent-pattern-ratchet: ${rule} rose in ${total.files.length} of ${changed(result)}`
+        : `agent-pattern-ratchet: ${rule} rose from ${total.base} to ${total.head} in ${changed(result)}`,
     )
-    const shown = total.added.length
-      ? total.added.map(
-          ({ path, line, label, hint }) =>
-            `  ${path}:${line} ${label}${hint ? ` (${hint})` : ''}`,
-        )
-      : total.files.map(
-          ({ path, base, head }) => `  ${path}: ${base} -> ${head}`,
-        )
-    lines.push(...shown)
+    lines.push(...detail(rule, total))
     lines.push(`  fix: ${FIXES[rule](hooks)}`)
   }
   for (const { path, line, rule, reason } of result.allowed)
