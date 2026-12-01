@@ -19,7 +19,7 @@ import {
 import type { startLinkAbuseJudgment } from './link-abuse-signals.server'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
-import { isActiveShareableOwner } from '~/modules/access'
+import { isActiveShareableOwner, isTeamWorkspaceAdmin } from '~/modules/access'
 import type { BillingPlan } from '~/lib/billing-prices'
 import { planTier } from '~/lib/plan-tier'
 
@@ -363,17 +363,9 @@ export async function reopenExpiredLink(
   if (!policy) return { kind: 'not-found' }
   if (!policy.linkSharingEnabled) return { kind: 'disabled' }
 
-  const membership = await db
-    .selectFrom('workspace_members')
-    .select('role')
-    .where('workspace_id', '=', shareable.workspace_id)
-    .where('user_id', '=', actor.id)
-    .where('status', '=', 'active')
-    .executeTakeFirst()
   const allowed =
     (await isActiveShareableOwner(db, shareable, actor.id)) ||
-    (planTier(policy.plan) === 'team' &&
-      (membership?.role === 'owner' || membership?.role === 'admin'))
+    (await isTeamWorkspaceAdmin(db, actor, shareable.workspace_id))
   if (!allowed) return { kind: 'forbidden' }
 
   const resolved = resolveLinkExpiry(policy, undefined, at)

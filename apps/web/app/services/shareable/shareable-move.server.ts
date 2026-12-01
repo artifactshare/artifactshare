@@ -7,6 +7,7 @@ import {
   allowsHumanCliMutation,
 } from '~/lib/cli-authority-policy'
 import {
+  activeWorkspaceAdminSql,
   isTeamWorkspaceAdmin,
   hasShareableOwnerAuthority,
   findWritableShareable,
@@ -22,7 +23,6 @@ import {
   placementAssertionQueries,
   listPlacementProjects,
 } from '../project/project-placement.server'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { visibilityChangedEvent } from '../events.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { isLinkPublicationError } from '../link/link-sharing.server'
@@ -137,16 +137,19 @@ export async function moveShareableContainer(
   }
 
   const moved = shareable.container_id !== destContainerId
+  const moveAdmin = (teamPlanOnly: boolean) =>
+    activeWorkspaceAdminSql({
+      workspaceId: sql.ref('shareables.workspace_id'),
+      userId: user.id,
+      teamPlanOnly,
+    })
   const sourceAuthority = sql<boolean>`(
-    ${writableShareableSql(user, null)} OR EXISTS (
-      SELECT 1 FROM workspace_members move_admin
-      JOIN workspaces move_workspace ON move_workspace.id = move_admin.workspace_id
-      JOIN users move_owner ON move_owner.id = shareables.owner_user_id
-      WHERE move_admin.workspace_id = shareables.workspace_id
-        AND move_admin.user_id = ${user.id} AND move_admin.status = 'active'
-        AND move_admin.role IN ('owner', 'admin')
-        AND (${planInTierSql('move_workspace.plan', ['team'])} OR move_owner.kind = 'bot')
-    )
+    ${writableShareableSql(user, null)}
+    OR ${moveAdmin(true)}
+    OR (${moveAdmin(false)} AND EXISTS (
+      SELECT 1 FROM users move_owner
+      WHERE move_owner.id = shareables.owner_user_id AND move_owner.kind = 'bot'
+    ))
   )`
   const sourcePredicate = sql<boolean>`shareables.id = ${shareableId}
     AND shareables.workspace_id = ${user.workspaceId} AND ${sourceAuthority}`
