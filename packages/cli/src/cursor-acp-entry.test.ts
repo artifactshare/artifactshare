@@ -264,6 +264,30 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n'); });
     ),
   )
   const heldTarget = JSON.parse(heldSession.agent_notification.target)
+  const heldHeaders = {
+    authorization: `Bearer ${heldTarget.token}`,
+    'content-type': 'application/json',
+  }
+  for (const body of [
+    '{',
+    JSON.stringify({
+      event: 'preview.batch_ready',
+      preview_session_id: 'not-a-preview-session',
+      batch_id: 'rejected-1',
+    }),
+    JSON.stringify({
+      event: 'preview.batch_ready',
+      preview_session_id: held.ready.session,
+      batch_id: 'rejected 1',
+    }),
+  ]) {
+    const malformed = await fetch(heldTarget.endpoint, {
+      method: 'POST',
+      headers: heldHeaders,
+      body,
+    })
+    assert.equal(malformed.status, 400, body)
+  }
   const heldAbort = new AbortController()
   const heldRequest = fetch(heldTarget.endpoint, {
     method: 'POST',

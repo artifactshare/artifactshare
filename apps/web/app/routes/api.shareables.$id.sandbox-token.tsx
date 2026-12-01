@@ -2,12 +2,15 @@ import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
 import { signSandboxUrl } from '~/lib/sandbox-token'
 import { authorizeSandboxDelivery } from '~/services/sandbox/sandbox-delivery.server'
+import { withDb } from '~/services/db.server'
 import type { Route } from './+types/api.shareables.$id.sandbox-token'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' } as const
 
 export async function loader(args: Route.LoaderArgs) {
-  const authorized = await authorizeSandboxDelivery(args, 'refresh')
+  const authorized = await withDb((db) =>
+    authorizeSandboxDelivery(db, args, 'refresh'),
+  )
   if (!authorized.ok)
     return Response.json(
       { error: authorized.error },

@@ -6,7 +6,7 @@ import {
 } from '~/lib/sandbox-block-report'
 import { methodNotAllowed } from '~/lib/api-errors'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
-import { createDb } from '~/services/db.server'
+import { withDb } from '~/services/db.server'
 import type { ViewerRateLimiter } from '../viewer/viewer-rate-limit.server'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
 
@@ -232,11 +232,13 @@ export async function finishSandboxBlockReport(
   if (request.signal.aborted) return invalid()
   let shareable
   try {
-    shareable = await createDb()
-      .selectFrom('shareables')
-      .select('id')
-      .where('id', '=', record.artifactId)
-      .executeTakeFirst()
+    shareable = await withDb((db) =>
+      db
+        .selectFrom('shareables')
+        .select('id')
+        .where('id', '=', record.artifactId)
+        .executeTakeFirst(),
+    )
   } catch {
     return unavailable()
   }

@@ -5,20 +5,19 @@ import { methodNotAllowed } from '~/lib/api-errors'
 import { isProduction } from '~/lib/hosts'
 import { mcpResourceUrl } from '~/lib/mcp-metadata'
 import { getLocalJwksWithHangDetection } from '~/services/auth/auth.server'
-import { createDb } from '~/services/db.server'
+import { withDb } from '~/services/db.server'
 import type { McpIdentity } from './identity.server'
 import { createMcpServer } from './server.server'
 
 const REQUIRED_PRODUCT_SCOPE = 'artifactshare:access'
 
-async function runMcp(
+function runMcp(
   request: Request,
   identity: McpIdentity,
   executionContext: ExecutionContext,
   version?: { claim: unknown; resource: string; sessionId: unknown },
 ): Promise<Response> {
-  const db = createDb()
-  try {
+  return withDb(async (db) => {
     if (version) {
       try {
         if (
@@ -52,11 +51,7 @@ async function runMcp(
     // JSON-response mode buffers the full body, so awaiting here means every
     // tool handler has run (and finished its D1 reads) before we close `db`.
     return await transport.handleRequest(request)
-  } finally {
-    await db.destroy().catch((err) => {
-      console.error('mcp_db_destroy_failed', err)
-    })
-  }
+  })
 }
 
 function bearerToken(request: Request): string | null {

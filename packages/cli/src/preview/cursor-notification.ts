@@ -1,9 +1,10 @@
 import type { PreviewAgentNotificationRegistration } from './contract.js'
-import type { PreviewAgentAdapter } from './notification.js'
+import {
+  previewBatchReadyEventSchema,
+  type PreviewAgentAdapter,
+} from './notification.js'
 import { processAlive } from './session.js'
 
-const PREVIEW_SESSION_PATTERN = /^[0-9a-f]{16}$/
-const BATCH_ID_PATTERN = /^[a-z0-9_-]{1,128}$/i
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/
 
 export const CURSOR_ACP_ACK_TIMEOUT_MS = 60_000
@@ -110,10 +111,7 @@ export function createCursorAcpAdapter(
       return processAlive(target.pid) ? null : manual(() => new Date())
     },
     async dispatch(event) {
-      if (
-        !PREVIEW_SESSION_PATTERN.test(event.preview_session_id) ||
-        !BATCH_ID_PATTERN.test(event.batch_id)
-      ) {
+      if (!previewBatchReadyEventSchema.safeParse(event).success) {
         return { status: 'failed', code: 'invalid_response', retryable: false }
       }
       try {

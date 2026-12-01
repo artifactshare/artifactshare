@@ -30,7 +30,17 @@ vi.mock('~/services/auth/auth.server', () => ({
   getLocalJwksWithHangDetection: mocks.getLocalJwksWithHangDetection,
 }))
 
-vi.mock('~/services/db.server', () => ({ createDb: mocks.createDb }))
+vi.mock('~/services/db.server', () => ({
+  createDb: mocks.createDb,
+  withDb: async (run: (db: { destroy(): Promise<void> }) => unknown) => {
+    const db = mocks.createDb()
+    try {
+      return await run(db)
+    } finally {
+      await db.destroy()
+    }
+  },
+}))
 
 vi.mock('./server.server', () => ({
   createMcpServer: mocks.createMcpServer,

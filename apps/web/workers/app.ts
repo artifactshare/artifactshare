@@ -33,7 +33,7 @@ import {
   getBrowserSessionContext,
 } from '../app/services/auth/auth.server'
 import { loadCommentAccess } from '../app/services/comment/comment-access.server'
-import { createDb } from '../app/services/db.server'
+import { createDb, withDb } from '../app/services/db.server'
 import { getOwnerInitial } from '../app/lib/user'
 import { MAINTENANCE_REQUEST_HEADER } from '../app/lib/maintenance'
 import { isFlagOn } from '../app/lib/feature-flags.server'
@@ -181,7 +181,9 @@ export default {
       if (hostname !== application.hostname) return deceptionResponse()
       if (await isMaintenanceEnabled(env, new URL(routedRequest.url), hostname))
         return maintenanceResponse(new URL(routedRequest.url))
-      return handleDeceptionRequest(routedRequest, application.origin)
+      return withDb((db) =>
+        handleDeceptionRequest(db, routedRequest, application.origin),
+      )
     }
 
     // Lazy initialization (better-auth init, React Router server build) is

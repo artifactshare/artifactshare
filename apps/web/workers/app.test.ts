@@ -71,7 +71,10 @@ const reportDb = vi.hoisted(() =>
     return chain
   }),
 )
-vi.mock('../app/services/db.server', () => ({ createDb: reportDb }))
+vi.mock('../app/services/db.server', () => ({
+  createDb: reportDb,
+  withDb: (query: (db: unknown) => unknown) => query(reportDb()),
+}))
 
 const anchorAuthInitMock = vi.hoisted(() => vi.fn())
 
@@ -1869,6 +1872,7 @@ describe('inert authenticated decoy Worker boundary', () => {
       ).status,
     ).toBe(404)
     expect(handleDeceptionMock).toHaveBeenCalledWith(
+      reportDb.mock.results[0]?.value,
       request,
       'https://artifactshare.com',
     )

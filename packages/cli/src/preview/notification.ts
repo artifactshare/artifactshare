@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type {
   PreviewAgentFailureCode,
   PreviewAgentNotificationProjection,
@@ -5,11 +6,15 @@ import type {
 } from './contract.js'
 import type { PreviewStore } from './store.js'
 
-export interface PreviewBatchReadyEvent {
-  event: 'preview.batch_ready'
-  preview_session_id: string
-  batch_id: string
-}
+export const previewBatchReadyEventSchema = z.object({
+  event: z.literal('preview.batch_ready'),
+  preview_session_id: z.string().regex(/^[0-9a-f]{16}$/),
+  batch_id: z.string().regex(/^[a-z0-9_-]{1,128}$/i),
+})
+
+export type PreviewBatchReadyEvent = z.infer<
+  typeof previewBatchReadyEventSchema
+>
 
 export type PreviewAgentAdapterResult =
   | { status: 'accepted' }

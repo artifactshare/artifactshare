@@ -4,7 +4,10 @@ import { sessionMiddleware } from './auth'
 import { RouterContextProvider } from 'react-router'
 const getSessionUser = vi.hoisted(() => vi.fn())
 const createDb = vi.hoisted(() => vi.fn())
-vi.mock('~/services/db.server', () => ({ createDb }))
+vi.mock('~/services/db.server', () => ({
+  createDb,
+  withDb: (lookup: (db: unknown) => unknown) => lookup(createDb()),
+}))
 const readBearerSessionToken = vi.hoisted(() =>
   vi.fn(
     (request: Request) =>

@@ -1,6 +1,7 @@
 import {
   ANTHROPIC_LINK_ABUSE_MODEL,
   ANTHROPIC_LINK_ABUSE_TOOL_NAME,
+  anthropicJudgmentToolInput,
   failedLinkAbuseJudgment,
   judgmentUserPrompt,
   LINK_ABUSE_SYSTEM_PROMPT,
@@ -81,16 +82,9 @@ export class AnthropicLinkAbuseJudgmentProvider implements LinkAbuseJudgmentProv
         }),
       })
       if (!response.ok) throw new Error(`anthropic_http_${response.status}`)
-      const body = (await response.json()) as {
-        content?: Array<{ type?: unknown; name?: unknown; input?: unknown }>
-      }
-      const toolUse = body.content?.find(
-        (part) =>
-          part.type === 'tool_use' &&
-          part.name === ANTHROPIC_LINK_ABUSE_TOOL_NAME,
-      )
+      const toolInput = anthropicJudgmentToolInput(await response.json())
       return {
-        ...parseLinkAbuseJudgment(toolUse?.input, input.externalDomains),
+        ...parseLinkAbuseJudgment(toolInput, input.externalDomains),
         provider: 'anthropic',
         model: ANTHROPIC_LINK_ABUSE_MODEL,
       }

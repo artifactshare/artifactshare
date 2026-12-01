@@ -169,6 +169,33 @@ describe('link abuse judgment providers', () => {
     })
   })
 
+  test.each([
+    { name: 'no content', body: {} },
+    { name: 'unreadable content', body: { content: 'tool_use' } },
+    { name: 'no tool use', body: { content: [{ type: 'text', text: 'low' }] } },
+    {
+      name: 'another tool',
+      body: {
+        content: [{ type: 'tool_use', name: 'other_tool', input: {} }],
+      },
+    },
+  ])(
+    'maps an Anthropic response with $name to medium judgment_failed',
+    async ({ body }) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(Response.json(body))),
+      )
+      await expect(
+        new AnthropicLinkAbuseJudgmentProvider('test-api-key').judge(input),
+      ).resolves.toMatchObject({
+        risk: 'medium',
+        reason: 'judgment_failed',
+        provider: 'anthropic',
+      })
+    },
+  )
+
   test('maps Anthropic request failure to medium judgment_failed', async () => {
     vi.stubGlobal(
       'fetch',
