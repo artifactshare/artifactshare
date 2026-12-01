@@ -180,6 +180,12 @@ export async function commentAccessFromVerifiedShareable(
   user: SessionUser,
   shareable: VerifiedCommentShareable,
 ): Promise<CommentAccess> {
+  const [workspaceAccessRevoked, teamWorkspaceAdmin] = await Promise.all([
+    shareable.ownerUserId === user.id
+      ? isWorkspaceAccessRevoked(db, shareable.workspaceId, user.id)
+      : false,
+    isTeamWorkspaceAdmin(db, user, shareable.workspaceId),
+  ])
   return {
     shareableId: shareable.id,
     workspaceId: shareable.workspaceId,
@@ -190,13 +196,7 @@ export async function commentAccessFromVerifiedShareable(
     artifactKind: shareable.artifactKind,
     entrypointPath: shareable.entrypointPath,
     r2Key: shareable.r2Key,
-    isOwner:
-      shareable.ownerUserId === user.id &&
-      !(await isWorkspaceAccessRevoked(db, shareable.workspaceId, user.id)),
-    isTeamWorkspaceAdmin: await isTeamWorkspaceAdmin(
-      db,
-      user,
-      shareable.workspaceId,
-    ),
+    isOwner: shareable.ownerUserId === user.id && !workspaceAccessRevoked,
+    isTeamWorkspaceAdmin: teamWorkspaceAdmin,
   }
 }
