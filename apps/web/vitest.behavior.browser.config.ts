@@ -3,6 +3,10 @@ import {
   settingsContrastReport,
 } from './app/test/settings-contrast-browser-command'
 import { previewSecurity } from './app/test/preview-security-browser-command'
+import {
+  reproHold,
+  reproHoldDelay,
+} from './app/test/repro-hold-browser-command'
 import { usercontentDelivery } from './app/test/usercontent-browser-command'
 import {
   sandboxHashDocument,
@@ -96,6 +100,8 @@ export default defineConfig({
         settingsContrastReport,
         settingsRouteTree,
         previewSecurity,
+        reproHoldDelay,
+        reproHold,
         usercontentDelivery,
         projectPlacementDestinations,
         projectPlacementCandidates,

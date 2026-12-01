@@ -137,6 +137,21 @@ test('a run with no hold or no directory records no holds', async () => {
     .toEqual([[], [], []])
 })
 
+test('a hold in the test page counts each time it held, for its own point', async () => {
+  const directory = temporary()
+  const { recordReproHold, reproDelay } = await instruments({
+    delays: `${held}=400`,
+    directory,
+  })
+  recordReproHold(held!)
+  recordReproHold(held!)
+  expect([
+    reproDelay(held!),
+    reproDelay(other!),
+    readFileSync(join(directory, 'holds.jsonl'), 'utf8'),
+  ]).toEqual([400, 0, `{"${held}":1}\n{"${held}":1}\n`])
+})
+
 test('what a failed scenario looked like is written for the run collecting it', async () => {
   const directory = temporary()
   const { captureReproState } = await instruments({ directory })
