@@ -17,9 +17,14 @@ export {
   staticSiteRequestContent,
 } from './static-site-request.server'
 import type {
-  UpdateStaticSiteBundleResult,
-  UploadStaticSiteBundleResult,
-} from '~/services/static-site/static-site-upload-session.server'
+  PublishTarget,
+  StaticSiteContent,
+  StaticSiteContentSessionResult,
+} from './session-types.server'
+export type {
+  StaticSiteContentSessionContext,
+  StaticSiteContentSessionResult,
+} from './session-types.server'
 import { withDb } from '~/services/db.server'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { executeBridgePublishIntent } from '~/services/bridge/bridge-publish-session.server'
@@ -107,16 +112,6 @@ type PublishDestination =
   | { kind: 'home'; id?: undefined }
   | { kind: 'project'; id: string }
 
-type PublishTarget =
-  | { kind: 'create' }
-  | {
-      kind: 'update'
-      artifactId: string
-      label?: string
-      expectedVersionId?: string
-    }
-  | { kind: 'append'; artifactId: string }
-
 export type PublishContent =
   | {
       kind: 'file'
@@ -124,57 +119,11 @@ export type PublishContent =
       bytes: FileEntry['bytes']
       mediaType?: string
     }
-  | {
-      kind: 'site'
-      session: StaticSiteContentSessionAdapter
-    }
+  | StaticSiteContent
   | {
       kind: 'append'
       content: string | (() => Promise<string | null>)
     }
-
-export type StaticSiteContentSessionContext = {
-  db: Kysely<DB>
-  user: {
-    id: string
-    email: string | null
-    emailVerified: boolean
-    workspaceId: string
-    hd: string | null
-    msTenantId: string | null
-  }
-  authority: CliAuthority | null
-  target: PublishTarget
-  containerId: string | null
-  idempotencyKey: string | null
-  touchArtifactKeyId: string | null
-  waitUntil?: (promise: Promise<unknown>) => void
-}
-
-export type StaticSiteContentSessionResult =
-  | UploadStaticSiteBundleResult
-  | UpdateStaticSiteBundleResult
-  | {
-      kind: 'static-site-update-ok'
-      result: Extract<UpdateStaticSiteBundleResult, { kind: 'ok' }>
-      shareUrlVisibility: Visibility
-    }
-  | { kind: 'copy-forbidden' }
-  | { kind: 'static-site-session-not-found' }
-  | { kind: 'static-site-visibility-forbidden' }
-  | { kind: 'invalid-visibility' }
-  | { kind: 'form-link-expiry-invalid' }
-  | { kind: 'missing-file' }
-  | { kind: 'invalid-grants' }
-  | { kind: 'multipart-too-large' }
-  | { kind: 'too-many-parts' }
-  | { kind: 'invalid-form-data' }
-
-type StaticSiteContentSessionAdapter = {
-  publish(
-    context: StaticSiteContentSessionContext,
-  ): Promise<StaticSiteContentSessionResult>
-}
 
 type PublishIntentBase = {
   actor: Principal

@@ -1,7 +1,7 @@
 import { workspaceSearchIndexes } from '../search-index/indexes.server'
 import { env } from 'cloudflare:workers'
 import { withDb, type Db } from '../db.server'
-import type { SearchIndex, SearchIndexes } from './search.server'
+import type { SearchIndex, SearchIndexes } from '../search-index/query'
 
 /**
  * Time one kind of I/O. Searches run calls side by side, so the reported

@@ -35,6 +35,26 @@ export type IndexPage = {
 export type IndexSearchResult =
   | IndexPage
   | { error: { code: 'search_capacity_exceeded' } }
+export type SearchIndex = {
+  search(input: IndexSearchInput): Promise<IndexSearchResult>
+  groupMembers(
+    input: IndexSearchInput,
+    keys: string[],
+  ): Promise<IndexSearchResult>
+  details(
+    input: IndexSearchInput,
+    ids: string[],
+  ): Promise<
+    Array<{
+      id: string
+      path: string
+      excerpt: string
+      hasBody?: boolean
+      matchedKeywords?: string[]
+    }>
+  >
+}
+export type SearchIndexes = (workspaceId: string) => SearchIndex
 export class SearchCapacityError extends Error {
   constructor() {
     super('search_capacity_exceeded')

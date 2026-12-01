@@ -7,7 +7,7 @@ import {
   timeIndexes,
   withSearchTiming,
 } from './search-timing.server'
-import type { SearchIndex } from './search.server'
+import type { SearchIndex } from '../search-index/query'
 import { d1Database, d1Statement } from '~/test/typed-fakes/d1'
 
 let clock = 0

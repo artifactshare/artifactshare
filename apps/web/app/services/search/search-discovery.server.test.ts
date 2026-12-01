@@ -4,7 +4,8 @@ import {
   visibilityPredicate,
 } from '../search-index/visibility'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-import { search, type SearchIndex } from './search.server'
+import { search } from './search.server'
+import type { SearchIndex } from '../search-index/query'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { facts, viewerAccessAllowed } from '~/modules/access'

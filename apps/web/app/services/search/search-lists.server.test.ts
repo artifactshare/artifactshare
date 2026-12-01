@@ -30,7 +30,8 @@ import {
   visibilityPredicate,
 } from '../search-index/visibility'
 import { searchVisibilitySources } from './search-visibility.server'
-import { searchSuggestions, type SearchIndex } from './search.server'
+import { searchSuggestions } from './search.server'
+import type { SearchIndex } from '../search-index/query'
 
 const VIEWER_SAMPLE = [1, 2, 3, 5, 8, 14, 15, 16, 21, 28, 30].flatMap(
   (index) => [`v${index}.0`, `v${index}.1`],

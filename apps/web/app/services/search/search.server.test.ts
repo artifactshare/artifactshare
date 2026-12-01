@@ -8,8 +8,8 @@ import {
   searchSuggestions,
   groupSearchHits,
   cappedTotal,
-  type SearchIndex,
 } from './search.server'
+import type { SearchIndex } from '../search-index/query'
 import {
   readSearchLogs,
   recordSearchOpen,

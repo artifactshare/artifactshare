@@ -30,9 +30,10 @@ import {
   tierOrder,
   type IndexHit,
   type IndexPage,
-  type IndexSearchResult,
   SearchCapacityError,
   type IndexSearchInput,
+  type SearchIndex,
+  type SearchIndexes,
 } from '../search-index/query'
 import { searchHistoryParams, searchApiParams } from '~/lib/search-query'
 import {
@@ -42,25 +43,6 @@ import {
   type DiscoveryFilters,
 } from '~/lib/search-input'
 import { suggestProjects } from '../project/project-membership.server'
-export type SearchIndex = {
-  search(input: IndexSearchInput): Promise<IndexSearchResult>
-  groupMembers(
-    input: IndexSearchInput,
-    keys: string[],
-  ): Promise<IndexSearchResult>
-  details(
-    input: IndexSearchInput,
-    ids: string[],
-  ): Promise<
-    Array<{
-      id: string
-      path: string
-      excerpt: string
-      hasBody?: boolean
-      matchedKeywords?: string[]
-    }>
-  >
-}
 async function indexPage(
   index: SearchIndex,
   input: IndexSearchInput,
@@ -73,7 +55,6 @@ async function indexPage(
     throw new SearchCapacityError()
   return result
 }
-export type SearchIndexes = (workspaceId: string) => SearchIndex
 export const cappedTotal = (
   value: number,
   incomplete = false,
