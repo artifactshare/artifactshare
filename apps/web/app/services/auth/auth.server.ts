@@ -8,6 +8,12 @@ import {
 import { getMicrosoftUserInfo } from './oauth-identity.server'
 import { createSessionDb } from './auth-session-db.server'
 import {
+  assertBotSignInAllowedForEmail,
+  assertBotSignInAllowedForUserId,
+  botSignInRejectedError,
+} from './bot-sign-in.server'
+import { devSignInPlugin } from './dev-sign-in.server'
+import {
   getCurrentAuthContextAsyncLocalStorage,
   getRequestStateAsyncLocalStorage,
 } from '@better-auth/core/context'
@@ -15,8 +21,7 @@ import {
   oauthProvider,
   oauthProviderAuthServerMetadata,
 } from '@better-auth/oauth-provider'
-import { APIError, createAuthEndpoint } from 'better-auth/api'
-import { setSessionCookie } from 'better-auth/cookies'
+import { APIError } from 'better-auth/api'
 import { betterAuth, type BetterAuthPlugin } from 'better-auth'
 import {
   deviceAuthorization,
@@ -24,7 +29,6 @@ import {
   jwt,
   lastLoginMethod,
 } from 'better-auth/plugins'
-import { z } from 'zod'
 import { env } from 'cloudflare:workers'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { Kysely, sql } from 'kysely'
@@ -34,10 +38,6 @@ import { APEX_HOST } from '~/lib/hosts'
 import { MCP_OAUTH_SCOPES, mcpResourceUrl } from '~/lib/mcp-metadata'
 import { nowIso } from '~/lib/datetime'
 import { normalizeLocaleTag } from '~/lib/i18n.server'
-import {
-  LINK_SHARING_PLAN_DEFAULTS,
-  linkExpiryStartingColumns,
-} from '~/lib/link-sharing-policy'
 import { associateD1Database } from '~/lib/d1-database-registry.server'
 import {
   ConcurrentD1Dialect,
@@ -62,7 +62,6 @@ import {
 } from '../signup-analytics.server'
 import { maybeMoveUserToClaimedWorkspace } from '../workspace/workspace-domain-claims.server'
 import { CLI_DEVICE_SESSION_USER_AGENT } from '../cli/cli-refresh-credentials.server'
-import { planTier } from '~/lib/plan-tier'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 const GOOGLE_SIGNIN_SCOPES = ['openid', 'email', 'profile']
@@ -1045,289 +1044,6 @@ function authRouteFromDatabaseHookContext(
   return undefined
 }
 
-export type DevSignInPersona =
-  | 'free-owner'
-  | 'plus-owner'
-  | 'team-owner'
-  | 'team-member'
-
-const DEV_SIGN_IN_CONFIG = {
-  'free-owner': {
-    email: 'dev-free-owner@artifactshare.local',
-    name: 'Free owner',
-    plan: 'free',
-    workspace: 'Artifact Share Local Dev Free',
-    role: 'owner',
-  },
-  'plus-owner': {
-    email: 'dev-plus-owner@artifactshare.local',
-    name: 'Plus owner',
-    plan: 'plus',
-    workspace: 'Artifact Share Local Dev Plus',
-    role: 'owner',
-  },
-  'team-owner': {
-    email: 'dev-team-owner@artifactshare.local',
-    name: 'Team owner',
-    plan: 'team',
-    workspace: 'Artifact Share Local Dev Team',
-    role: 'owner',
-  },
-  'team-member': {
-    email: 'dev-team-member@artifactshare.local',
-    name: 'Team member',
-    plan: 'team',
-    workspace: 'Artifact Share Local Dev Team',
-    role: 'member',
-  },
-} as const
-
-export const DEV_SIGN_IN_WORKSPACE_NAME = 'Artifact Share Local Dev Team'
-export const DEV_SIGN_IN_ADMIN_EMAIL = DEV_SIGN_IN_CONFIG['team-owner'].email
-export const DEV_SIGN_IN_MEMBER_EMAIL = DEV_SIGN_IN_CONFIG['team-member'].email
-
-export async function ensureDevSignInUser(
-  db: Kysely<DB>,
-  persona: DevSignInPersona,
-): Promise<{ userId: string; workspaceId: string }> {
-  if (!import.meta.env.DEV) {
-    throw new Error('Dev sign-in is only available in Vite dev')
-  }
-
-  const now = nowIso()
-  const config = DEV_SIGN_IN_CONFIG[persona]
-  const workspaceOwnerEmail =
-    planTier(config.plan) === 'team'
-      ? DEV_SIGN_IN_CONFIG['team-owner'].email
-      : config.email
-  const workspaceId = await ensureDevSignInWorkspace(
-    db,
-    config.plan,
-    config.workspace,
-    workspaceOwnerEmail,
-    now,
-  )
-  const userId = await ensureDevSignInUserRow(db, persona, workspaceId, now)
-  await ensureDevSignInWorkspaceRole(db, workspaceId, userId, config.role, now)
-  if (config.role === 'member') {
-    const owner = DEV_SIGN_IN_CONFIG['team-owner']
-    const ownerId = await ensureDevSignInUserRow(
-      db,
-      'team-owner',
-      workspaceId,
-      now,
-    )
-    await ensureDevSignInWorkspaceRole(
-      db,
-      workspaceId,
-      ownerId,
-      owner.role,
-      now,
-    )
-  }
-  return { userId, workspaceId }
-}
-
-async function ensureDevSignInWorkspace(
-  db: Kysely<DB>,
-  plan: 'free' | 'plus' | 'team',
-  name: string,
-  ownerEmail: string,
-  now: string,
-): Promise<string> {
-  const existingUser = await db
-    .selectFrom('users')
-    .select('workspace_id')
-    .where('email', '=', ownerEmail.toLowerCase())
-    .executeTakeFirst()
-  if (existingUser) {
-    await db
-      .updateTable('workspaces')
-      .set(linkExpiryStartingColumns())
-      .where('id', '=', existingUser.workspace_id)
-      .where('link_expiry_default_days', '=', 30)
-      .where('link_expiry_max_days', '=', 90)
-      .execute()
-    return existingUser.workspace_id
-  }
-  const workspaceId = nanoid()
-  const defaults = LINK_SHARING_PLAN_DEFAULTS[plan]
-  await db
-    .insertInto('workspaces')
-    .values({
-      id: workspaceId,
-      hd: null,
-      name,
-      created_at: now,
-      plan,
-      link_sharing_enabled: defaults.linkSharingEnabled ? 1 : 0,
-      external_posting_enabled: defaults.externalPostingEnabled ? 1 : 0,
-      link_expiry_default_days: defaults.linkExpiryDefaultDays,
-      link_expiry_max_days: defaults.linkExpiryMaxDays,
-    })
-    .execute()
-  return workspaceId
-}
-
-async function ensureDevSignInUserRow(
-  db: Kysely<DB>,
-  persona: DevSignInPersona,
-  workspaceId: string,
-  now: string,
-): Promise<string> {
-  const config = DEV_SIGN_IN_CONFIG[persona]
-  const email = config.email.toLowerCase()
-  const name = config.name
-  const existing = await db
-    .selectFrom('users')
-    .select(['id', 'workspace_id'])
-    .where('email', '=', email)
-    .executeTakeFirst()
-
-  if (existing) {
-    if (existing.workspace_id !== workspaceId) {
-      await db
-        .updateTable('users')
-        .set({ workspace_id: workspaceId, updated_at: now })
-        .where('id', '=', existing.id)
-        .execute()
-    }
-    await ensureActiveWorkspaceMembership(db, existing.id, workspaceId, now)
-    return existing.id
-  }
-
-  const userId = nanoid()
-  await db
-    .insertInto('users')
-    .values({
-      id: userId,
-      email,
-      email_verified: 1,
-      name,
-      image: null,
-      created_at: now,
-      updated_at: now,
-      workspace_id: workspaceId,
-      locale: null,
-    })
-    .execute()
-  await ensureActiveWorkspaceMembership(db, userId, workspaceId, now)
-  return userId
-}
-
-async function ensureDevSignInWorkspaceRole(
-  db: Kysely<DB>,
-  workspaceId: string,
-  userId: string,
-  role: 'owner' | 'member',
-  now: string,
-): Promise<void> {
-  if (role === 'member') {
-    await db
-      .insertInto('workspace_members')
-      .values({
-        workspace_id: workspaceId,
-        user_id: userId,
-        role,
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      })
-      .onConflict((oc) =>
-        oc
-          .columns(['workspace_id', 'user_id'])
-          .doUpdateSet({ role, status: 'active', updated_at: now }),
-      )
-      .execute()
-    return
-  }
-  const adminRow = await db
-    .selectFrom('workspace_members')
-    .select('user_id')
-    .where('workspace_id', '=', workspaceId)
-    .where('role', '=', 'owner')
-    .executeTakeFirst()
-
-  if (!adminRow) {
-    await db
-      .insertInto('workspace_members')
-      .values({
-        workspace_id: workspaceId,
-        user_id: userId,
-        role: 'owner',
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      })
-      .onConflict((oc) =>
-        oc
-          .columns(['workspace_id', 'user_id'])
-          .doUpdateSet({ role: 'owner', status: 'active', updated_at: now }),
-      )
-      .execute()
-    return
-  }
-
-  if (adminRow.user_id === userId) return
-  await db
-    .updateTable('workspace_members')
-    .set({ role: 'member', updated_at: now })
-    .where('workspace_id', '=', workspaceId)
-    .where('user_id', '=', adminRow.user_id)
-    .where('role', '=', 'owner')
-    .execute()
-  await db
-    .updateTable('workspace_members')
-    .set({ role: 'owner', updated_at: now })
-    .where('workspace_id', '=', workspaceId)
-    .where('user_id', '=', userId)
-    .execute()
-}
-
-function devSignInPlugin(db: Kysely<DB>): BetterAuthPlugin {
-  const devSignIn = createAuthEndpoint(
-    '/dev/sign-in',
-    {
-      method: 'POST',
-      body: z.object({
-        persona: z.enum([
-          'free-owner',
-          'plus-owner',
-          'team-owner',
-          'team-member',
-        ]),
-      }),
-    },
-    async (ctx) => {
-      const signIn = await ensureDevSignInUser(db, ctx.body.persona)
-      const user = await ctx.context.internalAdapter.findUserById(signIn.userId)
-      if (!user) {
-        throw new APIError('INTERNAL_SERVER_ERROR', {
-          message: 'Dev user not found',
-        })
-      }
-      await assertBotSignInAllowedForUserId(db, signIn.userId)
-
-      const session = await ctx.context.internalAdapter.createSession(
-        signIn.userId,
-      )
-      if (!session) {
-        throw new APIError('INTERNAL_SERVER_ERROR', {
-          message: 'Failed to create session',
-        })
-      }
-
-      await setSessionCookie(ctx, { session, user })
-      return ctx.json({ ok: true as const, ...signIn })
-    },
-  )
-
-  return {
-    id: 'dev-sign-in',
-    endpoints: { devSignIn },
-  }
-}
-
 async function sendOtpEmail(to: string, otp: string): Promise<void> {
   // The OTP IS the login mechanism, so let a send failure throw rather than
   // swallow it. Note: better-auth invokes this via runInBackgroundOrAwait,
@@ -1355,37 +1071,4 @@ async function sendOtpEmail(to: string, otp: string): Promise<void> {
     subject,
     text,
   })
-}
-
-export function botSignInRejectedError(): APIError {
-  return new APIError('FORBIDDEN', {
-    message: 'Bot accounts cannot sign in.',
-    code: 'bot-sign-in-rejected',
-  })
-}
-
-export async function assertBotSignInAllowedForEmail(
-  db: Kysely<DB>,
-  email: string,
-): Promise<void> {
-  if (isReservedBotEmailDomain(email)) throw botSignInRejectedError()
-  const row = await db
-    .selectFrom('users')
-    .select('kind')
-    .where(sql<boolean>`lower(email) = ${email.toLowerCase()}`)
-    .executeTakeFirst()
-  if (row?.kind === 'bot') throw botSignInRejectedError()
-}
-
-export async function assertBotSignInAllowedForUserId(
-  db: Kysely<DB>,
-  userId: unknown,
-): Promise<void> {
-  if (typeof userId !== 'string' || !userId) return
-  const row = await db
-    .selectFrom('users')
-    .select('kind')
-    .where('id', '=', userId)
-    .executeTakeFirst()
-  if (row?.kind === 'bot') throw botSignInRejectedError()
 }

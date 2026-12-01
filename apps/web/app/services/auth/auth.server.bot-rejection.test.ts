@@ -20,11 +20,9 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 
-const {
-  assertBotSignInAllowedForEmail,
-  assertBotSignInAllowedForUserId,
-  getSessionUserFromBearer,
-} = await import('./auth.server')
+const { getSessionUserFromBearer } = await import('./auth.server')
+const { assertBotSignInAllowedForEmail, assertBotSignInAllowedForUserId } =
+  await import('./bot-sign-in.server')
 
 describe('bot sign-in rejection', () => {
   let sqlite: DatabaseSync
