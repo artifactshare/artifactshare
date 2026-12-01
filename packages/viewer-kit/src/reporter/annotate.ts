@@ -100,14 +100,15 @@ export function verifyAnchors(
   if (screen !== null) reportScreen(ctx)
   if (!engine) {
     for (let i = 0; i < ctx.pendingAnchors.length; i++) {
-      if (ctx.pendingAnchors[i].kind === 'text') {
+      if (ctx.pendingAnchors[i]?.kind === 'text') {
         engine = createTextAnchorEngine(anchorRoot(ctx))
         break
       }
     }
   }
-  for (let i = 0; i < (anchors || []).length; i++) {
-    let anchor = anchors[i] || {}
+  for (let i = 0; i < ctx.pendingAnchors.length; i++) {
+    let anchor = ctx.pendingAnchors[i]
+    if (!anchor) continue
     if (
       screen !== null &&
       (typeof anchor.screen === 'string' ? anchor.screen : '') !== screen
@@ -162,7 +163,9 @@ export function findElement(
     : anchorRoot(ctx).getElementsByTagName('*')
   let matches = []
   for (let i = 0; i < peers.length; i++) {
-    const text = ownText(ctx, peers[i])
+    const peer = peers[i]
+    if (!peer) continue
+    const text = ownText(ctx, peer)
     if (
       anchor.ownTextHash !== undefined
         ? text.length > 16_000 &&
@@ -170,13 +173,14 @@ export function findElement(
           textHash(text) === anchor.ownTextHash
         : text === anchor.ownText
     )
-      matches.push(peers[i])
+      matches.push(peer)
   }
   if (matches.length === 0) return null
-  if (matches.length === 1) return matches[0]
+  if (matches.length === 1) return matches[0] ?? null
   for (let j = 0; j < matches.length; j++) {
-    if (annotateContextText(ctx, matches[j]) === anchor.contextText)
-      return matches[j]
+    const match = matches[j]
+    if (match && annotateContextText(ctx, match) === anchor.contextText)
+      return match
   }
   return null
 }

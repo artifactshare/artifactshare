@@ -273,7 +273,7 @@ test.each(Object.keys(outcomes) as Array<keyof typeof outcomes>)(
         await plus.click()
         await team.click()
         await vi.waitFor(() => expect(releases).toHaveLength(2))
-        await act(async () => releases[1]({ kind: 'forbidden' }))
+        await act(async () => releases[1]!({ kind: 'forbidden' }))
         await vi.waitFor(() =>
           expect(
             container.querySelector(
@@ -282,7 +282,7 @@ test.each(Object.keys(outcomes) as Array<keyof typeof outcomes>)(
           ).not.toBeNull(),
         )
         await expect.element(plus).toBeDisabled()
-        await act(async () => releases[0]({ kind: 'ok' }))
+        await act(async () => releases[0]!({ kind: 'ok' }))
         await expectVisible(...visible)
         authorize.mockImplementationOnce(hold)
         await plus.click()
@@ -293,7 +293,7 @@ test.each(Object.keys(outcomes) as Array<keyof typeof outcomes>)(
         expect(
           container.querySelector('[data-plan="plus"] form [role="alert"]'),
         ).toBeNull()
-        await act(async () => releases[2]({ kind: 'ok' }))
+        await act(async () => releases[2]!({ kind: 'ok' }))
       }
       await expectVisible(...visible)
       expect(container.querySelector('[data-billing-unavailable]')).toBeNull()

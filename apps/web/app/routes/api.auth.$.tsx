@@ -83,7 +83,7 @@ async function readDeviceRequestBody(
   const mediaType = request.headers
     .get('Content-Type')
     ?.split(';')[0]
-    .trim()
+    ?.trim()
     .toLowerCase()
   const isJson = /^application\/(?:[a-z0-9.+-]+\+)?json$/.test(mediaType ?? '')
   if (!isJson && mediaType !== 'application/x-www-form-urlencoded') {

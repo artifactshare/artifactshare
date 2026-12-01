@@ -20,14 +20,14 @@ const authError = vi.fn()
 const base = commentFixture('thread')
 const initial = {
   ...base,
-  messages: [{ ...base.messages[0], id: 'message-0' }],
+  messages: [{ ...base.messages[0]!, id: 'message-0' }],
 }
 const reply = (id: number) => ({
-  ...initial.messages[0],
+  ...initial.messages[0]!,
   id: `message-${id}`,
   body: `Reply ${id}`,
 })
-const before = messageCursor('thread', reply(3))
+const before = messageCursor('thread', reply(3)!)
 function Consumer({
   target,
   missing,
@@ -42,7 +42,7 @@ function Harness(props: Parameters<typeof Consumer>[0]) {
   const [owner] = useState(() =>
     createCommentSession({
       artifactId: 'synthetic-artifact',
-      initialThreads: [initial],
+      initialThreads: [initial!],
       currentUserId: 'reviewer',
       getSelectedThreadId: () => null,
       onPageAuthError: authError,
@@ -66,7 +66,7 @@ test.each([1, 2])(
   'records the actual %i replies returned by a short around-page',
   async (count) => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-    const through = messageCursor('thread', reply(count))
+    const through = messageCursor('thread', reply(count)!)
     const incoming = {
       ...initial,
       messageCount: count + 1,
@@ -90,12 +90,12 @@ test.each([1, 2])(
       })
       expect(fetch).toHaveBeenCalledOnce()
       const row = session.getSnapshot().threads[0]
-      expect(row.messages).toEqual(incoming.messages)
-      expect(row.loadedPages).toEqual([
+      expect(row!.messages).toEqual(incoming.messages)
+      expect(row!.loadedPages).toEqual([
         {
           through,
           limit: count,
-          coverageStart: messageCursor('thread', reply(1)),
+          coverageStart: messageCursor('thread', reply(1)!),
         },
       ])
     } finally {
@@ -156,7 +156,7 @@ test.each(['thread', 'all', 'other'] as const)(
               `/api/shareables/synthetic-artifact/comments?thread_id=thread&before=${encodeURIComponent(before)}&limit=50`,
             ]),
       ])
-      expect(session.getSnapshot().threads[0].messages).toEqual(
+      expect(session.getSnapshot().threads[0]!.messages).toEqual(
         incoming.messages,
       )
       expect(page.failed).toBe(false)

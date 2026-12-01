@@ -232,9 +232,11 @@ export async function processSlackNotificationOutbox(
   }
   await Promise.all(
     [...groups.values()].map(async (group) => {
+      const first = group[0]
+      if (!first) return
       const visible = group.slice(0, 20)
       const projectUrl = new URL(
-        `/projects/${group[0].container_id}`,
+        `/projects/${first.container_id}`,
         args.origin,
       ).toString()
       const lines = visible.map((row) => {
@@ -251,9 +253,9 @@ export async function processSlackNotificationOutbox(
       })
       const text =
         group.length === 1
-          ? lines[0]
-          : `「${escapeSlackText(group[0].project_name)}」に ${group.length} 件の新着\n${lines.join('\n')}${group.length > 20 ? `\nほか ${group.length - 20} 件 ${projectUrl}` : ''}`
-      const result = await postSlackWebhook(group[0].webhook_url, text)
+          ? (lines[0] ?? '')
+          : `「${escapeSlackText(first.project_name)}」に ${group.length} 件の新着\n${lines.join('\n')}${group.length > 20 ? `\nほか ${group.length - 20} 件 ${projectUrl}` : ''}`
+      const result = await postSlackWebhook(first.webhook_url, text)
       // 429 以外の 4xx は恒久エラー (404 no_service / 410 archived / 400 系の
       // payload 不正など)。再送しても成功しないため行を破棄し、24 時間の
       // 無言リトライを避ける。429 と 5xx とネットワーク断 (status 0) は再試行。
@@ -268,18 +270,18 @@ export async function processSlackNotificationOutbox(
             const expiry = await db
               .updateTable('container_slack_channels')
               .set({ last_error_at: now, last_error_status: 404 })
-              .where('container_id', '=', group[0].container_id)
-              .where('webhook_url', '=', group[0].webhook_url)
+              .where('container_id', '=', first.container_id)
+              .where('webhook_url', '=', first.webhook_url)
               .execute()
             if (Number(expiry[0]?.numUpdatedRows ?? 0n) > 0) {
               await db
                 .deleteFrom('slack_notification_outbox')
-                .where('container_id', '=', group[0].container_id)
+                .where('container_id', '=', first.container_id)
                 .execute()
             }
           } catch (err) {
             logErrorDiagnostic('slack_notification_expiry_record_failed', err, {
-              container_id: group[0].container_id,
+              container_id: first.container_id,
             })
           }
         }

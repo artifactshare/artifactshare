@@ -316,7 +316,7 @@ test.each(['end-before-enter', 'enter-before-end'])(
       expect(fetcher).not.toHaveBeenCalled()
       await vi.advanceTimersByTimeAsync(1)
       expect(fetcher).toHaveBeenCalledTimes(1)
-      expect(String(fetcher.mock.calls[0][0])).toContain(
+      expect(String(fetcher.mock.calls[0]![0])).toContain(
         encodeURIComponent('日本語'),
       )
     } finally {

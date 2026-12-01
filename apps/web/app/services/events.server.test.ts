@@ -684,8 +684,8 @@ describe('events helpers', () => {
       targetRows: 10,
       maxRawEvents: 100,
     })
-    expect(first.rows[0].commentCount).toBe(2)
-    expect(second.rows[0].commentCount).toBe(2)
+    expect(first.rows[0]!.commentCount).toBe(2)
+    expect(second.rows[0]!.commentCount).toBe(2)
   })
 
   test('excludes deleted comments and selects highest event id for ties', async () => {
@@ -968,7 +968,7 @@ describe('events helpers', () => {
       targetRows: 10,
       maxRawEvents: 100,
     })
-    expect(result.rows[0].versionAuthorCount).toBe(2)
+    expect(result.rows[0]!.versionAuthorCount).toBe(2)
   })
 
   test('mine separates version aggregates across UTC days', async () => {

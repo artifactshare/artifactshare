@@ -207,7 +207,7 @@ for (const width of [390, 1280]) {
               expect(downloads).toHaveLength(label === 'Download HTML' ? 1 : 2)
           })
         }
-        expect(copy.mock.calls[0][0]).toContain('# Notes')
+        expect(copy.mock.calls[0]![0]).toContain('# Notes')
         expect(downloads).toEqual(
           renderType === 'md'
             ? ['notes.html', 'notes.md']
@@ -217,8 +217,8 @@ for (const width of [390, 1280]) {
           'text/html;charset=utf-8',
           'text/markdown;charset=utf-8',
         ])
-        expect(await blobs[0].text()).toContain('<h1>Notes</h1>')
-        expect(await blobs[1].text()).toBe(copy.mock.calls[0][0])
+        expect(await blobs[0]!.text()).toContain('<h1>Notes</h1>')
+        expect(await blobs[1]!.text()).toBe(copy.mock.calls[0]![0])
         expect(exportPaths).toEqual([path, path, path])
       }
       expect(popup).not.toHaveBeenCalled()
@@ -242,7 +242,7 @@ test('surviving exports preserve Markdown, HTML extraction and nested assets', a
   const fetched = await fetchExportSource('artifact-1', '/index.md')
   expect(fetched).toEqual({ ok: true, data: markdown })
   expect(
-    new URL(String(fetchMock.mock.calls[0][0])).searchParams.get('path'),
+    new URL(String(fetchMock.mock.calls[0]![0])).searchParams.get('path'),
   ).toBe('/index.md')
   expect(await resolveExportMarkdown(markdown)).toBe(markdown.source)
   expect(await resolveExportHtml('artifact-1', markdown)).toContain(
@@ -299,7 +299,7 @@ test('surviving exports preserve Markdown, HTML extraction and nested assets', a
     'text/markdown;charset=utf-8',
     'text/html;charset=utf-8',
   ])
-  expect(await blobs[0].text()).toBe(extracted)
-  expect(await blobs[1].text()).toBe(html)
+  expect(await blobs[0]!.text()).toBe(extracted)
+  expect(await blobs[1]!.text()).toBe(html)
   expect(artifactSupportsExport(null)).toBe(false)
 })

@@ -131,7 +131,7 @@ export function isPassiveExportAssetContent(
   path: string,
   contentType: string,
 ): boolean {
-  const mimeType = contentType.split(';', 1)[0]?.trim().toLowerCase()
+  const mimeType = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
   if (mimeType === 'text/css') return true
   if (mimeType.startsWith('image/') && mimeType !== 'image/svg+xml') return true
   if (mimeType.startsWith('font/')) return true

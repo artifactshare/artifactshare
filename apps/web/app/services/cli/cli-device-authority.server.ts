@@ -303,7 +303,8 @@ function resolveFixedAgentApprovalProject(input: {
       .where(permission)
       .limit(2)
       .execute()
-    return byName.length === 1 ? fixedProjectFromRow(byName[0]) : null
+    const [onlyRow] = byName
+    return byName.length === 1 && onlyRow ? fixedProjectFromRow(onlyRow) : null
   })
 }
 

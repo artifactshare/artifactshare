@@ -205,19 +205,22 @@ export function sandboxVersionIdentityFromHostname(
   if (!hostname.endsWith(suffix)) return null
   const label = hostname.slice(0, -suffix.length)
   const match = /^([al])-([a-z0-9]{10})--v-([a-f0-9]+)$/.exec(label)
-  if (!match || label.length > 63 || match[3].length % 2 !== 0) return null
+  if (!match) return null
+  const [, domainLabel, shareableId, versionHex] = match
+  if (!domainLabel || !shareableId || !versionHex) return null
+  if (label.length > 63 || versionHex.length % 2 !== 0) return null
   try {
     const bytes = new Uint8Array(
-      match[3].match(/../g)?.map((byte) => Number.parseInt(byte, 16)) ?? [],
+      versionHex.match(/../g)?.map((byte) => Number.parseInt(byte, 16)) ?? [],
     )
     const versionId = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-    const domain = match[1] === 'l' ? 'link' : 'sandbox'
+    const domain = domainLabel === 'l' ? 'link' : 'sandbox'
     if (
       !versionId ||
-      sandboxVersionLabel(match[2], versionId, domain) !== label
+      sandboxVersionLabel(shareableId, versionId, domain) !== label
     )
       return null
-    return { shareableId: match[2], versionId, domain }
+    return { shareableId, versionId, domain }
   } catch {
     return null
   }

@@ -63,7 +63,7 @@ test.each([undefined, false, true])(
       </TooltipProvider>,
     )
     const rendered = html.match(/<code class="([^"]*)">([\s\S]*?)<\/code>/)!
-    expect(rendered[2].replace(/<[^>]+>/g, '')).toBe(
+    expect(rendered[2]!.replace(/<[^>]+>/g, '')).toBe(
       renderToStaticMarkup(<>{code}</>),
     )
     expect(html.match(/<pre[^>]*>/)![0].includes('tabindex=')).toBe(!wrap)

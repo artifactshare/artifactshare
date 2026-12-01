@@ -200,7 +200,7 @@ function expectStaticSiteCsp(csp: string, ancestor = 'https://localhost:5173') {
   let expected = baselineStaticSiteCsp
   for (const [previous, current] of staticSiteResourceDirectives) {
     expected = expected.replace(previous, current)
-    expect(cspDirective(csp, current.split(' ')[0])).toBe(current)
+    expect(cspDirective(csp, current.split(' ')[0]!)).toBe(current)
   }
   expect(csp).not.toContain("'unsafe-eval'")
   expect(cspDirective(csp, 'script-src')).toContain("'wasm-unsafe-eval'")
@@ -626,7 +626,7 @@ describe('violation reporter injection handler', () => {
       )
       expect(response.status).toBe(200)
       expect(HtmlRewriterStub.instances).toHaveLength(1)
-      expect(HtmlRewriterStub.instances[0].transform).toHaveBeenCalledTimes(1)
+      expect(HtmlRewriterStub.instances[0]!.transform).toHaveBeenCalledTimes(1)
     } finally {
       vi.unstubAllGlobals()
     }
@@ -1110,7 +1110,7 @@ describe('handleArtifactSandboxRequest', () => {
           : 'Private static-site preview unavailable',
       )
       expect(storageMock.getArtifact).not.toHaveBeenCalled()
-      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
       const checked = await handleArtifactSandboxRequest(
         new Request(checkUrl, { headers: { Cookie: cookie } }),
       )
@@ -1162,7 +1162,7 @@ describe('handleArtifactSandboxRequest', () => {
           headers: { 'Sec-Fetch-Dest': 'document' },
         }),
       )
-      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
       await dbRef
         .current!.updateTable('versions')
         .set({ published_at: null })
@@ -1189,7 +1189,7 @@ describe('handleArtifactSandboxRequest', () => {
           headers: { 'Sec-Fetch-Dest': 'document' },
         }),
       )
-      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
       const now = Date.now()
       const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 601_000)
       try {
@@ -1230,7 +1230,7 @@ describe('handleArtifactSandboxRequest', () => {
         headers: { 'Sec-Fetch-Dest': 'document' },
       }),
     )
-    const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+    const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
     const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 601_000)
     try {
       for (const headers of [new Headers({ Cookie: cookie }), new Headers()]) {
@@ -1444,7 +1444,7 @@ describe('handleArtifactSandboxRequest', () => {
         expect(entry.headers.get('Location')).toBe(
           `/index.html?q=a%20b&flag${kind === 'link' ? '' : '&__as_cookie_check=1'}`,
         )
-        const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+        const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
         let location = entry.headers.get('Location')!
         if (kind !== 'link') {
           const checked = await handleArtifactSandboxRequest(
@@ -1511,7 +1511,7 @@ describe('handleArtifactSandboxRequest', () => {
           }),
         )
         expect(entry.status).toBe(302)
-        const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+        const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
         const mismatchedTokens = await Promise.all(
           [
             { uid: kind === 'link' ? 'viewer-1' : 'owner-1' },
@@ -1631,7 +1631,7 @@ describe('handleArtifactSandboxRequest', () => {
           }),
         )
         expect(entry.status).toBe(302)
-        const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+        const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
         let location = entry.headers.get('Location')!
         expect(location).not.toContain('__as_token')
         if (kind === 'authenticated') {
@@ -1690,11 +1690,11 @@ describe('handleArtifactSandboxRequest', () => {
       )
       const body = original.headers
         .get('Set-Cookie')!
-        .split(';')[0]
-        .split('=')[1]
+        .split(';')[0]!
+        .split('=')[1]!
         .split('.')[0]
       const signature = encodeBase64Url(
-        await hmacSha256('previous-test-secret', body),
+        await hmacSha256('previous-test-secret', body!),
       )
       cookie = `__Host-as_bnd=${body}.${signature}`
     }
@@ -1761,7 +1761,7 @@ describe('handleArtifactSandboxRequest', () => {
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
     const checked = await handleArtifactSandboxRequest(
       new Request(target, {
-        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0] },
+        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0]! },
       }),
     )
     expect(checked.status).toBe(302)
@@ -1774,7 +1774,7 @@ describe('handleArtifactSandboxRequest', () => {
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
     const delivered = await handleArtifactSandboxRequest(
       new Request(cleanTarget, {
-        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0] },
+        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0]! },
       }),
     )
     expect(delivered.status).toBe(200)
@@ -1786,7 +1786,7 @@ describe('handleArtifactSandboxRequest', () => {
     storageMock.getArtifact.mockClear()
     const revoked = await handleArtifactSandboxRequest(
       new Request(cleanTarget, {
-        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0] },
+        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0]! },
       }),
     )
     expect(revoked.status).toBe(401)
@@ -1840,7 +1840,7 @@ describe('handleArtifactSandboxRequest', () => {
       expect(entry.headers.get('Location')).toBe(
         `${path}?q=a%20b${kind === 'link' ? '' : '&__as_cookie_check=1'}`,
       )
-      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
       const checked = await handleArtifactSandboxRequest(
         new Request(`${origin}${rawPath}?q=a%20b&__as_cookie_check=1`, {
           headers: { Cookie: cookie },
@@ -1890,7 +1890,7 @@ describe('handleArtifactSandboxRequest', () => {
           ? destination
           : '/?q=a%20b&flag&__as_cookie_check=1#section',
       )
-      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
       // Both kinds may revisit the cookie-check URL on a same-host navigation.
       const checked = await handleArtifactSandboxRequest(
         new Request(`${origin}/?q=a%20b&flag&__as_cookie_check=1#section`, {
@@ -1928,7 +1928,7 @@ describe('handleArtifactSandboxRequest', () => {
     expect(target.hash).toBe('#top')
     const checked = await handleArtifactSandboxRequest(
       new Request(target, {
-        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0] },
+        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0]! },
       }),
     )
     expect(checked.status).toBe(302)
@@ -1962,7 +1962,7 @@ describe('handleArtifactSandboxRequest', () => {
     )
     const checked = await handleArtifactSandboxRequest(
       new Request(new URL(entry.headers.get('Location')!, sandboxOrigin()), {
-        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0] },
+        headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0]! },
       }),
     )
     expect(checked.status).toBe(302)
@@ -1992,7 +1992,7 @@ describe('handleArtifactSandboxRequest', () => {
       `${target}&__as_cookie_check=1`,
     )
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
-    const cookie = redirected.headers.get('Set-Cookie')!.split(';')[0]
+    const cookie = redirected.headers.get('Set-Cookie')!.split(';')[0]!
     const checked = await handleArtifactSandboxRequest(
       new Request(
         new URL(redirected.headers.get('Location')!, sandboxOrigin()),
@@ -2038,14 +2038,14 @@ describe('handleArtifactSandboxRequest', () => {
         new Request(`${sandboxOrigin()}/?__as_token=${token}`),
       )
       expect(entry.status).toBe(200)
-      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
-      const cookieToken = cookie.slice('__Host-as_bnd='.length)
+      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
+      const cookieToken = cookie!.slice('__Host-as_bnd='.length)
       for (const [kind, original] of [
         ['token', token],
         ['cookie', cookieToken],
       ]) {
         const body = JSON.parse(
-          new TextDecoder().decode(decodeBase64Url(original.split('.')[0])),
+          new TextDecoder().decode(decodeBase64Url(original!.split('.')[0]!)),
         )
         const encoded = encodeBase64Url(
           new TextEncoder().encode(JSON.stringify({ ...body, ...claims })),
@@ -2076,7 +2076,7 @@ describe('handleArtifactSandboxRequest', () => {
       )
       const base = JSON.parse(
         new TextDecoder().decode(
-          decodeBase64Url((await entrypointToken()).split('.')[0]),
+          decodeBase64Url((await entrypointToken()).split('.')[0]!),
         ),
       )
       const token = await signSandboxToken(
@@ -2097,7 +2097,7 @@ describe('handleArtifactSandboxRequest', () => {
         new Request(`${sandboxOrigin()}/?__as_token=${token}`),
       )
       expect(entry.status).toBe(200)
-      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+      const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
       const asset = await handleArtifactSandboxRequest(
         new Request(`${sandboxOrigin()}/style.css`, {
           headers: { Cookie: cookie },
@@ -2132,7 +2132,7 @@ describe('handleArtifactSandboxRequest', () => {
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
-    const cookie = setCookie.split(';')[0]
+    const cookie = setCookie.split(';')[0]!
     storageMock.getArtifact.mockClear()
     const response = await handleArtifactSandboxRequest(
       new Request(`${linkOrigin()}/style.css`, { headers: { Cookie: cookie } }),
@@ -2185,7 +2185,7 @@ describe('handleArtifactSandboxRequest', () => {
       }),
     )
     expect(entry.status).toBe(200)
-    const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+    const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
     storageMock.getArtifact.mockResolvedValue(
       storedArtifact('body{}', 'text/css'),
     )
@@ -2210,7 +2210,7 @@ describe('handleArtifactSandboxRequest', () => {
   test('rejects both viewer and reusable embed tokens on the link execution host', async () => {
     const base = JSON.parse(
       new TextDecoder().decode(
-        decodeBase64Url((await entrypointToken()).split('.')[0]),
+        decodeBase64Url((await entrypointToken()).split('.')[0]!),
       ),
     )
     for (const emb of [false, true]) {
@@ -3183,16 +3183,16 @@ describe('handleArtifactSandboxRequest', () => {
         )
         expect(storageMock.getArtifact).not.toHaveBeenCalled()
         expect(consumeJtiMock).not.toHaveBeenCalled()
-        const cookie = response.headers.get('Set-Cookie')!.split(';')[0]
+        const cookie = response.headers.get('Set-Cookie')!.split(';')[0]!
         expect(cookie).toMatch(/^__Host-as_bnd=/)
-        const [body, signature] = cookie
+        const [body, signature] = cookie!
           .slice('__Host-as_bnd='.length)
           .split('.')
         expect(signature).toBe(
-          encodeBase64Url(await hmacSha256('test-secret', body)),
+          encodeBase64Url(await hmacSha256('test-secret', body!)),
         )
         expect(
-          JSON.parse(new TextDecoder().decode(decodeBase64Url(body))),
+          JSON.parse(new TextDecoder().decode(decodeBase64Url(body!))),
         ).toMatchObject({
           uid: null,
           aid: 'abc123def4',
@@ -3200,7 +3200,7 @@ describe('handleArtifactSandboxRequest', () => {
         })
 
         expect(
-          JSON.parse(new TextDecoder().decode(decodeBase64Url(body))),
+          JSON.parse(new TextDecoder().decode(decodeBase64Url(body!))),
         ).not.toHaveProperty('fallbackToIndex')
 
         // The target need not exist when redirecting; follow-up delivery uses the manifest.
@@ -4331,7 +4331,7 @@ describe('handleArtifactSandboxRequest', () => {
       body.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g),
     )
       .map((match) => match[1])
-      .find((script) => script.includes('function reportHash('))
+      .find((script) => script!.includes('function reportHash('))
     expect(reporter).toBeDefined()
     expect(createHash('sha256').update(reporter!).digest('base64')).toBe(
       VIOLATION_REPORTER_SHA256,
@@ -4438,7 +4438,7 @@ describe('handleArtifactSandboxRequest', () => {
       )
       const response = await handleArtifactSandboxRequest(
         new Request(`${sandboxOrigin()}${path}`, {
-          headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0] },
+          headers: { Cookie: entry.headers.get('Set-Cookie')!.split(';')[0]! },
         }),
       )
       expect(response.status).toBe(200)
@@ -4500,7 +4500,7 @@ describe('handleArtifactSandboxRequest', () => {
             `${access === 'authenticated' ? sandboxOrigin() : linkOrigin()}/index.html?__as_token=${token}`,
           ),
         )
-        cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+        cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
       }
       storageMock.getArtifact.mockClear()
       for (const range of [undefined, 'bytes=0-3', 'bytes=999-']) {
@@ -4775,7 +4775,7 @@ describe('handleArtifactSandboxRequest', () => {
       ),
     )
     expect(oldEntry.status).toBe(200)
-    const oldCookie = oldEntry.headers.get('Set-Cookie')!.split(';')[0]
+    const oldCookie = oldEntry.headers.get('Set-Cookie')!.split(';')[0]!
     await seedStaticSiteVersion(db, {
       versionId: 'v-inherited',
       entrypointPath: '/index.html',
@@ -4825,7 +4825,7 @@ describe('handleArtifactSandboxRequest', () => {
     )
     expect(entry.status).toBe(200)
     expect(await entry.text()).toContain('ws-a/abc123def4/v-bundle/index.html')
-    const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]
+    const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
     const requestAsset = (path: string, old = false) =>
       handleArtifactSandboxRequest(
         new Request(`https://${old ? oldHost : host}${path}`, {

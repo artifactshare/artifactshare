@@ -152,11 +152,11 @@ test('an in-flight response from a replaced frame cannot acknowledge its success
   sync.accept(message())
   const successor = { ...message(), token: 'b'.repeat(64) }
   sync.accept(successor)
-  expect(request.mock.calls[0][1]!.signal!.aborted).toBe(true)
+  expect(request.mock.calls[0]![1]!.signal!.aborted).toBe(true)
   finish(new Response(null, { status: 200 }))
   await vi.runAllTimersAsync()
   expect(request).toHaveBeenCalledTimes(2)
-  expect(JSON.parse(request.mock.calls[1][1]!.body as string).frameToken).toBe(
+  expect(JSON.parse(request.mock.calls[1]![1]!.body as string).frameToken).toBe(
     successor.token,
   )
   sync.reapply()
@@ -215,7 +215,7 @@ test('mixed snapshots save changed states and hints without saving hash-only cha
   sync.accept({ ...message(2), results: [unchanged, needsCheck] })
   await vi.advanceTimersByTimeAsync(0)
   expect(request).toHaveBeenCalledTimes(2)
-  expect(JSON.parse(request.mock.calls[1][1]!.body as string)).toMatchObject({
+  expect(JSON.parse(request.mock.calls[1]![1]!.body as string)).toMatchObject({
     generation: 2,
     results: [needsCheck],
   })
@@ -227,7 +227,7 @@ test('mixed snapshots save changed states and hints without saving hash-only cha
   expect(request).toHaveBeenCalledTimes(2)
   await vi.advanceTimersByTimeAsync(1)
   expect(request).toHaveBeenCalledTimes(3)
-  expect(JSON.parse(request.mock.calls[2][1]!.body as string)).toMatchObject({
+  expect(JSON.parse(request.mock.calls[2]![1]!.body as string)).toMatchObject({
     generation: 3,
     results: [shifted],
   })
@@ -260,7 +260,7 @@ test('different results revive an exhausted queue after a cooldown', async () =>
   expect(request).toHaveBeenCalledTimes(4)
   await vi.advanceTimersByTimeAsync(1)
   expect(request).toHaveBeenCalledTimes(5)
-  expect(JSON.parse(request.mock.calls[4][1]!.body as string).generation).toBe(
+  expect(JSON.parse(request.mock.calls[4]![1]!.body as string).generation).toBe(
     3,
   )
   sync.dispose()

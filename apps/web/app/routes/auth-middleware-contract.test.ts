@@ -208,8 +208,8 @@ describe('route modules declare their required authentication middleware', () =>
   test('each contracted route imports its assigned middleware and registers one', () => {
     for (const [path, middleware] of Object.entries(expectedMiddleware)) {
       const source = routeSources[`./${path}`]
-      expect(importedAuthMiddleware(source), path).toBe(middleware)
-      expect(registersMiddleware(source, middleware), path).toBe(true)
+      expect(importedAuthMiddleware(source!), path).toBe(middleware)
+      expect(registersMiddleware(source!, middleware), path).toBe(true)
     }
   })
 })

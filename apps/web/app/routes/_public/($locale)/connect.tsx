@@ -149,13 +149,13 @@ function highlightJson(code: string): ReactNode[] {
   const stringPattern = /"(?:[^"\\]|\\.)*"/y
   let offset = 0
   while (offset < code.length) {
-    const ch = code[offset]
+    const ch = code.charAt(offset)
     if (ch === '"') {
       stringPattern.lastIndex = offset
       const match = stringPattern.exec(code)
       const str = match ? match[0] : ch
       let j = offset + str.length
-      while (j < code.length && /\s/.test(code[j])) j++
+      while (j < code.length && /\s/.test(code.charAt(j))) j++
       const isKey = code[j] === ':'
       out.push(
         <span
@@ -175,7 +175,7 @@ function highlightJson(code: string): ReactNode[] {
       offset++
     } else {
       let j = offset
-      while (j < code.length && !'"{}[]:,'.includes(code[j])) j++
+      while (j < code.length && !'"{}[]:,'.includes(code.charAt(j))) j++
       out.push(code.slice(offset, j))
       offset = j
     }

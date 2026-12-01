@@ -111,7 +111,7 @@ test.each([
 ])('rejects malformed or transient results: %j', (patch) => {
   return post({
     ...payload,
-    results: [{ ...payload.results[0], ...patch }],
+    results: [{ ...payload.results[0]!, ...patch }],
   }).then((response) => {
     expect(response.status).toBe(400)
     expect(mocks.write).not.toHaveBeenCalled()

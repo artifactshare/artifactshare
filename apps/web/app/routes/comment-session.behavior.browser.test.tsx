@@ -41,7 +41,7 @@ class WaitingSocket extends EventTarget {
 
 const base = commentFixture('thread', 'Original comment')
 const message = (index: number) => ({
-  ...base.messages[0],
+  ...base.messages[0]!,
   id: `message-${index}`,
   body: `Reply ${index}`,
 })
@@ -53,12 +53,12 @@ const tail = {
   messageCount: 6,
   replyCount: 5,
   olderCursor: before,
-  messages: [base.messages[0], message(4), message(5)],
+  messages: [base.messages[0]!, message(4), message(5)],
 }
 const older = {
   ...tail,
   olderCursor: null,
-  messages: [base.messages[0], message(1), message(2), message(3)],
+  messages: [base.messages[0]!, message(1), message(2), message(3)],
 }
 const posted = {
   ...tail,
@@ -85,7 +85,7 @@ const shell: ViewerShellArtifact = {
   workspaceHd: null,
   availableVisibilities: ['private'],
   grants: [],
-  comments: [tail],
+  comments: [tail!],
 }
 const user = {
   id: 'reviewer',

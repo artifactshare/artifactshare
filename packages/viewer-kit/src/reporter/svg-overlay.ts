@@ -1,5 +1,10 @@
 import { anchorIgnoreAttribute } from './anchor-engine.js'
-import type { CommentHighlight, SvgTextGroup, ReporterState } from './state.js'
+import type {
+  BadgeRect,
+  CommentHighlight,
+  SvgTextGroup,
+  ReporterState,
+} from './state.js'
 import {
   refreshTextPaints,
   ensureCommentStyles,
@@ -29,11 +34,13 @@ export function setSvgHighlightState(
   )
   for (let i = 0; i < overlays.length; i++) {
     let overlay = overlays[i]
+    if (!overlay) continue
     let palette = overlay.dataset.palette
     if (!palette) continue
     let parts = palette.split('|')
     let normalFill = parts[0]
     let outline = parts[1]
+    if (!normalFill || !outline) continue
     let target = overlay.dataset.target === 'true'
     let state = active || target ? 'active' : 'normal'
     let applied = ctx.svgOverlayStyles.get(overlay)
@@ -81,9 +88,10 @@ export function svgTextRange(ctx: ReporterState, ranges: Range[]) {
       for (let offset = 0; offset < value.length; offset++) {
         let unit = { node: candidate, offset: offset }
         raw.push([unit])
-        if (/[\t\n\r ]/.test(value[offset])) {
-          if (!collapsed.length) continue
-          if (whitespace) collapsed[collapsed.length - 1].push(unit)
+        if (/[\t\n\r ]/.test(value.charAt(offset))) {
+          let tail = collapsed[collapsed.length - 1]
+          if (!tail) continue
+          if (whitespace) tail.push(unit)
           else collapsed.push([unit])
           whitespace = true
         } else {
@@ -102,6 +110,7 @@ export function svgTextRange(ctx: ReporterState, ranges: Range[]) {
     characters.forEach(function (units, index) {
       for (let i = 0; i < units.length; i++) {
         let unit = units[i]
+        if (!unit) continue
         if (
           unit.node === node &&
           unit.offset >= range.startOffset &&
@@ -122,7 +131,8 @@ export function wrapSvgRange(
   highlight: CommentHighlight,
   groups: SvgTextGroup[],
 ) {
-  if (!groups.length) return false
+  let firstGroup = groups[0]
+  if (!firstGroup) return false
   let texts = groups
     .map(function (group) {
       return group.text
@@ -130,8 +140,8 @@ export function wrapSvgRange(
     .filter(function (text, index, all) {
       return all.indexOf(text) === index
     })
-  let first = texts[0]
-  let svg = first && first.ownerSVGElement
+  const first = firstGroup.text
+  let svg = first.ownerSVGElement
   while (svg && svg.ownerSVGElement) svg = svg.ownerSVGElement
   if (!svg || !svg.parentNode) return false
   ensureCommentStyles(ctx)
@@ -212,11 +222,12 @@ export function wrapSvgRange(
   }
 
   function measureSvgRange() {
-    let current = []
+    let current: BadgeRect[] = []
     let lastElement = null
     let usedOverlays: Record<string, boolean> = {}
     for (let i = 0; i < groups.length; i++) {
       let group = groups[i]
+      if (!group) continue
       let ctm = group.text.getScreenCTM ? group.text.getScreenCTM() : null
       let runs = []
       for (let index = group.start; index < group.end; index++) {
@@ -258,6 +269,7 @@ export function wrapSvgRange(
       for (let runIndex = 0; runIndex < runs.length; runIndex++) {
         try {
           let run = runs[runIndex]
+          if (!run) continue
           let overlayIndex = i + '-' + runIndex
           let overlay = updateOverlay(group.text, overlayIndex, run, ctm)
           let display = isBadgeAnchorVisible(ctx, group.text)
@@ -266,14 +278,14 @@ export function wrapSvgRange(
           if (overlay.style.display !== display) overlay.style.display = display
           usedOverlays[overlayKey(group.text, overlayIndex)] = true
           let points = [
-            [run.x, run.y],
-            [run.x + run.width, run.y],
-            [run.x, run.y + run.height],
-            [run.x + run.width, run.y + run.height],
+            { x: run.x, y: run.y },
+            { x: run.x + run.width, y: run.y },
+            { x: run.x, y: run.y + run.height },
+            { x: run.x + run.width, y: run.y + run.height },
           ].map(function (point) {
             return ctm
-              ? new ctx.win.DOMPoint(point[0], point[1]).matrixTransform(ctm)
-              : { x: point[0], y: point[1] }
+              ? new ctx.win.DOMPoint(point.x, point.y).matrixTransform(ctm)
+              : point
           })
           let left = Math.min.apply(
             null,
@@ -313,8 +325,9 @@ export function wrapSvgRange(
       }
     }
     Object.keys(overlays).forEach(function (key) {
-      if (!usedOverlays[key]) {
-        overlays[key].remove()
+      let shape = overlays[key]
+      if (!usedOverlays[key] && shape) {
+        shape.remove()
         delete overlays[key]
       }
     })

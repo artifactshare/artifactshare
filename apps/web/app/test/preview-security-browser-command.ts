@@ -46,12 +46,12 @@ function textContrast(
     (element, options) => {
       const rgba = (value: string) => {
         const channels = value.match(/[\d.]+/g)!.map(Number)
-        return [channels[0], channels[1], channels[2], channels[3] ?? 1]
+        return [channels[0]!, channels[1]!, channels[2]!, channels[3] ?? 1]
       }
       const blend = (front: number[], back: number[]) =>
         front
           .slice(0, 3)
-          .map((channel, i) => channel * front[3] + back[i] * (1 - front[3]))
+          .map((channel, i) => channel * front[3]! + back[i]! * (1 - front[3]!))
       const ancestors: Element[] = []
       for (
         let current: Element | null = element;
@@ -81,7 +81,7 @@ function textContrast(
             value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
           )
           .reduce(
-            (sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i],
+            (sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i]!,
             0,
           )
       const a = luminance(foreground),
@@ -1978,7 +1978,9 @@ export const previewSecurity = defineBrowserCommand(
                             ? n / 12.92
                             : ((n + 0.055) / 1.055) ** 2.4,
                         )
-                      return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
+                      return (
+                        rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722
+                      )
                     }
                     const a = luminance(style.color),
                       b = luminance(style.backgroundColor)

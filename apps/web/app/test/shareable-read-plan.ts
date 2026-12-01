@@ -45,10 +45,10 @@ export async function unboundedShareableReads(
     ))
       if (
         !/^(?:where|on|join|inner|left|cross|order|group|limit|union|set)$/iu.test(
-          alias,
+          alias!,
         )
       )
-        names.add(alias)
+        names.add(alias!)
     const { results } = await database
       .prepare(`EXPLAIN QUERY PLAN ${sql}`)
       .bind(...params)

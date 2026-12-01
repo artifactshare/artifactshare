@@ -68,7 +68,7 @@ function entities(value: string, attribute = false): string {
         return whole
       }
       const code =
-        name[1].toLowerCase() === 'x'
+        name.charAt(1).toLowerCase() === 'x'
           ? parseInt(name.slice(2), 16)
           : parseInt(name.slice(1), 10)
       if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
@@ -121,9 +121,9 @@ export function withoutLongAttributeValues(html: string): string {
     let end = from
     while (
       end < html.length &&
-      !SPACE.test(html[end]) &&
-      html[end] !== '/' &&
-      html[end] !== '>'
+      !SPACE.test(html.charAt(end)) &&
+      html.charAt(end) !== '/' &&
+      html.charAt(end) !== '>'
     )
       end++
     return [
@@ -164,36 +164,41 @@ export function withoutLongAttributeValues(html: string): string {
     let [tag, i] = tagName(open + 1)
     let selfClosing = false
     while (i < html.length && html[i] !== '>') {
-      if (SPACE.test(html[i]) || html[i] === '/') {
-        selfClosing = html[i] === '/' && html[i + 1] === '>'
+      if (SPACE.test(html.charAt(i)) || html.charAt(i) === '/') {
+        selfClosing = html.charAt(i) === '/' && html.charAt(i + 1) === '>'
         i++
         continue
       }
       const nameStart = i
       while (
         i < html.length &&
-        !SPACE.test(html[i]) &&
-        html[i] !== '/' &&
-        html[i] !== '>' &&
-        (html[i] !== '=' || i === nameStart)
+        !SPACE.test(html.charAt(i)) &&
+        html.charAt(i) !== '/' &&
+        html.charAt(i) !== '>' &&
+        (html.charAt(i) !== '=' || i === nameStart)
       )
         i++
       const name = html.slice(nameStart, i).toLowerCase()
       let j = i
-      while (j < html.length && SPACE.test(html[j])) j++
-      if (html[j] !== '=') continue
+      while (j < html.length && SPACE.test(html.charAt(j))) j++
+      if (html.charAt(j) !== '=') continue
       j++
-      while (j < html.length && SPACE.test(html[j])) j++
+      while (j < html.length && SPACE.test(html.charAt(j))) j++
       let valueStart = j
       let valueEnd: number
-      const quote = html[j]
+      const quote = html.charAt(j)
       if (quote === '"' || quote === "'") {
         valueStart = j + 1
         const close = html.indexOf(quote, valueStart)
         valueEnd = close < 0 ? html.length : close
         i = close < 0 ? html.length : close + 1
       } else {
-        while (j < html.length && !SPACE.test(html[j]) && html[j] !== '>') j++
+        while (
+          j < html.length &&
+          !SPACE.test(html.charAt(j)) &&
+          html.charAt(j) !== '>'
+        )
+          j++
         valueEnd = j
         i = j
       }
@@ -224,7 +229,7 @@ export function withoutLongAttributeValues(html: string): string {
       while (
         closing >= 0 &&
         closing + tag.length + 2 < html.length &&
-        !/[\t\n\f\r />]/u.test(html[closing + tag.length + 2])
+        !/[\t\n\f\r />]/u.test(html.charAt(closing + tag.length + 2))
       )
         closing = lower.indexOf(`</${tag}`, closing + 1)
       at = closing < 0 ? html.length : closing

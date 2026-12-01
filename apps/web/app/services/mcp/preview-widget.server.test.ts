@@ -36,7 +36,7 @@ async function widgetHtml() {
     'https://artifactshare.com',
     mcpResourceUrl('https://artifactshare.com'),
   )
-  return { html: result.contents[0].text, meta: result.contents[0]._meta }
+  return { html: result.contents[0]!.text, meta: result.contents[0]!._meta }
 }
 
 /** Runs the card's script the way a host does and records what it reports. */

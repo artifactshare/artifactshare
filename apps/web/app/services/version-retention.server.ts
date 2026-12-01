@@ -151,7 +151,8 @@ export async function pruneVersions(
   const cleanupWorkers = Array.from({ length: 8 }, () => Promise.resolve())
   chunks.forEach((chunk, index) => {
     const worker = index % cleanupWorkers.length
-    cleanupWorkers[worker] = cleanupWorkers[worker].then(async () => {
+    const previous = cleanupWorkers[worker] ?? Promise.resolve()
+    cleanupWorkers[worker] = previous.then(async () => {
       try {
         const unreferenced = await unreferencedObjectKeys(db, chunk)
         await deleteArtifacts(env.BUCKET, unreferenced)

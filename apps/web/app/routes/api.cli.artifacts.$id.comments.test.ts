@@ -245,11 +245,11 @@ describe('/api/cli/artifacts/:id/comments', () => {
     const body = (await listed.json()) as {
       comments: Array<{ anchor: unknown }>
     }
-    expect(body.comments[0].anchor).toMatchObject({
+    expect(body.comments[0]!.anchor).toMatchObject({
       kind: 'text',
       target_path: '/index.html#/billing',
     })
-    expect(body.comments[1].anchor).toEqual({
+    expect(body.comments[1]!.anchor).toEqual({
       kind: 'artifact',
       quoted_text: null,
       state: null,

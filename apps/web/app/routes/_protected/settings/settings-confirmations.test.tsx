@@ -490,7 +490,7 @@ async function mount(
     },
   })
   const reload = vi.fn(() => null)
-  routes[0].loader = reload
+  routes[0]!.loader = reload
   router = createMemoryRouter(
     [
       {
@@ -566,8 +566,8 @@ async function openConfirmation(
     }
     const trigger = await vi.waitFor(() => {
       const button = Array.from(
-        container.querySelectorAll<HTMLButtonElement>(triggers[intent]),
-      ).find((candidate) => dom.shown(candidate))
+        container.querySelectorAll<HTMLButtonElement>(triggers[intent]!),
+      ).find((candidate) => dom.shown(candidate!))
       if (!button) throw new Error('Missing visible trigger for ' + intent)
       return button
     })
@@ -638,7 +638,7 @@ for (const operation of operations)
         await dom.escape()
         expect(dialogEl()).not.toBeNull()
         const loads = reload.mock.calls.length
-        await act(async () => gates[0]())
+        await act(async () => gates[0]!())
         if (fault === 'redirect') {
           await vi.waitFor(() =>
             expect(container.textContent).toContain('Finished'),
@@ -671,7 +671,7 @@ for (const operation of operations)
           expect(posts[1]).toEqual(posts[0])
           await vi.waitFor(() => expect(confirm()?.disabled).toBe(true))
           await vi.waitFor(() => expect(alert()).toBeNull())
-          await act(async () => gates[1]())
+          await act(async () => gates[1]!())
           await vi.waitFor(() => expect(dialogEl()).toBeNull())
           if (intent === 'reissue') {
             await vi.waitFor(() =>
@@ -786,7 +786,7 @@ for (const operation of operations)
         await dom.press(confirm()!)
         await vi.waitFor(() => expect(gates).toHaveLength(1))
         if (moment !== 'in-flight') {
-          await act(async () => gates[0]())
+          await act(async () => gates[0]!())
           if (moment === 'failure')
             await vi.waitFor(() =>
               expect(dialog()?.querySelector('[role="alert"]')).not.toBeNull(),
@@ -803,7 +803,7 @@ for (const operation of operations)
         await vi.waitFor(() =>
           expect(shownResults(container)).toEqual(nothingShown),
         )
-        if (moment === 'in-flight') await act(async () => gates[0]())
+        if (moment === 'in-flight') await act(async () => gates[0]!())
         await act(async () => router.navigate(1))
         await vi.waitFor(() =>
           expect(shownResults(container)).toEqual(nothingShown),
@@ -832,7 +832,7 @@ for (const operation of operations.filter(
       )
       await dom.press(buttons()[buttons().length - 1]!)
       await vi.waitFor(() => expect(gates).toHaveLength(1))
-      await act(async () => gates[0]())
+      await act(async () => gates[0]!())
       await vi.waitFor(() =>
         expect(dialog()?.querySelector('[role="alert"]')).not.toBeNull(),
       )
@@ -877,8 +877,8 @@ for (const operation of operations.filter(
           const buttons = dialog().querySelectorAll('button')
           return buttons[buttons.length - 1]
         }
-        await vi.waitFor(() => expect(confirm().disabled).toBe(false))
-        await dom.press(confirm())
+        await vi.waitFor(() => expect(confirm()!.disabled).toBe(false))
+        await dom.press(confirm()!)
         await vi.waitFor(() => expect(gates).toHaveLength(1))
         expect(posts[0]).toMatchObject({ recipientUserId: 'other' })
         const controls = () =>
@@ -889,14 +889,14 @@ for (const operation of operations.filter(
           )
         expect(controls().length).toBeGreaterThan(1)
         for (const control of controls()) expect(control.disabled).toBe(true)
-        await act(async () => gates[0]())
+        await act(async () => gates[0]!())
         await vi.waitFor(() =>
           expect(dialog().querySelector('[role="alert"]')).not.toBeNull(),
         )
         expect(other()?.getAttribute('aria-checked')).toBe('true')
         for (const control of controls())
           expect(control.disabled).toBe(fault === 'offline')
-        await dom.press(confirm())
+        await dom.press(confirm()!)
         await vi.waitFor(() => expect(gates).toHaveLength(2))
         expect(posts[1]).toEqual(posts[0])
       } finally {

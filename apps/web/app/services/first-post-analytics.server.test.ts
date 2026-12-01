@@ -133,7 +133,7 @@ describe('recordFirstArtifactPost', () => {
       { id: 'user-3' },
       { channel: 'mcp', sendToGa: true },
     )
-    const arg = sendMock.mock.calls[0][0] as {
+    const arg = sendMock.mock.calls[0]![0] as {
       userId: string
       clientId: string
       channel: string

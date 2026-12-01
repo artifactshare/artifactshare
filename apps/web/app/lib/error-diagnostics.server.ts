@@ -77,6 +77,7 @@ function stackFrames(error: Error) {
     const match = line.match(STACK_FRAME)
     if (!match) continue
     const [, name, location, position] = match
+    if (!location) continue
     if (/^[a-z][a-z0-9+.-]*:\/\/(?!\/)/i.test(location)) continue
     frames.push(
       name ? `${name} (${location}${position})` : `${location}${position}`,

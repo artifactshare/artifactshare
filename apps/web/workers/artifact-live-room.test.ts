@@ -411,7 +411,7 @@ describe('ArtifactLiveRoom bounded admission and delivery', () => {
         true,
       )
       // Runtime removal and confirmed CLOSED state both release occupancy.
-      fixture.sockets.splice(fixture.sockets.indexOf(peers[0]), 1)
+      fixture.sockets.splice(fixture.sockets.indexOf(peers[0]!), 1)
       Object.defineProperty(peers[1], 'readyState', {
         value: 3,
         writable: true,

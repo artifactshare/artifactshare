@@ -29,7 +29,7 @@ function resolve(vars: Record<string, string>, name: string): string {
   const value = vars[name]
   if (value === undefined) throw new Error(`${name} is not declared`)
   const alias = /^var\((--[\w-]+)\)$/.exec(value.trim())
-  return alias ? resolve(vars, alias[1]) : value.trim()
+  return alias ? resolve(vars, alias[1]!) : value.trim()
 }
 
 type Rgba = [number, number, number, number]
@@ -40,7 +40,7 @@ function parseColor(value: string): Rgba {
   const rgba = /^rgba?\(([^)]+)\)$/.exec(value)
   if (!rgba) throw new Error(`unsupported colour ${value}`)
   // Legacy `r, g, b, a` and modern `r g b / a` syntax, alpha as a number or %.
-  const [r, g, b, alpha = '1'] = rgba[1].trim().split(/\s*[,/]\s*|\s+/)
+  const [r, g, b, alpha = '1'] = rgba[1]!.trim().split(/\s*[,/]\s*|\s+/)
   const a = alpha.endsWith('%') ? parseFloat(alpha) / 100 : Number(alpha)
   const channels: Rgba = [Number(r), Number(g), Number(b), a]
   // CSS would clamp out-of-range values, so measuring them as written would
@@ -65,12 +65,12 @@ function luminance([r, g, b]: Rgba) {
 function contrast(boundary: Rgba, fieldFill: Rgba, adjacent: Rgba) {
   const a = boundary[3]
   const painted = boundary.map((c, i) =>
-    i === 3 ? 1 : c * a + fieldFill[i] * (1 - a),
+    i === 3 ? 1 : c * a + fieldFill[i]! * (1 - a),
   ) as Rgba
   const [hi, lo] = [luminance(painted), luminance(adjacent)].sort(
     (x, y) => y - x,
   )
-  return (hi + 0.05) / (lo + 0.05)
+  return (hi! + 0.05) / (lo! + 0.05)
 }
 
 const surfaces = ['--background', '--card', '--popover', '--muted']

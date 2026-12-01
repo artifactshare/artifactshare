@@ -176,7 +176,7 @@ describe('alerts tail worker', () => {
     )
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    const [, init] = vi.mocked(fetch).mock.calls[0]
+    const [, init] = vi.mocked(fetch).mock.calls[0]!
     expect(JSON.parse(String(init?.body)).text).toContain('5xx burst')
   })
 
@@ -259,7 +259,7 @@ describe('alerts tail worker', () => {
     await alerts.tail?.([scheduledTrace('exception')], testEnv())
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    const [, init] = vi.mocked(fetch).mock.calls[0]
+    const [, init] = vi.mocked(fetch).mock.calls[0]!
     expect(JSON.parse(String(init?.body)).text).toContain('cron failed')
   })
 
@@ -274,7 +274,7 @@ describe('alerts tail worker', () => {
     )
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    const [, init] = vi.mocked(fetch).mock.calls[0]
+    const [, init] = vi.mocked(fetch).mock.calls[0]!
     const payload = JSON.stringify(JSON.parse(String(init?.body)))
     expect(payload).toContain('workspace migration waiting')
     expect(payload).not.toMatch(/@|domain|workspace_id|user_id/u)
@@ -327,7 +327,7 @@ describe('alerts tail worker', () => {
       )
       expect(fetch).toHaveBeenCalledTimes(1)
       const body = JSON.stringify(
-        JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body)),
+        JSON.parse(String(vi.mocked(fetch).mock.calls[0]![1]?.body)),
       )
       expect(body).toContain('abc123def4')
       expect(body).toContain(failureType)
@@ -371,7 +371,7 @@ describe('alerts tail worker', () => {
 
     expect(fetch).toHaveBeenCalledTimes(1)
     const body = JSON.stringify(
-      JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body)),
+      JSON.parse(String(vi.mocked(fetch).mock.calls[0]![1]?.body)),
     )
     expect(body).toContain('link reported')
     expect(body).toContain('abc123def4')
@@ -422,7 +422,7 @@ describe('alerts tail worker', () => {
 
     expect(fetch).toHaveBeenCalledTimes(1)
     const body = JSON.stringify(
-      JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body)),
+      JSON.parse(String(vi.mocked(fetch).mock.calls[0]![1]?.body)),
     )
     expect(body).toContain('risk: high')
     expect(body).toContain('fake_download')
@@ -455,7 +455,7 @@ describe('alerts tail worker', () => {
     )
 
     const payload = JSON.parse(
-      String(vi.mocked(fetch).mock.calls[0][1]?.body),
+      String(vi.mocked(fetch).mock.calls[0]![1]?.body),
     ) as { blocks: Array<{ text: { text: string } }> }
     const blockText = payload.blocks[0]?.text.text ?? ''
     expect(blockText.length).toBeLessThan(3_000)
@@ -482,7 +482,7 @@ describe('alerts tail worker', () => {
       testEnv(),
     )
 
-    const body = String(vi.mocked(fetch).mock.calls[0][1]?.body)
+    const body = String(vi.mocked(fetch).mock.calls[0]![1]?.body)
     expect(body).toContain(`${'&amp;'.repeat(299)}😀`)
     expect(body).not.toContain('tail')
   })
@@ -521,7 +521,7 @@ describe('alerts tail worker', () => {
     await alerts.tail?.([failedFetchTrace('exceededCpu')], testEnv())
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    const [, init] = vi.mocked(fetch).mock.calls[0]
+    const [, init] = vi.mocked(fetch).mock.calls[0]!
     const body = JSON.stringify(JSON.parse(String(init?.body)))
     expect(body).toContain('request failed')
     expect(body).toContain('exceededCpu')
@@ -544,7 +544,7 @@ describe('alerts tail worker', () => {
     await alerts.tail?.([trace], testEnv())
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    const [, init] = vi.mocked(fetch).mock.calls[0]
+    const [, init] = vi.mocked(fetch).mock.calls[0]!
     const body = JSON.stringify(JSON.parse(String(init?.body)))
     expect(body).toContain('auth hang')
     expect(body).toContain('recovered: true')
@@ -558,7 +558,7 @@ describe('alerts tail worker', () => {
     await alerts.tail?.([fetchTrace(500), scheduledTrace('exception')], env)
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    const [, init] = vi.mocked(fetch).mock.calls[0]
+    const [, init] = vi.mocked(fetch).mock.calls[0]!
     expect(JSON.parse(String(init?.body)).text).toContain('cron failed')
   })
 
@@ -566,7 +566,7 @@ describe('alerts tail worker', () => {
     await alerts.tail?.([exceptionTrace()], testEnv())
 
     expect(fetch).toHaveBeenCalledTimes(1)
-    const [, init] = vi.mocked(fetch).mock.calls[0]
+    const [, init] = vi.mocked(fetch).mock.calls[0]!
     const body = JSON.stringify(JSON.parse(String(init?.body)))
     expect(body).toContain('D1_ERROR')
     expect(body).toContain('/private')
@@ -719,7 +719,7 @@ describe('link suspension alerts', () => {
       testEnv(),
     )
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(String(vi.mocked(fetch).mock.calls[0][1]?.body)).toContain(
+    expect(String(vi.mocked(fetch).mock.calls[0]![1]?.body)).toContain(
       'pause or resume link sharing',
     )
   })
@@ -744,7 +744,7 @@ describe('link suspension alerts', () => {
       env,
     )
     expect(fetch).toHaveBeenCalledTimes(1)
-    expect(String(vi.mocked(fetch).mock.calls[0][1]?.body)).toContain(
+    expect(String(vi.mocked(fetch).mock.calls[0]![1]?.body)).toContain(
       'operate: no signed link in this notification',
     )
   })

@@ -166,7 +166,7 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
         ]
         const nodes = usageNodes()
         expect(nodes).toHaveLength(content.commands.length + 1)
-        const commandStyle = getComputedStyle(nodes[1])
+        const commandStyle = getComputedStyle(nodes[1]!)
         for (const side of [
           'paddingTop',
           'paddingRight',
@@ -174,14 +174,14 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
           'paddingLeft',
         ] as const) {
           expect(parseFloat(commandStyle[side])).toBeGreaterThan(0)
-          expect(getComputedStyle(nodes[0])[side], side).toBe(
+          expect(getComputedStyle(nodes[0]!)[side], side).toBe(
             commandStyle[side],
           )
         }
         nodes.forEach((code, index) => {
           expect(code.textContent).toBe(usages[index])
           expectCodeFits(code, code)
-          for (const flag of usages[index].match(/--[\w-]+/g) ?? []) {
+          for (const flag of usages[index]!.match(/--[\w-]+/g) ?? []) {
             expect(optionRects(code, flag), flag).toHaveLength(1)
           }
         })
@@ -192,10 +192,10 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
         expect(blocks).toHaveLength(examples.length)
         for (const [index, pre] of blocks.entries()) {
           const code = pre.querySelector('code')!
-          expect(code.textContent).toBe(examples[index].example)
+          expect(code.textContent).toBe(examples[index]!.example)
           expectCodeFits(code, pre)
           expect(pre.hasAttribute('tabindex')).toBe(false)
-          for (const flag of examples[index].example!.match(/--[\w-]+/g) ??
+          for (const flag of examples[index]!.example!.match(/--[\w-]+/g) ??
             []) {
             expect(optionRects(code, flag), flag).toHaveLength(1)
           }
@@ -205,7 +205,7 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
           await vi.waitFor(() => {
             expect(writeClipboardText).toHaveBeenNthCalledWith(
               index + 1,
-              examples[index].example,
+              examples[index]!.example,
             )
             expect(button.getAttribute('aria-label')).toBe(
               content.copyLabels.copied,
@@ -225,11 +225,11 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
               content.commands.findIndex((command) => command.path === path) + 1
             expect(
               new Set(
-                textRects(nodes[index]).map((rect) => Math.round(rect.top)),
+                textRects(nodes[index]!).map((rect) => Math.round(rect.top)),
               ).size,
             ).toBeGreaterThan(1)
             // Ordinary tokens stay intact when they fit the available line.
-            expect(optionRects(nodes[index], '<OPTIONS>')).toHaveLength(1)
+            expect(optionRects(nodes[index]!, '<OPTIONS>')).toHaveLength(1)
           }
         }
       },
@@ -279,25 +279,25 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
           if (id === 'recovery') expect(paragraphs).toHaveLength(9)
           for (const [index, text] of texts.entries()) {
             const paragraph = paragraphs[index]
-            expect(paragraph.textContent).toBe(text)
+            expect(paragraph!.textContent).toBe(text)
             if (id === 'recovery') {
-              expect(getComputedStyle(paragraph).visibility).toBe('visible')
-              const bounds = paragraph.getBoundingClientRect()
+              expect(getComputedStyle(paragraph!).visibility).toBe('visible')
+              const bounds = paragraph!.getBoundingClientRect()
               expect(bounds.height).toBeGreaterThan(0)
               if (index > 0) {
                 expect(
                   bounds.top -
-                    paragraphs[index - 1].getBoundingClientRect().bottom,
+                    paragraphs[index - 1]!.getBoundingClientRect().bottom,
                 ).toBeCloseTo(16, 1)
               }
             }
             for (const flag of text.match(/--[\w-]+/g) ?? []) {
               expect(
-                optionRects(paragraph, flag),
+                optionRects(paragraph!, flag),
                 `${id}: ${flag}`,
               ).toHaveLength(1)
               expect(
-                [...paragraph.children].find(
+                [...paragraph!.children].find(
                   (child) => child.textContent === flag,
                 ),
                 `${id}: ${flag}`,
@@ -308,18 +308,18 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
         const seen = new Set<string>()
         let wrapsBetweenOptions = false
         for (const { paragraph, options } of lists) {
-          expect(paragraph.textContent).toBe(options.join(' · '))
-          expect(paragraph.children).toHaveLength(options.length)
+          expect(paragraph.textContent).toBe(options!.join(' · '))
+          expect(paragraph.children).toHaveLength(options!.length)
           const bounds = paragraph.getBoundingClientRect()
           const tops = new Set<number>()
-          for (const option of options) {
+          for (const option of options!) {
             seen.add(option)
             const rects = optionRects(paragraph, option)
             expect(rects, option).toHaveLength(1)
             const rect = rects[0]
-            expect(rect.left, option).toBeGreaterThanOrEqual(bounds.left - 1)
-            expect(rect.right, option).toBeLessThanOrEqual(bounds.right + 1)
-            tops.add(Math.round(rect.top))
+            expect(rect!.left, option).toBeGreaterThanOrEqual(bounds.left - 1)
+            expect(rect!.right, option).toBeLessThanOrEqual(bounds.right + 1)
+            tops.add(Math.round(rect!.top))
           }
           wrapsBetweenOptions ||= tops.size > 1
           for (const span of paragraph.children) {
@@ -356,21 +356,21 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
       [usage, usage],
       [example, pre],
     ]) {
-      const span = [...code.children].find(
+      const span = [...code!.children].find(
         (child) => child.textContent === token,
       )!
       expect(span).toBeDefined()
-      code.replaceChildren(span.cloneNode(true))
-      container.style.width = '12ch'
+      code!.replaceChildren(span.cloneNode(true))
+      container!.style.width = '12ch'
     }
     await waitForBrowserLayout()
     for (const [code, container] of [
       [usage, usage],
       [example, pre],
     ]) {
-      expect(code.textContent).toBe(token)
-      expectCodeFits(code, container)
-      expect(textRects(code).length).toBeGreaterThan(1)
+      expect(code!.textContent).toBe(token)
+      expectCodeFits(code!, container!)
+      expect(textRects(code!).length).toBeGreaterThan(1)
     }
   })
 
@@ -383,20 +383,20 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
       [usage, usage],
       [example, pre],
     ]) {
-      expectCodeFits(code, container)
-      const originalText = code.textContent
-      code.textContent = originalText
-      code.style.whiteSpace = 'pre'
-      code.style.overflowWrap = 'normal'
-      container.style.overflowX = 'auto'
+      expectCodeFits(code!, container!)
+      const originalText = code!.textContent
+      code!.textContent = originalText
+      code!.style.whiteSpace = 'pre'
+      code!.style.overflowWrap = 'normal'
+      container!.style.overflowX = 'auto'
     }
     await waitForBrowserLayout()
     for (const [code, container] of [
       [usage, usage],
       [example, pre],
     ]) {
-      expect(container.scrollWidth).toBeGreaterThan(container.clientWidth + 1)
-      expect(() => expectCodeFits(code, container)).toThrow()
+      expect(container!.scrollWidth).toBeGreaterThan(container!.clientWidth + 1)
+      expect(() => expectCodeFits(code!, container!)).toThrow()
     }
   })
 
@@ -410,14 +410,14 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
       [example, pre],
     ]) {
       // At this width the full flag fits, but only its prefix fits after "npm ".
-      code.textContent = 'npm --expected-version --visibility'
-      container.style.boxSizing = 'content-box'
-      container.style.width = '20ch'
+      code!.textContent = 'npm --expected-version --visibility'
+      container!.style.boxSizing = 'content-box'
+      container!.style.width = '20ch'
     }
     await waitForBrowserLayout()
     for (const code of [usage, example]) {
-      expectCodeFits(code, code === usage ? usage : pre)
-      expect(optionRects(code, '--expected-version').length).toBeGreaterThan(1)
+      expectCodeFits(code!, code === usage ? usage! : pre!)
+      expect(optionRects(code!, '--expected-version').length).toBeGreaterThan(1)
     }
   })
 
@@ -428,7 +428,7 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
         paragraph.parentElement?.querySelector('h3')?.textContent === 'edit',
     )
     expect(edit).toBeDefined()
-    expect(edit!.paragraph.textContent).toBe(edit!.options.join(' · '))
+    expect(edit!.paragraph.textContent).toBe(edit!.options!.join(' · '))
     const help = edit!.paragraph.nextElementSibling
     expect(help?.textContent).toContain('private, workspace, project, or link')
     expect(help?.textContent).toContain(
@@ -453,11 +453,11 @@ describe.each(['en', 'ja'] as const)('CLI option layout (%s)', (locale) => {
   test('negative control detects split flags in the original joined-string rendering', async () => {
     const lists = await mount(locale, 390, 'light')
     for (const { paragraph, options } of lists) {
-      paragraph.textContent = options.join(' · ')
+      paragraph.textContent = options!.join(' · ')
     }
     await waitForBrowserLayout()
     const split = lists.flatMap(({ paragraph, options }) =>
-      options.filter((option) => optionRects(paragraph, option).length > 1),
+      options!.filter((option) => optionRects(paragraph, option).length > 1),
     )
     expect(split.length).toBeGreaterThan(0)
     expect(

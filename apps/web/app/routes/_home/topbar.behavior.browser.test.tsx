@@ -110,7 +110,7 @@ describe('Topbar project dropdown behavior', () => {
       ),
     ).toBeNull()
     const firstItem = document.querySelector<HTMLElement>(
-      `a[href="/projects/${projects[0].id}"]`,
+      `a[href="/projects/${projects[0]!.id}"]`,
     )!
     await page.elementLocator(firstItem).hover()
     expect(
@@ -135,7 +135,7 @@ describe('Topbar project dropdown behavior', () => {
         expect(document.querySelector('[role="menu"]')).not.toBeNull(),
       )
       const first = document.querySelector<HTMLAnchorElement>(
-        `a[href="/projects/${projects[0].id}"]`,
+        `a[href="/projects/${projects[0]!.id}"]`,
       )!
       await vi.waitFor(() => expect(document.activeElement).toBe(first))
     },
@@ -153,10 +153,10 @@ describe('Topbar project dropdown behavior', () => {
       expect(document.querySelector('[role="menu"]')).not.toBeNull(),
     )
     const first = document.querySelector<HTMLAnchorElement>(
-      `a[href="/projects/${projects[0].id}"]`,
+      `a[href="/projects/${projects[0]!.id}"]`,
     )!
     const second = document.querySelector<HTMLAnchorElement>(
-      `a[href="/projects/${projects[1].id}"]`,
+      `a[href="/projects/${projects[1]!.id}"]`,
     )!
 
     await vi.waitFor(() => expect(document.activeElement).toBe(first))
@@ -176,10 +176,10 @@ describe('Topbar project dropdown behavior', () => {
       expect(document.querySelector('[role="menu"]')).not.toBeNull(),
     )
     const reopenedFirst = document.querySelector<HTMLAnchorElement>(
-      `a[href="/projects/${projects[0].id}"]`,
+      `a[href="/projects/${projects[0]!.id}"]`,
     )!
     const projectItem = document.querySelector<HTMLAnchorElement>(
-      `a[href="/projects/${projects[1].id}"]`,
+      `a[href="/projects/${projects[1]!.id}"]`,
     )!
     await vi.waitFor(() => expect(document.activeElement).toBe(reopenedFirst))
     await userEvent.keyboard('{ArrowDown}')
@@ -187,7 +187,7 @@ describe('Topbar project dropdown behavior', () => {
     await userEvent.keyboard('{Enter}')
     await vi.waitFor(() =>
       expect(document.querySelector('[data-route]')?.textContent).toBe(
-        `/projects/${projects[1].id}`,
+        `/projects/${projects[1]!.id}`,
       ),
     )
   })

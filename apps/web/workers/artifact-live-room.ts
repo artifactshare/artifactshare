@@ -147,8 +147,8 @@ export class ArtifactLiveRoom extends DurableObject<Cloudflare.Env> {
       if (Date.now() >= attachment.authorizationDeadlineMs)
         return unavailable(503)
       const pair = new WebSocketPair()
-      const [client, accepted] = Object.values(pair)
-      server = accepted
+      const client = pair[0]
+      server = pair[1]
       server.serializeAttachment(attachment)
       record = { socket: server, attachment, eligible: false }
       this.records.set(server, record)

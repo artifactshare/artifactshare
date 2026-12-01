@@ -24,7 +24,7 @@ describe('inventory projects loader', () => {
       context,
       request: new Request('https://x/settings/inventory/projects?page=2'),
     } as never)
-    expect(serviceCallValues(mocks.projects.mock.calls[0])).toEqual(
+    expect(serviceCallValues(mocks.projects.mock.calls[0]!)).toEqual(
       expect.arrayContaining(['ws1', 2]),
     )
     expect(mocks.artifacts).not.toHaveBeenCalled()

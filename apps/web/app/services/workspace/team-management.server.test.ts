@@ -281,9 +281,9 @@ describe('team-management service', () => {
       insert.run(
         `audit-${String(i).padStart(3, '0')}`,
         i % 3 === 0 ? 'actor' : null,
-        actions[index],
+        actions[index]!,
         i % 2 === 0 ? 'subject' : 'missing-subject',
-        details[index],
+        details[index]!,
         `2026-07-${String(1 + Math.floor(i / 3)).padStart(2, '0')}T00:00:00.000Z`,
       )
     }

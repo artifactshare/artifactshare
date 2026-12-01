@@ -130,7 +130,7 @@ export function UploadInitialGrants({
         </li>
         {grantEmails.map((email) => (
           <li key={email} className={cn(grantsRowClassName, 'bg-link-soft')}>
-            <AuthorAvatar id={email} image={null} initial={email[0]} />
+            <AuthorAvatar id={email} image={null} initial={email.charAt(0)} />
             <div className={grantsRowBodyClassName}>
               <div className={grantsRowTitleClassName}>{email}</div>
               <div className={cn(grantsRowSubClassName, 'text-faint')}>

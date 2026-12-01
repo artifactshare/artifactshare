@@ -37,7 +37,7 @@ function patchBodyError(error: z.ZodError): Response {
     return errorResponse('invalid-patch', 'Invalid patch body.', 400)
   }
   const [issue] = error.issues
-  switch (issue?.path[0]) {
+  switch (issue?.path[0] ?? '') {
     case 'link_expires_at':
       return errorResponse(
         'link-expiry-invalid',

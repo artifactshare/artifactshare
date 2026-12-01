@@ -199,7 +199,7 @@ describe('home recent flow', () => {
         host.querySelector(
           '[aria-label="Recent filters"] [aria-current="page"]',
         )?.textContent,
-      ).toBe(relation[0].toUpperCase() + relation.slice(1))
+      ).toBe(relation[0]!.toUpperCase() + relation.slice(1))
       expect(
         host.querySelector('[role="switch"]')?.getAttribute('aria-checked'),
       ).toBe('true')

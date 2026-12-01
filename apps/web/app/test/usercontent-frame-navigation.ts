@@ -41,7 +41,7 @@ export function collectUsercontentReports() {
 // closed set of interactions. No product reporter or delivery code is changed.
 export function reportUsercontentState(parentOrigin: string) {
   if (parentOrigin === 'link')
-    parentOrigin = `https://${location.hostname.split('--v-')[0].slice(2)}.link.example`
+    parentOrigin = `https://${location.hostname.split('--v-')[0]!.slice(2)}.link.example`
   const nonce = crypto.randomUUID()
   const report = (commandId?: string, status?: number) => {
     parent.postMessage(

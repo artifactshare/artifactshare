@@ -327,7 +327,7 @@ test('the driver observes target failure, explicit recovery and request cancella
     return runCommentSyncScenario(async (driver) => {
       await driver.mount('a', 'outside')
       await driver.waitForRequests(1)
-      expect(driver.requests[0].path).toBe('/api/shareables/a/comments')
+      expect(driver.requests[0]!.path).toBe('/api/shareables/a/comments')
       await driver.respond(0, { error: 'Synthetic offline' }, 503)
       expect(driver.snapshot().failed).toBe(true)
       await driver.retryTarget()

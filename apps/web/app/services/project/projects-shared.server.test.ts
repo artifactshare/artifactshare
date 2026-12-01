@@ -35,14 +35,14 @@ describe('shared projects across workspaces', () => {
   test('lists projects shared from another workspace as an audience member', async () => {
     const shared = await listSharedProjects(db, viewer)
     expect(shared.map((p) => p.id)).toEqual(['p-shared'])
-    expect(shared[0].sourceWorkspaceName).toBe('A Org')
+    expect(shared[0]!.sourceWorkspaceName).toBe('A Org')
   })
 
   test('counts only project-visibility and individually granted files', async () => {
     const shared = await listSharedProjects(db, viewer)
     // s-proj (project) と s-priv-granted (個別共有) の 2 件だけ。
     // s-ws (workspace、別組織の社内向け) と s-priv (個別共有なし) は数えない。
-    expect(shared[0].fileCount).toBe(2)
+    expect(shared[0]!.fileCount).toBe(2)
   })
 
   test('excludes unrelated, archived, and own-workspace projects', async () => {

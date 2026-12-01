@@ -190,15 +190,13 @@ function createDriver(CleanupFault?: ComponentType<{ artifactId: string }>) {
       let pending!: Promise<boolean>
       const onSettled = settleDraft
       await act(() => {
-        pending = writers[writer]
-          .mutate(
-            { intent: 'reply', threadId: 'selected', body },
-            'reply:selected',
-          )
-          .then((success) => {
-            if (writer === 0) onSettled(body, success)
-            return success
-          })
+        pending = writers[writer]!.mutate(
+          { intent: 'reply', threadId: 'selected', body },
+          'reply:selected',
+        ).then((success) => {
+          if (writer === 0) onSettled(body, success)
+          return success
+        })
         posts.add(pending)
         void pending.then(
           () => posts.delete(pending),
@@ -209,7 +207,7 @@ function createDriver(CleanupFault?: ComponentType<{ artifactId: string }>) {
       return { done: pending }
     },
     async respond(index: number, body: unknown, status = 200) {
-      await act(() => requests[index].respond(body, status))
+      await act(() => requests[index]!.respond(body, status))
     },
     async waitForRequests(count: number) {
       await waitForRealTaskCondition(async () => {

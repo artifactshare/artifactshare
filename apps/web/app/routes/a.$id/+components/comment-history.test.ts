@@ -188,7 +188,7 @@ describe('bounded comment page cache', () => {
               (page.before ? message(i).id < edge : message(i).id <= edge),
           )
           .slice(-page.limit!)
-        const incoming = window([0, ...rows], 223, cursor(rows[0]))
+        const incoming = window([0, ...rows], 223, cursor(rows[0]!))
         incoming.messages = incoming.messages.map((item) =>
           item.id === message(151).id ? { ...item, body: 'Remote edit' } : item,
         )
@@ -223,7 +223,7 @@ describe('bounded comment page cache', () => {
       const rows = stored
         .filter((i) => i > 0 && message(i).id <= edge)
         .slice(-page.limit!)
-      const incoming = window([0, ...rows], 123, cursor(rows[0]))
+      const incoming = window([0, ...rows], 123, cursor(rows[0]!))
       incoming.messages = incoming.messages.map((item) =>
         item.id === message(101).id
           ? { ...item, body: 'Edited across gap' }
@@ -277,7 +277,7 @@ describe('bounded comment page cache', () => {
       const rows = stored
         .filter((i) => i > 0 && message(i).id <= edge)
         .slice(-page.limit!)
-      const incoming = window([0, ...rows], 163, cursor(rows[0]))
+      const incoming = window([0, ...rows], 163, cursor(rows[0]!))
       incoming.messages = incoming.messages.map((item) =>
         item.id === message(101).id
           ? { ...item, body: 'Edited old tail' }
@@ -323,7 +323,7 @@ describe('bounded comment page cache', () => {
       expect(current.messages.some((m) => m.id === message(start).id)).toBe(
         true,
       )
-      expect(current.loadedPages[0].coverageStart).toBe(cursor(start))
+      expect(current.loadedPages[0]!.coverageStart).toBe(cursor(start))
       let deleted = false
       const requests: Array<{ limit?: number }> = []
       const load = async (request: { before?: string; limit?: number }) => {
@@ -342,7 +342,7 @@ describe('bounded comment page cache', () => {
       }
       current = (await revalidateCommentPage(
         current,
-        current.loadedPages[0],
+        current.loadedPages[0]!,
         load,
       )) as typeof current
       expect(
@@ -351,7 +351,7 @@ describe('bounded comment page cache', () => {
       deleted = true
       current = (await revalidateCommentPage(
         current,
-        current.loadedPages[0],
+        current.loadedPages[0]!,
         load,
       )) as typeof current
       expect(current.messages.some((m) => m.id === message(start).id)).toBe(
@@ -386,10 +386,10 @@ describe('bounded comment page cache', () => {
       { threadId: 'thread', page },
     )
     expect(next[0]).toBe(unrelated)
-    expect(next[1].messages.map((item) => item.id)).toEqual(
+    expect(next[1]!.messages.map((item) => item.id)).toEqual(
       [0, 97, 98, 100, 101, 102, 103].map((i) => message(i).id),
     )
-    expect(next[1].messages.some((item) => item.id === message(99).id)).toBe(
+    expect(next[1]!.messages.some((item) => item.id === message(99).id)).toBe(
       false,
     )
   })
@@ -401,7 +401,7 @@ describe('bounded comment page cache', () => {
       [window([1, 2, 3], 3, null)],
       { threadId: 'thread', deletedMessageId: message(0).id },
     )
-    expect(promoted[0].messages[0].id).toBe(message(1).id)
+    expect(promoted[0]!.messages[0]!.id).toBe(message(1).id)
     expect(
       patchCommentThreads(promoted, [], {
         threadId: 'thread',
@@ -438,7 +438,7 @@ test('marks disjoint around ranges and fills the interior with bounded pages', (
   expect([...commentGapRequests(current).keys()]).toEqual([message(298).id])
   for (const start of [248, 198, 148]) {
     const request = [...commentGapRequests(current).values()][0]
-    expect(request.limit).toBe(50)
+    expect(request!.limit).toBe(50)
     current = mergeCommentWindow(
       current,
       window(

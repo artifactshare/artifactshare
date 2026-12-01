@@ -3678,12 +3678,12 @@ describe('headless publish wiring', () => {
         }
       }
     ).structuredContent.comments[0]
-    expect(window.message_count).toBe(20)
-    expect(window.messages).toHaveLength(4)
+    expect(window!.message_count).toBe(20)
+    expect(window!.messages).toHaveLength(4)
     const older = await callTool(db, 'list_comments', {
       id,
       thread_id: created.threadId,
-      before: window.older_cursor,
+      before: window!.older_cursor,
       limit: 5,
     })
     expect(
@@ -3691,7 +3691,7 @@ describe('headless publish wiring', () => {
         older.result as {
           structuredContent: { comments: Array<{ messages: unknown[] }> }
         }
-      ).structuredContent.comments[0].messages,
+      ).structuredContent.comments[0]!.messages,
     ).toHaveLength(6)
   })
 

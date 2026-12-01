@@ -14,7 +14,7 @@ export async function assertShellAssets(
   const assets = new Set(
     Array.from(
       html.matchAll(/["'](\/assets\/[^"'\s<>]+)["']/g),
-      (match) => new URL(match[1], shellUrl).href,
+      (match) => new URL(match[1]!, shellUrl).href,
     ),
   )
   assert.ok(

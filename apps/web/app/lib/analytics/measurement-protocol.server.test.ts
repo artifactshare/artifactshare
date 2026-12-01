@@ -55,7 +55,7 @@ describe('sendFirstArtifactPosted', () => {
       channel: 'mcp',
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    const [url, init] = fetchMock.mock.calls[0]
+    const [url, init] = fetchMock.mock.calls[0]!
     const requestUrl = new URL(
       url instanceof URL ? url.toString() : String(url),
     )
@@ -87,7 +87,7 @@ describe('sendFirstArtifactPosted', () => {
       clientId: 'cid-hash',
       channel: 'web',
     })
-    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
+    const body = JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))
     expect(Object.keys(body).sort()).toEqual(['client_id', 'events', 'user_id'])
     expect(Object.keys(body.events[0]).sort()).toEqual(['name', 'params'])
     expect(Object.keys(body.events[0].params).sort()).toEqual([

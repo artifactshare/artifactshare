@@ -143,7 +143,7 @@ describe('/dev/sign-in action', () => {
         }),
       } as never)
       await expect(
-        (authHandlerMock.mock.calls[0][0] as Request).json(),
+        (authHandlerMock.mock.calls[0]![0] as Request).json(),
       ).resolves.toEqual({ persona })
     },
   )
@@ -204,10 +204,10 @@ describe('/dev/sign-in action', () => {
       }),
     )
     expect(
-      (authHandlerMock.mock.calls[0][0] as Request).headers.get('origin'),
+      (authHandlerMock.mock.calls[0]![0] as Request).headers.get('origin'),
     ).toBe('https://artifactshare.test')
     await expect(
-      (authHandlerMock.mock.calls[0][0] as Request).json(),
+      (authHandlerMock.mock.calls[0]![0] as Request).json(),
     ).resolves.toEqual({ persona: 'team-owner' })
   })
 
@@ -236,7 +236,7 @@ describe('/dev/sign-in action', () => {
       }),
     )
     expect(
-      (authHandlerMock.mock.calls[0][0] as Request).headers.get('cookie'),
+      (authHandlerMock.mock.calls[0]![0] as Request).headers.get('cookie'),
     ).toBeNull()
   })
 
@@ -264,7 +264,7 @@ describe('/dev/sign-in action', () => {
       }),
     } as never)
 
-    const authRequest = authHandlerMock.mock.calls[0][0] as Request
+    const authRequest = authHandlerMock.mock.calls[0]![0] as Request
     expect(authRequest.headers.get('sec-fetch-site')).toBe('same-origin')
     expect(authRequest.headers.get('sec-fetch-mode')).toBe('navigate')
     expect(authRequest.headers.get('sec-fetch-dest')).toBe('document')

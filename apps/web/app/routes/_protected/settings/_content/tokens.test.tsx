@@ -161,7 +161,7 @@ test('validates token names and returns a new one-time secret only on create', a
         params: {},
         url: new URL('https://example.test/settings/tokens'),
         pattern: '/settings/tokens',
-        request: request({ intent: 'create', name }),
+        request: request({ intent: 'create', name: name! }),
       }),
     ).toMatchObject({
       data: { ok: false, code: kind, intent: 'create' },

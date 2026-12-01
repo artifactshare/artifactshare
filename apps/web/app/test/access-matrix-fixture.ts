@@ -124,13 +124,13 @@ function label(parts: object) {
 export function describeCase(shareableId: string) {
   const [viewer, container, visibility, link, flags] = shareableId.split('/')
   return [
-    label(VIEWERS[Number(viewer.slice(1, viewer.indexOf('.')))]),
-    label(CONTAINERS[Number(container)]),
+    label(VIEWERS[Number(viewer!.slice(1, viewer!.indexOf('.')))]!),
+    label(CONTAINERS[Number(container)]!),
     label({
       visibility,
       link,
-      owner: flags[0] === '1',
-      grant: flags[1] === '1',
+      owner: flags![0] === '1',
+      grant: flags![1] === '1',
     }),
   ].join(' | ')
 }

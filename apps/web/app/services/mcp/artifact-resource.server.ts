@@ -440,15 +440,17 @@ export function artifactIdFromResourceUri(uri: URL): string | null {
   }
   if (uri.protocol === 'https:') {
     if (uri.port === '') {
-      const viewerMatch = /^([a-z0-9]{10})\.artifactshare\.link$/.exec(hostname)
-      if (viewerMatch && uri.pathname === '/') return viewerMatch[1]
-      const contentMatch =
-        /^([a-z0-9]{10})--v-[a-f0-9]+\.artifactshare\.link$/.exec(hostname)
-      if (contentMatch) return contentMatch[1]
+      const viewerId = /^([a-z0-9]{10})\.artifactshare\.link$/.exec(
+        hostname,
+      )?.[1]
+      if (viewerId && uri.pathname === '/') return viewerId
+      const contentId =
+        /^([a-z0-9]{10})--v-[a-f0-9]+\.artifactshare\.link$/.exec(hostname)?.[1]
+      if (contentId) return contentId
     }
     if (uri.port === String(devAppPort(env))) {
-      const developmentMatch = /^([a-z0-9]{10})\.localhost$/.exec(hostname)
-      if (developmentMatch) return developmentMatch[1]
+      const developmentId = /^([a-z0-9]{10})\.localhost$/.exec(hostname)?.[1]
+      if (developmentId) return developmentId
     }
   }
   const id = uri.pathname.startsWith('/a/')

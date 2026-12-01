@@ -35,7 +35,7 @@ describe('/settings/activity loader', () => {
         pattern: '/settings/activity',
       }),
     ).resolves.toEqual(data)
-    expect(serviceCallValues(mocks.loadAuditEventsPage.mock.calls[0])).toEqual(
+    expect(serviceCallValues(mocks.loadAuditEventsPage.mock.calls[0]!)).toEqual(
       expect.arrayContaining(['ws1', 2]),
     )
   })

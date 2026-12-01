@@ -578,7 +578,7 @@ function countTableQueries(db: DatabaseSync, tables: string[]) {
         if (prop === 'prepare') {
           return (sql: string) => {
             for (const table of tables) {
-              if (new RegExp(`\\b${table}\\b`, 'i').test(sql)) counts[table]++
+              if (new RegExp(`\\b${table}\\b`, 'i').test(sql)) counts[table]!++
             }
             return target.prepare(sql)
           }

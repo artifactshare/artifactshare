@@ -227,8 +227,8 @@ const build: ServerBuild = {
             path: route.path,
             index: route.index,
             module: `/${route.id}.js`,
-            hasAction: 'action' in modules[route.id],
-            hasLoader: 'loader' in modules[route.id],
+            hasAction: 'action' in modules[route.id]!,
+            hasLoader: 'loader' in modules[route.id]!,
           },
         ]),
       ),
@@ -491,7 +491,7 @@ test.each(['admin', 'former', 'owner without active membership'])(
           `UPDATE workspace_members SET status = 'removed' WHERE user_id = 'owner'`,
         )
         .run()
-    const router = await browserAt('/settings/billing', viewer.split(' ')[0])
+    const router = await browserAt('/settings/billing', viewer.split(' ')[0]!)
     expect(router.state.loaderData[BILLING]).toMatchObject({
       canManage: false,
       contract: null,

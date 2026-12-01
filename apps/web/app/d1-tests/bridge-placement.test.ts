@@ -239,8 +239,8 @@ test.each([
       },
     }
     const files = [
-      new File([body], metadata.content.files[0].path, {
-        type: metadata.content.files[0].media_type,
+      new File([body], metadata.content.files[0]!.path, {
+        type: metadata.content.files[0]!.media_type,
       }),
     ]
     const control = await executeBridgeRequest(

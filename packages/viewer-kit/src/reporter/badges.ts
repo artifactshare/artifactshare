@@ -92,9 +92,11 @@ export function positionSingleBadge(ctx: ReporterState, entry: BadgeEntry) {
 export function positionBadges(ctx: ReporterState) {
   let layouts = []
   for (let i = 0; i < ctx.badges.length; i++) {
-    let badge = ctx.badges[i].badge
-    let rects = measureBadgeEntry(ctx, ctx.badges[i])
-    let rect = rects.length ? rects[rects.length - 1] : null
+    let entry = ctx.badges[i]
+    if (!entry) continue
+    let badge = entry.badge
+    let rects = measureBadgeEntry(ctx, entry)
+    let rect = rects.length ? (rects[rects.length - 1] ?? null) : null
     badge.style.display = 'inline-flex'
     badge.style.left = '0px'
     badge.style.top = '0px'
@@ -112,6 +114,7 @@ export function positionBadges(ctx: ReporterState) {
   }
   for (let j = 0; j < layouts.length; j++) {
     let layout = layouts[j]
+    if (!layout) continue
     if (!layout.rect || layout.rect.width === 0 || layout.rect.height === 0) {
       layout.badge.style.display = 'none'
       continue
@@ -190,7 +193,9 @@ export function hitComment(ctx: ReporterState, event: ReporterPointerEvent) {
   )
     return null
   for (let index = 0; index < ctx.badges.length; index++) {
-    let rects = measureBadgeEntry(ctx, ctx.badges[index])
+    let entry = ctx.badges[index]
+    if (!entry) continue
+    let rects = measureBadgeEntry(ctx, entry)
     if (
       Array.from(rects).some(function (rect) {
         return (
@@ -201,7 +206,7 @@ export function hitComment(ctx: ReporterState, event: ReporterPointerEvent) {
         )
       })
     )
-      return ctx.badges[index].badge
+      return entry.badge
   }
   return null
 }
@@ -250,8 +255,9 @@ export function bindBadgePointer(ctx: ReporterState, badge: HTMLButtonElement) {
     ctx.badgeDragged = false
     if (event.button !== 0) return
     for (let i = 0; i < ctx.badges.length; i++) {
-      if (ctx.badges[i].badge === badge) {
-        badgeEntry = ctx.badges[i]
+      let entry = ctx.badges[i]
+      if (entry && entry.badge === badge) {
+        badgeEntry = entry
         break
       }
     }

@@ -654,7 +654,7 @@ function requestWithoutAuthCookies(request: Request): Request {
     .split(';')
     .map((part) => part.trim())
     .filter((part) => {
-      const name = part.split('=', 1)[0]?.trim()
+      const name = part.split('=', 1)[0]?.trim() ?? ''
       return !isAuthCookieName(name)
     })
   if (kept.length === cookie.split(';').length) return request

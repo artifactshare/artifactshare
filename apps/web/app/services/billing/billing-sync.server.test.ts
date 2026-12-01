@@ -495,7 +495,7 @@ describe('billing sync service', () => {
         { priceId: legacyMeteredOveragePrice, metered: true },
       ],
     })
-    subscription.items.data[1].id = 'si_metered'
+    subscription.items.data[1]!.id = 'si_metered'
     const stripe = mockStripe(subscription)
 
     const result = await syncWorkspaceSubscription(db, stripe, env, 'sub_plus')
@@ -524,7 +524,7 @@ describe('billing sync service', () => {
         { priceId: legacyMeteredOveragePrice, metered: true },
       ],
     })
-    subscription.items.data[1].id = 'si_metered'
+    subscription.items.data[1]!.id = 'si_metered'
     const stripe = mockStripe(subscription)
 
     const result = await syncWorkspaceSubscription(db, stripe, env, 'sub_plus')

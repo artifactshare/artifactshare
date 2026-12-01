@@ -71,14 +71,15 @@ export async function isStaticSiteLocationServed(
     .where('versions.shareable_id', '=', shareableId)
     .where('versions.artifact_kind', '=', 'static_site')
     .execute()
-  if (!rows.length) return false
+  const [firstRow] = rows
+  if (!firstRow) return false
   const files = new Set(
     rows.flatMap((row) => (row.path === null ? [] : [row.path])),
   )
   return isCommentLocationServed(
     location,
     files,
-    Number(rows[0].fallback_to_index) === 1,
+    Number(firstRow.fallback_to_index) === 1,
   )
 }
 

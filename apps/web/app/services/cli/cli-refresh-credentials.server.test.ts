@@ -727,7 +727,7 @@ describe('cli-refresh-credentials service', () => {
     for (const [id, token] of [
       ['device-one', 'device-token-one'],
       ['device-two', 'device-token-two'],
-    ]) {
+    ] as const) {
       sqlite
         .prepare(
           `INSERT INTO sessions (
@@ -1312,7 +1312,7 @@ describe('cli-refresh-credentials service', () => {
         '2026-01-01T00:00:00.000Z',
         '2026-02-01T00:00:00.000Z',
         'laptop (default)',
-        families[0],
+        families[0]!,
       )
 
     expect(await listCliRefreshCredentialFamilies(db, 'u1')).toEqual(
@@ -1444,7 +1444,7 @@ describe('cli-refresh-credentials service', () => {
       .prepare(
         'UPDATE cli_refresh_credentials SET revoked_at = ? WHERE family_id = ?',
       )
-      .run('2026-01-02T00:00:00.000Z', oldFamilyId)
+      .run('2026-01-02T00:00:00.000Z', oldFamilyId!)
     await issueCredential()
 
     await revokeAllCliRefreshCredentialFamilies(db, 'u1')
@@ -1518,7 +1518,7 @@ describe('cli-refresh-credentials service', () => {
       .prepare(
         'UPDATE cli_refresh_credentials SET revoked_at = ? WHERE family_id = ?',
       )
-      .run('2026-01-02T00:00:00.000Z', familyId)
+      .run('2026-01-02T00:00:00.000Z', familyId!)
 
     await revokeCliRefreshCredentialFamily(db, 'u1', familyId!)
 
@@ -1544,7 +1544,7 @@ describe('cli-refresh-credentials service', () => {
       .prepare(
         'UPDATE cli_refresh_credentials SET revoked_at = ? WHERE family_id = ?',
       )
-      .run('2026-01-02T00:00:00.000Z', familyId)
+      .run('2026-01-02T00:00:00.000Z', familyId!)
 
     expect(await revokeCliRefreshCredential(db, issued.refreshToken)).toBe('ok')
     expect(

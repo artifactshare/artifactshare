@@ -97,11 +97,12 @@ async function inlineDocumentAssets(
   })
   const cssUrlRe = /url\(["']?((?!data:)[^"')]+)["']?\)/gi
   doc.querySelectorAll('style').forEach((el) => {
-    for (const m of (el.textContent ?? '').matchAll(cssUrlRe)) enqueue(m[1])
+    for (const m of (el.textContent ?? '').matchAll(cssUrlRe))
+      if (m[1]) enqueue(m[1])
   })
   doc.querySelectorAll('[style]').forEach((el) => {
     for (const m of (el.getAttribute('style') ?? '').matchAll(cssUrlRe))
-      enqueue(m[1])
+      if (m[1]) enqueue(m[1])
   })
 
   if (pending.size === 0) return

@@ -2,6 +2,7 @@
   "include": ["src/**/*"],
   "compilerOptions": {
     "strict": true,
+    "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,

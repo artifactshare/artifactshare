@@ -114,8 +114,8 @@ describe('locale-aware legal routes', () => {
         })
       }
       // Each locale publishes its own wording.
-      expect(seen[1].title).not.toBe(seen[0].title)
-      expect(seen[1].description).not.toBe(seen[0].description)
+      expect(seen[1]!.title).not.toBe(seen[0]!.title)
+      expect(seen[1]!.description).not.toBe(seen[0]!.description)
     },
   )
 })

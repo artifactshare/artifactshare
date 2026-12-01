@@ -18,10 +18,10 @@ function contrast(element: Element) {
     context.fillRect(0, 0, 1, 1)
     const rgba = context.getImageData(0, 0, 1, 1).data
     const rgb = [rgba[0], rgba[1], rgba[2]].map((value) => {
-      const c = value / 255
+      const c = value! / 255
       return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
     })
-    return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
+    return rgb[0]! * 0.2126 + rgb[1]! * 0.7152 + rgb[2]! * 0.0722
   }
   const background = luminance(style.backgroundColor)
   const foreground = luminance(style.color)

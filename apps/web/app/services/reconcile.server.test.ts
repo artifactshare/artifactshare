@@ -146,7 +146,7 @@ test('reconciliation counts distinct physical static-site objects plus ordinary 
       ['s1', 'v1'],
       ['s2', 'v2'],
       ['s3', 'v3'],
-    ]) {
+    ] as const) {
       await seedShareableWithVersion(db, {
         userId: 'u1',
         shareableId,

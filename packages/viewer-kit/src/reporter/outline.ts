@@ -83,6 +83,7 @@ function startMarkdownOutline(ctx: ReporterState) {
   const railLinks = railNav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')
   for (let index = 0; index < railLinks.length; index++) {
     const link = railLinks[index]
+    if (!link) continue
     const id = link.getAttribute('href')!.slice(1)
     const heading = doc.getElementById(id)
     if (!heading || itemsById.has(id)) continue
@@ -100,8 +101,10 @@ function startMarkdownOutline(ctx: ReporterState) {
     '[data-md-outline] a[href^="#"]',
   )
   for (let index = 0; index < allLinks.length; index++) {
-    const item = itemsById.get(allLinks[index].getAttribute('href')!.slice(1))
-    if (item) item.links.push(allLinks[index])
+    const link = allLinks[index]
+    if (!link) continue
+    const item = itemsById.get(link.getAttribute('href')!.slice(1))
+    if (item) item.links.push(link)
   }
 
   const reducedMotion = win.matchMedia('(prefers-reduced-motion: reduce)')
@@ -110,7 +113,7 @@ function startMarkdownOutline(ctx: ReporterState) {
   )
   let showDetails = false
   for (let index = 0; index < toggles.length; index++)
-    if (toggles[index].checked) showDetails = true
+    if (toggles[index]?.checked) showDetails = true
   let tracking = items.filter((item) => showDetails || !item.fine)
   let activeId = ''
   let frame = 0
@@ -423,10 +426,13 @@ function startMarkdownOutline(ctx: ReporterState) {
   }
   for (let index = 0; index < toggles.length; index++) {
     const toggle = toggles[index]
+    if (!toggle) continue
     toggle.addEventListener('change', () => {
       showDetails = toggle.checked
-      for (let other = 0; other < toggles.length; other++)
-        toggles[other].checked = showDetails
+      for (let other = 0; other < toggles.length; other++) {
+        const otherToggle = toggles[other]
+        if (otherToggle) otherToggle.checked = showDetails
+      }
       tracking = items.filter((item) => showDetails || !item.fine)
       jumpPosition = null
       activeId = ''

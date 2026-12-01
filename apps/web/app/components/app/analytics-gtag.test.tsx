@@ -477,7 +477,7 @@ describe('AnalyticsGtag', () => {
       root.render(render('/pricing?utm_source=x&session_token=SECRET')),
     )
     expect(pageViews()).toHaveLength(2)
-    const { page_location } = pageViews()[1][2] as { page_location: string }
+    const { page_location } = pageViews()[1]![2] as { page_location: string }
     expect(page_location).toContain('/pricing?utm_source=x')
     expect(page_location).not.toContain('SECRET')
 
@@ -604,7 +604,7 @@ describe('AnalyticsGtag', () => {
     document.title = 'Synthetic private draft · Artifact Share'
     const { gtag, hits } = recordHits()
     gtag('event', 'copy_link_succeeded', {})
-    expect(hits[0].page_title).toBe(document.title)
+    expect(hits[0]!.page_title).toBe(document.title)
   })
 
   it('protects private landing hits, later title changes, and consent re-grant', async () => {
@@ -656,7 +656,7 @@ describe('AnalyticsGtag', () => {
       'set',
       expect.objectContaining({ page_title: 'Artifact · Artifact Share' }),
     ])
-    expect(gtag.mock.calls[1][0]).toBe('consent')
+    expect(gtag.mock.calls[1]![0]).toBe('consent')
     for (const hit of hits) {
       expect(hit.page_title).toBe('Artifact · Artifact Share')
       expect(hit.user_id).toBe('u-hash')
@@ -694,7 +694,7 @@ describe('AnalyticsGtag', () => {
           </MemoryRouter>,
         ),
       )
-      expect(hits[0].page_referrer).toBe(
+      expect(hits[0]!.page_referrer).toBe(
         kind === 'same-origin' ? `${origin}/device?utm_source=x` : referrer,
       )
       let previous = `${origin}/`

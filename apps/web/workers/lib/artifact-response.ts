@@ -113,7 +113,7 @@ export function contentResponse(
 
 // Workers loaded from URLs use the script response policy, unlike blob workers.
 function isJavaScriptContent(contentType: string): boolean {
-  const essence = contentType.split(';', 1)[0].trim().toLowerCase()
+  const essence = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
   return (
     /^(?:application|text)\/(?:x-)?(?:javascript|ecmascript)$/.test(essence) ||
     /^text\/(?:javascript1\.[0-5]|jscript|livescript)$/.test(essence)
@@ -132,7 +132,7 @@ export function staticSiteServiceWorkerRefusal(
 }
 
 function isXmlContent(contentType: string): boolean {
-  const essence = contentType.split(';', 1)[0].trim().toLowerCase()
+  const essence = contentType.split(';', 1)[0]?.trim().toLowerCase() ?? ''
   return (
     essence === 'application/xml' ||
     essence === 'text/xml' ||

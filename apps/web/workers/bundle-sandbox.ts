@@ -1169,6 +1169,7 @@ function rangeSatisfiabilityFor(
   if (!match) return null
   if (size === 0) return false
   const [, startValue, endValue] = match
+  if (startValue === undefined || endValue === undefined) return null
   if (startValue === '') {
     return BigInt(endValue) > 0n
   }
@@ -1212,6 +1213,8 @@ function resolveRequestedRange(
   const match = value.match(/^bytes=(\d*)-(\d*)$/)
   if (!match) throw new Error('Validated byte range did not parse')
   const [, startValue, endValue] = match
+  if (startValue === undefined || endValue === undefined)
+    throw new Error('Validated byte range did not parse')
   if (startValue === '') {
     const length = Number(
       BigInt(endValue) > BigInt(size) ? BigInt(size) : BigInt(endValue),
@@ -1241,8 +1244,9 @@ function requestPath(url: URL): string | null {
     .split('/')
     .filter((segment) => segment !== '' && segment !== '.')
   if (segments.length === 0) return '/index.html'
-  if (segments.length === 1) {
-    const lower = segments[0].toLowerCase()
+  const onlySegment = segments.length === 1 ? segments[0] : undefined
+  if (onlySegment) {
+    const lower = onlySegment.toLowerCase()
     if (lower === 'index.html' || lower === 'index.md') {
       segments[0] = lower
     }

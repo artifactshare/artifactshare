@@ -132,6 +132,10 @@ export function prepareQuery(value: string) {
 const graphemeSegmenter = new Intl.Segmenter('ja', { granularity: 'grapheme' })
 const wordSegmenter = new Intl.Segmenter('ja', { granularity: 'word' })
 
+function offsetAt(offsets: number[], index: number): number {
+  return offsets[index] ?? 0
+}
+
 function normalizedWithOffsets(body: string, withEnds: boolean) {
   const starts: number[] = [],
     ends: number[] = [],
@@ -164,7 +168,7 @@ export function searchMatchSpans(
       if (!term) continue
       let at = text.indexOf(term)
       while (at >= 0) {
-        spans.push([from[at], to[at + term.length - 1]])
+        spans.push([offsetAt(from, at), offsetAt(to, at + term.length - 1)])
         at = text.indexOf(term, at + term.length)
       }
     }
@@ -181,13 +185,13 @@ export function searchMatchSpans(
       .filter(Boolean)) {
       const start = part.segment.indexOf(token, sourceOffset)
       if (tokens.length) {
-        tokenStarts.push(starts[part.index + start])
-        tokenEnds.push(ends[part.index + start])
+        tokenStarts.push(offsetAt(starts, part.index + start))
+        tokenEnds.push(offsetAt(ends, part.index + start))
       }
       tokens.push(token)
       for (let i = 0; i < token.length; i++) {
-        tokenStarts.push(starts[part.index + start + i])
-        tokenEnds.push(ends[part.index + start + i])
+        tokenStarts.push(offsetAt(starts, part.index + start + i))
+        tokenEnds.push(offsetAt(ends, part.index + start + i))
       }
       sourceOffset = start + token.length
     }
@@ -206,7 +210,7 @@ function firstMatchStart(body: string, query: string): number | undefined {
   for (const term of [...prepared.terms, ...prepared.prefixes]) {
     if (!term) continue
     const at = normalized.indexOf(term)
-    if (at >= 0) consider(starts[at])
+    if (at >= 0) consider(offsetAt(starts, at))
   }
   const terms = prepared.terms.filter(Boolean)
   if (!terms.length) return best
@@ -224,11 +228,11 @@ function firstMatchStart(body: string, query: string): number | undefined {
       const start = part.segment.indexOf(token, sourceOffset)
       if (joinedLength + added.length) {
         added += ' '
-        tokenStarts.push(starts[part.index + start])
+        tokenStarts.push(offsetAt(starts, part.index + start))
       }
       added += token
       for (let i = 0; i < token.length; i++)
-        tokenStarts.push(starts[part.index + start + i])
+        tokenStarts.push(offsetAt(starts, part.index + start + i))
       sourceOffset = start + token.length
     }
     if (!added) continue
@@ -238,7 +242,7 @@ function firstMatchStart(body: string, query: string): number | undefined {
       let at = text.indexOf(term)
       while (at >= 0 && at + term.length <= tail.length)
         at = text.indexOf(term, at + 1)
-      if (at >= 0) consider(tokenStarts[offset + at])
+      if (at >= 0) consider(offsetAt(tokenStarts, offset + at))
     }
     joinedLength += added.length
     tail = longest > 1 ? text.slice(-(longest - 1)) : ''
@@ -246,7 +250,7 @@ function firstMatchStart(body: string, query: string): number | undefined {
     if (
       best !== undefined &&
       earliestNext < tokenStarts.length &&
-      tokenStarts[earliestNext] > best
+      offsetAt(tokenStarts, earliestNext) > best
     )
       break
   }

@@ -35,8 +35,8 @@ export const selectAnchorText = defineBrowserCommand(
           }
           const text = end ? nodes[nodes.length - 1] : nodes[0]
           const range = document.createRange()
-          range.setStart(text, end ? offset - 1 : offset)
-          range.setEnd(text, end ? offset : offset + 1)
+          range.setStart(text!, end ? offset - 1 : offset)
+          range.setEnd(text!, end ? offset : offset + 1)
           const rect = range.getBoundingClientRect()
           return {
             x: end ? rect.right - 0.25 : rect.left + 0.25,
@@ -56,13 +56,13 @@ export const selectAnchorText = defineBrowserCommand(
     const points = measured.points.map((point) =>
       browserFramePoint(box, measured.viewport, point),
     )
-    points[0].x = Math.ceil(points[0].x)
-    points[1].x = Math.floor(points[1].x)
+    points[0]!.x = Math.ceil(points[0]!.x)
+    points[1]!.x = Math.floor(points[1]!.x)
     for (const point of points) point.y = Math.round(point.y)
     if (backwards) points.reverse()
-    await page.mouse.move(points[0].x, points[0].y)
+    await page.mouse.move(points[0]!.x, points[0]!.y)
     await page.mouse.down()
-    await page.mouse.move(points[1].x, points[1].y, {
+    await page.mouse.move(points[1]!.x, points[1]!.y, {
       steps: 12,
     })
     await page.mouse.up()

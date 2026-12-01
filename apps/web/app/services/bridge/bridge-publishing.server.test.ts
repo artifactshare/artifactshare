@@ -326,8 +326,8 @@ describe.each([
                 : {}),
             },
             [
-              new File([body], metadata.content.files[0].path, {
-                type: metadata.content.files[0].media_type,
+              new File([body], metadata.content.files[0]!.path, {
+                type: metadata.content.files[0]!.media_type,
               }),
             ],
             'https://artifactshare.com',

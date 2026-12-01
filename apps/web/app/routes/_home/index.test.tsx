@@ -518,13 +518,15 @@ async function seed(db: Kysely<DB>) {
   await db
     .insertInto('versions')
     .values(
-      [
-        ['s-owner-private', 'u-owner'],
-        ['s-owner-workspace', 'u-owner'],
-        ['s-owner-project', 'u-owner'],
-        ['s-other-workspace', 'u-other'],
-        ['s-other-project', 'u-other'],
-      ].map(([shareableId, createdById]) => ({
+      (
+        [
+          ['s-owner-private', 'u-owner'],
+          ['s-owner-workspace', 'u-owner'],
+          ['s-owner-project', 'u-owner'],
+          ['s-other-workspace', 'u-other'],
+          ['s-other-project', 'u-other'],
+        ] as const
+      ).map(([shareableId, createdById]) => ({
         id: `${shareableId}-published`,
         shareable_id: shareableId,
         artifact_kind: 'html_page' as const,

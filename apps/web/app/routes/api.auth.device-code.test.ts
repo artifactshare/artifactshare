@@ -64,7 +64,7 @@ test.each([
   } as never)
   expect(anchored).toHaveLength(1)
   let settled = false
-  void anchored[0].then(() => (settled = true))
+  void anchored[0]!.then(() => (settled = true))
   await Promise.resolve()
   expect(settled).toBe(false)
   finish(new Response('ok'))

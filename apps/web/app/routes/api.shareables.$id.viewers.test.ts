@@ -208,11 +208,13 @@ async function seed(db: Kysely<DB>) {
   await db
     .insertInto('users')
     .values(
-      [
-        ['u-owner', 'owner@example.com', 'ws1'],
-        ['u-member', 'member@example.com', 'ws1'],
-        ['u-outsider', 'outsider@outside.example', 'ws2'],
-      ].map(([id, email, workspaceId]) => ({
+      (
+        [
+          ['u-owner', 'owner@example.com', 'ws1'],
+          ['u-member', 'member@example.com', 'ws1'],
+          ['u-outsider', 'outsider@outside.example', 'ws2'],
+        ] as const
+      ).map(([id, email, workspaceId]) => ({
         id,
         email,
         email_verified: 1,
@@ -228,11 +230,13 @@ async function seed(db: Kysely<DB>) {
   await db
     .insertInto('workspace_members')
     .values(
-      [
-        ['ws1', 'u-owner'],
-        ['ws1', 'u-member'],
-        ['ws2', 'u-outsider'],
-      ].map(([workspaceId, userId]) => ({
+      (
+        [
+          ['ws1', 'u-owner'],
+          ['ws1', 'u-member'],
+          ['ws2', 'u-outsider'],
+        ] as const
+      ).map(([workspaceId, userId]) => ({
         workspace_id: workspaceId,
         user_id: userId,
         role: 'member' as const,
@@ -296,10 +300,12 @@ async function seed(db: Kysely<DB>) {
   await db
     .insertInto('shareable_viewer_recency')
     .values(
-      [
-        ['u-member', '2026-08-01T04:00:00.000Z'],
-        ['u-owner', '2026-08-01T03:00:00.000Z'],
-      ].map(([viewerUserId, lastViewedAt]) => ({
+      (
+        [
+          ['u-member', '2026-08-01T04:00:00.000Z'],
+          ['u-owner', '2026-08-01T03:00:00.000Z'],
+        ] as const
+      ).map(([viewerUserId, lastViewedAt]) => ({
         shareable_id: 's1',
         viewer_user_id: viewerUserId,
         first_viewed_at: lastViewedAt,

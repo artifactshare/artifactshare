@@ -496,7 +496,7 @@ test.each(purchaseVariants)(
     })
     expect(
       [...html.matchAll(/aria-pressed="true"[^>]*>([^<]+)</g)].map(
-        ([, label]) => label.trim(),
+        ([, label]) => label!.trim(),
       ),
     ).toEqual([PRICING_COPY.ja[interval], currency.toUpperCase()])
     const cards = Object.fromEntries(

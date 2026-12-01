@@ -9662,7 +9662,7 @@ describe('stable keys (publish --key)', () => {
     await db
       .updateTable('artifact_keys')
       .set({ updated_at: '2000-01-01T00:00:00.000Z' })
-      .where('id', '=', keyRow.id)
+      .where('id', '=', keyRow!.id)
       .execute()
 
     const updated = await createVersion({
@@ -9670,12 +9670,12 @@ describe('stable keys (publish --key)', () => {
       user: OWNER,
       shareableId: uploaded.kind === 'ok' ? uploaded.id : '',
       file: htmlFile('report.html', '<p>v2</p>'),
-      touchArtifactKeyId: keyRow.id,
+      touchArtifactKeyId: keyRow!.id,
     })
     expect(updated.kind).toBe('ok')
 
     const [touched] = await keyRows()
-    expect(touched.updated_at > '2000-01-01T00:00:00.000Z').toBe(true)
+    expect(touched!.updated_at > '2000-01-01T00:00:00.000Z').toBe(true)
   })
 
   test('static site create with a stable key inserts the key row on commit', async () => {

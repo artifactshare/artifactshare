@@ -113,7 +113,7 @@ function ratio(a: number[], b: number[]) {
         const c = value / 255
         return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
       })
-      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+      .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i]!, 0)
   const x = luminance(a),
     y = luminance(b)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
@@ -551,7 +551,7 @@ for (const width of [600, 979, 980])
             .element(
               section.getByText(
                 width === 979
-                  ? memberRows.removedMembers[0].name
+                  ? memberRows.removedMembers[0]!.name
                   : 'No removed members.',
                 { exact: true },
               ),
@@ -883,12 +883,12 @@ test.each(['light', 'dark'] as const)(
           for (const avatar of avatars)
             expect(textContrast(avatar)).toBeGreaterThanOrEqual(4.5)
           const avatar = avatars[0],
-            originalAvatarStyle = avatar.style.cssText
+            originalAvatarStyle = avatar!.style.cssText
           try {
             // Sample the original gradient away from the white glyph and rounded edge.
-            avatar.id = 'legacy-avatar-fault'
-            avatar.style.background = legacyAvatars[0]
-            avatar.style.color = '#ffffff' // retained menu override in both themes
+            avatar!.id = 'legacy-avatar-fault'
+            avatar!.style.background = legacyAvatars[0]!
+            avatar!.style.color = '#ffffff' // retained menu override in both themes
             const capture = await commands.settingsContrastCapture(
               '#legacy-avatar-fault',
               `avatar-fault-${theme}`,
@@ -904,7 +904,7 @@ test.each(['light', 'dark'] as const)(
             const x = Math.floor(image.width / 2),
               y = 2
             const background = Array.from(context.getImageData(x, y, 1, 1).data)
-            const foreground = pixels(getComputedStyle(avatar).color)
+            const foreground = pixels(getComputedStyle(avatar!).color)
             const measured = ratio(foreground, background)
             await commands.settingsContrastReport({
               name: `avatar-fault-${theme}`,
@@ -916,10 +916,10 @@ test.each(['light', 'dark'] as const)(
             })
             expect(measured).toBeLessThan(4.5)
           } finally {
-            avatar.style.cssText = originalAvatarStyle
-            avatar.removeAttribute('id')
+            avatar!.style.cssText = originalAvatarStyle
+            avatar!.removeAttribute('id')
           }
-          expect(textContrast(avatar)).toBeGreaterThanOrEqual(4.5)
+          expect(textContrast(avatar!)).toBeGreaterThanOrEqual(4.5)
           for (const checkbox of controls.querySelectorAll<HTMLElement>(
             '[data-slot="checkbox"]',
           )) {
@@ -1075,7 +1075,7 @@ const memberRows = {
       {
         id: 'long-member',
         name: 'Active member with a long name and AnUnbrokenFamilyNameThatMustRemainFullyReadableOnPhones',
-        email: memberEmails[0],
+        email: memberEmails[0]!,
         image: null,
         role: 'admin',
         isAdmin: true,
@@ -1086,7 +1086,7 @@ const memberRows = {
       {
         id: 'owner',
         name: 'Team Owner',
-        email: memberEmails[2],
+        email: memberEmails[2]!,
         image: null,
         role: 'owner',
         isAdmin: true,
@@ -1102,7 +1102,7 @@ const memberRows = {
     {
       id: 'long-removed-member',
       name: 'Removed member with a long name and AnUnbrokenFamilyNameThatMustRemainFullyReadableOnPhones',
-      email: memberEmails[1],
+      email: memberEmails[1]!,
       image: null,
       ownedArtifactCount: 2,
     },
@@ -1202,7 +1202,7 @@ test.each([
   language.locale = 'ja'
   let removed = false
   const target = {
-    ...memberRows.membersPage.members[0],
+    ...memberRows.membersPage.members[0]!,
     id: 'casey-removed-member',
     name: 'Casey Morgan',
     role: 'member' as const,
@@ -1395,7 +1395,7 @@ const ledgerPages = () => [
           owner: {
             id: 'owner',
             name: 'Synthetic owner with AnUnbrokenFamilyNameThatMustRemainFullyReadableOnPhones',
-            email: memberEmails[2],
+            email: memberEmails[2]!,
             image: null,
           },
         }}
@@ -1505,7 +1505,7 @@ for (const theme of ['light', 'dark'])
               }
               if (path === '/settings/general') {
                 const address = page
-                  .getByText(memberEmails[2], { exact: true })
+                  .getByText(memberEmails[2]!, { exact: true })
                   .element()
                 if (!(address instanceof HTMLElement))
                   throw new Error('Missing owner address')
@@ -1519,7 +1519,7 @@ for (const theme of ['light', 'dark'])
                   expect(ownerFits()).toBe(false)
                 } finally {
                   ;[name, address].forEach((el, index) => {
-                    el.className = originals[index]
+                    el.className = originals[index]!
                   })
                 }
                 expect(ownerFits()).toBe(true)
@@ -1582,7 +1582,7 @@ for (const theme of ['light', 'dark'])
                     expect(memberFits()).toBe(!badges.length)
                   } finally {
                     ;[group, address].forEach((el, index) => {
-                      el.className = originals[index]
+                      el.className = originals[index]!
                     })
                   }
                   expect(memberFits()).toBe(true)
@@ -1736,8 +1736,8 @@ test.each(['en', 'ja'] as const)(
           expect(table.querySelectorAll('th')).toHaveLength(6)
           expect(columnsFit()).toBe(true)
           const row = table.querySelector('tbody tr')!
-          const owner = row.children[1].querySelector('span')!
-          const location = row.children[2].querySelector('span')!
+          const owner = row.children[1]!.querySelector('span')!
+          const location = row.children[2]!.querySelector('span')!
           expect(owner.title).toBe(artifact.owner.name)
           expect(location.title).toBe(artifact.location.name)
           const originals = [owner, location].map((el) => el.style.cssText)
@@ -1747,7 +1747,7 @@ test.each(['en', 'ja'] as const)(
             expect(columnsFit()).toBe(false)
           } finally {
             ;[owner, location].forEach((el, index) => {
-              el.style.cssText = originals[index]
+              el.style.cssText = originals[index]!
             })
           }
           expect(columnsFit()).toBe(true)
@@ -1927,7 +1927,7 @@ test.each(['members', 'artifacts'] as const)(
       }
       const search = () => {
         const form = page
-          .getByRole('combobox', { name: fields[0].label, exact: true })
+          .getByRole('combobox', { name: fields[0]!.label, exact: true })
           .element()
           .closest('form')!
         return page

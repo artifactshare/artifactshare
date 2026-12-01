@@ -256,7 +256,7 @@ describe('listProjectsForIndex', () => {
 
     expect(transformResult).toHaveBeenCalledTimes(1)
     expect(rows.map((row) => row.id)).toEqual(['p-granted', 'p-open'])
-    expect(Object.keys(rows[0]).sort()).toEqual(
+    expect(Object.keys(rows[0]!).sort()).toEqual(
       [
         'id',
         'name',

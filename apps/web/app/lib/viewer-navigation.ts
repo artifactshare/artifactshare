@@ -148,8 +148,9 @@ function normalizedBundlePath(url: URL): string | null {
     .split('/')
     .filter((segment) => segment !== '' && segment !== '.')
   if (segments.length === 0) return '/index.html'
-  if (segments.length === 1) {
-    const lower = segments[0].toLowerCase()
+  const onlySegment = segments.length === 1 ? segments[0] : undefined
+  if (onlySegment) {
+    const lower = onlySegment.toLowerCase()
     if (lower === 'index.html' || lower === 'index.md') {
       segments[0] = lower
     }

@@ -91,7 +91,8 @@ export async function replaceVersion({
     input.kind === 'single'
       ? input.files.slice(0, 1)
       : filterUploadFiles(input.files)
-  if (files.length === 0) {
+  const [firstFile] = files
+  if (!firstFile) {
     deps.error(deps.t('upload.error.missingFile'), { id: toastId })
     return
   }
@@ -106,7 +107,7 @@ export async function replaceVersion({
 
   const form = new FormData()
   if (input.kind === 'single') {
-    form.set('file', files[0])
+    form.set('file', firstFile)
   } else {
     appendUploadFiles(form, files)
   }

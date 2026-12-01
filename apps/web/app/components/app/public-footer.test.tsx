@@ -76,9 +76,9 @@ describe('PublicFooter', () => {
     const external = html.match(
       /<a[^>]*href="https:\/\/www\.techtalk\.jp"[^>]*>/,
     )![0]
-    expect(new Set(external.match(/rel="([^"]*)"/)![1].split(/\s+/))).toContain(
-      'noreferrer',
-    )
+    expect(
+      new Set(external.match(/rel="([^"]*)"/)![1]!.split(/\s+/)),
+    ).toContain('noreferrer')
     expect(html).toMatch(/<a[^>]*aria-label="[^"]*"[^>]*href="\/"/)
   })
 

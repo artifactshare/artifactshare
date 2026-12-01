@@ -82,7 +82,7 @@ for (const userId of ['u1', 'u2']) {
   for (const [current, historical, format] of [
     ['html_page', 'markdown_page', 'markdown'],
     ['markdown_page', 'html_page', 'html'],
-  ]) {
+  ] as const) {
     test(`HTTP historical read beyond 50 rows for ${userId}, format ${format}`, async () => {
       state.userId = userId
       sqlite.prepare('UPDATE shareables SET artifact_kind = ?').run(current)

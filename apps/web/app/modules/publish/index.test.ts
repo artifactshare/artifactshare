@@ -107,7 +107,7 @@ describe('publish', () => {
     })
 
     expect(uploadShareableMock).toHaveBeenCalledTimes(1)
-    const [calledDb, calledUser, upload] = uploadShareableMock.mock.calls[0]
+    const [calledDb, calledUser, upload] = uploadShareableMock.mock.calls[0]!
     const {
       file: calledFile,
       visibility,

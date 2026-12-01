@@ -261,7 +261,7 @@ describe('projects structure', () => {
       `a[aria-label="${joinableName}"]`,
     )
     expect(projectLinks).toHaveLength(1)
-    const projectRow = projectLinks[0].parentElement
+    const projectRow = projectLinks[0]!.parentElement
     expect(projectRow).not.toBeNull()
     // The row includes its name and metadata as well as the joined status.
     expect(projectRow).toMatchTextContent('Joined')

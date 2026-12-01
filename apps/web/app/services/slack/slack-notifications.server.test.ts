@@ -203,7 +203,10 @@ describe('slackNotificationEnqueueQuery', () => {
 
     await expect(
       slackNotificationEnqueueQuery(db, { ...args, ...override }),
-    ).resolves.toEqual({ query: null, suppressed: false })
+    ).resolves.toEqual({
+      query: null,
+      suppressed: false,
+    })
     await db.destroy()
   })
 
@@ -243,9 +246,11 @@ describe('processSlackNotificationOutbox', () => {
 
     const posts = await process(db)
 
-    expect(posts[0].text).toContain('ping &lt;!channel&gt; &amp; &lt;@U123&gt;')
-    expect(posts[0].text).toContain('&lt;b&gt;owner&lt;/b&gt;')
-    expect(posts[0].text).not.toContain('<!channel>')
+    expect(posts[0]!.text).toContain(
+      'ping &lt;!channel&gt; &amp; &lt;@U123&gt;',
+    )
+    expect(posts[0]!.text).toContain('&lt;b&gt;owner&lt;/b&gt;')
+    expect(posts[0]!.text).not.toContain('<!channel>')
     await db.destroy()
   })
 
@@ -276,7 +281,7 @@ describe('processSlackNotificationOutbox', () => {
     const posts = await process(db)
 
     expect(posts).toHaveLength(1)
-    expect(posts[0].text).toContain('2 件の新着')
+    expect(posts[0]!.text).toContain('2 件の新着')
     await db.destroy()
   })
 
@@ -289,9 +294,9 @@ describe('processSlackNotificationOutbox', () => {
 
     const posts = await process(db)
 
-    expect(posts[0].text).toContain('21 件の新着')
-    expect(posts[0].text).toContain('ほか 1 件')
-    expect(posts[0].text.match(/https:\/\/example\.test\/a\//g)).toHaveLength(
+    expect(posts[0]!.text).toContain('21 件の新着')
+    expect(posts[0]!.text).toContain('ほか 1 件')
+    expect(posts[0]!.text.match(/https:\/\/example\.test\/a\//g)).toHaveLength(
       20,
     )
     await db.destroy()

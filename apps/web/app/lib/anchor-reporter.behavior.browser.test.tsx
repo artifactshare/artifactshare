@@ -140,7 +140,7 @@ test.each([
     expect(
       ranges.flatMap((r) => [...r.getClientRects()]).some((r) => r.width > 0),
     ).toBe(true)
-    expect(ranges[0].startOffset).toBe(startOffset)
+    expect(ranges[0]!.startOffset).toBe(startOffset)
     expect(ranges.at(-1)!.endOffset).toBe(endOffset)
     expect(root.outerHTML).toBe(before)
     expect(mutations).toEqual([])
@@ -192,10 +192,10 @@ test('late rendering, same-text replacement, immediate invalidation and bounded 
   await vi.waitFor(() => {
     const ranges = [...registry(doc).values()].flatMap((h) => [...h])
     expect(ranges).toHaveLength(1)
-    expect(ranges[0].startContainer).toBe(
+    expect(ranges[0]!.startContainer).toBe(
       doc.querySelector('#late')!.firstChild,
     )
-    expect(ranges[0].endOffset).toBe(13)
+    expect(ranges[0]!.endOffset).toBe(13)
   })
   doc.querySelector('#late')!.textContent = 'rewritten'
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -279,11 +279,11 @@ test.each(['#selected', '#section', 'main'])(
       expect(results()?.results[0]?.state).toBe('attached')
       const ranges = [...registry(doc).values()].flatMap((h) => [...h])
       expect(ranges).toHaveLength(1)
-      expect(ranges[0].startContainer).toBe(
+      expect(ranges[0]!.startContainer).toBe(
         doc.querySelector('#selected')!.firstChild,
       )
-      expect(ranges[0].startOffset).toBe(0)
-      expect(ranges[0].endOffset).toBe('selected words'.length)
+      expect(ranges[0]!.startOffset).toBe(0)
+      expect(ranges[0]!.endOffset).toBe('selected words'.length)
     })
   },
 )
@@ -540,7 +540,7 @@ test.each(['First', 'Second'])(
     const glyphs = doc.getElementById(quote)!.getBoundingClientRect()
     const overlays = doc.querySelectorAll('.ash-comment-highlight-svg')
     expect(overlays).toHaveLength(1)
-    const overlay = overlays[0].getBoundingClientRect()
+    const overlay = overlays[0]!.getBoundingClientRect()
     // Glyph metrics differ by sub-pixel amounts across platforms; the tspans
     // are 60px apart, so 1.5px still proves the overlay is on the right one.
     const near = (actual: number, expected: number) =>
@@ -716,31 +716,33 @@ test('identical tab panels retain ranges in A through every visibility switch', 
         .display,
     ).toBe(hidden ? 'none' : 'inline-flex')
     expect(results()!.generation).toBe(initial)
-    expect(results()!.results[0].state).toBe('attached')
+    expect(results()!.results[0]!.state).toBe('attached')
     const ranges = [...registry(doc).values()].flatMap((highlight) => [
       ...highlight,
     ])
     expect(ranges).toHaveLength(1)
-    expect(ranges[0].startContainer).toBe(
+    expect(ranges[0]!.startContainer).toBe(
       doc.querySelector('#words')!.firstChild,
     )
-    expect(ranges[0].endContainer).toBe(doc.querySelector('#words')!.firstChild)
-    expect(ranges[0].startOffset).toBe(4)
-    expect(ranges[0].endOffset).toBe(13)
-    expect([...ranges[0].getClientRects()].some((rect) => rect.width > 0)).toBe(
-      !hidden,
+    expect(ranges[0]!.endContainer).toBe(
+      doc.querySelector('#words')!.firstChild,
     )
+    expect(ranges[0]!.startOffset).toBe(4)
+    expect(ranges[0]!.endOffset).toBe(13)
+    expect(
+      [...ranges[0]!.getClientRects()].some((rect) => rect.width > 0),
+    ).toBe(!hidden)
   }
   const badge = doc.querySelector<HTMLElement>('.ash-comment-highlight-badge')!
   const top = badge.getBoundingClientRect().top
   const [range] = [...registry(doc).values()].flatMap((highlight) => [
     ...highlight,
   ])
-  const rangeTop = range.getClientRects()[0].top
+  const rangeTop = range!.getClientRects()[0]!.top
   doc.querySelector<HTMLElement>('#a')!.style.paddingTop = '80px'
   // Padding also changes paragraph margin collapsing. Follow the actual text
   // displacement instead of assuming it equals the padding value.
-  const displacement = range.getClientRects()[0].top - rangeTop
+  const displacement = range!.getClientRects()[0]!.top - rangeTop
   expect(displacement).toBeGreaterThan(0)
   await vi.waitFor(() =>
     expect(badge.getBoundingClientRect().top).toBeCloseTo(top + displacement),
@@ -773,11 +775,11 @@ test('ancestor tab classes reposition and hide badges without rebuilding text', 
   const [range] = [...registry(doc).values()].flatMap((highlight) => [
     ...highlight,
   ])
-  const rangeTop = range.getClientRects()[0].top
+  const rangeTop = range!.getClientRects()[0]!.top
   const walk = vi.spyOn(doc, 'createTreeWalker')
   try {
     tab.className = 'tab-offset'
-    const displacement = range.getClientRects()[0].top - rangeTop
+    const displacement = range!.getClientRects()[0]!.top - rangeTop
     expect(displacement).toBeGreaterThan(0)
     await vi.waitFor(() =>
       expect(badge.getBoundingClientRect().top).toBeCloseTo(top + displacement),
@@ -2240,7 +2242,7 @@ test.each([24, 25, 26, 16000, 16001, 1_100_001])(
               return (
                 v.kind === 'anchor-verdicts' &&
                 v.verificationId === id &&
-                v.verdicts[0].attached === attached
+                v.verdicts[0]!.attached === attached
               )
             }),
           ).toBe(true),
@@ -2355,7 +2357,7 @@ test('oversized duplicate elements use context and never the reader excerpt to m
   const first = messages.find(
     (m) => (m as unknown as { verificationId: number }).verificationId === 61,
   ) as unknown as { verdicts: { attached: boolean }[] }
-  expect(first.verdicts[0].attached).toBe(true)
+  expect(first.verdicts[0]!.attached).toBe(true)
   doc.querySelector('div')!.textContent = 'different surroundings'
   send('verify-anchors', { verificationId: 62, anchors: [anchor] })
   await vi.waitFor(() =>
@@ -2369,7 +2371,7 @@ test('oversized duplicate elements use context and never the reader excerpt to m
   const second = messages.find(
     (m) => (m as unknown as { verificationId: number }).verificationId === 62,
   ) as unknown as { verdicts: { attached: boolean }[] }
-  expect(second.verdicts[0].attached).toBe(false)
+  expect(second.verdicts[0]!.attached).toBe(false)
 })
 
 test('oversized anchors hash only peers above the normalized UTF-16 boundary', () => {

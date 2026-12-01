@@ -194,12 +194,12 @@ test.each(
         .split('<aside')
         .slice(1)
         .find((part) =>
-          part
-            .split('>')[0]
+          part!
+            .split('>')[0]!
             .includes(viewerI18n(locale).t('vw.activityStatus')),
         )
       expect(ssrAside).toBeDefined()
-      expect(ssrAside!.split('>')[0].includes('hidden=""')).toBe(
+      expect(ssrAside!.split('>')[0]!.includes('hidden=""')).toBe(
         !canViewHistory,
       )
     } finally {
