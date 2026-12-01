@@ -93,34 +93,45 @@ afterEach(async () => {
 })
 
 function page(body: string, script = '', holdReadyChecks = false) {
-  // Hold real checks until the parent observes an early verdict, then replay
-  // the actual checks and latest highlight with their original sender/payload.
+  // Hold real checks until the parent observes an early verdict, then hand
+  // the held events and the latest highlight to the reporter's own listener.
+  // The original events keep their real sender: Firefox gives a constructed
+  // MessageEvent a null source when the parent lives in another process.
   const beforeReporter = holdReadyChecks
     ? `<script>
       let released = false
-      const heldReadyChecks = []
+      const held = []
+      const listeners = []
       let latestHighlights
-      const replay = (event) => dispatchEvent(new MessageEvent('message', {
-        data: event.data, origin: event.origin, source: event.source,
-      }))
-      addEventListener('message', (event) => {
-        if (event.source !== parent ||
-            event.origin !== ${JSON.stringify(window.location.origin)}) return
-        if (event.data?.type === 'static-site-fixture-release-ready' &&
-            event.data.targetPath === location.pathname && !released) {
-          released = true
-          for (const check of heldReadyChecks) replay(check)
-          heldReadyChecks.length = 0
-          if (latestHighlights) replay(latestHighlights)
-          return
-        }
-        if (event.data?.source !== 'artifactshare-parent') return
-        if (event.data.kind === 'comment-highlights') latestHighlights = event
-        if (event.data.kind === 'ready-check' && !released) {
-          event.stopImmediatePropagation()
-          heldReadyChecks.push(event)
-        }
-      }, true)
+      const fromParent = (event) => event.source === parent &&
+        event.origin === ${JSON.stringify(window.location.origin)}
+      const addListener = window.addEventListener
+      window.addEventListener = function (type, listener, options) {
+        if (type !== 'message' || typeof listener !== 'function')
+          return addListener.call(this, type, listener, options)
+        listeners.push((event) => listener.call(window, event))
+        return addListener.call(this, type, function (event) {
+          const data = event.data
+          if (!released && fromParent(event) &&
+              data?.source === 'artifactshare-parent') {
+            if (data.kind === 'comment-highlights') latestHighlights = event
+            if (data.kind === 'ready-check') {
+              held.push(() => listener.call(this, event))
+              return
+            }
+          }
+          return listener.call(this, event)
+        }, options)
+      }
+      addListener.call(window, 'message', (event) => {
+        if (!fromParent(event) || released ||
+            event.data?.type !== 'static-site-fixture-release-ready' ||
+            event.data.targetPath !== location.pathname) return
+        released = true
+        for (const deliver of held.splice(0)) deliver()
+        if (latestHighlights)
+          for (const deliver of listeners) deliver(latestHighlights)
+      })
     </script>`
     : ''
   return `<!doctype html><html><head><meta charset="utf-8">${beforeReporter}<script>${VIOLATION_REPORTER_SCRIPT_BODY}</script></head><body><main data-comment-content>${body}</main><script>${script}</script><script>
