@@ -4,10 +4,6 @@ import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ t: (key: string) => key, locale: 'en' }),
-}))
-
 import { RecipientPicker } from './recipient-picker'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })

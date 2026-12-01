@@ -7,18 +7,6 @@ vi.mock('~/hooks/use-hydrated', () => ({
   useHydrated: () => false,
 }))
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string) =>
-      ({
-        'vw.back': 'Back',
-        'vw.homeLink': 'Artifact Share home',
-      })[key] ?? key,
-    tPlural: (key: string, n: number) => `${n}`,
-  }),
-}))
-
 let mockLocationState: unknown = null
 
 vi.mock('react-router', () => ({

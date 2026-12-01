@@ -4,15 +4,9 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { commands } from 'vitest/browser'
 import '~/app.css'
-import { bindI18n } from '~/lib/i18n'
+import { LocaleProvider } from '~/hooks/use-t'
 import { ProjectCandidatePicker } from '~/components/app/project-candidate-picker'
 import { MoveShareableDialog } from './a.$id/+components/move-shareable-dialog'
-
-const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n: bind } = await import('~/lib/i18n')
-  return { useT: () => bind(language.locale) }
-})
 
 // Authorization cases use real server queries; the empty-state case below
 // separately checks the picker response interaction.
@@ -35,7 +29,6 @@ describe('authorized destination responses', () => {
   test.each(['en', 'ja'] as const)(
     'move pluralizes destination file counts (%s)',
     async (locale) => {
-      language.locale = locale
       let respond!: (value: Response) => void
       const response = new Promise<Response>((resolve) => {
         respond = resolve
@@ -44,14 +37,16 @@ describe('authorized destination responses', () => {
         {
           path: '/',
           element: (
-            <MoveShareableDialog
-              open
-              onOpenChange={() => {}}
-              shareableId="artifact"
-              shareableTitle="Example"
-              homeOwnerName="Owner"
-              isProjectAudience={false}
-            />
+            <LocaleProvider locale={locale}>
+              <MoveShareableDialog
+                open
+                onOpenChange={() => {}}
+                shareableId="artifact"
+                shareableTitle="Example"
+                homeOwnerName="Owner"
+                isProjectAudience={false}
+              />
+            </LocaleProvider>
           ),
         },
         { path: '/api/shareables/artifact/move', loader: () => response },
@@ -95,7 +90,6 @@ describe('authorized destination responses', () => {
   test.each(['en', 'ja'] as const)(
     'move offers the retained destination and its audience warning (%s)',
     async (locale) => {
-      language.locale = locale
       const destinations = await commands.projectPlacementDestinations(false)
       const control = await commands.projectPlacementDestinations(true)
       if (control.kind !== 'ok') throw new Error('missing control destinations')
@@ -112,14 +106,16 @@ describe('authorized destination responses', () => {
         {
           path: '/',
           element: (
-            <MoveShareableDialog
-              open
-              onOpenChange={() => {}}
-              shareableId="artifact"
-              shareableTitle="Example"
-              homeOwnerName="Owner"
-              isProjectAudience
-            />
+            <LocaleProvider locale={locale}>
+              <MoveShareableDialog
+                open
+                onOpenChange={() => {}}
+                shareableId="artifact"
+                shareableTitle="Example"
+                homeOwnerName="Owner"
+                isProjectAudience
+              />
+            </LocaleProvider>
           ),
         },
         {
@@ -143,7 +139,9 @@ describe('authorized destination responses', () => {
       await act(async () => option!.click())
       expect(option.getAttribute('aria-checked')).toBe('true')
       expect(document.body.textContent).toContain(
-        bindI18n(locale).t('move.audienceWarnProjectPrivate'),
+        locale === 'en'
+          ? "The destination project's members will be able to view this, and the current project's members will lose access."
+          : '移動先プロジェクトの関係者が閲覧できるようになり、今のプロジェクトの関係者は閲覧できなくなります。',
       )
     },
   )
@@ -151,7 +149,6 @@ describe('authorized destination responses', () => {
   test.each([false, true])(
     'candidate picker reflects live destination eligibility (allowOther=%s)',
     async (allowOther) => {
-      language.locale = 'en'
       const candidates = await commands.projectPlacementCandidates(allowOther)
       const selected = vi.fn()
       vi.stubGlobal(
@@ -194,7 +191,6 @@ describe('authorized destination responses', () => {
   test.each([false, true])(
     'candidate picker supports empty and populated responses (empty=%s)',
     async (empty) => {
-      language.locale = 'en'
       const selected = vi.fn()
       const project = {
         id: 'allowed',
@@ -228,9 +224,7 @@ describe('authorized destination responses', () => {
       root.render(<RouterProvider router={router} />)
       if (empty) {
         await vi.waitFor(() =>
-          expect(host.textContent).toContain(
-            bindI18n('en').t('projectPicker.emptyTitle'),
-          ),
+          expect(host.textContent).toContain('No projects yet'),
         )
         expect(host.textContent).not.toContain('Available destination')
       } else {

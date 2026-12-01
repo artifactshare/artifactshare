@@ -8,9 +8,6 @@ const mocks = vi.hoisted(() => ({
   signInOptionsProps: [] as Array<Record<string, unknown>>,
 }))
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ locale: 'en', t: (key: string) => key }),
-}))
 vi.mock('react-router', () => ({
   useSearchParams: () => [mocks.params],
   useRouteLoaderData: () => ({}),
@@ -103,9 +100,9 @@ describe('/sign-in', () => {
 
   test('shows providers first by default', () => {
     const html = renderToStaticMarkup(<SignIn />)
-    expect(html).toContain('signin.title')
-    expect(html).toContain('signin.email.expand')
-    expect(html).not.toContain('placeholder="signin.email.placeholder"')
+    expect(html).toContain('Sign in')
+    expect(html).toContain('Use email')
+    expect(html).not.toContain('placeholder="Email address"')
     expect(html).toMatch(
       /<div class="mt-5"><div data-slot="sign-in-options"><\/div><\/div>/,
     )
@@ -114,7 +111,7 @@ describe('/sign-in', () => {
   test('shows upload context and preserves it for provider errors', () => {
     mocks.params = new URLSearchParams('intent=upload&next=%2F%3Fupload%3D1')
     const html = renderToStaticMarkup(<SignIn />)
-    expect(html).toContain('signin.upload.title')
+    expect(html).toContain('Upload from your browser')
     expect(mocks.signInOptionsProps).toContainEqual(
       expect.objectContaining({
         callbackURL: '/?upload=1',
@@ -126,8 +123,8 @@ describe('/sign-in', () => {
   test('opens email when it was explicitly selected', () => {
     mocks.params = new URLSearchParams('method=email')
     const html = renderToStaticMarkup(<SignIn />)
-    expect(html).toContain('placeholder="signin.email.placeholder"')
-    expect(html).toContain('signin.email.collapse')
+    expect(html).toContain('placeholder="Email address"')
+    expect(html).toContain('Back to Google or Microsoft')
     expect(mocks.signInOptionsProps).toHaveLength(0)
   })
 

@@ -8,22 +8,6 @@ import { fileDateHeadingClassName } from './+components/file-list-styles'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string) =>
-      ({
-        'vw.more': 'More actions',
-        'fileRowMenu.copyUrl': 'Copy link',
-        'fileRowMenu.rename': 'Rename',
-        'fileRowMenu.move': 'Move',
-        'fileRowMenu.visibility': 'Visibility',
-        'fileRowMenu.remove': 'Remove',
-        'author.external': 'External',
-      })[key] ?? key,
-    tPlural: (key: string, count: number) => `${key}:${count}`,
-  }),
-}))
-
 vi.mock('./+hooks/use-file-labels', () => ({
   useFileLabels: () => ({
     owner: 'A deliberately long owner name for compact layout',
@@ -198,9 +182,7 @@ describe('home compact FileRow container behavior', () => {
     expect(
       [...actions.querySelectorAll<HTMLElement>('button')].filter(visible),
     ).toHaveLength(1)
-    expect(
-      actions.querySelector('button[aria-label="More actions"]'),
-    ).not.toBeNull()
+    expect(actions.querySelector('button[aria-label="More"]')).not.toBeNull()
     expect(getComputedStyle(row).gridTemplateColumns.split(' ')[1]).toBe('40px')
   })
 

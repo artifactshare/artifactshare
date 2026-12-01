@@ -15,15 +15,6 @@ const state = vi.hoisted(() => ({
   openChange: undefined as ((open: boolean) => void) | undefined,
 }))
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string, vars?: Record<string, unknown>) =>
-      vars && 'count' in vars ? `${key}:${String(vars.count)}` : key,
-    tPlural: (key: string, n: number) => `${n}`,
-  }),
-}))
-
 vi.mock('react-router', () => ({
   useFetcher: () => ({ formData: null, submit: vi.fn() }),
   useNavigate: () => vi.fn(),
@@ -88,6 +79,9 @@ async function openMenu() {
 }
 
 const text = () => container.innerHTML
+const newUpdates = `${user.email}. New updates are available`
+const pendingRequests = (count: number) =>
+  `You have ${count} pending access requests. ${user.email}`
 const noticeCalls = () =>
   fetchMock.mock.calls.filter(([url]) => url === '/notice-updates').length
 
@@ -117,41 +111,39 @@ test('a new updates notice from the loader shows the dot again and notices again
     appTheme: 'system',
     updatesNotice: { slug: 'first', dot: true, new: true },
   })
-  expect(text()).toContain('updates.newAccessible')
+  expect(text()).toContain(newUpdates)
 
   await openMenu()
-  expect(text()).not.toContain('updates.newAccessible')
+  expect(text()).not.toContain(newUpdates)
   expect(noticeCalls()).toBe(1)
 
   await render({
     appTheme: 'system',
     updatesNotice: { slug: 'first', dot: true, new: true },
   })
-  expect(text()).not.toContain('updates.newAccessible')
+  expect(text()).not.toContain(newUpdates)
 
   await render({
     appTheme: 'system',
     updatesNotice: { slug: 'second', dot: true, new: true },
   })
-  expect(text()).toContain('updates.newAccessible')
+  expect(text()).toContain(newUpdates)
 
   await openMenu()
-  expect(text()).not.toContain('updates.newAccessible')
+  expect(text()).not.toContain(newUpdates)
   expect(noticeCalls()).toBe(2)
 })
 
 test('a refreshed access request count holds until the loader count changes', async () => {
   await render({ appTheme: 'system', accessRequestNotice: { count: 2 } })
-  expect(text()).toContain('accessRequests.pendingAccessible:2')
+  expect(text()).toContain(pendingRequests(2))
 
   await openMenu()
-  await vi.waitFor(() =>
-    expect(text()).toContain('accessRequests.pendingAccessible:5'),
-  )
+  await vi.waitFor(() => expect(text()).toContain(pendingRequests(5)))
 
   await render({ appTheme: 'system', accessRequestNotice: { count: 2 } })
-  expect(text()).toContain('accessRequests.pendingAccessible:5')
+  expect(text()).toContain(pendingRequests(5))
 
   await render({ appTheme: 'system', accessRequestNotice: { count: 3 } })
-  expect(text()).toContain('accessRequests.pendingAccessible:3')
+  expect(text()).toContain(pendingRequests(3))
 })

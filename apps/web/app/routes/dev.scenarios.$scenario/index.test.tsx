@@ -9,14 +9,6 @@ vi.mock('~/lib/is-vite-dev', () => ({
   isViteDev: isViteDevMock,
 }))
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string) => key,
-    tPlural: (key: string, count: number) => `${key}:${count}`,
-  }),
-}))
-
 vi.mock('~/components/app/public-footer', () => ({
   PublicFooter: ({
     variant = 'full',

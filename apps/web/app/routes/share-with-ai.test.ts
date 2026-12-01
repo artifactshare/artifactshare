@@ -6,10 +6,6 @@ import { shareWithAiContent } from '~/lib/share-with-ai-content'
 import { withLang } from '~/lib/connect-link'
 import { expectLocalePair } from '~/test/locale-documents'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ t: (key: string) => key }),
-}))
-
 vi.mock('react-router', async () => {
   const actual =
     await vi.importActual<typeof import('react-router')>('react-router')

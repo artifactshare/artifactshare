@@ -2,38 +2,12 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { page } from 'vitest/browser'
-import { bindI18n } from '~/lib/i18n'
+import { LocaleProvider } from '~/hooks/use-t'
 import { HomeUnopenedFiles } from './+components/home-unopened-files'
 import { FileRow } from './+components/file-row'
 import type { FileRowData } from '~/lib/file-row-data'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
-
-const language = vi.hoisted(() => ({ locale: 'ja' as 'en' | 'ja' }))
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: language.locale,
-    t: (key: string, vars?: { version: number }) =>
-      key.startsWith('home.')
-        ? bindI18n(language.locale).t(key as 'home.unopenedTitle')
-        : vars?.version
-          ? `Updated to v${vars.version}`
-          : ({
-              'vw.more': 'More actions',
-              'fileRowMenu.copyUrl': 'Copy link',
-              'fileRowMenu.rename': 'Rename',
-              'fileRowMenu.move': 'Move',
-              'fileRowMenu.visibility': 'Visibility',
-              'fileRowMenu.remove': 'Remove',
-              'author.external': 'External',
-            }[key] ?? key),
-    tPlural: (key: string, count: number) =>
-      key === 'home.unopenedMore'
-        ? bindI18n(language.locale).tPlural('home.unopenedMore', count)
-        : `${key}:${count}`,
-  }),
-}))
 
 vi.mock('./+hooks/use-file-labels', () => ({
   useFileLabels: () => ({
@@ -67,7 +41,6 @@ const file: FileRowData = {
 
 let root: Root | undefined
 afterEach(() => {
-  language.locale = 'ja'
   root?.unmount()
   document.body.replaceChildren()
 })
@@ -123,7 +96,7 @@ test.each([390, 1280])(
     expect(labels.filter((el) => el.checkVisibility())).toHaveLength(1)
     expect(host.textContent).not.toContain('Updated to v1')
     expect(host.querySelector('.bg-link.size-2')).toBeNull()
-    expect(host.textContent).not.toContain('newComments')
+    expect(host.textContent).not.toContain('new comment')
   },
 )
 
@@ -166,7 +139,7 @@ test.each([390, 1280])(
     const motions = [...host.querySelectorAll<HTMLElement>('span')].filter(
       (el) =>
         el.textContent?.includes('Updated to v2') &&
-        el.textContent.includes('row.newComments') &&
+        el.textContent.includes('2 new comments') &&
         ![...el.children].some((child) =>
           child.textContent?.includes('Updated to v2'),
         ) &&
@@ -198,14 +171,13 @@ test.each([390, 1280])(
 )
 
 test.each([
-  { locale: 'en', total: 6 },
-  { locale: 'en', total: 12 },
-  { locale: 'ja', total: 6 },
-  { locale: 'ja', total: 12 },
+  { locale: 'en', total: 6, more: 'All my files (+1 unopened)' },
+  { locale: 'en', total: 12, more: 'All my files (+7 unopened)' },
+  { locale: 'ja', total: 6, more: 'すべて見る（ほかに未確認 1 件）' },
+  { locale: 'ja', total: 12, more: 'すべて見る（ほかに未確認 7 件）' },
 ] as const)(
   '$locale unopened header stays on one line with total $total at 390 px',
-  async ({ locale, total }) => {
-    language.locale = locale
+  async ({ locale, total, more }) => {
     await page.viewport(390, 800)
     const host = document.createElement('div')
     host.style.width = '358px'
@@ -217,15 +189,17 @@ test.each([
           {
             path: '*',
             element: (
-              <HomeUnopenedFiles
-                files={Array.from({ length: 5 }, (_, i) => ({
-                  ...file,
-                  id: `unopened-${i}`,
-                }))}
-                total={total}
-                error={false}
-                now="2026-07-31T12:00:00Z"
-              />
+              <LocaleProvider locale={locale}>
+                <HomeUnopenedFiles
+                  files={Array.from({ length: 5 }, (_, i) => ({
+                    ...file,
+                    id: `unopened-${i}`,
+                  }))}
+                  total={total}
+                  error={false}
+                  now="2026-07-31T12:00:00Z"
+                />
+              </LocaleProvider>
             ),
           },
         ])}
@@ -237,9 +211,7 @@ test.each([
     await waitForBrowserLayout()
     const link = host.querySelector<HTMLElement>('a[href="/files"]')!
     const heading = host.querySelector<HTMLElement>('h2')!
-    expect(link.textContent).toBe(
-      bindI18n(locale).tPlural('home.unopenedMore', total - 5),
-    )
+    expect(link.textContent).toBe(more)
     for (const element of [link, heading]) {
       expect(element.getBoundingClientRect().height).toBeLessThanOrEqual(
         parseFloat(getComputedStyle(element).lineHeight) + 1,

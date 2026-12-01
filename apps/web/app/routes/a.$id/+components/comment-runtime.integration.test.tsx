@@ -14,10 +14,6 @@ vi.mock('react-router', async (original) => ({
   ...(await original<typeof import('react-router')>()),
   useRevalidator: () => ({ revalidate: vi.fn() }),
 }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true))
 afterEach(() => vi.unstubAllGlobals())
 

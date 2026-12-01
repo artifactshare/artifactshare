@@ -1,9 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { BottomTabBar } from './bottom-tab-bar'
-
-vi.mock('~/hooks/use-t', () => ({ useT: () => ({ t: (key: string) => key }) }))
 
 function renderAt(pathname: string) {
   return renderToStaticMarkup(
@@ -27,19 +25,17 @@ describe('BottomTabBar primary navigation', () => {
   })
 
   test.each([
-    ['/', 'tb.home'],
-    ['/recent', 'tb.recent'],
-    ['/files', 'home.myFiles'],
-    ['/projects', 'tb.projects'],
-    ['/projects/p1', 'tb.projects'],
-    ['/projects/p1/files', 'tb.projects'],
-    ['/projects/p1/activity', 'tb.projects'],
+    ['/', 'Home'],
+    ['/recent', 'Recently seen'],
+    ['/files', 'My files'],
+    ['/projects', 'Projects'],
+    ['/projects/p1', 'Projects'],
+    ['/projects/p1/files', 'Projects'],
+    ['/projects/p1/activity', 'Projects'],
   ])('%s marks only %s current', (pathname, label) => {
     const html = renderAt(pathname)
     expect(html).toMatch(
-      new RegExp(
-        `aria-label="${label.replace('.', '\\.')}"[^>]*aria-current="page"`,
-      ),
+      new RegExp(`aria-label="${label}"[^>]*aria-current="page"`),
     )
     expect(html.match(/aria-current="page"/g)).toHaveLength(1)
   })

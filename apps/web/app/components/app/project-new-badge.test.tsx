@@ -1,13 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { ProjectNewBadge } from './project-new-badge'
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string, vars?: Record<string, string | number>) =>
-      key === 'project.newBadge' ? `${vars?.count} new` : key,
-  }),
-}))
 
 describe('ProjectNewBadge', () => {
   test.each([

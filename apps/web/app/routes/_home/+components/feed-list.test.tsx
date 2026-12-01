@@ -1,21 +1,23 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { LocaleProvider } from '~/hooks/use-t'
 import { FeedList, feedDayHeadingClassName } from './feed-list'
 
 function TestFeedList(
   props: Omit<ComponentProps<typeof FeedList>, 'timeZone' | 'now'>,
 ) {
-  return <FeedList {...props} timeZone="UTC" now="2026-01-15T12:00:00.000Z" />
+  return (
+    <LocaleProvider locale="ja">
+      <FeedList {...props} timeZone="UTC" now="2026-01-15T12:00:00.000Z" />
+    </LocaleProvider>
+  )
 }
 import type { FeedEventRow } from '~/services/events.server'
 import { mergeFeedRows } from '~/lib/feed-merge'
 
 const hydratedState = vi.hoisted(() => ({ value: true }))
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ locale: 'ja' }),
-}))
 vi.mock('~/hooks/use-hydrated', () => ({
   useHydrated: () => hydratedState.value,
 }))

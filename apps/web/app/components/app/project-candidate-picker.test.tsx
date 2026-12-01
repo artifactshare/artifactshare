@@ -7,14 +7,6 @@ import { ProjectCandidatePicker } from './project-candidate-picker'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string, values?: { count?: number }) =>
-      values?.count === undefined ? key : `${key}:${values.count}`,
-  }),
-}))
-
 describe('ProjectCandidatePicker', () => {
   let container: HTMLDivElement
   let root: Root
@@ -96,7 +88,7 @@ describe('ProjectCandidatePicker', () => {
     expect(container.textContent).toContain('First project')
 
     const more = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === 'projectPicker.more',
+      (button) => button.textContent === 'Load more',
     )
     expect(more).toBeDefined()
     await React.act(async () => {
@@ -235,7 +227,7 @@ describe('ProjectCandidatePicker', () => {
     expect(container.textContent).toContain('match-a')
 
     const more = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === 'projectPicker.more',
+      (button) => button.textContent === 'Load more',
     )!
     await React.act(async () => more.click())
     expect(responses.has('code-a|x|c2')).toBe(true)
@@ -334,7 +326,7 @@ describe('ProjectCandidatePicker', () => {
     })
 
     expect(container.textContent).not.toContain('Stale project')
-    expect(container.textContent).toContain('projectPicker.loading')
+    expect(container.textContent).toContain('Loading projects…')
 
     await React.act(async () => {
       await vi.advanceTimersByTimeAsync(250)
@@ -344,7 +336,7 @@ describe('ProjectCandidatePicker', () => {
       responses.get('new')?.(Response.json({ projects: [], nextCursor: null }))
       await Promise.resolve()
     })
-    expect(container.textContent).toContain('projectPicker.noMatches')
+    expect(container.textContent).toContain('No projects match this search.')
   })
 
   test('shows a small workspace as buttons and defaults to the preferred project', async () => {
@@ -414,7 +406,7 @@ describe('ProjectCandidatePicker', () => {
         .querySelector('[role="group"]')
         ?.getAttribute('aria-labelledby'),
     ).toBe('project-label')
-    expect(container.textContent).toContain('projectPicker.preferred')
+    expect(container.textContent).toContain('Same as last time')
     expect(container.textContent).not.toContain('internal-project-id')
 
     await React.act(async () => {
@@ -504,10 +496,12 @@ describe('ProjectCandidatePicker', () => {
       input!.dispatchEvent(new Event('input', { bubbles: true }))
       await vi.advanceTimersByTimeAsync(250)
     })
-    expect(container.textContent).toContain('projectPicker.error')
+    expect(container.textContent).toContain(
+      'Projects could not be loaded. Try again.',
+    )
 
     const retry = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === 'projectPicker.retry',
+      (button) => button.textContent === 'Retry',
     )
     await React.act(async () => {
       retry!.click()
@@ -567,7 +561,7 @@ describe('ProjectCandidatePicker', () => {
       'a[href="/projects?create=1"]',
     )
     expect(create?.target).toBe('_blank')
-    expect(container.textContent).toContain('projectPicker.emptyTitle')
+    expect(container.textContent).toContain('No projects yet')
   })
 
   test('keeps a transport failure in the picker error state', async () => {
@@ -599,7 +593,9 @@ describe('ProjectCandidatePicker', () => {
       await vi.runAllTimersAsync()
     })
 
-    expect(container.textContent).toContain('projectPicker.error')
+    expect(container.textContent).toContain(
+      'Projects could not be loaded. Try again.',
+    )
   })
 
   test('keeps retry available when an empty-state retry fails', async () => {
@@ -639,7 +635,7 @@ describe('ProjectCandidatePicker', () => {
     })
 
     const retry = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === 'projectPicker.retry',
+      (button) => button.textContent === 'Retry',
     )
     expect(retry).toBeDefined()
 
@@ -652,7 +648,9 @@ describe('ProjectCandidatePicker', () => {
     })
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(container.textContent).toContain('projectPicker.error')
-    expect(container.textContent).toContain('projectPicker.retry')
+    expect(container.textContent).toContain(
+      'Projects could not be loaded. Try again.',
+    )
+    expect(container.textContent).toContain('Retry')
   })
 })

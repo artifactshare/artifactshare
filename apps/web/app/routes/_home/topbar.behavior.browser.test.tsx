@@ -6,25 +6,6 @@ import { ProjectsDropdown } from './+components/projects-dropdown'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string, vars?: Record<string, string | number>) => {
-      if (key === 'project.newBadge') return `${vars?.count} new`
-      return (
-        {
-          'tb.home': 'Home',
-          'tb.homeView': 'Home view',
-          'tb.projects': 'Projects',
-          'home.myFiles': 'My files',
-          'home.allProjects': 'All projects',
-          'tb.recent': 'Recent',
-          'team.settings': 'Settings',
-        }[key] ?? key
-      )
-    },
-  }),
-}))
-
 const projects = [
   {
     id: 'jp-tokyo',

@@ -15,7 +15,6 @@ vi.mock('react-router', async (importOriginal) => ({
 }))
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => ({ t: (key: string) => key }) }))
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -85,10 +84,18 @@ test('a successful retry dismisses only the error of its producer and operation'
 })
 
 test.each([
-  ['version_conflict', 409, 'comments.versionConflict'],
-  ['thread-capacity', 409, 'comments.threadCapacity'],
-  ['rate-limited', 429, 'comments.rateLimited'],
-  ['html', 503, 'comments.errorSave'],
+  [
+    'version_conflict',
+    409,
+    'A newer version is available. Reload the page, then select the text again.',
+  ],
+  [
+    'thread-capacity',
+    409,
+    'This thread has reached the 500-message limit. Select text in the file to start a new thread.',
+  ],
+  ['rate-limited', 429, 'Posting limit reached. Retry in 12 seconds.'],
+  ['html', 503, 'Could not save the comment. Try again.'],
 ] as const)(
   'actual %s response retains a quoted draft and shows specific guidance',
   async (code, status, guidance) => {
@@ -138,7 +145,7 @@ test.each([
       })
       await act(async () => {
         ;[...host.querySelectorAll('button')]
-          .find((button) => button.textContent === 'comments.comment')!
+          .find((button) => button.textContent === 'Comment')!
           .click()
       })
       await act(async () =>
@@ -154,7 +161,7 @@ test.each([
       if (code === 'version_conflict') {
         expect(toast.error).toHaveBeenCalledExactlyOnceWith(guidance, {
           id: expect.any(String),
-          action: { label: 'home.reload', onClick: expect.any(Function) },
+          action: { label: 'Reload', onClick: expect.any(Function) },
         })
         const action = vi.mocked(toast.error).mock.calls[0]![1]!
           .action as unknown as { onClick: () => void }
@@ -203,8 +210,14 @@ function CapacityReply({
 }
 
 test.each([
-  [false, 'comments.threadCapacity'],
-  [true, 'comments.threadCapacityArtifact'],
+  [
+    false,
+    'This thread has reached the 500-message limit. Select text in the file to start a new thread.',
+  ],
+  [
+    true,
+    'This thread has reached the 500-message limit. Use the comment box at the bottom of the panel to start a new thread.',
+  ],
 ] as const)(
   'capacity guidance uses the available composer (%s)',
   async (showNewThreadComposer, guidance) => {
@@ -294,9 +307,13 @@ test.each(['reply', 'update-message', 'delete-message', 'resolve'] as const)(
 )
 
 test.each([
-  ['rate-limited', 429, 'comments.rateLimited'],
-  ['thread-capacity', 409, 'comments.threadCapacity'],
-  ['generic', 503, 'comments.errorSave'],
+  ['rate-limited', 429, 'Posting limit reached. Retry in 60 seconds.'],
+  [
+    'thread-capacity',
+    409,
+    'This thread has reached the 500-message limit. Select text in the file to start a new thread.',
+  ],
+  ['generic', 503, 'Could not save the comment. Try again.'],
 ] as const)(
   'a %s failure replaces the prior version-conflict toast and clears Reload',
   async (code, status, guidance) => {
@@ -330,7 +347,7 @@ test.each([
       })
       const first = vi.mocked(toast.error).mock.calls[0]![1]!
       expect(first.action).toEqual({
-        label: 'home.reload',
+        label: 'Reload',
         onClick: expect.any(Function),
       })
       await act(async () => {

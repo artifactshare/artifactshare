@@ -1,13 +1,6 @@
 import { renderToString } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, test, vi } from 'vitest'
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string) => key,
-    locale: 'en',
-  }),
-}))
+import { describe, expect, test } from 'vitest'
 
 import InventoryLayout from './_layout'
 

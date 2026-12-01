@@ -1,22 +1,6 @@
-import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, test, vi } from 'vitest'
-import { MemoryRouter } from 'react-router'
+import { describe, expect, test } from 'vitest'
+import { renderLocaleMarkup } from '~/test/locale-render'
 import { GuideHomeLink, GuideTopbar } from './guide-shell'
-
-let mockedLocale = 'en' as 'en' | 'ja'
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: mockedLocale,
-    t: (key: string) =>
-      ({
-        'footer.colProduct': mockedLocale === 'ja' ? 'プロダクト' : 'Product',
-        'publicHeader.shareWithAi':
-          mockedLocale === 'ja' ? 'AI から使う' : 'Use with AI',
-        'publicHeader.pricing': mockedLocale === 'ja' ? '料金' : 'Pricing',
-      })[key] ?? key,
-  }),
-}))
 
 describe('GuideTopbar and GuideHomeLink', () => {
   test.each([
@@ -27,13 +11,11 @@ describe('GuideTopbar and GuideHomeLink', () => {
   ] as const)(
     'keeps the home link and locale nav contract for %s %s',
     (locale, pathname, activeHref, shareWithAiLabel, pricingLabel) => {
-      mockedLocale = locale
-      const html = renderToStaticMarkup(
-        <MemoryRouter initialEntries={[pathname]}>
-          <GuideTopbar>
-            <GuideHomeLink homeLabel="Artifact Share home" />
-          </GuideTopbar>
-        </MemoryRouter>,
+      const html = renderLocaleMarkup(
+        <GuideTopbar>
+          <GuideHomeLink homeLabel="Artifact Share home" />
+        </GuideTopbar>,
+        { locale, entries: [pathname] },
       )
 
       expect(html).toContain('href="/"')

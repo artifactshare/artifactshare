@@ -53,9 +53,6 @@ vi.mock('../_home/+components/bottom-tab-bar', () => ({
 vi.mock('../_home/+components/feed-list', () => ({
   FeedList: () => <div data-feed-list="true" />,
 }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ t: (key: string) => key }),
-}))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => userState.user,
   userContext: Symbol('userContext'),
@@ -224,10 +221,10 @@ describe('project activity subpage states', () => {
         loaderData: componentData({ error: true }),
       } as never),
     )
-    expect(html).toContain('home.feedError')
-    expect(html).toContain('home.reload')
+    expect(html).toContain('Could not load activity.')
+    expect(html).toContain('Reload')
     expect(html).toContain('href="/projects/proj1/activity"')
-    expect(html).not.toContain('project.noActivity')
+    expect(html).not.toContain('No activity yet')
   })
 
   test('loading keeps aria-busy and disables the pagination control', () => {
@@ -251,8 +248,8 @@ describe('project activity subpage states', () => {
     )
     expect(html).toContain('aria-busy="true"')
     expect(html).toContain('disabled=""')
-    expect(html).toContain('home.loadingActivity')
-    expect(html).not.toContain('project.noActivity')
+    expect(html).toContain('Loading earlier activity…')
+    expect(html).not.toContain('No activity yet')
   })
 })
 

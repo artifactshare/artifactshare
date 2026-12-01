@@ -23,27 +23,6 @@ vi.mock('react-router', async (importOriginal) => {
   }
 })
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string, vars?: Record<string, number>) =>
-      ({
-        'home.recentPurpose': 'Recent files',
-        'home.recentViewed': 'Recently viewed',
-        'home.seeAll': 'See all',
-        'home.continueOlder': `Continue to ${vars?.n ?? 0} older files`,
-        'recent.order': 'Order',
-        'recent.filters': 'Recent filters',
-        'recent.unread': 'Unread',
-        'recent.relation.all': 'All',
-        'recent.relation.own': 'Own',
-        'recent.relation.project': 'Project',
-        'recent.relation.shared': 'Shared',
-      })[key] ?? key,
-    tPlural: (key: string, count: number) => `${key}:${count}`,
-  }),
-}))
-
 vi.mock('./+components/home-rail', () => ({ HomeRail: () => null }))
 vi.mock('./+components/file-row-dialogs', () => ({
   FileRowDialogs: () => null,
@@ -87,10 +66,22 @@ const layoutContext = {
 }
 
 const cases = [
-  { relation: 'all', expected: { unread: '1' } },
-  { relation: 'own', expected: { relation: 'own', unread: '1' } },
-  { relation: 'project', expected: { relation: 'project', unread: '1' } },
-  { relation: 'shared', expected: { relation: 'shared', unread: '1' } },
+  { relation: 'all', label: 'All', expected: { unread: '1' } },
+  {
+    relation: 'own',
+    label: 'My files',
+    expected: { relation: 'own', unread: '1' },
+  },
+  {
+    relation: 'project',
+    label: 'Joined projects',
+    expected: { relation: 'project', unread: '1' },
+  },
+  {
+    relation: 'shared',
+    label: 'Direct shares',
+    expected: { relation: 'shared', unread: '1' },
+  },
 ] as const
 
 // The filters the next page receives, not the order they were written in.
@@ -170,7 +161,7 @@ function HomeWithOlderHistoryRoute() {
 describe('home recent flow', () => {
   test.each(cases)(
     '$relation + unread follows Home see-all to Recent',
-    async ({ relation, expected }) => {
+    async ({ relation, label, expected }) => {
       vi.mocked(useOutletContext).mockReturnValue(layoutContext)
       await page.viewport(1440, 900)
       const host = document.createElement('div')
@@ -197,9 +188,9 @@ describe('home recent flow', () => {
       expect(query(router.state.location.search)).toEqual(expected)
       expect(
         host.querySelector(
-          '[aria-label="Recent filters"] [aria-current="page"]',
+          '[aria-label="Recently seen filters"] [aria-current="page"]',
         )?.textContent,
-      ).toBe(relation[0]!.toUpperCase() + relation.slice(1))
+      ).toBe(label)
       expect(
         host.querySelector('[role="switch"]')?.getAttribute('aria-checked'),
       ).toBe('true')

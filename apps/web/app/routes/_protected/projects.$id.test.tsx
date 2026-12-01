@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Kysely } from 'kysely'
+import { LocaleProvider } from '~/hooks/use-t'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
@@ -47,14 +48,6 @@ vi.mock('react-router', async (importOriginal) => {
   }
 })
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => hydration.value }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'ja',
-    t: (key: string, vars?: Record<string, string | number>) =>
-      vars ? `${key}:${Object.values(vars).join(',')}` : key,
-    tPlural: (stem: string, n: number) => `${stem}:${n}`,
-  }),
-}))
 vi.mock('~/components/ui/dropdown-menu', () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) => <>{children}</>,
   DropdownMenuContent: ({ children }: { children: ReactNode }) => (
@@ -164,6 +157,12 @@ async function insertShareable(
       updated_at: createdAt,
     })
     .execute()
+}
+
+function renderJa(element: ReactNode) {
+  return renderToStaticMarkup(
+    createElement(LocaleProvider, { locale: 'ja', children: element }),
+  )
 }
 
 function loaderArgs(projectId = 'proj1') {
@@ -865,7 +864,9 @@ describe('ProjectRedesignBody rendering', () => {
   test.each([1, 2])(
     'human pin v%s keeps author/time and only labels later versions',
     (number) => {
-      const html = renderToStaticMarkup(
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime('2026-07-29T02:00:00Z')
+      const html = renderJa(
         createElement(ProjectRedesignBody, {
           ...baseProps,
           files: [fileRow('pin', NOW)],
@@ -887,23 +888,24 @@ describe('ProjectRedesignBody rendering', () => {
           ],
         }),
       )
-      expect(html).toContain('project.fileUpdated')
+      vi.useRealTimers()
+      expect(html).toContain('<span>2 時間前</span>')
       expect(html).toContain('>A</span>')
       expect(html.includes(`>v${number}</span>`)).toBe(number >= 2)
     },
   )
 
   test('zero files render a full-page empty state without pinned section', () => {
-    const html = renderToStaticMarkup(
+    const html = renderJa(
       createElement(ProjectRedesignBody, { ...baseProps, files: [] }),
     )
-    expect(html).toContain('project.noFilesTitle')
-    expect(html).not.toContain('project.pinned')
-    expect(html).not.toContain('project.recentFiles')
+    expect(html).toContain('ファイルはまだありません')
+    expect(html).not.toContain('すぐ開けるように留めておくファイル')
+    expect(html).not.toContain('最近のファイル')
   })
 
   test('files render in created-date descending order with day groups', () => {
-    const html = renderToStaticMarkup(
+    const html = renderJa(
       createElement(ProjectRedesignBody, {
         ...baseProps,
         files: [
@@ -916,7 +918,7 @@ describe('ProjectRedesignBody rendering', () => {
     expect(html.indexOf('Artifact newer')).toBeLessThan(
       html.indexOf('Artifact older'),
     )
-    expect(html).not.toContain('project.pinned')
+    expect(html).not.toContain('すぐ開けるように留めておくファイル')
   })
 
   // The overview body has its own hydration branch for the date groups, apart
@@ -927,7 +929,7 @@ describe('ProjectRedesignBody rendering', () => {
     fileRow('same-old', '2020-01-15T12:00:00Z'),
   ]
   const renderSameDayOverview = () =>
-    renderToStaticMarkup(
+    renderJa(
       createElement(ProjectRedesignBody, { ...baseProps, files: sameDayFiles }),
     )
   const dateHeadings = (html: string) =>
@@ -951,15 +953,17 @@ describe('ProjectRedesignBody rendering', () => {
   })
 
   test('archived empty project hides the upload CTA', () => {
-    const html = renderToStaticMarkup(
+    const html = renderJa(
       createElement(ProjectRedesignBody, {
         ...baseProps,
         files: [],
         archived: true,
       }),
     )
-    expect(html).toContain('project.archivedNoFilesBody')
-    expect(html).not.toContain('upload.cta.primary')
+    expect(html).toContain(
+      'アーカイブ済みのため、新しいファイルは追加できません。',
+    )
+    expect(html).not.toContain('アップロード')
   })
 })
 
@@ -980,31 +984,27 @@ describe('project action menu', () => {
   test.each([true, false])(
     'upload action reflects placement eligibility %s',
     (canUpload) => {
-      const html = renderToStaticMarkup(
+      const html = renderJa(
         createElement(MemberDetailActions, props({ canUpload }) as never),
       )
-      expect(html.includes('tb.addFile')).toBe(canUpload)
+      expect(html.includes('ファイルを追加')).toBe(canUpload)
     },
   )
 
   test('viewer sees Slack notification menu item without edit permission', () => {
-    const html = renderToStaticMarkup(
-      createElement(MemberDetailActions, props() as never),
-    )
-    expect(html).toContain('project.slack.title')
+    const html = renderJa(createElement(MemberDetailActions, props() as never))
+    expect(html).toContain('Slack 通知')
   })
 
   test('viewer without edit permission does not see edit, archive, or delete', () => {
-    const html = renderToStaticMarkup(
-      createElement(MemberDetailActions, props() as never),
-    )
-    expect(html).not.toContain('project.edit')
-    expect(html).not.toContain('project.archive')
-    expect(html).not.toContain('project.delete')
+    const html = renderJa(createElement(MemberDetailActions, props() as never))
+    expect(html).not.toContain('編集')
+    expect(html).not.toContain('アーカイブ')
+    expect(html).not.toContain('削除')
   })
 
   test('editor who has not joined still sees edit, archive, and delete', () => {
-    const html = renderToStaticMarkup(
+    const html = renderJa(
       createElement(
         MemberDetailActions,
         props({
@@ -1016,26 +1016,24 @@ describe('project action menu', () => {
         }) as never,
       ),
     )
-    expect(html).toContain('project.edit')
-    expect(html).toContain('project.archive')
-    expect(html).toContain('project.delete')
+    expect(html).toContain('編集')
+    expect(html).toContain('アーカイブ')
+    expect(html).toContain('削除')
   })
 
   test('joined viewer without edit permission sees the leave action', () => {
-    const html = renderToStaticMarkup(
-      createElement(MemberDetailActions, props() as never),
-    )
-    expect(html).toContain('project.leave')
+    const html = renderJa(createElement(MemberDetailActions, props() as never))
+    expect(html).toContain('参加をやめる')
   })
 
   test('archived project does not show Slack notification menu item', () => {
-    const html = renderToStaticMarkup(
+    const html = renderJa(
       createElement(
         MemberDetailActions,
         props({ project: { id: 'proj1', archivedAt: NOW } }) as never,
       ),
     )
-    expect(html).not.toContain('project.slack.title')
+    expect(html).not.toContain('Slack 通知')
   })
 })
 
@@ -1131,7 +1129,7 @@ test.each(['member', 'shared'] as const)(
           .execute()
       }
       const markup = (data: Awaited<ReturnType<typeof loader>>) =>
-        renderToStaticMarkup(
+        renderJa(
           createElement(ProjectRedesignBody, {
             projectId: 'proj1',
             files: data.files,
@@ -1164,9 +1162,9 @@ test.each(['member', 'shared'] as const)(
         latestAuthorEmail: null,
       })
       expect(markup(first)).toContain('/a/scheduled')
-      expect(markup(first)).not.toContain('project.fileUpdated')
-      expect(markup(first)).not.toContain('v1')
-      expect(markup(first)).toContain('history.dataUpdated')
+      expect(markup(first)).not.toContain('時間前')
+      expect(markup(first)).not.toContain('<span>v1</span>')
+      expect(markup(first)).toContain('データ更新')
       const refreshAt = '2026-07-29T01:00:00Z'
       await publish(2, true, refreshAt)
       const refreshed = await loader(loaderArgs())
@@ -1175,7 +1173,7 @@ test.each(['member', 'shared'] as const)(
         latestPublishedAt: null,
         latestAuthorEmail: null,
       })
-      expect(markup(refreshed)).toContain('history.dataUpdated')
+      expect(markup(refreshed)).toContain('データ更新')
       expect(markup(refreshed)).toContain(`dateTime="${refreshAt}"`)
       expect(markup(refreshed)).toContain('/a/scheduled')
       vi.useFakeTimers({ toFake: ['Date'] })
@@ -1194,8 +1192,14 @@ test.each(['member', 'shared'] as const)(
       await publish(3, false)
       const humanOnly = await loader(loaderArgs())
       expect(humanOnly.projectActivity.pins[0]?.dataUpdatedAt).toBeNull()
-      expect(markup(humanOnly)).not.toContain('history.dataUpdated')
-      expect(markup(humanOnly)).toContain('project.fileUpdated')
+      expect(markup(humanOnly)).not.toContain('データ更新')
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        vi.setSystemTime('2026-07-29T02:00:00Z')
+        expect(markup(humanOnly)).toContain('<span>2 時間前</span>')
+      } finally {
+        vi.useRealTimers()
+      }
       await publish(4, true)
       const mixed = await loader(loaderArgs())
       expect(mixed.files.map((file) => file.id)).toEqual(['scheduled', 'other'])
@@ -1209,10 +1213,16 @@ test.each(['member', 'shared'] as const)(
         latestPublishedAt: NOW,
         latestAuthorEmail: 'u1@example.com',
       })
-      expect(markup(mixed)).toContain('project.fileUpdated')
-      expect(markup(mixed)).toContain('history.dataUpdated')
-      expect(markup(mixed)).toContain('v3')
-      expect(markup(mixed)).not.toContain('v4')
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        vi.setSystemTime('2026-07-29T02:00:00Z')
+        expect(markup(mixed)).toContain('<span>2 時間前</span>')
+      } finally {
+        vi.useRealTimers()
+      }
+      expect(markup(mixed)).toContain('データ更新')
+      expect(markup(mixed)).toContain('<span>v3</span>')
+      expect(markup(mixed)).not.toContain('<span>v4</span>')
       await db
         .deleteFrom('versions')
         .where('id', 'in', ['version1', 'version3'])
@@ -1224,8 +1234,8 @@ test.each(['member', 'shared'] as const)(
         latestPublishedAt: null,
         latestAuthorEmail: null,
       })
-      expect(markup(pruned)).not.toContain('project.fileUpdated')
-      expect(markup(pruned)).toContain('history.dataUpdated')
+      expect(markup(pruned)).not.toContain('時間前')
+      expect(markup(pruned)).toContain('データ更新')
       expect(markup(pruned)).toContain('/a/scheduled')
     } finally {
       await db.destroy()

@@ -29,9 +29,6 @@ vi.mock('react-router', () => ({
   }),
   useRevalidator: () => ({ revalidate: vi.fn() }),
 }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ t: (key: string) => key }),
-}))
 vi.mock('../../a.$id/+components/visibility-dialog', () => ({
   VisibilityDialog: ({
     open,

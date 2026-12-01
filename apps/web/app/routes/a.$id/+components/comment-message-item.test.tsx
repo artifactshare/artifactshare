@@ -1,22 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
+import { LocaleProvider } from '~/hooks/use-t'
 import { CommentMessageItem } from './comment-message-item'
-import en from '~/i18n/en.json'
-import ja from '~/i18n/ja.json'
 import type { CommentMessageView } from '~/lib/comments'
-
-const locale = vi.hoisted(() => ({ value: 'en' as 'en' | 'ja' }))
-afterEach(() => {
-  locale.value = 'en'
-})
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string) =>
-      key === 'comments.new'
-        ? (locale.value === 'en' ? en : ja)['comments.new']
-        : key,
-  }),
-}))
 
 const message: CommentMessageView = {
   id: 'message-1',
@@ -31,13 +17,15 @@ const message: CommentMessageView = {
 
 function render(agent: string | null) {
   return renderToStaticMarkup(
-    <CommentMessageItem
-      message={{ ...message, agent }}
-      locale="en"
-      pending={false}
-      onUpdate={async () => true}
-      onDelete={async () => true}
-    />,
+    <LocaleProvider locale="en">
+      <CommentMessageItem
+        message={{ ...message, agent }}
+        locale="en"
+        pending={false}
+        onUpdate={async () => true}
+        onDelete={async () => true}
+      />
+    </LocaleProvider>,
   )
 }
 
@@ -53,7 +41,7 @@ describe('comment agent badge', () => {
     )
     expect(html).toContain('Review this file')
     expect(html).toContain('Owner')
-    expect(html).toContain('comments.edited')
+    expect(html).toContain('Edited')
   })
   test('omits absent agents and escapes supplied names', () => {
     expect(render(null)).not.toContain('max-w-badge-max')
@@ -68,17 +56,18 @@ describe('comment agent badge', () => {
 test.each(['en', 'ja'] as const)(
   'new message labels are opt-in and localized (%s)',
   (language) => {
-    locale.value = language
     const label = language === 'en' ? 'New' : '新着'
     const marked = renderToStaticMarkup(
-      <CommentMessageItem
-        message={message}
-        locale={language}
-        pending={false}
-        isNew
-        onUpdate={async () => true}
-        onDelete={async () => true}
-      />,
+      <LocaleProvider locale={language}>
+        <CommentMessageItem
+          message={message}
+          locale={language}
+          pending={false}
+          isNew
+          onUpdate={async () => true}
+          onDelete={async () => true}
+        />
+      </LocaleProvider>,
     )
     expect(marked).toContain(`>${label}<`)
     expect(marked).toContain('data-new-comment-message="true"')

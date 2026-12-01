@@ -2,7 +2,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { act, useState, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, expect, test, vi } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import { LocaleProvider } from '~/hooks/use-t'
+import type { Locale } from '~/i18n/messages'
 import type { CommentThreadView } from '~/lib/comments'
 import { messageCursor } from '~/lib/comment-cursor'
 import en from '~/i18n/en.json'
@@ -10,24 +12,6 @@ import ja from '~/i18n/ja.json'
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useRevalidator: () => ({ revalidate: vi.fn() }),
-}))
-const locale = vi.hoisted(() => ({ value: 'en' as 'en' | 'ja' }))
-afterEach(() => {
-  locale.value = 'en'
-})
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: locale.value,
-    t: (key: keyof typeof en, params: Record<string, string> = {}) =>
-      (locale.value === 'en' ? en : ja)[key].replace(
-        /\{(\w+)\}/g,
-        (match, name: string) => params[name] ?? match,
-      ),
-    tPlural: (key: string, count: number) =>
-      (locale.value === 'en' ? en : ja)[
-        `${key}${count === 1 ? 'One' : 'Other'}` as keyof typeof en
-      ].replace('{n}', String(count)),
-  }),
 }))
 vi.mock('~/components/app/analytics-consent-provider', () => ({
   useAnalyticsConsent: () => ({ setCommentPanelOpen: vi.fn() }),
@@ -51,12 +35,13 @@ import { waitForRealTaskCondition } from '~/test/wait-for-real-task-condition'
 
 /** Standalone panel fixtures still use the production data owner. Explicit row
  * prop edits model external accepted replacements; page results stay in Session. */
-function PanelFixture(
-  props: Omit<
-    Parameters<typeof CommentPanelView>[0],
-    'onThreadsChange' | 'isCurrentShareableId'
-  >,
-) {
+function PanelFixture({
+  locale = 'en',
+  ...props
+}: Omit<
+  Parameters<typeof CommentPanelView>[0],
+  'onThreadsChange' | 'isCurrentShareableId'
+> & { locale?: Locale }) {
   const comments = useViewerComments({
     artifactId: props.shareableId,
     currentUserId: props.viewerUserId,
@@ -74,14 +59,16 @@ function PanelFixture(
     comments.replaceThreads(props.threads)
   }, [inputRows, props.threads, comments.replaceThreads])
   return (
-    <CommentPageSessionContext value={comments.pageSession}>
-      <CommentPanelView
-        {...props}
-        threads={comments.state.threads}
-        onThreadsChange={comments.replaceThreads}
-        isCurrentShareableId={comments.isCurrentArtifactId}
-      />
-    </CommentPageSessionContext>
+    <LocaleProvider locale={locale}>
+      <CommentPageSessionContext value={comments.pageSession}>
+        <CommentPanelView
+          {...props}
+          threads={comments.state.threads}
+          onThreadsChange={comments.replaceThreads}
+          isCurrentShareableId={comments.isCurrentArtifactId}
+        />
+      </CommentPageSessionContext>
+    </LocaleProvider>
   )
 }
 
@@ -119,8 +106,8 @@ function textThread(
   }
 }
 
-function render(positionState: PositionState) {
-  return renderThreads([textThread(positionState)])
+function render(positionState: PositionState, locale: Locale = 'en') {
+  return renderThreads([textThread(positionState)], [], null, undefined, locale)
 }
 
 /**
@@ -128,13 +115,16 @@ function render(positionState: PositionState) {
  * the warning colors come with it. Read the label the person sees instead of
  * the color token that paints it.
  */
-function orphanedLabel(html: string): 'visible' | 'hidden' | 'absent' {
+function orphanedLabel(
+  html: string,
+  locale: Locale = 'en',
+): 'visible' | 'hidden' | 'absent' {
   const host = document.createElement('div')
   host.innerHTML = html
   const label = Array.from(host.querySelectorAll('strong')).find(
     (element) =>
       element.textContent ===
-      (locale.value === 'en' ? en : ja)['comments.subjectOrphaned'],
+      (locale === 'en' ? en : ja)['comments.subjectOrphaned'],
   )
   if (!label) return 'absent'
   return label.classList.contains('hidden') ? 'hidden' : 'visible'
@@ -161,9 +151,11 @@ function renderThreads(
   newCommentMessages: Array<{ messageId: string; threadId: string }> = [],
   targetThreadId: string | null = null,
   requestedFilter?: 'all',
+  locale: Locale = 'en',
 ) {
   return renderToStaticMarkup(
     <PanelFixture
+      locale={locale}
       shareableId="artifact"
       viewerUserId="viewer"
       threads={threads}
@@ -180,8 +172,7 @@ function renderThreads(
 test.each(['en', 'ja'] as const)(
   'needs-check retains the quote, shows localized guidance and disables jump (%s)',
   (language) => {
-    locale.value = language
-    const html = render('needs-check')
+    const html = render('needs-check', language)
     expect(html).toContain('Original words')
     expect(html).toContain(
       renderToStaticMarkup(
@@ -192,8 +183,10 @@ test.each(['en', 'ja'] as const)(
     )
     expect(html).not.toContain(' data-comment-thread-hitarea=""')
     // Negative control: attached threads still provide navigation.
-    expect(render('attached')).toContain(' data-comment-thread-hitarea=""')
-    expect(render('unchecked')).toContain(
+    expect(render('attached', language)).toContain(
+      ' data-comment-thread-hitarea=""',
+    )
+    expect(render('unchecked', language)).toContain(
       (language === 'en' ? en : ja)['comments.positionChecking'],
     )
   },
@@ -204,7 +197,6 @@ test('a text comment keeps its list position while its check finishes', () => {
     ...textThread('attached', 'thread-artifact'),
     subject: { kind: 'artifact' },
   } as CommentThreadView
-  locale.value = 'en'
   const order = (state: PositionState) => {
     const html = renderThreads([
       artifactThread,
@@ -220,7 +212,6 @@ test('a text comment keeps its list position while its check finishes', () => {
 })
 
 test('checking is neutral; only a missing quote is announced as orphaned', () => {
-  locale.value = 'en'
   expect(orphanedLabel(render('unchecked'))).not.toBe('visible')
   expect(render('unchecked')).toContain(en['comments.positionChecking'])
   expect(orphanedLabel(render('needs-check'))).toBe('visible')
@@ -234,7 +225,6 @@ test('checking is neutral; only a missing quote is announced as orphaned', () =>
 })
 
 test('the first panel render checks an unchecked thread only when a frame is present', () => {
-  locale.value = 'en'
   const initialThreads = [textThread('unchecked')]
   function FirstRenderPanel({ framePresent }: { framePresent: boolean }) {
     const comments = useViewerComments({
@@ -282,7 +272,6 @@ test('the first panel render checks an unchecked thread only when a frame is pre
 test.each(['en', 'ja'] as const)(
   'marks selected roots and replies with one card marker per thread (%s)',
   (language) => {
-    locale.value = language
     const makeMessage = (id: string) => ({
       id,
       body: id,
@@ -322,7 +311,13 @@ test.each(['en', 'ja'] as const)(
       { threadId: 'replies', messageId: 'visible-new' },
       { threadId: 'old', messageId: 'deleted-message' },
     ]
-    const html = renderThreads([root, replies, old], pairs)
+    const html = renderThreads(
+      [root, replies, old],
+      pairs,
+      null,
+      undefined,
+      language,
+    )
     const label = language === 'en' ? 'New' : '新着'
     expect(html.match(new RegExp(`>${label}<`, 'g'))).toHaveLength(4)
     expect(html.match(/data-new-comment-thread="true"/g)).toHaveLength(2)
@@ -332,10 +327,19 @@ test.each(['en', 'ja'] as const)(
     const collapsed = renderThreads(
       [replies],
       [{ threadId: 'replies', messageId: 'hidden-new' }],
+      null,
+      undefined,
+      language,
     )
     expect(collapsed).toContain('data-new-comment-thread="true"')
     expect(collapsed).not.toContain('data-new-comment-message')
-    const unmarked = renderThreads([root, replies, old])
+    const unmarked = renderThreads(
+      [root, replies, old],
+      [],
+      null,
+      undefined,
+      language,
+    )
     expect(unmarked).not.toContain(`>${label}<`)
     expect(unmarked).not.toContain('data-new-comment-thread')
   },
@@ -423,7 +427,6 @@ test('a target reveals selected replies older than its reply page while ordinary
 test.each(['en', 'ja'] as const)(
   'cached but collapsed replies are counted as more, not unloaded (%s)',
   (language) => {
-    locale.value = language
     const at = '2026-05-01T00:00:00.000Z'
     const row = (i: number) => ({
       id: `message-${i}`,
@@ -451,7 +454,7 @@ test.each(['en', 'ja'] as const)(
       latestReplyIds: [7, 8, 9].map((i) => row(i).id),
       loadedPages: [{ through: cursor(2), limit: 2, coverageStart: cursor(1) }],
     }
-    const html = renderThreads([cached])
+    const html = renderThreads([cached], [], null, undefined, language)
     expect(html).toContain(
       language === 'en' ? 'Show 17 more replies' : '返信をあと 17 件表示',
     )
@@ -461,6 +464,8 @@ test.each(['en', 'ja'] as const)(
       [cached],
       [{ threadId: 'thread', messageId: row(1).id }],
       'thread',
+      undefined,
+      language,
     )
     expect(expanded).toContain('Cached reply 1')
     expect(expanded).toContain(
@@ -895,7 +900,6 @@ test('a failed older page retains its normal expand label and offers an exact re
 })
 
 test('static-site threads name their page and the general composer names the site', () => {
-  locale.value = 'en'
   const site = renderToStaticMarkup(
     <CommentLocationsContext value>
       <PanelFixture
@@ -961,7 +965,6 @@ function pdfPageThread(
 test.each(['en', 'ja'] as const)(
   'the PDF composer places the shown page until removed, keeping the choice through failure (%s)',
   async (language) => {
-    locale.value = language
     const text = language === 'en' ? en : ja
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const posted: unknown[] = []
@@ -985,6 +988,7 @@ test.each(['en', 'ja'] as const)(
           })}
         >
           <PanelFixture
+            locale={language}
             shareableId="synthetic-artifact"
             viewerUserId="viewer"
             threads={[]}
@@ -1081,7 +1085,6 @@ test.each(['en', 'ja'] as const)(
 test.each(['en', 'ja'] as const)(
   'a PDF page card opens its page only where it is the same page (%s)',
   async (language) => {
-    locale.value = language
     const text = language === 'en' ? en : ja
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const opened: number[] = []
@@ -1094,6 +1097,7 @@ test.each(['en', 'ja'] as const)(
         root.render(
           <PdfPageContext value={bridge}>
             <PanelFixture
+              locale={language}
               shareableId="synthetic-artifact"
               viewerUserId="viewer"
               threads={[thread]}
@@ -1153,7 +1157,6 @@ test.each(['en', 'ja'] as const)(
 )
 
 test('an empty PDF panel with a page shown says new comments go on that page', () => {
-  locale.value = 'en'
   const html = renderToStaticMarkup(
     <PdfPageContext
       value={pdfBridge({ page: { versionId: 'v1', pageNumber: 5 } })}
@@ -1179,7 +1182,6 @@ test('an empty PDF panel with a page shown says new comments go on that page', (
 test.each(['en', 'ja'] as const)(
   'inline resolve disables Reply without sending feedback; only a reply announces sending (%s)',
   async (language) => {
-    locale.value = language
     const text = language === 'en' ? en : ja
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const { InlineCommentPopover } = await import('./inline-comment-popover')
@@ -1197,15 +1199,17 @@ test.each(['en', 'ja'] as const)(
     try {
       await act(async () =>
         root.render(
-          <InlineCommentPopover
-            shareableId="inline-feedback-artifact"
-            thread={{ ...textThread('attached'), canResolve: true }}
-            rect={{ top: 0, left: 0, width: 20, height: 10 }}
-            isCurrentShareableId={() => true}
-            onThreadsChange={onThreadsChange}
-            onClose={() => {}}
-            onOpenConversation={() => {}}
-          />,
+          <LocaleProvider locale={language}>
+            <InlineCommentPopover
+              shareableId="inline-feedback-artifact"
+              thread={{ ...textThread('attached'), canResolve: true }}
+              rect={{ top: 0, left: 0, width: 20, height: 10 }}
+              isCurrentShareableId={() => true}
+              onThreadsChange={onThreadsChange}
+              onClose={() => {}}
+              onOpenConversation={() => {}}
+            />
+          </LocaleProvider>,
         ),
       )
       const form = host.querySelector('form')!
