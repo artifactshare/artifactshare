@@ -102,7 +102,8 @@ async function runD1Backup(
             current_bookmark: currentBookmark,
           }),
         })
-        if (result.signed_url) return result
+        if (result.signed_url)
+          return { signed_url: result.signed_url, filename: result.filename }
         if (result.at_bookmark) currentBookmark = result.at_bookmark
         await wait(250)
       }
@@ -117,7 +118,7 @@ async function runD1Backup(
       timeout: '15 minutes',
     },
     async () => {
-      const dump = await fetch(exportResult.signed_url!)
+      const dump = await fetch(exportResult.signed_url)
       if (!dump.ok) {
         throw new Error(`D1 export download failed: HTTP ${dump.status}`)
       }

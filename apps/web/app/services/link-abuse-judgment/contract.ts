@@ -28,6 +28,23 @@ Classify likely abuse, especially fake software download pages, ClickFix instruc
 Ordinary reports, dashboards, drafts, and static sites may contain legitimate external links and must not be marked risky merely for linking out.
 Use high for clear abuse, medium for suspicious or failed-to-resolve cases requiring operator review, and low for ordinary content. Keep reason concise. impersonatedBrand is the brand name only when impersonation is supported by the content, otherwise null. externalTargets may contain only exact hostnames supplied in externalDomains. Return only the requested JSON object. No result may change artifact visibility automatically.`
 
+const anthropicMessageSchema = z.object({ content: z.array(z.unknown()) })
+
+const anthropicToolUseSchema = z.object({
+  type: z.literal('tool_use'),
+  name: z.string(),
+  input: z.unknown(),
+})
+
+export function anthropicJudgmentToolInput(body: unknown): unknown {
+  for (const part of anthropicMessageSchema.parse(body).content) {
+    const toolUse = anthropicToolUseSchema.safeParse(part)
+    if (toolUse.success && toolUse.data.name === ANTHROPIC_LINK_ABUSE_TOOL_NAME)
+      return toolUse.data.input
+  }
+  throw new Error('anthropic response carried no judgment tool use')
+}
+
 const judgmentSchema = z.strictObject({
   risk: z.enum(['low', 'medium', 'high']),
   reason: z.string().trim().min(1).max(500),
