@@ -15,21 +15,57 @@ import {
 import { createInterface } from 'node:readline'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { z } from 'zod'
 import { formatCursorPermissionRequest } from './preview/cursor-permission.js'
 import { previewsDir, processAlive } from './preview/session.js'
 import {
   CURSOR_ACP_ACK_TIMEOUT_MS,
   type CursorAcpTarget,
 } from './preview/cursor-notification.js'
+import {
+  previewBatchReadyEventSchema,
+  type PreviewBatchReadyEvent,
+} from './preview/notification.js'
 
-type Rpc = {
-  jsonrpc?: string
-  id?: number
-  method?: string
-  params?: any
-  result?: any
-  error?: any
-}
+const rpcMessageSchema = z.looseObject({
+  id: z.number().optional(),
+  method: z.string().optional(),
+  params: z.unknown().optional(),
+  result: z.unknown().optional(),
+  error: z.unknown().optional(),
+})
+type RpcMessage = z.infer<typeof rpcMessageSchema>
+
+const rpcErrorMessageSchema = z
+  .looseObject({ message: z.string() })
+  .transform((error) => error.message)
+  .catch('Cursor ACP request failed.')
+
+const permissionParamsSchema = z.looseObject({
+  options: z
+    .array(z.looseObject({ optionId: z.string(), kind: z.string().optional() }))
+    .catch([]),
+  toolCall: z.unknown().optional(),
+})
+
+const sessionUpdateParamsSchema = z.looseObject({
+  sessionId: z.string().optional(),
+  update: z.looseObject({ sessionUpdate: z.string().optional() }).optional(),
+})
+
+const newSessionResultSchema = z.looseObject({ sessionId: z.string() })
+
+const promptResultSchema = z.looseObject({
+  stopReason: z.string().optional(),
+})
+
+const ACCEPTED_SESSION_UPDATES = [
+  'agent_message_chunk',
+  'agent_thought_chunk',
+  'tool_call',
+  'tool_call_update',
+  'plan',
+]
 export async function runCursorAcp(): Promise<void> {
   const input = process.argv[2]
   if (!input || input === '--help' || input === '-h') {
@@ -114,7 +150,7 @@ export async function runCursorAcp(): Promise<void> {
   let cancelActivePermission: (() => void) | undefined
   const pending = new Map<
     number,
-    { resolve(value: any): void; reject(error: Error): void }
+    { resolve(value: unknown): void; reject(error: Error): void }
   >()
   function failAgent(error: Error): void {
     if (!agentAvailable) return
@@ -136,7 +172,7 @@ export async function runCursorAcp(): Promise<void> {
     // depend on signal delivery order.
     setImmediate(() => failAgent(new Error('Cursor ACP process exited.')))
   })
-  function send(method: string, params: unknown): Promise<any> {
+  function send(method: string, params: unknown): Promise<unknown> {
     if (!agentAvailable || !agent.stdin.writable)
       return Promise.reject(new Error('Cursor ACP process is unavailable.'))
     const id = nextId++
@@ -162,24 +198,21 @@ export async function runCursorAcp(): Promise<void> {
       `${JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })}\n`,
     )
   }
-  async function answerPermission(message: Rpc): Promise<void> {
-    const options = Array.isArray(message.params?.options)
-      ? message.params.options
-      : []
+  async function answerPermission(params: unknown, id: number): Promise<void> {
+    const parsed = permissionParamsSchema.safeParse(params)
+    const options = parsed.success ? parsed.data.options : []
     const allow = options.find(
-      (option: any) =>
-        typeof option?.optionId === 'string' &&
-        (option.kind === 'allow_once' || option.optionId === 'allow-once'),
+      (option) =>
+        option.kind === 'allow_once' || option.optionId === 'allow-once',
     )
     const reject = options.find(
-      (option: any) =>
-        typeof option?.optionId === 'string' &&
-        (option.kind === 'reject_once' || option.optionId === 'reject-once'),
+      (option) =>
+        option.kind === 'reject_once' || option.optionId === 'reject-once',
     )
     let approved = false
     if (process.stdin.isTTY && allow) {
       const requestDetails = formatCursorPermissionRequest(
-        message.params?.toolCall,
+        parsed.success ? parsed.data.toolCall : undefined,
       )
       const terminal = createInterface({
         input: process.stdin,
@@ -207,75 +240,74 @@ export async function runCursorAcp(): Promise<void> {
     }
     const selected = approved ? allow : reject
     respond(
-      message.id!,
+      id,
       selected
         ? { outcome: { outcome: 'selected', optionId: selected.optionId } }
         : { outcome: { outcome: 'cancelled' } },
     )
   }
+  function acceptedPromptUpdate(params: unknown): boolean {
+    const parsed = sessionUpdateParamsSchema.safeParse(params)
+    return (
+      parsed.success &&
+      parsed.data.sessionId === sessionId &&
+      ACCEPTED_SESSION_UPDATES.includes(parsed.data.update?.sessionUpdate ?? '')
+    )
+  }
   let permissionQueue = Promise.resolve()
   createInterface({ input: agent.stdout }).on('line', (line) => {
-    let message: Rpc
+    let message: RpcMessage
     try {
-      message = JSON.parse(line)
+      message = rpcMessageSchema.parse(JSON.parse(line))
     } catch {
       return
     }
+    const id = message.id
     if (
-      typeof message.id === 'number' &&
+      id !== undefined &&
       (message.result !== undefined || message.error !== undefined) &&
       !message.method
     ) {
-      const waiter = pending.get(message.id)
+      const waiter = pending.get(id)
       if (!waiter) return
-      pending.delete(message.id)
+      pending.delete(id)
       if (message.error) {
-        waiter.reject(
-          new Error(message.error.message ?? 'Cursor ACP request failed.'),
-        )
+        waiter.reject(new Error(rpcErrorMessageSchema.parse(message.error)))
       } else {
         waiter.resolve(message.result)
       }
       return
     }
-    if (
-      message.method === 'session/request_permission' &&
-      typeof message.id === 'number'
-    ) {
+    if (message.method === 'session/request_permission' && id !== undefined) {
       permissionQueue = permissionQueue
-        .then(() => answerPermission(message))
-        .catch(() =>
-          respond(message.id!, { outcome: { outcome: 'cancelled' } }),
-        )
+        .then(() => answerPermission(message.params, id))
+        .catch(() => respond(id, { outcome: { outcome: 'cancelled' } }))
     } else if (
       (message.method === 'cursor/ask_question' ||
         message.method === 'cursor/create_plan') &&
-      typeof message.id === 'number'
+      id !== undefined
     ) {
-      respond(message.id, { outcome: { outcome: 'cancelled' } })
+      respond(id, { outcome: { outcome: 'cancelled' } })
     } else if (
       message.method === 'session/update' &&
       promptAccepted &&
-      message.params?.sessionId === sessionId &&
-      [
-        'agent_message_chunk',
-        'agent_thought_chunk',
-        'tool_call',
-        'tool_call_update',
-        'plan',
-      ].includes(message.params?.update?.sessionUpdate)
+      acceptedPromptUpdate(message.params)
     ) {
-      promptAccepted?.resolve()
+      promptAccepted.resolve()
       promptAccepted = undefined
-    } else if (typeof message.id === 'number' && message.method) {
-      respondError(
-        message.id,
-        -32601,
-        `Unsupported ACP request: ${message.method}`,
-      )
+    } else if (id !== undefined && message.method) {
+      respondError(id, -32601, `Unsupported ACP request: ${message.method}`)
     }
   })
 
+  async function newSession(): Promise<string> {
+    const created = newSessionResultSchema.safeParse(
+      await send('session/new', { cwd, mcpServers: [] }),
+    )
+    if (!created.success)
+      throw new Error('Cursor ACP did not return a session id.')
+    return created.data.sessionId
+  }
   async function initializeSession(): Promise<string> {
     await send('initialize', {
       protocolVersion: 1,
@@ -295,16 +327,10 @@ export async function runCursorAcp(): Promise<void> {
         })
         return prior.session_id
       } catch {
-        const created = await send('session/new', { cwd, mcpServers: [] })
-        if (typeof created?.sessionId !== 'string')
-          throw new Error('Cursor ACP did not return a session id.')
-        return created.sessionId
+        return newSession()
       }
     }
-    const created = await send('session/new', { cwd, mcpServers: [] })
-    if (typeof created?.sessionId !== 'string')
-      throw new Error('Cursor ACP did not return a session id.')
-    return created.sessionId
+    return newSession()
   }
   try {
     sessionId = await initializeSession()
@@ -347,19 +373,10 @@ export async function runCursorAcp(): Promise<void> {
     })
     request.on('end', async () => {
       bodyComplete = true
-      let event: any
+      let event: PreviewBatchReadyEvent
       try {
-        event = JSON.parse(body)
+        event = previewBatchReadyEventSchema.parse(JSON.parse(body))
       } catch {
-        busy = false
-        response.writeHead(400).end()
-        return
-      }
-      if (
-        event?.event !== 'preview.batch_ready' ||
-        typeof event.preview_session_id !== 'string' ||
-        typeof event.batch_id !== 'string'
-      ) {
         busy = false
         response.writeHead(400).end()
         return
@@ -389,7 +406,9 @@ export async function runCursorAcp(): Promise<void> {
       )
       void prompt
         .then((result) => {
-          if (result?.stopReason === 'end_turn') promptAccepted?.resolve()
+          const parsed = promptResultSchema.safeParse(result)
+          if (parsed.success && parsed.data.stopReason === 'end_turn')
+            promptAccepted?.resolve()
           else
             promptAccepted?.reject(
               new Error('Cursor ACP did not complete the preview prompt.'),
