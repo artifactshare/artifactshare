@@ -34,10 +34,10 @@ Run the check when a change touches any of these. The model describes them as of
 | `apps/web/app/routes/api.stripe.webhook.tsx` `action`, `recordWebhookEvent` (an event stays pending until its sync commits; a `conflict` answers 500 so Stripe delivers it again) | `pending`, `SyncReadWorkspace`, `SyncWrite` |
 | `apps/web/app/routes/_protected/settings/_content/billing.tsx` the `checkout` intent (loads the workspace, then calls `createCheckoutSession`) | `TabReadWorkspace` |
 
-**Sync commit: `1453ba5315206c2426045efa9220327a38c56649`.** To see whether covered code moved since then:
+**Sync commit: `a610d712c4967b9bae2ba078885e08add1c1ff83`.** To see whether covered code moved since then:
 
 ```sh
-git diff --stat 1453ba5315206c2426045efa9220327a38c56649 -- $(node -e "import('./.claude/skills/verify-billing-sync/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat a610d712c4967b9bae2ba078885e08add1c1ff83 -- $(node -e "import('./.claude/skills/verify-billing-sync/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 If a covered function changed, read the diff against the model before you trust a pass. A pass on a model that no longer matches the code proves nothing.
@@ -50,7 +50,7 @@ From the repository root:
 pnpm check:billing-model
 ```
 
-It needs Java 11 or later and `curl` on PATH. The runner is `scripts/lib/tlc-check.mjs`. The first run downloads `tla2tools.jar` v1.7.4, checks its SHA-256, and caches it in `~/.cache/artifactshare/`. A run takes about 10 seconds. Pass `--keep` (`node .claude/skills/verify-billing-sync/check.mjs --keep`) to keep the TLC output folders.
+It needs Java 11 or later and `curl` on PATH. The runner is `scripts/lib/tlc-check.mjs`. The first run downloads `tla2tools.jar` v1.7.4, checks its SHA-256, and caches it in `~/.cache/artifactshare/`. A run takes about a minute (75 seconds on 4 cores). Pass `--keep` (`node .claude/skills/verify-billing-sync/check.mjs --keep`) to keep the TLC output folders.
 
 The command prints one line per check:
 
@@ -87,7 +87,7 @@ Verified, full scope (`model/BillingSync.cfg`): every interleaving of 2 tabs pre
 
 Left out:
 
-- Statuses that do not occur here: `trialing`, `incomplete`, `incomplete_expired`, `unpaid`, `paused`. The first-contract access defaults (`link_sharing_enabled` and friends), the `plan.change` audit row, and the storage quota that the sync writes.
+- Statuses that do not occur here: `trialing`, `incomplete`, `incomplete_expired`, `unpaid`, `paused`. The first-contract access defaults (`link_sharing_enabled` and friends) and the `plan.change` audit row.
 - `changePlan` and `previewPlanChange` as our code paths; a plan change appears only as a Stripe-side change.
 - Unknown prices and a workspace that the sync cannot find (both return before writing).
 - Storage overage billing (`billing-usage.server.ts`), the billing portal itself, and several Stripe customers for one workspace (the `ensureStripeCustomer` race leaves one id in the row, which the model keeps).
