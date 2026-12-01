@@ -1,5 +1,6 @@
 // Browser mode cannot load a test module from the route directory whose name
 // contains `$`, so this behavior test lives one level above the components.
+import { LocaleProvider } from '~/hooks/use-t'
 import { createRoot, type Root } from 'react-dom/client'
 import { StrictMode } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -12,11 +13,6 @@ import { Toaster } from '~/components/ui/sonner'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import { CommentMessageItem } from './a.$id/+components/comment-message-item'
 import { ViewerChrome } from './a.$id/+components/viewer-chrome'
-
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 
 vi.mock('./a.$id/+hooks/use-remove-artifact', () => ({
   useRemoveArtifact: () => () => {},
@@ -143,21 +139,23 @@ describe('sharing recovery browser behavior', () => {
     showViewer = true,
   ) {
     root.render(
-      <StrictMode>
-        <MemoryRouter initialEntries={['/a/abc123def4?version=v1']}>
-          <TooltipProvider>
-            {showViewer ? (
-              <ViewerChrome
-                artifact={nextArtifact}
-                user={user}
-                renderType="html"
-                collapsible={false}
-              />
-            ) : null}
-            <Toaster position="bottom-center" />
-          </TooltipProvider>
-        </MemoryRouter>
-      </StrictMode>,
+      <LocaleProvider locale="en">
+        <StrictMode>
+          <MemoryRouter initialEntries={['/a/abc123def4?version=v1']}>
+            <TooltipProvider>
+              {showViewer ? (
+                <ViewerChrome
+                  artifact={nextArtifact}
+                  user={user}
+                  renderType="html"
+                  collapsible={false}
+                />
+              ) : null}
+              <Toaster position="bottom-center" />
+            </TooltipProvider>
+          </MemoryRouter>
+        </StrictMode>
+      </LocaleProvider>,
     )
   }
 
@@ -350,28 +348,30 @@ describe('comment author layout', () => {
 
   test('prioritizes a long author identity and wraps secondary metadata', async () => {
     root.render(
-      <CommentMessageItem
-        message={{
-          id: 'message-1',
-          body: 'A review comment.',
-          agent: 'Long-running review agent',
-          createdAt: '2026-08-01T00:00:00.000Z',
-          updatedAt: '2026-08-02T00:00:00.000Z',
-          author: {
-            id: 'author-1',
-            name: 'Alexandria Montgomery-Worthington the Third',
-            email: 'alexandria@example.com',
-            image: null,
-            kind: 'bot',
-          },
-          canEdit: true,
-          canDelete: true,
-        }}
-        locale="en"
-        pending={false}
-        onUpdate={() => Promise.resolve(true)}
-        onDelete={() => Promise.resolve(true)}
-      />,
+      <LocaleProvider locale="en">
+        <CommentMessageItem
+          message={{
+            id: 'message-1',
+            body: 'A review comment.',
+            agent: 'Long-running review agent',
+            createdAt: '2026-08-01T00:00:00.000Z',
+            updatedAt: '2026-08-02T00:00:00.000Z',
+            author: {
+              id: 'author-1',
+              name: 'Alexandria Montgomery-Worthington the Third',
+              email: 'alexandria@example.com',
+              image: null,
+              kind: 'bot',
+            },
+            canEdit: true,
+            canDelete: true,
+          }}
+          locale="en"
+          pending={false}
+          onUpdate={() => Promise.resolve(true)}
+          onDelete={() => Promise.resolve(true)}
+        />
+      </LocaleProvider>,
     )
     await waitForBrowserLayout()
 

@@ -1,13 +1,12 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { bindI18n } from '~/lib/i18n'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import { SettingsNav } from './+components/settings-nav'
 import '~/app.css'
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 
 test('390px settings sheet exposes all groups, closes on selection, and contains and returns focus', async () => {
   await page.viewport(390, 667)
@@ -29,7 +28,13 @@ test('390px settings sheet exposes all groups, closes on selection, and contains
     { initialEntries: ['/settings/tokens'] },
   )
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     await waitForBrowserLayout()
     const trigger = page.getByRole('button', {
       name: 'AI tools and CLI Your settings',

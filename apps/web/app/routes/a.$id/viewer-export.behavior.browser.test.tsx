@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -17,10 +18,6 @@ import {
   type ExportSourceData,
 } from './+components/export-actions'
 
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useRevalidator: () => ({ revalidate: vi.fn() }),
@@ -153,7 +150,11 @@ for (const width of [390, 1280]) {
           ),
         },
       ])
-      root.render(<RouterProvider router={router} />)
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      )
       await waitForBrowserLayout()
       if (role === 'anonymous') {
         expect(

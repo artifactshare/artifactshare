@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { act, type ComponentProps } from 'react'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
@@ -11,10 +12,6 @@ import { AnonymousViewerSignInControl } from './+components/anonymous-viewer-sig
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 vi.mock('sonner', () => ({ toast: vi.fn() }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 vi.mock('react-router', async (original) => ({
   ...(await original<typeof import('react-router')>()),
   useViewTransitionState: () => false,
@@ -156,7 +153,11 @@ test.each(
       signedIn,
     )
     const frameProps = props({ renderType, url })
-    const view = <SandboxFrame {...frameProps} />
+    const view = (
+      <LocaleProvider locale="en">
+        <SandboxFrame {...frameProps} />
+      </LocaleProvider>
+    )
     const markup = renderToString(view)
     expect(markup.match(/<iframe[^>]+>/)?.[0]).not.toMatch(/\ssrc=/)
     expect(markup).toContain('</iframe><script>')
@@ -192,7 +193,11 @@ test.each(
     })
     await ready(host)
     await act(async () =>
-      root!.render(<SandboxFrame {...frameProps} name="Renamed" />),
+      root!.render(
+        <LocaleProvider locale="en">
+          <SandboxFrame {...frameProps} name="Renamed" />
+        </LocaleProvider>,
+      ),
     )
     expect(host.querySelector('iframe')).toBe(frame)
     expect(frame.src).toBe(src)
@@ -215,14 +220,16 @@ test.each(['/a/abc123def4?comment=s1', '/?access-request=s1'])(
     await act(async () => {
       root = createRoot(host)
       root.render(
-        <>
-          <SandboxFrame {...props()} />
-          <AnonymousViewerSignInControl
-            href="https://example.test/sign-in?next=%2Fa%2Fabc123def4"
-            label="Sign in"
-            shouldLoadAnalytics
-          />
-        </>,
+        <LocaleProvider locale="en">
+          <>
+            <SandboxFrame {...props()} />
+            <AnonymousViewerSignInControl
+              href="https://example.test/sign-in?next=%2Fa%2Fabc123def4"
+              label="Sign in"
+              shouldLoadAnalytics
+            />
+          </>
+        </LocaleProvider>,
       )
     })
     const { frame, token } = await ready(host)
@@ -273,9 +280,11 @@ test.each(['/index.html', '/start.html'])(
     await act(async () => {
       root = createRoot(host)
       root.render(
-        <SandboxFrame
-          {...props({ renderType: 'static_site', entrypointPath })}
-        />,
+        <LocaleProvider locale="en">
+          <SandboxFrame
+            {...props({ renderType: 'static_site', entrypointPath })}
+          />
+        </LocaleProvider>,
       )
     })
     const { frame, token } = await ready(host)
@@ -300,13 +309,15 @@ test.each(['network error', 'non-success response'])(
     await act(async () => {
       root = createRoot(host)
       root.render(
-        <SandboxFrame
-          {...props({
-            renderType: 'static_site',
-            linkNavigationMode: 'site',
-            bundlePaths: ['/index.html', '/other.html'],
-          })}
-        />,
+        <LocaleProvider locale="en">
+          <SandboxFrame
+            {...props({
+              renderType: 'static_site',
+              linkNavigationMode: 'site',
+              bundlePaths: ['/index.html', '/other.html'],
+            })}
+          />
+        </LocaleProvider>,
       )
     })
     const { frame, token } = await ready(host)
@@ -423,7 +434,11 @@ test.each(['html', 'md', 'static_site'])(
     window.history.replaceState(null, '', '#soft')
     await act(async () => {
       root = createRoot(host)
-      root.render(<SandboxFrame key="v1" {...frameProps} />)
+      root.render(
+        <LocaleProvider locale="en">
+          <SandboxFrame key="v1" {...frameProps} />
+        </LocaleProvider>,
+      )
     })
     await ready(host)
     expect(host.querySelector('iframe')!.src).toBe(url + '#soft')
@@ -431,12 +446,14 @@ test.each(['html', 'md', 'static_site'])(
     window.history.replaceState(null, '', '#version')
     await act(async () =>
       root!.render(
-        <SandboxFrame
-          key="v2"
-          {...frameProps}
-          versionId="v2"
-          url={secondUrl}
-        />,
+        <LocaleProvider locale="en">
+          <SandboxFrame
+            key="v2"
+            {...frameProps}
+            versionId="v2"
+            url={secondUrl}
+          />
+        </LocaleProvider>,
       ),
     )
     const { frame, token } = await ready(host)
@@ -552,7 +569,11 @@ test('SSR sign-in return restores the fragment before the first document script'
     `<!doctype html><script>${VIOLATION_REPORTER_SCRIPT_BODY}</script><script>parent.postMessage({kind:'first-script',hash:location.hash},'*')</script>`,
     true,
   )
-  const view = <SandboxFrame {...props({ url })} />
+  const view = (
+    <LocaleProvider locale="en">
+      <SandboxFrame {...props({ url })} />
+    </LocaleProvider>
+  )
   const markup = renderToString(view)
   // Set the callback URL after serialization: only the parser bootstrap can restore it.
   window.history.replaceState(
@@ -589,13 +610,15 @@ test.each(['load', 'link'])(
     await act(async () => {
       root = createRoot(host)
       root.render(
-        <SandboxFrame
-          {...props({
-            renderType: 'static_site',
-            linkNavigationMode: 'site',
-            bundlePaths: ['/next.html'],
-          })}
-        />,
+        <LocaleProvider locale="en">
+          <SandboxFrame
+            {...props({
+              renderType: 'static_site',
+              linkNavigationMode: 'site',
+              bundlePaths: ['/next.html'],
+            })}
+          />
+        </LocaleProvider>,
       )
     })
     const { frame, token } = await ready(host)

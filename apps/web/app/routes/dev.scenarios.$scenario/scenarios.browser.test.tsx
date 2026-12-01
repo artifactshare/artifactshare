@@ -7,6 +7,7 @@ import '~/app.css'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import { auditGaps } from '~/lib/gap-audit'
 import { TooltipProvider } from '~/components/ui/tooltip'
+import { LocaleProvider } from '~/hooks/use-t'
 import { ScenarioPage } from './index'
 import { scenarioRegistry } from './+components/scenarios'
 import {
@@ -136,7 +137,11 @@ function mount(
     { initialEntries: [`/dev/scenarios/${scenario}?theme=${theme}`] },
   )
   root = createRoot(host)
-  root.render(<RouterProvider router={router} />)
+  root.render(
+    <LocaleProvider locale={locale}>
+      <RouterProvider router={router} />
+    </LocaleProvider>,
+  )
 }
 
 async function settle() {

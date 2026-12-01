@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -5,19 +6,20 @@ import { expect, test, vi } from 'vitest'
 import { bindI18n } from '~/lib/i18n'
 import type { Locale } from '~/i18n/messages'
 const language = vi.hoisted(() => ({ locale: 'en' as Locale }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(language.locale) }))
 import { SettingsNav } from './+components/settings-nav'
 
 /** The menu as the Settings shell route at `shell` renders it at `path`. */
 function renderShell(path: string, nav: ReactNode, shell = 'settings') {
   return renderToStaticMarkup(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path={shell} element={nav}>
-          <Route path="*" element={null} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <LocaleProvider locale={language.locale}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path={shell} element={nav}>
+            <Route path="*" element={null} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </LocaleProvider>,
   )
 }
 test.each(['en', 'ja'] as const)(

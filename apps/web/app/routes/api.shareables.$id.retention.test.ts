@@ -1,3 +1,6 @@
+import type { CliAuthority } from '~/lib/cli-authority-policy'
+import { publisherAuthority, sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   createD1BatchFixture,
@@ -6,15 +9,11 @@ import {
 vi.mock('cloudflare:workers', () => ({ env: { BUCKET: { delete: vi.fn() } } }))
 const mocks = vi.hoisted(() => ({
   user: { id: 'u1' },
-  authority: null as unknown,
+  authority: null as CliAuthority | null,
   db: null as unknown,
   withDb: vi.fn(),
 }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => mocks.user,
-  getCliAuthority: () => mocks.authority,
-}))
 vi.mock('~/services/db.server', () => ({
   withDb: (fn: (db: unknown) => unknown) => {
     mocks.withDb()
@@ -47,7 +46,10 @@ afterEach(async () => {
 })
 function request(body: unknown) {
   return action({
-    context: new Map(),
+    context: routeContext({
+      user: sessionUser(mocks.user),
+      cliAuthority: mocks.authority,
+    }),
     params: { id: 'abc123def4' },
     request: new Request(
       'https://example.com/api/shareables/abc123def4/retention',
@@ -108,7 +110,7 @@ test.each(['preview', 'save'])(
     mocks.user = { id: 'u2' }
     expect((await request({ operation, retain_versions: 1 })).status).toBe(403)
     mocks.user = { id: 'u1' }
-    mocks.authority = { kind: 'publisher' }
+    mocks.authority = publisherAuthority()
     expect((await request({ operation, retain_versions: 1 })).status).toBe(403)
   },
 )
@@ -186,7 +188,10 @@ test.each([
 
 test('unsupported methods do not mutate', async () => {
   const response = await action({
-    context: new Map(),
+    context: routeContext({
+      user: sessionUser(mocks.user),
+      cliAuthority: mocks.authority,
+    }),
     params: { id: 'abc123def4' },
     request: new Request(
       'https://example.com/api/shareables/abc123def4/retention',
@@ -252,7 +257,10 @@ test.each([
       )
       const read = vi.spyOn(incoming, 'json')
       const response = await action({
-        context: new Map(),
+        context: routeContext({
+          user: sessionUser(mocks.user),
+          cliAuthority: mocks.authority,
+        }),
         params: { id: 'abc123def4' },
         request: incoming,
       } as never)
@@ -265,7 +273,10 @@ test.each([
 
 test('accepts same-origin JSON with charset and fetch metadata', async () => {
   const response = await action({
-    context: new Map(),
+    context: routeContext({
+      user: sessionUser(mocks.user),
+      cliAuthority: mocks.authority,
+    }),
     params: { id: 'abc123def4' },
     request: new Request(
       'https://example.com/api/shareables/abc123def4/retention',

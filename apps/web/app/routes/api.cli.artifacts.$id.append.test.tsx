@@ -1,16 +1,15 @@
-const authorityMock = vi.hoisted(() => vi.fn())
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { expectApiError } from '~/test/api-error'
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const publishMock = vi.hoisted(() => vi.fn())
 const publishPrincipalMock = vi.hoisted(() => vi.fn())
 vi.mock('~/services/db.server', () => ({
   withDb: (callback: (db: unknown) => unknown) => callback({}),
 }))
-const ctxContextMock = vi.hoisted(() => ({}))
 
 vi.mock('cloudflare:workers', () => ({
   env: { APP_ENV: 'development' },
@@ -19,11 +18,6 @@ vi.mock('cloudflare:workers', () => ({
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
 }))
-vi.mock('~/middleware/context', () => ({
-  ctxContext: ctxContextMock,
-  getCliAuthority: authorityMock,
-  requireUser: requireUserMock,
-}))
 vi.mock('~/modules/publish', () => ({
   publish: publishMock,
   publishPrincipal: publishPrincipalMock,
@@ -31,11 +25,18 @@ vi.mock('~/modules/publish', () => ({
 
 import { action, middleware } from './api.cli.artifacts.$id.append'
 
+const owner = sessionUser({
+  email: 'owner@example.com',
+  hd: 'example.com',
+})
+
+let viewer = owner
+let authority: CliAuthority | null = null
+
 describe('/api/cli/artifacts/:id/append', () => {
   beforeEach(() => {
-    authorityMock.mockReset().mockReturnValue(null)
+    authority = null
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
     publishMock.mockReset().mockImplementation(async (intent) => {
       const content = await intent.content.content()
       if (content === null) return { kind: 'invalid-append-content' }
@@ -47,19 +48,13 @@ describe('/api/cli/artifacts/:id/append', () => {
       }
     })
     publishPrincipalMock.mockReset().mockReturnValue({ kind: 'human' })
-    requireUserMock.mockReturnValue({
-      id: 'u1',
-      kind: 'human',
-      email: 'owner@example.com',
-      workspaceId: 'ws1',
-      hd: 'example.com',
-    })
+    viewer = owner
   })
 
   test('denies unknown authority before mutation', async () => {
-    authorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const request = new Request(
       'https://example.test/api/cli/artifacts/abc123def4',
       {
@@ -72,7 +67,7 @@ describe('/api/cli/artifacts/:id/append', () => {
       },
     )
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request,
     } as never)
@@ -91,7 +86,11 @@ describe('/api/cli/artifacts/:id/append', () => {
   test('action forwards an append intent to the publish boundary', async () => {
     const waitUntil = vi.fn()
     const response = await action({
-      context: new Map([[ctxContextMock, { waitUntil }]]),
+      context: routeContext({
+        user: viewer,
+        cliAuthority: authority,
+        ctx: { waitUntil },
+      }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://artifactshare.test/api/cli/artifacts/abc123def4/append',
@@ -128,7 +127,11 @@ describe('/api/cli/artifacts/:id/append', () => {
     'rejects invalid append payload %j through the shared contract',
     async (body) => {
       const response = await action({
-        context: new Map([[ctxContextMock, { waitUntil: vi.fn() }]]),
+        context: routeContext({
+          user: viewer,
+          cliAuthority: authority,
+          ctx: { waitUntil: vi.fn() },
+        }),
         params: { id: 'abc123def4' },
         request: new Request(
           'https://artifactshare.test/api/cli/artifacts/abc123def4/append',
@@ -163,7 +166,7 @@ describe('/api/cli/artifacts/:id/append', () => {
             publishMock.mockImplementation(actual.publish)
             publishPrincipalMock.mockReturnValue({
               kind: 'human',
-              user: { ...requireUserMock(), selfUploadEnabled: false },
+              user: { ...viewer, selfUploadEnabled: false },
             })
           }
           const request = new Request(
@@ -173,7 +176,11 @@ describe('/api/cli/artifacts/:id/append', () => {
           const readBody = vi.spyOn(request, 'json')
           const waitUntil = vi.fn()
           const response = await action({
-            context: new Map([[ctxContextMock, { waitUntil }]]),
+            context: routeContext({
+              user: viewer,
+              cliAuthority: authority,
+              ctx: { waitUntil },
+            }),
             params: { id: 'abc123def4' },
             request,
           } as never)
@@ -197,7 +204,11 @@ describe('/api/cli/artifacts/:id/append', () => {
       visibility: 'link',
     })
     const response = await action({
-      context: new Map([[ctxContextMock, { waitUntil: vi.fn() }]]),
+      context: routeContext({
+        user: viewer,
+        cliAuthority: authority,
+        ctx: { waitUntil: vi.fn() },
+      }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://artifactshare.test/api/cli/artifacts/abc123def4/append',
@@ -224,7 +235,11 @@ describe('/api/cli/artifacts/:id/append', () => {
     async (result, status, code) => {
       publishMock.mockResolvedValueOnce(result)
       const response = await action({
-        context: new Map([[ctxContextMock, { waitUntil: vi.fn() }]]),
+        context: routeContext({
+          user: viewer,
+          cliAuthority: authority,
+          ctx: { waitUntil: vi.fn() },
+        }),
         params: { id: 'abc123def4' },
         request: new Request(
           'https://artifactshare.test/api/cli/artifacts/abc123def4/append',
@@ -242,7 +257,11 @@ describe('/api/cli/artifacts/:id/append', () => {
       currentVersionId: 'v-current',
     })
     const response = await action({
-      context: new Map([[ctxContextMock, { waitUntil: vi.fn() }]]),
+      context: routeContext({
+        user: viewer,
+        cliAuthority: authority,
+        ctx: { waitUntil: vi.fn() },
+      }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://artifactshare.test/api/cli/artifacts/abc123def4/append',

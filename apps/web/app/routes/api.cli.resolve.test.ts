@@ -1,18 +1,14 @@
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs } from '~/test/route-args'
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const resolveCliCandidatesMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-  getCliAuthority: getCliAuthorityMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -24,35 +20,26 @@ vi.mock('~/services/cli/cli-resolve.server', () => ({
 
 import { loader } from './api.cli.resolve'
 
+const viewer = sessionUser({ email: 'owner@example.com', hd: 'example.com' })
+
 describe('/api/cli/resolve', () => {
   beforeEach(() => {
-    getCliAuthorityMock.mockReset().mockReturnValue(null)
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
     createDbMock.mockReset()
     resolveCliCandidatesMock.mockReset()
     createDbMock.mockReturnValue({
       destroy: vi.fn().mockResolvedValue(undefined),
     })
-    requireUserMock.mockReturnValue({
-      id: 'u1',
-      email: 'owner@example.com',
-      workspaceId: 'ws1',
-      hd: 'example.com',
-    })
   })
 
   test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
-      kind: 'unknown',
-    } as unknown as CliAuthority)
-    const response = await loader({
-      context: new Map(),
-      params: {},
-      request: new Request('https://example.test/api/cli/resolve?q=report', {
-        method: 'GET',
+    const response = await loader(
+      loaderArgs({
+        url: 'https://example.test/api/cli/resolve?q=report',
+        user: viewer,
+        cliAuthority: { kind: 'unknown' } as unknown as CliAuthority,
       }),
-    } as never)
+    )
     expect(response.status).toBe(403)
     await expect(response.json()).resolves.toMatchObject({
       error: { code: 'scope-denied' },
@@ -61,10 +48,12 @@ describe('/api/cli/resolve', () => {
   })
 
   test('requires a query', async () => {
-    const response = await loader({
-      context: new Map(),
-      request: new Request('https://example.test/api/cli/resolve?q='),
-    } as never)
+    const response = await loader(
+      loaderArgs({
+        url: 'https://example.test/api/cli/resolve?q=',
+        user: viewer,
+      }),
+    )
     const body = (await response.json()) as {
       error: { code: string; message: string }
     }
@@ -93,12 +82,12 @@ describe('/api/cli/resolve', () => {
       has_more: false,
     })
 
-    const response = await loader({
-      context: new Map(),
-      request: new Request(
-        'https://example.test/api/cli/resolve?q=Weekly%20report',
-      ),
-    } as never)
+    const response = await loader(
+      loaderArgs({
+        url: 'https://example.test/api/cli/resolve?q=Weekly%20report',
+        user: viewer,
+      }),
+    )
     const body = (await response.json()) as {
       query: string
       candidates: Array<{ id: string }>
@@ -111,12 +100,7 @@ describe('/api/cli/resolve', () => {
     expect(body.has_more).toBe(false)
     expect(resolveCliCandidatesMock).toHaveBeenCalledWith(
       expect.anything(),
-      {
-        id: 'u1',
-        email: 'owner@example.com',
-        workspaceId: 'ws1',
-        hd: 'example.com',
-      },
+      viewer,
       'Weekly report',
     )
   })

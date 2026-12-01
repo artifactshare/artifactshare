@@ -1,17 +1,14 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { TooltipProvider } from '~/components/ui/tooltip'
-import { bindI18n, t, type Locale } from '~/lib/i18n'
+import { t, type Locale } from '~/lib/i18n'
 import { Landing } from './landing'
 
 const searchParams = vi.hoisted(() => ({ next: null as string | null }))
 const rootData = vi.hoisted(() => ({ maintenance: false }))
 const mockLocale = vi.hoisted(() => ({ value: 'en' as Locale }))
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => bindI18n(mockLocale.value),
-}))
 
 vi.mock('react-router', () => ({
   Link: ({
@@ -48,9 +45,11 @@ vi.mock('~/lib/auth-client', () => ({
 
 function renderLanding() {
   return renderToStaticMarkup(
-    <TooltipProvider>
-      <Landing />
-    </TooltipProvider>,
+    <LocaleProvider locale={mockLocale.value}>
+      <TooltipProvider>
+        <Landing />
+      </TooltipProvider>
+    </LocaleProvider>,
   )
 }
 

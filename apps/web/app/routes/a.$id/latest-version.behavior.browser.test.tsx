@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { loadPublishedViewer } from '~/test/published-viewer-loader-fixture'
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -12,10 +13,6 @@ import {
 
 const revalidate = vi.hoisted(() => vi.fn())
 const viewerLocale = vi.hoisted(() => ({ value: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n(viewerLocale.value) }
-})
 vi.mock('react-router', async (original) => ({
   ...(await original<typeof import('react-router')>()),
   useRevalidator: () => ({ revalidate }),
@@ -115,7 +112,13 @@ async function mount(
     )
   }
   router = createMemoryRouter([{ path: '/', Component: Harness }])
-  await act(async () => root.render(<RouterProvider router={router} />))
+  await act(async () =>
+    root.render(
+      <LocaleProvider locale={viewerLocale.value}>
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    ),
+  )
 }
 async function bodyRead(count: number) {
   await act(async () => {

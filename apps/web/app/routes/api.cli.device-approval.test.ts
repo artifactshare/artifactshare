@@ -1,15 +1,13 @@
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const requireUserApiMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const loadAgentApprovalContextMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiMiddleware: requireUserApiMiddlewareMock,
-}))
-
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
 }))
 
 vi.mock('~/services/cli/cli-device-authority.server', () => ({
@@ -26,11 +24,12 @@ const user = {
   email: 'user1@example.com',
 }
 
+let viewer: SessionUser = sessionUser()
+
 describe('/api/cli/device-approval', () => {
   beforeEach(() => {
-    requireUserMock.mockReset()
     loadAgentApprovalContextMock.mockReset()
-    requireUserMock.mockReturnValue(user)
+    viewer = sessionUser(user)
   })
 
   test('requires session middleware', () => {
@@ -52,7 +51,7 @@ describe('/api/cli/device-approval', () => {
     })
 
     const response = await loader({
-      context: {},
+      context: routeContext({ user: viewer }),
       request: new Request(
         'https://artifactshare.test/api/cli/device-approval?user_code=ab12-cd34',
       ),
@@ -85,7 +84,7 @@ describe('/api/cli/device-approval', () => {
     loadAgentApprovalContextMock.mockResolvedValue(null)
 
     const response = await loader({
-      context: {},
+      context: routeContext({ user: viewer }),
       request: new Request(
         'https://artifactshare.test/api/cli/device-approval?user_code=EF56GH78',
       ),
@@ -98,7 +97,7 @@ describe('/api/cli/device-approval', () => {
   test('returns the shared null response for malformed query values', async () => {
     for (const query of ['', 'short', 'AB12-CD3!', 'あいうえおおおお']) {
       const response = await loader({
-        context: {},
+        context: routeContext({ user: viewer }),
         request: new Request(
           `https://artifactshare.test/api/cli/device-approval?user_code=${encodeURIComponent(query)}`,
         ),
@@ -116,9 +115,9 @@ test('missing publisher context is unavailable, never unrestricted approval', as
   vi.mocked(
     authority.isPendingUnrestrictedDeviceApproval,
   ).mockResolvedValueOnce(false)
-  requireUserMock.mockReturnValue(user)
+  viewer = sessionUser(user)
   const response = await loader({
-    context: {},
+    context: routeContext({ user: viewer }),
     request: new Request(
       'https://artifactshare.test/api/cli/device-approval?user_code=AB12CD34',
     ),

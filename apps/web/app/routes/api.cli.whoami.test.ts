@@ -1,30 +1,14 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
-
-const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
+import { describe, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs } from '~/test/route-args'
 
 vi.mock('~/middleware/auth', () => ({
-  requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-  getCliAuthority: vi.fn().mockReturnValue(null),
+  requireUserApiWithBearerMiddleware: vi.fn(),
 }))
 
 import { loader } from './api.cli.whoami'
 
 describe('/api/cli/whoami', () => {
-  beforeEach(() => {
-    requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
-    requireUserMock.mockReturnValue({
-      id: 'u1',
-      email: 'owner@example.com',
-      workspaceId: 'ws1',
-      hd: 'example.com',
-    })
-  })
-
   test.each([
     ['personal', null, null, false],
     ['hosted domain', 'example.com', null, true],
@@ -33,14 +17,11 @@ describe('/api/cli/whoami', () => {
   ])(
     'reports workspace capability for %s',
     async (_name, hd, msTenantId, available) => {
-      requireUserMock.mockReturnValue({
-        id: 'u1',
-        email: 'user@example.com',
-        workspaceId: 'ws1',
-        hd,
-        msTenantId,
-      })
-      const response = await loader({ context: new Map() } as never)
+      const response = await loader(
+        loaderArgs({
+          user: sessionUser({ email: 'user@example.com', hd, msTenantId }),
+        }),
+      )
       const body = (await response.json()) as {
         workspace: {
           id: string
@@ -58,7 +39,11 @@ describe('/api/cli/whoami', () => {
   )
 
   test('returns the authenticated user and workspace', async () => {
-    const response = await loader({ context: new Map() } as never)
+    const response = await loader(
+      loaderArgs({
+        user: sessionUser({ email: 'owner@example.com', hd: 'example.com' }),
+      }),
+    )
     const body = (await response.json()) as {
       user: { id: string; email: string }
       workspace: { id: string; hosted_domain: string | null }

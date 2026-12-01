@@ -1,14 +1,15 @@
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const limitMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const suggestRecipientsMock = vi.hoisted(() => vi.fn())
 
 vi.mock('cloudflare:workers', () => ({
   env: { RECIPIENT_SUGGESTIONS_RATELIMIT: { limit: limitMock } },
 }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
-vi.mock('~/middleware/context', () => ({ requireUser: requireUserMock }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/services/recipient-suggestions.server', () => ({
   suggestRecipients: suggestRecipientsMock,
@@ -16,10 +17,12 @@ vi.mock('~/services/recipient-suggestions.server', () => ({
 
 import { action } from './api.share-recipient-candidates'
 
+let viewer: SessionUser = sessionUser()
+
 describe('/api/share-recipient-candidates', () => {
   beforeEach(() => {
     limitMock.mockReset().mockResolvedValue({ success: true })
-    requireUserMock.mockReset().mockReturnValue({ id: 'owner' })
+    viewer = sessionUser({ id: 'owner' })
     suggestRecipientsMock.mockReset().mockResolvedValue({
       kind: 'ok',
       candidates: [],
@@ -93,6 +96,6 @@ function call(body: unknown) {
         body: JSON.stringify(body),
       },
     ),
-    context: new Map(),
+    context: routeContext({ user: viewer }),
   } as never)
 }

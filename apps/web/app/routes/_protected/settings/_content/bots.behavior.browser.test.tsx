@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -48,7 +49,6 @@ function submitBot({
 }
 
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(language.locale) }))
 afterEach(() => vi.restoreAllMocks())
 
 const bot = {
@@ -112,7 +112,13 @@ test('requires explicit primary replacement, preserves failed input and prevents
   document.body.appendChild(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale={language.locale}>
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     const tableContainer = container.querySelector<HTMLElement>(
       '[data-slot="table-container"]',
     )!
@@ -253,7 +259,13 @@ test('creation uses the existing picker and recovers from candidate failure and 
   document.body.appendChild(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale={language.locale}>
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     await page.getByRole('button', { name: 'Add bot', exact: true }).click()
     const dialog = page.getByRole('dialog')
     await expect.element(dialog).toBeVisible()
@@ -406,7 +418,13 @@ test.each(['bot-conflict', 'bot-stopped'])(
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale={language.locale}>
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       const edit = page.getByRole('button', {
         name: 'Edit destinations',
         exact: true,
@@ -514,7 +532,13 @@ test.each([
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale={language.locale}>
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       const trigger = page
         .getByRole('button', { name: triggerLabel, exact: true })
         .first()
@@ -785,7 +809,13 @@ test.each(['en', 'ja'] as const)(
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale={language.locale}>
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       await page
         .getByRole('button', { name: t('team.bots.add'), exact: true })
         .click()
@@ -853,7 +883,13 @@ test('stop returns focus to the Bots heading when revalidation removes the row',
   document.body.appendChild(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale={language.locale}>
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     await page.getByRole('button', { name: 'Stop', exact: true }).click()
     await page
       .getByRole('alertdialog')

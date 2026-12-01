@@ -1,6 +1,7 @@
 // Bots, activity and inventory refuse a non-admin the same way, through the
 // real route topology, middleware and request handler: a 403 that the Settings
 // content boundary shows at the requested URL, without the page's data.
+import { LocaleProvider } from '~/hooks/use-t'
 import type { BillingPlan } from '~/lib/billing-prices'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
@@ -39,7 +40,6 @@ import { SettingsNavigation } from './+components/settings-nav'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/services/db.server', () => ({ createDb: () => fixture.db }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: async () => true,
 }))
@@ -540,24 +540,26 @@ test.each([
   'the menu lists the admin pages the gate admits (admin %s, %s)',
   (isAdmin, workspaceKind, listed) => {
     const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/settings/general']}>
-        <Routes>
-          <Route
-            path="settings"
-            element={
-              <SettingsNavigation
-                pathname="/settings/general"
-                currentUserIsAdmin={isAdmin}
-                workspaceKind={workspaceKind}
-              >
-                {null}
-              </SettingsNavigation>
-            }
-          >
-            <Route path="*" element={null} />
-          </Route>
-        </Routes>
-      </MemoryRouter>,
+      <LocaleProvider locale="en">
+        <MemoryRouter initialEntries={['/settings/general']}>
+          <Routes>
+            <Route
+              path="settings"
+              element={
+                <SettingsNavigation
+                  pathname="/settings/general"
+                  currentUserIsAdmin={isAdmin}
+                  workspaceKind={workspaceKind}
+                >
+                  {null}
+                </SettingsNavigation>
+              }
+            >
+              <Route path="*" element={null} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </LocaleProvider>,
     )
     for (const page of ['bots', 'activity', 'inventory'] as const)
       expect(html.includes(`href="/settings/${page}"`), page).toBe(

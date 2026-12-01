@@ -1,13 +1,13 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { Window } from 'happy-dom'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
-import { bindI18n, t } from '~/lib/i18n'
+import { t } from '~/lib/i18n'
 import IntegrationsPage from './integrations'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 
 test.each(['empty', 'admin-empty', 'connected', 'reauthorization'])(
   'Slack %s shows role-specific guidance and controls',
@@ -43,9 +43,11 @@ test.each(['empty', 'admin-empty', 'connected', 'reauthorization'])(
       },
     ])
     const html = renderToStaticMarkup(
-      <TooltipProvider>
-        <RouterProvider router={router} />
-      </TooltipProvider>,
+      <LocaleProvider locale="en">
+        <TooltipProvider>
+          <RouterProvider router={router} />
+        </TooltipProvider>
+      </LocaleProvider>,
     )
     // Entities in the rendered markup differ from the catalog text, so the
     // copy is compared on the parsed text.

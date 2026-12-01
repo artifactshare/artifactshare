@@ -2,17 +2,15 @@ import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { seedWorkspace, seedUser } from '~/test/db-seed-fixture'
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
+import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 
 const putBundleFileMock = vi.hoisted(() => vi.fn())
-
-const authorityMock = vi.hoisted(() => vi.fn())
 
 const publishMock = vi.hoisted(() => vi.fn())
 const publishPrincipalMock = vi.hoisted(() => vi.fn())
 const beginStaticSiteBundleVersionUploadSessionMock = vi.hoisted(() => vi.fn())
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
-const ctxContextMock = vi.hoisted(() => Symbol('ctxContext'))
 const waitUntilMock = vi.hoisted(() => vi.fn())
 const checkUploadAccessMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
@@ -27,11 +25,6 @@ vi.mock('cloudflare:workers', () => ({
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  ctxContext: ctxContextMock,
-  getCliAuthority: authorityMock,
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -49,6 +42,12 @@ vi.mock('~/services/upload/upload-access.server', () => ({
 }))
 import { action, loader } from './api.shareables.$id.versions'
 
+let viewer = sessionUser({
+  email: 'owner@example.com',
+  hd: 'example.com',
+})
+let authority: CliAuthority | null = null
+
 function actionArgs(form: FormData) {
   return actionArgsFor(
     'https://artifactshare.test/api/shareables/s1/versions',
@@ -62,7 +61,11 @@ function actionArgsFor(url: string, form: FormData | undefined, id = 's1') {
       method: 'POST',
       body: form,
     }),
-    context: new Map([[ctxContextMock, { waitUntil: waitUntilMock }]]),
+    context: routeContext({
+      user: viewer,
+      cliAuthority: authority,
+      ctx: { waitUntil: waitUntilMock },
+    }),
     params: { id },
   } as never
 }
@@ -75,9 +78,9 @@ describe('/api/shareables/:id/versions', () => {
   test.each(['', '?artifact_kind=static_site'])(
     'denies unknown authority before version upload %s',
     async (query) => {
-      authorityMock.mockReturnValue({
+      authority = {
         kind: 'unknown',
-      } as unknown as CliAuthority)
+      } as unknown as CliAuthority
       const form = new FormData()
       form.set(
         'file',
@@ -103,7 +106,7 @@ describe('/api/shareables/:id/versions', () => {
   )
 
   beforeEach(() => {
-    authorityMock.mockReset().mockReturnValue(null)
+    authority = null
     publishMock.mockReset()
     publishPrincipalMock.mockReset().mockReturnValue({
       kind: 'human',
@@ -116,7 +119,6 @@ describe('/api/shareables/:id/versions', () => {
     })
     beginStaticSiteBundleVersionUploadSessionMock.mockReset()
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
     waitUntilMock.mockReset()
     checkUploadAccessMock.mockReset()
     visibilityRef.current = 'private'
@@ -145,7 +147,7 @@ describe('/api/shareables/:id/versions', () => {
             },
     })
     checkUploadAccessMock.mockResolvedValue({ kind: 'allowed' })
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'owner@example.com',
       workspaceId: 'ws1',
@@ -175,7 +177,7 @@ describe('/api/shareables/:id/versions', () => {
       VALUES ('v1', 'abc123def4', 'html_page', 'published', '/index.html', 'test/index.html', 1, 'test', 'u1', '2026-01-01', '2026-01-01');
     `)
       createDbMock.mockReturnValue(db)
-      requireUserMock.mockReturnValue({
+      viewer = sessionUser({
         id: userId,
         email: `${userId}@example.com`,
         emailVerified: true,
@@ -183,7 +185,7 @@ describe('/api/shareables/:id/versions', () => {
         hd: 'example.com',
       })
       const response = await loader({
-        context: new Map(),
+        context: routeContext({ user: viewer, cliAuthority: authority }),
         params: { id },
       } as never)
       expect(response.status).toBe(status)
@@ -222,7 +224,7 @@ describe('/api/shareables/:id/versions', () => {
   )
 
   test('a base satisfies the agent expectation requirement but does not bypass authorization', async () => {
-    authorityMock.mockReturnValue({ kind: 'agent', agentProfileId: 'ag1' })
+    authority = agentAuthority({ agentProfileId: 'ag1' })
     beginStaticSiteBundleVersionUploadSessionMock.mockResolvedValue({
       kind: 'not-found',
     })
@@ -240,7 +242,7 @@ describe('/api/shareables/:id/versions', () => {
       null,
       expect.objectContaining({
         expectedCurrentVersionId: 'v1',
-        authority: { kind: 'agent', agentProfileId: 'ag1' },
+        authority,
       }),
     )
   })
@@ -679,12 +681,7 @@ describe('/api/shareables/:id/versions', () => {
     })
     expect(beginStaticSiteBundleVersionUploadSessionMock).toHaveBeenCalledWith(
       expect.objectContaining({ mocked: true }),
-      {
-        id: 'u1',
-        email: 'owner@example.com',
-        workspaceId: 'ws1',
-        hd: 'example.com',
-      },
+      viewer,
       's1',
       null,
       { waitUntil: expect.any(Function), label: 'Café' },

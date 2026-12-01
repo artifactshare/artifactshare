@@ -1,15 +1,14 @@
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const updateShareableMetadataMock = vi.hoisted(() => vi.fn())
 const requireUserApiMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const deleteShareableMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiMiddleware: requireUserApiMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: () => ({ mocked: true }),
@@ -35,7 +34,7 @@ function actionArgs(body: unknown) {
   return {
     request: patchRequest(body),
     params: { id: 'share1' },
-    context: new Map(),
+    context: routeContext({ user: viewer }),
   } as never
 }
 
@@ -43,12 +42,13 @@ async function json(response: Response) {
   return await response.json()
 }
 
+let viewer: SessionUser = sessionUser()
+
 describe('/api/shareables/:id PATCH', () => {
   beforeEach(() => {
     updateShareableMetadataMock.mockReset()
     requireUserApiMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       workspaceId: 'ws1',
       hd: 'example.com',
@@ -68,7 +68,7 @@ describe('/api/shareables/:id PATCH', () => {
     })
     expect(updateShareableMetadataMock).toHaveBeenCalledWith(
       { mocked: true },
-      { id: 'u1', workspaceId: 'ws1', hd: 'example.com' },
+      viewer,
       'share1',
       { visibility: 'private', titleOverride: undefined },
     )
@@ -87,7 +87,7 @@ describe('/api/shareables/:id PATCH', () => {
     })
     expect(updateShareableMetadataMock).toHaveBeenCalledWith(
       { mocked: true },
-      { id: 'u1', workspaceId: 'ws1', hd: 'example.com' },
+      viewer,
       'share1',
       { visibility: undefined, titleOverride: 'Custom' },
     )
@@ -121,7 +121,7 @@ describe('/api/shareables/:id PATCH', () => {
     })
     expect(updateShareableMetadataMock).toHaveBeenCalledWith(
       { mocked: true },
-      { id: 'u1', workspaceId: 'ws1', hd: 'example.com' },
+      viewer,
       'share1',
       { visibility: undefined, titleOverride: null },
     )
@@ -152,7 +152,7 @@ describe('/api/shareables/:id PATCH', () => {
     })
     expect(updateShareableMetadataMock).toHaveBeenCalledWith(
       { mocked: true },
-      { id: 'u1', workspaceId: 'ws1', hd: 'example.com' },
+      viewer,
       'share1',
       { visibility: 'workspace', titleOverride: undefined },
     )
@@ -177,7 +177,7 @@ describe('/api/shareables/:id PATCH', () => {
     })
     expect(updateShareableMetadataMock).toHaveBeenCalledWith(
       { mocked: true },
-      { id: 'u1', workspaceId: 'ws1', hd: 'example.com' },
+      viewer,
       'share1',
       {
         visibility: 'link',
@@ -202,7 +202,7 @@ describe('/api/shareables/:id PATCH', () => {
   })
 
   test('workspace visibility without hd returns 400', async () => {
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       workspaceId: 'ws1',
       hd: null,
@@ -276,7 +276,7 @@ describe('DELETE /api/shareables/:id', () => {
     ['not-found', 404],
     ['delete-failed', 502],
   ] as const)('maps %s to %i', async (kind, status) => {
-    requireUserMock.mockReturnValue({ id: 'u1', workspaceId: 'w1' })
+    viewer = sessionUser({ id: 'u1', workspaceId: 'w1' })
     deleteShareableMock.mockResolvedValue({ kind })
 
     const response = await action({
@@ -284,7 +284,7 @@ describe('DELETE /api/shareables/:id', () => {
         method: 'DELETE',
       }),
       params: { id: 'share1' },
-      context: new Map(),
+      context: routeContext({ user: viewer }),
     } as never)
 
     expect(response.status).toBe(status)

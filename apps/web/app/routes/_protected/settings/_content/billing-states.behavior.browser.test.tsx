@@ -6,6 +6,7 @@ import {
   RouterContextProvider,
   RouterProvider,
 } from 'react-router'
+import { LocaleProvider } from '~/hooks/use-t'
 import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { bindI18n } from '~/lib/i18n'
@@ -231,7 +232,13 @@ test.each(Object.keys(outcomes) as Array<keyof typeof outcomes>)(
     const container = document.body.appendChild(document.createElement('div'))
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale="ja">
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       const unavailable = container.querySelector('[data-billing-unavailable]')
       if (!unavailable) throw new Error('Missing billing-unavailable notice')
       expect(unavailable.textContent).toBe(
@@ -339,7 +346,11 @@ test.each(Object.keys(outcomes) as Array<keyof typeof outcomes>)(
             location.pathname + location.search + location.hash,
           )
           await act(async () =>
-            root.render(<RouterProvider key="reload" router={router} />),
+            root.render(
+              <LocaleProvider locale="ja">
+                <RouterProvider key="reload" router={router} />
+              </LocaleProvider>,
+            ),
           )
           expect(container.querySelector('[data-settings-status]')).toBeNull()
           expect(

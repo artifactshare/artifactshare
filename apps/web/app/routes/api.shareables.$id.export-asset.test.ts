@@ -1,6 +1,8 @@
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-const requireUserMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const getExportAssetMock = vi.hoisted(() => vi.fn())
 
@@ -9,9 +11,6 @@ vi.mock('cloudflare:workers', () => ({
 }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiMiddleware: vi.fn(),
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -26,13 +25,14 @@ import {
   rewriteRootRelativeCssAssetUrls,
 } from './api.shareables.$id.export-asset.$'
 
+let viewer: SessionUser = sessionUser()
+
 describe('/api/shareables/:id/export-asset/*', () => {
   beforeEach(() => {
-    requireUserMock.mockReset()
     createDbMock.mockReset()
     getExportAssetMock.mockReset()
     createDbMock.mockReturnValue({})
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'viewer@example.com',
       name: 'Viewer',
@@ -146,7 +146,7 @@ describe('rewriteRootRelativeCssAssetUrls', () => {
 
 function loaderArgs(id: string, path: string) {
   return {
-    context: new Map(),
+    context: routeContext({ user: viewer }),
     params: { id, '*': path },
     request: new Request(
       `https://artifactshare.test/api/shareables/${id}/export-asset/${path}`,

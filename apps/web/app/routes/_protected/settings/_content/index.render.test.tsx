@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { FormData, Window } from 'happy-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
@@ -5,10 +6,8 @@ import { expect, test, vi } from 'vitest'
 import { bindI18n } from '~/lib/i18n'
 
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(language.locale) }))
 vi.mock('~/services/workspace/team-management.server', () => ({}))
 vi.mock('~/services/db.server', () => ({}))
-vi.mock('~/middleware/context', () => ({}))
 import MembersPage from './index'
 import type {
   MembersPageFilters,
@@ -55,7 +54,11 @@ function renderMembers(
     },
   ])
   const doc = new Window().document
-  doc.body.innerHTML = renderToStaticMarkup(<RouterProvider router={router} />)
+  doc.body.innerHTML = renderToStaticMarkup(
+    <LocaleProvider locale={language.locale}>
+      <RouterProvider router={router} />
+    </LocaleProvider>,
+  )
   router.dispose()
   return doc
 }

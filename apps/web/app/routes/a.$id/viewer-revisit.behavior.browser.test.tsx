@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { CommentPageSessionContext } from './+components/use-comment-page'
 import { useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -13,10 +14,6 @@ import { CommentPanel } from './+components/comment-panel'
 import { VersionWidget } from './+components/version-widget'
 import { useViewerComments } from './+hooks/use-viewer-comments'
 
-vi.mock('~/hooks/use-t', async () => {
-  const i18n = await import('~/lib/i18n')
-  return { useT: () => i18n.bindI18n('en') }
-})
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useRevalidator: () => ({ revalidate: vi.fn() }),
@@ -227,7 +224,11 @@ async function mount(fixture: Parameters<typeof Harness>[0]) {
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  root.render(<Harness {...fixture} />)
+  root.render(
+    <LocaleProvider locale="en">
+      <Harness {...fixture} />
+    </LocaleProvider>,
+  )
   await vi.waitFor(() =>
     expect(
       fixture.context.commentCount > 0
@@ -419,7 +420,11 @@ test('a count clicked after closing the panel focuses once and switching files c
   await vi.waitFor(() => {
     expect(document.querySelector('output')?.dataset.focusRequest).toBe('false')
   })
-  root!.render(<Harness {...fixture} artifactId="abc123def5" />)
+  root!.render(
+    <LocaleProvider locale="en">
+      <Harness {...fixture} artifactId="abc123def5" />
+    </LocaleProvider>,
+  )
   await vi.waitFor(() =>
     expect(document.querySelector('output')?.dataset.target).toBe(''),
   )
@@ -662,9 +667,14 @@ describe('waitForBrowserLayout commit ordering', () => {
             }
             const marker = `layout-probe-${batch * 10 + cycle}`
             probeRoot.render(
-              <div data-layout-probe={marker} style={{ width: 80, height: 24 }}>
-                {marker}
-              </div>,
+              <LocaleProvider locale="en">
+                <div
+                  data-layout-probe={marker}
+                  style={{ width: 80, height: 24 }}
+                >
+                  {marker}
+                </div>
+              </LocaleProvider>,
             )
             await waitForBrowserLayout()
             const probe = probeHost.querySelector<HTMLElement>(

@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { StrictMode, Suspense, act, startTransition } from 'react'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
@@ -20,11 +21,6 @@ import {
 } from './a.$id/+components/viewer-shell'
 import { useViewerComments } from './a.$id/+hooks/use-viewer-comments'
 import { hasPendingCommentMutation } from '~/test/comment-runtime-driver'
-
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 
 class WaitingSocket extends EventTarget {
   static OPEN = 1
@@ -168,7 +164,11 @@ test('real panel preserves history during revalidation and posts across navigati
   document.body.appendChild(host)
   const root = createRoot(host)
   try {
-    root.render(<RouterProvider router={router} />)
+    root.render(
+      <LocaleProvider locale="en">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    )
     await expect
       .element(page.getByText('Original comment', { exact: true }))
       .toBeVisible()

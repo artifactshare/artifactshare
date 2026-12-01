@@ -1,9 +1,9 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 import { bindI18n } from '~/lib/i18n'
 import type { Locale } from '~/i18n/messages'
 const state = vi.hoisted(() => ({ on: false, locale: 'en' as Locale }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(state.locale) }))
 vi.mock('react-router', () => ({
   useFetcher: () => ({ state: 'idle' }),
   useRouteLoaderData: () => ({
@@ -17,7 +17,11 @@ test.each(['en', 'ja'] as const)(
     state.locale = locale
     for (const on of [false, true]) {
       state.on = on
-      const html = renderToStaticMarkup(<Analytics />)
+      const html = renderToStaticMarkup(
+        <LocaleProvider locale={state.locale}>
+          <Analytics />
+        </LocaleProvider>,
+      )
       expect(
         [...html.matchAll(/aria-pressed="(true|false)"/g)].map((m) => m[1]),
       ).toEqual([String(on), String(!on)])

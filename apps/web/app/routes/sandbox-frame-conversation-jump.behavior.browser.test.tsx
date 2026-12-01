@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -6,11 +7,6 @@ import { SandboxFrame } from './a.$id/+components/sandbox-frame'
 import { completeSandboxHandshake } from '~/test/sandbox-handshake'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
@@ -73,29 +69,31 @@ async function renderJumpFrame() {
   const show = async (targetThreadId: string | null) => {
     await act(async () => {
       root!.render(
-        <SandboxFrame
-          renderType="static_site"
-          canViewEnvironmentDiagnostics
-          shareableId="abc123def4"
-          versionId="v1"
-          url={`${window.location.origin}${START}`}
-          name="Site"
-          mermaidEnabled={false}
-          textAnchorsEnabled
-          linkNavigationMode="site"
-          bundlePaths={BUNDLE_PATHS}
-          fallbackToIndex={false}
-          commentThreads={THREADS}
-          targetThreadId={targetThreadId}
-          highlightThreadId={null}
-          followsAppTheme={false}
-          onAnchorResolutions={anchorResolutions}
-          onTextSelection={() => {}}
-          onTextSelectionClear={() => {}}
-          onThreadSelect={() => {}}
-          onOutsidePointerDown={() => {}}
-          sandboxPermissions="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"
-        />,
+        <LocaleProvider locale="en">
+          <SandboxFrame
+            renderType="static_site"
+            canViewEnvironmentDiagnostics
+            shareableId="abc123def4"
+            versionId="v1"
+            url={`${window.location.origin}${START}`}
+            name="Site"
+            mermaidEnabled={false}
+            textAnchorsEnabled
+            linkNavigationMode="site"
+            bundlePaths={BUNDLE_PATHS}
+            fallbackToIndex={false}
+            commentThreads={THREADS}
+            targetThreadId={targetThreadId}
+            highlightThreadId={null}
+            followsAppTheme={false}
+            onAnchorResolutions={anchorResolutions}
+            onTextSelection={() => {}}
+            onTextSelectionClear={() => {}}
+            onThreadSelect={() => {}}
+            onOutsidePointerDown={() => {}}
+            sandboxPermissions="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"
+          />
+        </LocaleProvider>,
       )
     })
   }

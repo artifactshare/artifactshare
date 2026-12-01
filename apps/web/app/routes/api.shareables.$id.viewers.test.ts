@@ -1,3 +1,5 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({
@@ -5,16 +7,12 @@ vi.mock('cloudflare:workers', () => ({
 }))
 
 const requireUserApiMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const fixtureRef = vi.hoisted(() => ({
   db: null as unknown,
 }))
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiMiddleware: requireUserApiMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: () => fixtureRef.db,
@@ -29,12 +27,21 @@ import { action, loader, middleware } from './api.shareables.$id.viewers'
 
 const T0 = '2026-08-01T00:00:00.000Z'
 
-const memberUser = sessionUser('u-member', 'member@example.com', 'ws1')
-const outsiderUser = sessionUser(
-  'u-outsider',
-  'outsider@outside.example',
-  'ws2',
-)
+const memberUser = sessionUser({
+  id: 'u-member',
+  email: 'member@example.com',
+  name: 'User u-member',
+  hd: 'example.com',
+})
+const outsiderUser = sessionUser({
+  id: 'u-outsider',
+  email: 'outsider@outside.example',
+  name: 'User u-outsider',
+  workspaceId: 'ws2',
+  hd: 'example.com',
+})
+
+let caller: SessionUser = memberUser
 
 describe('/api/shareables/:id/viewers', () => {
   let fixture: ReturnType<typeof createMigratedInMemoryDb>
@@ -45,7 +52,7 @@ describe('/api/shareables/:id/viewers', () => {
     fixture = createMigratedInMemoryDb()
     db = fixture.db
     fixtureRef.db = db
-    requireUserMock.mockReturnValue(memberUser)
+    caller = memberUser
     await seed(db)
   })
 
@@ -117,7 +124,7 @@ describe('/api/shareables/:id/viewers', () => {
         granted_by: 'u-owner',
       })
       .execute()
-    requireUserMock.mockReturnValue(outsiderUser)
+    caller = outsiderUser
     const response = await loaderResponse(
       'https://artifactshare.test/api/shareables/s1/viewers',
     )
@@ -169,7 +176,7 @@ describe('/api/shareables/:id/viewers', () => {
   ) {
     return (await loader({
       request: new Request(url),
-      context: new Map(),
+      context: routeContext({ user: caller }),
       params,
     } as never)) as Response
   }
@@ -187,25 +194,6 @@ async function snapshot(db: Kysely<DB>) {
       .select(['id', 'view_count'])
       .orderBy('id')
       .execute(),
-  }
-}
-
-function sessionUser(
-  id: string,
-  email: string,
-  workspaceId: string,
-): SessionUser {
-  return {
-    id,
-    email,
-    emailVerified: true,
-    name: `User ${id}`,
-    image: null,
-    workspaceId,
-    hd: 'example.com',
-    msTenantId: null,
-    locale: null,
-    kind: 'human',
   }
 }
 

@@ -1,19 +1,16 @@
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const getPublisherDownloadFileMock = vi.hoisted(() => vi.fn())
 const getCliDownloadManifestMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  getCliAuthority: getCliAuthorityMock,
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -31,17 +28,19 @@ vi.mock('~/services/cli/cli-download.server', () => ({
 import { loader } from './api.cli.artifacts.$id.download'
 import { loadPublisherArtifact } from '~/modules/access'
 
+let viewer: SessionUser = sessionUser()
+let authority: CliAuthority | null = null
+
 describe('/api/cli/artifacts/:id/download', () => {
   beforeEach(() => {
-    getCliAuthorityMock.mockReset().mockReturnValue(null)
+    authority = null
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
     createDbMock.mockReset()
     getCliDownloadManifestMock.mockReset()
     createDbMock.mockReturnValue({
       destroy: vi.fn().mockResolvedValue(undefined),
     })
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'owner@example.com',
       name: 'Owner',
@@ -53,11 +52,11 @@ describe('/api/cli/artifacts/:id/download', () => {
   })
 
   test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4', '*': 'index.md' },
       request: new Request(
         'https://example.test/api/cli/artifacts/abc123def4?q=report',
@@ -72,20 +71,20 @@ describe('/api/cli/artifacts/:id/download', () => {
   })
 
   test('publisher exact download streams source with restrictive attachment headers instead of a manifest', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'publisher',
       familyId: 'family1',
       workspaceId: 'ws1',
       publisherClientId: 'client1',
       publisherClientName: 'Reports',
-    })
+    }
     getPublisherDownloadFileMock.mockResolvedValue({
       kind: 'ok',
       file: { content_type: 'text/html' },
       object: { body: new Blob(['<p>Report</p>']).stream(), size: 13 },
     })
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.test/api/cli/artifacts/abc123def4/download',
@@ -103,20 +102,20 @@ describe('/api/cli/artifacts/:id/download', () => {
   })
 
   test('publisher download of a file whose stored source is gone answers 409, not an empty attachment', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'publisher',
       familyId: 'family1',
       workspaceId: 'ws1',
       publisherClientId: 'client1',
       publisherClientName: 'Reports',
-    })
+    }
     getPublisherDownloadFileMock.mockResolvedValue({
       kind: 'ok',
       file: { content_type: 'text/html' },
       object: { body: null, size: 13 },
     })
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://example.test/api/cli/artifacts/abc123def4/download',
@@ -130,7 +129,7 @@ describe('/api/cli/artifacts/:id/download', () => {
     'returns a download manifest preserving sha256=%j',
     async (sha256) => {
       const publisher = sha256 === 'publisher-static-site'
-      const authority = {
+      const publisherAuthority: CliAuthority = {
         kind: 'publisher',
         familyId: 'family1',
         workspaceId: 'ws1',
@@ -138,7 +137,7 @@ describe('/api/cli/artifacts/:id/download', () => {
         publisherClientName: 'Reports',
       }
       if (publisher) {
-        getCliAuthorityMock.mockReturnValue(authority)
+        authority = publisherAuthority
         vi.mocked(loadPublisherArtifact).mockResolvedValueOnce({
           artifact_kind: 'static_site',
         } as never)
@@ -166,7 +165,7 @@ describe('/api/cli/artifacts/:id/download', () => {
         url: new URL(
           'https://artifactshare.test/api/cli/artifacts/abc123def4/download',
         ),
-        context: new Map(),
+        context: routeContext({ user: viewer, cliAuthority: authority }),
         params: { id: 'abc123def4' },
         request: new Request(
           publisher
@@ -187,19 +186,11 @@ describe('/api/cli/artifacts/:id/download', () => {
       expect(body.files[0]?.sha256).toBe(sha256)
       expect(getCliDownloadManifestMock).toHaveBeenCalledWith(
         expect.anything(),
-        {
-          id: 'u1',
-          email: 'owner@example.com',
-          name: 'Owner',
-          image: null,
-          workspaceId: 'ws1',
-          hd: 'example.com',
-          locale: 'en',
-        },
+        viewer,
         {
           id: 'abc123def4',
           baseUrl: 'https://artifactshare.test',
-          ...(publisher ? { publisherAuthority: authority } : {}),
+          ...(publisher ? { publisherAuthority } : {}),
         },
       )
     },
@@ -209,7 +200,7 @@ describe('/api/cli/artifacts/:id/download', () => {
     getCliDownloadManifestMock.mockResolvedValue({ kind: 'not-found' })
 
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'nope' },
       request: new Request(
         'https://artifactshare.test/api/cli/artifacts/nope/download',

@@ -1,5 +1,6 @@
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { LocaleProvider } from '~/hooks/use-t'
 import { afterEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { SearchPalette } from './search-palette'
@@ -62,7 +63,9 @@ test('unselected Enter searches, while arrow-selected Enter opens an authorized 
   root = createRoot(host)
   root.render(
     <TooltipProvider>
-      <RouterProvider router={router} />
+      <LocaleProvider locale="ja">
+        <RouterProvider router={router} />
+      </LocaleProvider>
     </TooltipProvider>,
   )
   await page.getByRole('button', { name: /^検索(?::|$)/ }).click()
@@ -122,7 +125,9 @@ test('project scope is removable and composition confirmation does not navigate'
   root = createRoot(host)
   root.render(
     <TooltipProvider>
-      <RouterProvider router={router} />
+      <LocaleProvider locale="ja">
+        <RouterProvider router={router} />
+      </LocaleProvider>
     </TooltipProvider>,
   )
   await page.getByRole('button', { name: /^検索(?::|$)/ }).click()
@@ -909,7 +914,9 @@ test('daily refusal retains keywords, shows UTC reset and suppresses retry; empt
   root = createRoot(host)
   root.render(
     <TooltipProvider>
-      <RouterProvider router={router} />
+      <LocaleProvider locale="ja">
+        <RouterProvider router={router} />
+      </LocaleProvider>
     </TooltipProvider>,
   )
   await page.getByRole('button', { name: /^検索(?::|$)/ }).click()

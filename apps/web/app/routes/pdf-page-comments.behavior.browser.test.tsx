@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -16,10 +17,6 @@ import {
 // stand-in for the PDF viewer that speaks its page protocol (the viewer's own
 // side is covered by pdf-viewer.behavior.browser.test.tsx); the comments API
 // keeps what is posted, so a remount reads it back like a reload.
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 
 const at = '2026-05-01T00:00:00.000Z'
 const reviewer = {
@@ -176,7 +173,11 @@ async function mount() {
   const host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  root.render(<RouterProvider router={router} />)
+  root.render(
+    <LocaleProvider locale="en">
+      <RouterProvider router={router} />
+    </LocaleProvider>,
+  )
   await page.getByRole('button', { name: 'Comments', exact: true }).click()
 }
 

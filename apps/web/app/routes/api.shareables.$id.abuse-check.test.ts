@@ -1,3 +1,6 @@
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const envMock = vi.hoisted(() => ({
@@ -6,7 +9,6 @@ const envMock = vi.hoisted(() => ({
   LINK_ABUSE_MANUAL_COOLDOWN_MINUTES: '5',
 }))
 const requireUserApiMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const isWorkspaceAdminOnAnyPlanMock = vi.hoisted(() => vi.fn())
 const isActiveShareableOwnerMock = vi.hoisted(() => vi.fn())
 const startLinkAbuseJudgmentMock = vi.hoisted(() => vi.fn())
@@ -22,7 +24,6 @@ vi.mock('cloudflare:workers', () => ({ env: envMock }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiMiddleware: requireUserApiMiddlewareMock,
 }))
-vi.mock('~/middleware/context', () => ({ requireUser: requireUserMock }))
 vi.mock('~/modules/access', () => ({
   isActiveShareableOwner: isActiveShareableOwnerMock,
   isWorkspaceAdminOnAnyPlan: isWorkspaceAdminOnAnyPlanMock,
@@ -52,13 +53,15 @@ function actionArgs(method = 'POST') {
       },
     ),
     params: { id: 'art1' },
-    context: {},
+    context: routeContext({ user: viewer }),
   } as never
 }
 
+let viewer: SessionUser = sessionUser()
+
 describe('manual link abuse check route', () => {
   beforeEach(() => {
-    requireUserMock.mockReset().mockReturnValue({
+    viewer = sessionUser({
       id: 'owner-1',
       workspaceId: 'ws-1',
     })
@@ -90,7 +93,7 @@ describe('manual link abuse check route', () => {
   })
 
   test('allows an active workspace admin', async () => {
-    requireUserMock.mockReturnValue({ id: 'admin-1', workspaceId: 'ws-1' })
+    viewer = sessionUser({ id: 'admin-1', workspaceId: 'ws-1' })
     isWorkspaceAdminOnAnyPlanMock.mockResolvedValue(true)
     const response = await action(actionArgs())
     expect(response.status).toBe(202)
@@ -122,7 +125,7 @@ describe('manual link abuse check route', () => {
   })
 
   test('hides the artifact from a non-owner member', async () => {
-    requireUserMock.mockReturnValue({ id: 'member-1', workspaceId: 'ws-1' })
+    viewer = sessionUser({ id: 'member-1', workspaceId: 'ws-1' })
     const response = await action(actionArgs())
     expect(response.status).toBe(404)
     expect(startLinkAbuseJudgmentMock).not.toHaveBeenCalled()

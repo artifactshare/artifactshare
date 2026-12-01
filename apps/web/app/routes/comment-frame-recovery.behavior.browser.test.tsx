@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { CommentPageSessionContext } from './a.$id/+components/use-comment-page'
 import { waitForRealTaskCondition } from '~/test/wait-for-real-task-condition'
 import { act, StrictMode } from 'react'
@@ -16,10 +17,6 @@ import { useViewerComments } from './a.$id/+hooks/use-viewer-comments'
 
 // Keep the actual panel, frame controller, and comment state. Only the route
 // context and transport are supplied by the fixture.
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useViewTransitionState: () => false,
@@ -456,7 +453,9 @@ for (const width of [1280, 390]) {
         if (scenario === 'removed') {
           await act(async () =>
             root?.render(
-              <Harness sandboxUrl={null} onAvailability={availability} />,
+              <LocaleProvider locale="en">
+                <Harness sandboxUrl={null} onAvailability={availability} />
+              </LocaleProvider>,
             ),
           )
           expect(availability).toHaveBeenLastCalledWith(false)
@@ -481,7 +480,13 @@ for (const width of [1280, 390]) {
       })
       // Inverse control through the real frame effect, never a seeded checking flag.
       if (scenario === 'no-url') {
-        await act(async () => root?.render(<Harness />))
+        await act(async () =>
+          root?.render(
+            <LocaleProvider locale="en">
+              <Harness />
+            </LocaleProvider>,
+          ),
+        )
         expect(subject().innerText).toContain(en['comments.positionChecking'])
       }
     })
@@ -496,7 +501,11 @@ test('a frame starts checking on the first render before availability effects', 
   vi.stubGlobal('fetch', transport)
   // Server rendering never runs the frame effect. Read the production panel
   // mapping directly because the panel portal itself is client-only.
-  const markup = renderToStaticMarkup(<Harness onAvailability={availability} />)
+  const markup = renderToStaticMarkup(
+    <LocaleProvider locale="en">
+      <Harness onAvailability={availability} />
+    </LocaleProvider>,
+  )
   const rendered = new DOMParser().parseFromString(markup, 'text/html')
   expect(rendered.querySelector('iframe')).not.toBeNull()
   expect(

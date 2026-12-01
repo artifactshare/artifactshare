@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -11,7 +12,6 @@ import { expect, test, vi } from 'vitest'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 const services = vi.hoisted(() => ({
   createApiToken: vi.fn(),
   revokeApiToken: vi.fn(),
@@ -110,7 +110,13 @@ test.each(['token', 'session', 'session-noop'] as const)(
       return element!
     }
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale="en">
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       await vi.waitFor(() => expect(button()).toBeTruthy())
       await act(async () => button().click())
       expect(
@@ -217,7 +223,13 @@ test('create then revoke replaces the success notice and keeps the created crede
     { initialEntries: ['/settings/tokens'] },
   )
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     const input = container.querySelector<HTMLInputElement>('#token-name')!
     input.value = 'New credential'
     await act(async () =>
@@ -269,17 +281,19 @@ test('shared confirmation labels pending work even without a caller label', asyn
   const root = createRoot(container)
   const render = (pending: boolean, pendingLabel?: string) =>
     root.render(
-      <ConfirmActionDialog
-        open
-        onOpenChange={() => {}}
-        onConfirm={() => {}}
-        title="Confirm change"
-        description="Apply this change."
-        action="Apply"
-        awaitResult
-        pending={pending}
-        pendingLabel={pendingLabel}
-      />,
+      <LocaleProvider locale="en">
+        <ConfirmActionDialog
+          open
+          onOpenChange={() => {}}
+          onConfirm={() => {}}
+          title="Confirm change"
+          description="Apply this change."
+          action="Apply"
+          awaitResult
+          pending={pending}
+          pendingLabel={pendingLabel}
+        />
+      </LocaleProvider>,
     )
   try {
     await act(async () => render(false))

@@ -1,3 +1,6 @@
+import type { SessionUser } from '~/lib/user'
+import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -10,8 +13,6 @@ vi.mock('~/modules/access', async (importOriginal) => ({
 }))
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
-const getCliAuthorityMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const checkUploadAccessMock = vi.hoisted(() => vi.fn())
 const createProjectContainerMock = vi.hoisted(() => vi.fn())
@@ -20,10 +21,6 @@ const listPlacementProjectsMock = vi.hoisted(() => vi.fn())
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-  getCliAuthority: getCliAuthorityMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -53,12 +50,13 @@ vi.mock('~/services/upload/upload-access.server', () => ({
 
 import { action, loader } from './api.cli.projects'
 
+let viewer: SessionUser = sessionUser()
+let authority: CliAuthority | null = null
+
 describe('/api/cli/projects', () => {
   beforeEach(() => {
     isAgentPublishableDestinationMock.mockReset().mockResolvedValue(true)
-    requireUserMock.mockReset()
-    getCliAuthorityMock.mockReset()
-    getCliAuthorityMock.mockReturnValue(null)
+    authority = null
     createDbMock.mockReset()
     checkUploadAccessMock.mockReset()
     createProjectContainerMock.mockReset()
@@ -66,7 +64,7 @@ describe('/api/cli/projects', () => {
     createDbMock.mockReturnValue({})
     checkUploadAccessMock.mockResolvedValue({ kind: 'allowed' })
     createProjectContainerMock.mockResolvedValue({ kind: 'ok', id: 'prj_new' })
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'owner@example.com',
       workspaceId: 'ws1',
@@ -75,8 +73,7 @@ describe('/api/cli/projects', () => {
   })
 
   test('lists live bot approvals primary first with restricted metadata', async () => {
-    getCliAuthorityMock.mockReturnValue({
-      kind: 'agent',
+    authority = agentAuthority({
       projectId: 'b',
       ordinaryBot: true,
       approvedProjects: [
@@ -89,7 +86,9 @@ describe('/api/cli/projects', () => {
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(false)
-    const response = await loader({ context: new Map() } as never)
+    const response = await loader({
+      context: routeContext({ user: viewer, cliAuthority: authority }),
+    } as never)
     expect(((await response.json()) as { projects: unknown }).projects).toEqual(
       ['b', 'a'].map((id) => ({
         id,
@@ -104,11 +103,11 @@ describe('/api/cli/projects', () => {
   })
 
   test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const response = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: {},
       request: new Request('https://example.test/api/cli/projects', {
         method: 'GET',
@@ -122,11 +121,11 @@ describe('/api/cli/projects', () => {
   })
 
   test('denies an unknown authority for POST before accessing artifact or project data', async () => {
-    getCliAuthorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: {},
       request: new Request('https://example.test/api/cli/projects', {
         method: 'POST',
@@ -153,7 +152,9 @@ describe('/api/cli/projects', () => {
       },
     ])
 
-    const response = await loader({ context: new Map() } as never)
+    const response = await loader({
+      context: routeContext({ user: viewer, cliAuthority: authority }),
+    } as never)
     const body = (await response.json()) as { projects: unknown[] }
 
     expect(listPlacementProjectsMock).toHaveBeenCalledWith(
@@ -175,7 +176,7 @@ describe('/api/cli/projects', () => {
 
   test('creates a project for the authenticated workspace', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request('https://artifactshare.test/api/cli/projects', {
         method: 'POST',
         body: JSON.stringify({
@@ -220,7 +221,7 @@ describe('/api/cli/projects', () => {
     'creates a project with null description for %j',
     async (description) => {
       const response = await action({
-        context: new Map(),
+        context: routeContext({ user: viewer, cliAuthority: authority }),
         request: new Request('https://artifactshare.test/api/cli/projects', {
           method: 'POST',
           body: JSON.stringify({ name: 'Reports', description }),
@@ -243,7 +244,7 @@ describe('/api/cli/projects', () => {
     checkUploadAccessMock.mockResolvedValue({ kind: 'self-upload-disabled' })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request('https://artifactshare.test/api/cli/projects', {
         method: 'POST',
         body: JSON.stringify({ name: 'Blocked project' }),
@@ -259,7 +260,7 @@ describe('/api/cli/projects', () => {
 
   test('rejects missing names before creating a project', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request('https://artifactshare.test/api/cli/projects', {
         method: 'POST',
         body: JSON.stringify({ name: '' }),
@@ -274,7 +275,7 @@ describe('/api/cli/projects', () => {
 
   test('rejects invalid base visibility before creating a project', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request('https://artifactshare.test/api/cli/projects', {
         method: 'POST',
         body: JSON.stringify({ name: 'Client', base_visibility: 'public' }),
@@ -293,7 +294,7 @@ describe('/api/cli/projects', () => {
     })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request('https://artifactshare.test/api/cli/projects', {
         method: 'POST',
         body: JSON.stringify({ name: 'Existing project' }),
@@ -312,7 +313,7 @@ describe('/api/cli/projects', () => {
     })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       request: new Request('https://artifactshare.test/api/cli/projects', {
         method: 'POST',
         body: JSON.stringify({ name: 'Overflow' }),

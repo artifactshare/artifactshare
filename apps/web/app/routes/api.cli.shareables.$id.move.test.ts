@@ -1,4 +1,6 @@
-const authorityMock = vi.hoisted(() => vi.fn())
+import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -8,16 +10,11 @@ vi.mock('cloudflare:workers', () => ({
 }))
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
-const requireUserMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const moveShareableContainerMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/middleware/context', () => ({
-  getCliAuthority: authorityMock,
-  requireUser: requireUserMock,
 }))
 vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
@@ -35,15 +32,17 @@ vi.mock(
 
 import { action } from './api.cli.shareables.$id.move'
 
+let viewer: SessionUser = sessionUser()
+let authority: CliAuthority | null = null
+
 describe('/api/cli/shareables/:id/move', () => {
   beforeEach(() => {
-    authorityMock.mockReset().mockReturnValue(null)
+    authority = null
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    requireUserMock.mockReset()
     createDbMock.mockReset()
     moveShareableContainerMock.mockReset()
     createDbMock.mockReturnValue({})
-    requireUserMock.mockReturnValue({
+    viewer = sessionUser({
       id: 'u1',
       email: 'owner@example.com',
       workspaceId: 'ws1',
@@ -76,7 +75,7 @@ describe('/api/cli/shareables/:id/move', () => {
       const bodies = []
       for (const id of ['missing', 'private']) {
         const response = await action({
-          context: new Map(),
+          context: routeContext({ user: viewer, cliAuthority: authority }),
           params: { id: 'abc123def4' },
           request: new Request(
             'https://example.com/api/cli/shareables/abc123def4/move',
@@ -102,9 +101,9 @@ describe('/api/cli/shareables/:id/move', () => {
   })
 
   test('denies unknown authority before mutation', async () => {
-    authorityMock.mockReturnValue({
+    authority = {
       kind: 'unknown',
-    } as unknown as CliAuthority)
+    } as unknown as CliAuthority
     const request = new Request(
       'https://example.test/api/cli/shareables/abc123def4/move',
       {
@@ -115,7 +114,7 @@ describe('/api/cli/shareables/:id/move', () => {
       },
     )
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request,
     } as never)
@@ -129,7 +128,7 @@ describe('/api/cli/shareables/:id/move', () => {
 
   test('moves a shareable into a project for the authenticated user', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://artifactshare.test/api/cli/shareables/abc123def4/move',
@@ -169,7 +168,7 @@ describe('/api/cli/shareables/:id/move', () => {
     })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://artifactshare.test/api/cli/shareables/abc123def4/move',
@@ -197,7 +196,7 @@ describe('/api/cli/shareables/:id/move', () => {
     moveShareableContainerMock.mockResolvedValue({ kind: 'not-found' })
 
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'missing' },
       request: new Request(
         'https://artifactshare.test/api/cli/shareables/missing/move',
@@ -212,7 +211,7 @@ describe('/api/cli/shareables/:id/move', () => {
 
   test('returns invalid-destination for bad destination input', async () => {
     const response = await action({
-      context: new Map(),
+      context: routeContext({ user: viewer, cliAuthority: authority }),
       params: { id: 'abc123def4' },
       request: new Request(
         'https://artifactshare.test/api/cli/shareables/abc123def4/move',

@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import {
   hasPendingCommentMutation,
   settleCommentRuntimeMutation,
@@ -20,10 +21,6 @@ import { CommentPanel } from './a.$id/+components/comment-panel'
 import { useViewerComments } from './a.$id/+hooks/use-viewer-comments'
 
 const locale = vi.hoisted(() => ({ value: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n(locale.value) }
-})
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useRevalidator: () => ({ revalidate: vi.fn() }),
@@ -119,7 +116,11 @@ async function mount(showNewThreadComposer = true) {
   const host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  root.render(<Harness showNewThreadComposer={showNewThreadComposer} />)
+  root.render(
+    <LocaleProvider locale={locale.value}>
+      <Harness showNewThreadComposer={showNewThreadComposer} />
+    </LocaleProvider>,
+  )
   await expect
     .element(page.getByText('Review message 9', { exact: true }))
     .toBeVisible()
@@ -231,7 +232,11 @@ test('a failed comment retry stays visible when its prior notification is exitin
   const host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  root.render(<RetryHarness />)
+  root.render(
+    <LocaleProvider locale={locale.value}>
+      <RetryHarness />
+    </LocaleProvider>,
+  )
   await vi.waitFor(() => expect(mutate).toBeTypeOf('function'))
   const payload = { intent: 'create-thread', body: 'Unsent review' } as const
   expect(await mutate!(payload)).toBe(false)
@@ -305,24 +310,26 @@ test.each(['new-thread panel', 'text-selection popover'] as const)(
         document.body.appendChild(host)
         root = createRoot(host)
         root.render(
-          <TooltipProvider>
-            <TextSelectionCommentPopover
-              shareableId="synthetic-artifact"
-              anchor={{
-                quotedText: 'Selected words',
-                prefixText: '',
-                suffixText: '',
-                textStart: 0,
-                textEnd: 14,
-                cssPath: null,
-                rect: { top: 100, left: 100, width: 100, height: 20 },
-              }}
-              isCurrentShareableId={() => true}
-              onThreadsChange={() => {}}
-              onClose={onClose}
-            />
-            <Toaster />
-          </TooltipProvider>,
+          <LocaleProvider locale={locale.value}>
+            <TooltipProvider>
+              <TextSelectionCommentPopover
+                shareableId="synthetic-artifact"
+                anchor={{
+                  quotedText: 'Selected words',
+                  prefixText: '',
+                  suffixText: '',
+                  textStart: 0,
+                  textEnd: 14,
+                  cssPath: null,
+                  rect: { top: 100, left: 100, width: 100, height: 20 },
+                }}
+                isCurrentShareableId={() => true}
+                onThreadsChange={() => {}}
+                onClose={onClose}
+              />
+              <Toaster />
+            </TooltipProvider>
+          </LocaleProvider>,
         )
       }
       const draft = page.getByRole('textbox', { name: en['comments.newLabel'] })
@@ -448,7 +455,11 @@ test.each([
         const host = document.createElement('div')
         document.body.appendChild(host)
         root = createRoot(host)
-        root.render(<PopoverHarness />)
+        root.render(
+          <LocaleProvider locale={locale.value}>
+            <PopoverHarness />
+          </LocaleProvider>,
+        )
       }
       const draft = page.getByRole('textbox', { name: 'New comment' })
       const submit = page.getByRole('button', {
@@ -603,17 +614,19 @@ test.each(['en', 'ja'] as const)(
     document.body.appendChild(host)
     root = createRoot(host)
     root.render(
-      <TooltipProvider>
-        <InlineCommentPopover
-          shareableId="synthetic-artifact"
-          thread={initial}
-          rect={{ top: 100, left: 100, width: 20, height: 10 }}
-          isCurrentShareableId={() => true}
-          onThreadsChange={() => {}}
-          onClose={() => {}}
-          onOpenConversation={onOpenConversation}
-        />
-      </TooltipProvider>,
+      <LocaleProvider locale={locale.value}>
+        <TooltipProvider>
+          <InlineCommentPopover
+            shareableId="synthetic-artifact"
+            thread={initial}
+            rect={{ top: 100, left: 100, width: 20, height: 10 }}
+            isCurrentShareableId={() => true}
+            onThreadsChange={() => {}}
+            onClose={() => {}}
+            onOpenConversation={onOpenConversation}
+          />
+        </TooltipProvider>
+      </LocaleProvider>,
     )
     await page
       .getByRole('button', {
@@ -666,7 +679,9 @@ test('disjoint target and latest ranges expose a bounded interior-gap action wit
   document.body.appendChild(host)
   root = createRoot(host)
   root.render(
-    <Harness initialThreads={[tail]} selectedMessageId={row(100).id} />,
+    <LocaleProvider locale={locale.value}>
+      <Harness initialThreads={[tail]} selectedMessageId={row(100).id} />
+    </LocaleProvider>,
   )
   await expect
     .element(page.getByText('Review message 100', { exact: true }))
@@ -728,7 +743,11 @@ test('a failed selected-message lookup offers retry and keeps the loaded tail', 
   const host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  root.render(<Harness selectedMessageId="message-4" />)
+  root.render(
+    <LocaleProvider locale={locale.value}>
+      <Harness selectedMessageId="message-4" />
+    </LocaleProvider>,
+  )
   await expect
     .element(
       page.getByRole('button', {
@@ -777,7 +796,11 @@ test.each(['en', 'ja'] as const)(
     const host = document.createElement('div')
     document.body.appendChild(host)
     root = createRoot(host)
-    root.render(<Harness initialThreads={[cached]} />)
+    root.render(
+      <LocaleProvider locale={locale.value}>
+        <Harness initialThreads={[cached]} />
+      </LocaleProvider>,
+    )
     await expect
       .element(page.getByText('Review message 9', { exact: true }))
       .toBeVisible()
@@ -801,7 +824,11 @@ test.each(['en', 'ja'] as const)(
         }),
       )
       .not.toBeInTheDocument()
-    root.render(<Harness key="reopened" initialThreads={[cached]} />)
+    root.render(
+      <LocaleProvider locale={locale.value}>
+        <Harness key="reopened" initialThreads={[cached]} />
+      </LocaleProvider>,
+    )
     await expect.element(expand).toBeVisible()
     await expect
       .element(page.getByText('Review message 1', { exact: true }))
@@ -846,7 +873,11 @@ describe('comment pagination reconciliation', () => {
     const host = document.createElement('div')
     document.body.appendChild(host)
     root = createRoot(host)
-    root.render(<ReconciliationHarness />)
+    root.render(
+      <LocaleProvider locale={locale.value}>
+        <ReconciliationHarness />
+      </LocaleProvider>,
+    )
     await expect
       .element(page.getByText('Review message 9', { exact: true }))
       .toBeVisible()

@@ -1,3 +1,5 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -9,9 +11,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'u1', email: 'owner@example.com' }),
-}))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/services/project/project-external-posting.server', () => ({
   isExternalPostingEnabledForWorkspace: async () => true,
@@ -38,7 +37,9 @@ function post(body: unknown) {
       },
     ),
     params: { id: 'p1' },
-    context: {},
+    context: routeContext({
+      user: sessionUser({ id: 'u1', email: 'owner@example.com' }),
+    }),
   } as never)
 }
 

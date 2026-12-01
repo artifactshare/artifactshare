@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { LocaleProvider } from '~/hooks/use-t'
 import { act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -21,10 +22,6 @@ vi.mock('react-router', async (original) => ({
   useNavigate: () => navigation.navigate,
   useRevalidator: () => ({ revalidate: vi.fn() }),
 }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 vi.mock('./sandbox-frame', () => ({
   SandboxFrame: ({ url }: { url: string }) => <div data-frame-url={url} />,
 }))
@@ -106,13 +103,15 @@ test.each([
       if (pending && parameter === 'comment') hashSync.accept('#accepted')
       await act(async () =>
         root.render(
-          <ViewerShell
-            artifact={artifact}
-            user={null}
-            renderType={null}
-            sandboxUrl={null}
-            bundlePaths={[]}
-          />,
+          <LocaleProvider locale="en">
+            <ViewerShell
+              artifact={artifact}
+              user={null}
+              renderType={null}
+              sandboxUrl={null}
+              bundlePaths={[]}
+            />
+          </LocaleProvider>,
         ),
       )
       if (parameter === 'access-request') {
@@ -170,24 +169,26 @@ test.each([
     try {
       await act(async () =>
         root.render(
-          <ViewerShell
-            artifact={{
-              ...artifact,
-              currentVersionId: 'current',
-              displayedVersionId: 'older',
-            }}
-            user={null}
-            renderType={renderType}
-            sandboxUrl={
-              renderType
-                ? deliveryUnavailable
-                  ? 'https://usercontent.example/.well-known/artifactshare-delivery-unavailable'
-                  : 'https://usercontent.example/next.html?__as_token=frame-only'
-                : null
-            }
-            linkSafety={{ lowTrust }}
-            bundlePaths={[]}
-          />,
+          <LocaleProvider locale="en">
+            <ViewerShell
+              artifact={{
+                ...artifact,
+                currentVersionId: 'current',
+                displayedVersionId: 'older',
+              }}
+              user={null}
+              renderType={renderType}
+              sandboxUrl={
+                renderType
+                  ? deliveryUnavailable
+                    ? 'https://usercontent.example/.well-known/artifactshare-delivery-unavailable'
+                    : 'https://usercontent.example/next.html?__as_token=frame-only'
+                  : null
+              }
+              linkSafety={{ lowTrust }}
+              bundlePaths={[]}
+            />
+          </LocaleProvider>,
         ),
       )
       expect(host.querySelector('a')).toBeNull()

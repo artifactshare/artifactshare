@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { createMemoryRouter, RouterProvider, useLoaderData } from 'react-router'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -33,7 +34,6 @@ vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
 }))
 
 const language = vi.hoisted(() => ({ locale: 'en' as Locale }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(language.locale) }))
 import { CliSessionsSection } from './+components/cli-sessions-section'
 test.each(['light', 'dark'])(
   'publisher access wraps while long names wrap and Revoke stays visible on phones (%s)',
@@ -69,7 +69,13 @@ test.each(['light', 'dark'])(
         ],
         { initialEntries: ['/settings/tokens'] },
       )
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale={language.locale}>
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       const identity = `${name} · ublisher`
       const label = page.getByText(identity, { exact: true }).element()
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth)
@@ -166,7 +172,13 @@ test.each(['en', 'ja'] as const)(
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale={language.locale}>
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       const input = page.getByRole('textbox', {
         name: copy['team.tokens.name'],
       })
@@ -322,7 +334,13 @@ for (const locale of ['en', 'ja'] as const)
       const root = createRoot(container)
       try {
         if (intent === 'revoke') await page.viewport(390, 400)
-        await act(async () => root.render(<RouterProvider router={router} />))
+        await act(async () =>
+          root.render(
+            <LocaleProvider locale={language.locale}>
+              <RouterProvider router={router} />
+            </LocaleProvider>,
+          ),
+        )
         const trigger = page.getByRole('button', {
           name:
             intent === 'revoke-all-cli-families'

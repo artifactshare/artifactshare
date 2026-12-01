@@ -1,6 +1,8 @@
 import { beforeEach, afterEach, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { loader } from '~/routes/api.cli.artifacts.$id'
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 const state = vi.hoisted(() => ({
   db: null as unknown,
   userId: 'u1',
@@ -10,20 +12,18 @@ vi.mock('cloudflare:workers', () => ({ env: { APP_ENV: 'development' } }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: vi.fn(),
 }))
-vi.mock('~/middleware/context', () => ({
-  getCliAuthority: () => null,
-  requireUser: () => ({
-    id: state.userId,
-    workspaceId: 'ws1',
-    email: `${state.userId}@example.com`,
-  }),
-}))
 vi.mock('~/services/db.server', () => ({
   withDb: (callback: (db: unknown) => unknown) => callback(state.db),
 }))
 vi.mock('~/services/content.server', () => ({
   fetchArtifactSource: state.source,
 }))
+const viewer = () =>
+  sessionUser({
+    id: state.userId,
+    email: `${state.userId}@example.com`,
+  })
+
 let db: ReturnType<typeof createMigratedInMemoryDb>['db']
 let sqlite: ReturnType<typeof createMigratedInMemoryDb>['sqlite']
 beforeEach(() => {
@@ -48,7 +48,7 @@ async function read(versionId?: string, offset?: number) {
   if (versionId !== undefined) url.searchParams.set('version_id', versionId)
   if (offset !== undefined) url.searchParams.set('offset', String(offset))
   return loader({
-    context: new Map(),
+    context: routeContext({ user: viewer() }),
     params: { id: 's1' },
     url,
     request: new Request(url),
@@ -209,7 +209,7 @@ for (const userId of ['u1', 'u2'])
     })
     const url = new URL('https://example.test/api/cli/artifacts/s1')
     const current = await loader({
-      context: new Map(),
+      context: routeContext({ user: viewer() }),
       params: { id: 's1' },
       url,
       request: new Request(url, {

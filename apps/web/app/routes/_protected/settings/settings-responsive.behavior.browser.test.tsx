@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { INVENTORY_PAGE_SIZE } from '~/lib/team-management'
 import type { SettingsLoaderData } from './_layout'
 import { act } from 'react'
@@ -37,7 +38,6 @@ import { BotSection } from './+components/bot-section'
 import ExternalAccessPage from './_content/external-access'
 import { SettingsUnderAppShell } from '~/test/app-shell-page'
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(language.locale) }))
 vi.mock('~/services/link/link-sharing.server', () => ({}))
 const services = vi.hoisted(() => ({
   updateWorkspaceName: vi.fn(),
@@ -143,34 +143,36 @@ test.each(nativeStates)(
     try {
       await act(async () =>
         root.render(
-          <>
-            <label className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                name="legacy"
-                defaultChecked={checked}
-                disabled={disabled}
-                value="true"
-                className="size-4 self-start"
-              />
-              Link sharing
-            </label>
-            <div style={{ display: 'flex' }}>
-              {legacyAvatars.map((background) => (
-                <span
-                  key={background}
-                  style={{
-                    background,
-                    color: colors.card,
-                    width: 26,
-                    height: 26,
-                  }}
-                >
-                  A
-                </span>
-              ))}
-            </div>
-          </>,
+          <LocaleProvider locale={language.locale}>
+            <>
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  name="legacy"
+                  defaultChecked={checked}
+                  disabled={disabled}
+                  value="true"
+                  className="size-4 self-start"
+                />
+                Link sharing
+              </label>
+              <div style={{ display: 'flex' }}>
+                {legacyAvatars.map((background) => (
+                  <span
+                    key={background}
+                    style={{
+                      background,
+                      color: colors.card,
+                      width: 26,
+                      height: 26,
+                    }}
+                  >
+                    A
+                  </span>
+                ))}
+              </div>
+            </>
+          </LocaleProvider>,
         ),
       )
       await waitForBrowserLayout()
@@ -320,7 +322,13 @@ async function withScreen(
   const root = createRoot(container)
   const unmount = vi.spyOn(root, 'unmount')
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale={language.locale}>
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     await waitForBrowserLayout()
     await inspect(container, router)
   } finally {
@@ -449,7 +457,13 @@ for (const width of [600, 979, 980])
       const root = createRoot(container)
       const unmount = vi.spyOn(root, 'unmount')
       try {
-        await act(async () => root.render(<RouterProvider router={router} />))
+        await act(async () =>
+          root.render(
+            <LocaleProvider locale={language.locale}>
+              <RouterProvider router={router} />
+            </LocaleProvider>,
+          ),
+        )
         await waitForBrowserLayout()
         const table = container.querySelector('table')!,
           card = container.querySelector('article')!
@@ -1257,7 +1271,13 @@ test.each([
   const container = document.body.appendChild(document.createElement('div'))
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale={language.locale}>
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     await page
       .getByRole('button', { name: bindI18n('ja').t('team.members.menu') })
       .click()
@@ -1870,7 +1890,13 @@ test.each(['members', 'artifacts'] as const)(
     const root = createRoot(container)
     const unmount = vi.spyOn(root, 'unmount')
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale={language.locale}>
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       await waitForBrowserLayout()
       for (const { label, initialLabel } of fields) {
         const trigger = page.getByRole('combobox', {
@@ -2030,7 +2056,13 @@ test.each(['light', 'dark', 'system-dark'] as const)(
         const root = createRoot(container)
         const unmount = vi.spyOn(root, 'unmount')
         try {
-          await act(async () => root.render(<RouterProvider router={router} />))
+          await act(async () =>
+            root.render(
+              <LocaleProvider locale={language.locale}>
+                <RouterProvider router={router} />
+              </LocaleProvider>,
+            ),
+          )
           await waitForBrowserLayout()
           const body = container.querySelector<HTMLElement>(
             '.bg-warning-soft p:last-child',

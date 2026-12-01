@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { LocaleProvider } from '~/hooks/use-t'
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -14,10 +15,6 @@ const toastMock = vi.hoisted(() =>
 )
 
 vi.mock('sonner', () => ({ toast: toastMock }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 
 import { CopyUrlButton } from './copy-url-button'
 
@@ -72,12 +69,14 @@ describe('CopyUrlButton sharing recovery', () => {
     const controller = new AbortController()
     await React.act(async () => {
       root.render(
-        <CopyUrlButton
-          shareableId="abc123def4"
-          visibility="link"
-          onOpenSharing={onOpenSharing}
-          sharingActionSignal={controller.signal}
-        />,
+        <LocaleProvider locale="en">
+          <CopyUrlButton
+            shareableId="abc123def4"
+            visibility="link"
+            onOpenSharing={onOpenSharing}
+            sharingActionSignal={controller.signal}
+          />
+        </LocaleProvider>,
       )
     })
 
