@@ -13,9 +13,6 @@ vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useViewTransitionState: () => false,
 }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ locale: 'en', t: (key: string) => key }),
-}))
 // As on a server-rendered page, the frame keeps no src here, so nothing loads.
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => false }))
 

@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import {
   filterGrantEditorEntries,
   remainingGrantSlotsAfterRestore,
@@ -15,25 +15,6 @@ import {
   visibilityDialogReducer,
 } from './visibility-dialog-state'
 import { VisibilityGrantsSection } from './visibility-grants-section'
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string, vars?: Record<string, string | number>) =>
-      ({
-        'visibilityDialog.grants.sectionAria': 'Individual sharing',
-        'visibilityDialog.grants.inputPlaceholder': 'Add email addresses',
-        'visibilityDialog.grants.addButton': 'Add',
-        'visibilityDialog.grants.limitHelp': `Up to ${vars?.limit ?? ''} people`,
-        'visibilityDialog.grants.limitReached': `Limit ${vars?.limit ?? ''} reached`,
-        'visibilityDialog.grants.header.title.private': 'Private',
-        'visibilityDialog.grants.header.count.private': `${vars?.count ?? ''} people`,
-        'visibilityDialog.grants.you': '(you)',
-        'visibilityDialog.grants.owner': 'Owner',
-        'visibilityDialog.grants.removeAria': `Remove ${vars?.email ?? ''}`,
-      })[key] ?? key,
-  }),
-}))
 
 describe('VisibilityGrantsSection', () => {
   test('does not render the disabled notification email checkbox', () => {

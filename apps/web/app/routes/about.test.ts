@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
+import { LocaleProvider } from '~/hooks/use-t'
 
 import {
   AboutPage,
@@ -10,11 +11,6 @@ import {
   meta as routeMeta,
 } from './_public/($locale)/about'
 
-let mockedLocale = 'en' as 'en' | 'ja'
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n(mockedLocale) }
-})
 vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router')>()
   return {
@@ -87,19 +83,26 @@ describe('/about metadata', () => {
 
 describe('AboutPage', () => {
   test.each([
-    ['en', '/connect', '/start'],
-    ['ja', '/ja/connect', '/ja/start'],
+    ['en', '/connect', '/start', 'About Artifact Share'],
+    ['ja', '/ja/connect', '/ja/start', 'Artifact Share について'],
   ] as const)(
     'links to the %s locale pages and renders its sections',
-    (locale, connect, start) => {
-      mockedLocale = locale
+    (locale, connect, start, heroTitle) => {
       const html = renderToStaticMarkup(
-        createElement(MemoryRouter, null, createElement(AboutPage, { locale })),
+        createElement(LocaleProvider, {
+          locale,
+          children: createElement(
+            MemoryRouter,
+            null,
+            createElement(AboutPage, { locale }),
+          ),
+        }),
       )
 
       expect(html).toContain(`href="${connect}"`)
       expect(html).toContain(`href="${start}"`)
       expect(html.match(new RegExp(`href="${start}"`, 'g'))).toHaveLength(2)
+      expect(html).toContain(`<h1>${heroTitle}</h1>`)
       expect(html).toContain('<h3')
     },
   )

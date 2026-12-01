@@ -15,20 +15,6 @@ let commentPanelOpen = false
 const submit = vi.fn()
 let acceptClick: (() => void) | undefined
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string) =>
-      ({
-        'analyticsConsent.banner.aria': 'Analytics consent',
-        'analyticsConsent.banner.body': 'Analytics body',
-        'analyticsConsent.banner.privacyLink': 'Privacy policy',
-        'analyticsConsent.banner.accept': 'Accept',
-        'analyticsConsent.banner.decline': 'Decline',
-      })[key] ?? key,
-  }),
-}))
-
 vi.mock('~/components/ui/button', () => ({
   Button: ({
     onClick,

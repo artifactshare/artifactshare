@@ -4,9 +4,6 @@ import { describe, expect, test, vi } from 'vitest'
 import { getPublicGuideVerifiedDate } from '~/lib/public-guide-freshness'
 import { GuideStaticPage } from './guide-static-page'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ locale: 'en', t: (key: string) => key }),
-}))
 vi.mock('~/components/app/guide-shell', () => ({
   GuideTopbar: ({ children }: { children: ReactNode }) => (
     <header>{children}</header>

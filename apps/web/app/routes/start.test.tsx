@@ -11,10 +11,6 @@ vi.mock('~/components/app/public-footer', () => ({
   PublicFooter: () => <footer data-slot="public-footer" />,
 }))
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ locale: 'en', t: (key: string) => key }),
-}))
-
 describe('/start', () => {
   test.each([
     [

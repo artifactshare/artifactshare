@@ -11,9 +11,6 @@ vi.mock('~/components/app/public-footer', () => ({
     <footer data-slot="public-footer" data-variant={variant} />
   ),
 }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ locale: 'en', t: (key: string) => key }),
-}))
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useLocation: () => ({ pathname: '/pricing', search: '', hash: '' }),

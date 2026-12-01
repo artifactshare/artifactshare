@@ -10,9 +10,6 @@ vi.mock('react-router', () => ({
     </a>
   ),
 }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ t: (key: string) => key }),
-}))
 vi.mock('~/components/app/guide-shell', () => ({
   GuideHomeLink: ({ homeLabel }: { homeLabel: string }) => (
     <span>{homeLabel}</span>
