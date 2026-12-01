@@ -3,9 +3,8 @@ import { createMigratedInMemoryDb } from './sqlite-fixture'
 const before = '2026-01-01T00:00:00.000Z'
 const boundary = '2026-01-02T00:00:00.000Z'
 
-export function createViewerRevisitFixture(
-  shareableId: 's1' | 'html123abc' = 's1',
-) {
+export function createViewerRevisitFixture() {
+  const shareableId = 's1'
   const fixture = createMigratedInMemoryDb()
   fixture.sqlite.exec(`
     INSERT INTO workspaces (id, name, created_at) VALUES ('ws1', 'Example', '${before}');
