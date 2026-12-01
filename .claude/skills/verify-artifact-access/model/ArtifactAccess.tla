@@ -310,7 +310,7 @@ Facts == <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
            expiry, linkSharing>>
 
 (* Start from any valid set of facts. A project's creator joins it when it is
-   created (projects.server.ts insertCreatorMembershipOrRollback). *)
+   created (project-lifecycle.server.ts insertCreatorMembershipOrRollback). *)
 Init ==
     /\ vis \in Visibilities /\ owner \in BOOLEAN /\ sameWs \in BOOLEAN
     /\ kind \in {"inbox", "project"} /\ baseVis \in {"workspace", "private"}

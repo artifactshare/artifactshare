@@ -52,16 +52,17 @@ Run the check when a change touches any of these. The model describes them as of
 | `visibleShareables` with scope `listedProject`: the file and new counts of `services/project/project-membership.server.ts` `listProjectsForIndex` and `listJoinedProjectsForDropdown`, and of `services/project/projects.server.ts` `listWorkspaceProjects` and `listSharedProjects` | `IndexListed`, `ProjectFileCount` |
 | same file, `suggestProjects`, `listJoinedProjectsForDropdown`, `visibleProjectContainerToViewerSql` | `SuggestListed`, `DropdownListed`, `Joinable` |
 | same file, `joinProject`, `leaveProject` | `JoinProject`, `LeaveProject` |
-| `services/events.server.ts` `listFeedEvents`, slice `mine` and its recounts: the scope filter `mineScopeSql` and `visibleShareables` with scope `everywhere` | `ActivityFeed` |
+| `services/project/project-lifecycle.server.ts` `insertCreatorMembershipOrRollback` (the creator's `project_members` row when a project is created) | `Init` (`joined`) |
+| `services/events.server.ts` `listFeedEvents`, slice `mine` (`FEED_SLICES`, `feedScope`, `readFeedBatch`) and its recounts: the scope filter `mineScopeSql` and `visibleShareables` with scope `everywhere`, which `readAddRunCandidates` also reads; `readOwnedViewEvents` and `readVersionRunCandidates` read scope `workspace` | `ActivityFeed` |
 | same file, `listFeedEvents` slice `project` and `listProjectViewRanking`, which take the `ProjectAccess` and read `visibleShareables` | `ProjectActivity` |
 | `visibleShareables` with scope `discoverable` (`canListSql`, or scope `viewed`): `services/search/search-discovery.server.ts` `discoveryQuery` with its `includeArchived` filter, `services/search/search.server.ts` `metadata` and `searchGroup`, `services/search/search-logs.server.ts`, and the grants of `services/search/search-visibility.server.ts` `searchVisibilitySources`. The index prefilter `services/search-index/visibility.ts` `visibilityPredicate` is checked against it by the search-lists unit test, not by the model | `Search` |
 | `services/home/home.server.ts` `recentShareableAccessPredicate` and `recentShownSql`, the home recents through `viewedShareables`, and the recents of `services/search/search-palette.server.ts` `searchPalette`: scope `viewed` (`modules/access/visible-shareables.ts`) | `Recent` |
 | `services/viewer/views.server.ts` `recordViewerRecency` (a row when the viewer opens the page) | `ViewArtifact` |
 
-**Sync commit: `e8d95c84b165ea557077df58b59319f790d021f4`.** `ProjectActivity` was written against the project activity as it is now, when `listFeedEvents` slice `project` and `listProjectViewRanking` started taking `visibleTo` from the caller. The commit is not moved with it, because the other operators were not re-read at that point and the covered files have changed since. To see whether covered code moved since then:
+**Sync commit: `a610d712c4967b9bae2ba078885e08add1c1ff83`.** Every operator in the table was re-read against the code at this commit. To see whether covered code moved since then:
 
 ```sh
-git diff --stat e8d95c84b165ea557077df58b59319f790d021f4 -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat a610d712c4967b9bae2ba078885e08add1c1ff83 -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 These files are large, so a diff there does not always touch a covered function. Read the diff of each covered function against its operator before you trust a pass. A pass on a model that no longer matches the code proves nothing.
