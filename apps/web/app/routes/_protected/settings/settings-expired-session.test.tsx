@@ -5,6 +5,7 @@
 // the Settings page they are on as the return target. The resources run on the
 // real request handler and reach the confirmations through the router's own
 // Single Fetch transport; only the services, Stripe and auth provider are local.
+import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -42,7 +43,6 @@ import * as recipients from './recipients'
 vi.mock('cloudflare:workers', () => ({
   env: { STRIPE_SECRET_KEY: 'local-test-only' },
 }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 const workspaceRow = {
   id: 'ws1',
   plan: 'team',
@@ -444,7 +444,13 @@ async function mount(start: string) {
   const container = document.body.appendChild(document.createElement('div'))
   const root = createRoot(container)
   const dataRouter = router
-  await act(async () => root.render(<RouterProvider router={dataRouter} />))
+  await act(async () =>
+    root.render(
+      <LocaleProvider locale="en">
+        <RouterProvider router={dataRouter} />
+      </LocaleProvider>,
+    ),
+  )
   return {
     router: dataRouter,
     responses,

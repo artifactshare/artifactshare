@@ -1,12 +1,10 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test, vi } from 'vitest'
-import { bindI18n, t, type Locale, type TKey } from '~/lib/i18n'
+import { t, type Locale, type TKey } from '~/lib/i18n'
 import type { FeedEventRow } from '~/services/events.server'
 
 const state = vi.hoisted(() => ({ locale: 'ja' as Locale }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => bindI18n(state.locale),
-}))
 vi.mock('react-router', () => ({
   // data-slot 等の注入 props (Radix asChild) を落とさないよう rest を通す
   Link: ({
@@ -77,7 +75,11 @@ describe('FeedItem version copy', () => {
     (locale) => {
       state.locale = locale
       expectCopy(
-        renderToStaticMarkup(<FeedItem row={row({})} />),
+        renderToStaticMarkup(
+          <LocaleProvider locale={state.locale}>
+            <FeedItem row={row({})} />
+          </LocaleProvider>,
+        ),
         'home.actorPublishedInline',
         { actor: 'Alice', version: 2 },
       )
@@ -90,17 +92,25 @@ describe('FeedItem version copy', () => {
       state.locale = locale
       expectCopy(
         renderToStaticMarkup(
-          <FeedItem
-            row={row({ versionStart: 2, versionEnd: 3, versionAuthorCount: 1 })}
-          />,
+          <LocaleProvider locale={state.locale}>
+            <FeedItem
+              row={row({
+                versionStart: 2,
+                versionEnd: 3,
+                versionAuthorCount: 1,
+              })}
+            />
+          </LocaleProvider>,
         ),
         'home.actorPublishedRangeInline',
         { actor: 'Alice', start: 2, end: 3 },
       )
       const anonymous = renderToStaticMarkup(
-        <FeedItem
-          row={row({ versionStart: 2, versionEnd: 3, versionAuthorCount: 2 })}
-        />,
+        <LocaleProvider locale={state.locale}>
+          <FeedItem
+            row={row({ versionStart: 2, versionEnd: 3, versionAuthorCount: 2 })}
+          />
+        </LocaleProvider>,
       )
       expectCopy(anonymous, 'home.publishedRangeInline', { start: 2, end: 3 })
       expect(anonymous).not.toContain('Alice')
@@ -108,9 +118,13 @@ describe('FeedItem version copy', () => {
   )
 
   test('links to the artifact', () => {
-    expect(renderToStaticMarkup(<FeedItem row={row({})} />)).toContain(
-      'href="/a/share-1"',
-    )
+    expect(
+      renderToStaticMarkup(
+        <LocaleProvider locale={state.locale}>
+          <FeedItem row={row({})} />
+        </LocaleProvider>,
+      ),
+    ).toContain('href="/a/share-1"')
   })
 
   test.each(['ja', 'en'] as const)(
@@ -118,13 +132,15 @@ describe('FeedItem version copy', () => {
     (locale) => {
       state.locale = locale
       const html = renderToStaticMarkup(
-        <FeedItem
-          row={row({
-            type: 'comment_posted',
-            commentCount: 3,
-            commentBody: 'quoted text',
-          })}
-        />,
+        <LocaleProvider locale={state.locale}>
+          <FeedItem
+            row={row({
+              type: 'comment_posted',
+              commentCount: 3,
+              commentBody: 'quoted text',
+            })}
+          />
+        </LocaleProvider>,
       )
       expectCopy(html, 'home.actorCommentedCountInline', {
         actor: 'Alice',
@@ -138,7 +154,9 @@ describe('FeedItem version copy', () => {
     state.locale = 'ja'
     expectCopy(
       renderToStaticMarkup(
-        <FeedItem row={row({ type: 'comment_posted', commentCount: null })} />,
+        <LocaleProvider locale={state.locale}>
+          <FeedItem row={row({ type: 'comment_posted', commentCount: null })} />
+        </LocaleProvider>,
       ),
       'home.actorCommentedInline',
       { actor: 'Alice' },
@@ -164,17 +182,19 @@ describe('FeedItem version copy', () => {
   ])('renders digest copy and links top items', (counts, key, vars) => {
     state.locale = 'en'
     const html = renderToStaticMarkup(
-      <FeedItem
-        row={row({
-          type: 'artifact_viewed',
-          viewedFileCount: 3,
-          viewTopItems: [
-            { shareableId: 'top-1', title: 'First', count: 4 },
-            { shareableId: 'top-2', title: 'Second', count: 2 },
-          ],
-          ...counts,
-        })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          row={row({
+            type: 'artifact_viewed',
+            viewedFileCount: 3,
+            viewTopItems: [
+              { shareableId: 'top-1', title: 'First', count: 4 },
+              { shareableId: 'top-2', title: 'Second', count: 2 },
+            ],
+            ...counts,
+          })}
+        />
+      </LocaleProvider>,
     )
     expectCopy(html, key, vars)
     if (counts.viewUniqueCount && counts.anonymousViewCount)
@@ -196,15 +216,17 @@ describe('FeedItem version copy', () => {
   test('digest rows carry no place meta even with showLocation', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem
-        showLocation
-        row={row({
-          type: 'artifact_viewed',
-          viewedFileCount: 3,
-          viewTopItems: [{ shareableId: 'top-1', title: 'First', count: 4 }],
-          isViewerInbox: true,
-        })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          showLocation
+          row={row({
+            type: 'artifact_viewed',
+            viewedFileCount: 3,
+            viewTopItems: [{ shareableId: 'top-1', title: 'First', count: 4 }],
+            isViewerInbox: true,
+          })}
+        />
+      </LocaleProvider>,
     )
     expect(html).not.toContain('tabler-icon-home')
     expect(html).not.toContain(t('ja', 'tb.home'))
@@ -231,7 +253,11 @@ describe('FeedItem event icon semantics', () => {
     (type, icon, color) => {
       state.locale = 'en'
       const markup = iconMarkup(
-        renderToStaticMarkup(<FeedItem row={row({ type })} />),
+        renderToStaticMarkup(
+          <LocaleProvider locale={state.locale}>
+            <FeedItem row={row({ type })} />
+          </LocaleProvider>,
+        ),
       )
       expect(markup).not.toBe('')
       expect(markup).toContain(icon)
@@ -248,10 +274,18 @@ describe('FeedItem event icon semantics', () => {
   test('comments use the same blue as views but remain distinguishable by icon and background', () => {
     state.locale = 'en'
     const comment = iconMarkup(
-      renderToStaticMarkup(<FeedItem row={row({ type: 'comment_posted' })} />),
+      renderToStaticMarkup(
+        <LocaleProvider locale={state.locale}>
+          <FeedItem row={row({ type: 'comment_posted' })} />
+        </LocaleProvider>,
+      ),
     )
     const view = iconMarkup(
-      renderToStaticMarkup(<FeedItem row={row({ type: 'artifact_viewed' })} />),
+      renderToStaticMarkup(
+        <LocaleProvider locale={state.locale}>
+          <FeedItem row={row({ type: 'artifact_viewed' })} />
+        </LocaleProvider>,
+      ),
     )
     expect(comment).toContain('tabler-icon-message')
     expect(comment).not.toContain('bg-link-soft')
@@ -265,10 +299,18 @@ describe('FeedItem event icon semantics', () => {
     (type) => {
       state.locale = 'en'
       const regular = iconMarkup(
-        renderToStaticMarkup(<FeedItem row={row({ type })} />),
+        renderToStaticMarkup(
+          <LocaleProvider locale={state.locale}>
+            <FeedItem row={row({ type })} />
+          </LocaleProvider>,
+        ),
       )
       const compact = iconMarkup(
-        renderToStaticMarkup(<FeedItem compact row={row({ type })} />),
+        renderToStaticMarkup(
+          <LocaleProvider locale={state.locale}>
+            <FeedItem compact row={row({ type })} />
+          </LocaleProvider>,
+        ),
       )
       expect(compact).toBe(regular)
     },
@@ -279,14 +321,16 @@ describe('FeedItem add bundle', () => {
   test('bundled additions show the count text and link to the project files page', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem
-        row={row({
-          type: 'artifact_created',
-          addCount: 3,
-          containerId: 'proj1',
-          containerName: 'Project One',
-        })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          row={row({
+            type: 'artifact_created',
+            addCount: 3,
+            containerId: 'proj1',
+            containerName: 'Project One',
+          })}
+        />
+      </LocaleProvider>,
     )
     expectCopy(html, 'home.actorAddedToProjectCount', {
       actor: 'Alice',
@@ -299,7 +343,9 @@ describe('FeedItem add bundle', () => {
   test('a single addition keeps the individual row and artifact link', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem row={row({ type: 'artifact_created', addCount: null })} />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem row={row({ type: 'artifact_created', addCount: null })} />
+      </LocaleProvider>,
     )
     expectCopy(html, 'home.actorAddedInline', { actor: 'Alice' })
     expect(html).toContain('href="/a/share-1"')
@@ -310,10 +356,12 @@ describe('FeedItem location meta', () => {
   test('project rows show the project mark and name with showLocation', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem
-        showLocation
-        row={row({ containerKind: 'project', containerName: 'Metrics' })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          showLocation
+          row={row({ containerKind: 'project', containerName: 'Metrics' })}
+        />
+      </LocaleProvider>,
     )
     expect(html).toContain('tabler-icon-stack-2')
     expect(html).toContain('Metrics')
@@ -322,10 +370,12 @@ describe('FeedItem location meta', () => {
   test('own inbox rows show home icon and label', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem
-        showLocation
-        row={row({ containerKind: 'inbox', isViewerInbox: true })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          showLocation
+          row={row({ containerKind: 'inbox', isViewerInbox: true })}
+        />
+      </LocaleProvider>,
     )
     expect(html).toContain('tabler-icon-home')
     expect(html).toContain(t('ja', 'tb.home'))
@@ -334,14 +384,16 @@ describe('FeedItem location meta', () => {
   test("someone else's inbox rows show time only", () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem
-        showLocation
-        row={row({
-          containerKind: 'inbox',
-          containerName: '未整理',
-          isViewerInbox: false,
-        })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          showLocation
+          row={row({
+            containerKind: 'inbox',
+            containerName: '未整理',
+            isViewerInbox: false,
+          })}
+        />
+      </LocaleProvider>,
     )
     expect(html).not.toContain('tabler-icon-home')
     expect(html).not.toContain('tabler-icon-stack-2')
@@ -351,9 +403,11 @@ describe('FeedItem location meta', () => {
   test('without showLocation (project context) no place renders', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem
-        row={row({ containerKind: 'project', containerName: 'Metrics' })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          row={row({ containerKind: 'project', containerName: 'Metrics' })}
+        />
+      </LocaleProvider>,
     )
     expect(html).not.toContain('tabler-icon-stack-2')
   })
@@ -361,47 +415,61 @@ describe('FeedItem location meta', () => {
   test('add bundles keep time only and no trailing title link line', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem
-        showLocation
-        row={row({
-          type: 'artifact_created',
-          addCount: 3,
-          containerId: 'p1',
-          containerKind: 'project',
-          containerName: 'Metrics',
-        })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          showLocation
+          row={row({
+            type: 'artifact_created',
+            addCount: 3,
+            containerId: 'p1',
+            containerKind: 'project',
+            containerName: 'Metrics',
+          })}
+        />
+      </LocaleProvider>,
     )
     const meta = html.split('<time')[1] ?? ''
     expect(meta).not.toContain('tabler-icon-stack-2')
   })
 
   test('the meta line uses a machine-readable time element', () => {
-    const html = renderToStaticMarkup(<FeedItem row={row({})} />)
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale={state.locale}>
+        <FeedItem row={row({})} />
+      </LocaleProvider>,
+    )
     expect(html).toContain('dateTime="2026-01-02T00:00:00Z"')
   })
 
   test('inline title links carry no hover preview', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem row={row({ type: 'comment_posted', commentBody: 'quote' })} />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem row={row({ type: 'comment_posted', commentBody: 'quote' })} />
+      </LocaleProvider>,
     )
     expect(html).not.toContain('hover-card-trigger')
-    expect(renderToStaticMarkup(<FeedItem row={row({})} />)).not.toContain(
-      'hover-card-trigger',
-    )
+    expect(
+      renderToStaticMarkup(
+        <LocaleProvider locale={state.locale}>
+          <FeedItem row={row({})} />
+        </LocaleProvider>,
+      ),
+    ).not.toContain('hover-card-trigger')
   })
 
   test('single anonymous view rows keep the inline title link', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
-      <FeedItem
-        row={row({
-          type: 'artifact_viewed',
-          viewUniqueCount: null,
-          anonymousViewCount: 3,
-        })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          row={row({
+            type: 'artifact_viewed',
+            viewUniqueCount: null,
+            anonymousViewCount: 3,
+          })}
+        />
+      </LocaleProvider>,
     )
     expect(html).toContain('href="/a/share-1"')
   })
@@ -417,7 +485,11 @@ describe('FeedItem title line wrapping', () => {
 
   test('first line does not use truncate', () => {
     state.locale = 'ja'
-    const html = renderToStaticMarkup(<FeedItem row={row({})} />)
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale={state.locale}>
+        <FeedItem row={row({})} />
+      </LocaleProvider>,
+    )
     // 正の対照: className を取り出せていることを先に確かめる。取り出しに
     // 失敗すると '' が返り、not.toContain が無条件に通ってしまう。
     expect(firstLineClassName(html)).not.toBe('')
@@ -426,22 +498,28 @@ describe('FeedItem title line wrapping', () => {
 
   test('first line uses wrap-anywhere', () => {
     state.locale = 'ja'
-    const html = renderToStaticMarkup(<FeedItem row={row({})} />)
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale={state.locale}>
+        <FeedItem row={row({})} />
+      </LocaleProvider>,
+    )
     expect(firstLineClassName(html)).toContain('wrap-anywhere')
   })
 
   test('view digest top list clamps only below the stack breakpoint', () => {
     state.locale = 'en'
     const html = renderToStaticMarkup(
-      <FeedItem
-        row={row({
-          type: 'artifact_viewed',
-          viewedFileCount: 3,
-          viewTopItems: [{ shareableId: 'top-1', title: 'First', count: 4 }],
-          viewUniqueCount: 2,
-          anonymousViewCount: 0,
-        })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          row={row({
+            type: 'artifact_viewed',
+            viewedFileCount: 3,
+            viewTopItems: [{ shareableId: 'top-1', title: 'First', count: 4 }],
+            viewUniqueCount: 2,
+            anonymousViewCount: 0,
+          })}
+        />
+      </LocaleProvider>,
     )
     const match = html.match(
       new RegExp(
@@ -460,14 +538,16 @@ describe('FeedItem title line wrapping', () => {
     const longActor = 'あ'.repeat(32)
     const longTitle = 'い'.repeat(80)
     const html = renderToStaticMarkup(
-      <FeedItem
-        row={row({
-          type: 'comment_posted',
-          actorName: longActor,
-          shareableTitle: longTitle,
-          commentCount: 3,
-        })}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <FeedItem
+          row={row({
+            type: 'comment_posted',
+            actorName: longActor,
+            shareableTitle: longTitle,
+            commentCount: 3,
+          })}
+        />
+      </LocaleProvider>,
     )
     expectCopy(html, 'home.actorCommentedCountInline', {
       actor: longActor,

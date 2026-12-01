@@ -1,7 +1,7 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { RouterContextProvider } from 'react-router'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { bindI18n } from '~/lib/i18n'
 import type { Locale } from '~/i18n/messages'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -24,7 +24,6 @@ vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
 }))
 
 const language = vi.hoisted(() => ({ locale: 'en' as Locale }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(language.locale) }))
 import { CliSessionsSection } from './+components/cli-sessions-section'
 import { action } from './_content/tokens'
 test.each([
@@ -68,7 +67,11 @@ test.each([
         ),
       },
     ])
-    const html = renderToStaticMarkup(<RouterProvider router={router} />)
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale={language.locale}>
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    )
     router.dispose()
     for (const access of [unrestricted, agent, publisher])
       expect(html).toContain(`${label}: ${access}`)

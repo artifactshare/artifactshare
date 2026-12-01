@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -15,10 +16,6 @@ const state = vi.hoisted(() => ({
   revalidate: vi.fn(),
   locale: 'en' as 'en' | 'ja',
 }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n(state.locale) }
-})
 vi.mock('react-router', async (original) => ({
   ...(await original<typeof import('react-router')>()),
   useRevalidator: () => ({ revalidate: state.revalidate }),
@@ -66,30 +63,32 @@ async function mount(
 ) {
   await act(async () =>
     root.render(
-      <HistoryPanelBody
-        artifactId="abc123def4"
-        canChangeRetention
-        retainVersions={retainVersions}
-        publisherManaged={publisherManaged}
-        versions={[
-          {
-            id: 'v1',
-            ordinal: 1,
-            createdAt: '2026-05-29T00:00:00.000Z',
-            sizeBytes: 1024,
-            isCurrent: true,
-          },
-        ]}
-        canReplaceFile={false}
-        active={false}
-        uploading={false}
-        inputRef={{ current: null }}
-        replaceMode="single"
-        setLocalDropActive={() => {}}
-        submitFiles={() => {}}
-        locale={state.locale}
-        t={bindTestI18n(state.locale).t}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <HistoryPanelBody
+          artifactId="abc123def4"
+          canChangeRetention
+          retainVersions={retainVersions}
+          publisherManaged={publisherManaged}
+          versions={[
+            {
+              id: 'v1',
+              ordinal: 1,
+              createdAt: '2026-05-29T00:00:00.000Z',
+              sizeBytes: 1024,
+              isCurrent: true,
+            },
+          ]}
+          canReplaceFile={false}
+          active={false}
+          uploading={false}
+          inputRef={{ current: null }}
+          replaceMode="single"
+          setLocalDropActive={() => {}}
+          submitFiles={() => {}}
+          locale={state.locale}
+          t={bindTestI18n(state.locale).t}
+        />
+      </LocaleProvider>,
     ),
   )
   await waitForBrowserLayout()
@@ -296,7 +295,13 @@ test.each([
       ],
       { initialEntries: ['/a/abc123def4?version=v1#obsolete'] },
     )
-    await act(async () => root.render(<RouterProvider router={router!} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale={state.locale}>
+          <RouterProvider router={router!} />
+        </LocaleProvider>,
+      ),
+    )
     await vi.waitFor(() => expect(host.textContent).toContain(explanation))
     expect(host.querySelector('iframe')).toBeNull()
     const link = page.getByRole('link', { name: latest })
@@ -360,7 +365,13 @@ test('revalidation replaces a historical version removed by its owner with the e
     removed = true
     return Promise.resolve(Response.json({ kind: 'saved' }))
   })
-  await act(async () => root.render(<RouterProvider router={router!} />))
+  await act(async () =>
+    root.render(
+      <LocaleProvider locale={state.locale}>
+        <RouterProvider router={router!} />
+      </LocaleProvider>,
+    ),
+  )
   await changeButton().click()
   await limited()
   await submit()
@@ -401,12 +412,14 @@ test('owner history entry has visible text and a chevron before hover and opens 
   const openHistory = vi.fn()
   await act(async () =>
     root.render(
-      <VersionWidget
-        versions={[]}
-        retention={{ limit: null, editable: true }}
-        canViewHistory
-        onOpenHistory={openHistory}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <VersionWidget
+          versions={[]}
+          retention={{ limit: null, editable: true }}
+          canViewHistory
+          onOpenHistory={openHistory}
+        />
+      </LocaleProvider>,
     ),
   )
   await page
@@ -620,26 +633,28 @@ test.each([
     await page.viewport(390, count === 1 ? 600 : 844)
     await act(async () =>
       root.render(
-        <HistoryPanel
-          open
-          onOpenChange={() => {}}
-          artifactId="abc123def4"
-          canChangeRetention
-          canReplaceFile
-          replaceMode={replaceMode}
-          onSubmit={() => {}}
-          retainVersions={2}
-          publisherManaged
-          versions={[
-            {
-              id: 'v1',
-              ordinal: 1,
-              createdAt: '2026-05-29T00:00:00.000Z',
-              sizeBytes: 10,
-              isCurrent: true,
-            },
-          ]}
-        />,
+        <LocaleProvider locale={state.locale}>
+          <HistoryPanel
+            open
+            onOpenChange={() => {}}
+            artifactId="abc123def4"
+            canChangeRetention
+            canReplaceFile
+            replaceMode={replaceMode}
+            onSubmit={() => {}}
+            retainVersions={2}
+            publisherManaged
+            versions={[
+              {
+                id: 'v1',
+                ordinal: 1,
+                createdAt: '2026-05-29T00:00:00.000Z',
+                sizeBytes: 10,
+                isCurrent: true,
+              },
+            ]}
+          />
+        </LocaleProvider>,
       ),
     )
     await expect
@@ -810,20 +825,22 @@ test.each(['en', 'ja'] as const)(
     for (const publisherManaged of [false, true]) {
       await act(async () =>
         root.render(
-          <VersionWidget
-            key={String(publisherManaged)}
-            versions={[
-              {
-                id: 'v1',
-                ordinal: 1,
-                createdAt: '2026-05-29T00:00:00.000Z',
-                sizeBytes: 10,
-                isCurrent: true,
-              },
-            ]}
-            onOpenHistory={() => {}}
-            retention={{ limit: 1, editable: false }}
-          />,
+          <LocaleProvider locale={state.locale}>
+            <VersionWidget
+              key={String(publisherManaged)}
+              versions={[
+                {
+                  id: 'v1',
+                  ordinal: 1,
+                  createdAt: '2026-05-29T00:00:00.000Z',
+                  sizeBytes: 10,
+                  isCurrent: true,
+                },
+              ]}
+              onOpenHistory={() => {}}
+              retention={{ limit: 1, editable: false }}
+            />
+          </LocaleProvider>,
         ),
       )
       await waitForBrowserLayout()

@@ -1,9 +1,8 @@
 import { Window } from 'happy-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
+import { LocaleProvider } from '~/hooks/use-t'
 import { RetentionEditor } from './retention-editor'
-
-const routeData = vi.hoisted(() => ({ locale: 'en' }))
 
 // Keep this guard scoped to the editor: the full history panel also imports
 // upload helpers whose product constants legitimately use the contract.
@@ -16,7 +15,6 @@ vi.mock('@artifactshare/contract', () => {
 
 vi.mock('react-router', () => ({
   useRevalidator: () => ({ revalidate: vi.fn() }),
-  useRouteLoaderData: () => routeData,
 }))
 
 test.each([
@@ -29,10 +27,11 @@ test.each([
 ] as const)(
   'renders %s setting %s without a runtime contract dependency',
   (locale, retainVersions, summary) => {
-    routeData.locale = locale
     const doc = new Window().document
     doc.body.innerHTML = renderToStaticMarkup(
-      <RetentionEditor artifactId="s1" retainVersions={retainVersions} />,
+      <LocaleProvider locale={locale}>
+        <RetentionEditor artifactId="s1" retainVersions={retainVersions} />
+      </LocaleProvider>,
     )
 
     expect(doc.body.textContent).toContain(summary)
@@ -47,14 +46,15 @@ test.each([
 test.each(['en', 'ja'] as const)(
   'managed %s editor explains protection even when unlimited',
   (locale) => {
-    routeData.locale = locale
     for (const retainVersions of [null, 1, 2]) {
       const html = renderToStaticMarkup(
-        <RetentionEditor
-          artifactId="s1"
-          retainVersions={retainVersions}
-          publisherManaged
-        />,
+        <LocaleProvider locale={locale}>
+          <RetentionEditor
+            artifactId="s1"
+            retainVersions={retainVersions}
+            publisherManaged
+          />
+        </LocaleProvider>,
       )
       expect(html).toContain(
         locale === 'en'
@@ -76,7 +76,9 @@ test.each(['en', 'ja'] as const)(
         )
     }
     const unmanaged = renderToStaticMarkup(
-      <RetentionEditor artifactId="s1" retainVersions={1} />,
+      <LocaleProvider locale={locale}>
+        <RetentionEditor artifactId="s1" retainVersions={1} />
+      </LocaleProvider>,
     )
     expect(unmanaged).not.toContain(
       locale === 'en' ? 'All versions people added' : '人が追加したバージョン',
@@ -87,14 +89,15 @@ test.each(['en', 'ja'] as const)(
 test.each(['en', 'ja'] as const)(
   'managed %s controls describe protection and the extra current version',
   (locale) => {
-    routeData.locale = locale
     const html = renderToStaticMarkup(
-      <RetentionEditor
-        artifactId="s1"
-        retainVersions={1}
-        publisherManaged
-        extraProtectedCurrentVersion
-      />,
+      <LocaleProvider locale={locale}>
+        <RetentionEditor
+          artifactId="s1"
+          retainVersions={1}
+          publisherManaged
+          extraProtectedCurrentVersion
+        />
+      </LocaleProvider>,
     )
     expect(html).toContain(
       locale === 'en'

@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import type { ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
@@ -5,10 +6,6 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 const language = vi.hoisted(() => ({ locale: 'ja' as 'ja' | 'en' }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n(language.locale) }
-})
 
 import ActivityPage from './activity'
 import { t } from '~/lib/i18n'
@@ -86,9 +83,11 @@ describe('access request activity rows', () => {
 
 function renderActivity(loaderData: AuditEventsPageResult): string {
   return renderToStaticMarkup(
-    <MemoryRouter>
-      <TestActivityPage loaderData={loaderData} />
-    </MemoryRouter>,
+    <LocaleProvider locale={language.locale}>
+      <MemoryRouter>
+        <TestActivityPage loaderData={loaderData} />
+      </MemoryRouter>
+    </LocaleProvider>,
   )
 }
 

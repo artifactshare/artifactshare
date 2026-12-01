@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -45,11 +46,6 @@ vi.mock('react-router', async (importOriginal) => ({
 vi.mock('~/components/app/analytics-consent-provider', () => ({
   useAnalyticsConsent: () => ({ openBanner: vi.fn() }),
 }))
-
-vi.mock('~/hooks/use-t', async () => {
-  const i18n = await import('~/lib/i18n')
-  return { useT: () => i18n.bindI18n('ja') }
-})
 
 let root: Root | undefined
 const originalUrl = window.location.href
@@ -99,25 +95,27 @@ describe('AvatarMenu access requests', () => {
     document.body.appendChild(host)
     root = createRoot(host)
     root.render(
-      <TooltipProvider>
-        <AppTopbar>
-          <button type="button" data-home-header-action>
-            Home action
-          </button>
-          <AvatarMenu
-            user={{
-              id: 'user-1',
-              email: 'user@example.com',
-              name: 'User',
-              image: null,
-              initial: 'U',
-            }}
-            variant={menuProps.variant}
-            accessRequestsTopbar={menuProps.accessRequestsTopbar}
-            onAccessRequestsOpenChange={onAccessRequestsOpenChange}
-          />
-        </AppTopbar>
-      </TooltipProvider>,
+      <LocaleProvider locale="ja">
+        <TooltipProvider>
+          <AppTopbar>
+            <button type="button" data-home-header-action>
+              Home action
+            </button>
+            <AvatarMenu
+              user={{
+                id: 'user-1',
+                email: 'user@example.com',
+                name: 'User',
+                image: null,
+                initial: 'U',
+              }}
+              variant={menuProps.variant}
+              accessRequestsTopbar={menuProps.accessRequestsTopbar}
+              onAccessRequestsOpenChange={onAccessRequestsOpenChange}
+            />
+          </AppTopbar>
+        </TooltipProvider>
+      </LocaleProvider>,
     )
 
     await page.getByRole('button', { name: 'user@example.com' }).click()
@@ -190,7 +188,11 @@ describe('AvatarMenu access requests', () => {
         ],
         { initialEntries: ['/a/fixture-viewer'] },
       )
-      root.render(<RouterProvider router={router} />)
+      root.render(
+        <LocaleProvider locale="ja">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      )
 
       await expect
         .element(page.getByRole('button', { name: 'viewer@example.test' }))
@@ -277,7 +279,11 @@ describe('AvatarMenu access requests', () => {
           initialEntries: ['/a/fixture-viewer?access-request=request-1'],
         },
       )
-      root.render(<RouterProvider router={router} />)
+      root.render(
+        <LocaleProvider locale="ja">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      )
 
       await vi.waitFor(() =>
         expect(document.body.textContent).toContain(
@@ -332,7 +338,11 @@ describe('AvatarMenu access requests', () => {
       ],
       { initialEntries: ['/a/fixture-viewer?access-request=processed'] },
     )
-    root.render(<RouterProvider router={router} />)
+    root.render(
+      <LocaleProvider locale="ja">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    )
 
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain(

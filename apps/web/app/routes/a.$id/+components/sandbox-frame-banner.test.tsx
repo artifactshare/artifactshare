@@ -1,13 +1,10 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { describe, expect, test, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CspBanner } from './csp-banner'
 import en from '~/i18n/en.json'
 import ja from '~/i18n/ja.json'
 const state = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n(state.locale) }
-})
 const report = {
   id: '1',
   source: 'artifactshare',
@@ -24,7 +21,11 @@ describe.each(['en', 'ja'] as const)('CSP groups in %s', (locale) => {
     state.locale = locale
     const messages = locale === 'en' ? en : ja
     const html = renderToStaticMarkup(
-      <CspBanner violations={[{ ...report, classification: 'environment' }]} />,
+      <LocaleProvider locale={state.locale}>
+        <CspBanner
+          violations={[{ ...report, classification: 'environment' }]}
+        />
+      </LocaleProvider>,
     )
     expect(html).toContain(messages['csp.banner.environmentSummaryOne'])
     expect(html).toContain(messages['csp.banner.environmentNoteOne'])
@@ -38,12 +39,14 @@ describe.each(['en', 'ja'] as const)('CSP groups in %s', (locale) => {
     state.locale = locale
     const messages = locale === 'en' ? en : ja
     const html = renderToStaticMarkup(
-      <CspBanner
-        violations={[
-          { ...report, classification: 'environment' },
-          { ...report, id: '2', classification: 'environment' },
-        ]}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <CspBanner
+          violations={[
+            { ...report, classification: 'environment' },
+            { ...report, id: '2', classification: 'environment' },
+          ]}
+        />
+      </LocaleProvider>,
     )
     expect(html).toContain(
       messages['csp.banner.environmentSummaryOther'].replace('{n}', '2'),
@@ -56,9 +59,11 @@ describe.each(['en', 'ja'] as const)('CSP groups in %s', (locale) => {
       state.locale = locale
       const messages = locale === 'en' ? en : ja
       const html = renderToStaticMarkup(
-        <CspBanner
-          violations={[{ ...report, sample, classification: 'artifact' }]}
-        />,
+        <LocaleProvider locale={state.locale}>
+          <CspBanner
+            violations={[{ ...report, sample, classification: 'artifact' }]}
+          />
+        </LocaleProvider>,
       )
       expect(html.includes(messages['csp.banner.sampleLabel'])).toBe(
         Boolean(sample),
@@ -70,16 +75,18 @@ describe.each(['en', 'ja'] as const)('CSP groups in %s', (locale) => {
   test('localizes the blocked resource sentence and keeps diagnostic values as escaped code', () => {
     state.locale = locale
     const html = renderToStaticMarkup(
-      <CspBanner
-        violations={[
-          {
-            ...report,
-            directive: '<script-src>',
-            blockedURI: '<img src=x>',
-            classification: 'artifact',
-          },
-        ]}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <CspBanner
+          violations={[
+            {
+              ...report,
+              directive: '<script-src>',
+              blockedURI: '<img src=x>',
+              classification: 'artifact',
+            },
+          ]}
+        />
+      </LocaleProvider>,
     )
     const directive =
       '<code class="font-mono text-xs">&lt;script-src&gt;</code>'
@@ -96,16 +103,22 @@ describe.each(['en', 'ja'] as const)('CSP groups in %s', (locale) => {
     const messages = locale === 'en' ? en : ja
     const artifact = { ...report, classification: 'artifact' as const }
     const html = renderToStaticMarkup(
-      <CspBanner
-        violations={[
-          artifact,
-          { ...report, id: '2', classification: 'environment' },
-        ]}
-      />,
+      <LocaleProvider locale={state.locale}>
+        <CspBanner
+          violations={[
+            artifact,
+            { ...report, id: '2', classification: 'environment' },
+          ]}
+        />
+      </LocaleProvider>,
     )
     expect(html).toContain(messages['csp.banner.summaryOne'])
     expect(html).toContain(messages['csp.banner.environmentSummaryOne'])
-    const ownOnly = renderToStaticMarkup(<CspBanner violations={[artifact]} />)
+    const ownOnly = renderToStaticMarkup(
+      <LocaleProvider locale={state.locale}>
+        <CspBanner violations={[artifact]} />
+      </LocaleProvider>,
+    )
     expect(ownOnly).not.toContain(messages['csp.banner.environmentNoteOne'])
     expect(ownOnly).toContain(messages['csp.banner.summaryOne'])
   })

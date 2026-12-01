@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { LocaleProvider } from '~/hooks/use-t'
 import { settleCommentRuntimeMutation } from '~/test/comment-runtime-driver'
 import { act, useState } from 'react'
 import { waitForRealTaskCondition } from '~/test/wait-for-real-task-condition'
@@ -17,10 +18,6 @@ vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useRevalidator: () => ({ revalidate: vi.fn() }),
 }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 
 function LocalWriter({
   onThreadsChange,
@@ -298,7 +295,11 @@ describe('bounded live authorization lifecycle', () => {
     document.body.appendChild(host)
     root = createRoot(host)
     await act(async () => {
-      root.render(<Harness />)
+      root.render(
+        <LocaleProvider locale="en">
+          <Harness />
+        </LocaleProvider>,
+      )
     })
   })
 
@@ -364,12 +365,14 @@ describe('bounded live authorization lifecycle', () => {
           : { intent, threadId: initial[0].id }
       await act(async () =>
         root.render(
-          <Harness
-            key="local-boundary"
-            initialThreads={initial}
-            liveEnabled={liveEnabled}
-            localMutation={payload}
-          />,
+          <LocaleProvider locale="en">
+            <Harness
+              key="local-boundary"
+              initialThreads={initial}
+              liveEnabled={liveEnabled}
+              localMutation={payload}
+            />
+          </LocaleProvider>,
         ),
       )
       fetchMock.mockImplementation(() => authorizedResponse(initial))
@@ -542,11 +545,13 @@ describe('bounded live authorization lifecycle', () => {
       })
       await act(async () =>
         root.render(
-          <Harness
-            key={`displacement-${size}`}
-            initialThreads={[initial, oldThread]}
-            showDraft
-          />,
+          <LocaleProvider locale="en">
+            <Harness
+              key={`displacement-${size}`}
+              initialThreads={[initial, oldThread]}
+              showDraft
+            />
+          </LocaleProvider>,
         ),
       )
       await act(async () => ControlledWebSocket.instances.at(-1)!.open())
@@ -619,11 +624,13 @@ describe('bounded live authorization lifecycle', () => {
     const latest = initialWindow(expanded)
     await act(async () =>
       root.render(
-        <Harness
-          key="recovery-history"
-          showDraft
-          initialThreads={[expanded, oldThread]}
-        />,
+        <LocaleProvider locale="en">
+          <Harness
+            key="recovery-history"
+            showDraft
+            initialThreads={[expanded, oldThread]}
+          />
+        </LocaleProvider>,
       ),
     )
     fetchMock.mockImplementation((input: string) =>
@@ -692,7 +699,9 @@ describe('bounded live authorization lifecycle', () => {
     }
     await act(async () =>
       root.render(
-        <Harness key="expanded" initialThreads={[expanded, oldThread]} />,
+        <LocaleProvider locale="en">
+          <Harness key="expanded" initialThreads={[expanded, oldThread]} />
+        </LocaleProvider>,
       ),
     )
     fetchMock.mockImplementationOnce(() =>
@@ -731,7 +740,11 @@ describe('bounded live authorization lifecycle', () => {
       id: `selected-${i}`,
     }))
     await act(async () =>
-      root.render(<Harness key="membership" initialThreads={initial} />),
+      root.render(
+        <LocaleProvider locale="en">
+          <Harness key="membership" initialThreads={initial} />
+        </LocaleProvider>,
+      ),
     )
     fetchMock.mockImplementation(() => authorizedResponse(initial))
     await act(async () => ControlledWebSocket.instances.at(-1)!.open())
@@ -793,7 +806,9 @@ describe('bounded live authorization lifecycle', () => {
     }
     await act(async () =>
       root.render(
-        <Harness key="displaced" initialThreads={[initial, oldThread]} />,
+        <LocaleProvider locale="en">
+          <Harness key="displaced" initialThreads={[initial, oldThread]} />
+        </LocaleProvider>,
       ),
     )
     fetchMock.mockImplementation(() => authorizedResponse([initial, oldThread]))
@@ -932,7 +947,13 @@ describe('bounded live authorization lifecycle', () => {
   })
 
   test('preserves newer applied threads across a delayed direct-renewal GET', async () => {
-    await act(async () => root.render(<Harness showAppliedMutation />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <Harness showAppliedMutation />
+        </LocaleProvider>,
+      ),
+    )
     fetchMock.mockImplementationOnce(() => authorizedResponse([oldThread]))
     const first = ControlledWebSocket.instances[0]!
     await act(async () => first.open())
@@ -996,7 +1017,13 @@ describe('bounded live authorization lifecycle', () => {
   })
 
   test('replaces an aborted renewal GET once to recover a remote comment missing from the mutation snapshot', async () => {
-    await act(async () => root.render(<Harness showAppliedMutation />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <Harness showAppliedMutation />
+        </LocaleProvider>,
+      ),
+    )
     const first = ControlledWebSocket.instances[0]!
     await act(async () => first.open())
     await settleAuthorizedResponses()
@@ -1059,7 +1086,13 @@ describe('bounded live authorization lifecycle', () => {
   })
 
   test('reconciles membership after an applied mutation without deferred work', async () => {
-    await act(async () => root.render(<Harness showAppliedMutation />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <Harness showAppliedMutation />
+        </LocaleProvider>,
+      ),
+    )
     await act(async () => ControlledWebSocket.instances[0]!.open())
     await settleAuthorizedResponses()
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -1285,7 +1318,13 @@ describe('bounded live authorization lifecycle', () => {
   test.each(['renewal', 'bounded'] as const)(
     'reconciles once on %s open after a newer applied mutation',
     async (kind) => {
-      await act(async () => root.render(<Harness showAppliedMutation />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale="en">
+            <Harness showAppliedMutation />
+          </LocaleProvider>,
+        ),
+      )
       const first = ControlledWebSocket.instances[0]!
       await act(async () => first.open())
       await settleAuthorizedResponses()
@@ -1347,7 +1386,13 @@ describe('bounded live authorization lifecycle', () => {
   test.each(['renewal', 'bounded'] as const)(
     'reconciles once on %s open after a mutation settles during its check',
     async (kind) => {
-      await act(async () => root.render(<Harness showAppliedMutation />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale="en">
+            <Harness showAppliedMutation />
+          </LocaleProvider>,
+        ),
+      )
       const first = ControlledWebSocket.instances[0]!
       await act(async () => first.open())
       await settleAuthorizedResponses()
@@ -2035,7 +2080,13 @@ describe('bounded live authorization lifecycle', () => {
   test('clears pre-open timers on open, artifact replacement, and teardown', async () => {
     const old = ControlledWebSocket.instances[0]!
     await advance(5_000)
-    await act(async () => root.render(<Harness artifactId="artifact-2" />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <Harness artifactId="artifact-2" />
+        </LocaleProvider>,
+      ),
+    )
     const current = ControlledWebSocket.instances[1]!
     await staleEvents(old)
     await act(async () => {
@@ -2046,7 +2097,13 @@ describe('bounded live authorization lifecycle', () => {
     await advance(VIEWER_FETCH_TIMEOUT_MS)
     expect(current.readyState).toBe(ControlledWebSocket.OPEN)
     expect(ControlledWebSocket.instances).toHaveLength(2)
-    await act(async () => root.render(<Harness artifactId="artifact-3" />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <Harness artifactId="artifact-3" />
+        </LocaleProvider>,
+      ),
+    )
     const disposed = ControlledWebSocket.instances[2]!
     await act(async () => root.render(null))
     expect(vi.getTimerCount()).toBe(0)

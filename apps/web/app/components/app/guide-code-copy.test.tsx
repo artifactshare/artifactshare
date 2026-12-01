@@ -1,19 +1,16 @@
 // @vitest-environment happy-dom
 
+import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { renderMarkdownBody } from '~/lib/markdown-renderer.server'
 import { GuideProse } from './guide-shell'
-import { bindI18n } from '~/lib/i18n'
 import type { Locale } from '~/i18n/messages'
 
 const writeClipboardText = vi.hoisted(() => vi.fn())
 vi.mock('~/lib/clipboard', () => ({ writeClipboardText }))
 const localeState = vi.hoisted(() => ({ locale: 'en' as Locale }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => bindI18n(localeState.locale),
-}))
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -35,9 +32,11 @@ async function renderGuide(locale: Locale = 'en') {
   )
   await act(async () => {
     root.render(
-      <GuideProse>
-        <div dangerouslySetInnerHTML={{ __html: html }} />
-      </GuideProse>,
+      <LocaleProvider locale={localeState.locale}>
+        <GuideProse>
+          <div dangerouslySetInnerHTML={{ __html: html }} />
+        </GuideProse>
+      </LocaleProvider>,
     )
   })
 }

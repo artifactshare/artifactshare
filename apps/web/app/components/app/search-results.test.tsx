@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, test } from 'vitest'
+import { renderLocaleMarkup } from '~/test/locale-render'
 import { SearchResults, type SearchResponse } from './search-results'
 
 const result: Exclude<SearchResponse, { error: unknown }> = {
@@ -163,31 +164,18 @@ test.each([
 ] as const)(
   'empty search copy and recovery layout for %s %s',
   (locale, filters, title) => {
-    const router = createMemoryRouter(
-      [
-        {
-          id: 'root',
-          path: '*',
-          loader: () => ({ locale }),
-          element: (
-            <SearchResults
-              result={{
-                ...result,
-                relaxations: filters.includes('period')
-                  ? [{ filter: 'date', total: { value: 2, relation: 'eq' } }]
-                  : [],
-              }}
-              actor="viewer"
-            />
-          ),
-        },
-      ],
-      {
-        initialEntries: [`/search?q=planning${filters}`],
-        hydrationData: { loaderData: { root: { locale } } },
-      },
+    const html = renderLocaleMarkup(
+      <SearchResults
+        result={{
+          ...result,
+          relaxations: filters.includes('period')
+            ? [{ filter: 'date', total: { value: 2, relation: 'eq' } }]
+            : [],
+        }}
+        actor="viewer"
+      />,
+      { locale, entries: [`/search?q=planning${filters}`] },
     )
-    const html = renderToStaticMarkup(<RouterProvider router={router} />)
     expect(html).toContain(title)
     expect(html).toMatch(/data-slot="empty-title"[^>]*>[^<]+<\/div>/)
     expect(html).toMatch(/data-slot="empty-icon" data-variant="icon"/)

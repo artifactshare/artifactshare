@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { settleCommentRuntimeMutation } from '~/test/comment-runtime-driver'
 import { messageCursor } from '~/lib/comment-cursor'
 // @vitest-environment happy-dom
@@ -15,10 +16,6 @@ vi.mock('react-router', async (original) => ({
   ...(await original<typeof import('react-router')>()),
   useRevalidator: () => ({ revalidate: vi.fn() }),
 }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 describe('comment Session', () => {
   const at = '2026-05-01T00:00:00.000Z'
   function thread(id: string, body = id): CommentThreadView {
@@ -111,11 +108,13 @@ describe('comment Session', () => {
     if (!root) root = createRoot(document.createElement('div'))
     await act(async () =>
       root!.render(
-        <Harness
-          target={target}
-          artifact={artifact}
-          navigationTarget={navigationTarget}
-        />,
+        <LocaleProvider locale="en">
+          <Harness
+            target={target}
+            artifact={artifact}
+            navigationTarget={navigationTarget}
+          />
+        </LocaleProvider>,
       ),
     )
   }
@@ -882,7 +881,13 @@ describe('comment Session', () => {
         </>
       )
     }
-    await act(async () => root!.render(<IdentityHarness user="reviewer" />))
+    await act(async () =>
+      root!.render(
+        <LocaleProvider locale="en">
+          <IdentityHarness user="reviewer" />
+        </LocaleProvider>,
+      ),
+    )
     const owner = comments.pageSession
     const replace = comments.replaceThreads
     const draft = container.querySelector('textarea')!
@@ -890,7 +895,11 @@ describe('comment Session', () => {
     const oldSocket = ReconnectSocket.instances[0]
     await act(async () => oldSocket.open())
     await act(async () =>
-      root!.render(<IdentityHarness user="other-reviewer" />),
+      root!.render(
+        <LocaleProvider locale="en">
+          <IdentityHarness user="other-reviewer" />
+        </LocaleProvider>,
+      ),
     )
     expect(oldSocket.readyState).toBe(3)
     expect(ReconnectSocket.instances).toHaveLength(2)
@@ -925,7 +934,11 @@ describe('comment Session', () => {
     try {
       root = createRoot(document.createElement('div'))
       await act(async () =>
-        root!.render(<Harness liveEnabled onLayout={onLayout} />),
+        root!.render(
+          <LocaleProvider locale="en">
+            <Harness liveEnabled onLayout={onLayout} />
+          </LocaleProvider>,
+        ),
       )
       const oldSocket = ReconnectSocket.instances[0]
       await act(async () => oldSocket.open())
@@ -981,7 +994,9 @@ describe('comment Session', () => {
         root = createRoot(document.createElement('div'))
         await act(async () =>
           root!.render(
-            <Harness liveEnabled={liveEnabled} onLayout={onLayout} />,
+            <LocaleProvider locale="en">
+              <Harness liveEnabled={liveEnabled} onLayout={onLayout} />
+            </LocaleProvider>,
           ),
         )
         expect(fetch).toHaveBeenCalledTimes(1)
@@ -1078,7 +1093,13 @@ describe('comment Session', () => {
       try {
         const container = document.createElement('div')
         root = createRoot(container)
-        await act(async () => root!.render(<Harness liveEnabled draft />))
+        await act(async () =>
+          root!.render(
+            <LocaleProvider locale="en">
+              <Harness liveEnabled draft />
+            </LocaleProvider>,
+          ),
+        )
         const draft = container.querySelector('textarea')!
         draft.value = 'Keep this unsent reply'
         await act(async () =>
@@ -1278,7 +1299,13 @@ describe('comment Session', () => {
       }),
     )
     root = createRoot(document.createElement('div'))
-    await act(async () => root!.render(<Harness liveEnabled />))
+    await act(async () =>
+      root!.render(
+        <LocaleProvider locale="en">
+          <Harness liveEnabled />
+        </LocaleProvider>,
+      ),
+    )
     await act(async () => comments.replaceThreads([anchored, initial[1]]))
     await act(async () => {
       void paging.load({ aroundMessageId: 'z2', limit: 50 })
@@ -1421,7 +1448,13 @@ describe('comment Session', () => {
       )
       try {
         root = createRoot(document.createElement('div'))
-        await act(async () => root!.render(<Harness liveEnabled />))
+        await act(async () =>
+          root!.render(
+            <LocaleProvider locale="en">
+              <Harness liveEnabled />
+            </LocaleProvider>,
+          ),
+        )
         await act(async () =>
           comments.replaceThreads([
             mode === 'recovery window' ? windowThread : expandedThread,
@@ -1554,7 +1587,13 @@ describe('comment Session', () => {
         }),
       )
       root = createRoot(document.createElement('div'))
-      await act(async () => root!.render(<Harness liveEnabled />))
+      await act(async () =>
+        root!.render(
+          <LocaleProvider locale="en">
+            <Harness liveEnabled />
+          </LocaleProvider>,
+        ),
+      )
       const socket = ReconnectSocket.instances.at(-1)!
       await act(async () => socket.open())
       await until(
@@ -1708,7 +1747,13 @@ describe('comment Session', () => {
       .mockReturnValue('visible')
     try {
       root = createRoot(document.createElement('div'))
-      await act(async () => root!.render(<Harness liveEnabled />))
+      await act(async () =>
+        root!.render(
+          <LocaleProvider locale="en">
+            <Harness liveEnabled />
+          </LocaleProvider>,
+        ),
+      )
       const socket = ReconnectSocket.instances.at(-1)!
       await act(async () => socket.open())
       await until(() => fetch.mock.calls.length === 1)
@@ -1740,7 +1785,9 @@ describe('comment Session', () => {
     const show = async (artifact: string) => {
       await act(async () =>
         root!.render(
-          <Harness artifact={artifact} navigationTarget={null} liveEnabled />,
+          <LocaleProvider locale="en">
+            <Harness artifact={artifact} navigationTarget={null} liveEnabled />
+          </LocaleProvider>,
         ),
       )
       await act(async () => ReconnectSocket.instances.at(-1)!.open())

@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -20,7 +21,6 @@ vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner' }),
 }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 
 // Real dialog/form boundary; the controlled action never contacts Slack.
 test.each(['retry', 'dismiss and reopen'] as const)(
@@ -88,7 +88,13 @@ test.each(['retry', 'dismiss and reopen'] as const)(
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale="en">
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       const trigger = page.getByRole('button', {
         name: 'Disconnect',
         exact: true,
@@ -234,7 +240,13 @@ test.each(['forbidden', 'not-found'] as const)(
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale="en">
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       const trigger = page.getByRole('button', {
         name: 'Disconnect',
         exact: true,

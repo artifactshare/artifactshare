@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { Window } from 'happy-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
@@ -20,7 +21,6 @@ vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner', workspaceId: 'workspace' }),
 }))
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(language.locale) }))
 import ExternalAccessPage, { action } from './external-access'
 
 beforeEach(() => {
@@ -195,7 +195,11 @@ test('Free owners have a billing link and explicit page-wide save instructions',
       ],
     },
   ])
-  const html = renderToStaticMarkup(<RouterProvider router={router} />)
+  const html = renderToStaticMarkup(
+    <LocaleProvider locale={language.locale}>
+      <RouterProvider router={router} />
+    </LocaleProvider>,
+  )
   expect(html).toContain('href="/settings/billing"')
   expect(html).toContain(
     'External posting is available on Plus and Team. View Plan and billing.',
@@ -297,7 +301,11 @@ test.each([false, true])(
       },
     )
     try {
-      const html = renderToStaticMarkup(<RouterProvider router={router} />)
+      const html = renderToStaticMarkup(
+        <LocaleProvider locale={language.locale}>
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      )
       if (failed) {
         expect(html).toContain('role="alert"')
         expect(html).toContain('value="7"')
@@ -383,7 +391,11 @@ test.each([
       },
     )
     try {
-      const html = renderToStaticMarkup(<RouterProvider router={router} />)
+      const html = renderToStaticMarkup(
+        <LocaleProvider locale={language.locale}>
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      )
       if (expected === null) {
         expect(html).not.toContain('data-shortened-links')
       } else {
@@ -454,7 +466,9 @@ test.each(['en', 'ja'] as const)(
         ])
         const doc = new Window().document
         doc.body.innerHTML = renderToStaticMarkup(
-          <RouterProvider router={router} />,
+          <LocaleProvider locale={language.locale}>
+            <RouterProvider router={router} />
+          </LocaleProvider>,
         )
         router.dispose()
         const expiry = doc.querySelector('[name="defaultDays"]')!

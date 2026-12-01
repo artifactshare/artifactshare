@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -22,7 +23,6 @@ import * as tokens from './_content/tokens'
 import * as members from './_content/index'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/services/project/project-membership.server', () => ({
   listJoinedProjectsForDropdown: async () => [],
@@ -352,9 +352,11 @@ test('a hydrated Settings page keeps its shell after creating a token and refres
   try {
     await act(async () =>
       root.render(
-        <TooltipProvider>
-          <RouterProvider router={router} />
-        </TooltipProvider>,
+        <LocaleProvider locale="en">
+          <TooltipProvider>
+            <RouterProvider router={router} />
+          </TooltipProvider>
+        </LocaleProvider>,
       ),
     )
     await vi.waitFor(() => expect(breadcrumb()).toBe('Example'))

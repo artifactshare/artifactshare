@@ -1,13 +1,10 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, test, vi } from 'vitest'
 import { MemoryRouter } from 'react-router'
 import { ViewerNav } from './viewer-nav'
 
 let mockedLocale = 'en' as 'en' | 'ja'
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n(mockedLocale) }
-})
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => true }))
 
 describe('ViewerNav', () => {
@@ -19,9 +16,11 @@ describe('ViewerNav', () => {
     (locale, home, homeHref) => {
       mockedLocale = locale
       const html = renderToStaticMarkup(
-        <MemoryRouter initialEntries={['/a/demo']}>
-          <ViewerNav anonymous />
-        </MemoryRouter>,
+        <LocaleProvider locale={mockedLocale}>
+          <MemoryRouter initialEntries={['/a/demo']}>
+            <ViewerNav anonymous />
+          </MemoryRouter>
+        </LocaleProvider>,
       )
       expect(html).toContain(`aria-label="${home}"`)
       expect(html).toContain(`href="${homeHref}"`)
@@ -36,13 +35,18 @@ describe('ViewerNav', () => {
   test('keeps the signed-in return link without an About replacement', () => {
     mockedLocale = 'en'
     const html = renderToStaticMarkup(
-      <MemoryRouter
-        initialEntries={[
-          { pathname: '/a/demo', state: { galleryReturnTo: '/projects/demo' } },
-        ]}
-      >
-        <ViewerNav />
-      </MemoryRouter>,
+      <LocaleProvider locale={mockedLocale}>
+        <MemoryRouter
+          initialEntries={[
+            {
+              pathname: '/a/demo',
+              state: { galleryReturnTo: '/projects/demo' },
+            },
+          ]}
+        >
+          <ViewerNav />
+        </MemoryRouter>
+      </LocaleProvider>,
     )
     expect(html).toContain('href="/projects/demo"')
     expect(html).toContain('aria-label="Back"')
@@ -54,9 +58,11 @@ describe('ViewerNav', () => {
   test('links anonymous link-domain viewers back to the app origin', () => {
     mockedLocale = 'ja'
     const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/a/demo']}>
-        <ViewerNav anonymous appOrigin="https://artifactshare.com" />
-      </MemoryRouter>,
+      <LocaleProvider locale={mockedLocale}>
+        <MemoryRouter initialEntries={['/a/demo']}>
+          <ViewerNav anonymous appOrigin="https://artifactshare.com" />
+        </MemoryRouter>
+      </LocaleProvider>,
     )
 
     expect(html).toContain('href="https://artifactshare.com/ja"')
@@ -67,9 +73,11 @@ describe('ViewerNav', () => {
     (locale) => {
       mockedLocale = locale
       const html = renderToStaticMarkup(
-        <MemoryRouter initialEntries={['/a/demo']}>
-          <ViewerNav />
-        </MemoryRouter>,
+        <LocaleProvider locale={mockedLocale}>
+          <MemoryRouter initialEntries={['/a/demo']}>
+            <ViewerNav />
+          </MemoryRouter>
+        </LocaleProvider>,
       )
       expect(html).toContain('href="/"')
       expect(html).not.toContain('>About</a>')
@@ -81,9 +89,11 @@ describe('ViewerNav', () => {
   test('keeps the error variant linked home without About', () => {
     mockedLocale = 'en'
     const html = renderToStaticMarkup(
-      <MemoryRouter initialEntries={['/a/demo']}>
-        <ViewerNav variant="error" />
-      </MemoryRouter>,
+      <LocaleProvider locale={mockedLocale}>
+        <MemoryRouter initialEntries={['/a/demo']}>
+          <ViewerNav variant="error" />
+        </MemoryRouter>
+      </LocaleProvider>,
     )
     expect(html).not.toContain('>About</a>')
     expect(html).not.toContain('href="/about"')

@@ -1,6 +1,7 @@
 // NOTE: vitest browser mode は `$` を含むディレクトリ内のテストファイルを
 // 読み込めない (module URL 解決が止まる) ため、このファイルだけ
 // `a.$id/+components/` の外に置く。import 先が `$` を含むのは問題ない。
+import { LocaleProvider } from '~/hooks/use-t'
 import { useReducer, useRef } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
@@ -19,10 +20,6 @@ import {
 import { useViewerList } from './a.$id/+hooks/use-viewer-list'
 
 // root loader が無い harness のため locale を en に固定した実カタログを使う。
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 
 // MemoryRouter は data router ではないため、revalidator を使う hooks を差し替える。
 vi.mock('./a.$id/+hooks/use-remove-artifact', () => ({
@@ -215,9 +212,11 @@ describe('viewer list browser behavior', () => {
 
   async function renderHarness(ownerName?: string) {
     root.render(
-      <MemoryRouter initialEntries={['/a/s1']}>
-        <Harness ownerName={ownerName} />
-      </MemoryRouter>,
+      <LocaleProvider locale="en">
+        <MemoryRouter initialEntries={['/a/s1']}>
+          <Harness ownerName={ownerName} />
+        </MemoryRouter>
+      </LocaleProvider>,
     )
     await vi.waitFor(() => {
       expect(container.querySelector('[data-viewer-list-entry]')).not.toBeNull()

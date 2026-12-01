@@ -1,8 +1,8 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
-import { bindI18n } from '~/lib/i18n'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import {
   CLI_REFERENCE_ENTRY_POINT,
@@ -17,9 +17,6 @@ import { CliReferencePage } from './cli-reference-page'
 import '~/app.css'
 
 const context = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => bindI18n(context.locale),
-}))
 
 vi.mock('~/lib/clipboard', () => ({ writeClipboardText: vi.fn() }))
 
@@ -40,13 +37,15 @@ async function mount(locale: 'en' | 'ja', width: number, theme: string) {
   document.body.replaceChildren(host)
   root = createRoot(host)
   root.render(
-    <MemoryRouter
-      initialEntries={[locale === 'ja' ? '/ja/guides/cli' : '/guides/cli']}
-    >
-      <TooltipProvider delayDuration={300} disableHoverableContent>
-        <CliReferencePage locale={locale} />
-      </TooltipProvider>
-    </MemoryRouter>,
+    <LocaleProvider locale={context.locale}>
+      <MemoryRouter
+        initialEntries={[locale === 'ja' ? '/ja/guides/cli' : '/guides/cli']}
+      >
+        <TooltipProvider delayDuration={300} disableHoverableContent>
+          <CliReferencePage locale={locale} />
+        </TooltipProvider>
+      </MemoryRouter>
+    </LocaleProvider>,
   )
   await vi.waitFor(() =>
     expect(host.querySelector('#commands article')).not.toBeNull(),

@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import type { BillingPlan } from '~/lib/billing-prices'
 import { Window } from 'happy-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -5,10 +6,6 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('ja') }
-})
 
 import BillingPage, { CheckoutActions, DowngradeImpact } from './billing'
 import { BILLING_PRICES, formatPrice, PLAN_DISPLAY } from '~/lib/billing-prices'
@@ -41,7 +38,11 @@ function renderCheckout(
     ],
     { initialEntries: ['/'] },
   )
-  return renderToStaticMarkup(<RouterProvider router={router} />)
+  return renderToStaticMarkup(
+    <LocaleProvider locale="ja">
+      <RouterProvider router={router} />
+    </LocaleProvider>,
+  )
 }
 
 const teamMonthlyContract: SubscriptionContract = {
@@ -131,7 +132,11 @@ function renderBillingPage(
     ],
     { initialEntries: ['/'] },
   )
-  return renderToStaticMarkup(<RouterProvider router={router} />)
+  return renderToStaticMarkup(
+    <LocaleProvider locale="ja">
+      <RouterProvider router={router} />
+    </LocaleProvider>,
+  )
 }
 
 describe('billing plan comparison', () => {
@@ -267,7 +272,11 @@ describe('subscribed contract management', () => {
       ],
       { initialEntries: ['/'] },
     )
-    const html = renderToStaticMarkup(<RouterProvider router={router} />)
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale="ja">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    )
 
     expect(html).toContain(
       t('ja', 'billing.downgrade.storage', {
@@ -307,7 +316,11 @@ describe('subscribed contract management', () => {
       ],
       { initialEntries: ['/'] },
     )
-    const html = renderToStaticMarkup(<RouterProvider router={router} />)
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale="ja">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    )
 
     expect(html).not.toContain(copyTail('billing.downgrade.overStorage'))
     expect(html).not.toContain(copyTail('billing.downgrade.overProjects'))

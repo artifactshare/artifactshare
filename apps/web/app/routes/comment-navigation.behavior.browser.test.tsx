@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -10,10 +11,6 @@ import {
   type ViewerShellArtifact,
 } from './a.$id/+components/viewer-shell'
 
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 const at = '2026-05-01T00:00:00.000Z'
 function thread(id: string): CommentThreadView {
   return {
@@ -106,7 +103,11 @@ async function mount(target = 'outside') {
   const host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
-  root.render(<RouterProvider router={router} />)
+  root.render(
+    <LocaleProvider locale="en">
+      <RouterProvider router={router} />
+    </LocaleProvider>,
+  )
   await vi.waitFor(() => expect(router!.state.location.search).toBe(''))
 }
 afterEach(() => {

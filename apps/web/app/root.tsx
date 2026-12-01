@@ -27,6 +27,7 @@ import { MESSAGES } from '~/i18n/messages'
 import { sandboxBlockReportMiddleware } from '~/middleware/sandbox-block-report.server'
 import { sessionMiddleware } from '~/middleware/auth'
 import { linkDomainContext, userContext } from '~/middleware/context'
+import { LocaleProvider } from '~/hooks/use-t'
 import { Toaster } from '~/components/ui/sonner'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { getAppTheme } from '~/lib/app-theme.server'
@@ -180,15 +181,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <AnalyticsConsentProvider>
-          <TooltipProvider delayDuration={300} disableHoverableContent>
-            <RenderClockProvider renderedAt={data?.renderedAt ?? null}>
-              {children}
-            </RenderClockProvider>
-          </TooltipProvider>
-          <AnalyticsConsentBanner />
-          <Toaster position="bottom-center" theme={appTheme} locale={locale} />
-        </AnalyticsConsentProvider>
+        <LocaleProvider locale={locale}>
+          <AnalyticsConsentProvider>
+            <TooltipProvider delayDuration={300} disableHoverableContent>
+              <RenderClockProvider renderedAt={data?.renderedAt ?? null}>
+                {children}
+              </RenderClockProvider>
+            </TooltipProvider>
+            <AnalyticsConsentBanner />
+            <Toaster
+              position="bottom-center"
+              theme={appTheme}
+              locale={locale}
+            />
+          </AnalyticsConsentProvider>
+        </LocaleProvider>
         <AnalyticsGtag
           shouldLoadAnalytics={
             data?.analyticsConsent?.shouldLoadAnalytics ?? false

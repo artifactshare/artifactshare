@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -20,10 +21,6 @@ vi.mock('~/lib/auth-client', async (importOriginal) => ({
   deviceDeny: transport.deviceDeny,
   signInToCurrentPage: transport.signInToCurrentPage,
 }))
-vi.mock('~/hooks/use-t', async () => {
-  const { bindI18n } = await import('~/lib/i18n')
-  return { useT: () => bindI18n('en') }
-})
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
   useSearchParams: () => [deviceParams],
@@ -62,11 +59,13 @@ async function render(query: string, body: unknown = {}) {
   root = createRoot(container)
   await act(async () =>
     root!.render(
-      <Device
-        {...({
-          loaderData: { signedIn: true, agentApproval: null },
-        } as Parameters<typeof Device>[0])}
-      />,
+      <LocaleProvider locale="en">
+        <Device
+          {...({
+            loaderData: { signedIn: true, agentApproval: null },
+          } as Parameters<typeof Device>[0])}
+        />
+      </LocaleProvider>,
     ),
   )
 }

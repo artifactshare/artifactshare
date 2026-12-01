@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { FormData, Window } from 'happy-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -5,7 +6,6 @@ import { expect, test, vi } from 'vitest'
 import { bindI18n } from '~/lib/i18n'
 
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n(language.locale) }))
 import { ArtifactFilters } from './+components/artifact-filters'
 
 test.each(['en', 'ja'] as const)(
@@ -29,7 +29,9 @@ test.each(['en', 'ja'] as const)(
       ])
       const doc = new Window().document
       doc.body.innerHTML = renderToStaticMarkup(
-        <RouterProvider router={router} />,
+        <LocaleProvider locale={language.locale}>
+          <RouterProvider router={router} />
+        </LocaleProvider>,
       )
       router.dispose()
       expect(doc.querySelector('button[type="submit"]')?.textContent).toBe(

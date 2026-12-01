@@ -1,3 +1,4 @@
+import { LocaleProvider } from '~/hooks/use-t'
 import { act, Profiler } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -23,7 +24,6 @@ vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner' }),
 }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 
 function Page() {
   const policy = useLoaderData<WorkspaceLinkPolicy>()
@@ -88,7 +88,13 @@ test('dirty toggles are discarded on navigation, retained on failure, and saved 
   document.body.appendChild(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     const toggle = page.getByRole('checkbox', { name: /^Link sharing/ })
     await expect.element(toggle).toBeChecked()
     await expect
@@ -242,7 +248,13 @@ test.each([
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale="en">
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       await page.getByRole('checkbox', { name: /^Link sharing/ }).click()
       if (maximum === null)
         await page
@@ -395,7 +407,13 @@ test('invalid or refused preview cannot save and a later non-reduction bypasses 
   document.body.appendChild(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     const maxInput = page.getByRole('spinbutton', {
       name: 'Maximum expiration',
       exact: true,
@@ -486,7 +504,13 @@ test('successful recovery with unchanged persisted values clears the previous sa
   document.body.appendChild(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     const defaultDays = page.getByRole('spinbutton', {
       name: 'Default expiration',
       exact: true,
@@ -614,7 +638,13 @@ test.each(['preview', 'forbidden'] as const)(
     document.body.appendChild(container)
     const root = createRoot(container)
     try {
-      await act(async () => root.render(<RouterProvider router={router} />))
+      await act(async () =>
+        root.render(
+          <LocaleProvider locale="en">
+            <RouterProvider router={router} />
+          </LocaleProvider>,
+        ),
+      )
       const dialog = page.getByRole('alertdialog')
       if (kind === 'forbidden') {
         await expect.element(page.getByRole('alert')).toBeVisible()
@@ -711,26 +741,28 @@ test.each([30, 90])(
     try {
       await act(async () =>
         root.render(
-          <Profiler
-            id="external-access"
-            onRender={() => {
-              // Observe every committed frame, including the one before the
-              // effect starts saving a preview that is no longer a reduction.
-              if (
-                storedMaximum === 30 &&
-                submissions.length > 0 &&
-                !container.querySelector('[role="alert"]')
-              ) {
-                const maximum = container.querySelector<HTMLInputElement>(
-                  'input[name="maxDays"]',
-                )
-                if (!maximum) throw new Error('Maximum expiration is missing')
-                disabledDuringHandoff.push(maximum.disabled)
-              }
-            }}
-          >
-            <RouterProvider router={router} />
-          </Profiler>,
+          <LocaleProvider locale="en">
+            <Profiler
+              id="external-access"
+              onRender={() => {
+                // Observe every committed frame, including the one before the
+                // effect starts saving a preview that is no longer a reduction.
+                if (
+                  storedMaximum === 30 &&
+                  submissions.length > 0 &&
+                  !container.querySelector('[role="alert"]')
+                ) {
+                  const maximum = container.querySelector<HTMLInputElement>(
+                    'input[name="maxDays"]',
+                  )
+                  if (!maximum) throw new Error('Maximum expiration is missing')
+                  disabledDuringHandoff.push(maximum.disabled)
+                }
+              }}
+            >
+              <RouterProvider router={router} />
+            </Profiler>
+          </LocaleProvider>,
         ),
       )
       await page
@@ -828,7 +860,13 @@ test('product checkboxes preserve checked, unchecked, disabled and coupled expir
   document.body.appendChild(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     const maximum = page.getByRole('checkbox', {
       name: 'No limit',
       exact: true,
@@ -896,7 +934,13 @@ test('permission-disabled product checkboxes retain their state and submit no va
   document.body.appendChild(container)
   const root = createRoot(container)
   try {
-    await act(async () => root.render(<RouterProvider router={router} />))
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
     const controls = container.querySelectorAll<HTMLButtonElement>(
       '[data-slot="checkbox"]',
     )

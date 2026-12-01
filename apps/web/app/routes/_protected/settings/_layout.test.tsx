@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { LocaleProvider } from '~/hooks/use-t'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { expect, test, vi } from 'vitest'
@@ -11,40 +12,41 @@ vi.mock('./+lib/settings-request.server', () => ({
 vi.mock('~/middleware/context', () => ({
   requireUser: () => ({ id: 'owner', email: 'owner@example.test' }),
 }))
-vi.mock('~/hooks/use-t', () => ({ useT: () => bindI18n('en') }))
 
 test.each(['checkout-success', 'forbidden', 'ok', 'unknown'])(
   '%s notice is in the settings content column after navigation',
   (status) => {
     const html = renderToStaticMarkup(
-      <MemoryRouter
-        initialEntries={[
-          `/settings/${status === 'forbidden' ? 'integrations' : 'billing'}?status=${status}`,
-        ]}
-      >
-        <SettingsLayout
-          loaderData={{
-            kind: 'team',
-            workspace: {
-              id: 'workspace',
-              name: 'Example workspace',
-              hd: null,
-              plan: 'team',
-              storageUsedBytes: 0,
-              storageQuotaBytes: 100,
-            },
-            currentUserIsAdmin: true,
-            currentUserRole: 'owner',
-            user: {
-              id: 'owner',
-              name: 'Owner',
-              email: 'owner@example.com',
-              image: null,
-              initial: 'O',
-            },
-          }}
-        />
-      </MemoryRouter>,
+      <LocaleProvider locale="en">
+        <MemoryRouter
+          initialEntries={[
+            `/settings/${status === 'forbidden' ? 'integrations' : 'billing'}?status=${status}`,
+          ]}
+        >
+          <SettingsLayout
+            loaderData={{
+              kind: 'team',
+              workspace: {
+                id: 'workspace',
+                name: 'Example workspace',
+                hd: null,
+                plan: 'team',
+                storageUsedBytes: 0,
+                storageQuotaBytes: 100,
+              },
+              currentUserIsAdmin: true,
+              currentUserRole: 'owner',
+              user: {
+                id: 'owner',
+                name: 'Owner',
+                email: 'owner@example.com',
+                image: null,
+                initial: 'O',
+              },
+            }}
+          />
+        </MemoryRouter>
+      </LocaleProvider>,
     )
     const document = new DOMParser().parseFromString(html, 'text/html')
     const notice = document.querySelector(
