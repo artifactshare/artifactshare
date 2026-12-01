@@ -1,14 +1,13 @@
-import { RouterContextProvider } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs, routeContext } from '~/test/route-args'
 import { serviceCallValues } from '~/test/service-call'
 import { settingsAdminGate } from '../+lib/settings-admin.server'
 
 const mocks = vi.hoisted(() => ({
-  requireUser: vi.fn(() => ({ id: 'u1', workspaceId: 'ws1' })),
   loadAuditEventsPage: vi.fn(),
 }))
 
-vi.mock('~/middleware/context', () => ({ requireUser: mocks.requireUser }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/services/workspace/workspace-audit-events.server', () => ({
   loadAuditEventsPage: mocks.loadAuditEventsPage,
@@ -22,18 +21,16 @@ describe('/settings/activity loader', () => {
   test('loads the requested page of activity for an admitted admin', async () => {
     const data = { events: [], total: 0, page: 1 }
     mocks.loadAuditEventsPage.mockResolvedValueOnce(data)
-    const context = new RouterContextProvider()
+    const context = routeContext({ user: sessionUser({ workspaceId: 'ws1' }) })
     context.set(settingsAdminGate, 'allowed')
-    const url = new URL('https://example.test/settings/activity?page=2')
 
     await expect(
-      loader({
-        context,
-        request: new Request(url),
-        params: {},
-        url,
-        pattern: '/settings/activity',
-      }),
+      loader(
+        loaderArgs({
+          context,
+          url: 'https://example.test/settings/activity?page=2',
+        }),
+      ),
     ).resolves.toEqual(data)
     expect(serviceCallValues(mocks.loadAuditEventsPage.mock.calls[0]!)).toEqual(
       expect.arrayContaining(['ws1', 2]),

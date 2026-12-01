@@ -1,11 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  createMemoryRouter,
-  Outlet,
-  RouterProvider,
-  RouterContextProvider,
-} from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { actionArgs, loaderArgs } from '~/test/route-args'
 import { serviceCallValues } from '~/test/service-call'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
@@ -15,11 +12,10 @@ const services = vi.hoisted(() => ({
   loadWorkspaceOwner: vi.fn(),
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'user', workspaceId: 'workspace' }),
-}))
 vi.mock('~/services/workspace/team-management.server', () => services)
 import { action, loader, default as GeneralPage } from './general'
+
+const viewer = sessionUser({ id: 'user', workspaceId: 'workspace' })
 
 function postForm(fields: Record<string, string>) {
   return new Request('https://artifactshare.com/settings/general', {
@@ -73,13 +69,12 @@ test('reads the workspace owner', async () => {
     image: null,
   }
   services.loadWorkspaceOwner.mockResolvedValue(owner)
-  const result = await loader({
-    request: new Request('https://artifactshare.com/settings/general'),
-    context: new RouterContextProvider(),
-    params: {},
-    url: new URL('https://artifactshare.com/settings/general'),
-    pattern: '/settings/general',
-  })
+  const result = await loader(
+    loaderArgs({
+      user: viewer,
+      url: 'https://artifactshare.com/settings/general',
+    }),
+  )
   expect(result).toEqual({ owner })
   expect(
     serviceCallValues(services.loadWorkspaceOwner.mock.calls[0]!),
@@ -92,20 +87,19 @@ describe('/settings/general action', () => {
     async (kind) => {
       if (kind !== 'invalid')
         services.updateWorkspaceName.mockResolvedValue({ kind })
-      const response = await action({
-        request: postForm(
-          kind === 'invalid'
-            ? { intent: 'wrong' }
-            : {
-                intent: 'update-workspace-name',
-                workspaceName: 'New name',
-              },
-        ),
-        context: new RouterContextProvider(),
-        params: {},
-        pattern: '/settings/general',
-        url: new URL('https://example.test/settings/general'),
-      })
+      const response = await action(
+        actionArgs({
+          user: viewer,
+          request: postForm(
+            kind === 'invalid'
+              ? { intent: 'wrong' }
+              : {
+                  intent: 'update-workspace-name',
+                  workspaceName: 'New name',
+                },
+          ),
+        }),
+      )
       expect(response.data).toEqual({
         ok: kind === 'ok',
         code: kind,
