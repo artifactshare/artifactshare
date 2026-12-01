@@ -7,7 +7,7 @@ import {
 import { prepareUploadSelection, uploadReadError } from '../upload-boundary.js'
 import {
   type ArtifactAppendRequest,
-  ARTIFACT_APPEND_RESPONSE_SCHEMA,
+  ArtifactAppendResponseSchema,
 } from '@artifactshare/contract'
 import type { OutputMode, ParsedArgs } from '../types.js'
 import { apiUrl, baseUrlOf, cliFetch, readJson, requestConfig } from '../api.js'
@@ -167,7 +167,7 @@ export async function runAppend(
       () => runAppend(parsed, mode, true, content),
       isRetry,
     )
-  const responseBody = isContract(ARTIFACT_APPEND_RESPONSE_SCHEMA, body)
+  const responseBody = isContract(ArtifactAppendResponseSchema, body)
     ? body
     : null
   const success = {

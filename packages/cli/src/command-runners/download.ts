@@ -5,7 +5,7 @@ import {
 } from '../write-boundary.js'
 import { dirname, join, resolve } from 'node:path'
 import {
-  ARTIFACTS_LIST_RESPONSE_SCHEMA,
+  ArtifactsListResponseSchema,
   isArtifactId,
 } from '@artifactshare/contract'
 import type { CliError, OutputMode, ParsedArgs } from '../types.js'
@@ -424,7 +424,7 @@ async function runProjectDownload(
         }),
         authFailure: response.status === 401,
       }
-    const contracted = ARTIFACTS_LIST_RESPONSE_SCHEMA.safeParse(body)
+    const contracted = ArtifactsListResponseSchema.safeParse(body)
     const raw = isRecord(body) ? body : null
     if (
       !contracted.success &&

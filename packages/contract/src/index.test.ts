@@ -3,39 +3,39 @@ import { File as NodeFile } from 'node:buffer'
 import { describe, expect, it, vi } from 'vitest'
 import {
   CliWorkspaceSchema,
-  API_ERROR_RESPONSE_SCHEMA,
-  ARTIFACT_APPEND_REQUEST_SCHEMA,
-  ARTIFACT_APPEND_RESPONSE_SCHEMA,
-  ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA,
-  ARTIFACT_DELETE_RESPONSE_SCHEMA,
-  ARTIFACT_READ_RESPONSE_SCHEMA,
-  ARTIFACT_UPLOAD_RESPONSE_SCHEMA,
+  ApiErrorResponseSchema,
+  ArtifactAppendRequestSchema,
+  ArtifactAppendResponseSchema,
+  ArtifactVersionUpdateResponseSchema,
+  ArtifactDeleteResponseSchema,
+  ArtifactReadResponseSchema,
+  ArtifactUploadResponseSchema,
   CLI_API_ENDPOINTS,
   CLI_DEVICE_CLIENT_ID,
-  CLI_DOCTOR_RESPONSE_SCHEMA,
-  CLI_AUTH_REFRESH_REQUEST_SCHEMA,
+  CliDoctorResponseSchema,
+  CliAuthRefreshRequestSchema,
   CliAuthRefreshCredentialsRequestSchema,
-  CLI_AUTH_REFRESH_RESPONSE_SCHEMA,
-  CLI_EDIT_REQUEST_SCHEMA,
-  CLI_EDIT_RESPONSE_SCHEMA,
-  CLI_MOVE_REQUEST_SCHEMA,
-  CLI_MOVE_RESPONSE_SCHEMA,
-  CLI_WHOAMI_RESPONSE_SCHEMA,
-  COMMENT_REQUEST_SCHEMA,
+  CliAuthRefreshResponseSchema,
+  CliEditRequestSchema,
+  CliEditResponseSchema,
+  CliMoveRequestSchema,
+  CliMoveResponseSchema,
+  CliWhoamiResponseSchema,
+  CommentRequestSchema,
   CommentAnchorSchema,
-  COMMENT_POST_RESPONSE_SCHEMA,
-  COMMENT_ACTION_RESPONSE_SCHEMA,
-  COMMENT_DELETE_RESPONSE_SCHEMA,
-  COMMENTS_LIST_RESPONSE_SCHEMA,
+  CommentPostResponseSchema,
+  CommentActionResponseSchema,
+  CommentDeleteResponseSchema,
+  CommentsListResponseSchema,
   DeviceApproveRequestSchema,
   DeviceDenyRequestSchema,
   DeviceVerifyQuerySchema,
   DeviceVerifyResponseSchema,
-  DEVICE_CODE_REQUEST_SCHEMA,
-  DEVICE_CODE_RESPONSE_SCHEMA,
-  DEVICE_TOKEN_REQUEST_SCHEMA,
-  DEVICE_TOKEN_RESPONSE_SCHEMA,
-  DOWNLOAD_MANIFEST_RESPONSE_SCHEMA,
+  DeviceCodeRequestSchema,
+  DeviceCodeResponseSchema,
+  DeviceTokenRequestSchema,
+  DeviceTokenResponseSchema,
+  DownloadManifestResponseSchema,
   ArtifactReadQueryParamsSchema,
   ArtifactReadQuerySchema,
   ArtifactUploadFormSchema,
@@ -49,9 +49,9 @@ import {
   CommentPostRequestSchema,
   ProjectCreateRequestSchema,
   ProjectEditRequestSchema,
-  PROJECT_EDIT_RESPONSE_SCHEMA,
-  PROJECTS_LIST_RESPONSE_SCHEMA,
-  RESOLVE_RESPONSE_SCHEMA,
+  ProjectEditResponseSchema,
+  ProjectsListResponseSchema,
+  ResolveResponseSchema,
 } from './index.js'
 
 const shareUrl = 'https://artifactshare.example/a/abc123def4'
@@ -122,20 +122,20 @@ describe('@artifactshare/contract', () => {
       project_selector: 'Launch',
     }
     expect(
-      DEVICE_CODE_REQUEST_SCHEMA.parse({ ...request, preset: 'agent' }),
+      DeviceCodeRequestSchema.parse({ ...request, preset: 'agent' }),
     ).toEqual({
       ...request,
       preset: 'agent',
     })
-    expect(DEVICE_CODE_REQUEST_SCHEMA.safeParse(request).success).toBe(false)
+    expect(DeviceCodeRequestSchema.safeParse(request).success).toBe(false)
     expect(
-      DEVICE_CODE_REQUEST_SCHEMA.safeParse({
+      DeviceCodeRequestSchema.safeParse({
         ...request,
         preset: 'unrestricted',
       }).success,
     ).toBe(false)
     expect(
-      DEVICE_CODE_REQUEST_SCHEMA.parse({ client_id: CLI_DEVICE_CLIENT_ID }),
+      DeviceCodeRequestSchema.parse({ client_id: CLI_DEVICE_CLIENT_ID }),
     ).toEqual({
       client_id: CLI_DEVICE_CLIENT_ID,
     })
@@ -148,23 +148,23 @@ describe('@artifactshare/contract', () => {
     }
     for (const client_id of [CLI_DEVICE_CLIENT_ID, 'another-client']) {
       const expected = client_id === CLI_DEVICE_CLIENT_ID
-      expect(DEVICE_CODE_REQUEST_SCHEMA.safeParse({ client_id }).success).toBe(
+      expect(DeviceCodeRequestSchema.safeParse({ client_id }).success).toBe(
         expected,
       )
       expect(
-        DEVICE_TOKEN_REQUEST_SCHEMA.safeParse({ ...token, client_id }).success,
+        DeviceTokenRequestSchema.safeParse({ ...token, client_id }).success,
       ).toBe(expected)
     }
   })
 
   it('accepts both rotating and legacy refresh wire shapes', () => {
     expect(
-      CLI_AUTH_REFRESH_REQUEST_SCHEMA.parse({
+      CliAuthRefreshRequestSchema.parse({
         refresh_token: 'asr_legacy',
       }),
     ).toEqual({ refresh_token: 'asr_legacy' })
     expect(
-      CLI_AUTH_REFRESH_REQUEST_SCHEMA.parse({
+      CliAuthRefreshRequestSchema.parse({
         refresh_token: 'asr_refresh',
         rotation_request_id: 'rotation-1',
       }),
@@ -174,7 +174,7 @@ describe('@artifactshare/contract', () => {
     })
 
     expect(
-      CLI_AUTH_REFRESH_RESPONSE_SCHEMA.parse({
+      CliAuthRefreshResponseSchema.parse({
         access_token: 'ass_session',
         token_type: 'Bearer',
         expires_at: '2026-12-31T00:00:00.000Z',
@@ -185,7 +185,7 @@ describe('@artifactshare/contract', () => {
       expires_at: '2026-12-31T00:00:00.000Z',
     })
     expect(
-      CLI_AUTH_REFRESH_RESPONSE_SCHEMA.parse({
+      CliAuthRefreshResponseSchema.parse({
         access_token: 'ass_session',
         token_type: 'Bearer',
         expires_at: '2026-06-28T00:00:00.000Z',
@@ -197,21 +197,19 @@ describe('@artifactshare/contract', () => {
 
   it('rejects malformed auth and append requests', () => {
     expect(() =>
-      CLI_AUTH_REFRESH_REQUEST_SCHEMA.parse({ refresh_token: '' }),
+      CliAuthRefreshRequestSchema.parse({ refresh_token: '' }),
     ).toThrow()
     expect(() =>
-      CLI_AUTH_REFRESH_REQUEST_SCHEMA.parse({
+      CliAuthRefreshRequestSchema.parse({
         refresh_token: 'asr_refresh',
         rotation_request_id: null,
       }),
     ).toThrow()
-    expect(() =>
-      ARTIFACT_APPEND_REQUEST_SCHEMA.parse({ content: '' }),
-    ).toThrow()
+    expect(() => ArtifactAppendRequestSchema.parse({ content: '' })).toThrow()
   })
 
   it('validates representative artifact, upload, and download responses', () => {
-    const artifact = ARTIFACT_READ_RESPONSE_SCHEMA.parse({
+    const artifact = ArtifactReadResponseSchema.parse({
       id: 'abc123def4',
       share_url: shareUrl,
       version_id: 'ver123',
@@ -244,7 +242,7 @@ describe('@artifactshare/contract', () => {
     })
     expect(artifact.id).toBe('abc123def4')
     expect(() =>
-      ARTIFACT_READ_RESPONSE_SCHEMA.parse({ ...artifact, comments: [{}] }),
+      ArtifactReadResponseSchema.parse({ ...artifact, comments: [{}] }),
     ).toThrow()
     expect(
       ArtifactReadQueryParamsSchema.parse({
@@ -257,7 +255,7 @@ describe('@artifactshare/contract', () => {
     ).toThrow()
 
     expect(
-      ARTIFACT_UPLOAD_RESPONSE_SCHEMA.parse({
+      ArtifactUploadResponseSchema.parse({
         id: 'abc123def4',
         versionId: 'ver123',
         artifactKind: 'markdown_page',
@@ -275,7 +273,7 @@ describe('@artifactshare/contract', () => {
       }),
     ).toMatchObject({ artifactKind: 'markdown_page' })
     expect(
-      ARTIFACT_UPLOAD_RESPONSE_SCHEMA.parse({
+      ArtifactUploadResponseSchema.parse({
         id: 'site123abc',
         versionId: 'ver123',
         artifactKind: 'static_site',
@@ -284,7 +282,7 @@ describe('@artifactshare/contract', () => {
     ).toMatchObject({ artifactKind: 'static_site' })
 
     expect(
-      DOWNLOAD_MANIFEST_RESPONSE_SCHEMA.parse({
+      DownloadManifestResponseSchema.parse({
         id: 'site123abc',
         share_url: shareUrl,
         version_id: 'ver123',
@@ -303,7 +301,7 @@ describe('@artifactshare/contract', () => {
     ).toMatchObject({ files: [{ path: '/index.html' }] })
 
     expect(() =>
-      DOWNLOAD_MANIFEST_RESPONSE_SCHEMA.parse({
+      DownloadManifestResponseSchema.parse({
         id: 'site123abc',
         share_url: shareUrl,
         version_id: 'ver123',
@@ -329,7 +327,7 @@ describe('@artifactshare/contract', () => {
       truncated: false,
       next_offset: null,
     }
-    expect(ARTIFACT_READ_RESPONSE_SCHEMA.parse(artifact)).toEqual(artifact)
+    expect(ArtifactReadResponseSchema.parse(artifact)).toEqual(artifact)
 
     // artifactsListSuccessFields still requires project_id and pagination fields.
     const list = {
@@ -383,9 +381,9 @@ describe('@artifactshare/contract', () => {
       ],
       total_size_bytes: 8,
     }
-    expect(DOWNLOAD_MANIFEST_RESPONSE_SCHEMA.parse(manifest)).toEqual(manifest)
+    expect(DownloadManifestResponseSchema.parse(manifest)).toEqual(manifest)
     expect(
-      DOWNLOAD_MANIFEST_RESPONSE_SCHEMA.parse({
+      DownloadManifestResponseSchema.parse({
         ...manifest,
         project_id: null,
       }).project_id,
@@ -393,9 +391,9 @@ describe('@artifactshare/contract', () => {
 
     // packages/cli/src/comments.test.ts serves this minimal list response.
     const comments = { artifact_id: 'abc123def4', comments: [] }
-    expect(COMMENTS_LIST_RESPONSE_SCHEMA.parse(comments)).toEqual(comments)
+    expect(CommentsListResponseSchema.parse(comments)).toEqual(comments)
     expect(
-      COMMENTS_LIST_RESPONSE_SCHEMA.parse({
+      CommentsListResponseSchema.parse({
         ...comments,
         share_url: null,
       }).share_url,
@@ -420,14 +418,14 @@ describe('@artifactshare/contract', () => {
           destination: { type: 'home', project_id: null },
           share,
         }
-        expect(CLI_EDIT_RESPONSE_SCHEMA.parse(edit)).toEqual(edit)
+        expect(CliEditResponseSchema.parse(edit)).toEqual(edit)
       }
       const move = {
         artifact,
         destination: { type: 'home', project_id: null },
         share: { visibility: 'private', project_audience_may_change: false },
       }
-      expect(CLI_MOVE_RESPONSE_SCHEMA.parse(move)).toEqual(move)
+      expect(CliMoveResponseSchema.parse(move)).toEqual(move)
     }
   })
 
@@ -447,10 +445,10 @@ describe('@artifactshare/contract', () => {
     }
     const base = { artifact_id: 'abc123def4', thread_id: 'thr1' }
     for (const [schema, response] of [
-      [COMMENT_POST_RESPONSE_SCHEMA, { ...base, thread, reply: false }],
-      [COMMENT_ACTION_RESPONSE_SCHEMA, { ...base, thread }],
+      [CommentPostResponseSchema, { ...base, thread, reply: false }],
+      [CommentActionResponseSchema, { ...base, thread }],
       [
-        COMMENT_DELETE_RESPONSE_SCHEMA,
+        CommentDeleteResponseSchema,
         { ...base, deleted: true, thread_deleted: true },
       ],
     ] as const) {
@@ -473,9 +471,9 @@ describe('@artifactshare/contract', () => {
       user: { id: 'u1', email: 'owner@example.com' },
       workspace: { id: 'w1', hosted_domain: null },
     }
-    expect(CLI_WHOAMI_RESPONSE_SCHEMA.parse(identity)).toEqual(identity)
+    expect(CliWhoamiResponseSchema.parse(identity)).toEqual(identity)
     const full = { ...identity, auth: { kind: 'bearer_or_session' } }
-    expect(CLI_WHOAMI_RESPONSE_SCHEMA.parse(full)).toEqual(full)
+    expect(CliWhoamiResponseSchema.parse(full)).toEqual(full)
     for (const invalid of [
       { user: identity.user },
       { workspace: identity.workspace },
@@ -484,7 +482,7 @@ describe('@artifactshare/contract', () => {
       { ...identity, auth: {} },
       { ...identity, auth: null },
     ]) {
-      expect(CLI_WHOAMI_RESPONSE_SCHEMA.safeParse(invalid).success).toBe(false)
+      expect(CliWhoamiResponseSchema.safeParse(invalid).success).toBe(false)
     }
   })
 
@@ -495,24 +493,24 @@ describe('@artifactshare/contract', () => {
       user: { email: 'owner@example.com' },
       upload: { ok: true },
     }
-    expect(CLI_DOCTOR_RESPONSE_SCHEMA.parse(minimal)).toEqual(minimal)
+    expect(CliDoctorResponseSchema.parse(minimal)).toEqual(minimal)
     const authority = { preset: 'agent', project_id: 'prj1' }
     const scoped = { ...minimal, auth: { ...minimal.auth, authority } }
-    expect(CLI_DOCTOR_RESPONSE_SCHEMA.parse(scoped)).toEqual(scoped)
+    expect(CliDoctorResponseSchema.parse(scoped)).toEqual(scoped)
     const full = {
       ...minimal,
       user: { ...minimal.user, id: 'u1' },
       workspace: { id: 'w1', hosted_domain: null },
       auth: { ...minimal.auth, kind: 'bearer_or_session', authority },
     }
-    expect(CLI_DOCTOR_RESPONSE_SCHEMA.parse(full)).toEqual(full)
+    expect(CliDoctorResponseSchema.parse(full)).toEqual(full)
     // Doctor compatibility must not relax whoami's separate identity contract.
-    expect(CLI_WHOAMI_RESPONSE_SCHEMA.safeParse(minimal).success).toBe(false)
+    expect(CliWhoamiResponseSchema.safeParse(minimal).success).toBe(false)
   })
 
   for (const [name, schema] of [
-    ['append', ARTIFACT_APPEND_RESPONSE_SCHEMA],
-    ['version update', ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA],
+    ['append', ArtifactAppendResponseSchema],
+    ['version update', ArtifactVersionUpdateResponseSchema],
   ] as const) {
     it(`accepts a version-only ${name} response before CLI fallback`, () => {
       // Both runners fill id/shareUrl before updateSuccessFields checks version.id.
@@ -545,7 +543,7 @@ describe('@artifactshare/contract', () => {
         preset: 'agent',
         project_selector,
       }
-      expect(DEVICE_CODE_REQUEST_SCHEMA.parse(request)).toEqual(request)
+      expect(DeviceCodeRequestSchema.parse(request)).toEqual(request)
     }
     for (const project_selector of [
       '',
@@ -554,7 +552,7 @@ describe('@artifactshare/contract', () => {
       ` ${'界'.repeat(121)} `,
     ]) {
       expect(
-        DEVICE_CODE_REQUEST_SCHEMA.safeParse({
+        DeviceCodeRequestSchema.safeParse({
           client_id: 'artifactshare-cli',
           preset: 'agent',
           project_selector,
@@ -574,18 +572,18 @@ describe('@artifactshare/contract', () => {
     ]) {
       const request = { body: 'Comment', agent }
       expect(CommentPostRequestSchema.parse(request)).toEqual(request)
-      expect(COMMENT_REQUEST_SCHEMA.parse(request)).toEqual(request)
+      expect(CommentRequestSchema.parse(request)).toEqual(request)
     }
     for (const agent of [` ${'a'.repeat(31)} `, '😀'.repeat(16)]) {
       const request = { body: 'Comment', agent }
       expect(CommentPostRequestSchema.safeParse(request).success).toBe(false)
-      expect(COMMENT_REQUEST_SCHEMA.safeParse(request).success).toBe(false)
+      expect(CommentRequestSchema.safeParse(request).success).toBe(false)
     }
   })
 
   for (const [name, schema] of [
     ['comment post', CommentPostRequestSchema],
-    ['comment request', COMMENT_REQUEST_SCHEMA],
+    ['comment request', CommentRequestSchema],
   ] as const) {
     it(`rejects quotes on replies and requires quotes for context in ${name}`, () => {
       for (const context of [
@@ -616,7 +614,7 @@ describe('@artifactshare/contract', () => {
   }
 
   it('keeps comment actions separate from post payloads', () => {
-    const list = COMMENTS_LIST_RESPONSE_SCHEMA.parse({
+    const list = CommentsListResponseSchema.parse({
       artifact_id: 'abc123def4',
       share_url: shareUrl,
       comments: [
@@ -648,7 +646,7 @@ describe('@artifactshare/contract', () => {
     expect(list.comments).toHaveLength(1)
 
     expect(
-      COMMENT_REQUEST_SCHEMA.parse({
+      CommentRequestSchema.parse({
         body: 'Please fix this',
         quote: 'exact text',
         quote_before: 'lead ',
@@ -656,25 +654,25 @@ describe('@artifactshare/contract', () => {
       }),
     ).toMatchObject({ quote: 'exact text' })
     expect(
-      COMMENT_REQUEST_SCHEMA.parse({
+      CommentRequestSchema.parse({
         action: 'delete',
         thread_id: 'thr1',
       }),
     ).toEqual({ action: 'delete', thread_id: 'thr1' })
     expect(() =>
-      COMMENT_REQUEST_SCHEMA.parse({
+      CommentRequestSchema.parse({
         body: 'missing quote',
         quote_before: 'context',
       }),
     ).toThrow()
     expect(() =>
-      COMMENT_REQUEST_SCHEMA.parse({ action: 'resolve', thread_id: '' }),
+      CommentRequestSchema.parse({ action: 'resolve', thread_id: '' }),
     ).toThrow()
   })
 
   it('preserves edit dispatch and rejects malformed actions instead of posting', () => {
     const edit = { action: 'edit', message_id: 'msg1', body: 'Updated comment' }
-    expect(COMMENT_REQUEST_SCHEMA.parse(edit)).toEqual(edit)
+    expect(CommentRequestSchema.parse(edit)).toEqual(edit)
     for (const payload of [
       { ...edit, message_id: '' },
       { action: 'edit', body: 'Missing message id' },
@@ -682,9 +680,9 @@ describe('@artifactshare/contract', () => {
       { ...edit, action: 'unknown' },
       { ...edit, action: null },
     ]) {
-      expect(COMMENT_REQUEST_SCHEMA.safeParse(payload).success).toBe(false)
+      expect(CommentRequestSchema.safeParse(payload).success).toBe(false)
     }
-    expect(COMMENT_REQUEST_SCHEMA.parse({ body: 'New comment' })).toEqual({
+    expect(CommentRequestSchema.parse({ body: 'New comment' })).toEqual({
       body: 'New comment',
     })
   })
@@ -786,23 +784,23 @@ describe('@artifactshare/contract', () => {
 
   it('validates mutation and identity response contracts', () => {
     expect(
-      ARTIFACT_DELETE_RESPONSE_SCHEMA.parse({
+      ArtifactDeleteResponseSchema.parse({
         id: 'abc123def4',
         deleted: true,
       }),
     ).toEqual({ id: 'abc123def4', deleted: true })
-    expect(CLI_MOVE_REQUEST_SCHEMA.parse({ destination: 'home' })).toEqual({
+    expect(CliMoveRequestSchema.parse({ destination: 'home' })).toEqual({
       destination: 'home',
     })
     expect(
-      CLI_MOVE_RESPONSE_SCHEMA.parse({
+      CliMoveResponseSchema.parse({
         artifact: { id: 'abc123def4', url: shareUrl },
         destination: { type: 'home', project_id: null },
         share: { visibility: 'private', project_audience_may_change: false },
       }),
     ).toMatchObject({ destination: { type: 'home' } })
     expect(() =>
-      CLI_EDIT_REQUEST_SCHEMA.parse({ visibility: 'unsupported' }),
+      CliEditRequestSchema.parse({ visibility: 'unsupported' }),
     ).toThrow()
     expect(() => ProjectEditRequestSchema.parse({})).toThrow()
     expect(
@@ -813,14 +811,14 @@ describe('@artifactshare/contract', () => {
       }),
     ).toMatchObject({ base_visibility: 'private' })
     expect(
-      CLI_WHOAMI_RESPONSE_SCHEMA.parse({
+      CliWhoamiResponseSchema.parse({
         user: { id: 'u1', email: 'owner@example.com' },
         workspace: { id: 'w1', hosted_domain: null },
         auth: { kind: 'bearer_or_session' },
       }),
     ).toMatchObject({ workspace: { id: 'w1' } })
     expect(
-      CLI_DOCTOR_RESPONSE_SCHEMA.parse({
+      CliDoctorResponseSchema.parse({
         user: { id: 'u1', email: 'owner@example.com' },
         workspace: { id: 'w1', hosted_domain: 'example.com' },
         auth: {
@@ -839,7 +837,7 @@ describe('@artifactshare/contract', () => {
 
   it('validates project, resolve, device auth, and shared error payloads', () => {
     expect(
-      PROJECTS_LIST_RESPONSE_SCHEMA.parse({
+      ProjectsListResponseSchema.parse({
         projects: [
           {
             id: 'prj1',
@@ -853,7 +851,7 @@ describe('@artifactshare/contract', () => {
       }),
     ).toMatchObject({ projects: [{ id: 'prj1' }] })
     expect(
-      PROJECT_EDIT_RESPONSE_SCHEMA.parse({
+      ProjectEditResponseSchema.parse({
         project: {
           id: 'prj1',
           name: 'Launch review',
@@ -866,7 +864,7 @@ describe('@artifactshare/contract', () => {
       }),
     ).toMatchObject({ project: { archived: false } })
     expect(
-      RESOLVE_RESPONSE_SCHEMA.parse({
+      ResolveResponseSchema.parse({
         query: 'Weekly report',
         candidates: [
           {
@@ -886,7 +884,7 @@ describe('@artifactshare/contract', () => {
     ).toMatchObject({ candidates: [{ kind: 'artifact' }] })
 
     expect(
-      DEVICE_CODE_REQUEST_SCHEMA.parse({
+      DeviceCodeRequestSchema.parse({
         client_id: 'artifactshare-cli',
         preset: 'agent',
         device_name: 'laptop',
@@ -894,7 +892,7 @@ describe('@artifactshare/contract', () => {
       }),
     ).toMatchObject({ preset: 'agent' })
     expect(
-      DEVICE_CODE_RESPONSE_SCHEMA.parse({
+      DeviceCodeResponseSchema.parse({
         device_code: 'device-code-1',
         user_code: 'ABCD1234',
         verification_uri: 'https://artifactshare.example/device',
@@ -903,28 +901,28 @@ describe('@artifactshare/contract', () => {
       }),
     ).toMatchObject({ user_code: 'ABCD1234' })
     expect(
-      DEVICE_TOKEN_REQUEST_SCHEMA.parse({
+      DeviceTokenRequestSchema.parse({
         grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
         device_code: 'device-code-1',
         client_id: 'artifactshare-cli',
       }),
     ).toMatchObject({ client_id: 'artifactshare-cli' })
     expect(
-      DEVICE_TOKEN_RESPONSE_SCHEMA.parse({
+      DeviceTokenResponseSchema.parse({
         access_token: 'ass_session',
         token_type: 'Bearer',
         expires_in: 3600,
       }),
     ).toMatchObject({ access_token: 'ass_session' })
     expect(() =>
-      DEVICE_TOKEN_RESPONSE_SCHEMA.parse({
+      DeviceTokenResponseSchema.parse({
         access_token: 'ass_session',
         token_type: 'Basic',
       }),
     ).toThrow()
 
     expect(
-      API_ERROR_RESPONSE_SCHEMA.parse({
+      ApiErrorResponseSchema.parse({
         error: {
           code: 'validation-failed',
           message: 'Invalid request.',
@@ -939,7 +937,7 @@ describe('@artifactshare/contract', () => {
   })
 
   it('preserves the old payload field names instead of normalizing them', () => {
-    const parsed = CLI_EDIT_REQUEST_SCHEMA.parse({
+    const parsed = CliEditRequestSchema.parse({
       title: 'Renamed',
       link_expires_at: null,
       destination: { project_id: 'prj1' },
@@ -957,7 +955,7 @@ describe('version labels', () => {
     'rejects invalid update number %j',
     (number) => {
       expect(
-        ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA.safeParse({
+        ArtifactVersionUpdateResponseSchema.safeParse({
           versionId: 'ver123',
           number,
         }).success,
@@ -968,7 +966,7 @@ describe('version labels', () => {
     'accepts legacy update label %j without a number',
     (label) => {
       const response = { versionId: 'ver123', label }
-      expect(ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA.parse(response)).toEqual(
+      expect(ArtifactVersionUpdateResponseSchema.parse(response)).toEqual(
         response,
       )
     },
@@ -977,7 +975,7 @@ describe('version labels', () => {
     'preserves update response label %j',
     (label) => {
       const response = { versionId: 'ver123', label, number: 2 }
-      expect(ARTIFACT_VERSION_UPDATE_RESPONSE_SCHEMA.parse(response)).toEqual(
+      expect(ArtifactVersionUpdateResponseSchema.parse(response)).toEqual(
         response,
       )
     },
@@ -1164,10 +1162,10 @@ describe('comment position compatibility', () => {
         quote_before: context,
         quote_after: ' after',
       }
-      expect(COMMENT_REQUEST_SCHEMA.parse(input)).toEqual(input)
+      expect(CommentRequestSchema.parse(input)).toEqual(input)
     }
     expect(
-      COMMENT_REQUEST_SCHEMA.safeParse({
+      CommentRequestSchema.safeParse({
         body: 'Check',
         quote: 'text',
         quote_before: 'a'.repeat(401),
@@ -1178,16 +1176,16 @@ describe('comment position compatibility', () => {
 
 describe('version retention edit contract', () => {
   it.each([1, 2, 8760, null])('accepts retention %s', (retain_versions) => {
-    expect(CLI_EDIT_REQUEST_SCHEMA.parse({ retain_versions })).toEqual({
+    expect(CliEditRequestSchema.parse({ retain_versions })).toEqual({
       retain_versions,
     })
   })
   it.each([0, -1, 1.5, '2', Number.MAX_SAFE_INTEGER + 1])(
     'rejects invalid retention %s',
     (retain_versions) => {
-      expect(
-        CLI_EDIT_REQUEST_SCHEMA.safeParse({ retain_versions }).success,
-      ).toBe(false)
+      expect(CliEditRequestSchema.safeParse({ retain_versions }).success).toBe(
+        false,
+      )
     },
   )
 })
@@ -1242,15 +1240,15 @@ it.each(['private', 'workspace', 'project', 'link'])(
         visibility,
         ...(destination === undefined ? {} : { destination }),
       }
-      expect(CLI_EDIT_REQUEST_SCHEMA.parse(input)).toEqual(input)
+      expect(CliEditRequestSchema.parse(input)).toEqual(input)
     }
   },
 )
 it('rejects unsupported visibility and empty edits', () => {
   expect(
-    CLI_EDIT_REQUEST_SCHEMA.safeParse({ visibility: 'unsupported' }).success,
+    CliEditRequestSchema.safeParse({ visibility: 'unsupported' }).success,
   ).toBe(false)
-  expect(CLI_EDIT_REQUEST_SCHEMA.safeParse({}).success).toBe(false)
+  expect(CliEditRequestSchema.safeParse({}).success).toBe(false)
 })
 
 describe('publisher device contracts', () => {
@@ -1279,30 +1277,30 @@ describe('publisher device contracts', () => {
     ].flatMap((character) => [character, `Reports${character}`]),
   ])('rejects invalid publisher name %j', (device_name) => {
     expect(
-      DEVICE_CODE_REQUEST_SCHEMA.safeParse({ ...request, device_name }).success,
+      DeviceCodeRequestSchema.safeParse({ ...request, device_name }).success,
     ).toBe(false)
   })
   it('normalizes names and counts Unicode code points', () => {
     expect(
-      DEVICE_CODE_REQUEST_SCHEMA.parse({
+      DeviceCodeRequestSchema.parse({
         ...request,
         device_name: '  Cafe\u0301 (Reports)_1  ',
       }).device_name,
     ).toBe('Café (Reports)_1')
     expect(
-      DEVICE_CODE_REQUEST_SCHEMA.safeParse({
+      DeviceCodeRequestSchema.safeParse({
         ...request,
         device_name: '𐐀'.repeat(100),
       }).success,
     ).toBe(true)
     expect(
-      DEVICE_CODE_REQUEST_SCHEMA.safeParse({
+      DeviceCodeRequestSchema.safeParse({
         ...request,
         device_name: '𐐀'.repeat(101),
       }).success,
     ).toBe(false)
     expect(
-      DEVICE_CODE_REQUEST_SCHEMA.safeParse({
+      DeviceCodeRequestSchema.safeParse({
         ...request,
         device_name: 'Reports',
         project_selector: 'Project',
@@ -1400,11 +1398,8 @@ it('adoption documents JSON content type rejection', () => {
 })
 
 it('artifact IDs use exactly ten lowercase ASCII letters or digits', async () => {
-  const {
-    ArtifactIdSchema,
-    ArtifactsListEntrySchema,
-    DownloadManifestResponseSchema,
-  } = await import('./index.js')
+  const { ArtifactIdSchema, ArtifactsListEntrySchema } =
+    await import('./index.js')
   for (const id of ['abc123def4', '0123456789', 'abcdefghij']) {
     expect(ArtifactIdSchema.safeParse(id).success).toBe(true)
   }

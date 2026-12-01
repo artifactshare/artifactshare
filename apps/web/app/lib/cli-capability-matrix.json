@@ -176,10 +176,10 @@
             "name": "GET_ARTIFACT_OUTPUT_SCHEMA"
           },
           "file_identifiers": [
-            "ARTIFACT_READ_RESPONSE_SCHEMA.shape.content",
-            "ARTIFACT_READ_RESPONSE_SCHEMA.shape.version_id",
-            "ARTIFACT_READ_RESPONSE_SCHEMA.shape.truncated",
-            "ARTIFACT_READ_RESPONSE_SCHEMA.shape.next_offset"
+            "ArtifactReadResponseSchema.shape.content",
+            "ArtifactReadResponseSchema.shape.version_id",
+            "ArtifactReadResponseSchema.shape.truncated",
+            "ArtifactReadResponseSchema.shape.next_offset"
           ],
           "contract_identifiers": {
             "mcp_name": ["'get_artifact'"],

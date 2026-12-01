@@ -17,10 +17,10 @@ import {
 import { z } from 'zod'
 import {
   CommentThreadSchema,
-  COMMENT_POST_RESPONSE_SCHEMA,
-  COMMENT_ACTION_RESPONSE_SCHEMA,
-  COMMENTS_LIST_RESPONSE_SCHEMA,
-  COMMENT_DELETE_RESPONSE_SCHEMA,
+  CommentPostResponseSchema,
+  CommentActionResponseSchema,
+  CommentsListResponseSchema,
+  CommentDeleteResponseSchema,
   ArtifactIdParamsSchema,
   CommentPostRequestSchema,
   CommentEditRequestSchema,
@@ -104,17 +104,17 @@ const COMMENT_THREAD_SCHEMA = mcpOutputField(
 const POST_COMMENT_OUTPUT_SCHEMA = {
   artifact_id: mcpOutputField(
     z.string(),
-    COMMENT_POST_RESPONSE_SCHEMA.shape.artifact_id,
+    CommentPostResponseSchema.shape.artifact_id,
   ),
   share_url: mcpOutputField(
     z.string(),
-    COMMENT_POST_RESPONSE_SCHEMA.shape.share_url.unwrap().unwrap(),
+    CommentPostResponseSchema.shape.share_url.unwrap().unwrap(),
   ),
   thread_id: mcpOutputField(
     z.string(),
-    COMMENT_POST_RESPONSE_SCHEMA.shape.thread_id,
+    CommentPostResponseSchema.shape.thread_id,
   ),
-  reply: COMMENT_POST_RESPONSE_SCHEMA.shape.reply,
+  reply: CommentPostResponseSchema.shape.reply,
   thread: COMMENT_THREAD_SCHEMA.optional(),
   changed_message: COMMENT_THREAD_SCHEMA.shape.messages.element.optional(),
   refresh_required: z.boolean().optional(),
@@ -123,7 +123,7 @@ const POST_COMMENT_OUTPUT_SCHEMA = {
 const UPDATE_COMMENT_OUTPUT_SCHEMA = {
   thread_id: mcpOutputField(
     z.string(),
-    COMMENT_ACTION_RESPONSE_SCHEMA.shape.thread_id,
+    CommentActionResponseSchema.shape.thread_id,
   ),
   thread: COMMENT_THREAD_SCHEMA.optional(),
   changed_message: COMMENT_THREAD_SCHEMA.shape.messages.element.optional(),
@@ -133,11 +133,11 @@ const UPDATE_COMMENT_OUTPUT_SCHEMA = {
 const LIST_COMMENTS_OUTPUT_SCHEMA = {
   artifact_id: mcpOutputField(
     z.string(),
-    COMMENTS_LIST_RESPONSE_SCHEMA.shape.artifact_id,
+    CommentsListResponseSchema.shape.artifact_id,
   ),
   share_url: mcpOutputField(
     z.string(),
-    COMMENTS_LIST_RESPONSE_SCHEMA.shape.share_url.unwrap().unwrap(),
+    CommentsListResponseSchema.shape.share_url.unwrap().unwrap(),
   ),
   comments: z.array(COMMENT_THREAD_SCHEMA),
   comments_has_more: z.boolean(),
@@ -146,16 +146,16 @@ const LIST_COMMENTS_OUTPUT_SCHEMA = {
 const DELETE_COMMENT_OUTPUT_SCHEMA = {
   thread_id: mcpOutputField(
     z.string(),
-    COMMENT_DELETE_RESPONSE_SCHEMA.shape.thread_id,
+    CommentDeleteResponseSchema.shape.thread_id,
   ),
   deleted: mcpOutputField(
     z.boolean(),
-    COMMENT_DELETE_RESPONSE_SCHEMA.shape.deleted,
+    CommentDeleteResponseSchema.shape.deleted,
   ),
-  thread_deleted: COMMENT_DELETE_RESPONSE_SCHEMA.shape.thread_deleted,
+  thread_deleted: CommentDeleteResponseSchema.shape.thread_deleted,
   deleted_message_id: mcpOutputField(
     z.string(),
-    COMMENT_DELETE_RESPONSE_SCHEMA.shape.deleted_message_id.unwrap(),
+    CommentDeleteResponseSchema.shape.deleted_message_id.unwrap(),
   ).optional(),
   thread: COMMENT_THREAD_SCHEMA.optional(),
   refresh_required: z.boolean().optional(),

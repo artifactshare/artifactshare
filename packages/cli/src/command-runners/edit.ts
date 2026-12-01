@@ -1,5 +1,5 @@
 import {
-  CLI_EDIT_RESPONSE_SCHEMA,
+  CliEditResponseSchema,
   type CliEditRequest,
   type CliEditResponse,
 } from '@artifactshare/contract'
@@ -202,7 +202,7 @@ function normalizedEmailOptions(
 }
 
 function parseEditData(body: unknown): CliEditResponse | null {
-  const result = CLI_EDIT_RESPONSE_SCHEMA.safeParse(body)
+  const result = CliEditResponseSchema.safeParse(body)
   if (!result.success) return null
   return {
     ...result.data,

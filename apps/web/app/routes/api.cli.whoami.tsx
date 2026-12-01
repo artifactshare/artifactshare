@@ -1,5 +1,5 @@
 import { isOrgWorkspace } from '~/lib/user'
-import { CLI_WHOAMI_RESPONSE_SCHEMA } from '@artifactshare/contract'
+import { CliWhoamiResponseSchema } from '@artifactshare/contract'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import type { Route } from './+types/api.cli.whoami'
@@ -15,7 +15,7 @@ export function loader({ context }: Route.LoaderArgs) {
       ? authority
       : null
   return Response.json(
-    CLI_WHOAMI_RESPONSE_SCHEMA.parse({
+    CliWhoamiResponseSchema.parse({
       user: {
         id: user.id,
         email: user.email,

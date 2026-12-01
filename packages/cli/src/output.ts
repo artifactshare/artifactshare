@@ -11,11 +11,11 @@ import {
   ArtifactVersionsResponseSchema,
   type ArtifactGetResponse,
   type ArtifactVersionsResponse,
-  ARTIFACT_DELETE_RESPONSE_SCHEMA,
-  ARTIFACT_READ_RESPONSE_SCHEMA,
-  ARTIFACTS_LIST_RESPONSE_SCHEMA,
-  DOWNLOAD_MANIFEST_RESPONSE_SCHEMA,
-  RESOLVE_RESPONSE_SCHEMA,
+  ArtifactDeleteResponseSchema,
+  ArtifactReadResponseSchema,
+  ArtifactsListResponseSchema,
+  DownloadManifestResponseSchema,
+  ResolveResponseSchema,
   type ArtifactDeleteResponse,
   type ArtifactReadResponse,
   type ArtifactsListResponse,
@@ -425,7 +425,7 @@ export function updateSuccessFields(data: unknown): {
 }
 
 export function resolveSuccessFields(data: unknown): data is ResolveResponse {
-  return isContract(RESOLVE_RESPONSE_SCHEMA, data)
+  return isContract(ResolveResponseSchema, data)
 }
 
 export function artifactGetSuccessFields(
@@ -444,7 +444,7 @@ export function artifactVersionsSuccessFields(
 function artifactSourceSuccessFields(
   data: unknown,
 ): data is ArtifactReadResponse {
-  if (isContract(ARTIFACT_READ_RESPONSE_SCHEMA, data)) return true
+  if (isContract(ArtifactReadResponseSchema, data)) return true
   // Released CLI payloads may omit metadata on individual version entries;
   // retain the established top-level compatibility check while the shared
   // schema remains the first validation path.
@@ -467,17 +467,17 @@ function artifactSourceSuccessFields(
 export function artifactsListSuccessFields(
   data: unknown,
 ): data is ArtifactsListResponse {
-  return isContract(ARTIFACTS_LIST_RESPONSE_SCHEMA, data)
+  return isContract(ArtifactsListResponseSchema, data)
 }
 
 export function deleteSuccessFields(
   data: unknown,
 ): data is ArtifactDeleteResponse {
-  return isContract(ARTIFACT_DELETE_RESPONSE_SCHEMA, data)
+  return isContract(ArtifactDeleteResponseSchema, data)
 }
 
 export function downloadManifestFields(
   data: unknown,
 ): data is DownloadManifestResponse {
-  return isContract(DOWNLOAD_MANIFEST_RESPONSE_SCHEMA, data)
+  return isContract(DownloadManifestResponseSchema, data)
 }

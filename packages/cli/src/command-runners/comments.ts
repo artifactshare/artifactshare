@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import {
-  COMMENT_ACTION_RESPONSE_SCHEMA,
-  COMMENT_DELETE_RESPONSE_SCHEMA,
-  COMMENT_POST_RESPONSE_SCHEMA,
-  COMMENTS_LIST_RESPONSE_SCHEMA,
+  CommentActionResponseSchema,
+  CommentDeleteResponseSchema,
+  CommentPostResponseSchema,
+  CommentsListResponseSchema,
   CommentAnchorSchema,
   type CommentDeleteRequest,
   type CommentPostRequest,
@@ -86,7 +86,7 @@ export async function runCommentsList(
   })
   if (result.error) return writeFailure(command, result.error, mode)
 
-  const contracted = COMMENTS_LIST_RESPONSE_SCHEMA.safeParse(result.data)
+  const contracted = CommentsListResponseSchema.safeParse(result.data)
   const raw = isRecord(result.data) ? result.data : null
   const comments = contracted.success
     ? contracted.data.comments
@@ -189,7 +189,7 @@ export async function runCommentsPost(
   })
   if (result.error) return writeFailure(command, result.error, mode)
 
-  const postedResponse = isContract(COMMENT_POST_RESPONSE_SCHEMA, result.data)
+  const postedResponse = isContract(CommentPostResponseSchema, result.data)
     ? result.data
     : null
   const postedRaw = isRecord(result.data) ? result.data : null
@@ -255,7 +255,7 @@ export async function runCommentsEdit(
     mode,
   )
   if (!result) return
-  const actionResponse = isContract(COMMENT_ACTION_RESPONSE_SCHEMA, result)
+  const actionResponse = isContract(CommentActionResponseSchema, result)
     ? result
     : null
   const actionRaw = isRecord(result) ? result : null
@@ -349,7 +349,7 @@ export async function runCommentsDelete(
     mode,
   )
   if (!result) return
-  const deleteResponse = isContract(COMMENT_DELETE_RESPONSE_SCHEMA, result)
+  const deleteResponse = isContract(CommentDeleteResponseSchema, result)
     ? result
     : null
   const deleteRaw = isRecord(result) ? result : null
@@ -424,7 +424,7 @@ async function runCommentsStatus(
     mode,
   )
   if (!result) return
-  const actionResponse = isContract(COMMENT_ACTION_RESPONSE_SCHEMA, result)
+  const actionResponse = isContract(CommentActionResponseSchema, result)
     ? result
     : null
   const actionRaw = isRecord(result) ? result : null
