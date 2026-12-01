@@ -43,20 +43,6 @@ vi.mock('../+hooks/use-file-labels', () => ({
     visibility: 'Public',
   }),
 }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string, vars: Record<string, string | number> = {}) => {
-      if (vars.version != null) return `${key}:${vars.version}`
-      if (vars.count != null) return `${key}:${vars.count}`
-      return key
-    },
-    tPlural: (
-      key: string,
-      n: number,
-      vars: Record<string, string | number> = {},
-    ) => `${key}${n === 1 ? 'One' : 'Other'}:${vars.count ?? n}`,
-  }),
-}))
 vi.mock('~/components/app/author-avatar', () => ({
   AuthorAvatar: () => <span>avatar</span>,
 }))
@@ -235,7 +221,7 @@ describe('FileRow row actions', () => {
     expect(html).toContain(
       'grid-cols-[minmax(280px,1fr)_112px_90px_120px_76px]',
     )
-    expect(html).toContain('vw.more')
+    expect(html).toContain('More')
   })
 
   test('the default action zone keeps copy-only behavior without a hover preview', () => {
@@ -244,7 +230,7 @@ describe('FileRow row actions', () => {
         <FileRow data={data} display={{ showOwner: false }} />
       </MemoryRouter>,
     )
-    expect(html).not.toContain('vw.more')
+    expect(html).not.toContain('More')
     expect(html).not.toContain('hover-card-trigger')
   })
 
@@ -257,7 +243,7 @@ describe('FileRow row actions', () => {
         />
       </MemoryRouter>,
     )
-    expect(html).not.toContain('vw.more')
+    expect(html).not.toContain('More')
     expect(html).not.toContain('copy')
   })
 })
@@ -282,7 +268,7 @@ describe('FileRow unread motion layout', () => {
         '[data-regression-responsive="mobile-only"]',
       )!
       const motion = Array.from(mobile.querySelectorAll('span')).find(
-        (element) => element.textContent === 'row.newCommentsOther:2',
+        (element) => element.textContent === '2 new comments',
       )
       expect(motion?.classList.contains('truncate')).toBe(true)
       // The desktop subline stands down at narrow widths so only the mobile
@@ -320,8 +306,8 @@ describe('FileRow richStats', () => {
         <FileRow data={data} richStats display={{ showOwner: false }} />
       </MemoryRouter>,
     )
-    expect(html).toContain('card.viewCount')
-    expect(html).not.toContain('card.commentCount')
+    expect(html).toContain('0 views')
+    expect(html).not.toContain('comments')
     expect(html).toContain('2026-07-29')
   })
 
@@ -332,7 +318,7 @@ describe('FileRow richStats', () => {
       </MemoryRouter>,
     )
     const mobile = html.split('data-regression-responsive="mobile-only"')[1]
-    expect(mobile).toContain('card.viewCount')
+    expect(mobile).toContain('0 views')
   })
 
   test('without richStats the compact joined string remains', () => {
@@ -342,7 +328,7 @@ describe('FileRow richStats', () => {
       </MemoryRouter>,
     )
     expect(html).toContain('Viewed')
-    expect(html).not.toContain('card.viewCount')
+    expect(html).not.toContain('views')
   })
 
   test('rich shows comment count when above zero', () => {
@@ -355,7 +341,7 @@ describe('FileRow richStats', () => {
         />
       </MemoryRouter>,
     )
-    expect(html).toContain('card.commentCount')
+    expect(html).toContain('3 comments')
   })
 })
 
@@ -390,7 +376,7 @@ describe('FileRow unreadBadges', () => {
       </MemoryRouter>,
     )
     expect(html).not.toContain('hidden「')
-    expect(html).not.toContain('row.newComment')
+    expect(html).not.toContain('New comment')
   })
 
   test('renders latest unread comment preview and remaining count', () => {
@@ -417,9 +403,9 @@ describe('FileRow unreadBadges', () => {
         />
       </MemoryRouter>,
     )
-    expect(html).toContain('row.newComment')
+    expect(html).toContain('New comment')
     expect(html).toContain('Bob</span>: A long comment')
-    expect(html).toContain('row.moreComments:2')
+    expect(html).toContain('and 2 more')
     expect(html).toContain('line-clamp-2')
   })
 
@@ -434,8 +420,8 @@ describe('FileRow unreadBadges', () => {
         />
       </MemoryRouter>,
     )
-    expect(html).not.toContain('row.newComment</span>')
-    expect(html).toContain('row.newCommentsOther:2')
+    expect(html).not.toContain('New comment</span>')
+    expect(html).toContain('2 new comments')
   })
 
   test('hides row-level modified time when a day heading owns recency', () => {
@@ -462,7 +448,7 @@ describe('FileRow unreadBadges', () => {
       </MemoryRouter>,
     )
     expect(html).toContain('bg-link size-2')
-    expect(html).toContain('aria-label="photo.png · row.unread"')
+    expect(html).toContain('aria-label="photo.png · Unread updates"')
   })
 
   test('hides dot and unread aria suffix when there is no unread motion', () => {
@@ -491,7 +477,7 @@ describe('FileRow unreadBadges', () => {
         />
       </MemoryRouter>,
     )
-    expect(html).toContain('row.newCommentsOther:3')
+    expect(html).toContain('3 new comments')
   })
 
   test('caps unread comment label at 99+', () => {
@@ -505,7 +491,7 @@ describe('FileRow unreadBadges', () => {
         />
       </MemoryRouter>,
     )
-    expect(html).toContain('row.newCommentsOther:99+')
+    expect(html).toContain('99+ new comments')
   })
 
   test('shows version badge within seven days even with zero unread', () => {
@@ -523,7 +509,7 @@ describe('FileRow unreadBadges', () => {
         />
       </MemoryRouter>,
     )
-    expect(html).toContain('project.versionBadge:3')
+    expect(html).toContain('Updated to v3')
   })
 
   test('does not show unread UI when unreadBadges is omitted', () => {
@@ -541,9 +527,9 @@ describe('FileRow unreadBadges', () => {
       </MemoryRouter>,
     )
     expect(html).not.toContain('bg-link size-2')
-    expect(html).not.toContain('row.unread')
+    expect(html).not.toContain('Unread updates')
     expect(html).not.toContain('row.newComments')
-    expect(html).not.toContain('project.versionBadge')
+    expect(html).not.toContain('Updated to v')
   })
 })
 
@@ -578,11 +564,11 @@ describe('My files recent version facts', () => {
           </MemoryRouter>,
         )
       const html = render('recent')
-      expect(html.includes('project.versionBadge:2')).toBe(eligible)
+      expect(html.includes('Updated to v2')).toBe(eligible)
       expect(html).not.toContain('bg-link size-2')
-      expect(html).not.toContain('recent.newComments')
-      expect(render('with-unread')).not.toContain('project.versionBadge:2')
-      expect(render()).not.toContain('project.versionBadge:2')
+      expect(html).not.toContain('new comments')
+      expect(render('with-unread')).not.toContain('Updated to v2')
+      expect(render()).not.toContain('Updated to v2')
     },
   )
 })
@@ -595,8 +581,8 @@ test('unopened marker appears visibly and in the file link name only with eviden
       </MemoryRouter>,
     )
     if (isUnopened) {
-      expect(html).toMatch(/aria-label="[^"]*row.unopened/)
-      expect(html).toContain('>row.unopened</span>')
-    } else expect(html).not.toContain('row.unopened')
+      expect(html).toMatch(/aria-label="[^"]*Unopened/)
+      expect(html).toContain('>Unopened</span>')
+    } else expect(html).not.toContain('Unopened')
   }
 })

@@ -12,9 +12,6 @@ vi.mock('react-router', () => ({
     submit: vi.fn(),
   }),
 }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ locale: 'ja', t: (key: string) => key }),
-}))
 vi.mock('sonner', () => ({ toast: vi.fn() }))
 vi.mock('~/components/ui/dialog', () => ({
   Dialog: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -25,14 +22,18 @@ vi.mock('~/components/ui/dialog', () => ({
   DialogTitle: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 
+import { LocaleProvider } from '~/hooks/use-t'
 import { ProjectSlackDialog } from './project-slack-dialog'
 
 const render = () =>
   renderToStaticMarkup(
-    createElement(ProjectSlackDialog, {
-      open: true,
-      onOpenChange: vi.fn(),
-      projectId: 'proj1',
+    createElement(LocaleProvider, {
+      locale: 'ja',
+      children: createElement(ProjectSlackDialog, {
+        open: true,
+        onOpenChange: vi.fn(),
+        projectId: 'proj1',
+      }),
     }),
   )
 
@@ -44,7 +45,7 @@ describe('ProjectSlackDialog', () => {
   test('unconfigured state links to the Slack install route', () => {
     state.data = { current: null }
     const html = render()
-    expect(html).toContain('project.slack.choose')
+    expect(html).toContain('Slack でチャンネルを選ぶ')
     expect(html).toContain('href="/projects/proj1/slack/install"')
   })
 
@@ -61,11 +62,11 @@ describe('ProjectSlackDialog', () => {
     }
     const html = render()
     expect(html).toContain('#general')
-    expect(html).toContain('project.slack.active')
-    expect(html).toContain('project.slack.clear')
+    expect(html).toContain('通知中')
+    expect(html).toContain('通知を解除')
     expect(html).toContain('Workspace')
     expect(html).toMatch(
-      /<a[^>]*href="\/projects\/proj1\/slack\/install"[^>]*>project\.slack\.change<\/a>/,
+      /<a[^>]*href="\/projects\/proj1\/slack\/install"[^>]*>チャンネルを変更<\/a>/,
     )
   })
 })
