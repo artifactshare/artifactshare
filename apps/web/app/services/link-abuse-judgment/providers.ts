@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
   ANTHROPIC_LINK_ABUSE_MODEL,
   ANTHROPIC_LINK_ABUSE_TOOL_NAME,
@@ -42,9 +43,8 @@ export class WorkersAiLinkAbuseJudgmentProvider implements LinkAbuseJudgmentProv
         model: WORKERS_AI_LINK_ABUSE_MODEL,
       }
     } catch (error) {
-      console.error('link_abuse_judgment_provider_failed', {
+      logErrorDiagnostic('link_abuse_judgment_provider_failed', error, {
         provider: 'workers-ai',
-        error: error instanceof Error ? error.name : 'Error',
       })
       return failedLinkAbuseJudgment('workers-ai', WORKERS_AI_LINK_ABUSE_MODEL)
     }
@@ -89,9 +89,8 @@ export class AnthropicLinkAbuseJudgmentProvider implements LinkAbuseJudgmentProv
         model: ANTHROPIC_LINK_ABUSE_MODEL,
       }
     } catch (error) {
-      console.error('link_abuse_judgment_provider_failed', {
+      logErrorDiagnostic('link_abuse_judgment_provider_failed', error, {
         provider: 'anthropic',
-        error: error instanceof Error ? error.name : 'Error',
       })
       return failedLinkAbuseJudgment('anthropic', ANTHROPIC_LINK_ABUSE_MODEL)
     }

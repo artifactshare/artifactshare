@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { bridgeCliAuthority } from '~/lib/cli-authority-policy'
 import {
   FormDataParseError,
@@ -119,7 +120,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       new URL(request.url).origin,
     )
   } catch (error) {
-    console.error('bridge_request_failed', error)
+    logErrorDiagnostic('bridge_request_failed', error)
     return failureResponse('internal-error')
   }
   if (result.kind !== 'ok') return failureResponse(result.kind)

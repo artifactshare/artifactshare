@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { nanoid } from 'nanoid'
 import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
@@ -242,8 +243,5 @@ export function logLinkAbuseSignalFailure(
   shareableId: string,
   error?: unknown,
 ): void {
-  console.error('link_abuse_signal_failed', {
-    shareableId,
-    error: error instanceof Error ? error.name : 'Error',
-  })
+  logErrorDiagnostic('link_abuse_signal_failed', error, { shareableId })
 }

@@ -1,3 +1,5 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
+
 export interface ViewerRateLimiter {
   limit(input: { key: string }): Promise<{ success: boolean }>
 }
@@ -88,7 +90,7 @@ export async function checkViewerRateLimit(
     const { success } = await limiter.limit({ key: clientIp })
     if (success) return null
   } catch (error) {
-    console.error('viewer_rate_limit_failed', { error })
+    logErrorDiagnostic('viewer_rate_limit_failed', error)
     return null
   }
 

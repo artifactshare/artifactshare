@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { hasExtraProtectedCurrentVersion } from '~/services/version-retention.server'
 import {
   selectArtifactVersion,
@@ -588,7 +589,7 @@ export async function loader({
           currentVersionId: shareable.current_version_id!,
           versions,
         }).catch((error: unknown) => {
-          console.error('viewer revisit context failed', error)
+          logErrorDiagnostic('viewer revisit context failed', error)
           return null
         })
       : Promise.resolve(null),
@@ -597,7 +598,7 @@ export async function loader({
           shareableId: shareable.id,
           requesterUserId: user.id,
         }).catch((error: unknown) => {
-          console.error('viewer list count failed', error)
+          logErrorDiagnostic('viewer list count failed', error)
           return null
         })
       : Promise.resolve(null),
@@ -999,9 +1000,8 @@ async function buildLinkAnonymousResponse(
     context.get(ctxContext).waitUntil(
       Promise.all([
         viewRecord.catch((error) => {
-          console.error('anonymous_view_record_failed', {
+          logErrorDiagnostic('anonymous_view_record_failed', error, {
             shareableId: shareable.id,
-            error: error instanceof Error ? error.name : 'Error',
           })
         }),
         signalRecord.catch((error) => {
@@ -1099,7 +1099,7 @@ async function loadBridgeAttributionOrNull(
   try {
     return await loadBridgeAttribution(db, versionId)
   } catch (error) {
-    console.error('bridge attribution failed', error)
+    logErrorDiagnostic('bridge attribution failed', error)
     return null
   }
 }
@@ -1152,7 +1152,7 @@ async function bridgeRequesterPresentation(
         .executeTakeFirst()
       if (activeMember) isExternal = false
     } catch (error) {
-      console.error('bridge requester membership lookup failed', error)
+      logErrorDiagnostic('bridge requester membership lookup failed', error)
     }
   }
   if (isExternal) {
@@ -1165,7 +1165,7 @@ async function bridgeRequesterPresentation(
         ? await findWorkspaceIdByDomainClaim(db, requesterDomain)
         : null
     } catch (error) {
-      console.error('bridge requester domain claim lookup failed', error)
+      logErrorDiagnostic('bridge requester domain claim lookup failed', error)
     }
     if (claimedWorkspaceId === workspaceId) isExternal = false
   }
@@ -1214,9 +1214,8 @@ function viewFollowUps({
     versionSeenThroughAt: currentPublishedAt,
     commentSeenThroughAt: currentCommentCreatedAt,
   }).catch((err) => {
-    console.error('view_recency_write_failed', {
+    logErrorDiagnostic('view_recency_write_failed', err, {
       shareable_id: shareableId,
-      err,
     })
   })
   const view = recencyWrite.then(() =>
@@ -1235,9 +1234,8 @@ function viewFollowUps({
     ),
   )
   const settledView = view.catch((err) => {
-    console.error('view_record_write_failed', {
+    logErrorDiagnostic('view_record_write_failed', err, {
       shareable_id: shareableId,
-      err,
     })
     return undefined
   })
@@ -1245,9 +1243,8 @@ function viewFollowUps({
     settledView
       .then((result) => result?.deferred)
       .catch((err) => {
-        console.error('view_event_write_failed', {
+        logErrorDiagnostic('view_event_write_failed', err, {
           shareable_id: shareableId,
-          err,
         })
       }),
   )

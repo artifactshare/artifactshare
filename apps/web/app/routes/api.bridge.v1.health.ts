@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { bridgeCliAuthority } from '~/lib/cli-authority-policy'
 import { bridgeErrorResponse } from '~/lib/bridge-api.server'
 import { requireBridgeBearerMiddleware } from '~/middleware/auth'
@@ -24,7 +25,7 @@ export async function loader({ context }: Route.LoaderArgs) {
       authority.bridgeAuthorityId,
     )
   } catch (error) {
-    console.error('bridge_health_failed', error)
+    logErrorDiagnostic('bridge_health_failed', error)
     return bridgeErrorResponse(
       'internal-error',
       'The bridge health check failed.',

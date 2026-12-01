@@ -83,10 +83,13 @@ describe('isFlagKeyOn', () => {
       ),
     ).resolves.toBe(false)
     expect(error).toHaveBeenCalledWith(
-      'feature_flag_evaluation_failed',
-      FLAG_KEY,
-      failure,
+      expect.objectContaining({
+        operation: 'feature_flag_evaluation_failed',
+        cause: 'Error',
+        flagKey: FLAG_KEY,
+      }),
     )
+    expect(JSON.stringify(error.mock.calls)).not.toContain(failure.message)
     error.mockRestore()
   })
 })

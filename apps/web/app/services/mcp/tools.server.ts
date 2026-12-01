@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { LINK_SHARING_DISABLED } from '~/lib/api-errors'
 import { registerProjectTools } from './project-tools.server'
 import {
@@ -471,7 +472,7 @@ export function registerArtifactTools(
         contentHash,
         since: isoMsAgo(IDEMPOTENCY_WINDOW_MS),
       }).catch((err) => {
-        console.error('mcp_idempotency_lookup_failed', err)
+        logErrorDiagnostic('mcp_idempotency_lookup_failed', err)
         return null
       })
       if (twin) {
@@ -534,9 +535,8 @@ export function registerArtifactTools(
           contentHash,
         })
       } catch (err) {
-        console.error('mcp_publish_record_failed', {
+        logErrorDiagnostic('mcp_publish_record_failed', err, {
           shareable_id: result.id,
-          err,
         })
       }
       let resolvedTitle: string | null = title || null
@@ -552,9 +552,8 @@ export function registerArtifactTools(
         const summary = await getOwnedShareableSummary(ctx.db, user, result.id)
         if (summary) resolvedTitle = summary.title
       } catch (err) {
-        console.error('mcp_publish_enrichment_failed', {
+        logErrorDiagnostic('mcp_publish_enrichment_failed', err, {
           shareable_id: result.id,
-          err,
         })
       }
       return jsonResult({
@@ -656,9 +655,8 @@ export function registerArtifactTools(
           contentHash: await computeTextSha256(`${format}\n${args.content}`),
         })
       } catch (err) {
-        console.error('mcp_update_record_failed', {
+        logErrorDiagnostic('mcp_update_record_failed', err, {
           shareable_id: args.id,
-          err,
         })
       }
 
@@ -666,9 +664,8 @@ export function registerArtifactTools(
       try {
         summary = await getOwnedShareableSummary(ctx.db, user, args.id)
       } catch (err) {
-        console.error('mcp_update_summary_failed', {
+        logErrorDiagnostic('mcp_update_summary_failed', err, {
           shareable_id: args.id,
-          err,
         })
       }
       return jsonResult({
@@ -761,9 +758,8 @@ export function registerArtifactTools(
           args.id,
         )
       } catch (err) {
-        console.error('mcp_append_summary_failed', {
+        logErrorDiagnostic('mcp_append_summary_failed', err, {
           shareable_id: args.id,
-          err,
         })
       }
       return jsonResult({
@@ -1016,9 +1012,8 @@ export function registerArtifactTools(
           const summary = await getOwnedShareableSummary(ctx.db, user, args.id)
           title = summary?.title ?? null
         } catch (err) {
-          console.error('mcp_preview_title_failed', {
+          logErrorDiagnostic('mcp_preview_title_failed', err, {
             shareable_id: args.id,
-            err,
           })
         }
       }
@@ -1535,9 +1530,8 @@ async function existingArtifactResult(
   try {
     summary = await getOwnedShareableSummary(ctx.db, user, shareableId)
   } catch (err) {
-    console.error('mcp_idempotency_summary_failed', {
+    logErrorDiagnostic('mcp_idempotency_summary_failed', err, {
       shareable_id: shareableId,
-      err,
     })
   }
   const visibility = summary?.visibility ?? fallbackVisibility

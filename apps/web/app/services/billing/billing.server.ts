@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import type { Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import Stripe from 'stripe'
@@ -275,7 +276,7 @@ export async function createCheckoutSession(
     if (!session.url) return { kind: 'external-failed' }
     return { kind: 'ok', url: session.url }
   } catch (error) {
-    console.error('billing_checkout_session_create_failed', error)
+    logErrorDiagnostic('billing_checkout_session_create_failed', error)
     return { kind: 'external-failed' }
   } finally {
     await releaseCheckoutLease(db, workspace.id, leaseToken)
@@ -322,7 +323,7 @@ async function releaseCheckoutLease(
       .where('checkout_lease_token', '=', token)
       .execute()
   } catch (error) {
-    console.error('billing_checkout_lease_release_failed', error)
+    logErrorDiagnostic('billing_checkout_lease_release_failed', error)
   }
 }
 
@@ -341,7 +342,7 @@ export async function createPortalSession(
     if (!session.url) return { kind: 'external-failed' }
     return { kind: 'portal', url: session.url }
   } catch (error) {
-    console.error('billing_portal_session_create_failed', error)
+    logErrorDiagnostic('billing_portal_session_create_failed', error)
     return { kind: 'external-failed' }
   }
 }
@@ -507,7 +508,7 @@ export async function loadSubscriptionContract(
       cancelAtPeriodEnd: subscription.cancel_at_period_end,
     }
   } catch (error) {
-    console.error('billing_subscription_contract_load_failed', error)
+    logErrorDiagnostic('billing_subscription_contract_load_failed', error)
     return null
   }
 }
@@ -584,7 +585,7 @@ export async function previewPlanChange(
         : null,
     }
   } catch (error) {
-    console.error('billing_plan_change_preview_failed', error)
+    logErrorDiagnostic('billing_plan_change_preview_failed', error)
     return { kind: 'external-failed' }
   }
 }
@@ -630,7 +631,7 @@ export async function changePlan(
 
     return { kind: 'accepted' }
   } catch (error) {
-    console.error('billing_subscription_update_failed', error)
+    logErrorDiagnostic('billing_subscription_update_failed', error)
     return { kind: 'external-failed' }
   }
 }

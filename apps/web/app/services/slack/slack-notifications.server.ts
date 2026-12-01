@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { sql, type Compilable, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import type { Visibility } from '~/lib/shareable-types'
@@ -277,9 +278,8 @@ export async function processSlackNotificationOutbox(
                 .execute()
             }
           } catch (err) {
-            console.error('slack_notification_expiry_record_failed', {
+            logErrorDiagnostic('slack_notification_expiry_record_failed', err, {
               container_id: group[0].container_id,
-              err,
             })
           }
         }

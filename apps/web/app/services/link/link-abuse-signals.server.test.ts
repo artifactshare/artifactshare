@@ -255,8 +255,10 @@ describe('anonymous link abuse signals', () => {
       now: new Date('2026-09-06T00:00:00.000Z'),
     })
     expect(error).toHaveBeenCalledWith(
-      'link_abuse_signal_failed',
-      expect.objectContaining({ shareableId: 'abc123def4' }),
+      expect.objectContaining({
+        operation: 'link_abuse_signal_failed',
+        shareableId: 'abc123def4',
+      }),
     )
   })
 

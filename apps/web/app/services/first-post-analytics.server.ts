@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { env } from 'cloudflare:workers'
 import { hmacSha256Base64Url } from '~/lib/hmac'
 import { nowIso } from '~/lib/datetime'
@@ -50,9 +51,6 @@ export async function recordFirstArtifactPost(
     if (opts.waitUntil) opts.waitUntil(send.catch(onSendError))
     else await send.catch(onSendError)
   } catch (error) {
-    console.error(
-      'first_artifact_posted_record_failed',
-      error instanceof Error ? error.message : error,
-    )
+    logErrorDiagnostic('first_artifact_posted_record_failed', error)
   }
 }

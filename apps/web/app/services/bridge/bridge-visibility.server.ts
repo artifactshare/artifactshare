@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
   type BridgeAuthority,
   bridgeTargetVisibilitySql,
@@ -206,10 +207,9 @@ export async function setBridgeVisibility(
         ),
     )
   } catch (error) {
-    console.error('bridge_visibility_commit_failed', {
+    logErrorDiagnostic('bridge_visibility_commit_failed', error, {
       request_id: context.requestId,
       artifact_id: target.id,
-      error,
     })
     return (await bridgeGrantLimitReached(
       db,

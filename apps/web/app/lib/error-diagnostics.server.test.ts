@@ -1,13 +1,17 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { logErrorDiagnostic } from './error-diagnostics.server'
+import {
+  httpMethod,
+  logErrorDiagnostic,
+  type ErrorDiagnosticDetail,
+} from './error-diagnostics.server'
 
 afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function logged(error: unknown, method?: string, routeId?: string) {
+function logged(error: unknown, detail?: ErrorDiagnosticDetail) {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-  logErrorDiagnostic('test.operation', error, method, routeId)
+  logErrorDiagnostic('test.operation', error, detail)
   expect(log).toHaveBeenCalledTimes(1)
   const [diagnostic] = log.mock.calls[0] ?? []
   log.mockRestore()
@@ -26,7 +30,10 @@ test('keeps the result code and source frames and drops message text', () => {
     '    at async callRouteHandler (index.js:9:8)',
   ].join('\n')
 
-  const diagnostic = logged(error, 'POST', 'bots')
+  const diagnostic = logged(error, {
+    method: httpMethod('POST'),
+    routeId: 'bots',
+  })
 
   expect(diagnostic).toEqual({
     operation: 'test.operation',
@@ -85,7 +92,11 @@ test('reduces custom error names, unknown values and methods to fixed values', (
     override name = 'SyntheticPrivateError'
     secretField = 'synthetic-field-value'
   }
-  const custom = logged(new SyntheticPrivateError('x'), 'PROPFIND')
+  expect(httpMethod('PROPFIND')).toBe('OTHER')
+  expect(httpMethod('DELETE')).toBe('DELETE')
+  const custom = logged(new SyntheticPrivateError('x'), {
+    method: httpMethod('PROPFIND'),
+  })
   expect(custom).toMatchObject({ cause: 'Error', method: 'OTHER' })
   expect(JSON.stringify(custom)).not.toContain('synthetic-field-value')
   expect(custom.frames).toEqual(expect.any(Array))
@@ -101,4 +112,15 @@ test('logs an extended SQLite code as its base code', () => {
     logged(new Error('UNIQUE constraint failed: SQLITE_CONSTRAINT_UNIQUE')),
   ).toMatchObject({ code: 'SQLITE_CONSTRAINT' })
   expect(logged(new Error('SQLITE_SYNTHETICVALUE'))).not.toHaveProperty('code')
+})
+
+test('merges the caller detail into the diagnostic', () => {
+  expect(
+    logged(new Error('x'), { shareable_id: 'shareable', file_count: 2 }),
+  ).toMatchObject({
+    operation: 'test.operation',
+    cause: 'Error',
+    shareable_id: 'shareable',
+    file_count: 2,
+  })
 })

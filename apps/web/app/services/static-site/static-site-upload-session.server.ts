@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import {
   type CliAuthority,
@@ -738,12 +739,11 @@ export class StaticSiteBundleUploadSession<
         contentType: uploaded.mimeType,
       })
     } catch (err) {
-      console.error('static_site_r2_put_failed', {
+      logErrorDiagnostic('static_site_r2_put_failed', err, {
         shareable_id: this.shareableId,
         version_id: this.versionId,
         path,
         r2_key: uploaded.r2Key,
-        err,
       })
       return { kind: 'storage-failed' }
     }
@@ -1065,12 +1065,11 @@ export class StaticSiteBundleUploadSession<
             ))))
       if (keyConflict) return { kind: 'key-conflict' }
       if (idConflict) return { kind: 'id-exhausted' }
-      console.error('static_site_d1_commit_failed', {
+      logErrorDiagnostic('static_site_d1_commit_failed', err, {
         shareable_id: this.shareableId,
         version_id: this.versionId,
         file_count: this.files.length,
         total_size_bytes: this.#totalSizeBytes,
-        err,
       })
       return { kind: 'storage-failed' }
     }
@@ -1485,12 +1484,11 @@ export class StaticSiteBundleUploadSession<
         'link publication mutation missing',
       )
       if (!placementDenied)
-        console.error('static_site_version_d1_commit_failed', {
+        logErrorDiagnostic('static_site_version_d1_commit_failed', err, {
           shareable_id: this.shareableId,
           version_id: this.versionId,
           file_count: this.files.length,
           total_size_bytes: this.#totalSizeBytes,
-          err,
         })
       await this.abortUploadedFiles()
       await releaseQuota(
@@ -1667,10 +1665,9 @@ async function compensateStaticSiteR2(
   shareableId: string,
 ): Promise<void> {
   await deleteArtifactsByPrefix(env.BUCKET, r2Prefix).catch((err) => {
-    console.error('r2_compensation_failed', {
+    logErrorDiagnostic('r2_compensation_failed', err, {
       shareable_id: shareableId,
       r2_prefix: r2Prefix,
-      err,
     })
   })
 }

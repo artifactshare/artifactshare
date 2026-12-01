@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import type { Route } from './+types/recipients'
 import type { RecipientSearchData } from '~/lib/team-management'
 import { readConfirmationResource } from '~/lib/session-expired'
@@ -35,7 +36,7 @@ export async function loader({
     })
     return { query, ...result }
   } catch (error) {
-    console.error('recipient_search_failed', error)
+    logErrorDiagnostic('recipient_search_failed', error)
     return { query, recipients: [], total: 0, failed: true }
   }
 }

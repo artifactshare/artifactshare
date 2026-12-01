@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { env } from 'cloudflare:workers'
 import type { MiddlewareFunction } from 'react-router'
 import { requireUser } from '~/middleware/context'
@@ -44,9 +45,8 @@ export const checkoutReturnMiddleware: MiddlewareFunction<Response> = async (
           result: result.kind,
         })
     } catch (error) {
-      console.error('billing_checkout_return_sync_failed', {
+      logErrorDiagnostic('billing_checkout_return_sync_failed', error, {
         workspaceId: user.workspaceId,
-        error,
       })
     }
   }

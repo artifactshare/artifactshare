@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '../app/lib/error-diagnostics.server'
 import { nanoid } from 'nanoid'
 import type { Kysely } from 'kysely'
 import type { DB } from '../app/types/db'
@@ -154,18 +155,6 @@ async function logFailure(
   try {
     await task.run(run)
   } catch (error) {
-    console.error(task.failure, {
-      error: error instanceof Error ? error.name : 'Error',
-      message: errorMessage(error),
-    })
-  }
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message
-  try {
-    return String(error)
-  } catch {
-    return 'unknown'
+    logErrorDiagnostic(task.failure, error)
   }
 }

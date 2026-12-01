@@ -602,8 +602,13 @@ describe('app worker scheduled cleanup', () => {
     await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined()
     expect(runReconciliationMock).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
-      'link_abuse_signal_cleanup_failed',
-      { error: 'Error', message: 'cleanup failed' },
+      expect.objectContaining({
+        operation: 'link_abuse_signal_cleanup_failed',
+        cause: 'Error',
+      }),
+    )
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
+      'cleanup failed',
     )
   })
 
@@ -625,8 +630,10 @@ describe('app worker scheduled cleanup', () => {
     await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined()
     expect(runReconciliationMock).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
-      'link_publication_cleanup_failed',
-      { error: 'Error', message: 'publication cleanup failed' },
+      expect.objectContaining({
+        operation: 'link_publication_cleanup_failed',
+        cause: 'Error',
+      }),
     )
   })
 
@@ -649,8 +656,10 @@ describe('app worker scheduled cleanup', () => {
     expect(cleanupExpiredAnonymousViewSignalsMock).toHaveBeenCalledTimes(1)
     expect(runReconciliationMock).toHaveBeenCalledTimes(1)
     expect(console.error).toHaveBeenCalledWith(
-      'cli_rotation_replay_cleanup_failed',
-      { error: 'Error', message: 'replay cleanup failed' },
+      expect.objectContaining({
+        operation: 'cli_rotation_replay_cleanup_failed',
+        cause: 'Error',
+      }),
     )
   })
 
@@ -1610,9 +1619,10 @@ describe('app worker maintenance mode', () => {
 
     expect(response.status).toBe(200)
     expect(errorSpy).toHaveBeenCalledWith(
-      'feature_flag_evaluation_failed',
-      'maintenance',
-      expect.any(Error),
+      expect.objectContaining({
+        operation: 'feature_flag_evaluation_failed',
+        flagKey: 'maintenance',
+      }),
     )
     errorSpy.mockRestore()
   })

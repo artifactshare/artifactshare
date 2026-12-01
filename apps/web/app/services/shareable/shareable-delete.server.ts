@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { type Kysely, type Compilable, sql, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import {
@@ -257,10 +258,9 @@ async function deleteShareableWithAuthority(
       await deleteArtifacts(env.BUCKET, unreferenced)
     } catch (err) {
       for (const key of keys) {
-        console.error('r2_orphan_after_delete', {
+        logErrorDiagnostic('r2_orphan_after_delete', err, {
           shareable_id: shareableId,
           r2_key: key,
-          err,
         })
       }
     }

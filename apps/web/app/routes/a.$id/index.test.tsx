@@ -991,9 +991,12 @@ describe('/a/:id loader', () => {
       ownerIsExternal: true,
     })
     expect(consoleError).toHaveBeenCalledWith(
-      'bridge requester domain claim lookup failed',
-      error,
+      expect.objectContaining({
+        operation: 'bridge requester domain claim lookup failed',
+        cause: 'Error',
+      }),
     )
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(error.message)
     consoleError.mockRestore()
   })
 
@@ -1017,9 +1020,12 @@ describe('/a/:id loader', () => {
       bridgeRequesterLabel: null,
     })
     expect(consoleError).toHaveBeenCalledWith(
-      'bridge attribution failed',
-      error,
+      expect.objectContaining({
+        operation: 'bridge attribution failed',
+        cause: 'Error',
+      }),
     )
+    expect(JSON.stringify(consoleError.mock.calls)).not.toContain(error.message)
     consoleError.mockRestore()
   })
 
@@ -1634,8 +1640,10 @@ describe('/a/:id loader', () => {
     expect(waitUntil).toHaveBeenCalledOnce()
     await expect(waitUntil.mock.calls[0]?.[0]).resolves.toEqual([undefined])
     expect(consoleError).toHaveBeenCalledWith(
-      'view_recency_write_failed',
-      expect.objectContaining({ shareable_id: 'html123abc' }),
+      expect.objectContaining({
+        operation: 'view_recency_write_failed',
+        shareable_id: 'html123abc',
+      }),
     )
     consoleError.mockRestore()
   })
@@ -1812,8 +1820,10 @@ describe('/a/:id loader', () => {
 
     await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined()
     expect(console.error).toHaveBeenCalledWith(
-      'anonymous_view_record_failed',
-      expect.objectContaining({ shareableId: 'link123abc' }),
+      expect.objectContaining({
+        operation: 'anonymous_view_record_failed',
+        shareableId: 'link123abc',
+      }),
     )
     expect(console.error).toHaveBeenCalledTimes(1)
     expect(recordAnonymousViewSignalAndMaybeJudgeMock).not.toHaveBeenCalled()

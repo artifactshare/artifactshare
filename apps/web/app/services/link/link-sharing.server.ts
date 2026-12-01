@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import type { Compilable, Kysely, ExpressionBuilder } from 'kysely'
 import { nanoid } from 'nanoid'
 import {
@@ -225,9 +226,8 @@ export async function buildLinkPublishRateLimitFailure(
         detail: `At least ${published.length} link publications in 24h by a workspace younger than ${rateLimit.accountAgeDays} days (limit ${rateLimit.dailyLimit})`,
       })
     } catch (err) {
-      console.error('link_publish_burst_judgment_failed', {
+      logErrorDiagnostic('link_publish_burst_judgment_failed', err, {
         shareable_id: judgmentCandidate.shareable_id,
-        err,
       })
     }
   }

@@ -1,3 +1,4 @@
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
   type LinkSharingWriteFailure,
   resolveLinkSharingWrite,
@@ -549,7 +550,9 @@ export async function editShareableSettings(
         const after = await getOwnedShareableSummary(db, user, shareableId)
         return { kind: 'ok', shareable: after ?? before }
       } catch (err) {
-        console.error('shareable_edit_summary_failed', { shareableId, err })
+        logErrorDiagnostic('shareable_edit_summary_failed', err, {
+          shareableId,
+        })
         return { kind: 'ok', shareable: before }
       }
     }
@@ -670,7 +673,7 @@ export async function editShareableSettings(
       after = await getShareableSummaryById(db, shareableId)
     }
   } catch (err) {
-    console.error('shareable_edit_summary_failed', { shareableId, err })
+    logErrorDiagnostic('shareable_edit_summary_failed', err, { shareableId })
   }
 
   return { kind: 'ok', shareable: after ?? before }
