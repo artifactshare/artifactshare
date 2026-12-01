@@ -14,6 +14,7 @@ const LISTED_COVERS = [
   'apps/web/app/services/access.server.ts',
   'apps/web/app/services/project/projects.server.ts',
   'apps/web/app/services/project/project-membership.server.ts',
+  'apps/web/app/services/project/project-lifecycle.server.ts',
   'apps/web/app/services/events.server.ts',
   'apps/web/app/services/search/search-discovery.server.ts',
   'apps/web/app/services/search/search-visibility.server.ts',

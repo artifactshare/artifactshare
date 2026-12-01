@@ -8,13 +8,13 @@ Users create a project in their workspace as a shared destination for files from
 - `project-create-cli` creates a project with `artifactshare projects create`.
 - `project-share-cli` shares a file into a project with `--project <name>` or `--project-id <id>`.
 - `project-files` lists the project's files at `/projects/<id>/files`, grouped under the viewer's local date headings, with the file count in the page header.
-- `project-archive` archives a project from its menu and lists it, with its file count, at `/projects/archived`.
+- `project-archive` archives a project from its menu or with `artifactshare projects edit <id> --archive`, and lists it, with its file count, at `/projects/archived`.
 
 ## How to get to it (user POV)
 
 - Top bar › `Projects` (`/projects`) › `Create`.
 - Home › `Projects` rail › `See all`.
-- Terminal: `artifactshare projects create <name>`, `artifactshare projects list`, `artifactshare share <path> --project <name>`.
+- Terminal: `artifactshare projects create <name>`, `artifactshare projects list`, `artifactshare projects edit <id> --archive`, `artifactshare share <path> --project <name>`.
 
 ## Driving it with Playwright and the CLI
 
@@ -31,6 +31,7 @@ Preconditions:
 - **Japanese browser.** A context with `locale: 'ja'` shows the Japanese count label and a Japanese date heading (`今日`).
 - **Archive.** On `/projects/<id>`, the `Project menu` button opens a menu with `Archive`; its alert dialog `Archive this project?` confirms with `Archive`, and the browser returns to `/projects`. `/projects/archived` (heading `Archived projects`, level 1) lists the project in a `listitem` whose text is `<file count> · Archived <time>`, and keeps both the `Home view` navigation and the bottom tab bar.
 - **Create via CLI.** `runCli(..., ['projects', 'create', name, '--json'], { token })` exits `0`. `projects list --json` includes both projects, and `/projects` lists a link named with the CLI project.
+- **Archive via CLI.** `runCli(..., ['projects', 'edit', id, '--archive', '--json'], { token })` exits `0`, and `/projects/archived` lists the project in a `listitem` that includes the zero file count. The row text also holds the project name and `Unarchive`, so match with `includes`.
 
 ## Gotchas
 

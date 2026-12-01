@@ -36,6 +36,7 @@ Preconditions:
   - `team-past-due`: an `alert` with `billing.pastDue.banner`, `Past due` in `Current plan`, `Open customer portal`, and the estimate note `Unpaid: the <date> charge failed`.
   - `team-cancel-scheduled`: `Ends on <date>` in `Current plan`.
   - `team-overage`: storage used `112.0 GB`, `112%`, and a `12 GB` overage line in `Estimated bill this month`.
+  - `plus-overage`: `Plus` and `Active` in `Current plan`, storage used `12.0 GB` and `120%` of `10.0 GB`, and a note that Plus keeps working with overage charges. This state has no `Estimated bill this month` region.
   - `free-near-limit`: an `alert` `Storage is almost full` with `Choose a plan from the options on this page…`, and `Choose Plus` / `Choose Team` buttons.
   - `team-member`: the read-only text and no button in `Current plan`.
   - A `ja` phone context (390x844) on `team-past-due` shows the Japanese banner and `<date> の請求が未払い`.

@@ -14,8 +14,9 @@ The owner changes who can view a file: only specific people (the default for a F
 
 - Viewer top bar › the visibility button (`Private · Change who can view` for a private file nobody else has been added to, `Specific · Change who can view` once a person is added).
 - In the dialog, the audience button (`Specific people …`) opens a menu with `Specific people` and `Anyone with the link`.
+- Home › `See all my files` (`/files`) › a file row's `More` › `Who can view` opens the same dialog, with the people already saved.
 - The `Add a file` dialog › `Who can view` (before uploading).
-- Terminal: `artifactshare edit <id-or-url> --visibility private|workspace|project|link` (for link, `--no-link-expiry` or `--link-expires-at` sets the expiry; without either the workspace default applies), and `artifactshare share <path> --grant-email <email>`.
+- Terminal: `artifactshare edit <id-or-url> --visibility private|workspace|project|link` (for link, `--no-link-expiry` or `--link-expires-at` sets the expiry; without either the workspace default applies), and `artifactshare share <path> --grant-email <email>` or `artifactshare edit <id-or-url> --grant-email <email>`.
 
 ## Driving it with Playwright and the CLI
 
@@ -28,6 +29,8 @@ Preconditions:
 - **Open dialog.** As the owner, click `Private · Change who can view`. A dialog named `Change who can view this file` shows `Specific people` with `People including you: 1` and the owner row (`Free owner(you)`, `· Owner`).
 - **Add a person.** Fill the `Enter a name or email address` combobox with the `Plus owner` persona email (`dev-plus-owner` at the `artifactshare.local` domain), then click `Add` (exact). The count becomes 2, and the new row reads `Plus owner … · Viewer Unsaved` with a `Remove …` button. `Cancel` and `Save` buttons appear. Click `Save`, and `Unsaved` disappears.
 - **Allowed member.** Reload the member's page. The file content renders in the iframe.
+- **Grant via CLI.** `runCli(..., ['edit', url, '--grant-email', email, '--json'], { token })` on a private file exits `0`, and that persona then sees the content in the iframe.
+- **From a file row.** On `/files`, the row (`[data-slot="file-row"]` with the title) has a `More` button whose menu has `Who can view`. It opens `Change who can view this file` with the saved people (`People including you: 2` after one grant).
 - **Signed-out visitor.** Use `launchBrowser()` (no cookies) and open the URL. The page shows `Sign in to view this file` with `Continue with Google`, `Sign in with Microsoft`, and `Sign in with email`. No viewer frame.
 - **Dialog footer.** With nothing changed the footer (`[data-slot="dialog-footer"]`) holds one button, `Close`. A pending change adds `Cancel` before `Save`. Clicking `Close` with nothing pending posts no save.
 - **Audience menu.** The audience button is named after the current audience, so locate it as the dialog's collapsed menu button (`getByRole('button', { expanded: false })`), then pick a `menuitemradio` named after `upload.visibility.<visibility>`. The people list is shown for `private`, `workspace` and `project`, not for `link`.
