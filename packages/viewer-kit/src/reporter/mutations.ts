@@ -11,7 +11,7 @@ import {
   ignoredMutationSelector,
   createTextAnchorEngine,
 } from './anchor-engine.js'
-import { anchorRoot } from './selection.js'
+import { anchorRoot } from './dom-path.js'
 import { applyHighlights, invalidateChangedPaint } from './highlights.js'
 import { endInlineEdit } from './inline-edit.js'
 

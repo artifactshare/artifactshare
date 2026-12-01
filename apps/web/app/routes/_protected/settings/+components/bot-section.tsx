@@ -68,7 +68,7 @@ const ERROR_KEYS: Record<string, TKey> = {
   forbidden: 'team.bots.error.forbidden',
 }
 
-export function botStatus(
+function botStatus(
   bot: Pick<WorkspaceBotRow, 'botStoppedAt' | 'credentialLive'>,
 ): 'stopped' | 'expired' | 'active' {
   if (bot.botStoppedAt !== null) return 'stopped'
@@ -783,7 +783,7 @@ function BotCreateDialog({
   )
 }
 
-export function BotTokenDialog({
+function BotTokenDialog({
   token,
   onShown,
   onCloseAutoFocus,

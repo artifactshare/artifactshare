@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { parseCombination } from './plan.mjs'
 
-export function words(text) {
+function words(text) {
   if (typeof text !== 'string') return null
   if (/[`$]|<<|[;&|]/u.test(text)) return null
   const tokens = text.match(/"(?:[^"\\]|\\.)*"|'[^']*'|[^\s]+/gu) ?? []

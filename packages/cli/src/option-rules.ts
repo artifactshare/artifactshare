@@ -5,9 +5,7 @@ export type OptionRule = {
   blankValue?: { message: string; hint: string }
 }
 
-export const OPTION_RULES: Partial<
-  Record<CliCommand, Record<string, OptionRule>>
-> = {
+const OPTION_RULES: Partial<Record<CliCommand, Record<string, OptionRule>>> = {
   edit: { title: { emptyValue: 'kept' } },
   'projects create': { description: { emptyValue: 'dropped' } },
   'projects edit': { description: { emptyValue: 'kept' } },

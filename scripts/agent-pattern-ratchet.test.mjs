@@ -248,7 +248,8 @@ test('counts vi.mock of an app module in web tests, not of an external boundary'
   })
   const result = repo.run(['--base', base])
   assert.equal(result.status, 1, result.stdout)
-  assert.match(result.stderr, /mock rose from 1 to 2 in 1 changed file/)
+  assert.match(result.stderr, /mock rose in 1 of 1 changed file/)
+  assert.match(result.stderr, /page\.test\.tsx: 1 -> 2/)
   assert.match(
     result.stderr,
     /apps\/web\/app\/routes\/page\.test\.tsx:2 vi\.doMock\('\.\.\/lib\/flags'\)/,
@@ -260,6 +261,65 @@ test('counts vi.mock of an app module in web tests, not of an external boundary'
   const fewer = repo.run(['--base', base])
   assert.equal(fewer.status, 0, fewer.stderr)
   assert.match(fewer.stdout, /mock 1 -> 0/)
+})
+
+test('counts mocks per test file, so removing them elsewhere does not pay for a new file', (t) => {
+  const repo = repository(t)
+  repo.write({
+    'apps/web/app/routes/page.test.tsx': [
+      "vi.mock('~/services/db.server', () => ({}))",
+      "vi.mock('./page.server', () => ({}))",
+      "vi.mock('../lib/flags', () => ({}))",
+      '',
+    ].join('\n'),
+  })
+  const base = repo.commit('base')
+  repo.write({
+    'apps/web/app/routes/page.test.tsx':
+      "vi.mock('~/services/db.server', () => ({}))\n",
+    'apps/web/app/routes/panel.test.tsx':
+      "vi.mock('./panel.server', () => ({}))\nvi.mock('../lib/sheet', () => ({}))\n",
+  })
+  const result = repo.run(['--base', base])
+  assert.equal(result.status, 1, result.stdout)
+  assert.match(result.stderr, /mock rose in 1 of 2 changed files/)
+  assert.match(result.stderr, /panel\.test\.tsx: 0 -> 2/)
+  assert.match(
+    result.stderr,
+    /panel\.test\.tsx:1 vi\.mock\('\.\/panel\.server'\)/,
+  )
+  assert.doesNotMatch(result.stderr, /page\.test\.tsx: /)
+  assert.match(result.stderr, /never pays for new ones in another/)
+})
+
+test('keeps a test file count across a rename, and fails when the move also adds a mock', (t) => {
+  const repo = repository(t)
+  const body = [
+    "vi.mock('~/services/db.server', () => ({}))",
+    "vi.mock('./page.server', () => ({}))",
+    'test("loads", () => {})',
+    '',
+  ].join('\n')
+  repo.write({ 'apps/web/app/routes/page.test.tsx': body })
+  const base = repo.commit('base')
+  mkdirSync(join(repo.directory, 'apps/web/app/a'), { recursive: true })
+  repo.git(
+    'mv',
+    'apps/web/app/routes/page.test.tsx',
+    'apps/web/app/a/page.test.tsx',
+  )
+  const moved = repo.run(['--base', base])
+  assert.equal(moved.status, 0, moved.stderr)
+  assert.match(moved.stdout, /mock 2 -> 2 in 1 changed file/)
+  repo.write({
+    'apps/web/app/a/page.test.tsx': body.replace(
+      'test("loads"',
+      'vi.mock(\'../lib/flags\', () => ({}))\ntest("loads"',
+    ),
+  })
+  const grew = repo.run(['--base', base])
+  assert.equal(grew.status, 1, grew.stdout)
+  assert.match(grew.stderr, /apps\/web\/app\/a\/page\.test\.tsx: 2 -> 3/)
 })
 
 test('checks uncommitted and untracked work against the merge base with origin/main', (t) => {

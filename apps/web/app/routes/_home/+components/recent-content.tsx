@@ -40,7 +40,7 @@ import {
   type RecentDatePresentation,
 } from '~/lib/datetime'
 
-export interface RecentContentLayout {
+interface RecentContentLayout {
   signedIn: boolean
   workspaceName: string
   selfUploadEnabled: boolean

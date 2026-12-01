@@ -46,7 +46,7 @@ export interface ViewerCommentState {
   overlay: CommentOverlay
 }
 
-export type CommentOverlay =
+type CommentOverlay =
   | { kind: 'none' }
   | { kind: 'selection'; anchor: PendingTextAnchor; composerOpen: boolean }
   | {

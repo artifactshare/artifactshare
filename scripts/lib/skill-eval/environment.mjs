@@ -27,7 +27,7 @@ export async function temporary(prefix) {
   await chmod(path, 0o700)
   return path
 }
-export async function copyFiles(root, files) {
+async function copyFiles(root, files) {
   for (const [path, content] of Object.entries(files))
     await privateFile(join(root, path), content)
 }

@@ -6,7 +6,7 @@ import {
   highlightPalette,
   isDarkBackgroundForSvgText,
   commentLabel,
-} from './highlights.js'
+} from './comment-style.js'
 import {
   isBadgeAnchorVisible,
   takeBadge,
@@ -174,7 +174,6 @@ export function wrapSvgRange(
       shape.dataset.threadId = currentHighlight.threadId
       shape.dataset.target = currentHighlight.target ? 'true' : 'false'
       let palette = highlightPalette(
-        ctx,
         isDarkBackgroundForSvgText(ctx, text),
         currentHighlight.status === 'resolved',
       )

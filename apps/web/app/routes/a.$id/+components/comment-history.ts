@@ -23,7 +23,7 @@ export type ChangeCommentThreads = (
   patch?: CommentThreadPatch,
 ) => void
 
-export function compareCommentMessages(
+function compareCommentMessages(
   a: Pick<CommentMessageView, 'createdAt' | 'id'>,
   b: Pick<CommentMessageView, 'createdAt' | 'id'>,
 ) {

@@ -120,7 +120,7 @@ export function writeSuccessLine(
   process.stdout.write(`${JSON.stringify(data)}\n`)
 }
 
-export function dataWithSkillAutoUpdate<T>(
+function dataWithSkillAutoUpdate<T>(
   data: T,
   autoUpdate: SkillAutoUpdateData | undefined,
 ): T {

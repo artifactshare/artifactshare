@@ -76,7 +76,7 @@ import { useSandboxLiveness } from './use-sandbox-liveness'
 import { useSandboxPdfPage } from './use-sandbox-pdf-page'
 import { useSandboxViewerPreferences } from './use-sandbox-viewer-preferences'
 
-export type CspViolationEntry = CspViolationMessage & { id: string }
+type CspViolationEntry = CspViolationMessage & { id: string }
 
 type ExternalNavigationAction = Extract<
   ReturnType<typeof classifyViewerLinkNavigation>,

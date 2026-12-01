@@ -38,15 +38,9 @@ import type { DB } from '~/types/db'
 
 export { WORKSPACE_NAME_MAX_LENGTH } from '~/lib/team-management'
 export type {
-  TeamContributor,
   TeamMember,
   RemovedTeamMember,
   TeamMutationResult,
-  TeamWorkspace,
-  WorkspaceMemberRole,
-  InventoryArtifactsFilters,
-  InventoryProjectEntry,
-  InventoryArtifactEntry,
 } from '~/lib/team-management'
 import { workspaceAdminQuery } from '~/modules/access'
 

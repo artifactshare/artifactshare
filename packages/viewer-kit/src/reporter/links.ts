@@ -1,16 +1,6 @@
 import type { ReporterState } from './state.js'
-import { readEventValue, send } from './send.js'
+import { readEventValue, send, trusted } from './send.js'
 import { hitComment } from './badges.js'
-
-export function trusted(ctx: ReporterState, event: Event) {
-  try {
-    return ctx.primordials.trustedGetter && ctx.primordials.trustedGetter.get
-      ? ctx.primordials.trustedGet!(event) === true
-      : event.isTrusted === true
-  } catch (e) {
-    return false
-  }
-}
 
 function shouldHandleLink(ctx: ReporterState, url: URL) {
   if (url.origin !== ctx.win.location.origin) return true

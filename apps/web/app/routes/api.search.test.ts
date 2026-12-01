@@ -4,11 +4,8 @@ import * as discovery from '~/services/search/search-discovery.server'
 import { userContext } from '~/middleware/context'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { Db } from '~/services/db.server'
-import type {
-  SearchIndex,
-  search,
-  searchSuggestions,
-} from '~/services/search/search.server'
+import type { SearchIndex } from '~/services/search-index/query'
+import type { search, searchSuggestions } from '~/services/search/search.server'
 const rpc = vi.hoisted(() => ({
   search: vi.fn<SearchIndex['search']>(),
   details: vi.fn<SearchIndex['details']>(),

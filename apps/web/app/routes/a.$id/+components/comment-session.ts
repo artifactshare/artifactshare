@@ -32,7 +32,7 @@ import {
 } from './comment-mutation-echo'
 
 type RuntimeLease = ReturnType<typeof acquireCommentRuntime>
-export type CommentSessionSnapshot = {
+type CommentSessionSnapshot = {
   threads: ReadonlyArray<CommentThreadView>
   failedThreadIds: ReadonlyArray<string>
   deletedThreadId?: string

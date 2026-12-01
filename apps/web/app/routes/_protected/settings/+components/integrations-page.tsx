@@ -132,7 +132,7 @@ function SlackEmptyState({ canManage }: { canManage: boolean }) {
   )
 }
 
-export function SlackConnectionCard({
+function SlackConnectionCard({
   connection,
   locale,
   canManage,

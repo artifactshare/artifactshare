@@ -41,7 +41,7 @@ function exportsFromModule(ancestors) {
   return false
 }
 
-export function isReference(node, ancestors) {
+function isReference(node, ancestors) {
   if (!REFERENCE_TYPES.has(node.type) || typeof node.name !== 'string')
     return false
   if (ancestors.some((ancestor) => ancestor.type === 'ImportDeclaration'))
@@ -62,7 +62,7 @@ export function isReference(node, ancestors) {
   return true
 }
 
-export function isTypePosition(ancestors) {
+function isTypePosition(ancestors) {
   return ancestors.some((ancestor) => TYPE_NODES.has(ancestor.type))
 }
 

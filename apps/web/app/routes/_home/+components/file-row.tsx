@@ -90,7 +90,7 @@ const desktopCellClassName =
 const authorClassName =
   'relative z-0 inline-flex min-w-0 items-center gap-1.5 overflow-hidden text-muted-foreground pointer-events-none max-wide:hidden'
 
-export interface FileRowDisplay {
+interface FileRowDisplay {
   showOwner?: boolean
   hideMobileOwner?: boolean
   inlineOwner?: boolean

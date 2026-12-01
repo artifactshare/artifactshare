@@ -28,10 +28,10 @@ import {
   type UploadStaticSiteBundleResult,
 } from '~/services/static-site/static-site-upload-session.server'
 import type {
-  PublishContent,
+  StaticSiteContent,
   StaticSiteContentSessionContext,
   StaticSiteContentSessionResult,
-} from './index'
+} from './session-types.server'
 
 type StaticSiteUploadRejectedResult = Exclude<
   UploadStaticSiteBundleResult,
@@ -50,7 +50,7 @@ export function staticSiteRequestContent(
   options: {
     expectedContainerId: string | null
   },
-): Extract<PublishContent, { kind: 'site' }> {
+): StaticSiteContent {
   return {
     kind: 'site',
     session: {
