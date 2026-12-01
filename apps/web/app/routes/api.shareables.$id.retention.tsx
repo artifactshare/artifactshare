@@ -32,7 +32,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!isSameOriginRequest(request))
     return errorResponse('forbidden', 'Same-origin request required.', 403)
   if (
-    request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() !==
+    request.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !==
     'application/json'
   )
     return errorResponse(

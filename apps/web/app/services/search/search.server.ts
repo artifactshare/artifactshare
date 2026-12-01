@@ -201,11 +201,12 @@ async function accepted<T extends Hit>(
   now: string,
   hits: T[],
 ) {
-  if (!hits.length) return []
+  const [firstHit] = hits
+  if (!firstHit) return []
   const rows = await discoverCandidates(db, {
     ...filters,
     ...asViewer(actor),
-    workspaceId: hits[0].workspaceId,
+    workspaceId: firstHit.workspaceId,
     candidateIds: hits.map((row) => row.id),
     now,
   })
@@ -613,6 +614,7 @@ export async function search(
     )
     dimensions.forEach((dimension, index) => {
       const found = relaxedResults[index]
+      if (!found) return
       const relaxed = { ...input.filters }
       if (dimension === 'owners') delete relaxed.ownerUserIds
       if (dimension === 'location') delete relaxed.location
@@ -1166,6 +1168,7 @@ export async function searchGroup(
   })
   if (!visible.length) return invalidCursor
   const [meta] = await metadata(db, [representative.id], actor, now)
+  if (!meta) return invalidCursor
   const key = groupKey(meta.title)
   const digest = createHash('sha256').update(key).digest('base64url')
   if (continuation && continuation.payload.group !== digest)

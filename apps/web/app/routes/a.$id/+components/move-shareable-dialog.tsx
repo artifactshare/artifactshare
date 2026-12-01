@@ -164,6 +164,7 @@ export function MoveShareableDialog({
     const len = selectableValues.length
     const nextIndex = isNext ? (index + 1) % len : (index - 1 + len) % len
     const nextValue = selectableValues[nextIndex]
+    if (!nextValue) return
     dispatch({ type: 'select', value: nextValue })
     radioRefs.current[nextValue]?.focus()
   }

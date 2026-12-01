@@ -215,21 +215,28 @@ function normalizeJapaneseSegments(input: string[]): string[] {
     return trimmed ? [trimmed] : []
   })
   for (let index = 1; index < segments.length; index += 1) {
-    if (CLOSING_PUNCTUATION.test(segments[index]!)) {
-      segments[index - 1] += segments[index]
+    const current = segments[index]
+    const previous = segments[index - 1]
+    if (current && previous && CLOSING_PUNCTUATION.test(current)) {
+      segments[index - 1] = previous + current
       segments.splice(index, 1)
       index -= 1
     }
   }
   for (let index = 0; index < segments.length - 1; index += 1) {
-    if (/[（「『【〈《〔［｛]$/u.test(segments[index]!)) {
-      segments[index] += segments[index + 1]
+    const current = segments[index]
+    const next = segments[index + 1]
+    if (current && next && /[（「『【〈《〔［｛]$/u.test(current)) {
+      segments[index] = current + next
       segments.splice(index + 1, 1)
       index -= 1
     }
   }
-  if (segments.length > 1 && [...segments.at(-1)!].length <= 2) {
-    segments[segments.length - 2] += segments.pop()
+  const last = segments.at(-1)
+  const beforeLast = segments.at(-2)
+  if (last && beforeLast && [...last].length <= 2) {
+    segments[segments.length - 2] = beforeLast + last
+    segments.pop()
   }
   return segments
 }

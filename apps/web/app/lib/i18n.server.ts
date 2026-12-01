@@ -40,13 +40,13 @@ export function localeCookieHeader(locale: Locale): string {
 function parseAcceptLanguage(header: string): string[] {
   const parsed: { tag: string; q: number }[] = []
   for (const entry of header.split(',')) {
-    const [rawTag, ...params] = entry.trim().split(';')
+    const [rawTag = '', ...params] = entry.trim().split(';')
     const tag = rawTag.trim()
     if (!tag) continue
     let q = 1
     for (const p of params) {
-      const match = p.trim().match(/^q=([\d.]+)$/i)
-      if (match) q = Number.parseFloat(match[1])
+      const value = p.trim().match(/^q=([\d.]+)$/i)?.[1]
+      if (value !== undefined) q = Number.parseFloat(value)
     }
     parsed.push({ tag, q })
   }

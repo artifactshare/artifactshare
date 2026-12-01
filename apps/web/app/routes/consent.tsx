@@ -129,11 +129,10 @@ export default function Consent() {
             <ConsentDetailTerm>{t('oa.consent.scopes')}</ConsentDetailTerm>
             <ConsentDetailValue>
               <ConsentScopeList>
-                {clientInfo.scopes.map((scope) => (
-                  <li key={scope}>
-                    {scope in SCOPE_LABEL ? t(SCOPE_LABEL[scope]) : scope}
-                  </li>
-                ))}
+                {clientInfo.scopes.map((scope) => {
+                  const label = SCOPE_LABEL[scope]
+                  return <li key={scope}>{label ? t(label) : scope}</li>
+                })}
               </ConsentScopeList>
             </ConsentDetailValue>
           </ConsentDetailList>

@@ -36,7 +36,7 @@ export function ProjectParticipantsSummary({
             key={member.id}
             id={member.email}
             image={member.image}
-            initial={(member.name ?? member.email)[0]}
+            initial={(member.name ?? member.email).charAt(0)}
             size="xs"
           />
         ))}

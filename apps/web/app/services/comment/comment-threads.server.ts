@@ -124,6 +124,7 @@ export async function loadCommentThreadPage(
     [row],
     [window],
   )
+  if (!thread) return { kind: 'not-found' } as const
   return { kind: 'ok', thread, page: window.page } as const
 }
 
@@ -171,20 +172,23 @@ export async function loadCommentThreadViews(
 
   const subjectsByThread = await resolveCommentSubjects(db, access, anchors)
 
-  return rows.map((row, index) => ({
-    id: row.id,
-    status: row.status,
-    subject: subjectsByThread.get(row.id) ?? { kind: 'artifact' },
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    resolvedAt: row.resolved_at,
-    canResolve: canResolveCommentThread(access, user.id, row.created_by_id),
-    messageCount: row.message_count,
-    replyCount: Math.max(0, row.message_count - 1),
-    olderCursor:
-      windows[index].kind === 'ok' ? windows[index].olderCursor : null,
-    messages: windows[index].kind === 'ok' ? windows[index].messages : [],
-  }))
+  return rows.map((row, index) => {
+    const loaded = windows[index]
+    const loadedWindow = loaded?.kind === 'ok' ? loaded : null
+    return {
+      id: row.id,
+      status: row.status,
+      subject: subjectsByThread.get(row.id) ?? { kind: 'artifact' },
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      resolvedAt: row.resolved_at,
+      canResolve: canResolveCommentThread(access, user.id, row.created_by_id),
+      messageCount: row.message_count,
+      replyCount: Math.max(0, row.message_count - 1),
+      olderCursor: loadedWindow?.olderCursor ?? null,
+      messages: loadedWindow?.messages ?? [],
+    }
+  })
 }
 
 function canResolveCommentThread(

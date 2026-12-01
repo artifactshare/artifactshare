@@ -40,7 +40,7 @@ export function PlanCard({
         <Heading
           className={`m-0 font-semibold ${headingLevel === 'h4' ? 'text-sm' : 'text-xl'}`}
         >
-          {plan[0].toUpperCase() + plan.slice(1)}
+          {plan.charAt(0).toUpperCase() + plan.slice(1)}
         </Heading>
       </div>
       <p className="text-muted-foreground mt-2 mb-5 text-sm md:min-h-11">

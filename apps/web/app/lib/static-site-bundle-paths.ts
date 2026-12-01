@@ -12,8 +12,9 @@ const IGNORED_STATIC_SITE_PATH_SEGMENTS = new Set(['__MACOSX'])
 export function normalizeBundlePath(path: string): string {
   const slashOnly = path.replaceAll('\\', '/')
   const segments = slashOnly.split('/').filter((s) => s !== '' && s !== '.')
-  if (segments.length === 1) {
-    const lower = segments[0].toLowerCase()
+  const onlySegment = segments.length === 1 ? segments[0] : undefined
+  if (onlySegment) {
+    const lower = onlySegment.toLowerCase()
     if (lower === 'index.html' || lower === 'index.md') {
       segments[0] = lower
     }

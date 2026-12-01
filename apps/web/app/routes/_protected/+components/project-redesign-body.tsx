@@ -184,13 +184,11 @@ export function ProjectRedesignBody({
                         <AuthorAvatar
                           id={pinned.latestAuthorEmail ?? pinned.shareableId}
                           image={pinned.latestAuthorImage}
-                          initial={
-                            (
-                              pinned.latestAuthorName ??
-                              pinned.latestAuthorEmail ??
-                              ''
-                            )[0]
-                          }
+                          initial={(
+                            pinned.latestAuthorName ??
+                            pinned.latestAuthorEmail ??
+                            ''
+                          ).charAt(0)}
                           size="xs"
                         />
                       ) : null}

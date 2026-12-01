@@ -201,6 +201,7 @@ function BulkMoveDialog({
   const [submitting, setSubmitting] = useState(false)
   const firstId = bulk.selected[0]
   useEffect(() => {
+    if (!firstId) return
     void load(`/api/shareables/${encodeURIComponent(firstId)}/move`)
   }, [firstId, load])
   const destinations = isMoveDestinations(destinationsFetcher.data)

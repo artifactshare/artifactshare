@@ -36,7 +36,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       request.headers
         .get('Content-Type')
         ?.split(';')[0]
-        .trim()
+        ?.trim()
         .toLowerCase() !== 'application/json'
     )
       return errorResponse(

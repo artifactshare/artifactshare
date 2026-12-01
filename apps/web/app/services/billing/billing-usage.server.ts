@@ -140,6 +140,7 @@ export async function snapshotDailyStorageUsage(
 
 function daysInUtcMonth(month: string): number {
   const [year, monthNumber] = month.split('-').map(Number)
+  if (year === undefined || monthNumber === undefined) return Number.NaN
   return new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
 }
 
@@ -503,7 +504,7 @@ export async function createMonthlyOverageCharges(
     ),
   )
   claimTargets.forEach((workspace, index) => {
-    if (claims[index].kind === 'skip') {
+    if (claims[index]?.kind === 'skip') {
       workspacesSkipped++
       return
     }

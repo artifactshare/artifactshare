@@ -83,7 +83,7 @@ function deriveContractPlanFromSubscription(
   }
 
   if (contractPlans.size !== 1) return null
-  return [...contractPlans][0]
+  return [...contractPlans][0] ?? null
 }
 
 export function derivePlanFromSubscription(

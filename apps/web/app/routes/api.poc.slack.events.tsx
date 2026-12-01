@@ -74,9 +74,10 @@ function createPocSlackApp(
       links: linkUrls,
     })
 
-    if (linkUrls.length === 0) return
+    const [firstLink] = linkUrls
+    if (!firstLink) return
 
-    const authUrl = buildAuthUrl(linkUrls[0], payload.user, initialUrl)
+    const authUrl = buildAuthUrl(firstLink, payload.user, initialUrl)
     const richUnfurls = buildRichUnfurls(linkUrls, payload.user)
 
     if (pocPath === 'auth_required' || pocPath === 'both') {

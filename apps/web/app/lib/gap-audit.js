@@ -176,8 +176,8 @@ export function auditGaps({
         const fontSize = parseFloat(style.fontSize)
         for (const rect of range.getClientRects()) {
           add(rect, 'text')
-          if (result.length && result[result.length - 1].kind === 'text')
-            result[result.length - 1].fontSize = fontSize
+          const last = result.at(-1)
+          if (last && last.kind === 'text') last.fontSize = fontSize
         }
       } else if (child.nodeType === Node.ELEMENT_NODE)
         result.push(...rects(/** @type {Element} */ (child)))
@@ -222,8 +222,9 @@ export function auditGaps({
     for (let i = 0; !parentWraps && i < children.length; i++)
       for (let j = i + 1; j < children.length; j++) {
         const a = children[i],
-          b = children[j],
-          sa = getComputedStyle(a),
+          b = children[j]
+        if (!a || !b) continue
+        const sa = getComputedStyle(a),
           sb = getComputedStyle(b)
         if (
           ![sa.display, sb.display].every((display) =>
@@ -241,13 +242,15 @@ export function auditGaps({
           br.right <= ar.left
         )
           continue
-        const first = ar.top <= br.top ? [a, b] : [b, a]
-        const firstRect = first[0] === a ? ar : br
-        const secondRect = first[1] === b ? br : ar
+        const aIsFirst = ar.top <= br.top
+        const firstElement = aIsFirst ? a : b
+        const secondElement = aIsFirst ? b : a
+        const firstRect = aIsFirst ? ar : br
+        const secondRect = aIsFirst ? br : ar
         if (secondRect.top < firstRect.bottom - 2) continue
-        if (first[1].hasAttribute('data-gap-audit-allow-touch')) continue
-        const ai = rects(first[0]),
-          bi = rects(first[1])
+        if (secondElement.hasAttribute('data-gap-audit-allow-touch')) continue
+        const ai = rects(firstElement),
+          bi = rects(secondElement)
         if (!ai.length || !bi.length) continue
         const bottom = Math.max(...ai.map((rect) => rect.bottom)),
           top = Math.min(...bi.map((rect) => rect.top))
@@ -276,8 +279,8 @@ export function auditGaps({
             gap,
             kind,
             parent: describe(parent),
-            a: describe(first[0]),
-            b: describe(first[1]),
+            a: describe(firstElement),
+            b: describe(secondElement),
           })
       }
     for (const child of parent.children) {
@@ -357,8 +360,9 @@ export function auditGaps({
   for (let i = 0; i < interactiveElements.length; i++)
     for (let j = i + 1; j < interactiveElements.length; j++) {
       const a = interactiveElements[i],
-        b = interactiveElements[j],
-        ar = a.getBoundingClientRect(),
+        b = interactiveElements[j]
+      if (!a || !b) continue
+      const ar = a.getBoundingClientRect(),
         br = b.getBoundingClientRect()
       const overlap =
         ar.left < br.right &&

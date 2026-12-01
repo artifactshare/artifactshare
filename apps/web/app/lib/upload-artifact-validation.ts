@@ -62,16 +62,15 @@ export function validateFiles(
   t: Translate,
   options?: { staticSite?: boolean },
 ): string | null {
-  const paths = uploadPathsForFiles(files)
+  const entries = uploadFileEntries(files)
+  const paths = entries.map((entry) => entry.path)
   const staticSite = options?.staticSite ?? isStaticSiteUploadPathSet(paths)
   if (staticSite && files.length > STATIC_SITE_UPLOAD_LIMITS.files) {
     return t('upload.error.tooManyFiles')
   }
   let totalSize = 0
   const seenPaths = new Set<string>()
-  for (let i = 0; i < files.length; i += 1) {
-    const file = files[i]
-    const path = paths[i]
+  for (const { file, path } of entries) {
     totalSize += file.size
     if (hasExtension(path, PHASE_2_EXTENSIONS)) {
       return t('upload.error.phase2')
@@ -111,17 +110,24 @@ export function isStaticSiteUpload(files: ReadonlyArray<File>): boolean {
 }
 
 export function uploadPathsForFiles(files: ReadonlyArray<File>): string[] {
-  const rawPaths = files.map((file) => rawUploadPath(file))
-  const commonRoot = commonTopLevelDirectory(rawPaths)
-  if (!commonRoot) return rawPaths
-  return rawPaths.map((path) => path.slice(commonRoot.length + 1))
+  return uploadFileEntries(files).map((entry) => entry.path)
+}
+
+function uploadFileEntries(
+  files: ReadonlyArray<File>,
+): { file: File; path: string }[] {
+  const raw = files.map((file) => ({ file, path: rawUploadPath(file) }))
+  const commonRoot = commonTopLevelDirectory(raw.map((entry) => entry.path))
+  if (!commonRoot) return raw
+  return raw.map((entry) => ({
+    file: entry.file,
+    path: entry.path.slice(commonRoot.length + 1),
+  }))
 }
 
 export function appendUploadFiles(form: FormData, files: ReadonlyArray<File>) {
-  const paths = uploadPathsForFiles(files)
-  for (let i = 0; i < files.length; i += 1) {
-    form.append('file', files[i], paths[i])
-  }
+  for (const { file, path } of uploadFileEntries(files))
+    form.append('file', file, path)
 }
 
 export function filterUploadFiles(files: ReadonlyArray<File>): File[] {

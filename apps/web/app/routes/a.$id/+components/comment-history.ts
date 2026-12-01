@@ -83,8 +83,9 @@ function compactTailPages(
     const ids = new Set(rows.map((message) => message.id))
     const joined = [...rows]
     for (let index = groups.length - 1; index >= 0; index--) {
-      if (groups[index].some((message) => ids.has(message.id))) {
-        for (const message of groups[index]) {
+      const group = groups[index]
+      if (group?.some((message) => ids.has(message.id))) {
+        for (const message of group) {
           if (!ids.has(message.id)) joined.push(message)
           ids.add(message.id)
         }
@@ -94,17 +95,20 @@ function compactTailPages(
     if (joined.length) groups.push(joined.sort(compareCommentMessages))
   }
   const result = [...explicit]
-  for (const group of groups.sort((a, b) =>
-    compareCommentMessages(a[0], b[0]),
-  )) {
+  for (const group of groups.sort((a, b) => {
+    const [first] = a
+    const [second] = b
+    return first && second ? compareCommentMessages(first, second) : 0
+  })) {
     let chunk: CommentMessageView[] = []
     const flush = () => {
+      const [first] = chunk
       const last = chunk.at(-1)
-      if (last)
+      if (first && last)
         result.push({
           through: throughCursor(thread.id, last),
           limit: chunk.length,
-          coverageStart: throughCursor(thread.id, chunk[0]),
+          coverageStart: throughCursor(thread.id, first),
         })
       chunk = []
     }
@@ -348,11 +352,13 @@ export function commentGapRequests(
         : undefined
     return lower && upper ? [{ lower, upper }] : []
   })
-  if (tail.length)
-    intervals.push({ lower: tail[0], upper: tail[tail.length - 1] })
+  const tailStart = tail[0]
+  const tailEnd = tail.at(-1)
+  if (tailStart && tailEnd) intervals.push({ lower: tailStart, upper: tailEnd })
   for (let index = 1; index < replies.length; index++) {
     const previous = replies[index - 1]
     const next = replies[index]
+    if (!previous || !next) continue
     if (
       !intervals.some(
         ({ lower, upper }) =>

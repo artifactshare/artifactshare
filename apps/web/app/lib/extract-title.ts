@@ -7,7 +7,7 @@ export function extractTitleFromHtml(content: string): string | null {
   const head = content.slice(0, TITLE_SCAN_WINDOW)
   const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)
   if (!match) return null
-  return normalizeTitle(decodeBasicHtmlEntities(match[1]))
+  return normalizeTitle(decodeBasicHtmlEntities(match[1] ?? ''))
 }
 
 export function extractTitleFromMarkdown(content: string): string | null {
@@ -26,9 +26,9 @@ export function extractTitleFromMarkdown(content: string): string | null {
       continue
     }
     if (inFence) continue
-    const match = /^#{1,6}\s+(.+)$/.exec(line)
-    if (!match) continue
-    const title = normalizeTitle(match[1])
+    const heading = /^#{1,6}\s+(.+)$/.exec(line)?.[1]
+    if (heading === undefined) continue
+    const title = normalizeTitle(heading)
     if (title !== null) return title
   }
   return null
@@ -88,13 +88,13 @@ function splitFrontmatter(content: string): {
   }
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(content)
   if (!match) return { frontmatter: null, bodyStart: 0 }
-  return { frontmatter: match[1], bodyStart: match[0].length }
+  return { frontmatter: match[1] ?? null, bodyStart: match[0].length }
 }
 
 function extractFrontmatterTitle(frontmatter: string): string | null {
-  const match = /^title:\s*(.+)$/m.exec(frontmatter)
-  if (!match) return null
-  return normalizeTitle(stripWrappingQuotes(match[1]))
+  const value = /^title:\s*(.+)$/m.exec(frontmatter)?.[1]
+  if (value === undefined) return null
+  return normalizeTitle(stripWrappingQuotes(value))
 }
 
 function stripWrappingQuotes(value: string): string {

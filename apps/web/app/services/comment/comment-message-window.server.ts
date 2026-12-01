@@ -101,7 +101,8 @@ export async function loadMessageWindow(
     .orderBy('comment_messages.created_at')
     .orderBy('comment_messages.id')
     .execute()
-  if (!rows.length)
+  const [firstRow] = rows
+  if (!firstRow)
     return {
       kind: 'ok',
       messages: [] as CommentMessageView[],
@@ -118,7 +119,7 @@ export async function loadMessageWindow(
         )
       : candidates.length > pageSize
   const replies = older ? candidates.slice(1) : candidates
-  const messages = [rows[0], ...replies]
+  const messages = [firstRow, ...replies]
   const oldest = replies[0]
   return {
     kind: 'ok' as const,
@@ -242,18 +243,22 @@ export async function loadInitialMessageWindows(
   )
   return batches.flat().map((result, index) => {
     const rows = batchRows<MessageRow>(result)
-    const replies = rows.slice(1)
+    const [firstRow, ...replies] = rows
     const hasOlder = replies.length > 3
-    const selected = hasOlder ? [rows[0], ...replies.slice(-3)] : rows
+    const selected =
+      hasOlder && firstRow ? [firstRow, ...replies.slice(-3)] : rows
+    const olderBoundary = selected[1]
+    const threadId = threadIds[index]
     return {
       kind: 'ok' as const,
       messages: selected.map((row) => messageView(row, userId, moderator)),
-      olderCursor: hasOlder
-        ? messageCursor(threadIds[index], {
-            id: selected[1].id,
-            createdAt: selected[1].created_at,
-          })
-        : null,
+      olderCursor:
+        hasOlder && olderBoundary && threadId
+          ? messageCursor(threadId, {
+              id: olderBoundary.id,
+              createdAt: olderBoundary.created_at,
+            })
+          : null,
       page: { before: null, through: null },
     }
   })

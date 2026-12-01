@@ -454,7 +454,9 @@ export function cliReferenceOptionHelp(
   locale: Locale,
 ): string {
   const match = /^(--[a-z0-9-]+)(?: <[^>]+>)?/.exec(help)
+  const flag = match?.[1]
+  if (!match || !flag) return help
   const description =
-    match && cliReferenceContent(locale).optionHelp[commandPath]?.[match[1]]
-  return description ? `${match![0]} ${description}` : help
+    cliReferenceContent(locale).optionHelp[commandPath]?.[flag]
+  return description ? `${match[0]} ${description}` : help
 }

@@ -66,6 +66,10 @@ import { chunkArray } from '~/lib/chunk-array'
 const MAX_SHAREABLE_ID_ATTEMPTS = 5
 const CONTRIBUTOR_GUARDRAIL_LIMIT = 10_000
 
+function asciiLowerByte(bytes: Uint8Array, index: number): number {
+  return (bytes[index] ?? 0) | 0x20
+}
+
 type UploadOptions = {
   authority?: CliAuthority | null
   agentProfileId?: string | null
@@ -224,10 +228,10 @@ export async function appendShareable(
       if (
         sourceBytes[index] !== 0x3c ||
         sourceBytes[index + 1] !== 0x2f ||
-        (sourceBytes[index + 2] | 0x20) !== 0x62 ||
-        (sourceBytes[index + 3] | 0x20) !== 0x6f ||
-        (sourceBytes[index + 4] | 0x20) !== 0x64 ||
-        (sourceBytes[index + 5] | 0x20) !== 0x79
+        asciiLowerByte(sourceBytes, index + 2) !== 0x62 ||
+        asciiLowerByte(sourceBytes, index + 3) !== 0x6f ||
+        asciiLowerByte(sourceBytes, index + 4) !== 0x64 ||
+        asciiLowerByte(sourceBytes, index + 5) !== 0x79
       ) {
         continue
       }

@@ -522,6 +522,7 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
   }
 
   protected writeChunk(document: number, ordinal: number, columns: string[][]) {
+    const [titles, bodies, scripts, katakana] = columns
     this.ctx.storage.transactionSync(() => {
       const id = this.ctx.storage.sql
         .exec<{ id: number }>(
@@ -533,9 +534,9 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
       this.ctx.storage.sql.exec(
         'INSERT INTO search(rowid,title,body,script) VALUES(?,?,?,?)',
         id,
-        columns[0][ordinal] ?? '',
-        columns[1][ordinal] ?? '',
-        columns[2][ordinal] ?? '',
+        titles?.[ordinal] ?? '',
+        bodies?.[ordinal] ?? '',
+        scripts?.[ordinal] ?? '',
       )
       if (ordinal > 0)
         this.ctx.storage.sql.exec(
@@ -550,7 +551,7 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
       this.ctx.storage.sql.exec(
         'INSERT INTO search_runs(rowid,katakana) VALUES(?,?)',
         id,
-        columns[3][ordinal] ?? '',
+        katakana?.[ordinal] ?? '',
       )
     })
   }

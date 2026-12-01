@@ -106,7 +106,7 @@ const javascriptTypes = new Set([
 ])
 
 export function scriptElementStrings(source: string, type: string): string {
-  const essence = type.split(';', 1)[0].trim().toLowerCase()
+  const essence = type.split(';', 1)[0]?.trim().toLowerCase() ?? ''
   if (!essence || essence === 'module' || javascriptTypes.has(essence))
     return scriptStrings(source)
   if (
