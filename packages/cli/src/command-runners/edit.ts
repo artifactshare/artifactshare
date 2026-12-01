@@ -29,10 +29,12 @@ export async function runEdit(
   const payload = buildEditPayload(parsed)
   if (payload.error) return writeFailure(command, payload.error, mode)
 
-  const authenticated = await withAuthenticatedClient(parsed.options)
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+  })
+  if (!client) return
 
   const result = await client.run(async (call) => {
     const edited = await apiPost(
@@ -45,7 +47,7 @@ export async function runEdit(
     )
     return edited.error ? { error: edited.error } : { data: edited.body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const data = parseEditData(result.data)
   if (!data) {

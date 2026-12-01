@@ -27,10 +27,10 @@ import {
   verifyDownloadedBytes,
 } from '../files.js'
 import {
-  handleAuthenticatedCredentialFailure,
   handleCredentialFailure,
   refreshAuthenticatedCredential,
 } from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 import {
   downloadManifestFields,
   writeFailure,
@@ -182,56 +182,40 @@ async function runDownloadInternal(
   if (!/^https?:\/\//i.test(input)) validateIds([{ id: input }])
   validateIds([{ id: artifactId }])
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) {
-    return handleCredentialFailure(
-      command,
-      credential,
-      parsed.options,
-      mode,
-      () => runDownload(parsed, mode, true),
-      isRetry,
-    )
-  }
-  const request = await requestConfig(parsed.options)
-  if (request.error) throw new DownloadFailure(request.error)
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    recovery: { rerun: () => runDownload(parsed, mode, true), isRetry },
+  })
+  if (!client) return
 
   const baseUrl = baseUrlOf(parsed.options)
   const manifestUrl = apiUrl(
     `/api/cli/artifacts/${encodeURIComponent(artifactId)}/download`,
     baseUrl,
   )
-  const manifestResponse = await cliFetch(manifestUrl, {
-    headers: { Authorization: `Bearer ${credential.token}` },
-    ...request.init,
+  const manifest = await client.run(async (call) => {
+    const response = await cliFetch(manifestUrl, {
+      headers: { Authorization: `Bearer ${call.token}` },
+      ...call.init,
+    })
+    if ('networkError' in response) {
+      throw new DownloadFailure(networkError(response.networkError))
+    }
+    const manifestBody = await readJson(response)
+    if (!response.ok) {
+      return {
+        error: mapApiError(response.status, manifestBody, {
+          ...call.errors,
+          artifactTarget: true,
+        }),
+      }
+    }
+    return { data: manifestBody }
   })
-  if ('networkError' in manifestResponse) {
-    throw new DownloadFailure(networkError(manifestResponse.networkError))
-  }
-
-  const body = await readJson(manifestResponse)
-  if (!manifestResponse.ok) {
-    return handleAuthenticatedCredentialFailure(
-      command,
-      mapApiError(manifestResponse.status, body, {
-        authenticated: true,
-        artifactTarget: true,
-        baseUrl,
-        credentialSource: credential.source,
-        profile: credential.profile,
-        profileCredentialKind: credential.profileCredentialKind,
-        botProfile: credential.botProfile,
-      }),
-      credential,
-      parsed.options,
-      mode,
-      () => runDownload(parsed, mode, true),
-      isRetry,
-    )
-  }
+  if (manifest.error) return await manifest.recover()
+  const body = manifest.data
   if (!isRecord(body) || !('id' in body)) {
     throw new DownloadFailure(
       serviceError(
@@ -263,54 +247,47 @@ async function runDownloadInternal(
 
   for (const file of plan.value.files) {
     const fileUrl = downloadFileUrl(baseUrl, artifactId, file.path)
-    const fileResponse = await cliFetch(fileUrl, {
-      headers: { Authorization: `Bearer ${credential.token}` },
-      ...request.init,
+    const downloaded = await client.run(async (call) => {
+      const fileResponse = await cliFetch(fileUrl, {
+        headers: { Authorization: `Bearer ${call.token}` },
+        ...call.init,
+      })
+      if ('networkError' in fileResponse) {
+        throw new DownloadFailure(
+          fileDownloadError(networkError(fileResponse.networkError), file.path),
+        )
+      }
+      if (!fileResponse.ok) {
+        const fileBody = await readJson(fileResponse)
+        const apiError = isRecord(fileBody) ? fileBody.error : undefined
+        const notFound =
+          fileResponse.status === 404 ||
+          apiError === 'not-found' ||
+          (isRecord(apiError) && apiError.code === 'not-found')
+        return {
+          error: fileDownloadError(
+            mapApiError(fileResponse.status, fileBody, {
+              ...call.errors,
+              ...(!notFound ? { artifactTarget: true } : {}),
+            }),
+            file.path,
+            notFound,
+          ),
+        }
+      }
+      try {
+        return { data: await fileResponse.arrayBuffer() }
+      } catch (error) {
+        throw new DownloadFailure(
+          fileDownloadError(networkError(error), file.path),
+        )
+      }
     })
-    if ('networkError' in fileResponse) {
-      throw new DownloadFailure(
-        fileDownloadError(networkError(fileResponse.networkError), file.path),
-      )
-    }
-    if (!fileResponse.ok) {
-      const fileBody = await readJson(fileResponse)
-      const apiError = isRecord(fileBody) ? fileBody.error : undefined
-      const notFound =
-        fileResponse.status === 404 ||
-        apiError === 'not-found' ||
-        (isRecord(apiError) && apiError.code === 'not-found')
+    if (downloaded.error) {
       await boundary.cleanup()
-      return handleAuthenticatedCredentialFailure(
-        command,
-        fileDownloadError(
-          mapApiError(fileResponse.status, fileBody, {
-            authenticated: true,
-            ...(!notFound ? { artifactTarget: true } : {}),
-            baseUrl,
-            credentialSource: credential.source,
-            profile: credential.profile,
-            profileCredentialKind: credential.profileCredentialKind,
-            botProfile: credential.botProfile,
-          }),
-          file.path,
-          notFound,
-        ),
-        credential,
-        parsed.options,
-        mode,
-        () => runDownload(parsed, mode, true),
-        isRetry,
-      )
+      return await downloaded.recover()
     }
-    let fileBody: ArrayBuffer
-    try {
-      fileBody = await fileResponse.arrayBuffer()
-    } catch (error) {
-      throw new DownloadFailure(
-        fileDownloadError(networkError(error), file.path),
-      )
-    }
-    const bytes = Buffer.from(fileBody)
+    const bytes = Buffer.from(downloaded.data)
     const verified = verifyDownloadedBytes(file, bytes)
     if (verified.error) {
       throw new DownloadFailure(verified.error)

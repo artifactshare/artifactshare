@@ -69,10 +69,12 @@ export async function runCommentsList(
     )
   }
 
-  const authenticated = await withAuthenticatedClient(parsed.options)
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+  })
+  if (!client) return
 
   const result = await client.run(async (call) => {
     const comments = await apiGet(
@@ -84,7 +86,7 @@ export async function runCommentsList(
     )
     return comments.error ? { error: comments.error } : { data: comments.body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const contracted = CommentsListResponseSchema.safeParse(result.data)
   const raw = isRecord(result.data) ? result.data : null
@@ -161,10 +163,12 @@ export async function runCommentsPost(
     )
   }
 
-  const authenticated = await withAuthenticatedClient(parsed.options)
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+  })
+  if (!client) return
 
   const agent = parsed.options.agent
   const clientMutationId = randomUUID()
@@ -187,7 +191,7 @@ export async function runCommentsPost(
     )
     return posted.error ? { error: posted.error } : { data: posted.body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const postedResponse = isContract(CommentPostResponseSchema, result.data)
     ? result.data
@@ -468,13 +472,14 @@ async function postCommentAction(
   payload: CommentActionRequest,
   mode: OutputMode,
 ) {
-  const authenticated = await withAuthenticatedClient(parsed.options)
-  if (authenticated.error) {
-    writeFailure(command, authenticated.error, mode)
-    return null
-  }
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+  })
+  if (!client) return null
 
-  const result = await authenticated.client.run(async (call) => {
+  const result = await client.run(async (call) => {
     const action = await apiPost(
       `/api/cli/artifacts/${encodeURIComponent(artifactId)}/comments`,
       call.token,
@@ -486,7 +491,7 @@ async function postCommentAction(
     return action.error ? { error: action.error } : { data: action.body }
   })
   if (result.error) {
-    writeFailure(command, result.error, mode)
+    await result.recover()
     return null
   }
   if (result.data === null) {

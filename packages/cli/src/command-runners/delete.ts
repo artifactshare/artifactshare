@@ -18,11 +18,14 @@ export async function runDelete(
   if (target.error) return writeFailure(command, target.error, mode)
   const artifactId = target.artifactId
 
-  const authenticated = await withAuthenticatedClient(parsed.options)
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+  })
+  if (!client) return
 
-  const result = await authenticated.client.run(async (call) => {
+  const result = await client.run(async (call) => {
     const deleted = await apiDelete(
       `/api/cli/artifacts/${encodeURIComponent(artifactId)}`,
       call.token,
@@ -32,7 +35,7 @@ export async function runDelete(
     )
     return deleted.error ? { error: deleted.error } : { data: deleted.body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
   const body = result.data
   if (!deleteSuccessFields(body)) {
     return writeFailure(

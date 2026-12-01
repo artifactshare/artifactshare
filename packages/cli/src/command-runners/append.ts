@@ -10,18 +10,13 @@ import {
   ArtifactAppendResponseSchema,
 } from '@artifactshare/contract'
 import type { OutputMode, ParsedArgs } from '../types.js'
-import { apiUrl, baseUrlOf, cliFetch, readJson, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
+import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
   appendOutcomeUnknownError,
   mapApiError,
   validationError,
 } from '../errors.js'
-import {
-  handleAuthenticatedCredentialFailure,
-  handleCredentialFailure,
-} from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 import { updateSuccessFields, writeFailure, writeSuccess } from '../output.js'
 import { resolveArtifactId, targetResolutionError } from '../shared.js'
 import { isContract } from '../validators.js'
@@ -111,62 +106,47 @@ export async function runAppend(
       )
     }
   }
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok)
-    return handleCredentialFailure(
-      command,
-      credential,
-      parsed.options,
-      mode,
-      () => runAppend(parsed, mode, true, content),
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    recovery: {
+      rerun: () => runAppend(parsed, mode, true, content),
       isRetry,
-    )
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
-  const response = await cliFetch(
-    apiUrl(
-      `/api/cli/artifacts/${encodeURIComponent(id)}/append`,
-      baseUrlOf(parsed.options),
-    ),
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${credential.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ content } satisfies ArtifactAppendRequest),
-      ...request.init,
     },
-  )
-  if ('networkError' in response)
-    return writeFailure(
-      command,
-      appendOutcomeUnknownError(id, response.networkError),
-      mode,
+  })
+  if (!client) return
+  const appended = await client.run(async (call) => {
+    const response = await cliFetch(
+      apiUrl(
+        `/api/cli/artifacts/${encodeURIComponent(id)}/append`,
+        baseUrlOf(parsed.options),
+      ),
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${call.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ content } satisfies ArtifactAppendRequest),
+        ...call.init,
+      },
     )
-  const body = await readJson(response)
-  if (!response.ok)
-    return handleAuthenticatedCredentialFailure(
-      command,
-      mapApiError(response.status, body, {
-        authenticated: true,
-        artifactTarget: true,
-        operation: 'append',
-        baseUrl: baseUrlOf(parsed.options),
-        credentialSource: credential.source,
-        profile: credential.profile,
-        profileCredentialKind: credential.profileCredentialKind,
-        botProfile: credential.botProfile,
-      }),
-      credential,
-      parsed.options,
-      mode,
-      () => runAppend(parsed, mode, true, content),
-      isRetry,
-    )
+    if ('networkError' in response)
+      return { error: appendOutcomeUnknownError(id, response.networkError) }
+    const body = await readJson(response)
+    if (!response.ok)
+      return {
+        error: mapApiError(response.status, body, {
+          ...call.errors,
+          artifactTarget: true,
+          operation: 'append',
+        }),
+      }
+    return { data: body }
+  })
+  if (appended.error) return await appended.recover()
+  const body = appended.data
   const responseBody = isContract(ArtifactAppendResponseSchema, body)
     ? body
     : null

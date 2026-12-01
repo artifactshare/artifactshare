@@ -26,10 +26,12 @@ export async function runResolve(
     )
   }
 
-  const authenticated = await withAuthenticatedClient(parsed.options)
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+  })
+  if (!client) return
 
   const url = apiUrl('/api/cli/resolve', baseUrlOf(parsed.options))
   url.searchParams.set('q', value)
@@ -49,7 +51,7 @@ export async function runResolve(
     }
     return { data: body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
   const body = result.data
   if (!resolveSuccessFields(body)) {
     return writeFailure(

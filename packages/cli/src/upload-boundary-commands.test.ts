@@ -40,7 +40,8 @@ vi.mock('./destination.js', async (original) => ({
   resolveDefaultVisibility: vi.fn(async () => ({ value: 'workspace' })),
 }))
 // Exercise the commands' actual retry callbacks without using any credential store.
-vi.mock('./command-runners/auto-login.js', () => ({
+vi.mock('./command-runners/auto-login.js', async (original) => ({
+  ...(await original<typeof import('./command-runners/auto-login.js')>()),
   handleCredentialFailure: vi.fn(
     async (_command, _credential, _options, _mode, retry, isRetry) => {
       assert.equal(isRetry, false)

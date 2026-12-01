@@ -4,9 +4,7 @@ import {
   ArtifactVersionUpdateResponseSchema,
 } from '@artifactshare/contract'
 import type { OutputMode, ParsedArgs } from '../types.js'
-import { apiUrl, baseUrlOf, cliFetch, readJson, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
+import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
   mapApiError,
   networkError,
@@ -15,10 +13,7 @@ import {
   invalidExpectedVersion,
 } from '../errors.js'
 import { prepareUploadPayload } from '../files.js'
-import {
-  handleAuthenticatedCredentialFailure,
-  handleCredentialFailure,
-} from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 import { updateSuccessFields, writeFailure, writeSuccess } from '../output.js'
 import {
   resolveArtifactId,
@@ -95,24 +90,18 @@ export async function runUpdate(
   const upload = prepared ?? (await prepareUploadPayload(targetPath))
   if (upload.error) return writeFailure(command, upload.error, mode)
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) {
-    return handleCredentialFailure(
-      command,
-      credential,
-      parsed.options,
-      mode,
-      () => runUpdate(parsed, mode, true, upload),
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    recovery: {
+      rerun: () => runUpdate(parsed, mode, true, upload),
       isRetry,
-    )
-  }
+    },
+  })
+  if (!client) return
 
   const baseUrl = baseUrlOf(parsed.options)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
 
   const updateQuery: Pick<
     ArtifactVersionUpdateQuery,
@@ -132,38 +121,30 @@ export async function runUpdate(
     if (value !== undefined) updateUrl.searchParams.set(key, value)
   }
 
-  const response = await cliFetch(updateUrl, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${credential.token}` },
-    body: upload.payload.form,
-    ...request.init,
+  const updated = await client.run(async (call) => {
+    const response = await cliFetch(updateUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${call.token}` },
+      body: upload.payload.form,
+      ...call.init,
+    })
+    if ('networkError' in response) {
+      return { error: networkError(response.networkError) }
+    }
+    const body = await readJson(response)
+    if (!response.ok) {
+      return {
+        error: mapApiError(response.status, body, {
+          ...call.errors,
+          artifactTarget: true,
+          operation: 'update',
+        }),
+      }
+    }
+    return { data: body }
   })
-
-  if ('networkError' in response) {
-    return writeFailure(command, networkError(response.networkError), mode)
-  }
-
-  const body = await readJson(response)
-  if (!response.ok) {
-    return handleAuthenticatedCredentialFailure(
-      command,
-      mapApiError(response.status, body, {
-        authenticated: true,
-        artifactTarget: true,
-        operation: 'update',
-        baseUrl,
-        credentialSource: credential.source,
-        profile: credential.profile,
-        profileCredentialKind: credential.profileCredentialKind,
-        botProfile: credential.botProfile,
-      }),
-      credential,
-      parsed.options,
-      mode,
-      () => runUpdate(parsed, mode, true, upload),
-      isRetry,
-    )
-  }
+  if (updated.error) return await updated.recover()
+  const body = updated.data
 
   const responseBody = isContract(ArtifactVersionUpdateResponseSchema, body)
     ? body

@@ -4,10 +4,7 @@ import {
 } from '@artifactshare/contract'
 import type { ArtifactGetResponse } from '@artifactshare/contract'
 import type { CliError, OutputMode, ParsedArgs } from '../types.js'
-import { apiUrl, baseUrlOf, cliFetch, readJson, requestConfig } from '../api.js'
-import type { CredentialResolution } from '../credentials.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
+import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
   mapApiError,
   networkError,
@@ -27,10 +24,9 @@ import {
   parseOffsetOption,
 } from '../shared.js'
 import {
-  handleAuthenticatedCredentialFailure,
-  handleCredentialFailure,
-  runAuthenticatedApi,
-} from './auto-login.js'
+  withAuthenticatedClient,
+  type AuthenticatedCall,
+} from './authenticated-client.js'
 
 export type ArtifactReadTarget = {
   artifactId: string
@@ -47,33 +43,21 @@ export async function runArtifactsGet(
   const command = 'artifacts get'
   const target = parseArtifactReadTarget(parsed, command)
   if (target.error) return writeFailure(command, target.error, mode)
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    recovery: {
+      rerun: () => runArtifactsGet(parsed, mode, true),
+      isRetry,
+      interactiveLogin: false,
+    },
+  })
+  if (!client) return
+  const result = await client.run((call) =>
+    fetchArtifact(call, parsed, target.value),
   )
-  if (!credential.ok) {
-    if (!mode.json) return writeFailure(command, credential.error, mode)
-    return handleCredentialFailure(
-      command,
-      credential,
-      parsed.options,
-      mode,
-      () => runArtifactsGet(parsed, mode, true),
-      isRetry,
-    )
-  }
-  const result = await fetchArtifact(parsed, target.value, credential)
-  if (result.error) {
-    return handleAuthenticatedCredentialFailure(
-      command,
-      result.error,
-      credential,
-      parsed.options,
-      mode,
-      () => runArtifactsGet(parsed, mode, true),
-      isRetry,
-    )
-  }
+  if (result.error) return await result.recover()
   return writeSuccess(command, result.data, mode)
 }
 
@@ -115,13 +99,10 @@ function parseArtifactReadTarget(
 }
 
 export async function fetchArtifact(
+  call: AuthenticatedCall,
   parsed: ParsedArgs,
   target: ArtifactReadTarget,
-  credential: Extract<CredentialResolution, { ok: true }>,
 ): Promise<{ data: ArtifactGetResponse; error?: never } | { error: CliError }> {
-  const request = await requestConfig(parsed.options)
-  if (request.error) return { error: request.error }
-
   const url = apiUrl(
     `/api/cli/artifacts/${encodeURIComponent(target.artifactId)}`,
     baseUrlOf(parsed.options),
@@ -134,12 +115,12 @@ export async function fetchArtifact(
   }
   const response = await cliFetch(url, {
     headers: {
-      Authorization: `Bearer ${credential.token}`,
+      Authorization: `Bearer ${call.token}`,
       ...(parsed.command === 'artifacts get'
         ? { [CLI_STATIC_METADATA_HEADER]: '1' }
         : {}),
     },
-    ...request.init,
+    ...call.init,
   })
   if ('networkError' in response) {
     return { error: networkError(response.networkError) }
@@ -149,13 +130,8 @@ export async function fetchArtifact(
   if (!response.ok) {
     return {
       error: mapApiError(response.status, body, {
-        authenticated: true,
+        ...call.errors,
         artifactTarget: true,
-        baseUrl: baseUrlOf(parsed.options),
-        credentialSource: credential.source,
-        profile: credential.profile,
-        profileCredentialKind: credential.profileCredentialKind,
-        botProfile: credential.botProfile,
       }),
     }
   }
@@ -235,13 +211,12 @@ export async function runArtifactsList(
       mode,
     )
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) return writeFailure(command, credential.error, mode)
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+  })
+  if (!client) return
 
   const url = apiUrl('/api/cli/artifacts', baseUrlOf(parsed.options))
   if (home) url.searchParams.set('project_id', '')
@@ -256,34 +231,21 @@ export async function runArtifactsList(
     url.searchParams.set('cursor', parsed.options.cursor.trim())
   }
 
-  const result = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const response = await cliFetch(url, {
-        headers: { Authorization: `Bearer ${current.token}` },
-        ...request.init,
-      })
-      if ('networkError' in response) {
-        return { error: networkError(response.networkError) }
-      }
-      const body = await readJson(response)
-      if (!response.ok) {
-        return {
-          error: mapApiError(response.status, body, {
-            authenticated: true,
-            baseUrl: baseUrlOf(parsed.options),
-            credentialSource: current.source,
-            profile: current.profile,
-            profileCredentialKind: current.profileCredentialKind,
-            botProfile: current.botProfile,
-          }),
-        }
-      }
-      return { data: body }
-    },
-  )
-  if (result.error) return writeFailure(command, result.error, mode)
+  const result = await client.run(async (call) => {
+    const response = await cliFetch(url, {
+      headers: { Authorization: `Bearer ${call.token}` },
+      ...call.init,
+    })
+    if ('networkError' in response) {
+      return { error: networkError(response.networkError) }
+    }
+    const body = await readJson(response)
+    if (!response.ok) {
+      return { error: mapApiError(response.status, body, call.errors) }
+    }
+    return { data: body }
+  })
+  if (result.error) return await result.recover()
   const body = result.data
   if (!artifactsListSuccessFields(body)) {
     return writeFailure(

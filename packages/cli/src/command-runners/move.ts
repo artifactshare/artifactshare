@@ -38,10 +38,12 @@ export async function runMove(
     )
   }
 
-  const authenticated = await withAuthenticatedClient(parsed.options)
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+  })
+  if (!client) return
 
   const result = await client.run(async (call) => {
     const moved = await apiPost(
@@ -54,7 +56,7 @@ export async function runMove(
     )
     return moved.error ? { error: moved.error } : { data: moved.body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const data = parseMoveData(result.data)
   if (!data) {

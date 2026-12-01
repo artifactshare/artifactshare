@@ -1,7 +1,7 @@
 import type { OutputMode, ParsedArgs } from '../types.js'
 import { CliWhoamiResponseSchema } from '@artifactshare/contract'
 import { apiGet } from '../api.js'
-import { writeFailure, writeSuccess } from '../output.js'
+import { writeSuccess } from '../output.js'
 import { readProfileToken } from '../token-store.js'
 import { isRecord } from '../validators.js'
 import { withAuthenticatedClient } from './authenticated-client.js'
@@ -12,10 +12,12 @@ export async function runWhoami(
   mode: OutputMode,
 ): Promise<void> {
   const command = 'whoami'
-  const authenticated = await withAuthenticatedClient(parsed.options)
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+  })
+  if (!client) return
   const credential = client.credential
 
   const whoami = await client.run(async (call) => {
@@ -28,7 +30,7 @@ export async function runWhoami(
     )
     return result.error ? { error: result.error } : { data: result.body }
   })
-  if (whoami.error) return writeFailure(command, whoami.error, mode)
+  if (whoami.error) return await whoami.recover()
   const renewal = await renewalDetails(credential, parsed.options)
   const identity = CliWhoamiResponseSchema.safeParse(whoami.data)
   const data = identity.success

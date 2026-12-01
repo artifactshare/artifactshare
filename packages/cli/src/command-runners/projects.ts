@@ -88,13 +88,13 @@ export async function runProjectsList(
 ): Promise<void> {
   const command = 'projects list'
   const projectConfig = await resolveProjectConfig()
-  const authenticated = await withAuthenticatedClient(
-    parsed.options,
-    projectConfig,
-  )
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    project: projectConfig,
+  })
+  if (!client) return
 
   const result = await client.run(async (call) => {
     const fetched = await fetchProjects(call.token, parsed.options, call.init, {
@@ -102,7 +102,7 @@ export async function runProjectsList(
     })
     return fetched.error ? { error: fetched.error } : { data: fetched.projects }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const defaultProjectId = configString(
     projectConfig.config?.default_project_id,
@@ -165,13 +165,13 @@ export async function runProjectsCreate(
   if (defaultVisibility && 'error' in defaultVisibility) {
     return writeFailure(command, defaultVisibility.error, mode)
   }
-  const authenticated = await withAuthenticatedClient(
-    parsed.options,
-    projectConfig,
-  )
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    project: projectConfig,
+  })
+  if (!client) return
 
   const result = await client.run(async (call) => {
     const created = await apiPost(
@@ -188,7 +188,7 @@ export async function runProjectsCreate(
     )
     return created.error ? { error: created.error } : { data: created.body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const contracted = ProjectCreateResponseSchema.safeParse(result.data)
   const rawProject = isRecord(result.data) ? result.data.project : undefined
@@ -239,13 +239,13 @@ export async function runProjectsEdit(
   if (payload.error) return writeFailure(command, payload.error, mode)
 
   const projectConfig = await resolveProjectConfig()
-  const authenticated = await withAuthenticatedClient(
-    parsed.options,
-    projectConfig,
-  )
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    project: projectConfig,
+  })
+  if (!client) return
 
   const result = await client.run(async (call) => {
     const edited = await apiPost(
@@ -258,7 +258,7 @@ export async function runProjectsEdit(
     )
     return edited.error ? { error: edited.error } : { data: edited.body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const data = parseProjectsEditData(result.data)
   if (!data) {

@@ -1,6 +1,4 @@
-import { apiUrl, baseUrlOf, cliFetch, readJson, requestConfig } from '../api.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
+import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
   mapApiError,
   networkError,
@@ -14,11 +12,7 @@ import {
 } from '../output.js'
 import { parseArtifactTarget } from '../shared.js'
 import type { OutputMode, ParsedArgs } from '../types.js'
-import {
-  handleCredentialFailure,
-  handleAuthenticatedCredentialFailure,
-  runAuthenticatedApi,
-} from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 
 export async function runArtifactsVersions(
   parsed: ParsedArgs,
@@ -42,69 +36,46 @@ export async function runArtifactsVersions(
       ),
       mode,
     )
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) {
-    if (!mode.json) return writeFailure(command, credential.error, mode)
-    return handleCredentialFailure(
-      command,
-      credential,
-      parsed.options,
-      mode,
-      () => runArtifactsVersions(parsed, mode, true),
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    recovery: {
+      rerun: () => runArtifactsVersions(parsed, mode, true),
       isRetry,
-    )
-  }
-  const request = await requestConfig(parsed.options)
-  if (request.error) return writeFailure(command, request.error, mode)
+      interactiveLogin: false,
+    },
+  })
+  if (!client) return
+
   const url = apiUrl(
     `/api/cli/artifacts/${encodeURIComponent(target.artifactId)}/versions`,
     baseUrlOf(parsed.options),
   )
   if (cursor) url.searchParams.set('cursor', cursor)
-  const result = await runAuthenticatedApi(
-    credential,
-    parsed.options,
-    async (current) => {
-      const response = await cliFetch(url, {
-        headers: { Authorization: `Bearer ${current.token}` },
-        ...request.init,
-      })
-      if ('networkError' in response)
-        return { error: networkError(response.networkError) }
-      const body = await readJson(response)
-      if (!response.ok)
-        return {
-          error: mapApiError(response.status, body, {
-            authenticated: true,
-            artifactTarget: true,
-            baseUrl: baseUrlOf(parsed.options),
-            credentialSource: current.source,
-            profile: current.profile,
-            profileCredentialKind: current.profileCredentialKind,
-            botProfile: current.botProfile,
-          }),
-        }
-      if (!artifactVersionsSuccessFields(body))
-        return {
-          error: serviceError(
-            'Versions response did not include history metadata.',
-          ),
-        }
-      return { data: body }
-    },
-  )
-  if (result.error)
-    return handleAuthenticatedCredentialFailure(
-      command,
-      result.error,
-      credential,
-      parsed.options,
-      mode,
-      () => runArtifactsVersions(parsed, mode, true),
-      isRetry,
-    )
+  const result = await client.run(async (call) => {
+    const response = await cliFetch(url, {
+      headers: { Authorization: `Bearer ${call.token}` },
+      ...call.init,
+    })
+    if ('networkError' in response)
+      return { error: networkError(response.networkError) }
+    const body = await readJson(response)
+    if (!response.ok)
+      return {
+        error: mapApiError(response.status, body, {
+          ...call.errors,
+          artifactTarget: true,
+        }),
+      }
+    if (!artifactVersionsSuccessFields(body))
+      return {
+        error: serviceError(
+          'Versions response did not include history metadata.',
+        ),
+      }
+    return { data: body }
+  })
+  if (result.error) return await result.recover()
   return writeSuccess(command, result.data, mode)
 }
