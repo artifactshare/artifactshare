@@ -75,7 +75,11 @@ vi.mock('~/services/billing/billing-sync.server', async () => {
   }
 })
 
-import { action, extractSubscriptionId } from './api.stripe.webhook'
+import {
+  action,
+  extractSubscriptionId,
+  type SubscriptionSyncEvent,
+} from './api.stripe.webhook'
 import {
   resolveStripePrices,
   type BillingEnv,
@@ -286,7 +290,7 @@ describe('/api/stripe/webhook', () => {
       extractSubscriptionId({
         type: 'checkout.session.completed',
         data: { object: { subscription: 'sub_checkout' } },
-      } as Stripe.Event),
+      } as unknown as SubscriptionSyncEvent),
     ).toBe('sub_checkout')
     expect(
       extractSubscriptionId({
@@ -299,19 +303,19 @@ describe('/api/stripe/webhook', () => {
             },
           },
         },
-      } as unknown as Stripe.Event),
+      } as unknown as SubscriptionSyncEvent),
     ).toBe('sub_invoice')
     expect(
       extractSubscriptionId({
         type: 'customer.subscription.deleted',
         data: { object: { id: 'sub_direct' } },
-      } as Stripe.Event),
+      } as unknown as SubscriptionSyncEvent),
     ).toBe('sub_direct')
     expect(
       extractSubscriptionId({
         type: 'invoice.paid',
         data: { object: { parent: null } },
-      } as unknown as Stripe.Event),
+      } as unknown as SubscriptionSyncEvent),
     ).toBeNull()
   })
 

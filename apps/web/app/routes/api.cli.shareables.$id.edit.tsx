@@ -142,31 +142,26 @@ export async function action({
         authority,
       ),
   )
-  switch (result.kind) {
-    case 'ok': {
-      const retention = parsedBody.data.retain_versions
-      const metadata =
-        retention === undefined
-          ? {}
-          : await withDb((db) =>
-              saveRetention(db, parsedParams.data.id, user.id, retention),
-            )
-      if (metadata === null)
-        return errorResponse(
-          'forbidden',
-          'Only the artifact owner can change version retention.',
-          403,
+  if (result.kind !== 'ok') return cliEditErrorResponse(result)
+  const retention = parsedBody.data.retain_versions
+  const metadata =
+    retention === undefined
+      ? {}
+      : await withDb((db) =>
+          saveRetention(db, parsedParams.data.id, user.id, retention),
         )
-      return Response.json(
-        CliEditResponseSchema.parse({
-          ...cliEditSuccessBody(url.href, result.shareable),
-          ...metadata,
-        }),
-      )
-    }
-    default:
-      return cliEditErrorResponse(result)
-  }
+  if (metadata === null)
+    return errorResponse(
+      'forbidden',
+      'Only the artifact owner can change version retention.',
+      403,
+    )
+  return Response.json(
+    CliEditResponseSchema.parse({
+      ...cliEditSuccessBody(url.href, result.shareable),
+      ...metadata,
+    }),
+  )
 }
 
 function cliEditInput(payload: ReturnType<typeof CliEditRequestSchema.parse>) {

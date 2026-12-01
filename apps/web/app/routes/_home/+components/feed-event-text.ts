@@ -82,7 +82,5 @@ export function feedEventText(row: FeedEventRow, t: Translate) {
         })
       }
       return t('home.actorAddedInline', vars)
-    default:
-      return t('home.actorAddedInline', vars)
   }
 }

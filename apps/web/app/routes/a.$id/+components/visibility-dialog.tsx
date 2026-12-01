@@ -433,7 +433,10 @@ async function readSaveError(
         | string
     }
     if (typeof body.error === 'string') return body.error
-    switch (body.error?.code) {
+    const fallback = body.error?.message ?? 'Failed to save'
+    const code = body.error?.code
+    if (code === undefined) return fallback
+    switch (code) {
       case 'commit-failed':
         return t('visibilityDialog.error.storageFailed')
       case 'workspace-unavailable':
@@ -455,7 +458,7 @@ async function readSaveError(
       case 'link-expiry-invalid':
         return t('visibilityDialog.link.expiryInvalid')
       default:
-        return body.error?.message ?? 'Failed to save'
+        return fallback
     }
   } catch {
     return (await res.text()) || 'Failed to save'

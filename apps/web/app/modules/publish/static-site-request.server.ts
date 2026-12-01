@@ -369,7 +369,33 @@ export function staticSitePublishResponse(
         'Invalid upload form data.',
         400,
       )
-    default:
+    case 'ok':
+    case 'validation-failed':
+    case 'too-many-files':
+    case 'too-large':
+    case 'file-too-large':
+    case 'missing-entrypoint':
+    case 'invalid-path':
+    case 'path-too-long':
+    case 'path-too-deep':
+    case 'duplicate-path':
+    case 'unsupported-type':
+    case 'quota-exceeded':
+    case 'version-conflict':
+    case 'not-found':
+    case 'workspace-access-revoked':
+    case 'contributor-limit-exceeded':
+    case 'storage-failed':
+    case 'workspace-missing':
+    case 'workspace-unavailable':
+    case 'link-sharing-disabled':
+    case 'link-publish-rate-limited':
+    case 'link-expiry-invalid':
+    case 'invalid-container':
+    case 'too-many-grants':
+    case 'bot-artifact-grant-unsupported':
+    case 'id-exhausted':
+    case 'key-conflict':
       return staticSiteBundleResponse(request, result, extraOkFields)
   }
 }

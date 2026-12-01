@@ -63,6 +63,7 @@ export function staticSiteR2Prefix(
 
 export function staticSiteMimeType(path: string): string | null {
   const extension = path.toLowerCase().match(/\.[^.\\/]+$/)?.[0]
+  if (extension === undefined) return null
   switch (extension) {
     case '.html':
     case '.htm':

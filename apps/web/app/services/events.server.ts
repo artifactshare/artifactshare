@@ -42,6 +42,7 @@ const FEED_EVENT_TYPES = [
   'comment_posted',
   'artifact_viewed',
 ] as const satisfies ReadonlyArray<DB['events']['type']>
+type FeedEventType = (typeof FEED_EVENT_TYPES)[number]
 
 export type FeedUser = {
   id: string
@@ -56,7 +57,7 @@ export type FeedCursor = {
 }
 export type FeedEventRow = {
   id: string
-  type: DB['events']['type']
+  type: FeedEventType
   shareableId: string
   shareableTitle: string
   actorId: string | null
@@ -240,6 +241,7 @@ async function readFeedBatch(
       'projectContainers.owner_user_id as containerOwnerId',
     ])
     .where('events.type', 'in', FEED_EVENT_TYPES)
+    .$narrowType<{ type: FeedEventType }>()
     .where((eb) =>
       eb.or([
         eb('events.type', '<>', 'comment_posted'),
