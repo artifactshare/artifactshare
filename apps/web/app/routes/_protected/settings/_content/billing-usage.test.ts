@@ -1,3 +1,4 @@
+import type { BillingPlan } from '~/lib/billing-prices'
 import { describe, expect, test, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({
@@ -15,7 +16,7 @@ vi.mock('cloudflare:workers', () => ({
 const workspaceRow: {
   current: {
     id: string
-    plan: string
+    plan: BillingPlan
     stripe_subscription_status: string
     stripe_subscription_id: string | null
   }

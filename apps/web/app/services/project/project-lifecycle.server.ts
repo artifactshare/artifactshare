@@ -5,7 +5,7 @@ import { projectLimitForPlan } from '~/lib/billing-plan.server'
 import { nowIso } from '~/lib/datetime'
 import { nanoid } from 'nanoid'
 import { isSqliteConstraintError } from '~/lib/d1-errors.server'
-import { normalizePlan, planTier } from '~/lib/plan-tier'
+import { planTier } from '~/lib/plan-tier'
 import {
   type ProjectSummary,
   findWorkspaceProjectAnyState,
@@ -99,12 +99,12 @@ export async function createProjectContainer(
       throw error
     }
     if (Number(result.numAffectedRows ?? 0n) === 0) {
-      const observedPlan = normalizePlan(workspace?.plan)
       return {
         kind: 'project-limit-reached',
         limit,
         billingWorkspaceId: workspaceId,
-        observedPlan: planTier(observedPlan) === 'individual' ? 'plus' : 'free',
+        observedPlan:
+          planTier(workspace?.plan) === 'individual' ? 'plus' : 'free',
       }
     }
     await insertCreatorMembershipOrRollback(db, id, createdById, now)
@@ -554,12 +554,12 @@ async function restoreProjectContainer(
       throw error
     }
     if (Number(result.numAffectedRows ?? 0n) === 0) {
-      const observedPlan = normalizePlan(workspace?.plan)
       return {
         kind: 'project-limit-reached',
         limit,
         billingWorkspaceId: workspaceId,
-        observedPlan: planTier(observedPlan) === 'individual' ? 'plus' : 'free',
+        observedPlan:
+          planTier(workspace?.plan) === 'individual' ? 'plus' : 'free',
       }
     }
     scheduleWorkspaceSearch(workspaceId)

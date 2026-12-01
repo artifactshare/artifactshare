@@ -1,4 +1,5 @@
 import { stripeClient, stripeSubscription } from '~/test/typed-fakes/stripe'
+import type { BillingPlan } from '~/lib/billing-prices'
 import type { BillingSubscription } from './billing-sync.server'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Compilable, Kysely } from 'kysely'
@@ -297,7 +298,7 @@ describe('billing sync service', () => {
   test.each([
     ['plus', prices.teamMonthly, 'team'],
     ['team', prices.plusMonthly, 'plus'],
-  ])(
+  ] as const)(
     'preserves paid access policy when changing %s to %s',
     async (from, priceId, to) => {
       seedWorkspace(sqlite, { plan: from })
@@ -1035,7 +1036,7 @@ function mockStripe(subscription: BillingSubscription) {
 function seedWorkspace(
   sqlite: DatabaseSync,
   options: {
-    plan?: string
+    plan?: BillingPlan
     stripeCustomerId?: string | null
     stripeSubscriptionId?: string | null
     stripeSubscriptionStatus?: string

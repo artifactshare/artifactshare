@@ -23,17 +23,13 @@ export const PAID_TIERS = ['individual', 'team'] as const satisfies readonly [
   ...PlanTier[],
 ]
 
-function isBillingPlan(plan: string): plan is BillingPlan {
-  return Object.hasOwn(PLAN_TIERS, plan)
+export function normalizePlan(
+  plan: BillingPlan | null | undefined,
+): BillingPlan {
+  return plan ?? 'free'
 }
 
-export function normalizePlan(plan: string | null | undefined): BillingPlan {
-  if (plan != null && isBillingPlan(plan)) return plan
-  if (plan != null) console.error('unknown_billing_plan', { plan })
-  return 'free'
-}
-
-export function planTier(plan: string | null | undefined): PlanTier {
+export function planTier(plan: BillingPlan | null | undefined): PlanTier {
   return PLAN_TIERS[normalizePlan(plan)]
 }
 
@@ -48,7 +44,7 @@ export function isPlanInTier<T extends PlanTier>(
   return PLAN_TIERS[plan] === tier
 }
 
-export function isPaidPlan(plan: string | null | undefined): boolean {
+export function isPaidPlan(plan: BillingPlan | null | undefined): boolean {
   return (PAID_TIERS as readonly PlanTier[]).includes(planTier(plan))
 }
 

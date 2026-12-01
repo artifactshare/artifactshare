@@ -5,6 +5,7 @@ import {
 } from 'cloudflare:workers'
 import { extractLinkAbuseContentFromHtml } from '../app/services/link-abuse-judgment/extract-rewriter'
 import { linkAbuseJudgmentProvider } from '../app/services/link-abuse-judgment/providers'
+import type { BillingPlan } from '../app/lib/billing-prices'
 import { warnWorkerLog } from '../app/lib/worker-log-contract'
 import { apexManageUrl } from '../app/lib/hosts'
 
@@ -61,7 +62,7 @@ export class LinkAbuseJudgmentWorkflow extends WorkflowEntrypoint<
           workspace_id: string
           r2_key: string | null
           owner_created_at: string
-          workspace_plan: string
+          workspace_plan: BillingPlan
           visibility: string
           version_status: string | null
         }>()

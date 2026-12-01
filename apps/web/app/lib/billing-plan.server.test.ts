@@ -41,7 +41,7 @@ describe('billing-plan', () => {
   test('the SQL quota matches the TypeScript quota for each plan and upload switch', async () => {
     const { db, sqlite } = createMigratedInMemoryDb()
     try {
-      for (const plan of ['free', 'plus', 'team'])
+      for (const plan of ['free', 'plus', 'team'] as const)
         for (const enabled of [0, 1]) {
           const { rows } = await sql<{ quota: number }>`
             SELECT ${workspaceStorageQuotaSql('workspaces')} AS quota

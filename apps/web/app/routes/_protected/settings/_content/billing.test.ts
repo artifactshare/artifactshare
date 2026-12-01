@@ -12,6 +12,7 @@ import * as billing from '~/services/billing/billing.server'
 import * as billingUsage from '~/services/billing/billing-usage.server'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { BILLING_PRICES, PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-prices'
 import type { SessionUser } from '~/lib/user'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
@@ -1079,7 +1080,7 @@ async function seedContainer(
 async function updateWorkspacePlan(
   db: Kysely<DB>,
   workspaceId: string,
-  plan: string,
+  plan: BillingPlan,
   status: string,
   subscriptionId: string,
 ) {

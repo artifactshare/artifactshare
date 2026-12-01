@@ -7,6 +7,7 @@ import { env } from 'cloudflare:workers'
 import { nanoid } from 'nanoid'
 import { data } from 'react-router'
 import { type VersionRow } from './+components/history-panel'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { allowsHumanCliMutation } from '~/lib/cli-authority-policy'
 import {
   detectArtifactType,
@@ -843,7 +844,7 @@ async function buildLinkAnonymousResponse(
     workspace_id: string
     artifact_workspace_hd: string | null
     artifact_workspace_email_domain: string | null
-    artifact_workspace_plan: string | null
+    artifact_workspace_plan: BillingPlan | null
     container_creator_email: string | null
     r2_key: string
     entrypoint_path: string | null

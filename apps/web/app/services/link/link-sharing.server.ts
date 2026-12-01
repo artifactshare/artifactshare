@@ -19,7 +19,8 @@ import type { startLinkAbuseJudgment } from './link-abuse-signals.server'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
 import { isWorkspaceAccessRevoked } from '~/modules/access'
-import { normalizePlan, planTier } from '~/lib/plan-tier'
+import type { BillingPlan } from '~/lib/billing-prices'
+import { planTier } from '~/lib/plan-tier'
 
 export type LinkSharingWriteFailure =
   | { kind: 'link-sharing-disabled' }
@@ -97,7 +98,7 @@ async function checkLinkPublishRateLimit(
   args: {
     workspaceId: string
     shareableId?: string
-    plan: string
+    plan: BillingPlan
     now: string
     rateLimit: LinkPublishRateLimit
     judge: typeof startLinkAbuseJudgment
@@ -473,7 +474,7 @@ async function resolveWorkspaceExternalAccessPolicy(
   }
 
   const next: WorkspaceLinkPolicy = {
-    plan: normalizePlan(current.plan),
+    plan: current.plan,
     linkSharingEnabled:
       patch.linkSharingEnabled !== undefined
         ? patch.linkSharingEnabled

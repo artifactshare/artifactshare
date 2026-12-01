@@ -1,6 +1,7 @@
 // Bots, activity and inventory refuse a non-admin the same way, through the
 // real route topology, middleware and request handler: a 403 that the Settings
 // content boundary shows at the requested URL, without the page's data.
+import type { BillingPlan } from '~/lib/billing-prices'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
   createRequestHandler,
@@ -251,7 +252,7 @@ function member(id: string, role: string, status = 'active') {
     .run(id, role, status)
 }
 
-function setPlan(plan: string) {
+function setPlan(plan: BillingPlan) {
   fixture.sqlite.prepare(`UPDATE workspaces SET plan = ?`).run(plan)
 }
 

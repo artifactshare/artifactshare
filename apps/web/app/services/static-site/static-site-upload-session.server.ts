@@ -78,6 +78,7 @@ import { pruneVersionsAfterPublish } from '../version-retention.server'
 import {
   allowsStorageOverage,
   workspaceStorageQuotaSql,
+  type BillingPlan,
 } from '~/lib/billing-plan.server'
 
 const MAX_STATIC_SITE_FILES = STATIC_SITE_UPLOAD_LIMITS.files
@@ -1675,7 +1676,7 @@ async function compensateStaticSiteR2(
 }
 
 function quotaRemainingBytesForSession(
-  plan: string | null | undefined,
+  plan: BillingPlan | null | undefined,
   subscriptionStatus: string,
   storageUsedBytes: number,
   storageQuotaBytes: number,

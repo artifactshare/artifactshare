@@ -24,24 +24,26 @@ export function isActiveSubscriptionStatus(status: string): boolean {
 }
 
 export function allowsStorageOverage(
-  plan: string | null | undefined,
+  plan: BillingPlan | null | undefined,
   subscriptionStatus: string,
 ): boolean {
   return isActiveSubscriptionStatus(subscriptionStatus) && isPaidPlan(plan)
 }
 
 export function projectLimitForPlan(
-  plan: string | null | undefined,
+  plan: BillingPlan | null | undefined,
 ): number | null {
   return PLAN_PROJECT_LIMITS[normalizePlan(plan)]
 }
 
-export function storageQuotaForPlan(plan: string | null | undefined): number {
+export function storageQuotaForPlan(
+  plan: BillingPlan | null | undefined,
+): number {
   return PLAN_STORAGE_QUOTA_BYTES[normalizePlan(plan)]
 }
 
 export function workspaceStorageQuotaBytes(workspace: {
-  plan: string
+  plan: BillingPlan
   self_upload_enabled: number
 }): number {
   return workspace.self_upload_enabled === 0

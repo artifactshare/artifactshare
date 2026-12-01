@@ -1,3 +1,4 @@
+import type { BillingPlan } from '~/lib/billing-prices'
 import type { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 
 export const NOW = '2026-09-15T00:00:00.000Z'
@@ -208,7 +209,7 @@ export function seedAccessMatrix(
   const rows = Object.fromEntries(
     Object.keys(COLUMNS).map((table) => [table, []]),
   ) as unknown as Record<Table, Array<Array<string | number | null>>>
-  const workspace = (id: string, plan: string, sharing: number) =>
+  const workspace = (id: string, plan: BillingPlan, sharing: number) =>
     rows.workspaces.push([id, id, plan, sharing, NOW])
   const membership = (
     workspaceId: string,

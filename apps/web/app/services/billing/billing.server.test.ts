@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'
 import type Stripe from 'stripe'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import {
@@ -20,6 +21,7 @@ import {
   resolveMonthlyEstimate,
   resolveStripePrices,
   type BillingEnv,
+  type WorkspaceBillingRow,
 } from './billing.server'
 
 const prices = {
@@ -932,7 +934,7 @@ describe('billing service', () => {
       },
       invoices: { createPreview: vi.fn() },
     } as unknown as Stripe
-    const workspace = {
+    const workspace: WorkspaceBillingRow = {
       id: 'ws1',
       plan: 'plus',
       stripe_customer_id: 'cus_1',
@@ -957,7 +959,7 @@ describe('billing service', () => {
 
 function seedWorkspace(
   sqlite: DatabaseSync,
-  plan: string,
+  plan: BillingPlan,
   stripeCustomerId: string | null,
 ): void {
   sqlite.exec(`

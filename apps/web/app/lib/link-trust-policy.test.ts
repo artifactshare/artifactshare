@@ -63,7 +63,7 @@ describe('link trust policy', () => {
     ).toBe(false)
   })
 
-  test.each(['plus', 'team'])(
+  test.each(['plus', 'team'] as const)(
     'exempts the paid %s plan regardless of age and publish count',
     (plan) => {
       expect(
@@ -129,7 +129,7 @@ describe('new-account link publish rate limit', () => {
 
   test('the workspace predicate ignores the count', () => {
     const base = {
-      plan: 'free',
+      plan: 'free' as const,
       workspaceCreatedAt: '2026-08-25T00:00:00.000Z',
       now: '2026-09-01T00:00:00.000Z',
       limit,

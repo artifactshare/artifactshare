@@ -1,4 +1,5 @@
 import { INVENTORY_PAGE_SIZE } from '~/lib/team-management'
+import type { SettingsLoaderData } from './_layout'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, onTestFinished, test } from 'vitest'
@@ -250,8 +251,8 @@ const bot = {
   lastAuthAt: null,
   cancelable: false,
 }
-const shell = {
-  kind: 'team' as const,
+const shell: SettingsLoaderData = {
+  kind: 'team',
   workspace: {
     id: 'workspace',
     name: 'Reports',
@@ -261,8 +262,7 @@ const shell = {
     storageQuotaBytes: 100000000000,
   },
   currentUserIsAdmin: true,
-  currentUserRole: 'owner' as const,
-  joinedProjects: [],
+  currentUserRole: 'owner',
   user: {
     id: 'owner',
     name: 'Owner',
@@ -272,7 +272,7 @@ const shell = {
   },
 }
 // Billing shows the plan and storage of the Settings shell.
-const freePlanShell = {
+const freePlanShell: SettingsLoaderData = {
   ...shell,
   workspace: { ...shell.workspace, plan: 'free' },
 }
@@ -289,7 +289,7 @@ async function withScreen(
     router: ReturnType<typeof createMemoryRouter>,
   ) => Promise<void>,
   path = '/settings/bots',
-  settingsShell: boolean | typeof shell = true,
+  settingsShell: boolean | SettingsLoaderData = true,
   action?: NonNullable<
     Parameters<typeof createMemoryRouter>[0][number]['action']
   >,

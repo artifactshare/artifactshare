@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { normalizePlan } from '~/lib/plan-tier'
 import {
   isLowTrustLinkWorkspace,
@@ -12,7 +13,7 @@ export async function anonymousLinkLowTrust(
   shareable: {
     workspace_id: string
     owner_created_at: string | null
-    artifact_workspace_plan: string | null
+    artifact_workspace_plan: BillingPlan | null
   },
 ): Promise<boolean> {
   const thresholds = linkTrustThresholdsFromEnv(env)

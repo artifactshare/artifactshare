@@ -19,6 +19,7 @@ import { isWorkspaceAccessRevoked } from '~/modules/access'
 import {
   allowsStorageOverage,
   ACTIVE_SUBSCRIPTION_STATUSES,
+  type BillingPlan,
 } from '~/lib/billing-plan.server'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { PAID_TIERS } from '~/lib/plan-tier'
@@ -294,7 +295,7 @@ export async function releaseContributorSlot(
 }
 
 function shouldEnforceStorageQuotaPreCheck(
-  plan: string | null | undefined,
+  plan: BillingPlan | null | undefined,
   subscriptionStatus: string,
 ): boolean {
   return !allowsStorageOverage(plan, subscriptionStatus)

@@ -10,6 +10,7 @@ import {
   loadSubscriptionContract,
   previewPlanChange,
   type BillingEnv,
+  type WorkspaceBillingRow,
 } from './billing.server'
 import { createMonthlyOverageCharges } from './billing-usage.server'
 
@@ -22,7 +23,7 @@ const env: BillingEnv = {
   STRIPE_PRODUCT_STORAGE_OVERAGE: 'prod_public_local_overage',
   STRIPE_PORTAL_CONFIGURATION: 'bpc_public_local',
 }
-const workspace = {
+const workspace: WorkspaceBillingRow = {
   id: 'ws1',
   plan: 'free',
   stripe_customer_id: null,
@@ -171,7 +172,7 @@ test('customer and fixed-price checkout serialize billing fields and consume ret
   ).toEqual({ stripe_customer_id: 'cus_local' })
 })
 
-const returningCustomer = {
+const returningCustomer: WorkspaceBillingRow = {
   id: 'ws1',
   plan: 'free',
   stripe_customer_id: 'cus_local',

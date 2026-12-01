@@ -70,7 +70,7 @@ type BillingMutationResult =
 
 export type WorkspaceBillingRow = {
   id: string
-  plan: string
+  plan: BillingPlan
   stripe_customer_id: string | null
   stripe_subscription_id: string | null
   stripe_subscription_status: string

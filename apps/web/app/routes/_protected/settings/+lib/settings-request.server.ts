@@ -6,6 +6,7 @@ import type {
 } from '~/lib/team-management'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
+import type { BillingPlan } from '~/lib/billing-prices'
 import { planTier } from '~/lib/plan-tier'
 import { workspaceAdminQuery } from '~/modules/access'
 
@@ -13,7 +14,7 @@ export type SettingsWorkspaceSnapshot = {
   id: string
   name: string
   hd: string | null
-  plan: string
+  plan: BillingPlan
   storage_used_bytes: number
   storage_quota_bytes: number
   stripe_subscription_id: string | null

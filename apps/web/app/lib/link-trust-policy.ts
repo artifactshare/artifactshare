@@ -1,3 +1,4 @@
+import type { BillingPlan } from './billing-prices'
 import { normalizePlan } from './plan-tier'
 
 export const DEFAULT_LINK_LOW_TRUST_ACCOUNT_AGE_DAYS = 14
@@ -25,7 +26,7 @@ export function linkTrustThresholdsFromEnv(env: {
 }
 
 export function isLowTrustLinkWorkspace(args: {
-  plan: string | null | undefined
+  plan: BillingPlan | null | undefined
   ownerCreatedAt: string
   now: string
   linkPublishCount: number
@@ -67,7 +68,7 @@ export function linkPublishRateLimitFromEnv(env: {
 }
 
 export function isLinkPublishLimitedWorkspace(args: {
-  plan: string | null | undefined
+  plan: BillingPlan | null | undefined
   workspaceCreatedAt: string
   now: string
   limit: LinkPublishRateLimit
@@ -84,7 +85,7 @@ export function isLinkPublishLimitedWorkspace(args: {
 }
 
 export function isLinkPublishRateLimited(args: {
-  plan: string | null | undefined
+  plan: BillingPlan | null | undefined
   workspaceCreatedAt: string
   now: string
   publishedInWindow: number
