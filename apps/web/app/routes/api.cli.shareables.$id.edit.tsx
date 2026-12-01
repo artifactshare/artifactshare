@@ -25,7 +25,7 @@ import { saveRetention } from '~/services/retention-settings.server'
 import { withDb } from '~/services/db.server'
 import { editShareableSettings } from '~/services/shareable/shareable-settings.server'
 import type { Route } from './+types/api.cli.shareables.$id.edit'
-import { publisherArtifactSql } from '~/modules/access'
+import { ownedShareables, publisherArtifactSql } from '~/modules/access'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 
@@ -118,11 +118,9 @@ export async function action({
       )
     }
     const owned = await withDb((db) =>
-      db
-        .selectFrom('shareables')
+      ownedShareables(db, user.id)
         .select('id')
         .where('id', '=', parsedParams.data.id)
-        .where('owner_user_id', '=', user.id)
         .executeTakeFirst(),
     )
     if (!owned)

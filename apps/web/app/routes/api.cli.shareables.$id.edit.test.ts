@@ -693,6 +693,39 @@ describe('owner version retention API', () => {
     ).toEqual({ n: 3 })
   })
 
+  const member = (status: 'active' | 'removed') =>
+    fixture.sqlite
+      .prepare(
+        `INSERT INTO workspace_members (workspace_id, user_id, role, status, created_at, updated_at) VALUES ('ws1', 'u1', 'member', ?, '2026-09-01', '2026-09-01')`,
+      )
+      .run(status)
+
+  test('lets an active member owner change retention', async () => {
+    member('active')
+    const response = await request(1)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ retain_versions: 1 })
+    expect(
+      fixture.sqlite.prepare('SELECT retain_versions FROM shareables').get(),
+    ).toEqual({ retain_versions: 1 })
+  })
+
+  test('refuses an owner whose workspace access was revoked', async () => {
+    member('removed')
+    const response = await request(1)
+    expect(response.status).toBe(403)
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'forbidden' },
+    })
+    expect(
+      fixture.sqlite.prepare('SELECT retain_versions FROM shareables').get(),
+    ).toEqual({ retain_versions: null })
+    expect(
+      fixture.sqlite.prepare('SELECT COUNT(*) AS n FROM versions').get(),
+    ).toEqual({ n: 3 })
+    expect(editShareableSettingsMock).not.toHaveBeenCalled()
+  })
+
   test.each([0, -1, 1.5, '2', 'all'])(
     'rejects invalid retention %s',
     async (value) => {
