@@ -52,9 +52,6 @@ export function inventory(
     .where('s.workspace_id', '=', workspaceId)
     .where('v.status', '=', 'published')
 }
-export function displayTitle(row: Source): string {
-  return row.title_override || row.derived_title || row.name
-}
 export function fingerprint(row: Source): string {
   return createHash('sha256').update(JSON.stringify(row)).digest('hex')
 }

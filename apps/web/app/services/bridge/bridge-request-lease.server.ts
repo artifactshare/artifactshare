@@ -2,6 +2,7 @@ import { type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
 import { nanoid } from 'nanoid'
 import { nowIso } from '~/lib/datetime'
+import { displayTitle } from '~/lib/display-title'
 import type { BridgeRequestSuccess } from './bridge-publish-types.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
 
@@ -212,7 +213,11 @@ export async function readBridgeResult(
         id: row.artifact_id,
         url: `${cleanOrigin}/a/${row.artifact_id}`,
         title: truncateBridgeTitle(
-          row.title_override ?? row.derived_title ?? row.artifact_name,
+          displayTitle({
+            titleOverride: row.title_override,
+            derivedTitle: row.derived_title,
+            name: row.artifact_name,
+          }),
         ),
       },
       project: { id: row.project_id, name: row.project_name },

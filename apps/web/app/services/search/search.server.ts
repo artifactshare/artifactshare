@@ -11,6 +11,7 @@ import {
   readSearchToken,
 } from './search-logs.server'
 import { sql } from 'kysely'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 import { visibleShareables } from '~/modules/access'
 import type { Db } from '../db.server'
 import { isArtifactKind } from '~/lib/shareable-types'
@@ -160,9 +161,7 @@ async function metadata(
       'c.kind as containerKind',
       'c.id as containerId',
       'c.name as containerName',
-      sql<string>`coalesce(nullif(s.title_override,''),nullif(s.derived_title,''),s.name)`.as(
-        'title',
-      ),
+      displayTitleSql('s').as('title'),
       's.owner_user_id as ownerId',
       sql<string>`coalesce(u.name,'')`.as('ownerName'),
     ])

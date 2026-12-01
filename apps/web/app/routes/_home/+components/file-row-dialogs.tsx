@@ -11,7 +11,7 @@ import {
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { useT } from '~/hooks/use-t'
-import { displayTitle } from '~/lib/display-title'
+import { displayTitle, editableTitle } from '~/lib/display-title'
 import type {
   EditableVisibility,
   ProjectBaseVisibility,
@@ -113,9 +113,7 @@ function RenameDialog({
 }) {
   const { t } = useT()
   const revalidator = useRevalidator()
-  const [value, setValue] = useState(
-    file.titleOverride ?? file.derivedTitle ?? '',
-  )
+  const [value, setValue] = useState(editableTitle(file) ?? '')
   const [submitting, setSubmitting] = useState(false)
   const submit = async () => {
     setSubmitting(true)

@@ -3,6 +3,7 @@ import { sql, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import { runD1Batch, runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
+import { displayTitle } from '~/lib/display-title'
 import { APEX_HOST, apexManageUrl } from '~/lib/hosts'
 import { constantTimeEqual, hmacSha256Base64Url } from '~/lib/hmac'
 import type { LinkOpsTokenPayload } from '~/lib/link-ops-token'
@@ -67,7 +68,11 @@ export async function linkSuspensionState(
     shareableId: row.id,
     workspaceId: row.workspace_id,
     visibility: row.visibility,
-    title: row.title_override ?? row.derived_title ?? row.name,
+    title: displayTitle({
+      titleOverride: row.title_override,
+      derivedTitle: row.derived_title,
+      name: row.name,
+    }),
     suspendedAt: row.link_suspended_at,
     suspendedReason: row.link_suspended_reason,
   }
@@ -361,7 +366,11 @@ async function transitionLink(
             return await args.notify({
               kind: suspending ? 'suspended' : 'resumed',
               shareableId: row.id,
-              title: row.title_override ?? row.derived_title ?? row.name,
+              title: displayTitle({
+                titleOverride: row.title_override,
+                derivedTitle: row.derived_title,
+                name: row.name,
+              }),
               ownerEmail: current.email,
               reason: recipient.includeReasonAndAppeal ? payload.reason : null,
               includeReasonAndAppeal: recipient.includeReasonAndAppeal,

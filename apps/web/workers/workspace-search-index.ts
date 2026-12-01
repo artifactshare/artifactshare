@@ -21,9 +21,9 @@ import {
   inventory,
   fingerprint,
   contentFingerprint,
-  displayTitle,
   type Source,
 } from '../app/services/search-index/inventory.server'
+import { displayTitle } from '../app/lib/display-title'
 import {
   extractPage,
   isMarkdownPath,
@@ -1300,6 +1300,11 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
             httpMetadata: { contentType: 'application/json' },
           })
         }
+        const title = displayTitle({
+          titleOverride: source.title_override,
+          derivedTitle: source.derived_title,
+          name: source.name,
+        })
         const document =
           stagedDocument?.id ??
           this.ctx.storage.sql
@@ -1312,21 +1317,17 @@ export class WorkspaceSearchIndex extends DurableObject<Cloudflare.Env> {
               source.owner_user_id,
               source.container_id,
               source.updated_at,
-              normalizeSearchText(displayTitle(source)),
-              literalKey(displayTitle(source)),
+              normalizeSearchText(title),
+              literalKey(title),
               source.activity_at,
-              groupKey(displayTitle(source)),
+              groupKey(title),
             )
             .one().id
-        const columns = [displayTitle(source), text.body, text.script].map(
-          (value) => packTokens(normalizeSearchText(value)),
+        const columns = [title, text.body, text.script].map((value) =>
+          packTokens(normalizeSearchText(value)),
         )
         columns.push(
-          packTokens(
-            katakanaRuns(
-              [displayTitle(source), text.body, text.script].join(' '),
-            ),
-          ),
+          packTokens(katakanaRuns([title, text.body, text.script].join(' '))),
         )
         const count = Math.max(1, ...columns.map((column) => column.length))
         this.ctx.storage.sql.exec(

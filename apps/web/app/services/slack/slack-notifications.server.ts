@@ -4,6 +4,7 @@ import type { Visibility } from '~/lib/shareable-types'
 import { DEFAULT_LOCALE, isSupportedLocale, MESSAGES } from '~/i18n/messages'
 import type { DB } from '~/types/db'
 import { escapeSlackText } from '~/lib/slack-escape'
+import { displayTitle } from '~/lib/display-title'
 import { visibleShareables } from '~/modules/access'
 
 export async function getContainerSlackChannel(
@@ -237,7 +238,11 @@ export async function processSlackNotificationOutbox(
       ).toString()
       const lines = visible.map((row) => {
         const title = escapeSlackText(
-          row.title_override ?? row.derived_title ?? row.name,
+          displayTitle({
+            titleOverride: row.title_override,
+            derivedTitle: row.derived_title,
+            name: row.name,
+          }),
         )
         const owner = escapeSlackText(row.owner_name ?? '不明')
         const url = new URL(`/a/${row.shareable_id}`, args.origin).toString()
