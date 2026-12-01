@@ -167,6 +167,12 @@ export function staticSiteBundleResponse(
         'Could not save the files. Try again.',
         502,
       )
+    case 'workspace-missing':
+      return errorResponse(
+        'workspace-missing',
+        'The workspace for this upload no longer exists.',
+        409,
+      )
     case 'workspace-unavailable':
       return errorResponse(
         'workspace-unavailable',

@@ -247,6 +247,7 @@ export type UploadStaticSiteBundleResult =
   | { kind: 'contributor-limit-exceeded' }
   | { kind: 'quota-exceeded' }
   | { kind: 'storage-failed' }
+  | { kind: 'workspace-missing' }
   | { kind: 'workspace-unavailable' }
   | { kind: 'invalid-container' }
   | { kind: 'too-many-grants'; limit: number }
@@ -272,11 +273,13 @@ export type UpdateStaticSiteBundleResult =
   | { kind: 'unsupported-type'; path: string }
   | { kind: 'quota-exceeded' }
   | { kind: 'storage-failed' }
+  | { kind: 'workspace-missing' }
 
 export type StaticSiteBundleUploadSessionResult =
   | { kind: 'ok'; session: StaticSiteBundleCreateSession }
   | { kind: 'workspace-access-revoked' }
   | { kind: 'storage-failed' }
+  | { kind: 'workspace-missing' }
   | { kind: 'invalid-container' }
   | { kind: 'id-exhausted' }
 
@@ -288,6 +291,7 @@ export type StaticSiteBundleVersionUploadSessionResult =
   | { kind: 'copy-forbidden' }
   | { kind: 'workspace-access-revoked' }
   | { kind: 'storage-failed' }
+  | { kind: 'workspace-missing' }
   | { kind: 'invalid-container' }
 
 type UploadDestination = {
@@ -295,6 +299,13 @@ type UploadDestination = {
   containerKind: 'inbox' | 'project'
   workspaceId: string
   isExternalPosting: boolean
+}
+
+function missingWorkspace(workspaceId: string): { kind: 'workspace-missing' } {
+  console.error('upload_session_workspace_missing', {
+    workspace_id: workspaceId,
+  })
+  return { kind: 'workspace-missing' }
 }
 
 export async function beginStaticSiteBundleUploadSession(
@@ -352,7 +363,7 @@ export async function beginStaticSiteBundleUploadSession(
     ])
     .where('id', '=', accounting.workspaceId)
     .executeTakeFirst()
-  if (!workspaceRow) return { kind: 'storage-failed' }
+  if (!workspaceRow) return missingWorkspace(accounting.workspaceId)
 
   const generated = await generateUniqueShareableId(db)
   if (generated.kind !== 'ok') return generated
@@ -522,7 +533,7 @@ export async function beginStaticSiteBundleVersionUploadSession(
     ])
     .where('id', '=', accounting.workspaceId)
     .executeTakeFirst()
-  if (!workspaceRow) return { kind: 'storage-failed' }
+  if (!workspaceRow) return missingWorkspace(accounting.workspaceId)
 
   return {
     kind: 'ok',

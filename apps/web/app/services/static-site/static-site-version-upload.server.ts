@@ -144,6 +144,7 @@ function staticSiteSessionBeginResponse(
   switch (result.kind) {
     case 'version-conflict':
     case 'validation-failed':
+    case 'workspace-missing':
       return staticSiteBundleResponse(request, result)
     case 'not-found':
       return refusalResponse('artifact-not-found')
