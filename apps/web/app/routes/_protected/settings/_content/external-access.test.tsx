@@ -1,12 +1,9 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { LocaleProvider } from '~/hooks/use-t'
 import { Window } from 'happy-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  createMemoryRouter,
-  Outlet,
-  RouterContextProvider,
-  RouterProvider,
-} from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { bindI18n } from '~/lib/i18n'
 
@@ -17,11 +14,10 @@ const services = vi.hoisted(() => ({
 }))
 vi.mock('~/services/link/link-sharing.server', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner', workspaceId: 'workspace' }),
-}))
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
 import ExternalAccessPage, { action } from './external-access'
+
+const viewer = sessionUser({ id: 'owner', workspaceId: 'workspace' })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -53,7 +49,7 @@ test('preview parses the complete draft and resume without invoking a mutation',
       method: 'POST',
       body: form,
     }),
-    context: new RouterContextProvider(),
+    context: routeContext({ user: viewer }),
     params: {},
     url: new URL('https://example.test/settings/external-access'),
     pattern: '/settings/external-access',
@@ -77,7 +73,7 @@ test('preview parses the complete draft and resume without invoking a mutation',
   })
   expect(services.previewWorkspaceExternalAccessPolicy).toHaveBeenCalledWith(
     {},
-    { id: 'owner', workspaceId: 'workspace' },
+    viewer,
     {
       linkExpiryDefaultDays: 7,
       linkExpiryMaxDays: 30,
@@ -101,7 +97,7 @@ test.each(['forbidden', 'invalid-policy'])(
           maxDays: '30',
         }),
       }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       params: {},
       url: new URL('https://example.test/settings/external-access'),
       pattern: '/settings/external-access',
@@ -126,7 +122,7 @@ test('invalid preview input never invokes preview or mutation', async () => {
         maxDays: 'abc',
       }),
     }),
-    context: new RouterContextProvider(),
+    context: routeContext({ user: viewer }),
     params: {},
     url: new URL('https://example.test/settings/external-access'),
     pattern: '/settings/external-access',
@@ -150,7 +146,7 @@ test('successful save returns the authoritative shortened count', async () => {
         maxDays: '30',
       }),
     }),
-    context: new RouterContextProvider(),
+    context: routeContext({ user: viewer }),
     params: {},
     url: new URL('https://example.test/settings/external-access'),
     pattern: '/settings/external-access',
@@ -231,7 +227,7 @@ test('stale-page extension requires the current reduction preview before any mut
         method: 'POST',
         body: form,
       }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       params: {},
       url: new URL('https://example.test/settings/external-access'),
       pattern: '/settings/external-access',
