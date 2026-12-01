@@ -113,7 +113,7 @@ function RenameDialog({
 }) {
   const { t } = useT()
   const revalidator = useRevalidator()
-  const [value, setValue] = useState(editableTitle(file) ?? '')
+  const [value, setValue] = useState(() => editableTitle(file) ?? '')
   const [submitting, setSubmitting] = useState(false)
   const submit = async () => {
     setSubmitting(true)
