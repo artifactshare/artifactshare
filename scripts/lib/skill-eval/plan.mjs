@@ -77,14 +77,14 @@ export function localOrigin(value) {
     )
   return url.origin
 }
-export function within(parent, child) {
+function within(parent, child) {
   const path = relative(parent, child)
   return (
     path === '' ||
     (!path.startsWith(`..${sep}`) && path !== '..' && !path.startsWith(sep))
   )
 }
-export async function canonical(path) {
+async function canonical(path) {
   try {
     return await realpath(path)
   } catch (error) {

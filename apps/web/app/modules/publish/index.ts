@@ -112,7 +112,7 @@ type PublishDestination =
   | { kind: 'home'; id?: undefined }
   | { kind: 'project'; id: string }
 
-export type PublishContent =
+type PublishContent =
   | {
       kind: 'file'
       path: string

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { DurableObject } from 'cloudflare:workers'
 
-export interface ArtifactLivePresence {
+interface ArtifactLivePresence {
   id: string
   name: string
   image: string | null

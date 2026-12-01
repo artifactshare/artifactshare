@@ -2,7 +2,7 @@ import type { ShouldRevalidateFunctionArgs } from 'react-router'
 import { searchQueryKeys } from '~/lib/search-query'
 import { settingsShellShouldRevalidate } from '../settings/+lib/shell-revalidation'
 
-export function isInPageQueryChange({
+function isInPageQueryChange({
   currentUrl,
   nextUrl,
   formAction,

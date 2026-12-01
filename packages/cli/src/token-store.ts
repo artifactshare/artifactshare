@@ -264,7 +264,7 @@ export type GlobalConfigRead =
   | { kind: 'unreadable'; path: string; cause: unknown }
   | { kind: 'no_home' }
 
-export function globalConfigPath(): string | null {
+function globalConfigPath(): string | null {
   const home = configHome()
   return home ? join(home, 'config.json') : null
 }

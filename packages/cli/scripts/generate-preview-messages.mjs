@@ -48,9 +48,7 @@ const body =
   '// Source: apps/web/app/i18n/{en,ja}.json (preview.* subset).\n' +
   'export const PREVIEW_MESSAGES = ' +
   serialize(catalogs, 0) +
-  ' as const\n' +
-  '\n' +
-  "export type PreviewMessageKey = keyof (typeof PREVIEW_MESSAGES)['en']\n"
+  ' as const\n'
 writeFileSync(out, body)
 
 const repoRoot = join(here, '..', '..', '..')

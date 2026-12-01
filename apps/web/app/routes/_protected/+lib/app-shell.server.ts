@@ -33,9 +33,7 @@ export function requestJoinedProjects(
   return read
 }
 
-export function toJoinedProjectNav(
-  rows: JoinedProjectRow[],
-): JoinedProjectNav[] {
+function toJoinedProjectNav(rows: JoinedProjectRow[]): JoinedProjectNav[] {
   return rows.map((row) => ({
     id: row.id,
     name: row.name,

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreIssues": {
+    "apps/web/app/types/db.ts": ["types"],
+    "packages/viewer-kit/src/reporter/state.ts": ["types"]
+  },
+  "ignore": [
+    "apps/web/app/components/ui/**",
+    "docs/demo-samples/**",
+    "scripts/fixtures/**",
+    "tools/static-site-fixtures/builders/**"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/*.mjs",
+        "scripts/ci/*.mjs",
+        ".claude/skills/*/check.mjs",
+        ".claude/skills/*/model/*.mjs",
+        ".claude/skills/*/scripts/*.mjs",
+        ".claude/skills/*/scripts/journeys/*.mjs",
+        "scripts/lib/skill-eval/launcher.mjs",
+        "scripts/lib/skill-eval/network-guard.mjs"
+      ]
+    },
+    "apps/web": {
+      "entry": [
+        "app/components/catalog.ts",
+        "app/routes/api.poc.slack.events.tsx",
+        "app/routes/dev.gallery/**/*.tsx",
+        "app/routes/dev.scenarios.$scenario/**/*.tsx",
+        "app/routes/dev.screens.tsx",
+        "app/routes/dev.settings.$state/**/*.tsx",
+        "app/routes/dev.sign-in.tsx",
+        "app/types/db-schema-parity.ts",
+        "app/viewers/pdf/entry.tsx",
+        "app/viewers/video/player-entry.tsx",
+        "scripts/*.mjs",
+        "vitest.*.config.ts"
+      ]
+    },
+    "packages/cli": { "entry": ["src/preview/client/shell-client.ts"] },
+    "packages/viewer-kit": { "entry": ["src/reporter/entry.ts"] }
+  }
+}

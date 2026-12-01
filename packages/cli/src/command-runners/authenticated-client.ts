@@ -15,7 +15,7 @@ import {
   type AuthenticatedCredential,
 } from './auto-login.js'
 
-export type AuthenticatedCall = {
+type AuthenticatedCall = {
   token: string
   init: FetchInit
   errors: ApiErrorOptions

@@ -17,7 +17,7 @@ export type VideoNotice =
   | 'unsupported'
   | 'transport'
 
-export type DownloadCopy = 'pending' | 'ready' | 'failed'
+type DownloadCopy = 'pending' | 'ready' | 'failed'
 
 export interface VideoSnapshot {
   state: VideoState

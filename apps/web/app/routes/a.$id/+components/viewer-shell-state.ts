@@ -2,7 +2,7 @@ import { assertNever } from '~/lib/assert-never'
 
 export type ViewerListOpenedFrom = 'meta' | 'menu'
 
-export type ViewerListCloseReason = 'user' | 'forced'
+type ViewerListCloseReason = 'user' | 'forced'
 
 interface ViewerShellState {
   chromeCollapsed: boolean

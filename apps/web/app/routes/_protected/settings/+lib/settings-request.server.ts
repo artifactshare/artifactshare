@@ -56,7 +56,7 @@ export function settingsActiveRole(
   return reads.role
 }
 
-export const SETTINGS_SHELL_ROUTE_ID = 'routes/_protected/settings/_layout'
+const SETTINGS_SHELL_ROUTE_ID = 'routes/_protected/settings/_layout'
 
 export function settingsShellLoads(request: Request) {
   const url = new URL(request.url)

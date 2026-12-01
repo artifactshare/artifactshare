@@ -101,7 +101,7 @@ export function mcpToolBlock(source, name) {
   return tool ? source.slice(tool.call.start, tool.call.end) : ''
 }
 
-export function schemaFieldNames(source, name, seen = new Set()) {
+function schemaFieldNames(source, name, seen = new Set()) {
   if (seen.has(name)) return []
   seen.add(name)
   const value = declaration(source, name)

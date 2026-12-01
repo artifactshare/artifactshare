@@ -82,7 +82,7 @@ export function createBridgePolicy(
   })
 }
 
-export function validateBaseUrl(value: unknown): string {
+function validateBaseUrl(value: unknown): string {
   if (typeof value !== 'string') invalidConfig()
   let url: URL
   try {

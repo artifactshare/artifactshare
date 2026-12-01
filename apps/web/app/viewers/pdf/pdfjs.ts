@@ -1,6 +1,6 @@
 import { PDFJS_ASSET_PREFIX } from './paths'
 
-export interface PdfViewport {
+interface PdfViewport {
   width: number
   height: number
 }
@@ -10,7 +10,7 @@ export interface PdfRenderTask {
   cancel(): void
 }
 
-export interface PdfPage {
+interface PdfPage {
   getViewport(options: { scale: number }): PdfViewport
   getTextContent(): Promise<{ items: Array<{ str?: unknown }> }>
   render(options: {
@@ -41,7 +41,7 @@ export interface PdfjsLibrary {
   }): { promise: Promise<PdfDocument> }
 }
 
-export interface PdfPageView {
+interface PdfPageView {
   width: number
   height: number
   scale: number
@@ -62,7 +62,7 @@ export interface PdfViewerInstance {
 
 export type FindMatches = { current: number; total: number }
 
-export interface PdfEvents {
+interface PdfEvents {
   pagesinit: Record<string, never>
   pagechanging: { pageNumber: number }
   pagesloaded: { pagesCount: number }
@@ -83,7 +83,7 @@ export interface PdfEventBus {
   dispatch(name: 'find' | 'findbarclose', data: object): void
 }
 
-export interface PdfLinkService {
+interface PdfLinkService {
   setViewer(viewer: PdfViewerInstance): void
   setDocument(document: PdfDocument | null): void
 }

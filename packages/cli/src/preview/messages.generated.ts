@@ -330,5 +330,3 @@ export const PREVIEW_MESSAGES = {
     'preview.shareDialog.retrySnapshot': '読み込みを再試行',
   },
 } as const
-
-export type PreviewMessageKey = keyof (typeof PREVIEW_MESSAGES)['en']

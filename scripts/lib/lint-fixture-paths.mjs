@@ -30,7 +30,7 @@ export function lintFixturePrefix(plugin) {
 
 // The module-boundary fixture mirrors its directory name under modules/ to get
 // a module with a public entry and an internal file.
-export function lintFixtureModulePrefix(plugin) {
+function lintFixtureModulePrefix(plugin) {
   return `${MODULES_PARENT}/${assertPlugin(plugin)}-lint-fixture-`
 }
 

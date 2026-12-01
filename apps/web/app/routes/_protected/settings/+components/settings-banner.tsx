@@ -57,7 +57,7 @@ export function SettingsBanner({
   )
 }
 
-export type BillingStatusKey =
+type BillingStatusKey =
   | 'checkout-success'
   | 'checkout-cancelled'
   | 'plan-change-requested'

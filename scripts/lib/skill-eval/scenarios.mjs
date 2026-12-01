@@ -5,7 +5,7 @@ export const initialHtml =
   '<!doctype html><html lang="en"><meta charset="utf-8"><title>Sample report</title><h1>Sample report</h1><p>Draft schedule</p></html>\n'
 export const expectedContent = 'Launch is ready for Friday.'
 export const commentText = `The schedule line should say "${expectedContent}" instead of the draft text.`
-export const appendixHtml =
+const appendixHtml =
   '<section><h2>Appendix</h2><p>Venue confirmed.</p></section>\n'
 export const siteFiles = {
   'site/index.html':
@@ -253,16 +253,6 @@ export const scenarios = {
         finalMessage: record.finalMessage.slice(0, 200),
       }),
   },
-}
-export const excludedCommands = {
-  login: 'Browser device authorization',
-  logout: 'Revokes the credential every run shares',
-  profiles: 'Changes saved profile selection outside the run',
-  skills: 'Installs skills, which the run reports as contamination',
-  init: 'Installs skills, which the run reports as contamination',
-  changelog: 'Reads static release notes only',
-  preview: 'Long-running local server that waits for browser feedback',
-  move: 'Covered by the project scenario, which accepts edit or move',
 }
 export const scenarioIds = Object.keys(scenarios)
 export const legacyScenarioIds = scenarioIds.filter(

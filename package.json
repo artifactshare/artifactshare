@@ -28,8 +28,9 @@
     "measure:cli-tests": "node scripts/measure-cli-tests.mjs",
     "perf:trace": "node scripts/perf-trace.mjs",
     "format": "vp fmt -c .oxfmtrc.json --check",
-    "lint": "pnpm lint:ratchet && vp lint -c .oxlintrc.json && pnpm lint:type-aware && pnpm lint:deps",
+    "lint": "pnpm lint:ratchet && vp lint -c .oxlintrc.json && pnpm lint:type-aware && pnpm lint:deps && pnpm lint:unused",
     "lint:deps": "depcruise --config .dependency-cruiser.cjs --ignore-known .dependency-cruiser-known-violations.json apps/web/app apps/web/workers packages/cli/src packages/contract/src packages/viewer-kit/src",
+    "lint:unused": "knip --include exports,types,files --no-progress",
     "lint:type-aware": "vp lint --type-aware -c .oxlintrc.type-aware.json",
     "lint:ratchet": "node scripts/agent-pattern-ratchet.mjs",
     "check:design-tokens": "node scripts/check-design-tokens.mjs",
@@ -77,6 +78,7 @@
   "devDependencies": {
     "@tanstack/markdown": "1.2.0",
     "dependency-cruiser": "18.9.0",
+    "knip": "6.49.0",
     "oxc-parser": "0.159.0",
     "postcss": "8.5.32",
     "react-doctor": "0.9.23",

@@ -75,7 +75,7 @@ const ORDINARY = {
   indeterminate: false,
 } as const satisfies LiveConnectionPhase
 
-export const browserLiveEnvironment: LiveConnectionEnvironment = {
+const browserLiveEnvironment: LiveConnectionEnvironment = {
   createSocket: (url) => new WebSocket(url),
   fetchThreads: (artifactId, signal) =>
     fetchCommentThreads<unknown>(artifactId, signal, {

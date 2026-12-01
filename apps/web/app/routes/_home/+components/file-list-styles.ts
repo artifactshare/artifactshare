@@ -1,10 +1,4 @@
 export const homeSectionClassName = 'mb-4.5'
-export const homeHeadClassName =
-  'flex items-center justify-between gap-3 max-stack:flex-col max-stack:items-start'
-export const homeHeadTitleClassName =
-  'm-0 text-xl font-emphasis leading-tight text-foreground'
-export const homeActionsClassName = 'flex shrink-0 items-center gap-2'
-export const projectMetaClassName = 'mt-1 text-xs text-muted-foreground'
 
 export const fileTableColumns =
   'grid-cols-[minmax(280px,1fr)_112px_90px_120px_minmax(120px,0.35fr)_36px]'

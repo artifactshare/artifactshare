@@ -4,6 +4,15 @@ export const WORKSPACE_NAME_MAX_LENGTH = 100
 
 export type WorkspaceMemberRole = 'owner' | 'admin' | 'member'
 
+interface TeamWorkspace {
+  id: string
+  name: string
+  hd: string | null
+  plan: string
+  storageUsedBytes: number
+  storageQuotaBytes: number
+}
+
 export interface SettingsShellData {
   kind: 'upgrade' | 'team'
   workspace: TeamWorkspace
@@ -108,15 +117,6 @@ export interface RecipientSearchData {
   recipients: TeamMember[]
   total: number
   failed?: boolean
-}
-
-export interface TeamWorkspace {
-  id: string
-  name: string
-  hd: string | null
-  plan: string
-  storageUsedBytes: number
-  storageQuotaBytes: number
 }
 
 export interface TeamMember {
