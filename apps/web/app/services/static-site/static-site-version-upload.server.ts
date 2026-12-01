@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
+import { shareableVisibility } from '~/modules/access'
 import {
   beginStaticSiteBundleVersionUploadSession,
   type StaticSiteBundleVersionUploadSessionResult,
@@ -123,17 +124,12 @@ export async function runStaticSiteVersionUpload(
   if (result.kind !== 'ok') {
     return staticSiteBundleResponse(request, result, options.extraOkFields)
   }
-  const shareable =
-    options.authority?.kind === 'publisher'
-      ? null
-      : await db
-          .selectFrom('shareables')
-          .select('visibility')
-          .where('id', '=', shareableId)
-          .executeTakeFirstOrThrow()
   return staticSiteBundleResponse(request, result, {
     ...options.extraOkFields,
-    shareUrlVisibility: shareable?.visibility ?? 'private',
+    shareUrlVisibility:
+      options.authority?.kind === 'publisher'
+        ? 'private'
+        : await shareableVisibility(db, shareableId),
   })
 }
 

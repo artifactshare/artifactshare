@@ -50,6 +50,18 @@ export async function isActiveShareableOwner(
   )
 }
 
+export async function shareableVisibility(
+  db: Kysely<DB>,
+  shareableId: string,
+): Promise<Visibility> {
+  const shareable = await db
+    .selectFrom('shareables')
+    .select('visibility')
+    .where('id', '=', shareableId)
+    .executeTakeFirstOrThrow()
+  return shareable.visibility
+}
+
 /** SQL equivalent of isWorkspaceAccessRevoked for correlated predicates. */
 export function workspaceAccessRevokedSql(
   workspaceId: AccessSqlValue,

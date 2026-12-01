@@ -40,6 +40,7 @@ export {
   projectAccessFactSelections,
   projectAccessFactsFromRow,
   isWorkspaceAccessRevoked,
+  shareableVisibility,
   viewerAccessAllowed,
   workspaceAccessRevokedSql,
 } from './facts'
