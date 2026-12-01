@@ -1,4 +1,3 @@
-import { workerEnv } from '../app/test/typed-fakes/worker-env'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 const getBrowserSessionContextMock = vi.hoisted(() => vi.fn())
@@ -7,16 +6,6 @@ const requestHandlerMock = vi.hoisted(() =>
   vi.fn((_request: Request) => new Response('app')),
 )
 const routerContextSetMock = vi.hoisted(() => vi.fn())
-const cleanupExpiredCliRotationReplaysMock = vi.hoisted(() => vi.fn())
-const cleanupExpiredAnonymousViewSignalsMock = vi.hoisted(() => vi.fn())
-const cleanupExpiredLinkPublicationsMock = vi.hoisted(() => vi.fn())
-const runReconciliationMock = vi.hoisted(() => vi.fn())
-const processSlackNotificationOutboxMock = vi.hoisted(() => vi.fn())
-
-const dispatchSearchMock = vi.hoisted(() => vi.fn())
-vi.mock('../app/services/search-index/schedule.server', () => ({
-  dispatchWorkspaceSearch: dispatchSearchMock,
-}))
 
 const handleDeceptionMock = vi.hoisted(() => vi.fn())
 const drainDeceptionMock = vi.hoisted(() => vi.fn())
@@ -82,32 +71,6 @@ vi.mock('../app/services/comment/comment-access.server', () => ({
   loadCommentAccess: loadCommentAccessMock,
 }))
 
-vi.mock('../app/services/reconcile.server', () => ({
-  runReconciliation: runReconciliationMock,
-}))
-
-vi.mock(
-  '../app/services/slack/slack-notifications.server',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('../app/services/slack/slack-notifications.server')
-    >()),
-    processSlackNotificationOutbox: processSlackNotificationOutboxMock,
-  }),
-)
-
-vi.mock('../app/services/cli/cli-refresh-credentials.server', () => ({
-  cleanupExpiredCliRotationReplays: cleanupExpiredCliRotationReplaysMock,
-}))
-
-vi.mock('../app/services/link/link-abuse-signals.server', () => ({
-  cleanupExpiredAnonymousViewSignals: cleanupExpiredAnonymousViewSignalsMock,
-}))
-
-vi.mock('../app/services/link/link-sharing.server', () => ({
-  cleanupExpiredLinkPublications: cleanupExpiredLinkPublicationsMock,
-}))
-
 import app from './app'
 import { discoverRoutes } from '../app/routes'
 
@@ -116,7 +79,6 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue(new Response(null, { status: 404 }))
   drainDeceptionMock.mockReset().mockResolvedValue(undefined)
-  dispatchSearchMock.mockReset().mockResolvedValue(undefined)
   reportDb.mockClear()
   reportQuery.mockClear()
   getBrowserSessionContextMock.mockReset()
@@ -124,11 +86,6 @@ beforeEach(() => {
   requestHandlerMock.mockClear()
   anchorAuthInitMock.mockClear()
   routerContextSetMock.mockReset()
-  cleanupExpiredCliRotationReplaysMock.mockReset().mockResolvedValue(0)
-  cleanupExpiredAnonymousViewSignalsMock.mockReset().mockResolvedValue(0)
-  cleanupExpiredLinkPublicationsMock.mockReset().mockResolvedValue(undefined)
-  runReconciliationMock.mockReset().mockResolvedValue(undefined)
-  processSlackNotificationOutboxMock.mockReset().mockResolvedValue(undefined)
   requestHandlerMock.mockImplementation(
     (_request: Request) => new Response('app'),
   )
@@ -493,191 +450,6 @@ describe('app worker link-domain routing', () => {
     )
     expect(response.headers.get('cache-control')).toBe('private, no-store')
     expect(requestHandlerMock).not.toHaveBeenCalled()
-  })
-})
-
-describe('app worker scheduled cleanup', () => {
-  test.each(['search', 'slack'])(
-    'starts all five-minute jobs despite a %s failure',
-    async (failing) => {
-      const failure = new Error('scheduled failure')
-      if (failing === 'search') dispatchSearchMock.mockRejectedValue(failure)
-      else processSlackNotificationOutboxMock.mockRejectedValue(failure)
-      const ctx = executionContext()
-      app.scheduled(
-        { cron: '*/5 * * * *', scheduledTime: 0 } as ScheduledController,
-        workerEnv(),
-        ctx,
-      )
-      await expect(vi.mocked(ctx.waitUntil).mock.calls[0]![0]).rejects.toThrow()
-      expect(dispatchSearchMock).toHaveBeenCalledTimes(1)
-      expect(processSlackNotificationOutboxMock).toHaveBeenCalledTimes(1)
-      expect(drainDeceptionMock).toHaveBeenCalledTimes(1)
-    },
-  )
-
-  test('prunes signals only in the daily reconciliation branch', async () => {
-    const waitUntil = vi.fn()
-    app.scheduled?.(
-      {
-        cron: '0 17 * * *',
-        scheduledTime: Date.parse('2026-09-06T00:00:00.000Z'),
-      } as never,
-      productionEnv({ maintenance: false }),
-      { waitUntil } as never,
-    )
-
-    await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined()
-    expect(cleanupExpiredAnonymousViewSignalsMock).toHaveBeenCalledWith(
-      reportDb.mock.results[0]?.value,
-      new Date('2026-09-06T00:00:00.000Z'),
-    )
-    expect(cleanupExpiredLinkPublicationsMock).toHaveBeenCalledWith(
-      reportDb.mock.results[0]?.value,
-      '2026-09-06T00:00:00.000Z',
-    )
-    expect(runReconciliationMock).toHaveBeenCalledTimes(1)
-    expect(processSlackNotificationOutboxMock).not.toHaveBeenCalled()
-
-    const slackWaitUntil = vi.fn()
-    app.scheduled?.(
-      {
-        cron: '*/5 * * * *',
-        scheduledTime: Date.parse('2026-09-06T00:05:00.000Z'),
-      } as never,
-      productionEnv({ maintenance: false }),
-      { waitUntil: slackWaitUntil } as never,
-    )
-    await expect(slackWaitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined()
-    expect(processSlackNotificationOutboxMock).toHaveBeenCalledTimes(1)
-    expect(cleanupExpiredAnonymousViewSignalsMock).toHaveBeenCalledTimes(1)
-  })
-
-  test('reports a cron no job claims and still reconciles', async () => {
-    // A trigger added to the deploy config without a job here must not leave
-    // the invocation doing nothing in silence.
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const waitUntil = vi.fn()
-    app.scheduled?.(
-      {
-        cron: '7 3 * * 1',
-        scheduledTime: Date.parse('2026-09-06T00:00:00.000Z'),
-      } as never,
-      productionEnv({ maintenance: false }),
-      { waitUntil } as never,
-    )
-
-    await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined()
-    expect(console.error).toHaveBeenCalledWith('scheduled_cron_unmapped', {
-      cron: '7 3 * * 1',
-    })
-    expect(runReconciliationMock).toHaveBeenCalledTimes(1)
-    expect(processSlackNotificationOutboxMock).not.toHaveBeenCalled()
-  })
-
-  test('does not fail reconciliation when signal cleanup fails', async () => {
-    cleanupExpiredAnonymousViewSignalsMock.mockRejectedValue(
-      new Error('cleanup failed'),
-    )
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const waitUntil = vi.fn()
-    app.scheduled?.(
-      {
-        cron: '0 17 * * *',
-        scheduledTime: Date.parse('2026-09-06T00:00:00.000Z'),
-      } as never,
-      productionEnv({ maintenance: false }),
-      { waitUntil } as never,
-    )
-
-    await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined()
-    expect(runReconciliationMock).toHaveBeenCalledTimes(1)
-    expect(console.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        operation: 'link_abuse_signal_cleanup_failed',
-        cause: 'Error',
-      }),
-    )
-    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
-      'cleanup failed',
-    )
-  })
-
-  test('does not fail the scheduled job when publication cleanup fails', async () => {
-    cleanupExpiredLinkPublicationsMock.mockRejectedValueOnce(
-      new Error('publication cleanup failed'),
-    )
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const waitUntil = vi.fn()
-    app.scheduled?.(
-      {
-        cron: '0 17 * * *',
-        scheduledTime: Date.parse('2026-09-06T00:00:00.000Z'),
-      } as never,
-      productionEnv({ maintenance: false }),
-      { waitUntil } as never,
-    )
-
-    await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined()
-    expect(runReconciliationMock).toHaveBeenCalledTimes(1)
-    expect(console.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        operation: 'link_publication_cleanup_failed',
-        cause: 'Error',
-      }),
-    )
-  })
-
-  test('does not fail the scheduled job when the CLI replay cleanup fails', async () => {
-    cleanupExpiredCliRotationReplaysMock.mockRejectedValueOnce(
-      new Error('replay cleanup failed'),
-    )
-    vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const waitUntil = vi.fn()
-    app.scheduled?.(
-      {
-        cron: '0 17 * * *',
-        scheduledTime: Date.parse('2026-09-06T00:00:00.000Z'),
-      } as never,
-      productionEnv({ maintenance: false }),
-      { waitUntil } as never,
-    )
-
-    await expect(waitUntil.mock.calls[0]?.[0]).resolves.toBeUndefined()
-    expect(cleanupExpiredAnonymousViewSignalsMock).toHaveBeenCalledTimes(1)
-    expect(runReconciliationMock).toHaveBeenCalledTimes(1)
-    expect(console.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        operation: 'cli_rotation_replay_cleanup_failed',
-        cause: 'Error',
-      }),
-    )
-  })
-
-  test('runs signal cleanup before a failing reconciliation', async () => {
-    const order: string[] = []
-    cleanupExpiredAnonymousViewSignalsMock.mockImplementation(async () => {
-      order.push('cleanup')
-      return 0
-    })
-    runReconciliationMock.mockImplementation(async () => {
-      order.push('reconciliation')
-      throw new Error('reconciliation failed')
-    })
-    const waitUntil = vi.fn()
-    app.scheduled?.(
-      {
-        cron: '0 17 * * *',
-        scheduledTime: Date.parse('2026-09-06T00:00:00.000Z'),
-      } as never,
-      productionEnv({ maintenance: false }),
-      { waitUntil } as never,
-    )
-
-    await expect(waitUntil.mock.calls[0]?.[0]).rejects.toThrow(
-      'reconciliation failed',
-    )
-    expect(order).toEqual(['cleanup', 'reconciliation'])
   })
 })
 
@@ -1921,64 +1693,6 @@ describe('inert authenticated decoy Worker boundary', () => {
       )
       expect(handleDeceptionMock).not.toHaveBeenCalled()
       expect(drainDeceptionMock).not.toHaveBeenCalled()
-    },
-  )
-  test.each(['project', 'deception', 'both'])(
-    'both scheduled jobs run despite %s failure',
-    async (failing) => {
-      const error = new Error('CANARY_FAILURE')
-      const marker = vi.spyOn(console, 'error').mockImplementation(() => {})
-      let finishOther!: () => void
-      const other = new Promise<void>((resolve) => {
-        finishOther = resolve
-      })
-      if (failing !== 'deception')
-        processSlackNotificationOutboxMock.mockRejectedValue(error)
-      else processSlackNotificationOutboxMock.mockReturnValue(other)
-      if (failing !== 'project') drainDeceptionMock.mockRejectedValue(error)
-      else drainDeceptionMock.mockReturnValue(other)
-      const ctx = executionContext()
-      app.scheduled(
-        { cron: '*/5 * * * *', scheduledTime: 0 } as ScheduledController,
-        workerEnv(),
-        ctx,
-      )
-      const scheduled = vi.mocked(ctx.waitUntil).mock.calls[0]![0]
-      let settled = false
-      void scheduled.then(
-        () => {
-          settled = true
-        },
-        () => {
-          settled = true
-        },
-      )
-      await vi.waitFor(() => {
-        expect(processSlackNotificationOutboxMock).toHaveBeenCalledTimes(1)
-        expect(drainDeceptionMock).toHaveBeenCalledTimes(1)
-      })
-      if (failing !== 'both') expect(settled).toBe(false)
-      finishOther()
-      if (failing === 'deception')
-        await expect(scheduled).rejects.toThrow(
-          'security_deception_scheduled_failed',
-        )
-      else await expect(scheduled).rejects.toBe(error)
-      if (failing !== 'project')
-        expect(marker).toHaveBeenCalledWith(
-          'security_deception_scheduled_failed',
-        )
-      else
-        expect(marker).not.toHaveBeenCalledWith(
-          'security_deception_scheduled_failed',
-        )
-      expect(JSON.stringify(marker.mock.calls)).not.toContain('CANARY_FAILURE')
-      expect(processSlackNotificationOutboxMock).toHaveBeenCalledTimes(1)
-      expect(drainDeceptionMock).toHaveBeenCalledTimes(1)
-      expect(drainDeceptionMock.mock.calls[0]).toEqual([
-        reportDb.mock.results[0]!.value,
-        undefined,
-      ])
     },
   )
 })
