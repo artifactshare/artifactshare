@@ -76,59 +76,46 @@ export async function cleanupExpiredCliRotationReplays(
   return Number(result.numUpdatedRows)
 }
 
-export function issueCliRefreshCredential(
-  db: Kysely<DB>,
-  userId: string,
-): Promise<IssuedCliRefreshCredential>
-export function issueCliRefreshCredential(
-  db: Kysely<DB>,
-  userId: string,
-  sourceSessionToken: string,
-  deviceName?: string | null,
-  deviceId?: string | null,
-): Promise<IssuedCliRefreshCredential | null>
 export async function issueCliRefreshCredential(
   db: Kysely<DB>,
   userId: string,
-  sourceSessionToken?: string,
+  sourceSessionToken: string,
   deviceName: string | null = null,
   deviceId: string | null = null,
 ): Promise<IssuedCliRefreshCredential | null> {
-  const bootstrapAuthority = sourceSessionToken
-    ? await db
-        .selectFrom('sessions')
-        .leftJoin(
-          'cli_session_authorities',
-          'cli_session_authorities.session_id',
-          'sessions.id',
-        )
-        .leftJoin(
-          'cli_family_authorities',
-          'cli_family_authorities.family_id',
-          'cli_session_authorities.family_id',
-        )
-        .leftJoin(
-          'artifact_containers',
-          'artifact_containers.id',
-          'cli_session_authorities.project_id',
-        )
-        .select([
-          'cli_session_authorities.kind',
-          'cli_session_authorities.session_id as authority_session_id',
-          'cli_session_authorities.preset',
-          'cli_family_authorities.preset as family_preset',
-          'cli_session_authorities.workspace_id',
-          'cli_session_authorities.project_id',
-          'cli_session_authorities.agent_profile_id',
-          'cli_session_authorities.publisher_client_id',
-          'cli_session_authorities.expires_at',
-          'artifact_containers.name as project_name',
-        ])
-        .where('sessions.token', '=', sourceSessionToken)
-        .where('sessions.user_id', '=', userId)
-        .where('sessions.user_agent', '=', CLI_DEVICE_SESSION_USER_AGENT)
-        .executeTakeFirst()
-    : null
+  const bootstrapAuthority = await db
+    .selectFrom('sessions')
+    .leftJoin(
+      'cli_session_authorities',
+      'cli_session_authorities.session_id',
+      'sessions.id',
+    )
+    .leftJoin(
+      'cli_family_authorities',
+      'cli_family_authorities.family_id',
+      'cli_session_authorities.family_id',
+    )
+    .leftJoin(
+      'artifact_containers',
+      'artifact_containers.id',
+      'cli_session_authorities.project_id',
+    )
+    .select([
+      'cli_session_authorities.kind',
+      'cli_session_authorities.session_id as authority_session_id',
+      'cli_session_authorities.preset',
+      'cli_family_authorities.preset as family_preset',
+      'cli_session_authorities.workspace_id',
+      'cli_session_authorities.project_id',
+      'cli_session_authorities.agent_profile_id',
+      'cli_session_authorities.publisher_client_id',
+      'cli_session_authorities.expires_at',
+      'artifact_containers.name as project_name',
+    ])
+    .where('sessions.token', '=', sourceSessionToken)
+    .where('sessions.user_id', '=', userId)
+    .where('sessions.user_agent', '=', CLI_DEVICE_SESSION_USER_AGENT)
+    .executeTakeFirst()
   if (
     bootstrapAuthority?.authority_session_id != null &&
     (!isRecognizedCliSessionKind(bootstrapAuthority.kind) ||
@@ -213,20 +200,16 @@ export async function issueCliRefreshCredential(
     device_id: deviceId,
     revocation_batch_id: null,
   }
-  const credential = sourceSessionToken
-    ? db
-        .insertInto('cli_refresh_credentials')
-        .columns(
-          Object.keys(credentialValues) as (keyof typeof credentialValues)[],
-        )
-        .expression((eb) =>
-          verifiedCliDeviceSession(eb, sourceSessionToken, userId).select(
-            Object.entries(credentialValues).map(([column, value]) =>
-              eb.val(value).as(column),
-            ),
-          ),
-        )
-    : db.insertInto('cli_refresh_credentials').values(credentialValues)
+  const credential = db
+    .insertInto('cli_refresh_credentials')
+    .columns(Object.keys(credentialValues) as (keyof typeof credentialValues)[])
+    .expression((eb) =>
+      verifiedCliDeviceSession(eb, sourceSessionToken, userId).select(
+        Object.entries(credentialValues).map(([column, value]) =>
+          eb.val(value).as(column),
+        ),
+      ),
+    )
   const audit = auditInsert(db, {
     id: nanoid(),
     userId,
@@ -236,137 +219,114 @@ export async function issueCliRefreshCredential(
     createdAt: now,
     guardActiveCredentialId: id,
   })
-  const sessionLink = sourceSessionToken
-    ? db
-        .insertInto('cli_refresh_sessions')
-        .columns(['session_id', 'credential_id', 'family_id'])
-        .expression((eb) =>
-          verifiedCliDeviceSession(eb, sourceSessionToken, userId).select([
-            'sessions.id as session_id',
-            eb.val(id).as('credential_id'),
-            eb.val(id).as('family_id'),
-          ]),
-        )
-    : null
-  const familyAuthority = sourceSessionToken
-    ? db
-        .insertInto('cli_family_authorities')
-        .columns([
-          'family_id',
-          'user_id',
-          'preset',
-          'workspace_id',
-          'project_id',
-          'project_name_snapshot',
-          'agent_profile_id',
-          'publisher_client_id',
-          'approved_at',
-          'device_name',
-          'status',
-          'created_at',
-          'updated_at',
-        ])
-        .expression((eb) =>
-          verifiedCliDeviceSession(eb, sourceSessionToken, userId).select([
-            eb.val(id).as('family_id'),
-            eb.val(userId).as('user_id'),
-            eb
-              .val(
-                publisherBootstrap
-                  ? ('publisher' as const)
-                  : agentBootstrap
-                    ? ('agent' as const)
-                    : ('unrestricted' as const),
-              )
-              .as('preset'),
-            eb
-              .val(
-                publisherBootstrap?.workspace_id ??
-                  agentBootstrap?.workspace_id ??
-                  null,
-              )
-              .as('workspace_id'),
-            eb.val(agentBootstrap?.project_id ?? null).as('project_id'),
-            eb
-              .val(agentBootstrap?.project_name ?? null)
-              .as('project_name_snapshot'),
-            eb
-              .val(agentBootstrap?.agent_profile_id ?? null)
-              .as('agent_profile_id'),
-            eb
-              .val(publisherBootstrap?.publisher_client_id ?? null)
-              .as('publisher_client_id'),
-            eb.val(now).as('approved_at'),
-            eb.val(deviceName).as('device_name'),
-            eb.val('active' as const).as('status'),
-            eb.val(now).as('created_at'),
-            eb.val(now).as('updated_at'),
-          ]),
-        )
-    : db.insertInto('cli_family_authorities').values({
-        family_id: id,
-        user_id: userId,
-        preset: 'unrestricted',
-        workspace_id: null,
-        project_id: null,
-        project_name_snapshot: null,
-        agent_profile_id: null,
-        approved_at: now,
-        device_name: deviceName,
-        status: 'active',
-        created_at: now,
-        updated_at: now,
-      })
-  const sessionAuthority = sourceSessionToken
-    ? db
-        .insertInto('cli_session_authorities')
-        .columns([
-          'session_id',
-          'family_id',
-          'kind',
-          'preset',
-          'workspace_id',
-          'project_id',
-          'agent_profile_id',
-          'publisher_client_id',
-          'expires_at',
-          'bearer_only',
-          'created_at',
-        ])
-        .expression((eb) =>
-          verifiedCliDeviceSession(eb, sourceSessionToken, userId).select([
-            'sessions.id as session_id',
-            eb.val(id).as('family_id'),
-            eb.val('family' as const).as('kind'),
-            eb
-              .val(
-                publisherBootstrap
-                  ? ('publisher' as const)
-                  : agentBootstrap
-                    ? ('agent' as const)
-                    : ('unrestricted' as const),
-              )
-              .as('preset'),
-            eb
-              .val(
-                publisherBootstrap?.workspace_id ??
-                  agentBootstrap?.workspace_id ??
-                  null,
-              )
-              .as('workspace_id'),
-            eb.val(agentBootstrap?.project_id ?? null).as('project_id'),
-            eb
-              .val(agentBootstrap?.agent_profile_id ?? null)
-              .as('agent_profile_id'),
-            eb
-              .val(publisherBootstrap?.publisher_client_id ?? null)
-              .as('publisher_client_id'),
-            eb.val(null).as('expires_at'),
-            eb.val(1).as('bearer_only'),
-            eb.val(now).as('created_at'),
-          ]),
-        )
-    : null
+  const sessionLink = db
+    .insertInto('cli_refresh_sessions')
+    .columns(['session_id', 'credential_id', 'family_id'])
+    .expression((eb) =>
+      verifiedCliDeviceSession(eb, sourceSessionToken, userId).select([
+        'sessions.id as session_id',
+        eb.val(id).as('credential_id'),
+        eb.val(id).as('family_id'),
+      ]),
+    )
+  const familyAuthority = db
+    .insertInto('cli_family_authorities')
+    .columns([
+      'family_id',
+      'user_id',
+      'preset',
+      'workspace_id',
+      'project_id',
+      'project_name_snapshot',
+      'agent_profile_id',
+      'publisher_client_id',
+      'approved_at',
+      'device_name',
+      'status',
+      'created_at',
+      'updated_at',
+    ])
+    .expression((eb) =>
+      verifiedCliDeviceSession(eb, sourceSessionToken, userId).select([
+        eb.val(id).as('family_id'),
+        eb.val(userId).as('user_id'),
+        eb
+          .val(
+            publisherBootstrap
+              ? ('publisher' as const)
+              : agentBootstrap
+                ? ('agent' as const)
+                : ('unrestricted' as const),
+          )
+          .as('preset'),
+        eb
+          .val(
+            publisherBootstrap?.workspace_id ??
+              agentBootstrap?.workspace_id ??
+              null,
+          )
+          .as('workspace_id'),
+        eb.val(agentBootstrap?.project_id ?? null).as('project_id'),
+        eb
+          .val(agentBootstrap?.project_name ?? null)
+          .as('project_name_snapshot'),
+        eb.val(agentBootstrap?.agent_profile_id ?? null).as('agent_profile_id'),
+        eb
+          .val(publisherBootstrap?.publisher_client_id ?? null)
+          .as('publisher_client_id'),
+        eb.val(now).as('approved_at'),
+        eb.val(deviceName).as('device_name'),
+        eb.val('active' as const).as('status'),
+        eb.val(now).as('created_at'),
+        eb.val(now).as('updated_at'),
+      ]),
+    )
+  const sessionAuthority = db
+    .insertInto('cli_session_authorities')
+    .columns([
+      'session_id',
+      'family_id',
+      'kind',
+      'preset',
+      'workspace_id',
+      'project_id',
+      'agent_profile_id',
+      'publisher_client_id',
+      'expires_at',
+      'bearer_only',
+      'created_at',
+    ])
+    .expression((eb) =>
+      verifiedCliDeviceSession(eb, sourceSessionToken, userId).select([
+        'sessions.id as session_id',
+        eb.val(id).as('family_id'),
+        eb.val('family' as const).as('kind'),
+        eb
+          .val(
+            publisherBootstrap
+              ? ('publisher' as const)
+              : agentBootstrap
+                ? ('agent' as const)
+                : ('unrestricted' as const),
+          )
+          .as('preset'),
+        eb
+          .val(
+            publisherBootstrap?.workspace_id ??
+              agentBootstrap?.workspace_id ??
+              null,
+          )
+          .as('workspace_id'),
+        eb.val(agentBootstrap?.project_id ?? null).as('project_id'),
+        eb.val(agentBootstrap?.agent_profile_id ?? null).as('agent_profile_id'),
+        eb
+          .val(publisherBootstrap?.publisher_client_id ?? null)
+          .as('publisher_client_id'),
+        eb.val(null).as('expires_at'),
+        eb.val(1).as('bearer_only'),
+        eb.val(now).as('created_at'),
+      ]),
+    )
   const priorDeviceFamilies = deviceId
     ? db
         .selectFrom('cli_refresh_credentials')
@@ -401,158 +361,135 @@ export async function issueCliRefreshCredential(
           ),
         )
     : null
-  const supersedePriorCredentials = sourceSessionToken
+  const supersedePriorCredentials = db
+    .updateTable('cli_refresh_credentials')
+    .set({ revoked_at: now })
+    .where('revoked_at', 'is', null)
+    .where(({ exists }) =>
+      exists(verifiedCliDeviceSessionQuery(db, sourceSessionToken, userId)),
+    )
+    .where(({ or }) =>
+      or([
+        sql<boolean>`family_id IN ${db
+          .selectFrom('cli_refresh_sessions')
+          .innerJoin(
+            'sessions',
+            'sessions.id',
+            'cli_refresh_sessions.session_id',
+          )
+          .select('cli_refresh_sessions.family_id')
+          .where('sessions.token', '=', sourceSessionToken)
+          .where('sessions.user_id', '=', userId)
+          .where('sessions.user_agent', '=', CLI_DEVICE_SESSION_USER_AGENT)}`,
+        ...(priorDeviceFamilies
+          ? [sql<boolean>`family_id IN ${priorDeviceFamilies}`]
+          : []),
+      ]),
+    )
+  const deletePriorDeviceSessions = deviceId
     ? db
-        .updateTable('cli_refresh_credentials')
-        .set({ revoked_at: now })
-        .where('revoked_at', 'is', null)
+        .deleteFrom('sessions')
+        .where(
+          'id',
+          'in',
+          db
+            .selectFrom('cli_refresh_sessions')
+            .select('session_id')
+            .where('family_id', 'in', priorDeviceFamilies),
+        )
+        .where('token', '!=', sourceSessionToken)
         .where(({ exists }) =>
           exists(verifiedCliDeviceSessionQuery(db, sourceSessionToken, userId)),
         )
-        .where(({ or }) =>
-          or([
-            sql<boolean>`family_id IN ${db
-              .selectFrom('cli_refresh_sessions')
-              .innerJoin(
-                'sessions',
-                'sessions.id',
-                'cli_refresh_sessions.session_id',
-              )
-              .select('cli_refresh_sessions.family_id')
-              .where('sessions.token', '=', sourceSessionToken)
-              .where('sessions.user_id', '=', userId)
-              .where(
-                'sessions.user_agent',
-                '=',
-                CLI_DEVICE_SESSION_USER_AGENT,
-              )}`,
-            ...(priorDeviceFamilies
-              ? [sql<boolean>`family_id IN ${priorDeviceFamilies}`]
-              : []),
-          ]),
-        )
     : null
-  const deletePriorDeviceSessions =
-    sourceSessionToken && deviceId
-      ? db
-          .deleteFrom('sessions')
-          .where(
-            'id',
-            'in',
-            db
-              .selectFrom('cli_refresh_sessions')
-              .select('session_id')
-              .where('family_id', 'in', priorDeviceFamilies),
-          )
-          .where('token', '!=', sourceSessionToken)
-          .where(({ exists }) =>
-            exists(
-              verifiedCliDeviceSessionQuery(db, sourceSessionToken, userId),
-            ),
-          )
-      : null
-  const supersedeAudit = sourceSessionToken
-    ? db
-        .insertInto('audit_events')
-        .columns([
-          'id',
-          'workspace_id',
-          'actor_user_id',
-          'action',
-          'subject_type',
-          'subject_id',
-          'detail',
-          'created_at',
-        ])
-        .expression((eb) =>
-          db
-            .selectFrom('cli_refresh_credentials as prior')
-            .innerJoin('users', 'users.id', 'prior.user_id')
-            .select([
-              sql<string>`lower(hex(randomblob(16)))`.as('id'),
-              'users.workspace_id',
-              eb.val(userId).as('actor_user_id'),
-              eb.val('cli.refresh_credential.revoke').as('action'),
-              eb.val('user').as('subject_type'),
-              eb.val(userId).as('subject_id'),
-              sql<string>`json_object(
+  const supersedeAudit = db
+    .insertInto('audit_events')
+    .columns([
+      'id',
+      'workspace_id',
+      'actor_user_id',
+      'action',
+      'subject_type',
+      'subject_id',
+      'detail',
+      'created_at',
+    ])
+    .expression((eb) =>
+      db
+        .selectFrom('cli_refresh_credentials as prior')
+        .innerJoin('users', 'users.id', 'prior.user_id')
+        .select([
+          sql<string>`lower(hex(randomblob(16)))`.as('id'),
+          'users.workspace_id',
+          eb.val(userId).as('actor_user_id'),
+          eb.val('cli.refresh_credential.revoke').as('action'),
+          eb.val('user').as('subject_type'),
+          eb.val(userId).as('subject_id'),
+          sql<string>`json_object(
                 'credential_kind', 'cli_refresh',
                 'family_id', prior.family_id,
                 'target_user_id', ${userId},
                 'reason', ${'re_login' satisfies CliCredentialRevokeReason}
               )`.as('detail'),
-              eb.val(now).as('created_at'),
-            ])
-            .where('prior.user_id', '=', userId)
-            .where(({ or }) =>
-              or([
-                ...(priorDeviceFamilies
-                  ? [sql<boolean>`prior.family_id IN ${priorDeviceFamilies}`]
-                  : []),
-                sql<boolean>`prior.family_id IN ${db
-                  .selectFrom('cli_refresh_sessions')
-                  .select('family_id')
-                  .where(
-                    'session_id',
-                    'in',
-                    verifiedCliDeviceSessionQuery(
-                      db,
-                      sourceSessionToken,
-                      userId,
-                    ),
-                  )}`,
-              ]),
-            )
-            .where('prior.revoked_at', 'is', null)
-            .where('prior.family_id', 'is not', null)
-            .where(({ exists }) =>
-              exists(
+          eb.val(now).as('created_at'),
+        ])
+        .where('prior.user_id', '=', userId)
+        .where(({ or }) =>
+          or([
+            ...(priorDeviceFamilies
+              ? [sql<boolean>`prior.family_id IN ${priorDeviceFamilies}`]
+              : []),
+            sql<boolean>`prior.family_id IN ${db
+              .selectFrom('cli_refresh_sessions')
+              .select('family_id')
+              .where(
+                'session_id',
+                'in',
                 verifiedCliDeviceSessionQuery(db, sourceSessionToken, userId),
-              ),
-            )
-            .groupBy('prior.family_id'),
+              )}`,
+          ]),
         )
-    : null
-  const deleteSourceLink = sourceSessionToken
-    ? db
-        .deleteFrom('cli_refresh_sessions')
-        .where(
-          'session_id',
-          'in',
-          verifiedCliDeviceSessionQuery(db, sourceSessionToken, userId),
+        .where('prior.revoked_at', 'is', null)
+        .where('prior.family_id', 'is not', null)
+        .where(({ exists }) =>
+          exists(verifiedCliDeviceSessionQuery(db, sourceSessionToken, userId)),
         )
-    : null
-  const deleteSourceAuthority = sourceSessionToken
-    ? db
-        .deleteFrom('cli_session_authorities')
-        .where(
-          'session_id',
-          'in',
-          verifiedCliDeviceSessionQuery(db, sourceSessionToken, userId),
-        )
-    : null
+        .groupBy('prior.family_id'),
+    )
+  const deleteSourceLink = db
+    .deleteFrom('cli_refresh_sessions')
+    .where(
+      'session_id',
+      'in',
+      verifiedCliDeviceSessionQuery(db, sourceSessionToken, userId),
+    )
+  const deleteSourceAuthority = db
+    .deleteFrom('cli_session_authorities')
+    .where(
+      'session_id',
+      'in',
+      verifiedCliDeviceSessionQuery(db, sourceSessionToken, userId),
+    )
   await runD1Batch(
     db,
-    ...(supersedeAudit ? [supersedeAudit] : []),
+    supersedeAudit,
     ...(deletePriorDeviceSessions ? [deletePriorDeviceSessions] : []),
-    ...(supersedePriorCredentials ? [supersedePriorCredentials] : []),
+    supersedePriorCredentials,
     credential,
     familyAuthority,
-    ...(deleteSourceLink ? [deleteSourceLink] : []),
-    ...(deleteSourceAuthority ? [deleteSourceAuthority] : []),
-    ...(sessionLink ? [sessionLink] : []),
-    ...(sessionAuthority ? [sessionAuthority] : []),
+    deleteSourceLink,
+    deleteSourceAuthority,
+    sessionLink,
+    sessionAuthority,
     audit,
   )
 
-  if (sourceSessionToken) {
-    const committed = await db
-      .selectFrom('cli_refresh_credentials')
-      .select('id')
-      .where('id', '=', id)
-      .executeTakeFirst()
-    if (!committed) return null
-  }
+  const committed = await db
+    .selectFrom('cli_refresh_credentials')
+    .select('id')
+    .where('id', '=', id)
+    .executeTakeFirst()
+  if (!committed) return null
 
   return { refreshToken, expiresAt }
 }

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { CLI_DEVICE_SESSION_USER_AGENT } from '~/services/cli/cli-refresh-credentials.server'
 
 export function seedWorkspace(
   db: DatabaseSync,
@@ -26,6 +27,26 @@ export function seedUser(
       workspace_id, locale
     ) VALUES (?, ?, 1, ?, NULL, ?, ?, 'ws1', NULL)`,
   ).run(id, `${id}@example.com`, `User ${id}`, createdAt, createdAt)
+}
+
+export function seedCliDeviceSession(
+  db: DatabaseSync,
+  userId: string,
+  token: string,
+) {
+  const now = '2026-06-11T00:00:00.000Z'
+  db.prepare(
+    `INSERT INTO sessions (
+      id, user_id, token, expires_at, user_agent, created_at, updated_at
+    ) VALUES (?, ?, ?, '2099-01-01T00:00:00.000Z', ?, ?, ?)`,
+  ).run(
+    `cli-session-${token}`,
+    userId,
+    token,
+    CLI_DEVICE_SESSION_USER_AGENT,
+    now,
+    now,
+  )
 }
 
 export function seedSession(
