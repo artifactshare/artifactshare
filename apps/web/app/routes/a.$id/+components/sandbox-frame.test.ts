@@ -14,10 +14,6 @@ vi.mock('react-router', async (importOriginal) => ({
   useViewTransitionState: () => false,
 }))
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ locale: 'en', t: (key: string) => key }),
-}))
-
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => false }))
 
 // A browser reads `allow` as a set of delegated permissions, so compare the
@@ -114,13 +110,10 @@ describe('sandbox frame permissions', () => {
       expect(markup).toContain('data-sandbox-state="delivery-unavailable"')
       expect(markup).toContain('role="heading"')
       expect(markup).toContain(
-        'role="status" aria-live="polite">vw.deliveryUnavailable.title</span>',
+        'role="status" aria-live="polite">Content is being updated</span>',
       )
-      expect(markup).toContain('vw.deliveryUnavailable.title')
-      expect(markup).toContain('vw.deliveryUnavailable.body')
-      expect(markup).toMatch(
-        /<button[^>]*>vw\.deliveryUnavailable\.reload<\/button>/,
-      )
+      expect(markup).toContain('Please reload this page shortly.')
+      expect(markup).toMatch(/<button[^>]*>Reload<\/button>/)
       expect(markup).not.toContain('<iframe')
       expect(markup).not.toContain('<script')
     },

@@ -1,15 +1,8 @@
 // @vitest-environment happy-dom
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { Pager } from './pager'
-
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string, values?: Record<string, number>) =>
-      values ? `${key}:${values.from}-${values.to}/${values.total}` : key,
-  }),
-}))
 
 function markup(page: number, total: number, pageSize = 10) {
   return renderToStaticMarkup(
@@ -41,8 +34,8 @@ function controls(page: number, total: number) {
     }
   }
   return {
-    prev: control('team.inventory.page.prev'),
-    next: control('team.inventory.page.next'),
+    prev: control('Previous'),
+    next: control('Next'),
   }
 }
 
@@ -51,7 +44,7 @@ const disabled = { href: null, disabled: true }
 describe('Pager', () => {
   test('renders interpolated range and no buttons on one page', () => {
     const html = markup(1, 0)
-    expect(html).toContain('team.inventory.range:0-0/0')
+    expect(html).toContain('Showing 0–0 of 0')
     expect(html).not.toContain('<button')
   })
 

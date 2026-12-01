@@ -4,9 +4,6 @@ import { expect, test, vi } from 'vitest'
 import { RecentContent, RecentListBody } from './recent-content'
 import type { FileRowData } from '~/lib/file-row-data'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ t: (key: string) => key, locale: 'en' }),
-}))
 const hydration = vi.hoisted(() => ({ value: true }))
 vi.mock('~/hooks/use-hydrated', () => ({
   useHydrated: () => hydration.value,
@@ -54,8 +51,8 @@ test('renders recent content inside a real router', () => {
     </MemoryRouter>,
   )
   expect(html).toContain('data-slot="empty"')
-  expect(html).toContain('href="/">tb.home</a>')
-  expect(html).toContain('>home.recentViewed</span>')
+  expect(html).toContain('href="/">Home</a>')
+  expect(html).toContain('>Recently seen</span>')
 })
 
 test('passes unreadEnabled to file rows', () => {
@@ -149,7 +146,7 @@ test('recent restricted rows align their main content and keep status visible', 
   expect(html).toContain('data-slot="restricted-recent-row"')
   expect(html).toContain('line-clamp-2')
   expect(html).toContain('rounded-full')
-  expect(html).toContain('recent.restrictedShort')
+  expect(html).toContain('No access')
   expect(html).not.toContain('max-stack:px-0')
 })
 
@@ -174,7 +171,7 @@ test('home restricted rows use the same compact edge alignment as file rows', ()
   expect(html).toContain('max-stack:px-0')
   expect(html).toContain('grid-cols-[minmax(0,1fr)]')
   expect(html).toContain('Other Owner</span><span')
-  expect(html).toContain('recent.restricted')
+  expect(html).toContain('You do not have permission to view this file')
 })
 
 test.each([0, 1, 3, 5, 20])(
@@ -185,7 +182,7 @@ test.each([0, 1, 3, 5, 20])(
         <RecentListBody files={[file]} total={total} olderHistoryLink />
       </MemoryRouter>,
     )
-    expect(html).not.toContain('home.continueOlder')
+    expect(html).not.toContain('older files')
     expect(html).not.toContain('href="/recent?page=2"')
   },
 )
@@ -193,24 +190,27 @@ test.each([0, 1, 3, 5, 20])(
 test.each([
   { total: 23, older: 3 },
   { total: 25, older: 5 },
-])('home footer continues to page two for $older older files', ({ total }) => {
-  const html = renderToStaticMarkup(
-    <MemoryRouter initialEntries={['/?relation=project&unread=1']}>
-      <RecentListBody
-        files={[file]}
-        relation="project"
-        unread
-        total={total}
-        olderHistoryLink
-      />
-    </MemoryRouter>,
-  )
-  expect(html).toContain('home.continueOlder')
-  expect(html).toContain(
-    'href="/recent?page=2&amp;relation=project&amp;unread=1"',
-  )
-  expect(html).toContain('whitespace-nowrap')
-})
+])(
+  'home footer continues to page two for $older older files',
+  ({ total, older }) => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/?relation=project&unread=1']}>
+        <RecentListBody
+          files={[file]}
+          relation="project"
+          unread
+          total={total}
+          olderHistoryLink
+        />
+      </MemoryRouter>,
+    )
+    expect(html).toContain(`Continue to ${older} older files`)
+    expect(html).toContain(
+      'href="/recent?page=2&amp;relation=project&amp;unread=1"',
+    )
+    expect(html).toContain('whitespace-nowrap')
+  },
+)
 
 test('home hides the older-history footer when recent loading failed', () => {
   const html = renderToStaticMarkup(
@@ -218,7 +218,7 @@ test('home hides the older-history footer when recent loading failed', () => {
       <RecentListBody files={[file]} total={25} olderHistoryLink error />
     </MemoryRouter>,
   )
-  expect(html).not.toContain('home.continueOlder')
+  expect(html).not.toContain('older files')
 })
 
 test('shared body exposes selected relation pills and an accessible unread switch', () => {
@@ -259,7 +259,7 @@ test('shared body distinguishes filtered empty from the unfiltered one-item hint
     </MemoryRouter>,
   )
   expect(filtered).not.toContain('recent.filteredEmpty')
-  expect(filtered).toContain('recent.reset')
+  expect(filtered).toContain('Clear filters')
   expect(filtered).toContain('href="/recent"')
 
   const one = renderToStaticMarkup(
@@ -267,6 +267,8 @@ test('shared body distinguishes filtered empty from the unfiltered one-item hint
       <RecentListBody files={[file]} historyCardinality={1} />
     </MemoryRouter>,
   )
-  expect(one).toContain('recent.oneItemHint')
+  expect(one).toContain(
+    'Your first viewed file will stay here so you can return to it quickly.',
+  )
   expect(one).not.toContain('recent.filteredEmpty')
 })

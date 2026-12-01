@@ -4,10 +4,6 @@ import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ t: (key: string) => key, locale: 'en' }),
-}))
-
 import { AnalyticsConsentBanner } from './analytics-consent-banner'
 import {
   AnalyticsConsentProvider,
@@ -70,10 +66,10 @@ test('a decision closes the banner and returns focus once the submission settles
     await act(async () => opener().click())
     expect(banner()).not.toBeNull()
 
-    await act(async () => button('analyticsConsent.banner.decline').click())
+    await act(async () => button('Decline').click())
     await vi.waitFor(() => expect(action).toHaveBeenCalledTimes(1))
     expect(banner()).not.toBeNull()
-    expect(button('analyticsConsent.banner.accept').disabled).toBe(true)
+    expect(button('Accept').disabled).toBe(true)
 
     await act(async () => finishDecision())
     await vi.waitFor(() => expect(banner()).toBeNull())

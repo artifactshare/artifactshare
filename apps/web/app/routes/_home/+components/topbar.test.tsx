@@ -4,7 +4,6 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
 import { Topbar } from './topbar'
 
-vi.mock('~/hooks/use-t', () => ({ useT: () => ({ t: (key: string) => key }) }))
 vi.mock('~/components/app/app-topbar', () => ({
   AppTopbar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   TopbarBrand: () => <div />,
@@ -57,9 +56,9 @@ describe('Topbar navigation', () => {
   })
 
   test.each([
-    ['/', 'tb.home'],
-    ['/recent', 'tb.recent'],
-    ['/files', 'home.myFiles'],
+    ['/', 'Home'],
+    ['/recent', 'Recently seen'],
+    ['/files', 'My files'],
   ])('%s marks only %s current', (pathname, label) => {
     const html = renderToStaticMarkup(
       <MemoryRouter initialEntries={[pathname]}>
@@ -67,9 +66,7 @@ describe('Topbar navigation', () => {
       </MemoryRouter>,
     )
     expect(html).toMatch(
-      new RegExp(
-        `aria-label="${label.replace('.', '\\.')}"[^>]*aria-current="page"`,
-      ),
+      new RegExp(`aria-label="${label}"[^>]*aria-current="page"`),
     )
     expect(html.match(/aria-current="page"/g)).toHaveLength(1)
   })
@@ -98,7 +95,7 @@ describe('Topbar navigation', () => {
         />
       </MemoryRouter>,
     )
-    expect(html).toMatch(/aria-label="tb\.projects"[^>]*aria-current="page"/)
+    expect(html).toMatch(/aria-label="Projects"[^>]*aria-current="page"/)
   })
 
   test('joined projects trigger keeps responsive hiding and button focus styles', () => {
@@ -111,9 +108,7 @@ describe('Topbar navigation', () => {
         />
       </MemoryRouter>,
     )
-    const trigger = html.match(
-      /<button[^>]*aria-label="tb\.projects"[^>]*>/,
-    )?.[0]
+    const trigger = html.match(/<button[^>]*aria-label="Projects"[^>]*>/)?.[0]
     expect(trigger).toContain('max-nav:hidden')
     expect(trigger).toContain('cursor-pointer')
     expect(trigger).toContain('focus-visible:ring-3')
@@ -132,7 +127,7 @@ describe('Topbar navigation', () => {
         />
       </MemoryRouter>,
     )
-    expect(html).toMatch(/aria-label="tb\.projects"[^>]*aria-current="page"/)
+    expect(html).toMatch(/aria-label="Projects"[^>]*aria-current="page"/)
   })
 
   test.each(['/projects/p1/files', '/projects/p1/activity'])(
@@ -147,7 +142,7 @@ describe('Topbar navigation', () => {
           />
         </MemoryRouter>,
       )
-      expect(html).toMatch(/aria-label="tb\.projects"[^>]*aria-current="page"/)
+      expect(html).toMatch(/aria-label="Projects"[^>]*aria-current="page"/)
     },
   )
 
@@ -172,7 +167,7 @@ describe('Topbar navigation', () => {
       </MemoryRouter>,
     )
     expect(html).toContain('href="/projects/p1"')
-    expect(html).toContain('home.allProjects')
+    expect(html).toContain('All projects')
   })
 })
 
@@ -200,7 +195,7 @@ describe('Topbar nav is text-only on PC', () => {
       </MemoryRouter>,
     )
     const trigger = html.match(
-      /<button[^>]*aria-label="tb\.projects"[^>]*>([\s\S]*?)<\/button>/,
+      /<button[^>]*aria-label="Projects"[^>]*>([\s\S]*?)<\/button>/,
     )?.[0]
     expect(trigger).toContain('tabler-icon-chevron-down')
     expect(trigger).not.toContain('tabler-icon-stack-2')

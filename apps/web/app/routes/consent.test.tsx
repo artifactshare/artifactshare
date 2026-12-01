@@ -9,9 +9,6 @@ import Consent, { consentInfoFrom } from './consent'
 import { oauthClientInfo, oauthConsent } from '~/lib/auth-client'
 import type { AuthFetchResult } from '~/lib/auth-client'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({ t: (key: string) => key }),
-}))
 vi.mock('react-router', () => ({
   useSearchParams: () => [consentParams],
 }))
@@ -75,7 +72,7 @@ describe('/consent', () => {
     await React.act(async () => root.render(<Consent />))
 
     expect(container.querySelector('li')?.textContent).toBe(
-      'oa.scope.artifactshare:access',
+      'View, share, update, and permanently delete Artifact Share files; manage projects and comments',
     )
     await React.act(async () => root.unmount())
   })
@@ -107,7 +104,7 @@ describe('/consent', () => {
     const html = renderToStaticMarkup(<Consent />)
 
     expect(html).toContain('<h1')
-    expect(html).toContain('oa.consent.title</h1>')
+    expect(html).toContain('Allow access</h1>')
   })
 
   test('keeps loading non-interactive until client info is ready', async () => {
@@ -123,15 +120,13 @@ describe('/consent', () => {
     await React.act(async () => root.render(<Consent />))
     expect(container.querySelector('button')).toBeNull()
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
-      'oa.consent.loading',
+      'Loading connection details…',
     )
 
     await React.act(async () => {
       resolveInfo({ data: { client_name: 'Example app' } })
     })
-    expect(container.querySelector('button')?.textContent).toBe(
-      'oa.consent.allow',
-    )
+    expect(container.querySelector('button')?.textContent).toBe('Allow')
     await React.act(async () => root.unmount())
   })
 
@@ -168,9 +163,7 @@ describe('/consent', () => {
 
       expect(container.textContent).toContain(displayName)
       expect(container.textContent).not.toContain('spoofed.example')
-      expect(container.querySelector('button')?.textContent).toBe(
-        'oa.consent.allow',
-      )
+      expect(container.querySelector('button')?.textContent).toBe('Allow')
       await React.act(async () => root.unmount())
     },
   )
@@ -183,9 +176,7 @@ describe('/consent', () => {
     const container = document.createElement('div')
     const root = createRoot(container)
     await React.act(async () => root.render(<Consent />))
-    expect(container.querySelector('button')?.textContent).toBe(
-      'oa.consent.allow',
-    )
+    expect(container.querySelector('button')?.textContent).toBe('Allow')
 
     oauthClientInfoMock.mockReturnValue(
       new Promise((resolve) => {
@@ -209,10 +200,14 @@ describe('/consent', () => {
     const root = createRoot(container)
     await React.act(async () => root.render(<Consent />))
     const close = [...container.querySelectorAll('button')].find(
-      (button) => button.textContent === 'oa.consent.close',
+      (button) => button.textContent === 'Close',
     )
     expect(close).toBeDefined()
-    expect(container.textContent).not.toContain('oa.consent.allow')
+    expect(
+      [...container.querySelectorAll('button')].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(['Close'])
     await React.act(async () => close!.click())
     expect(oauthConsentMock).toHaveBeenCalledWith(false)
     await React.act(async () => root.unmount())
@@ -225,10 +220,8 @@ describe('/consent', () => {
 
     await React.act(async () => root.render(<Consent />))
 
-    expect(container.querySelector('button')?.textContent).not.toBe(
-      'oa.consent.allow',
-    )
-    expect(container.textContent).toContain('oa.consent.close')
+    expect(container.querySelector('button')?.textContent).not.toBe('Allow')
+    expect(container.textContent).toContain('Close')
     await React.act(async () => root.unmount())
   })
 
@@ -255,7 +248,9 @@ describe('/consent', () => {
     rejectConsent(new Error('old request failed'))
     await React.act(async () => {})
 
-    expect(container.textContent).not.toContain('oa.consent.error')
+    expect(container.textContent).not.toContain(
+      'Could not complete the request. Please try again.',
+    )
     await React.act(async () => root.unmount())
   })
 
@@ -286,7 +281,9 @@ describe('/consent', () => {
     await React.act(async () => {})
 
     expect(window.location.href).toBe(originalHref)
-    expect(container.textContent).not.toContain('oa.consent.error')
+    expect(container.textContent).not.toContain(
+      'Could not complete the request. Please try again.',
+    )
     await React.act(async () => root.unmount())
   })
 
@@ -312,7 +309,9 @@ describe('/consent', () => {
     rejectConsent(new Error('old request failed'))
     await React.act(async () => {})
 
-    expect(container.textContent).not.toContain('oa.consent.error')
+    expect(container.textContent).not.toContain(
+      'Could not complete the request. Please try again.',
+    )
     await React.act(async () => root.unmount())
   })
 })

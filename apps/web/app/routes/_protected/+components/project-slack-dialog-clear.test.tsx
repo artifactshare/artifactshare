@@ -4,14 +4,6 @@ import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string) => key,
-    tPlural: (key: string) => key,
-    locale: 'en',
-  }),
-}))
-
 import { ProjectSlackDialog } from './project-slack-dialog'
 
 function Host() {
@@ -58,7 +50,7 @@ test('clearing the channel keeps the dialog open and closable only by the clear 
     container.querySelector('[data-testid="open"]')?.textContent
   const clearButton = () =>
     [...document.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'project.slack.clear',
+      (button) => button.textContent === 'Turn off notifications',
     )
   try {
     await act(async () => root.render(<RouterProvider router={router} />))
@@ -69,7 +61,7 @@ test('clearing the channel keeps the dialog open and closable only by the clear 
     expect(open()).toBe('true')
     const closeButton = [
       ...document.querySelectorAll<HTMLButtonElement>('button'),
-    ].find((button) => button.textContent === 'project.slack.close')!
+    ].find((button) => button.textContent === 'Close')!
     expect(closeButton.disabled).toBe(true)
     await act(async () => closeButton.click())
     expect(open()).toBe('true')

@@ -13,14 +13,6 @@ let loaderData: {
 let openChange: ((open: boolean) => void) | undefined
 let updatesClick: (() => void | Promise<void>) | undefined
 
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string) => key,
-    tPlural: (key: string, n: number) => `${n}`,
-  }),
-}))
-
 vi.mock('react-router', () => ({
   useFetcher: () => ({ formData: null, submit: submitMock }),
   useNavigate: () => vi.fn(),
@@ -53,7 +45,7 @@ vi.mock('~/components/ui/dropdown-menu', () => ({
   }) => {
     if (
       Array.isArray(children) &&
-      children.some((child) => child === 'updates.pageTitle')
+      children.some((child) => child === 'Updates')
     ) {
       updatesClick = onClick
     }
@@ -123,9 +115,9 @@ describe('AvatarMenu', () => {
       />,
     )
 
-    expect(html).toContain('updates.newAccessible')
+    expect(html).toContain('user@example.com. New updates are available')
     expect(html).toContain('aria-hidden="true"')
-    expect(html).toContain('updates.new')
+    expect(html).toContain('NEW')
 
     openChange?.(true)
     expect(fetchMock).toHaveBeenCalledWith('/notice-updates', {

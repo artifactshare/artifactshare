@@ -6,13 +6,6 @@ import { expect, test, vi } from 'vitest'
 import type { Route } from './_protected/+types/projects'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    t: (key: string) => key,
-    tPlural: (key: string) => key,
-    locale: 'en',
-  }),
-}))
 
 import ProjectsIndex from './_protected/projects'
 
@@ -24,7 +17,7 @@ const loaderData = {
 test('a create error hides when the dialog closes and shows again on the next submit', async () => {
   const action = vi.fn(() => ({
     intent: 'create-project' as const,
-    errorKey: 'project.errorNameRequired' as const,
+    errorKey: 'Enter a project name.' as const,
   }))
   const router = createMemoryRouter(
     [
@@ -53,7 +46,7 @@ test('a create error hides when the dialog closes and shows again on the next su
   const root = createRoot(container)
   const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
   const errorShown = () =>
-    dialog()?.textContent?.includes('project.errorNameRequired') ?? false
+    dialog()?.textContent?.includes('Enter a project name.') ?? false
   const submit = async () => {
     const form = dialog()!.querySelector('form')!
     form.querySelector<HTMLInputElement>('#project-name')!.value = 'Draft'
@@ -73,7 +66,7 @@ test('a create error hides when the dialog closes and shows again on the next su
 
     const createButton = [
       ...container.querySelectorAll<HTMLButtonElement>('button'),
-    ].find((button) => button.textContent === 'project.create')!
+    ].find((button) => button.textContent === 'Create')!
     await act(async () => createButton.click())
     await vi.waitFor(() => expect(dialog()).not.toBeNull())
     expect(errorShown()).toBe(false)

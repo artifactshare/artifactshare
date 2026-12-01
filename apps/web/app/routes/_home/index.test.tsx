@@ -52,33 +52,6 @@ vi.mock('react-router', async (importOriginal) => {
         : { signedIn: false },
   }
 })
-vi.mock('~/hooks/use-t', () => ({
-  useT: () => ({
-    locale: 'en',
-    t: (key: string, vars?: Record<string, string>) => {
-      if (key === 'project.homeTitle') return `${vars?.name ?? ''} home`
-      const labels: Record<string, string> = {
-        'project.location': 'Location',
-        'tb.home': 'Home',
-        'home.filesDescription': 'Your files',
-        'home.recentActivity': 'Recent activity',
-        'home.searchAll': 'Search your files',
-        'home.inboxLabel': 'Home',
-        'project.projects': 'Projects',
-        'home.allProjects': 'All projects',
-        'home.seeAll': 'See all',
-        'upload.cta.primary': 'Upload',
-        'home.viewedByInline_one': `${vars?.title ?? ''} viewed by ${vars?.count ?? ''} person`,
-        'home.viewedByInline_other': `${vars?.title ?? ''} viewed by ${vars?.count ?? ''} people`,
-        'home.actorCommentedInline': `${vars?.actor ?? ''} commented on ${vars?.title ?? ''}`,
-        'home.actorCommentedCountInline': `${vars?.actor ?? ''} commented on ${vars?.title ?? ''} ${vars?.count ?? ''} times`,
-        'home.publishedRangeInline': `${vars?.title ?? ''} updated from v${vars?.start ?? ''}–v${vars?.end ?? ''}`,
-      }
-      return labels[key] ?? key
-    },
-    tPlural: (key: string, n: number) => `${n} files`,
-  }),
-}))
 vi.mock('~/hooks/use-hydrated', () => ({ useHydrated: () => false }))
 import Home, { loader, meta } from '../_public/($locale)/_home/index'
 import * as viewerRoute from '../a.$id/+loader.server'
@@ -443,9 +416,9 @@ describe('/ home page', () => {
         },
       } as never),
     )
-    expect(html).toContain('home.reload')
-    expect(html).toContain('home.railError')
-    expect(html).not.toContain('home.feedError')
+    expect(html).toContain('Reload')
+    expect(html).toContain('Could not load this list.')
+    expect(html).not.toContain('Could not load activity.')
   })
 })
 
