@@ -4,17 +4,16 @@ import type {
   ReporterPointerEvent,
   ReporterState,
 } from './state.js'
-import { highlightPalette } from './highlights.js'
-import { trusted } from './links.js'
+import { highlightPalette } from './comment-style.js'
 import { setSvgHighlightState } from './svg-overlay.js'
-import { send } from './send.js'
+import { send, trusted } from './send.js'
 
 export function badgeStyleForHighlight(
   ctx: ReporterState,
   highlight: CommentHighlight,
   isDark: boolean,
 ) {
-  let palette = highlightPalette(ctx, isDark, highlight.status === 'resolved')
+  let palette = highlightPalette(isDark, highlight.status === 'resolved')
   let base =
     'display:inline-flex;align-items:center;gap:4px;min-height:16px;padding:0 5px;border-radius:999px;font:700 10px system-ui,sans-serif;box-shadow:0 2px 8px rgba(27,39,35,.08);cursor:pointer;touch-action:none;position:absolute;z-index:2147483646;'
   let borderColor

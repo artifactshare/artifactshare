@@ -4,11 +4,8 @@ import {
   READY_CHECK_MESSAGE_KIND,
   PARENT_MESSAGE_SOURCE,
 } from '../reporter-constants.js'
-import {
-  setCommentLabels,
-  applyHighlights,
-  scrollToThread,
-} from './highlights.js'
+import { applyHighlights, scrollToThread } from './highlights.js'
+import { setCommentLabels } from './comment-style.js'
 import { installMermaidResults, requestMermaidRendering } from './mermaid.js'
 import {
   trackPreviewPick,

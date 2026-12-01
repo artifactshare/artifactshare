@@ -14,6 +14,16 @@ export function send(ctx: ReporterState, message: ReporterMessageBody) {
   } catch (e) {}
 }
 
+export function trusted(ctx: ReporterState, event: Event) {
+  try {
+    return ctx.primordials.trustedGetter && ctx.primordials.trustedGetter.get
+      ? ctx.primordials.trustedGet!(event) === true
+      : event.isTrusted === true
+  } catch (e) {
+    return false
+  }
+}
+
 export function readEventValue<T>(
   ctx: ReporterState,
   getter: ((event: Event) => T) | null,

@@ -7,7 +7,8 @@ import { readEventValue } from './send.js'
 import { installAnchorObserver } from './mutations.js'
 import { capturePrimordials, type ReporterWindow } from './primordials.js'
 import { createReporterState } from './state.js'
-import { anchorRoot, sendSelection } from './selection.js'
+import { anchorRoot } from './dom-path.js'
+import { sendSelection } from './selection.js'
 import {
   schedulePositionBadges,
   hitComment,

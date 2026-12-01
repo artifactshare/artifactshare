@@ -1,7 +1,17 @@
 import type { CspViolationBody } from '../reporter-protocol.js'
 import type { TextSelector } from './anchor-engine.js'
-import type { highlightPalette } from './highlights.js'
 import { capturePrimordials, type ReporterWindow } from './primordials.js'
+export interface HighlightPalette {
+  markBg: string
+  markUnderline: string
+  outline: string
+  badgeBorder: string
+  badgeText: string
+  badgeBg: string
+  badgeTargetBorder: string
+  badgeTargetText: string
+  badgeTargetBg: string
+}
 export interface CommentHighlight extends TextSelector {
   threadId: string
   status?: string
@@ -60,7 +70,7 @@ export interface TextPaint {
   highlight: Highlight
   ranges: Range[]
   threadId: string
-  palette: ReturnType<typeof highlightPalette>
+  palette: HighlightPalette
   active: boolean | undefined
   target: boolean | undefined
 }

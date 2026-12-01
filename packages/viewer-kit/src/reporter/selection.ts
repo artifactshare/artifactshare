@@ -1,27 +1,10 @@
 import type { ReporterState } from './state.js'
+import { anchorRoot, cssPath } from './dom-path.js'
 import { retainPreviewPick } from './annotate.js'
 import { send } from './send.js'
 import { reportScreen } from './screen.js'
 import { createTextAnchorEngine } from './anchor-engine.js'
-import { liveCommentLocation } from './hash.js'
-
-export function cssPath(ctx: ReporterState, element: Element | null) {
-  if (!element || element.nodeType !== 1) return null
-  let parts = []
-  while (element && element.nodeType === 1 && element !== ctx.doc.body) {
-    let name = element.nodeName.toLowerCase()
-    let index = 1
-    let sibling: Element | null = element
-    while ((sibling = sibling.previousElementSibling)) {
-      if (sibling.nodeName.toLowerCase() === name) index++
-    }
-    parts[parts.length] = name + ':nth-of-type(' + index + ')'
-    element = element.parentElement
-  }
-  let path = 'body'
-  for (let i = parts.length - 1; i >= 0; i--) path += ' > ' + parts[i]
-  return path
-}
+import { liveCommentLocation } from './live-location.js'
 
 function selectedElement(ctx: ReporterState, range: Range) {
   let node = range.commonAncestorContainer
@@ -29,10 +12,6 @@ function selectedElement(ctx: ReporterState, range: Range) {
     (node.nodeType === 1 ? (node as Element) : node.parentElement) ||
     ctx.doc.body
   )
-}
-
-export function anchorRoot(ctx: ReporterState) {
-  return ctx.doc.querySelector('[data-comment-content]') || ctx.doc.body
 }
 
 export function sendSelection(ctx: ReporterState) {
