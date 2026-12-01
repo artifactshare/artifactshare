@@ -5,6 +5,7 @@ import type {
   CliOptions,
   Destination,
   ProjectConfig,
+  VisibilityResolution,
 } from './types.js'
 import { validationError } from './errors.js'
 import { isRecord, nonEmpty } from './validators.js'
@@ -175,11 +176,6 @@ function invalidProjectConfigResolution(
       `Fix or restore access to ${path} before resolving visibility settings.`,
     ),
   }
-}
-
-export type VisibilityResolution = {
-  value: import('./types.js').ArtifactVisibility
-  source: 'explicit' | 'repository' | 'user' | 'product_default'
 }
 
 export type VisibilityResolutionError = {

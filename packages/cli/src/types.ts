@@ -2,7 +2,6 @@ import type { FormData, RequestInit } from 'undici'
 import type {
   ArtifactReadResponse,
   DoctorAuthority,
-  DownloadManifestFile,
   UploadArtifactKind,
 } from '@artifactshare/contract'
 
@@ -192,13 +191,18 @@ export type HomeAudienceConfigKey =
 type ProjectVisibilityConfigKey = 'default_project_visibility'
 export type ConfigKey = HomeAudienceConfigKey | ProjectVisibilityConfigKey
 
+export type VisibilityResolution = {
+  value: ArtifactVisibility
+  source: 'explicit' | 'repository' | 'user' | 'product_default'
+}
+
 export type ConfigMutationData = {
   scope: 'user' | 'repository'
   path: string
-} & Partial<Record<ConfigKey, import('./destination.js').VisibilityResolution>>
+} & Partial<Record<ConfigKey, VisibilityResolution>>
 
 type ConfigGetEntry =
-  | import('./destination.js').VisibilityResolution
+  | VisibilityResolution
   | { value: ArtifactVisibility | null; source: 'user' | 'repository' }
 
 export type ConfigGetData = Partial<Record<ConfigKey, ConfigGetEntry>>
@@ -781,11 +785,4 @@ export type DownloadProjectData = {
   failed: number
   failures: { id: string; reason: string | undefined }[]
   artifacts: DownloadProjectArtifact[]
-}
-
-export type DownloadPlan = {
-  boundary: import('./write-boundary.js').WriteBoundary
-  root: string
-  tempRoot: string
-  files: Array<DownloadManifestFile & { targetPath: string }>
 }

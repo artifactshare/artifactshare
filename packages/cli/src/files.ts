@@ -6,7 +6,7 @@ import {
   uploadReadError,
   type UploadBoundaryDependencies,
 } from './upload-boundary.js'
-import type { CliError, DownloadPlan, UploadPayloadResult } from './types.js'
+import type { CliError, UploadPayloadResult } from './types.js'
 import type {
   DownloadManifestFile,
   DownloadManifestResponse,
@@ -90,6 +90,13 @@ export async function prepareUploadPayload(
   } catch (error) {
     return { error: uploadReadError(error, targetPath) }
   }
+}
+
+type DownloadPlan = {
+  boundary: WriteBoundary
+  root: string
+  tempRoot: string
+  files: Array<DownloadManifestFile & { targetPath: string }>
 }
 
 export async function prepareDownloadPlan(
