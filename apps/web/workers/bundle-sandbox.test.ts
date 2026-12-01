@@ -3,24 +3,20 @@ import { readFile } from 'node:fs/promises'
 import pinnedPdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?raw'
 import type { Kysely } from 'kysely'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { d1OnSqlite } from '../app/test/d1-on-sqlite'
 import { createMigratedInMemoryDb } from '../app/test/sqlite-fixture'
 import { loadStaticSiteFixture } from '../app/test/static-site-fixtures'
 import type { DB } from '../app/types/db'
-
-const dbRef = vi.hoisted(() => ({
-  current: null as Kysely<DB> | null,
-}))
 
 const storageMock = vi.hoisted(() => ({
   getArtifact: vi.fn(),
 }))
 
-const consumeJtiMock = vi.hoisted(() => vi.fn())
-
 const envMock = vi.hoisted(() => ({
   APP_ENV: 'development',
   BETTER_AUTH_SECRET: 'test-secret',
   BUCKET: {},
+  DB: undefined as D1Database | undefined,
   DEV_APP_PORT: undefined as string | undefined,
 }))
 
@@ -28,17 +24,29 @@ vi.mock('cloudflare:workers', () => ({
   env: envMock,
 }))
 
-vi.mock('../app/services/db.server', () => ({
-  createDb: () => {
-    if (!dbRef.current) throw new Error('db not bound')
-    return dbRef.current
-  },
-}))
+let db: Kysely<DB>
+
+async function recordedJtis(): Promise<string[]> {
+  const rows = await db
+    .selectFrom('sandbox_token_uses')
+    .select('jti')
+    .orderBy('jti')
+    .execute()
+  return rows.map((row) => row.jti)
+}
+
+function markJtiUsed(jti: string): Promise<boolean> {
+  return consumeJti(db, jti, '2099-01-01T00:00:00.000Z')
+}
+
+function startWorkerDatabase() {
+  const fixture = createMigratedInMemoryDb()
+  db = fixture.db
+  envMock.DB = d1OnSqlite(fixture.sqlite)
+  return fixture
+}
 
 vi.mock('../app/services/storage.server', () => storageMock)
-vi.mock('../app/services/sandbox/sandbox-jti.server', () => ({
-  consumeJti: consumeJtiMock,
-}))
 
 import { staticSiteAssetResponse } from './lib/artifact-response'
 import { PDF_VIEWER_SCRIPT } from './lib/pdf-viewer-script.generated'
@@ -58,6 +66,7 @@ import {
   VIOLATION_REPORTER_SHA256,
   VIOLATION_REPORTER_TAG,
 } from '../app/lib/csp-reporter'
+import { consumeJti } from '../app/services/sandbox/sandbox-jti.server'
 import {
   createViolationReporterHandler,
   handleArtifactSandboxRequest,
@@ -289,7 +298,7 @@ describe('sandbox probe', () => {
     envMock.APP_ENV = 'development'
   })
   test('returns the fixed response without touching storage, DB, or JTI', async () => {
-    dbRef.current = null
+    envMock.DB = undefined
     const requests = [
       new Request(`${sandboxOrigin()}${SANDBOX_PROBE_PATH}`, {
         headers: {
@@ -333,7 +342,6 @@ describe('sandbox probe', () => {
       )
     }
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
-    expect(consumeJtiMock).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -415,10 +423,8 @@ describe('violation reporter injection handler', () => {
   })
 
   beforeEach(async () => {
-    const fixture = createMigratedInMemoryDb()
-    dbRef.current = fixture.db
+    const fixture = startWorkerDatabase()
     await seedStaticSite(fixture.db)
-    consumeJtiMock.mockReset().mockResolvedValue(true)
     storageMock.getArtifact.mockReset()
   })
 
@@ -486,7 +492,7 @@ describe('violation reporter injection handler', () => {
   test('keeps the Node fallback instrumentation path working', async () => {
     vi.stubGlobal('HTMLRewriter', undefined)
     try {
-      await seedStaticSiteVersion(dbRef.current!, {
+      await seedStaticSiteVersion(db, {
         versionId: 'v-node-md',
         entrypointPath: '/index.md',
         entrypointR2Key: 'ws-a/abc123def4/v-node-md/index.md',
@@ -499,8 +505,8 @@ describe('violation reporter injection handler', () => {
           },
         ],
       })
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ current_version_id: 'v-node-md' })
         .where('id', '=', 'abc123def4')
         .execute()
@@ -574,8 +580,8 @@ describe('violation reporter injection handler', () => {
   test('uses the same instrumentation path once for Markdown responses', async () => {
     useHtmlRewriterStub()
     try {
-      await dbRef
-        .current!.insertInto('shareables')
+      await db
+        .insertInto('shareables')
         .values({
           id: 'mdsingle01',
           workspace_id: 'ws-a',
@@ -594,8 +600,8 @@ describe('violation reporter injection handler', () => {
           last_accessed_at: null,
         })
         .execute()
-      await dbRef
-        .current!.insertInto('versions')
+      await db
+        .insertInto('versions')
         .values({
           id: 'v-md-single',
           shareable_id: 'mdsingle01',
@@ -966,7 +972,7 @@ function mockFixtureArtifacts(
   })
 }
 
-async function entrypointToken() {
+async function entrypointToken(jti = 'j1') {
   return await signSandboxToken(
     {
       uid: 'owner-1',
@@ -975,7 +981,7 @@ async function entrypointToken() {
       vid: 'v-bundle',
       fid: 'ws-a/abc123def4/v-bundle/index.html',
       t: 'static_site',
-      jti: 'j1',
+      jti,
     },
     'test-secret',
   )
@@ -1056,20 +1062,15 @@ async function legacyAuthenticatedBundleCookie() {
 describe('handleArtifactSandboxRequest', () => {
   beforeEach(async () => {
     envMock.APP_ENV = 'development'
-    const fixture = createMigratedInMemoryDb()
-    dbRef.current = fixture.db
+    const fixture = startWorkerDatabase()
     await seedStaticSite(fixture.db)
-    consumeJtiMock.mockReset().mockResolvedValue(true)
     storageMock.getArtifact.mockReset()
   })
 
   test.each(['owner-1', null])(
     'standalone site uid=%s exchanges once, probes cookies and reloads cleanly',
     async (uid) => {
-      await dbRef
-        .current!.updateTable('shareables')
-        .set({ visibility: 'link' })
-        .execute()
+      await db.updateTable('shareables').set({ visibility: 'link' }).execute()
       storageMock.getArtifact.mockImplementation(async () =>
         storedArtifact(
           '<h1>Site</h1><a href="next.html">Next</a>',
@@ -1126,7 +1127,6 @@ describe('handleArtifactSandboxRequest', () => {
         expect(page.status).toBe(200)
         expect(await page.text()).toContain('href="next.html"')
       }
-      consumeJtiMock.mockResolvedValue(false)
       for (const headers of [new Headers(), new Headers({ Cookie: cookie })]) {
         const replay = await handleArtifactSandboxRequest(
           new Request(entryUrl, { headers }),
@@ -1139,10 +1139,7 @@ describe('handleArtifactSandboxRequest', () => {
   test.each(['owner-1', null])(
     'site uid=%s checks publication after cookie issuance',
     async (uid) => {
-      await dbRef
-        .current!.updateTable('shareables')
-        .set({ visibility: 'link' })
-        .execute()
+      await db.updateTable('shareables').set({ visibility: 'link' }).execute()
       const token = await signSandboxToken(
         {
           uid,
@@ -1163,8 +1160,8 @@ describe('handleArtifactSandboxRequest', () => {
         }),
       )
       const cookie = entry.headers.get('Set-Cookie')!.split(';')[0]!
-      await dbRef
-        .current!.updateTable('versions')
+      await db
+        .updateTable('versions')
         .set({ published_at: null })
         .where('id', '=', 'v-bundle')
         .execute()
@@ -1216,10 +1213,7 @@ describe('handleArtifactSandboxRequest', () => {
   )
 
   test('anonymous top-level delivery survives cookie expiry but stops on revocation', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
-      .set({ visibility: 'link' })
-      .execute()
+    await db.updateTable('shareables').set({ visibility: 'link' }).execute()
     storageMock.getArtifact.mockImplementation(async () =>
       storedArtifact('<a href="next.html">Next</a>', 'text/html'),
     )
@@ -1242,8 +1236,8 @@ describe('handleArtifactSandboxRequest', () => {
         expect(response.status).toBe(200)
         expect(await response.text()).toContain('href="next.html"')
       }
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ visibility: 'private' })
         .execute()
       const denied = await handleArtifactSandboxRequest(
@@ -1288,7 +1282,6 @@ describe('handleArtifactSandboxRequest', () => {
   test.each([null, 'viewer-1'])(
     'standalone uid=%s is single use and recovers only at top level',
     async (uid) => {
-      const db = dbRef.current!
       await seedSingleFile(db, {
         id: 'body123abc',
         versionId: 'body-v1',
@@ -1334,7 +1327,6 @@ describe('handleArtifactSandboxRequest', () => {
       const response = await handleArtifactSandboxRequest(request(token))
       expect(response.status).toBe(200)
       expect(response.headers.has('Set-Cookie')).toBe(false)
-      consumeJtiMock.mockResolvedValue(false)
       const replay = await handleArtifactSandboxRequest(request(token))
       expect(replay.status).toBe(401)
       const recovery = await replay.text()
@@ -1361,7 +1353,6 @@ describe('handleArtifactSandboxRequest', () => {
       expect(
         await (await handleArtifactSandboxRequest(request(expired))).text(),
       ).toContain('Return to the viewer')
-      consumeJtiMock.mockResolvedValue(true)
       const fresh = await signSandboxToken(
         { ...payload, jti: 'fresh-jti' },
         'test-secret',
@@ -1379,7 +1370,11 @@ describe('handleArtifactSandboxRequest', () => {
           .deleteFrom('shareable_grants')
           .where('shareable_id', '=', payload.aid)
           .execute()
-      const revoked = await handleArtifactSandboxRequest(request(fresh))
+      const afterRevoke = await signSandboxToken(
+        { ...payload, jti: 'revoked-jti' },
+        'test-secret',
+      )
+      const revoked = await handleArtifactSandboxRequest(request(afterRevoke))
       expect(revoked.status).toBe(401)
       expect(await revoked.text()).toContain(
         'unavailable or you no longer have access',
@@ -1405,9 +1400,13 @@ describe('handleArtifactSandboxRequest', () => {
         .set({ published_at: null })
         .where('id', '=', payload.vid)
         .execute()
-      expect((await handleArtifactSandboxRequest(request(fresh))).status).toBe(
-        401,
+      const afterUnpublish = await signSandboxToken(
+        { ...payload, jti: 'unpublished-jti' },
+        'test-secret',
       )
+      expect(
+        (await handleArtifactSandboxRequest(request(afterUnpublish))).status,
+      ).toBe(401)
     },
   )
 
@@ -1415,8 +1414,8 @@ describe('handleArtifactSandboxRequest', () => {
     'renewal removes expired tokens from %s redirect targets',
     async (kind) => {
       if (kind === 'link')
-        await dbRef
-          .current!.updateTable('shareables')
+        await db
+          .updateTable('shareables')
           .set({ visibility: 'link' })
           .where('id', '=', 'abc123def4')
           .execute()
@@ -1480,8 +1479,8 @@ describe('handleArtifactSandboxRequest', () => {
     '%s expired entry tokens recover only with matching live cookie authority (renewal: %s)',
     async (kind, renewal) => {
       if (kind === 'link')
-        await dbRef
-          .current!.updateTable('shareables')
+        await db
+          .updateTable('shareables')
           .set({ visibility: 'link' })
           .where('id', '=', 'abc123def4')
           .execute()
@@ -1523,7 +1522,6 @@ describe('handleArtifactSandboxRequest', () => {
           ),
         )
         clock.mockReturnValue(now + 61_000)
-        consumeJtiMock.mockClear()
         storageMock.getArtifact.mockImplementation(async () =>
           storedArtifact('<h1>Recovered</h1>', 'text/html'),
         )
@@ -1553,7 +1551,9 @@ describe('handleArtifactSandboxRequest', () => {
           expect(await recovered.text()).toContain('Recovered')
         }
         expect(recovered.headers.get('Set-Cookie')).toBeNull()
-        expect(consumeJtiMock).not.toHaveBeenCalled()
+        await expect(recordedJtis()).resolves.toEqual(
+          kind === 'link' ? [] : ['expired-entry'],
+        )
 
         storageMock.getArtifact.mockClear()
         for (const headers of [
@@ -1586,14 +1586,14 @@ describe('handleArtifactSandboxRequest', () => {
 
         clock.mockReturnValue(now + 62_000)
         if (kind === 'link')
-          await dbRef
-            .current!.updateTable('shareables')
+          await db
+            .updateTable('shareables')
             .set({ visibility: 'private' })
             .where('id', '=', 'abc123def4')
             .execute()
         else
-          await dbRef
-            .current!.deleteFrom('shareable_grants')
+          await db
+            .deleteFrom('shareable_grants')
             .where('shareable_id', '=', 'abc123def4')
             .execute()
         const revoked = await handleArtifactSandboxRequest(
@@ -1613,8 +1613,8 @@ describe('handleArtifactSandboxRequest', () => {
     '%s document entry removes the token so reload survives its expiry',
     async (kind) => {
       if (kind === 'link')
-        await dbRef
-          .current!.updateTable('shareables')
+        await db
+          .updateTable('shareables')
           .set({ visibility: 'link' })
           .where('id', '=', 'abc123def4')
           .execute()
@@ -1655,8 +1655,8 @@ describe('handleArtifactSandboxRequest', () => {
         )
         expect(reloaded.status).toBe(200)
         expect(await reloaded.text()).toContain('Reloaded')
-        await dbRef
-          .current!.updateTable('shareables')
+        await db
+          .updateTable('shareables')
           .set({ visibility: 'private' })
           .where('id', '=', 'abc123def4')
           .execute()
@@ -1684,9 +1684,10 @@ describe('handleArtifactSandboxRequest', () => {
     const token = await entrypointToken()
     if (cookie === 'rotated-secret') {
       const original = await handleArtifactSandboxRequest(
-        new Request(`${sandboxOrigin()}/index.html?__as_token=${token}`, {
-          headers: { 'Sec-Fetch-Dest': 'iframe' },
-        }),
+        new Request(
+          `${sandboxOrigin()}/index.html?__as_token=${await entrypointToken('rotated-cookie')}`,
+          { headers: { 'Sec-Fetch-Dest': 'iframe' } },
+        ),
       )
       const body = original.headers
         .get('Set-Cookie')!
@@ -1707,7 +1708,6 @@ describe('handleArtifactSandboxRequest', () => {
     expect(entry.headers.get('Set-Cookie')).toMatch(/^__Host-as_bnd=/)
     expect(entry.headers.get('Set-Cookie')).not.toContain('invalid')
     // An invalid cookie does not provide the matching-bundle replay exception.
-    consumeJtiMock.mockResolvedValue(false)
     expect((await handleArtifactSandboxRequest(request())).status).toBe(401)
     const asset = await handleArtifactSandboxRequest(
       new Request(`${sandboxOrigin()}/style.css`, {
@@ -1779,8 +1779,8 @@ describe('handleArtifactSandboxRequest', () => {
     )
     expect(delivered.status).toBe(200)
     expect(await delivered.text()).toContain('Private page')
-    await dbRef
-      .current!.deleteFrom('shareable_grants')
+    await db
+      .deleteFrom('shareable_grants')
       .where('shareable_id', '=', 'abc123def4')
       .execute()
     storageMock.getArtifact.mockClear()
@@ -1811,19 +1811,19 @@ describe('handleArtifactSandboxRequest', () => {
     async (rawPath, path, kind) => {
       const origin = kind === 'link' ? linkOrigin() : sandboxOrigin()
       if (kind === 'link')
-        await dbRef
-          .current!.updateTable('shareables')
+        await db
+          .updateTable('shareables')
           .set({ visibility: 'link' })
           .where('id', '=', 'abc123def4')
           .execute()
       // Make the normalized entrypoint valid so both redirects are exercised.
-      await dbRef
-        .current!.updateTable('versions')
+      await db
+        .updateTable('versions')
         .set({ entrypoint_path: path })
         .where('id', '=', 'v-bundle')
         .execute()
-      await dbRef
-        .current!.updateTable('version_files')
+      await db
+        .updateTable('version_files')
         .set({ path })
         .where('version_id', '=', 'v-bundle')
         .where('path', '=', '/index.html')
@@ -1864,8 +1864,8 @@ describe('handleArtifactSandboxRequest', () => {
     async (kind, renewal) => {
       const origin = kind === 'link' ? linkOrigin() : sandboxOrigin()
       if (kind === 'link')
-        await dbRef
-          .current!.updateTable('shareables')
+        await db
+          .updateTable('shareables')
           .set({ visibility: 'link' })
           .where('id', '=', 'abc123def4')
           .execute()
@@ -1986,7 +1986,7 @@ describe('handleArtifactSandboxRequest', () => {
     )
     const target = '/index.html?t=authored&as_next=authored&flag'
     const redirected = await navigate(
-      `${sandboxOrigin()}/index.html?__as_token=${token}&as_next=${encodeURIComponent(target)}`,
+      `${sandboxOrigin()}/index.html?__as_token=${await entrypointToken('outer-entry')}&as_next=${encodeURIComponent(target)}`,
     )
     expect(redirected.headers.get('Location')).toBe(
       `${target}&__as_cookie_check=1`,
@@ -2091,7 +2091,7 @@ describe('handleArtifactSandboxRequest', () => {
       )
       expect(replay.status).toBe(401)
       expect(storageMock.getArtifact).not.toHaveBeenCalled()
-      expect(consumeJtiMock).not.toHaveBeenCalled()
+      await expect(recordedJtis()).resolves.toEqual([])
 
       const entry = await handleArtifactSandboxRequest(
         new Request(`${sandboxOrigin()}/?__as_token=${token}`),
@@ -2127,8 +2127,8 @@ describe('handleArtifactSandboxRequest', () => {
     ])
       expect(setCookie.split('; ')).toContain(attribute)
     expect(setCookie.toLowerCase()).not.toContain('domain=')
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -2153,8 +2153,8 @@ describe('handleArtifactSandboxRequest', () => {
   ])(
     'refuses invalid presented authority %s even for a public link',
     async (Cookie) => {
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ visibility: 'link' })
         .where('id', '=', 'abc123def4')
         .execute()
@@ -2196,8 +2196,8 @@ describe('handleArtifactSandboxRequest', () => {
     )
     expect(asset.status).toBe(200)
 
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -2221,13 +2221,13 @@ describe('handleArtifactSandboxRequest', () => {
       expect(response.status).toBe(401)
     }
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
-    expect(consumeJtiMock).not.toHaveBeenCalled()
+    await expect(recordedJtis()).resolves.toEqual([])
   })
 
   test('serves an anonymous link-domain entrypoint with isolated headers', async () => {
     envMock.APP_ENV = 'production'
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -2252,14 +2252,14 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('refuses an existing anonymous token and content after visibility becomes private', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
     const token = await anonymousEntrypointToken()
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'private' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -2277,8 +2277,8 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('refuses an existing anonymous token immediately after link suspension', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({
         visibility: 'link',
         link_suspended_at: '2026-09-08T00:00:00.000Z',
@@ -2313,13 +2313,13 @@ describe('handleArtifactSandboxRequest', () => {
     expect(response.headers.get('Content-Security-Policy')).toContain(
       'frame-ancestors https://abc123def4.artifactshare.link',
     )
-    expect(consumeJtiMock).not.toHaveBeenCalled()
+    await expect(recordedJtis()).resolves.toEqual([])
   })
 
   test('rejects invalid presented bundle cookies on link hosts', async () => {
     envMock.APP_ENV = 'production'
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -2341,8 +2341,8 @@ describe('handleArtifactSandboxRequest', () => {
 
   test('uses link-domain isolation headers for missing bundle assets', async () => {
     envMock.APP_ENV = 'production'
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -2458,8 +2458,8 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('does not treat a missing authenticated viewer as an anonymous link viewer', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -2526,8 +2526,8 @@ describe('handleArtifactSandboxRequest', () => {
     )
     const cookie = entrypoint.headers.get('Set-Cookie')?.split(';')[0]
     expect(entrypoint.status).toBe(200)
-    await dbRef
-      .current!.deleteFrom('shareable_grants')
+    await db
+      .deleteFrom('shareable_grants')
       .where('shareable_id', '=', 'abc123def4')
       .execute()
 
@@ -2562,8 +2562,8 @@ describe('handleArtifactSandboxRequest', () => {
     )
     const cookie = entrypoint.headers.get('Set-Cookie')?.split(';')[0]
     expect(entrypoint.status).toBe(200)
-    await dbRef
-      .current!.deleteFrom('shareable_grants')
+    await db
+      .deleteFrom('shareable_grants')
       .where('shareable_id', '=', 'abc123def4')
       .execute()
 
@@ -2597,7 +2597,7 @@ describe('handleArtifactSandboxRequest', () => {
       new Request(`${sandboxOrigin()}/index.html?__as_token=${viewerToken}`),
     )
     const viewerCookie = first.headers.get('Set-Cookie')?.split(';')[0]
-    consumeJtiMock.mockResolvedValueOnce(false)
+    await markJtiUsed('j1')
 
     const response = await handleArtifactSandboxRequest(
       new Request(
@@ -2631,8 +2631,8 @@ describe('handleArtifactSandboxRequest', () => {
       new Request(`${sandboxOrigin()}/index.html?__as_token=${token}`),
     )
     const cookie = entrypoint.headers.get('Set-Cookie')?.split(';')[0]
-    await dbRef
-      .current!.insertInto('workspaces')
+    await db
+      .insertInto('workspaces')
       .values({
         id: 'ws-b',
         name: 'Other workspace',
@@ -2642,13 +2642,13 @@ describe('handleArtifactSandboxRequest', () => {
         external_posting_enabled: 1,
       })
       .execute()
-    await dbRef
-      .current!.updateTable('workspaces')
+    await db
+      .updateTable('workspaces')
       .set({ plan: 'team' })
       .where('id', '=', 'ws-a')
       .execute()
-    await dbRef
-      .current!.insertInto('workspace_members')
+    await db
+      .insertInto('workspace_members')
       .values({
         workspace_id: 'ws-a',
         user_id: 'viewer-1',
@@ -2658,17 +2658,17 @@ describe('handleArtifactSandboxRequest', () => {
         updated_at: '2026-05-22T00:00:00.000Z',
       })
       .execute()
-    await dbRef
-      .current!.updateTable('users')
+    await db
+      .updateTable('users')
       .set({ workspace_id: 'ws-b' })
       .where('id', '=', 'viewer-1')
       .execute()
-    await dbRef
-      .current!.deleteFrom('shareable_grants')
+    await db
+      .deleteFrom('shareable_grants')
       .where('shareable_id', '=', 'abc123def4')
       .execute()
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({
         visibility: 'link',
         link_suspended_at: '2026-09-08T00:00:00.000Z',
@@ -2714,20 +2714,20 @@ describe('handleArtifactSandboxRequest', () => {
       )
       const cookie = entrypoint.headers.get('Set-Cookie')?.split(';')[0]
       expect(entrypoint.status).toBe(200)
-      await dbRef
-        .current!.deleteFrom('shareable_grants')
+      await db
+        .deleteFrom('shareable_grants')
         .where('shareable_id', '=', 'abc123def4')
         .execute()
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({
           visibility: 'link',
           link_expires_at: condition.expiresAt,
         })
         .where('id', '=', 'abc123def4')
         .execute()
-      await dbRef
-        .current!.updateTable('workspaces')
+      await db
+        .updateTable('workspaces')
         .set({ link_sharing_enabled: condition.enabled })
         .where('id', '=', 'ws-a')
         .execute()
@@ -2746,12 +2746,12 @@ describe('handleArtifactSandboxRequest', () => {
   test.each(['workspace', 'creator', 'admin', 'grant'] as const)(
     'authorizes project-visible static sites through the %s rule',
     async (rule) => {
-      await dbRef
-        .current!.deleteFrom('shareable_grants')
+      await db
+        .deleteFrom('shareable_grants')
         .where('shareable_id', '=', 'abc123def4')
         .execute()
-      await dbRef
-        .current!.insertInto('artifact_containers')
+      await db
+        .insertInto('artifact_containers')
         .values({
           id: 'project-a',
           workspace_id: 'ws-a',
@@ -2766,19 +2766,19 @@ describe('handleArtifactSandboxRequest', () => {
           updated_at: '2026-05-22T00:00:00.000Z',
         })
         .execute()
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ visibility: 'project', container_id: 'project-a' })
         .where('id', '=', 'abc123def4')
         .execute()
       if (rule === 'admin') {
-        await dbRef
-          .current!.updateTable('workspaces')
+        await db
+          .updateTable('workspaces')
           .set({ plan: 'team' })
           .where('id', '=', 'ws-a')
           .execute()
-        await dbRef
-          .current!.insertInto('workspace_members')
+        await db
+          .insertInto('workspace_members')
           .values({
             workspace_id: 'ws-a',
             user_id: 'viewer-1',
@@ -2790,8 +2790,8 @@ describe('handleArtifactSandboxRequest', () => {
           .execute()
       }
       if (rule === 'grant') {
-        await dbRef
-          .current!.insertInto('project_share_defaults')
+        await db
+          .insertInto('project_share_defaults')
           .values({
             id: 'project-grant',
             project_container_id: 'project-a',
@@ -2874,13 +2874,13 @@ describe('handleArtifactSandboxRequest', () => {
   test.each([undefined, 'bytes=2-5', 'bytes=10-20'])(
     'preserves XML asset headers and bytes for range %s',
     async (range) => {
-      await dbRef
-        .current!.updateTable('version_files')
+      await db
+        .updateTable('version_files')
         .set({ mime_type: 'application/octet-stream' })
         .where('id', '=', 'vf-video')
         .execute()
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ visibility: 'link' })
         .where('id', '=', 'abc123def4')
         .execute()
@@ -2996,8 +2996,8 @@ describe('handleArtifactSandboxRequest', () => {
   test.each(['private'] as const)(
     'rejects an anonymous %s entrypoint token',
     async (visibility) => {
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ visibility })
         .where('id', '=', 'abc123def4')
         .execute()
@@ -3013,7 +3013,7 @@ describe('handleArtifactSandboxRequest', () => {
       expect(response.status).toBe(401)
       await expect(response.text()).resolves.toBe('Invalid token')
       expect(storageMock.getArtifact).not.toHaveBeenCalled()
-      expect(consumeJtiMock).not.toHaveBeenCalled()
+      await expect(recordedJtis()).resolves.toEqual([])
     },
   )
 
@@ -3030,7 +3030,7 @@ describe('handleArtifactSandboxRequest', () => {
     expect(response.status).toBe(401)
     await expect(response.text()).resolves.toBe('Invalid token')
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
-    expect(consumeJtiMock).not.toHaveBeenCalled()
+    await expect(recordedJtis()).resolves.toEqual([])
   })
 
   test('serves dev sandbox requests when Vite normalizes request URL to localhost', async () => {
@@ -3100,7 +3100,7 @@ describe('handleArtifactSandboxRequest', () => {
     await expect(response.text()).resolves.toBe('body{}')
     expect(response.headers.get('Content-Type')).toBe('text/css; charset=utf-8')
     expect(response.headers.get('Referrer-Policy')).toBe('strict-origin')
-    expect(consumeJtiMock).toHaveBeenCalledTimes(1)
+    await expect(recordedJtis()).resolves.toEqual(['j1'])
   })
 
   test('refreshes the bundle cookie and redirects to a same-origin path', async () => {
@@ -3125,8 +3125,8 @@ describe('handleArtifactSandboxRequest', () => {
 
   describe('anonymous token navigation', () => {
     beforeEach(async () => {
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ visibility: 'link' })
         .where('id', '=', 'abc123def4')
         .execute()
@@ -3182,7 +3182,7 @@ describe('handleArtifactSandboxRequest', () => {
           ancestor,
         )
         expect(storageMock.getArtifact).not.toHaveBeenCalled()
-        expect(consumeJtiMock).not.toHaveBeenCalled()
+        await expect(recordedJtis()).resolves.toEqual([])
         const cookie = response.headers.get('Set-Cookie')!.split(';')[0]!
         expect(cookie).toMatch(/^__Host-as_bnd=/)
         const [body, signature] = cookie!
@@ -3204,8 +3204,8 @@ describe('handleArtifactSandboxRequest', () => {
         ).not.toHaveProperty('fallbackToIndex')
 
         // The target need not exist when redirecting; follow-up delivery uses the manifest.
-        await dbRef
-          .current!.insertInto('version_files')
+        await db
+          .insertInto('version_files')
           .values({
             id: 'vf-intro',
             version_id: 'v-bundle',
@@ -3232,7 +3232,7 @@ describe('handleArtifactSandboxRequest', () => {
           {},
           'ws-a/abc123def4/v-bundle/docs/intro.html',
         )
-        expect(consumeJtiMock).not.toHaveBeenCalled()
+        await expect(recordedJtis()).resolves.toEqual([])
       },
     )
 
@@ -3313,13 +3313,13 @@ describe('handleArtifactSandboxRequest', () => {
       async (renderType) => {
         const artifactKind =
           renderType === 'html' ? 'html_page' : 'markdown_page'
-        await dbRef
-          .current!.updateTable('shareables')
+        await db
+          .updateTable('shareables')
           .set({ artifact_kind: artifactKind })
           .where('id', '=', 'abc123def4')
           .execute()
-        await dbRef
-          .current!.updateTable('versions')
+        await db
+          .updateTable('versions')
           .set({ artifact_kind: artifactKind })
           .where('id', '=', 'v-bundle')
           .execute()
@@ -3366,7 +3366,7 @@ describe('handleArtifactSandboxRequest', () => {
             'https://abc123def4.localhost:5173',
           ),
         )
-        expect(consumeJtiMock).not.toHaveBeenCalled()
+        await expect(recordedJtis()).resolves.toEqual([])
       },
     )
 
@@ -3381,7 +3381,6 @@ describe('handleArtifactSandboxRequest', () => {
       'rejects anonymous navigation when %s before redirecting',
       async (condition) => {
         envMock.APP_ENV = 'production'
-        const db = dbRef.current!
         if (condition === 'private')
           await db
             .updateTable('shareables')
@@ -3439,7 +3438,7 @@ describe('handleArtifactSandboxRequest', () => {
             'frame-ancestors https://abc123def4.artifactshare.link',
           )
           expect(storageMock.getArtifact).not.toHaveBeenCalled()
-          expect(consumeJtiMock).not.toHaveBeenCalled()
+          await expect(recordedJtis()).resolves.toEqual([])
           expect(warning).toHaveBeenCalledWith(
             'sandbox_denied',
             expect.objectContaining({
@@ -3458,8 +3457,8 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('encodes non-ASCII redirect paths for the Location header', async () => {
-    await dbRef
-      .current!.insertInto('version_files')
+    await db
+      .insertInto('version_files')
       .values({
         id: 'vf-japanese',
         version_id: 'v-bundle',
@@ -3508,8 +3507,8 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('serves index.html for extensionless static-site history paths when fallback is enabled', async () => {
-    await dbRef
-      .current!.updateTable('versions')
+    await db
+      .updateTable('versions')
       .set({ fallback_to_index: 1 })
       .where('id', '=', 'v-bundle')
       .execute()
@@ -3541,13 +3540,13 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   async function cookieForSiteWithAboutIndex(fallbackToIndex: number) {
-    await dbRef
-      .current!.updateTable('versions')
+    await db
+      .updateTable('versions')
       .set({ fallback_to_index: fallbackToIndex })
       .where('id', '=', 'v-bundle')
       .execute()
-    await dbRef
-      .current!.insertInto('version_files')
+    await db
+      .insertInto('version_files')
       .values({
         id: 'vf-about',
         version_id: 'v-bundle',
@@ -3594,8 +3593,8 @@ describe('handleArtifactSandboxRequest', () => {
 
   test('serves an extensionless file at its own path without a redirect', async () => {
     const cookie = await cookieForSiteWithAboutIndex(0)
-    await dbRef
-      .current!.insertInto('version_files')
+    await db
+      .insertInto('version_files')
       .values({
         id: 'vf-plain',
         version_id: 'v-bundle',
@@ -3634,8 +3633,8 @@ describe('handleArtifactSandboxRequest', () => {
   )
 
   test('keeps missing asset-shaped paths as 404 when fallback is enabled', async () => {
-    await dbRef
-      .current!.updateTable('versions')
+    await db
+      .updateTable('versions')
       .set({ fallback_to_index: 1 })
       .where('id', '=', 'v-bundle')
       .execute()
@@ -3706,13 +3705,13 @@ describe('handleArtifactSandboxRequest', () => {
   ])(
     'serves the $fixtureName sample fixture through the sandbox',
     async (sample) => {
-      const files = await seedStaticSiteFixtureVersion(dbRef.current!, {
+      const files = await seedStaticSiteFixtureVersion(db, {
         fixtureName: sample.fixtureName,
         versionId: sample.versionId,
         fallbackToIndex: true,
       })
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ current_version_id: sample.versionId })
         .where('id', '=', 'abc123def4')
         .execute()
@@ -3757,7 +3756,6 @@ describe('handleArtifactSandboxRequest', () => {
       new Request(`${sandboxOrigin()}/index.html?__as_token=${token}`),
     )
     const cookie = first.headers.get('Set-Cookie')?.split(';')[0]
-    consumeJtiMock.mockResolvedValueOnce(false)
 
     const response = await handleArtifactSandboxRequest(
       new Request(`${sandboxOrigin()}/index.html?__as_token=${token}`, {
@@ -3767,7 +3765,7 @@ describe('handleArtifactSandboxRequest', () => {
 
     expect(response.status).toBe(200)
     await expect(response.text()).resolves.toContain('Hello')
-    expect(consumeJtiMock).toHaveBeenCalledTimes(2)
+    await expect(recordedJtis()).resolves.toEqual(['j1'])
   })
 
   test('rejects a consumed static-site entrypoint token without the matching bundle cookie', async () => {
@@ -3775,7 +3773,7 @@ describe('handleArtifactSandboxRequest', () => {
       storedArtifact('<!doctype html><body>Hello</body>', 'text/html'),
     )
     const token = await entrypointToken()
-    consumeJtiMock.mockResolvedValue(false)
+    await markJtiUsed('j1')
 
     const response = await handleArtifactSandboxRequest(
       new Request(`${sandboxOrigin()}/index.html?__as_token=${token}`),
@@ -3789,7 +3787,7 @@ describe('handleArtifactSandboxRequest', () => {
   test('logs sandbox_denied with reason jti_replayed for a consumed token', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const token = await entrypointToken()
-    consumeJtiMock.mockResolvedValue(false)
+    await markJtiUsed('j1')
 
     const response = await handleArtifactSandboxRequest(
       new Request(`${sandboxOrigin()}/index.html?__as_token=${token}`),
@@ -3829,7 +3827,7 @@ describe('handleArtifactSandboxRequest', () => {
     )
 
     expect(response.status).toBe(401)
-    expect(consumeJtiMock).not.toHaveBeenCalled()
+    await expect(recordedJtis()).resolves.toEqual([])
     expect(warnSpy).toHaveBeenCalledWith(
       'sandbox_denied',
       expect.objectContaining({
@@ -3842,8 +3840,8 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('normalizes static-site request paths to NFC before asset lookup', async () => {
-    await dbRef
-      .current!.insertInto('version_files')
+    await db
+      .insertInto('version_files')
       .values({
         id: 'vf-cafe',
         version_id: 'v-bundle',
@@ -3884,7 +3882,7 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('renders a static-site markdown entrypoint as html', async () => {
-    await seedStaticSiteVersion(dbRef.current!, {
+    await seedStaticSiteVersion(db, {
       versionId: 'v-md-entry',
       entrypointPath: '/index.md',
       entrypointR2Key: 'ws-a/abc123def4/v-md-entry/index.md',
@@ -3897,8 +3895,8 @@ describe('handleArtifactSandboxRequest', () => {
         },
       ],
     })
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ current_version_id: 'v-md-entry' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -3941,7 +3939,7 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('keeps markdown links and image references usable inside the bundle', async () => {
-    await seedStaticSiteVersion(dbRef.current!, {
+    await seedStaticSiteVersion(db, {
       versionId: 'v-md-links',
       entrypointPath: '/index.md',
       entrypointR2Key: 'ws-a/abc123def4/v-md-links/index.md',
@@ -3966,8 +3964,8 @@ describe('handleArtifactSandboxRequest', () => {
         },
       ],
     })
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ current_version_id: 'v-md-links' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -4049,7 +4047,7 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('serves bundle assets for the cookie version after current version changes', async () => {
-    await seedStaticSiteVersion(dbRef.current!, {
+    await seedStaticSiteVersion(db, {
       versionId: 'v-next',
       entrypointPath: '/index.html',
       entrypointR2Key: 'ws-a/abc123def4/v-next/index.html',
@@ -4074,8 +4072,8 @@ describe('handleArtifactSandboxRequest', () => {
       new Request(`${sandboxOrigin()}/index.html?__as_token=${token}`),
     )
     const cookie = entrypoint.headers.get('Set-Cookie')?.split(';')[0]
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ current_version_id: 'v-next' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -4095,7 +4093,7 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('serves a published historical static-site entrypoint on its own origin', async () => {
-    await seedStaticSiteVersion(dbRef.current!, {
+    await seedStaticSiteVersion(db, {
       versionId: 'v-next',
       entrypointPath: '/index.html',
       entrypointR2Key: 'ws-a/abc123def4/v-next/index.html',
@@ -4108,8 +4106,8 @@ describe('handleArtifactSandboxRequest', () => {
         },
       ],
     })
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ current_version_id: 'v-next' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -4138,7 +4136,7 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('serves a single html file from the version-scoped sandbox origin without a bundle cookie', async () => {
-    await seedSingleFile(dbRef.current!, {
+    await seedSingleFile(db, {
       id: 'html123abc',
       versionId: 'v-html',
       artifactKind: 'html_page',
@@ -4207,7 +4205,7 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('an embed token widens frame-ancestors to the MCP host and is reusable', async () => {
-    await seedSingleFile(dbRef.current!, {
+    await seedSingleFile(db, {
       id: 'embed12345',
       versionId: 'v-embed',
       artifactKind: 'html_page',
@@ -4240,16 +4238,16 @@ describe('handleArtifactSandboxRequest', () => {
     // Cursor / VS Code desktop hosts frame from the app's own origin.
     expect(embedCsp).toContain('vscode-file://vscode-app')
     // Embed tokens skip the one-time nonce so the host can re-render the widget.
-    expect(consumeJtiMock).not.toHaveBeenCalled()
+    await expect(recordedJtis()).resolves.toEqual([])
 
     // The same token works again (reusable within its TTL).
     const second = await handleArtifactSandboxRequest(new Request(url))
     expect(second.status).toBe(200)
-    expect(consumeJtiMock).not.toHaveBeenCalled()
+    await expect(recordedJtis()).resolves.toEqual([])
   })
 
   test('a normal single-file token keeps frame-ancestors locked to our origin', async () => {
-    await seedSingleFile(dbRef.current!, {
+    await seedSingleFile(db, {
       id: 'locked1234',
       versionId: 'v-locked',
       artifactKind: 'html_page',
@@ -4275,11 +4273,11 @@ describe('handleArtifactSandboxRequest', () => {
     expect(response.headers.get('Content-Security-Policy')).not.toContain(
       'web-sandbox.oaiusercontent.com',
     )
-    expect(consumeJtiMock).toHaveBeenCalledTimes(1)
+    await expect(recordedJtis()).resolves.toEqual(['j-locked1234'])
   })
 
   test('renders markdown single-file entrypoints as html and escapes raw html', async () => {
-    await seedSingleFile(dbRef.current!, {
+    await seedSingleFile(db, {
       id: 'md123abcde',
       versionId: 'v-md',
       artifactKind: 'markdown_page',
@@ -4345,7 +4343,7 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('renders utf-8 markdown without mojibake', async () => {
-    await seedSingleFile(dbRef.current!, {
+    await seedSingleFile(db, {
       id: 'mdutf8abcd',
       versionId: 'v-md-utf8',
       artifactKind: 'markdown_page',
@@ -4419,8 +4417,8 @@ describe('handleArtifactSandboxRequest', () => {
         'application/octet-stream',
       ].includes(mime)
       const path = hasPolicy ? '/worker.js' : '/fixture.wasm'
-      await dbRef
-        .current!.updateTable('version_files')
+      await db
+        .updateTable('version_files')
         .set({ path, mime_type: mime })
         .where('id', '=', 'vf-css')
         .execute()
@@ -4469,19 +4467,19 @@ describe('handleArtifactSandboxRequest', () => {
   test.each(['authenticated', 'anonymous-link', 'anonymous-cookie'] as const)(
     'refuses service-worker scripts before body or range reads via %s',
     async (access) => {
-      await dbRef
-        .current!.updateTable('version_files')
+      await db
+        .updateTable('version_files')
         .set({ path: '/worker.js', mime_type: 'text/javascript' })
         .where('id', '=', 'vf-css')
         .execute()
-      await dbRef
-        .current!.updateTable('versions')
+      await db
+        .updateTable('versions')
         .set({ fallback_to_index: 1 })
         .where('id', '=', 'v-bundle')
         .execute()
       if (access !== 'authenticated') {
-        await dbRef
-          .current!.updateTable('shareables')
+        await db
+          .updateTable('shareables')
           .set({ visibility: 'link' })
           .where('id', '=', 'abc123def4')
           .execute()
@@ -4592,8 +4590,8 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('serves anonymous link static-site assets without a bundle cookie', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -4612,13 +4610,13 @@ describe('handleArtifactSandboxRequest', () => {
       {},
       'ws-a/abc123def4/v-bundle/style.css',
     )
-    expect(consumeJtiMock).not.toHaveBeenCalled()
+    await expect(recordedJtis()).resolves.toEqual([])
   })
 
   test('serves anonymous link assets from the bundle cookie through the version manifest', async () => {
     envMock.APP_ENV = 'production'
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -4653,8 +4651,8 @@ describe('handleArtifactSandboxRequest', () => {
 
   test('uses stored manifest keys after a workspace migration', async () => {
     envMock.APP_ENV = 'production'
-    await dbRef
-      .current!.insertInto('workspaces')
+    await db
+      .insertInto('workspaces')
       .values({
         id: 'ws-migrated',
         hd: 'migrated.example.com',
@@ -4665,8 +4663,8 @@ describe('handleArtifactSandboxRequest', () => {
         external_posting_enabled: 1,
       })
       .execute()
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link', workspace_id: 'ws-migrated' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -4706,13 +4704,13 @@ describe('handleArtifactSandboxRequest', () => {
 
   test('keeps index fallback for anonymous bundle cookies through the version manifest', async () => {
     envMock.APP_ENV = 'production'
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
-    await dbRef
-      .current!.updateTable('versions')
+    await db
+      .updateTable('versions')
       .set({ fallback_to_index: 1 })
       .where('id', '=', 'v-bundle')
       .execute()
@@ -4744,7 +4742,6 @@ describe('handleArtifactSandboxRequest', () => {
 
   test('anonymous cookies serve immutable inherited manifests, replacements and deletions, and recheck access', async () => {
     envMock.APP_ENV = 'production'
-    const db = dbRef.current!
     await db
       .updateTable('shareables')
       .set({ visibility: 'link' })
@@ -4854,8 +4851,8 @@ describe('handleArtifactSandboxRequest', () => {
 
   test('stops serving an anonymous bundle cookie after its ten-minute TTL', async () => {
     envMock.APP_ENV = 'production'
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -4874,8 +4871,8 @@ describe('handleArtifactSandboxRequest', () => {
       const cookie = entrypoint.headers.get('Set-Cookie')?.split(';')[0]
       expect(entrypoint.status).toBe(200)
 
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ visibility: 'private' })
         .where('id', '=', 'abc123def4')
         .execute()
@@ -4895,8 +4892,8 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('rejects invalid anonymous cookies without falling back to link access', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -4916,16 +4913,16 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('rechecks the workspace link policy for anonymous assets without a cookie', async () => {
-    await dbRef
-      .current!.updateTable('workspaces')
+    await db
+      .updateTable('workspaces')
       .set({
         plan: 'team',
         link_sharing_enabled: 0,
       })
       .where('id', '=', 'ws-a')
       .execute()
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
@@ -4941,13 +4938,13 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('serves anonymous link static-site fallback paths without a bundle cookie', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
-    await dbRef
-      .current!.updateTable('versions')
+    await db
+      .updateTable('versions')
       .set({ fallback_to_index: 1 })
       .where('id', '=', 'v-bundle')
       .execute()
@@ -4965,14 +4962,14 @@ describe('handleArtifactSandboxRequest', () => {
       {},
       'ws-a/abc123def4/v-bundle/index.html',
     )
-    expect(consumeJtiMock).not.toHaveBeenCalled()
+    await expect(recordedJtis()).resolves.toEqual([])
   })
 
   test.each(['private', 'workspace', 'project'] as const)(
     'rejects anonymous %s static-site assets without a bundle cookie',
     async (visibility) => {
-      await dbRef
-        .current!.updateTable('shareables')
+      await db
+        .updateTable('shareables')
         .set({ visibility })
         .where('id', '=', 'abc123def4')
         .execute()
@@ -4984,13 +4981,13 @@ describe('handleArtifactSandboxRequest', () => {
       expect(response.status).toBe(401)
       await expect(response.text()).resolves.toBe('Invalid token')
       expect(storageMock.getArtifact).not.toHaveBeenCalled()
-      expect(consumeJtiMock).not.toHaveBeenCalled()
+      await expect(recordedJtis()).resolves.toEqual([])
     },
   )
 
   test('does not let a future expiry bypass anonymous asset identity guards', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({
         visibility: 'private',
         link_expires_at: '2099-01-01T00:00:00.000Z',
@@ -5009,8 +5006,8 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('rejects anonymous link assets with a calendar-invalid hour 24 expiry', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({
         visibility: 'link',
         link_expires_at: '2099-01-01T24:00:00.000Z',
@@ -5029,12 +5026,12 @@ describe('handleArtifactSandboxRequest', () => {
   })
 
   test('rejects anonymous link static-site assets that are not in the current version', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', 'abc123def4')
       .execute()
-    await seedStaticSiteVersion(dbRef.current!, {
+    await seedStaticSiteVersion(db, {
       versionId: 'v-old',
       entrypointPath: '/index.html',
       entrypointR2Key: 'ws-a/abc123def4/v-old/index.html',
@@ -5055,7 +5052,7 @@ describe('handleArtifactSandboxRequest', () => {
     expect(response.status).toBe(401)
     await expect(response.text()).resolves.toBe('Invalid token')
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
-    expect(consumeJtiMock).not.toHaveBeenCalled()
+    await expect(recordedJtis()).resolves.toEqual([])
   })
 
   test('rejects a bundle cookie on a different bundle subdomain', async () => {
@@ -5088,8 +5085,7 @@ describe('PDF virtual bundle', () => {
 
   beforeEach(async () => {
     envMock.APP_ENV = 'development'
-    const fixture = createMigratedInMemoryDb()
-    dbRef.current = fixture.db
+    const fixture = startWorkerDatabase()
     await seedStaticSite(fixture.db)
     await seedSingleFile(fixture.db, {
       id: pdfId,
@@ -5108,7 +5104,6 @@ describe('PDF virtual bundle', () => {
         granted_by: 'owner-1',
       })
       .execute()
-    consumeJtiMock.mockReset().mockResolvedValue(true)
     storageMock.getArtifact.mockReset()
     storageMock.getArtifact.mockImplementation(
       async (_bucket, key: string, options?: { range?: Headers }) => {
@@ -5253,8 +5248,8 @@ describe('PDF virtual bundle', () => {
       'build/pdf.mjs',
     ])
       expect((await get(path)).status).toBe(404)
-    await dbRef
-      .current!.deleteFrom('shareable_grants')
+    await db
+      .deleteFrom('shareable_grants')
       .where('shareable_id', '=', pdfId)
       .execute()
     expect((await get('pdf.min.mjs')).status).toBe(401)
@@ -5323,8 +5318,8 @@ describe('PDF virtual bundle', () => {
 
   test('rechecks access on every original request after the grant is removed', async () => {
     const { cookie } = await openViewer()
-    await dbRef
-      .current!.deleteFrom('shareable_grants')
+    await db
+      .deleteFrom('shareable_grants')
       .where('shareable_id', '=', pdfId)
       .execute()
 
@@ -5356,8 +5351,8 @@ describe('PDF virtual bundle', () => {
   })
 
   test('serves a link PDF to anonymous readers only while the version is current', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', pdfId)
       .execute()
@@ -5370,8 +5365,8 @@ describe('PDF virtual bundle', () => {
     expect(current.status).toBe(200)
     expect(new Uint8Array(await current.arrayBuffer())).toEqual(pdfBytes)
 
-    await dbRef
-      .current!.insertInto('versions')
+    await db
+      .insertInto('versions')
       .values({
         id: 'v-pdf-newer',
         shareable_id: pdfId,
@@ -5386,8 +5381,8 @@ describe('PDF virtual bundle', () => {
         published_at: '2026-05-23T00:00:00.000Z',
       })
       .execute()
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ current_version_id: 'v-pdf-newer' })
       .where('id', '=', pdfId)
       .execute()
@@ -5402,8 +5397,8 @@ describe('PDF virtual bundle', () => {
       '%PDF-1.4\n%synthetic-pdf-fixture-newer-version\n%%EOF\n',
     )
     const newerKey = 'artifacts/pdf123abcd/v-pdf-newer/original.pdf'
-    await dbRef
-      .current!.insertInto('versions')
+    await db
+      .insertInto('versions')
       .values({
         id: 'v-pdf-newer',
         shareable_id: pdfId,
@@ -5418,8 +5413,8 @@ describe('PDF virtual bundle', () => {
         published_at: '2026-05-23T00:00:00.000Z',
       })
       .execute()
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ current_version_id: 'v-pdf-newer' })
       .where('id', '=', pdfId)
       .execute()
@@ -5505,8 +5500,7 @@ describe('Video virtual bundle', () => {
 
   beforeEach(async () => {
     envMock.APP_ENV = 'development'
-    const fixture = createMigratedInMemoryDb()
-    dbRef.current = fixture.db
+    const fixture = startWorkerDatabase()
     await seedStaticSite(fixture.db)
     await seedSingleFile(fixture.db, {
       id: videoId,
@@ -5525,7 +5519,6 @@ describe('Video virtual bundle', () => {
         granted_by: 'owner-1',
       })
       .execute()
-    consumeJtiMock.mockReset().mockResolvedValue(true)
     storageMock.getArtifact.mockReset()
     storageMock.getArtifact.mockImplementation(
       async (_bucket, key: string, options?: { range?: Headers }) => {
@@ -5689,8 +5682,8 @@ describe('Video virtual bundle', () => {
 
   test('rechecks access on the page, assets and original after the grant is removed', async () => {
     const { cookie } = await openPlayer()
-    await dbRef
-      .current!.deleteFrom('shareable_grants')
+    await db
+      .deleteFrom('shareable_grants')
       .where('shareable_id', '=', videoId)
       .execute()
 
@@ -5711,8 +5704,8 @@ describe('Video virtual bundle', () => {
   })
 
   test('refuses a reader without access before serving the player', async () => {
-    await dbRef
-      .current!.deleteFrom('shareable_grants')
+    await db
+      .deleteFrom('shareable_grants')
       .where('shareable_id', '=', videoId)
       .execute()
 
@@ -5741,8 +5734,8 @@ describe('Video virtual bundle', () => {
 
   async function addNewerVersion(bytes: Uint8Array) {
     const newerKey = 'artifacts/vid123abcd/v-video-newer/original.mp4'
-    await dbRef
-      .current!.insertInto('versions')
+    await db
+      .insertInto('versions')
       .values({
         id: 'v-video-newer',
         shareable_id: videoId,
@@ -5757,8 +5750,8 @@ describe('Video virtual bundle', () => {
         published_at: '2026-05-23T00:00:00.000Z',
       })
       .execute()
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ current_version_id: 'v-video-newer' })
       .where('id', '=', videoId)
       .execute()
@@ -5766,8 +5759,8 @@ describe('Video virtual bundle', () => {
   }
 
   test('serves a link video to anonymous readers only while the version is current', async () => {
-    await dbRef
-      .current!.updateTable('shareables')
+    await db
+      .updateTable('shareables')
       .set({ visibility: 'link' })
       .where('id', '=', videoId)
       .execute()
