@@ -24,6 +24,7 @@ import { anonymousLinkLowTrust } from '~/services/link/link-trust.server'
 import { linkViewerHistoryUrl } from '~/lib/link-viewer-history'
 import { signSandboxUrl } from '~/lib/sandbox-token'
 import { normalizeEmailDomain } from '~/lib/workspace-domains'
+import { normalizeWorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import {
   availableVisibilitiesFor,
   type EditableVisibility,
@@ -42,7 +43,7 @@ import {
   linkDomainContext,
   userContext,
 } from '~/middleware/context'
-import { createDb } from '~/services/db.server'
+import { createDb, type Db } from '~/services/db.server'
 import { commentAccessFromVerifiedShareable } from '~/services/comment/comment-access.server'
 import {
   latestOtherCommentCreatedAt,
@@ -50,7 +51,6 @@ import {
 } from '~/services/comment/comment-threads.server'
 import { countShareableViewers } from '~/services/viewer/viewer-list.server'
 import { getRequesterAccessRequestStatus } from '~/services/access-request/access-requests.server'
-import { loadWorkspaceLinkPolicy } from '~/services/link/link-sharing.server'
 import { canUpdateShareableVersion } from '~/services/owned-shareables.server'
 import {
   listGrants,
@@ -300,6 +300,10 @@ export async function loader({
           'artifact_ws.hd as artifact_workspace_hd',
           'artifact_ws.email_domain as artifact_workspace_email_domain',
           'artifact_ws.plan as artifact_workspace_plan',
+          'artifact_ws.link_sharing_enabled as artifact_workspace_link_sharing_enabled',
+          'artifact_ws.external_posting_enabled as artifact_workspace_external_posting_enabled',
+          'artifact_ws.link_expiry_default_days as artifact_workspace_link_expiry_default_days',
+          'artifact_ws.link_expiry_max_days as artifact_workspace_link_expiry_max_days',
           'container_creator.email as container_creator_email',
         ]),
   )
@@ -376,7 +380,15 @@ export async function loader({
   }
 
   const userInfo = toUserInfo(user)
-  const linkPolicy = await loadWorkspaceLinkPolicy(db, shareable.workspace_id)
+  const linkPolicy = normalizeWorkspaceLinkPolicy({
+    plan: shareable.artifact_workspace_plan,
+    link_sharing_enabled: shareable.artifact_workspace_link_sharing_enabled,
+    external_posting_enabled:
+      shareable.artifact_workspace_external_posting_enabled,
+    link_expiry_default_days:
+      shareable.artifact_workspace_link_expiry_default_days,
+    link_expiry_max_days: shareable.artifact_workspace_link_expiry_max_days,
+  })
   const linkAccess =
     shareable.visibility === 'link'
       ? await access.checkAnonymousLinkAccess(db, shareable.id, accessNow)
@@ -390,74 +402,28 @@ export async function loader({
     shareable.version_artifact_kind === 'markdown_page'
       ? 'text/markdown'
       : 'text/html'
-  const accessAllowed = opened.kind === 'open'
   const ownerManagementAccess =
     shareable.owner_user_id === user.id && !accessFacts.workspaceAccessRevoked
 
   const canManageRetention =
     ownerManagementAccess && allowsHumanCliMutation(getCliAuthority(context))
-  const retentionMetadata = canManageRetention
-    ? {
-        retainVersions: shareable.retain_versions,
-        publisherManaged:
-          shareable.created_by_publisher_client_id != null ||
-          shareable.assigned_publisher_client_id != null,
-        extraProtectedCurrentVersion:
-          shareable.retain_versions != null &&
-          (shareable.created_by_publisher_client_id != null ||
-            shareable.assigned_publisher_client_id != null) &&
-          (await hasExtraProtectedCurrentVersion(db, shareable.id)),
-      }
-    : {}
 
-  if (
-    !accessAllowed &&
-    linkAccess?.kind === 'suspended' &&
-    shareable.workspace_id !== user.workspaceId
-  ) {
-    return forbidden({
-      kind: 'unavailable',
-      user: userInfo,
-      reason: 'link-suspended',
-    })
-  }
-
-  if (!accessAllowed) {
-    if (ownerManagementAccess) {
-      return forbidden({
-        kind: 'source-missing',
-        user: userInfo,
-        artifact: { id: shareable.id },
-      })
-    }
-    const requestStatus = await getRequesterAccessRequestStatus(
-      db,
-      shareable.id,
-      user.id,
-    )
-    if (shareable.workspace_id === user.workspaceId) {
-      return forbidden({
-        kind: 'denied-internal',
-        user: userInfo,
-        emailVerified: user.emailVerified,
-        requestStatus,
-        artifact: {
-          id: shareable.id,
-          storageKey,
-          name: shareable.name,
-          derivedTitle: shareable.derived_title,
-          titleOverride: shareable.title_override,
-          visibility: shareable.visibility,
-          ownerEmail: shareable.owner_email,
-        },
-      })
-    }
-    return forbidden({
-      kind: 'denied-external',
-      user: userInfo,
-      artifactId: shareable.id,
-      emailVerified: user.emailVerified,
-      requestStatus,
+  if (opened.kind !== 'open') {
+    return await deniedAudienceResponse(db, {
+      user,
+      userInfo,
+      ownerManagementAccess,
+      linkSuspended: linkAccess?.kind === 'suspended',
+      artifact: {
+        id: shareable.id,
+        storageKey,
+        workspaceId: shareable.workspace_id,
+        name: shareable.name,
+        derivedTitle: shareable.derived_title,
+        titleOverride: shareable.title_override,
+        visibility: shareable.visibility,
+        ownerEmail: shareable.owner_email,
+      },
     })
   }
 
@@ -508,25 +474,70 @@ export async function loader({
           : displayedVersion.artifact_kind === 'video'
             ? 'video'
             : detectArtifactType(artifactMimeType, fileName)
-  const canReplaceFile =
-    isOwner ||
-    (user.selfUploadEnabled === true &&
-      (await canUpdateShareableVersion(db, user, shareable.id)))
   const canReturnToProject =
     shareable.return_project_id !== null &&
     shareable.return_project_id === shareable.container_id &&
     shareable.return_project_workspace_id === user.workspaceId &&
     shareable.return_project_kind === 'project' &&
     shareable.return_project_archived_at === null
-  const versions = (
-    await loadHistoryVersions(
+  const rendersCurrentVersion =
+    Boolean(detectedRenderType) && !isHistoricalVersion
+  const [
+    historyRows,
+    management,
+    commentAccess,
+    latestCommentCreatedAt,
+    viewerListStats,
+    bridgeAttribution,
+    bundleFiles,
+  ] = await Promise.all([
+    loadHistoryVersions(
       db,
       shareable.id,
       shareable.current_version_id,
       displayedVersion.id,
       shareable.workspace_id === user.workspaceId,
-    )
-  ).map((version) => ({
+    ),
+    loadManagementCapabilities(db, {
+      user,
+      shareableId: shareable.id,
+      isOwner,
+      canManageRetention,
+      retainVersions: shareable.retain_versions,
+      publisherManaged:
+        shareable.created_by_publisher_client_id != null ||
+        shareable.assigned_publisher_client_id != null,
+    }),
+    commentAccessFromVerifiedShareable(db, user, {
+      id: shareable.id,
+      workspaceId: shareable.workspace_id,
+      ownerUserId: shareable.owner_user_id,
+      visibility: shareable.visibility,
+      currentVersionId: shareable.current_version_id,
+      artifactKind: shareable.version_artifact_kind ?? shareable.artifact_kind,
+      entrypointPath: shareable.entrypoint_path,
+      r2Key: shareable.r2_key,
+    }),
+    isHistoricalVersion
+      ? null
+      : latestOtherCommentCreatedAt(db, shareable.id, user.id),
+    rendersCurrentVersion
+      ? countShareableViewers(db, {
+          shareableId: shareable.id,
+          requesterUserId: user.id,
+        }).catch((error: unknown) => {
+          logErrorDiagnostic('viewer list count failed', error)
+          return null
+        })
+      : null,
+    shareable.owner_kind === 'bot'
+      ? loadBridgeAttributionOrNull(db, displayedVersion.id)
+      : null,
+    isStaticSite ? loadBundlePaths(db, displayedVersion.id) : null,
+  ])
+  const { canReplaceFile, grants, hasDirectGrants, retentionMetadata } =
+    management
+  const versions = historyRows.map((version) => ({
     ...version,
     isDisplayed: version.id === displayedVersion.id,
   }))
@@ -547,41 +558,10 @@ export async function loader({
     throw new Response('Not found', { status: 404 })
   }
   const displayedVersionOrdinal = displayedHistoryVersion.ordinal
-  const grantResult = isOwner
-    ? await listGrants(db, user, shareable.id)
-    : undefined
-  const grants = grantResult?.kind === 'ok' ? grantResult.grants : []
-  const hasDirectGrants =
-    grantResult?.kind === 'ok' ? grants.length > 0 : undefined
-  const commentAccess = await commentAccessFromVerifiedShareable(db, user, {
-    id: shareable.id,
-    workspaceId: shareable.workspace_id,
-    ownerUserId: shareable.owner_user_id,
-    visibility: shareable.visibility,
-    currentVersionId: shareable.current_version_id,
-    artifactKind: shareable.version_artifact_kind ?? shareable.artifact_kind,
-    entrypointPath: shareable.entrypoint_path,
-    r2Key: shareable.r2_key,
-  })
-  // detectedRenderType is still nullable here: the unsupported-artifact
-  // response is returned further down, after this fan-out. So both the
-  // revisit context and the viewer-list count are asked for only when this
-  // request will actually render the current version in a viewer.
-  const rendersCurrentVersion =
-    Boolean(detectedRenderType) && !isHistoricalVersion
-  const [
-    comments,
-    latestCommentCreatedAt,
-    revisitContext,
-    viewerListStats,
-    bridgeAttribution,
-  ] = await Promise.all([
+  const [comments, revisitContext, bridgeRequester] = await Promise.all([
     isHistoricalVersion
-      ? Promise.resolve([] as ReadonlyArray<CommentThreadView>)
+      ? ([] as ReadonlyArray<CommentThreadView>)
       : loadCommentThreads(db, commentAccess, user),
-    isHistoricalVersion
-      ? Promise.resolve(null)
-      : latestOtherCommentCreatedAt(db, shareable.id, user.id),
     rendersCurrentVersion
       ? loadViewerRevisitContext(db, {
           shareableId: shareable.id,
@@ -592,19 +572,16 @@ export async function loader({
           logErrorDiagnostic('viewer revisit context failed', error)
           return null
         })
-      : Promise.resolve(null),
-    rendersCurrentVersion
-      ? countShareableViewers(db, {
-          shareableId: shareable.id,
-          requesterUserId: user.id,
-        }).catch((error: unknown) => {
-          logErrorDiagnostic('viewer list count failed', error)
-          return null
-        })
-      : Promise.resolve(null),
-    shareable.owner_kind === 'bot'
-      ? loadBridgeAttributionOrNull(db, displayedVersion.id)
-      : Promise.resolve(null),
+      : null,
+    bridgeRequesterPresentation(
+      db,
+      bridgeAttribution,
+      shareable.workspace_id,
+      shareable.artifact_workspace_hd,
+      shareable.artifact_workspace_email_domain,
+      shareable.container_creator_email,
+      { allowEmailFallback: shareable.workspace_id === user.workspaceId },
+    ),
   ])
   const canViewViewerList = viewerListStats?.requesterEligible ?? false
   const showViewerListMetaEntry = canViewViewerList
@@ -615,15 +592,6 @@ export async function loader({
   const ownerName = shareable.owner_name
   const ownerKind = shareable.owner_kind
   const ownerInitial = getOwnerInitial(ownerName, shareable.owner_email)
-  const bridgeRequester = await bridgeRequesterPresentation(
-    db,
-    bridgeAttribution,
-    shareable.workspace_id,
-    shareable.artifact_workspace_hd,
-    shareable.artifact_workspace_email_domain,
-    shareable.container_creator_email,
-    { allowEmailFallback: shareable.workspace_id === user.workspaceId },
-  )
   const baseArtifact = {
     id: shareable.id,
     storageKey,
@@ -666,9 +634,9 @@ export async function loader({
     linkSuspendedReason:
       isOwner && linkAccess?.kind === 'suspended' ? linkAccess.reason : null,
     canAppealLinkSuspension: isOwner,
-    linkSharingAvailable: linkPolicy?.linkSharingEnabled ?? false,
-    linkExpiryDefaultDays: linkPolicy?.linkExpiryDefaultDays ?? null,
-    linkExpiryMaxDays: linkPolicy?.linkExpiryMaxDays ?? null,
+    linkSharingAvailable: linkPolicy.linkSharingEnabled,
+    linkExpiryDefaultDays: linkPolicy.linkExpiryDefaultDays,
+    linkExpiryMaxDays: linkPolicy.linkExpiryMaxDays,
     canReopenExpiredLink: isOwner || commentAccess.isTeamWorkspaceAdmin,
     canMove,
     workspaceHd: user.hd,
@@ -676,11 +644,6 @@ export async function loader({
   }
 
   if (isStaticSite) {
-    const bundlePaths = await db
-      .selectFrom('version_files')
-      .select('path')
-      .where('version_id', '=', displayedVersion.id)
-      .execute()
     const sandboxUrl = await signSandboxUrl(
       {
         uid: user.id,
@@ -734,7 +697,7 @@ export async function loader({
         viewerListCount,
       },
       sandboxUrl,
-      bundlePaths: bundlePaths.map((file) => file.path),
+      bundlePaths: bundleFiles ?? [],
       fallbackToIndex: Number(displayedVersion.fallback_to_index) === 1,
       canonicalUrl: canonicalUrlString,
       linkSafety: null,
@@ -828,6 +791,123 @@ export async function loader({
   }
 }
 
+async function deniedAudienceResponse(
+  db: Db,
+  input: {
+    user: SessionUser
+    userInfo: UserInfo
+    ownerManagementAccess: boolean
+    linkSuspended: boolean
+    artifact: {
+      id: string
+      storageKey: string
+      workspaceId: string
+      name: string
+      derivedTitle: string | null
+      titleOverride: string | null
+      visibility: Visibility
+      ownerEmail: string | null
+    }
+  },
+): Promise<LoaderData> {
+  const { artifact, user, userInfo } = input
+  const sameWorkspace = artifact.workspaceId === user.workspaceId
+  if (input.linkSuspended && !sameWorkspace) {
+    return forbidden({
+      kind: 'unavailable',
+      user: userInfo,
+      reason: 'link-suspended',
+    })
+  }
+  if (input.ownerManagementAccess) {
+    return forbidden({
+      kind: 'source-missing',
+      user: userInfo,
+      artifact: { id: artifact.id },
+    })
+  }
+  const requestStatus = await getRequesterAccessRequestStatus(
+    db,
+    artifact.id,
+    user.id,
+  )
+  return forbidden(
+    sameWorkspace
+      ? {
+          kind: 'denied-internal',
+          user: userInfo,
+          emailVerified: user.emailVerified,
+          requestStatus,
+          artifact: {
+            id: artifact.id,
+            storageKey: artifact.storageKey,
+            name: artifact.name,
+            derivedTitle: artifact.derivedTitle,
+            titleOverride: artifact.titleOverride,
+            visibility: artifact.visibility,
+            ownerEmail: artifact.ownerEmail,
+          },
+        }
+      : {
+          kind: 'denied-external',
+          user: userInfo,
+          artifactId: artifact.id,
+          emailVerified: user.emailVerified,
+          requestStatus,
+        },
+  )
+}
+
+async function loadManagementCapabilities(
+  db: Db,
+  input: {
+    user: SessionUser
+    shareableId: string
+    isOwner: boolean
+    canManageRetention: boolean
+    retainVersions: number | null
+    publisherManaged: boolean
+  },
+) {
+  const [grantResult, extraProtectedCurrentVersion, selfUploadAllowed] =
+    await Promise.all([
+      input.isOwner ? listGrants(db, input.user, input.shareableId) : undefined,
+      input.canManageRetention &&
+      input.retainVersions != null &&
+      input.publisherManaged
+        ? hasExtraProtectedCurrentVersion(db, input.shareableId)
+        : false,
+      !input.isOwner && input.user.selfUploadEnabled === true
+        ? canUpdateShareableVersion(db, input.user, input.shareableId)
+        : false,
+    ])
+  const grants = grantResult?.kind === 'ok' ? grantResult.grants : []
+  return {
+    grants,
+    hasDirectGrants: grantResult?.kind === 'ok' ? grants.length > 0 : undefined,
+    canReplaceFile: input.isOwner || selfUploadAllowed,
+    retentionMetadata: input.canManageRetention
+      ? {
+          retainVersions: input.retainVersions,
+          publisherManaged: input.publisherManaged,
+          extraProtectedCurrentVersion,
+        }
+      : {},
+  }
+}
+
+async function loadBundlePaths(
+  db: Db,
+  versionId: string,
+): Promise<ReadonlyArray<string>> {
+  const files = await db
+    .selectFrom('version_files')
+    .select('path')
+    .where('version_id', '=', versionId)
+    .execute()
+  return files.map((file) => file.path)
+}
+
 async function buildLinkAnonymousResponse(
   db: ReturnType<typeof createDb>,
   shareable: {
@@ -902,14 +982,15 @@ async function buildLinkAnonymousResponse(
     })
   }
 
-  const lowTrust = await anonymousLinkLowTrust(db, shareable)
-
   const fileName = shareable.name
   const isStaticSite = shareable.version_artifact_kind === 'static_site'
-  const bridgeAttribution =
+  const [lowTrust, bridgeAttribution, bundlePaths] = await Promise.all([
+    anonymousLinkLowTrust(db, shareable),
     shareable.owner_kind === 'bot'
-      ? await loadBridgeAttributionOrNull(db, shareable.current_version_id!)
-      : null
+      ? loadBridgeAttributionOrNull(db, shareable.current_version_id!)
+      : null,
+    isStaticSite ? loadBundlePaths(db, shareable.current_version_id!) : null,
+  ])
   const ownerName = shareable.owner_name
   const ownerInitial = getOwnerInitial(ownerName, shareable.owner_email ?? '')
   const bridgeRequester = await bridgeRequesterPresentation(
@@ -1033,11 +1114,6 @@ async function buildLinkAnonymousResponse(
   )
 
   if (isStaticSite) {
-    const bundlePaths = await db
-      .selectFrom('version_files')
-      .select('path')
-      .where('version_id', '=', shareable.current_version_id!)
-      .execute()
     return withAnonymousCookie(
       {
         kind: 'static_site',
@@ -1045,7 +1121,7 @@ async function buildLinkAnonymousResponse(
         user: null,
         artifact: baseArtifact,
         sandboxUrl,
-        bundlePaths: bundlePaths.map((file) => file.path),
+        bundlePaths: bundlePaths ?? [],
         fallbackToIndex: Number(shareable.fallback_to_index) === 1,
         canonicalUrl,
         appOrigin: env.BETTER_AUTH_URL,
