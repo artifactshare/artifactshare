@@ -52,7 +52,6 @@ const artifact = {
   ownerInitial: 'O',
   modifiedTime: '2026-01-03T00:00:00.000Z',
   canReplaceFile: false,
-  canViewHistory: false,
   canChangeVisibility: false,
   visibility: 'link' as const,
   workspaceHd: null,

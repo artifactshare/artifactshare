@@ -75,7 +75,6 @@ const artifact = {
   modifiedTime: '2026-08-01T00:00:00.000Z',
   viewCount: 40,
   canReplaceFile: false,
-  canViewHistory: false,
   canChangeVisibility: false,
   showViewerListMetaEntry: true,
   viewerListCount: 12,

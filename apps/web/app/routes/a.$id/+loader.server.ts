@@ -86,7 +86,6 @@ interface ArtifactSummary {
   ownerKind: 'human' | 'bot'
   viewCount: number
   canReplaceFile: boolean
-  canViewHistory: boolean
   canChangeVisibility: boolean
   canMove: boolean
   visibility: Visibility
@@ -199,7 +198,6 @@ export type LoaderData =
         titleOverride: string | null
         description: string | null
         canReplaceFile: boolean
-        canViewHistory: boolean
         canChangeVisibility: boolean
         canMove: boolean
         visibility: Visibility
@@ -496,7 +494,6 @@ export async function loader({
   const isOwner = ownerManagementAccess
   const isPrefetch = isPrefetchRequest(request)
   const canTrackView = !isPrefetch && !isHistoricalVersion
-  const canViewHistory = true
   const isStaticSite = displayedVersion.artifact_kind === 'static_site'
   const detectedRenderType = isStaticSite
     ? 'static_site'
@@ -718,7 +715,6 @@ export async function loader({
       artifact: {
         ...baseArtifact,
         canReplaceFile,
-        canViewHistory,
         canChangeVisibility: isOwner,
         availableVisibilities,
         currentVersionId: shareable.current_version_id,
@@ -753,7 +749,6 @@ export async function loader({
         ...baseArtifact,
         name: fileName,
         canReplaceFile,
-        canViewHistory,
         canChangeVisibility: isOwner,
         currentVersionId: shareable.current_version_id,
         displayedVersionId: displayedVersion.id,
@@ -808,7 +803,6 @@ export async function loader({
     artifact: {
       ...baseArtifact,
       canReplaceFile,
-      canViewHistory,
       canChangeVisibility: isOwner,
       availableVisibilities,
       currentVersionId: shareable.current_version_id,
@@ -952,7 +946,6 @@ async function buildLinkAnonymousResponse(
     workspaceHd: null,
     workspaceMsTenantId: null,
     canReplaceFile: false,
-    canViewHistory: false,
     canChangeVisibility: false,
     availableVisibilities: [] as ReadonlyArray<EditableVisibility>,
     currentVersionId: shareable.current_version_id,

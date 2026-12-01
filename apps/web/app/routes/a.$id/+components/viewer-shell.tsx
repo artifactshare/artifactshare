@@ -76,7 +76,6 @@ export type ViewerShellArtifact = {
   titleOverride: string | null
   entrypointPath?: string | null
   canReplaceFile?: boolean
-  canViewHistory?: boolean
   currentVersionId?: string | null
   displayedVersionId?: string
   displayedVersionOrdinal?: number
@@ -847,7 +846,7 @@ function viewerCapabilities(
   const canReplaceFile = user !== null && artifact.canReplaceFile === true
   const isHistoricalVersion = artifact.isHistoricalVersion === true
   const canReplaceCurrentFile = canReplaceFile && !isHistoricalVersion
-  const canViewHistory = artifact.canViewHistory === true
+  const canViewHistory = user !== null
   const replaceMode: 'single' | 'static_site' =
     renderType === 'static_site' ? 'static_site' : 'single'
   const commentsEnabled =

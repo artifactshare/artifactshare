@@ -860,7 +860,6 @@ const artifact = {
   ownerInitial: 'C',
   modifiedTime: new Date().toISOString(),
   canReplaceFile: true,
-  canViewHistory: true,
   canChangeVisibility: true,
   visibility: 'private' as const,
   workspaceHd: null,

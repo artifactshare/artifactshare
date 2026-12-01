@@ -36,7 +36,6 @@ const artifact: ViewerShellArtifact = {
   viewCount: 0,
   visibility: 'link',
   currentVersionId: 'v1',
-  canViewHistory: false,
 }
 const user = {
   id: 'u1',
@@ -257,7 +256,7 @@ test('anonymous update announcements remain accessible with chrome collapsed', a
 })
 
 test('history viewers keep the visible update sentence accessible', async () => {
-  await mount({ canViewHistory: true }, true)
+  await mount({}, true)
   await bodyRead(1)
   currentVersionId = 'v2'
   await act(async () => vi.advanceTimersByTimeAsync(300_000))

@@ -141,7 +141,6 @@ interface ViewerChromeProps {
     ownerKind?: 'human' | 'bot'
     viewCount: number
     canReplaceFile?: boolean
-    canViewHistory?: boolean
     canChangeVisibility?: boolean
     canMove?: boolean
     visibility?: Visibility
@@ -393,7 +392,6 @@ export function ViewerChrome({
           analyticsMode={analyticsMode}
           artifactId={artifact.id}
           accessRequestId={accessRequestId}
-          artifactCanViewHistory={artifact.canViewHistory}
           visibility={visibilityState}
           canChangeVisibility={canChangeVisibility}
           commentCount={commentCount}
@@ -960,7 +958,6 @@ interface ViewerActionsProps {
   analyticsMode: 'enabled' | 'disabled'
   artifactId: string
   accessRequestId: string | null
-  artifactCanViewHistory: boolean | undefined
   visibility: {
     current: Visibility | null
     hasDirectGrants?: boolean
@@ -1007,7 +1004,6 @@ function ViewerActions(props: ViewerActionsProps) {
     analyticsMode,
     artifactId,
     accessRequestId,
-    artifactCanViewHistory,
     canChangeVisibility,
     canMove,
     commentCount,
@@ -1401,7 +1397,6 @@ function ViewerOverflowMenu({
   onDownloadMarkdown,
   canChangeVisibility,
   onVisibilityOpen,
-  artifactCanViewHistory,
   historyLabel,
   onHistoryOpenChange,
   showViewerListMenuItem,
@@ -1462,19 +1457,17 @@ function ViewerOverflowMenu({
                 {t('vw.changeVisibility')}
               </DropdownMenuItem>
             ) : null}
-            {artifactCanViewHistory ? (
-              <DropdownMenuItem
-                data-viewer-history-menu-item
-                onSelect={() => {
-                  historyOpeningRef.current = true
-                  onHistoryOpenChange?.(true, {
-                    returnFocusTo: moreButtonRef.current,
-                  })
-                }}
-              >
-                {historyLabel}
-              </DropdownMenuItem>
-            ) : null}
+            <DropdownMenuItem
+              data-viewer-history-menu-item
+              onSelect={() => {
+                historyOpeningRef.current = true
+                onHistoryOpenChange?.(true, {
+                  returnFocusTo: moreButtonRef.current,
+                })
+              }}
+            >
+              {historyLabel}
+            </DropdownMenuItem>
             {showViewerListMenuItem ? (
               <DropdownMenuItem
                 data-viewer-list-menu-item
