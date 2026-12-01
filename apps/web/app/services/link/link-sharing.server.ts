@@ -19,7 +19,7 @@ import {
 import type { startLinkAbuseJudgment } from './link-abuse-signals.server'
 import type { Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
-import { isWorkspaceAccessRevoked } from '~/modules/access'
+import { isActiveShareableOwner } from '~/modules/access'
 import type { BillingPlan } from '~/lib/billing-prices'
 import { planTier } from '~/lib/plan-tier'
 
@@ -371,12 +371,7 @@ export async function reopenExpiredLink(
     .where('status', '=', 'active')
     .executeTakeFirst()
   const allowed =
-    (shareable.owner_user_id === actor.id &&
-      !(await isWorkspaceAccessRevoked(
-        db,
-        shareable.workspace_id,
-        actor.id,
-      ))) ||
+    (await isActiveShareableOwner(db, shareable, actor.id)) ||
     (planTier(policy.plan) === 'team' &&
       (membership?.role === 'owner' || membership?.role === 'admin'))
   if (!allowed) return { kind: 'forbidden' }

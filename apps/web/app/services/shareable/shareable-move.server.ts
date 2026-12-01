@@ -7,9 +7,8 @@ import {
   allowsHumanCliMutation,
 } from '~/lib/cli-authority-policy'
 import {
-  isWorkspaceAccessRevoked,
   isTeamWorkspaceAdmin,
-  isBotOwnedArtifactAdmin,
+  hasShareableOwnerAuthority,
   findWritableShareable,
   writableShareableSql,
   projectPlacementSql,
@@ -86,6 +85,7 @@ export async function moveShareableContainer(
     .select([
       'id',
       'owner_user_id',
+      'workspace_id',
       'container_id',
       'visibility',
       'link_expires_at',
@@ -96,10 +96,8 @@ export async function moveShareableContainer(
   if (!shareable) return { kind: 'not-found' }
 
   const privileged =
-    (shareable.owner_user_id === user.id &&
-      !(await isWorkspaceAccessRevoked(db, user.workspaceId, user.id))) ||
-    (await isTeamWorkspaceAdmin(db, user, user.workspaceId)) ||
-    (await isBotOwnedArtifactAdmin(db, user, shareable.owner_user_id))
+    (await hasShareableOwnerAuthority(db, user, shareable)) ||
+    (await isTeamWorkspaceAdmin(db, user, user.workspaceId))
   const collaborativeMove =
     (await findWritableShareable(db, user, shareableId, null)) !== null
   const allowed = privileged || collaborativeMove
@@ -249,6 +247,7 @@ export async function listMoveDestinations(
     .select([
       'shareables.id',
       'shareables.owner_user_id',
+      'shareables.workspace_id',
       'shareables.name',
       'shareables.title_override',
       'shareables.derived_title',
@@ -261,10 +260,8 @@ export async function listMoveDestinations(
   if (!shareable) return { kind: 'not-found' }
 
   const allowed =
-    (shareable.owner_user_id === user.id &&
-      !(await isWorkspaceAccessRevoked(db, user.workspaceId, user.id))) ||
+    (await hasShareableOwnerAuthority(db, user, shareable)) ||
     (await isTeamWorkspaceAdmin(db, user, user.workspaceId)) ||
-    (await isBotOwnedArtifactAdmin(db, user, shareable.owner_user_id)) ||
     (await findWritableShareable(db, user, shareableId, null)) !== null
   if (!allowed) return { kind: 'not-found' }
 

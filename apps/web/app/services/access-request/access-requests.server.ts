@@ -10,7 +10,7 @@ import { runD1Batch } from '~/lib/d1-batch.server'
 import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import { canEditProjectContainer } from '../project/projects.server'
 import {
-  isWorkspaceAccessRevoked,
+  isActiveShareableOwner,
   openShareable,
   workspaceAccessRevokedSql,
   workspaceAdminQuery,
@@ -655,8 +655,14 @@ async function capabilitiesForContext(
 ): Promise<{ canGrantArtifact: boolean; canGrantProject: boolean }> {
   const ownerAccess =
     context.ownerKind === 'human' &&
-    context.ownerUserId === user.id &&
-    !(await isWorkspaceAccessRevoked(db, context.workspaceId, user.id))
+    (await isActiveShareableOwner(
+      db,
+      {
+        owner_user_id: context.ownerUserId,
+        workspace_id: context.workspaceId,
+      },
+      user.id,
+    ))
   const canGrantArtifact =
     ownerAccess ||
     (context.ownerKind === 'bot' &&

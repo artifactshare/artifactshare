@@ -84,6 +84,13 @@ vi.mock('~/modules/access', async (original) => {
   return {
     ...actual,
     isWorkspaceAccessRevoked: isWorkspaceAccessRevokedMock,
+    isActiveShareableOwner: async (
+      db: never,
+      shareable: { owner_user_id: string; workspace_id: string },
+      userId: string,
+    ) =>
+      shareable.owner_user_id === userId &&
+      !(await isWorkspaceAccessRevokedMock(db, shareable.workspace_id, userId)),
     facts,
     openShareable: openShareableFrom(
       facts as never,

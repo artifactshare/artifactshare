@@ -39,6 +39,17 @@ export async function isWorkspaceAccessRevoked(
   return row !== undefined
 }
 
+export async function isActiveShareableOwner(
+  db: Kysely<DB>,
+  shareable: { owner_user_id: string; workspace_id: string },
+  userId: string,
+): Promise<boolean> {
+  return (
+    shareable.owner_user_id === userId &&
+    !(await isWorkspaceAccessRevoked(db, shareable.workspace_id, userId))
+  )
+}
+
 /** SQL equivalent of isWorkspaceAccessRevoked for correlated predicates. */
 export function workspaceAccessRevokedSql(
   workspaceId: AccessSqlValue,

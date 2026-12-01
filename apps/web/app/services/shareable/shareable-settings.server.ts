@@ -29,9 +29,8 @@ import {
   allowsHumanCliMutation,
 } from '~/lib/cli-authority-policy'
 import {
-  isWorkspaceAccessRevoked,
   workspaceAccessRevokedSql,
-  isBotOwnedArtifactAdmin,
+  hasShareableOwnerAuthority,
   findWritableShareable,
   writableShareableSql,
   projectPlacementSql,
@@ -121,10 +120,7 @@ export async function updateShareableMetadata(
     .where('id', '=', shareableId)
     .executeTakeFirst()
   if (!shareable) return { kind: 'not-found' }
-  const ownerAuthorized =
-    (shareable.owner_user_id === user.id &&
-      !(await isWorkspaceAccessRevoked(db, shareable.workspace_id, user.id))) ||
-    (await isBotOwnedArtifactAdmin(db, user, shareable.owner_user_id))
+  const ownerAuthorized = await hasShareableOwnerAuthority(db, user, shareable)
   const collaborativeRename =
     patch.titleOverride !== undefined &&
     patch.visibility === undefined &&

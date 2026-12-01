@@ -6,6 +6,7 @@ export {
 } from './workspace-admin'
 export {
   findWritableShareable,
+  hasShareableOwnerAuthority,
   isBotOwnedArtifactAdmin,
   ownedShareables,
   writableShareableSql,
@@ -33,6 +34,7 @@ export {
   canOpenSql,
   activeLinkExpiry,
   facts,
+  isActiveShareableOwner,
   projectAccessAllowed,
   projectAccessAllowedSql,
   projectAccessFactSelections,
