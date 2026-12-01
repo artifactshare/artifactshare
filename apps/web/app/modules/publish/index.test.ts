@@ -1,7 +1,6 @@
 import type { CliAuthority } from '~/lib/cli-authority-policy'
-import type { Kysely } from 'kysely'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { beforeEach, describe, expect, expectTypeOf, test, vi } from 'vitest'
-import type { DB } from '~/types/db'
 
 const uploadShareableMock = vi.hoisted(() => vi.fn())
 const createVersionMock = vi.hoisted(() => vi.fn())
@@ -35,13 +34,7 @@ vi.mock('~/services/bridge/bridge-publish-session.server', () => ({
 import { publish, publishPrincipal, type PublishAppendResult } from './index'
 
 const readVisibility = vi.fn()
-const db = {
-  selectFrom: vi.fn(() => ({
-    select: vi.fn(() => ({
-      where: vi.fn(() => ({ executeTakeFirst: readVisibility })),
-    })),
-  })),
-} as unknown as Kysely<DB>
+const { db } = createMigratedInMemoryDb()
 const user = {
   id: 'user-1',
   kind: 'human' as const,

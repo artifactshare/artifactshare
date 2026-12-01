@@ -1,8 +1,18 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { Kysely } from 'kysely'
 import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
-import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 
@@ -14,14 +24,20 @@ const beginStaticSiteBundleUploadSessionMock = vi.hoisted(() => vi.fn())
 const beginStaticSiteBundleVersionUploadSessionMock = vi.hoisted(() => vi.fn())
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
 const waitUntilMock = vi.hoisted(() => vi.fn())
-const createDbMock = vi.hoisted(() => vi.fn())
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
 const checkUploadAccessMock = vi.hoisted(() => vi.fn())
 const resolveUploadContainerMock = vi.hoisted(() => vi.fn())
 const recordFirstArtifactPostMock = vi.hoisted(() => vi.fn())
 
-vi.mock('cloudflare:workers', () => ({
-  env: { BUCKET: { put: putBundleFileMock } },
-}))
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  return {
+    env: {
+      BUCKET: { put: putBundleFileMock },
+      DB: createD1MockFromSqliteRef(sqliteRef),
+    },
+  }
+})
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
 }))
@@ -29,15 +45,44 @@ vi.mock('~/modules/access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/access')>()),
   isAgentPublishableDestination: isAgentPublishableDestinationMock,
 }))
-vi.mock('~/services/db.server', () => ({
-  createDb: createDbMock,
-}))
 vi.mock('~/services/static-site/static-site-upload-session.server', () => ({
   beginStaticSiteBundleUploadSession: beginStaticSiteBundleUploadSessionMock,
   beginStaticSiteBundleVersionUploadSession:
     beginStaticSiteBundleVersionUploadSessionMock,
 }))
 const putBundleFileMock = vi.hoisted(() => vi.fn())
+
+function replaceDatabase() {
+  sqliteRef.current?.close()
+  const sqlite = createMigratedInMemoryDb().sqlite
+  sqliteRef.current = sqlite
+  return sqlite
+}
+
+afterEach(() => {
+  sqliteRef.current?.close()
+  sqliteRef.current = null
+})
+
+function seedArtifact(visibility: string) {
+  const at = '2026-01-01T00:00:00.000Z'
+  sqliteRef.current?.exec(`
+    INSERT INTO workspaces (id, hd, name, created_at)
+      VALUES ('ws1', 'example.com', 'Workspace', '${at}');
+    INSERT INTO users (
+      id, email, email_verified, name, created_at, updated_at, workspace_id
+    ) VALUES ('u1', 'owner@example.com', 1, 'Owner', '${at}', '${at}', 'ws1');
+    INSERT INTO artifact_containers (
+      id, workspace_id, kind, owner_user_id, created_by_id, name, created_at,
+      updated_at
+    ) VALUES ('inbox-1', 'ws1', 'inbox', 'u1', 'u1', 'Files', '${at}', '${at}');
+    INSERT INTO shareables (
+      id, workspace_id, owner_user_id, name, artifact_kind, visibility,
+      created_at, updated_at, container_id
+    ) VALUES ('abc123def4', 'ws1', 'u1', 'Site', 'static_site',
+      '${visibility}', '${at}', '${at}', 'inbox-1');
+  `)
+}
 
 const publishMock = vi.hoisted(() => vi.fn())
 vi.mock('~/modules/publish', async (importOriginal) => {
@@ -172,7 +217,7 @@ describe('/api/shareables/uploads', () => {
         const destination =
           intent.destination.kind === 'project' ? intent.destination.id : null
         return await uploadShareableMock(
-          intent.db ?? createDbMock(),
+          intent.db,
           user,
           intent.content.bytes,
           intent.visibility ?? 'private',
@@ -211,7 +256,7 @@ describe('/api/shareables/uploads', () => {
     beginStaticSiteBundleUploadSessionMock.mockReset()
     beginStaticSiteBundleVersionUploadSessionMock.mockReset()
     requireUserApiWithBearerMiddlewareMock.mockReset()
-    createDbMock.mockReset().mockReturnValue({ mocked: true })
+    replaceDatabase()
     waitUntilMock.mockReset()
     checkUploadAccessMock.mockReset()
     checkUploadAccessMock.mockResolvedValue({ kind: 'allowed' })
@@ -360,7 +405,7 @@ describe('/api/shareables/uploads', () => {
     })
     expect(uploadShareableMock).toHaveBeenCalledTimes(1)
     const uploadCall = uploadShareableMock.mock.calls[0]
-    expect(uploadCall?.[0]).toEqual({ mocked: true })
+    expect(uploadCall?.[0]).toBeInstanceOf(Kysely)
     expect(uploadCall?.[1]).toEqual({
       id: 'u1',
       email: 'owner@example.com',
@@ -770,36 +815,31 @@ describe('/api/shareables/uploads', () => {
   })
 
   test('unknown and unauthorized upload destinations return the same error', async () => {
-    const fixture = createMigratedInMemoryDb()
     const actual = await vi.importActual<
       typeof import('~/services/project/project-placement.server')
     >('~/services/project/project-placement.server')
-    createDbMock.mockReturnValue(fixture.db)
+    const sqlite = replaceDatabase()
     resolveUploadContainerMock.mockImplementation(actual.resolveUploadContainer)
-    fixture.sqlite.exec(`
+    sqlite.exec(`
       INSERT INTO workspaces (id, name, created_at) VALUES ('ws1', 'Workspace', '2026-01-01');
       INSERT INTO users (id, email, name, workspace_id, created_at, updated_at) VALUES ('u1', 'owner@example.com', 'Owner', 'ws1', '2026-01-01', '2026-01-01'), ('other', 'other@example.com', 'Other', 'ws1', '2026-01-01', '2026-01-01');
       INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, base_visibility, created_at, updated_at) VALUES ('private', 'ws1', 'project', 'other', 'Private', 'private', '2026-01-01', '2026-01-01');
     `)
-    try {
-      const bodies = []
-      for (const id of ['missing', 'private']) {
-        const form = new FormData()
-        form.set(
-          'file',
-          new File(['<p>test</p>'], 'index.html', { type: 'text/html' }),
-        )
-        form.set('container_id', id)
-        const response = await action(actionArgs(form))
-        expect(response.status).toBe(400)
-        bodies.push(await response.json())
-      }
-      expect(bodies[0]).toEqual(bodies[1])
-      expect(bodies[0]).toMatchObject({ error: { code: 'invalid-container' } })
-      expect(uploadShareableMock).not.toHaveBeenCalled()
-    } finally {
-      await fixture.db.destroy()
+    const bodies = []
+    for (const id of ['missing', 'private']) {
+      const form = new FormData()
+      form.set(
+        'file',
+        new File(['<p>test</p>'], 'index.html', { type: 'text/html' }),
+      )
+      form.set('container_id', id)
+      const response = await action(actionArgs(form))
+      expect(response.status).toBe(400)
+      bodies.push(await response.json())
     }
+    expect(bodies[0]).toEqual(bodies[1])
+    expect(bodies[0]).toMatchObject({ error: { code: 'invalid-container' } })
+    expect(uploadShareableMock).not.toHaveBeenCalled()
   })
 
   test('single-file upload maps an unresolved destination to invalid-container', async () => {
@@ -1174,7 +1214,7 @@ describe('/api/shareables/uploads', () => {
       shareUrl: 'https://artifactshare.test/a/abc123def4',
     })
     expect(beginStaticSiteBundleUploadSessionMock).toHaveBeenCalledWith(
-      { mocked: true },
+      expect.any(Kysely),
       {
         id: 'u1',
         email: 'owner@example.com',
@@ -1831,7 +1871,7 @@ describe('/api/shareables/uploads', () => {
       created: true,
     })
     expect(resolveArtifactKeyMock).toHaveBeenCalledWith(
-      { mocked: true },
+      expect.any(Kysely),
       expect.objectContaining({ id: 'u1' }),
       null,
       'pr-482',
@@ -2037,15 +2077,7 @@ describe('/api/shareables/uploads', () => {
           fileCount: 1,
         },
       })
-      const executeTakeFirstOrThrow = vi.fn().mockResolvedValue({ visibility })
-      const db = {
-        selectFrom: vi.fn().mockReturnValue({
-          select: vi.fn().mockReturnValue({
-            where: vi.fn().mockReturnValue({ executeTakeFirstOrThrow }),
-          }),
-        }),
-      }
-      createDbMock.mockReturnValueOnce(db)
+      seedArtifact(visibility)
       const form = new FormData()
       form.append('visibility', 'project')
 
@@ -2058,7 +2090,7 @@ describe('/api/shareables/uploads', () => {
 
       expect(response.status).toBe(200)
       expect(resolveArtifactKeyMock).toHaveBeenCalledWith(
-        db,
+        expect.any(Kysely),
         expect.objectContaining({ id: 'u1' }),
         null,
         'site-key',
@@ -2067,7 +2099,7 @@ describe('/api/shareables/uploads', () => {
       expect(
         beginStaticSiteBundleVersionUploadSessionMock,
       ).toHaveBeenCalledWith(
-        db,
+        expect.any(Kysely),
         expect.objectContaining({ id: 'u1' }),
         'abc123def4',
         'key-1',
@@ -2130,7 +2162,7 @@ describe('/api/shareables/uploads', () => {
       created: true,
     })
     expect(beginStaticSiteBundleUploadSessionMock).toHaveBeenCalledWith(
-      { mocked: true },
+      expect.any(Kysely),
       expect.objectContaining({ id: 'u1' }),
       null,
       'site-key',
