@@ -80,7 +80,7 @@
 
 ## Workers
 
-- **機械検査で強制済み**: リクエストのエントリポイントと遅延初期化の契約は、`apps/web/workers/app.test.ts` が検査します。
+- **機械検査で強制済み**: リクエストのエントリポイントの契約は `apps/web/workers/app.test.ts`、遅延初期化の anchoring は `apps/web/workers/app-lazy-init.test.ts`、live websocket の入場判定は `apps/web/workers/app-live-admission.test.ts`、cron の振り分けと各 job は `apps/web/workers/scheduled-jobs.test.ts` が検査します。いずれも `cloudflare:workers` の `env.DB` にインメモリ SQLite の D1 binding を差し、アプリ側のモジュールは実物を動かします。
 - **人が判断する現行規則**: リクエスト内で作った Promise を、isolate の生存期間にわたるキャッシュへ保存しません。`apps/web/workers/app.ts` の `anchorAuthInit`・`anchorServerBuild` と、認証処理のハング復旧を維持します。途中で中断されたリクエストの Promise を isolate 全体で使い回すと、未解決状態が後続のリクエストへ引き継がれてしまうためです。
 - **復元しない事項**: 公開範囲外の運用設定は復元しません。
 
