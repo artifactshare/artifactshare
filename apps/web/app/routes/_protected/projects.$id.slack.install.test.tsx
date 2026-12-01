@@ -1,5 +1,7 @@
 import type { Kysely } from 'kysely'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
@@ -10,9 +12,6 @@ const slack = vi.hoisted(() => ({
 }))
 vi.mock('cloudflare:workers', () => ({ env: { SLACK_CLIENT_ID: 'client-id' } }))
 vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'u1', workspaceId: 'w1' }),
-}))
 vi.mock('~/services/slack/slack.server', () => slack)
 vi.mock('~/services/project/projects.server', () => ({
   findWorkspaceProject: async (
@@ -29,6 +28,8 @@ vi.mock('~/services/project/projects.server', () => ({
 }))
 
 import { loader } from './projects.$id.slack.install'
+
+const viewer = sessionUser({ id: 'u1', workspaceId: 'w1' })
 
 async function fixture() {
   const db = createMigratedInMemoryDb().db as Kysely<DB>
@@ -84,11 +85,13 @@ beforeEach(async () => {
 
 describe('project Slack install loader', () => {
   test('redirects to Slack authorize URL', async () => {
-    const response = await loader({
-      request: new Request('https://example.com/projects/proj1/slack/install'),
-      params: { id: 'proj1' },
-      context: new Map(),
-    } as never)
+    const response = await loader(
+      loaderArgs({
+        user: viewer,
+        url: 'https://example.com/projects/proj1/slack/install',
+        params: { id: 'proj1' },
+      }),
+    )
     expect(response.status).toBe(302)
     // Slack reads the authorize request as query values, in any order.
     const authorize = new URL(response.headers.get('Location')!)
@@ -105,11 +108,7 @@ describe('project Slack install loader', () => {
 
   test('returns 404 for an unknown project', async () => {
     await expect(
-      loader({
-        request: new Request('https://example.com'),
-        params: { id: 'missing' },
-        context: new Map(),
-      } as never),
+      loader(loaderArgs({ user: viewer, params: { id: 'missing' } })),
     ).rejects.toMatchObject({ status: 404 })
   })
 })

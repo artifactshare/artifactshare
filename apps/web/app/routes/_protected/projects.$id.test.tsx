@@ -3,30 +3,28 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Kysely } from 'kysely'
 import { LocaleProvider } from '~/hooks/use-t'
+import { sessionUser } from '~/test/auth-fixtures'
+import {
+  actionArgs as routeActionArgs,
+  loaderArgs as routeLoaderArgs,
+} from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
 const dbHolder = vi.hoisted(() => ({ db: null as unknown }))
 const hydration = vi.hoisted(() => ({ value: false }))
-const userState = vi.hoisted(() => ({
-  user: {
+const projectViewer = () =>
+  sessionUser({
     id: 'u1',
     workspaceId: 'w1',
     email: 'u1@example.com',
     name: 'User One',
-    image: null,
-    emailVerified: true,
-    hd: null,
-  },
-}))
+  })
+let viewer = projectViewer()
 
 vi.mock('~/services/db.server', () => ({ createDb: () => dbHolder.db }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/lib/feature-flags.server', () => ({}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => userState.user,
-  userContext: Symbol('userContext'),
-}))
 vi.mock('~/services/link/link-sharing.server', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('~/services/link/link-sharing.server')
@@ -166,35 +164,27 @@ function renderJa(element: ReactNode) {
 }
 
 function loaderArgs(projectId = 'proj1') {
-  return {
+  return routeLoaderArgs({
+    user: viewer,
     params: { id: projectId },
-    context: new Map(),
-    request: new Request(`https://example.com/projects/${projectId}`),
-  } as never
+    url: `https://example.com/projects/${projectId}`,
+  })
 }
 
 function actionArgs(intent: string, shareableId: string, projectId = 'proj1') {
-  return {
+  return routeActionArgs({
+    user: viewer,
     params: { id: projectId },
-    context: new Map(),
     request: new Request(`https://example.com/projects/${projectId}`, {
       method: 'POST',
       body: new URLSearchParams({ intent, shareableId }),
     }),
-  } as never
+  })
 }
 
 beforeEach(() => {
   hydration.value = false
-  userState.user = {
-    id: 'u1',
-    workspaceId: 'w1',
-    email: 'u1@example.com',
-    name: 'User One',
-    image: null,
-    emailVerified: true,
-    hd: null,
-  }
+  viewer = projectViewer()
 })
 
 describe('project detail loader', () => {
@@ -394,7 +384,7 @@ describe('project detail loader', () => {
       .set({ base_visibility: 'private' })
       .where('id', '=', 'proj1')
       .execute()
-    userState.user = { ...userState.user, id: 'u2', email: 'u2@example.com' }
+    viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
     await expect(loader(loaderArgs())).rejects.toMatchObject({ status: 404 })
 
     await db
@@ -561,8 +551,8 @@ describe('shared project pins visibility', () => {
         updated_at: '2026-01-01T00:00:00Z',
       })
       .execute()
-    userState.user = {
-      ...userState.user,
+    viewer = {
+      ...viewer,
       id: 'u9',
       workspaceId: 'w2',
       email: 'guest@partner.example.com',
@@ -717,8 +707,8 @@ describe('pin action', () => {
         updated_at: '2026-01-01T00:00:00Z',
       })
       .execute()
-    userState.user = {
-      ...userState.user,
+    viewer = {
+      ...viewer,
       id: 'u9',
       workspaceId: 'w2',
       email: 'guest@partner.example.com',
@@ -1091,8 +1081,8 @@ test.each(['member', 'shared'] as const)(
             updated_at: NOW,
           })
           .execute()
-        userState.user = {
-          ...userState.user,
+        viewer = {
+          ...viewer,
           id: 'u2',
           workspaceId: 'w2',
           email: 'u2@example.com',

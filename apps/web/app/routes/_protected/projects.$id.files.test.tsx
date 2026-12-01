@@ -2,28 +2,23 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Kysely } from 'kysely'
 import { bindI18n } from '~/lib/i18n'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
 const dbHolder = vi.hoisted(() => ({ db: null as unknown }))
-const userState = vi.hoisted(() => ({
-  user: {
+const projectViewer = () =>
+  sessionUser({
     id: 'u1',
     workspaceId: 'w1',
     email: 'u1@example.com',
     name: 'User One',
-    image: null,
-    emailVerified: true,
-    hd: null,
-  },
-}))
+  })
+let viewer = projectViewer()
 
 vi.mock('~/services/db.server', () => ({ createDb: () => dbHolder.db }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => userState.user,
-  userContext: Symbol('userContext'),
-}))
 vi.mock('~/services/link/link-sharing.server', () => ({
   isLinkSharingAllowedByPolicy: async () => false,
   loadWorkspaceLinkPolicy: async () => null,
@@ -119,23 +114,11 @@ function args(cursor?: { createdAt: string; id: string }) {
         JSON.stringify(cursor),
       )}`
     : 'https://example.com/projects/proj1/files'
-  return {
-    params: { id: 'proj1' },
-    context: new Map(),
-    request: new Request(url),
-  } as never
+  return loaderArgs({ user: viewer, params: { id: 'proj1' }, url })
 }
 
 beforeEach(() => {
-  userState.user = {
-    id: 'u1',
-    workspaceId: 'w1',
-    email: 'u1@example.com',
-    name: 'User One',
-    image: null,
-    emailVerified: true,
-    hd: null,
-  }
+  viewer = projectViewer()
 })
 
 describe('project files subpage loader', () => {
@@ -329,8 +312,8 @@ describe('project files subpage loader', () => {
 
   test('unrelated user from another workspace gets 404', async () => {
     await fixture()
-    userState.user = {
-      ...userState.user,
+    viewer = {
+      ...viewer,
       id: 'u9',
       workspaceId: 'w2',
       email: 'u9@example.com',
@@ -345,7 +328,7 @@ describe('project files subpage loader', () => {
       .set({ base_visibility: 'private' })
       .where('id', '=', 'proj1')
       .execute()
-    userState.user = { ...userState.user, id: 'u2', email: 'u2@example.com' }
+    viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
     await expect(loader(args())).rejects.toMatchObject({ status: 404 })
 
     await db
@@ -382,8 +365,8 @@ describe('project files subpage loader', () => {
         updated_at: '2026-01-01T00:00:00Z',
       })
       .execute()
-    userState.user = {
-      ...userState.user,
+    viewer = {
+      ...viewer,
       id: 'u9',
       workspaceId: 'w2',
       email: 'u9@example.com',

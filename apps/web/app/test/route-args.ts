@@ -61,15 +61,19 @@ export function routerUrl(requestUrl: string | URL) {
   return url
 }
 
-export type RouteArgsInit = RouteContextInit & {
-  request?: Request
-  url?: string
-  params?: Params
-  pattern?: string
-  context?: RouterContextProvider
-}
+export type RouteArgsInit<RouteParams extends Params = Params> =
+  RouteContextInit & {
+    request?: Request
+    url?: string
+    params?: RouteParams
+    pattern?: string
+    context?: RouterContextProvider
+  }
 
-function routeArgs(init: RouteArgsInit, fallbackMethod: 'GET' | 'POST') {
+function routeArgs<RouteParams extends Params>(
+  init: RouteArgsInit<RouteParams>,
+  fallbackMethod: 'GET' | 'POST',
+) {
   const request =
     init.request ??
     new Request(init.url ?? 'https://artifactshare.test/', {
@@ -80,15 +84,19 @@ function routeArgs(init: RouteArgsInit, fallbackMethod: 'GET' | 'POST') {
     request,
     url,
     pattern: init.pattern ?? url.pathname,
-    params: init.params ?? {},
+    params: (init.params ?? {}) as RouteParams,
     context: init.context ?? routeContext(init),
   }
 }
 
-export function loaderArgs(init: RouteArgsInit = {}): LoaderFunctionArgs {
+export function loaderArgs<RouteParams extends Params = Params>(
+  init: RouteArgsInit<RouteParams> = {},
+): LoaderFunctionArgs & { params: RouteParams } {
   return routeArgs(init, 'GET')
 }
 
-export function actionArgs(init: RouteArgsInit = {}): ActionFunctionArgs {
+export function actionArgs<RouteParams extends Params = Params>(
+  init: RouteArgsInit<RouteParams> = {},
+): ActionFunctionArgs & { params: RouteParams } {
   return routeArgs(init, 'POST')
 }
