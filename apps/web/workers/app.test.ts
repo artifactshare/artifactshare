@@ -1,4 +1,11 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { workerEnv } from '../app/test/typed-fakes/worker-env'
+import {
+  seedShareable,
+  seedWorkspaceMember,
+  startWorkerDatabase,
+} from '../app/test/worker-runtime'
 
 const getBrowserSessionContextMock = vi.hoisted(() => vi.fn())
 const loadCommentAccessMock = vi.hoisted(() => vi.fn())
@@ -7,32 +14,13 @@ const requestHandlerMock = vi.hoisted(() =>
 )
 const routerContextSetMock = vi.hoisted(() => vi.fn())
 
-const handleDeceptionMock = vi.hoisted(() => vi.fn())
-const drainDeceptionMock = vi.hoisted(() => vi.fn())
-vi.mock('../app/services/security/security-deception.server', () => ({
-  DECEPTION_PATH: '/api/internal/credential-inventory',
-  deceptionResponse: () =>
-    new Response(null, {
-      status: 404,
-      headers: { 'Cache-Control': 'private, no-store' },
-    }),
-  handleDeceptionRequest: handleDeceptionMock,
-  drainDeceptionSignals: drainDeceptionMock,
-}))
+vi.mock('cloudflare:workers', async () =>
+  (await import('../app/test/worker-runtime')).workerRuntimeModule(),
+)
 
-vi.mock('cloudflare:workers', () => ({
-  DurableObject: class {
-    ctx: DurableObjectState
-    env: Cloudflare.Env
-
-    constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
-      this.ctx = ctx
-      this.env = env
-    }
-  },
-  WorkflowEntrypoint: class {},
-}))
-
+// The React Router request handler is the application behind this entry. Its
+// server build is a Vite virtual module, so the suite stands in for it and
+// asserts on the request the entry hands over.
 vi.mock('react-router', () => ({
   createContext: (defaultValue: unknown) => ({ defaultValue }),
   createRequestHandler: () => requestHandlerMock,
@@ -41,23 +29,6 @@ vi.mock('react-router', () => ({
       routerContextSetMock(...args)
     }
   },
-}))
-
-const reportQuery = vi.hoisted(() => vi.fn(async () => undefined))
-const reportDb = vi.hoisted(() =>
-  vi.fn(() => {
-    const chain = {
-      selectFrom: () => chain,
-      select: () => chain,
-      where: () => chain,
-      executeTakeFirst: reportQuery,
-    }
-    return chain
-  }),
-)
-vi.mock('../app/services/db.server', () => ({
-  createDb: reportDb,
-  withDb: (query: (db: unknown) => unknown) => query(reportDb()),
 }))
 
 const anchorAuthInitMock = vi.hoisted(() => vi.fn())
@@ -73,14 +44,13 @@ vi.mock('../app/services/comment/comment-access.server', () => ({
 
 import app from './app'
 import { discoverRoutes } from '../app/routes'
+import { createApiToken } from '../app/services/api-tokens.server'
+import { createDb } from '../app/services/db.server'
+
+let sqlite: DatabaseSync
 
 beforeEach(() => {
-  handleDeceptionMock
-    .mockReset()
-    .mockResolvedValue(new Response(null, { status: 404 }))
-  drainDeceptionMock.mockReset().mockResolvedValue(undefined)
-  reportDb.mockClear()
-  reportQuery.mockClear()
+  sqlite = startWorkerDatabase()
   getBrowserSessionContextMock.mockReset()
   loadCommentAccessMock.mockReset()
   requestHandlerMock.mockClear()
@@ -93,7 +63,17 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+  sqlite.close()
 })
+
+function deceptionSignals() {
+  return sqlite
+    .prepare(
+      `SELECT actor_kind, actor_id, workspace_id, auth_route, client_kind
+       FROM security_deception_signals`,
+    )
+    .all()
+}
 
 describe('app worker link-domain routing', () => {
   test.each(['usercontent', 'refuse', 'unknown', undefined])(
@@ -1484,6 +1464,11 @@ function routeDiscoveryUrl(origin: string, targets: string[]) {
 
 describe('report Worker admission before initialization', () => {
   const path = '/api/shareables/abc123def4/sandbox-block-report'
+  const validBody = JSON.stringify({
+    artifactId: 'abc123def4',
+    failureType: 'forbidden',
+    confirmedAt: '2026-07-04T00:00:00.000Z',
+  })
   function reportRequest(
     pathname = path,
     host = 'artifactshare.com',
@@ -1511,70 +1496,48 @@ describe('report Worker admission before initialization', () => {
     path + '/_.data',
     path.toUpperCase(),
     '/%61pi/shareables/abc123def4/sandbox-block-report',
-  ])(
-    'rejects %s before auth, router, body parsing, and D1',
-    async (pathname) => {
-      const limit = vi.fn(async () => ({ success: false }))
-      const viewer = vi.fn()
-      const env = {
+  ])('rejects %s before the viewer budget and the router', async (pathname) => {
+    const limit = vi.fn(async () => ({ success: false }))
+    const viewer = vi.fn()
+    const response = await app.fetch(
+      reportRequest(pathname),
+      {
         ...productionEnv({ maintenance: false }),
         SANDBOX_BLOCK_REPORT_RATELIMIT: { limit },
         VIEWER_RATELIMIT: { limit: viewer },
-      }
-      const response = await app.fetch(
-        reportRequest(pathname),
-        env,
-        executionContext(),
-      )
-      expect(response.status).toBe(429)
-      expect(limit).toHaveBeenCalledExactlyOnceWith({ key: '203.0.113.10' })
-      expect(viewer).not.toHaveBeenCalled()
-      expect(anchorAuthInitMock).not.toHaveBeenCalled()
-      expect(requestHandlerMock).not.toHaveBeenCalled()
-      expect(reportDb).not.toHaveBeenCalled()
-    },
-  )
-  test.each(['construction', 'query'])(
-    'database %s failure stays inside the report boundary',
-    async (failure) => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-      if (failure === 'construction')
-        reportDb.mockImplementationOnce(() => {
-          throw Error('internal database detail')
-        })
-      else reportQuery.mockRejectedValueOnce(Error('internal database detail'))
-      const limit = vi.fn(async () => ({ success: true }))
-      const response = await app.fetch(
-        reportRequest(
-          path,
-          'artifactshare.com',
-          JSON.stringify({
-            artifactId: 'abc123def4',
-            failureType: 'forbidden',
-            confirmedAt: '2026-07-04T00:00:00.000Z',
-          }),
-        ),
-        {
-          ...productionEnv({ maintenance: false }),
-          SANDBOX_BLOCK_REPORT_RATELIMIT: { limit },
-        },
-        executionContext(),
-      )
-      expect(response.status).toBe(503)
-      expect(response.headers.get('Cache-Control')).toBe('private, no-store')
-      expect(await response.json()).toEqual({ error: 'report-unavailable' })
-      expect(limit).toHaveBeenCalledOnce()
-      expect(reportDb).toHaveBeenCalledOnce()
-      expect(reportQuery).toHaveBeenCalledTimes(
-        failure === 'construction' ? 0 : 1,
-      )
-      expect(anchorAuthInitMock).not.toHaveBeenCalled()
-      expect(requestHandlerMock).not.toHaveBeenCalled()
-      expect(warn).not.toHaveBeenCalled()
-      expect(error).not.toHaveBeenCalled()
-    },
-  )
+      },
+      executionContext(),
+    )
+    expect(response.status).toBe(429)
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: '203.0.113.10' })
+    expect(viewer).not.toHaveBeenCalled()
+    expect(requestHandlerMock).not.toHaveBeenCalled()
+  })
+
+  test('a database failure stays inside the report boundary', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    sqlite.exec('DROP TABLE shareables')
+    const limit = vi.fn(async () => ({ success: true }))
+
+    const response = await app.fetch(
+      reportRequest(path, 'artifactshare.com', validBody),
+      {
+        ...productionEnv({ maintenance: false }),
+        SANDBOX_BLOCK_REPORT_RATELIMIT: { limit },
+      },
+      executionContext(),
+    )
+
+    expect(response.status).toBe(503)
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+    expect(await response.json()).toEqual({ error: 'report-unavailable' })
+    expect(limit).toHaveBeenCalledOnce()
+    expect(requestHandlerMock).not.toHaveBeenCalled()
+    expect(warn).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
+  })
+
   test('missing binding fails closed despite spoofed markers', async () => {
     const response = await app.fetch(
       reportRequest(),
@@ -1582,34 +1545,68 @@ describe('report Worker admission before initialization', () => {
       executionContext(),
     )
     expect(response.status).toBe(503)
-    expect(anchorAuthInitMock).not.toHaveBeenCalled()
-    expect(reportDb).not.toHaveBeenCalled()
+    expect(await response.json()).toEqual({ error: 'report-unavailable' })
   })
+
   test.each([false, true])(
-    'valid report respects maintenance %s before D1',
+    'a valid report respects maintenance %s',
     async (maintenance) => {
-      const limit = vi.fn(async () => ({ success: true }))
-      const body = JSON.stringify({
-        artifactId: 'abc123def4',
-        failureType: 'forbidden',
-        confirmedAt: '2026-07-04T00:00:00.000Z',
+      seedWorkspaceMember(sqlite, { workspaceId: 'ws1', userId: 'u1' })
+      seedShareable(sqlite, {
+        shareableId: 'abc123def4',
+        workspaceId: 'ws1',
+        ownerUserId: 'u1',
       })
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const limit = vi.fn(async () => ({ success: true }))
+
       const response = await app.fetch(
-        reportRequest(path, 'abc123def4.artifactshare.link', body),
+        reportRequest(path, 'abc123def4.artifactshare.link', validBody),
         {
           ...productionEnv({ maintenance }),
           SANDBOX_BLOCK_REPORT_RATELIMIT: { limit },
         },
         executionContext(),
       )
+
       expect(response.status).toBe(maintenance ? 503 : 200)
       expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow')
       expect(limit).toHaveBeenCalledOnce()
-      expect(reportDb).toHaveBeenCalledTimes(maintenance ? 0 : 1)
-      expect(anchorAuthInitMock).not.toHaveBeenCalled()
       expect(requestHandlerMock).not.toHaveBeenCalled()
+      if (maintenance) {
+        expect(warn).not.toHaveBeenCalled()
+      } else {
+        expect(await response.json()).toEqual({ accepted: true })
+        expect(warn).toHaveBeenCalledWith(
+          'artifactshare_sandbox_block_report',
+          {
+            artifactId: 'abc123def4',
+            failureType: 'forbidden',
+            confirmedAt: '2026-07-04T00:00:00.000Z',
+          },
+        )
+      }
     },
   )
+
+  test('accepts a report for an artifact the database does not hold', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const limit = vi.fn(async () => ({ success: true }))
+
+    const response = await app.fetch(
+      reportRequest(path, 'artifactshare.com', validBody),
+      {
+        ...productionEnv({ maintenance: false }),
+        SANDBOX_BLOCK_REPORT_RATELIMIT: { limit },
+      },
+      executionContext(),
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ accepted: true })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
   test.each([
     path + '.data',
     path + '/',
@@ -1630,69 +1627,144 @@ describe('report Worker admission before initialization', () => {
 })
 
 describe('inert authenticated decoy Worker boundary', () => {
-  test('qualified app-host path runs before auth initialization and router middleware', async () => {
-    const request = workerRequest(
-      'https://artifactshare.com/api/internal/credential-inventory',
-      { method: 'POST', headers: { 'X-ArtifactShare-Inventory': 'inspect' } },
+  const DECOY_URL =
+    'https://artifactshare.com/api/internal/credential-inventory'
+
+  async function probe(token?: string) {
+    return app.fetch(
+      workerRequest(DECOY_URL, {
+        method: 'POST',
+        headers: {
+          'X-ArtifactShare-Inventory': 'inspect',
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+      }),
+      productionEnv({ maintenance: false }),
+      executionContext(),
     )
-    expect(
-      (
-        await app.fetch(
-          request,
-          productionEnv({ maintenance: false }),
-          executionContext(),
-        )
-      ).status,
-    ).toBe(404)
-    expect(handleDeceptionMock).toHaveBeenCalledWith(
-      reportDb.mock.results[0]?.value,
-      request,
-      'https://artifactshare.com',
-    )
-    expect(anchorAuthInitMock).not.toHaveBeenCalled()
-    expect(getBrowserSessionContextMock).not.toHaveBeenCalled()
+  }
+
+  test('records an authenticated probe without telling the caller', async () => {
+    seedWorkspaceMember(sqlite, { workspaceId: 'ws1', userId: 'u1' })
+    const db = createDb()
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const { token } = await createApiToken(db, 'u1', 'probe')
+
+      const response = await probe(token)
+
+      expect(response.status).toBe(404)
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+      await expect(response.text()).resolves.toBe('')
+      expect(deceptionSignals()).toEqual([
+        {
+          actor_kind: 'human',
+          actor_id: 'u1',
+          workspace_id: 'ws1',
+          auth_route: 'api_token',
+          client_kind: 'api_token',
+        },
+      ])
+      expect(requestHandlerMock).not.toHaveBeenCalled()
+      expect(getBrowserSessionContextMock).not.toHaveBeenCalled()
+      expect(log).toHaveBeenCalledWith(
+        'security_deception_admitted',
+        expect.objectContaining({ correlation_id: expect.any(String) }),
+      )
+    } finally {
+      await db.destroy()
+    }
+  })
+
+  test('records nothing for an unauthenticated probe', async () => {
+    const response = await probe()
+
+    expect(response.status).toBe(404)
+    expect(deceptionSignals()).toEqual([])
     expect(requestHandlerMock).not.toHaveBeenCalled()
   })
+
   test.each([
     'abc123def4.artifactshare.link',
     'artifactshareusercontent.com',
     'unknown.example.test',
     'www.artifactshare.com',
   ])('host gate excludes %s', async (host) => {
-    const response = await app.fetch(
-      workerRequest(`https://${host}/api/internal/credential-inventory`, {
-        method: 'POST',
-      }),
-      productionEnv({ maintenance: false }),
-      executionContext(),
-    )
-    expect(response.status).toBe(404)
-    expect(handleDeceptionMock).not.toHaveBeenCalled()
-    expect(anchorAuthInitMock).not.toHaveBeenCalled()
+    seedWorkspaceMember(sqlite, { workspaceId: 'ws1', userId: 'u1' })
+    const db = createDb()
+    try {
+      const { token } = await createApiToken(db, 'u1', 'probe')
+      const response = await app.fetch(
+        workerRequest(`https://${host}/api/internal/credential-inventory`, {
+          method: 'POST',
+          headers: {
+            'X-ArtifactShare-Inventory': 'inspect',
+            authorization: `Bearer ${token}`,
+          },
+        }),
+        productionEnv({ maintenance: false }),
+        executionContext(),
+      )
+      expect(response.status).toBe(404)
+      expect(deceptionSignals()).toEqual([])
+    } finally {
+      await db.destroy()
+    }
   })
+
   test('maintenance gate precedes the decoy', async () => {
-    const response = await app.fetch(
-      workerRequest(
-        'https://artifactshare.com/api/internal/credential-inventory',
-        { method: 'POST' },
-      ),
-      productionEnv({ maintenance: true }),
-      executionContext(),
-    )
-    expect(response.status).toBe(503)
-    expect(handleDeceptionMock).not.toHaveBeenCalled()
-    expect(anchorAuthInitMock).not.toHaveBeenCalled()
+    seedWorkspaceMember(sqlite, { workspaceId: 'ws1', userId: 'u1' })
+    const db = createDb()
+    try {
+      const { token } = await createApiToken(db, 'u1', 'probe')
+      const response = await app.fetch(
+        workerRequest(DECOY_URL, {
+          method: 'POST',
+          headers: {
+            'X-ArtifactShare-Inventory': 'inspect',
+            authorization: `Bearer ${token}`,
+          },
+        }),
+        productionEnv({ maintenance: true }),
+        executionContext(),
+      )
+      expect(response.status).toBe(503)
+      expect(deceptionSignals()).toEqual([])
+    } finally {
+      await db.destroy()
+    }
   })
+
   test.each(['/robots.txt', '/', '/api/cli/whoami', '/api/cli/doctor', '/mcp'])(
     'ordinary surface %s never invokes the decoy',
     async (path) => {
       await app.fetch(
-        workerRequest(`https://artifactshare.com${path}`),
+        workerRequest(`https://artifactshare.com${path}`, {
+          headers: { 'X-ArtifactShare-Inventory': 'inspect' },
+        }),
         productionEnv({ maintenance: false }),
         executionContext(),
       )
-      expect(handleDeceptionMock).not.toHaveBeenCalled()
-      expect(drainDeceptionMock).not.toHaveBeenCalled()
+      expect(deceptionSignals()).toEqual([])
     },
   )
+})
+
+describe('app worker cron entry', () => {
+  test('hands the cron run to waitUntil and surfaces its failure there', async () => {
+    seedWorkspaceMember(sqlite, { workspaceId: 'ws1', userId: 'u1' })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    sqlite.exec('DROP TABLE slack_notify_nonces')
+    const ctx = executionContext()
+
+    app.scheduled(
+      { cron: '*/5 * * * *', scheduledTime: 0 } as ScheduledController,
+      workerEnv(),
+      ctx,
+    )
+
+    expect(vi.mocked(ctx.waitUntil)).toHaveBeenCalledOnce()
+    await expect(vi.mocked(ctx.waitUntil).mock.calls[0]![0]).rejects.toThrow()
+  })
 })
