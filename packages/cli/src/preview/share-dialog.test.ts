@@ -407,10 +407,10 @@ test('the dialog page is served with both locales embedded', async () => {
     const response = await rawRequest(port, { path: '/' })
     assert.equal(response.status, 200)
     assert.ok(response.body.includes('artifactshare-preview-share'))
-    const bootstrap = JSON.parse(
-      /var bootstrap = (\{.*\});/.exec(response.body)![1]!,
+    const config = JSON.parse(
+      /artifactshareShareDialog\.start\((\{.*\})\);/.exec(response.body)![1]!,
     )
-    const { en, ja } = bootstrap.messages
+    const { en, ja } = config.messages
     assert.deepEqual(Object.keys(en).sort(), Object.keys(ja).sort())
     assert.ok(Object.keys(en).length > 0)
     assert.ok(

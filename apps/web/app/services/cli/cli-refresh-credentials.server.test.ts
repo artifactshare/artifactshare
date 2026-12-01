@@ -2,7 +2,11 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createD1BatchDbMock, createD1BatchFixture } from '~/test/d1-batch-mock'
-import { seedUser, seedWorkspace } from '~/test/db-seed-fixture'
+import {
+  seedCliDeviceSession,
+  seedUser,
+  seedWorkspace,
+} from '~/test/db-seed-fixture'
 import type { DB } from '~/types/db'
 
 const sqliteRef = vi.hoisted(() => ({
@@ -28,6 +32,26 @@ describe('cli-refresh-credentials service', () => {
   const secret = 'test-secret-with-enough-entropy'
   let sqlite: DatabaseSync
   let db: Kysely<DB>
+  let deviceSessions = 0
+
+  const issueCredential = async (
+    userId = 'u1',
+    deviceName: string | null = null,
+    deviceId: string | null = null,
+  ) => {
+    deviceSessions += 1
+    const token = `device-token-${deviceSessions}`
+    seedCliDeviceSession(sqlite, userId, token)
+    const issued = await issueCliRefreshCredential(
+      db,
+      userId,
+      token,
+      deviceName,
+      deviceId,
+    )
+    if (!issued) throw new Error(`issuing a credential for ${userId} failed`)
+    return { ...issued, deviceToken: token }
+  }
 
   beforeEach(() => {
     const fixture = createD1BatchFixture({ sqlite: sqliteRef })
@@ -36,6 +60,7 @@ describe('cli-refresh-credentials service', () => {
     db = fixture.db
     seedWorkspace(sqlite)
     seedUser(sqlite, 'u1')
+    deviceSessions = 0
   })
 
   afterEach(async () => {
@@ -292,7 +317,7 @@ describe('cli-refresh-credentials service', () => {
   test.each([null, 'rotate', 'replay', 'interleaved', 'legacy-interleaved'])(
     'rejects unknown family presets for %s without issuing records',
     async (mode) => {
-      const issued = await issueCliRefreshCredential(db, 'u1')
+      const issued = await issueCredential()
       if (mode === 'replay') {
         expect(
           (await refreshCliSession(db, issued.refreshToken, 'rotate', secret))
@@ -338,7 +363,7 @@ describe('cli-refresh-credentials service', () => {
   test.each(['preflight', 'commit'])(
     'rejects issuance from an unknown referenced family preset at %s',
     async (stage) => {
-      const issued = await issueCliRefreshCredential(db, 'u1')
+      const issued = await issueCredential()
       const refreshed = await refreshCliSession(
         db,
         issued.refreshToken,
@@ -421,7 +446,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('does not erase an invalid source row and mint a legacy authority during issuance', async () => {
-    await issueCliRefreshCredential(db, 'u1')
+    await issueCredential()
     sqlite.exec(`INSERT INTO sessions (id, user_id, token, expires_at, user_agent, created_at, updated_at)
       VALUES ('s1', 'u1', 'ass_test', '2099-01-01T00:00:00.000Z', 'artifactshare-cli-device', '2026-01-01', '2026-01-01')`)
     sqlite.exec(`INSERT INTO cli_session_authorities (session_id, family_id, kind, preset, bearer_only, created_at)
@@ -454,11 +479,11 @@ describe('cli-refresh-credentials service', () => {
       sqlite
         .prepare('SELECT COUNT(*) AS count FROM cli_refresh_sessions')
         .get(),
-    ).toEqual({ count: 0 })
+    ).toEqual({ count: 1 })
   })
 
   test('issues a refresh credential and stores only a hash', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const row = readRefreshRow(sqlite)
 
     expect(issued.refreshToken).toMatch(/^asr_/)
@@ -810,7 +835,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('refreshes a session and records last use', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const result = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -823,7 +848,9 @@ describe('cli-refresh-credentials service', () => {
     expect(result.sessionToken).toMatch(/^ass_/)
 
     const session = sqlite
-      .prepare(`SELECT user_id, token, expires_at FROM sessions`)
+      .prepare(
+        `SELECT user_id, token, expires_at FROM sessions WHERE token LIKE 'ass_%'`,
+      )
       .get() as { user_id: string; token: string; expires_at: string }
     expect(session).toEqual({
       user_id: 'u1',
@@ -834,7 +861,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('keeps the pre-rotation request shape working during CLI rollout', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const result = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -856,7 +883,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('rejects the legacy request shape after a family has rotated', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const rotated = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -874,7 +901,7 @@ describe('cli-refresh-credentials service', () => {
   test.each([null, 'inactive-family-rotation'])(
     'rejects refresh when the credential family is inactive (request id: %s)',
     async (rotationRequestId) => {
-      const issued = await issueCliRefreshCredential(db, 'u1')
+      const issued = await issueCredential()
       sqlite
         .prepare(
           `UPDATE cli_family_authorities
@@ -894,7 +921,11 @@ describe('cli-refresh-credentials service', () => {
         ),
       ).toEqual({ kind: 'invalid' })
       expect(
-        sqlite.prepare('SELECT COUNT(*) AS count FROM sessions').get(),
+        sqlite
+          .prepare(
+            `SELECT COUNT(*) AS count FROM sessions WHERE token LIKE 'ass_%'`,
+          )
+          .get(),
       ).toEqual({ count: 0 })
       expect(readRefreshRow(sqlite).revoked_at).toBeNull()
     },
@@ -907,7 +938,7 @@ describe('cli-refresh-credentials service', () => {
       kind: 'invalid',
     })
 
-    const expired = await issueCliRefreshCredential(db, 'u1')
+    const expired = await issueCredential()
     sqlite
       .prepare(
         `UPDATE cli_refresh_credentials
@@ -921,7 +952,7 @@ describe('cli-refresh-credentials service', () => {
     })
 
     sqlite.prepare(`DELETE FROM cli_refresh_credentials`).run()
-    const revoked = await issueCliRefreshCredential(db, 'u1')
+    const revoked = await issueCredential()
     sqlite
       .prepare(
         `UPDATE cli_refresh_credentials
@@ -936,7 +967,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('refresh credential re-issues a session against the current workspace', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     sqlite.exec(`
       INSERT INTO workspaces (
         id, hd, name, created_at, plan, storage_used_bytes,
@@ -976,7 +1007,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('replays one rotation idempotently and rejects a different rotation id', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const first = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -1005,12 +1036,16 @@ describe('cli-refresh-credentials service', () => {
         .get(),
     ).toEqual({ count: 2 })
     expect(
-      sqlite.prepare('SELECT COUNT(*) AS count FROM sessions').get(),
+      sqlite
+        .prepare(
+          `SELECT COUNT(*) AS count FROM sessions WHERE token LIKE 'ass_%'`,
+        )
+        .get(),
     ).toEqual({ count: 1 })
   })
 
   test('clears expired replay material without breaking lineage or revocation', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const rotated = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -1062,7 +1097,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('keeps live replay rows and clears expired partial replay material', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const rotated = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -1102,7 +1137,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('concurrent refreshes with one rotation id converge on one credential', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     let winner: Awaited<ReturnType<typeof refreshCliSession>> | undefined
     sqliteRef.beforeNextBatch = async () => {
       winner = await refreshCliSession(
@@ -1128,12 +1163,16 @@ describe('cli-refresh-credentials service', () => {
         .get(),
     ).toEqual({ count: 2 })
     expect(
-      sqlite.prepare('SELECT COUNT(*) AS count FROM sessions').get(),
+      sqlite
+        .prepare(
+          `SELECT COUNT(*) AS count FROM sessions WHERE token LIKE 'ass_%'`,
+        )
+        .get(),
     ).toEqual({ count: 1 })
   })
 
   test('revokes the active credential family and records lifecycle audit events', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const rotated = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -1184,7 +1223,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('revokes sessions minted by the legacy refresh path', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const refreshed = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -1193,10 +1232,12 @@ describe('cli-refresh-credentials service', () => {
     )
     expect(refreshed.kind).toBe('ok')
     expect(
-      sqlite.prepare('SELECT COUNT(*) AS count FROM sessions').get(),
-    ).toEqual({
-      count: 1,
-    })
+      sqlite
+        .prepare(
+          `SELECT COUNT(*) AS count FROM sessions WHERE token LIKE 'ass_%'`,
+        )
+        .get(),
+    ).toEqual({ count: 1 })
 
     expect(await revokeCliRefreshCredential(db, issued.refreshToken)).toBe('ok')
     expect(
@@ -1207,8 +1248,8 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('single-family revoke only deletes sessions linked to that family', async () => {
-    const first = await issueCliRefreshCredential(db, 'u1')
-    const second = await issueCliRefreshCredential(db, 'u1')
+    const first = await issueCredential()
+    const second = await issueCredential()
     const secondSession = await refreshCliSession(
       db,
       second.refreshToken,
@@ -1233,10 +1274,11 @@ describe('cli-refresh-credentials service', () => {
     const remainingSessions = sqlite
       .prepare('SELECT token FROM sessions ORDER BY token')
       .all()
-    expect(remainingSessions).toHaveLength(4)
+    expect(remainingSessions).toHaveLength(5)
     expect(remainingSessions).toEqual(
       expect.arrayContaining([
         { token: 'ass_pre_link' },
+        { token: second.deviceToken },
         { token: secondSession.sessionToken },
         { token: 'browser-session' },
         { token: 'pending-device-login' },
@@ -1245,7 +1287,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('fails closed when legacy data has a null family id', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     sqlite.prepare('UPDATE cli_refresh_credentials SET family_id = NULL').run()
 
     expect(await revokeCliRefreshCredential(db, issued.refreshToken)).toBe(
@@ -1258,8 +1300,8 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('lists one row per active family', async () => {
-    await issueCliRefreshCredential(db, 'u1')
-    await issueCliRefreshCredential(db, 'u1')
+    await issueCredential()
+    await issueCredential()
     const families = readRefreshFamilies(sqlite)
     sqlite
       .prepare(
@@ -1287,8 +1329,8 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('revokes one family idempotently and audits only the mutation', async () => {
-    await issueCliRefreshCredential(db, 'u1')
-    await issueCliRefreshCredential(db, 'u1')
+    await issueCredential()
+    await issueCredential()
     const [familyId] = readRefreshFamilies(sqlite)
 
     await revokeCliRefreshCredentialFamily(db, 'u1', familyId!)
@@ -1308,7 +1350,7 @@ describe('cli-refresh-credentials service', () => {
 
   test('a foreign family id is a no-op', async () => {
     seedUser(sqlite, 'u2')
-    await issueCliRefreshCredential(db, 'u2')
+    await issueCredential('u2')
     const [familyId] = readRefreshFamilies(sqlite, 'u2')
 
     await revokeCliRefreshCredentialFamily(db, 'u1', familyId!)
@@ -1318,7 +1360,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('self revoke marks an expired family revoked and audits once', async () => {
-    await issueCliRefreshCredential(db, 'u1')
+    await issueCredential()
     const [familyId] = readRefreshFamilies(sqlite)
     sqlite
       .prepare('UPDATE cli_refresh_credentials SET expires_at = ?')
@@ -1332,7 +1374,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('revoking one listed family preserves unattributable sessions', async () => {
-    await issueCliRefreshCredential(db, 'u1')
+    await issueCredential()
     const [familyId] = readRefreshFamilies(sqlite)
     sqlite
       .prepare(
@@ -1351,8 +1393,8 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('revokes all of the current user families', async () => {
-    await issueCliRefreshCredential(db, 'u1')
-    await issueCliRefreshCredential(db, 'u1')
+    await issueCredential()
+    await issueCredential()
 
     await revokeAllCliRefreshCredentialFamilies(db, 'u1')
 
@@ -1367,7 +1409,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('revoke all marks expired siblings in an active family revoked', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     await refreshCliSession(db, issued.refreshToken, 'rotation', secret)
     sqlite
       .prepare(
@@ -1389,7 +1431,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('revoke all deletes sessions linked to a superseded family', async () => {
-    const old = await issueCliRefreshCredential(db, 'u1')
+    const old = await issueCredential()
     const session = await refreshCliSession(
       db,
       old.refreshToken,
@@ -1403,7 +1445,7 @@ describe('cli-refresh-credentials service', () => {
         'UPDATE cli_refresh_credentials SET revoked_at = ? WHERE family_id = ?',
       )
       .run('2026-01-02T00:00:00.000Z', oldFamilyId)
-    await issueCliRefreshCredential(db, 'u1')
+    await issueCredential()
 
     await revokeAllCliRefreshCredentialFamilies(db, 'u1')
 
@@ -1415,7 +1457,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('lists and revokes a family while its access session is still live', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     sqlite
       .prepare("UPDATE cli_refresh_credentials SET device_name = 'test-cli'")
       .run()
@@ -1463,7 +1505,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('single-family revoke audits a family kept active only by a live session', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const session = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -1489,7 +1531,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('logout deletes a linked session after its family was revoked', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const session = await refreshCliSession(
       db,
       issued.refreshToken,
@@ -1513,7 +1555,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('replayed logout does not append duplicate audit rows', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
 
     expect(await revokeCliRefreshCredential(db, issued.refreshToken)).toBe('ok')
     expect(await revokeCliRefreshCredential(db, issued.refreshToken)).toBe('ok')
@@ -1522,7 +1564,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('a stale revoked token cannot delete newer unlinked CLI sessions', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     const [familyId] = readRefreshFamilies(sqlite)
     await revokeCliRefreshCredentialFamily(db, 'u1', familyId!)
     sqlite
@@ -1546,7 +1588,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('revoke all deletes an unlinked device-login session with a random token', async () => {
-    await issueCliRefreshCredential(db, 'u1')
+    await issueCredential()
     sqlite
       .prepare(
         `INSERT INTO sessions (
@@ -1567,7 +1609,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('revoke all includes a family issued immediately before its batch', async () => {
-    await issueCliRefreshCredential(db, 'u1')
+    await issueCredential()
     sqliteRef.beforeNextBatch = () => {
       sqlite
         .prepare(
@@ -1590,7 +1632,7 @@ describe('cli-refresh-credentials service', () => {
   })
 
   test('revoke all audits a rotated family once', async () => {
-    const issued = await issueCliRefreshCredential(db, 'u1')
+    const issued = await issueCredential()
     expect(
       await refreshCliSession(db, issued.refreshToken, 'rotate-once', secret),
     ).toMatchObject({ kind: 'ok' })
@@ -1604,7 +1646,7 @@ describe('cli-refresh-credentials service', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-08-11T00:00:00.000Z'))
     try {
-      await issueCliRefreshCredential(db, 'u1')
+      await issueCredential()
 
       await revokeAllCliRefreshCredentialFamilies(db, 'u1')
       await revokeAllCliRefreshCredentialFamilies(db, 'u1')
@@ -1625,8 +1667,8 @@ describe('cli-refresh-credentials service', () => {
         ('ws1', 'u2', 'member', 'active', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'),
         ('ws1', 'u3', 'owner', 'active', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
     `)
-    await issueCliRefreshCredential(db, 'u2')
-    await issueCliRefreshCredential(db, 'u3')
+    await issueCredential('u2')
+    await issueCredential('u3')
 
     expect(
       await revokeAllCliRefreshCredentialFamiliesForMember(

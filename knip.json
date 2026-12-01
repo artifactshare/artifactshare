@@ -39,7 +39,12 @@
         "vitest.*.config.ts"
       ]
     },
-    "packages/cli": { "entry": ["src/preview/client/shell-client.ts"] },
+    "packages/cli": {
+      "entry": [
+        "src/preview/client/share-dialog-client.ts",
+        "src/preview/client/shell-client.ts"
+      ]
+    },
     "packages/viewer-kit": { "entry": ["src/reporter/entry.ts"] }
   }
 }

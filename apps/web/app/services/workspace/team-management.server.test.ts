@@ -7,6 +7,7 @@ import type { DB } from '~/types/db'
 import { createApiToken, findUserByApiToken } from '../api-tokens.server'
 import { openShareable } from '~/modules/access'
 import { issueCliRefreshCredential } from '../cli/cli-refresh-credentials.server'
+import { seedCliDeviceSession } from '~/test/db-seed-fixture'
 
 const sqliteRef = vi.hoisted(() => ({
   current: null as DatabaseSync | null,
@@ -1141,7 +1142,7 @@ describe('team-management service', () => {
     seedOwner(sqlite, 'u1')
     seedOAuthCredentials(sqlite, 'u2')
     seedSession(sqlite, 'u2', 'sess-1')
-    await issueCliRefreshCredential(db, 'u2')
+    await issueCliCredential(sqlite, db, 'u2', 'cli-device-a')
     const old = await createApiToken(db, 'u2', 'existing')
     const hook = async (stmts: { sql: string; params: unknown[] }[]) => {
       if (
@@ -1191,7 +1192,7 @@ describe('team-management service', () => {
     seedOwner(sqlite, 'u1')
     seedOAuthCredentials(sqlite, 'u2')
     seedSession(sqlite, 'u2', 'sess-1')
-    await issueCliRefreshCredential(db, 'u2')
+    await issueCliCredential(sqlite, db, 'u2', 'cli-device-a')
     const old = await createApiToken(db, 'u2', 'existing')
     let observed = false
     const hook = (stmts: { sql: string; params: unknown[] }[]) => {
@@ -1278,7 +1279,7 @@ describe('team-management service', () => {
       fresh = (await createApiToken(db, 'u2', 'restored')).token
       seedOAuthCredentials(sqlite, 'u2', '-fresh')
       seedSession(sqlite, 'u2', 'sess-fresh')
-      await issueCliRefreshCredential(db, 'u2')
+      await issueCliCredential(sqlite, db, 'u2', 'cli-device-a')
       beforeAudits = readAuditEvents(sqlite, 'ws1')
     }
     sqliteRef.beforeNextBatch = hook
@@ -1289,7 +1290,7 @@ describe('team-management service', () => {
     expect(await findUserByApiToken(db, fresh!)).not.toBeNull()
     expect(readUserWorkspaceId(sqlite, 'u2')).toBe('ws1')
     expect(readMembershipStatus(sqlite, 'u2', 'ws1')).toBe('active')
-    expect(readSessionCount(sqlite, 'u2')).toBe(1)
+    expect(readSessionCount(sqlite, 'u2')).toBe(2)
     expect(
       sqlite
         .prepare("SELECT oauth_token_version FROM users WHERE id = 'u2'")
@@ -1423,7 +1424,7 @@ describe('team-management service', () => {
     seedOAuthCredentials(sqlite, 'u2')
     seedSession(sqlite, 'u2', 'sess-1')
     const token = await createApiToken(db, 'u2', 'existing')
-    await issueCliRefreshCredential(db, 'u2')
+    await issueCliCredential(sqlite, db, 'u2', 'cli-device-a')
     const beforeAudits = readAuditEvents(sqlite, 'ws1')
     sqlite.exec(
       "CREATE TRIGGER fail_removal BEFORE UPDATE OF status ON workspace_members WHEN NEW.status = 'removed' BEGIN SELECT RAISE(ABORT, 'induced removal failure'); END",
@@ -1458,7 +1459,7 @@ describe('team-management service', () => {
         )
         .get(),
     ).toEqual({ n: 1 })
-    expect(readSessionCount(sqlite, 'u2')).toBe(1)
+    expect(readSessionCount(sqlite, 'u2')).toBe(2)
     expect(readAuditEvents(sqlite, 'ws1')).toEqual(beforeAudits)
     expect(readMembershipStatus(sqlite, 'u2', 'ws1')).not.toBe('removed')
     const personalWorkspace = readUserWorkspaceId(sqlite, 'u2')
@@ -1595,8 +1596,8 @@ describe('team-management service', () => {
     seedContributor(sqlite, 'u1')
     seedContributor(sqlite, 'u2')
     seedOwner(sqlite, 'u1')
-    await issueCliRefreshCredential(db, 'u2')
-    await issueCliRefreshCredential(db, 'u2')
+    await issueCliCredential(sqlite, db, 'u2', 'cli-device-a')
+    await issueCliCredential(sqlite, db, 'u2', 'cli-device-b')
     const hook = (stmts: { sql: string; params: unknown[] }[]) => {
       if (!stmts.some((stmt) => stmt.params.includes('member.remove'))) {
         sqliteRef.beforeNextBatch = hook
@@ -2615,6 +2616,18 @@ function readWorkspaceName(db: DatabaseSync, workspaceId = 'ws1') {
       name: string
     }
   ).name
+}
+
+async function issueCliCredential(
+  sqlite: DatabaseSync,
+  db: Kysely<DB>,
+  userId: string,
+  deviceToken: string,
+) {
+  seedCliDeviceSession(sqlite, userId, deviceToken)
+  const issued = await issueCliRefreshCredential(db, userId, deviceToken)
+  if (!issued) throw new Error(`issuing a credential for ${userId} failed`)
+  return issued
 }
 
 function seedSession(db: DatabaseSync, userId: string, sessionId: string) {

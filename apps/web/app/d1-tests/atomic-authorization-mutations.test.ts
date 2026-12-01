@@ -33,7 +33,10 @@ import {
   createApiToken,
   findUserByApiToken,
 } from '../services/api-tokens.server'
-import { issueCliRefreshCredential } from '../services/cli/cli-refresh-credentials.server'
+import {
+  CLI_DEVICE_SESSION_USER_AGENT,
+  issueCliRefreshCredential,
+} from '../services/cli/cli-refresh-credentials.server'
 import { createDb } from '../services/db.server'
 import { saveProjectShareDefaults } from '../services/project/project-share-defaults.server'
 import {
@@ -525,6 +528,19 @@ it.each(Object.entries(removalFailures))(
         .bind(prefix, member, crypto.randomUUID(), '2099-01-01', at, at),
       database
         .prepare(
+          'INSERT INTO sessions (id, user_id, token, expires_at, user_agent, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        )
+        .bind(
+          `${prefix}-device`,
+          member,
+          `${prefix}-device-token`,
+          '2099-01-01',
+          CLI_DEVICE_SESSION_USER_AGENT,
+          at,
+          at,
+        ),
+      database
+        .prepare(
           "INSERT INTO oauthClient (id, clientId, public, redirectUris) VALUES (?, ?, 1, '[]')",
         )
         .bind(prefix, prefix),
@@ -541,7 +557,7 @@ it.each(Object.entries(removalFailures))(
     ])
     const setupDb = createDb(database)
     const api = await createApiToken(setupDb, member, 'existing')
-    await issueCliRefreshCredential(setupDb, member)
+    await issueCliRefreshCredential(setupDb, member, `${prefix}-device-token`)
     await setupDb.destroy()
     const beforeWorkspaces = await database
       .prepare('SELECT count(*) AS n FROM workspaces')
