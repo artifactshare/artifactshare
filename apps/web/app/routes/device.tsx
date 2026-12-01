@@ -745,7 +745,11 @@ export function deviceErrorMessageKeys(
       return { title: 'device.expired.title', body: 'device.expired.body' }
     case 'not_found':
       return { title: 'device.not_found.title', body: 'device.not_found.body' }
-    default:
+    case 'idle':
+    case 'checking':
+    case 'ready':
+    case 'already':
+    case 'done':
       return null
   }
 }

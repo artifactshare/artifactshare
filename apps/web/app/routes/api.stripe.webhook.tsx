@@ -13,14 +13,25 @@ import { createDb } from '~/services/db.server'
 import type { DB } from '~/types/db'
 import type { Route } from './+types/api.stripe.webhook'
 
-const SUBSCRIPTION_SYNC_EVENT_TYPES = new Set([
+const SUBSCRIPTION_SYNC_EVENT_TYPES = [
   'checkout.session.completed',
   'customer.subscription.created',
   'customer.subscription.updated',
   'customer.subscription.deleted',
   'invoice.payment_failed',
   'invoice.paid',
-])
+] as const satisfies ReadonlyArray<Stripe.Event['type']>
+
+export type SubscriptionSyncEvent = Extract<
+  Stripe.Event,
+  { type: (typeof SUBSCRIPTION_SYNC_EVENT_TYPES)[number] }
+>
+
+function isSubscriptionSyncEvent(
+  event: Stripe.Event,
+): event is SubscriptionSyncEvent {
+  return SUBSCRIPTION_SYNC_EVENT_TYPES.some((type) => type === event.type)
+}
 
 export const loader = () => new Response('Not found', { status: 404 })
 
@@ -66,7 +77,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       return new Response(null, { status: 200 })
     }
 
-    if (!SUBSCRIPTION_SYNC_EVENT_TYPES.has(event.type)) {
+    if (!isSubscriptionSyncEvent(event)) {
       await markWebhookProcessed(db, event.id)
       return new Response(null, { status: 200 })
     }
@@ -195,25 +206,24 @@ async function markWebhookError(
     .execute()
 }
 
-export function extractSubscriptionId(event: Stripe.Event): string | null {
+export function extractSubscriptionId(
+  event: SubscriptionSyncEvent,
+): string | null {
   switch (event.type) {
     case 'checkout.session.completed': {
-      const session = event.data.object as Stripe.Checkout.Session
-      const subscription = session.subscription
+      const subscription = event.data.object.subscription
       if (typeof subscription === 'string') return subscription
       return subscription?.id ?? null
     }
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted': {
-      return (event.data.object as Stripe.Subscription).id
+      return event.data.object.id
     }
     case 'invoice.payment_failed':
     case 'invoice.paid': {
-      return invoiceSubscriptionId(event.data.object as Stripe.Invoice)
+      return invoiceSubscriptionId(event.data.object)
     }
-    default:
-      return null
   }
 }
 

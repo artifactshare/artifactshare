@@ -6,7 +6,7 @@
   "rules": {
     "typescript/switch-exhaustiveness-check": [
       "error",
-      { "considerDefaultExhaustiveForUnions": true }
+      { "considerDefaultExhaustiveForUnions": false }
     ]
   }
 }

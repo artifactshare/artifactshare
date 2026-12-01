@@ -564,7 +564,15 @@ function postCommentError(
       return quoteNotFoundError()
     case 'not-found':
       return artifactNotViewableError()
-    default:
+    case 'thread-capacity':
+    case 'rate-limited':
+    case 'invalid-body':
+    case 'invalid-thread':
+    case 'closed-thread':
+    case 'invalid-anchor':
+    case 'commit-failed':
+    case 'invalid-message':
+    case 'forbidden':
       return commentMutationError(result)
   }
 }
