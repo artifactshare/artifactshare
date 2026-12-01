@@ -2,13 +2,14 @@ import type { ComponentType } from 'react'
 import {
   createRequestHandler,
   Outlet,
-  RouterContextProvider,
   type ActionFunction,
   type LoaderFunction,
+  type RouterContextProvider,
   type ServerBuild,
 } from 'react-router'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import * as entry from '~/entry.server'
+import { routeContext } from './route-args'
 
 /**
  * The production request handler with the real entry.server and one page
@@ -22,11 +23,14 @@ export function documentRequestHandler({
   action,
   outletContext,
   layout,
+  context = routeContext(),
 }: {
   path: string
   Page: ComponentType
   action: ActionFunction
   outletContext?: unknown
+  /** The route context the auth middleware would have filled in. */
+  context?: RouterContextProvider
   /**
    * A real layout route above the page, such as the Settings shell. Its
    * loader runs for the returned document and it provides the page's outlet
@@ -110,7 +114,7 @@ export function documentRequestHandler({
     },
   }
   const handler = createRequestHandler(build, 'production')
-  return (request: Request) => handler(request, new RouterContextProvider())
+  return (request: Request) => handler(request, context)
 }
 
 export function documentPost(url: string, fields: Record<string, string>) {

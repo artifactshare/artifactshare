@@ -2,7 +2,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { settingsSingleFetch } from '~/test/settings-single-fetch'
+import { sessionUser } from '~/test/auth-fixtures'
 import { sessionMiddleware } from '~/middleware/auth'
+import { userContext } from '~/middleware/context'
 // Exercise the router's actual Single Fetch encoder, client decoder and
 // fetcher lifecycle. Only the service implementations and network are local.
 import { act } from 'react'
@@ -30,18 +32,14 @@ import { settingsAdminGate } from './+lib/settings-admin.server'
 import type { SettingsLoaderData } from './_layout'
 
 const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
-const { mutate, requireUser, getSessionUser } = vi.hoisted(() => ({
+const { mutate, getSessionUser } = vi.hoisted(() => ({
   getSessionUser: vi.fn(() => null),
   mutate: vi.fn(),
-  requireUser: vi.fn(() => ({ id: 'owner', workspaceId: 'workspace' })),
 }))
+const viewer = sessionUser({ id: 'owner', workspaceId: 'workspace' })
 vi.mock('~/services/auth/auth.server', () => ({
   getSessionUser,
   readBearerSessionToken: () => null,
-}))
-vi.mock('~/middleware/context', async (original) => ({
-  ...(await original<typeof import('~/middleware/context')>()),
-  requireUser,
 }))
 vi.mock('~/services/workspace/team-management.server', () => ({
   transferWorkspaceOwner: mutate,
@@ -400,6 +398,7 @@ async function mount(
   const gates: Array<() => void> = []
   const posts: unknown[] = []
   const submit: ActionFunction = async (args) => {
+    args.context.set(userContext, viewer)
     const common = { ...args, params: {} }
     switch (type) {
       case 'members':
@@ -616,15 +615,6 @@ for (const operation of operations)
               bindI18n('en').t('team.members.transferOwnerConfirm.body'),
             ),
           )
-        if (
-          fault === 'server-type-error' &&
-          (intent === 'cancel' ||
-            intent === 'disconnect-slack' ||
-            intent === 'revoke-all-cli-families')
-        )
-          requireUser.mockImplementationOnce(() => {
-            throw new TypeError('session lookup failed')
-          })
         await vi.waitFor(() => expect(confirm()?.disabled).toBe(false))
         if (fault === 'middleware-type-error')
           getSessionUser.mockImplementationOnce(() => {

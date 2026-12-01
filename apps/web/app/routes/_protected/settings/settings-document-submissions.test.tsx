@@ -5,13 +5,21 @@ import type { ComponentProps, ReactElement } from 'react'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { UNSAFE_withComponentProps, type ActionFunction } from 'react-router'
 import { expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
 import { documentPost, documentRequestHandler } from '~/test/document-request'
+import { routeContext } from '~/test/route-args'
 import * as general from './_content/general'
 import * as tokens from './_content/tokens'
 import * as billing from './_content/billing'
 import * as settingsLayout from './_layout'
 
 const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
+const viewer = sessionUser({
+  id: 'owner',
+  workspaceId: 'workspace',
+  email: 'owner@example.test',
+  name: 'Owner',
+})
 const { updateWorkspaceName, createApiToken, stripe } = vi.hoisted(() => ({
   updateWorkspaceName: vi.fn(),
   createApiToken: vi.fn(),
@@ -33,16 +41,6 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
-vi.mock('~/middleware/context', async (original) => ({
-  ...(await original<typeof import('~/middleware/context')>()),
-  requireUser: () => ({
-    id: 'owner',
-    workspaceId: 'workspace',
-    email: 'owner@example.test',
-    name: 'Owner',
-    image: null,
-  }),
-}))
 // The Settings shell's own reads, counted per returned document.
 const shellReads = vi.hoisted(() => ({
   shell: vi.fn(async () => ({
@@ -115,6 +113,7 @@ async function submit(
     Page,
     action,
     outletContext: shell,
+    context: routeContext({ user: viewer }),
   })
   const response = await handle(
     documentPost('https://app.example.test' + path, fields),
@@ -174,6 +173,7 @@ test('a native token POST renders Settings with one fresh shell and its result',
     path: '/settings/tokens',
     Page: TokensPage,
     action: tokensAction,
+    context: routeContext({ user: viewer }),
     layout: {
       loader: (args) =>
         settingsLayout.loader({ ...args, params: {}, pattern: '/settings' }),
@@ -227,6 +227,7 @@ test('Billing sends a started checkout to Stripe', async () => {
       Page: () => <billing.default loaderData={billingLoaderData} />,
       action: billingAction,
       outletContext: shell,
+      context: routeContext({ user: viewer }),
     })
     const response = await handle(
       documentPost('https://app.example.test/settings/billing', {
