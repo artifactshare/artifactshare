@@ -1,102 +1,122 @@
-import { beforeEach, expect, test, vi } from 'vitest'
+import type { DatabaseSync } from 'node:sqlite'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { verifySandboxTokenDetailed } from '~/lib/sandbox-token'
 
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
 const state = vi.hoisted(() => ({
   user: { id: 'u1' } as { id: string } | null,
   linkHost: false,
-  access: true,
-  anonymous: 'allowed',
   lowTrust: false,
   stage: 'usercontent',
-  kind: 'html_page',
-  versionStatus: 'published',
-  publishedAt: '2026-01-01T00:00:00.000Z' as string | null,
-  current: 'v1',
 }))
-vi.mock('cloudflare:workers', () => ({
-  env: {
-    APP_ENV: 'production',
-    BETTER_AUTH_SECRET: 'test',
-    get ARTIFACT_DELIVERY_STAGE() {
-      return state.stage
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  return {
+    env: {
+      APP_ENV: 'production',
+      BETTER_AUTH_SECRET: 'test',
+      DB: createD1MockFromSqliteRef(sqliteRef),
+      get ARTIFACT_DELIVERY_STAGE() {
+        return state.stage
+      },
     },
-  },
-}))
+  }
+})
 vi.mock('~/services/link/link-trust.server', () => ({
   anonymousLinkLowTrust: () => Promise.resolve(state.lowTrust),
 }))
-vi.mock('~/modules/access', () => ({
-  openShareable: async (
-    db: { selectFrom(table: string): unknown },
-    input: { shareableId: string; viewerUserId: string | null },
-    select: (query: unknown) => { executeTakeFirst(): Promise<unknown> },
-  ) => {
-    const query = db.selectFrom('shareables') as {
-      where(column: string, operator: string, value: unknown): unknown
-    }
-    const shareable = await select(
-      query.where('shareables.id', '=', input.shareableId),
-    ).executeTakeFirst()
-    if (!shareable) return { kind: 'not-found' }
-    const allowed =
-      input.viewerUserId === null ? state.anonymous === 'allowed' : state.access
-    return {
-      kind: allowed ? 'open' : 'denied',
-      shareable,
-      facts: { viewerUserId: input.viewerUserId },
-    }
-  },
-}))
-vi.mock('~/services/db.server', () => {
-  const createDb = () => ({
-    selectFrom(table: string) {
-      const predicates: Array<(row: Record<string, unknown>) => boolean> = []
-      const query = {
-        leftJoin: () => query,
-        select: () => query,
-        where(column: string, operator: string, value: unknown) {
-          if (operator !== '=' && operator !== 'is not') {
-            throw new Error(`Unsupported mock operator: ${operator}`)
-          }
-          predicates.push((row) =>
-            operator === '=' ? row[column] === value : row[column] !== value,
-          )
-          return query
-        },
-        executeTakeFirst: async () =>
-          table === 'versions'
-            ? ['v1', 'v2']
-                .map((id) => ({
-                  id,
-                  shareable_id: 'abc123def4',
-                  status: state.versionStatus,
-                  published_at: state.publishedAt,
-                  r2_key: 'body-key',
-                  entrypoint_path: '/start.html',
-                  artifact_kind: state.kind,
-                }))
-                .find((row) => predicates.every((predicate) => predicate(row)))
-            : {
-                id: 'abc123def4',
-                workspace_id: 'ws1',
-                name: 'Protected title',
-                visibility: 'link',
-                current_version_id: state.current,
-                r2_key: 'body-key',
-                entrypoint_path: '/start.html',
-                version_artifact_kind: state.kind,
-              },
-      }
-      return query
-    },
-  })
-  return {
-    createDb,
-    withDb: (run: (db: unknown) => unknown) => run(createDb()),
-  }
-})
 import { linkDomainContext, userContext } from '~/middleware/context'
 import { loader } from './a.$id.body'
+
+const AT = '2026-01-01T00:00:00.000Z'
+const PAST = '2020-01-01T00:00:00.000Z'
+
+type World = {
+  visibility?: 'private' | 'workspace' | 'project' | 'link'
+  kind?: string
+  current?: string
+  versionStatus?: 'uploading' | 'published' | 'failed'
+  publishedAt?: string | null
+  linkSuspended?: boolean
+  linkExpired?: boolean
+  memberStatus?: 'active' | 'removed'
+}
+
+function seedWorld(world: World = {}) {
+  sqliteRef.current?.close()
+  const { sqlite } = createMigratedInMemoryDb()
+  sqliteRef.current = sqlite
+  const kind = world.kind ?? 'html_page'
+  sqlite
+    .prepare(
+      `INSERT INTO workspaces (
+        id, hd, name, created_at, plan, link_sharing_enabled
+      ) VALUES ('ws1', 'example.com', 'Workspace', ?, 'team', 1)`,
+    )
+    .run(AT)
+  sqlite
+    .prepare(
+      `INSERT INTO users (
+        id, email, email_verified, name, created_at, updated_at, workspace_id
+      ) VALUES ('u1', 'u1@example.com', 1, 'Viewer', ?, ?, 'ws1')`,
+    )
+    .run(AT, AT)
+  sqlite
+    .prepare(
+      `INSERT INTO workspace_members (
+        workspace_id, user_id, role, status, removed_at, created_at, updated_at
+      ) VALUES ('ws1', 'u1', 'member', ?, ?, ?, ?)`,
+    )
+    .run(
+      world.memberStatus ?? 'active',
+      world.memberStatus === 'removed' ? AT : null,
+      AT,
+      AT,
+    )
+  sqlite
+    .prepare(
+      `INSERT INTO artifact_containers (
+        id, workspace_id, kind, owner_user_id, created_by_id, name, created_at,
+        updated_at
+      ) VALUES ('inbox-1', 'ws1', 'inbox', 'u1', 'u1', 'Files', ?, ?)`,
+    )
+    .run(AT, AT)
+  sqlite
+    .prepare(
+      `INSERT INTO shareables (
+        id, workspace_id, owner_user_id, name, artifact_kind, visibility,
+        current_version_id, created_at, updated_at, container_id,
+        link_expires_at, link_suspended_at
+      ) VALUES ('abc123def4', 'ws1', 'u1', 'Protected title', ?, ?, ?, ?, ?,
+        'inbox-1', ?, ?)`,
+    )
+    .run(
+      kind,
+      world.visibility ?? 'link',
+      world.current ?? 'v1',
+      AT,
+      AT,
+      world.linkExpired ? PAST : null,
+      world.linkSuspended ? AT : null,
+    )
+  const version = sqlite.prepare(
+    `INSERT INTO versions (
+      id, shareable_id, artifact_kind, status, entrypoint_path, r2_key,
+      size_bytes, sha256, created_by_id, created_at, published_at
+    ) VALUES (?, 'abc123def4', ?, ?, '/start.html', 'body-key', 1, 'sha', 'u1',
+      ?, ?)`,
+  )
+  for (const id of ['v1', 'v2'])
+    version.run(
+      id,
+      kind,
+      world.versionStatus ?? 'published',
+      AT,
+      world.publishedAt === undefined ? AT : world.publishedAt,
+    )
+  return sqlite
+}
 
 function args(version = 'v1', method = 'GET', id = 'abc123def4') {
   const context = new Map([
@@ -112,26 +132,24 @@ function args(version = 'v1', method = 'GET', id = 'abc123def4') {
     ),
   } as never
 }
-beforeEach(() =>
-  Object.assign(state, {
-    user: { id: 'u1' },
-    linkHost: false,
-    access: true,
-    anonymous: 'allowed',
-    lowTrust: false,
-    stage: 'usercontent',
-    kind: 'html_page',
-    versionStatus: 'published',
-    publishedAt: '2026-01-01T00:00:00.000Z' as string | null,
-    current: 'v1',
-  }),
-)
+
+beforeEach(() => {
+  state.user = { id: 'u1' }
+  state.linkHost = false
+  state.lowTrust = false
+  state.stage = 'usercontent'
+  seedWorld()
+})
+
+afterEach(() => {
+  sqliteRef.current?.close()
+  sqliteRef.current = null
+})
 
 test.each(['html_page', 'markdown_page', 'static_site', 'pdf', 'video'])(
   'opens pinned %s history with independent 60-second tokens',
   async (kind) => {
-    state.kind = kind
-    state.current = 'v2'
+    seedWorld({ kind, current: 'v2' })
     const tokens = []
     for (let i = 0; i < 2; i++) {
       const response = await loader(args())
@@ -170,22 +188,22 @@ test.each(
 )(
   'anonymous host=%s kind=%s requires current pin and non-low-trust authority',
   async (linkHost, kind) => {
-    state.kind = kind
     state.user = null
     state.linkHost = linkHost
+    seedWorld({ kind })
     expect((await loader(args())).status).toBe(302)
     for (const change of [
       { lowTrust: true },
       { current: 'v2' },
-      { anonymous: 'expired' },
-      { anonymous: 'suspended' },
-      { anonymous: 'not-link' },
+      { linkExpired: true },
+      { linkSuspended: true },
+      { visibility: 'workspace' as const },
     ]) {
-      Object.assign(
-        state,
-        { lowTrust: false, current: 'v1', anonymous: 'allowed' },
-        change,
-      )
+      const { lowTrust = false, ...world } = change as World & {
+        lowTrust?: boolean
+      }
+      state.lowTrust = lowTrust
+      seedWorld({ kind, ...world })
       const response = await loader(args())
       expect(response.status).toBe(404)
       expect(response.headers.has('Location')).toBe(false)
@@ -202,13 +220,13 @@ test.each(
 )
 
 test.each([
-  ['pending', '2026-01-01T00:00:00.000Z', 404],
+  ['uploading', AT, 404],
   ['published', null, 404],
-  ['published', '2026-01-01T00:00:00.000Z', 302],
+  ['published', AT, 302],
 ] as const)(
   'version status=%s and published_at=%s returns %s',
   async (versionStatus, publishedAt, expectedStatus) => {
-    Object.assign(state, { versionStatus, publishedAt })
+    seedWorld({ versionStatus, publishedAt })
     const response = await loader(args())
     expect(response.status).toBe(expectedStatus)
     if (expectedStatus === 302) {
@@ -229,7 +247,13 @@ test.each([
 )
 
 test.each([
-  ['access removed', { access: false }, 'v1', 'GET', 404],
+  [
+    'access removed',
+    { visibility: 'workspace' as const, memberStatus: 'removed' as const },
+    'v1',
+    'GET',
+    404,
+  ],
   ['nonexistent', {}, 'missing', 'GET', 404],
   ['unsupported', { kind: 'spa' }, 'v1', 'GET', 404],
   ['unavailable', { stage: 'disabled' }, 'v1', 'GET', 503],
@@ -239,7 +263,9 @@ test.each([
 ] as const)(
   'denies %s without credentials or content',
   async (_name, changes, version, method, status) => {
-    Object.assign(state, changes)
+    const { stage, ...world } = changes as World & { stage?: string }
+    if (stage) state.stage = stage
+    seedWorld(world)
     const response = await loader(args(version, method))
     expect(response.status).toBe(status)
     expect(response.headers.has('Location')).toBe(false)
@@ -249,14 +275,19 @@ test.each([
   },
 )
 
+test('a workspace artifact opens for a member who still has access', async () => {
+  seedWorld({ visibility: 'workspace', memberStatus: 'active' })
+  expect((await loader(args())).status).toBe(302)
+})
+
 test('link host cannot address another artifact', async () => {
   state.linkHost = true
   expect((await loader(args('v1', 'GET', 'other12345'))).status).toBe(404)
 })
 
 test('a signed-in browser on the link host has only anonymous current-version authority', async () => {
-  state.kind = 'static_site'
   state.linkHost = true
+  seedWorld({ kind: 'static_site' })
   const response = await loader(args())
   expect(response.status).toBe(302)
   const url = new URL(response.headers.get('Location')!)
@@ -269,6 +300,6 @@ test('a signed-in browser on the link host has only anonymous current-version au
     ok: true,
     payload: { uid: null, kind: 'link', vid: 'v1', standalone: true },
   })
-  state.current = 'v2'
+  seedWorld({ kind: 'static_site', current: 'v2' })
   expect((await loader(args())).headers.has('Location')).toBe(false)
 })

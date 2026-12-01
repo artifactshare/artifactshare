@@ -1,18 +1,15 @@
 import { fileURLToPath } from 'node:url'
 import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { DatabaseSync as DatabaseSyncCtor } from 'node:sqlite'
 import { Kysely, SqliteDialect } from 'kysely'
 import { d1CompatibilityPlugin } from '~/lib/d1-compatibility.server'
 import type { DB } from '~/types/db'
 
-const MIGRATIONS_DIR = fileURLToPath(
-  new URL('../../db/migrations', import.meta.url),
-)
-const SCHEMA_PATH = fileURLToPath(
-  new URL('../../db/schema.sql', import.meta.url),
-)
+const DB_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../db')
+const MIGRATIONS_DIR = join(DB_DIR, 'migrations')
+const SCHEMA_PATH = join(DB_DIR, 'schema.sql')
 
 export function loadMigrations(): Array<{ name: string; sql: string }> {
   return readdirSync(MIGRATIONS_DIR)

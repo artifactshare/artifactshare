@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import type { DatabaseSync } from 'node:sqlite'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { settingsSingleFetch } from '~/test/settings-single-fetch'
 import { sessionMiddleware } from '~/middleware/auth'
 // Exercise the router's actual Single Fetch encoder, client decoder and
@@ -27,6 +29,7 @@ import { SettingsOutlet } from './+components/settings-outlet'
 import { settingsAdminGate } from './+lib/settings-admin.server'
 import type { SettingsLoaderData } from './_layout'
 
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
 const { mutate, requireUser, getSessionUser } = vi.hoisted(() => ({
   getSessionUser: vi.fn(() => null),
   mutate: vi.fn(),
@@ -39,15 +42,6 @@ vi.mock('~/services/auth/auth.server', () => ({
 vi.mock('~/middleware/context', async (original) => ({
   ...(await original<typeof import('~/middleware/context')>()),
   requireUser,
-}))
-vi.mock('~/services/db.server', () => ({
-  createDb: () => ({
-    selectFrom: () => ({
-      select: () => ({
-        where: () => ({ executeTakeFirstOrThrow: () => ({}) }),
-      }),
-    }),
-  }),
 }))
 vi.mock('~/services/workspace/team-management.server', () => ({
   transferWorkspaceOwner: mutate,
@@ -84,9 +78,15 @@ vi.mock('~/services/billing/billing.server', async (original) => {
     parseCheckoutPlan,
   }
 })
-vi.mock('cloudflare:workers', () => ({
-  env: { STRIPE_SECRET_KEY: 'local-test-only' },
-}))
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  return {
+    env: {
+      STRIPE_SECRET_KEY: 'local-test-only',
+      DB: createD1MockFromSqliteRef(sqliteRef),
+    },
+  }
+})
 vi.mock('~/services/billing/billing-usage.server', () => ({}))
 vi.mock('~/services/slack/slack.server', () => ({
   deleteWorkspaceSlackConnection: mutate,
@@ -100,6 +100,18 @@ vi.mock('~/services/link/link-sharing.server', () => ({
     shortenedLinkCount: 1,
   }),
 }))
+
+const workspaceFixture = createMigratedInMemoryDb()
+sqliteRef.current = workspaceFixture.sqlite
+workspaceFixture.sqlite.exec(`
+  INSERT INTO workspaces (
+    id, hd, name, created_at, plan, stripe_customer_id,
+    stripe_subscription_id, stripe_subscription_status
+  ) VALUES (
+    'workspace', 'example.test', 'Example workspace',
+    '2026-01-01T00:00:00.000Z', 'team', 'cus_1', 'sub_1', 'active'
+  );
+`)
 
 const user = {
   id: 'owner',

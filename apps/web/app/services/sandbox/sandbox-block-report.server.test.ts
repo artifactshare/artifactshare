@@ -1,27 +1,80 @@
+import type { DatabaseSync } from 'node:sqlite'
 import type { ViewerRateLimiter } from '../viewer/viewer-rate-limit.server'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
+const d1 = vi.hoisted(() => ({
+  statements: [] as string[],
+  failPrepare: false,
+  failStatement: false,
+}))
+
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  const database = createD1MockFromSqliteRef(sqliteRef)
+  return {
+    env: {
+      DB: {
+        prepare: (sql: string) => {
+          if (d1.failPrepare) throw new Error('internal database detail')
+          d1.statements.push(sql)
+          const prepared = database.prepare(sql)
+          const guard = (bound: { all: () => Promise<unknown> }) => {
+            const all = async () => {
+              if (d1.failStatement) throw new Error('internal database detail')
+              return (await bound.all()) as { results: unknown[] }
+            }
+            return {
+              all,
+              run: all,
+              first: async () => (await all()).results[0] ?? null,
+            }
+          }
+          return {
+            bind: (...parameters: unknown[]) =>
+              guard(prepared.bind(...parameters)),
+            ...guard(prepared),
+          }
+        },
+        batch: database.batch,
+      },
+    },
+  }
+})
+
 import {
   handleSandboxBlockReport,
   prepareSandboxBlockReport,
   reportSourceKey,
 } from './sandbox-block-report.server'
 
-const query = vi.hoisted(() => vi.fn(async () => ({ id: 'abc123def4' })))
-const createDb = vi.hoisted(() =>
-  vi.fn(() => {
-    const chain = {
-      selectFrom: () => chain,
-      select: () => chain,
-      where: () => chain,
-      executeTakeFirst: query,
-    }
-    return chain
-  }),
-)
-vi.mock('~/services/db.server', () => ({
-  createDb,
-  withDb: (lookup: (db: unknown) => unknown) => lookup(createDb()),
-}))
+const LOOKUP = 'select "id" from "shareables" where "id" = ?'
+const AT = '2026-01-01T00:00:00.000Z'
+
+const fixture = createMigratedInMemoryDb()
+sqliteRef.current = fixture.sqlite
+fixture.sqlite.exec(`
+  INSERT INTO workspaces (id, hd, name, created_at)
+    VALUES ('ws1', 'example.test', 'Example', '${AT}');
+  INSERT INTO users (
+    id, email, email_verified, name, created_at, updated_at, workspace_id
+  ) VALUES ('u1', 'owner@example.test', 1, 'Owner', '${AT}', '${AT}', 'ws1');
+  INSERT INTO artifact_containers (
+    id, workspace_id, kind, owner_user_id, created_by_id, name, created_at,
+    updated_at
+  ) VALUES ('c1', 'ws1', 'inbox', 'u1', 'u1', 'Files', '${AT}', '${AT}');
+`)
+
+function seedArtifacts(...ids: string[]) {
+  const insert = fixture.sqlite.prepare(
+    `INSERT OR IGNORE INTO shareables (
+      id, workspace_id, owner_user_id, name, artifact_kind, visibility,
+      created_at, updated_at, container_id
+    ) VALUES (?, 'ws1', 'u1', 'Artifact', 'html_page', 'private', ?, ?, 'c1')`,
+  )
+  for (const id of ids) insert.run(id, AT, AT)
+}
 const marker = {
   artifactId: 'abc123def4',
   failureType: 'forbidden',
@@ -52,6 +105,8 @@ function request(
     } as RequestInit,
   )
 }
+seedArtifacts(marker.artifactId)
+
 function limiter(success = true) {
   return { limit: vi.fn(async () => ({ success })) }
 }
@@ -62,6 +117,9 @@ afterEach(() => {
   vi.useRealTimers()
   vi.clearAllMocks()
   vi.restoreAllMocks()
+  d1.statements.length = 0
+  d1.failPrepare = false
+  d1.failStatement = false
 })
 
 describe('bounded report preparation', () => {
@@ -74,7 +132,7 @@ describe('bounded report preparation', () => {
       const response = await run(request(json.padEnd(1025), headers))
       expect(response.status).toBe(413)
       expect(parse).not.toHaveBeenCalledWith(json.padEnd(1025))
-      expect(createDb).not.toHaveBeenCalled()
+      expect(d1.statements).toEqual([])
     },
   )
   test('accepts exactly 1024 bytes after EOF and queries once', async () => {
@@ -83,7 +141,20 @@ describe('bounded report preparation', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ accepted: true })
     expect(binding.limit).toHaveBeenCalledOnce()
-    expect(query).toHaveBeenCalledOnce()
+    expect(d1.statements).toEqual([LOOKUP])
+  })
+  test('accepts a report for an artifact that no longer exists', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const artifactId = 'deleted123'
+    const response = await handleSandboxBlockReport(
+      request(JSON.stringify({ ...marker, artifactId })),
+      artifactId,
+      limiter(),
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ accepted: true })
+    expect(d1.statements).toEqual([LOOKUP])
+    expect(warn).not.toHaveBeenCalled()
   })
   test('cancels a declared oversized body without reading', async () => {
     const cancel = vi.fn()
@@ -112,7 +183,7 @@ describe('bounded report preparation', () => {
       expect((await run(request(body))).status).toBe(413)
       expect(cancel).toHaveBeenCalledOnce()
       expect(body.locked).toBe(false)
-      expect(createDb).not.toHaveBeenCalled()
+      expect(d1.statements).toEqual([])
     },
   )
   test('counts split UTF-8 bytes, not characters', async () => {
@@ -129,7 +200,7 @@ describe('bounded report preparation', () => {
     })
     expect((await run(request(body))).status).toBe(413)
     expect(cancel).toHaveBeenCalledOnce()
-    expect(createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
   test.each([
     '',
@@ -140,7 +211,7 @@ describe('bounded report preparation', () => {
     new Uint8Array([255]),
   ])('rejects complete malformed input %s', async (body) => {
     expect((await run(request(body))).status).toBe(400)
-    expect(createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
   test('accepts chunk boundaries through the complete document', async () => {
     const bytes = encoder.encode(json)
@@ -169,7 +240,7 @@ describe('bounded report preparation', () => {
     expect(cancel).toHaveBeenCalledOnce()
     expect(body.locked).toBe(false)
     expect(vi.getTimerCount()).toBe(0)
-    expect(createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
   test.each(['before', 'during'])(
     'abort %s body read terminates',
@@ -199,7 +270,7 @@ describe('bounded report preparation', () => {
       expect((await result).status).toBe(400)
       expect(cancel).toHaveBeenCalledOnce()
       expect(body.locked).toBe(false)
-      expect(createDb).not.toHaveBeenCalled()
+      expect(d1.statements).toEqual([])
     },
   )
   test.each([2, 3])(
@@ -229,7 +300,7 @@ describe('bounded report preparation', () => {
       expect(cancel).toHaveBeenCalledOnce()
       expect(body.locked).toBe(false)
       expect(parse).not.toHaveBeenCalledWith('')
-      expect(createDb).not.toHaveBeenCalled()
+      expect(d1.statements).toEqual([])
       expect(warn).not.toHaveBeenCalled()
       // Cross a native task boundary so Vitest observes unhandled rejections
       // from a deadline rejected before its first race is attached.
@@ -245,7 +316,7 @@ describe('bounded report preparation', () => {
     })
     expect((await run(request(body))).status).toBe(400)
     expect(body.locked).toBe(false)
-    expect(createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
   test.each([
     undefined,
@@ -270,7 +341,7 @@ describe('bounded report preparation', () => {
     expect((result as Response).status).toBe(503)
     expect(pull).not.toHaveBeenCalled()
     expect(cancel).toHaveBeenCalledOnce()
-    expect(createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
   test('admission timeout observes late rejection', async () => {
     vi.useFakeTimers()
@@ -287,7 +358,7 @@ describe('bounded report preparation', () => {
     reject(Error('late'))
     await Promise.resolve()
     expect(vi.getTimerCount()).toBe(0)
-    expect(createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
   test('exhaustion precedes body parsing and returns private retry response', async () => {
     const binding = limiter(false)
@@ -295,7 +366,7 @@ describe('bounded report preparation', () => {
     expect(response.status).toBe(429)
     expect(response.headers.get('Retry-After')).toBe('60')
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
-    expect(createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
   test.each([
     '',
@@ -395,7 +466,7 @@ test.each(['empty', 'trickle'])(
     expect((await pending).status).toBe(mode === 'empty' ? 408 : 413)
     expect(cancel).toHaveBeenCalledOnce()
     expect(body.locked).toBe(false)
-    expect(createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   },
   10_000,
 )
@@ -411,7 +482,7 @@ test('abort during admission cancels without waiting for the limiter', async () 
   expect(
     (await run(request(json, {}, controller.signal), binding)).status,
   ).toBe(400)
-  expect(createDb).not.toHaveBeenCalled()
+  expect(d1.statements).toEqual([])
 })
 
 import { finishSandboxBlockReport } from './sandbox-block-report.server'
@@ -427,7 +498,7 @@ test('abort between preparation and lookup prevents D1', async () => {
   controller.abort()
   if (prepared instanceof Response) throw Error('Expected prepared report')
   expect((await finishSandboxBlockReport(req, prepared)).status).toBe(400)
-  expect(createDb).not.toHaveBeenCalled()
+  expect(d1.statements).toEqual([])
 })
 
 test('unknown descendants and internal duplicate separators are not report routes', () => {
@@ -453,6 +524,7 @@ test('cooldown expires and log suppression stays bounded', async () => {
   // Fill beyond the existing 512-key bound; the first key must be evicted.
   for (let index = 0; index < 513; index++) {
     const artifactId = index.toString(36).padStart(10, '0')
+    seedArtifacts(artifactId)
     const req = request(JSON.stringify({ ...marker, artifactId }))
     await handleSandboxBlockReport(req, artifactId, limiter())
   }
@@ -466,17 +538,13 @@ test.each(['construction', 'query'])(
   async (failure) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    if (failure === 'construction')
-      createDb.mockImplementationOnce(() => {
-        throw Error('internal database detail')
-      })
-    else query.mockRejectedValueOnce(Error('internal database detail'))
+    if (failure === 'construction') d1.failPrepare = true
+    else d1.failStatement = true
     const response = await run(request())
     expect(response.status).toBe(503)
     expect(response.headers.get('Cache-Control')).toBe('private, no-store')
     expect(await response.json()).toEqual({ error: 'report-unavailable' })
-    expect(createDb).toHaveBeenCalledOnce()
-    expect(query).toHaveBeenCalledTimes(failure === 'construction' ? 0 : 1)
+    expect(d1.statements).toEqual(failure === 'construction' ? [] : [LOOKUP])
     expect(warn).not.toHaveBeenCalled()
     expect(error).not.toHaveBeenCalled()
   },

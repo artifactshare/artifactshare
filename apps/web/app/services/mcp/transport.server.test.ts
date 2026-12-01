@@ -1,26 +1,56 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import type { DatabaseSync } from 'node:sqlite'
+import { Kysely } from 'kysely'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
+const d1 = vi.hoisted(() => ({
+  statements: [] as string[],
+  failing: null as RegExp | null,
+}))
 const mocks = vi.hoisted(() => ({
   env: {
     APP_ENV: 'development',
     BETTER_AUTH_URL: 'https://artifactshare.test',
     MCP_DEV_TOKEN: 'dev-token',
-    DB: {},
   } as Record<string, unknown>,
   verifyJwsAccessToken: vi.fn(),
   getLocalJwksWithHangDetection: vi.fn(),
-  createDb: vi.fn(),
-  readUser: vi.fn(),
-  readSession: vi.fn(),
-  sessionWhere: vi.fn(),
-  destroy: vi.fn(),
   createMcpServer: vi.fn(),
   serverConnect: vi.fn(),
   transportConstructor: vi.fn(),
   transportHandleRequest: vi.fn(),
 }))
 
-vi.mock('cloudflare:workers', () => ({ env: mocks.env }))
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  const database = createD1MockFromSqliteRef(sqliteRef)
+  const trace = (sql: string, bound: { all: () => Promise<unknown> }) => {
+    const all = async () => {
+      if (d1.failing?.test(sql)) throw new Error('database unavailable')
+      return (await bound.all()) as { results: unknown[] }
+    }
+    return {
+      all,
+      run: all,
+      first: async () => (await all()).results[0] ?? null,
+    }
+  }
+  mocks.env.DB = {
+    prepare: (sql: string) => {
+      d1.statements.push(sql)
+      const prepared = database.prepare(sql)
+      return {
+        bind: (...parameters: unknown[]) =>
+          trace(sql, prepared.bind(...parameters)),
+        ...trace(sql, prepared),
+      }
+    },
+    batch: (statements: Array<{ all: () => Promise<unknown> }>) =>
+      Promise.all(statements.map((statement) => statement.all())),
+  }
+  return { env: mocks.env }
+})
 
 vi.mock('better-auth/oauth2', () => ({
   verifyJwsAccessToken: mocks.verifyJwsAccessToken,
@@ -28,18 +58,6 @@ vi.mock('better-auth/oauth2', () => ({
 
 vi.mock('~/services/auth/auth.server', () => ({
   getLocalJwksWithHangDetection: mocks.getLocalJwksWithHangDetection,
-}))
-
-vi.mock('~/services/db.server', () => ({
-  createDb: mocks.createDb,
-  withDb: async (run: (db: { destroy(): Promise<void> }) => unknown) => {
-    const db = mocks.createDb()
-    try {
-      return await run(db)
-    } finally {
-      await db.destroy()
-    }
-  },
 }))
 
 vi.mock('./server.server', () => ({
@@ -63,6 +81,60 @@ vi.mock(
 
 import { handleMcpRequest } from './transport.server'
 
+const AT = '2026-01-01T00:00:00.000Z'
+
+function seedIdentity(
+  options: {
+    userId?: string
+    oauthTokenVersion?: number
+    session?: { id: string; userId: string; expiresAt?: string }
+  } = {},
+) {
+  sqliteRef.current?.close()
+  const fixture = createMigratedInMemoryDb()
+  sqliteRef.current = fixture.sqlite
+  fixture.sqlite.exec(`
+    INSERT INTO workspaces (id, hd, name, created_at)
+      VALUES ('ws1', 'example.com', 'Example', '${AT}');
+  `)
+  for (const id of new Set(
+    [options.userId ?? 'u1', 'dev-user', options.session?.userId].filter(
+      (value): value is string => Boolean(value),
+    ),
+  ))
+    fixture.sqlite
+      .prepare(
+        `INSERT INTO users (
+          id, email, email_verified, name, created_at, updated_at,
+          workspace_id, oauth_token_version
+        ) VALUES (?, ?, 1, ?, ?, ?, 'ws1', ?)`,
+      )
+      .run(
+        id,
+        `${id}@example.com`,
+        id,
+        AT,
+        AT,
+        id === (options.userId ?? 'u1') ? (options.oauthTokenVersion ?? 0) : 0,
+      )
+  if (options.session)
+    fixture.sqlite
+      .prepare(
+        `INSERT INTO sessions (
+          id, user_id, token, expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        options.session.id,
+        options.session.userId,
+        `token-${options.session.id}`,
+        options.session.expiresAt ?? '2099-01-01T00:00:00.000Z',
+        AT,
+        AT,
+      )
+  return fixture
+}
+
 const executionContext = {
   waitUntil: vi.fn(),
 } as unknown as ExecutionContext
@@ -74,7 +146,18 @@ function mcpRequest(token = 'oauth-token') {
   })
 }
 
+let destroyCalls = 0
+
 beforeEach(() => {
+  d1.statements.length = 0
+  d1.failing = null
+  destroyCalls = 0
+  vi.spyOn(Kysely.prototype, 'destroy').mockImplementation(async function (
+    this: Kysely<never>,
+  ) {
+    destroyCalls += 1
+  })
+  seedIdentity()
   mocks.env.APP_ENV = 'development'
   mocks.env.BETTER_AUTH_URL = 'https://artifactshare.test'
   mocks.env.MCP_DEV_TOKEN = 'dev-token'
@@ -83,7 +166,6 @@ beforeEach(() => {
 
   mocks.verifyJwsAccessToken.mockReset()
   mocks.getLocalJwksWithHangDetection.mockReset()
-  mocks.createDb.mockReset()
   mocks.createMcpServer.mockReset()
   mocks.serverConnect.mockReset()
   mocks.transportConstructor.mockReset()
@@ -96,26 +178,15 @@ beforeEach(() => {
   })
   mocks.serverConnect.mockResolvedValue(undefined)
   mocks.createMcpServer.mockReturnValue({ connect: mocks.serverConnect })
-  mocks.readUser.mockReset().mockResolvedValue({ oauth_token_version: 0 })
-  mocks.readSession.mockReset()
-  mocks.sessionWhere.mockReset().mockReturnValue({
-    executeTakeFirst: mocks.readSession,
-  })
-  mocks.destroy.mockReset().mockResolvedValue(undefined)
-  mocks.createDb.mockImplementation(() => ({
-    destroy: mocks.destroy,
-    selectFrom: (table: string) => ({
-      select: () => ({
-        where:
-          table === 'sessions'
-            ? mocks.sessionWhere
-            : () => ({ executeTakeFirst: mocks.readUser }),
-      }),
-    }),
-  }))
   mocks.transportHandleRequest.mockResolvedValue(
     new Response('handled', { status: 200 }),
   )
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  sqliteRef.current?.close()
+  sqliteRef.current = null
 })
 
 describe('handleMcpRequest method guard', () => {
@@ -137,7 +208,7 @@ describe('handleMcpRequest method guard', () => {
       expect(response.headers.get('Allow')).toBe('POST')
       expect(mocks.verifyJwsAccessToken).not.toHaveBeenCalled()
       expect(mocks.getLocalJwksWithHangDetection).not.toHaveBeenCalled()
-      expect(mocks.createDb).not.toHaveBeenCalled()
+      expect(d1.statements).toEqual([])
     },
   )
 
@@ -175,7 +246,7 @@ describe('handleMcpRequest product scope enforcement', () => {
     expect(response.headers.get('WWW-Authenticate')).toBe(
       'Bearer error="insufficient_scope", scope="artifactshare:access", resource_metadata="https://artifactshare.test/.well-known/oauth-protected-resource/mcp"',
     )
-    expect(mocks.createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
     expect(mocks.createMcpServer).not.toHaveBeenCalled()
     expect(mocks.transportConstructor).not.toHaveBeenCalled()
     expect(mocks.transportHandleRequest).not.toHaveBeenCalled()
@@ -187,6 +258,7 @@ describe('handleMcpRequest product scope enforcement', () => {
       azp: 'client-1',
       scope: 'openid artifactshare:access offline_access',
     })
+    seedIdentity({ userId: ' verified-user ' })
 
     const response = await handleMcpRequest(mcpRequest(), executionContext)
 
@@ -230,7 +302,7 @@ describe('handleMcpRequest product scope enforcement', () => {
       const response = await handleMcpRequest(mcpRequest(), executionContext)
 
       expect(response.status).toBe(403)
-      expect(mocks.createDb).not.toHaveBeenCalled()
+      expect(d1.statements).toEqual([])
       expect(mocks.createMcpServer).not.toHaveBeenCalled()
     },
   )
@@ -247,7 +319,7 @@ describe('handleMcpRequest product scope enforcement', () => {
         (await handleMcpRequest(mcpRequest(), executionContext)).status,
       ).toBe(401)
       expect(mocks.createMcpServer).not.toHaveBeenCalled()
-      expect(mocks.destroy).toHaveBeenCalledOnce()
+      expect(destroyCalls).toBe(1)
     },
   )
 
@@ -264,7 +336,7 @@ describe('handleMcpRequest product scope enforcement', () => {
         (await handleMcpRequest(mcpRequest(), executionContext)).status,
       ).toBe(401)
       expect(mocks.createMcpServer).not.toHaveBeenCalled()
-      expect(mocks.destroy).toHaveBeenCalledOnce()
+      expect(destroyCalls).toBe(1)
     },
   )
 
@@ -276,19 +348,16 @@ describe('handleMcpRequest product scope enforcement', () => {
         azp: 'client-1',
         scope: 'artifactshare:access',
       })
-      if (scenario === 'failure')
-        mocks.readUser.mockRejectedValue(new Error('database unavailable'))
-      else
-        mocks.readUser.mockResolvedValue(
-          scenario === 'missing' ? undefined : { oauth_token_version: 1 },
-        )
+      if (scenario === 'failure') d1.failing = /from "users"/
+      else if (scenario === 'missing') seedIdentity({ userId: 'someone-else' })
+      else seedIdentity({ oauthTokenVersion: 1 })
       const response = await handleMcpRequest(mcpRequest(), executionContext)
       expect(response.status).toBe(scenario === 'failure' ? 503 : 401)
       expect(response.headers.has('WWW-Authenticate')).toBe(
         scenario !== 'failure',
       )
       expect(mocks.createMcpServer).not.toHaveBeenCalled()
-      expect(mocks.destroy).toHaveBeenCalledOnce()
+      expect(destroyCalls).toBe(1)
     },
   )
 
@@ -299,20 +368,29 @@ describe('handleMcpRequest product scope enforcement', () => {
       scope: 'artifactshare:access',
       oauth_token_version: 1,
     })
-    mocks.readUser.mockResolvedValue({ oauth_token_version: 1 })
+    seedIdentity({ oauthTokenVersion: 1 })
     expect(
       (await handleMcpRequest(mcpRequest(), executionContext)).status,
     ).toBe(200)
-    expect(mocks.createDb).toHaveBeenCalledOnce()
-    expect(mocks.destroy).toHaveBeenCalledOnce()
+    expect(mocks.createMcpServer).toHaveBeenCalledOnce()
+    expect(mocks.createMcpServer.mock.calls[0]?.[0].db).toBeInstanceOf(Kysely)
+    expect(destroyCalls).toBe(1)
   })
 
   test.each([
     { name: 'missing', session: undefined, status: 401 },
-    { name: 'another user', session: { user_id: 'other-user' }, status: 401 },
+    {
+      name: 'another user',
+      session: { id: 'session-1', userId: 'other-user' },
+      status: 401,
+    },
     {
       name: 'expired but existing',
-      session: { user_id: 'u1', expires_at: '2000-01-01T00:00:00.000Z' },
+      session: {
+        id: 'session-1',
+        userId: 'u1',
+        expiresAt: '2000-01-01T00:00:00.000Z',
+      },
       status: 200,
     },
   ])('checks a $name session binding', async ({ session, status }) => {
@@ -322,19 +400,18 @@ describe('handleMcpRequest product scope enforcement', () => {
       scope: 'artifactshare:access',
       sid: 'session-1',
     })
-    mocks.readSession.mockResolvedValue(session)
+    seedIdentity({ session })
 
     expect(
       (await handleMcpRequest(mcpRequest(), executionContext)).status,
     ).toBe(status)
-    expect(mocks.sessionWhere).toHaveBeenCalledExactlyOnceWith(
-      'id',
-      '=',
-      'session-1',
-    )
-    expect(mocks.readSession).toHaveBeenCalledOnce()
+    expect(
+      d1.statements.filter((statement) =>
+        statement.includes('from "sessions"'),
+      ),
+    ).toEqual(['select "user_id" from "sessions" where "id" = ?'])
     expect(mocks.createMcpServer).toHaveBeenCalledTimes(status === 200 ? 1 : 0)
-    expect(mocks.destroy).toHaveBeenCalledOnce()
+    expect(destroyCalls).toBe(1)
   })
 
   test.each([undefined, null])('accepts an unbound sid %s', async (sid) => {
@@ -347,7 +424,10 @@ describe('handleMcpRequest product scope enforcement', () => {
     expect(
       (await handleMcpRequest(mcpRequest(), executionContext)).status,
     ).toBe(200)
-    expect(mocks.readSession).not.toHaveBeenCalled()
+    expect(d1.statements).not.toContain(
+      'select "user_id" from "sessions" where "id" = ?',
+    )
+    expect(d1.statements.length).toBeGreaterThan(0)
   })
 
   test.each(['', ' ', 42, {}])('rejects malformed sid %s', async (sid) => {
@@ -370,12 +450,13 @@ describe('handleMcpRequest product scope enforcement', () => {
       scope: 'artifactshare:access',
       sid: 'session-1',
     })
-    mocks.readSession.mockRejectedValue(new Error('database unavailable'))
+    seedIdentity({ session: { id: 'session-1', userId: 'u1' } })
+    d1.failing = /from "sessions"/
     expect(
       (await handleMcpRequest(mcpRequest(), executionContext)).status,
     ).toBe(503)
     expect(mocks.createMcpServer).not.toHaveBeenCalled()
-    expect(mocks.destroy).toHaveBeenCalledOnce()
+    expect(destroyCalls).toBe(1)
   })
 
   test('invalid token returns 401 without Flagship evaluation or MCP handling', async () => {
@@ -384,7 +465,7 @@ describe('handleMcpRequest product scope enforcement', () => {
     const response = await handleMcpRequest(mcpRequest(), executionContext)
 
     expect(response.status).toBe(401)
-    expect(mocks.createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
 
   test('missing client identity returns 401 without Flagship evaluation', async () => {
@@ -396,7 +477,7 @@ describe('handleMcpRequest product scope enforcement', () => {
     const response = await handleMcpRequest(mcpRequest(), executionContext)
 
     expect(response.status).toBe(401)
-    expect(mocks.createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
 
   test('production does not allow the fixed development token to bypass OAuth', async () => {
@@ -413,7 +494,7 @@ describe('handleMcpRequest product scope enforcement', () => {
       'dev-token',
       expect.any(Object),
     )
-    expect(mocks.createDb).not.toHaveBeenCalled()
+    expect(d1.statements).toEqual([])
   })
 
   test('non-production fixed development token keeps bypassing OAuth and Flagship', async () => {

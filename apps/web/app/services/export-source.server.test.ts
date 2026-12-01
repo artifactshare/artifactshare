@@ -1,17 +1,35 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
+import { sessionUser } from '~/test/auth-fixtures'
 
-const loadCommentAccessMock = vi.hoisted(() => vi.fn())
-const getArtifactMock = vi.hoisted(() => vi.fn())
+const bucket = vi.hoisted(() => ({
+  objects: new Map<string, { body: string; contentType?: string }>(),
+  requested: [] as string[],
+}))
 
 vi.mock('cloudflare:workers', () => ({
-  env: { BUCKET: {} },
-}))
-vi.mock('~/services/comment/comment-access.server', () => ({
-  loadCommentAccess: loadCommentAccessMock,
-}))
-vi.mock('~/services/storage.server', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/services/storage.server')>()),
-  getArtifact: getArtifactMock,
+  env: {
+    BUCKET: {
+      get: (key: string) => {
+        bucket.requested.push(key)
+        const stored = bucket.objects.get(key)
+        return Promise.resolve(
+          stored === undefined
+            ? null
+            : {
+                body: new Blob([stored.body]).stream(),
+                text: () => Promise.resolve(stored.body),
+                httpMetadata: stored.contentType
+                  ? { contentType: stored.contentType }
+                  : undefined,
+                size: stored.body.length,
+                uploaded: new Date('2026-06-09T00:00:00.000Z'),
+              },
+        )
+      },
+    },
+  },
 }))
 
 import {
@@ -23,17 +41,105 @@ import {
   normalizeExportPath,
 } from './export-source.server'
 
-const user = {
+const AT = '2026-06-09T00:00:00.000Z'
+const user = sessionUser({
   id: 'u1',
   email: 'viewer@example.com',
-  emailVerified: true,
   name: 'Viewer',
-  image: null,
   workspaceId: 'ws1',
   hd: 'example.com',
-  msTenantId: null,
-  kind: 'human' as const,
   locale: 'en',
+})
+
+type ArtifactSeed = {
+  id: string
+  artifactKind: string
+  versionId?: string
+  entrypointPath?: string
+  r2Key: string
+  fallbackToIndex?: number
+}
+
+function seedWorld() {
+  const fixture = createMigratedInMemoryDb()
+  fixture.sqlite.exec(`
+    INSERT INTO workspaces (id, hd, name, created_at)
+      VALUES ('ws1', 'example.com', 'Example', '${AT}');
+    INSERT INTO users (
+      id, email, email_verified, name, created_at, updated_at, workspace_id
+    ) VALUES ('u1', 'viewer@example.com', 1, 'Viewer', '${AT}', '${AT}',
+        'ws1'),
+      ('owner1', 'owner@example.com', 1, 'Owner', '${AT}', '${AT}', 'ws1');
+    INSERT INTO artifact_containers (
+      id, workspace_id, kind, owner_user_id, created_by_id, name, created_at,
+      updated_at
+    ) VALUES ('inbox-owner', 'ws1', 'inbox', 'owner1', 'owner1', 'Files',
+      '${AT}', '${AT}');
+  `)
+  bucket.objects.clear()
+  bucket.requested.length = 0
+  return fixture
+}
+
+/**
+ * An artifact owned by owner1 and shared with the whole workspace, so the
+ * viewer reaches it through the real access rules.
+ */
+function seedArtifact(sqlite: DatabaseSync, seed: ArtifactSeed) {
+  const versionId = seed.versionId ?? 'ver123'
+  sqlite
+    .prepare(
+      `INSERT INTO shareables (
+        id, workspace_id, owner_user_id, name, artifact_kind, visibility,
+        current_version_id, created_at, updated_at, container_id
+      ) VALUES (?, 'ws1', 'owner1', 'report', ?, 'workspace', ?, ?, ?,
+        'inbox-owner')`,
+    )
+    .run(seed.id, seed.artifactKind, versionId, AT, AT)
+  sqlite
+    .prepare(
+      `INSERT INTO versions (
+        number, id, shareable_id, artifact_kind, status, entrypoint_path,
+        r2_key, size_bytes, sha256, fallback_to_index, created_by_id,
+        created_at, published_at
+      ) VALUES (1, ?, ?, ?, 'published', ?, ?, 1, 'sha', ?, 'owner1', ?, ?)`,
+    )
+    .run(
+      versionId,
+      seed.id,
+      seed.artifactKind,
+      seed.entrypointPath ?? '/index.html',
+      seed.r2Key,
+      seed.fallbackToIndex ?? 0,
+      AT,
+      AT,
+    )
+  return versionId
+}
+
+function seedVersionFile(
+  sqlite: DatabaseSync,
+  input: {
+    versionId: string
+    path: string
+    r2Key: string
+    mimeType: string
+  },
+) {
+  sqlite
+    .prepare(
+      `INSERT INTO version_files (
+        id, version_id, path, r2_key, mime_type, size_bytes, sha256, created_at
+      ) VALUES (?, ?, ?, ?, ?, 1, 'sha', ?)`,
+    )
+    .run(
+      `${input.versionId}:${input.path}`,
+      input.versionId,
+      input.path,
+      input.r2Key,
+      input.mimeType,
+      AT,
+    )
 }
 
 describe('normalizeExportPath', () => {
@@ -94,31 +200,20 @@ describe('isPassiveExportAssetContent', () => {
 })
 
 describe('getExportSource', () => {
-  beforeEach(() => {
-    loadCommentAccessMock.mockReset()
-    getArtifactMock.mockReset()
-  })
-
   test('returns markdown source for markdown_page artifacts', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'abc123def4',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver123',
+    const { db, sqlite } = seedWorld()
+    seedArtifact(sqlite, {
+      id: 'abc123def4',
       artifactKind: 'markdown_page',
       entrypointPath: '/report.md',
       r2Key: 'ws1/abc123def4/ver123/report.md',
-      isTeamWorkspaceAdmin: false,
     })
-    getArtifactMock.mockResolvedValue({
-      text: vi.fn().mockResolvedValue('# Report'),
-      httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
+    bucket.objects.set('ws1/abc123def4/ver123/report.md', {
+      body: '# Report',
+      contentType: 'text/markdown; charset=utf-8',
     })
 
-    const result = await getExportSource({} as never, user, {
-      id: 'abc123def4',
-    })
+    const result = await getExportSource(db, user, { id: 'abc123def4' })
 
     expect(result).toEqual({
       kind: 'ok',
@@ -139,28 +234,23 @@ describe('getExportSource', () => {
       '<details class="md-toc-mobile"><summary>Contents</summary>',
     )
     expect(html).not.toContain('class="md-position"')
+    await db.destroy()
   })
 
   test('returns html source for html_page artifacts', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'html123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver123',
+    const { db, sqlite } = seedWorld()
+    seedArtifact(sqlite, {
+      id: 'html123abc',
       artifactKind: 'html_page',
       entrypointPath: '/demo.html',
       r2Key: 'ws1/html123abc/ver123/demo.html',
-      isTeamWorkspaceAdmin: false,
     })
-    getArtifactMock.mockResolvedValue({
-      text: vi.fn().mockResolvedValue('<html></html>'),
-      httpMetadata: { contentType: 'text/html; charset=utf-8' },
+    bucket.objects.set('ws1/html123abc/ver123/demo.html', {
+      body: '<html></html>',
+      contentType: 'text/html; charset=utf-8',
     })
 
-    const result = await getExportSource({} as never, user, {
-      id: 'html123abc',
-    })
+    const result = await getExportSource(db, user, { id: 'html123abc' })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -171,34 +261,32 @@ describe('getExportSource', () => {
       fileName: 'demo.html',
       source: '<html></html>',
     })
+    await db.destroy()
   })
 
   test('returns html source for a static site path from version_files', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'site123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver999',
+    const { db, sqlite } = seedWorld()
+    const versionId = seedArtifact(sqlite, {
+      id: 'site123abc',
       artifactKind: 'static_site',
-      entrypointPath: '/index.html',
+      versionId: 'ver999',
       r2Key: 'ws1/site123abc/ver999/index.html',
-      isTeamWorkspaceAdmin: false,
     })
-    getArtifactMock.mockResolvedValue({
-      text: vi.fn().mockResolvedValue('<html><body>About</body></html>'),
-      httpMetadata: { contentType: 'text/html; charset=utf-8' },
+    seedVersionFile(sqlite, {
+      versionId,
+      path: '/about.html',
+      r2Key: 'ws1/site123abc/ver999/about.html',
+      mimeType: 'text/html',
+    })
+    bucket.objects.set('ws1/site123abc/ver999/about.html', {
+      body: '<html><body>About</body></html>',
+      contentType: 'text/html; charset=utf-8',
     })
 
-    const result = await getExportSource(
-      versionFileDb({
-        path: '/about.html',
-        r2_key: 'ws1/site123abc/ver999/about.html',
-        mime_type: 'text/html',
-      }) as never,
-      user,
-      { id: 'site123abc', path: '/about.html' },
-    )
+    const result = await getExportSource(db, user, {
+      id: 'site123abc',
+      path: '/about.html',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -208,41 +296,34 @@ describe('getExportSource', () => {
       path: '/about.html',
       fileName: 'about.html',
     })
-    expect(getArtifactMock).toHaveBeenCalledWith(
-      {},
-      'ws1/site123abc/ver999/about.html',
-    )
+    expect(bucket.requested).toEqual(['ws1/site123abc/ver999/about.html'])
+    await db.destroy()
   })
 
   test('returns index html source for static site fallback routes', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'site123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver999',
+    const { db, sqlite } = seedWorld()
+    const versionId = seedArtifact(sqlite, {
+      id: 'site123abc',
       artifactKind: 'static_site',
-      entrypointPath: '/index.html',
+      versionId: 'ver999',
       r2Key: 'ws1/site123abc/ver999/index.html',
-      isTeamWorkspaceAdmin: false,
+      fallbackToIndex: 1,
     })
-    getArtifactMock.mockResolvedValue({
-      text: vi.fn().mockResolvedValue('<html><body>Dashboard</body></html>'),
-      httpMetadata: { contentType: 'text/html; charset=utf-8' },
+    seedVersionFile(sqlite, {
+      versionId,
+      path: '/index.html',
+      r2Key: 'ws1/site123abc/ver999/index.html',
+      mimeType: 'text/html',
+    })
+    bucket.objects.set('ws1/site123abc/ver999/index.html', {
+      body: '<html><body>Dashboard</body></html>',
+      contentType: 'text/html; charset=utf-8',
     })
 
-    const result = await getExportSource(
-      versionFileDb([
-        {
-          path: '/index.html',
-          r2_key: 'ws1/site123abc/ver999/index.html',
-          mime_type: 'text/html',
-          fallback_to_index: 1,
-        },
-      ]) as never,
-      user,
-      { id: 'site123abc', path: '/dashboard' },
-    )
+    const result = await getExportSource(db, user, {
+      id: 'site123abc',
+      path: '/dashboard',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -252,47 +333,35 @@ describe('getExportSource', () => {
       path: '/index.html',
       fileName: 'index.html',
     })
-    expect(getArtifactMock).toHaveBeenCalledWith(
-      {},
-      'ws1/site123abc/ver999/index.html',
-    )
+    expect(bucket.requested).toEqual(['ws1/site123abc/ver999/index.html'])
+    await db.destroy()
   })
 
   test('returns nested index html source for static site directory routes', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'site123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver999',
+    const { db, sqlite } = seedWorld()
+    const versionId = seedArtifact(sqlite, {
+      id: 'site123abc',
       artifactKind: 'static_site',
-      entrypointPath: '/index.html',
+      versionId: 'ver999',
       r2Key: 'ws1/site123abc/ver999/index.html',
-      isTeamWorkspaceAdmin: false,
+      fallbackToIndex: 1,
     })
-    getArtifactMock.mockResolvedValue({
-      text: vi.fn().mockResolvedValue('<html><body>Docs</body></html>'),
-      httpMetadata: { contentType: 'text/html; charset=utf-8' },
+    for (const path of ['/docs/index.html', '/index.html'])
+      seedVersionFile(sqlite, {
+        versionId,
+        path,
+        r2Key: `ws1/site123abc/ver999${path}`,
+        mimeType: 'text/html',
+      })
+    bucket.objects.set('ws1/site123abc/ver999/docs/index.html', {
+      body: '<html><body>Docs</body></html>',
+      contentType: 'text/html; charset=utf-8',
     })
 
-    const result = await getExportSource(
-      versionFileDb([
-        {
-          path: '/docs/index.html',
-          r2_key: 'ws1/site123abc/ver999/docs/index.html',
-          mime_type: 'text/html',
-          fallback_to_index: 0,
-        },
-        {
-          path: '/index.html',
-          r2_key: 'ws1/site123abc/ver999/index.html',
-          mime_type: 'text/html',
-          fallback_to_index: 1,
-        },
-      ]) as never,
-      user,
-      { id: 'site123abc', path: '/docs/' },
-    )
+    const result = await getExportSource(db, user, {
+      id: 'site123abc',
+      path: '/docs/',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -300,38 +369,33 @@ describe('getExportSource', () => {
       path: '/docs/index.html',
       fileName: 'index.html',
     })
-    expect(getArtifactMock).toHaveBeenCalledWith(
-      {},
-      'ws1/site123abc/ver999/docs/index.html',
-    )
+    expect(bucket.requested).toEqual(['ws1/site123abc/ver999/docs/index.html'])
+    await db.destroy()
   })
 
   test('returns decoded static site paths from version_files', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'site123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver999',
+    const { db, sqlite } = seedWorld()
+    const versionId = seedArtifact(sqlite, {
+      id: 'site123abc',
       artifactKind: 'static_site',
-      entrypointPath: '/index.html',
+      versionId: 'ver999',
       r2Key: 'ws1/site123abc/ver999/index.html',
-      isTeamWorkspaceAdmin: false,
     })
-    getArtifactMock.mockResolvedValue({
-      text: vi.fn().mockResolvedValue('<html><body>My Page</body></html>'),
-      httpMetadata: { contentType: 'text/html; charset=utf-8' },
+    seedVersionFile(sqlite, {
+      versionId,
+      path: '/docs/my page.html',
+      r2Key: 'ws1/site123abc/ver999/docs/my page.html',
+      mimeType: 'text/html',
+    })
+    bucket.objects.set('ws1/site123abc/ver999/docs/my page.html', {
+      body: '<html><body>My Page</body></html>',
+      contentType: 'text/html; charset=utf-8',
     })
 
-    const result = await getExportSource(
-      versionFileDb({
-        path: '/docs/my page.html',
-        r2_key: 'ws1/site123abc/ver999/docs/my page.html',
-        mime_type: 'text/html',
-      }) as never,
-      user,
-      { id: 'site123abc', path: '/docs/my%20page.html' },
-    )
+    const result = await getExportSource(db, user, {
+      id: 'site123abc',
+      path: '/docs/my%20page.html',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -339,55 +403,46 @@ describe('getExportSource', () => {
       path: '/docs/my page.html',
       fileName: 'my page.html',
     })
+    await db.destroy()
   })
 
   test('returns not-found when access is missing', async () => {
-    loadCommentAccessMock.mockResolvedValue(null)
+    const { db } = seedWorld()
 
-    const result = await getExportSource({} as never, user, { id: 'nope' })
-
-    expect(result).toEqual({ kind: 'not-found' })
+    await expect(getExportSource(db, user, { id: 'nope' })).resolves.toEqual({
+      kind: 'not-found',
+    })
+    await db.destroy()
   })
 
   test('refuses to export an uploaded MP4 without reading storage', async () => {
     // Classify a synthetic MP4 the way an upload does, then export it.
     const { prepareUpload } =
       await import('~/services/upload/upload-quota.server')
-    const noWorkspaceRow = {
-      selectFrom: () => ({
-        select: () => ({
-          where: () => ({ executeTakeFirst: async () => undefined }),
-        }),
-      }),
-    }
+    const { db, sqlite } = seedWorld()
     const bytes = new Uint8Array([
       0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
     ])
     const prepared = await prepareUpload(
-      noWorkspaceRow as never,
+      db,
       'ws1',
       'vid123abcd',
       new File([bytes], 'Demo.MP4', { type: 'video/mp4' }),
     )
     if (prepared.kind !== 'ok') throw new Error(prepared.kind)
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'vid123abcd',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: prepared.versionId,
+    seedArtifact(sqlite, {
+      id: 'vid123abcd',
       artifactKind: prepared.artifactKind,
+      versionId: prepared.versionId,
       entrypointPath: prepared.entrypointPath,
       r2Key: prepared.r2Key,
-      isTeamWorkspaceAdmin: false,
     })
 
-    const result = await getExportSource({} as never, user, {
-      id: 'vid123abcd',
-    })
+    const result = await getExportSource(db, user, { id: 'vid123abcd' })
 
     expect(result).toEqual({ kind: 'unsupported-kind', artifactKind: 'video' })
-    expect(getArtifactMock).not.toHaveBeenCalled()
+    expect(bucket.requested).toEqual([])
+    await db.destroy()
   })
 
   test.each([
@@ -396,147 +451,124 @@ describe('getExportSource', () => {
   ])(
     'returns unsupported-kind for non-exportable %s artifacts without reading storage',
     async (artifactKind, entrypointPath) => {
-      loadCommentAccessMock.mockResolvedValue({
-        shareableId: 'abc123abcd',
-        workspaceId: 'ws1',
-        ownerUserId: 'owner1',
-        visibility: 'private',
-        currentVersionId: 'ver123',
+      const { db, sqlite } = seedWorld()
+      seedArtifact(sqlite, {
+        id: 'abc123abcd',
         artifactKind,
         entrypointPath,
         r2Key: `ws1/abc123abcd/ver123${entrypointPath}`,
-        isTeamWorkspaceAdmin: false,
       })
 
-      const result = await getExportSource({} as never, user, {
-        id: 'abc123abcd',
-      })
+      const result = await getExportSource(db, user, { id: 'abc123abcd' })
 
       expect(result).toEqual({ kind: 'unsupported-kind', artifactKind })
-      expect(getArtifactMock).not.toHaveBeenCalled()
+      expect(bucket.requested).toEqual([])
+      await db.destroy()
     },
   )
 
   test('returns non-html-source for static site paths that are not HTML', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'site123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver999',
+    const { db, sqlite } = seedWorld()
+    const versionId = seedArtifact(sqlite, {
+      id: 'site123abc',
       artifactKind: 'static_site',
-      entrypointPath: '/index.html',
+      versionId: 'ver999',
       r2Key: 'ws1/site123abc/ver999/index.html',
-      isTeamWorkspaceAdmin: false,
+    })
+    seedVersionFile(sqlite, {
+      versionId,
+      path: '/assets/app.js',
+      r2Key: 'ws1/site123abc/ver999/assets/app.js',
+      mimeType: 'text/javascript',
     })
 
-    const result = await getExportSource(
-      versionFileDb({
-        path: '/assets/app.js',
-        r2_key: 'ws1/site123abc/ver999/assets/app.js',
-        mime_type: 'text/javascript',
-      }) as never,
-      user,
-      { id: 'site123abc', path: '/assets/app.js' },
-    )
+    const result = await getExportSource(db, user, {
+      id: 'site123abc',
+      path: '/assets/app.js',
+    })
 
     expect(result).toEqual({
       kind: 'non-html-source',
       path: '/assets/app.js',
       contentType: 'text/javascript',
     })
-    expect(getArtifactMock).not.toHaveBeenCalled()
+    expect(bucket.requested).toEqual([])
+    await db.destroy()
   })
 
   test('returns source-unavailable when the stored object is missing', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'abc123def4',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver123',
+    const { db, sqlite } = seedWorld()
+    seedArtifact(sqlite, {
+      id: 'abc123def4',
       artifactKind: 'markdown_page',
       entrypointPath: '/index.md',
       r2Key: 'ws1/abc123def4/ver123/index.md',
-      isTeamWorkspaceAdmin: false,
-    })
-    getArtifactMock.mockResolvedValue(null)
-
-    const result = await getExportSource({} as never, user, {
-      id: 'abc123def4',
     })
 
-    expect(result).toEqual({ kind: 'source-unavailable' })
+    await expect(
+      getExportSource(db, user, { id: 'abc123def4' }),
+    ).resolves.toEqual({ kind: 'source-unavailable' })
+    await db.destroy()
   })
 })
 
 describe('getExportAsset', () => {
   beforeEach(() => {
-    loadCommentAccessMock.mockReset()
-    getArtifactMock.mockReset()
+    bucket.requested.length = 0
   })
 
   test('returns a static site asset by path', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'site123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver999',
+    const { db, sqlite } = seedWorld()
+    const versionId = seedArtifact(sqlite, {
+      id: 'site123abc',
       artifactKind: 'static_site',
-      entrypointPath: '/index.html',
+      versionId: 'ver999',
       r2Key: 'ws1/site123abc/ver999/index.html',
-      isTeamWorkspaceAdmin: false,
     })
-    const object = {
-      body: new ReadableStream(),
-      text: vi.fn(),
-      httpMetadata: { contentType: 'text/css' },
-      size: 12,
-      uploaded: new Date('2026-06-09T00:00:00.000Z'),
-    }
-    getArtifactMock.mockResolvedValue(object)
+    seedVersionFile(sqlite, {
+      versionId,
+      path: '/assets/app.css',
+      r2Key: 'ws1/site123abc/ver999/assets/app.css',
+      mimeType: 'text/css',
+    })
+    bucket.objects.set('ws1/site123abc/ver999/assets/app.css', {
+      body: 'body { color: red }',
+      contentType: 'text/css',
+    })
 
-    const result = await getExportAsset(
-      versionFileDb({
-        path: '/assets/app.css',
-        r2_key: 'ws1/site123abc/ver999/assets/app.css',
-        mime_type: 'text/css',
-      }) as never,
-      user,
-      { id: 'site123abc', path: '/assets/app.css' },
-    )
+    const result = await getExportAsset(db, user, {
+      id: 'site123abc',
+      path: '/assets/app.css',
+    })
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       kind: 'ok',
-      object,
       path: '/assets/app.css',
       contentType: 'text/css',
     })
+    if (result.kind !== 'ok') return
+    expect(await new Response(result.object.body).text()).toBe(
+      'body { color: red }',
+    )
+    await db.destroy()
   })
 
   test('returns unsupported-kind outside static sites', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'html123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'owner1',
-      visibility: 'private',
-      currentVersionId: 'ver123',
+    const { db, sqlite } = seedWorld()
+    seedArtifact(sqlite, {
+      id: 'html123abc',
       artifactKind: 'html_page',
       entrypointPath: '/demo.html',
       r2Key: 'ws1/html123abc/ver123/demo.html',
-      isTeamWorkspaceAdmin: false,
     })
 
-    const result = await getExportAsset({} as never, user, {
-      id: 'html123abc',
-      path: '/demo.html',
-    })
-
-    expect(result).toEqual({
+    await expect(
+      getExportAsset(db, user, { id: 'html123abc', path: '/demo.html' }),
+    ).resolves.toEqual({
       kind: 'unsupported-kind',
       artifactKind: 'html_page',
     })
+    await db.destroy()
   })
 })
 
@@ -569,28 +601,3 @@ describe('exportSourceErrorResponse', () => {
     ).toBe(409)
   })
 })
-
-function versionFileDb(rowOrRows: unknown | unknown[]) {
-  const rows = Array.isArray(rowOrRows) ? rowOrRows : [rowOrRows]
-  const row = rows[0] ?? null
-  return {
-    selectFrom: () => ({
-      innerJoin: () => ({
-        select: () => ({
-          where: () => ({
-            where: () => ({
-              execute: vi.fn().mockResolvedValue(rows),
-            }),
-          }),
-        }),
-      }),
-      select: () => ({
-        where: () => ({
-          where: () => ({
-            executeTakeFirst: vi.fn().mockResolvedValue(row),
-          }),
-        }),
-      }),
-    }),
-  }
-}

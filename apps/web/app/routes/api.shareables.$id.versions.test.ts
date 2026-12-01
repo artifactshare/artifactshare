@@ -1,7 +1,9 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { Kysely } from 'kysely'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { seedWorkspace, seedUser } from '~/test/db-seed-fixture'
-import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
 
@@ -13,21 +15,29 @@ const beginStaticSiteBundleVersionUploadSessionMock = vi.hoisted(() => vi.fn())
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
 const waitUntilMock = vi.hoisted(() => vi.fn())
 const checkUploadAccessMock = vi.hoisted(() => vi.fn())
-const createDbMock = vi.hoisted(() => vi.fn())
-const versionNumberLookupMock = vi.hoisted(() => vi.fn())
-const visibilityRef = vi.hoisted(() => ({
-  current: 'private' as 'private' | 'link',
-}))
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
+const d1 = vi.hoisted(() => ({ statements: [] as string[] }))
 
-vi.mock('cloudflare:workers', () => ({
-  env: { APP_ENV: 'development', BUCKET: { put: putBundleFileMock } },
-}))
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  const database = createD1MockFromSqliteRef(sqliteRef)
+  return {
+    env: {
+      APP_ENV: 'development',
+      BUCKET: { put: putBundleFileMock },
+      DB: {
+        prepare: (sql: string) => {
+          d1.statements.push(sql)
+          return database.prepare(sql)
+        },
+        batch: database.batch,
+      },
+    },
+  }
+})
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
-}))
-vi.mock('~/services/db.server', () => ({
-  createDb: createDbMock,
 }))
 vi.mock('~/services/static-site/static-site-upload-session.server', () => ({
   beginStaticSiteBundleVersionUploadSession:
@@ -74,6 +84,51 @@ async function json(response: Response) {
   return await response.json()
 }
 
+const AT = '2026-01-01'
+
+function replaceDatabase() {
+  sqliteRef.current?.close()
+  const fixture = createMigratedInMemoryDb()
+  sqliteRef.current = fixture.sqlite
+  d1.statements.length = 0
+  return fixture.sqlite
+}
+
+function seedDefaultWorld() {
+  const sqlite = replaceDatabase()
+  seedWorkspace(sqlite, AT)
+  seedUser(sqlite, 'u1', AT)
+  seedUser(sqlite, 'u2', AT)
+  sqlite.exec(`
+    INSERT INTO artifact_containers (
+      id, workspace_id, kind, owner_user_id, name, created_at, updated_at
+    ) VALUES ('c1', 'ws1', 'inbox', 'u1', 'Inbox', '${AT}', '${AT}');
+    INSERT INTO shareables (
+      id, workspace_id, owner_user_id, name, artifact_kind, visibility,
+      current_version_id, created_at, updated_at, container_id
+    ) VALUES
+      ('s1', 'ws1', 'u1', 'Report', 'html_page', 'private', 'v9', '${AT}',
+        '${AT}', 'c1'),
+      ('abc123def4', 'ws1', 'u1', 'Other', 'html_page', 'private', 'v1',
+        '${AT}', '${AT}', 'c1');
+    INSERT INTO versions (
+      id, shareable_id, artifact_kind, status, entrypoint_path, r2_key,
+      size_bytes, sha256, created_by_id, created_at, published_at
+    ) VALUES
+      ('v9', 's1', 'html_page', 'published', '/index.html', 'test/index.html',
+        1, 'test', 'u1', '${AT}', '${AT}'),
+      ('v1', 'abc123def4', 'html_page', 'published', '/index.html',
+        'test/index.html', 1, 'test', 'u1', '${AT}', '${AT}');
+  `)
+  return sqlite
+}
+
+function makeLinkArtifact(id: string) {
+  sqliteRef.current
+    ?.prepare(`UPDATE shareables SET visibility = 'link' WHERE id = ?`)
+    .run(id)
+}
+
 describe('/api/shareables/:id/versions', () => {
   test.each(['', '?artifact_kind=static_site'])(
     'denies unknown authority before version upload %s',
@@ -105,6 +160,11 @@ describe('/api/shareables/:id/versions', () => {
     },
   )
 
+  afterEach(() => {
+    sqliteRef.current?.close()
+    sqliteRef.current = null
+  })
+
   beforeEach(() => {
     authority = null
     publishMock.mockReset()
@@ -121,31 +181,7 @@ describe('/api/shareables/:id/versions', () => {
     requireUserApiWithBearerMiddlewareMock.mockReset()
     waitUntilMock.mockReset()
     checkUploadAccessMock.mockReset()
-    visibilityRef.current = 'private'
-    versionNumberLookupMock.mockReset().mockResolvedValue({ ordinal: 2 })
-    createDbMock.mockReset().mockReturnValue({
-      mocked: true,
-      selectFrom: (table: string) =>
-        table === 'versions'
-          ? {
-              select() {
-                return this
-              },
-              where() {
-                return this
-              },
-              executeTakeFirst: versionNumberLookupMock,
-            }
-          : {
-              select: () => ({
-                where: () => ({
-                  executeTakeFirstOrThrow: async () => ({
-                    visibility: visibilityRef.current,
-                  }),
-                }),
-              }),
-            },
-    })
+    seedDefaultWorld()
     checkUploadAccessMock.mockResolvedValue({ kind: 'allowed' })
     viewer = sessionUser({
       id: 'u1',
@@ -163,8 +199,7 @@ describe('/api/shareables/:id/versions', () => {
   ])(
     'signed-in lookup for %s on %s retains status %s and response shape',
     async (userId, id, status) => {
-      const { db, sqlite } = createMigratedInMemoryDb()
-      onTestFinished(() => db.destroy())
+      const sqlite = replaceDatabase()
       seedWorkspace(sqlite)
       seedUser(sqlite, 'u1')
       seedUser(sqlite, 'u2')
@@ -176,7 +211,6 @@ describe('/api/shareables/:id/versions', () => {
       INSERT INTO versions (id, shareable_id, artifact_kind, status, entrypoint_path, r2_key, size_bytes, sha256, created_by_id, created_at, published_at)
       VALUES ('v1', 'abc123def4', 'html_page', 'published', '/index.html', 'test/index.html', 1, 'test', 'u1', '2026-01-01', '2026-01-01');
     `)
-      createDbMock.mockReturnValue(db)
       viewer = sessionUser({
         id: userId,
         email: `${userId}@example.com`,
@@ -295,8 +329,8 @@ describe('/api/shareables/:id/versions', () => {
   ])(
     'returns the published Viewer ordinal for %s with label %s',
     async (kind, label) => {
-      const { db, sqlite } = createMigratedInMemoryDb()
-      try {
+      const sqlite = replaceDatabase()
+      {
         seedWorkspace(sqlite)
         seedUser(sqlite, 'u1')
         sqlite.exec(`
@@ -321,7 +355,6 @@ describe('/api/shareables/:id/versions', () => {
           ['other', 's2', 'published', '2026-01-01', '2026-01-01'],
         ])
           insert.run(id!, artifact!, status!, created!, published!)
-        createDbMock.mockReturnValue(db)
         publishMock.mockResolvedValue({
           kind: 'ok',
           versionId: 'v2',
@@ -374,8 +407,6 @@ describe('/api/shareables/:id/versions', () => {
           versionId: 'v2',
           number: 3,
         })
-      } finally {
-        await db.destroy()
       }
     },
   )
@@ -404,10 +435,6 @@ describe('/api/shareables/:id/versions', () => {
           },
         },
       })
-      versionNumberLookupMock.mockImplementation(async () => {
-        if (failure === 'error') throw new Error('Ordinal lookup failed')
-        return undefined
-      })
       const form = new FormData()
       form.append('file', new File(['<p>replacement</p>'], 'index.html'))
 
@@ -427,7 +454,11 @@ describe('/api/shareables/:id/versions', () => {
         shareUrl: 'https://artifactshare.test/a/s1',
         ...(kind === 'static_site' ? { artifactKind: 'static_site' } : {}),
       })
-      expect(versionNumberLookupMock).not.toHaveBeenCalled()
+      expect(
+        d1.statements.filter((statement) =>
+          statement.includes('from "versions"'),
+        ),
+      ).toEqual([])
       const committed = kind === 'static_site' ? commitVersion : publishMock
       expect(committed).toHaveBeenCalledTimes(1)
       expect(abort).not.toHaveBeenCalled()
@@ -541,7 +572,7 @@ describe('/api/shareables/:id/versions', () => {
   })
 
   test('single-file replacement preserves a link artifact URL', async () => {
-    visibilityRef.current = 'link'
+    makeLinkArtifact('abc123def4')
     publishMock.mockResolvedValue({ kind: 'ok', versionId: 'ver2', number: 2 })
     const form = new FormData()
     form.append('file', new File(['<p>replacement</p>'], 'index.html'))
@@ -560,7 +591,7 @@ describe('/api/shareables/:id/versions', () => {
   })
 
   test('static-site replacement preserves a link artifact URL', async () => {
-    visibilityRef.current = 'link'
+    makeLinkArtifact('abc123def4')
     const addFile = vi.fn().mockResolvedValue({ kind: 'ok' })
     beginStaticSiteBundleVersionUploadSessionMock.mockResolvedValue({
       kind: 'ok',
@@ -607,7 +638,6 @@ describe('/api/shareables/:id/versions', () => {
       typeof import('~/services/static-site/static-site-upload-session.server')
     >('~/services/static-site/static-site-upload-session.server')
     const { db } = createMigratedInMemoryDb()
-    onTestFinished(() => db.destroy())
     putBundleFileMock.mockReset().mockResolvedValue(undefined)
     const acceptanceSession = new StaticSiteBundleUploadSession(
       db,
@@ -680,7 +710,7 @@ describe('/api/shareables/:id/versions', () => {
       shareUrl: 'https://artifactshare.test/a/s1',
     })
     expect(beginStaticSiteBundleVersionUploadSessionMock).toHaveBeenCalledWith(
-      expect.objectContaining({ mocked: true }),
+      expect.any(Kysely),
       viewer,
       's1',
       null,

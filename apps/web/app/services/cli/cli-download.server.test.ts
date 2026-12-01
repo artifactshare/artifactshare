@@ -1,16 +1,34 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
+import { sessionUser } from '~/test/auth-fixtures'
 
-const loadCommentAccessMock = vi.hoisted(() => vi.fn())
-const getArtifactMock = vi.hoisted(() => vi.fn())
+const bucket = vi.hoisted(() => ({
+  objects: new Map<string, Uint8Array<ArrayBuffer>>(),
+  requested: [] as string[],
+}))
 
 vi.mock('cloudflare:workers', () => ({
-  env: { BUCKET: {} },
-}))
-vi.mock('~/services/comment/comment-access.server', () => ({
-  loadCommentAccess: loadCommentAccessMock,
-}))
-vi.mock('~/services/storage.server', () => ({
-  getArtifact: getArtifactMock,
+  env: {
+    BUCKET: {
+      get: (key: string) => {
+        bucket.requested.push(key)
+        const bytes = bucket.objects.get(key)
+        return Promise.resolve(
+          bytes === undefined
+            ? null
+            : {
+                body: new Blob([bytes]).stream(),
+                text: () =>
+                  Promise.resolve(new TextDecoder().decode(bytes as never)),
+                httpMetadata: { contentType: 'application/octet-stream' },
+                size: bytes.length,
+                uploaded: new Date('2026-06-09T00:00:00.000Z'),
+              },
+        )
+      },
+    },
+  },
 }))
 
 import {
@@ -18,52 +36,138 @@ import {
   getCliDownloadManifest,
 } from './cli-download.server'
 
-const user = {
+const AT = '2026-06-09T00:00:00.000Z'
+const user = sessionUser({
   id: 'u1',
   email: 'owner@example.com',
-  emailVerified: true,
   name: 'Owner',
-  image: null,
   workspaceId: 'ws1',
   hd: 'example.com',
-  msTenantId: null,
-  kind: 'human' as const,
   locale: 'en',
+})
+
+type ArtifactSeed = {
+  id: string
+  artifactKind: string
+  versionId: string
+  entrypointPath?: string
+  r2Key: string
+  sizeBytes?: number
+  sha256?: string
+  containerId?: string
+}
+
+function seedWorld() {
+  const fixture = createMigratedInMemoryDb()
+  fixture.sqlite.exec(`
+    INSERT INTO workspaces (id, hd, name, created_at)
+      VALUES ('ws1', 'example.com', 'Example', '${AT}');
+    INSERT INTO users (
+      id, email, email_verified, name, created_at, updated_at, workspace_id
+    ) VALUES ('u1', 'owner@example.com', 1, 'Owner', '${AT}', '${AT}', 'ws1');
+    INSERT INTO artifact_containers (
+      id, workspace_id, kind, owner_user_id, created_by_id, name, created_at,
+      updated_at
+    ) VALUES ('inbox-u1', 'ws1', 'inbox', 'u1', 'u1', 'Files', '${AT}',
+        '${AT}'),
+      ('project-a', 'ws1', 'project', NULL, 'u1', 'Project A', '${AT}',
+        '${AT}');
+  `)
+  bucket.objects.clear()
+  bucket.requested.length = 0
+  return fixture
+}
+
+function seedArtifact(sqlite: DatabaseSync, seed: ArtifactSeed) {
+  sqlite
+    .prepare(
+      `INSERT INTO shareables (
+        id, workspace_id, owner_user_id, name, artifact_kind, visibility,
+        current_version_id, created_at, updated_at, container_id
+      ) VALUES (?, 'ws1', 'u1', 'report', ?, 'private', ?, ?, ?, ?)`,
+    )
+    .run(
+      seed.id,
+      seed.artifactKind,
+      seed.versionId,
+      AT,
+      AT,
+      seed.containerId ?? 'inbox-u1',
+    )
+  seedVersion(sqlite, seed)
+}
+
+function seedVersion(sqlite: DatabaseSync, seed: ArtifactSeed) {
+  sqlite
+    .prepare(
+      `INSERT INTO versions (
+        number, id, shareable_id, artifact_kind, status, entrypoint_path,
+        r2_key, size_bytes, sha256, created_by_id, created_at, published_at
+      ) VALUES (1, ?, ?, ?, 'published', ?, ?, ?, ?, 'u1', ?, ?)`,
+    )
+    .run(
+      seed.versionId,
+      seed.id,
+      seed.artifactKind,
+      seed.entrypointPath ?? '/index.html',
+      seed.r2Key,
+      seed.sizeBytes ?? 8,
+      seed.sha256 ?? 'sha-report',
+      AT,
+      AT,
+    )
+}
+
+function seedVersionFile(
+  sqlite: DatabaseSync,
+  input: {
+    versionId: string
+    path: string
+    r2Key: string
+    sizeBytes: number
+    mimeType: string
+    sha256: string
+  },
+) {
+  sqlite
+    .prepare(
+      `INSERT INTO version_files (
+        id, version_id, path, r2_key, mime_type, size_bytes, sha256, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      `${input.versionId}:${input.path}`,
+      input.versionId,
+      input.path,
+      input.r2Key,
+      input.mimeType,
+      input.sizeBytes,
+      input.sha256,
+      AT,
+    )
+}
+
+async function readBody(body: ReadableStream<Uint8Array> | null) {
+  return new Uint8Array(await new Response(body).arrayBuffer())
 }
 
 describe('getCliDownloadManifest', () => {
-  beforeEach(() => {
-    loadCommentAccessMock.mockReset()
-    getArtifactMock.mockReset()
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'abc123def4',
-      workspaceId: 'ws1',
-      ownerUserId: 'u1',
-      visibility: 'private',
-      currentVersionId: 'ver123',
+  test('returns a single-file manifest for readable Markdown', async () => {
+    const { db, sqlite } = seedWorld()
+    seedArtifact(sqlite, {
+      id: 'abc123def4',
       artifactKind: 'markdown_page',
+      versionId: 'ver123',
       entrypointPath: '/report.md',
       r2Key: 'artifacts/abc123def4/ver123/index.md',
-      isTeamWorkspaceAdmin: false,
+      sizeBytes: 8,
+      sha256: 'sha-report',
     })
-    getArtifactMock.mockResolvedValue({
-      body: new ReadableStream(),
-      text: vi.fn(),
-      httpMetadata: { contentType: 'text/markdown; charset=utf-8' },
-      size: 8,
-      uploaded: new Date('2026-06-09T00:00:00.000Z'),
-    })
-  })
 
-  test('returns a single-file manifest for readable Markdown', async () => {
-    const result = await getCliDownloadManifest(
-      versionMetadataDb({ size_bytes: 8, sha256: 'sha-report' }) as never,
-      user,
-      {
-        id: 'abc123def4',
-        baseUrl: 'https://artifactshare.test',
-      },
-    )
+    const result = await getCliDownloadManifest(db, user, {
+      id: 'abc123def4',
+      baseUrl: 'https://artifactshare.test',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
@@ -73,6 +177,7 @@ describe('getCliDownloadManifest', () => {
       version_id: 'ver123',
       artifact_kind: 'markdown_page',
       total_size_bytes: 8,
+      project_id: null,
       files: [
         {
           path: '/report.md',
@@ -82,37 +187,36 @@ describe('getCliDownloadManifest', () => {
         },
       ],
     })
+    await db.destroy()
   })
 
   test('returns a static site manifest from version_files', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'site123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'u1',
-      visibility: 'private',
-      currentVersionId: 'ver999',
+    const { db, sqlite } = seedWorld()
+    seedArtifact(sqlite, {
+      id: 'site123abc',
       artifactKind: 'static_site',
-      entrypointPath: '/index.html',
+      versionId: 'ver999',
       r2Key: 'ws1/site123abc/ver999/index.html',
-      isTeamWorkspaceAdmin: false,
-      projectId: 'project-a',
+      containerId: 'project-a',
     })
-    const db = versionFilesDb([
-      {
-        path: '/assets/app.js',
-        size_bytes: 20,
-        mime_type: 'text/javascript',
-        sha256: 'sha-app',
-      },
-      {
-        path: '/index.html',
-        size_bytes: 10,
-        mime_type: 'text/html',
-        sha256: 'sha-index',
-      },
-    ])
+    seedVersionFile(sqlite, {
+      versionId: 'ver999',
+      path: '/index.html',
+      r2Key: 'ws1/site123abc/ver999/index.html',
+      sizeBytes: 10,
+      mimeType: 'text/html',
+      sha256: 'sha-index',
+    })
+    seedVersionFile(sqlite, {
+      versionId: 'ver999',
+      path: '/assets/app.js',
+      r2Key: 'ws1/site123abc/ver999/assets/app.js',
+      sizeBytes: 20,
+      mimeType: 'text/javascript',
+      sha256: 'sha-app',
+    })
 
-    const result = await getCliDownloadManifest(db as never, user, {
+    const result = await getCliDownloadManifest(db, user, {
       id: 'site123abc',
       baseUrl: 'https://artifactshare.test',
     })
@@ -125,142 +229,112 @@ describe('getCliDownloadManifest', () => {
       '/assets/app.js',
       '/index.html',
     ])
-    expect(getArtifactMock).not.toHaveBeenCalled()
+    expect(bucket.requested).toEqual([])
+    await db.destroy()
   })
 
   test('returns not-found when access is missing', async () => {
-    loadCommentAccessMock.mockResolvedValue(null)
+    const { db } = seedWorld()
 
-    const result = await getCliDownloadManifest({} as never, user, {
-      id: 'nope',
-      baseUrl: 'https://artifactshare.test',
-    })
-
-    expect(result).toEqual({ kind: 'not-found' })
+    await expect(
+      getCliDownloadManifest(db, user, {
+        id: 'nope',
+        baseUrl: 'https://artifactshare.test',
+      }),
+    ).resolves.toEqual({ kind: 'not-found' })
+    await db.destroy()
   })
 
   test('returns unsupported-kind for known artifacts outside the download scope', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'spa123abcd',
-      workspaceId: 'ws1',
-      ownerUserId: 'u1',
-      visibility: 'private',
-      currentVersionId: 'ver123',
-      artifactKind: 'spa',
-      entrypointPath: '/index.html',
-      r2Key: 'artifacts/spa123abcd/ver123/index.html',
-      isTeamWorkspaceAdmin: false,
-    })
-
-    const result = await getCliDownloadManifest({} as never, user, {
+    const { db, sqlite } = seedWorld()
+    seedArtifact(sqlite, {
       id: 'spa123abcd',
-      baseUrl: 'https://artifactshare.test',
+      artifactKind: 'spa',
+      versionId: 'ver123',
+      r2Key: 'artifacts/spa123abcd/ver123/index.html',
     })
 
-    expect(result).toEqual({ kind: 'unsupported-kind', artifactKind: 'spa' })
+    await expect(
+      getCliDownloadManifest(db, user, {
+        id: 'spa123abcd',
+        baseUrl: 'https://artifactshare.test',
+      }),
+    ).resolves.toEqual({ kind: 'unsupported-kind', artifactKind: 'spa' })
+    await db.destroy()
   })
 })
 
 describe('getCliDownloadFile', () => {
   beforeEach(() => {
-    loadCommentAccessMock.mockReset()
-    getArtifactMock.mockReset()
+    bucket.requested.length = 0
   })
 
   test('selects the exact Unicode .data path and version before reading storage', async () => {
     const path = '/data/AA から BB CC_dd.data'
     const key = `ws1/site123abc/ver999${path}`
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'site123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'u1',
-      visibility: 'private',
-      currentVersionId: 'ver999',
+    const { db, sqlite } = seedWorld()
+    seedArtifact(sqlite, {
+      id: 'site123abc',
       artifactKind: 'static_site',
-      entrypointPath: '/index.html',
+      versionId: 'ver999',
       r2Key: 'ws1/site123abc/ver999/index.html',
-      isTeamWorkspaceAdmin: false,
+    })
+    seedVersionFile(sqlite, {
+      versionId: 'ver999',
+      path,
+      r2Key: key,
+      sizeBytes: 9,
+      mimeType: 'application/octet-stream',
+      sha256: 'sha-data',
+    })
+    // The same path under another version must not satisfy this lookup.
+    seedArtifact(sqlite, {
+      id: 'other123abc',
+      artifactKind: 'static_site',
+      versionId: 'ver000',
+      r2Key: 'ws1/other123abc/ver000/index.html',
+    })
+    seedVersionFile(sqlite, {
+      versionId: 'ver000',
+      path: path.slice(0, -5),
+      r2Key: `ws1/other123abc/ver000${path.slice(0, -5)}`,
+      sizeBytes: 9,
+      mimeType: 'application/octet-stream',
+      sha256: 'sha-other',
     })
     const bytes = new TextEncoder().encode('データ')
-    getArtifactMock.mockResolvedValue({
-      body: new Blob([bytes]).stream(),
-      size: bytes.length,
-    })
-    const predicates: Record<string, unknown> = {}
-    const recordPredicate = (
-      column: string,
-      operator: string,
-      value: unknown,
-    ) => {
-      expect(operator).toBe('=')
-      predicates[column] = value
-    }
-    const db = {
-      selectFrom: vi.fn(() => ({
-        select: () => ({
-          where: (column: string, operator: string, value: unknown) => {
-            recordPredicate(column, operator, value)
-            return {
-              where: (
-                pathColumn: string,
-                pathOperator: string,
-                pathValue: unknown,
-              ) => {
-                recordPredicate(pathColumn, pathOperator, pathValue)
-                return {
-                  executeTakeFirst: async () =>
-                    predicates.version_id === 'ver999' &&
-                    predicates.path === path
-                      ? {
-                          path,
-                          r2_key: key,
-                          size_bytes: bytes.length,
-                          mime_type: 'application/octet-stream',
-                          sha256: 'sha-data',
-                        }
-                      : undefined,
-                }
-              },
-            }
-          },
-        }),
-      })),
-    }
-    const result = await getCliDownloadFile(db as never, user, {
+    bucket.objects.set(key, bytes)
+
+    const result = await getCliDownloadFile(db, user, {
       id: 'site123abc',
       path,
     })
-    expect(db.selectFrom).toHaveBeenCalledWith('version_files')
-    expect(predicates).toEqual({ version_id: 'ver999', path })
+
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') throw new Error('Expected selected file')
-    expect(result.file.path).toBe(path)
-    expect(
-      new Uint8Array(await new Response(result.object.body).arrayBuffer()),
-    ).toEqual(bytes)
-    expect(getArtifactMock).toHaveBeenCalledWith({}, key)
-    getArtifactMock.mockClear()
-    expect(
-      await getCliDownloadFile(db as never, user, {
+    expect(result.file).toEqual({
+      path,
+      size_bytes: 9,
+      content_type: 'application/octet-stream',
+      sha256: 'sha-data',
+    })
+    expect(await readBody(result.object.body)).toEqual(bytes)
+    expect(bucket.requested).toEqual([key])
+
+    bucket.requested.length = 0
+    await expect(
+      getCliDownloadFile(db, user, {
         id: 'site123abc',
         path: path.slice(0, -5),
       }),
-    ).toEqual({ kind: 'not-found' })
-    expect(getArtifactMock).not.toHaveBeenCalled()
+    ).resolves.toEqual({ kind: 'not-found' })
+    expect(bucket.requested).toEqual([])
+    await db.destroy()
   })
 
   test('returns original PDF bytes as application/pdf with a .pdf default path', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'pdf123abcd',
-      workspaceId: 'ws1',
-      ownerUserId: 'u1',
-      visibility: 'private',
-      currentVersionId: 'ver123',
-      artifactKind: 'pdf',
-      entrypointPath: null,
-      r2Key: 'ws1/pdf123abcd/ver123/index.pdf',
-      isTeamWorkspaceAdmin: false,
-    })
+    const { db, sqlite } = seedWorld()
+    const key = 'ws1/pdf123abcd/ver123/index.pdf'
     const bytes = new Uint8Array([
       ...new TextEncoder().encode('%PDF-1.4\n'),
       0xe2,
@@ -269,13 +343,18 @@ describe('getCliDownloadFile', () => {
       0xd3,
       0x0a,
     ])
-    getArtifactMock.mockResolvedValue({
-      body: new Blob([bytes]).stream(),
-      size: bytes.length,
+    seedArtifact(sqlite, {
+      id: 'pdf123abcd',
+      artifactKind: 'pdf',
+      versionId: 'ver123',
+      entrypointPath: '',
+      r2Key: key,
+      sizeBytes: bytes.length,
+      sha256: 'sha',
     })
-    const db = versionMetadataDb({ size_bytes: bytes.length, sha256: 'sha' })
+    bucket.objects.set(key, bytes)
 
-    const manifest = await getCliDownloadManifest(db as never, user, {
+    const manifest = await getCliDownloadManifest(db, user, {
       id: 'pdf123abcd',
       baseUrl: 'https://artifactshare.test',
     })
@@ -289,39 +368,27 @@ describe('getCliDownloadFile', () => {
         sha256: 'sha',
       },
     ])
-    const result = await getCliDownloadFile(db as never, user, {
+
+    const result = await getCliDownloadFile(db, user, {
       id: 'pdf123abcd',
       path: '/index.pdf',
     })
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
     expect(result.file.content_type).toBe('application/pdf')
-    expect(
-      new Uint8Array(await new Response(result.object.body).arrayBuffer()),
-    ).toEqual(bytes)
-    expect(getArtifactMock).toHaveBeenCalledWith(
-      {},
-      'ws1/pdf123abcd/ver123/index.pdf',
-    )
+    expect(await readBody(result.object.body)).toEqual(bytes)
+    expect(bucket.requested).toEqual([key])
+    await db.destroy()
   })
 
   test.each([
     ['/画面録画 デモ.mp4', '/画面録画 デモ.mp4'],
-    [null, '/index.mp4'],
+    ['', '/index.mp4'],
   ])(
     'returns original video bytes as video/mp4 under %s',
     async (entrypointPath, path) => {
-      loadCommentAccessMock.mockResolvedValue({
-        shareableId: 'vid123abcd',
-        workspaceId: 'ws1',
-        ownerUserId: 'u1',
-        visibility: 'private',
-        currentVersionId: 'ver123',
-        artifactKind: 'video',
-        entrypointPath,
-        r2Key: 'artifacts/vid123abcd/ver123/original.mp4',
-        isTeamWorkspaceAdmin: false,
-      })
+      const { db, sqlite } = seedWorld()
+      const key = 'artifacts/vid123abcd/ver123/original.mp4'
       const bytes = new Uint8Array([
         0,
         0,
@@ -332,13 +399,18 @@ describe('getCliDownloadFile', () => {
         0x00,
         0x80,
       ])
-      getArtifactMock.mockResolvedValue({
-        body: new Blob([bytes]).stream(),
-        size: bytes.length,
+      seedArtifact(sqlite, {
+        id: 'vid123abcd',
+        artifactKind: 'video',
+        versionId: 'ver123',
+        entrypointPath,
+        r2Key: key,
+        sizeBytes: bytes.length,
+        sha256: 'sha',
       })
-      const db = versionMetadataDb({ size_bytes: bytes.length, sha256: 'sha' })
+      bucket.objects.set(key, bytes)
 
-      const manifest = await getCliDownloadManifest(db as never, user, {
+      const manifest = await getCliDownloadManifest(db, user, {
         id: 'vid123abcd',
         baseUrl: 'https://artifactshare.test',
       })
@@ -353,99 +425,53 @@ describe('getCliDownloadFile', () => {
           sha256: 'sha',
         },
       ])
-      const result = await getCliDownloadFile(db as never, user, {
+
+      const result = await getCliDownloadFile(db, user, {
         id: 'vid123abcd',
         path,
       })
       expect(result.kind).toBe('ok')
       if (result.kind !== 'ok') return
       expect(result.file.content_type).toBe('video/mp4')
-      expect(
-        new Uint8Array(await new Response(result.object.body).arrayBuffer()),
-      ).toEqual(bytes)
+      expect(await readBody(result.object.body)).toEqual(bytes)
+      await db.destroy()
     },
   )
 
   test('returns a static site file selected by manifest path', async () => {
-    loadCommentAccessMock.mockResolvedValue({
-      shareableId: 'site123abc',
-      workspaceId: 'ws1',
-      ownerUserId: 'u1',
-      visibility: 'private',
-      currentVersionId: 'ver999',
+    const { db, sqlite } = seedWorld()
+    const key = 'ws1/site123abc/ver999/assets/app.js'
+    seedArtifact(sqlite, {
+      id: 'site123abc',
       artifactKind: 'static_site',
-      entrypointPath: '/index.html',
+      versionId: 'ver999',
       r2Key: 'ws1/site123abc/ver999/index.html',
-      isTeamWorkspaceAdmin: false,
     })
-    const object = {
-      body: new ReadableStream(),
-      text: vi.fn(),
-      httpMetadata: { contentType: 'text/javascript' },
-      size: 20,
-      uploaded: new Date('2026-06-09T00:00:00.000Z'),
-    }
-    getArtifactMock.mockResolvedValue(object)
+    seedVersionFile(sqlite, {
+      versionId: 'ver999',
+      path: '/assets/app.js',
+      r2Key: key,
+      sizeBytes: 20,
+      mimeType: 'text/javascript',
+      sha256: 'sha-app',
+    })
+    bucket.objects.set(key, new TextEncoder().encode('console.log(1)'))
 
-    const result = await getCliDownloadFile(
-      versionFileDb({
-        path: '/assets/app.js',
-        r2_key: 'ws1/site123abc/ver999/assets/app.js',
-        size_bytes: 20,
-        mime_type: 'text/javascript',
-        sha256: 'sha-app',
-      }) as never,
-      user,
-      { id: 'site123abc', path: '/assets/app.js' },
-    )
+    const result = await getCliDownloadFile(db, user, {
+      id: 'site123abc',
+      path: '/assets/app.js',
+    })
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(result.file.path).toBe('/assets/app.js')
-    expect(result.object).toBe(object)
-    expect(getArtifactMock).toHaveBeenCalledWith(
-      {},
-      'ws1/site123abc/ver999/assets/app.js',
-    )
+    expect(result.file).toEqual({
+      path: '/assets/app.js',
+      size_bytes: 20,
+      content_type: 'text/javascript',
+      sha256: 'sha-app',
+    })
+    expect(result.object.size).toBe(14)
+    expect(bucket.requested).toEqual([key])
+    await db.destroy()
   })
 })
-
-function versionFilesDb(rows: unknown[]) {
-  return {
-    selectFrom: () => ({
-      select: () => ({
-        where: () => ({
-          orderBy: () => ({
-            execute: vi.fn().mockResolvedValue(rows),
-          }),
-        }),
-      }),
-    }),
-  }
-}
-
-function versionMetadataDb(row: { size_bytes: number; sha256: string }) {
-  return {
-    selectFrom: () => ({
-      select: () => ({
-        where: () => ({
-          executeTakeFirst: vi.fn().mockResolvedValue(row),
-        }),
-      }),
-    }),
-  }
-}
-
-function versionFileDb(row: unknown) {
-  return {
-    selectFrom: () => ({
-      select: () => ({
-        where: () => ({
-          where: () => ({
-            executeTakeFirst: vi.fn().mockResolvedValue(row),
-          }),
-        }),
-      }),
-    }),
-  }
-}

@@ -1,5 +1,5 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { describe, expect, test, vi } from 'vitest'
-import { sql } from 'kysely'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import {
   slackNotificationEnqueueQuery,
@@ -10,462 +10,451 @@ const postSlackWebhook = vi.fn()
 vi.mock('./slack.server', () => ({ postSlackWebhook }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
-type OutboxRow = {
+const AT = '2026-05-21T23:00:00.000Z'
+const NOW = new Date('2026-05-22T00:00:00.000Z')
+const PROJECTS = ['project-a', 'project-b'] as const
+
+type ShareSeed = {
   id: string
-  container_id: string
-  shareable_id: string
-  created_at: string
-  claimed_at: string | null
-  claim_token: string | null
-}
-type JoinedRow = OutboxRow & {
-  channel_id: string
-  webhook_url: string
-  derived_title: string | null
-  title_override: string | null
-  name: string
-  owner_name: string | null
-  project_name: string
+  containerId?: string
+  visibility?: string
+  derivedTitle?: string | null
+  titleOverride?: string | null
+  ownerId?: string
+  linkSuspendedAt?: string | null
+  linkExpiresAt?: string | null
 }
 
-function outboxDb(input: { outbox: OutboxRow[]; joined: JoinedRow[] }) {
-  const claimExpired = '2026-05-21T23:45:00.000Z'
-  const outbox = input.outbox
-  const deleted: OutboxRow[] = []
-  const expiryUpdates: Array<Record<string, unknown>> = []
-  const db: any = {
-    deleted,
-    expiryUpdates,
-    deleteFrom: () => {
-      const conditions: Array<[string, string, unknown]> = []
-      const builder: any = {
-        where: (column: string, op: string, value: unknown) => {
-          conditions.push([column, op, value])
-          return builder
-        },
-        execute: async () => {
-          const remaining: OutboxRow[] = []
-          for (const row of outbox) {
-            const matches = conditions.every(([column, op, value]) =>
-              op === '='
-                ? row[column as keyof OutboxRow] === value
-                : op === 'in'
-                  ? (value as string[]).includes(
-                      row[column as keyof OutboxRow] as string,
-                    )
-                  : op === '<'
-                    ? (row[column as keyof OutboxRow] as string) <
-                      (value as string)
-                    : true,
-            )
-            if (matches) deleted.push(row)
-            else remaining.push(row)
-          }
-          outbox.length = 0
-          outbox.push(...remaining)
-        },
-      }
-      return builder
-    },
-    updateTable: (table: string) => ({
-      set: (values: Partial<OutboxRow>) => {
-        if (table === 'container_slack_channels') {
-          const builder: any = {
-            where: () => builder,
-            execute: async () => {
-              expiryUpdates.push(values)
-              return [{ numUpdatedRows: 1n }]
-            },
-          }
-          return builder
-        }
-        return {
-          where: () => ({
-            returningAll: () => ({
-              execute: async () => {
-                const eligible = outbox.filter(
-                  (r) => r.claimed_at === null || r.claimed_at! < claimExpired,
-                )
-                eligible.forEach((r) => Object.assign(r, values))
-                return eligible
-              },
-            }),
-          }),
-        }
-      },
-    }),
-    selectFrom: () => ({
-      innerJoin: function (this: any) {
-        return this
-      },
-      leftJoin: function (this: any) {
-        return this
-      },
-      select: function (this: any) {
-        return this
-      },
-      selectAll: function (this: any) {
-        return this
-      },
-      as: function (this: any) {
-        return this
-      },
-      where: function (this: any) {
-        return this
-      },
-      execute: async () =>
-        input.joined.filter((r) =>
-          outbox.some((o) => o.id === r.id && o.claim_token === 'token-a'),
-        ),
-    }),
-  }
-  return db
+type OutboxSeed = {
+  id: string
+  shareableId: string
+  containerId?: string
+  createdAt?: string
+  claimedAt?: string | null
+  claimToken?: string | null
 }
 
-const joined = (
-  id: string,
-  container = 'project-a',
-  created_at = '2026-05-21T23:00:00.000Z',
-): JoinedRow => ({
-  id,
-  container_id: container,
-  shareable_id: `share-${id}`,
-  created_at,
-  claimed_at: null,
-  claim_token: null,
-  channel_id: 'C1',
-  webhook_url: 'https://hooks.slack.test/secret',
-  derived_title: `Title ${id}`,
-  title_override: null,
-  name: `name-${id}`,
-  owner_name: 'Owner',
-  project_name: 'Project',
-})
-async function process(
-  outbox: OutboxRow[],
-  rows: JoinedRow[] = outbox.map((r) => joined(r.id)),
-  result: { ok: boolean; error?: string } = { ok: true },
+function seedWorld(
+  options: {
+    linkSharingEnabled?: number
+    channels?: ReadonlyArray<string>
+    channelErrorStatus?: number | null
+  } = {},
 ) {
-  postSlackWebhook.mockResolvedValue(
-    result.ok
-      ? { ok: true }
-      : { ok: false, status: result.error === 'channel_not_found' ? 404 : 500 },
-  )
-  const db = outboxDb({ outbox, joined: rows })
+  const fixture = createMigratedInMemoryDb()
+  const { sqlite } = fixture
+  sqlite
+    .prepare(
+      `INSERT INTO workspaces (id, hd, name, created_at, link_sharing_enabled)
+       VALUES ('ws1', 'example.com', 'Example', ?, ?)`,
+    )
+    .run(AT, options.linkSharingEnabled ?? 1)
+  sqlite
+    .prepare(
+      `INSERT INTO users (
+        id, email, email_verified, name, created_at, updated_at, workspace_id
+      ) VALUES ('owner', 'owner@example.com', 1, 'Owner', ?, ?, 'ws1')`,
+    )
+    .run(AT, AT)
+  for (const project of PROJECTS)
+    sqlite
+      .prepare(
+        `INSERT INTO artifact_containers (
+          id, workspace_id, kind, created_by_id, name, created_at, updated_at
+        ) VALUES (?, 'ws1', 'project', 'owner', ?, ?, ?)`,
+      )
+      .run(project, project, AT, AT)
+  for (const project of options.channels ?? PROJECTS)
+    sqlite
+      .prepare(
+        `INSERT INTO container_slack_channels (
+          container_id, webhook_url, channel_id, channel_name, slack_team_id,
+          slack_team_name, created_at, updated_at, last_error_at,
+          last_error_status
+        ) VALUES (?, ?, ?, ?, 'T1', 'Team', ?, ?, ?, ?)`,
+      )
+      .run(
+        project,
+        `https://hooks.slack.test/${project}`,
+        `C-${project}`,
+        project,
+        AT,
+        AT,
+        options.channelErrorStatus == null ? null : AT,
+        options.channelErrorStatus ?? null,
+      )
+  return fixture
+}
+
+function seedUser(sqlite: DatabaseSync, id: string, name: string) {
+  sqlite
+    .prepare(
+      `INSERT INTO users (
+        id, email, email_verified, name, created_at, updated_at, workspace_id
+      ) VALUES (?, ?, 1, ?, ?, ?, 'ws1')`,
+    )
+    .run(id, `${id}@example.com`, name, AT, AT)
+}
+
+function seedShare(sqlite: DatabaseSync, seed: ShareSeed) {
+  sqlite
+    .prepare(
+      `INSERT INTO shareables (
+        id, workspace_id, owner_user_id, name, derived_title, title_override,
+        artifact_kind, visibility, created_at, updated_at, container_id,
+        link_suspended_at, link_expires_at
+      ) VALUES (?, 'ws1', ?, 'plan.md', ?, ?, 'markdown_page', ?, ?, ?, ?, ?,
+        ?)`,
+    )
+    .run(
+      seed.id,
+      seed.ownerId ?? 'owner',
+      seed.derivedTitle === undefined ? `Title ${seed.id}` : seed.derivedTitle,
+      seed.titleOverride ?? null,
+      seed.visibility ?? 'workspace',
+      AT,
+      AT,
+      seed.containerId ?? 'project-a',
+      seed.linkSuspendedAt ?? null,
+      seed.linkExpiresAt ?? null,
+    )
+}
+
+function seedOutbox(sqlite: DatabaseSync, seed: OutboxSeed) {
+  sqlite
+    .prepare(
+      `INSERT INTO slack_notification_outbox (
+        id, container_id, shareable_id, created_at, claimed_at, claim_token
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      seed.id,
+      seed.containerId ?? 'project-a',
+      seed.shareableId,
+      seed.createdAt ?? AT,
+      seed.claimedAt ?? null,
+      seed.claimToken ?? null,
+    )
+}
+
+function outboxRows(sqlite: DatabaseSync) {
+  return sqlite
+    .prepare(
+      `SELECT id, container_id, claim_token FROM slack_notification_outbox
+       ORDER BY id`,
+    )
+    .all() as Array<{ id: string; container_id: string; claim_token: string }>
+}
+
+function channelErrors(sqlite: DatabaseSync) {
+  return sqlite
+    .prepare(
+      `SELECT container_id, last_error_at, last_error_status
+       FROM container_slack_channels ORDER BY container_id`,
+    )
+    .all()
+}
+
+async function process(
+  db: ReturnType<typeof createMigratedInMemoryDb>['db'],
+  options: { status?: number; now?: Date; claimToken?: string } = {},
+) {
+  const status = options.status ?? 200
+  postSlackWebhook.mockReset()
+  postSlackWebhook.mockResolvedValue({ ok: status === 200, status })
   await processSlackNotificationOutbox(db, {
     origin: 'https://example.test',
-    now: new Date('2026-05-22T00:00:00.000Z'),
-    claimToken: 'token-a',
+    now: options.now ?? NOW,
+    claimToken: options.claimToken ?? 'token-a',
   })
-  return db
-}
-
-function dbWithChannel(
-  connected: boolean,
-  lastErrorStatus: number | null = null,
-) {
-  const insert = { onConflict: vi.fn(() => insert) }
-  const expression = vi.fn(() => insert)
-  const db = {
-    selectFrom: vi.fn(() => ({
-      select: vi.fn(() => ({
-        where: vi.fn(() => ({
-          executeTakeFirst: vi.fn(async () =>
-            connected
-              ? {
-                  container_id: 'project-a',
-                  last_error_status: lastErrorStatus,
-                }
-              : undefined,
-          ),
-        })),
-      })),
-    })),
-    insertInto: vi.fn(() => ({
-      columns: vi.fn(() => ({ expression })),
-    })),
-  }
-  return db as never
-}
-
-const args = {
-  containerId: 'project-a',
-  visibility: 'project' as const,
-  slackNotify: true,
-  shareableId: 'shareable-a',
-  now: '2026-05-22T00:00:00.000Z',
+  return postSlackWebhook.mock.calls.map(([url, text]) => ({ url, text }))
 }
 
 describe('slackNotificationEnqueueQuery', () => {
-  test('紐付けありプロジェクトへの visibility=project 投稿で query が返る', async () => {
-    await expect(
-      slackNotificationEnqueueQuery(dbWithChannel(true), args),
-    ).resolves.toMatchObject({ query: expect.anything(), suppressed: false })
+  const args = {
+    containerId: 'project-a',
+    visibility: 'project' as const,
+    slackNotify: true,
+    shareableId: 'shareable-a',
+    now: '2026-05-22T00:00:00.000Z',
+  }
+
+  test('紐付けありプロジェクトへの visibility=project 投稿で行が入る', async () => {
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'shareable-a', visibility: 'project' })
+
+    const enqueue = await slackNotificationEnqueueQuery(db, args)
+
+    expect(enqueue.suppressed).toBe(false)
+    await (
+      enqueue.query as unknown as { execute: () => Promise<unknown> }
+    ).execute()
+    expect(outboxRows(sqlite)).toMatchObject([{ container_id: 'project-a' }])
+    await db.destroy()
   })
 
-  test('slackNotify=false では null', async () => {
-    await expect(
-      slackNotificationEnqueueQuery(dbWithChannel(true), {
-        ...args,
-        slackNotify: false,
-      }),
-    ).resolves.toEqual({ query: null, suppressed: false })
-  })
+  test.each([
+    ['slackNotify=false', { slackNotify: false }],
+    ['visibility=private', { visibility: 'private' as const }],
+    ['containerId=null（ホーム投稿）', { containerId: null }],
+  ])('%s では null', async (_label, override) => {
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'shareable-a', visibility: 'project' })
 
-  test('visibility=private では null', async () => {
     await expect(
-      slackNotificationEnqueueQuery(dbWithChannel(true), {
-        ...args,
-        visibility: 'private',
-      }),
+      slackNotificationEnqueueQuery(db, { ...args, ...override }),
     ).resolves.toEqual({ query: null, suppressed: false })
-  })
-
-  test('containerId=null（ホーム投稿）では null', async () => {
-    await expect(
-      slackNotificationEnqueueQuery(dbWithChannel(true), {
-        ...args,
-        containerId: null,
-      }),
-    ).resolves.toEqual({ query: null, suppressed: false })
+    await db.destroy()
   })
 
   test('紐付けなしプロジェクトでは null', async () => {
-    await expect(
-      slackNotificationEnqueueQuery(dbWithChannel(false), args),
-    ).resolves.toEqual({ query: null, suppressed: false })
+    const { db, sqlite } = seedWorld({ channels: [] })
+    seedShare(sqlite, { id: 'shareable-a', visibility: 'project' })
+
+    await expect(slackNotificationEnqueueQuery(db, args)).resolves.toEqual({
+      query: null,
+      suppressed: false,
+    })
+    await db.destroy()
   })
 
   test('404 失効中は enqueue を抑止する', async () => {
-    await expect(
-      slackNotificationEnqueueQuery(dbWithChannel(true, 404), args),
-    ).resolves.toEqual({ query: null, suppressed: true })
+    const { db, sqlite } = seedWorld({ channelErrorStatus: 404 })
+    seedShare(sqlite, { id: 'shareable-a', visibility: 'project' })
+
+    await expect(slackNotificationEnqueueQuery(db, args)).resolves.toEqual({
+      query: null,
+      suppressed: true,
+    })
+    await db.destroy()
   })
 })
 
 describe('processSlackNotificationOutbox', () => {
   test('タイトルと投稿者名の Slack 制御列がエスケープされる', async () => {
-    postSlackWebhook.mockClear()
-    const row = { ...joined('1'), claim_token: null }
-    await process(
-      [row],
-      [
-        {
-          ...joined('1'),
-          title_override: 'ping <!channel> & <@U123>',
-          owner_name: '<b>owner</b>',
-        },
-      ],
-    )
-    const text = postSlackWebhook.mock.calls[0][1] as string
-    expect(text).toContain('ping &lt;!channel&gt; &amp; &lt;@U123&gt;')
-    expect(text).toContain('&lt;b&gt;owner&lt;/b&gt;')
-    expect(text).not.toContain('<!channel>')
+    const { db, sqlite } = seedWorld()
+    seedUser(sqlite, 'tricky-owner', '<b>owner</b>')
+    seedShare(sqlite, {
+      id: 'share-1',
+      titleOverride: 'ping <!channel> & <@U123>',
+      ownerId: 'tricky-owner',
+    })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
+
+    const posts = await process(db)
+
+    expect(posts[0].text).toContain('ping &lt;!channel&gt; &amp; &lt;@U123&gt;')
+    expect(posts[0].text).toContain('&lt;b&gt;owner&lt;/b&gt;')
+    expect(posts[0].text).not.toContain('<!channel>')
+    await db.destroy()
   })
 
   test('未処理 1 件を単票 postMessage し、成功後に行が消える', async () => {
-    postSlackWebhook.mockClear()
-    const row = { ...joined('1'), claim_token: null }
-    const db = await process([row])
-    expect(postSlackWebhook).toHaveBeenCalledWith(
-      'https://hooks.slack.test/secret',
-      expect.stringContaining('Title 1'),
-    )
-    expect(db.deleted).toHaveLength(1)
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'share-1' })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
+
+    const posts = await process(db)
+
+    expect(posts).toEqual([
+      {
+        url: 'https://hooks.slack.test/project-a',
+        text: expect.stringContaining('Title share-1'),
+      },
+    ])
+    expect(outboxRows(sqlite)).toEqual([])
+    await db.destroy()
   })
 
   test('同一 container の複数行を 1 回の postMessage にまとめる', async () => {
-    postSlackWebhook.mockClear()
-    await process([joined('1'), joined('2')])
-    expect(postSlackWebhook).toHaveBeenCalledTimes(1)
-    expect(postSlackWebhook.mock.calls[0][1]).toContain('2 件の新着')
+    const { db, sqlite } = seedWorld()
+    for (const index of [1, 2]) {
+      seedShare(sqlite, { id: `share-${index}` })
+      seedOutbox(sqlite, { id: `row-${index}`, shareableId: `share-${index}` })
+    }
+
+    const posts = await process(db)
+
+    expect(posts).toHaveLength(1)
+    expect(posts[0].text).toContain('2 件の新着')
+    await db.destroy()
   })
 
   test('21 件以上では 20 件と「ほか N 件」を送る', async () => {
-    postSlackWebhook.mockClear()
-    await process(Array.from({ length: 21 }, (_, i) => joined(String(i))))
-    const text = postSlackWebhook.mock.calls[0][1]
-    expect(text).toContain('21 件の新着')
-    expect(text).toContain('ほか 1 件')
-    expect(text.match(/https:\/\/example\.test\/a\//g)).toHaveLength(20)
+    const { db, sqlite } = seedWorld()
+    for (let index = 0; index < 21; index++) {
+      seedShare(sqlite, { id: `share-${index}` })
+      seedOutbox(sqlite, { id: `row-${index}`, shareableId: `share-${index}` })
+    }
+
+    const posts = await process(db)
+
+    expect(posts[0].text).toContain('21 件の新着')
+    expect(posts[0].text).toContain('ほか 1 件')
+    expect(posts[0].text.match(/https:\/\/example\.test\/a\//g)).toHaveLength(
+      20,
+    )
+    await db.destroy()
   })
 
   test('claim 済み（15 分以内）の行は処理対象にならない', async () => {
-    postSlackWebhook.mockClear()
-    const row = { ...joined('1'), claimed_at: '2026-05-21T23:50:00.000Z' }
-    await process([row])
-    expect(postSlackWebhook).not.toHaveBeenCalled()
-  })
-
-  test('claim 時点で紐付けが消失した行は送信せず削除する', async () => {
-    postSlackWebhook.mockClear()
-    const db = await process([joined('1')], [])
-    expect(postSlackWebhook).not.toHaveBeenCalled()
-    expect(db.deleted).toHaveLength(1)
-  })
-
-  test('恒久エラー channel_not_found では行を削除する', async () => {
-    postSlackWebhook.mockClear()
-    const db = await process([joined('1')], undefined, {
-      ok: false,
-      error: 'channel_not_found',
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'share-1' })
+    seedOutbox(sqlite, {
+      id: 'row-1',
+      shareableId: 'share-1',
+      claimedAt: '2026-05-21T23:50:00.000Z',
+      claimToken: 'token-b',
     })
-    expect(db.deleted).toHaveLength(1)
-    expect(db.expiryUpdates).toEqual([
+
+    const posts = await process(db)
+
+    expect(posts).toEqual([])
+    expect(outboxRows(sqlite)).toMatchObject([{ claim_token: 'token-b' }])
+    await db.destroy()
+  })
+
+  test('claim 時点で公開範囲が落ちた行は送信せず削除する', async () => {
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'share-1', visibility: 'private' })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
+
+    const posts = await process(db)
+
+    expect(posts).toEqual([])
+    expect(outboxRows(sqlite)).toEqual([])
+    await db.destroy()
+  })
+
+  test('恒久エラー 404 では行を削除し、チャンネルを失効させる', async () => {
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'share-1' })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
+
+    await process(db, { status: 404 })
+
+    expect(outboxRows(sqlite)).toEqual([])
+    expect(channelErrors(sqlite)).toEqual([
       {
+        container_id: 'project-a',
         last_error_at: '2026-05-22T00:00:00.000Z',
         last_error_status: 404,
       },
+      {
+        container_id: 'project-b',
+        last_error_at: null,
+        last_error_status: null,
+      },
     ])
+    await db.destroy()
   })
 
   test('HTTP 404 では同じ project の未 claim 行も破棄する', async () => {
-    postSlackWebhook.mockClear()
-    const claimed = joined('1')
-    const pending = {
-      ...joined('2'),
-      claimed_at: '2026-05-21T23:50:00.000Z',
-      claim_token: 'token-b',
-    }
-    const db = await process([claimed, pending], [claimed], {
-      ok: false,
-      error: 'channel_not_found',
+    const { db, sqlite } = seedWorld()
+    for (const index of [1, 2]) seedShare(sqlite, { id: `share-${index}` })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
+    seedOutbox(sqlite, {
+      id: 'row-2',
+      shareableId: 'share-2',
+      claimedAt: '2026-05-21T23:50:00.000Z',
+      claimToken: 'token-b',
     })
-    expect(db.deleted.map((row: OutboxRow) => row.id).sort()).toEqual([
-      '1',
-      '2',
-    ])
+
+    await process(db, { status: 404 })
+
+    expect(outboxRows(sqlite)).toEqual([])
+    await db.destroy()
   })
 
   test('HTTP 410 (アーカイブ済み) も恒久エラーとして行を削除する', async () => {
-    postSlackWebhook.mockClear()
-    postSlackWebhook.mockResolvedValue({ ok: false, status: 410 })
-    const db = outboxDb({ outbox: [joined('1')], joined: [joined('1')] })
-    await processSlackNotificationOutbox(db, {
-      origin: 'https://example.test',
-      now: new Date('2026-05-22T00:00:00.000Z'),
-      claimToken: 'token-a',
-    })
-    expect(db.deleted.filter((r: { id: string }) => r.id === '1')).toHaveLength(
-      1,
-    )
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'share-1' })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
+
+    await process(db, { status: 410 })
+
+    expect(outboxRows(sqlite)).toEqual([])
+    await db.destroy()
   })
 
-  test('ネットワーク断 (status 0) では行を残して再試行に回す', async () => {
-    postSlackWebhook.mockClear()
-    postSlackWebhook.mockResolvedValue({ ok: false, status: 0 })
-    const db = outboxDb({ outbox: [joined('1')], joined: [joined('1')] })
-    await processSlackNotificationOutbox(db, {
-      origin: 'https://example.test',
-      now: new Date('2026-05-22T00:00:00.000Z'),
-      claimToken: 'token-a',
-    })
-    expect(db.deleted.filter((r: { id: string }) => r.id === '1')).toHaveLength(
-      0,
-    )
-  })
+  test.each([
+    ['ネットワーク断 (status 0)', 0],
+    ['一時エラー ratelimited', 429],
+    ['サーバーエラー', 500],
+  ])('%s では行を残して再試行に回す', async (_label, status) => {
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'share-1' })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
 
-  test('一時エラー ratelimited では行を残す', async () => {
-    postSlackWebhook.mockClear()
-    const row = joined('1')
-    const db = await process([row], undefined, {
-      ok: false,
-      error: 'ratelimited',
-    })
-    expect(db.deleted).toHaveLength(0)
-    expect(row.claim_token).toBe('token-a')
+    await process(db, { status })
+
+    expect(outboxRows(sqlite)).toMatchObject([
+      { id: 'row-1', claim_token: 'token-a' },
+    ])
+    await db.destroy()
   })
 
   test('created_at から 24 時間超の行を破棄する', async () => {
-    postSlackWebhook.mockClear()
-    const db = await process(
-      [{ ...joined('old'), created_at: '2026-05-20T23:59:59.000Z' }],
-      [],
-    )
-    expect(db.deleted).toHaveLength(1)
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'share-1' })
+    seedOutbox(sqlite, {
+      id: 'row-1',
+      shareableId: 'share-1',
+      createdAt: '2026-05-20T23:59:59.000Z',
+    })
+
+    const posts = await process(db)
+
+    expect(posts).toEqual([])
+    expect(outboxRows(sqlite)).toEqual([])
+    await db.destroy()
   })
 
   test('行削除は claim_token で限定し、別 token の行を消さない', async () => {
-    postSlackWebhook.mockClear()
-    const row = joined('1')
-    const other = {
-      ...joined('2'),
-      claimed_at: '2026-05-21T23:50:00.000Z',
-      claim_token: 'token-b',
-    }
-    const db = await process([row, other], [row])
-    expect(db.deleted.map((r: OutboxRow) => r.id)).toEqual(['1'])
-    expect(other.claim_token).toBe('token-b')
+    const { db, sqlite } = seedWorld()
+    for (const index of [1, 2]) seedShare(sqlite, { id: `share-${index}` })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
+    seedOutbox(sqlite, {
+      id: 'row-2',
+      shareableId: 'share-2',
+      containerId: 'project-b',
+      claimedAt: '2026-05-21T23:50:00.000Z',
+      claimToken: 'token-b',
+    })
+
+    await process(db)
+
+    expect(outboxRows(sqlite)).toMatchObject([
+      { id: 'row-2', claim_token: 'token-b' },
+    ])
+    await db.destroy()
   })
 })
 
 describe('processSlackNotificationOutbox は送信時点の公開範囲で判断する', () => {
-  const now = new Date('2026-05-22T00:00:00.000Z')
-
-  async function seed(state: {
+  async function outboxAfterSend(state: {
     visibility?: string
     containerId?: string
     linkSuspendedAt?: string | null
     linkExpiresAt?: string | null
     linkSharingEnabled?: number
   }) {
-    const { db } = createMigratedInMemoryDb()
-    const at = '2026-05-21T23:00:00.000Z'
-    await sql`INSERT INTO workspaces (id, hd, name, created_at, link_sharing_enabled)
-      VALUES ('ws1', 'example.com', 'Example', ${at}, ${state.linkSharingEnabled ?? 1})`.execute(
-      db,
-    )
-    await sql`INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id)
-      VALUES ('owner', 'owner@example.com', 1, 'Owner', ${at}, ${at}, 'ws1')`.execute(
-      db,
-    )
-    for (const project of ['project-a', 'project-b']) {
-      await sql`INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, created_at, updated_at)
-        VALUES (${project}, 'ws1', 'project', 'owner', ${project}, ${at}, ${at})`.execute(
-        db,
-      )
-      await sql`INSERT INTO container_slack_channels (container_id, webhook_url, channel_id, channel_name, slack_team_id, slack_team_name, created_at, updated_at)
-        VALUES (${project}, ${`https://hooks.slack.test/${project}`}, ${`C-${project}`}, ${project}, 'T1', 'Team', ${at}, ${at})`.execute(
-        db,
-      )
-    }
-    await sql`INSERT INTO shareables (id, workspace_id, owner_user_id, name, derived_title, artifact_kind, visibility, created_at, updated_at, container_id, link_suspended_at, link_expires_at)
-      VALUES ('share-1', 'ws1', 'owner', 'plan.md', 'Launch plan', 'markdown_page',
-        ${state.visibility ?? 'workspace'}, ${at}, ${at}, ${state.containerId ?? 'project-a'},
-        ${state.linkSuspendedAt ?? null}, ${state.linkExpiresAt ?? null})`.execute(
-      db,
-    )
-    await sql`INSERT INTO slack_notification_outbox (id, container_id, shareable_id, created_at)
-      VALUES ('row-1', 'project-a', 'share-1', ${at})`.execute(db)
-    return db
-  }
-
-  async function send(
-    db: Awaited<ReturnType<typeof seed>>,
-    at: Date,
-    status = 200,
-  ) {
-    postSlackWebhook.mockReset()
-    postSlackWebhook.mockResolvedValue({ ok: status === 200, status })
-    await processSlackNotificationOutbox(db, {
-      origin: 'https://example.test',
-      now: at,
-      claimToken: `token-${at.getTime()}`,
+    const { db, sqlite } = seedWorld({
+      linkSharingEnabled: state.linkSharingEnabled,
     })
-    return {
-      posts: postSlackWebhook.mock.calls.map(([url, text]) => ({ url, text })),
-      remaining: await db
-        .selectFrom('slack_notification_outbox')
-        .select('id')
-        .execute(),
-    }
-  }
-
-  async function outboxAfterSend(state: Parameters<typeof seed>[0]) {
-    const db = await seed(state)
-    const result = await send(db, now)
+    seedShare(sqlite, {
+      id: 'share-1',
+      derivedTitle: 'Launch plan',
+      visibility: state.visibility,
+      containerId: state.containerId,
+      linkSuspendedAt: state.linkSuspendedAt,
+      linkExpiresAt: state.linkExpiresAt,
+    })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
+    const posts = await process(db)
+    const remaining = outboxRows(sqlite)
     await db.destroy()
-    return result
+    return { posts, remaining }
   }
 
   test.each([
@@ -508,19 +497,26 @@ describe('processSlackNotificationOutbox は送信時点の公開範囲で判断
   })
 
   test('再試行に回った行も、次の送信時点で private なら送らない', async () => {
-    const db = await seed({})
-    const first = await send(db, now, 500)
-    expect(first.posts).toHaveLength(1)
-    expect(first.remaining).toEqual([{ id: 'row-1' }])
+    const { db, sqlite } = seedWorld()
+    seedShare(sqlite, { id: 'share-1', derivedTitle: 'Launch plan' })
+    seedOutbox(sqlite, { id: 'row-1', shareableId: 'share-1' })
+
+    const first = await process(db, { status: 500 })
+    expect(first).toHaveLength(1)
+    expect(outboxRows(sqlite)).toMatchObject([{ id: 'row-1' }])
 
     await db
       .updateTable('shareables')
       .set({ visibility: 'private' })
       .where('id', '=', 'share-1')
       .execute()
-    const retry = await send(db, new Date(now.getTime() + 20 * 60 * 1000))
+    const retry = await process(db, {
+      now: new Date(NOW.getTime() + 20 * 60 * 1000),
+      claimToken: 'token-b',
+    })
+
+    expect(retry).toEqual([])
+    expect(outboxRows(sqlite)).toEqual([])
     await db.destroy()
-    expect(retry.posts).toEqual([])
-    expect(retry.remaining).toEqual([])
   })
 })
