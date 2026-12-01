@@ -1,6 +1,8 @@
 // A form submitted before the client hydrates is a plain document POST. The
 // returned page must show its result where a hydrated submission would.
+import type { DatabaseSync } from 'node:sqlite'
 import type { ComponentProps, ReactElement } from 'react'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { UNSAFE_withComponentProps, type ActionFunction } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { documentPost, documentRequestHandler } from '~/test/document-request'
@@ -9,6 +11,7 @@ import * as tokens from './_content/tokens'
 import * as billing from './_content/billing'
 import * as settingsLayout from './_layout'
 
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
 const { updateWorkspaceName, createApiToken, stripe } = vi.hoisted(() => ({
   updateWorkspaceName: vi.fn(),
   createApiToken: vi.fn(),
@@ -20,12 +23,16 @@ vi.mock('~/services/billing/billing.server', async (original) => ({
   createStripeClient: () => ({}),
   createCheckoutSession: stripe.createCheckoutSession,
 }))
-vi.mock('cloudflare:workers', () => ({
-  env: {
-    BETTER_AUTH_URL: 'https://app.example.test',
-    STRIPE_SECRET_KEY: 'local-test-only',
-  },
-}))
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  return {
+    env: {
+      BETTER_AUTH_URL: 'https://app.example.test',
+      STRIPE_SECRET_KEY: 'local-test-only',
+      DB: createD1MockFromSqliteRef(sqliteRef),
+    },
+  }
+})
 vi.mock('~/middleware/context', async (original) => ({
   ...(await original<typeof import('~/middleware/context')>()),
   requireUser: () => ({
@@ -55,15 +62,6 @@ const shellReads = vi.hoisted(() => ({
 vi.mock('./+lib/settings-request.server', () => ({
   loadSettingsShell: shellReads.shell,
 }))
-vi.mock('~/services/db.server', () => ({
-  createDb: () => ({
-    selectFrom: () => ({
-      select: () => ({
-        where: () => ({ executeTakeFirstOrThrow: () => ({}) }),
-      }),
-    }),
-  }),
-}))
 vi.mock('~/services/workspace/team-management.server', async (original) => ({
   ...(await original<
     typeof import('~/services/workspace/team-management.server')
@@ -80,6 +78,18 @@ vi.mock('~/services/api-tokens.server', async (original) => ({
   ...(await original<typeof import('~/services/api-tokens.server')>()),
   createApiToken,
 }))
+
+const workspaceFixture = createMigratedInMemoryDb()
+sqliteRef.current = workspaceFixture.sqlite
+workspaceFixture.sqlite.exec(`
+  INSERT INTO workspaces (
+    id, hd, name, created_at, plan, stripe_customer_id,
+    stripe_subscription_id, stripe_subscription_status
+  ) VALUES (
+    'workspace', 'example.test', 'Example workspace',
+    '2026-01-01T00:00:00.000Z', 'free', NULL, NULL, 'none'
+  );
+`)
 
 const shell = {
   kind: 'team',

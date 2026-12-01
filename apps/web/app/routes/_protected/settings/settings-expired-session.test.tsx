@@ -5,6 +5,8 @@
 // the Settings page they are on as the return target. The resources run on the
 // real request handler and reach the confirmations through the router's own
 // Single Fetch transport; only the services, Stripe and auth provider are local.
+import type { DatabaseSync } from 'node:sqlite'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -40,25 +42,16 @@ import TeamMembersPage from './_content/index'
 import * as billingPreview from './billing-preview'
 import * as recipients from './recipients'
 
-vi.mock('cloudflare:workers', () => ({
-  env: { STRIPE_SECRET_KEY: 'local-test-only' },
-}))
-const workspaceRow = {
-  id: 'ws1',
-  plan: 'team',
-  stripe_customer_id: 'cus_1',
-  stripe_subscription_id: 'sub_1',
-  stripe_subscription_status: 'active',
-}
-vi.mock('~/services/db.server', () => ({
-  createDb: () => ({
-    selectFrom: () => ({
-      select: () => ({
-        where: () => ({ executeTakeFirstOrThrow: async () => workspaceRow }),
-      }),
-    }),
-  }),
-}))
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  return {
+    env: {
+      STRIPE_SECRET_KEY: 'local-test-only',
+      DB: createD1MockFromSqliteRef(sqliteRef),
+    },
+  }
+})
 const services = vi.hoisted(() => ({
   search: vi.fn(),
   preview: vi.fn(),
@@ -123,6 +116,17 @@ let session: SessionUser | null = viewer
 let held: Promise<void> | null = null
 
 beforeEach(() => {
+  const fixture = createMigratedInMemoryDb()
+  sqliteRef.current = fixture.sqlite
+  fixture.sqlite.exec(`
+    INSERT INTO workspaces (
+      id, hd, name, created_at, plan, stripe_customer_id,
+      stripe_subscription_id, stripe_subscription_status
+    ) VALUES (
+      'ws1', 'example.test', 'Example', '2026-01-01T00:00:00.000Z', 'team',
+      'cus_1', 'sub_1', 'active'
+    );
+  `)
   session = viewer
   held = null
   services.search.mockResolvedValue({
@@ -145,6 +149,8 @@ beforeEach(() => {
 afterEach(() => {
   auth.social.mockClear()
   auth.signInWithOtp.mockClear()
+  sqliteRef.current?.close()
+  sqliteRef.current = null
 })
 
 const resources = {
