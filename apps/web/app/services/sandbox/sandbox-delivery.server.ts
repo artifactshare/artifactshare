@@ -4,11 +4,12 @@ import { renderTypeFromKind, type ArtifactType } from '~/lib/artifact-type'
 import type { ArtifactKind } from '~/lib/shareable-types'
 import { linkDomainContext, userContext } from '~/middleware/context'
 import { openShareable } from '~/modules/access'
-import { createDb } from '~/services/db.server'
+import type { Db } from '~/services/db.server'
 import type { RouterContextProvider } from 'react-router'
 import { anonymousLinkLowTrust } from '../link/link-trust.server'
 
 export async function authorizeSandboxDelivery(
+  db: Db,
   {
     context,
     params,
@@ -27,7 +28,6 @@ export async function authorizeSandboxDelivery(
     return { ok: false, error: 'not-found', status: 404 } as const
   }
   const user = linkDomain ? null : context.get(userContext)
-  const db = createDb()
   const opened = await openShareable(
     db,
     {

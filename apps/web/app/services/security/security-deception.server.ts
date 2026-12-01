@@ -1,6 +1,6 @@
 import { sql, type Selectable } from 'kysely'
 import type { SecurityDeceptionSignalsTable } from '~/types/db'
-import { createDb, type Db } from '../db.server'
+import type { Db } from '../db.server'
 import {
   resolveDeceptionIdentity,
   type DeceptionPrincipal,
@@ -29,12 +29,14 @@ function qualifiedDeceptionRequest(request: Request, origin: string) {
     request.headers.get('sec-fetch-site')?.toLowerCase() !== 'cross-site'
   )
 }
-export async function handleDeceptionRequest(request: Request, origin: string) {
+export async function handleDeceptionRequest(
+  db: Db,
+  request: Request,
+  origin: string,
+) {
   if (!qualifiedDeceptionRequest(request, origin)) return deceptionResponse()
   const correlation = crypto.randomUUID()
-  let db: Db | undefined
   try {
-    db = createDb()
     const result = await resolveDeceptionIdentity(db, request)
     if (result.kind === 'unavailable') throw new Error('identity unavailable')
     if (result.kind === 'trusted')
@@ -45,8 +47,6 @@ export async function handleDeceptionRequest(request: Request, origin: string) {
       correlation_id: correlation,
     })
     return deceptionResponse(503)
-  } finally {
-    await db?.destroy().catch(() => {})
   }
 }
 

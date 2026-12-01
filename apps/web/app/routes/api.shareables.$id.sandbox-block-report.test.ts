@@ -8,14 +8,18 @@ vi.mock('cloudflare:workers', () => ({
 }))
 
 const executeTakeFirst = vi.hoisted(() => vi.fn())
-vi.mock('~/services/db.server', () => ({
-  createDb: () => {
+vi.mock('~/services/db.server', () => {
+  const createDb = () => {
     const chain: Record<string, unknown> = { executeTakeFirst }
     for (const method of ['selectFrom', 'select', 'where'])
       chain[method] = vi.fn(() => chain)
     return chain
-  },
-}))
+  }
+  return {
+    createDb,
+    withDb: (lookup: (db: unknown) => unknown) => lookup(createDb()),
+  }
+})
 
 const valid = {
   artifactId: 'abc123def4',

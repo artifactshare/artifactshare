@@ -15,7 +15,10 @@ vi.mock('cloudflare:workers', () => ({
     BETTER_AUTH_SECRET: 'test-secret-with-enough-entropy-for-hmac',
   },
 }))
-vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
+vi.mock('~/services/db.server', () => ({
+  createDb: () => state.db,
+  withDb: (run: (db: unknown) => unknown) => run(state.db),
+}))
 
 import { loader } from './api.shareables.$id.sandbox-token'
 

@@ -47,8 +47,8 @@ vi.mock('~/modules/access', () => ({
     }
   },
 }))
-vi.mock('~/services/db.server', () => ({
-  createDb: () => ({
+vi.mock('~/services/db.server', () => {
+  const createDb = () => ({
     selectFrom(table: string) {
       const predicates: Array<(row: Record<string, unknown>) => boolean> = []
       const query = {
@@ -89,8 +89,12 @@ vi.mock('~/services/db.server', () => ({
       }
       return query
     },
-  }),
-}))
+  })
+  return {
+    createDb,
+    withDb: (run: (db: unknown) => unknown) => run(createDb()),
+  }
+})
 import { linkDomainContext, userContext } from '~/middleware/context'
 import { loader } from './a.$id.body'
 

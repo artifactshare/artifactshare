@@ -172,6 +172,7 @@ describe('read-only attributed probes', () => {
             },
       )
       const response = await handleDeceptionRequest(
+        db,
         request,
         authEnv.BETTER_AUTH_URL,
       )
@@ -221,6 +222,7 @@ describe('read-only attributed probes', () => {
       expect(
         (
           await handleDeceptionRequest(
+            db,
             probe(headers, method),
             authEnv.BETTER_AUTH_URL,
           )
@@ -241,6 +243,7 @@ describe('read-only attributed probes', () => {
       expect(
         (
           await handleDeceptionRequest(
+            db,
             probe({ authorization }),
             authEnv.BETTER_AUTH_URL,
           )
@@ -261,7 +264,8 @@ describe('read-only attributed probes', () => {
       cookie: `${cookie()}; __Secure-better-auth.session_data=CANARY_CACHE`,
     })
     expect(
-      (await handleDeceptionRequest(request, authEnv.BETTER_AUTH_URL)).status,
+      (await handleDeceptionRequest(db, request, authEnv.BETTER_AUTH_URL))
+        .status,
     ).toBe(404)
     expect(snapshot()).toEqual(before)
     expect(await rows()).toHaveLength(0)
@@ -311,7 +315,8 @@ describe('read-only attributed probes', () => {
       throw new Error('CANARY_DATABASE_ERROR')
     })
     expect(
-      (await handleDeceptionRequest(probe(), authEnv.BETTER_AUTH_URL)).status,
+      (await handleDeceptionRequest(db, probe(), authEnv.BETTER_AUTH_URL))
+        .status,
     ).toBe(503)
     expect(JSON.stringify(errors.mock.calls)).not.toContain('CANARY')
     prepare.mockRestore()
@@ -346,6 +351,7 @@ describe('read-only attributed probes', () => {
     expect(
       (
         await handleDeceptionRequest(
+          db,
           probe({ authorization: `Bearer ${token}` }),
           authEnv.BETTER_AUTH_URL,
         )

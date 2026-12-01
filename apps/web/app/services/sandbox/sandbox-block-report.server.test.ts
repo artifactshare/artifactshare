@@ -18,7 +18,10 @@ const createDb = vi.hoisted(() =>
     return chain
   }),
 )
-vi.mock('~/services/db.server', () => ({ createDb }))
+vi.mock('~/services/db.server', () => ({
+  createDb,
+  withDb: (lookup: (db: unknown) => unknown) => lookup(createDb()),
+}))
 const marker = {
   artifactId: 'abc123def4',
   failureType: 'forbidden',

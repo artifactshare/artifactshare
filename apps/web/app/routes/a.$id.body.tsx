@@ -3,6 +3,7 @@ import { nanoid } from 'nanoid'
 import { bodyRecoveryHtml } from '~/lib/body-recovery'
 import { signSandboxUrl } from '~/lib/sandbox-token'
 import { authorizeSandboxDelivery } from '~/services/sandbox/sandbox-delivery.server'
+import { withDb } from '~/services/db.server'
 import type { Route } from './+types/a.$id.body'
 
 const headers = {
@@ -22,7 +23,9 @@ export async function loader(args: Route.LoaderArgs) {
   if (args.request.method !== 'GET') return deny(405)
   if (!new URL(args.request.url).searchParams.get('version')?.trim())
     return deny(400)
-  const authorized = await authorizeSandboxDelivery(args, 'body')
+  const authorized = await withDb((db) =>
+    authorizeSandboxDelivery(db, args, 'body'),
+  )
   if (!authorized.ok)
     return deny(authorized.status === 401 ? 404 : authorized.status)
   const { shareable, version, renderType, uid } = authorized
