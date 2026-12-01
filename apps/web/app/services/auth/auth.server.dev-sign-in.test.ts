@@ -38,14 +38,13 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 
+import { createAuth, getSessionUser } from './auth.server'
 import {
-  createAuth,
   DEV_SIGN_IN_ADMIN_EMAIL,
   DEV_SIGN_IN_MEMBER_EMAIL,
   DEV_SIGN_IN_WORKSPACE_NAME,
   ensureDevSignInUser,
-  getSessionUser,
-} from './auth.server'
+} from './dev-sign-in.server'
 
 describe('ensureDevSignInUser', () => {
   let sqlite: DatabaseSync
