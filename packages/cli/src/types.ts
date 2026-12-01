@@ -192,6 +192,17 @@ export type HomeAudienceConfigKey =
 type ProjectVisibilityConfigKey = 'default_project_visibility'
 export type ConfigKey = HomeAudienceConfigKey | ProjectVisibilityConfigKey
 
+export type ConfigMutationData = {
+  scope: 'user' | 'repository'
+  path: string
+} & Partial<Record<ConfigKey, import('./destination.js').VisibilityResolution>>
+
+type ConfigGetEntry =
+  | import('./destination.js').VisibilityResolution
+  | { value: ArtifactVisibility | null; source: 'user' | 'repository' }
+
+export type ConfigGetData = Partial<Record<ConfigKey, ConfigGetEntry>>
+
 export type CredentialSource =
   | 'env'
   | 'token_option'
@@ -315,6 +326,11 @@ export type ProfilesListEntry = {
 export type ProfilesListData = {
   default_profile: string | null
   profiles: ProfilesListEntry[]
+}
+
+export type ProfilesUseData = {
+  default_profile: string
+  previous_default: string | null
 }
 
 export type ProfilesImportTokenData = {
@@ -685,6 +701,86 @@ export type CommentsDeleteData = {
   refresh_required?: unknown
   thread_deleted: boolean
   thread?: unknown
+}
+
+export type ShareWarning = {
+  code: 'slack_reauthorization_required'
+  message: string
+}
+
+type ShareDestination =
+  | { type: 'project'; project_id: string }
+  | { type: 'home' }
+
+export type ShareData = {
+  artifact: { id: string | null; url: string | null; kind: string | null }
+  version: { id: string | null }
+  result: { created: boolean }
+  key?: string
+  destination: ShareDestination
+  share: {
+    visibility: string
+    visibility_source?: 'product_default_private'
+    visibility_hint?: string
+    grant_emails: string[]
+    link_expires_at: string | null
+  }
+  warnings?: ShareWarning[]
+}
+
+export type UpdateData = {
+  artifact: { id: string; url: string | null; kind: UploadArtifactKind }
+  version: { number?: number; id: string | null; label: string | null }
+  result: { updated: true }
+}
+
+export type AppendData = {
+  artifact: { id: string; url: string; kind: UploadArtifactKind | undefined }
+  version: { id: string | undefined }
+  result: { appended: true }
+}
+
+export type WhoamiRenewal =
+  | { renewal: { kind: 'none' } }
+  | {
+      session_expires_at: string | null
+      refresh_credential_expires_at: string | null
+      renewal: {
+        kind: 'automatic'
+        trigger: 'session_unauthorized_once'
+        recovery?: 'admin_reissue'
+      }
+    }
+
+export type DownloadArtifactData = {
+  backup_paths: string[]
+  artifact: { id: string; url: string; kind: UploadArtifactKind }
+  version: { id: string }
+  destination: { path: string }
+  files: { count: number; total_size_bytes: number }
+}
+
+export type DownloadProjectArtifact = {
+  id: string
+  title: string
+  owner_email?: string
+  updated_at: string
+  share_url: string
+  version_id?: string
+  status: 'ok' | 'unchanged' | 'skipped' | 'failed'
+  path?: string
+  reason?: string
+}
+
+export type DownloadProjectData = {
+  project_id: string
+  backup_paths: string[]
+  ok: number
+  unchanged: number
+  skipped: number
+  failed: number
+  failures: { id: string; reason: string | undefined }[]
+  artifacts: DownloadProjectArtifact[]
 }
 
 export type DownloadPlan = {

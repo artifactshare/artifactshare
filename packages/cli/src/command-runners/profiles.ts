@@ -11,6 +11,7 @@ import type {
   ProfilesDeleteData,
   ProfilesImportTokenData,
   ProfilesListData,
+  ProfilesUseData,
   ProfilesListEntry,
 } from '../types.js'
 import { apiGet, apiPostPublic, baseUrlOf, requestConfig } from '../api.js'
@@ -130,11 +131,11 @@ export async function runProfilesUse(
   if (!written.ok && written.reason === 'write_failed') throw written.cause
   if (!written.ok && written.reason === 'config_corrupt')
     return writeFailure(command, configCorruptError(written.path), mode)
-  return writeSuccess(
-    command,
-    { default_profile: name, previous_default: previous },
-    mode,
-  )
+  const data: ProfilesUseData = {
+    default_profile: name,
+    previous_default: previous,
+  }
+  return writeSuccess(command, data, mode)
 }
 
 export async function runProfilesImportToken(

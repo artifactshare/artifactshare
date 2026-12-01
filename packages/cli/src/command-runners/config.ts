@@ -2,7 +2,9 @@ import { join, resolve } from 'node:path'
 import type {
   ArtifactVisibility,
   CliError,
+  ConfigGetData,
   ConfigKey,
+  ConfigMutationData,
   GlobalConfig,
   HomeAudienceConfigKey,
   OutputMode,
@@ -21,6 +23,7 @@ import {
   loadGlobalConfig,
   updateGlobalConfig,
 } from '../token-store.js'
+import { CONFIG_GET_OPTIONS, parseCommandOptions } from '../command-options.js'
 import { validationError } from '../errors.js'
 import { writeJsonAtomic } from '../json-file.js'
 import { writeFailure, writeSuccess } from '../output.js'
@@ -135,20 +138,9 @@ export async function runConfigGet(
       ),
       mode,
     )
-  const scope = parsed.options.scope
-  if (
-    scope !== undefined &&
-    !['user', 'repository', 'effective'].includes(scope)
-  ) {
-    return writeFailure(
-      command,
-      invalid(
-        'Scope must be user, repository, or effective.',
-        'Pass --scope user, --scope repository, or --scope effective.',
-      ),
-      mode,
-    )
-  }
+  const options = parseCommandOptions(CONFIG_GET_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
+  const { scope } = options.value
   const effective = scope === undefined || scope === 'effective'
   const shared = await resolveSharedProjectConfig()
   if (scope === 'repository' && shared.error) {
@@ -156,7 +148,7 @@ export async function runConfigGet(
   }
   const user = scope === 'user' ? await readUserConfig() : { config: {} }
   if ('error' in user) return writeFailure(command, user.error, mode)
-  const data: Record<string, unknown> = {}
+  const data: ConfigGetData = {}
   for (const key of keys) {
     if (effective) {
       const item = await resolveDefaultVisibility(key, shared)
@@ -349,7 +341,12 @@ async function runMutation(
       mode,
     )
   }
-  return writeSuccess(command, { scope, path: written.path, [key]: item }, mode)
+  const data: ConfigMutationData = {
+    scope,
+    path: written.path,
+    [key]: item,
+  }
+  return writeSuccess(command, data, mode)
 }
 
 export function runConfigSet(parsed: ParsedArgs, mode: OutputMode) {

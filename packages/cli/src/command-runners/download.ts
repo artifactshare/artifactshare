@@ -8,7 +8,14 @@ import {
   ArtifactsListResponseSchema,
   isArtifactId,
 } from '@artifactshare/contract'
-import type { CliError, OutputMode, ParsedArgs } from '../types.js'
+import type {
+  CliError,
+  DownloadArtifactData,
+  DownloadProjectArtifact,
+  DownloadProjectData,
+  OutputMode,
+  ParsedArgs,
+} from '../types.js'
 import {
   apiUrl,
   baseUrlOf,
@@ -27,10 +34,10 @@ import {
   verifyDownloadedBytes,
 } from '../files.js'
 import {
-  handleAuthenticatedCredentialFailure,
   handleCredentialFailure,
   refreshAuthenticatedCredential,
 } from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 import {
   downloadManifestFields,
   writeFailure,
@@ -63,18 +70,6 @@ function fileDownloadError(
       ? `Retry the download. If it fails again, check file "${path}" in the artifact.`
       : `File "${path}": ${error.hint}`,
   }
-}
-
-type ProjectResult = {
-  id: string
-  title: string
-  owner_email?: string
-  updated_at: string
-  share_url: string
-  version_id?: string
-  status: string
-  path?: string
-  reason?: string
 }
 
 function validateIds(entries: unknown[]): void {
@@ -182,56 +177,40 @@ async function runDownloadInternal(
   if (!/^https?:\/\//i.test(input)) validateIds([{ id: input }])
   validateIds([{ id: artifactId }])
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) {
-    return handleCredentialFailure(
-      command,
-      credential,
-      parsed.options,
-      mode,
-      () => runDownload(parsed, mode, true),
-      isRetry,
-    )
-  }
-  const request = await requestConfig(parsed.options)
-  if (request.error) throw new DownloadFailure(request.error)
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    recovery: { rerun: () => runDownload(parsed, mode, true), isRetry },
+  })
+  if (!client) return
 
   const baseUrl = baseUrlOf(parsed.options)
   const manifestUrl = apiUrl(
     `/api/cli/artifacts/${encodeURIComponent(artifactId)}/download`,
     baseUrl,
   )
-  const manifestResponse = await cliFetch(manifestUrl, {
-    headers: { Authorization: `Bearer ${credential.token}` },
-    ...request.init,
+  const manifest = await client.run(async (call) => {
+    const response = await cliFetch(manifestUrl, {
+      headers: { Authorization: `Bearer ${call.token}` },
+      ...call.init,
+    })
+    if ('networkError' in response) {
+      throw new DownloadFailure(networkError(response.networkError))
+    }
+    const manifestBody = await readJson(response)
+    if (!response.ok) {
+      return {
+        error: mapApiError(response.status, manifestBody, {
+          ...call.errors,
+          artifactTarget: true,
+        }),
+      }
+    }
+    return { data: manifestBody }
   })
-  if ('networkError' in manifestResponse) {
-    throw new DownloadFailure(networkError(manifestResponse.networkError))
-  }
-
-  const body = await readJson(manifestResponse)
-  if (!manifestResponse.ok) {
-    return handleAuthenticatedCredentialFailure(
-      command,
-      mapApiError(manifestResponse.status, body, {
-        authenticated: true,
-        artifactTarget: true,
-        baseUrl,
-        credentialSource: credential.source,
-        profile: credential.profile,
-        profileCredentialKind: credential.profileCredentialKind,
-        botProfile: credential.botProfile,
-      }),
-      credential,
-      parsed.options,
-      mode,
-      () => runDownload(parsed, mode, true),
-      isRetry,
-    )
-  }
+  if (manifest.error) return await manifest.recover()
+  const body = manifest.data
   if (!isRecord(body) || !('id' in body)) {
     throw new DownloadFailure(
       serviceError(
@@ -263,54 +242,47 @@ async function runDownloadInternal(
 
   for (const file of plan.value.files) {
     const fileUrl = downloadFileUrl(baseUrl, artifactId, file.path)
-    const fileResponse = await cliFetch(fileUrl, {
-      headers: { Authorization: `Bearer ${credential.token}` },
-      ...request.init,
+    const downloaded = await client.run(async (call) => {
+      const fileResponse = await cliFetch(fileUrl, {
+        headers: { Authorization: `Bearer ${call.token}` },
+        ...call.init,
+      })
+      if ('networkError' in fileResponse) {
+        throw new DownloadFailure(
+          fileDownloadError(networkError(fileResponse.networkError), file.path),
+        )
+      }
+      if (!fileResponse.ok) {
+        const fileBody = await readJson(fileResponse)
+        const apiError = isRecord(fileBody) ? fileBody.error : undefined
+        const notFound =
+          fileResponse.status === 404 ||
+          apiError === 'not-found' ||
+          (isRecord(apiError) && apiError.code === 'not-found')
+        return {
+          error: fileDownloadError(
+            mapApiError(fileResponse.status, fileBody, {
+              ...call.errors,
+              ...(!notFound ? { artifactTarget: true } : {}),
+            }),
+            file.path,
+            notFound,
+          ),
+        }
+      }
+      try {
+        return { data: await fileResponse.arrayBuffer() }
+      } catch (error) {
+        throw new DownloadFailure(
+          fileDownloadError(networkError(error), file.path),
+        )
+      }
     })
-    if ('networkError' in fileResponse) {
-      throw new DownloadFailure(
-        fileDownloadError(networkError(fileResponse.networkError), file.path),
-      )
-    }
-    if (!fileResponse.ok) {
-      const fileBody = await readJson(fileResponse)
-      const apiError = isRecord(fileBody) ? fileBody.error : undefined
-      const notFound =
-        fileResponse.status === 404 ||
-        apiError === 'not-found' ||
-        (isRecord(apiError) && apiError.code === 'not-found')
+    if (downloaded.error) {
       await boundary.cleanup()
-      return handleAuthenticatedCredentialFailure(
-        command,
-        fileDownloadError(
-          mapApiError(fileResponse.status, fileBody, {
-            authenticated: true,
-            ...(!notFound ? { artifactTarget: true } : {}),
-            baseUrl,
-            credentialSource: credential.source,
-            profile: credential.profile,
-            profileCredentialKind: credential.profileCredentialKind,
-            botProfile: credential.botProfile,
-          }),
-          file.path,
-          notFound,
-        ),
-        credential,
-        parsed.options,
-        mode,
-        () => runDownload(parsed, mode, true),
-        isRetry,
-      )
+      return await downloaded.recover()
     }
-    let fileBody: ArrayBuffer
-    try {
-      fileBody = await fileResponse.arrayBuffer()
-    } catch (error) {
-      throw new DownloadFailure(
-        fileDownloadError(networkError(error), file.path),
-      )
-    }
-    const bytes = Buffer.from(fileBody)
+    const bytes = Buffer.from(downloaded.data)
     const verified = verifyDownloadedBytes(file, bytes)
     if (verified.error) {
       throw new DownloadFailure(verified.error)
@@ -321,28 +293,25 @@ async function runDownloadInternal(
   boundary.keep(plan.value.root)
 
   await boundary.cleanup()
-  return writeSuccess(
-    command,
-    {
-      backup_paths: boundary.backupPaths,
-      artifact: {
-        id: body.id,
-        url: body.share_url,
-        kind: body.artifact_kind,
-      },
-      version: {
-        id: body.version_id,
-      },
-      destination: {
-        path: plan.value.root,
-      },
-      files: {
-        count: plan.value.files.length,
-        total_size_bytes: body.total_size_bytes,
-      },
+  const data: DownloadArtifactData = {
+    backup_paths: boundary.backupPaths,
+    artifact: {
+      id: body.id,
+      url: body.share_url,
+      kind: body.artifact_kind,
     },
-    mode,
-  )
+    version: {
+      id: body.version_id,
+    },
+    destination: {
+      path: plan.value.root,
+    },
+    files: {
+      count: plan.value.files.length,
+      total_size_bytes: body.total_size_bytes,
+    },
+  }
+  return writeSuccess(command, data, mode)
 }
 
 async function runProjectDownload(
@@ -500,7 +469,7 @@ async function runProjectDownload(
   await boundary.directory(output)
   boundary.keep(output)
   boundary.workspace = await boundary.privateDirectory(output)
-  const results: ProjectResult[] = entries.map((item) => ({
+  const results: DownloadProjectArtifact[] = entries.map((item) => ({
     id: item.id as string,
     title: String(item.title ?? ''),
     ...(typeof item.owner_email === 'string'
@@ -648,17 +617,14 @@ async function runProjectDownload(
   }
   await boundary.cleanup()
   process.exitCode = counts.failed > 0 ? 1 : 0
-  return writeSuccess(
-    command,
-    {
-      project_id: projectId,
-      backup_paths: boundary.backupPaths,
-      ...counts,
-      failures: results
-        .filter((r) => r.status === 'failed')
-        .map((r) => ({ id: r.id, reason: r.reason })),
-      artifacts: results,
-    },
-    mode,
-  )
+  const data: DownloadProjectData = {
+    project_id: projectId,
+    backup_paths: boundary.backupPaths,
+    ...counts,
+    failures: results
+      .filter((r) => r.status === 'failed')
+      .map((r) => ({ id: r.id, reason: r.reason })),
+    artifacts: results,
+  }
+  return writeSuccess(command, data, mode)
 }

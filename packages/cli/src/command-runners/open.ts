@@ -2,13 +2,8 @@ import { agentDownloadCommand } from '../constants.js'
 import type { OpenData, OutputMode, ParsedArgs } from '../types.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import { parseArtifactTarget } from '../shared.js'
-import { resolveCredential } from '../credentials.js'
-import { resolveProjectConfig } from '../destination.js'
 import { fetchArtifact } from './artifacts-get.js'
-import {
-  handleAuthenticatedCredentialFailure,
-  handleCredentialFailure,
-} from './auto-login.js'
+import { withAuthenticatedClient } from './authenticated-client.js'
 import { ensureSkills } from './skills.js'
 
 export async function runOpen(
@@ -41,25 +36,21 @@ export async function runOpen(
   )
   if (target.error) return writeFailure(command, target.error, mode)
 
-  const credential = await resolveCredential(
-    parsed.options,
-    await resolveProjectConfig(),
-  )
-  if (!credential.ok) {
-    return handleCredentialFailure(
-      command,
-      credential,
-      parsed.options,
-      mode,
-      () => runOpen(parsed, mode, true),
-      isRetry,
-    )
-  }
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    recovery: { rerun: () => runOpen(parsed, mode, true), isRetry },
+  })
+  if (!client) return
 
-  const result = await fetchArtifact(
-    parsed,
-    { artifactId: target.artifactId, include: [], offset: undefined },
-    credential,
+  const result = await client.run((call) =>
+    fetchArtifact(call, parsed, {
+      artifactId: target.artifactId,
+      include: [],
+      versionId: undefined,
+      offset: undefined,
+    }),
   )
   if (result.error) {
     if (result.error.code === 'unsupported_kind') {
@@ -72,32 +63,20 @@ export async function runOpen(
       }
       return writeSuccess(command, data, mode)
     }
-    if (result.error.code === 'auth_required') {
-      return handleAuthenticatedCredentialFailure(
-        command,
-        result.error,
-        credential,
-        parsed.options,
-        mode,
-        () => runOpen(parsed, mode, true),
-        isRetry,
-      )
-    }
+    if (result.error.code === 'auth_required') return await result.recover()
     return writeFailure(command, result.error, mode)
   }
 
-  if (!('content' in result.data))
-    return writeSuccess(
-      command,
-      {
-        skills,
-        open: {
-          kind: 'download_required',
-          next_command: agentDownloadCommand(target.artifactId),
-        },
+  if (!('content' in result.data)) {
+    const unsupported: OpenData = {
+      skills,
+      open: {
+        kind: 'download_required',
+        next_command: agentDownloadCommand(target.artifactId),
       },
-      mode,
-    )
+    }
+    return writeSuccess(command, unsupported, mode)
+  }
 
   const data: OpenData = {
     skills,

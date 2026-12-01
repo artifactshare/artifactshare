@@ -7,47 +7,6 @@ export function arrayOption(value: string | string[] | undefined): string[] {
   return Array.isArray(value) ? value : [value]
 }
 
-export function parseOffsetOption(
-  value: string | undefined,
-): { value: string | undefined; error?: never } | { error: CliError } {
-  if (value === undefined) return { value: undefined }
-  if (!/^\d+$/.test(value)) {
-    return {
-      error: validationError(
-        '--offset must be a non-negative integer.',
-        'Retry with --offset set to next_offset from the previous response.',
-      ),
-    }
-  }
-  return { value }
-}
-
-export function parseIncludeOptions(
-  value: string | string[] | undefined,
-): { values: string[]; error?: never } | { error: CliError } {
-  const values: string[] = []
-  for (const raw of arrayOption(value)) {
-    for (const item of raw.split(',')) {
-      const trimmed = item.trim()
-      if (!trimmed) continue
-      if (trimmed !== 'versions' && trimmed !== 'comments') {
-        return {
-          error: validationError(
-            `Unsupported include value: ${trimmed}`,
-            'Use --include versions or --include comments.',
-          ),
-        }
-      }
-      values.push(trimmed)
-    }
-  }
-  return { values: [...new Set(values)] }
-}
-
-export function hasProjectIdHomeConflict(options: CliOptions): boolean {
-  return options.projectId !== undefined && Boolean(options.home)
-}
-
 export function unsupportedUpdateOption(options: CliOptions): string | null {
   for (const key of Object.keys(options)) {
     if (!UPDATE_OPTION_KEYS.has(key)) return kebabCase(key)

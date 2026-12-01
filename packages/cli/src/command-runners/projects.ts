@@ -3,7 +3,6 @@ import {
   ProjectCreateResponseSchema,
   ProjectEditResponseSchema,
   type ProjectCreateRequest,
-  type ProjectEditRequest,
 } from '@artifactshare/contract'
 import type {
   ApiErrorOptions,
@@ -23,9 +22,13 @@ import {
   resolveProjectConfig,
   resolveSharedProjectConfig,
 } from '../destination.js'
+import {
+  PROJECTS_CREATE_OPTIONS,
+  PROJECTS_EDIT_OPTIONS,
+  parseCommandOptions,
+} from '../command-options.js'
 import { serviceError, validationError } from '../errors.js'
 import { writeFailure, writeSuccess, writeText } from '../output.js'
-import { arrayOption } from '../shared.js'
 import { isRecord } from '../validators.js'
 import { withAuthenticatedClient } from './authenticated-client.js'
 
@@ -88,13 +91,13 @@ export async function runProjectsList(
 ): Promise<void> {
   const command = 'projects list'
   const projectConfig = await resolveProjectConfig()
-  const authenticated = await withAuthenticatedClient(
-    parsed.options,
-    projectConfig,
-  )
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    project: projectConfig,
+  })
+  if (!client) return
 
   const result = await client.run(async (call) => {
     const fetched = await fetchProjects(call.token, parsed.options, call.init, {
@@ -102,7 +105,7 @@ export async function runProjectsList(
     })
     return fetched.error ? { error: fetched.error } : { data: fetched.projects }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const defaultProjectId = configString(
     projectConfig.config?.default_project_id,
@@ -139,21 +142,9 @@ export async function runProjectsCreate(
       mode,
     )
   }
-  const visibility = parsed.options.visibility
-  if (
-    visibility !== undefined &&
-    visibility !== 'workspace' &&
-    visibility !== 'private'
-  ) {
-    return writeFailure(
-      command,
-      validationError(
-        '--visibility must be workspace or private.',
-        'Retry with --visibility workspace or --visibility private.',
-      ),
-      mode,
-    )
-  }
+  const options = parseCommandOptions(PROJECTS_CREATE_OPTIONS, parsed.options)
+  if (options.error) return writeFailure(command, options.error, mode)
+  const { visibility, description } = options.value
 
   const projectConfig = await resolveProjectConfig()
   const defaultVisibility = visibility
@@ -165,13 +156,13 @@ export async function runProjectsCreate(
   if (defaultVisibility && 'error' in defaultVisibility) {
     return writeFailure(command, defaultVisibility.error, mode)
   }
-  const authenticated = await withAuthenticatedClient(
-    parsed.options,
-    projectConfig,
-  )
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    project: projectConfig,
+  })
+  if (!client) return
 
   const result = await client.run(async (call) => {
     const created = await apiPost(
@@ -179,7 +170,7 @@ export async function runProjectsCreate(
       call.token,
       {
         name,
-        description: parsed.options.description ?? null,
+        description: description ?? null,
         base_visibility: visibility ?? defaultVisibility!.value,
       } satisfies ProjectCreateRequest,
       parsed.options,
@@ -188,7 +179,7 @@ export async function runProjectsCreate(
     )
     return created.error ? { error: created.error } : { data: created.body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const contracted = ProjectCreateResponseSchema.safeParse(result.data)
   const rawProject = isRecord(result.data) ? result.data.project : undefined
@@ -235,30 +226,30 @@ export async function runProjectsEdit(
     )
   }
 
-  const payload = buildProjectsEditPayload(parsed)
+  const payload = parseCommandOptions(PROJECTS_EDIT_OPTIONS, parsed.options)
   if (payload.error) return writeFailure(command, payload.error, mode)
 
   const projectConfig = await resolveProjectConfig()
-  const authenticated = await withAuthenticatedClient(
-    parsed.options,
-    projectConfig,
-  )
-  if (authenticated.error)
-    return writeFailure(command, authenticated.error, mode)
-  const { client } = authenticated
+  const client = await withAuthenticatedClient({
+    command,
+    options: parsed.options,
+    mode,
+    project: projectConfig,
+  })
+  if (!client) return
 
   const result = await client.run(async (call) => {
     const edited = await apiPost(
       `/api/cli/projects/${encodeURIComponent(projectId)}`,
       call.token,
-      payload.body,
+      payload.value,
       parsed.options,
       call.init,
       { ...call.errors, projectTarget: true },
     )
     return edited.error ? { error: edited.error } : { data: edited.body }
   })
-  if (result.error) return writeFailure(command, result.error, mode)
+  if (result.error) return await result.recover()
 
   const data = parseProjectsEditData(result.data)
   if (!data) {
@@ -271,110 +262,6 @@ export async function runProjectsEdit(
     )
   }
   writeSuccess(command, data, mode)
-}
-
-function buildProjectsEditPayload(parsed: ParsedArgs):
-  | {
-      body: ProjectEditRequest
-      error?: never
-    }
-  | { error: ReturnType<typeof validationError>; body?: never } {
-  const body: ProjectEditRequest = {}
-  let hasChange = false
-
-  if (parsed.options.name !== undefined) {
-    const name = parsed.options.name.trim()
-    if (!name) {
-      return {
-        error: validationError(
-          '--name must not be blank.',
-          'Retry with a non-empty project name.',
-        ),
-      }
-    }
-    body.name = name
-    hasChange = true
-  }
-
-  if (parsed.options.description !== undefined) {
-    body.description = parsed.options.description
-    hasChange = true
-  }
-
-  if (parsed.options.visibility !== undefined) {
-    const visibility = parsed.options.visibility.trim()
-    if (visibility !== 'workspace' && visibility !== 'private') {
-      return {
-        error: validationError(
-          '--visibility must be workspace or private.',
-          'Retry with --visibility workspace or --visibility private.',
-        ),
-      }
-    }
-    body.base_visibility = visibility
-    hasChange = true
-  }
-
-  const addEmails = normalizedEmailOptions(parsed.options.addEmail)
-  if (addEmails.error) return { error: addEmails.error }
-  if (parsed.options.addEmail !== undefined) {
-    body.add_emails = addEmails.values
-    hasChange = true
-  }
-
-  const removeEmails = normalizedEmailOptions(parsed.options.removeEmail)
-  if (removeEmails.error) return { error: removeEmails.error }
-  if (parsed.options.removeEmail !== undefined) {
-    body.remove_emails = removeEmails.values
-    hasChange = true
-  }
-
-  if (parsed.options.archive && parsed.options.unarchive) {
-    return {
-      error: validationError(
-        'Archive state is conflicting.',
-        'Choose either --archive or --unarchive.',
-      ),
-    }
-  }
-  if (parsed.options.archive) {
-    body.archived = true
-    hasChange = true
-  }
-  if (parsed.options.unarchive) {
-    body.archived = false
-    hasChange = true
-  }
-
-  if (!hasChange) {
-    return {
-      error: validationError(
-        'At least one project edit option is required.',
-        'Pass --name, --description, --visibility, --add-email, --remove-email, --archive, or --unarchive.',
-      ),
-    }
-  }
-
-  return { body }
-}
-
-function normalizedEmailOptions(
-  value: string | string[] | undefined,
-):
-  | { values: string[]; error?: never }
-  | { error: ReturnType<typeof validationError>; values?: never } {
-  const values = arrayOption(value)
-    .map((email) => email.trim())
-    .filter(Boolean)
-  if (value !== undefined && values.length === 0) {
-    return {
-      error: validationError(
-        'Email option must not be blank.',
-        'Pass a non-empty email address.',
-      ),
-    }
-  }
-  return { values }
 }
 
 function parseProjectsEditData(body: unknown): ProjectsEditData | null {
