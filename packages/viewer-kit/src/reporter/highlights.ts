@@ -13,6 +13,7 @@ import type {
   CommentHighlight,
   ResolvedHighlight,
   ReporterState,
+  VerificationAnchor,
 } from './state.js'
 import { svgTextRange, wrapSvgRange } from './svg-overlay.js'
 import {
@@ -24,9 +25,10 @@ import {
 } from './badges.js'
 import { createTextAnchorEngine } from './anchor-engine.js'
 import { anchorRoot } from './dom-path.js'
-import { verifyAnchors } from './annotate.js'
+import { findElement } from './element-identity.js'
 import { send } from './send.js'
-import type { AnchorResolution } from '../reporter-protocol.js'
+import { previewScreen, reportScreen } from './screen.js'
+import type { AnchorResolution, AnchorVerdict } from '../reporter-protocol.js'
 import { liveCommentLocation } from './live-location.js'
 
 export function clearMarks(ctx: ReporterState, preserveBadges = false) {
@@ -213,11 +215,7 @@ function wrapRange(
   })
 }
 
-export function missingState(
-  ctx: ReporterState,
-  id: string,
-  checking: number[],
-) {
+function missingState(ctx: ReporterState, id: string, checking: number[]) {
   if (!ctx.checkingDeadlines[id]) ctx.checkingDeadlines[id] = Date.now() + 3000
   let deadline = ctx.checkingDeadlines[id]
   if (Date.now() < deadline) {
@@ -428,10 +426,73 @@ function completePendingScroll(ctx: ReporterState) {
     scrollToThread(ctx, id)
 }
 
-export function invalidateChangedPaint(
+export function verifyAnchors(
   ctx: ReporterState,
-  engine: TextAnchorEngine,
+  anchors: VerificationAnchor[],
+  engine?: TextAnchorEngine,
 ) {
+  ctx.anchorSnapshotGeneration++
+  ctx.pendingAnchors = anchors || []
+  if (ctx.previewEdit) return
+  if (!ctx.pendingAnchors.length) {
+    ctx.checkingAnchors = []
+    scheduleChecking(ctx)
+    return
+  }
+  let checking: number[] = []
+  let verdicts: AnchorVerdict[] = []
+  let screen = ctx.previewCapability ? previewScreen(ctx) : null
+  if (screen !== null) reportScreen(ctx)
+  if (!engine) {
+    for (let i = 0; i < ctx.pendingAnchors.length; i++) {
+      if (ctx.pendingAnchors[i]?.kind === 'text') {
+        engine = createTextAnchorEngine(anchorRoot(ctx))
+        break
+      }
+    }
+  }
+  for (let i = 0; i < ctx.pendingAnchors.length; i++) {
+    let anchor = ctx.pendingAnchors[i]
+    if (!anchor) continue
+    if (
+      screen !== null &&
+      (typeof anchor.screen === 'string' ? anchor.screen : '') !== screen
+    ) {
+      delete ctx.checkingDeadlines[anchor.thread]
+      verdicts.push({
+        thread: anchor.thread,
+        attached: false,
+        position_state: 'other-screen',
+      })
+      continue
+    }
+    let attached = false
+    if (anchor.kind === 'element') {
+      attached = findElement(ctx, anchor) !== null
+    } else if (anchor.kind === 'text') {
+      attached = engine!.resolve(anchor) !== null
+    }
+    if (attached) delete ctx.checkingDeadlines[anchor.thread]
+    verdicts.push({
+      thread: anchor.thread,
+      attached: attached,
+      position_state: attached
+        ? 'attached'
+        : missingState(ctx, anchor.thread, checking),
+    })
+  }
+  if (ctx.pendingVerificationId !== null)
+    send(ctx, {
+      kind: 'anchor-verdicts',
+      verificationId: ctx.pendingVerificationId,
+      generation: ++ctx.resolutionGeneration,
+      verdicts: verdicts,
+    })
+  ctx.checkingAnchors = checking
+  scheduleChecking(ctx)
+}
+
+function invalidateChangedPaint(ctx: ReporterState, engine: TextAnchorEngine) {
   ctx.paintedAnchors = ctx.paintedAnchors.filter(function (entry) {
     let first = entry.ranges[0]
     let last = entry.ranges[entry.ranges.length - 1]
@@ -462,6 +523,46 @@ export function invalidateChangedPaint(
       })
     return false
   })
+}
+
+export function rebuildAfterMutations(ctx: ReporterState) {
+  let hasText = ctx.pendingHighlights.length > 0
+  for (let i = 0; !hasText && i < ctx.pendingAnchors.length; i++) {
+    if (ctx.pendingAnchors[i]?.kind === 'text') hasText = true
+  }
+  if (!hasText) {
+    verifyAnchors(ctx, ctx.pendingAnchors)
+    return
+  }
+  let engine = createTextAnchorEngine(anchorRoot(ctx))
+  if (engine.text === ctx.measuredText) {
+    // Ranges are live DOM objects: rebuild even for equal-value node replacement.
+    ctx.win.clearTimeout(ctx.resolveTimer)
+    ctx.resolveStartedAt = 0
+    try {
+      applyHighlights(ctx, ctx.pendingHighlights, engine)
+    } finally {
+      verifyAnchors(ctx, ctx.pendingAnchors, engine)
+    }
+  } else {
+    invalidateChangedPaint(ctx, engine)
+    ctx.win.clearTimeout(ctx.resolveTimer)
+    if (!ctx.resolveStartedAt) ctx.resolveStartedAt = Date.now()
+    let snapshotGeneration = ctx.anchorSnapshotGeneration
+    ctx.resolveTimer = ctx.win.setTimeout(
+      function () {
+        ctx.resolveStartedAt = 0
+        if (snapshotGeneration !== ctx.anchorSnapshotGeneration)
+          engine = createTextAnchorEngine(anchorRoot(ctx))
+        try {
+          applyHighlights(ctx, ctx.pendingHighlights, engine)
+        } finally {
+          verifyAnchors(ctx, ctx.pendingAnchors, engine)
+        }
+      },
+      Math.min(300, Math.max(0, 1000 - (Date.now() - ctx.resolveStartedAt))),
+    )
+  }
 }
 
 export function scrollToThread(ctx: ReporterState, id: string) {

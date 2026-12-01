@@ -469,10 +469,12 @@ test('anchor exclusion consumers share literal definitions and narrow selector h
     annotate,
     /primordials\.closest\(target, commentUiSelector\(\)\)/,
   )
-  assert.match(annotate, /setAttribute\(anchorIgnoreAttribute\(\), ''\)/)
+  const commentStyle = await read('comment-style')
+  assert.match(commentStyle, /setAttribute\(anchorIgnoreAttribute\(\), ''\)/)
   for (const source of [
     mutations,
     annotate,
+    commentStyle,
     await read('toc'),
     await read('svg-overlay'),
     await read('highlights'),

@@ -1,29 +1,15 @@
-import { textHash } from './text-hash.js'
-import { anchorIgnoreAttribute } from './anchor-engine.js'
-import type { TextAnchorEngine } from './anchor-engine.js'
-import type { AnchorVerdict } from '../reporter-protocol.js'
-import type { VerificationAnchor, ReporterState } from './state.js'
-import { commentUiSelector, createTextAnchorEngine } from './anchor-engine.js'
-import { anchorRoot, cssPath } from './dom-path.js'
-import { missingState, scheduleChecking } from './highlights.js'
+import type { ReporterState } from './state.js'
+import { commentUiSelector } from './anchor-engine.js'
+import { cssPath } from './dom-path.js'
 import { send } from './send.js'
-import { previewScreen, reportScreen } from './screen.js'
+import { reportScreen } from './screen.js'
 import { endInlineEdit, inlineEditable } from './inline-edit.js'
-
-export function ensureAnnotateStyles(ctx: ReporterState) {
-  if (ctx.doc.getElementById('as-preview-annotate-style')) return
-  let style = ctx.doc.createElement('style')
-  style.setAttribute(anchorIgnoreAttribute(), '')
-  style.id = 'as-preview-annotate-style'
-  style.textContent =
-    '.as-preview-annotate-hover{outline:2px solid #6366f1 !important;outline-offset:2px;}' +
-    '.as-preview-pinged{outline:2px solid #6366f1 !important;outline-offset:2px;background-color:rgba(99,102,241,0.12) !important;transition:background-color 0.4s ease;}' +
-    '.as-preview-flash{background-color:rgba(34,197,94,0.35) !important;transition:background-color 1s ease;}' +
-    '.as-preview-flash-fade{background-color:transparent !important;}' +
-    '.as-preview-annotate-text{cursor:text !important;}' +
-    '.as-preview-editing{outline:2px dashed #6366f1 !important;outline-offset:2px;background-color:rgba(99,102,241,0.08) !important;cursor:text;}'
-  ctx.doc.head.appendChild(style)
-}
+import { ensureAnnotateStyles } from './comment-style.js'
+import {
+  annotateContextText,
+  elementTextIdentity,
+  ownText,
+} from './element-identity.js'
 
 function annotateTargetFrom(
   ctx: ReporterState,
@@ -63,130 +49,6 @@ function elementLabel(ctx: ReporterState, el: Element) {
   let role = el.getAttribute && el.getAttribute('role')
   if (role) return tag + ' [role=' + role + ']'
   return tag
-}
-
-function siblingText(ctx: ReporterState, el: Element | null) {
-  return el && el.textContent
-    ? el.textContent.replace(/\s+/g, ' ').trim().slice(0, 40)
-    : ''
-}
-
-function annotateContextText(ctx: ReporterState, el: Element) {
-  let own = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100)
-  let before = siblingText(ctx, el.previousElementSibling)
-  let after = siblingText(ctx, el.nextElementSibling)
-  let parts = [own]
-  if (before) parts.push('[before: ' + before + ']')
-  if (after) parts.push('[after: ' + after + ']')
-  return parts.join(' ').trim()
-}
-
-export function verifyAnchors(
-  ctx: ReporterState,
-  anchors: VerificationAnchor[],
-  engine?: TextAnchorEngine,
-) {
-  ctx.anchorSnapshotGeneration++
-  ctx.pendingAnchors = anchors || []
-  if (ctx.previewEdit) return
-  if (!ctx.pendingAnchors.length) {
-    ctx.checkingAnchors = []
-    scheduleChecking(ctx)
-    return
-  }
-  let checking: number[] = []
-  let verdicts: AnchorVerdict[] = []
-  let screen = ctx.previewCapability ? previewScreen(ctx) : null
-  if (screen !== null) reportScreen(ctx)
-  if (!engine) {
-    for (let i = 0; i < ctx.pendingAnchors.length; i++) {
-      if (ctx.pendingAnchors[i]?.kind === 'text') {
-        engine = createTextAnchorEngine(anchorRoot(ctx))
-        break
-      }
-    }
-  }
-  for (let i = 0; i < ctx.pendingAnchors.length; i++) {
-    let anchor = ctx.pendingAnchors[i]
-    if (!anchor) continue
-    if (
-      screen !== null &&
-      (typeof anchor.screen === 'string' ? anchor.screen : '') !== screen
-    ) {
-      delete ctx.checkingDeadlines[anchor.thread]
-      verdicts.push({
-        thread: anchor.thread,
-        attached: false,
-        position_state: 'other-screen',
-      })
-      continue
-    }
-    let attached = false
-    if (anchor.kind === 'element') {
-      attached = findElement(ctx, anchor) !== null
-    } else if (anchor.kind === 'text') {
-      attached = engine!.resolve(anchor) !== null
-    }
-    if (attached) delete ctx.checkingDeadlines[anchor.thread]
-    verdicts.push({
-      thread: anchor.thread,
-      attached: attached,
-      position_state: attached
-        ? 'attached'
-        : missingState(ctx, anchor.thread, checking),
-    })
-  }
-  if (ctx.pendingVerificationId !== null)
-    send(ctx, {
-      kind: 'anchor-verdicts',
-      verificationId: ctx.pendingVerificationId,
-      generation: ++ctx.resolutionGeneration,
-      verdicts: verdicts,
-    })
-  ctx.checkingAnchors = checking
-  scheduleChecking(ctx)
-}
-
-export function findElement(
-  ctx: ReporterState,
-  anchor: Extract<VerificationAnchor, { kind: 'element' }>,
-) {
-  if (anchor.ownTextHash === undefined && !anchor.ownText) {
-    try {
-      return ctx.doc.querySelector(anchor.selector)
-    } catch (error) {
-      return null
-    }
-  }
-  let peers = anchor.tagName
-    ? anchorRoot(ctx).getElementsByTagName(anchor.tagName)
-    : anchorRoot(ctx).getElementsByTagName('*')
-  let matches = []
-  for (let i = 0; i < peers.length; i++) {
-    const peer = peers[i]
-    if (!peer) continue
-    const text = ownText(ctx, peer)
-    if (
-      anchor.ownTextHash !== undefined
-        ? text.length > 16_000 &&
-          eligibleElementHash(text) &&
-          textHash(text) === anchor.ownTextHash
-        : text === anchor.ownText
-    )
-      matches.push(peer)
-  }
-  if (matches.length === 0) return null
-  if (matches.length === 1) return matches[0] ?? null
-  for (let j = 0; j < matches.length; j++) {
-    const match = matches[j]
-    if (match && annotateContextText(ctx, match) === anchor.contextText)
-      return match
-  }
-  return null
-}
-
-export function ownText(ctx: ReporterState, el: Element) {
-  return (el.textContent || '').replace(/\s+/g, ' ').trim()
 }
 
 export function setAnnotateMode(ctx: ReporterState, enabled: unknown) {
@@ -298,33 +160,6 @@ export function onAnnotateClick(ctx: ReporterState, event: MouseEvent) {
     },
   })
   retainPreviewPick(ctx, target)
-}
-
-// TextEncoder replaces lone surrogates with U+FFFD. Old digests cannot
-// distinguish those inputs from a literal replacement character.
-function eligibleElementHash(text: string) {
-  for (let i = 0; i < text.length; i++) {
-    const unit = text.charCodeAt(i)
-    if (unit === 0xfffd) return false
-    if (unit >= 0xd800 && unit <= 0xdbff) {
-      const next = text.charCodeAt(++i)
-      if (!(next >= 0xdc00 && next <= 0xdfff)) return false
-    } else if (unit >= 0xdc00 && unit <= 0xdfff) return false
-  }
-  return true
-}
-
-export function elementTextIdentity(text: string) {
-  const cut =
-    text.charCodeAt(15_999) >= 0xd800 &&
-    text.charCodeAt(15_999) <= 0xdbff &&
-    text.charCodeAt(16_000) >= 0xdc00 &&
-    text.charCodeAt(16_000) <= 0xdfff
-      ? 15_999
-      : 16_000
-  return text.length <= 16_000
-    ? { ownText: text }
-    : { ownTextHash: textHash(text), ownTextExcerpt: text.slice(0, cut) }
 }
 
 export function retainPreviewPick(ctx: ReporterState, target: Element | Range) {

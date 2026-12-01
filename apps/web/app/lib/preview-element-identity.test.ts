@@ -3,11 +3,13 @@ import { createHash } from 'node:crypto'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createReporterState } from '../../../../packages/viewer-kit/src/reporter/state.js'
 import {
-  elementTextIdentity,
-  findElement,
   retainPreviewPick,
   trackPreviewPick,
 } from '../../../../packages/viewer-kit/src/reporter/annotate.js'
+import {
+  elementTextIdentity,
+  findElement,
+} from '../../../../packages/viewer-kit/src/reporter/element-identity.js'
 import { textHash } from '../../../../packages/viewer-kit/src/reporter/text-hash.js'
 
 afterEach(() => {

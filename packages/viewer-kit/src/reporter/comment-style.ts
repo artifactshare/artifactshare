@@ -15,6 +15,21 @@ export function ensureCommentStyles(ctx: ReporterState) {
   ctx.doc.head.appendChild(style)
 }
 
+export function ensureAnnotateStyles(ctx: ReporterState) {
+  if (ctx.doc.getElementById('as-preview-annotate-style')) return
+  let style = ctx.doc.createElement('style')
+  style.setAttribute(anchorIgnoreAttribute(), '')
+  style.id = 'as-preview-annotate-style'
+  style.textContent =
+    '.as-preview-annotate-hover{outline:2px solid #6366f1 !important;outline-offset:2px;}' +
+    '.as-preview-pinged{outline:2px solid #6366f1 !important;outline-offset:2px;background-color:rgba(99,102,241,0.12) !important;transition:background-color 0.4s ease;}' +
+    '.as-preview-flash{background-color:rgba(34,197,94,0.35) !important;transition:background-color 1s ease;}' +
+    '.as-preview-flash-fade{background-color:transparent !important;}' +
+    '.as-preview-annotate-text{cursor:text !important;}' +
+    '.as-preview-editing{outline:2px dashed #6366f1 !important;outline-offset:2px;background-color:rgba(99,102,241,0.08) !important;cursor:text;}'
+  ctx.doc.head.appendChild(style)
+}
+
 export function setCommentLabels(
   ctx: ReporterState,
   labels: Record<string, unknown> | null | undefined,
@@ -258,6 +273,56 @@ export function refreshTextPaints(ctx: ReporterState) {
   if (!style) return
   let css = textPaintCss(ctx)
   if (style.textContent !== css) style.textContent = css
+}
+
+export function setSvgHighlightState(
+  ctx: ReporterState,
+  threadId: string,
+  active: boolean,
+) {
+  ctx.textPaints.forEach(function (paint) {
+    if (paint.threadId === threadId) paint.active = active || paint.target
+  })
+  refreshTextPaints(ctx)
+  let overlays = ctx.doc.querySelectorAll<SVGElement>(
+    '.ash-comment-highlight-svg[data-thread-id="' +
+      ctx.win.CSS.escape(threadId) +
+      '"]',
+  )
+  for (let i = 0; i < overlays.length; i++) {
+    let overlay = overlays[i]
+    if (!overlay) continue
+    let palette = overlay.dataset.palette
+    if (!palette) continue
+    let parts = palette.split('|')
+    let normalFill = parts[0]
+    let outline = parts[1]
+    if (!normalFill || !outline) continue
+    let target = overlay.dataset.target === 'true'
+    let state = active || target ? 'active' : 'normal'
+    let applied = ctx.svgOverlayStyles.get(overlay)
+    if (overlay.dataset.state !== state) overlay.dataset.state = state
+    if (
+      applied &&
+      applied.state === state &&
+      overlay.getAttribute('style') === applied.style
+    )
+      continue
+    if (active || target) {
+      overlay.style.fill = normalFill
+      overlay.style.stroke = outline
+      overlay.style.strokeWidth = '2'
+      overlay.style.vectorEffect = 'non-scaling-stroke'
+    } else {
+      overlay.style.fill = normalFill
+      overlay.style.stroke = 'none'
+      overlay.style.strokeWidth = '0'
+    }
+    ctx.svgOverlayStyles.set(overlay, {
+      state: state,
+      style: overlay.getAttribute('style'),
+    })
+  }
 }
 
 export function highlightPalette(
