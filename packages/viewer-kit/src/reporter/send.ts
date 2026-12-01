@@ -48,6 +48,7 @@ export function createMessagePayload(
   const keys = primitives.objectKeys(message)
   for (let index = 0; index < keys.length; index++) {
     const key = keys[index]
+    if (key === undefined) continue
     const value = (message as Record<string, unknown>)[key]
     if ((key === 'locus' || key === 'targetPath') && value === undefined)
       continue

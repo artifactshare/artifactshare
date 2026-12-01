@@ -18,7 +18,7 @@ import { endInlineEdit } from './inline-edit.js'
 export function rebuildAfterMutations(ctx: ReporterState) {
   let hasText = ctx.pendingHighlights.length > 0
   for (let i = 0; !hasText && i < ctx.pendingAnchors.length; i++) {
-    if (ctx.pendingAnchors[i].kind === 'text') hasText = true
+    if (ctx.pendingAnchors[i]?.kind === 'text') hasText = true
   }
   if (!hasText) {
     verifyAnchors(ctx, ctx.pendingAnchors)
@@ -59,7 +59,9 @@ export function handleMutations(ctx: ReporterState, records: MutationRecord[]) {
     if (!ctx.previewEdit.element.isConnected) endInlineEdit(ctx, true)
     else {
       for (let i = 0; i < records.length; i++) {
-        const target = records[i].target
+        const record = records[i]
+        if (!record) continue
+        const target = record.target
         const element =
           target.nodeType === 1
             ? (target as Element)
@@ -81,6 +83,7 @@ export function handleMutations(ctx: ReporterState, records: MutationRecord[]) {
   let exclusionChanged = false
   for (let recordIndex = 0; recordIndex < records.length; recordIndex++) {
     const record = records[recordIndex]
+    if (!record) continue
     if (
       record.type === 'attributes' &&
       (record.attributeName === anchorIgnoreAttribute() ||
@@ -102,6 +105,7 @@ export function handleMutations(ctx: ReporterState, records: MutationRecord[]) {
   let hasRelevantContent = false
   for (let recordIndex = 0; recordIndex < records.length; recordIndex++) {
     const record = records[recordIndex]
+    if (!record) continue
     if (record.type !== 'attributes' && !root.contains(record.target)) continue
     let element =
       record.target.nodeType === 1
@@ -115,6 +119,7 @@ export function handleMutations(ctx: ReporterState, records: MutationRecord[]) {
         const nodes = group === 0 ? record.addedNodes : record.removedNodes
         for (let index = 0; index < nodes.length; index++) {
           const node = nodes[index]
+          if (!node) continue
           if (
             node.nodeType !== 1 ||
             (!ctx.primordials.hasAttribute(

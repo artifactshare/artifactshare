@@ -44,6 +44,11 @@ export function commentLabel(ctx: ReporterState, highlight: CommentHighlight) {
   return highlight.quotedText ? label + ': ' + highlight.quotedText : label
 }
 
+function groupFloat(match: RegExpMatchArray, group: number) {
+  const value = match[group]
+  return value === undefined ? Number.NaN : parseFloat(value)
+}
+
 function parseRgbColor(
   ctx: ReporterState,
   value: string,
@@ -54,9 +59,9 @@ function parseRgbColor(
   )
   if (!match) return null
   return [
-    parseFloat(match[1]),
-    parseFloat(match[2]),
-    parseFloat(match[3]),
+    groupFloat(match, 1),
+    groupFloat(match, 2),
+    groupFloat(match, 3),
     match[4] === undefined ? 1 : parseFloat(match[4]),
   ]
 }
@@ -81,7 +86,7 @@ function parseColorValue(
     /^oklch\(\s*([\d.]+)(%?)[^/)]*(?:\/\s*([\d.]+)(%?))?/,
   )
   if (modernMatch) {
-    let lightness = parseFloat(modernMatch[1])
+    let lightness = groupFloat(modernMatch, 1)
     if (modernMatch[2] === '%') lightness = lightness / 100
     let oklchAlpha =
       modernMatch[3] === undefined ? 1 : parseFloat(modernMatch[3])
@@ -90,7 +95,7 @@ function parseColorValue(
   }
   modernMatch = value.match(/^lab\(\s*([\d.]+)(%?)[^/)]*(?:\/\s*([\d.]+)(%?))?/)
   if (modernMatch) {
-    let labLightness = parseFloat(modernMatch[1])
+    let labLightness = groupFloat(modernMatch, 1)
     if (modernMatch[2] === '%') labLightness = labLightness / 100
     else labLightness = labLightness / 100
     let labAlpha = modernMatch[3] === undefined ? 1 : parseFloat(modernMatch[3])
@@ -107,9 +112,9 @@ function parseColorValue(
     return {
       type: 'luminance',
       value:
-        0.2126 * parseFloat(modernMatch[1]) +
-        0.7152 * parseFloat(modernMatch[2]) +
-        0.0722 * parseFloat(modernMatch[3]),
+        0.2126 * groupFloat(modernMatch, 1) +
+        0.7152 * groupFloat(modernMatch, 2) +
+        0.0722 * groupFloat(modernMatch, 3),
       a: colorAlpha,
     }
   }

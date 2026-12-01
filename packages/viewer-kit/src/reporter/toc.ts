@@ -10,19 +10,24 @@ export function updateMarkdownToc(ctx: ReporterState) {
   )
     return
   let links = ctx.doc.querySelectorAll('.md-toc a[href^="#"]')
-  if (!links.length) return
-  let activeId = null
+  let firstLink = links[0]
+  if (!firstLink) return
+  let activeId: string | null = null
   for (let index = 0; index < links.length; index++) {
-    let id = links[index].getAttribute('href')!.slice(1)
+    let link = links[index]
+    if (!link) continue
+    let id = link.getAttribute('href')!.slice(1)
     let heading = ctx.doc.getElementById(id)
     if (heading && heading.getBoundingClientRect().top <= 96) activeId = id
   }
-  if (!activeId) activeId = links[0].getAttribute('href')!.slice(1)
+  if (!activeId) activeId = firstLink.getAttribute('href')!.slice(1)
   for (let linkIndex = 0; linkIndex < links.length; linkIndex++) {
-    if (links[linkIndex].getAttribute('href')!.slice(1) === activeId) {
-      links[linkIndex].setAttribute('aria-current', 'location')
+    let link = links[linkIndex]
+    if (!link) continue
+    if (link.getAttribute('href')!.slice(1) === activeId) {
+      link.setAttribute('aria-current', 'location')
     } else {
-      links[linkIndex].removeAttribute('aria-current')
+      link.removeAttribute('aria-current')
     }
   }
 }

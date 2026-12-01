@@ -29,8 +29,9 @@ export function canonicalCommentPathname(
   if (hasRefusedExtension(decoded)) return null
   const segments = parts.filter((segment) => segment !== '' && segment !== '.')
   if (segments.length === 0) return fallbackToIndex ? '/' : '/index.html'
-  if (segments.length === 1) {
-    const lower = segments[0].toLowerCase()
+  const onlySegment = segments.length === 1 ? segments[0] : undefined
+  if (onlySegment) {
+    const lower = onlySegment.toLowerCase()
     if (lower === 'index.html' || lower === 'index.md') segments[0] = lower
   }
   return `/${segments.join('/')}`.normalize('NFC')
@@ -48,14 +49,15 @@ function recodeComponent(component: string): string | null {
 }
 
 function recodeJoined(value: string, separators: string): string | null {
-  if (!separators) return recodeComponent(value)
+  const separator = separators[0]
+  if (separator === undefined) return recodeComponent(value)
   const parts: string[] = []
-  for (const part of value.split(separators[0])) {
+  for (const part of value.split(separator)) {
     const recoded = recodeJoined(part, separators.slice(1))
     if (recoded === null) return null
     parts.push(recoded)
   }
-  return parts.join(separators[0])
+  return parts.join(separator)
 }
 
 export function canonicalCommentRouteHash(hash: string): string | null {

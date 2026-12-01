@@ -54,8 +54,9 @@ export function startInlineEdit(ctx: ReporterState, sequence: unknown) {
   const data: (string | null)[] = []
   for (let i = 0; i < el.childNodes.length; i++) {
     const node = el.childNodes[i]
-    nodes[i] = node
-    data[i] =
+    if (!node) continue
+    nodes[nodes.length] = node
+    data[data.length] =
       node.nodeType === 3 || node.nodeType === 8
         ? (node as CharacterData).data
         : null
@@ -116,11 +117,15 @@ export function endInlineEdit(ctx: ReporterState, removed = false) {
   ctx.previewEdit = null
   const el = edit.element
   for (let i = 0; i < edit.nodes.length; i++) {
+    const node = edit.nodes[i]
     const value = edit.data[i]
-    if (value !== null) (edit.nodes[i] as CharacterData).data = value
+    if (node && typeof value === 'string') (node as CharacterData).data = value
   }
   while (el.firstChild) el.removeChild(el.firstChild)
-  for (let i = 0; i < edit.nodes.length; i++) el.appendChild(edit.nodes[i])
+  for (let i = 0; i < edit.nodes.length; i++) {
+    const node = edit.nodes[i]
+    if (node) el.appendChild(node)
+  }
   if (edit.contentEditable === null) el.removeAttribute('contenteditable')
   else el.setAttribute('contenteditable', edit.contentEditable)
   el.classList.remove('as-preview-editing')
@@ -207,6 +212,7 @@ export function installInlineEditGuard(ctx: ReporterState) {
 
   for (let i = 0; i < guardedEvents.length; i++) {
     const type = guardedEvents[i]
+    if (!type) continue
     ctx.primordials.addEventListener(
       ctx.win,
       type,

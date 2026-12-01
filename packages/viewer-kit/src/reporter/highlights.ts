@@ -31,12 +31,11 @@ import { liveCommentLocation } from './live-location.js'
 
 export function clearMarks(ctx: ReporterState, preserveBadges = false) {
   for (let i = 0; i < ctx.badges.length; i++) {
+    let entry = ctx.badges[i]
+    if (!entry) continue
     if (preserveBadges)
-      ctx.reusableBadges.set(
-        ctx.badges[i].badge.dataset.threadId!,
-        ctx.badges[i].badge,
-      )
-    else ctx.badges[i].badge.remove()
+      ctx.reusableBadges.set(entry.badge.dataset.threadId!, entry.badge)
+    else entry.badge.remove()
   }
   ctx.badges = []
   ctx.paintedAnchors = []
@@ -50,7 +49,7 @@ export function clearMarks(ctx: ReporterState, preserveBadges = false) {
   let svgOverlays = ctx.doc.querySelectorAll<SVGElement>(
     '.ash-comment-highlight-svg',
   )
-  for (let s = 0; s < svgOverlays.length; s++) svgOverlays[s].remove()
+  for (let s = 0; s < svgOverlays.length; s++) svgOverlays[s]?.remove()
   if (!preserveBadges) ctx.svgActiveThreads = {}
   ctx.appliedHighlightKey = ''
   let style = ctx.doc.getElementById(highlightStyleId())
@@ -72,27 +71,34 @@ function paintIntact(
   if (typeof ctx.win.CSS !== 'undefined' && ctx.win.CSS.highlights) {
     for (let i = 0; i < ctx.textPaints.length; i++) {
       let paint = ctx.textPaints[i]
+      if (!paint) continue
       if (
         ctx.win.CSS.highlights.get(paint.name) !== paint.highlight ||
         paint.highlight.size !== paint.ranges.length
       )
         return false
       for (let j = 0; j < paint.ranges.length; j++) {
-        if (!paint.highlight.has(paint.ranges[j])) return false
+        let range = paint.ranges[j]
+        if (!range || !paint.highlight.has(range)) return false
       }
     }
   }
   for (let i = 0; i < ctx.badges.length; i++) {
     let entry = ctx.badges[i]
+    if (!entry) continue
     if (
       !highlightsById.has(entry.highlight.threadId) ||
       !entry.badge.isConnected
     )
       return false
     if (entry.overlays) {
-      let shapes = Object.values(entry.overlays)
-      for (let j = 0; j < shapes.length; j++) {
-        if (!shapes[j].isConnected) return false
+      let overlays = entry.overlays
+      let keys = ctx.primordials.objectKeys(overlays)
+      for (let j = 0; j < keys.length; j++) {
+        let key = keys[j]
+        if (key === undefined) continue
+        let shape = overlays[key]
+        if (shape && !shape.isConnected) return false
       }
     }
   }
@@ -103,6 +109,8 @@ function paintIntact(
       let range = entry.ranges[i]
       let current = next.ranges[i]
       if (
+        !range ||
+        !current ||
         range.startContainer !== current.startContainer ||
         range.startOffset !== current.startOffset ||
         range.endContainer !== current.endContainer ||
@@ -117,6 +125,8 @@ function paintIntact(
         let group = groups[i]
         let previous = entry.groups[i]
         if (
+          !group ||
+          !previous ||
           group.text !== previous.text ||
           group.start !== previous.start ||
           group.end !== previous.end
@@ -134,7 +144,8 @@ function wrapRange(
   ranges: Range[],
   covered: boolean | null,
 ) {
-  if (!ranges.length) return
+  let firstRange = ranges[0]
+  if (!firstRange) return
   let groups =
     !covered && ctx.doc.querySelector('svg text')
       ? svgTextRange(ctx, ranges)
@@ -149,7 +160,7 @@ function wrapRange(
   ensureCommentStyles(ctx)
   let name = 'ash-comment-' + ctx.highlightNames.length
   let palette = highlightPalette(
-    isDarkBackground(ctx, ranges[0].startContainer.parentElement),
+    isDarkBackground(ctx, firstRange.startContainer.parentElement),
     highlight.status === 'resolved',
   )
   if (
@@ -182,7 +193,7 @@ function wrapRange(
   badge.style.cssText = badgeStyleForHighlight(
     ctx,
     highlight,
-    isDarkBackground(ctx, ranges[0].startContainer.parentElement),
+    isDarkBackground(ctx, firstRange.startContainer.parentElement),
   )
   ctx.badges.push({
     badge: badge,
@@ -341,6 +352,7 @@ export function applyHighlights(
     if (resolved && highlight.status === 'resolved') {
       for (let i = 0; i < resolvedHighlights.length; i++) {
         let other = resolvedHighlights[i]
+        if (!other) continue
         if (
           other.highlight.status !== 'resolved' &&
           other.resolved &&
@@ -424,8 +436,10 @@ export function invalidateChangedPaint(
     let first = entry.ranges[0]
     let last = entry.ranges[entry.ranges.length - 1]
     if (
+      !first ||
+      !last ||
       engine.paintedText(first, last) ===
-      engine.normalizedQuote(entry.highlight)
+        engine.normalizedQuote(entry.highlight)
     )
       return true
     ctx.appliedHighlightKey = ''
@@ -454,9 +468,10 @@ export function scrollToThread(ctx: ReporterState, id: string) {
   let painted = ctx.paintedAnchors.find(function (entry) {
     return entry.highlight.threadId === id
   })
-  ctx.pendingScrollThreadId = painted && painted.ranges.length ? null : id
-  if (painted && painted.ranges.length) {
-    let start = painted.ranges[0].startContainer
+  let range = painted ? painted.ranges[0] : undefined
+  ctx.pendingScrollThreadId = range ? null : id
+  if (range) {
+    let start = range.startContainer
     let target =
       start.nodeType === 1 ? (start as HTMLElement) : start.parentElement
     if (target) {
@@ -465,7 +480,6 @@ export function scrollToThread(ctx: ReporterState, id: string) {
         inline: 'nearest',
         behavior: 'instant',
       })
-      let range = painted.ranges[0]
       for (
         let ancestor: HTMLElement | null = target;
         ancestor && ancestor !== ctx.doc.scrollingElement;

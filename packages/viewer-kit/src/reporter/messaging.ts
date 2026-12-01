@@ -63,7 +63,8 @@ export function onReadyCheck(ctx: ReporterState, event: MessageEvent) {
   if (ctx.readyChallenge !== message.challenge) ctx.lastResolutionSignature = ''
   ctx.readyChallenge = message.challenge
   for (let index = 0; index < ctx.pendingCspViolationCount; index++) {
-    send(ctx, ctx.pendingCspViolations[index])
+    const violation = ctx.pendingCspViolations[index]
+    if (violation) send(ctx, violation)
   }
   ctx.pendingCspViolations = ctx.primordials.objectCreate(null)
   ctx.pendingCspViolationCount = 0

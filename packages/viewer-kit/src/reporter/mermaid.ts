@@ -9,9 +9,11 @@ export function requestMermaidRendering(ctx: ReporterState) {
   let blocks = ctx.doc.querySelectorAll('pre code.language-mermaid')
   let diagrams = []
   for (let index = 0; index < blocks.length && diagrams.length < 16; index++) {
-    let source = blocks[index].textContent || ''
+    let block = blocks[index]
+    if (!block) continue
+    let source = block.textContent || ''
     if (!source || source.length > 20000) continue
-    let pre = blocks[index].closest('pre')
+    let pre = block.closest('pre')
     if (!pre) continue
     let id = 'artifactshare-mermaid-' + index
     ctx.mermaidBlocks[id] = pre
@@ -35,7 +37,8 @@ export function installMermaidResults(
   if (renderToken !== ctx.readyChallenge) return
   if (!Array.isArray(results)) return
   for (let index = 0; index < results.length; index++) {
-    let result = results[index] || {}
+    let result = results[index]
+    if (!result) continue
     let pre =
       typeof result.id === 'string' ? ctx.mermaidBlocks[result.id] : null
     if (!pre || typeof result.svg !== 'string') continue
