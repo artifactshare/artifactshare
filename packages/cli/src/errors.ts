@@ -13,9 +13,11 @@ import type {
   PendingDeviceAuth,
   ProfileCredentialSource,
 } from './types.js'
+import type { ApiErrorCode } from '@artifactshare/contract'
 import {
   ApiErrorResponseSchema,
   VisibilitySchema,
+  asApiErrorCode,
 } from '@artifactshare/contract'
 import { isProfileCredentialSource } from './types.js'
 import { isContract, isRecord } from './validators.js'
@@ -45,7 +47,8 @@ export type ProjectNameCandidate = {
 }
 
 function apiError(body: unknown): {
-  code: string | null
+  code: ApiErrorCode | null
+  rawCode: string | null
   message: string | undefined
 } {
   const contracted = isContract(ApiErrorResponseSchema, body)
@@ -53,9 +56,16 @@ function apiError(body: unknown): {
     : undefined
   const record = isRecord(body) ? body : undefined
   const error = contracted ?? record?.error
-  if (typeof error === 'string') return { code: error, message: undefined }
+  const rawCode = normalizeApiCode(
+    typeof error === 'string'
+      ? error
+      : isRecord(error)
+        ? error.code
+        : undefined,
+  )
   return {
-    code: normalizeApiCode(isRecord(error) ? error.code : undefined),
+    code: asApiErrorCode(rawCode),
+    rawCode,
     message:
       isRecord(error) && typeof error.message === 'string'
         ? error.message
@@ -63,12 +73,32 @@ function apiError(body: unknown): {
   }
 }
 
+const UPLOAD_TOO_LARGE_CODES: readonly ApiErrorCode[] = [
+  'too-large',
+  'file-too-large',
+]
+
+const UPLOAD_VALIDATION_CODES: readonly ApiErrorCode[] = [
+  'unsupported-type',
+  'invalid-key',
+  'invalid-path',
+  'missing-entrypoint',
+  'invalid-form-data',
+  'invalid-visibility',
+  'invalid-grants',
+  'missing-file',
+  'invalid-artifact-kind',
+  'unknown-artifact-kind',
+  'too-many-parts',
+  'workspace-unavailable',
+]
+
 export function mapApiError(
   status: number,
   body: unknown,
   options: ApiErrorOptions = {},
 ): CliError {
-  const { code: apiCode, message: apiMessage } = apiError(body)
+  const { code: apiCode, rawCode, message: apiMessage } = apiError(body)
   if (
     status === 409 &&
     apiCode === 'key-visibility-mismatch' &&
@@ -230,7 +260,7 @@ export function mapApiError(
         : {}),
     })
   }
-  if (apiCode !== null && ['too-large', 'file-too-large'].includes(apiCode)) {
+  if (apiCode !== null && UPLOAD_TOO_LARGE_CODES.includes(apiCode)) {
     return cliError({
       code: 'file_too_large',
       message: apiMessage ?? 'The upload is too large.',
@@ -252,7 +282,7 @@ export function mapApiError(
       recovery: { kind: 'change_input' },
     })
   }
-  if (apiCode !== null && ['invalid-container'].includes(apiCode)) {
+  if (apiCode === 'invalid-container') {
     return cliError({
       code: 'project_not_found',
       message: apiMessage ?? 'The share destination is invalid.',
@@ -608,23 +638,7 @@ export function mapApiError(
       recovery: { kind: 'change_input' },
     })
   }
-  if (
-    apiCode !== null &&
-    [
-      'unsupported-type',
-      'invalid-key',
-      'invalid-path',
-      'missing-entrypoint',
-      'invalid-form-data',
-      'invalid-visibility',
-      'invalid-grants',
-      'missing-file',
-      'invalid-artifact-kind',
-      'unknown-artifact-kind',
-      'too-many-parts',
-      'workspace-unavailable',
-    ].includes(apiCode)
-  ) {
+  if (apiCode !== null && UPLOAD_VALIDATION_CODES.includes(apiCode)) {
     return cliError({
       code: 'validation_failed',
       message: apiMessage ?? 'The upload input is invalid.',
@@ -682,7 +696,7 @@ export function mapApiError(
     agentRecoverable: status >= 500,
     requiresHuman: status >= 500 ? false : status !== 400,
     recovery: { kind: status >= 500 ? 'retry_later' : 'change_input' },
-    details: { status, api_code: apiCode ?? null },
+    details: { status, api_code: rawCode },
   })
 }
 

@@ -76,15 +76,11 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     )
   }
   if (result.kind === 'version-conflict')
-    return Response.json(
-      {
-        error: {
-          code: 'version_conflict',
-          message: `The artifact changed before append. Current version: ${result.currentVersionId ?? 'unknown'}.`,
-          details: { current_version_id: result.currentVersionId },
-        },
-      },
-      { status: 409 },
+    return errorResponse(
+      'version_conflict',
+      `The artifact changed before append. Current version: ${result.currentVersionId ?? 'unknown'}.`,
+      409,
+      { details: { current_version_id: result.currentVersionId } },
     )
   if (result.kind === 'forbidden') {
     return errorResponse(

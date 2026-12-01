@@ -1,3 +1,4 @@
+import { errorResponse } from '~/lib/api-errors'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { allowsHumanCliMutation } from '~/lib/cli-authority-policy'
 import {
@@ -22,10 +23,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     q: url.searchParams.get('q') ?? '',
   })
   if (!parsedQuery.success) {
-    return Response.json(
-      { error: { code: 'invalid-query', message: 'Query is required.' } },
-      { status: 400 },
-    )
+    return errorResponse('invalid-query', 'Query is required.', 400)
   }
 
   return await withDb(async (db) =>

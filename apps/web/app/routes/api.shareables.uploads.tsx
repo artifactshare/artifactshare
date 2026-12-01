@@ -229,18 +229,11 @@ export async function action({ request, context }: Route.ActionArgs) {
       }
       if (updated.kind !== 'ok') {
         if (updated.kind === 'version-conflict') {
-          return Response.json(
-            {
-              error: {
-                code: 'version_conflict',
-                message:
-                  'The artifact changed before the update was committed.',
-                details: {
-                  current_version_id: updated.currentVersionId,
-                },
-              },
-            },
-            { status: 409 },
+          return errorResponse(
+            'version_conflict',
+            'The artifact changed before the update was committed.',
+            409,
+            { details: { current_version_id: updated.currentVersionId } },
           )
         }
         if (updated.kind === 'quota-exceeded') {

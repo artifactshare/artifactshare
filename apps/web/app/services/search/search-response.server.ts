@@ -1,3 +1,4 @@
+import type { ApiErrorCode } from '@artifactshare/contract'
 import { SearchDailyLimitError } from './search-quota.server'
 import { SearchCapacityError } from '../search-index/query'
 import type { MiddlewareFunction } from 'react-router'
@@ -55,7 +56,10 @@ export function searchFailureResponse(
       },
     )
   return Response.json(
-    { error: { code: 'search_capacity_exceeded' }, ...actor },
+    {
+      error: { code: 'search_capacity_exceeded' satisfies ApiErrorCode },
+      ...actor,
+    },
     { status: 503, headers },
   )
 }
