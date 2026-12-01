@@ -1,36 +1,31 @@
 import { describe, expect, test, vi } from 'vitest'
 import type { Kysely } from 'kysely'
+import { sessionUser } from '~/test/auth-fixtures'
+import { actionArgs, loaderArgs } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
 const dbHolder = vi.hoisted(() => ({ db: null as unknown }))
-const userState = vi.hoisted(() => ({
-  user: {
-    id: 'u1',
-    workspaceId: 'w1',
-    email: 'u1@example.com',
-    name: 'User One',
-    image: null,
-    emailVerified: true,
-    hd: 'example.com',
-  },
-}))
 
 vi.mock('~/services/db.server', () => ({ createDb: () => dbHolder.db }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/lib/feature-flags.server', async (importOriginal) =>
   importOriginal(),
 )
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => userState.user,
-  userContext: Symbol('userContext'),
-}))
 const uploadAccess = vi.hoisted(() => ({ kind: 'allowed' as string }))
 vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: async () => ({ kind: uploadAccess.kind }),
 }))
 
 import { action, loader } from './projects'
+
+const viewer = sessionUser({
+  id: 'u1',
+  workspaceId: 'w1',
+  email: 'u1@example.com',
+  name: 'User One',
+  hd: 'example.com',
+})
 
 type Db = Kysely<DB>
 
@@ -82,28 +77,25 @@ async function fixture() {
   return { db, project }
 }
 
-function loaderArgs() {
-  return {
-    context: new Map(),
-    request: new Request('https://example.com/projects'),
-  } as never
+function projectsLoaderArgs() {
+  return loaderArgs({ user: viewer, url: 'https://example.com/projects' })
 }
 
-function actionArgs(intent: string, projectId: string) {
-  return {
-    context: new Map(),
+function joinArgs(intent: string, projectId: string) {
+  return actionArgs({
+    user: viewer,
     request: new Request('https://example.com/projects', {
       method: 'POST',
       body: new URLSearchParams({ intent, projectId }),
     }),
-  } as never
+  })
 }
 
 describe('projects index loader', () => {
   test('returns workspace projects and membership rows', async () => {
     const { project } = await fixture()
     await project('p1', 'workspace')
-    const data = await loader(loaderArgs())
+    const data = await loader(projectsLoaderArgs())
     expect(data.rows.map((r) => r.id)).toEqual(['p1'])
   })
 
@@ -111,7 +103,7 @@ describe('projects index loader', () => {
     const { project } = await fixture()
     await project('p-open', 'workspace')
     await project('p-priv', 'private')
-    const data = await loader(loaderArgs())
+    const data = await loader(projectsLoaderArgs())
     expect(data.rows.map((r) => r.id)).toEqual(['p-open'])
   })
 })
@@ -120,7 +112,7 @@ describe('projects index join action', () => {
   test('member joins an open project', async () => {
     const { db, project } = await fixture()
     await project('p1', 'workspace')
-    const result = await action(actionArgs('join-project', 'p1'))
+    const result = await action(joinArgs('join-project', 'p1'))
     expect(result).toEqual({ intent: 'join-project', result: 'joined' })
     expect(
       await db.selectFrom('project_members').selectAll().execute(),
@@ -131,7 +123,7 @@ describe('projects index join action', () => {
     uploadAccess.kind = 'denied'
     const { db, project } = await fixture()
     await project('p1', 'workspace')
-    const result = await action(actionArgs('join-project', 'p1'))
+    const result = await action(joinArgs('join-project', 'p1'))
     uploadAccess.kind = 'allowed'
     expect(result).toEqual({ intent: 'join-project', result: 'joined' })
     expect(
@@ -143,7 +135,7 @@ describe('projects index join action', () => {
     const { project } = await fixture()
     await project('p-priv', 'private')
     await expect(
-      action(actionArgs('join-project', 'p-priv')),
+      action(joinArgs('join-project', 'p-priv')),
     ).rejects.toMatchObject({ status: 404 })
   })
 })

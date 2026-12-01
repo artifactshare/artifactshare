@@ -2,21 +2,20 @@ import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Kysely } from 'kysely'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
 const dbHolder = vi.hoisted(() => ({ db: null as unknown }))
-const userState = vi.hoisted(() => ({
-  user: {
+const projectViewer = () =>
+  sessionUser({
     id: 'u1',
     workspaceId: 'w1',
     email: 'u1@example.com',
     name: 'User One',
-    image: null,
-    emailVerified: true,
-    hd: null,
-  },
-}))
+  })
+let viewer = projectViewer()
 const fetcherState = vi.hoisted(() => ({
   state: 'idle' as 'idle' | 'loading',
   data: undefined as unknown,
@@ -52,10 +51,6 @@ vi.mock('../_home/+components/bottom-tab-bar', () => ({
 }))
 vi.mock('../_home/+components/feed-list', () => ({
   FeedList: () => <div data-feed-list="true" />,
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => userState.user,
-  userContext: Symbol('userContext'),
 }))
 vi.mock('~/services/link/link-sharing.server', () => ({
   isLinkSharingAllowedByPolicy: async () => false,
@@ -167,25 +162,13 @@ function args(projectId = 'proj1', cursor?: unknown) {
         JSON.stringify(cursor),
       )}`
     : `https://example.com/projects/${projectId}/activity`
-  return {
-    params: { id: projectId },
-    context: new Map(),
-    request: new Request(url),
-  } as never
+  return loaderArgs({ user: viewer, params: { id: projectId }, url })
 }
 
 beforeEach(() => {
   fetcherState.state = 'idle'
   fetcherState.data = undefined
-  userState.user = {
-    id: 'u1',
-    workspaceId: 'w1',
-    email: 'u1@example.com',
-    name: 'User One',
-    image: null,
-    emailVerified: true,
-    hd: null,
-  }
+  viewer = projectViewer()
 })
 
 function componentData(overrides: Record<string, unknown> = {}) {
@@ -194,7 +177,7 @@ function componentData(overrides: Record<string, unknown> = {}) {
       projectId: 'proj1',
       projectName: 'Project proj1',
       workspaceName: 'Workspace',
-      user: userState.user,
+      user: viewer,
       joinedNav: [],
     },
     rows: [],
@@ -355,8 +338,8 @@ describe('project activity subpage loader', () => {
       .execute()
     await insertView(db, 'e1', 's1', '2026-07-01T10:00:00Z')
     await insertView(db, 'e3', 's3', '2026-07-02T10:00:00Z')
-    userState.user = {
-      ...userState.user,
+    viewer = {
+      ...viewer,
       id: 'u9',
       workspaceId: 'w2',
       email: 'u9@partner.example',
@@ -379,8 +362,8 @@ describe('project activity subpage loader', () => {
         created_at: '2026-01-01T00:00:00Z',
       })
       .execute()
-    userState.user = {
-      ...userState.user,
+    viewer = {
+      ...viewer,
       id: 'u9',
       workspaceId: 'w2',
       email: 'u9@example.com',

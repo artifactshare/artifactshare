@@ -1,6 +1,7 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { LocaleProvider } from '~/hooks/use-t'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { RouterContextProvider } from 'react-router'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { Locale } from '~/i18n/messages'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -13,9 +14,6 @@ const services = vi.hoisted(() => ({
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'current-user' }),
-}))
 vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   listCliRefreshCredentialFamilies: vi.fn(),
   revokeAllCliRefreshCredentialFamilies:
@@ -26,6 +24,8 @@ vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
 const language = vi.hoisted(() => ({ locale: 'en' as Locale }))
 import { CliSessionsSection } from './+components/cli-sessions-section'
 import { action } from './_content/tokens'
+
+const viewer = sessionUser({ id: 'current-user' })
 test.each([
   [
     'en',
@@ -96,7 +96,7 @@ describe('/settings/cli-sessions actions', () => {
     services.revokeCliRefreshCredentialFamily.mockResolvedValue('ok')
     const result = await action({
       request: request({ intent: 'revoke-cli-family', familyId: 'family-a' }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       url: new URL('https://example.test/settings/tokens'),
       params: {},
       pattern: '/settings/tokens',
@@ -117,7 +117,7 @@ describe('/settings/cli-sessions actions', () => {
   test('does not dispatch a family revoke without a family id', async () => {
     const result = await action({
       request: request({ intent: 'revoke-cli-family' }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       url: new URL('https://example.test/settings/tokens'),
       params: {},
       pattern: '/settings/tokens',
@@ -134,7 +134,7 @@ describe('/settings/cli-sessions actions', () => {
   test('revokes all families for the current user', async () => {
     const result = await action({
       request: request({ intent: 'revoke-all-cli-families' }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       url: new URL('https://example.test/settings/tokens'),
       params: {},
       pattern: '/settings/tokens',
@@ -162,7 +162,7 @@ describe('/settings/cli-sessions actions', () => {
       await expect(
         action({
           request: req,
-          context: new RouterContextProvider(),
+          context: routeContext({ user: viewer }),
           url: new URL(req.url),
           params: {},
           pattern: '/settings/tokens',
@@ -175,7 +175,7 @@ describe('/settings/cli-sessions actions', () => {
 test('old CLI sessions URL redirects after authentication', async () => {
   const { loader } = await import('./cli-sessions')
   const response = loader({
-    context: new RouterContextProvider(),
+    context: routeContext({ user: viewer }),
     params: {},
     pattern: '/settings/cli-sessions',
     url: new URL('https://example.test/settings/cli-sessions'),

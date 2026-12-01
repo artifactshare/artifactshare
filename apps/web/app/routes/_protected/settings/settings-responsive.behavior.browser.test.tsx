@@ -1,3 +1,5 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { LocaleProvider } from '~/hooks/use-t'
 import { INVENTORY_PAGE_SIZE } from '~/lib/team-management'
 import type { SettingsLoaderData } from './_layout'
@@ -16,7 +18,6 @@ import {
   Outlet,
   parsePath,
   RouterProvider,
-  RouterContextProvider,
   useLoaderData,
   UNSAFE_withComponentProps,
 } from 'react-router'
@@ -59,9 +60,6 @@ vi.mock('./+lib/settings-request.server', () => ({
 }))
 vi.mock('~/services/project/project-membership.server', () => ({}))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner' }),
-}))
 import MembersPage, {
   action as membersAction,
   loader as membersLoader,
@@ -75,10 +73,13 @@ import BillingPage from './_content/billing'
 import ProjectsPage from './_content/inventory/projects'
 import ArtifactsPage from './_content/inventory/artifacts'
 import { PricingPage } from '~/components/app/pricing-page'
+
 vi.mock('~/services/slack/slack.server', () => ({}))
 vi.mock('~/services/billing/billing.server', () => ({}))
 vi.mock('~/services/billing/billing-usage.server', () => ({}))
 vi.mock('~/services/access.server', () => ({}))
+
+const viewer = sessionUser({ id: 'owner' })
 
 // Retained before repair: external-access.tsx PolicyToggle; theme.css :root
 // and html[data-theme='dark']; tokens.css avatar palette; AuthorAvatar's
@@ -1182,7 +1183,7 @@ test.each(['ok', 'invalid'] as const)(
       (args) =>
         updateGeneral({
           ...args,
-          context: new RouterContextProvider(),
+          context: routeContext({ user: viewer }),
           pattern: '/settings/general',
           url: new URL(args.request.url),
         }),
@@ -1240,7 +1241,7 @@ test.each([
             loader: (args) =>
               membersLoader({
                 ...args,
-                context: new RouterContextProvider(),
+                context: routeContext({ user: viewer }),
                 params: {},
                 pattern: '/settings',
                 url: new URL(args.request.url),
@@ -1248,7 +1249,7 @@ test.each([
             action: (args) =>
               membersAction({
                 ...args,
-                context: new RouterContextProvider(),
+                context: routeContext({ user: viewer }),
                 params: {},
                 pattern: '/settings',
                 url: new URL(args.request.url),

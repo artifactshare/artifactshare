@@ -4,8 +4,11 @@ import type { D1BatchStmt } from '~/test/d1-batch-mock'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { authSourceContext, cliAuthorityContext } from '~/middleware/context'
 import { createD1BatchDbMock, createD1BatchFixture } from '~/test/d1-batch-mock'
 import { expectApiError } from '~/test/api-error'
+import { publisherAuthority, sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import type { DB } from '~/types/db'
 
 const fixture = vi.hoisted(() => ({
@@ -43,16 +46,19 @@ const bucket = vi.hoisted(() => ({
         }
   }),
 }))
-const authority = vi.hoisted(() => ({
-  kind: 'publisher' as const,
+const authority = publisherAuthority({
   familyId: 'publisher-family',
   workspaceId: 'workspace1',
   publisherClientId: 'client1',
   publisherClientName: 'Reports',
-}))
-const credential = vi.hoisted(() => ({
-  value: undefined as CliAuthority | null | undefined,
-}))
+})
+const viewer = sessionUser({
+  id: 'owner1',
+  email: 'owner@example.test',
+  name: null,
+  workspaceId: 'workspace1',
+  hd: 'example.test',
+})
 const notify = vi.hoisted(() => vi.fn())
 vi.mock('cloudflare:workers', () => ({
   env: {
@@ -65,23 +71,6 @@ vi.mock('cloudflare:workers', () => ({
 vi.mock('~/services/db.server', () => ({
   createDb: () => fixture.db,
   withDb: <T>(run: (db: Kysely<DB>) => Promise<T>) => run(fixture.db!),
-}))
-vi.mock('~/middleware/auth', () => ({
-  requireUserApiWithBearerMiddleware: [],
-}))
-vi.mock('~/middleware/context', () => ({
-  ctxContext: 'ctx',
-  authSourceContext: 'authSource',
-  getCliAuthority: () =>
-    credential.value === undefined ? authority : credential.value,
-  requireUser: () => ({
-    id: 'owner1',
-    email: 'owner@example.test',
-    emailVerified: true,
-    kind: 'human',
-    workspaceId: 'workspace1',
-    hd: 'example.test',
-  }),
 }))
 vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: async () => ({ kind: 'allowed' }),
@@ -104,15 +93,13 @@ import { action as append } from './api.cli.artifacts.$id.append'
 import { loader as projects, action as createProject } from './api.cli.projects'
 
 const background: Promise<unknown>[] = []
-const context = new Map<string, unknown>([
-  [
-    'ctx',
-    { waitUntil: (promise: Promise<unknown>) => background.push(promise) },
-  ],
-])
+const context = routeContext({
+  user: viewer,
+  ctx: { waitUntil: (promise: Promise<unknown>) => background.push(promise) },
+})
 beforeEach(() => {
-  credential.value = undefined
-  context.set('authSource', 'bearer')
+  context.set(cliAuthorityContext, authority)
+  context.set(authSourceContext, 'bearer')
   fixture.beforeNextBatch = null
   fixture.afterNextBatch = null
   const database = createD1BatchFixture({ sqlite: fixture })
@@ -968,7 +955,7 @@ test('static site validates multipart controls and version preconditions without
 
 test('adopt route accepts owner unrestricted and genuine sessions and denies other credentials', async () => {
   const { action: adopt } = await import('./api.cli.artifacts.$id.adopt')
-  credential.value = { kind: 'unrestricted' }
+  context.set(cliAuthorityContext, { kind: 'unrestricted' })
   const created = await create()
   expect(
     await fixture
@@ -983,7 +970,7 @@ test('adopt route accepts owner unrestricted and genuine sessions and denies oth
       )
     ).status,
   ).toBe(200)
-  credential.value = undefined
+  context.set(cliAuthorityContext, authority)
   expect(
     (
       await readback(
@@ -998,7 +985,7 @@ test('adopt route accepts owner unrestricted and genuine sessions and denies oth
     { kind: 'bootstrap' },
     { kind: 'bridge' },
   ] as CliAuthority[]) {
-    credential.value = denied
+    context.set(cliAuthorityContext, denied)
     expect(
       (
         await adopt(
@@ -1008,7 +995,7 @@ test('adopt route accepts owner unrestricted and genuine sessions and denies oth
     ).toBe(403)
     expect(snapshot()).toEqual(before)
   }
-  credential.value = null
+  context.set(cliAuthorityContext, null)
   expect(
     (
       await adopt(
@@ -1016,7 +1003,7 @@ test('adopt route accepts owner unrestricted and genuine sessions and denies oth
       )
     ).status,
   ).toBe(403)
-  context.set('authSource', 'cookie')
+  context.set(authSourceContext, 'cookie')
   for (const body of [
     {},
     { publisher_client_id: '' },
@@ -1175,8 +1162,8 @@ test.each([
   'owner adopts a shared and moved %s via %s without changing provenance or settings',
   async (kind, auth) => {
     const { action: adopt } = await import('./api.cli.artifacts.$id.adopt')
-    credential.value = null
-    context.set('authSource', 'cookie')
+    context.set(cliAuthorityContext, null)
+    context.set(authSourceContext, 'cookie')
     const body =
       kind === 'static_site'
         ? site({ 'index.html': 'Site', 'keep.css': 'a{}' })
@@ -1237,7 +1224,10 @@ test.each([
       .db!.selectFrom('shareable_grants')
       .selectAll()
       .execute()
-    credential.value = auth === 'unrestricted' ? { kind: 'unrestricted' } : null
+    context.set(
+      cliAuthorityContext,
+      auth === 'unrestricted' ? { kind: 'unrestricted' } : null,
+    )
     const assigned = await adopt(
       jsonArgs(created.id, 'POST', { publisher_client_id: 'client1' }),
     )
@@ -1260,7 +1250,7 @@ test.each([
         .where('shareable_id', '=', created.id)
         .execute(),
     ).toEqual(versions)
-    credential.value = undefined
+    context.set(cliAuthorityContext, authority)
     const read = await readback(
       args(`/api/cli/artifacts/${created.id}`, undefined, created.id),
     )
@@ -1399,8 +1389,8 @@ test.each([
   async (headers, status) => {
     const { action: adopt } = await import('./api.cli.artifacts.$id.adopt')
     const created = await create()
-    credential.value = null
-    context.set('authSource', 'cookie')
+    context.set(cliAuthorityContext, null)
+    context.set(authSourceContext, 'cookie')
     const before = snapshot()
     const request = new Request(
       `https://example.test/api/cli/artifacts/${created.id}/adopt`,
@@ -1422,7 +1412,7 @@ test.each([
 )
 
 test('unrestricted static-site updates retain the existing invalid-query response', async () => {
-  credential.value = { kind: 'unrestricted' }
+  context.set(cliAuthorityContext, { kind: 'unrestricted' })
   const response = await upload(
     args(
       '/api/shareables/uploads?artifact_kind=static_site',
@@ -1660,10 +1650,10 @@ test.each(['html_page', 'static_site'])(
         .sort(),
     ).toEqual([created.versionId, current].sort())
     for (const caller of [
-      undefined,
+      authority,
       { kind: 'unrestricted' } as CliAuthority,
     ]) {
-      credential.value = caller
+      context.set(cliAuthorityContext, caller)
       const result = await edit(
         jsonArgs(created.id, 'POST', { retain_versions: 1 }),
       )
@@ -1673,11 +1663,11 @@ test.each(['html_page', 'static_site'])(
         deleted_versions: 0,
       })
     }
-    credential.value = { kind: 'agent' } as CliAuthority
+    context.set(cliAuthorityContext, { kind: 'agent' } as CliAuthority)
     expect(
       (await edit(jsonArgs(created.id, 'POST', { retain_versions: 1 }))).status,
     ).toBe(403)
-    credential.value = undefined
+    context.set(cliAuthorityContext, authority)
     expect(
       (
         await edit(

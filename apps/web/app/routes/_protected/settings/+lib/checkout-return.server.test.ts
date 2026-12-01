@@ -1,5 +1,6 @@
-import { RouterContextProvider } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs } from '~/test/route-args'
 
 const state = vi.hoisted(() => ({
   role: 'owner' as string | null,
@@ -10,9 +11,6 @@ const state = vi.hoisted(() => ({
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner', workspaceId: 'ws1' }),
-}))
 vi.mock('./settings-request.server', () => ({
   settingsActiveRole: async () => state.role,
 }))
@@ -30,19 +28,16 @@ vi.mock('~/services/billing/billing-sync.server', () => ({
 const { checkoutReturnMiddleware } = await import('./checkout-return.server')
 
 async function run(search: string, method = 'GET') {
-  const url = new URL(`https://app.test/settings/billing${search}`)
+  const url = `https://app.test/settings/billing${search}`
   const next = vi.fn(async () => {
     state.order.push('loaders')
     return new Response('page')
   })
   await checkoutReturnMiddleware(
-    {
-      url,
+    loaderArgs({
+      user: sessionUser({ id: 'owner', workspaceId: 'ws1' }),
       request: new Request(url, { method }),
-      context: new RouterContextProvider(),
-      params: {},
-      pattern: '/settings/billing',
-    },
+    }),
     next,
   )
   return next

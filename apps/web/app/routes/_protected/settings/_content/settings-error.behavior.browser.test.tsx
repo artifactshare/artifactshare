@@ -1,9 +1,10 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   createMemoryRouter,
   RouterProvider,
-  RouterContextProvider,
   UNSAFE_withComponentProps,
   useRouteError,
   type LoaderFunctionArgs,
@@ -64,14 +65,13 @@ vi.mock('~/services/project/project-membership.server', () => ({}))
 vi.mock('~/services/billing/billing.server', () => ({}))
 vi.mock('~/services/billing/billing-usage.server', () => ({}))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner', workspaceId: 'ws' }),
-}))
 // The viewer's active membership, as the admin gate reads it.
 vi.mock('../+lib/settings-request.server', () => ({
   settingsActiveRole: async () => viewer.role,
   settingsWorkspace: async () => ({ plan: 'team' }),
 }))
+
+const signedInViewer = sessionUser({ id: 'owner', workspaceId: 'ws' })
 
 test.each(['loader', 'action', 'preview'])(
   'retains the Settings shell after a thrown %s and recovers',
@@ -148,7 +148,7 @@ test.each(['loader', 'action', 'preview'])(
                   action: (args) =>
                     updateGeneral({
                       ...args,
-                      context: new RouterContextProvider(),
+                      context: routeContext({ user: signedInViewer }),
                       pattern: '/settings/general',
                       url: new URL(args.request.url),
                     }),
@@ -445,7 +445,10 @@ async function settingsFor(role: 'member' | 'admin') {
         children: await productionSettingsRoutes(),
       },
     ],
-    { initialEntries: ['/settings'] },
+    {
+      initialEntries: ['/settings'],
+      getContext: () => routeContext({ user: signedInViewer }),
+    },
   )
 }
 

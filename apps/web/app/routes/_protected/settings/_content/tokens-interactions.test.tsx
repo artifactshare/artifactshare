@@ -1,13 +1,10 @@
 // @vitest-environment happy-dom
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import {
-  createMemoryRouter,
-  RouterProvider,
-  RouterContextProvider,
-  useLoaderData,
-} from 'react-router'
+import { createMemoryRouter, RouterProvider, useLoaderData } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
@@ -20,12 +17,11 @@ const services = vi.hoisted(() => ({
 vi.mock('~/services/api-tokens.server', () => services)
 vi.mock('~/services/cli/cli-refresh-credentials.server', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner' }),
-}))
 import { action as tokenAction } from './tokens'
 import { ConfirmActionDialog } from '../+components/confirm-action-dialog'
 import ApiTokensPage from '../+components/ai-tools-page'
+
+const viewer = sessionUser({ id: 'owner' })
 
 test.each(['token', 'session', 'session-noop'] as const)(
   'single %s revoke names its target and dispatches only after confirmation',
@@ -78,7 +74,7 @@ test.each(['token', 'session', 'session-noop'] as const)(
       submissions.push(await request.clone().formData())
       return tokenAction({
         request,
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
         params: {},
         url: new URL(request.url),
         pattern: '/settings/tokens',
@@ -196,7 +192,7 @@ test('create then revoke replaces the success notice and keeps the created crede
         action: (args) =>
           tokenAction({
             ...args,
-            context: new RouterContextProvider(),
+            context: routeContext({ user: viewer }),
             url: new URL(args.request.url),
             pattern: '/settings/tokens',
           }),

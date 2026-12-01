@@ -2,12 +2,7 @@ import { env } from 'cloudflare:workers'
 import { Window } from 'happy-dom'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  createMemoryRouter,
-  Outlet,
-  RouterContextProvider,
-  RouterProvider,
-} from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import * as billing from '~/services/billing/billing.server'
 import * as billingUsage from '~/services/billing/billing-usage.server'
 import type { Kysely } from 'kysely'
@@ -15,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { BillingPlan } from '~/lib/billing-prices'
 import { BILLING_PRICES, PLAN_STORAGE_QUOTA_BYTES } from '~/lib/billing-prices'
 import type { SessionUser } from '~/lib/user'
+import { routeContext } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
@@ -41,15 +37,11 @@ vi.mock('~/services/db.server', () => ({
   },
 }))
 
-const requireUserMock = vi.hoisted(() => vi.fn())
+let viewer: SessionUser
 const createCheckoutSessionMock = vi.hoisted(() => vi.fn())
 const loadSubscriptionContractMock = vi.hoisted(() =>
   vi.fn<typeof billing.loadSubscriptionContract>(() => Promise.resolve(null)),
 )
-
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-}))
 
 vi.mock('~/services/billing/billing.server', async (importOriginal) => {
   const actual =
@@ -94,7 +86,7 @@ describe('/settings/billing loader', () => {
       vi.setSystemTime(new Date('2026-07-15T00:00:00.000Z'))
       await seedAdmin(db, 'u-a', 'ws-a')
       await updateWorkspacePlan(db, 'ws-a', 'team', 'active', 'sub_1')
-      requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+      viewer = sessionUser('u-a', 'ws-a')
       loadSubscriptionContractMock.mockResolvedValue({
         plan: 'team',
         interval: 'monthly',
@@ -107,7 +99,7 @@ describe('/settings/billing loader', () => {
       if (!configured) env.STRIPE_SECRET_KEY = ''
       try {
         const result = await loader({
-          context: new RouterContextProvider(),
+          context: routeContext({ user: viewer }),
           request: new Request('https://example.test/settings/billing'),
         } as never)
         expect(result.billingConfigured).toBe(configured)
@@ -124,12 +116,12 @@ describe('/settings/billing loader', () => {
     'a Free workspace without a subscription loads no contract when Stripe configured=%s',
     async (configured) => {
       await seedAdmin(db, 'u-a', 'ws-a')
-      requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+      viewer = sessionUser('u-a', 'ws-a')
       const savedKey = env.STRIPE_SECRET_KEY
       if (!configured) env.STRIPE_SECRET_KEY = ''
       try {
         const result = await loader({
-          context: new RouterContextProvider(),
+          context: routeContext({ user: viewer }),
           request: new Request('https://example.test/settings/billing'),
         } as never)
         expect(result).toMatchObject({
@@ -203,9 +195,9 @@ describe('/settings/billing loader', () => {
     try {
       await seedAdmin(db, 'u-a', 'ws-a')
       await updateWorkspacePlan(db, 'ws-a', 'team', 'active', 'sub_1')
-      requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+      viewer = sessionUser('u-a', 'ws-a')
       const result = await loader({
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
         request: new Request('https://example.test/settings/billing'),
       } as never)
       expect(stripeRequests).toEqual(['GET /v1/subscriptions/sub_1'])
@@ -234,8 +226,8 @@ describe('/settings/billing loader', () => {
 
   test('a configured Free workspace without a subscription offers both checkouts', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
-    const context = new RouterContextProvider()
+    viewer = sessionUser('u-a', 'ws-a')
+    const context = routeContext({ user: viewer })
 
     const shell = await loadSettingsShell(context)
     const result = await loader({
@@ -299,7 +291,7 @@ describe('/settings/billing loader', () => {
     vi.setSystemTime(new Date('2026-07-15T00:00:00.000Z'))
     await seedAdmin(db, 'u-a', 'ws-a')
     await updateWorkspacePlan(db, 'ws-a', 'plus', 'active', 'sub_1')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
     const contract = {
       plan: 'plus' as const,
       interval: 'monthly' as const,
@@ -311,7 +303,7 @@ describe('/settings/billing loader', () => {
     loadSubscriptionContractMock.mockResolvedValueOnce(contract)
 
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request: new Request('https://example.test/settings/billing'),
     } as never)
 
@@ -346,7 +338,7 @@ describe('/settings/billing loader', () => {
     async (userId) => {
       await seedAdmin(db, 'u-a', 'ws-a')
       await updateWorkspacePlan(db, 'ws-a', 'plus', 'active', 'sub_1')
-      requireUserMock.mockReturnValue(sessionUser(userId, 'ws-a'))
+      viewer = sessionUser(userId, 'ws-a')
       loadSubscriptionContractMock.mockResolvedValueOnce({
         plan: 'plus',
         interval: 'monthly',
@@ -361,7 +353,7 @@ describe('/settings/billing loader', () => {
         .mockRejectedValue(new Error('projection unavailable'))
 
       const result = await loader({
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
         request: new Request('https://example.test/settings/billing'),
       } as never)
 
@@ -386,7 +378,7 @@ describe('/settings/billing loader', () => {
 
   test('loader returns jpy defaultCurrency for JP requests', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
 
     const request = new Request(
       'https://example.test/settings/billing',
@@ -394,7 +386,7 @@ describe('/settings/billing loader', () => {
     Object.defineProperty(request, 'cf', { value: { country: 'JP' } })
 
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request,
     } as never)
 
@@ -403,10 +395,10 @@ describe('/settings/billing loader', () => {
 
   test('free loader returns the free quotas and disabled external posting policy', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
 
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request: new Request('https://example.test/settings/billing'),
     } as never)
 
@@ -422,9 +414,9 @@ describe('/settings/billing loader', () => {
       .set({ self_upload_enabled: 0 })
       .where('id', '=', 'ws-a')
       .execute()
-    requireUserMock.mockReturnValue(sessionUser('u-c', 'ws-a'))
+    viewer = sessionUser('u-c', 'ws-a')
 
-    const shell = await loadSettingsShell(new RouterContextProvider())
+    const shell = await loadSettingsShell(routeContext({ user: viewer }))
 
     expect(shell.workspace.storageQuotaBytes).toBe(0)
   })
@@ -432,10 +424,10 @@ describe('/settings/billing loader', () => {
   test('non-owner loader returns read-only billing data without owner contact', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
     await updateWorkspacePlan(db, 'ws-a', 'team', 'active', 'sub_1')
-    requireUserMock.mockReturnValue(sessionUser('u-c', 'ws-a'))
+    viewer = sessionUser('u-c', 'ws-a')
 
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request: new Request('https://example.test/settings/billing'),
     } as never)
 
@@ -462,7 +454,7 @@ describe('/settings/billing loader', () => {
 
   test('counts only active project containers in the workspace', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
     await seedContainer(db, 'active-project', 'project', null)
     await seedContainer(
       db,
@@ -473,7 +465,7 @@ describe('/settings/billing loader', () => {
     await seedContainer(db, 'inbox', 'inbox', null)
 
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request: new Request('https://example.test/settings/billing'),
     } as never)
 
@@ -487,9 +479,9 @@ describe('/settings/billing loader', () => {
     'parses valid query values and defaults unknown values for %s',
     async (search, plan, interval, currency) => {
       await seedAdmin(db, 'u-a', 'ws-a')
-      requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+      viewer = sessionUser('u-a', 'ws-a')
       const result = await loader({
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
         request: new Request(`https://example.test/settings/billing${search}`),
       } as never)
       expect(result).toMatchObject({
@@ -509,9 +501,9 @@ describe('/settings/billing loader', () => {
     'purchase %s loads its interval and currency from the query',
     async (id, query) => {
       await seedAdmin(db, 'u-a', 'ws-a')
-      requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+      viewer = sessionUser('u-a', 'ws-a')
       const result = await loader({
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
         request: new Request(`https://example.test/settings/billing${query}`),
       } as never)
       const [interval, currency] = id.split('-')
@@ -528,9 +520,9 @@ describe('/settings/billing loader', () => {
     ['?reason=unknown&source=unknown', 'default'],
   ])('maps entry context for %s', async (search, entryContext) => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request: new Request(`https://example.test/settings/billing${search}`),
     } as never)
     expect(result.entryContext).toBe(entryContext)
@@ -544,10 +536,10 @@ describe('/settings/billing loader', () => {
       .set({ storage_used_bytes: 10 * 1024 * 1024 * 1024 + 1 })
       .where('id', '=', 'ws-a')
       .execute()
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
 
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request: new Request('https://example.test/settings/billing'),
     } as never)
 
@@ -562,10 +554,10 @@ describe('/settings/billing loader', () => {
       .set({ storage_used_bytes: 10 * 1024 * 1024 * 1024 + 1 })
       .where('id', '=', 'ws-a')
       .execute()
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
 
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request: new Request(
         'https://example.test/settings/billing?reason=project_limit',
       ),
@@ -583,10 +575,10 @@ describe('/settings/billing loader', () => {
       .where('user_id', '=', 'u-a')
       .execute()
     await seedAdmin(db, 'u-c', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-c', 'ws-a'))
+    viewer = sessionUser('u-c', 'ws-a')
 
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request: new Request('https://example.test/settings/billing'),
     } as never)
 
@@ -594,10 +586,10 @@ describe('/settings/billing loader', () => {
   })
 
   test('non-owner loader omits the contact when no workspace owner exists', async () => {
-    requireUserMock.mockReturnValue(sessionUser('u-c', 'ws-a'))
+    viewer = sessionUser('u-c', 'ws-a')
 
     const result = await loader({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       request: new Request('https://example.test/settings/billing'),
     } as never)
 
@@ -649,7 +641,7 @@ describe('/settings/billing action', () => {
 
   test('non-admin checkout is rejected', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-c', 'ws-a'))
+    viewer = sessionUser('u-c', 'ws-a')
 
     const response = await action({
       request: postForm({
@@ -657,7 +649,7 @@ describe('/settings/billing action', () => {
         plan: 'plus',
         interval: 'monthly',
       }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
     } as never)
 
     expect(response).toMatchObject({
@@ -675,7 +667,7 @@ describe('/settings/billing action', () => {
       .where('user_id', '=', 'u-a')
       .execute()
     await seedAdmin(db, 'u-c', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-c', 'ws-a'))
+    viewer = sessionUser('u-c', 'ws-a')
 
     const response = await action({
       request: postForm({
@@ -683,7 +675,7 @@ describe('/settings/billing action', () => {
         plan: 'plus',
         interval: 'monthly',
       }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
     } as never)
 
     expect(response).toMatchObject({
@@ -694,7 +686,7 @@ describe('/settings/billing action', () => {
 
   test('checkout falls back to jpy for JP requests without currency', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
     createCheckoutSessionMock.mockResolvedValue({
       kind: 'ok',
       url: 'https://checkout.test',
@@ -709,7 +701,7 @@ describe('/settings/billing action', () => {
         },
         { country: 'JP' },
       ),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
     } as never)
 
     expect((response as Response).headers.get('Location')).toBe(
@@ -730,7 +722,7 @@ describe('/settings/billing action', () => {
 
   test('checkout prefers form currency over cf country', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
     createCheckoutSessionMock.mockResolvedValue({
       kind: 'ok',
       url: 'https://checkout.test',
@@ -746,7 +738,7 @@ describe('/settings/billing action', () => {
         },
         { country: 'JP' },
       ),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
     } as never)
 
     expect((response as Response).headers.get('Location')).toBe(
@@ -767,7 +759,7 @@ describe('/settings/billing action', () => {
 
   test('checkout rejects invalid currency', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
 
     const response = await action({
       request: postForm({
@@ -776,7 +768,7 @@ describe('/settings/billing action', () => {
         interval: 'monthly',
         currency: 'eur',
       }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
     } as never)
 
     expect(response).toMatchObject({
@@ -788,7 +780,7 @@ describe('/settings/billing action', () => {
 
   test('checkout passes usd for non-JP requests without currency', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
     createCheckoutSessionMock.mockResolvedValue({
       kind: 'ok',
       url: 'https://checkout.test',
@@ -800,7 +792,7 @@ describe('/settings/billing action', () => {
         plan: 'plus',
         interval: 'yearly',
       }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
     } as never)
 
     expect((response as Response).headers.get('Location')).toBe(
@@ -821,7 +813,7 @@ describe('/settings/billing action', () => {
 
   test('checkout passes user locale en to createCheckoutSession', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a', 'en'))
+    viewer = sessionUser('u-a', 'ws-a', 'en')
     createCheckoutSessionMock.mockResolvedValue({
       kind: 'ok',
       url: 'https://checkout.test',
@@ -833,7 +825,7 @@ describe('/settings/billing action', () => {
         plan: 'plus',
         interval: 'monthly',
       }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
     } as never)
 
     expect(createCheckoutSessionMock).toHaveBeenCalledWith(
@@ -851,7 +843,7 @@ describe('/settings/billing action', () => {
 
   test('checkout passes cookie locale ja when user locale is null', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+    viewer = sessionUser('u-a', 'ws-a')
     createCheckoutSessionMock.mockResolvedValue({
       kind: 'ok',
       url: 'https://checkout.test',
@@ -866,7 +858,7 @@ describe('/settings/billing action', () => {
         },
         { cookie: '__as_locale=ja' },
       ),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
     } as never)
 
     expect(createCheckoutSessionMock).toHaveBeenCalledWith(
@@ -909,7 +901,7 @@ describe('/settings/billing action', () => {
         .set({ stripe_customer_id: 'cus_1' })
         .where('id', '=', 'ws-a')
         .execute()
-      requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
+      viewer = sessionUser('u-a', 'ws-a')
     })
 
     afterEach(() => {
@@ -935,7 +927,7 @@ describe('/settings/billing action', () => {
           interval: 'monthly',
           currency: 'usd',
         }),
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
       } as never)
 
       expect((response as Response).headers.get('Location')).toBe(
@@ -953,7 +945,7 @@ describe('/settings/billing action', () => {
 
       const response = await action({
         request: postForm({ intent: 'portal' }),
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
       } as never)
 
       expect((response as Response).headers.get('Location')).toBe(

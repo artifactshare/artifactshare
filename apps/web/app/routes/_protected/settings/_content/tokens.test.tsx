@@ -1,8 +1,9 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
   createMemoryRouter,
-  RouterContextProvider,
   RouterProvider,
   UNSAFE_withComponentProps,
 } from 'react-router'
@@ -18,9 +19,6 @@ const services = vi.hoisted(() => ({
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'current-user' }),
-}))
 vi.mock('~/services/api-tokens.server', () => ({
   createApiToken: services.createApiToken,
   listApiTokens: services.listApiTokens,
@@ -31,6 +29,8 @@ vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   listCliRefreshCredentialFamilies: services.listCliRefreshCredentialFamilies,
 }))
 import TokensRoute, { action, loader } from './tokens'
+
+const viewer = sessionUser({ id: 'current-user' })
 
 function request(values: Record<string, string>) {
   const form = new FormData()
@@ -48,7 +48,7 @@ describe('/settings/tokens actions', () => {
     services.revokeApiToken.mockResolvedValueOnce(true)
     const result = await action({
       request: request({ intent: 'revoke', tokenId: 'token-a' }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       params: {},
       url: new URL('https://example.test/settings/tokens'),
       pattern: '/settings/tokens',
@@ -72,7 +72,7 @@ describe('/settings/tokens actions', () => {
       else services.revokeApiToken.mockRejectedValueOnce(error)
       const pending = action({
         request: request({ intent: 'revoke', tokenId: 'token-a' }),
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
         params: {},
         url: new URL('https://example.test/settings/tokens'),
         pattern: '/settings/tokens',
@@ -92,7 +92,7 @@ describe('/settings/tokens actions', () => {
   test('does not dispatch a revoke without a token id', async () => {
     const result = await action({
       request: request({ intent: 'revoke' }),
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       params: {},
       url: new URL('https://example.test/settings/tokens'),
       pattern: '/settings/tokens',
@@ -131,7 +131,7 @@ test('loads both current-user metadata lists without stored credentials', async 
   services.listApiTokens.mockResolvedValue(tokens)
   services.listCliRefreshCredentialFamilies.mockResolvedValue(cliFamilies)
   const result = await loader({
-    context: new RouterContextProvider(),
+    context: routeContext({ user: viewer }),
     params: {},
     url: new URL('https://example.test/settings/tokens'),
     pattern: '/settings/tokens',
@@ -157,7 +157,7 @@ test('validates token names and returns a new one-time secret only on create', a
   ])
     expect(
       await action({
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
         params: {},
         url: new URL('https://example.test/settings/tokens'),
         pattern: '/settings/tokens',
@@ -174,7 +174,7 @@ test('validates token names and returns a new one-time secret only on create', a
   })
   expect(
     await action({
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       params: {},
       url: new URL('https://example.test/settings/tokens'),
       pattern: '/settings/tokens',

@@ -1,10 +1,11 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { routeContext } from '~/test/route-args'
 import { LocaleProvider } from '~/hooks/use-t'
 import { act, Profiler } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   createMemoryRouter,
   Outlet,
-  RouterContextProvider,
   RouterProvider,
   useLoaderData,
 } from 'react-router'
@@ -15,15 +16,14 @@ import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import ExternalAccessPage, { action as policyAction } from './external-access'
 import '~/app.css'
 
+const viewer = sessionUser({ id: 'owner' })
+
 const services = vi.hoisted(() => ({
   previewWorkspaceExternalAccessPolicy: vi.fn(),
   updateWorkspaceExternalAccessPolicy: vi.fn(),
 }))
 vi.mock('~/services/link/link-sharing.server', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner' }),
-}))
 
 function Page() {
   const policy = useLoaderData<WorkspaceLinkPolicy>()
@@ -72,7 +72,7 @@ test('dirty toggles are discarded on navigation, retained on failure, and saved 
               return policyAction({
                 request,
                 params,
-                context: new RouterContextProvider(),
+                context: routeContext({ user: viewer }),
                 url: new URL(request.url),
                 pattern: '/settings/external-access',
               })
@@ -233,7 +233,7 @@ test.each([
                 return policyAction({
                   request,
                   params,
-                  context: new RouterContextProvider(),
+                  context: routeContext({ user: viewer }),
                   url: new URL(request.url),
                   pattern: '/settings/external-access',
                 })
@@ -394,7 +394,7 @@ test('invalid or refused preview cannot save and a later non-reduction bypasses 
               return policyAction({
                 request,
                 params,
-                context: new RouterContextProvider(),
+                context: routeContext({ user: viewer }),
                 url: new URL(request.url),
                 pattern: '/settings/external-access',
               })
@@ -491,7 +491,7 @@ test('successful recovery with unchanged persisted values clears the previous sa
               return policyAction({
                 request,
                 params,
-                context: new RouterContextProvider(),
+                context: routeContext({ user: viewer }),
                 url: new URL(request.url),
                 pattern: '/settings/external-access',
               })
@@ -610,7 +610,7 @@ test.each(['preview', 'forbidden'] as const)(
                 return policyAction({
                   request,
                   params,
-                  context: new RouterContextProvider(),
+                  context: routeContext({ user: viewer }),
                   url: new URL(request.url),
                   pattern: '/settings/external-access',
                 })
@@ -726,7 +726,7 @@ test.each([30, 90])(
                 return policyAction({
                   request,
                   params,
-                  context: new RouterContextProvider(),
+                  context: routeContext({ user: viewer }),
                   url: new URL(request.url),
                   pattern: '/settings/external-access',
                 })

@@ -1,22 +1,18 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Kysely } from 'kysely'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
-const state = vi.hoisted(() => ({
-  db: null as unknown,
-  user: { id: 'u1', workspaceId: 'w1' },
-}))
+const state = vi.hoisted(() => ({ db: null as unknown }))
+let viewer = sessionUser({ id: 'u1', workspaceId: 'w1' })
 const slack = vi.hoisted(() => ({
   signSlackNotifyState: vi.fn(),
   slackNotifyOauthCallbackUrl: vi.fn(),
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => state.user,
-  userContext: Symbol('userContext'),
-}))
 vi.mock('~/services/slack/slack.server', () => slack)
 vi.mock('cloudflare:workers', () => ({
   env: { SLACK_CLIENT_ID: 'client-id' },
@@ -27,7 +23,7 @@ import { loader as installLoader } from './projects.$id.slack.install'
 
 type Db = Kysely<DB>
 const args = (id = 'proj1', request = new Request('https://example.com')) =>
-  ({ params: { id }, context: new Map(), request }) as never
+  loaderArgs({ user: viewer, params: { id }, request })
 const formRequest = (values: Record<string, string>) =>
   new Request('https://example.com', {
     method: 'POST',
@@ -112,7 +108,6 @@ async function fixture() {
     .execute()
   return db
 }
-const loaderArgs = (id = 'proj1') => args(id)
 
 async function insertChannel(db: Db) {
   await db
@@ -155,7 +150,7 @@ async function makeProjectPrivateWithMember(db: Db) {
 }
 
 beforeEach(() => {
-  state.user = { id: 'u1', workspaceId: 'w1' }
+  viewer = sessionUser({ id: 'u1', workspaceId: 'w1' })
   vi.clearAllMocks()
   slack.signSlackNotifyState.mockResolvedValue('signed-state')
   slack.slackNotifyOauthCallbackUrl.mockReturnValue(
@@ -181,7 +176,7 @@ describe('project Slack route', () => {
         updated_at: '2026-01-01T00:00:00Z',
       })
       .execute()
-    const result = await loader(loaderArgs())
+    const result = await loader(args())
     expect(result.current?.channelId).toBe('C1')
     // 実 secret 値で判定する: select に別名なしで webhook_url を戻すと
     // キー名が変わって property assertion が空振りするため。
@@ -189,10 +184,10 @@ describe('project Slack route', () => {
   })
   test('workspace-outside user and other-workspace project get 404', async () => {
     await fixture()
-    state.user = { id: 'u1', workspaceId: 'w2' }
-    await expect(loader(loaderArgs())).rejects.toMatchObject({ status: 404 })
-    state.user = { id: 'u1', workspaceId: 'w1' }
-    await expect(loader(loaderArgs('missing'))).rejects.toMatchObject({
+    viewer = sessionUser({ id: 'u1', workspaceId: 'w2' })
+    await expect(loader(args())).rejects.toMatchObject({ status: 404 })
+    viewer = sessionUser({ id: 'u1', workspaceId: 'w1' })
+    await expect(loader(args('missing'))).rejects.toMatchObject({
       status: 404,
     })
   })
@@ -226,13 +221,13 @@ describe('project Slack route', () => {
     const db = await fixture()
     await insertChannel(db)
     await makeProjectPrivateWithMember(db)
-    state.user = { id: 'u2', workspaceId: 'w1' }
+    viewer = sessionUser({ id: 'u2', workspaceId: 'w1' })
 
-    await expect(loader(loaderArgs())).rejects.toMatchObject({ status: 404 })
+    await expect(loader(args())).rejects.toMatchObject({ status: 404 })
     await expect(
       action(args('proj1', formRequest({ intent: 'clear-slack-channel' }))),
     ).rejects.toMatchObject({ status: 404 })
-    await expect(installLoader(loaderArgs() as never)).rejects.toMatchObject({
+    await expect(installLoader(args() as never)).rejects.toMatchObject({
       status: 404,
     })
     expect(
@@ -260,15 +255,15 @@ describe('project Slack route', () => {
         updated_at: '2026-01-01T00:00:00Z',
       })
       .execute()
-    state.user = { id: 'u2', workspaceId: 'w1' }
+    viewer = sessionUser({ id: 'u2', workspaceId: 'w1' })
 
-    expect((await loader(loaderArgs())).current?.channelId).toBe('C1')
-    expect((await installLoader(loaderArgs() as never)).status).toBe(302)
+    expect((await loader(args())).current?.channelId).toBe('C1')
+    expect((await installLoader(args() as never)).status).toBe(302)
   })
 
   test('install redirects to Slack authorize URL with project state', async () => {
     await fixture()
-    const response = await installLoader(loaderArgs() as never)
+    const response = await installLoader(args() as never)
     expect(response.status).toBe(302)
     const location = response.headers.get('Location')
     expect(location).toContain('https://slack.com/oauth/v2/authorize?')
@@ -283,10 +278,10 @@ describe('project Slack route', () => {
 
   test('install returns 404 for a project outside the user workspace', async () => {
     await fixture()
-    await expect(
-      installLoader(loaderArgs('missing') as never),
-    ).rejects.toMatchObject({
-      status: 404,
-    })
+    await expect(installLoader(args('missing') as never)).rejects.toMatchObject(
+      {
+        status: 404,
+      },
+    )
   })
 })

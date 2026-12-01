@@ -1,18 +1,14 @@
 import type { Kysely } from 'kysely'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  createMemoryRouter,
-  RouterProvider,
-  RouterContextProvider,
-  Outlet,
-} from 'react-router'
+import { createMemoryRouter, RouterProvider, Outlet } from 'react-router'
 import IntegrationsPage, {
   loader as integrationsLoader,
 } from './settings/_content/integrations'
 import { bindI18n } from '~/lib/i18n'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { loaderArgs } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { verifySlackInstallState } from '~/services/slack/slack.server'
@@ -35,12 +31,6 @@ vi.mock('~/services/db.server', () => ({
   },
 }))
 
-const requireUserMock = vi.hoisted(() => vi.fn())
-
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
-}))
-
 import { loader } from './integrations.slack.install'
 
 describe('/integrations/slack/install loader', () => {
@@ -60,14 +50,14 @@ describe('/integrations/slack/install loader', () => {
 
   test('admin is redirected to Slack authorize URL', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
-
     const memberships = db.selectFrom('workspace_members').selectAll()
     const before = await memberships.execute()
-    const response = await loader({
-      request: new Request('https://example.test/integrations/slack/install'),
-      context: {},
-    } as never)
+    const response = await loader(
+      loaderArgs({
+        user: sessionUser({ id: 'u-a', workspaceId: 'ws-a' }),
+        url: 'https://example.test/integrations/slack/install',
+      }),
+    )
 
     expect(await memberships.execute()).toEqual(before)
     expect(response).toBeInstanceOf(Response)
@@ -108,14 +98,12 @@ describe('/integrations/slack/install loader', () => {
         workspace_id: 'ws-a',
       })
       .execute()
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
-
-    const response = await loader({
-      request: new Request(
-        'https://example.test/integrations/slack/install?connection=connection-a',
-      ),
-      context: {},
-    } as never)
+    const response = await loader(
+      loaderArgs({
+        user: sessionUser({ id: 'u-a', workspaceId: 'ws-a' }),
+        url: 'https://example.test/integrations/slack/install?connection=connection-a',
+      }),
+    )
     const location = (response as Response).headers.get('Location')!
     const slackUrl = new URL(location)
     const state = slackUrl.searchParams.get('state')!
@@ -139,14 +127,14 @@ describe('/integrations/slack/install loader', () => {
       .set({ role: 'member' })
       .where('user_id', '=', 'u-a')
       .execute()
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
-
     const memberships = db.selectFrom('workspace_members').selectAll()
     const before = await memberships.execute()
-    const response = await loader({
-      request: new Request('https://example.test/integrations/slack/install'),
-      context: {},
-    } as never)
+    const response = await loader(
+      loaderArgs({
+        user: sessionUser({ id: 'u-a', workspaceId: 'ws-a' }),
+        url: 'https://example.test/integrations/slack/install',
+      }),
+    )
 
     expect(await memberships.execute()).toEqual(before)
     expect(response).toBeInstanceOf(Response)
@@ -161,13 +149,12 @@ describe('/integrations/slack/install loader', () => {
       'https://example.test',
     )
     for (const currentCookie of [cookie, '']) {
-      const result = await integrationsLoader({
-        request: new Request(url, { headers: { Cookie: currentCookie } }),
-        url,
-        context: new RouterContextProvider(),
-        params: {},
-        pattern: '/settings/integrations',
-      })
+      const result = await integrationsLoader(
+        loaderArgs({
+          user: sessionUser({ id: 'u-a', workspaceId: 'ws-a' }),
+          request: new Request(url, { headers: { Cookie: currentCookie } }),
+        }),
+      )
       const clear = new Headers(result.init?.headers).get('Set-Cookie')
       const router = createMemoryRouter(
         [
@@ -264,19 +251,4 @@ async function seedAdmin(db: Kysely<DB>, userId: string, workspaceId: string) {
       }),
     )
     .execute()
-}
-
-function sessionUser(id: string, workspaceId: string): SessionUser {
-  return {
-    id,
-    email: `${id}@example.com`,
-    emailVerified: true,
-    name: null,
-    image: null,
-    workspaceId,
-    hd: null,
-    msTenantId: null,
-    kind: 'human' as const,
-    locale: null,
-  }
 }

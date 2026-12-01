@@ -1,5 +1,6 @@
-import { RouterContextProvider } from 'react-router'
 import { test, expect, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { actionArgs, routeContext } from '~/test/route-args'
 import { settingsAdminGate } from '../+lib/settings-admin.server'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
@@ -12,9 +13,6 @@ const services = vi.hoisted(() => ({
 const db = vi.hoisted(() => ({}))
 
 vi.mock('~/services/db.server', () => ({ createDb: () => db }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'user-1', workspaceId: 'workspace-1' }),
-}))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: services.isFlagOn,
 }))
@@ -34,8 +32,10 @@ import { action } from './bots'
 
 // Who may reach the bots page is the admin gate's decision, covered with the
 // real route topology in settings-admin-gate.test.ts; these requests passed it.
+const viewer = sessionUser({ id: 'user-1', workspaceId: 'workspace-1' })
+
 function admittedContext() {
-  const context = new RouterContextProvider()
+  const context = routeContext({ user: viewer })
   context.set(settingsAdminGate, 'allowed')
   return context
 }
@@ -52,17 +52,15 @@ test.each(['ok', 'forbidden', 'bot-conflict', 'bot-stopped'] as const)(
       projectIds: ['a', 'b'],
       revision: 'latest',
     }
-    const url = new URL('https://example.com/settings/bots')
-    const response = await action({
-      request: new Request(url, {
-        method: 'POST',
-        body: JSON.stringify(input),
+    const response = await action(
+      actionArgs({
+        request: new Request('https://example.com/settings/bots', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        }),
+        context: admittedContext(),
       }),
-      context: admittedContext(),
-      params: {},
-      url,
-      pattern: '/settings/bots',
-    })
+    )
     expect(response.data).toEqual({
       ok: kind === 'ok',
       code: kind,
@@ -73,7 +71,7 @@ test.each(['ok', 'forbidden', 'bot-conflict', 'bot-stopped'] as const)(
     )
     expect(services.updateWorkspaceBotDestinations).toHaveBeenLastCalledWith(
       db,
-      { id: 'user-1', workspaceId: 'workspace-1' },
+      { id: viewer.id, workspaceId: viewer.workspaceId },
       {
         botUserId: 'bot',
         projectId: 'b',
@@ -91,14 +89,15 @@ test.each([
   'not an object',
 ])('rejects a malformed bot request as invalid-body: %j', async (input) => {
   services.updateWorkspaceBotDestinations.mockClear()
-  const url = new URL('https://example.com/settings/bots')
-  const response = await action({
-    request: new Request(url, { method: 'POST', body: JSON.stringify(input) }),
-    context: admittedContext(),
-    params: {},
-    url,
-    pattern: '/settings/bots',
-  })
+  const response = await action(
+    actionArgs({
+      request: new Request('https://example.com/settings/bots', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+      context: admittedContext(),
+    }),
+  )
   expect(response.data).toMatchObject({ ok: false, code: 'invalid-body' })
   expect(response.init?.status).toBe(400)
   expect(services.updateWorkspaceBotDestinations).not.toHaveBeenCalled()

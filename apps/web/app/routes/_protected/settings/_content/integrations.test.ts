@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import type { SessionUser } from '~/lib/user'
+import { sessionUser } from '~/test/auth-fixtures'
+import { actionArgs, loaderArgs } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
@@ -19,12 +20,6 @@ vi.mock('~/services/db.server', () => ({
     if (!dbState.db) throw new Error('missing sqlite fixture')
     return dbState.db
   },
-}))
-
-const requireUserMock = vi.hoisted(() => vi.fn())
-
-vi.mock('~/middleware/context', () => ({
-  requireUser: requireUserMock,
 }))
 
 import { action, loader } from './integrations'
@@ -62,12 +57,12 @@ describe('/settings/integrations loader', () => {
       installedAt: '2026-06-21T12:00:00.000Z',
     })
 
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
-
-    const result = await loader({
-      request: new Request('https://example.test/settings/integrations'),
-      context: {},
-    } as never)
+    const result = await loader(
+      loaderArgs({
+        user: sessionUser({ id: 'u-a', workspaceId: 'ws-a' }),
+        url: 'https://example.test/settings/integrations',
+      }),
+    )
 
     expect(result.data.connections).toEqual([
       {
@@ -90,12 +85,12 @@ describe('/settings/integrations loader', () => {
       installedAt: '2026-06-21T12:00:00.000Z',
     })
 
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
-
-    const result = await loader({
-      request: new Request('https://example.test/settings/integrations'),
-      context: {},
-    } as never)
+    const result = await loader(
+      loaderArgs({
+        user: sessionUser({ id: 'u-a', workspaceId: 'ws-a' }),
+        url: 'https://example.test/settings/integrations',
+      }),
+    )
 
     expect(result.data.connections).toEqual([])
   })
@@ -134,15 +129,15 @@ describe('/settings/integrations action', () => {
       installedByUserId: 'u-a',
       installedAt: '2026-06-20T12:00:00.000Z',
     })
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
-
-    const response = await action({
-      request: postForm({
-        intent: 'disconnect-slack',
-        connectionId: 'sw-a',
+    const response = await action(
+      actionArgs({
+        user: sessionUser({ id: 'u-a', workspaceId: 'ws-a' }),
+        request: postForm({
+          intent: 'disconnect-slack',
+          connectionId: 'sw-a',
+        }),
       }),
-      context: {},
-    } as never)
+    )
 
     expect(response).toMatchObject({
       data: {
@@ -180,15 +175,15 @@ describe('/settings/integrations action', () => {
       installedByUserId: 'u-a',
       installedAt: '2026-06-20T12:00:00.000Z',
     })
-    requireUserMock.mockReturnValue(sessionUser('u-c', 'ws-a'))
-
-    const response = await action({
-      request: postForm({
-        intent: 'disconnect-slack',
-        connectionId: 'sw-a',
+    const response = await action(
+      actionArgs({
+        user: sessionUser({ id: 'u-c', workspaceId: 'ws-a' }),
+        request: postForm({
+          intent: 'disconnect-slack',
+          connectionId: 'sw-a',
+        }),
       }),
-      context: {},
-    } as never)
+    )
 
     expect(response).toMatchObject({
       data: { ok: false, code: 'forbidden', intent: 'disconnect-slack' },
@@ -212,15 +207,15 @@ describe('/settings/integrations action', () => {
       installedByUserId: 'u-b',
       installedAt: '2026-06-21T12:00:00.000Z',
     })
-    requireUserMock.mockReturnValue(sessionUser('u-a', 'ws-a'))
-
-    const response = await action({
-      request: postForm({
-        intent: 'disconnect-slack',
-        connectionId: 'sw-b',
+    const response = await action(
+      actionArgs({
+        user: sessionUser({ id: 'u-a', workspaceId: 'ws-a' }),
+        request: postForm({
+          intent: 'disconnect-slack',
+          connectionId: 'sw-b',
+        }),
       }),
-      context: {},
-    } as never)
+    )
 
     expect(response).toMatchObject({
       data: { ok: false, code: 'not-found', intent: 'disconnect-slack' },
@@ -344,21 +339,6 @@ async function seedSlackConnection(
       workspace_id: values.workspaceId,
     })
     .execute()
-}
-
-function sessionUser(id: string, workspaceId: string): SessionUser {
-  return {
-    id,
-    email: `${id}@example.com`,
-    emailVerified: true,
-    name: null,
-    image: null,
-    workspaceId,
-    hd: null,
-    msTenantId: null,
-    kind: 'human' as const,
-    locale: null,
-  }
 }
 
 function postForm(fields: Record<string, string>) {

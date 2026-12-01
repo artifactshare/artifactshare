@@ -1,5 +1,6 @@
+import { sessionUser } from '~/test/auth-fixtures'
+import { actionArgs, routeContext } from '~/test/route-args'
 import {
-  RouterContextProvider,
   RouterProvider,
   createMemoryRouter,
   Outlet,
@@ -24,9 +25,6 @@ const services = vi.hoisted(() => ({
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'owner', workspaceId: 'workspace' }),
-}))
 vi.mock('~/services/workspace/team-management.server', () => services)
 
 const pageState = vi.hoisted(() => ({ context: null as unknown }))
@@ -113,6 +111,8 @@ import BotsPage from './bots'
 import { MemberConfirmation } from '../+components/member-confirmation'
 import type { TeamContributor } from '~/lib/team-management'
 import type { WorkspaceBotRow } from '~/services/bot/bot-members.server'
+
+const viewer = sessionUser({ id: 'owner', workspaceId: 'workspace' })
 
 function postForm(fields: Record<string, string>) {
   const form = new URLSearchParams(fields)
@@ -201,7 +201,7 @@ describe('/settings role actions', () => {
       })
       const response = await action({
         request,
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
         params: {},
         url: new URL(request.url),
         pattern: '/settings',
@@ -226,14 +226,14 @@ describe('/settings role actions', () => {
     })
     const response = await action({
       request,
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       params: {},
       url: new URL(request.url),
       pattern: '/settings',
     })
     expect(services.transferRemovedMemberAssets).toHaveBeenCalledWith(
       {},
-      { id: 'owner', workspaceId: 'workspace' },
+      viewer,
       'workspace-removed-member',
       'owner',
     )
@@ -260,7 +260,7 @@ describe('/settings role actions', () => {
       })
       const response = await action({
         request,
-        context: new RouterContextProvider(),
+        context: routeContext({ user: viewer }),
         params: {},
         url: new URL(request.url),
         pattern: '/settings',
@@ -277,7 +277,7 @@ describe('/settings role actions', () => {
     const request = postForm({ intent: 'grant-admin' })
     const response = await action({
       request,
-      context: new RouterContextProvider(),
+      context: routeContext({ user: viewer }),
       params: {},
       url: new URL(request.url),
       pattern: '/settings',
@@ -295,10 +295,12 @@ describe('/settings role actions', () => {
   ])('%s dispatches to the phase-1 service', async (intent, service) => {
     services[service as keyof typeof services].mockResolvedValue({ kind: 'ok' })
 
-    const response = await action({
-      request: postForm({ intent, userId: 'target' }),
-      context: new Map(),
-    } as never)
+    const response = await action(
+      actionArgs({
+        request: postForm({ intent, userId: 'target' }),
+        user: viewer,
+      }),
+    )
 
     expect(response).toMatchObject({
       data: { ok: true, code: 'ok', intent },
@@ -306,7 +308,7 @@ describe('/settings role actions', () => {
     })
     expect(services[service as keyof typeof services]).toHaveBeenCalledWith(
       {},
-      { id: 'owner', workspaceId: 'workspace' },
+      viewer,
       'target',
     )
   })

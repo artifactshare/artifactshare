@@ -10,16 +10,15 @@ import type { Locale } from '~/i18n/messages'
 import { fits, waitForBrowserLayout } from '~/test/browser-layout'
 import '~/app.css'
 
+import { sessionUser } from '~/test/auth-fixtures'
 import { settingsSingleFetch } from '~/test/settings-single-fetch'
+import { userContext } from '~/middleware/context'
 import { action as tokensAction, clientAction } from './_content/tokens'
 
 const services = vi.hoisted(() => ({
   revoke: vi.fn(),
   'revoke-cli-family': vi.fn(),
   'revoke-all-cli-families': vi.fn(),
-}))
-vi.mock('~/middleware/context', () => ({
-  requireUser: () => ({ id: 'current-user' }),
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/services/api-tokens.server', () => ({
@@ -34,6 +33,7 @@ vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
 }))
 
 const language = vi.hoisted(() => ({ locale: 'en' as Locale }))
+const viewer = sessionUser({ id: 'current-user' })
 import { CliSessionsSection } from './+components/cli-sessions-section'
 test.each(['light', 'dark'])(
   'publisher access wraps while long names wrap and Revoke stays visible on phones (%s)',
@@ -308,8 +308,10 @@ for (const locale of ['en', 'ja'] as const)
           <ApiTokensPage loaderData={useLoaderData<typeof data>()} />
         ),
         clientAction,
-        action: (args) =>
-          tokensAction({ ...args, pattern: '/settings/tokens' }),
+        action: (args) => {
+          args.context.set(userContext, viewer)
+          return tokensAction({ ...args, pattern: '/settings/tokens' })
+        },
         getRouter: () => router,
         fetchResponse: async (request, handle) => {
           const response = await handle(request)
