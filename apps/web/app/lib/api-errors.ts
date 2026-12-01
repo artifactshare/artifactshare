@@ -299,6 +299,11 @@ export function commentPostRefusalResponse(
   )
 }
 
-export function methodNotAllowed(): Response {
-  return new Response('Method Not Allowed', { status: 405 })
+export function methodNotAllowed(options?: {
+  headers?: HeadersInit
+}): Response {
+  return new Response('Method Not Allowed', {
+    status: 405,
+    headers: options?.headers,
+  })
 }

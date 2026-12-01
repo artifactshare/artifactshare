@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely'
 import Stripe from 'stripe'
 import { nowIso } from '~/lib/datetime'
 import { isSqliteConstraintError } from '~/lib/d1-errors.server'
+import { methodNotAllowed } from '~/lib/api-errors'
 import {
   createStripeClient,
   type BillingEnv,
@@ -25,7 +26,7 @@ export const loader = () => new Response('Not found', { status: 404 })
 
 export const action = async ({ request }: Route.ActionArgs) => {
   if (request.method !== 'POST') {
-    return new Response('Method not allowed', { status: 405 })
+    return methodNotAllowed()
   }
 
   if (!env.STRIPE_WEBHOOK_SECRET || !env.STRIPE_SECRET_KEY) {

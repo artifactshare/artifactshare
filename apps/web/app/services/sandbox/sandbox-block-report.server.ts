@@ -4,6 +4,7 @@ import {
   isSandboxBlockFailureType,
   isUtcIsoMilliseconds,
 } from '~/lib/sandbox-block-report'
+import { methodNotAllowed } from '~/lib/api-errors'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
 import { createDb } from '~/services/db.server'
 import type { ViewerRateLimiter } from '../viewer/viewer-rate-limit.server'
@@ -26,10 +27,7 @@ function reportResponse(status: number, body: object) {
 }
 
 export function reportMethodNotAllowed() {
-  return new Response('Method Not Allowed', {
-    status: 405,
-    headers: { 'Cache-Control': 'private, no-store' },
-  })
+  return methodNotAllowed({ headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 function invalid() {
