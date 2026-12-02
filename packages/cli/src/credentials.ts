@@ -7,11 +7,12 @@ import type {
   ProjectConfig,
 } from './types.js'
 import { baseUrlOf, isLocalHostname } from './api.js'
-import { CLI_INVOCATION, TOKEN_ENV_VAR } from './constants.js'
+import { BOT_TOKEN_PREFIX, CLI_INVOCATION, TOKEN_ENV_VAR } from './constants.js'
 import type { ProjectConfigResolution } from './destination.js'
 import {
   authRecoveryDetails,
   authRequiredError,
+  botTokenNotImportedError,
   tokensUrl,
   validationError,
 } from './errors.js'
@@ -64,10 +65,19 @@ export async function resolveCredential(
     }
   }
 
-  if (optionToken) {
-    return { ok: true, source: 'token_option', token: optionToken }
+  const bearer = optionToken
+    ? { source: 'token_option' as const, token: optionToken }
+    : envToken
+      ? { source: 'env' as const, token: envToken }
+      : null
+  if (bearer?.token.startsWith(BOT_TOKEN_PREFIX)) {
+    return {
+      ok: false,
+      source: bearer.source,
+      error: botTokenNotImportedError(bearer.source),
+    }
   }
-  if (envToken) return { ok: true, source: 'env', token: envToken }
+  if (bearer) return { ok: true, ...bearer }
 
   const globalConfig = await readGlobalConfig()
   if (profile) {

@@ -1,4 +1,5 @@
 import {
+  BOT_TOKEN_PREFIX,
   CLI_INVOCATION,
   DEFAULT_BASE_URL,
   TOKEN_ENV_VAR,
@@ -9,6 +10,7 @@ import type {
   AuthRecoveryData,
   CliError,
   CliErrorArgs,
+  CredentialSource,
   DeviceAuthErrorDetails,
   PendingDeviceAuth,
   ProfileCredentialSource,
@@ -769,6 +771,24 @@ export function botTokenInvalidError(profile: string): CliError {
     requiresHuman: true,
     recovery: { kind: 'ask_human' },
     details: { profile },
+  })
+}
+
+export function botTokenNotImportedError(
+  source: Extract<CredentialSource, 'env' | 'token_option'>,
+): CliError {
+  const fromEnv = source === 'env'
+  const tokenVariable = fromEnv ? TOKEN_ENV_VAR : 'TOKEN'
+  const importCommand = `printf '%s' "$${tokenVariable}" | ${CLI_INVOCATION} profiles import-token --profile <name>`
+  return cliError({
+    code: 'bot_token_not_imported',
+    message: 'This bot token has not been imported.',
+    why: `${fromEnv ? TOKEN_ENV_VAR : TOKEN_OPTION} holds a workspace bot token (${BOT_TOKEN_PREFIX} prefix), which works only after profiles import-token exchanges it for a rotating credential. It was not sent.`,
+    hint: `Import it once with ${importCommand}. The import consumes the displayed token. Then ${fromEnv ? `unset ${TOKEN_ENV_VAR}` : `drop ${TOKEN_OPTION}`} and pass --profile <name>.`,
+    agentRecoverable: true,
+    requiresHuman: false,
+    recovery: { kind: 'run_command', command: importCommand },
+    details: { credential_source: source, import_command: importCommand },
   })
 }
 

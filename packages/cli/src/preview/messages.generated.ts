@@ -154,6 +154,8 @@ export const PREVIEW_MESSAGES = {
       'The saved credential is no longer valid. Log in again, then reopen this dialog.',
     'preview.shareDialog.errorTokenInvalidExplicit':
       'The token supplied to this preview is invalid or expired. Stop the preview and start it again with a valid token.',
+    'preview.shareDialog.errorBotTokenNotImported':
+      'The token supplied to this preview is a bot token that has not been imported. Stop the preview, import the token once with profiles import-token, then start the preview again with --profile.',
     'preview.shareDialog.errorSelfUploadDisabled':
       'This account cannot upload its own files. Sign in with Google or Microsoft to share files.',
     'preview.shareDialog.errorWorkspaceAccessRevoked':
@@ -319,6 +321,8 @@ export const PREVIEW_MESSAGES = {
       '保存済みの認証情報が無効になりました。ログインし直してから、このダイアログを開き直してください。',
     'preview.shareDialog.errorTokenInvalidExplicit':
       'このプレビューに渡されたトークンが無効か期限切れです。プレビューを終了し、有効なトークンで起動し直してください。',
+    'preview.shareDialog.errorBotTokenNotImported':
+      'このプレビューに渡されたのは、まだ取り込んでいない bot トークンです。プレビューを終了し、profiles import-token でトークンを一度だけ取り込んでから、--profile を付けて起動し直してください。',
     'preview.shareDialog.errorSelfUploadDisabled':
       'このアカウントではファイルをアップロードできません。Google または Microsoft でログインしてから共有してください。',
     'preview.shareDialog.errorWorkspaceAccessRevoked':

@@ -473,3 +473,53 @@ test('a bot profile is told to ask an admin instead of signing in', async () => 
     }
   }
 })
+
+test('share with an unimported bot token explains the import and sends nothing', async () => {
+  let upstreamRequests = 0
+  await withServer(
+    (_request, response) => {
+      upstreamRequests += 1
+      response.writeHead(500, { 'content-type': 'application/json' })
+      response.end('{}')
+    },
+    async (upstreamUrl) => {
+      await withDialogServer(
+        {
+          cliOptions: {
+            token: 'asb_unimportedPreviewSecret',
+            baseUrl: upstreamUrl,
+          },
+        },
+        async (port) => {
+          const snapshot = JSON.parse(
+            (
+              await rawRequest(port, {
+                method: 'POST',
+                path: '/api/snapshot',
+                headers: mutationHeaders(),
+                body: '{}',
+              })
+            ).body,
+          ) as { snapshot_id: string }
+          const shared = await rawRequest(port, {
+            method: 'POST',
+            path: '/api/share',
+            headers: mutationHeaders(),
+            body: JSON.stringify({
+              snapshot_id: snapshot.snapshot_id,
+              visibility: 'private',
+            }),
+          })
+          const body = JSON.parse(shared.body) as {
+            auth_required?: boolean
+            error?: { code?: string }
+          }
+          assert.equal(body.error?.code, 'bot_token_not_imported')
+          assert.notEqual(body.auth_required, true)
+          assert.doesNotMatch(shared.body, /unimportedPreviewSecret/)
+          assert.equal(upstreamRequests, 0)
+        },
+      )
+    },
+  )
+})

@@ -1630,6 +1630,7 @@
   "preview.shareDialog.shareFailed": "共有できませんでした。少し時間をおいてもう一度お試しください。",
   "preview.shareDialog.errorTokenInvalid": "保存済みの認証情報が無効になりました。ログインし直してから、このダイアログを開き直してください。",
   "preview.shareDialog.errorTokenInvalidExplicit": "このプレビューに渡されたトークンが無効か期限切れです。プレビューを終了し、有効なトークンで起動し直してください。",
+  "preview.shareDialog.errorBotTokenNotImported": "このプレビューに渡されたのは、まだ取り込んでいない bot トークンです。プレビューを終了し、profiles import-token でトークンを一度だけ取り込んでから、--profile を付けて起動し直してください。",
   "preview.shareDialog.errorSelfUploadDisabled": "このアカウントではファイルをアップロードできません。Google または Microsoft でログインしてから共有してください。",
   "preview.shareDialog.errorWorkspaceAccessRevoked": "このアカウントは対象のワークスペースへアクセスできなくなりました。",
   "preview.shareDialog.errorStorageLimit": "ワークスペースの保存容量が上限に達しています。",
