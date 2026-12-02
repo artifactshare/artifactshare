@@ -3428,7 +3428,7 @@ describe('Worker integration harness', () => {
     control.close(1000, 'integration test')
   })
 
-  test('reauthorizes membership and independent grants through fresh application handshakes', async () => {
+  test('reauthorizes membership and grants, and a removed member loses grant access, through fresh application handshakes', async () => {
     const owner = {
       workspaceId: 'ws-live-policy',
       userId: 'owner-live-policy',
@@ -3623,10 +3623,7 @@ describe('Worker integration harness', () => {
     )
       .bind(now, owner.workspaceId)
       .run()
-    const dualAfter = await connect(cookies.dual)
-    expect(dualAfter.status).toBe(101)
-    dualAfter.webSocket?.accept()
-    dualAfter.webSocket?.close(1000, 'integration test')
+    expect((await connect(cookies.dual)).status).toBe(404)
   })
 
   test('resolves the production OG service binding and alerts tail consumer', async () => {

@@ -26,6 +26,8 @@ export const PROJECT_SHARE_ROLES = [
   'manager',
 ] as const satisfies ReadonlyArray<ProjectShareRole>
 
+export const DEFAULT_PROJECT_ADD_ROLE: ProjectShareRole = 'contributor'
+
 export const EDITABLE_VISIBILITIES: ReadonlySet<EditableVisibility> = new Set([
   'private',
   'workspace',

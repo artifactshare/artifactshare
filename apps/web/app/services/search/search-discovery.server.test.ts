@@ -58,7 +58,7 @@ test.each([
   ],
   ['direct mixed-case', grant, true],
   ['unverified direct', grant + 'UPDATE users SET email_verified=0;', false],
-  ['removed direct', grant + removed, true],
+  ['removed direct', grant + removed, false],
   [
     'foreign owner',
     "UPDATE shareables SET owner_user_id='viewer'; UPDATE users SET workspace_id='external' WHERE id='viewer';",
@@ -132,7 +132,7 @@ test.each([
   [
     'removed default',
     "UPDATE shareables SET visibility='project';" + defaults + removed,
-    true,
+    false,
   ],
   [
     'foreign base',
@@ -527,9 +527,9 @@ test('stopped bot and removed membership revoke identity on the next call', asyn
   fixture.sqlite.exec(removed)
   expect(await discoverCandidates(fixture.db, input)).toEqual([])
   fixture.sqlite.exec(grant)
-  expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
-  fixture.sqlite.exec('DELETE FROM shareable_grants;')
   expect(await discoverCandidates(fixture.db, input)).toEqual([])
+  fixture.sqlite.exec("DELETE FROM workspace_members WHERE user_id='viewer';")
+  expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
 })
 
 test('link policy, expiry and current viewer workspace are reread between calls', async () => {
@@ -793,7 +793,7 @@ test('historical ownership routes through keyed counts without enumerating 100,0
   expect(sources).toMatchObject([
     {
       workspaceId: 'source',
-      visibility: { identity: false, grants: ['file'] },
+      visibility: { identity: false, grants: [] },
     },
   ])
   expect(returnedRows).toBeLessThanOrEqual(5)

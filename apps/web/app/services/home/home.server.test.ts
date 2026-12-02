@@ -750,7 +750,7 @@ describe('listRecentArtifactsLimited unread counts', () => {
     ).toBe('joined-project')
   })
 
-  test('revokes automatic creator membership in recent listing and search while preserving explicit grants', async () => {
+  test('revokes creator membership, explicit grants and the project audience in recent listing and search until restored', async () => {
     await db
       .insertInto('artifact_containers')
       .values({
@@ -822,12 +822,11 @@ describe('listRecentArtifactsLimited unread counts', () => {
         granted_by: 'u-owner',
       })
       .execute()
-    expect((await recentRow(externalViewer))?.recent_attribute).toBe(
-      'direct-share',
-    )
-    expect(
-      (await searchPalette(db, externalViewer, '')).recent.map((row) => row.id),
-    ).toContain('s-unread')
+    expect(await recentRow(externalViewer)).toMatchObject({
+      visible: 0,
+      recent_attribute: null,
+    })
+    expect((await searchPalette(db, externalViewer, '')).recent).toEqual([])
     await db
       .deleteFrom('shareable_grants')
       .where('shareable_id', '=', 's-unread')
@@ -844,12 +843,11 @@ describe('listRecentArtifactsLimited unread counts', () => {
         updated_at: TS,
       })
       .execute()
-    expect((await recentRow(externalViewer))?.recent_attribute).toBe(
-      'joined-project',
-    )
-    expect(
-      (await searchPalette(db, externalViewer, '')).recent.map((row) => row.id),
-    ).toContain('s-unread')
+    expect(await recentRow(externalViewer)).toMatchObject({
+      visible: 0,
+      recent_attribute: null,
+    })
+    expect((await searchPalette(db, externalViewer, '')).recent).toEqual([])
     await db
       .deleteFrom('project_share_defaults')
       .where('id', '=', 'former-project-grant')

@@ -193,6 +193,27 @@ MUTATIONS.push(
     breaks: 'ListedLinkNeedsGrant',
   },
   {
+    name: 'open-grant-ignores-revocation',
+    code: 'canOpenSql and viewerAccessAllowed: the grant branch loses NOT workspaceAccessRevokedSql',
+    find: '    \\/ verified /\\ shareGrant /\\ ~Revoked',
+    replace: '    \\/ verified /\\ shareGrant',
+    breaks: 'RevokedOpensOnlyLinks',
+  },
+  {
+    name: 'open-audience-ignores-revocation',
+    code: 'roles.ts projectRoleReaches: the audience viewer rung escapes the active rung',
+    find: '         \\/ verified /\\ projectGrant /\\ ~Revoked',
+    replace: '         \\/ verified /\\ projectGrant',
+    breaks: 'RevokedOpensOnlyLinks',
+  },
+  {
+    name: 'shared-project-ignores-revocation',
+    code: 'sharedProjectSummaryQuery reads the audience row instead of project.view',
+    find: 'SharedProjectFound == kind = "project" /\\ ~archived /\\ ProjectAccessAllowed',
+    replace: 'SharedProjectFound == kind = "project" /\\ ~archived /\\ verified /\\ projectGrant',
+    breaks: 'RevokedFindsNoProject',
+  },
+  {
     name: 'recent-without-can-open',
     code: 'recents keep the archive and link narrowing but lose the viewed scope',
     find: '    /\\ recency\n    /\\ CanOpenSql',

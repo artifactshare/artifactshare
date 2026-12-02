@@ -382,7 +382,7 @@ describe('visibleShareables in a workspace', () => {
     ).not.toContain('link-admin')
   })
 
-  test('a removed owner and project creator lose id-only visibility but keep grants and restoration', async () => {
+  test('a removed owner and project creator lose id-only and grant visibility until restored', async () => {
     await db
       .insertInto('workspace_members')
       .values({
@@ -425,7 +425,7 @@ describe('visibleShareables in a workspace', () => {
         email: 'other@example.com',
         emailVerified: true,
       }),
-    ).toContain('s-other-private')
+    ).not.toContain('s-other-private')
 
     await db
       .updateTable('workspace_members')

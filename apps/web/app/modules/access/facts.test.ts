@@ -230,7 +230,7 @@ describe('access facts', () => {
     })
   })
 
-  test('revoked creator and owner facts deny id access but preserve grants and restoration', async () => {
+  test('revoked creator and owner facts deny id and grant access until the member is restored', async () => {
     await db
       .updateTable('users')
       .set({ workspace_id: 'artifact-workspace' })
@@ -280,7 +280,8 @@ describe('access facts', () => {
       viewerUserId: 'viewer-1',
       now: NOW,
     })
-    expect(granted && viewerAccessAllowed(granted)).toBe(true)
+    expect(granted?.hasShareableGrant).toBe(true)
+    expect(granted && viewerAccessAllowed(granted)).toBe(false)
 
     await db
       .updateTable('workspace_members')
@@ -695,7 +696,7 @@ describe('viewerAccessAllowed', () => {
     expect(viewerAccessAllowed(base)).toBe(false)
   })
 
-  test('revocation gates owner, workspace, and creator identity paths only', () => {
+  test('revocation gates owner, workspace, creator and grant paths, not the link paths', () => {
     const revoked = { ...base, workspaceAccessRevoked: true }
     expect(viewerAccessAllowed({ ...revoked, viewerUserId: 'owner-1' })).toBe(
       false,
@@ -717,7 +718,7 @@ describe('viewerAccessAllowed', () => {
       }),
     ).toBe(false)
     expect(viewerAccessAllowed({ ...revoked, hasShareableGrant: true })).toBe(
-      true,
+      false,
     )
     expect(viewerAccessAllowed({ ...revoked, isTeamAdmin: true })).toBe(true)
     expect(

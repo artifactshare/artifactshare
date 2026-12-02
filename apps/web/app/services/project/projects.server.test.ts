@@ -172,15 +172,17 @@ describe('project share defaults', () => {
     expect(await listEmails()).toEqual(['ok@example.com'])
   })
 
-  test('addEmails still defaults new entries to viewer', async () => {
+  test('addEmails adds workspace people as contributors and outside people as viewers, like the members dialog', async () => {
     await expect(
       saveProjectShareDefaults(db, 'ws-a', 'project-a', 'u1', {
-        addEmails: ['v@example.com'],
+        addEmails: ['teammate@example.com', 'guest@outside.test'],
       }),
     ).resolves.toBe('ok')
 
-    const row = await getDefaultRow('v@example.com')
-    expect(row?.role).toBe('viewer')
+    expect((await getDefaultRow('teammate@example.com'))?.role).toBe(
+      'contributor',
+    )
+    expect((await getDefaultRow('guest@outside.test'))?.role).toBe('viewer')
   })
 
   test('roleChanges update the role without resetting created_at', async () => {
@@ -188,7 +190,7 @@ describe('project share defaults', () => {
       addEmails: ['role@example.com'],
     })
     const before = await getDefaultRow('role@example.com')
-    expect(before?.role).toBe('viewer')
+    expect(before?.role).toBe('contributor')
 
     await expect(
       saveProjectShareDefaults(db, 'ws-a', 'project-a', 'u1', {
@@ -222,7 +224,9 @@ describe('project share defaults', () => {
     await saveProjectShareDefaults(db, 'ws-a', 'project-a', 'u1', {
       addEmails: ['existing@example.com'],
     })
-    expect((await getDefaultRow('existing@example.com'))?.role).toBe('viewer')
+    expect((await getDefaultRow('existing@example.com'))?.role).toBe(
+      'contributor',
+    )
 
     await expect(
       saveProjectShareDefaults(db, 'ws-a', 'project-a', 'u1', {
@@ -230,7 +234,9 @@ describe('project share defaults', () => {
       }),
     ).resolves.toBe('ok')
 
-    expect((await getDefaultRow('existing@example.com'))?.role).toBe('viewer')
+    expect((await getDefaultRow('existing@example.com'))?.role).toBe(
+      'contributor',
+    )
   })
 
   test('stores added emails lowercased and ignores re-adds', async () => {
@@ -1938,7 +1944,7 @@ describe('project share-default atomic authorization', () => {
     ).resolves.toEqual([
       { email: 'existing@example.com', role: 'viewer' },
       { email: 'overridden@example.com', role: 'viewer' },
-      { email: 'viewer@example.com', role: 'viewer' },
+      { email: 'viewer@example.com', role: 'contributor' },
     ])
   })
 
@@ -2400,7 +2406,7 @@ describe('project share-default atomic authorization', () => {
           .orderBy('email')
           .execute(),
       ).resolves.toEqual([
-        ...(saved ? [{ email: 'human@example.com', role: 'viewer' }] : []),
+        ...(saved ? [{ email: 'human@example.com', role: 'contributor' }] : []),
         { email: 'manager@example.com', role: 'manager' },
       ])
     },
