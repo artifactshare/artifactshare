@@ -1190,7 +1190,7 @@ describe('/a/:id loader', () => {
     expect(viewerResult.artifact.canReplaceFile).toBe(false)
   })
 
-  test('allows a non-owner with version-write access to add a browser version', async () => {
+  test('keeps version upload hidden from a person in another workspace with an artifact grant', async () => {
     const { sqlite } = seedViewerWorld()
     seedGrant(sqlite, ARTIFACT, 'viewer@outside.example')
     const { context } = viewerSession(
@@ -1210,7 +1210,7 @@ describe('/a/:id loader', () => {
 
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(result.artifact.canReplaceFile).toBe(true)
+    expect(result.artifact.canReplaceFile).toBe(false)
   })
 
   test('allows a workspace member to add a browser version to a workspace file', async () => {

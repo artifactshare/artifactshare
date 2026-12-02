@@ -898,7 +898,7 @@ describe('canEditProjectContainer', () => {
     ).resolves.toBe(false)
   })
 
-  test('a removed creator with a manager grant edits only while external posting is on', async () => {
+  test('a removed creator with a manager grant cannot edit, whatever the old external posting setting', async () => {
     await db
       .insertInto('workspace_members')
       .values({
@@ -926,7 +926,7 @@ describe('canEditProjectContainer', () => {
       .execute()
     await expect(
       canEditProjectContainer(db, 'ws-a', 'project-a', user),
-    ).resolves.toBe(true)
+    ).resolves.toBe(false)
   })
 
   test('a removed creator cannot archive the project through management loading', async () => {
@@ -1021,12 +1021,13 @@ describe('canEditProjectContainer', () => {
   })
 
   test.each([
-    { plan: 'free', external_posting_enabled: 0, allowed: false },
-    { plan: 'team', external_posting_enabled: 0, allowed: false },
-    { plan: 'plus', external_posting_enabled: 1, allowed: true },
+    { plan: 'free', external_posting_enabled: 0 },
+    { plan: 'team', external_posting_enabled: 0 },
+    { plan: 'plus', external_posting_enabled: 1 },
+    { plan: 'team', external_posting_enabled: 1 },
   ] as const)(
-    'a manager from another workspace edits only with external posting on ($plan, $external_posting_enabled)',
-    async ({ allowed, ...workspace }) => {
+    'a manager from another workspace cannot edit the project ($plan, $external_posting_enabled)',
+    async (workspace) => {
       await seedWorkspaceB(db)
       await db
         .insertInto('users')
@@ -1058,7 +1059,7 @@ describe('canEditProjectContainer', () => {
           email: 'External.Manager@partner.com',
           emailVerified: true,
         }),
-      ).resolves.toBe(allowed)
+      ).resolves.toBe(false)
     },
   )
 
@@ -1226,60 +1227,29 @@ describe('resolveUploadContainer cross-workspace', () => {
     expect(result.isExternalPosting).toBe(false)
   })
 
-  test('resolves cross-workspace project for contributor when policy allows it', async () => {
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', 'ws-b')
-      .execute()
-    await seedShareDefaultForProject(db, {
-      projectContainerId: 'project-b',
-      email: 'owner@example.com',
-      role: 'contributor',
-    })
+  test.each([
+    { role: 'contributor', plan: 'plus' },
+    { role: 'contributor', plan: 'team' },
+    { role: 'manager', plan: 'plus' },
+    { role: 'manager', plan: 'team' },
+  ] as const)(
+    'rejects a cross-workspace project for a $role on $plan',
+    async ({ role, plan }) => {
+      await db
+        .updateTable('workspaces')
+        .set({ plan, external_posting_enabled: 1 })
+        .where('id', '=', 'ws-b')
+        .execute()
+      await seedShareDefaultForProject(db, {
+        projectContainerId: 'project-b',
+        email: 'owner@example.com',
+        role,
+      })
 
-    const result = await resolveUploadContainer(db, poster, 'project-b', now)
-    expect(result).toEqual({
-      kind: 'ok',
-      containerId: 'project-b',
-      containerKind: 'project',
-      workspaceId: 'ws-b',
-      isExternalPosting: true,
-    })
-  })
-
-  test('resolves cross-workspace project for manager when policy allows it', async () => {
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', 'ws-b')
-      .execute()
-    await seedShareDefaultForProject(db, {
-      projectContainerId: 'project-b',
-      email: 'owner@example.com',
-      role: 'manager',
-    })
-
-    const result = await resolveUploadContainer(db, poster, 'project-b', now)
-    expect(result).toEqual({
-      kind: 'ok',
-      containerId: 'project-b',
-      containerKind: 'project',
-      workspaceId: 'ws-b',
-      isExternalPosting: true,
-    })
-  })
-
-  test('rejects cross-workspace project when workspace policy disables it', async () => {
-    await seedShareDefaultForProject(db, {
-      projectContainerId: 'project-b',
-      email: 'owner@example.com',
-      role: 'contributor',
-    })
-
-    const result = await resolveUploadContainer(db, poster, 'project-b', now)
-    expect(result).toEqual({ kind: 'invalid-container' })
-  })
+      const result = await resolveUploadContainer(db, poster, 'project-b', now)
+      expect(result).toEqual({ kind: 'invalid-container' })
+    },
+  )
 
   test('rejects cross-workspace project for viewer', async () => {
     await seedShareDefaultForProject(db, {
@@ -1295,39 +1265,6 @@ describe('resolveUploadContainer cross-workspace', () => {
   test('rejects cross-workspace project when poster is not a share default', async () => {
     const result = await resolveUploadContainer(db, poster, 'project-b', now)
     expect(result).toEqual({ kind: 'invalid-container' })
-  })
-
-  test('rejects cross-workspace project when destination plan is free', async () => {
-    await seedShareDefaultForProject(db, {
-      projectContainerId: 'project-b',
-      email: 'owner@example.com',
-      role: 'contributor',
-    })
-
-    const result = await resolveUploadContainer(db, poster, 'project-b', now)
-    expect(result).toEqual({ kind: 'invalid-container' })
-  })
-
-  test('resolves cross-workspace project when destination plan is plus', async () => {
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', 'ws-b')
-      .execute()
-    await seedShareDefaultForProject(db, {
-      projectContainerId: 'project-b',
-      email: 'owner@example.com',
-      role: 'contributor',
-    })
-
-    const result = await resolveUploadContainer(db, poster, 'project-b', now)
-    expect(result).toEqual({
-      kind: 'ok',
-      containerId: 'project-b',
-      containerKind: 'project',
-      workspaceId: 'ws-b',
-      isExternalPosting: true,
-    })
   })
 
   test('rejects unknown containerId', async () => {
@@ -2189,7 +2126,7 @@ describe('project share-default atomic authorization', () => {
     { manager: 'in the project workspace', home: 'ws-a', saved: true },
     { manager: 'from another workspace', home: 'ws-b', saved: false },
   ] as const)(
-    'a manager $manager when external posting is disabled before the batch',
+    'a manager $manager saves the audience only from inside the workspace',
     async ({ home, saved }) => {
       await db
         .updateTable('workspaces')
@@ -2210,13 +2147,6 @@ describe('project share-default atomic authorization', () => {
         email: 'manager@example.com',
         role: 'manager',
       })
-      sqliteRef.beforeNextBatch = async () => {
-        await db
-          .updateTable('workspaces')
-          .set({ external_posting_enabled: 0 })
-          .where('id', '=', 'ws-a')
-          .execute()
-      }
 
       await expect(
         saveProjectShareDefaultsService(
@@ -2245,7 +2175,7 @@ describe('project share-default atomic authorization', () => {
     },
   )
 
-  test('allows a revoked creator through an independently current manager grant', async () => {
+  test('refuses a revoked creator even with a manager grant', async () => {
     await db
       .updateTable('workspaces')
       .set({ plan: 'plus', external_posting_enabled: 1 })
@@ -2276,17 +2206,14 @@ describe('project share-default atomic authorization', () => {
         { addEmails: ['human@example.com'] },
         null,
       ),
-    ).resolves.toBe('ok')
+    ).resolves.toBe('forbidden')
     await expect(
       db
         .selectFrom('project_share_defaults')
         .select(['email', 'role'])
         .orderBy('email')
         .execute(),
-    ).resolves.toEqual([
-      { email: 'human@example.com', role: 'viewer' },
-      { email: 'owner@example.com', role: 'manager' },
-    ])
+    ).resolves.toEqual([{ email: 'owner@example.com', role: 'manager' }])
   })
 
   test('applies other writes before a manager removes their own authority', async () => {

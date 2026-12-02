@@ -1064,7 +1064,7 @@ describe(
     )
 
     it.each(['file', 'bundle'] as const)(
-      'external posting policy is live in the final %s create',
+      'a contributor from another workspace cannot create a %s in the project',
       async (kind) => {
         const prefix = `place-external-${kind}`
         await seedProject(prefix)
@@ -1092,17 +1092,8 @@ describe(
             .bind(`${prefix}-grant`, projectId, user.email, user.id, at, at),
         ])
         const before = await placementSnapshot(`${prefix}-ws`)
-        const deletes = bucketDelete.mock.calls.length
-        const db = createDb(
-          beforeFirstBatch(database, () =>
-            database
-              .prepare(
-                'UPDATE workspaces SET external_posting_enabled = 0 WHERE id = ?',
-              )
-              .bind(`${prefix}-ws`)
-              .run(),
-          ),
-        )
+        const objects = [...bucketObjects].sort()
+        const db = createDb(database)
         try {
           const file = new File(['<p>external</p>'], 'index.html', {
             type: 'text/html',
@@ -1115,136 +1106,17 @@ describe(
               grantEmails: [],
               containerId: projectId,
             })
-          else {
-            const started = await beginStaticSiteBundleUploadSession(
+          else
+            result = await beginStaticSiteBundleUploadSession(
               db,
               user,
               projectId,
             )
-            if (started.kind !== 'ok') throw new Error('begin failed')
-            expect((await started.session.addFile(file)).kind).toBe('ok')
-            result = await started.session.commit('private')
-          }
           expect(result.kind).toBe('invalid-container')
           expect(await placementSnapshot(`${prefix}-ws`)).toEqual(before)
-          expect(bucketDelete.mock.calls.length).toBeGreaterThan(deletes)
+          expect([...bucketObjects].sort()).toEqual(objects)
         } finally {
           await db.destroy()
-        }
-      },
-    )
-    it.each(['file', 'bundle'] as const)(
-      'ordinary external owner %s versions enforce live posting policy',
-      async (kind) => {
-        for (const allowed of [true, false]) {
-          const prefix = `owner-external-${kind}-${allowed}`
-          await seedProject(prefix)
-          const workspaceId = `${prefix}-ws`
-          const projectId = `${prefix}-project`
-          const user = {
-            id: `${prefix}-owner`,
-            workspaceId: `${prefix}-source`,
-            email: `${prefix}@example.com`,
-            emailVerified: true,
-            hd: 'example.com',
-          }
-          await database.batch([
-            database
-              .prepare(
-                "INSERT INTO workspaces (id, name, plan, created_at) VALUES (?, ?, 'plus', ?)",
-              )
-              .bind(user.workspaceId, prefix, at),
-            database
-              .prepare('UPDATE users SET workspace_id = ? WHERE id = ?')
-              .bind(user.workspaceId, user.id),
-            database
-              .prepare(
-                "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_by_id, created_at, updated_at) VALUES (?, ?, ?, 'contributor', ?, ?, ?)",
-              )
-              .bind(`${prefix}-grant`, projectId, user.email, user.id, at, at),
-          ])
-          const db = createDb(database)
-          const file = () =>
-            new File(['<p>version</p>'], 'index.html', { type: 'text/html' })
-          let artifactId: string
-          if (kind === 'file') {
-            const created = await uploadShareable(db, user, {
-              file: file(),
-              visibility: 'private',
-              grantEmails: [],
-              containerId: projectId,
-            })
-            if (created.kind !== 'ok') throw new Error(created.kind)
-            artifactId = created.id
-          } else {
-            const started = await beginStaticSiteBundleUploadSession(
-              db,
-              user,
-              projectId,
-            )
-            if (started.kind !== 'ok') throw new Error(started.kind)
-            expect((await started.session.addFile(file())).kind).toBe('ok')
-            const created = await started.session.commit('private')
-            if (created.kind !== 'ok') throw new Error(created.kind)
-            artifactId = created.id
-          }
-          const before = await placementSnapshot(workspaceId)
-          const objects = [...bucketObjects].sort()
-          const quota = await database
-            .prepare('SELECT storage_used_bytes FROM workspaces WHERE id = ?')
-            .bind(workspaceId)
-            .first()
-          let hookCalled = false
-          const guarded = createDb(
-            beforeFirstBatch(database, async () => {
-              hookCalled = true
-              if (!allowed)
-                await database
-                  .prepare(
-                    'UPDATE workspaces SET external_posting_enabled = 0 WHERE id = ?',
-                  )
-                  .bind(workspaceId)
-                  .run()
-            }),
-          )
-          try {
-            let result: { kind: string }
-            if (kind === 'file')
-              result = await createVersion({
-                db: guarded,
-                user,
-                shareableId: artifactId,
-                file: file(),
-              })
-            else {
-              const started = await beginStaticSiteBundleVersionUploadSession(
-                guarded,
-                user,
-                artifactId,
-                null,
-              )
-              if (started.kind !== 'ok') throw new Error(started.kind)
-              expect((await started.session.addFile(file())).kind).toBe('ok')
-              result = await started.session.commitVersion()
-            }
-            expect(hookCalled).toBe(true)
-            expect(result.kind).toBe(allowed ? 'ok' : 'invalid-container')
-            if (!allowed) {
-              expect(await placementSnapshot(workspaceId)).toEqual(before)
-              expect([...bucketObjects].sort()).toEqual(objects)
-              expect(
-                await database
-                  .prepare(
-                    'SELECT storage_used_bytes FROM workspaces WHERE id = ?',
-                  )
-                  .bind(workspaceId)
-                  .first(),
-              ).toEqual(quota)
-            }
-          } finally {
-            await guarded.destroy()
-            await db.destroy()
-          }
         }
       },
     )

@@ -814,7 +814,7 @@ describe('/api/shareables/uploads', () => {
     expect(uploadShareableMock).not.toHaveBeenCalled()
   })
 
-  test('unknown and unauthorized upload destinations return the same error', async () => {
+  test('unknown, unauthorized and other-workspace upload destinations return the same error', async () => {
     const actual = await vi.importActual<
       typeof import('~/services/project/project-placement.server')
     >('~/services/project/project-placement.server')
@@ -822,11 +822,13 @@ describe('/api/shareables/uploads', () => {
     resolveUploadContainerMock.mockImplementation(actual.resolveUploadContainer)
     sqlite.exec(`
       INSERT INTO workspaces (id, name, created_at) VALUES ('ws1', 'Workspace', '2026-01-01');
-      INSERT INTO users (id, email, name, workspace_id, created_at, updated_at) VALUES ('u1', 'owner@example.com', 'Owner', 'ws1', '2026-01-01', '2026-01-01'), ('other', 'other@example.com', 'Other', 'ws1', '2026-01-01', '2026-01-01');
-      INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, base_visibility, created_at, updated_at) VALUES ('private', 'ws1', 'project', 'other', 'Private', 'private', '2026-01-01', '2026-01-01');
+      INSERT INTO workspaces (id, name, plan, external_posting_enabled, created_at) VALUES ('ws-b', 'Partner', 'team', 1, '2026-01-01');
+      INSERT INTO users (id, email, name, workspace_id, email_verified, created_at, updated_at) VALUES ('u1', 'owner@example.com', 'Owner', 'ws1', 1, '2026-01-01', '2026-01-01'), ('other', 'other@example.com', 'Other', 'ws1', 1, '2026-01-01', '2026-01-01'), ('partner', 'partner@example.org', 'Partner', 'ws-b', 1, '2026-01-01', '2026-01-01');
+      INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, base_visibility, created_at, updated_at) VALUES ('private', 'ws1', 'project', 'other', 'Private', 'private', '2026-01-01', '2026-01-01'), ('outside', 'ws-b', 'project', 'partner', 'Outside', 'private', '2026-01-01', '2026-01-01');
+      INSERT INTO project_share_defaults (id, project_container_id, email, role, created_by_id, created_at, updated_at) VALUES ('outside-grant', 'outside', 'owner@example.com', 'contributor', 'partner', '2026-01-01', '2026-01-01');
     `)
     const bodies = []
-    for (const id of ['missing', 'private']) {
+    for (const id of ['missing', 'private', 'outside']) {
       const form = new FormData()
       form.set(
         'file',
@@ -838,6 +840,7 @@ describe('/api/shareables/uploads', () => {
       bodies.push(await response.json())
     }
     expect(bodies[0]).toEqual(bodies[1])
+    expect(bodies[0]).toEqual(bodies[2])
     expect(bodies[0]).toMatchObject({ error: { code: 'invalid-container' } })
     expect(uploadShareableMock).not.toHaveBeenCalled()
   })
