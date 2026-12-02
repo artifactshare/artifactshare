@@ -16,7 +16,7 @@ export function agentReadableShareableSql(
 ) {
   const shareable = (column: string) => sql.ref(`${shareableAlias}.${column}`)
   const viewer = (column: string) => sql.ref(`${viewerAlias}.${column}`)
-  if (authority.ordinaryBot && authority.projectScopedReads)
+  if (authority.ordinaryBot)
     return sql<boolean>`(
       ${viewer('id')} = ${botIdSql(authority)}
       AND ${viewer('workspace_id')} = ${authority.workspaceId}

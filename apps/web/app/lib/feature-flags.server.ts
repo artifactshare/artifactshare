@@ -18,7 +18,6 @@ export type FlagSource = {
 
 const FEATURE_FLAGS = {
   'bot-members': { target: 'workspace' },
-  'bot-project-scoped-reads': { target: 'workspace' },
   maintenance: { target: 'host' },
 } as const satisfies Record<string, { target: FlagTarget }>
 

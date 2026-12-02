@@ -69,7 +69,7 @@ export function agentDestinationSql(
               WHERE scope_destination.family_id = scope_family.family_id
                 AND scope_destination.project_id = ${containerId}))
         )
-    ) AND ${projectPlacementSql(user, containerId, true, Boolean(authority.projectScopedReads))}`
+    ) AND ${projectPlacementSql(user, containerId, true, true)}`
 }
 
 export function uploadPlacementSql(
