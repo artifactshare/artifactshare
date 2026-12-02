@@ -34,6 +34,7 @@ CLI は投稿、更新、設定編集、削除、対象解決、成果物一覧�
 - 未認証のまま `share` / `update` / `download` を実行した場合、対話可能な端末では device login へ進み、完了後に元の操作を再実行する。非対話環境では `auth_required` を返して終了する。
 - 保存済みプロファイル由来の `kind: "session"` トークンが認証付きコマンドで API 401 を返した場合、保存済みの更新用資格情報でセッショントークンを更新し、元の操作を 1 回だけ再試行する。更新できない場合のみ `auth_required` を返す。`share` / `update` / `download` / `artifacts get` の JSON 出力では、既存の pending device 認証導線へ進む。
 - `ARTIFACTSHARE_TOKEN`・`--token`・`profiles import-token` 由来の `kind: "api_token"` プロファイルで API 401 が返った場合は `token_invalid` のままとし、device 認証や自動更新へ切り替えない。
+- `ARTIFACTSHARE_TOKEN` または `--token` の値が `asb_` で始まる場合は、取り込み前の bot トークンとして扱い、送信せずに `bot_token_not_imported` を返す。復旧は `profiles import-token` での 1 回だけの取り込みと、その後の `--profile <name>` の指定である。サーバーも Bearer で受けた `asb_` トークンを DB を引かずに 401 `bot-token-not-imported` で拒否し、応答にトークンを含めない。
 - 旧 raw token 形式の保存済みプロファイルは認証済みとして扱わず、改めて `login` または `profiles import-token` で作り直す。
 - 出力形式の唯一の例外は `preview`（`preview start`）である。常駐プロセスとして ready JSON を 1 行だけ標準出力へ出したあと、セッション終了までローカルサーバーとして動き続ける。1 実行につき 1 つの出力オブジェクトを返す原則を外れるのはこのコマンドだけで、`preview next` / `preview done` / `preview reply` / `preview stop` を含むほかの全コマンドは従来どおり単一の JSON で終了する。
 

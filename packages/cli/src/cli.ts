@@ -324,6 +324,7 @@ Common failures:
   invalid_expected_version Use a version id from data.version.id, not a version number; artifacts get <target> --json returns data.version_id
   unsupported_node_version Upgrade Node.js to 22.19.0 or newer
   auth_required          Use ${TOKEN_ENV_VAR} or ${TOKEN_OPTION}; tokens are issued at ${DEFAULT_BASE_URL}/settings/tokens
+  bot_token_not_imported Import the asb_ bot token once with profiles import-token, then pass --profile <name>
   invalid_destination    Choose --project-id <id> or --home
   target_not_found       Use an artifact ID, share URL, or sandbox URL
   self_upload_disabled   Sign in with Google or Microsoft to upload your own files`,
@@ -1551,6 +1552,8 @@ const profilesImportTokenDefinition = define({
 Reads the token from standard input only. Use this in unattended CI or scripts without browser approval after issuing a token at ${DEFAULT_BASE_URL}/settings/tokens.
 
 Bot tokens (asb_ prefix, issued once by a workspace admin) are detected by prefix and imported as rotating refresh credentials; the first refresh consumes the displayed token, so the rotated credential is stored before success is reported. Importing a bot token over an existing profile credential requires --force (--force is a no-op for API tokens). A stored bot credential cannot be re-imported; recovery is an admin reissue.
+
+Other commands refuse a bot token in ${TOKEN_ENV_VAR} with bot_token_not_imported and send nothing. Import it here once, then unset ${TOKEN_ENV_VAR} and pass --profile <name>.
 
 Common failures:
   validation_failed          Pass --profile and pipe a non-empty token on standard input; bot-token overwrite needs --force
