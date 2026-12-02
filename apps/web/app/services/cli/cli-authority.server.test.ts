@@ -9,9 +9,13 @@ import type { DB } from '~/types/db'
 const sqliteRef = vi.hoisted(() => ({
   current: null as DatabaseSync | null,
 }))
+const backgroundWork = vi.hoisted(() => [] as Promise<unknown>[])
 
 vi.mock('cloudflare:workers', () => ({
   env: { DB: createD1MockFromSqliteRef(sqliteRef) },
+  waitUntil: (promise: Promise<unknown>) => {
+    backgroundWork.push(promise)
+  },
 }))
 
 const {
@@ -252,6 +256,7 @@ describe('bot CLI authority resolution', () => {
   })
 
   afterEach(async () => {
+    await Promise.allSettled(backgroundWork.splice(0))
     await db.destroy()
     sqliteRef.current = null
   })
@@ -301,6 +306,65 @@ describe('bot CLI authority resolution', () => {
       )
       .run()
   }
+
+  async function resolveAndSettle(token: string) {
+    const result = await ordinaryResolve(token)
+    await Promise.all(backgroundWork.splice(0))
+    return result
+  }
+
+  function lastUsedAt() {
+    return (
+      sqlite
+        .prepare(
+          "SELECT last_used_at AS at FROM bot_inventory WHERE bot_user_id = 'bot1'",
+        )
+        .get() as { at: string } | undefined
+    )?.at
+  }
+
+  test('records when a bot last used its credential, at most once a day', async () => {
+    seedBotFamily()
+    const before = Date.now()
+    await resolveAndSettle('ass_bot')
+    expect(Date.parse(lastUsedAt()!)).toBeGreaterThanOrEqual(before)
+
+    const recent = new Date(Date.now() - 23 * 60 * 60 * 1000).toISOString()
+    sqlite
+      .prepare(
+        "UPDATE bot_inventory SET last_used_at = ? WHERE bot_user_id = 'bot1'",
+      )
+      .run(recent)
+    const writes = vi.spyOn(sqliteRef.current!, 'prepare')
+    await resolveAndSettle('ass_bot')
+    expect(
+      writes.mock.calls.filter(
+        ([query]) =>
+          /bot_inventory/i.test(query) && /insert|update/i.test(query),
+      ),
+    ).toEqual([])
+    writes.mockRestore()
+    expect(lastUsedAt()).toBe(recent)
+
+    sqlite
+      .prepare(
+        "UPDATE bot_inventory SET last_used_at = ? WHERE bot_user_id = 'bot1'",
+      )
+      .run(new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString())
+    await resolveAndSettle('ass_bot')
+    expect(Date.parse(lastUsedAt()!)).toBeGreaterThanOrEqual(before)
+  })
+
+  test('a denied bot request does not count as use', async () => {
+    seedBotFamily()
+    sqlite
+      .prepare(
+        "UPDATE users SET bot_stopped_at = '2026-02-01T00:00:00.000Z' WHERE id = 'bot1'",
+      )
+      .run()
+    await expect(resolveAndSettle('ass_bot')).resolves.toBe('denied')
+    expect(lastUsedAt()).toBeUndefined()
+  })
 
   test('a bot session without an authority row is denied, never unrestricted', async () => {
     await expect(resolveCliAuthorityBySessionToken('ass_bot')).resolves.toBe(

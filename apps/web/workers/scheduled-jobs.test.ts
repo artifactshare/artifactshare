@@ -234,6 +234,34 @@ describe('daily reconciliation cron', () => {
     expect(rows('SELECT * FROM events')).toEqual([])
   })
 
+  test('reviews the bot inventory and mails admins only in the daily branch', async () => {
+    run("UPDATE workspace_members SET role = 'owner' WHERE user_id = 'u1'")
+    run(
+      `INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id, kind)
+       VALUES ('bot1', 'bot1@bots.artifactshare.invalid', 1, 'Idle bot',
+         '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 'ws1', 'bot')`,
+    )
+    const send = vi.fn(async (_message: unknown) => {})
+    const env = scheduledEnv({ EMAIL: { send } as unknown as SendEmail })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runScheduled(FREQUENT_CRON, env, SCHEDULED_AT)
+    expect(send).not.toHaveBeenCalled()
+
+    await runScheduled(DAILY_CRON, env, SCHEDULED_AT)
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'u1@example.com',
+        subject: expect.stringContaining('Idle bot'),
+      }),
+    )
+    expect(
+      rows(
+        'SELECT bot_user_id FROM bot_inventory WHERE unused_notice_at IS NOT NULL',
+      ),
+    ).toEqual([{ bot_user_id: 'bot1' }])
+  })
+
   test('keeps the signal cleanup it ran before a failing reconciliation', async () => {
     seedExpiredAnonymousView()
     vi.spyOn(console, 'log').mockImplementation(() => {})

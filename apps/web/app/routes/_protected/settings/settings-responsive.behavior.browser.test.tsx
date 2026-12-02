@@ -251,7 +251,8 @@ const bot = {
   projectId: 'reports',
   projectName: 'Reports',
   projectNameSnapshot: 'Reports',
-  lastAuthAt: null,
+  lastUsedAt: null,
+  autoStopAt: null,
   cancelable: false,
 }
 const shell: SettingsLoaderData = {

@@ -474,7 +474,8 @@ describe('/settings/bots page', () => {
     projectName: 'Project 1',
     projectNameSnapshot: 'Project 1',
     credentialLive: true,
-    lastAuthAt: '2026-07-01T00:00:00.000Z',
+    lastUsedAt: '2026-07-01T00:00:00.000Z',
+    autoStopAt: null,
   }
 
   test('shows approved destinations and primary with editing available when creation is off', () => {
@@ -502,6 +503,15 @@ describe('/settings/bots page', () => {
     expect(html).toContain('Project 1')
     expect(html).toContain('Stop')
     expect(html).toContain('Reissue token')
+  })
+
+  test('a bot noticed as unused says when it stops unless it is used', () => {
+    const html = renderWithBots([
+      { ...activeBot, autoStopAt: '2026-12-31T00:00:00.000Z' },
+    ])
+    expect(html).toContain('Last used')
+    expect(html).toContain('Stops on')
+    expect(renderWithBots([activeBot])).not.toContain('Stops on')
   })
 
   test('expired badge takes priority over active; stopped hides actions', () => {
