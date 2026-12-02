@@ -849,7 +849,6 @@ export interface SchemaColumns {
     checkout_lease_token: 'nullable'
     created_at: 'notnull'
     email_domain: 'nullable'
-    external_posting_enabled: 'notnull'
     hd: 'nullable'
     id: 'notnull'
     link_expiry_default_days: 'nullable'

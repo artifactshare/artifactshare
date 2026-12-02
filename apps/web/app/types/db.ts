@@ -272,7 +272,6 @@ interface WorkspacesTable {
   checkout_lease_token: string | null
   checkout_lease_expires_at: string | null
   link_sharing_enabled: Generated<number>
-  external_posting_enabled: Generated<number>
   // Generated reflects the legacy 30 / 90 DB defaults. Product workspace
   // creation explicitly supplies the current 30 / NULL starting policy.
   link_expiry_default_days: Generated<number | null>
