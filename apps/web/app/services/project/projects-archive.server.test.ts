@@ -19,8 +19,8 @@ import {
 
 const TS = '2026-06-03T00:00:00.000Z'
 const OWNER = { id: 'u-owner', email: 'owner@example.com', emailVerified: true }
-const OTHER = { id: 'u-other', email: 'other@example.com' }
-const ADMIN = { id: 'u-admin', email: 'admin@example.com' }
+const OTHER = { id: 'u-other', email: 'other@example.com', emailVerified: true }
+const ADMIN = { id: 'u-admin', email: 'admin@example.com', emailVerified: true }
 const WS = 'ws-a'
 
 describe('archiveProjectContainer', () => {
@@ -34,7 +34,7 @@ describe('archiveProjectContainer', () => {
   })
 
   test('creator archives a project; it leaves the active list and joins archived', async () => {
-    const result = await archiveProjectContainer(db, WS, 'project-a', OWNER.id)
+    const result = await archiveProjectContainer(db, WS, 'project-a', OWNER)
     expect(result).toBe('ok')
     expect(await archivedAtOf(db, 'project-a')).not.toBeNull()
 
@@ -45,35 +45,35 @@ describe('archiveProjectContainer', () => {
   })
 
   test('a workspace admin may archive a project they did not create', async () => {
-    const result = await archiveProjectContainer(db, WS, 'project-a', ADMIN.id)
+    const result = await archiveProjectContainer(db, WS, 'project-a', ADMIN)
     expect(result).toBe('ok')
     expect(await archivedAtOf(db, 'project-a')).not.toBeNull()
   })
 
   test('a non-creator non-admin cannot archive', async () => {
-    const result = await archiveProjectContainer(db, WS, 'project-a', OTHER.id)
+    const result = await archiveProjectContainer(db, WS, 'project-a', OTHER)
     expect(result).toBe('forbidden')
     expect(await archivedAtOf(db, 'project-a')).toBeNull()
   })
 
   test('archiving a missing project returns not-found', async () => {
-    const result = await archiveProjectContainer(db, WS, 'nope', OWNER.id)
+    const result = await archiveProjectContainer(db, WS, 'nope', OWNER)
     expect(result).toBe('not-found')
   })
 
   test('a project in another workspace is not found', async () => {
-    const result = await archiveProjectContainer(db, WS, 'project-b', OWNER.id)
+    const result = await archiveProjectContainer(db, WS, 'project-b', OWNER)
     expect(result).toBe('not-found')
   })
 
   test('archiving is idempotent', async () => {
-    await archiveProjectContainer(db, WS, 'project-a', OWNER.id)
-    const again = await archiveProjectContainer(db, WS, 'project-a', OWNER.id)
+    await archiveProjectContainer(db, WS, 'project-a', OWNER)
+    const again = await archiveProjectContainer(db, WS, 'project-a', OWNER)
     expect(again).toBe('ok')
   })
 
   test('archiving does not move the contained shareables', async () => {
-    await archiveProjectContainer(db, WS, 'project-a', OWNER.id)
+    await archiveProjectContainer(db, WS, 'project-a', OWNER)
     expect(await containerOf(db, 's1')).toBe('project-a')
   })
 })
@@ -83,19 +83,14 @@ describe('unarchiveProjectContainer', () => {
   beforeEach(async () => {
     ;({ db } = createMigratedInMemoryDb())
     await seed(db)
-    await archiveProjectContainer(db, WS, 'project-a', OWNER.id)
+    await archiveProjectContainer(db, WS, 'project-a', OWNER)
   })
   afterEach(async () => {
     await db.destroy()
   })
 
   test('creator restores an archived project to the active list', async () => {
-    const result = await unarchiveProjectContainer(
-      db,
-      WS,
-      'project-a',
-      OWNER.id,
-    )
+    const result = await unarchiveProjectContainer(db, WS, 'project-a', OWNER)
     expect(result).toBe('ok')
     expect(await archivedAtOf(db, 'project-a')).toBeNull()
     const active = await listWorkspaceProjects(db, WS, OWNER)
@@ -112,29 +107,19 @@ describe('unarchiveProjectContainer', () => {
       .execute()
 
     await expect(
-      unarchiveProjectContainer(db, WS, 'project-a', OWNER.id),
+      unarchiveProjectContainer(db, WS, 'project-a', OWNER),
     ).resolves.toEqual({ kind: 'project-name-conflict' })
     expect(await archivedAtOf(db, 'project-a')).not.toBeNull()
   })
 
   test('admin may restore a project they did not create', async () => {
-    const result = await unarchiveProjectContainer(
-      db,
-      WS,
-      'project-a',
-      ADMIN.id,
-    )
+    const result = await unarchiveProjectContainer(db, WS, 'project-a', ADMIN)
     expect(result).toBe('ok')
     expect(await archivedAtOf(db, 'project-a')).toBeNull()
   })
 
   test('a non-creator non-admin cannot restore', async () => {
-    const result = await unarchiveProjectContainer(
-      db,
-      WS,
-      'project-a',
-      OTHER.id,
-    )
+    const result = await unarchiveProjectContainer(db, WS, 'project-a', OTHER)
     expect(result).toBe('forbidden')
     expect(await archivedAtOf(db, 'project-a')).not.toBeNull()
   })
@@ -151,18 +136,13 @@ describe('deleteProjectContainer', () => {
   })
 
   test('creator deletes an empty project', async () => {
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OWNER.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OWNER)
     expect(result).toBe('ok')
     expect(await containerExists(db, 'project-empty')).toBe(false)
   })
 
   test('a project that still holds a shareable cannot be deleted', async () => {
-    const result = await deleteProjectContainer(db, WS, 'project-a', OWNER.id)
+    const result = await deleteProjectContainer(db, WS, 'project-a', OWNER)
     expect(result).toBe('not-empty')
     expect(await containerExists(db, 'project-a')).toBe(true)
   })
@@ -170,23 +150,13 @@ describe('deleteProjectContainer', () => {
   test('a project holding only a shareable hidden from the actor is not empty', async () => {
     // Admin cannot see u-other's private file via viewer scope, but deletion
     // must still count it. project-hidden holds one private file owned by other.
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-hidden',
-      ADMIN.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-hidden', ADMIN)
     expect(result).toBe('not-empty')
     expect(await containerExists(db, 'project-hidden')).toBe(true)
   })
 
   test('a non-creator non-admin cannot delete', async () => {
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OTHER.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OTHER)
     expect(result).toBe('forbidden')
     expect(await containerExists(db, 'project-empty')).toBe(true)
   })
@@ -206,12 +176,7 @@ describe('deleteProjectContainer', () => {
       })
       .execute()
 
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OWNER.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OWNER)
     expect(result).toBe('ok')
     const defaults = await db
       .selectFrom('project_share_defaults')
@@ -222,13 +187,8 @@ describe('deleteProjectContainer', () => {
   })
 
   test('an archived empty project can be deleted', async () => {
-    await archiveProjectContainer(db, WS, 'project-empty', OWNER.id)
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OWNER.id,
-    )
+    await archiveProjectContainer(db, WS, 'project-empty', OWNER)
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OWNER)
     expect(result).toBe('ok')
     expect(await containerExists(db, 'project-empty')).toBe(false)
   })
@@ -359,12 +319,7 @@ describe('deleteProjectContainer with agent CLI credentials', () => {
 
   test('an expired credential with no live session no longer blocks deletion', async () => {
     await seedFamily({ credentialExpiresAt: PAST })
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OWNER.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OWNER)
     expect(result).toBe('ok')
     expect(await containerExists(db, 'project-empty')).toBe(false)
     // The authority row survives detached, keeping its name snapshot.
@@ -379,24 +334,14 @@ describe('deleteProjectContainer with agent CLI credentials', () => {
 
   test('a revoked credential with no live session no longer blocks deletion', async () => {
     await seedFamily({ credentialExpiresAt: FUTURE, revokedAt: TS })
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OWNER.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OWNER)
     expect(result).toBe('ok')
     expect(await containerExists(db, 'project-empty')).toBe(false)
   })
 
   test('an expired credential with a live linked session blocks deletion', async () => {
     await seedFamily({ credentialExpiresAt: PAST, sessionExpiresAt: FUTURE })
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OWNER.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OWNER)
     expect(result).toEqual({
       kind: 'has-agent-credentials',
       holderName: OWNER.id,
@@ -406,12 +351,7 @@ describe('deleteProjectContainer with agent CLI credentials', () => {
 
   test('a live credential blocks deletion with the holder name', async () => {
     await seedFamily({ credentialExpiresAt: FUTURE })
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OWNER.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OWNER)
     expect(result).toEqual({
       kind: 'has-agent-credentials',
       holderName: OWNER.id,
@@ -421,12 +361,7 @@ describe('deleteProjectContainer with agent CLI credentials', () => {
 
   test('an unexpired bootstrap authority on an expired session no longer blocks deletion', async () => {
     await seedBootstrap({ authorityExpiresAt: FUTURE, sessionExpiresAt: PAST })
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OWNER.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OWNER)
     expect(result).toBe('ok')
     expect(await containerExists(db, 'project-empty')).toBe(false)
     const authority = await db
@@ -442,12 +377,7 @@ describe('deleteProjectContainer with agent CLI credentials', () => {
       authorityExpiresAt: FUTURE,
       sessionExpiresAt: FUTURE,
     })
-    const result = await deleteProjectContainer(
-      db,
-      WS,
-      'project-empty',
-      OWNER.id,
-    )
+    const result = await deleteProjectContainer(db, WS, 'project-empty', OWNER)
     expect(result).toEqual({
       kind: 'has-agent-credentials',
       holderName: OWNER.id,
@@ -484,7 +414,7 @@ describe('deleteProjectContainer with agent CLI credentials', () => {
         family_id: 'family-a',
       })
       .execute()
-    const result = await deleteProjectContainer(db, WS, 'project-a', OWNER.id)
+    const result = await deleteProjectContainer(db, WS, 'project-a', OWNER)
     expect(result).toBe('not-empty')
   })
 })
@@ -500,7 +430,7 @@ describe('listArchivedWorkspaceProjects', () => {
   })
 
   test('returns only archived projects in this workspace', async () => {
-    await archiveProjectContainer(db, WS, 'project-a', OWNER.id)
+    await archiveProjectContainer(db, WS, 'project-a', OWNER)
     const archived = await listArchivedWorkspaceProjects(db, WS, OWNER)
     const ids = archived.map((p) => p.id)
     expect(ids).toContain('project-a')

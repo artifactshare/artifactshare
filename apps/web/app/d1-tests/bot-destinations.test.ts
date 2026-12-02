@@ -1050,7 +1050,12 @@ test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
       await import('../services/project/project-lifecycle.server')
     const prefix = `session-${change}`
     await seedProject(prefix)
-    const actor = { id: `${prefix}-owner`, workspaceId: `${prefix}-ws` }
+    const actor = {
+      id: `${prefix}-owner`,
+      workspaceId: `${prefix}-ws`,
+      email: `${prefix}@example.com`,
+      emailVerified: true,
+    }
     const a = `${prefix}-project`
     const b = `${prefix}-private`
     await database.batch([
@@ -1090,10 +1095,10 @@ test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
         }),
       ).toEqual({ kind: 'ok' })
       expect(
-        await deleteProjectContainer(db, actor.workspaceId, a, actor.id),
+        await deleteProjectContainer(db, actor.workspaceId, a, actor),
       ).toBe('ok')
       expect(
-        await deleteProjectContainer(db, actor.workspaceId, b, actor.id),
+        await deleteProjectContainer(db, actor.workspaceId, b, actor),
       ).toMatchObject({ kind: 'has-agent-credentials' })
     } else if (change === 'archive-secondary') {
       await db

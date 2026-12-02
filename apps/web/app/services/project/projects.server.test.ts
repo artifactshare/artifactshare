@@ -38,6 +38,8 @@ import {
 } from './project-placement.server'
 import { projectPlacementSql } from '~/modules/access'
 
+const OWNER = { id: 'u1', email: 'owner@example.com', emailVerified: true }
+
 // Existing normalization tests predate the actor-shaped service boundary and
 // all seed the same creator. Keep their fixtures compact while routing every
 // call through the production actor API.
@@ -860,7 +862,7 @@ describe('concurrent project restore', () => {
       })
 
       await expect(
-        unarchiveProjectContainer(racingDb, 'ws-a', 'project-a', 'u1'),
+        unarchiveProjectContainer(racingDb, 'ws-a', 'project-a', OWNER),
       ).resolves.toBe('ok')
 
       expect(restoredByConcurrentRequest).toBe(true)
@@ -1128,7 +1130,7 @@ describe('canEditProjectContainer', () => {
       .execute()
 
     await expect(
-      archiveProjectContainer(db, 'ws-a', 'project-a', 'u1'),
+      archiveProjectContainer(db, 'ws-a', 'project-a', OWNER),
     ).resolves.toBe('forbidden')
     await expect(
       db
@@ -1623,7 +1625,7 @@ describe('unarchiveProjectContainer plan limits', () => {
   test('rejects unarchive when the active project limit is reached', async () => {
     await seedProjects(6, 0)
     await expect(
-      unarchiveProjectContainer(db, 'ws-a', 'project-0', 'u1'),
+      unarchiveProjectContainer(db, 'ws-a', 'project-0', OWNER),
     ).resolves.toEqual({
       kind: 'project-limit-reached',
       limit: 5,
@@ -1642,7 +1644,7 @@ describe('unarchiveProjectContainer plan limits', () => {
   test('unarchives when below the active project limit', async () => {
     await seedProjects(5, 0)
     await expect(
-      unarchiveProjectContainer(db, 'ws-a', 'project-0', 'u1'),
+      unarchiveProjectContainer(db, 'ws-a', 'project-0', OWNER),
     ).resolves.toBe('ok')
     expect(
       await db
@@ -1678,7 +1680,7 @@ describe('unarchiveProjectContainer plan limits', () => {
     }
 
     await expect(
-      unarchiveProjectContainer(db, 'ws-a', 'project-0', 'u1'),
+      unarchiveProjectContainer(db, 'ws-a', 'project-0', OWNER),
     ).resolves.toBe('ok')
   })
 })
