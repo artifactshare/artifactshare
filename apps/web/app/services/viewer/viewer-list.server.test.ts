@@ -78,15 +78,16 @@ describe('viewer-list.server', () => {
       ).toEqual({ kind: 'not-found' })
     })
 
-    test('removed requester with a verified residual grant is eligible', async () => {
+    test('removed requester with a verified residual grant is not-found', async () => {
       await grant(db, 's1', removedUser.email)
-      const result = await listShareableViewers(db, {
-        user: removedUser,
-        shareableId: 's1',
-        cursor: null,
-        limit: null,
-      })
-      expect(result.kind).toBe('ok')
+      expect(
+        await listShareableViewers(db, {
+          user: removedUser,
+          shareableId: 's1',
+          cursor: null,
+          limit: null,
+        }),
+      ).toEqual({ kind: 'not-found' })
     })
 
     test('other-workspace requester with a verified grant is eligible', async () => {

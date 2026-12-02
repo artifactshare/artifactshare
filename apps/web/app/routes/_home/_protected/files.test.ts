@@ -277,7 +277,7 @@ describe('/files loader', () => {
     ).toBe(false)
   })
 
-  test('withholds grant evidence from removed owners who retain direct access', async () => {
+  test('withholds the file and its grant evidence from a removed owner who also holds a direct grant', async () => {
     await db
       .insertInto('shareables')
       .values({
@@ -335,12 +335,17 @@ describe('/files loader', () => {
     for (const rows of [
       await listRecentArtifactsPage(db, VIEWER, 1),
       await listRecentArtifactsLimited(db, VIEWER),
-      await projectFileRowsQuery(db, OWNER_PROJECT, VIEWER).execute(),
     ]) {
       expect(rows.find((row) => row.id === 'former-owner')).toMatchObject({
+        visible: 0,
         has_direct_grants: null,
       })
     }
+    expect(
+      (await projectFileRowsQuery(db, OWNER_PROJECT, VIEWER).execute()).map(
+        (row) => row.id,
+      ),
+    ).not.toContain('former-owner')
   })
 
   test('normalizes page in one redirect', async () => {

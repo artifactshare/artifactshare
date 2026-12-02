@@ -69,6 +69,28 @@ describe('shared projects across workspaces', () => {
     ).resolves.toBeNull()
   })
 
+  test('a member removed from the source workspace no longer lists or resolves its shared project', async () => {
+    await expect(
+      findSharedProjectForViewer(db, 'p-shared', viewer),
+    ).resolves.not.toBeNull()
+    await db
+      .insertInto('workspace_members')
+      .values({
+        workspace_id: 'ws-a',
+        user_id: 'u-viewer',
+        role: 'member',
+        status: 'removed',
+        created_at: TS,
+        updated_at: TS,
+      })
+      .execute()
+
+    await expect(listSharedProjects(db, viewer)).resolves.toEqual([])
+    await expect(
+      findSharedProjectForViewer(db, 'p-shared', viewer),
+    ).resolves.toBeNull()
+  })
+
   test('findSharedProjectForViewer does not resolve unrelated or archived projects', async () => {
     await expect(
       findSharedProjectForViewer(db, 'p-unrelated', viewer),

@@ -4828,6 +4828,212 @@ describe('headless publish wiring', () => {
     },
   )
 
+  async function joinWorkspaceA(userId: string) {
+    await db
+      .insertInto('workspace_members')
+      .values({
+        workspace_id: 'ws-a',
+        user_id: userId,
+        role: 'member',
+        status: 'active',
+        created_at: NOW,
+        updated_at: NOW,
+      })
+      .execute()
+  }
+
+  async function postIntoProject(projectId: string, posterId: string) {
+    const poster = await loadMcpUser(db, posterId)
+    if (!poster) throw new Error('seed failed')
+    const posted = await uploadShareable(db, poster, {
+      file: buildArtifactFile('# Posted', 'markdown'),
+      visibility: 'project',
+      grantEmails: [],
+      containerId: projectId,
+    })
+    if (posted.kind !== 'ok') throw new Error(`post failed: ${posted.kind}`)
+    return posted.id
+  }
+
+  function fileState(id: string) {
+    return db
+      .selectFrom('shareables')
+      .select(['title_override', 'current_version_id', 'container_id'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow()
+  }
+
+  async function replaceRenameAndMove(id: string, destination: string) {
+    return [
+      await callTool(db, 'update_artifact', { id, content: '# Replaced' }),
+      await callTool(db, 'edit_artifact', { id, title: 'Renamed' }),
+      await callTool(db, 'edit_artifact', { id, project_id: destination }),
+    ]
+  }
+
+  test.each([
+    ['viewer', false],
+    ['contributor', true],
+    ['manager', true],
+  ] as const)(
+    "a %s in a private project may replace, rename and move another poster's file: %s",
+    async (role, writes) => {
+      await joinWorkspaceA('owner-1')
+      const projectId = await seedProjectWithCallerRole(role)
+      const destination = await createTestProject(db, 'ws-a', 'creator-2', {
+        name: 'Open to the company',
+        description: null,
+        baseVisibility: 'workspace',
+      })
+      const id = await postIntoProject(projectId, 'creator-2')
+      const before = await fileState(id)
+
+      for (const body of await replaceRenameAndMove(id, destination)) {
+        if (writes) expect(body.result?.isError).toBeFalsy()
+        else expect(errorPayload(body).code).toBe('not-found')
+      }
+
+      const after = await fileState(id)
+      if (!writes) {
+        expect(after).toEqual(before)
+        return
+      }
+      expect(after).toMatchObject({
+        title_override: 'Renamed',
+        container_id: destination,
+      })
+      expect(after.current_version_id).not.toBe(before.current_version_id)
+    },
+  )
+
+  test('a view-only member of a company-wide project still edits other posters’ files there', async () => {
+    await joinWorkspaceA('owner-1')
+    await seedUser(db, { id: 'creator-2', workspaceId: 'ws-a' })
+    const projectId = await createTestProject(db, 'ws-a', 'creator-2', {
+      name: 'Company project',
+      description: null,
+      baseVisibility: 'workspace',
+    })
+    await db
+      .insertInto('project_share_defaults')
+      .values({
+        id: 'default-company-viewer',
+        project_container_id: projectId,
+        email: 'owner-1@example.com',
+        role: 'viewer',
+        display_name: null,
+        created_by_id: 'creator-2',
+        created_at: NOW,
+        updated_at: NOW,
+      })
+      .execute()
+    const destination = await createTestProject(db, 'ws-a', 'creator-2', {
+      name: 'Another company project',
+      description: null,
+      baseVisibility: 'workspace',
+    })
+    const id = await postIntoProject(projectId, 'creator-2')
+
+    for (const body of await replaceRenameAndMove(id, destination))
+      expect(body.result?.isError).toBeFalsy()
+    await expect(fileState(id)).resolves.toMatchObject({
+      title_override: 'Renamed',
+      container_id: destination,
+    })
+  })
+
+  test('a view-only member still replaces and renames a file they posted themselves', async () => {
+    await joinWorkspaceA('owner-1')
+    const projectId = await seedProjectWithCallerRole('contributor')
+    const id = await postIntoProject(projectId, 'owner-1')
+    await db
+      .updateTable('project_share_defaults')
+      .set({ role: 'viewer' })
+      .where('project_container_id', '=', projectId)
+      .execute()
+    const before = await fileState(id)
+
+    expect(
+      (await callTool(db, 'update_artifact', { id, content: '# Mine' })).result
+        ?.isError,
+    ).toBeFalsy()
+    expect(
+      (await callTool(db, 'edit_artifact', { id, title: 'Still mine' })).result
+        ?.isError,
+    ).toBeFalsy()
+    const after = await fileState(id)
+    expect(after.title_override).toBe('Still mine')
+    expect(after.current_version_id).not.toBe(before.current_version_id)
+  })
+
+  test('a member removed from a workspace no longer opens its files through the project audience or a grant', async () => {
+    await seedWorkspace(db, { id: 'ws-b', hd: 'b.example' })
+    await seedUser(db, { id: 'host-b', workspaceId: 'ws-b' })
+    const projectId = await createTestProject(db, 'ws-b', 'host-b', {
+      name: 'Private in B',
+      description: null,
+      baseVisibility: 'private',
+    })
+    await db
+      .insertInto('project_share_defaults')
+      .values({
+        id: 'default-removed-member',
+        project_container_id: projectId,
+        email: 'owner-1@example.com',
+        role: 'viewer',
+        display_name: null,
+        created_by_id: 'host-b',
+        created_at: NOW,
+        updated_at: NOW,
+      })
+      .execute()
+    const host = await loadMcpUser(db, 'host-b')
+    if (!host) throw new Error('seed failed')
+    const projectFile = await postIntoProject(projectId, 'host-b')
+    const granted = await uploadShareable(db, host, {
+      file: buildArtifactFile('# Granted', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
+    if (granted.kind !== 'ok') throw new Error('setup failed')
+    await db
+      .insertInto('shareable_grants')
+      .values({
+        shareable_id: granted.id,
+        granted_email: 'owner-1@example.com',
+        granted_by: 'host-b',
+        granted_at: NOW,
+      })
+      .execute()
+    storageMock.getArtifact.mockImplementation(async () => ({
+      text: async () => '# Shared',
+      size: 8,
+    }))
+    const opens = async () =>
+      Promise.all(
+        [projectFile, granted.id].map(async (id) => {
+          const body = await callTool(db, 'get_artifact', { id })
+          return body.result?.isError ? errorPayload(body).code : 'open'
+        }),
+      )
+    await expect(opens()).resolves.toEqual(['open', 'open'])
+
+    await db
+      .insertInto('workspace_members')
+      .values({
+        workspace_id: 'ws-b',
+        user_id: 'owner-1',
+        role: 'member',
+        status: 'removed',
+        created_at: NOW,
+        updated_at: NOW,
+      })
+      .execute()
+
+    await expect(opens()).resolves.toEqual(['not-found', 'not-found'])
+  })
+
   test('edit_project unarchives and edits a project in one call', async () => {
     const id = await createTestProject(db, 'ws-a', 'owner-1', {
       name: 'Dormant',
