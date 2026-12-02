@@ -114,7 +114,9 @@ IsProjectAdmin == kind = "project" /\ sameWs /\ ActiveAdminRow
    home workspace being the artifact workspace, with access not revoked. The
    project branch is roles.ts projectActionAllowedSql with project.view:
    inside the project workspace the creator or anyone on a workspace project,
-   a Team admin of their home workspace, or any verified audience entry. *)
+   a Team admin of their home workspace, or any verified audience entry, and
+   none of them for a viewer whose access is revoked (the active rung). A
+   grant opens only while the viewer's access is not revoked. *)
 OpenWith(linkHolder) ==
     \/ vis = "link" /\ AnonymousLinkAllowed /\ linkHolder
     \/ owner /\ ~Revoked
@@ -123,9 +125,9 @@ OpenWith(linkHolder) ==
     \/ vis = "project" /\ kind = "project" /\
          \/ ~Revoked /\ baseVis = "workspace" /\ sameWs
          \/ IsProjectCreator /\ ~Revoked
-         \/ IsProjectAdmin
-         \/ verified /\ projectGrant
-    \/ verified /\ shareGrant
+         \/ IsProjectAdmin /\ ~Revoked
+         \/ verified /\ projectGrant /\ ~Revoked
+    \/ verified /\ shareGrant /\ ~Revoked
 Open == OpenWith(TRUE)
 
 -----------------------------------------------------------------------------
@@ -133,18 +135,21 @@ Open == OpenWith(TRUE)
 
 (* Project lookups. modules/access/facts.ts projectAccessAllowed /
    projectAccessAllowedSql: roles.ts project.view, and outside the project
-   workspace only while the project is not archived. *)
+   workspace only while the project is not archived. A revoked viewer has no
+   role, inside the workspace or out. *)
 ProjectAccessAllowed ==
     /\ kind = "project"
+    /\ ~Revoked
     /\ IF sameWs
-         THEN \/ ~Revoked /\ (baseVis = "workspace" \/ creator)
+         THEN \/ baseVis = "workspace" \/ creator
               \/ IsProjectAdmin
               \/ verified /\ projectGrant
          ELSE ~archived /\ verified /\ projectGrant
 (* projects.server.ts findWorkspaceProject (projectSummaryQuery, archived = false) *)
 WorkspaceProjectFound == sameWs /\ kind = "project" /\ ~archived /\ ProjectAccessAllowed
-(* projects.server.ts findSharedProjectForViewer (sharedProjectSummaryQuery) *)
-SharedProjectFound == kind = "project" /\ ~archived /\ verified /\ projectGrant
+(* projects.server.ts findSharedProjectForViewer (sharedProjectSummaryQuery):
+   an unarchived project and roles.ts projectActionAllowedSql with project.view *)
+SharedProjectFound == kind = "project" /\ ~archived /\ ProjectAccessAllowed
 (* projects.$id.tsx loader: findWorkspaceProject, else findSharedProjectForViewer, else 404 *)
 ProjectOpen == WorkspaceProjectFound \/ SharedProjectFound
 
@@ -224,11 +229,13 @@ IndexListed == ProjectAccessAllowed
 SharedListed == ~sameWs /\ SharedProjectFound
 (* project-membership.server.ts suggestProjects (includeArchived = false) *)
 SuggestListed == ProjectAccessAllowed /\ ~archived
-(* project-membership.server.ts listJoinedProjectsForDropdown *)
+(* project-membership.server.ts listJoinedProjectsForDropdown: roles.ts
+   projectActionAllowedSql with project.view on an unarchived project *)
 DropdownListed ==
     /\ joined /\ kind = "project" /\ ~archived
+    /\ ~Revoked
     /\ \/ sameWs /\
-            \/ ~Revoked /\ (baseVis = "workspace" \/ creator)
+            \/ baseVis = "workspace" \/ creator
             \/ projectGrant /\ verified
             \/ ActiveAdminRow
        \/ ~sameWs /\ projectGrant /\ verified
@@ -246,8 +253,9 @@ ProjectManage ==
        \/ verified /\ projectGrant /\ sameWs /\ ~Revoked
 Joinable ==
     /\ kind = "project" /\ ~archived
+    /\ ~Revoked
     /\ \/ sameWs /\
-            \/ ~Revoked /\ (baseVis = "workspace" \/ creator)
+            \/ baseVis = "workspace" \/ creator
             \/ projectGrant /\ verified
             \/ ActiveAdminRow
        \/ ~sameWs /\ projectGrant /\ verified
@@ -282,6 +290,11 @@ SearchLinkNeedsGrantOrView ==
 RevokedLinkListNeedsGrant ==
     (CanListSql /\ vis = "link" /\ Revoked)
         => (verified /\ shareGrant) \/ IsTeamAdmin
+
+(* A viewer whose access to the workspace is revoked has no project role and
+   no grant there, so they open only a link file and no project page. *)
+RevokedOpensOnlyLinks == (Open /\ Revoked) => vis = "link"
+RevokedFindsNoProject == Revoked => ~ProjectOpen
 
 (* Whatever the workspace lists show, search finds, unless archived. *)
 WorkspaceListIsSearched ==

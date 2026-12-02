@@ -18,7 +18,7 @@ const PROJECT_ROLE_RANK = {
 
 const PROJECT_ACTION_MIN_ROLE = {
   'project.view': 'viewer',
-  'artifact.write': 'viewer',
+  'artifact.write': 'contributor',
   'project.post': 'contributor',
   'project.edit': 'manager',
   'project.archive': 'manager',
@@ -34,6 +34,7 @@ const adminRequiresTeamPlan = true
 export type ProjectRoleFacts = {
   isCreator: boolean
   inProjectWorkspace: boolean
+  workspaceAccessRevoked: boolean
   isHomeWorkspaceAdmin: boolean
   workspacePlanTier: PlanTier
   baseVisibility: ProjectBaseVisibility
@@ -53,6 +54,7 @@ export function workspaceAdminManagesProjects(admin: {
 export function effectiveProjectRole(
   facts: ProjectRoleFacts,
 ): ProjectShareRole | null {
+  if (facts.workspaceAccessRevoked) return null
   if (facts.isCreator && facts.inProjectWorkspace) return 'manager'
   if (workspaceAdminManagesProjects(facts)) return 'manager'
   if (!facts.inProjectWorkspace)
@@ -89,6 +91,7 @@ export function projectRoleFromRank(rank: number): ProjectShareRole | null {
 
 type ProjectRoleRungs<T> = {
   inWorkspace: () => T
+  active: () => T
   workspaceProject: () => T
   creator: () => T
   workspaceAdmin: () => T
@@ -109,10 +112,13 @@ function projectRoleReaches<T>(
     rungs.creator(),
     ...(min === 'viewer' ? [] : [rungs.audience(min)]),
   ]
-  return rungs.any([
-    rungs.all([inWorkspace, rungs.any(inside)]),
-    rungs.workspaceAdmin(),
-    ...(min === 'viewer' ? [rungs.audience('viewer')] : []),
+  return rungs.all([
+    rungs.any([
+      rungs.all([inWorkspace, rungs.any(inside)]),
+      rungs.workspaceAdmin(),
+      ...(min === 'viewer' ? [rungs.audience('viewer')] : []),
+    ]),
+    rungs.active(),
   ])
 }
 
@@ -152,10 +158,8 @@ function actorTerms(actor: ProjectActor) {
     return {
       id: column('id'),
       home,
-      inWorkspace: (workspaceId: RawBuilder<unknown>) => sql<boolean>`(
-        ${home(workspaceId)}
-        AND NOT ${workspaceAccessRevokedSql(workspaceId, column('id'))}
-      )`,
+      revoked: (workspaceId: RawBuilder<unknown>) =>
+        workspaceAccessRevokedSql(workspaceId, column('id')),
       email: (emailColumn: string) => sql<boolean>`(
         ${column('email_verified')} = 1
         AND ${lowerEmail(emailColumn)} = ${lowerEmail(`${actor.row}.email`)}
@@ -171,8 +175,8 @@ function actorTerms(actor: ProjectActor) {
       WHERE project_home_user.id = ${actor.id}
         AND project_home_user.workspace_id = ${workspaceId}
     )`,
-    inWorkspace: (workspaceId: RawBuilder<unknown>) =>
-      inProjectWorkspaceSql(workspaceId, actor.id),
+    revoked: (workspaceId: RawBuilder<unknown>) =>
+      workspaceAccessRevokedSql(workspaceId, actor.id),
     email: (emailColumn: string) =>
       email === null
         ? sql<boolean>`0 = 1`
@@ -198,7 +202,8 @@ function projectRoleReachesSql(
       ? sql<boolean>`(${options.creatorAndAdmin} AND ${rung})`
       : rung
   return projectRoleReaches<RawBuilder<boolean>>(min, {
-    inWorkspace: () => terms.inWorkspace(workspaceId),
+    inWorkspace: () => terms.home(workspaceId),
+    active: () => sql<boolean>`NOT ${terms.revoked(workspaceId)}`,
     workspaceProject: () =>
       sql<boolean>`${container('base_visibility')} = 'workspace'`,
     creator: () =>

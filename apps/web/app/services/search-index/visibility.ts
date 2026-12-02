@@ -38,7 +38,8 @@ export function visibilityPredicate(input: SearchVisibility) {
   const teamAdmin = () => value(Number(input.teamAdmin))
   const projectView = () =>
     projectActionReaches<string>('project.view', {
-      inWorkspace: () => `(${identity()}=1 AND ${ownWorkspace()}=1)`,
+      inWorkspace: () => `${ownWorkspace()}=1`,
+      active: () => `${identity()}=1`,
       workspaceProject: () => "c.base='workspace'",
       creator: () => `c.creator=${value(input.actor)}`,
       workspaceAdmin: () => `${teamAdmin()}=1`,

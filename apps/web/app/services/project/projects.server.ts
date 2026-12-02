@@ -1,9 +1,7 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { nanoid } from 'nanoid'
-import { lowerEmail } from '~/lib/grant-emails.server'
 import { nowIso } from '~/lib/datetime'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
-import { grantMatchEmail } from '~/services/access.server'
 import {
   projectAccessAllowedSql,
   projectActionAllowedSql,
@@ -382,14 +380,7 @@ function sharedProjectSummaryQuery(db: Kysely<DB>, viewer: ShareableViewer) {
     ])
     .where('c.kind', '=', 'project')
     .where('c.archived_at', 'is', null)
-    .where(({ exists, selectFrom }) =>
-      exists(
-        selectFrom('project_share_defaults as d')
-          .select('d.id')
-          .whereRef('d.project_container_id', '=', 'c.id')
-          .where(lowerEmail('d.email'), '=', grantMatchEmail(viewer)),
-      ),
-    )
+    .where(projectActionAllowedSql('c', viewer, 'project.view'))
 }
 
 export async function listSharedProjects(

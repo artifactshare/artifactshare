@@ -353,6 +353,10 @@ function openOrListSql(
                   'open_viewer.email',
                 )}
             )
+            AND NOT ${workspaceAccessRevokedSql(
+              sql.ref('shareables.workspace_id'),
+              sql.ref('open_viewer.id'),
+            )}
           )
         )
     )
@@ -380,7 +384,11 @@ export function viewerAccessAllowed(viewer: ViewerAccessFacts): boolean {
     projectRoleAllows(viewer.projectRole, 'project.view')
   )
     return true
-  return viewer.viewerEmailVerified && viewer.hasShareableGrant
+  return (
+    viewer.viewerEmailVerified &&
+    viewer.hasShareableGrant &&
+    !viewer.workspaceAccessRevoked
+  )
 }
 
 export function viewerAccessFactsQuery(
