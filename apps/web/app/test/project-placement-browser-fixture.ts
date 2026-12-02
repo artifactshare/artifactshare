@@ -17,8 +17,8 @@ export function projectPlacementBrowserFixture(allowOther: boolean) {
 
 export function projectPlacementCandidatesBrowserFixture(allowOther: boolean) {
   return withPlacementFixture(allowOther, async ({ db, sqlite }, owner) => {
-    // Bot destination discovery requires a workspace admin. On plus, that
-    // role alone still cannot place into another creator's private project.
+    // Bot destination discovery requires a workspace admin, who manages every
+    // project in the workspace on every plan.
     await db
       .insertInto('workspace_members')
       .values({
