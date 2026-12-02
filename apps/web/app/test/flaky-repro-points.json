@@ -1,5 +1,6 @@
 {
   "shell-save-response": "Hold the preview shell after a saved annotation response arrives, before it handles it, as a busy main thread would.",
   "shell-to-frame-message": "Deliver preview shell messages to the document frame late, in the order they were sent.",
-  "shell-frame-load": "Deliver the document frame's load event to the preview shell late, as a document still fetching a slow image or font would."
+  "shell-frame-load": "Deliver the document frame's load event to the preview shell late, as a document still fetching a slow image or font would.",
+  "route-action": "Hold a route action that a browser test runs in the page, before it reads the submitted request, as a busy main thread would."
 }

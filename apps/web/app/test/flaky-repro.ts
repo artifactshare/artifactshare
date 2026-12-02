@@ -41,7 +41,8 @@ let parsed: Map<string, number> | undefined
 const delays = () => (parsed ??= parseDelays(process.env.FLAKY_REPRO_DELAYS))
 
 // Milliseconds this run holds at `point`, or 0 when it does not hold there.
-const reproDelay = (point: ReproDelayPoint): number => delays().get(point) ?? 0
+export const reproDelay = (point: ReproDelayPoint): number =>
+  delays().get(point) ?? 0
 
 // One repetition's directory, where the runner collects what this run saw.
 const runDirectory = () => process.env.FLAKY_REPRO_DIR
@@ -110,6 +111,22 @@ export async function recordReproHolds(page: Page): Promise<void> {
   despite('the holds this run recorded', () => {
     mkdirSync(directory, { recursive: true })
     appendFileSync(join(directory, 'holds.jsonl'), `${JSON.stringify(holds)}\n`)
+  })
+}
+
+/**
+ * Record that `point` held once, for a hold that runs in the test's own page
+ * (a vitest browser test) rather than in a page a browser command drives.
+ */
+export function recordReproHold(point: ReproDelayPoint): void {
+  const directory = runDirectory()
+  if (!directory) return
+  despite('the hold this run recorded', () => {
+    mkdirSync(directory, { recursive: true })
+    appendFileSync(
+      join(directory, 'holds.jsonl'),
+      `${JSON.stringify({ [point]: 1 })}\n`,
+    )
   })
 }
 

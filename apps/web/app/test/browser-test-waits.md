@@ -141,7 +141,10 @@ Repetition alone rarely reproduces a race. `--delay <point>=<ms>` holds one
 named step from `flaky-repro-points.json`, long enough to make the losing order
 certain; `--list` prints what each point holds. A point is a hold installed into
 the page under test from a browser command, through
-`holdAtReproPoint` in `flaky-repro.ts`, never a switch in product code. With no
+`holdAtReproPoint` in `flaky-repro.ts`, never a switch in product code. A step
+that runs in the test's own page, such as a route action a test helper calls,
+asks `reproHoldAt` in `repro-hold.ts` once before the scenario and awaits the
+hold it returns at that step. With no
 `--delay`, nothing is installed and the scenario keeps its own timing, so a
 normal run carries none of this.
 

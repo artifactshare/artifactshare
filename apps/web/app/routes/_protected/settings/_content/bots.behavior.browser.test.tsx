@@ -5,13 +5,14 @@ import { waitForBrowserLayout } from '~/test/browser-layout'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider, useLoaderData } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { bindI18n } from '~/lib/i18n'
 import { BotSection } from '../+components/bot-section'
 import '~/app.css'
 import { action as botAction } from './bots'
 import { settingsAdminGate } from '../+lib/settings-admin.server'
+import { reproHoldAt } from '~/test/repro-hold'
 const services = vi.hoisted(() => ({
   updateWorkspaceBotDestinations: vi.fn(),
   createWorkspaceBot: vi.fn(),
@@ -37,14 +38,21 @@ function submitBot({
   // The admin gate admitted this admin; the gate has its own tests.
   const context = routeContext({ user: viewer })
   context.set(settingsAdminGate, 'allowed')
-  return botAction({
-    request,
-    params,
-    context,
-    url: new URL(request.url),
-    pattern: '/settings/bots',
-  })
+  const run = () =>
+    botAction({
+      request,
+      params,
+      context,
+      url: new URL(request.url),
+      pattern: '/settings/bots',
+    })
+  return holdAction ? holdAction().then(run) : run()
 }
+
+let holdAction: Awaited<ReturnType<typeof reproHoldAt>>
+beforeAll(async () => {
+  holdAction = await reproHoldAt('route-action')
+})
 
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
 afterEach(() => vi.restoreAllMocks())
@@ -181,15 +189,17 @@ test('requires explicit primary replacement, preserves failed input and prevents
       .toBeChecked()
     await save.click()
     await expect.element(save).toBeDisabled()
-    expect(saved).toEqual(
-      [1, 2].map(() => ({
-        intent: 'destinations',
-        botUserId: 'reports',
-        projectId: 'b',
-        projectIds: ['b'],
-        revision: 'revision',
-      })),
-    )
+    await expect
+      .poll(() => saved)
+      .toEqual(
+        [1, 2].map(() => ({
+          intent: 'destinations',
+          botUserId: 'reports',
+          projectId: 'b',
+          projectIds: ['b'],
+          revision: 'revision',
+        })),
+      )
     await act(async () => release!())
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
     await expect
