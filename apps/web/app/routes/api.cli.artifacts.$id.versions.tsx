@@ -10,6 +10,7 @@ import { getCliAuthority, requireUser } from '~/middleware/context'
 import { authorizeAgentArtifactRead } from '~/modules/access'
 import { getArtifactVersions } from '~/services/artifact/artifact-versions.server'
 import { withDb } from '~/services/db.server'
+import { recordBotRead } from '~/services/security/security-audit.server'
 import type { Route } from './+types/api.cli.artifacts.$id.versions'
 import { assertNever } from '~/lib/assert-never'
 
@@ -40,6 +41,10 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
     })
     switch (result.kind) {
       case 'ok':
+        recordBotRead(db, context, 'artifact.read', {
+          type: 'shareable',
+          id: parsed.data.id,
+        })
         return Response.json(ArtifactVersionsResponseSchema.parse(result.data))
       case 'invalid-cursor':
         return errorResponse(

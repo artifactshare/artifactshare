@@ -16,6 +16,10 @@ import {
   listCliArtifacts,
 } from '~/services/cli/cli-artifacts.server'
 import { withDb } from '~/services/db.server'
+import {
+  recordBotRead,
+  type BotReadAuditSubject,
+} from '~/services/security/security-audit.server'
 import { assertNever } from '~/lib/assert-never'
 import type { Route } from './+types/api.cli.artifacts'
 
@@ -54,6 +58,9 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     return cliScopeDeniedResponse()
   const authority = cliReadAuthority(resolved)
   if (authority === 'denied') return cliScopeDeniedResponse()
+  const auditSubject: BotReadAuditSubject = projectId
+    ? { type: 'project', id: projectId }
+    : { type: 'workspace', id: user.workspaceId }
 
   return await withDb(async (db) => {
     if (isArtifactsSearch(queryParams.data)) {
@@ -90,6 +97,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
             400,
           )
         case 'ok':
+          recordBotRead(db, context, 'artifact.search', auditSubject)
           return Response.json(
             artifactsListForClient(
               ArtifactsListResponseSchema.parse(result.data),
@@ -119,6 +127,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
         case 'invalid-project':
           return errorResponse('invalid-destination', 'Invalid project.', 400)
         case 'ok':
+          recordBotRead(db, context, 'artifact.list', auditSubject)
           return Response.json(
             artifactsListForClient(
               ArtifactsListResponseSchema.parse(result.data),
@@ -138,6 +147,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     })
     switch (result.kind) {
       case 'ok':
+        recordBotRead(db, context, 'artifact.list', auditSubject)
         return Response.json(
           artifactsListForClient(
             ArtifactsListResponseSchema.parse(result.data),
