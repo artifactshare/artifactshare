@@ -41,8 +41,8 @@ export {
   isWorkspaceAccessRevoked,
   shareableVisibility,
   viewerAccessAllowed,
-  workspaceAccessRevokedSql,
 } from './facts'
+export { workspaceAccessRevokedSql } from './revocation'
 export {
   viewedShareables,
   visibleShareableSql,

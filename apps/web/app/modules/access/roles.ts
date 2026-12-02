@@ -6,7 +6,7 @@ import type {
   ProjectBaseVisibility,
   ProjectShareRole,
 } from '~/lib/shareable-types'
-import { workspaceAccessRevokedSql } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 import { activeWorkspaceAdminSql } from './workspace-admin'
 
 const PROJECT_ROLE_RANK = {

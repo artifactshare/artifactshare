@@ -1,6 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
-import { workspaceAccessRevokedSql } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 import type { DB } from '~/types/db'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 

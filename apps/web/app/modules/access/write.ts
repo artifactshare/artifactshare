@@ -5,11 +5,8 @@ import {
   cliWriteAuthority,
 } from '~/lib/cli-authority-policy'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import {
-  isActiveShareableOwner,
-  isWorkspaceAccessRevoked,
-  workspaceAccessRevokedSql,
-} from './facts'
+import { isActiveShareableOwner, isWorkspaceAccessRevoked } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 import { isPublisherArtifact, publisherArtifactSql } from './publisher'
 import { isAgentPublishableDestination, uploadPlacementSql } from './placement'
 import {

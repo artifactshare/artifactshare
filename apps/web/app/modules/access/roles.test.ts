@@ -8,7 +8,7 @@ import type { ProjectShareRole } from '~/lib/shareable-types'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { activeWorkspaceAdminSql } from './workspace-admin'
-import { workspaceAccessRevokedSql } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 import {
   canActOnUnarchivedProject,
   canEditProjectContainer,

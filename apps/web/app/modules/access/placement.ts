@@ -8,7 +8,7 @@ import {
   type CliAuthority,
   cliWriteAuthority,
 } from '~/lib/cli-authority-policy'
-import { workspaceAccessRevokedSql } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 import { publisherAuthoritySql } from './publisher'
 import { activeWorkspaceAdminSql } from './workspace-admin'
 

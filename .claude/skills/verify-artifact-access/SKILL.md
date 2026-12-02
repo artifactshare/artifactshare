@@ -40,7 +40,7 @@ Run the check when a change touches any of these. The model describes them as of
 | --- | --- |
 | `modules/access/facts.ts` `viewerAccessAllowed` and `facts`; `modules/access/open-shareable.ts` `openShareable`, which every single-artifact read calls (the artifact page, downloads, versions, comments, embeds, previews, access requests, Slack unfurls, and the sandbox Worker) | `Open`, `AnonymousLinkAllowed`, `IsTeamAdmin`, `IsProjectCreator`, `IsProjectAdmin` |
 | `modules/access/facts.ts` `activeLinkExpiry` | `ActiveLinkExpiry` |
-| `modules/access/facts.ts` `workspaceAccessRevokedSql`, `isWorkspaceAccessRevoked` | `Revoked` |
+| `modules/access/revocation.ts` `workspaceAccessRevokedSql`; `modules/access/facts.ts` `isWorkspaceAccessRevoked` | `Revoked` |
 | `modules/access/facts.ts` `projectAccessAllowed`, `projectAccessAllowedSql` | `ProjectAccessAllowed` |
 | `modules/access/facts.ts` `anonymousLinkAllowedSql` | `AnonymousLinkAllowed` |
 | `visibleShareables` with scope `workspace`: `services/home/home.server.ts` `artifactSelectQuery`, `routes/_home/_protected/files.tsx` `loader`, `services/cli/cli-resolve.server.ts` `artifactCandidates` and `versionCandidates`, `services/events.server.ts` `listFeedEvents` slice `all`. Scope `everywhere`: `services/mcp/artifact-resource.server.ts` `list` and the own files of `services/search/search-palette.server.ts` `searchPalette`, each with its own narrowing | `WorkspaceList` |
