@@ -297,17 +297,18 @@ describe('createWorkspaceBot', () => {
     expect(grant).toEqual({ role: 'contributor' })
   })
 
-  test('no grant for a workspace-visible destination', async () => {
+  test('a Can post grant on a workspace-visible destination too', async () => {
     seedProject('proj1')
     const result = await createWorkspaceBot(db, ADMIN, {
       name: 'Bot',
       projectId: 'proj1',
     })
     expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
     const grants = sqlite
-      .prepare(`SELECT COUNT(*) AS c FROM project_share_defaults`)
-      .get() as { c: number }
-    expect(grants.c).toBe(0)
+      .prepare(`SELECT email, role FROM project_share_defaults`)
+      .all()
+    expect(grants).toEqual([{ email: result.email, role: 'contributor' }])
   })
 
   test('rejects non-admin actors', async () => {
