@@ -321,6 +321,83 @@ test.each([false, true])(
   },
 )
 
+test('an admin gives a bot view-only projects from its destinations, which it reads but cannot post to, and takes them away again', async () => {
+  const { createWorkspaceBot, listWorkspaceBots } =
+    await import('../services/bot/bot-members.server')
+  const { updateWorkspaceBotDestinations } =
+    await import('../services/bot/bot-destinations.server')
+  const { isAgentPublishableDestination } = await import('../modules/access')
+  const prefix = 'viewer'
+  const actor = await seedWorkspace(prefix)
+  const destination = await seedProject(prefix, 'destination', 'workspace')
+  const handbook = await seedProject(prefix, 'handbook', 'private')
+  const wiki = await seedProject(prefix, 'wiki', 'workspace')
+  const db = createDb(database)
+  const created = await createWorkspaceBot(db, actor, {
+    name: 'Reports',
+    projectId: destination,
+    projectIds: [destination],
+  })
+  if (created.kind !== 'ok') throw new Error(created.kind)
+  const inventory = async () =>
+    (await listWorkspaceBots(db, actor.workspaceId))[0]!
+  const save = async (viewerProjectIds: unknown) =>
+    updateWorkspaceBotDestinations(db, actor, {
+      botUserId: created.botUserId,
+      projectId: destination,
+      projectIds: [destination],
+      viewerProjectIds,
+      revision: (await inventory()).destinationRevision!,
+    })
+  expect((await inventory()).viewerProjects).toEqual([])
+  expect(await save([destination])).toEqual({
+    kind: 'bot-destination-invalid',
+  })
+  expect(await save([handbook, wiki])).toEqual({ kind: 'ok' })
+  expect((await inventory()).viewerProjects).toEqual([
+    { id: handbook, name: 'handbook' },
+    { id: wiki, name: 'wiki' },
+  ])
+  for (const project of [handbook, wiki])
+    expect(await audience(project, created.email), project).toEqual(['viewer'])
+  expect(await audience(destination, created.email)).toEqual(['contributor'])
+  const family = await db
+    .selectFrom('cli_family_authorities')
+    .selectAll()
+    .where('user_id', '=', created.botUserId)
+    .executeTakeFirstOrThrow()
+  const authority: Extract<CliAuthority, { kind: 'agent' }> = {
+    kind: 'agent',
+    ordinaryBot: true,
+    projectScopedReads: true,
+    familyId: family.family_id,
+    workspaceId: actor.workspaceId,
+    projectId: destination,
+    projectNameSnapshot: 'destination',
+    agentProfileId: family.agent_profile_id!,
+  }
+  const bot = sessionUser({
+    id: created.botUserId,
+    workspaceId: actor.workspaceId,
+    email: created.email,
+    kind: 'bot',
+  })
+  expect(
+    await isAgentPublishableDestination(db, bot, authority, handbook),
+  ).toBe(false)
+  expect(await save([wiki])).toEqual({ kind: 'ok' })
+  expect((await inventory()).viewerProjects).toEqual([
+    { id: wiki, name: 'wiki' },
+  ])
+  expect(await audience(handbook, created.email)).toEqual([])
+  expect(await save(undefined)).toEqual({ kind: 'ok' })
+  expect(await audience(wiki, created.email)).toEqual(['viewer'])
+  expect(await save([])).toEqual({ kind: 'ok' })
+  expect(await audience(wiki, created.email)).toEqual([])
+  expect(await audience(destination, created.email)).toEqual(['contributor'])
+  await db.destroy()
+})
+
 test('the backfill gives every ordinary bot a Can post audience row on each destination it lacks one on, and running it again changes nothing', async () => {
   await server.reset()
   database = (await worker.getEnv()).DB

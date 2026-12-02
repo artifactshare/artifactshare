@@ -82,6 +82,39 @@ test.each(['ok', 'forbidden', 'bot-conflict', 'bot-stopped'] as const)(
   },
 )
 
+test('destination action forwards the view-only projects', async () => {
+  services.updateWorkspaceBotDestinations.mockResolvedValue({ kind: 'ok' })
+  const input = {
+    intent: 'destinations',
+    botUserId: 'bot',
+    projectId: 'b',
+    projectIds: ['b'],
+    viewerProjectIds: ['c'],
+    revision: 'latest',
+  }
+  const response = await action(
+    actionArgs({
+      request: new Request('https://example.com/settings/bots', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+      context: admittedContext(),
+    }),
+  )
+  expect(response.init?.status).toBe(200)
+  expect(services.updateWorkspaceBotDestinations).toHaveBeenLastCalledWith(
+    db,
+    { id: viewer.id, workspaceId: viewer.workspaceId },
+    {
+      botUserId: 'bot',
+      projectId: 'b',
+      projectIds: ['b'],
+      viewerProjectIds: ['c'],
+      revision: 'latest',
+    },
+  )
+})
+
 test.each([
   { intent: 'destinations', botUserId: 'bot', projectId: 'b' },
   { intent: 'stop', botUserId: '' },
