@@ -122,6 +122,57 @@ describe('/api/cli/projects/:id', () => {
     expect(body.audience).toEqual(['viewer@example.com'])
   })
 
+  test('passes who can post in a workspace project and returns it', async () => {
+    editProjectContainerSettingsMock.mockResolvedValue({
+      kind: 'ok',
+      project: { ...activeProject, workspaceDefaultRole: 'viewer' },
+      audience: [],
+    })
+    const response = await action({
+      context: routeContext({ user: viewer, cliAuthority: authority }),
+      params: { id: 'prj1' },
+      request: new Request('https://artifactshare.test/api/cli/projects/prj1', {
+        method: 'POST',
+        body: JSON.stringify({ workspace_default_role: 'viewer' }),
+      }),
+    } as never)
+
+    expect(response.status).toBe(200)
+    expect(editProjectContainerSettingsMock).toHaveBeenCalledWith(
+      expect.anything(),
+      'ws1',
+      'prj1',
+      viewer,
+      { workspaceDefaultRole: 'viewer' },
+    )
+    await expect(response.json()).resolves.toMatchObject({
+      project: {
+        base_visibility: 'workspace',
+        workspace_default_role: 'viewer',
+      },
+    })
+  })
+
+  test('rejects a workspace default role other than viewer or contributor', async () => {
+    const response = await action({
+      context: routeContext({ user: viewer, cliAuthority: authority }),
+      params: { id: 'prj1' },
+      request: new Request('https://artifactshare.test/api/cli/projects/prj1', {
+        method: 'POST',
+        body: JSON.stringify({ workspace_default_role: 'manager' }),
+      }),
+    } as never)
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({
+      error: {
+        code: 'validation-failed',
+        message: 'Workspace default role must be viewer or contributor.',
+      },
+    })
+    expect(editProjectContainerSettingsMock).not.toHaveBeenCalled()
+  })
+
   test('refuses metadata edits on archived projects without unarchiving', async () => {
     editProjectContainerSettingsMock.mockResolvedValue({
       kind: 'project-archived',

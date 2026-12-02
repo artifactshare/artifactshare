@@ -4615,6 +4615,7 @@ describe('headless publish wiring', () => {
   })
 
   type EditProjectContent = ProjectEntry & {
+    workspace_default_role?: string
     archived?: boolean
     audience?: string[]
   }
@@ -4659,6 +4660,45 @@ describe('headless publish wiring', () => {
       description: 'new description',
       base_visibility: 'private',
     })
+  })
+
+  test('edit_project lets members of a workspace project only view, and lets them post again', async () => {
+    const id = await createTestProject(db, 'ws-a', 'owner-1', {
+      name: 'Read only',
+      description: null,
+      baseVisibility: 'workspace',
+    })
+    expect(
+      editProjectContent(
+        await callTool(db, 'edit_project', { id, name: 'Read only' }),
+      ),
+    ).toMatchObject({ workspace_default_role: 'contributor' })
+    expect(
+      editProjectContent(
+        await callTool(db, 'edit_project', {
+          id,
+          workspace_default_role: 'viewer',
+        }),
+      ),
+    ).toMatchObject({
+      base_visibility: 'workspace',
+      workspace_default_role: 'viewer',
+    })
+    await expect(
+      db
+        .selectFrom('artifact_containers')
+        .select('workspace_default_role')
+        .where('id', '=', id)
+        .executeTakeFirst(),
+    ).resolves.toEqual({ workspace_default_role: 'viewer' })
+    expect(
+      editProjectContent(
+        await callTool(db, 'edit_project', {
+          id,
+          workspace_default_role: 'contributor',
+        }),
+      ).workspace_default_role,
+    ).toBe('contributor')
   })
 
   test('edit_project leaves omitted fields unchanged', async () => {

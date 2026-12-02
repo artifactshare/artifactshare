@@ -551,6 +551,80 @@ test('projects edit --json edits a project whose id begins with a dash', async (
   ])
 })
 
+test('projects edit --workspace-default-role lets workspace members only view', async () => {
+  const bodies: unknown[] = []
+  await withServer(
+    async (request, response) => {
+      bodies.push(JSON.parse(await collectBody(request)))
+      response.setHeader('content-type', 'application/json')
+      response.end(
+        JSON.stringify({
+          project: {
+            id: 'prj1',
+            name: 'Launch review',
+            description: null,
+            base_visibility: 'workspace',
+            workspace_default_role: 'viewer',
+            file_count: 3,
+            archived: false,
+          },
+          audience: [],
+        }),
+      )
+    },
+    async (baseUrl) => {
+      const result = await runAsync(
+        [
+          'projects',
+          'edit',
+          'prj1',
+          '--workspace-default-role',
+          'viewer',
+          '--base-url',
+          baseUrl,
+          '--json',
+        ],
+        { ARTIFACTSHARE_TOKEN: 'test-token' },
+      )
+
+      const payload = expectSuccess(result, 'projects edit')
+      assert.deepEqual(payload.data, {
+        project: {
+          id: 'prj1',
+          name: 'Launch review',
+          description: null,
+          base_visibility: 'workspace',
+          workspace_default_role: 'viewer',
+          file_count: 3,
+          archived: false,
+        },
+        audience: [],
+      })
+    },
+  )
+
+  assert.deepEqual(bodies, [{ workspace_default_role: 'viewer' }])
+})
+
+test('projects edit rejects a workspace default role other than viewer or contributor before network', () => {
+  const result = run(
+    [
+      'projects',
+      'edit',
+      'prj1',
+      '--workspace-default-role',
+      'manager',
+      '--json',
+    ],
+    { ARTIFACTSHARE_TOKEN: 'test-token' },
+  )
+
+  expectFailure(result, {
+    command: 'projects edit',
+    code: 'validation_failed',
+  })
+})
+
 test('projects edit rejects conflicting archive flags before network', () => {
   const result = run(
     ['projects', 'edit', 'prj1', '--archive', '--unarchive', '--json'],
