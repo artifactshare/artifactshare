@@ -2059,6 +2059,7 @@
               "name",
               "description",
               "base_visibility",
+              "workspace_default_role",
               "add_emails",
               "remove_emails",
               "archived"
@@ -2069,6 +2070,7 @@
               "description",
               "base_visibility",
               "base_visibility_label",
+              "workspace_default_role",
               "file_count",
               "archived",
               "audience"
@@ -2102,6 +2104,7 @@
           "--name",
           "--description",
           "--visibility",
+          "--workspace-default-role",
           "--add-email",
           "--remove-email",
           "--archive",

@@ -1,6 +1,9 @@
 import { type Kysely, sql } from 'kysely'
 import type { DB } from '~/types/db'
-import type { ProjectBaseVisibility } from '~/lib/shareable-types'
+import type {
+  ProjectBaseVisibility,
+  ProjectWorkspaceDefaultRole,
+} from '~/lib/shareable-types'
 import { projectLimitForPlan } from '~/lib/billing-plan.server'
 import { nowIso } from '~/lib/datetime'
 import { nanoid } from 'nanoid'
@@ -174,6 +177,7 @@ export async function updateProjectContainer(
     name: string
     description: string | null
     baseVisibility: ProjectBaseVisibility
+    workspaceDefaultRole?: ProjectWorkspaceDefaultRole
   },
 ): Promise<
   | {
@@ -192,6 +196,7 @@ export async function updateProjectContainer(
         name: input.name,
         description: input.description,
         base_visibility: input.baseVisibility,
+        workspace_default_role: input.workspaceDefaultRole,
         updated_at: now,
       })
       .where('id', '=', projectId)
@@ -243,6 +248,7 @@ export type EditProjectContainerSettingsInput = {
   name?: string | undefined
   description?: string | undefined
   baseVisibility?: ProjectBaseVisibility | undefined
+  workspaceDefaultRole?: ProjectWorkspaceDefaultRole | undefined
   addEmails?: string[] | undefined
   removeEmails?: string[] | undefined
   archived?: boolean | undefined
@@ -289,7 +295,8 @@ export async function editProjectContainerSettings(
   const wantsMetadata =
     input.name !== undefined ||
     input.description !== undefined ||
-    input.baseVisibility !== undefined
+    input.baseVisibility !== undefined ||
+    input.workspaceDefaultRole !== undefined
   const wantsAudience =
     input.addEmails !== undefined || input.removeEmails !== undefined
   const restoreWithMetadata =
@@ -336,13 +343,15 @@ export async function editProjectContainerSettings(
         input.baseVisibility !== undefined
           ? input.baseVisibility
           : current.baseVisibility
+      const workspaceDefaultRole =
+        input.workspaceDefaultRole ?? current.workspaceDefaultRole
       if (restoreWithMetadata) {
         const restored = await restoreProjectContainer(
           db,
           workspaceId,
           projectId,
           user,
-          { name, description, baseVisibility },
+          { name, description, baseVisibility, workspaceDefaultRole },
         )
         if (restored === 'not-found') return { kind: 'not-found' }
         if (restored === 'forbidden') return { kind: 'forbidden' }
@@ -352,7 +361,7 @@ export async function editProjectContainerSettings(
           db,
           workspaceId,
           projectId,
-          { name, description, baseVisibility },
+          { name, description, baseVisibility, workspaceDefaultRole },
         )
         if (updated.kind !== 'ok') return updated
       }
@@ -478,6 +487,7 @@ async function restoreProjectContainer(
     name: string
     description: string | null
     baseVisibility: ProjectBaseVisibility
+    workspaceDefaultRole: ProjectWorkspaceDefaultRole
   },
 ): Promise<ProjectUnarchiveResult> {
   const project = await loadProjectForManagement(
@@ -512,6 +522,7 @@ async function restoreProjectContainer(
           name = ${settings.name},
           description = ${settings.description},
           base_visibility = ${settings.baseVisibility},
+          workspace_default_role = ${settings.workspaceDefaultRole},
         `
       : sql``
     try {
@@ -570,6 +581,7 @@ async function restoreProjectContainer(
               name: settings.name,
               description: settings.description,
               base_visibility: settings.baseVisibility,
+              workspace_default_role: settings.workspaceDefaultRole,
               archived_at: null,
               updated_at: now,
             }

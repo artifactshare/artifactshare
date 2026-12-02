@@ -1,7 +1,10 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { nanoid } from 'nanoid'
 import { nowIso } from '~/lib/datetime'
-import type { ProjectBaseVisibility } from '~/lib/shareable-types'
+import type {
+  ProjectBaseVisibility,
+  ProjectWorkspaceDefaultRole,
+} from '~/lib/shareable-types'
 import {
   projectAccessAllowedSql,
   projectActionAllowedSql,
@@ -33,6 +36,7 @@ export type ProjectSummary = {
   name: string
   description: string | null
   baseVisibility: ProjectBaseVisibility
+  workspaceDefaultRole: ProjectWorkspaceDefaultRole
   fileCount: number
   createdById: string | null
   createdByName: string | null
@@ -64,6 +68,7 @@ export type ProjectSummaryRow = {
   name: string
   description: string | null
   base_visibility: ProjectBaseVisibility
+  workspace_default_role: ProjectWorkspaceDefaultRole
   created_by_id: string | null
   created_by_name: string | null
   created_by_email: string | null
@@ -114,12 +119,19 @@ export function parseProjectBaseVisibility(
   return value === 'private' ? 'private' : 'workspace'
 }
 
+export function parseProjectWorkspaceDefaultRole(
+  value: unknown,
+): ProjectWorkspaceDefaultRole {
+  return value === 'viewer' ? 'viewer' : 'contributor'
+}
+
 export function toProjectSummary(row: ProjectSummaryRow): ProjectSummary {
   return {
     id: row.id,
     name: row.name,
     description: row.description,
     baseVisibility: row.base_visibility,
+    workspaceDefaultRole: row.workspace_default_role,
     fileCount: Number(row.file_count ?? 0),
     createdById: row.created_by_id,
     createdByName: row.created_by_name,
@@ -231,6 +243,7 @@ export function projectSummaryQuery(
       'c.name',
       'c.description',
       'c.base_visibility',
+      'c.workspace_default_role',
       'c.created_by_id',
       'c.archived_at',
       'c.created_at',

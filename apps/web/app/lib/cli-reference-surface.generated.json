@@ -673,6 +673,7 @@
         "--name",
         "--description",
         "--visibility",
+        "--workspace-default-role",
         "--add-email",
         "--remove-email",
         "--archive",

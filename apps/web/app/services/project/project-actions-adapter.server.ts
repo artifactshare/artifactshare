@@ -9,6 +9,7 @@ export function cliProjectResponse(project: ProjectSummary) {
     name: project.name,
     description: project.description,
     base_visibility: project.baseVisibility,
+    workspace_default_role: project.workspaceDefaultRole,
     file_count: project.fileCount,
     archived: project.archivedAt !== null,
   }

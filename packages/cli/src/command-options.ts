@@ -418,6 +418,7 @@ export const PROJECTS_EDIT_OPTIONS = ruled(
     name: text,
     description: text,
     visibility: text,
+    workspaceDefaultRole: text,
     addEmail: textList,
     removeEmail: textList,
     archive: flag,
@@ -439,6 +440,15 @@ export const PROJECTS_EDIT_OPTIONS = ruled(
           hint: 'Retry with --visibility workspace or --visibility private.',
         }
       : null,
+  (options) =>
+    options.workspaceDefaultRole !== undefined &&
+    options.workspaceDefaultRole.trim() !== 'viewer' &&
+    options.workspaceDefaultRole.trim() !== 'contributor'
+      ? {
+          message: '--workspace-default-role must be viewer or contributor.',
+          hint: 'Retry with --workspace-default-role viewer or --workspace-default-role contributor.',
+        }
+      : null,
   (options) => blankEmails(options.addEmail),
   (options) => blankEmails(options.removeEmail),
   (options) =>
@@ -453,6 +463,7 @@ export const PROJECTS_EDIT_OPTIONS = ruled(
       options.name,
       options.description,
       options.visibility,
+      options.workspaceDefaultRole,
       options.addEmail,
       options.removeEmail,
       options.archive ? true : undefined,
@@ -460,7 +471,7 @@ export const PROJECTS_EDIT_OPTIONS = ruled(
     ].every((value) => value === undefined)
       ? {
           message: 'At least one project edit option is required.',
-          hint: 'Pass --name, --description, --visibility, --add-email, --remove-email, --archive, or --unarchive.',
+          hint: 'Pass --name, --description, --visibility, --workspace-default-role, --add-email, --remove-email, --archive, or --unarchive.',
         }
       : null,
 ).transform((options): ProjectEditRequest => {
@@ -469,6 +480,11 @@ export const PROJECTS_EDIT_OPTIONS = ruled(
   if (options.description !== undefined) body.description = options.description
   if (options.visibility !== undefined)
     body.base_visibility = options.visibility.trim() as ArtifactVisibility
+  if (options.workspaceDefaultRole !== undefined)
+    body.workspace_default_role =
+      options.workspaceDefaultRole.trim() === 'viewer'
+        ? 'viewer'
+        : 'contributor'
   if (options.addEmail !== undefined)
     body.add_emails = emailList(options.addEmail)
   if (options.removeEmail !== undefined)

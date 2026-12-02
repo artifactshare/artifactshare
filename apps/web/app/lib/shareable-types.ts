@@ -28,6 +28,8 @@ export const PROJECT_SHARE_ROLES = [
 
 export const DEFAULT_PROJECT_ADD_ROLE: ProjectShareRole = 'contributor'
 
+export type ProjectWorkspaceDefaultRole = Exclude<ProjectShareRole, 'manager'>
+
 export const EDITABLE_VISIBILITIES: ReadonlySet<EditableVisibility> = new Set([
   'private',
   'workspace',

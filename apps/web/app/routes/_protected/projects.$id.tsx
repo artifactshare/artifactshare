@@ -72,6 +72,7 @@ import {
   normalizeProjectDescription,
   normalizeProjectName,
   parseProjectBaseVisibility,
+  parseProjectWorkspaceDefaultRole,
   type ProjectSummary,
   type SharedProjectSummary,
 } from '~/services/project/projects.server'
@@ -387,6 +388,7 @@ const ProjectDetailFormSchema = z.discriminatedUnion('intent', [
     name: z.string().optional(),
     description: z.string().optional(),
     base_visibility: z.string().optional(),
+    workspace_default_role: z.string().optional(),
   }),
 ])
 
@@ -467,6 +469,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       name,
       description,
       baseVisibility,
+      ...(baseVisibility === 'workspace'
+        ? {
+            workspaceDefaultRole: parseProjectWorkspaceDefaultRole(
+              submission.workspace_default_role,
+            ),
+          }
+        : {}),
     },
   )
   if (updated.kind === 'not-found') {
@@ -1019,7 +1028,10 @@ function EditProjectDialog({
                 defaultValue={project.description ?? ''}
               />
             </Field>
-            <ProjectScopeField defaultValue={project.baseVisibility} />
+            <ProjectScopeField
+              defaultValue={project.baseVisibility}
+              workspaceDefaultRole={project.workspaceDefaultRole}
+            />
             {errorKey ? (
               <Alert variant="destructive">
                 <AlertDescription>{t(errorKey)}</AlertDescription>

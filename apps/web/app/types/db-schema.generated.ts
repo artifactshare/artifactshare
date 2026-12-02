@@ -61,6 +61,7 @@ export interface SchemaColumns {
     name: 'notnull'
     owner_user_id: 'nullable'
     updated_at: 'notnull'
+    workspace_default_role: 'notnull'
     workspace_id: 'notnull'
   }
   artifact_keys: {

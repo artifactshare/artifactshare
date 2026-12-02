@@ -49,6 +49,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       parsedBody.data.base_visibility === null
         ? undefined
         : parseProjectBaseVisibility(parsedBody.data.base_visibility),
+    workspaceDefaultRole: parsedBody.data.workspace_default_role,
     addEmails: parsedBody.data.add_emails,
     removeEmails: parsedBody.data.remove_emails,
     archived: parsedBody.data.archived,
@@ -84,6 +85,13 @@ function projectEditValidationError(
     return errorResponse(
       'validation-failed',
       'Project visibility must be workspace or private.',
+      400,
+    )
+  }
+  if (paths.has('workspace_default_role')) {
+    return errorResponse(
+      'validation-failed',
+      'Workspace default role must be viewer or contributor.',
       400,
     )
   }

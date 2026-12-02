@@ -392,6 +392,7 @@ export type ProjectsEditData = {
     name: string | null
     description: string | null
     base_visibility: string | null
+    workspace_default_role?: string
     file_count: number | null
     archived: boolean
   }

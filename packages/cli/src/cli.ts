@@ -1749,6 +1749,12 @@ const projectsEditDefinition = define({
       toKebab: true,
       description: 'workspace or private',
     },
+    workspaceDefaultRole: {
+      type: 'string',
+      toKebab: true,
+      description:
+        'Role of workspace members outside the audience on a workspace project: viewer (view only) or contributor (can post, the default)',
+    },
     addEmail: {
       type: 'string',
       multiple: true,
@@ -1774,6 +1780,7 @@ const projectsEditDefinition = define({
   },
   examples: `npx --yes @artifactshare/cli projects edit <id> --name "Launch review" --json
   npx --yes @artifactshare/cli projects edit <id> --visibility private --add-email viewer@example.com --json
+  npx --yes @artifactshare/cli projects edit <id> --workspace-default-role viewer --json
   npx --yes @artifactshare/cli projects edit <id> --archive --json
   npx --yes @artifactshare/cli projects edit <id> --unarchive --description "" --json
 
