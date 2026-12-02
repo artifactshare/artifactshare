@@ -349,6 +349,46 @@ describe('requireUserApiWithBearerMiddleware', () => {
     ).rejects.toMatchObject({ status: 401 })
   })
 
+  async function rejectedResponse(authorization: string) {
+    const request = new Request('https://example.test/api/cli/whoami', {
+      headers: { Authorization: authorization },
+    })
+    const thrown = await Promise.resolve(
+      requireUserApiWithBearerMiddleware(createArgs(request), vi.fn()),
+    ).catch((error: unknown) => error)
+    if (!(thrown instanceof Response)) throw new Error('Expected a response')
+    return thrown
+  }
+
+  test('tells a raw bot token to be imported without looking it up', async () => {
+    getSessionUserFromBearerMock.mockResolvedValue(bearerHuman)
+    const response = await rejectedResponse('Bearer asb_unimportedBotSecret')
+
+    expect(response.status).toBe(401)
+    const body = await response.text()
+    expect(body).not.toContain('unimportedBotSecret')
+    expect(JSON.parse(body)).toMatchObject({
+      error: {
+        code: 'bot-token-not-imported',
+        details: {
+          import_command: expect.stringContaining(
+            'profiles import-token --profile <name>',
+          ),
+        },
+      },
+    })
+    expect(getSessionUserFromBearerMock).not.toHaveBeenCalled()
+  })
+
+  test('keeps the plain 401 for an unknown session token', async () => {
+    getSessionUserFromBearerMock.mockResolvedValue(null)
+    const response = await rejectedResponse('Bearer ass_unknownSession')
+
+    expect(response.status).toBe(401)
+    await expect(response.text()).resolves.toBe('Unauthorized')
+    expect(getSessionUserFromBearerMock).toHaveBeenCalledTimes(1)
+  })
+
   test('returns bridge JSON for an invalid bridge bearer', async () => {
     getSessionUserFromBearerMock.mockResolvedValue(null)
     const request = new Request('https://example.test/api/bridge/v1/health', {
@@ -518,6 +558,20 @@ const credentialCases: CredentialCase[] = [
     bearerChecked: true,
     bearerResolved: false,
     logged: true,
+  },
+  {
+    name: 'an unimported bot token is refused without a session lookup',
+    authorization: 'Bearer asb_bot_token',
+    cookieUser,
+    bearerUser: bearerHuman,
+    entered: false,
+    status: 401,
+    user: null,
+    authSource: null,
+    authority: null,
+    bearerChecked: false,
+    bearerResolved: false,
+    logged: false,
   },
   {
     name: 'an API token for a bot is denied',

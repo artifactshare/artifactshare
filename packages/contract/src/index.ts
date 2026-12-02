@@ -62,6 +62,7 @@ export const ApiErrorCodeSchema = z.enum([
   'bot-grant-workspace-invalid',
   'bot-home-unavailable',
   'bot-stopped-grant-rejected',
+  'bot-token-not-imported',
   'closed-thread',
   'commit-failed',
   'conflict',

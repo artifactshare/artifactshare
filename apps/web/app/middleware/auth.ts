@@ -19,6 +19,8 @@ import {
   cliScopeDeniedResponse,
 } from '~/lib/cli-agent-operations'
 import { bridgeErrorResponse } from '~/lib/bridge-api.server'
+import { errorResponse } from '~/lib/api-errors'
+import { BOT_TOKEN_PREFIX } from '~/lib/bot-account'
 import { authSourceContext, cliAuthorityContext, userContext } from './context'
 
 const AUTH_OBSERVATION_SAMPLE_RATE = 0.05
@@ -65,6 +67,7 @@ export const requireUserApiMiddleware: MiddlewareFunction = ({ context }) => {
 type BearerCredential =
   | { kind: 'absent' }
   | { kind: 'unusable' }
+  | { kind: 'unimported-bot-token' }
   | { kind: 'rejected' }
   | { kind: 'accepted'; user: SessionUser; authority: CliAuthority }
 
@@ -74,6 +77,8 @@ async function readBearerCredential(
   const token = readBearerSessionToken(request)
   if (!token)
     return hasBearerScheme(request) ? { kind: 'unusable' } : { kind: 'absent' }
+  if (token.startsWith(BOT_TOKEN_PREFIX))
+    return { kind: 'unimported-bot-token' }
   const user = await getSessionUserFromBearer(request)
   if (!user) return { kind: 'rejected' }
   if (isApiToken(token)) {
@@ -119,7 +124,20 @@ export const requireUserApiWithBearerMiddleware: MiddlewareFunction = async (
   )
     throw cliScopeDeniedResponse()
   if (context.get(userContext)) return next()
+  if (bearer.kind === 'unimported-bot-token')
+    throw botTokenNotImportedResponse()
   throw new Response('Unauthorized', { status: 401 })
+}
+
+const BOT_TOKEN_IMPORT_COMMAND = `printf '%s' "$TOKEN" | npx --yes @artifactshare/cli profiles import-token --profile <name>`
+
+function botTokenNotImportedResponse() {
+  return errorResponse(
+    'bot-token-not-imported',
+    `This is a workspace bot token that has not been imported. Import it once with ${BOT_TOKEN_IMPORT_COMMAND}. The import consumes the token. Then use --profile <name> instead of the raw token.`,
+    401,
+    { details: { import_command: BOT_TOKEN_IMPORT_COMMAND } },
+  )
 }
 
 export const requireBridgeBearerMiddleware: MiddlewareFunction = async (
