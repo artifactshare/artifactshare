@@ -1,6 +1,11 @@
 import type { SessionUser } from '~/lib/user'
-import { sessionUser } from '~/test/auth-fixtures'
+import {
+  agentAuthority,
+  botSessionUser,
+  sessionUser,
+} from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
+import { securityAuditFixture } from '~/test/security-audit-fixture'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -8,6 +13,7 @@ const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
 const getPublisherDownloadFileMock = vi.hoisted(() => vi.fn())
 const getCliDownloadManifestMock = vi.hoisted(() => vi.fn())
+const authorizeAgentArtifactReadMock = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: requireUserApiWithBearerMiddlewareMock,
@@ -19,6 +25,7 @@ vi.mock('~/services/db.server', () => ({
 vi.mock('~/modules/access', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/access')>()),
   loadPublisherArtifact: vi.fn(async () => ({ artifact_kind: 'html_page' })),
+  authorizeAgentArtifactRead: authorizeAgentArtifactReadMock,
 }))
 vi.mock('~/services/cli/cli-download.server', () => ({
   getCliDownloadManifest: getCliDownloadManifestMock,
@@ -210,6 +217,63 @@ describe('/api/cli/artifacts/:id/download', () => {
 
     expect(response.status).toBe(404)
     expect(body.error.code).toBe('not-found')
+  })
+
+  test('a bot fetching the manifest leaves an audit row and a failed write keeps the manifest', async () => {
+    authorizeAgentArtifactReadMock.mockResolvedValue({
+      kind: 'authorized',
+      authorization: { viewerWorkspaceId: 'ws1' },
+    })
+    getCliDownloadManifestMock.mockResolvedValue({
+      kind: 'ok',
+      data: {
+        id: 'abc123def4',
+        share_url: 'https://artifactshare.test/a/abc123def4',
+        version_id: 'ver123',
+        artifact_kind: 'markdown_page',
+        files: [
+          {
+            path: '/index.md',
+            size_bytes: 8,
+            content_type: 'text/markdown',
+            sha256: 'sha-index',
+          },
+        ],
+        total_size_bytes: 8,
+      },
+    })
+    for (const broken of [false, true]) {
+      const audit = securityAuditFixture()
+      createDbMock.mockReturnValue(audit.db)
+      if (broken) await audit.breakAuditTable()
+      const response = await loader({
+        url: new URL(
+          'https://artifactshare.test/api/cli/artifacts/abc123def4/download',
+        ),
+        context: routeContext({
+          user: botSessionUser(),
+          cliAuthority: agentAuthority(),
+          ctx: audit.ctx,
+        }),
+        params: { id: 'abc123def4' },
+        request: new Request(
+          'https://artifactshare.test/api/cli/artifacts/abc123def4/download',
+        ),
+      } as never)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ id: 'abc123def4' })
+      if (broken) await audit.settled()
+      else
+        expect(await audit.records()).toMatchObject([
+          {
+            actor_type: 'bot',
+            actor_id: 'bot1',
+            subject_type: 'shareable',
+            subject_id: 'abc123def4',
+            action: 'artifact.read',
+          },
+        ])
+    }
   })
 })
 

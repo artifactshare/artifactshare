@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { SessionUser } from '~/lib/user'
 import {
   agentAuthority,
+  botSessionUser,
   publisherAuthority,
   sessionUser,
 } from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
+import { securityAuditFixture } from '~/test/security-audit-fixture'
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
@@ -507,5 +509,97 @@ describe('/api/cli/artifacts/:id', () => {
 
     expect(response.status).toBe(405)
     expect(deleteShareableMock).not.toHaveBeenCalled()
+  })
+
+  describe('bot read audit', () => {
+    function readArtifact(
+      user: SessionUser,
+      audit: ReturnType<typeof securityAuditFixture>,
+    ) {
+      authorizeAgentArtifactReadMock.mockResolvedValue({
+        kind: 'authorized',
+        authorization: { viewerWorkspaceId: 'ws1' },
+      })
+      getArtifactReadbackMock.mockResolvedValue({
+        kind: 'ok',
+        data: {
+          id: 'abc123def4',
+          share_url: 'https://artifactshare.test/a/abc123def4',
+          version_id: 'ver123',
+          title: 'Report',
+          visibility: 'workspace',
+          format: 'markdown',
+          content: '# Report',
+          size_bytes: 8,
+          truncated: false,
+          next_offset: null,
+        },
+      })
+      return loader({
+        context: routeContext({
+          user,
+          cliAuthority: agentAuthority(),
+          ctx: audit.ctx,
+        }),
+        params: { id: 'abc123def4' },
+        url: new URL('https://artifactshare.test/api/cli/artifacts/abc123def4'),
+        request: new Request(
+          'https://artifactshare.test/api/cli/artifacts/abc123def4',
+        ),
+      } as never)
+    }
+
+    test('records who read which artifact when a bot reads it', async () => {
+      const audit = securityAuditFixture()
+      createDbMock.mockReturnValue(audit.db)
+
+      const response = await readArtifact(botSessionUser(), audit)
+
+      expect(response.status).toBe(200)
+      expect(await audit.records()).toEqual([
+        {
+          workspace_id: 'ws1',
+          actor_type: 'bot',
+          actor_id: 'bot1',
+          client_type: 'cli_family',
+          client_id: 'family-1',
+          subject_type: 'shareable',
+          subject_id: 'abc123def4',
+          action: 'artifact.read',
+        },
+      ])
+    })
+
+    test('records nothing when a person reads through an agent token', async () => {
+      const audit = securityAuditFixture()
+      createDbMock.mockReturnValue(audit.db)
+
+      const response = await readArtifact(owner, audit)
+
+      expect(response.status).toBe(200)
+      expect(await audit.records()).toEqual([])
+    })
+
+    test('still returns the artifact when the audit table is gone', async () => {
+      const audit = securityAuditFixture()
+      createDbMock.mockReturnValue(audit.db)
+      await audit.breakAuditTable()
+
+      const response = await readArtifact(botSessionUser(), audit)
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ id: 'abc123def4' })
+      await audit.settled()
+    })
+
+    test('still returns the artifact when the audit write cannot start', async () => {
+      const audit = securityAuditFixture()
+
+      const response = await readArtifact(botSessionUser(), audit)
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ id: 'abc123def4' })
+      await audit.settled()
+    })
   })
 })

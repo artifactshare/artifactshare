@@ -1,7 +1,8 @@
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { sessionUser } from '~/test/auth-fixtures'
+import { botSessionUser, sessionUser } from '~/test/auth-fixtures'
 import { loaderArgs, type RouteArgsInit } from '~/test/route-args'
+import { securityAuditFixture } from '~/test/security-audit-fixture'
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
@@ -328,5 +329,103 @@ describe('/api/cli/artifacts', () => {
 
     expect(response.status).toBe(400)
     expect(body.error.code).toBe('invalid-destination')
+  })
+
+  describe('bot audit', () => {
+    const emptyList = {
+      artifacts: [],
+      limit: 50,
+      has_more: false,
+      next_cursor: null,
+    }
+
+    test.each([
+      ['artifacts', 'artifact.list', 'workspace', 'ws1'],
+      [
+        'artifacts?project_id=project-1',
+        'artifact.list',
+        'project',
+        'project-1',
+      ],
+      ['artifacts?q=body', 'artifact.search', 'workspace', 'ws1'],
+      [
+        'artifacts?q=body&project_id=project-1',
+        'artifact.search',
+        'project',
+        'project-1',
+      ],
+    ])(
+      'a bot calling %s leaves a %s row on its %s',
+      async (path, auditAction, subjectType, subjectId) => {
+        const audit = securityAuditFixture()
+        createDbMock.mockReturnValue(audit.db)
+        listAgentReadableArtifactsMock.mockResolvedValue({
+          kind: 'ok',
+          data: emptyList,
+        })
+        searchCliArtifactsMock.mockResolvedValue({
+          kind: 'ok',
+          data: { ...emptyList, total: { value: 0, relation: 'eq' } },
+        })
+
+        const response = await listArtifacts({
+          url: `https://example.test/api/cli/${path}`,
+          user: botSessionUser(),
+          cliAuthority: agentAuthority,
+          ctx: audit.ctx,
+        })
+
+        expect(response.status).toBe(200)
+        expect(await audit.records()).toEqual([
+          {
+            workspace_id: 'ws1',
+            actor_type: 'bot',
+            actor_id: 'bot1',
+            client_type: 'cli_family',
+            client_id: 'family-1',
+            subject_type: subjectType,
+            subject_id: subjectId,
+            action: auditAction,
+          },
+        ])
+      },
+    )
+
+    test('a person listing through an agent token leaves no row', async () => {
+      const audit = securityAuditFixture()
+      createDbMock.mockReturnValue(audit.db)
+      listAgentReadableArtifactsMock.mockResolvedValue({
+        kind: 'ok',
+        data: emptyList,
+      })
+
+      const response = await listArtifacts({
+        cliAuthority: agentAuthority,
+        ctx: audit.ctx,
+      })
+
+      expect(response.status).toBe(200)
+      expect(await audit.records()).toEqual([])
+    })
+
+    test('a failed audit write keeps the list', async () => {
+      const audit = securityAuditFixture()
+      createDbMock.mockReturnValue(audit.db)
+      await audit.breakAuditTable()
+      listAgentReadableArtifactsMock.mockResolvedValue({
+        kind: 'ok',
+        data: emptyList,
+      })
+
+      const response = await listArtifacts({
+        user: botSessionUser(),
+        cliAuthority: agentAuthority,
+        ctx: audit.ctx,
+      })
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ artifacts: [] })
+      await audit.settled()
+    })
   })
 })
