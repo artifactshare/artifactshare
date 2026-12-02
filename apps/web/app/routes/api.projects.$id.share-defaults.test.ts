@@ -12,9 +12,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/project/project-external-posting.server', () => ({
-  isExternalPostingEnabledForWorkspace: async () => true,
-}))
 vi.mock('~/services/project/projects.server', () => ({
   canEditProjectContainer: mocks.canEdit,
   getProjectContainerWorkspaceId: mocks.workspace,

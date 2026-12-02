@@ -6,7 +6,6 @@ import {
 } from '~/lib/api-errors'
 import { readJson } from '~/lib/json-body.server'
 import { MAX_EMAILS_PER_REQUEST, MAX_GRANT_EMAILS } from '~/lib/grant-emails'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import { PROJECT_SHARE_ROLES } from '~/lib/shareable-types'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
@@ -77,10 +76,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!projectWorkspaceId) {
     return refusalResponse('project-not-found')
   }
-  const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
-    db,
-    projectWorkspaceId,
-  )
 
   if (body.kind === 'lookup') {
     const result = await lookupProjectShareDefaultUsers(
@@ -89,7 +84,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       params.id,
       user,
       body.emails,
-      { managerRoleEnabled },
     )
     if (result.kind === 'not-found') {
       return refusalResponse('project-not-found')
@@ -118,7 +112,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     projectWorkspaceId,
     params.id,
     user,
-    { managerRoleEnabled },
   )
   if (!canEdit) return refusalResponse('forbidden')
 
@@ -129,10 +122,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     user,
     changes,
     user.email,
-    {
-      allowNonViewerRoles: managerRoleEnabled,
-      managerRoleEnabled,
-    },
   )
   switch (result) {
     case 'ok':
@@ -145,12 +134,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       return errorResponse(
         'too-many-grants',
         `Add up to ${MAX_GRANT_EMAILS} email addresses.`,
-        400,
-      )
-    case 'role-not-allowed':
-      return errorResponse(
-        'role-not-allowed',
-        'Role grants are not enabled.',
         400,
       )
     case 'grant-target-invalid':

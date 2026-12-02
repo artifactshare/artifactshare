@@ -109,7 +109,6 @@ const CLI_ERROR_CODES_BY_API_CODE = {
   'rate-limited': ['rate_limited'],
   'removed-endpoint': NO_DEDICATED_HANDLING,
   'requester-email-unverified': NO_DEDICATED_HANDLING,
-  'role-not-allowed': NO_DEDICATED_HANDLING,
   'scope-denied': NO_DEDICATED_HANDLING,
   search_capacity_exceeded: NO_DEDICATED_HANDLING,
   search_daily_limit_exceeded: ['search_daily_limit_exceeded'],

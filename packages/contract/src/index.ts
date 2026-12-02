@@ -134,7 +134,6 @@ export const ApiErrorCodeSchema = z.enum([
   'rate-limited',
   'removed-endpoint',
   'requester-email-unverified',
-  'role-not-allowed',
   'scope-denied',
   'search_capacity_exceeded',
   'search_daily_limit_exceeded',

@@ -166,7 +166,6 @@ type MemberLoaderData = {
   slackChannel: Awaited<ReturnType<typeof getContainerSlackChannel>>
   canUpload: boolean
   canEditProject: boolean
-  externalPostingEnabled: boolean
   projectArtifactCount: number
   projectActivity: ProjectActivityData
 }
@@ -286,11 +285,6 @@ export async function loader({
     return loadSharedProject(db, user, page.project, access, timeZone)
   const { project } = page
 
-  const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
-    db,
-    user.workspaceId,
-  )
-
   const [
     workspace,
     rows,
@@ -308,9 +302,7 @@ export async function loader({
     projectFileRowsQuery(db, access, user)
       .orderBy('shareables.activity_at', 'desc')
       .execute(),
-    canEditProjectContainer(db, user.workspaceId, project.id, user, {
-      managerRoleEnabled,
-    }),
+    canEditProjectContainer(db, user.workspaceId, project.id, user),
     countProjectVisibilityArtifacts(db, project.id),
     isLinkSharingAllowedByPolicy(db, user.workspaceId),
     getContainerSlackChannel(db, project.id),
@@ -349,7 +341,6 @@ export async function loader({
     shareDefaults,
     slackChannel,
     canEditProject,
-    externalPostingEnabled: managerRoleEnabled,
     projectArtifactCount,
     projectActivity: await loadProjectActivity(db, user, access, timeZone),
   }
@@ -489,16 +480,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     user,
   )
   if (!project) throw new Response('Not found', { status: 404 })
-  const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
-    db,
-    user.workspaceId,
-  )
   const canEditProject = await canEditProjectContainer(
     db,
     user.workspaceId,
     projectId,
     user,
-    { managerRoleEnabled },
   )
   if (!canEditProject) {
     return {
@@ -782,7 +768,6 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
         onOpenChange={(v) => setOpenDialog(v ? 'shareDefaults' : null)}
         projectId={project.id}
         canEdit={loaderData.canEditProject}
-        externalPostingEnabled={loaderData.externalPostingEnabled}
         viewerEmail={loaderData.user.email}
         workspaceHd={loaderData.workspaceHd}
         defaults={shareDefaults}
@@ -1091,7 +1076,6 @@ function SharedProjectDetail({ loaderData }: { loaderData: SharedLoaderData }) {
           onOpenChange={(v) => setOpenDialog(v ? 'shareDefaults' : null)}
           projectId={project.id}
           canEdit={true}
-          externalPostingEnabled={true}
           viewerEmail={loaderData.user.email}
           workspaceHd={loaderData.projectWorkspaceHd}
           defaults={loaderData.shareDefaults}

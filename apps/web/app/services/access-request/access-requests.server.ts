@@ -7,8 +7,10 @@ import { displayTitle } from '~/lib/display-title'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
-import { canEditProjectContainer } from '../project/projects.server'
+import {
+  canEditProjectContainer,
+  projectManagerAllowedSql,
+} from '../project/projects.server'
 import {
   isActiveShareableOwner,
   openShareable,
@@ -532,8 +534,10 @@ function currentAccessRequestHandlerPredicate(userId: string) {
               ON ${lowerEmail('manager_user.email')} = ${lowerEmail('manager_grant.email')}
             WHERE manager_grant.project_container_id = c.id
               AND manager_grant.role = 'manager'
-              AND w.plan <> 'free'
-              AND w.external_posting_enabled = 1
+              AND ${projectManagerAllowedSql(
+                sql.ref('s.workspace_id'),
+                sql.ref('manager_user.id'),
+              )}
               AND ${verifiedHuman('manager_user')}
             ORDER BY manager_grant.created_at, manager_grant.id
             LIMIT 1
@@ -676,16 +680,11 @@ async function capabilitiesForContext(
     context.visibility === 'project' &&
     context.containerArchivedAt === null
   ) {
-    const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
-      db,
-      context.workspaceId,
-    )
     canGrantProject = await canEditProjectContainer(
       db,
       context.workspaceId,
       context.containerId,
       user,
-      { managerRoleEnabled },
     )
   }
   return { canGrantArtifact, canGrantProject }
@@ -1168,8 +1167,6 @@ function scopeCapabilityPredicate(
     FROM shareables current_shareable
     INNER JOIN artifact_containers current_project
       ON current_project.id = current_shareable.container_id
-    INNER JOIN workspaces current_workspace
-      ON current_workspace.id = current_project.workspace_id
     WHERE current_shareable.id = ${context.shareableId}
       AND current_project.id = ${context.containerId}
       AND current_shareable.visibility = 'project'
@@ -1186,15 +1183,17 @@ function scopeCapabilityPredicate(
           teamPlanOnly: true,
         })}
         OR (
-          current_workspace.plan <> 'free'
-          AND current_workspace.external_posting_enabled = 1
-          AND ${managerEmail} IS NOT NULL
+          ${managerEmail} IS NOT NULL
           AND EXISTS (
             SELECT 1 FROM project_share_defaults current_manager
             WHERE current_manager.project_container_id = current_project.id
               AND current_manager.role = 'manager'
               AND ${lowerEmail('current_manager.email')} = ${managerEmail}
           )
+          AND ${projectManagerAllowedSql(
+            sql.ref('current_project.workspace_id'),
+            user.id,
+          )}
         )
       )
   )`

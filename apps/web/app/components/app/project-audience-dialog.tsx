@@ -50,7 +50,6 @@ interface ProjectAudienceDialogProps {
   onOpenChange: (open: boolean) => void
   projectId: string
   canEdit: boolean
-  externalPostingEnabled: boolean
   viewerEmail: string
   workspaceHd: string | null
   defaults: ReadonlyArray<ProjectShareDefault>
@@ -62,7 +61,6 @@ function useProjectAudienceEditor({
   onOpenChange,
   projectId,
   canEdit,
-  externalPostingEnabled,
   viewerEmail,
   workspaceHd,
   defaults,
@@ -92,7 +90,6 @@ function useProjectAudienceEditor({
   }
 
   const view = getGrantEditorView(state, defaults)
-  const showRoleUi = externalPostingEnabled
   const hasChanges =
     hasGrantEditorChanges(state, view) || Object.keys(roleChanges).length > 0
   const externalActiveCount =
@@ -137,13 +134,11 @@ function useProjectAudienceEditor({
     }
     if (limited.length === 0) return
 
-    if (showRoleUi) {
-      setPendingAddRoles((prev) => {
-        const next = { ...prev }
-        for (const email of limited) next[email] = addRole
-        return next
-      })
-    }
+    setPendingAddRoles((prev) => {
+      const next = { ...prev }
+      for (const email of limited) next[email] = addRole
+      return next
+    })
 
     dispatch({ type: 'add-pending-entries', emails: limited })
 
@@ -188,31 +183,22 @@ function useProjectAudienceEditor({
         }
       }
 
-      const body = showRoleUi
-        ? {
-            ...(view.pendingAddEmails.length > 0
-              ? {
-                  addEntries: view.pendingAddEmails.map((email) => ({
-                    email,
-                    role: pendingAddRoles[email] ?? addRole,
-                  })),
-                }
-              : {}),
-            ...(filteredRoleChanges.length > 0
-              ? { roleChanges: filteredRoleChanges }
-              : {}),
-            ...(state.pendingRemoves.size > 0
-              ? { removeEmails: Array.from(state.pendingRemoves) }
-              : {}),
-          }
-        : {
-            ...(view.pendingAddEmails.length > 0
-              ? { addEmails: view.pendingAddEmails }
-              : {}),
-            ...(state.pendingRemoves.size > 0
-              ? { removeEmails: Array.from(state.pendingRemoves) }
-              : {}),
-          }
+      const body = {
+        ...(view.pendingAddEmails.length > 0
+          ? {
+              addEntries: view.pendingAddEmails.map((email) => ({
+                email,
+                role: pendingAddRoles[email] ?? addRole,
+              })),
+            }
+          : {}),
+        ...(filteredRoleChanges.length > 0
+          ? { roleChanges: filteredRoleChanges }
+          : {}),
+        ...(state.pendingRemoves.size > 0
+          ? { removeEmails: Array.from(state.pendingRemoves) }
+          : {}),
+      }
 
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -286,7 +272,6 @@ function useProjectAudienceEditor({
     view,
     hasChanges,
     externalActiveCount,
-    showRoleUi,
     addRole,
     setAddRole,
     roleContext,
@@ -301,7 +286,7 @@ export function ProjectAudienceDialog(props: ProjectAudienceDialogProps) {
   const { open, onOpenChange, canEdit, artifactCount } = props
   const { t } = useT()
   const editor = useProjectAudienceEditor(props)
-  const { showRoleUi, view } = editor
+  const { view } = editor
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -326,13 +311,11 @@ export function ProjectAudienceDialog(props: ProjectAudienceDialogProps) {
                 onInputChange={editor.setInput}
                 onCommitInput={(value) => void editor.commitInput(value)}
               >
-                {showRoleUi ? (
-                  <RoleSelect
-                    value={editor.addRole}
-                    disabled={editor.saving}
-                    onChange={editor.setAddRole}
-                  />
-                ) : null}
+                <RoleSelect
+                  value={editor.addRole}
+                  disabled={editor.saving}
+                  onChange={editor.setAddRole}
+                />
               </GrantEditorInput>
             ) : null}
 
@@ -358,10 +341,10 @@ export function ProjectAudienceDialog(props: ProjectAudienceDialogProps) {
                       view.pendingAddEmails,
                       editor.pendingRemoves,
                     )}
-                    showRole={showRoleUi}
+                    showRole
                     onRemove={editor.removeRow}
                   >
-                    {showRoleUi ? <AudienceEntryMeta entry={entry} /> : null}
+                    <AudienceEntryMeta entry={entry} />
                   </GrantEditorRow>
                 ))}
               </GrantEditorList>

@@ -337,6 +337,62 @@ describe('suggestRecipients', () => {
       ),
     ).resolves.toEqual({ kind: 'forbidden' })
   })
+
+  test('suggests recipients to a project manager in a workspace without external posting', async () => {
+    const manager: SessionUser = {
+      ...OWNER,
+      id: 'amy',
+      email: 'amy@example.com',
+      name: 'Amy Active',
+    }
+    await db
+      .insertInto('artifact_containers')
+      .values({
+        id: 'project',
+        workspace_id: 'ws-a',
+        kind: 'project',
+        owner_user_id: null,
+        created_by_id: 'owner',
+        name: 'Project',
+        description: null,
+        base_visibility: 'private',
+        archived_at: null,
+        created_at: '2026-08-01T00:00:00.000Z',
+        updated_at: '2026-08-01T00:00:00.000Z',
+      })
+      .execute()
+    await db
+      .insertInto('project_share_defaults')
+      .values({
+        id: 'manager-grant',
+        project_container_id: 'project',
+        email: manager.email,
+        role: 'manager',
+        created_by_id: 'owner',
+        created_at: '2026-08-01T00:00:00.000Z',
+        updated_at: '2026-08-01T00:00:00.000Z',
+      })
+      .execute()
+
+    await expect(
+      suggestRecipients(
+        db,
+        manager,
+        { kind: 'project', id: 'project' },
+        'zoe',
+        [],
+      ),
+    ).resolves.toEqual({
+      kind: 'ok',
+      candidates: [
+        {
+          email: 'team-amy@example.com',
+          user: { id: 'contains', name: 'Zoe', image: null },
+          displayName: 'Zoe',
+        },
+      ],
+    })
+  })
 })
 
 function userRow(id: string, email: string, name: string) {

@@ -47,7 +47,6 @@ function saveProjectShareDefaults(
   _createdById: string,
   payload: Parameters<typeof saveProjectShareDefaultsService>[4],
   ownerEmail?: string | null,
-  options?: Parameters<typeof saveProjectShareDefaultsService>[6],
 ) {
   return saveProjectShareDefaultsService(
     db,
@@ -56,7 +55,6 @@ function saveProjectShareDefaults(
     { id: 'u1', email: 'owner@example.com', emailVerified: true },
     payload,
     ownerEmail,
-    options,
   )
 }
 
@@ -378,7 +376,7 @@ describe('project share defaults', () => {
     ).resolves.toEqual({ kind: 'not-found' })
   })
 
-  test('lookupProjectShareDefaultUsers allows managers when managerRoleEnabled is true', async () => {
+  test('lookupProjectShareDefaultUsers allows managers', async () => {
     await seedShareDefault(db, {
       email: 'manager@example.com',
       role: 'manager',
@@ -394,104 +392,8 @@ describe('project share defaults', () => {
       'project-a',
       { id: 'u-manager', email: 'manager@example.com', emailVerified: true },
       ['owner@example.com'],
-      { managerRoleEnabled: true },
     )
     expect(result.kind).toBe('ok')
-  })
-
-  test('lookupProjectShareDefaultUsers denies managers when managerRoleEnabled is false or omitted', async () => {
-    await seedShareDefault(db, {
-      email: 'manager@example.com',
-      role: 'manager',
-    })
-    await seedUser(db, {
-      id: 'u-manager',
-      email: 'manager@example.com',
-    })
-    const user = {
-      id: 'u-manager',
-      email: 'manager@example.com',
-      emailVerified: true,
-    }
-
-    await expect(
-      lookupProjectShareDefaultUsers(db, 'ws-a', 'project-a', user, [
-        'owner@example.com',
-      ]),
-    ).resolves.toEqual({ kind: 'not-found' })
-    await expect(
-      lookupProjectShareDefaultUsers(
-        db,
-        'ws-a',
-        'project-a',
-        user,
-        ['owner@example.com'],
-        { managerRoleEnabled: false },
-      ),
-    ).resolves.toEqual({ kind: 'not-found' })
-  })
-
-  test('saveProjectShareDefaults rejects non-viewer addEntries when allowNonViewerRoles is false', async () => {
-    await expect(
-      saveProjectShareDefaults(
-        db,
-        'ws-a',
-        'project-a',
-        'u1',
-        { addEntries: [{ email: 'c@example.com', role: 'contributor' }] },
-        undefined,
-        { allowNonViewerRoles: false },
-      ),
-    ).resolves.toBe('role-not-allowed')
-    expect(await listEmails()).toEqual([])
-  })
-
-  test('saveProjectShareDefaults rejects non-viewer roleChanges when allowNonViewerRoles is false', async () => {
-    await saveProjectShareDefaults(db, 'ws-a', 'project-a', 'u1', {
-      addEmails: ['v@example.com'],
-    })
-    await expect(
-      saveProjectShareDefaults(
-        db,
-        'ws-a',
-        'project-a',
-        'u1',
-        { roleChanges: [{ email: 'v@example.com', role: 'manager' }] },
-        undefined,
-        { allowNonViewerRoles: false },
-      ),
-    ).resolves.toBe('role-not-allowed')
-    expect((await getDefaultRow('v@example.com'))?.role).toBe('viewer')
-  })
-
-  test('saveProjectShareDefaults allows viewer addEmails when allowNonViewerRoles is false', async () => {
-    await expect(
-      saveProjectShareDefaults(
-        db,
-        'ws-a',
-        'project-a',
-        'u1',
-        { addEmails: ['v@example.com'] },
-        undefined,
-        { allowNonViewerRoles: false },
-      ),
-    ).resolves.toBe('ok')
-    expect(await listEmails()).toEqual(['v@example.com'])
-  })
-
-  test('saveProjectShareDefaults allows non-viewer addEntries when allowNonViewerRoles is true', async () => {
-    await expect(
-      saveProjectShareDefaults(
-        db,
-        'ws-a',
-        'project-a',
-        'u1',
-        { addEntries: [{ email: 'c@example.com', role: 'contributor' }] },
-        undefined,
-        { allowNonViewerRoles: true },
-      ),
-    ).resolves.toBe('ok')
-    expect((await getDefaultRow('c@example.com'))?.role).toBe('contributor')
   })
 
   test('createProjectContainer stores the chosen base visibility', async () => {
@@ -616,6 +518,31 @@ describe('project share defaults', () => {
     expect(
       result.kind === 'ok' ? result.project.archivedAt : null,
     ).not.toBeNull()
+  })
+
+  test('editProjectContainerSettings stays limited to the creator and admins', async () => {
+    await seedUser(db, { id: 'u-manager', email: 'manager@example.com' })
+    await seedShareDefault(db, {
+      email: 'manager@example.com',
+      role: 'manager',
+    })
+    const manager = {
+      id: 'u-manager',
+      email: 'manager@example.com',
+      emailVerified: true,
+    }
+
+    await expect(
+      editProjectContainerSettings(db, 'ws-a', 'project-a', manager, {
+        name: 'Renamed by manager',
+      }),
+    ).resolves.toEqual({ kind: 'forbidden' })
+    await expect(
+      editProjectContainerSettings(db, 'ws-a', 'project-a', manager, {
+        addEmails: ['new@example.com'],
+      }),
+    ).resolves.toEqual({ kind: 'forbidden' })
+    await expect(listEmails()).resolves.toEqual(['manager@example.com'])
   })
 
   test('editProjectContainerSettings refuses metadata edits on archived projects', async () => {
@@ -958,23 +885,6 @@ describe('canEditProjectContainer', () => {
     expect(returnedRows).toEqual([[{ id: 'project-a' }], [], [], []])
   })
 
-  test('allows the project creator regardless of managerRoleEnabled', async () => {
-    const user = { id: 'u1', email: 'owner@example.com', emailVerified: true }
-    await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', user),
-    ).resolves.toBe(true)
-    await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', user, {
-        managerRoleEnabled: false,
-      }),
-    ).resolves.toBe(true)
-    await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', user, {
-        managerRoleEnabled: true,
-      }),
-    ).resolves.toBe(true)
-  })
-
   test('a creator whose home workspace is another one has no creator authority', async () => {
     await seedWorkspaceB(db)
     await db
@@ -984,13 +894,11 @@ describe('canEditProjectContainer', () => {
       .execute()
     const user = { id: 'u1', email: 'owner@example.com', emailVerified: true }
     await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', user, {
-        managerRoleEnabled: true,
-      }),
+      canEditProjectContainer(db, 'ws-a', 'project-a', user),
     ).resolves.toBe(false)
   })
 
-  test('revoking the creator removes creator access but keeps a separate manager path', async () => {
+  test('a removed creator with a manager grant edits only while external posting is on', async () => {
     await db
       .insertInto('workspace_members')
       .values({
@@ -1006,22 +914,18 @@ describe('canEditProjectContainer', () => {
       email: 'owner@example.com',
       role: 'manager',
     })
+    const user = { id: 'u1', email: 'owner@example.com', emailVerified: true }
 
     await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', {
-        id: 'u1',
-        email: 'owner@example.com',
-        emailVerified: true,
-      }),
+      canEditProjectContainer(db, 'ws-a', 'project-a', user),
     ).resolves.toBe(false)
+    await db
+      .updateTable('workspaces')
+      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .where('id', '=', 'ws-a')
+      .execute()
     await expect(
-      canEditProjectContainer(
-        db,
-        'ws-a',
-        'project-a',
-        { id: 'u1', email: 'owner@example.com', emailVerified: true },
-        { managerRoleEnabled: true },
-      ),
+      canEditProjectContainer(db, 'ws-a', 'project-a', user),
     ).resolves.toBe(true)
   })
 
@@ -1081,7 +985,7 @@ describe('canEditProjectContainer', () => {
     ).resolves.toBe(true)
   })
 
-  test('allows a manager when managerRoleEnabled is true', async () => {
+  test('allows a manager in the project workspace', async () => {
     await seedShareDefault(db, {
       email: 'manager@example.com',
       role: 'manager',
@@ -1092,13 +996,11 @@ describe('canEditProjectContainer', () => {
     })
 
     await expect(
-      canEditProjectContainer(
-        db,
-        'ws-a',
-        'project-a',
-        { id: 'u-manager', email: 'Manager@Example.com', emailVerified: true },
-        { managerRoleEnabled: true },
-      ),
+      canEditProjectContainer(db, 'ws-a', 'project-a', {
+        id: 'u-manager',
+        email: 'Manager@Example.com',
+        emailVerified: true,
+      }),
     ).resolves.toBe(true)
   })
 
@@ -1107,69 +1009,60 @@ describe('canEditProjectContainer', () => {
       email: 'Manager@Example.com',
       role: 'manager',
     })
+    await seedUser(db, { id: 'u-manager', email: 'manager@example.com' })
 
     await expect(
-      canEditProjectContainer(
-        db,
-        'ws-a',
-        'project-a',
-        { id: 'u-manager', email: 'manager@example.com', emailVerified: true },
-        { managerRoleEnabled: true },
-      ),
+      canEditProjectContainer(db, 'ws-a', 'project-a', {
+        id: 'u-manager',
+        email: 'manager@example.com',
+        emailVerified: true,
+      }),
     ).resolves.toBe(true)
   })
 
-  // 述語は user の所属に依存せず email 一致で manager 行を引く。プロジェクトの
-  // ワークスペースに属さない (= 別ワークスペースの社外) manager も、その
-  // workspaceId で呼べば通る。cross-workspace の到達 (SharedProjectDetail の
-  // 管理入口・プロジェクトワークスペース解決) の配線は後続 PR。
-  test('allows a manager who is not a member of the project workspace', async () => {
-    await seedShareDefault(db, {
-      email: 'external.manager@partner.com',
-      role: 'manager',
-    })
+  test.each([
+    { plan: 'free', external_posting_enabled: 0, allowed: false },
+    { plan: 'team', external_posting_enabled: 0, allowed: false },
+    { plan: 'plus', external_posting_enabled: 1, allowed: true },
+  ] as const)(
+    'a manager from another workspace edits only with external posting on ($plan, $external_posting_enabled)',
+    async ({ allowed, ...workspace }) => {
+      await seedWorkspaceB(db)
+      await db
+        .insertInto('users')
+        .values({
+          id: 'u-outside-ws-a',
+          email: 'external.manager@partner.com',
+          email_verified: 1,
+          name: 'External manager',
+          image: null,
+          created_at: '2026-05-22T00:00:00.000Z',
+          updated_at: '2026-05-22T00:00:00.000Z',
+          workspace_id: 'ws-b',
+          locale: null,
+        })
+        .execute()
+      await seedShareDefault(db, {
+        email: 'external.manager@partner.com',
+        role: 'manager',
+      })
+      await db
+        .updateTable('workspaces')
+        .set(workspace)
+        .where('id', '=', 'ws-a')
+        .execute()
 
-    await expect(
-      canEditProjectContainer(
-        db,
-        'ws-a',
-        'project-a',
-        {
+      await expect(
+        canEditProjectContainer(db, 'ws-a', 'project-a', {
           id: 'u-outside-ws-a',
           email: 'External.Manager@partner.com',
           emailVerified: true,
-        },
-        { managerRoleEnabled: true },
-      ),
-    ).resolves.toBe(true)
-  })
+        }),
+      ).resolves.toBe(allowed)
+    },
+  )
 
-  test('denies a manager when managerRoleEnabled is false or omitted', async () => {
-    await seedShareDefault(db, {
-      email: 'manager@example.com',
-      role: 'manager',
-    })
-    await seedUser(db, {
-      id: 'u-manager',
-      email: 'manager@example.com',
-    })
-    const user = {
-      id: 'u-manager',
-      email: 'manager@example.com',
-      emailVerified: true,
-    }
-
-    await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', user),
-    ).resolves.toBe(false)
-    await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', user, {
-        managerRoleEnabled: false,
-      }),
-    ).resolves.toBe(false)
-  })
-
-  test('denies contributor and viewer share defaults even when managerRoleEnabled is true', async () => {
+  test('denies contributor and viewer share defaults', async () => {
     await seedShareDefault(db, {
       email: 'contributor@example.com',
       role: 'contributor',
@@ -1178,28 +1071,22 @@ describe('canEditProjectContainer', () => {
       email: 'viewer@example.com',
       role: 'viewer',
     })
+    await seedUser(db, { id: 'u-contrib', email: 'contributor@example.com' })
+    await seedUser(db, { id: 'u-viewer', email: 'viewer@example.com' })
 
     await expect(
-      canEditProjectContainer(
-        db,
-        'ws-a',
-        'project-a',
-        {
-          id: 'u-contrib',
-          email: 'contributor@example.com',
-          emailVerified: true,
-        },
-        { managerRoleEnabled: true },
-      ),
+      canEditProjectContainer(db, 'ws-a', 'project-a', {
+        id: 'u-contrib',
+        email: 'contributor@example.com',
+        emailVerified: true,
+      }),
     ).resolves.toBe(false)
     await expect(
-      canEditProjectContainer(
-        db,
-        'ws-a',
-        'project-a',
-        { id: 'u-viewer', email: 'viewer@example.com', emailVerified: true },
-        { managerRoleEnabled: true },
-      ),
+      canEditProjectContainer(db, 'ws-a', 'project-a', {
+        id: 'u-viewer',
+        email: 'viewer@example.com',
+        emailVerified: true,
+      }),
     ).resolves.toBe(false)
   })
 
@@ -1210,15 +1097,91 @@ describe('canEditProjectContainer', () => {
     })
 
     await expect(
-      canEditProjectContainer(
+      canEditProjectContainer(db, 'ws-a', 'project-a', {
+        id: 'u2',
+        email: 'stranger@example.com',
+        emailVerified: true,
+      }),
+    ).resolves.toBe(false)
+  })
+})
+
+describe('project roles without external posting', () => {
+  let db: Kysely<DB>
+  const creator = { id: 'u1', email: 'owner@example.com', emailVerified: true }
+  const member = {
+    id: 'u-member',
+    email: 'member@example.com',
+    emailVerified: true,
+  }
+
+  beforeEach(async () => {
+    ;({ db } = createMigratedInMemoryDb())
+    await seedWorkspace(db)
+    await seedProject(db)
+    await seedUser(db, member)
+  })
+
+  afterEach(async () => {
+    await db.destroy()
+  })
+
+  test.each([
+    { plan: 'free', external_posting_enabled: 0 },
+    { plan: 'plus', external_posting_enabled: 0 },
+    { plan: 'team', external_posting_enabled: 0 },
+  ] as const)(
+    'the creator promotes a member to manager, who then edits the audience ($plan)',
+    async (workspace) => {
+      await db
+        .updateTable('workspaces')
+        .set(workspace)
+        .where('id', '=', 'ws-a')
+        .execute()
+      await saveProjectShareDefaultsService(
         db,
         'ws-a',
         'project-a',
-        { id: 'u2', email: 'stranger@example.com', emailVerified: true },
-        { managerRoleEnabled: true },
-      ),
-    ).resolves.toBe(false)
-  })
+        creator,
+        { addEmails: [member.email] },
+        creator.email,
+      )
+
+      await expect(
+        saveProjectShareDefaultsService(
+          db,
+          'ws-a',
+          'project-a',
+          creator,
+          { roleChanges: [{ email: member.email, role: 'manager' }] },
+          creator.email,
+        ),
+      ).resolves.toBe('ok')
+      await expect(
+        canEditProjectContainer(db, 'ws-a', 'project-a', member),
+      ).resolves.toBe(true)
+      await expect(
+        saveProjectShareDefaultsService(
+          db,
+          'ws-a',
+          'project-a',
+          member,
+          { addEntries: [{ email: 'new@example.com', role: 'contributor' }] },
+          creator.email,
+        ),
+      ).resolves.toBe('ok')
+      await expect(
+        db
+          .selectFrom('project_share_defaults')
+          .select(['email', 'role'])
+          .orderBy('email')
+          .execute(),
+      ).resolves.toEqual([
+        { email: 'member@example.com', role: 'manager' },
+        { email: 'new@example.com', role: 'contributor' },
+      ])
+    },
+  )
 })
 
 describe('resolveUploadContainer cross-workspace', () => {
@@ -1768,120 +1731,7 @@ describe('project share-default atomic authorization', () => {
       .execute()
   }
 
-  test.each(['creator', 'owner', 'admin'] as const)(
-    'refuses all defaults when non-viewer policy is disabled before a %s batch',
-    async (actorRole) => {
-      await db
-        .updateTable('workspaces')
-        .set({ plan: 'team', external_posting_enabled: 1 })
-        .where('id', '=', 'ws-a')
-        .execute()
-      const actor = {
-        id: actorRole === 'creator' ? 'u1' : 'policy-admin',
-        email:
-          actorRole === 'creator' ? 'owner@example.com' : 'admin@example.com',
-        emailVerified: true,
-      }
-      if (actorRole !== 'creator') {
-        await seedUser(db, actor)
-        await db
-          .insertInto('workspace_members')
-          .values({
-            workspace_id: 'ws-a',
-            user_id: actor.id,
-            role: actorRole,
-            status: 'active',
-            created_at: '2026-09-17T00:00:00.000Z',
-            updated_at: '2026-09-17T00:00:00.000Z',
-          })
-          .execute()
-      }
-      await seedShareDefault(db, {
-        email: 'target@example.com',
-        role: 'viewer',
-      })
-      await seedShareDefault(db, {
-        email: 'remove@example.com',
-        role: 'viewer',
-      })
-      const before = await db
-        .selectFrom('project_share_defaults')
-        .selectAll()
-        .orderBy('id')
-        .execute()
-      sqliteRef.beforeNextBatch = async () => {
-        await db
-          .updateTable('workspaces')
-          .set({ external_posting_enabled: 0 })
-          .where('id', '=', 'ws-a')
-          .execute()
-      }
-      await expect(
-        saveProjectShareDefaultsService(
-          db,
-          'ws-a',
-          'project-a',
-          actor,
-          {
-            addEmails: ['human@example.com'],
-            addEntries:
-              actorRole === 'creator'
-                ? [{ email: 'new@example.com', role: 'contributor' }]
-                : [],
-            removeEmails: ['remove@example.com'],
-            roleChanges: [
-              {
-                email: 'target@example.com',
-                role: actorRole === 'creator' ? 'viewer' : 'manager',
-              },
-            ],
-          },
-          'owner@example.com',
-          { allowNonViewerRoles: true },
-        ),
-      ).resolves.toBe('role-not-allowed')
-      await expect(
-        db
-          .selectFrom('project_share_defaults')
-          .selectAll()
-          .orderBy('id')
-          .execute(),
-      ).resolves.toEqual(before)
-    },
-  )
-
-  test('rejects a non-viewer addition after a plan downgrade before the batch', async () => {
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', 'ws-a')
-      .execute()
-    sqliteRef.beforeNextBatch = async () => {
-      await db
-        .updateTable('workspaces')
-        .set({ plan: 'free' })
-        .where('id', '=', 'ws-a')
-        .execute()
-    }
-    await expect(
-      saveProjectShareDefaults(
-        db,
-        'ws-a',
-        'project-a',
-        'u1',
-        {
-          addEntries: [{ email: 'new@example.com', role: 'manager' }],
-        },
-        undefined,
-        { allowNonViewerRoles: true },
-      ),
-    ).resolves.toBe('role-not-allowed')
-    await expect(
-      db.selectFrom('project_share_defaults').selectAll().execute(),
-    ).resolves.toEqual([])
-  })
-
-  test('keeps viewer mutations and normalized non-viewer no-ops independent of policy', async () => {
+  test('keeps viewer mutations and drops normalized non-viewer no-ops', async () => {
     await seedShareDefault(db, {
       email: 'existing@example.com',
       role: 'viewer',
@@ -1909,7 +1759,6 @@ describe('project share-default atomic authorization', () => {
           ],
         },
         'owner@example.com',
-        { allowNonViewerRoles: true },
       ),
     ).resolves.toBe('ok')
     await expect(
@@ -2168,7 +2017,6 @@ describe('project share-default atomic authorization', () => {
               ],
             },
             'owner@example.com',
-            { managerRoleEnabled: true },
           ),
         ).resolves.toBe(refused ? 'grant-target-invalid' : 'ok')
         expect(injected).toBe(true)
@@ -2330,7 +2178,6 @@ describe('project share-default atomic authorization', () => {
         },
         { addEmails: ['human@example.com'] },
         'owner@example.com',
-        { managerRoleEnabled: true },
       ),
     ).resolves.toBe('forbidden')
     await expect(
@@ -2338,47 +2185,65 @@ describe('project share-default atomic authorization', () => {
     ).resolves.toEqual([])
   })
 
-  test('refuses a manager save when external posting is disabled before the batch', async () => {
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', 'ws-a')
-      .execute()
-    await seedUser(db, { id: 'manager-atomic', email: 'manager@example.com' })
-    await seedShareDefault(db, {
-      email: 'manager@example.com',
-      role: 'manager',
-    })
-    sqliteRef.beforeNextBatch = async () => {
+  test.each([
+    { manager: 'in the project workspace', home: 'ws-a', saved: true },
+    { manager: 'from another workspace', home: 'ws-b', saved: false },
+  ] as const)(
+    'a manager $manager when external posting is disabled before the batch',
+    async ({ home, saved }) => {
       await db
         .updateTable('workspaces')
-        .set({ external_posting_enabled: 0 })
+        .set({ plan: 'plus', external_posting_enabled: 1 })
         .where('id', '=', 'ws-a')
         .execute()
-    }
+      await seedWorkspaceB(db)
+      await seedUser(db, {
+        id: 'manager-atomic',
+        email: 'manager@example.com',
+      })
+      await db
+        .updateTable('users')
+        .set({ workspace_id: home })
+        .where('id', '=', 'manager-atomic')
+        .execute()
+      await seedShareDefault(db, {
+        email: 'manager@example.com',
+        role: 'manager',
+      })
+      sqliteRef.beforeNextBatch = async () => {
+        await db
+          .updateTable('workspaces')
+          .set({ external_posting_enabled: 0 })
+          .where('id', '=', 'ws-a')
+          .execute()
+      }
 
-    await expect(
-      saveProjectShareDefaultsService(
-        db,
-        'ws-a',
-        'project-a',
-        {
-          id: 'manager-atomic',
-          email: 'manager@example.com',
-          emailVerified: true,
-        },
-        { addEmails: ['human@example.com'] },
-        'owner@example.com',
-        { managerRoleEnabled: true },
-      ),
-    ).resolves.toBe('forbidden')
-    await expect(
-      db
-        .selectFrom('project_share_defaults')
-        .select(['email', 'role'])
-        .execute(),
-    ).resolves.toEqual([{ email: 'manager@example.com', role: 'manager' }])
-  })
+      await expect(
+        saveProjectShareDefaultsService(
+          db,
+          'ws-a',
+          'project-a',
+          {
+            id: 'manager-atomic',
+            email: 'manager@example.com',
+            emailVerified: true,
+          },
+          { addEmails: ['human@example.com'] },
+          'owner@example.com',
+        ),
+      ).resolves.toBe(saved ? 'ok' : 'forbidden')
+      await expect(
+        db
+          .selectFrom('project_share_defaults')
+          .select(['email', 'role'])
+          .orderBy('email')
+          .execute(),
+      ).resolves.toEqual([
+        ...(saved ? [{ email: 'human@example.com', role: 'viewer' }] : []),
+        { email: 'manager@example.com', role: 'manager' },
+      ])
+    },
+  )
 
   test('allows a revoked creator through an independently current manager grant', async () => {
     await db
@@ -2410,7 +2275,6 @@ describe('project share-default atomic authorization', () => {
         { id: 'u1', email: 'owner@example.com', emailVerified: true },
         { addEmails: ['human@example.com'] },
         null,
-        { managerRoleEnabled: true },
       ),
     ).resolves.toBe('ok')
     await expect(
@@ -2452,7 +2316,6 @@ describe('project share-default atomic authorization', () => {
           removeEmails: ['manager@example.com'],
         },
         'owner@example.com',
-        { managerRoleEnabled: true },
       ),
     ).resolves.toBe('ok')
     await expect(
