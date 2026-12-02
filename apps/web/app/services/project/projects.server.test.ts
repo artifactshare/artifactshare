@@ -513,6 +513,43 @@ describe('project share defaults', () => {
     })
   })
 
+  test('lists one row for an address two accounts share in different letter case, showing the workspace account', async () => {
+    await seedWorkspaceB(db)
+    await seedUser(db, {
+      id: 'a-guest-account',
+      email: 'Dual@partner.example',
+      workspaceId: 'ws-b',
+    })
+    await seedUser(db, { id: 'b-teammate', email: 'dual@partner.example' })
+    await seedShareDefault(db, {
+      email: 'dual@partner.example',
+      role: 'contributor',
+    })
+
+    const entries = await listProjectShareDefaults(
+      db,
+      'ws-a',
+      'project-a',
+      'example.com',
+    )
+
+    expect(
+      entries.map(({ email, role, outside, user }) => ({
+        email,
+        role,
+        outside,
+        userId: user?.id,
+      })),
+    ).toEqual([
+      {
+        email: 'dual@partner.example',
+        role: 'contributor',
+        outside: false,
+        userId: 'b-teammate',
+      },
+    ])
+  })
+
   test('lists a person from another workspace as view only, whatever role is stored', async () => {
     await seedWorkspaceB(db)
     await seedUser(db, {
