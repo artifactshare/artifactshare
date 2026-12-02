@@ -142,7 +142,7 @@ const MUTATIONS = [
   },
   {
     name: 'manage-creator-outside-workspace',
-    code: 'projectContainerEditAuthoritySql: the creator branch loses the home workspace check',
+    code: 'managesProjectSql: the creator branch loses the home workspace check',
     find: '    /\\ \\/ creator /\\ sameWs /\\ ~Revoked\n       \\/ verified /\\ projectGrant',
     replace: '    /\\ \\/ creator /\\ ~Revoked\n       \\/ verified /\\ projectGrant',
     breaks: 'ProjectManageOpens',

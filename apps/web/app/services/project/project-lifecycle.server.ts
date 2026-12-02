@@ -10,6 +10,7 @@ import {
   type ProjectSummary,
   type ShareableViewer,
   findWorkspaceProjectAnyState,
+  managesProjectSql,
   normalizeProjectName,
   normalizeProjectDescription,
 } from './projects.server'
@@ -17,10 +18,6 @@ import {
   saveProjectShareDefaults,
   listProjectAudienceEmails,
 } from './project-share-defaults.server'
-import {
-  isWorkspaceAccessRevoked,
-  isTeamWorkspaceAdmin,
-} from '~/modules/access'
 import { scheduleWorkspaceSearch } from '../search-index/schedule.server'
 
 export type CreateProjectContainerResult =
@@ -411,23 +408,19 @@ async function loadProjectForManagement(
   const row = await db
     .selectFrom('artifact_containers as c')
     .select([
-      'c.created_by_id',
       'c.archived_at',
       'c.name',
       'c.description',
       'c.base_visibility',
+      sql<number>`${managesProjectSql('c', actor)}`.as('can_manage'),
     ])
     .where('c.id', '=', projectId)
     .where('c.workspace_id', '=', workspaceId)
     .where('c.kind', '=', 'project')
     .executeTakeFirst()
   if (!row) return null
-  const canManage =
-    (row.created_by_id === actor.id &&
-      !(await isWorkspaceAccessRevoked(db, workspaceId, actor.id))) ||
-    (await isTeamWorkspaceAdmin(db, { id: actor.id, workspaceId }, workspaceId))
   return {
-    canManage,
+    canManage: row.can_manage === 1,
     archivedAt: row.archived_at,
     name: row.name,
     description: row.description,

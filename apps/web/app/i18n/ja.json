@@ -1327,7 +1327,7 @@
   "project.errorCreateNotAllowed": "このワークスペースでプロジェクトを作成する権限がありません。",
   "project.errorProjectLimitReached": "プランのプロジェクト上限（{limit} 件）に達しました。プランをアップグレードするか、既存のプロジェクトをアーカイブしてください。",
   "project.errorProjectLimitBillingLink": "請求設定を見る",
-  "project.errorEditForbidden": "プロジェクトを編集できるのは作成者かワークスペース管理者だけです。",
+  "project.errorEditForbidden": "プロジェクトを編集できるのは、作成者、ワークスペース管理者、役割が「管理可」の関係者だけです。",
   "project.archive": "アーカイブ",
   "project.delete": "削除",
   "projectArchive.entryLink": "アーカイブ済みプロジェクト",
