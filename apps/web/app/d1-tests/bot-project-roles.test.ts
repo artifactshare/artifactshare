@@ -1,0 +1,626 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { createTestHarness, unstable_splitSqlQuery } from 'wrangler'
+import { afterAll, beforeAll, expect, test, vi } from 'vitest'
+
+vi.mock('cloudflare:workers', () => ({
+  env: {
+    get DB() {
+      return database
+    },
+    BUCKET: {
+      delete: async () => {},
+      get: async () => null,
+      put: async () => {},
+      list: async () => ({ objects: [], truncated: false }),
+    },
+    ['BETTER_AUTH_' + 'SECRET']: 'd1-test-secret-with-enough-entropy',
+  },
+}))
+
+import { createDb } from '../services/db.server'
+import { uploadShareable } from '../modules/publish'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
+
+const server = createTestHarness({
+  root: fileURLToPath(new URL('../..', import.meta.url)),
+  workers: [{ configPath: './wrangler.sandbox.jsonc' }],
+})
+const worker = server.getWorker<{ DB: D1Database }>()
+let database: D1Database
+
+const at = '2026-12-01T00:00:00.000Z'
+const BASELINE = '0055_d1_name_cutover_clean_rebuild_v2.sql'
+const BACKFILL = '0142_bot_destination_audience.sql'
+
+async function runSql(source: string, keepPragma = true) {
+  await database.batch(
+    unstable_splitSqlQuery(source)
+      .filter((statement) => keepPragma || !/^\s*PRAGMA/iu.test(statement))
+      .map((statement) => database.prepare(statement)),
+  )
+}
+
+async function migrate(include: (name: string) => boolean) {
+  await runSql(
+    readFileSync(
+      new URL(`../../db/baselines/${BASELINE}`, import.meta.url),
+      'utf8',
+    ),
+    false,
+  )
+  for (const name of readdirSync(
+    new URL('../../db/migrations/', import.meta.url),
+  ).sort()) {
+    if (name <= BASELINE || !name.endsWith('.sql') || !include(name)) continue
+    await runSql(
+      readFileSync(
+        new URL(`../../db/migrations/${name}`, import.meta.url),
+        'utf8',
+      ),
+    )
+  }
+}
+
+beforeAll(async () => {
+  await server.listen()
+  database = (await worker.getEnv()).DB
+  await migrate(() => true)
+})
+
+afterAll(async () => {
+  await server.close()
+})
+
+async function seedWorkspace(prefix: string) {
+  const owner = `${prefix}-owner`
+  const ws = `${prefix}-ws`
+  await database.batch([
+    database
+      .prepare(
+        "INSERT INTO workspaces (id, name, plan, created_at) VALUES (?, ?, 'team', ?)",
+      )
+      .bind(ws, prefix, at),
+    database
+      .prepare(
+        "INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id, kind) VALUES (?, ?, 1, ?, ?, ?, ?, 'human')",
+      )
+      .bind(owner, `${prefix}@example.com`, prefix, at, at, ws),
+    database
+      .prepare(
+        "INSERT INTO workspace_members (workspace_id, user_id, role, status, created_at, updated_at) VALUES (?, ?, 'owner', 'active', ?, ?)",
+      )
+      .bind(ws, owner, at, at),
+  ])
+  return { id: owner, workspaceId: ws, email: `${prefix}@example.com` }
+}
+
+async function seedProject(
+  prefix: string,
+  name: string,
+  base: 'workspace' | 'private',
+) {
+  await database
+    .prepare(
+      "INSERT INTO artifact_containers (id, workspace_id, kind, name, base_visibility, created_by_id, created_at, updated_at) VALUES (?, ?, 'project', ?, ?, ?, ?, ?)",
+    )
+    .bind(
+      `${prefix}-${name}`,
+      `${prefix}-ws`,
+      name,
+      base,
+      `${prefix}-owner`,
+      at,
+      at,
+    )
+    .run()
+  return `${prefix}-${name}`
+}
+
+function sessionUser(user: {
+  id: string
+  workspaceId: string
+  email: string
+  kind: 'human' | 'bot'
+}) {
+  return {
+    ...user,
+    emailVerified: true,
+    hd: 'example.com',
+    name: user.id,
+    image: null,
+    msTenantId: null,
+    locale: 'en' as const,
+  }
+}
+
+async function audience(projectId: string, email: string) {
+  return (
+    await database
+      .prepare(
+        'SELECT role FROM project_share_defaults WHERE project_container_id = ? AND lower(email) = lower(?)',
+      )
+      .bind(projectId, email)
+      .all<{ role: string }>()
+  ).results.map((row) => row.role)
+}
+
+test('a new bot gets a Can post audience row on each destination, a workspace project included', async () => {
+  const { createWorkspaceBot } =
+    await import('../services/bot/bot-members.server')
+  const prefix = 'grant'
+  const actor = await seedWorkspace(prefix)
+  const open = await seedProject(prefix, 'open', 'workspace')
+  const second = await seedProject(prefix, 'second', 'workspace')
+  const closed = await seedProject(prefix, 'closed', 'private')
+  const db = createDb(database)
+  const bot = await createWorkspaceBot(db, actor, {
+    name: 'Reports',
+    projectId: open,
+    projectIds: [open, second, closed],
+  })
+  if (bot.kind !== 'ok') throw new Error(bot.kind)
+  for (const project of [open, second, closed])
+    expect(await audience(project, bot.email), project).toEqual(['contributor'])
+  await db.destroy()
+})
+
+test('changing destinations gives a newly added workspace project a Can post audience row', async () => {
+  const { createWorkspaceBot, listWorkspaceBots } =
+    await import('../services/bot/bot-members.server')
+  const { updateWorkspaceBotDestinations } =
+    await import('../services/bot/bot-destinations.server')
+  const prefix = 'update'
+  const actor = await seedWorkspace(prefix)
+  const open = await seedProject(prefix, 'open', 'workspace')
+  const added = await seedProject(prefix, 'added', 'workspace')
+  const db = createDb(database)
+  const bot = await createWorkspaceBot(db, actor, {
+    name: 'Reports',
+    projectId: open,
+    projectIds: [open],
+  })
+  if (bot.kind !== 'ok') throw new Error(bot.kind)
+  const inventory = (await listWorkspaceBots(db, actor.workspaceId))[0]!
+  expect(
+    await updateWorkspaceBotDestinations(db, actor, {
+      botUserId: bot.botUserId,
+      projectId: open,
+      projectIds: [open, added],
+      revision: inventory.destinationRevision!,
+    }),
+  ).toEqual({ kind: 'ok' })
+  expect(await audience(added, bot.email)).toEqual(['contributor'])
+  await db.destroy()
+})
+
+test.each([false, true])(
+  'with project-scoped reads %s, a bot reads, lists, finds, comments on and posts to exactly the projects its role allows',
+  async (projectScopedReads) => {
+    const { createWorkspaceBot } =
+      await import('../services/bot/bot-members.server')
+    const { authorizeAgentArtifactRead, isAgentPublishableDestination } =
+      await import('../modules/access')
+    const { loadCommentAccess } =
+      await import('../services/comment/comment-access.server')
+    const { listAgentReadableArtifacts } =
+      await import('../services/cli/cli-artifacts.server')
+    const { discoverCandidates } =
+      await import('../services/search/search-discovery.server')
+    const prefix = `scoped-${projectScopedReads}`
+    const actor = await seedWorkspace(prefix)
+    const owner = sessionUser({ ...actor, kind: 'human' })
+    const projects = {
+      destination: await seedProject(prefix, 'destination', 'workspace'),
+      downgraded: await seedProject(prefix, 'downgraded', 'workspace'),
+      viewed: await seedProject(prefix, 'viewed', 'private'),
+      open: await seedProject(prefix, 'open', 'workspace'),
+      closed: await seedProject(prefix, 'closed', 'private'),
+    }
+    const db = createDb(database)
+    const created = await createWorkspaceBot(db, actor, {
+      name: 'Reports',
+      projectId: projects.destination,
+      projectIds: [projects.destination, projects.downgraded],
+    })
+    if (created.kind !== 'ok') throw new Error(created.kind)
+    await database.batch([
+      database
+        .prepare(
+          "UPDATE project_share_defaults SET role = 'viewer' WHERE project_container_id = ? AND email = ?",
+        )
+        .bind(projects.downgraded, created.email),
+      database
+        .prepare(
+          "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at) VALUES (?, ?, ?, 'viewer', ?, ?)",
+        )
+        .bind(`${prefix}-viewer`, projects.viewed, created.email, at, at),
+    ])
+    const family = await db
+      .selectFrom('cli_family_authorities')
+      .selectAll()
+      .where('user_id', '=', created.botUserId)
+      .executeTakeFirstOrThrow()
+    const authority: Extract<CliAuthority, { kind: 'agent' }> = {
+      kind: 'agent',
+      ordinaryBot: true,
+      projectScopedReads,
+      familyId: family.family_id,
+      workspaceId: actor.workspaceId,
+      projectId: projects.destination,
+      projectNameSnapshot: 'destination',
+      agentProfileId: family.agent_profile_id!,
+    }
+    const bot = sessionUser({
+      id: created.botUserId,
+      workspaceId: actor.workspaceId,
+      email: created.email,
+      kind: 'bot',
+    })
+    const files = new Map<string, string>()
+    for (const [name, projectId] of Object.entries(projects))
+      for (const visibility of ['workspace', 'project'] as const) {
+        const uploaded = await uploadShareable(db, owner, {
+          file: new File(['<p>Report</p>'], `${name}.html`, {
+            type: 'text/html',
+          }),
+          visibility,
+          grantEmails: [],
+          containerId: projectId,
+        })
+        if (uploaded.kind !== 'ok') throw new Error(uploaded.kind)
+        files.set(`${name} ${visibility}`, uploaded.id)
+      }
+    const readable = projectScopedReads
+      ? ['destination', 'downgraded', 'viewed']
+      : ['destination', 'downgraded', 'viewed', 'open']
+    const expected = [...files.keys()]
+      .filter(
+        (key) =>
+          readable.includes(key.split(' ')[0]!) ||
+          (!projectScopedReads && key === 'closed workspace'),
+      )
+      .sort()
+    const opened: string[] = []
+    const commented: string[] = []
+    for (const [key, id] of files) {
+      const read = await authorizeAgentArtifactRead(db, bot, authority, id)
+      if (read.kind !== 'authorized') continue
+      opened.push(key)
+      if (
+        (await loadCommentAccess(db, bot, id, read.authorization))
+          ?.shareableId === id
+      )
+        commented.push(key)
+    }
+    expect(opened.sort()).toEqual(expected)
+    expect(commented.sort()).toEqual(expected)
+    const keyOf = new Map([...files].map(([key, id]) => [id, key]))
+    const listed = await listAgentReadableArtifacts(db, bot, authority, {
+      baseUrl: 'https://example.com',
+    })
+    if (listed.kind !== 'ok') throw new Error(listed.kind)
+    expect(
+      listed.data.artifacts.map((item) => keyOf.get(item.id)).sort(),
+    ).toEqual(expected)
+    const found = await discoverCandidates(db, {
+      viewerUserId: bot.id,
+      workspaceId: actor.workspaceId,
+      candidateIds: [...files.values()],
+      credentialScope: authority,
+    })
+    expect(found.map((item) => keyOf.get(item.id)).sort()).toEqual(expected)
+    const posting: string[] = []
+    for (const [name, projectId] of Object.entries(projects))
+      if (await isAgentPublishableDestination(db, bot, authority, projectId))
+        posting.push(name)
+    expect(posting).toEqual(
+      projectScopedReads ? ['destination'] : ['destination', 'downgraded'],
+    )
+    await db.destroy()
+  },
+)
+
+test('an admin gives a bot view-only projects from its destinations, which it reads but cannot post to, and takes them away again', async () => {
+  const { createWorkspaceBot, listWorkspaceBots } =
+    await import('../services/bot/bot-members.server')
+  const { updateWorkspaceBotDestinations } =
+    await import('../services/bot/bot-destinations.server')
+  const { isAgentPublishableDestination } = await import('../modules/access')
+  const prefix = 'viewer'
+  const actor = await seedWorkspace(prefix)
+  const destination = await seedProject(prefix, 'destination', 'workspace')
+  const handbook = await seedProject(prefix, 'handbook', 'private')
+  const wiki = await seedProject(prefix, 'wiki', 'workspace')
+  const db = createDb(database)
+  const created = await createWorkspaceBot(db, actor, {
+    name: 'Reports',
+    projectId: destination,
+    projectIds: [destination],
+  })
+  if (created.kind !== 'ok') throw new Error(created.kind)
+  const inventory = async () =>
+    (await listWorkspaceBots(db, actor.workspaceId))[0]!
+  const save = async (viewerProjectIds: unknown) =>
+    updateWorkspaceBotDestinations(db, actor, {
+      botUserId: created.botUserId,
+      projectId: destination,
+      projectIds: [destination],
+      viewerProjectIds,
+      revision: (await inventory()).destinationRevision!,
+    })
+  expect((await inventory()).viewerProjects).toEqual([])
+  expect(await save([destination])).toEqual({
+    kind: 'bot-destination-invalid',
+  })
+  expect(await save([handbook, wiki])).toEqual({ kind: 'ok' })
+  expect((await inventory()).viewerProjects).toEqual([
+    { id: handbook, name: 'handbook' },
+    { id: wiki, name: 'wiki' },
+  ])
+  for (const project of [handbook, wiki])
+    expect(await audience(project, created.email), project).toEqual(['viewer'])
+  expect(await audience(destination, created.email)).toEqual(['contributor'])
+  const family = await db
+    .selectFrom('cli_family_authorities')
+    .selectAll()
+    .where('user_id', '=', created.botUserId)
+    .executeTakeFirstOrThrow()
+  const authority: Extract<CliAuthority, { kind: 'agent' }> = {
+    kind: 'agent',
+    ordinaryBot: true,
+    projectScopedReads: true,
+    familyId: family.family_id,
+    workspaceId: actor.workspaceId,
+    projectId: destination,
+    projectNameSnapshot: 'destination',
+    agentProfileId: family.agent_profile_id!,
+  }
+  const bot = sessionUser({
+    id: created.botUserId,
+    workspaceId: actor.workspaceId,
+    email: created.email,
+    kind: 'bot',
+  })
+  expect(
+    await isAgentPublishableDestination(db, bot, authority, handbook),
+  ).toBe(false)
+  expect(await save([wiki])).toEqual({ kind: 'ok' })
+  expect((await inventory()).viewerProjects).toEqual([
+    { id: wiki, name: 'wiki' },
+  ])
+  expect(await audience(handbook, created.email)).toEqual([])
+  expect(await save(undefined)).toEqual({ kind: 'ok' })
+  expect(await audience(wiki, created.email)).toEqual(['viewer'])
+  expect(await save([])).toEqual({ kind: 'ok' })
+  expect(await audience(wiki, created.email)).toEqual([])
+  expect(await audience(destination, created.email)).toEqual(['contributor'])
+  await db.destroy()
+})
+
+test('a CLI list call with project-scoped reads reads no more D1 rows than without', async () => {
+  const { createWorkspaceBot } =
+    await import('../services/bot/bot-members.server')
+  const { listAgentReadableArtifacts } =
+    await import('../services/cli/cli-artifacts.server')
+  const prefix = 'rows'
+  const actor = await seedWorkspace(prefix)
+  const owner = sessionUser({ ...actor, kind: 'human' })
+  const projects = [
+    await seedProject(prefix, 'open', 'workspace'),
+    await seedProject(prefix, 'second', 'workspace'),
+    await seedProject(prefix, 'closed', 'private'),
+    await seedProject(prefix, 'other', 'private'),
+  ]
+  let rowsRead = 0
+  const measured = new Proxy(database, {
+    get(target, property) {
+      if (property !== 'prepare') {
+        const value = Reflect.get(target, property)
+        return typeof value === 'function' ? value.bind(target) : value
+      }
+      return (query: string) => {
+        const observe = (statement: D1PreparedStatement): D1PreparedStatement =>
+          new Proxy(statement, {
+            get(inner, key) {
+              if (key === 'bind')
+                return (...values: unknown[]) => observe(inner.bind(...values))
+              if (key === 'all')
+                return async () => {
+                  const result = await inner.all()
+                  rowsRead += result.meta.rows_read
+                  return result
+                }
+              const value = Reflect.get(inner, key)
+              return typeof value === 'function' ? value.bind(inner) : value
+            },
+          })
+        return observe(target.prepare(query))
+      }
+    },
+  })
+  const db = createDb(database)
+  const created = await createWorkspaceBot(db, actor, {
+    name: 'Reports',
+    projectId: projects[0]!,
+    projectIds: projects,
+  })
+  if (created.kind !== 'ok') throw new Error(created.kind)
+  for (const projectId of projects)
+    for (let i = 0; i < 30; i++) {
+      const uploaded = await uploadShareable(db, owner, {
+        file: new File(['<p>Report</p>'], `report-${i}.html`, {
+          type: 'text/html',
+        }),
+        visibility: i % 2 ? 'workspace' : 'project',
+        grantEmails: [],
+        containerId: projectId,
+      })
+      if (uploaded.kind !== 'ok') throw new Error(uploaded.kind)
+    }
+  const family = await db
+    .selectFrom('cli_family_authorities')
+    .selectAll()
+    .where('user_id', '=', created.botUserId)
+    .executeTakeFirstOrThrow()
+  const bot = sessionUser({
+    id: created.botUserId,
+    workspaceId: actor.workspaceId,
+    email: created.email,
+    kind: 'bot',
+  })
+  const measuredDb = createDb(measured)
+  const reads: Record<string, { rows: number; listed: number }> = {}
+  for (const projectScopedReads of [false, true]) {
+    rowsRead = 0
+    const listed = await listAgentReadableArtifacts(
+      measuredDb,
+      bot,
+      {
+        kind: 'agent',
+        ordinaryBot: true,
+        projectScopedReads,
+        familyId: family.family_id,
+        workspaceId: actor.workspaceId,
+        projectId: projects[0]!,
+        projectNameSnapshot: 'open',
+        agentProfileId: family.agent_profile_id!,
+      },
+      { baseUrl: 'https://example.com' },
+    )
+    if (listed.kind !== 'ok') throw new Error(listed.kind)
+    reads[String(projectScopedReads)] = {
+      rows: rowsRead,
+      listed: listed.data.artifacts.length,
+    }
+  }
+  console.info('cli_list_d1_rows_read', JSON.stringify(reads))
+  expect(reads.true!.listed).toBe(reads.false!.listed)
+  expect(reads.false!.rows).toBeGreaterThan(0)
+  expect(reads.true!.rows).toBeLessThanOrEqual(reads.false!.rows)
+  await measuredDb.destroy()
+  await db.destroy()
+})
+
+test('the backfill gives every ordinary bot a Can post audience row on each destination it lacks one on, and running it again changes nothing', async () => {
+  await server.reset()
+  database = (await worker.getEnv()).DB
+  await migrate((name) => name < BACKFILL)
+  const prefix = 'backfill'
+  await seedWorkspace(prefix)
+  const open = await seedProject(prefix, 'open', 'workspace')
+  const closed = await seedProject(prefix, 'closed', 'private')
+  const viewed = await seedProject(prefix, 'viewed', 'workspace')
+  const kinds = ['ordinary', 'revoked', 'bridge', 'human'] as const
+  for (const kind of kinds) {
+    await database.batch([
+      database
+        .prepare(
+          "INSERT INTO users (id, email, email_verified, name, kind, workspace_id, created_at, updated_at) VALUES (?, ?, 1, ?, ?, 'backfill-ws', ?, ?)",
+        )
+        .bind(
+          kind,
+          kind === 'ordinary'
+            ? 'Ordinary@Bots.ArtifactShare.invalid'
+            : `${kind}@bots.artifactshare.invalid`,
+          kind,
+          kind === 'human' ? 'human' : 'bot',
+          at,
+          at,
+        ),
+      database
+        .prepare(
+          "INSERT INTO agent_profiles (id, user_id, workspace_id, created_at) VALUES (?, ?, 'backfill-ws', ?)",
+        )
+        .bind(`${kind}-profile`, kind, at),
+    ])
+    if (kind === 'bridge')
+      await database
+        .prepare(
+          "INSERT INTO bridge_authorities (id, workspace_id, bot_user_id, agent_profile_id, source_kind, source_installation_id, external_workspace_id, fallback_project_id, created_at, updated_at) VALUES ('bridge', 'backfill-ws', 'bridge', 'bridge-profile', 'qm', 'test', 'test', ?, ?, ?)",
+        )
+        .bind(open, at, at)
+        .run()
+    await database
+      .prepare(
+        "INSERT INTO cli_family_authorities (family_id, user_id, preset, workspace_id, project_id, project_name_snapshot, agent_profile_id, bridge_authority_id, status, created_at, updated_at) VALUES (?, ?, 'agent', 'backfill-ws', ?, 'open', ?, ?, ?, ?, ?)",
+      )
+      .bind(
+        kind,
+        kind,
+        open,
+        `${kind}-profile`,
+        kind === 'bridge' ? 'bridge' : null,
+        kind === 'revoked' ? 'revoked' : 'active',
+        at,
+        at,
+      )
+      .run()
+  }
+  const destinationAt = '2026-11-01T00:00:00.000Z'
+  for (const family of ['ordinary', 'revoked'])
+    for (const project of [open, closed, viewed])
+      await database
+        .prepare(
+          'INSERT INTO bot_destination_projects (family_id, project_id, project_name_snapshot, created_at) VALUES (?, ?, ?, ?)',
+        )
+        .bind(family, project, project, destinationAt)
+        .run()
+  await database.batch([
+    database
+      .prepare(
+        "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at) VALUES ('closed-row', ?, 'ordinary@bots.artifactshare.invalid', 'contributor', ?, ?)",
+      )
+      .bind(closed, at, at),
+    database
+      .prepare(
+        "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at) VALUES ('viewed-row', ?, 'ordinary@bots.artifactshare.invalid', 'viewer', ?, ?)",
+      )
+      .bind(viewed, at, at),
+  ])
+  const source = readFileSync(
+    new URL(`../../db/migrations/${BACKFILL}`, import.meta.url),
+    'utf8',
+  )
+  const snapshot = async () =>
+    (
+      await database
+        .prepare(
+          'SELECT id, project_container_id, email, role, display_name, created_by_id, created_at, updated_at FROM project_share_defaults ORDER BY project_container_id, email',
+        )
+        .all<Record<string, unknown>>()
+    ).results
+  await runSql(source)
+  const after = await snapshot()
+  expect(after.map(({ id: _id, ...row }) => row)).toEqual([
+    {
+      project_container_id: closed,
+      email: 'ordinary@bots.artifactshare.invalid',
+      role: 'contributor',
+      display_name: null,
+      created_by_id: null,
+      created_at: at,
+      updated_at: at,
+    },
+    {
+      project_container_id: open,
+      email: 'Ordinary@Bots.ArtifactShare.invalid',
+      role: 'contributor',
+      display_name: 'ordinary',
+      created_by_id: null,
+      created_at: destinationAt,
+      updated_at: destinationAt,
+    },
+    {
+      project_container_id: viewed,
+      email: 'ordinary@bots.artifactshare.invalid',
+      role: 'viewer',
+      display_name: null,
+      created_by_id: null,
+      created_at: at,
+      updated_at: at,
+    },
+  ])
+  await runSql(source)
+  expect(await snapshot()).toEqual(after)
+})

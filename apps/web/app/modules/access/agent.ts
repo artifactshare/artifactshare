@@ -1,9 +1,11 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { SessionUser } from '~/lib/user'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { DB } from '~/types/db'
 import { workspaceAccessRevokedSql } from './revocation'
+import { projectActionAllowedSql } from './roles'
+import { activeWorkspaceAdminSql } from './workspace-admin'
 
 type AgentAuthority = Extract<CliAuthority, { kind: 'agent' }>
 
@@ -14,6 +16,23 @@ export function agentReadableShareableSql(
 ) {
   const shareable = (column: string) => sql.ref(`${shareableAlias}.${column}`)
   const viewer = (column: string) => sql.ref(`${viewerAlias}.${column}`)
+  if (authority.ordinaryBot && authority.projectScopedReads)
+    return sql<boolean>`(
+      ${viewer('id')} = ${botIdSql(authority)}
+      AND ${viewer('workspace_id')} = ${authority.workspaceId}
+      AND +${shareable('workspace_id')} = ${authority.workspaceId}
+      AND ${shareable('visibility')} IN ('workspace', 'project')
+      AND ${shareable('container_id')} IN (
+        SELECT agent_ac.id
+        FROM artifact_containers agent_ac
+        JOIN users agent_bot ON agent_bot.id = ${botIdSql(authority)}
+        WHERE agent_ac.id IN ${explicitRoleProjectIdsSql(authority.workspaceId, botIdSql(authority))}
+          AND agent_ac.workspace_id = ${authority.workspaceId}
+          AND agent_ac.kind = 'project'
+          AND agent_ac.archived_at IS NULL
+          AND ${projectActionAllowedSql('agent_ac', { row: 'agent_bot' }, 'project.view', { explicitBotRoles: true })}
+      )
+    )`
   return sql<boolean>`(
     ${viewer('id')} IS NOT NULL
     AND ${viewer('workspace_id')} = ${authority.workspaceId}
@@ -44,6 +63,34 @@ export function agentReadableShareableSql(
           )
         )
     )
+  )`
+}
+
+function botIdSql(authority: AgentAuthority) {
+  return sql<string>`(
+    SELECT agent_family.user_id FROM cli_family_authorities agent_family
+    WHERE agent_family.family_id = ${authority.familyId}
+  )`
+}
+
+export function explicitRoleProjectIdsSql(
+  workspaceId: string,
+  botId: string | RawBuilder<string>,
+) {
+  return sql`(
+    SELECT agent_audience.project_container_id
+    FROM project_share_defaults agent_audience
+    WHERE ${lowerEmail('agent_audience.email')} = (
+      SELECT lower(agent_email.email) FROM users agent_email
+      WHERE agent_email.id = ${botId}
+    )
+    UNION ALL
+    SELECT agent_created.id FROM artifact_containers agent_created
+    WHERE agent_created.created_by_id = ${botId}
+    UNION ALL
+    SELECT agent_admin.id FROM artifact_containers agent_admin
+    WHERE agent_admin.workspace_id = ${workspaceId}
+      AND ${activeWorkspaceAdminSql({ workspaceId, userId: botId })}
   )`
 }
 

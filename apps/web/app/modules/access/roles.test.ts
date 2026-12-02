@@ -43,6 +43,7 @@ import {
 } from './facts'
 import { findWritableShareable, writableShareableSql } from './write'
 import { projectPlacementSql } from './placement'
+import { explicitRoleProjectIdsSql } from './agent'
 import {
   effectiveProjectRole,
   projectActionAllowedSql,
@@ -842,7 +843,11 @@ function revoked(actor: ActorCase) {
   return actor.kind === 'stopped bot' || actor.membership?.status === 'removed'
 }
 
-function roleFacts(actor: ActorCase, project: ProjectCase) {
+function roleFacts(
+  actor: ActorCase,
+  project: ProjectCase,
+  explicitBotRoles = false,
+) {
   return {
     isCreator: project.creator,
     inProjectWorkspace: actor.home === 'project workspace',
@@ -851,13 +856,22 @@ function roleFacts(actor: ActorCase, project: ProjectCase) {
       actor.home === 'project workspace' && activeWorkspaceAdmin(actor),
     baseVisibility: project.base,
     workspaceDefaultRole: project.workspaceDefaultRole,
-    isBot: actor.kind !== 'human',
+    actorKind:
+      actor.kind === 'human'
+        ? ('human' as const)
+        : explicitBotRoles
+          ? ('scoped-bot' as const)
+          : ('bot' as const),
     verifiedAudienceRole: actor.verified ? project.audienceRole : null,
   }
 }
 
-function specRole(actor: ActorCase, project: ProjectCase) {
-  return effectiveProjectRole(roleFacts(actor, project))
+function specRole(
+  actor: ActorCase,
+  project: ProjectCase,
+  explicitBotRoles = false,
+) {
+  return effectiveProjectRole(roleFacts(actor, project, explicitBotRoles))
 }
 
 // Placement passes the creator and admin rungs only for a human holding an
@@ -976,7 +990,7 @@ describe('project roles decide project access as the old rules did', () => {
       isHomeWorkspaceAdmin: true,
       baseVisibility: 'workspace',
       workspaceDefaultRole: 'contributor',
-      isBot: false,
+      actorKind: 'human',
       verifiedAudienceRole: 'manager',
     } as const
     const outsideAudience = {
@@ -1038,7 +1052,7 @@ describe('project roles decide project access as the old rules did', () => {
       isHomeWorkspaceAdmin: false,
       baseVisibility: 'workspace',
       workspaceDefaultRole: 'viewer',
-      isBot: false,
+      actorKind: 'human',
       verifiedAudienceRole: null,
     } as const
     expect(
@@ -1052,58 +1066,117 @@ describe('project roles decide project access as the old rules did', () => {
     expect(
       effectiveProjectRole({ ...member, isHomeWorkspaceAdmin: true }),
     ).toBe('manager')
-    expect(effectiveProjectRole({ ...member, isBot: true })).toBe('contributor')
+    expect(effectiveProjectRole({ ...member, actorKind: 'bot' })).toBe(
+      'contributor',
+    )
     expect(
       effectiveProjectRole({ ...member, baseVisibility: 'private' }),
     ).toBeNull()
   })
 
-  test('every action allows exactly the roles the table names, from session values or from the users row, and the SQL rank matches effectiveProjectRole', async () => {
-    const mismatches: string[] = []
+  test('a bot whose reads are scoped to its projects holds only the roles it was given', () => {
+    const bot = {
+      isCreator: false,
+      inProjectWorkspace: true,
+      workspaceAccessRevoked: false,
+      isHomeWorkspaceAdmin: false,
+      baseVisibility: 'workspace',
+      workspaceDefaultRole: 'contributor',
+      actorKind: 'scoped-bot',
+      verifiedAudienceRole: null,
+    } as const
+    expect(effectiveProjectRole(bot)).toBeNull()
+    expect(
+      effectiveProjectRole({ ...bot, verifiedAudienceRole: 'viewer' }),
+    ).toBe('viewer')
+    expect(
+      effectiveProjectRole({ ...bot, verifiedAudienceRole: 'contributor' }),
+    ).toBe('contributor')
+    expect(effectiveProjectRole({ ...bot, isCreator: true })).toBe('manager')
+  })
+
+  test.each([
+    ['', false],
+    [' for bots that hold only explicit roles', true],
+  ])(
+    'every action allows exactly the roles the table names, from session values or from the users row, and the SQL rank matches effectiveProjectRole%s',
+    async (_label, explicitBotRoles) => {
+      const options = { explicitBotRoles }
+      const mismatches: string[] = []
+      for (const actorCase of matrix.actors) {
+        const { actor } = actorCase
+        const rows = await projectRows(actorCase, (query) =>
+          query
+            .select([
+              'c.id',
+              sql<number>`${projectRoleRankSql('c', actor, options)}`.as(
+                'rank',
+              ),
+              sql<number>`${projectRoleRankSql('c', { row: 'actor_row' }, options)}`.as(
+                'row_rank',
+              ),
+              ...ACTIONS.flatMap((action) => [
+                sql<number>`${projectActionAllowedSql('c', actor, action, options)}`.as(
+                  action,
+                ),
+                sql<number>`${projectActionAllowedSql('c', { row: 'actor_row' }, action, options)}`.as(
+                  `row ${action}`,
+                ),
+              ]),
+            ])
+            .execute(),
+        )
+        for (const project of matrix.projects.get(actorCase.index) ?? []) {
+          const label = describeCase(actorCase, project)
+          const row = rows.get(project.id)
+          if (!row) {
+            mismatches.push(`${label}: project row missing`)
+            continue
+          }
+          const role = specRole(actorCase, project, explicitBotRoles)
+          if (row.rank !== rankOf(role) || row.row_rank !== rankOf(role))
+            mismatches.push(
+              `${label}: SQL rank ${row.rank}, row rank ${row.row_rank}, effectiveProjectRole rank ${rankOf(role)}`,
+            )
+          for (const action of ACTIONS) {
+            const expected = Number(projectRoleAllows(role, action))
+            if (row[action] !== expected || row[`row ${action}`] !== expected)
+              mismatches.push(
+                `${label}: ${action} ${row[action]}, from the row ${row[`row ${action}`]}, table ${expected}`,
+              )
+          }
+        }
+      }
+      expect(mismatches).toEqual([])
+    },
+    120_000,
+  )
+
+  test('the projects where a bot holds an explicit role cover every project the role table lets it view with explicit roles only', async () => {
+    const missing: string[] = []
     for (const actorCase of matrix.actors) {
-      const { actor } = actorCase
+      if (actorCase.kind === 'human') continue
       const rows = await projectRows(actorCase, (query) =>
         query
           .select([
             'c.id',
-            sql<number>`${projectRoleRankSql('c', actor)}`.as('rank'),
-            sql<number>`${projectRoleRankSql('c', { row: 'actor_row' })}`.as(
-              'row_rank',
+            sql<number>`${projectActionAllowedSql('c', { row: 'actor_row' }, 'project.view', { explicitBotRoles: true })}`.as(
+              'view',
             ),
-            ...ACTIONS.flatMap((action) => [
-              sql<number>`${projectActionAllowedSql('c', actor, action)}`.as(
-                action,
-              ),
-              sql<number>`${projectActionAllowedSql('c', { row: 'actor_row' }, action)}`.as(
-                `row ${action}`,
-              ),
-            ]),
+            sql<number>`c.id IN ${explicitRoleProjectIdsSql(`ws-${actorCase.index}`, actorCase.actor.id)}`.as(
+              'candidate',
+            ),
           ])
           .execute(),
       )
       for (const project of matrix.projects.get(actorCase.index) ?? []) {
-        const label = describeCase(actorCase, project)
         const row = rows.get(project.id)
-        if (!row) {
-          mismatches.push(`${label}: project row missing`)
-          continue
-        }
-        const role = specRole(actorCase, project)
-        if (row.rank !== rankOf(role) || row.row_rank !== rankOf(role))
-          mismatches.push(
-            `${label}: SQL rank ${row.rank}, row rank ${row.row_rank}, effectiveProjectRole rank ${rankOf(role)}`,
-          )
-        for (const action of ACTIONS) {
-          const expected = Number(projectRoleAllows(role, action))
-          if (row[action] !== expected || row[`row ${action}`] !== expected)
-            mismatches.push(
-              `${label}: ${action} ${row[action]}, from the row ${row[`row ${action}`]}, table ${expected}`,
-            )
-        }
+        if (row?.view === 1 && row.candidate !== 1)
+          missing.push(describeCase(actorCase, project))
       }
     }
-    expect(mismatches).toEqual([])
-  }, 120_000)
+    expect(missing).toEqual([])
+  }, 60_000)
 
   test("every manager action matches managesProjectSql, except that an admin row outside the holder's home workspace no longer makes a manager, and neither does one a revoked actor holds", async () => {
     const unexplained: string[] = []

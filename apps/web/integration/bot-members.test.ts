@@ -215,6 +215,19 @@ async function seedWorkspaceFixture(plan = 'team') {
   ])
 }
 
+// Each destination now gives the bot a Can post row, so the audience saves
+// below run on a project the bots do not post into.
+async function seedAudienceProject() {
+  await rawDb
+    .prepare(
+      `INSERT INTO artifact_containers (
+        id, workspace_id, kind, created_by_id, name, created_at, updated_at
+      ) VALUES ('audience', 'ws1', 'project', 'admin1', 'Audience project', ?, ?)`,
+    )
+    .bind(NOW, NOW)
+    .run()
+}
+
 async function tableCounts(botUserId: string) {
   const [users, members, profiles, families, credentials, sessions, audits] =
     await Promise.all([
@@ -809,6 +822,7 @@ describe('bot member lifecycle on real D1', () => {
   test('grant pre-read → stop commit → grant write: the grant does not come back', async () => {
     const { saveProjectShareDefaults } =
       await import('../app/services/project/project-share-defaults.server')
+    await seedAudienceProject()
     const created = await createWorkspaceBot(db, ADMIN, {
       name: 'Bot',
       projectId: 'proj1',
@@ -823,7 +837,7 @@ describe('bot member lifecycle on real D1', () => {
     const result = await saveProjectShareDefaults(
       db,
       'ws1',
-      'proj1',
+      'audience',
       { id: 'admin1', email: 'admin@example.com', emailVerified: true },
       {
         addEntries: [{ email: created.email, role: 'contributor' }],
@@ -832,7 +846,7 @@ describe('bot member lifecycle on real D1', () => {
     expect(result).toBe('bot-stopped-grant-rejected')
     const grants = await rawDb
       .prepare(
-        'SELECT COUNT(*) AS c FROM project_share_defaults WHERE email = ?',
+        "SELECT COUNT(*) AS c FROM project_share_defaults WHERE project_container_id = 'audience' AND email = ?",
       )
       .bind(created.email)
       .first<{ c: number }>()
@@ -842,6 +856,7 @@ describe('bot member lifecycle on real D1', () => {
   test('mixed bulk save (bot + human) is all-or-nothing when a stop wins the race', async () => {
     const { saveProjectShareDefaults } =
       await import('../app/services/project/project-share-defaults.server')
+    await seedAudienceProject()
     const botA = await createWorkspaceBot(db, ADMIN, {
       name: 'Bot A',
       projectId: 'proj1',
@@ -861,7 +876,7 @@ describe('bot member lifecycle on real D1', () => {
           `INSERT INTO project_share_defaults (
             id, project_container_id, email, role, display_name,
             created_by_id, created_at, updated_at
-          ) VALUES ('psd-botb', 'proj1', ?, 'viewer', NULL, 'admin1', ?, ?)`,
+          ) VALUES ('psd-botb', 'audience', ?, 'viewer', NULL, 'admin1', ?, ?)`,
         )
         .bind(botB.email, NOW, NOW),
       rawDb
@@ -869,7 +884,7 @@ describe('bot member lifecycle on real D1', () => {
           `INSERT INTO project_share_defaults (
             id, project_container_id, email, role, display_name,
             created_by_id, created_at, updated_at
-          ) VALUES ('psd-human', 'proj1', 'human@example.com', 'viewer', NULL, 'admin1', ?, ?)`,
+          ) VALUES ('psd-human', 'audience', 'human@example.com', 'viewer', NULL, 'admin1', ?, ?)`,
         )
         .bind(NOW, NOW),
     ])
@@ -881,7 +896,7 @@ describe('bot member lifecycle on real D1', () => {
     const result = await saveProjectShareDefaults(
       db,
       'ws1',
-      'proj1',
+      'audience',
       { id: 'admin1', email: 'admin@example.com', emailVerified: true },
       {
         addEntries: [{ email: botA.email, role: 'contributor' }],
@@ -896,7 +911,7 @@ describe('bot member lifecycle on real D1', () => {
     // still present with the old role) was not misreported as success.
     const rows = await rawDb
       .prepare(
-        "SELECT email, role FROM project_share_defaults WHERE project_container_id = 'proj1'",
+        "SELECT email, role FROM project_share_defaults WHERE project_container_id = 'audience'",
       )
       .all<{ email: string; role: string }>()
     expect(

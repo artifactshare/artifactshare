@@ -14,6 +14,7 @@ export function projectPlacementSql(
   user: { id: string; workspaceId: string },
   projectId: string | RawBuilder<unknown>,
   restrictedAgent = false,
+  explicitBotRoles = false,
 ): RawBuilder<boolean> {
   return sql<boolean>`EXISTS (
     SELECT 1 FROM artifact_containers placement_project
@@ -30,6 +31,7 @@ export function projectPlacementSql(
           creatorAndAdmin: restrictedAgent
             ? sql<boolean>`0 = 1`
             : sql<boolean>`placement_user.kind = 'human'`,
+          explicitBotRoles,
         },
       )}
   )`
@@ -67,7 +69,7 @@ export function agentDestinationSql(
               WHERE scope_destination.family_id = scope_family.family_id
                 AND scope_destination.project_id = ${containerId}))
         )
-    ) AND ${projectPlacementSql(user, containerId, true)}`
+    ) AND ${projectPlacementSql(user, containerId, true, Boolean(authority.projectScopedReads))}`
 }
 
 export function uploadPlacementSql(

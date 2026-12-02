@@ -18,6 +18,7 @@ import { nowIso } from '~/lib/datetime'
 import { isPaidPlan, PAID_TIERS } from '~/lib/plan-tier'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
+import { lowerEmail } from '~/lib/grant-emails.server'
 import { REFRESH_CREDENTIAL_TTL_MS } from '~/lib/product-contracts'
 import { computeTextSha256Hex } from '~/lib/sha256'
 import { requireWorkspaceAdmin } from '~/services/workspace/workspace-roles.server'
@@ -45,6 +46,7 @@ export type WorkspaceBotRow = {
   destinationsEditable?: boolean
   destinationRevision?: string
   approvedProjects?: { id: string; name: string; unavailable: boolean }[]
+  viewerProjects?: { id: string; name: string }[]
 }
 
 export type CreateWorkspaceBotResult =
@@ -243,6 +245,18 @@ export async function listWorkspaceBots(
             unavailable: !p.available,
           }))
         : [],
+      viewerProjects: await db
+        .selectFrom('project_share_defaults as g')
+        .innerJoin('artifact_containers as p', 'p.id', 'g.project_container_id')
+        .select(['p.id', 'p.name'])
+        .where(lowerEmail('g.email'), '=', row.email.toLowerCase())
+        .where('g.role', '=', 'viewer')
+        .where('p.workspace_id', '=', workspaceId)
+        .where(
+          sql<boolean>`NOT EXISTS (SELECT 1 FROM bot_destination_projects d WHERE d.family_id = ${row.familyId} AND d.project_id = p.id)`,
+        )
+        .orderBy('p.id')
+        .execute(),
     })),
   )
 }
@@ -273,7 +287,6 @@ export async function createWorkspaceBot(
     .select(({ selectFrom }) => [
       'id',
       'name',
-      'base_visibility',
       selectFrom('project_share_defaults')
         .select(sql<number>`count(*)`.as('c'))
         .whereRef('project_container_id', '=', 'artifact_containers.id')
@@ -286,8 +299,7 @@ export async function createWorkspaceBot(
     .where('archived_at', 'is', null)
     .executeTakeFirst()
   if (!project) return { kind: 'bot-destination-invalid' }
-  const privateDestination = project.base_visibility !== 'workspace'
-  if (privateDestination && (project.grantCount ?? 0) >= MAX_GRANT_EMAILS) {
+  if ((project.grantCount ?? 0) >= MAX_GRANT_EMAILS) {
     return { kind: 'bot-destination-invalid' }
   }
 
@@ -508,7 +520,6 @@ export async function createWorkspaceBot(
       eb
         .selectFrom('artifact_containers as project')
         .where('project.id', '=', input.projectId)
-        .where('project.base_visibility', '=', 'private')
         // Gate on the head users INSERT having landed: when it no-ops (bot
         // cap reached, raced workspace delete) the grant must not commit as
         // an orphan audience slot for a user row that does not exist.
@@ -668,23 +679,13 @@ export async function createWorkspaceBot(
           .where('project_container_id', '=', input.projectId)
           .where(sql<boolean>`lower(email) = ${email.toLowerCase()}`),
       ).as('grantPresent'),
-      // Completeness must judge against the CURRENT visibility, not the
-      // pre-read: a workspace→private flip during the batch must classify a
-      // grant-less bot as incomplete so the stop path reclaims it.
-      exists(
-        selectFrom('artifact_containers')
-          .select('id')
-          .where('id', '=', input.projectId)
-          .where('base_visibility', '=', 'private'),
-      ).as('privateDestinationNow'),
     ])
     .where('family_id', '=', familyId)
     .where('status', '=', 'active')
     .where('project_id', '=', input.projectId)
     .executeTakeFirst()
   const authorityComplete = Boolean(
-    complete?.credentialPresent &&
-    (!complete.privateDestinationNow || complete.grantPresent),
+    complete?.credentialPresent && complete.grantPresent,
   )
   if (!authorityComplete) {
     await stopWorkspaceBot(db, actor, botUserId)

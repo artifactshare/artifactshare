@@ -53,6 +53,7 @@ const BotRequestSchema = z.discriminatedUnion('intent', [
     botUserId: z.string(),
     projectId: z.string(),
     projectIds: z.unknown(),
+    viewerProjectIds: z.unknown().optional(),
     revision: z.string(),
   }),
   z.object({

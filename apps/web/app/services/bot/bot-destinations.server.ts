@@ -31,15 +31,31 @@ export function botDestinationPlacementSql(
   projectId: string,
   email: string,
 ) {
-  return sql<boolean>`${projectPlacementSql(actor, projectId)} AND EXISTS (
+  return sql<boolean>`${projectPlacementSql(actor, projectId)} AND ${botAudienceRoomSql(actor, projectId, email)}`
+}
+
+function botAudienceRoomSql(actor: Actor, projectId: string, email: string) {
+  return sql<boolean>`EXISTS (
     SELECT 1 FROM artifact_containers p WHERE p.id = ${projectId} AND p.workspace_id = ${actor.workspaceId}
-      AND (p.base_visibility = 'workspace' OR EXISTS (
-        SELECT 1 FROM project_share_defaults g WHERE g.project_container_id = p.id
-          AND ${lowerEmail('g.email')} = ${email.toLowerCase()} AND g.role IN ('contributor', 'manager')
-      ) OR (NOT EXISTS (
+      AND p.kind = 'project' AND p.archived_at IS NULL
+      AND (EXISTS (
         SELECT 1 FROM project_share_defaults g WHERE g.project_container_id = p.id AND ${lowerEmail('g.email')} = ${email.toLowerCase()}
-      ) AND (SELECT count(*) FROM project_share_defaults g WHERE g.project_container_id = p.id) < ${MAX_GRANT_EMAILS}))
+      ) OR (SELECT count(*) FROM project_share_defaults g WHERE g.project_container_id = p.id) < ${MAX_GRANT_EMAILS})
   )`
+}
+
+function normalizeViewerProjects(
+  ids: unknown,
+  destinations: string[],
+): string[] | null | 'invalid' {
+  if (ids === undefined) return null
+  const taken = new Set(destinations)
+  if (
+    !Array.isArray(ids) ||
+    ids.some((id) => typeof id !== 'string' || !id.trim() || taken.has(id))
+  )
+    return 'invalid'
+  return [...new Set(ids as string[])]
 }
 
 export function botDestinationGrant(
@@ -47,6 +63,17 @@ export function botDestinationGrant(
   actor: Actor,
   bot: { id: string; email: string; name: string | null },
   projectId: string,
+  now: string,
+) {
+  return botAudienceGrant(db, actor, bot, projectId, 'contributor', now)
+}
+
+function botAudienceGrant(
+  db: Kysely<DB>,
+  actor: Actor,
+  bot: { id: string; email: string; name: string | null },
+  projectId: string,
+  role: 'viewer' | 'contributor',
   now: string,
 ) {
   return db
@@ -68,14 +95,13 @@ export function botDestinationGrant(
           eb.val(nanoid()).as('id'),
           eb.val(projectId).as('project_container_id'),
           eb.val(bot.email).as('email'),
-          eb.val('contributor' as const).as('role'),
+          eb.val(role).as('role'),
           eb.val(bot.name).as('display_name'),
           eb.val(actor.id).as('created_by_id'),
           eb.val(now).as('created_at'),
           eb.val(now).as('updated_at'),
         ])
         .where('p.id', '=', projectId)
-        .where('p.base_visibility', '=', 'private')
         .where(sql<boolean>`EXISTS (SELECT 1 FROM users WHERE id = ${bot.id})`)
         .where(
           sql<boolean>`NOT EXISTS (SELECT 1 FROM project_share_defaults g WHERE g.project_container_id = ${projectId} AND ${lowerEmail('g.email')} = ${bot.email.toLowerCase()})`,
@@ -90,6 +116,7 @@ export async function updateWorkspaceBotDestinations(
     botUserId: string
     projectId: string
     projectIds: unknown
+    viewerProjectIds?: unknown
     revision: string
   },
 ): Promise<{
@@ -116,6 +143,8 @@ export async function updateWorkspaceBotDestinations(
     return { kind: 'forbidden' }
   const ids = normalizeBotDestinations(input.projectId, input.projectIds)
   if (!ids) return { kind: 'bot-destination-invalid' }
+  const viewerIds = normalizeViewerProjects(input.viewerProjectIds, ids)
+  if (viewerIds === 'invalid') return { kind: 'bot-destination-invalid' }
   const bot = await db
     .selectFrom('users')
     .select(['id', 'email', 'name', 'updated_at', 'bot_stopped_at'])
@@ -150,13 +179,31 @@ export async function updateWorkspaceBotDestinations(
       ...(input.projectId !== families[0]!.project_id ? [input.projectId] : []),
     ]),
   ]
-  for (const id of validate) {
+  const viewing = new Set(
+    (
+      await db
+        .selectFrom('project_share_defaults')
+        .select('project_container_id')
+        .where(lowerEmail('email'), '=', bot.email.toLowerCase())
+        .where('role', '=', 'viewer')
+        .execute()
+    ).map((row) => row.project_container_id),
+  )
+  const viewerAdded = (viewerIds ?? []).filter((id) => !viewing.has(id))
+  const viewerChecks = viewerAdded.map((id) =>
+    botAudienceRoomSql(actor, id, bot.email),
+  )
+  const checks = [
+    ...validate.map((id) => botDestinationPlacementSql(actor, id, bot.email)),
+    ...viewerChecks,
+  ]
+  for (const check of checks) {
     if (
       !(await db
         .selectFrom('users')
         .select('id')
         .where('id', '=', actor.id)
-        .where(botDestinationPlacementSql(actor, id, bot.email))
+        .where(check)
         .executeTakeFirst())
     )
       return { kind: 'bot-destination-invalid' }
@@ -171,7 +218,7 @@ export async function updateWorkspaceBotDestinations(
       (f) =>
         sql<boolean>`EXISTS (SELECT 1 FROM cli_family_authorities WHERE family_id = ${f.family_id} AND status = 'active' AND updated_at = ${f.updated_at})`,
     ),
-    ...validate.map((id) => botDestinationPlacementSql(actor, id, bot.email)),
+    ...checks,
   ]
   const queries = assertions.flatMap((predicate) =>
     placementAssertionQueries(db, actor.workspaceId, nanoid(), predicate, now),
@@ -183,7 +230,33 @@ export async function updateWorkspaceBotDestinations(
       .where('id', '=', bot.id),
   )
   for (const id of validate)
-    queries.push(botDestinationGrant(db, actor, bot, id, now))
+    queries.push(
+      botDestinationGrant(db, actor, bot, id, now),
+      db
+        .updateTable('project_share_defaults')
+        .set({ role: 'contributor', updated_at: now })
+        .where('project_container_id', '=', id)
+        .where(lowerEmail('email'), '=', bot.email.toLowerCase())
+        .where('role', '=', 'viewer'),
+    )
+  if (viewerIds) {
+    const kept = JSON.stringify([...ids, ...viewerIds])
+    queries.push(
+      db
+        .deleteFrom('project_share_defaults')
+        .where(lowerEmail('email'), '=', bot.email.toLowerCase())
+        .where('role', '=', 'viewer')
+        .where(
+          sql<boolean>`project_container_id IN (SELECT id FROM artifact_containers WHERE workspace_id = ${actor.workspaceId})`,
+        )
+        .where(
+          sql<boolean>`project_container_id NOT IN (SELECT value FROM json_each(${kept}))`,
+        ),
+      ...viewerAdded.map((id) =>
+        botAudienceGrant(db, actor, bot, id, 'viewer', now),
+      ),
+    )
+  }
   for (const family of families) {
     queries.push(
       db
@@ -239,6 +312,7 @@ export async function updateWorkspaceBotDestinations(
         name: bot.name,
         project_id: input.projectId,
         project_ids: ids,
+        ...(viewerIds ? { viewer_project_ids: viewerIds } : {}),
       }),
       created_at: now,
     }),

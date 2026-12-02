@@ -76,7 +76,7 @@ const bot = {
 }
 
 test('requires explicit primary replacement, preserves failed input and prevents duplicate saves', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
     Response.json({ projects: [], preferredProject: null, nextCursor: null }),
   )
   await page.viewport(390, 400)
@@ -197,6 +197,7 @@ test('requires explicit primary replacement, preserves failed input and prevents
           botUserId: 'reports',
           projectId: 'b',
           projectIds: ['b'],
+          viewerProjectIds: [],
           revision: 'revision',
         })),
       )
@@ -220,6 +221,111 @@ test('requires explicit primary replacement, preserves failed input and prevents
     router.dispose()
     container.remove()
     await page.viewport(1280, 800)
+  }
+})
+
+test('the destinations dialog lists, removes and adds view-only projects and saves them', async () => {
+  const candidate = {
+    id: 'w',
+    name: 'Wiki',
+    baseVisibility: 'workspace',
+    updatedAt: '2026-01-01',
+  }
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({
+      projects: [candidate],
+      preferredProject: null,
+      nextCursor: null,
+    }),
+  )
+  const saved: unknown[] = []
+  services.updateWorkspaceBotDestinations.mockImplementation(
+    (_db, _user, input) => {
+      saved.push(input)
+      return { kind: 'ok' }
+    },
+  )
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/settings/bots',
+        element: (
+          <BotSection
+            bots={[
+              {
+                ...bot,
+                viewerProjects: [{ id: 'h', name: 'Handbook' }],
+              },
+            ]}
+            canCreate={false}
+          />
+        ),
+        action: submitBot,
+      },
+    ],
+    { initialEntries: ['/settings/bots'] },
+  )
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  try {
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale={language.locale}>
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
+    await expect
+      .element(page.getByText('Handbook · View only', { exact: true }).last())
+      .toBeVisible()
+    await page
+      .getByRole('button', { name: 'Edit destinations', exact: true })
+      .click()
+    const dialog = page.getByRole('dialog')
+    const viewerProjects = dialog.getByRole('group', {
+      name: 'View-only projects',
+      exact: true,
+    })
+    await expect.element(viewerProjects).toBeVisible()
+    await expect
+      .element(viewerProjects.getByText('Handbook', { exact: true }))
+      .toBeVisible()
+    await viewerProjects
+      .getByRole('button', { name: 'Remove Handbook', exact: true })
+      .click()
+    await expect
+      .element(
+        viewerProjects.getByText('No view-only projects yet.', {
+          exact: true,
+        }),
+      )
+      .toBeVisible()
+    await viewerProjects.getByRole('button', { name: /^Wiki/ }).click()
+    await viewerProjects
+      .getByRole('button', { name: 'Add view-only project', exact: true })
+      .click()
+    await expect
+      .element(viewerProjects.getByText('Wiki', { exact: true }))
+      .toBeVisible()
+    await dialog
+      .getByRole('button', { name: 'Save destinations', exact: true })
+      .click()
+    await expect
+      .poll(() => saved)
+      .toEqual([
+        {
+          botUserId: 'reports',
+          projectId: 'a',
+          projectIds: ['a', 'b'],
+          viewerProjectIds: ['w'],
+          revision: 'revision',
+        },
+      ])
+  } finally {
+    await act(async () => root.unmount())
+    router.dispose()
+    container.remove()
   }
 })
 
@@ -391,7 +497,7 @@ test('creation uses the existing picker and recovers from candidate failure and 
 test.each(['bot-conflict', 'bot-stopped'])(
   '%s preserves the draft and refreshes only a revision conflict',
   async (code) => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       Response.json({ projects: [], preferredProject: null, nextCursor: null }),
     )
     let revision = 'original'
