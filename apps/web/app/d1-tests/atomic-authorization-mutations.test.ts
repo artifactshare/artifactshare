@@ -38,6 +38,7 @@ import {
   issueCliRefreshCredential,
 } from '../services/cli/cli-refresh-credentials.server'
 import { createDb } from '../services/db.server'
+import { applyD1MigrationsWithBaselineColumns } from '../test/d1-baseline-columns'
 import { saveProjectShareDefaults } from '../services/project/project-share-defaults.server'
 import {
   beginStaticSiteBundleUploadSession,
@@ -60,8 +61,7 @@ const at = '2026-09-17T00:00:00.000Z'
 
 beforeAll(async () => {
   await server.listen()
-  await worker.applyD1Migrations('DB')
-  database = (await worker.getEnv()).DB
+  database = await applyD1MigrationsWithBaselineColumns(worker)
 })
 
 afterAll(async () => {
