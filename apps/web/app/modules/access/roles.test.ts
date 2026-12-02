@@ -987,6 +987,39 @@ describe('project roles decide project access as the old rules did', () => {
     expect(effectiveProjectRole(restoredOutside)).toBe('viewer')
   })
 
+  test('the workspace plan never changes a project role', async () => {
+    const ranksByCase = new Map<string, string[]>()
+    for (const actorCase of matrix.actors) {
+      const rows = await projectRows(actorCase, (query) =>
+        query
+          .select([
+            'c.id',
+            sql<number>`${projectRoleRankSql('c', actorCase.actor)}`.as('rank'),
+          ])
+          .execute(),
+      )
+      for (const project of matrix.projects.get(actorCase.index) ?? []) {
+        const label = describeCase(actorCase, project).replace(
+          `${actorCase.plan} plan, `,
+          '',
+        )
+        const ranks = ranksByCase.get(label) ?? []
+        ranks.push(`${actorCase.plan} ${rows.get(project.id)?.rank}`)
+        ranksByCase.set(label, ranks)
+      }
+    }
+    const changed = [...ranksByCase]
+      .filter(
+        ([, ranks]) =>
+          new Set(ranks.map((entry) => entry.split(' ')[1])).size !== 1,
+      )
+      .map(([label, ranks]) => `${label}: ${ranks.join(', ')}`)
+    expect(changed).toEqual([])
+    expect(
+      [...ranksByCase.values()].every((ranks) => ranks.length === PLANS.length),
+    ).toBe(true)
+  }, 60_000)
+
   test('every action allows exactly the roles the table names, from session values or from the users row, and the SQL rank matches effectiveProjectRole', async () => {
     const mismatches: string[] = []
     for (const actorCase of matrix.actors) {

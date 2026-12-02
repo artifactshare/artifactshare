@@ -395,14 +395,14 @@ test.each([
 )
 
 test.each(['en', 'ja'] as const)(
-  'expiry and paused sharing explain plan-specific permissions in %s',
+  'owners and admins change expiry and resume paused sharing on every plan in %s',
   (locale) => {
     language.locale = locale
     const { t } = bindI18n(locale)
     const resumeGuidance =
       locale === 'en'
-        ? 'Only the workspace owner can resume link sharing.'
-        : 'リンク共有を再開できるのは、ワークスペースのオーナーだけです。'
+        ? 'Only the workspace owner or an admin can resume link sharing.'
+        : 'リンク共有を再開できるのは、ワークスペースのオーナーと管理者だけです。'
     for (const [plan, linkSharingEnabled, linkExpiryMaxDays] of [
       ['free', false, 90],
       ['plus', false, 90],
@@ -410,8 +410,7 @@ test.each(['en', 'ja'] as const)(
       ['team', false, 90],
     ] as const) {
       for (const role of ['member', 'admin', 'owner'] as const) {
-        const restricted =
-          plan === 'team' ? role === 'member' : role !== 'owner'
+        const restricted = role === 'member'
         const router = createMemoryRouter([
           {
             element: (
@@ -451,13 +450,7 @@ test.each(['en', 'ja'] as const)(
         const expiry = doc.querySelector('[name="defaultDays"]')!
         const section = expiry.closest('section:has(h2)')!
         expect(
-          section.textContent.includes(
-            t(
-              plan === 'team'
-                ? 'externalAccess.expiry.managerOnly'
-                : 'externalAccess.expiry.ownerOnly',
-            ),
-          ),
+          section.textContent.includes(t('externalAccess.expiry.managerOnly')),
         ).toBe(restricted)
         const guidance = section.querySelector('#expiry-guidance')
         for (const name of ['defaultDays', 'maxDays']) {

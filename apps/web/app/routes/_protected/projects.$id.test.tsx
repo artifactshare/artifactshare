@@ -254,7 +254,9 @@ describe('project detail loader', () => {
         .execute()
       const data = await loader(loaderArgs())
       if (data.access !== 'member') throw new Error('expected member access')
-      expect(data.canUpload).toBe(['creator', 'contributor'].includes(actor))
+      expect(data.canUpload).toBe(
+        ['creator', 'contributor', 'free-admin', 'plus-admin'].includes(actor),
+      )
       await db.destroy()
     },
   )

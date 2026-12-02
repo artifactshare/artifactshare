@@ -292,7 +292,7 @@ describe('visibleShareables in a workspace', () => {
     })
   })
 
-  test('owner, verified grant, and active Team admin bypass an invalid link policy', async () => {
+  test('owner, verified grant, and an active admin on any plan bypass an invalid link policy', async () => {
     await db
       .insertInto('shareables')
       .values([
@@ -351,18 +351,20 @@ describe('visibleShareables in a workspace', () => {
       .set({ role: 'admin' })
       .where('user_id', '=', 'u-admin')
       .execute()
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus' })
-      .where('id', '=', 'ws-a')
-      .execute()
-    expect(
-      await visibleIds(db, 'ws-a', {
-        id: 'u-admin',
-        email: 'admin@example.com',
-        emailVerified: true,
-      }),
-    ).not.toContain('link-admin')
+    for (const plan of ['free', 'plus'] as const) {
+      await db
+        .updateTable('workspaces')
+        .set({ plan })
+        .where('id', '=', 'ws-a')
+        .execute()
+      expect(
+        await visibleIds(db, 'ws-a', {
+          id: 'u-admin',
+          email: 'admin@example.com',
+          emailVerified: true,
+        }),
+      ).toContain('link-admin')
+    }
     await db
       .updateTable('workspaces')
       .set({ plan: 'team' })

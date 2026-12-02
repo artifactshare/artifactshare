@@ -600,7 +600,7 @@ describe('workspace link-sharing service', () => {
   })
 
   test.each(['free', 'plus'] as const)(
-    '%s preview preserves owner-only plan restrictions',
+    'on %s, the owner and an admin change expiry but cannot use the Team switch',
     async (plan) => {
       await db
         .updateTable('workspaces')
@@ -608,18 +608,30 @@ describe('workspace link-sharing service', () => {
         .where('id', '=', OWNER.workspaceId)
         .execute()
       const patch = { linkExpiryDefaultDays: 7, linkExpiryMaxDays: 7 }
-      expect(
-        await previewWorkspaceExternalAccessPolicy(db, OWNER, patch),
-      ).toMatchObject({ kind: 'preview', maximumDays: 7 })
-      expect(
-        await previewWorkspaceExternalAccessPolicy(db, ADMIN, patch),
-      ).toEqual({ kind: 'forbidden' })
-      expect(
-        await previewWorkspaceExternalAccessPolicy(db, OWNER, {
-          ...patch,
-          linkSharingEnabled: false,
-        }),
-      ).toEqual({ kind: 'forbidden' })
+      for (const actor of [OWNER, ADMIN]) {
+        expect(
+          await previewWorkspaceExternalAccessPolicy(db, actor, patch),
+        ).toMatchObject({ kind: 'preview', maximumDays: 7 })
+        expect(
+          await previewWorkspaceExternalAccessPolicy(db, actor, {
+            ...patch,
+            linkSharingEnabled: false,
+          }),
+        ).toEqual({ kind: 'forbidden' })
+      }
+      await expect(
+        updateWorkspaceExternalAccessPolicy(db, ADMIN, patch),
+      ).resolves.toMatchObject({ kind: 'ok' })
+      await expect(
+        db
+          .selectFrom('workspaces')
+          .select(['link_expiry_default_days', 'link_expiry_max_days'])
+          .where('id', '=', OWNER.workspaceId)
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({
+        link_expiry_default_days: 7,
+        link_expiry_max_days: 7,
+      })
     },
   )
 
@@ -787,14 +799,18 @@ describe('workspace link-sharing service', () => {
     ).resolves.toEqual({ kind: 'forbidden' })
   })
 
-  test('a Free owner can resume link sharing', async () => {
+  test.each([
+    ['free', 'owner', OWNER],
+    ['free', 'admin', ADMIN],
+    ['plus', 'admin', ADMIN],
+  ] as const)('a %s %s can resume link sharing', async (plan, _role, actor) => {
     await db
       .updateTable('workspaces')
-      .set({ plan: 'free', link_sharing_enabled: 0 })
+      .set({ plan, link_sharing_enabled: 0 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
     await expect(
-      updateWorkspaceExternalAccessPolicy(db, OWNER, {
+      updateWorkspaceExternalAccessPolicy(db, actor, {
         linkSharingEnabled: true,
       }),
     ).resolves.toMatchObject({ kind: 'ok' })
@@ -833,37 +849,45 @@ describe('workspace link-sharing service', () => {
     ).resolves.toEqual({ kind: 'invalid-policy', field: 'relationship' })
   })
 
-  test('lets a Team admin republish an expired link with the policy default', async () => {
-    await db
-      .updateTable('shareables')
-      .set({ link_expires_at: '2026-07-19T00:00:00.000Z' })
-      .where('id', '=', 'short-link')
-      .execute()
-
-    await expect(
-      reopenExpiredLink(db, ADMIN, 'short-link', '2026-07-20T00:00:00.000Z'),
-    ).resolves.toEqual({
-      kind: 'ok',
-      linkExpiresAt: '2026-08-19T00:00:00.000Z',
-    })
-    await expect(
-      db
-        .selectFrom('shareables')
-        .select('link_expires_at')
+  test.each(['free', 'plus', 'team'] as const)(
+    'lets a %s admin republish an expired link with the policy default',
+    async (plan) => {
+      await db
+        .updateTable('workspaces')
+        .set({ plan })
+        .where('id', '=', OWNER.workspaceId)
+        .execute()
+      await db
+        .updateTable('shareables')
+        .set({ link_expires_at: '2026-07-19T00:00:00.000Z' })
         .where('id', '=', 'short-link')
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ link_expires_at: '2026-08-19T00:00:00.000Z' })
-    await expect(
-      db
-        .selectFrom('audit_events')
-        .select(['actor_user_id', 'action'])
-        .where('action', '=', 'shareable.link.reopen')
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({
-      actor_user_id: ADMIN.id,
-      action: 'shareable.link.reopen',
-    })
-  })
+        .execute()
+
+      await expect(
+        reopenExpiredLink(db, ADMIN, 'short-link', '2026-07-20T00:00:00.000Z'),
+      ).resolves.toEqual({
+        kind: 'ok',
+        linkExpiresAt: '2026-08-19T00:00:00.000Z',
+      })
+      await expect(
+        db
+          .selectFrom('shareables')
+          .select('link_expires_at')
+          .where('id', '=', 'short-link')
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({ link_expires_at: '2026-08-19T00:00:00.000Z' })
+      await expect(
+        db
+          .selectFrom('audit_events')
+          .select(['actor_user_id', 'action'])
+          .where('action', '=', 'shareable.link.reopen')
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({
+        actor_user_id: ADMIN.id,
+        action: 'shareable.link.reopen',
+      })
+    },
+  )
 
   test('a new Free workspace is refused its next link after the daily limit and a judgment starts', async () => {
     const now = '2026-09-07T12:00:00.000Z'

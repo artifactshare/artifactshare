@@ -580,6 +580,56 @@ describe('project managers', () => {
   })
 })
 
+describe('an admin on a Free or Plus workspace', () => {
+  let db: Kysely<DB>
+  beforeEach(async () => {
+    ;({ db } = createMigratedInMemoryDb())
+    await seed(db)
+    await db
+      .updateTable('artifact_containers')
+      .set({ base_visibility: 'private' })
+      .where('id', 'in', ['project-a', 'project-empty'])
+      .execute()
+  })
+  afterEach(async () => {
+    await db.destroy()
+  })
+
+  test.each(['free', 'plus'] as const)(
+    "on %s, lists, archives, restores, and deletes a member's private project",
+    async (plan) => {
+      await db
+        .updateTable('workspaces')
+        .set({ plan })
+        .where('id', '=', WS)
+        .execute()
+      const listed = async (viewer: typeof OWNER) =>
+        (await listWorkspaceProjects(db, WS, viewer)).map((p) => p.id)
+      expect(await listed(ADMIN)).toEqual(
+        expect.arrayContaining(['project-a', 'project-empty']),
+      )
+      expect(await listed(OTHER)).not.toContain('project-a')
+
+      expect(await archiveProjectContainer(db, WS, 'project-a', ADMIN)).toBe(
+        'ok',
+      )
+      expect(
+        (await listArchivedWorkspaceProjects(db, WS, ADMIN)).find(
+          (row) => row.id === 'project-a',
+        )?.canManage,
+      ).toBe(true)
+      expect(await unarchiveProjectContainer(db, WS, 'project-a', ADMIN)).toBe(
+        'ok',
+      )
+      expect(await archivedAtOf(db, 'project-a')).toBeNull()
+      expect(await deleteProjectContainer(db, WS, 'project-empty', ADMIN)).toBe(
+        'ok',
+      )
+      expect(await containerExists(db, 'project-empty')).toBe(false)
+    },
+  )
+})
+
 async function containerOf(db: Kysely<DB>, shareableId: string) {
   const row = await db
     .selectFrom('shareables')

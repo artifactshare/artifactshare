@@ -217,7 +217,7 @@ describe('project files subpage loader', () => {
         .execute()
     const result = await loader(args())
     expect(result.ctx.canUpload).toBe(
-      ['creator', 'contributor'].includes(actor),
+      ['creator', 'contributor', 'free-admin', 'plus-admin'].includes(actor),
     )
     await db.destroy()
   })

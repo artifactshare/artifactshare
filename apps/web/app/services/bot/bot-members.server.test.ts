@@ -125,7 +125,7 @@ afterEach(async () => {
 
 describe('createWorkspaceBot', () => {
   test.each(['free', 'plus', 'team'] as const)(
-    'another creator private bot destination on %s',
+    'an owner makes another creator private project a bot destination on %s',
     async (plan) => {
       seedUser(sqlite, 'creator')
       seedProject('private', { visibility: 'private' })
@@ -141,14 +141,12 @@ describe('createWorkspaceBot', () => {
         name: 'Bot',
         projectId: 'private',
       })
-      expect(result.kind).toBe(
-        plan === 'team' ? 'ok' : 'bot-destination-invalid',
-      )
+      expect(result.kind).toBe('ok')
       expect(
         sqlite
           .prepare("SELECT count(*) AS n FROM users WHERE kind = 'bot'")
           .get(),
-      ).toEqual({ n: plan === 'team' ? 1 : 0 })
+      ).toEqual({ n: 1 })
     },
   )
 
@@ -168,7 +166,7 @@ describe('createWorkspaceBot', () => {
         if (change === 'placement')
           sqlite
             .prepare(
-              "UPDATE artifact_containers SET created_by_id = 'creator' WHERE id = 'private'",
+              "UPDATE artifact_containers SET archived_at = '2026-02-01T00:00:00.000Z' WHERE id = 'private'",
             )
             .run()
         else

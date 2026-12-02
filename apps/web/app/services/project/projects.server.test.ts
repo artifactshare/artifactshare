@@ -1043,7 +1043,7 @@ describe('workspace project lookups', () => {
     })
   })
 
-  test('the creator, an audience member, and a Team admin can look it up', async () => {
+  test('the creator, an audience member, and an admin can look it up', async () => {
     await seedShareDefault(db, { email: member.email, role: 'viewer' })
     for (const viewer of [creator, member, admin]) {
       expect(await lookups(viewer)).toMatchObject({
@@ -1053,6 +1053,27 @@ describe('workspace project lookups', () => {
       })
     }
   })
+
+  test.each(['free', 'plus'] as const)(
+    'on %s, an admin outside the audience can look it up',
+    async (plan) => {
+      await db
+        .updateTable('workspaces')
+        .set({ plan })
+        .where('id', '=', 'ws-a')
+        .execute()
+      expect(await lookups(admin)).toMatchObject({
+        found: { id: 'project-a' },
+        foundAnyState: { id: 'project-a' },
+        listed: ['project-a'],
+      })
+      expect(await lookups(member)).toEqual({
+        found: null,
+        foundAnyState: null,
+        listed: [],
+      })
+    },
+  )
 
   test('a workspace-visible project stays visible to every member', async () => {
     await db
@@ -1202,36 +1223,39 @@ describe('canEditProjectContainer', () => {
     ).resolves.toEqual({ archived_at: null })
   })
 
-  test('allows a workspace admin on a team workspace', async () => {
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'team' })
-      .where('id', '=', 'ws-a')
-      .execute()
-    await seedUser(db, {
-      id: 'u-admin',
-      email: 'admin@example.com',
-    })
-    await db
-      .insertInto('workspace_members')
-      .values({
-        workspace_id: 'ws-a',
-        user_id: 'u-admin',
-        role: 'admin',
-        status: 'active',
-        created_at: '2026-05-22T00:00:00.000Z',
-        updated_at: '2026-05-22T00:00:00.000Z',
-      })
-      .execute()
-
-    await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', {
+  test.each(['free', 'plus', 'team'] as const)(
+    'allows a workspace admin on a %s workspace',
+    async (plan) => {
+      await db
+        .updateTable('workspaces')
+        .set({ plan })
+        .where('id', '=', 'ws-a')
+        .execute()
+      await seedUser(db, {
         id: 'u-admin',
         email: 'admin@example.com',
-        emailVerified: true,
-      }),
-    ).resolves.toBe(true)
-  })
+      })
+      await db
+        .insertInto('workspace_members')
+        .values({
+          workspace_id: 'ws-a',
+          user_id: 'u-admin',
+          role: 'admin',
+          status: 'active',
+          created_at: '2026-05-22T00:00:00.000Z',
+          updated_at: '2026-05-22T00:00:00.000Z',
+        })
+        .execute()
+
+      await expect(
+        canEditProjectContainer(db, 'ws-a', 'project-a', {
+          id: 'u-admin',
+          email: 'admin@example.com',
+          emailVerified: true,
+        }),
+      ).resolves.toBe(true)
+    },
+  )
 
   test('allows a manager in the project workspace', async () => {
     await seedShareDefault(db, {
@@ -2673,8 +2697,9 @@ describe('live destination placement policy', () => {
     ['creator', 'free', null, null, true, false, false, true],
     ['team owner', 'team', 'owner', null, true, false, false, true],
     ['team admin', 'team', 'admin', null, true, false, false, true],
-    ['free owner', 'free', 'owner', null, true, false, false, false],
-    ['plus admin', 'plus', 'admin', null, true, false, false, false],
+    ['free owner', 'free', 'owner', null, true, false, false, true],
+    ['free admin', 'free', 'admin', null, true, false, false, true],
+    ['plus admin', 'plus', 'admin', null, true, false, false, true],
     ['unrelated', 'team', 'member', null, true, false, false, false],
     ['viewer', 'team', 'member', 'viewer', true, false, false, false],
     ['contributor', 'free', 'member', 'contributor', true, false, false, true],
