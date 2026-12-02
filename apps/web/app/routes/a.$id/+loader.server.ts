@@ -585,7 +585,7 @@ export async function loader({
   const viewerListCount = canViewViewerList
     ? Number(viewerListStats?.viewerCount ?? 0)
     : 0
-  const canMove = isOwner || commentAccess.isTeamWorkspaceAdmin
+  const canMove = isOwner || commentAccess.isWorkspaceAdmin
   const ownerName = shareable.owner_name
   const ownerKind = shareable.owner_kind
   const ownerInitial = getOwnerInitial(ownerName, shareable.owner_email)
@@ -634,7 +634,7 @@ export async function loader({
     linkSharingAvailable: linkPolicy.linkSharingEnabled,
     linkExpiryDefaultDays: linkPolicy.linkExpiryDefaultDays,
     linkExpiryMaxDays: linkPolicy.linkExpiryMaxDays,
-    canReopenExpiredLink: isOwner || commentAccess.isTeamWorkspaceAdmin,
+    canReopenExpiredLink: isOwner || commentAccess.isWorkspaceAdmin,
     canMove,
     workspaceHd: user.hd,
     workspaceMsTenantId: user.msTenantId,

@@ -113,7 +113,7 @@ export async function loadCommentThreadPage(
     db,
     threadId,
     user.id,
-    access.isOwner || access.isTeamWorkspaceAdmin,
+    access.isOwner || access.isWorkspaceAdmin,
     request,
   )
   if (window.kind !== 'ok') return window
@@ -144,7 +144,7 @@ export async function loadCommentThreadViews(
         db,
         threadIds,
         user.id,
-        access.isOwner || access.isTeamWorkspaceAdmin,
+        access.isOwner || access.isWorkspaceAdmin,
       ),
     db
       .selectFrom('comment_anchors')
@@ -198,7 +198,7 @@ function canResolveCommentThread(
 ): boolean {
   return (
     (access.isOwner && access.ownerUserId === userId) ||
-    access.isTeamWorkspaceAdmin ||
+    access.isWorkspaceAdmin ||
     threadCreatedById === userId
   )
 }

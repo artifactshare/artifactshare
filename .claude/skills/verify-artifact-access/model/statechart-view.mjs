@@ -26,7 +26,6 @@ const LABELS = {
   ChangeAudience: 'the viewer is added to or removed from the project audience',
   ChangeArtifactGrant: 'the artifact is shared with or unshared from the viewer',
   ChangeMembership: 'the viewer is removed, restored, promoted, or demoted',
-  ChangePlan: 'the workspace plan changes',
   StopOrRestartBot: 'the bot is stopped or restarted',
   ChangeEmailVerification: 'the viewer signs in with or without a verified email',
   JoinProject: 'the viewer joins the project',

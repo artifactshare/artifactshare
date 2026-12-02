@@ -40,7 +40,7 @@ Run the check when a change touches any of these. The model describes them as of
 
 | Code | Model operators |
 | --- | --- |
-| `modules/access/facts.ts` `viewerAccessAllowed` and `facts`; `modules/access/open-shareable.ts` `openShareable`, which every single-artifact read calls (the artifact page, downloads, versions, comments, embeds, previews, access requests, Slack unfurls, and the sandbox Worker) | `Open`, `AnonymousLinkAllowed`, `IsTeamAdmin`, `IsProjectCreator`, `IsProjectAdmin` |
+| `modules/access/facts.ts` `viewerAccessAllowed` and `facts`; `modules/access/open-shareable.ts` `openShareable`, which every single-artifact read calls (the artifact page, downloads, versions, comments, embeds, previews, access requests, Slack unfurls, and the sandbox Worker) | `Open`, `AnonymousLinkAllowed`, `IsWorkspaceAdmin`, `IsProjectCreator`, `IsProjectAdmin` |
 | `modules/access/facts.ts` `activeLinkExpiry` | `ActiveLinkExpiry` |
 | `modules/access/revocation.ts` `workspaceAccessRevokedSql`; `modules/access/facts.ts` `isWorkspaceAccessRevoked` | `Revoked` |
 | `modules/access/facts.ts` `projectAccessAllowed`, `projectAccessAllowedSql`, which read `project.view` from `modules/access/roles.ts` (`projectActionAllowedSql`, and `projectRoleRankSql` for the loaded facts) | `ProjectAccessAllowed` |
@@ -107,7 +107,7 @@ If the code does what the path says, it is a real bug: report it with that test,
 
 ## Scope
 
-Verified: every reachable combination of the facts below for one signed-in viewer, one artifact, and its container, and every order of the writes that change them: visibility (private, workspace, project, link), owner, inbox or project container, project base visibility, project creator, archive, workspace membership (none, member, owner or admin, removed), team plan, stopped bot, email verification, artifact grant, project audience, link suspension, link expiry, workspace link sharing, a `project_members` row, and a `shareable_viewer_recency` row. Viewers in the artifact workspace and from another workspace are both covered. About 946,000 states.
+Verified: every reachable combination of the facts below for one signed-in viewer, one artifact, and its container, and every order of the writes that change them: visibility (private, workspace, project, link), owner, inbox or project container, project base visibility, project creator, archive, workspace membership (none, member, owner or admin, removed), stopped bot, email verification, artifact grant, project audience, link suspension, link expiry, workspace link sharing, a `project_members` row, and a `shareable_viewer_recency` row. Viewers in the artifact workspace and from another workspace are both covered. About 473,000 states.
 
 Assumed:
 
@@ -124,6 +124,7 @@ Left out:
 - The search palette's own filters and `listRailProjects`. Search index freshness: the model checks the eligibility SQL, not the index.
 - Who may write: the authority checks on visibility, audience, and archive changes. Every write is allowed in the model.
 - Time windows other than link expiry, and the `unread` and `relation` filters on recents.
+- The workspace plan. No decision in the coverage table reads it: an owner or admin has the same access on every plan, and plans only switch features on or off.
 
 ## Fixed findings
 

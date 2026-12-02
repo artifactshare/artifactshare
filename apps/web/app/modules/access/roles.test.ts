@@ -4,8 +4,6 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { linkExpiryShape } from '~/lib/link-expiry-sql'
-import { planTier } from '~/lib/plan-tier'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import type { ProjectShareRole } from '~/lib/shareable-types'
 import {
   CONTAINERS,
@@ -18,7 +16,7 @@ import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import {
   activeWorkspaceAdminSql,
-  isTeamWorkspaceAdmin,
+  isHomeWorkspaceAdmin,
 } from './workspace-admin'
 import { workspaceAccessRevokedSql } from './revocation'
 import { grantMatchEmail } from '~/services/access.server'
@@ -106,7 +104,6 @@ function oldManagesProjectSql(
     OR ${activeWorkspaceAdminSql({
       workspaceId: container('workspace_id'),
       userId: actor.id,
-      teamPlanOnly: true,
     })}
     OR (
       ${managerEmail} IS NOT NULL
@@ -145,7 +142,6 @@ function oldApproveProjectGuardSql(
       OR ${activeWorkspaceAdminSql({
         workspaceId: project('workspace_id'),
         userId: user.id,
-        teamPlanOnly: true,
       })}
       OR (
         ${managerEmail} IS NOT NULL
@@ -211,7 +207,6 @@ function oldProjectAccessAllowedSql(
           OR ${activeWorkspaceAdminSql({
             workspaceId: container('workspace_id'),
             userId: viewer('id'),
-            teamPlanOnly: true,
           })}
           OR (
             ${viewer('email_verified')} = 1
@@ -271,7 +266,6 @@ function oldVisibleProjectContainerToViewerSql(user: SessionActor) {
           OR ${activeWorkspaceAdminSql({
             workspaceId: sql.ref('c.workspace_id'),
             userId: user.id,
-            teamPlanOnly: true,
           })}
         )
       )
@@ -301,7 +295,7 @@ function oldJoinedProjectMenuSql(user: SessionActor) {
         AND (
           NOT ${workspaceAccessRevoked} AND (c.base_visibility = 'workspace' OR c.created_by_id = ${user.id})
           OR exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=${email})
-          OR exists(select 1 from workspace_members wm inner join workspaces w2 on w2.id = wm.workspace_id where wm.workspace_id=c.workspace_id and wm.user_id=${user.id} and wm.role in ('owner','admin') and wm.status='active' and ${planInTierSql('w2.plan', ['team'])})
+          OR exists(select 1 from workspace_members wm where wm.workspace_id=c.workspace_id and wm.user_id=${user.id} and wm.role in ('owner','admin') and wm.status='active')
         )
       )
       OR (
@@ -328,7 +322,7 @@ function oldParticipantWithAccessSql() {
         )
       )
       OR exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=lower(actor_row.email) and actor_row.email_verified = 1)
-      OR exists(select 1 from workspace_members wm inner join workspaces w2 on w2.id = wm.workspace_id where wm.workspace_id=c.workspace_id and wm.user_id=actor_row.id and wm.role in ('owner','admin') and wm.status='active' and ${planInTierSql('w2.plan', ['team'])})
+      OR exists(select 1 from workspace_members wm where wm.workspace_id=c.workspace_id and wm.user_id=actor_row.id and wm.role in ('owner','admin') and wm.status='active')
     ))
     OR (actor_row.workspace_id <> c.workspace_id AND actor_row.email_verified = 1
       AND exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=lower(actor_row.email)))
@@ -356,7 +350,6 @@ function oldOpenOrListSql(
     AND ${activeWorkspaceAdminSql({
       workspaceId: workspace,
       userId: sql.ref('open_viewer.id'),
-      teamPlanOnly: true,
     })}
   )`
   return sql<boolean>`(
@@ -487,7 +480,6 @@ function oldWritableShareableSql(user: Writer): RawBuilder<boolean> {
                 OR ${activeWorkspaceAdminSql({
                   workspaceId: sql.ref('shareables.workspace_id'),
                   userId: user.id,
-                  teamPlanOnly: true,
                 })}
                 OR EXISTS (
                   SELECT 1 FROM project_share_defaults writable_grant
@@ -564,7 +556,7 @@ async function oldLookupWritableShareable(
     (!workspaceAccessRevoked &&
       (shareable.container_base_visibility === 'workspace' ||
         shareable.container_created_by_id === user.id)) ||
-    (await isTeamWorkspaceAdmin(db, user, shareable.workspace_id))
+    (await isHomeWorkspaceAdmin(db, user, shareable.workspace_id))
   ) {
     return shareable
   }
@@ -585,7 +577,6 @@ function oldProjectPlacementSql(
 ): RawBuilder<boolean> {
   return sql<boolean>`EXISTS (
     SELECT 1 FROM artifact_containers placement_project
-    JOIN workspaces placement_workspace ON placement_workspace.id = placement_project.workspace_id
     JOIN users placement_user ON placement_user.id = ${user.id}
     WHERE placement_project.id = ${projectId}
       AND placement_project.kind = 'project'
@@ -602,13 +593,10 @@ function oldProjectPlacementSql(
         placement_project.base_visibility = 'workspace'
         OR (${restrictedAgent ? 0 : 1} AND placement_user.kind = 'human' AND (
           placement_project.created_by_id = placement_user.id
-          OR (${planInTierSql('placement_workspace.plan', ['team'])} AND ${activeWorkspaceAdminSql(
-            {
-              workspaceId: sql.ref('placement_project.workspace_id'),
-              userId: sql.ref('placement_user.id'),
-              teamPlanOnly: false,
-            },
-          )})
+          OR ${activeWorkspaceAdminSql({
+            workspaceId: sql.ref('placement_project.workspace_id'),
+            userId: sql.ref('placement_user.id'),
+          })}
         ))
         OR (placement_user.email_verified = 1 AND EXISTS (
           SELECT 1 FROM project_share_defaults placement_grant
@@ -853,7 +841,6 @@ function specRole(actor: ActorCase, project: ProjectCase) {
     workspaceAccessRevoked: revoked(actor),
     isHomeWorkspaceAdmin:
       actor.home === 'project workspace' && activeWorkspaceAdmin(actor),
-    workspacePlanTier: planTier(actor.plan),
     baseVisibility: project.base,
     verifiedAudienceRole: actor.verified ? project.audienceRole : null,
   }
@@ -866,17 +853,13 @@ function lostToRevocation(actor: ActorCase, before: unknown, after: unknown) {
   return revoked(actor) && Boolean(before) && !after
 }
 
-// The old manage rule took a Team admin row in the project workspace without
+// The old manage rule took an admin row in the project workspace without
 // asking whether that workspace is the holder's home; every open, list, write
 // and post rule asked. No app path writes such a row: granting admin and
 // transferring ownership require the home workspace, and every move between
 // workspaces removes or deletes the old row.
 function adminFromAnotherWorkspace(actor: ActorCase) {
-  return (
-    actor.home === 'other workspace' &&
-    activeWorkspaceAdmin(actor) &&
-    actor.plan === 'team'
-  )
+  return actor.home === 'other workspace' && activeWorkspaceAdmin(actor)
 }
 
 // Only a stopped bot is both revoked and an active admin, and no app path gives
@@ -885,8 +868,7 @@ function revokedHomeAdmin(actor: ActorCase) {
   return (
     revoked(actor) &&
     actor.home === 'project workspace' &&
-    activeWorkspaceAdmin(actor) &&
-    actor.plan === 'team'
+    activeWorkspaceAdmin(actor)
   )
 }
 
@@ -965,7 +947,6 @@ describe('project roles decide project access as the old rules did', () => {
       inProjectWorkspace: true,
       workspaceAccessRevoked: true,
       isHomeWorkspaceAdmin: true,
-      workspacePlanTier: 'team',
       baseVisibility: 'workspace',
       verifiedAudienceRole: 'manager',
     } as const
@@ -1067,7 +1048,7 @@ describe('project roles decide project access as the old rules did', () => {
     expect(mismatches).toEqual([])
   }, 120_000)
 
-  test("every manager action matches managesProjectSql, except that a Team admin row outside the holder's home workspace no longer makes a manager, and neither does one a revoked actor holds", async () => {
+  test("every manager action matches managesProjectSql, except that an admin row outside the holder's home workspace no longer makes a manager, and neither does one a revoked actor holds", async () => {
     const unexplained: string[] = []
     let adminRows = 0
     let revokedRows = 0
@@ -1129,7 +1110,7 @@ describe('project roles decide project access as the old rules did', () => {
     )
   }, 60_000)
 
-  test("the unarchived checks behind settings, audience, file deletion and access approval match the old guards from the session workspace, and from the project workspace except for a Team admin row outside the holder's home, and refuse a revoked admin", async () => {
+  test("the unarchived checks behind settings, audience, file deletion and access approval match the old guards from the session workspace, and from the project workspace except for an admin row outside the holder's home, and refuse a revoked admin", async () => {
     const unexplained: string[] = []
     for (const actorCase of matrix.actors) {
       const { actor } = actorCase

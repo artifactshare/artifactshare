@@ -16,7 +16,6 @@ import {
   workspaceAccessRevokedSql,
   workspaceAdminQuery,
 } from '~/modules/access'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { activeWorkspaceAdminSql } from '~/modules/access'
 
 export type AccessRequestStatus = 'pending' | 'approved' | 'rejected'
@@ -434,7 +433,6 @@ function receivedBaseQuery(db: Kysely<DB>, user: SessionUser) {
       'current_version.id',
       's.current_version_id',
     )
-    .innerJoin('workspaces as w', 'w.id', 's.workspace_id')
     .where('ar.status', '=', 'pending')
     .where(currentAccessRequestHandlerPredicate(user.id))
 }
@@ -464,10 +462,6 @@ function currentAccessRequestHandlerPredicate(userId: string) {
             WHERE workspace_owner.workspace_id = s.workspace_id
               AND workspace_owner.role = 'owner'
               AND workspace_owner.status = 'active'
-              AND (
-                ${planInTierSql('w.plan', ['team'])}
-                OR workspace_owner.user_id = c.created_by_id
-              )
               AND ${verifiedHuman('owner_user')}
             LIMIT 1
           ),
@@ -478,10 +472,6 @@ function currentAccessRequestHandlerPredicate(userId: string) {
             WHERE workspace_admin.workspace_id = s.workspace_id
               AND workspace_admin.role = 'admin'
               AND workspace_admin.status = 'active'
-              AND (
-                ${planInTierSql('w.plan', ['team'])}
-                OR workspace_admin.user_id = c.created_by_id
-              )
               AND ${verifiedHuman('admin_user')}
             ORDER BY workspace_admin.created_at, workspace_admin.user_id
             LIMIT 1
@@ -510,7 +500,6 @@ function currentAccessRequestHandlerPredicate(userId: string) {
             WHERE workspace_owner.workspace_id = s.workspace_id
               AND workspace_owner.role = 'owner'
               AND workspace_owner.status = 'active'
-              AND ${planInTierSql('w.plan', ['team'])}
               AND ${verifiedHuman('owner_user')}
             LIMIT 1
           ),
@@ -521,7 +510,6 @@ function currentAccessRequestHandlerPredicate(userId: string) {
             WHERE workspace_admin.workspace_id = s.workspace_id
               AND workspace_admin.role = 'admin'
               AND workspace_admin.status = 'active'
-              AND ${planInTierSql('w.plan', ['team'])}
               AND ${verifiedHuman('admin_user')}
             ORDER BY workspace_admin.created_at, workspace_admin.user_id
             LIMIT 1
@@ -1112,7 +1100,6 @@ function currentHandlerQuery(
     .selectFrom('shareables as s')
     .innerJoin('users as owner', 'owner.id', 's.owner_user_id')
     .leftJoin('artifact_containers as c', 'c.id', 's.container_id')
-    .innerJoin('workspaces as w', 'w.id', 's.workspace_id')
     .select('s.id')
     .where('s.id', '=', shareableId)
     .where(currentAccessRequestHandlerPredicate(userId))
@@ -1148,7 +1135,6 @@ function scopeCapabilityPredicate(
             AND ${activeWorkspaceAdminSql({
               workspaceId: sql.ref('current_shareable.workspace_id'),
               userId: user.id,
-              teamPlanOnly: false,
             })}
           )
         )

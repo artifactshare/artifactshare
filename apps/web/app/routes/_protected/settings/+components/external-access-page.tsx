@@ -57,10 +57,7 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
   })
   const canEditSwitches =
     planTier(policy.plan) === 'team' && shell.currentUserIsAdmin
-  const canEditExpiry =
-    planTier(policy.plan) === 'team'
-      ? shell.currentUserIsAdmin
-      : shell.currentUserRole === 'owner'
+  const canEditExpiry = shell.currentUserIsAdmin
   const expiryDisabled = !canEditExpiry || pending
   const canEdit = canEditSwitches || canEditExpiry
   const shortened = saved?.shortenedLinkCount ?? 0
@@ -90,20 +87,14 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
           canEditSwitches={canEditSwitches}
           pending={pending}
           dirty={dirty}
-          isOwner={shell.currentUserRole === 'owner'}
+          isAdmin={shell.currentUserIsAdmin}
         />
         <ExternalAccessExpiryFields
           draft={draft}
           onChange={setDraft}
           disabled={expiryDisabled}
           guidance={
-            canEditExpiry
-              ? undefined
-              : t(
-                  planTier(policy.plan) === 'team'
-                    ? 'externalAccess.expiry.managerOnly'
-                    : 'externalAccess.expiry.ownerOnly',
-                )
+            canEditExpiry ? undefined : t('externalAccess.expiry.managerOnly')
           }
           shortened={shortened}
         />
@@ -178,10 +169,10 @@ function ExpiryConfirmation({
   )
 }
 
-function resumeGuidanceKey(policy: WorkspaceLinkPolicy, isOwner: boolean) {
-  if (isOwner || planTier(policy.plan) === 'team') return
+function resumeGuidanceKey(policy: WorkspaceLinkPolicy, isAdmin: boolean) {
+  if (isAdmin || planTier(policy.plan) === 'team') return
   if (!policy.linkSharingEnabled)
-    return 'externalAccess.resume.ownerOnly.linkSharing'
+    return 'externalAccess.resume.adminOnly.linkSharing'
 }
 
 function ExternalAccessPolicySection({
@@ -192,7 +183,7 @@ function ExternalAccessPolicySection({
   canEditSwitches,
   pending,
   dirty,
-  isOwner,
+  isAdmin,
 }: {
   policy: WorkspaceLinkPolicy
   draft: ExternalAccessDraft
@@ -201,11 +192,11 @@ function ExternalAccessPolicySection({
   canEditSwitches: boolean
   pending: boolean
   dirty: boolean
-  isOwner: boolean
+  isAdmin: boolean
 }) {
   const { t } = useT()
   const switchesDisabled = !canEditSwitches || pending
-  const resumeGuidance = resumeGuidanceKey(policy, isOwner)
+  const resumeGuidance = resumeGuidanceKey(policy, isAdmin)
   return (
     <SettingsSection
       title={t('externalAccess.title')}
@@ -243,7 +234,7 @@ function ExternalAccessPolicySection({
           <PlusPolicyStatus
             plan={policy.plan}
             enabled={policy.linkSharingEnabled}
-            canResume={isOwner}
+            canResume={isAdmin}
             pending={pending}
             t={t}
           />

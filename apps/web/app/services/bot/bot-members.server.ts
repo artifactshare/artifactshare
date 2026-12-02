@@ -340,7 +340,6 @@ export async function createWorkspaceBot(
           activeWorkspaceAdminSql({
             workspaceId: actor.workspaceId,
             userId: actor.id,
-            teamPlanOnly: false,
           }),
         )
         .where(
@@ -1215,7 +1214,7 @@ export async function reissueWorkspaceBotCredential(
         db,
         actor.workspaceId,
         nanoid(),
-        sql<boolean>`EXISTS (SELECT 1 FROM cli_family_authorities WHERE family_id = ${source.family_id} AND status = 'active' AND updated_at = ${source.updated_at}) AND ${activeWorkspaceAdminSql({ workspaceId: actor.workspaceId, userId: actor.id, teamPlanOnly: false })}`,
+        sql<boolean>`EXISTS (SELECT 1 FROM cli_family_authorities WHERE family_id = ${source.family_id} AND status = 'active' AND updated_at = ${source.updated_at}) AND ${activeWorkspaceAdminSql({ workspaceId: actor.workspaceId, userId: actor.id })}`,
         now,
       ),
       supersede,

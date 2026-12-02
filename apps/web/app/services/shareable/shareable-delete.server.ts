@@ -327,7 +327,6 @@ function shareableDeleteAuthoritySql(
         AND ${activeWorkspaceAdminSql({
           workspaceId: user.workspaceId,
           userId: user.id,
-          teamPlanOnly: false,
         })}
       )
       OR (${managerAuthority})

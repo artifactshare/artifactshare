@@ -15,7 +15,6 @@ import { decodeBase64Url } from '~/lib/base64url'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import type { DB } from '~/types/db'
 import { ensureWorkspaceAdmin } from '../workspace/workspace-roles.server'
-import { planTier } from '~/lib/plan-tier'
 
 export type OAuthWorkspaceIntegrationSource =
   | 'google_hd'
@@ -121,8 +120,8 @@ interface OAuthWorkspaceIntegrationProject {
     displayName: string | null
   }>
   shareableIds: string[]
-  beforeTeamAdminAudience: Array<{ userId: string; email: string }>
-  afterTeamAdminAudience: Array<{ userId: string; email: string }>
+  beforeAdminAudience: Array<{ userId: string; email: string }>
+  afterAdminAudience: Array<{ userId: string; email: string }>
 }
 type OAuthWorkspaceIntegrationProjectConfirmation =
   OAuthWorkspaceIntegrationProject
@@ -482,11 +481,9 @@ export async function applyOAuthWorkspaceIntegration(
     (count, project) => count + project.shareableIds.length,
     0,
   )
-  const beforeTeamAdminAudience =
-    current.projects[0]?.beforeTeamAdminAudience ?? []
-  const afterTeamAdminAudience =
-    current.projects[0]?.afterTeamAdminAudience ?? []
-  const teamAdminAudienceGuard = (
+  const beforeAdminAudience = current.projects[0]?.beforeAdminAudience ?? []
+  const afterAdminAudience = current.projects[0]?.afterAdminAudience ?? []
+  const adminAudienceGuard = (
     workspaceId: string,
     audience: Array<{ userId: string; email: string }>,
   ) =>
@@ -501,13 +498,13 @@ export async function applyOAuthWorkspaceIntegration(
         AND users.email = ${admin.email}
     )`,
     )
-  const beforeTeamAdminGuard = teamAdminAudienceGuard(
+  const beforeAdminGuard = adminAudienceGuard(
     sourceWorkspaceId,
-    beforeTeamAdminAudience,
+    beforeAdminAudience,
   )
-  const afterTeamAdminGuard = teamAdminAudienceGuard(
+  const afterAdminGuard = adminAudienceGuard(
     targetWorkspaceId,
-    afterTeamAdminAudience,
+    afterAdminAudience,
   )
   const resourceGuard = sql`
     INSERT INTO audit_events (
@@ -552,13 +549,13 @@ export async function applyOAuthWorkspaceIntegration(
       OR (${artifactKeyGuard.length ? sql.join(artifactKeyGuard, sql` OR `) : sql`0`})
       OR (SELECT COUNT(*) FROM artifact_keys
           WHERE shareable_id IN (${shareableIdList})) != ${current.artifactKeys.length}
-      OR (${beforeTeamAdminGuard.length ? sql.join(beforeTeamAdminGuard, sql` OR `) : sql`0`})
+      OR (${beforeAdminGuard.length ? sql.join(beforeAdminGuard, sql` OR `) : sql`0`})
       OR (
-        ${current.projects.length > 0 && planTier(current.sourceWorkspace?.plan) === 'team' ? sql`(SELECT COUNT(*) FROM workspace_members WHERE workspace_id = ${sourceWorkspaceId} AND status = 'active' AND role IN ('owner', 'admin')) != ${beforeTeamAdminAudience.length}` : sql`0`}
+        ${current.projects.length > 0 ? sql`(SELECT COUNT(*) FROM workspace_members WHERE workspace_id = ${sourceWorkspaceId} AND status = 'active' AND role IN ('owner', 'admin')) != ${beforeAdminAudience.length}` : sql`0`}
       )
-      OR (${afterTeamAdminGuard.length ? sql.join(afterTeamAdminGuard, sql` OR `) : sql`0`})
+      OR (${afterAdminGuard.length ? sql.join(afterAdminGuard, sql` OR `) : sql`0`})
       OR (
-        ${current.projects.length > 0 && planTier(current.targetWorkspace?.plan) === 'team' ? sql`(SELECT COUNT(*) FROM workspace_members WHERE workspace_id = ${targetWorkspaceId} AND status = 'active' AND role IN ('owner', 'admin')) != ${afterTeamAdminAudience.length}` : sql`0`}
+        ${current.projects.length > 0 ? sql`(SELECT COUNT(*) FROM workspace_members WHERE workspace_id = ${targetWorkspaceId} AND status = 'active' AND role IN ('owner', 'admin')) != ${afterAdminAudience.length}` : sql`0`}
       )
       OR EXISTS (SELECT 1 FROM comment_threads WHERE created_by_id = ${userId})
       OR EXISTS (SELECT 1 FROM comment_messages WHERE created_by_id = ${userId})
@@ -1441,10 +1438,8 @@ async function buildPlan(
       !microsoftClaimRepairCandidate && cliRefreshCredentialCount > 0,
     projects: [] as OAuthWorkspaceIntegrationProjectConfirmation[],
   }
-  const loadTeamAdminAudience = (
-    workspace: { id: string; plan: BillingPlan } | undefined,
-  ) => {
-    if (!workspace || planTier(workspace.plan) !== 'team') return []
+  const loadAdminAudience = (workspace: { id: string } | undefined) => {
+    if (!workspace) return []
     return db
       .selectFrom('workspace_members')
       .innerJoin('users', 'users.id', 'workspace_members.user_id')
@@ -1455,9 +1450,9 @@ async function buildPlan(
       .orderBy('users.id')
       .execute()
   }
-  const [beforeTeamAdminAudience, afterTeamAdminAudience] = await Promise.all([
-    loadTeamAdminAudience(sourceWorkspace),
-    loadTeamAdminAudience(resolvedTargetWorkspace),
+  const [beforeAdminAudience, afterAdminAudience] = await Promise.all([
+    loadAdminAudience(sourceWorkspace),
+    loadAdminAudience(resolvedTargetWorkspace),
   ])
   const projectDefaultRows =
     movingProjectIds.length > 0
@@ -1500,8 +1495,8 @@ async function buildPlan(
       afterWorkspaceId: resolvedTargetWorkspace?.id ?? targetId,
       memberDefaults: defaultsByProject.get(project.id) ?? [],
       shareableIds: shareableIdsByContainer.get(project.id) ?? [],
-      beforeTeamAdminAudience,
-      afterTeamAdminAudience,
+      beforeAdminAudience,
+      afterAdminAudience,
     })
   }
   requiredConfirmations.projects = microsoftClaimRepairCandidate ? [] : projects

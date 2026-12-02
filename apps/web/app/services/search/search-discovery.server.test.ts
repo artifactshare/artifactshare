@@ -228,7 +228,7 @@ test.each([
       expect(
         viewerAccessAllowed({
           ...access!,
-          isTeamAdmin: false,
+          isWorkspaceAdmin: false,
           isProjectAdmin: false,
         }),
       ).toBe(true)
@@ -404,7 +404,7 @@ test.each([
     expect(
       viewerAccessAllowed({
         ...access!,
-        isTeamAdmin: false,
+        isWorkspaceAdmin: false,
         isProjectAdmin: false,
       }),
     ).toBe(true)

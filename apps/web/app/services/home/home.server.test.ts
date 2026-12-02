@@ -591,7 +591,7 @@ describe('listRecentArtifactsLimited unread counts', () => {
       entrypointPath: null,
       r2Key: null,
       isOwner: false,
-      isTeamWorkspaceAdmin: false,
+      isWorkspaceAdmin: false,
     }
     const visibleMessageIds = (
       await loadCommentThreads(db, access, commentViewer)

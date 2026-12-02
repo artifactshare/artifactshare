@@ -36,7 +36,7 @@ vi.mock('~/modules/access', async (original) => {
       viewerEmailVerified: true,
       anonymousLinkAllowed: input.viewerUserId === null,
       linkSuspended: false,
-      isTeamAdmin: false,
+      isWorkspaceAdmin: false,
       hasShareableGrant: input.viewerUserId !== null,
       workspaceAccessRevoked: false,
     } as never)
@@ -56,7 +56,7 @@ vi.mock('~/services/shareable/shareable-sharing.server', () => ({
 vi.mock('~/services/comment/comment-access.server', () => ({
   commentAccessFromVerifiedShareable: () =>
     Promise.resolve({
-      isTeamWorkspaceAdmin: false,
+      isWorkspaceAdmin: false,
     }),
 }))
 vi.mock('~/services/comment/comment-threads.server', () => ({

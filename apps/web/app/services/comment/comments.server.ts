@@ -448,7 +448,7 @@ async function mutateLoadedCommentThreadResolved(
   const isOwner = await liveOwnerAccess(db, access, user.id)
   if (
     !isOwner &&
-    !access.isTeamWorkspaceAdmin &&
+    !access.isWorkspaceAdmin &&
     thread.created_by_id !== user.id
   ) {
     return { kind: 'forbidden' }
@@ -530,7 +530,7 @@ async function mutateLoadedCommentMessageDelete(
   if (
     message.created_by_id !== user.id &&
     !isOwner &&
-    !access.isTeamWorkspaceAdmin
+    !access.isWorkspaceAdmin
   ) {
     return { kind: 'forbidden' }
   }
@@ -602,7 +602,7 @@ export async function deleteCommentThread(
   const isOwner = await liveOwnerAccess(db, access, user.id)
   if (
     !isOwner &&
-    !access.isTeamWorkspaceAdmin &&
+    !access.isWorkspaceAdmin &&
     thread.created_by_id !== user.id
   ) {
     return { kind: 'forbidden' }
@@ -778,7 +778,7 @@ async function changedThreadWindow(
         db,
         threadId,
         user.id,
-        access.isOwner || access.isTeamWorkspaceAdmin,
+        access.isOwner || access.isWorkspaceAdmin,
         { aroundMessageId: messageId, limit: 1 },
       )
       if (window.kind === 'ok')

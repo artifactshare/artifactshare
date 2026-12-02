@@ -456,7 +456,7 @@ describe('access facts', () => {
 
       expect(result).toMatchObject({
         containerKind: kind,
-        isTeamAdmin: true,
+        isWorkspaceAdmin: true,
         isProjectCreator: kind === 'project',
         isProjectAdmin: kind === 'project',
       })
@@ -679,7 +679,7 @@ describe('viewerAccessAllowed', () => {
     artifactWorkspaceId: 'artifact-workspace',
     viewerEmailVerified: true,
     anonymousLinkAllowed: false,
-    isTeamAdmin: false,
+    isWorkspaceAdmin: false,
     hasShareableGrant: false,
     containerKind: null,
     containerBaseVisibility: null,
@@ -692,7 +692,7 @@ describe('viewerAccessAllowed', () => {
   test('preserves authenticated rights while a link is suspended', () => {
     expect(viewerAccessAllowed({ ...base, viewerUserId: 'owner-1' })).toBe(true)
     expect(viewerAccessAllowed({ ...base, hasShareableGrant: true })).toBe(true)
-    expect(viewerAccessAllowed({ ...base, isTeamAdmin: true })).toBe(true)
+    expect(viewerAccessAllowed({ ...base, isWorkspaceAdmin: true })).toBe(true)
     expect(viewerAccessAllowed(base)).toBe(false)
   })
 
@@ -720,7 +720,9 @@ describe('viewerAccessAllowed', () => {
     expect(viewerAccessAllowed({ ...revoked, hasShareableGrant: true })).toBe(
       false,
     )
-    expect(viewerAccessAllowed({ ...revoked, isTeamAdmin: true })).toBe(true)
+    expect(viewerAccessAllowed({ ...revoked, isWorkspaceAdmin: true })).toBe(
+      true,
+    )
     expect(
       viewerAccessAllowed({ ...revoked, anonymousLinkAllowed: true }),
     ).toBe(true)
@@ -731,7 +733,7 @@ describe('viewerAccessAllowed', () => {
       viewerAccessAllowed({
         ...base,
         visibility: 'private',
-        isTeamAdmin: true,
+        isWorkspaceAdmin: true,
       }),
     ).toBe(false)
   })
