@@ -43,6 +43,7 @@ import {
 } from './facts'
 import { findWritableShareable, writableShareableSql } from './write'
 import { projectPlacementSql } from './placement'
+import { explicitRoleProjectIdsSql } from './agent'
 import {
   effectiveProjectRole,
   projectActionAllowedSql,
@@ -1150,6 +1151,32 @@ describe('project roles decide project access as the old rules did', () => {
     },
     120_000,
   )
+
+  test('the projects where a bot holds an explicit role cover every project the role table lets it view with explicit roles only', async () => {
+    const missing: string[] = []
+    for (const actorCase of matrix.actors) {
+      if (actorCase.kind === 'human') continue
+      const rows = await projectRows(actorCase, (query) =>
+        query
+          .select([
+            'c.id',
+            sql<number>`${projectActionAllowedSql('c', { row: 'actor_row' }, 'project.view', { explicitBotRoles: true })}`.as(
+              'view',
+            ),
+            sql<number>`c.id IN ${explicitRoleProjectIdsSql(`ws-${actorCase.index}`, actorCase.actor.id)}`.as(
+              'candidate',
+            ),
+          ])
+          .execute(),
+      )
+      for (const project of matrix.projects.get(actorCase.index) ?? []) {
+        const row = rows.get(project.id)
+        if (row?.view === 1 && row.candidate !== 1)
+          missing.push(describeCase(actorCase, project))
+      }
+    }
+    expect(missing).toEqual([])
+  }, 60_000)
 
   test("every manager action matches managesProjectSql, except that an admin row outside the holder's home workspace no longer makes a manager, and neither does one a revoked actor holds", async () => {
     const unexplained: string[] = []
