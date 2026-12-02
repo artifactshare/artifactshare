@@ -214,7 +214,7 @@ export function registerProjectTools(
             'Sharing scope for the project\'s artifacts: "workspace" = everyone in the company, "private" = only the audience.',
           ),
         add_emails: ProjectEditRequestSchema.shape.add_emails.describe(
-          'Email addresses to add to the project audience.',
+          "Email addresses to add to the project audience. People in the workspace join with the contributor role (shown as Can post) and can edit the project's files; people outside it join as viewers (shown as View only).",
         ),
         remove_emails: ProjectEditRequestSchema.shape.remove_emails.describe(
           'Email addresses to remove from the project audience.',

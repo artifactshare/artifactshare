@@ -1,4 +1,7 @@
-import type { ProjectShareRole } from '~/lib/shareable-types'
+import {
+  DEFAULT_PROJECT_ADD_ROLE,
+  type ProjectShareRole,
+} from '~/lib/shareable-types'
 import {
   isExternalEmail,
   normalizeGrantEmail,
@@ -201,7 +204,7 @@ export async function saveProjectShareDefaults(
     payload.addEmails ?? [],
     ownerEmail,
   )) {
-    addMap.set(email, 'viewer')
+    addMap.set(email, DEFAULT_PROJECT_ADD_ROLE)
   }
   for (const entry of payload.addEntries ?? []) {
     const email = normalizeGrantEmail(entry.email)

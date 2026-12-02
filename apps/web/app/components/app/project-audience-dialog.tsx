@@ -42,7 +42,10 @@ import {
   MAX_GRANT_EMAILS,
   parseGrantEmails,
 } from '~/lib/grant-emails'
-import type { ProjectShareRole } from '~/lib/shareable-types'
+import {
+  DEFAULT_PROJECT_ADD_ROLE,
+  type ProjectShareRole,
+} from '~/lib/shareable-types'
 import type { ProjectShareDefault } from '~/services/project/project-share-defaults.server'
 
 interface ProjectAudienceDialogProps {
@@ -72,7 +75,9 @@ function useProjectAudienceEditor({
     grantEditorReducer,
     createGrantEditorState(open),
   )
-  const [addRole, setAddRole] = useState<ProjectShareRole>('contributor')
+  const [addRole, setAddRole] = useState<ProjectShareRole>(
+    DEFAULT_PROJECT_ADD_ROLE,
+  )
   const [pendingAddRoles, setPendingAddRoles] = useState<
     Record<string, ProjectShareRole>
   >({})
@@ -86,7 +91,7 @@ function useProjectAudienceEditor({
   if (state.prevOpen !== open) {
     dispatch({ type: 'sync-open', open })
     if (open) {
-      setAddRole('contributor')
+      setAddRole(DEFAULT_PROJECT_ADD_ROLE)
       setPendingAddRoles({})
       setRoleChanges({})
       setLookedUpOutside({})
