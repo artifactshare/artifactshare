@@ -139,7 +139,13 @@ export async function listProjectShareDefaults(
     .innerJoin('artifact_containers as c', 'c.id', 'd.project_container_id')
     .leftJoin('users as u', (join) =>
       join.on(
-        sql<boolean>`${lowerEmail('u.email')} = ${lowerEmail('d.email')}`,
+        sql<boolean>`u.id = (
+          SELECT candidate.id FROM users candidate
+          WHERE ${lowerEmail('candidate.email')} = ${lowerEmail('d.email')}
+          ORDER BY candidate.workspace_id = c.workspace_id DESC,
+            candidate.created_at, candidate.id
+          LIMIT 1
+        )`,
       ),
     )
     .select([
