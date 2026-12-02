@@ -13,7 +13,10 @@ import {
 } from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import { activeWorkspaceAdminSql } from './workspace-admin'
+import {
+  activeWorkspaceAdminSql,
+  isTeamWorkspaceAdmin,
+} from './workspace-admin'
 import { workspaceAccessRevokedSql } from './revocation'
 import { grantMatchEmail } from '~/services/access.server'
 import {
@@ -24,8 +27,11 @@ import {
   anonymousLinkAllowedSql,
   canListSql,
   canOpenSql,
+  isActiveShareableOwner,
+  isWorkspaceAccessRevoked,
   projectAccessAllowedSql,
 } from './facts'
+import { findWritableShareable, writableShareableSql } from './write'
 import {
   effectiveProjectRole,
   projectActionAllowedSql,
@@ -409,6 +415,154 @@ function oldOpenOrListSql(
         )
     )
   )`
+}
+
+type Writer = {
+  id: string
+  workspaceId: string
+  email?: string | null
+  emailVerified?: boolean
+}
+
+function oldWritableShareableSql(user: Writer): RawBuilder<boolean> {
+  const verifiedEmail = user.emailVerified
+    ? (user.email?.toLowerCase() ?? '')
+    : ''
+  const workspaceAccessRevoked = workspaceAccessRevokedSql(
+    sql.ref('shareables.workspace_id'),
+    user.id,
+  )
+  return sql<boolean>`
+    ((shareables.owner_user_id = ${user.id}
+      AND NOT ${workspaceAccessRevoked})
+    OR (
+      shareables.workspace_id = ${user.workspaceId}
+      AND EXISTS (
+        SELECT 1 FROM workspace_members writable_member
+        JOIN users writable_user ON writable_user.id = writable_member.user_id
+        WHERE writable_member.workspace_id = shareables.workspace_id
+          AND writable_member.user_id = ${user.id}
+          AND writable_member.status = 'active'
+          AND writable_user.kind = 'human'
+      )
+      AND (
+        (
+          shareables.visibility = 'workspace'
+          AND NOT ${workspaceAccessRevoked}
+          AND NOT EXISTS (
+            SELECT 1 FROM artifact_containers archived_project
+            WHERE archived_project.id = shareables.container_id
+              AND archived_project.kind = 'project'
+              AND archived_project.archived_at IS NOT NULL
+          )
+        )
+        OR (
+          shareables.visibility = 'project'
+          AND EXISTS (
+            SELECT 1 FROM artifact_containers writable_project
+            WHERE writable_project.id = shareables.container_id
+              AND writable_project.kind = 'project'
+              AND writable_project.archived_at IS NULL
+              AND (
+                (
+                  NOT ${workspaceAccessRevoked}
+                  AND (
+                    writable_project.base_visibility = 'workspace'
+                    OR writable_project.created_by_id = ${user.id}
+                  )
+                )
+                OR ${activeWorkspaceAdminSql({
+                  workspaceId: sql.ref('shareables.workspace_id'),
+                  userId: user.id,
+                  teamPlanOnly: true,
+                })}
+                OR EXISTS (
+                  SELECT 1 FROM project_share_defaults writable_grant
+                  WHERE writable_grant.project_container_id = writable_project.id
+                    AND lower(writable_grant.email) = ${verifiedEmail}
+                    AND ${verifiedEmail} <> ''
+                )
+              )
+          )
+        )
+      )
+    ))`
+}
+
+// lookupWritableShareable without an agent or publisher authority, whose
+// branches this change leaves alone.
+async function oldLookupWritableShareable(
+  db: Kysely<DB>,
+  user: Writer,
+  shareableId: string,
+) {
+  const shareable = await db
+    .selectFrom('shareables')
+    .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
+    .select([
+      'shareables.id',
+      'shareables.workspace_id',
+      'shareables.owner_user_id',
+      'shareables.visibility',
+      'shareables.container_id',
+      'c.kind as container_kind',
+      'c.base_visibility as container_base_visibility',
+      'c.created_by_id as container_created_by_id',
+      'c.archived_at as container_archived_at',
+    ])
+    .where('shareables.id', '=', shareableId)
+    .executeTakeFirst()
+  if (!shareable) return null
+  if (await isActiveShareableOwner(db, shareable, user.id)) {
+    return shareable
+  }
+  if (user.workspaceId !== shareable.workspace_id) return null
+
+  const member = await db
+    .selectFrom('workspace_members')
+    .innerJoin('users', 'users.id', 'workspace_members.user_id')
+    .select('workspace_members.user_id')
+    .where('workspace_members.workspace_id', '=', shareable.workspace_id)
+    .where('workspace_members.user_id', '=', user.id)
+    .where('workspace_members.status', '=', 'active')
+    .where('users.kind', '=', 'human')
+    .executeTakeFirst()
+  if (!member) return null
+  const workspaceAccessRevoked = await isWorkspaceAccessRevoked(
+    db,
+    shareable.workspace_id,
+    user.id,
+  )
+  if (
+    shareable.visibility === 'workspace' &&
+    !workspaceAccessRevoked &&
+    (shareable.container_kind !== 'project' ||
+      shareable.container_archived_at === null)
+  )
+    return shareable
+  if (
+    shareable.visibility !== 'project' ||
+    shareable.container_kind !== 'project' ||
+    shareable.container_archived_at !== null
+  ) {
+    return null
+  }
+  if (
+    (!workspaceAccessRevoked &&
+      (shareable.container_base_visibility === 'workspace' ||
+        shareable.container_created_by_id === user.id)) ||
+    (await isTeamWorkspaceAdmin(db, user, shareable.workspace_id))
+  ) {
+    return shareable
+  }
+  if (!user.email || !user.emailVerified) return null
+  const projectMember = await db
+    .selectFrom('project_share_defaults')
+    .select('id')
+    .where('project_container_id', '=', shareable.container_id!)
+    .where(lowerEmail('email'), '=', user.email.toLowerCase())
+    .executeTakeFirst()
+  return projectMember ? shareable : null
 }
 
 const RANK = { viewer: 1, contributor: 2, manager: 3 } as const
@@ -983,4 +1137,60 @@ describe('project files open and list as before', () => {
     expect(changed.filter((row) => row.sameWorkspace)).toEqual([])
     expect(changed.length).toBeGreaterThan(0)
   }, 120_000)
+})
+
+describe('project files are written as before', () => {
+  async function changedWrites(artifactsInContainerWorkspace: boolean) {
+    const { db, sqlite } = createMigratedInMemoryDb()
+    const viewers = seedAccessMatrix(sqlite, { artifactsInContainerWorkspace })
+    const changed: string[] = []
+    for (const { id, viewer } of viewers) {
+      const user = {
+        id,
+        workspaceId: `${id}:${viewer.home === 'artifact' ? 'artifact' : 'home'}`,
+        email: `Viewer-${id}@Example.com`,
+        emailVerified: viewer.verified,
+      }
+      const rows = await db
+        .selectFrom('shareables')
+        .select([
+          'shareables.id',
+          'shareables.visibility',
+          'shareables.link_expires_at',
+          'shareables.link_suspended_at',
+          sql<number>`${oldWritableShareableSql(user)}`.as('old_sql'),
+          sql<number>`${writableShareableSql(user, null)}`.as('sql'),
+        ])
+        .where('shareables.id', '>', `${id}/`)
+        .where('shareables.id', '<', `${id}0`)
+        .execute()
+      for (const row of rows) {
+        const lookups =
+          row.visibility === 'project' &&
+          row.link_expires_at === null &&
+          row.link_suspended_at === null
+            ? [
+                Boolean(await oldLookupWritableShareable(db, user, row.id)),
+                Boolean(await findWritableShareable(db, user, row.id, null)),
+              ]
+            : []
+        const sqlChanged = Boolean(row.old_sql) !== Boolean(row.sql)
+        const lookupChanged = lookups.length > 0 && lookups[0] !== lookups[1]
+        if (sqlChanged || lookupChanged)
+          changed.push(
+            `${describeFileCase(row.id)}: writableShareableSql ${String(row.old_sql)} -> ${String(row.sql)}, findWritableShareable ${lookups.join(' -> ')}`,
+          )
+      }
+    }
+    await db.destroy()
+    return changed
+  }
+
+  test.each([true, false])(
+    'writableShareableSql and findWritableShareable match the old rules for every writer and file (file kept in its project workspace: %s)',
+    async (artifactsInContainerWorkspace) => {
+      expect(await changedWrites(artifactsInContainerWorkspace)).toEqual([])
+    },
+    180_000,
+  )
 })
