@@ -79,6 +79,9 @@ function useProjectAudienceEditor({
   const [roleChanges, setRoleChanges] = useState<
     Record<string, ProjectShareRole>
   >({})
+  const [lookedUpOutside, setLookedUpOutside] = useState<
+    Record<string, boolean>
+  >({})
 
   if (state.prevOpen !== open) {
     dispatch({ type: 'sync-open', open })
@@ -86,19 +89,25 @@ function useProjectAudienceEditor({
       setAddRole('contributor')
       setPendingAddRoles({})
       setRoleChanges({})
+      setLookedUpOutside({})
     }
   }
 
   const view = getGrantEditorView(state, defaults)
   const hasChanges =
     hasGrantEditorChanges(state, view) || Object.keys(roleChanges).length > 0
+  const isOutside = (email: string) =>
+    defaults.find((entry) => entry.email === email)?.outside ??
+    lookedUpOutside[email] ??
+    isExternalEmail(email, workspaceHd)
+  const isExternal = (email: string) =>
+    defaults.find((entry) => entry.email === email)?.isExternal ??
+    (isOutside(email) || isExternalEmail(email, workspaceHd))
   const externalActiveCount =
     defaults.filter(
       (entry) => !state.pendingRemoves.has(entry.email) && entry.isExternal,
     ).length +
-    view.pendingAddEntries.filter((entry) =>
-      isExternalEmail(entry.email, workspaceHd),
-    ).length
+    view.pendingAddEntries.filter((entry) => isExternal(entry.email)).length
 
   const getDefaultRole = (email: string): ProjectShareRole =>
     defaults.find((entry) => entry.email === email)?.role ?? 'viewer'
@@ -150,6 +159,11 @@ function useProjectAudienceEditor({
       })
       if (!res.ok) return
       const body = await responseJson<ShareDefaultsLookupResponse>(res)
+      setLookedUpOutside((prev) => {
+        const next = { ...prev }
+        for (const entry of body.entries) next[entry.email] = entry.outside
+        return next
+      })
       dispatch({ type: 'resolve-pending-entries', entries: body.entries })
     } catch {
       // lookup 失敗時は user:null のまま残す (保存後に loader が解決する)。
@@ -188,7 +202,9 @@ function useProjectAudienceEditor({
           ? {
               addEntries: view.pendingAddEmails.map((email) => ({
                 email,
-                role: pendingAddRoles[email] ?? addRole,
+                role: isOutside(email)
+                  ? 'viewer'
+                  : (pendingAddRoles[email] ?? addRole),
               })),
             }
           : {}),
@@ -253,7 +269,8 @@ function useProjectAudienceEditor({
   const roleContext: AudienceRoleContextValue = {
     canEdit,
     saving: state.saving,
-    workspaceHd,
+    isExternal,
+    isOutside,
     pendingAddEmails: view.pendingAddEmails,
     pendingAddRoles,
     roleChanges,

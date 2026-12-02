@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react'
+import { act, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -18,7 +18,11 @@ function buttonNamed(name: string) {
   )
 }
 
-test('an editor adds a member with the role picker set to Can post', async () => {
+type ShareDefault = ComponentProps<
+  typeof ProjectAudienceDialog
+>['defaults'][number]
+
+function stubShareDefaultsApi(lookupEntries: unknown[] = []) {
   const saves: unknown[] = []
   vi.stubGlobal(
     'fetch',
@@ -26,11 +30,19 @@ test('an editor adds a member with the role picker set to Can post', async () =>
       const body = init?.body ? JSON.parse(String(init.body)) : null
       if (!String(input).endsWith('/share-defaults'))
         return Response.json({ candidates: [] })
-      if (body?.action === 'lookup') return Response.json({ entries: [] })
+      if (body?.action === 'lookup')
+        return Response.json({ entries: lookupEntries })
       saves.push(body)
       return Response.json({ ok: true })
     }),
   )
+  return saves
+}
+
+async function renderDialog(
+  defaults: ShareDefault[],
+  run: () => Promise<void>,
+) {
   const router = createMemoryRouter([
     {
       path: '/',
@@ -42,7 +54,7 @@ test('an editor adds a member with the role picker set to Can post', async () =>
           canEdit
           viewerEmail="owner@example.com"
           workspaceHd="example.com"
-          defaults={[]}
+          defaults={defaults}
           artifactCount={0}
         />
       ),
@@ -58,18 +70,37 @@ test('an editor adds a member with the role picker set to Can post', async () =>
         'Can post',
       ),
     )
+    await run()
+  } finally {
+    await act(async () => root.unmount())
+    router.dispose()
+  }
+}
 
-    const input = document.querySelector<HTMLInputElement>(
-      '[role="dialog"] input',
-    )!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        'value',
-      )?.set?.call(input, 'member@example.com')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    await act(async () => buttonNamed('Add')!.click())
+async function addEmail(email: string) {
+  const input = document.querySelector<HTMLInputElement>(
+    '[role="dialog"] input',
+  )!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      'value',
+    )?.set?.call(input, email)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => buttonNamed('Add')!.click())
+}
+
+function rowFor(email: string) {
+  return [...document.querySelectorAll('[role="dialog"] li')].find((row) =>
+    row.textContent?.includes(email),
+  )
+}
+
+test('an editor adds a member with the role picker set to Can post', async () => {
+  const saves = stubShareDefaultsApi()
+  await renderDialog([], async () => {
+    await addEmail('member@example.com')
     await vi.waitFor(() => expect(buttonNamed('Save')).toBeDefined())
     await act(async () => buttonNamed('Save')!.click())
 
@@ -78,8 +109,72 @@ test('an editor adds a member with the role picker set to Can post', async () =>
         { addEntries: [{ email: 'member@example.com', role: 'contributor' }] },
       ]),
     )
-  } finally {
-    await act(async () => root.unmount())
-    router.dispose()
-  }
+  })
+})
+
+test('a person from another workspace is added as view only with no role picker', async () => {
+  const saves = stubShareDefaultsApi([
+    {
+      email: 'client@client.example',
+      user: { id: 'client', name: 'Client', image: null, kind: 'human' },
+      outside: true,
+    },
+  ])
+  await renderDialog([], async () => {
+    await addEmail('client@client.example')
+    await vi.waitFor(() =>
+      expect(rowFor('client@client.example')?.textContent).toContain(
+        'View only',
+      ),
+    )
+    expect(
+      rowFor('client@client.example')?.querySelector('[aria-label="Role"]'),
+    ).toBeNull()
+
+    await act(async () => buttonNamed('Save')!.click())
+
+    await vi.waitFor(() =>
+      expect(saves).toEqual([
+        { addEntries: [{ email: 'client@client.example', role: 'viewer' }] },
+      ]),
+    )
+  })
+})
+
+test('a member from another workspace shows view only while a teammate keeps the role picker', async () => {
+  stubShareDefaultsApi()
+  await renderDialog(
+    [
+      {
+        id: 'd1',
+        email: 'client@client.example',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        role: 'viewer',
+        invited: false,
+        isExternal: true,
+        outside: true,
+        user: { id: 'client', name: 'Client', image: null, kind: 'human' },
+      },
+      {
+        id: 'd2',
+        email: 'teammate@example.com',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        role: 'contributor',
+        invited: false,
+        isExternal: false,
+        outside: false,
+        user: { id: 'teammate', name: 'Teammate', image: null, kind: 'human' },
+      },
+    ],
+    async () => {
+      const client = rowFor('client@client.example')
+      expect(client?.textContent).toContain('View only')
+      expect(client?.querySelector('[aria-label="Role"]')).toBeNull()
+      expect(
+        rowFor('teammate@example.com')?.querySelector('[aria-label="Role"]')
+          ?.textContent,
+      ).toBe('Can post')
+      expect(document.body.textContent).toContain('They can only view files.')
+    },
+  )
 })

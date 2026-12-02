@@ -28,6 +28,7 @@ import {
   updateProjectContainer,
 } from './project-lifecycle.server'
 import {
+  listProjectShareDefaults,
   lookupProjectShareDefaultUsers,
   saveProjectShareDefaults as saveProjectShareDefaultsService,
 } from './project-share-defaults.server'
@@ -358,10 +359,195 @@ describe('project share defaults', () => {
         {
           email: 'owner@example.com',
           user: { id: 'u1', name: 'Owner', image: null, kind: 'human' },
+          outside: false,
         },
-        { email: 'stranger@example.com', user: null },
+        { email: 'stranger@example.com', user: null, outside: false },
       ],
     })
+  })
+
+  test('lookupProjectShareDefaultUsers marks people outside the workspace', async () => {
+    await seedWorkspaceB(db)
+    await seedUser(db, {
+      id: 'client',
+      email: 'client@other.example',
+      workspaceId: 'ws-b',
+    })
+
+    const result = await lookupProjectShareDefaultUsers(
+      db,
+      'ws-a',
+      'project-a',
+      { id: 'u1', email: 'owner@example.com', emailVerified: true },
+      ['client@other.example', 'guest@client.example', 'new@example.com'],
+    )
+
+    expect(result).toEqual({
+      kind: 'ok',
+      entries: [
+        {
+          email: 'client@other.example',
+          user: { id: 'client', name: 'client', image: null, kind: 'human' },
+          outside: true,
+        },
+        { email: 'guest@client.example', user: null, outside: true },
+        { email: 'new@example.com', user: null, outside: false },
+      ],
+    })
+  })
+
+  async function storedRoles() {
+    const rows = await db
+      .selectFrom('project_share_defaults')
+      .select(['email', 'role'])
+      .where('project_container_id', '=', 'project-a')
+      .orderBy('email', 'asc')
+      .execute()
+    return Object.fromEntries(rows.map((row) => [row.email, row.role]))
+  }
+
+  test('stores a person from another workspace as a viewer, whatever role the save asks for', async () => {
+    await seedWorkspaceB(db)
+    await seedUser(db, {
+      id: 'client',
+      email: 'client@other.example',
+      workspaceId: 'ws-b',
+    })
+    await seedUser(db, {
+      id: 'lead',
+      email: 'lead@other.example',
+      workspaceId: 'ws-b',
+    })
+    await seedUser(db, {
+      id: 'former',
+      email: 'former@example.com',
+      workspaceId: 'ws-b',
+    })
+    await seedUser(db, { id: 'teammate', email: 'teammate@example.com' })
+    await seedShareDefault(db, {
+      email: 'lead@other.example',
+      role: 'viewer',
+    })
+
+    await expect(
+      saveProjectShareDefaults(db, 'ws-a', 'project-a', 'u1', {
+        addEntries: [
+          { email: 'client@other.example', role: 'contributor' },
+          { email: 'former@example.com', role: 'manager' },
+          { email: 'teammate@example.com', role: 'manager' },
+        ],
+        roleChanges: [{ email: 'lead@other.example', role: 'manager' }],
+      }),
+    ).resolves.toBe('ok')
+
+    expect(await storedRoles()).toEqual({
+      'client@other.example': 'viewer',
+      'former@example.com': 'viewer',
+      'lead@other.example': 'viewer',
+      'teammate@example.com': 'manager',
+    })
+  })
+
+  test('stores an address no one has signed in with by whether it is on a workspace domain', async () => {
+    await db
+      .insertInto('workspace_domain_claims')
+      .values({
+        domain: 'example.org',
+        workspace_id: 'ws-a',
+        source: 'microsoft_verified_domain',
+        provider_tenant_id: 'tenant-a',
+        created_at: '2026-05-22T00:00:00.000Z',
+        updated_at: '2026-05-22T00:00:00.000Z',
+      })
+      .execute()
+
+    await expect(
+      saveProjectShareDefaults(db, 'ws-a', 'project-a', 'u1', {
+        addEntries: [
+          { email: 'guest@client.example', role: 'contributor' },
+          { email: 'new@example.com', role: 'contributor' },
+          { email: 'new@example.org', role: 'manager' },
+        ],
+      }),
+    ).resolves.toBe('ok')
+
+    expect(await storedRoles()).toEqual({
+      'guest@client.example': 'viewer',
+      'new@example.com': 'contributor',
+      'new@example.org': 'manager',
+    })
+  })
+
+  test('keeps the role of a workspace member whose address is on another domain', async () => {
+    await seedUser(db, { id: 'alias', email: 'alias@secondary.example' })
+
+    await expect(
+      saveProjectShareDefaults(db, 'ws-a', 'project-a', 'u1', {
+        addEntries: [{ email: 'alias@secondary.example', role: 'manager' }],
+      }),
+    ).resolves.toBe('ok')
+
+    expect(await storedRoles()).toEqual({
+      'alias@secondary.example': 'manager',
+    })
+    const [entry] = await listProjectShareDefaults(
+      db,
+      'ws-a',
+      'project-a',
+      'example.com',
+    )
+    expect(entry).toMatchObject({
+      email: 'alias@secondary.example',
+      role: 'manager',
+      isExternal: true,
+      outside: false,
+    })
+  })
+
+  test('lists a person from another workspace as view only, whatever role is stored', async () => {
+    await seedWorkspaceB(db)
+    await seedUser(db, {
+      id: 'client',
+      email: 'client@other.example',
+      workspaceId: 'ws-b',
+    })
+    await seedShareDefault(db, {
+      email: 'client@other.example',
+      role: 'contributor',
+    })
+    await seedShareDefault(db, {
+      email: 'teammate@example.com',
+      role: 'contributor',
+    })
+
+    const entries = await listProjectShareDefaults(
+      db,
+      'ws-a',
+      'project-a',
+      'example.com',
+    )
+
+    expect(
+      entries.map(({ email, role, isExternal, outside }) => ({
+        email,
+        role,
+        isExternal,
+        outside,
+      })),
+    ).toEqual([
+      {
+        email: 'client@other.example',
+        role: 'viewer',
+        isExternal: true,
+        outside: true,
+      },
+      {
+        email: 'teammate@example.com',
+        role: 'contributor',
+        isExternal: false,
+        outside: false,
+      },
+    ])
   })
 
   test('lookupProjectShareDefaultUsers denies non-editors', async () => {
@@ -2290,7 +2476,10 @@ async function seedProject(db: Kysely<DB>) {
     .execute()
 }
 
-async function seedUser(db: Kysely<DB>, input: { id: string; email: string }) {
+async function seedUser(
+  db: Kysely<DB>,
+  input: { id: string; email: string; workspaceId?: string },
+) {
   await db
     .insertInto('users')
     .values({
@@ -2301,7 +2490,7 @@ async function seedUser(db: Kysely<DB>, input: { id: string; email: string }) {
       image: null,
       created_at: '2026-05-22T00:00:00.000Z',
       updated_at: '2026-05-22T00:00:00.000Z',
-      workspace_id: 'ws-a',
+      workspace_id: input.workspaceId ?? 'ws-a',
       locale: null,
     })
     .execute()
