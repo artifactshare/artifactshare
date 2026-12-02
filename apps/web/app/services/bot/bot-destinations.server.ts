@@ -33,7 +33,7 @@ export function botDestinationPlacementSql(
 ) {
   return sql<boolean>`${projectPlacementSql(actor, projectId)} AND EXISTS (
     SELECT 1 FROM artifact_containers p WHERE p.id = ${projectId} AND p.workspace_id = ${actor.workspaceId}
-      AND (p.base_visibility = 'workspace' OR EXISTS (
+      AND (EXISTS (
         SELECT 1 FROM project_share_defaults g WHERE g.project_container_id = p.id
           AND ${lowerEmail('g.email')} = ${email.toLowerCase()} AND g.role IN ('contributor', 'manager')
       ) OR (NOT EXISTS (
@@ -75,7 +75,6 @@ export function botDestinationGrant(
           eb.val(now).as('updated_at'),
         ])
         .where('p.id', '=', projectId)
-        .where('p.base_visibility', '=', 'private')
         .where(sql<boolean>`EXISTS (SELECT 1 FROM users WHERE id = ${bot.id})`)
         .where(
           sql<boolean>`NOT EXISTS (SELECT 1 FROM project_share_defaults g WHERE g.project_container_id = ${projectId} AND ${lowerEmail('g.email')} = ${bot.email.toLowerCase()})`,
