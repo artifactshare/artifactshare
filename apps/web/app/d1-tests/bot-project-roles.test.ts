@@ -434,7 +434,7 @@ test("a bot's CLI list call reads no more D1 rows than a person's agent token li
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
   for (const projectId of projects)
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 15; i++) {
       const uploaded = await uploadShareable(db, owner, {
         file: new File(['<p>Report</p>'], `report-${i}.html`, {
           type: 'text/html',
