@@ -173,27 +173,40 @@ function actorTerms(actor: ProjectActor) {
   }
 }
 
+type ProjectActionOptions = {
+  creatorAndAdmin?: RawBuilder<boolean>
+}
+
 function projectRoleReachesSql(
   containerAlias: string,
   actor: ProjectActor,
   min: ProjectShareRole,
+  options: ProjectActionOptions,
 ): RawBuilder<boolean> {
   const container = (column: string) => sql.ref(`${containerAlias}.${column}`)
   const workspaceId = container('workspace_id')
   const terms = actorTerms(actor)
+  const creatorAndAdmin = (rung: RawBuilder<boolean>) =>
+    options.creatorAndAdmin
+      ? sql<boolean>`(${options.creatorAndAdmin} AND ${rung})`
+      : rung
   return projectRoleReaches<RawBuilder<boolean>>(min, {
     inWorkspace: () => terms.inWorkspace(workspaceId),
     workspaceProject: () =>
       sql<boolean>`${container('base_visibility')} = 'workspace'`,
-    creator: () => sql<boolean>`${container('created_by_id')} = ${terms.id}`,
-    workspaceAdmin: () => sql<boolean>`(
-      ${terms.home(workspaceId)}
-      AND ${activeWorkspaceAdminSql({
-        workspaceId,
-        userId: terms.id,
-        teamPlanOnly: adminRequiresTeamPlan,
-      })}
-    )`,
+    creator: () =>
+      creatorAndAdmin(
+        sql<boolean>`${container('created_by_id')} = ${terms.id}`,
+      ),
+    workspaceAdmin: () =>
+      creatorAndAdmin(sql<boolean>`(
+        ${terms.home(workspaceId)}
+        AND ${activeWorkspaceAdminSql({
+          workspaceId,
+          userId: terms.id,
+          teamPlanOnly: adminRequiresTeamPlan,
+        })}
+      )`),
     audience: (atLeast) => {
       const roles = PROJECT_SHARE_ROLES.filter(
         (role) => PROJECT_ROLE_RANK[role] >= PROJECT_ROLE_RANK[atLeast],
@@ -219,11 +232,13 @@ export function projectActionAllowedSql(
   containerAlias: string,
   actor: ProjectActor,
   action: ProjectAction,
+  options: ProjectActionOptions = {},
 ): RawBuilder<boolean> {
   return projectRoleReachesSql(
     containerAlias,
     actor,
     PROJECT_ACTION_MIN_ROLE[action],
+    options,
   )
 }
 
@@ -235,7 +250,7 @@ export function projectRoleRankSql(
     .reverse()
     .map(
       (role) =>
-        sql`WHEN ${projectRoleReachesSql(containerAlias, actor, role)} THEN ${sql.lit(PROJECT_ROLE_RANK[role])}`,
+        sql`WHEN ${projectRoleReachesSql(containerAlias, actor, role, {})} THEN ${sql.lit(PROJECT_ROLE_RANK[role])}`,
     )
   return sql<number>`(CASE ${sql.join(ranks, sql` `)} ELSE 0 END)`
 }

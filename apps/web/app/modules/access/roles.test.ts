@@ -32,6 +32,7 @@ import {
   projectAccessAllowedSql,
 } from './facts'
 import { findWritableShareable, writableShareableSql } from './write'
+import { projectPlacementSql } from './placement'
 import {
   effectiveProjectRole,
   projectActionAllowedSql,
@@ -565,6 +566,48 @@ async function oldLookupWritableShareable(
   return projectMember ? shareable : null
 }
 
+function oldProjectPlacementSql(
+  user: { id: string; workspaceId: string },
+  projectId: string | RawBuilder<unknown>,
+  restrictedAgent = false,
+): RawBuilder<boolean> {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM artifact_containers placement_project
+    JOIN workspaces placement_workspace ON placement_workspace.id = placement_project.workspace_id
+    JOIN users placement_user ON placement_user.id = ${user.id}
+    WHERE placement_project.id = ${projectId}
+      AND placement_project.kind = 'project'
+      AND placement_project.archived_at IS NULL
+      AND NOT ${workspaceAccessRevokedSql(sql.ref('placement_project.workspace_id'), user.id)}
+      AND placement_project.workspace_id = ${user.workspaceId}
+      AND (
+        placement_user.workspace_id = placement_project.workspace_id
+        OR EXISTS (SELECT 1 FROM workspace_members placement_member
+          WHERE placement_member.workspace_id = placement_project.workspace_id
+            AND placement_member.user_id = placement_user.id AND placement_member.status = 'active')
+      )
+      AND (
+        placement_project.base_visibility = 'workspace'
+        OR (${restrictedAgent ? 0 : 1} AND placement_user.kind = 'human' AND (
+          placement_project.created_by_id = placement_user.id
+          OR (${planInTierSql('placement_workspace.plan', ['team'])} AND ${activeWorkspaceAdminSql(
+            {
+              workspaceId: sql.ref('placement_project.workspace_id'),
+              userId: sql.ref('placement_user.id'),
+              teamPlanOnly: false,
+            },
+          )})
+        ))
+        OR (placement_user.email_verified = 1 AND EXISTS (
+          SELECT 1 FROM project_share_defaults placement_grant
+          WHERE placement_grant.project_container_id = placement_project.id
+            AND ${lowerEmail('placement_grant.email')} = ${lowerEmail('placement_user.email')}
+            AND placement_grant.role IN ('contributor', 'manager')
+        ))
+      )
+  )`
+}
+
 const RANK = { viewer: 1, contributor: 2, manager: 3 } as const
 
 type ActorCase = {
@@ -1081,6 +1124,65 @@ describe('project roles decide project access as the old rules did', () => {
       }
     }
     expect(mismatches).toEqual([])
+  }, 60_000)
+  test("placement matches the old rule from the holder's home workspace, and from the project workspace except for an active member row outside the holder's home", async () => {
+    const unexplained: string[] = []
+    let outsideMemberRows = 0
+    for (const actorCase of matrix.actors) {
+      const { actor } = actorCase
+      for (const workspaceId of [
+        homeWorkspace(actorCase),
+        `ws-${actorCase.index}`,
+      ]) {
+        const user = { id: actor.id, workspaceId }
+        const rows = await projectRows(actorCase, (query) =>
+          query
+            .select([
+              'c.id',
+              ...([false, true] as const).flatMap((restrictedAgent) => [
+                sql<number>`${oldProjectPlacementSql(
+                  user,
+                  sql.ref('c.id'),
+                  restrictedAgent,
+                )}`.as(`old ${restrictedAgent}`),
+                sql<number>`${projectPlacementSql(
+                  user,
+                  sql.ref('c.id'),
+                  restrictedAgent,
+                )}`.as(`new ${restrictedAgent}`),
+              ]),
+            ])
+            .execute(),
+        )
+        for (const project of matrix.projects.get(actorCase.index) ?? []) {
+          const label = `${describeCase(actorCase, project)}, placed from ${workspaceId}`
+          const row = rows.get(project.id)
+          if (!row) {
+            unexplained.push(`${label}: project row missing`)
+            continue
+          }
+          for (const restrictedAgent of [false, true] as const) {
+            const before = row[`old ${restrictedAgent}`]
+            const after = row[`new ${restrictedAgent}`]
+            if (before === after) continue
+            if (
+              workspaceId !== homeWorkspace(actorCase) &&
+              actorCase.home === 'other workspace' &&
+              actorCase.membership?.status === 'active' &&
+              before === 1
+            ) {
+              outsideMemberRows += 1
+              continue
+            }
+            unexplained.push(
+              `${label}${restrictedAgent ? ', restricted agent' : ''}: ${before} -> ${after}`,
+            )
+          }
+        }
+      }
+    }
+    expect(unexplained).toEqual([])
+    expect(outsideMemberRows).toBeGreaterThan(0)
   }, 60_000)
 })
 
