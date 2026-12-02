@@ -4,6 +4,7 @@ import type { SessionUser } from '~/lib/user'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { DB } from '~/types/db'
 import { workspaceAccessRevokedSql } from './revocation'
+import { projectActionAllowedSql } from './roles'
 
 type AgentAuthority = Extract<CliAuthority, { kind: 'agent' }>
 
@@ -14,6 +15,20 @@ export function agentReadableShareableSql(
 ) {
   const shareable = (column: string) => sql.ref(`${shareableAlias}.${column}`)
   const viewer = (column: string) => sql.ref(`${viewerAlias}.${column}`)
+  if (authority.ordinaryBot && authority.projectScopedReads)
+    return sql<boolean>`(
+      ${viewer('id')} IS NOT NULL
+      AND ${viewer('workspace_id')} = ${authority.workspaceId}
+      AND +${shareable('workspace_id')} = ${authority.workspaceId}
+      AND ${shareable('visibility')} IN ('workspace', 'project')
+      AND EXISTS (
+        SELECT 1 FROM artifact_containers agent_ac
+        WHERE agent_ac.id = ${shareable('container_id')}
+          AND agent_ac.kind = 'project'
+          AND agent_ac.archived_at IS NULL
+          AND ${projectActionAllowedSql('agent_ac', { row: viewerAlias }, 'project.view', { explicitBotRoles: true })}
+      )
+    )`
   return sql<boolean>`(
     ${viewer('id')} IS NOT NULL
     AND ${viewer('workspace_id')} = ${authority.workspaceId}
