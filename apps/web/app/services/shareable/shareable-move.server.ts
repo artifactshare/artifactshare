@@ -27,7 +27,7 @@ import { visibilityChangedEvent } from '../events.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { isLinkPublicationError } from '../link/link-sharing.server'
 import { scheduleWorkspaceSearch } from '../search-index/schedule.server'
-import { externalGrantDomainSql } from '../project/project-membership.server'
+import { externalAudienceSql } from '../project/project-share-defaults.server'
 import { displayTitle } from '~/lib/display-title'
 
 export type MoveDestination =
@@ -270,13 +270,12 @@ export async function listMoveDestinations(
     db
       .selectFrom('project_share_defaults as d')
       .innerJoin('artifact_containers as c', 'c.id', 'd.project_container_id')
-      .innerJoin('workspaces as w', 'w.id', 'c.workspace_id')
       .select((eb) => [
         'd.project_container_id as containerId',
         eb.fn.count<number>('d.id').as('externalCount'),
       ])
       .where('c.workspace_id', '=', user.workspaceId)
-      .where(externalGrantDomainSql)
+      .where(externalAudienceSql(sql.ref('d.email'), sql.ref('c.workspace_id')))
       .groupBy('d.project_container_id')
       .execute(),
   ])

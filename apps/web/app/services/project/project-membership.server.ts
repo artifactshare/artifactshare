@@ -5,12 +5,12 @@ import {
   visibleShareables,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
+import { externalAudienceSql } from './project-share-defaults.server'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 
 type Db = Kysely<DB>
 export type MembershipResult = 'joined' | 'left' | 'not-found' | 'forbidden'
-export const externalGrantDomainSql = sql<boolean>`w.hd is not null and w.hd <> '' and instr(d.email,'@') > 0 and lower(substr(d.email, instr(d.email,'@')+1)) <> lower(w.hd) and lower(substr(d.email, instr(d.email,'@')+1)) <> 'bots.artifactshare.invalid'`
 
 async function accessibleProject(db: Db, id: string, user: SessionUser) {
   return await db
@@ -112,7 +112,7 @@ export async function listProjectsForIndex(
         sql`(select pm.last_seen_at from project_members pm where pm.container_id=c.id and pm.user_id=${user.id})`,
         now,
       ),
-      sql<number>`exists(select 1 from project_share_defaults d inner join workspaces w on w.id=c.workspace_id where d.project_container_id=c.id and ${externalGrantDomainSql})`.as(
+      sql<number>`exists(select 1 from project_share_defaults d where d.project_container_id=c.id and ${externalAudienceSql(sql.ref('d.email'), sql.ref('c.workspace_id'))})`.as(
         'hasExternal',
       ),
       sql<number>`exists(select 1 from project_members pm where pm.container_id=c.id and pm.user_id=access_viewer.id)`.as(

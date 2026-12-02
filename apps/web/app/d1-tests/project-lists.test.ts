@@ -8,6 +8,7 @@ vi.mock('cloudflare:workers', () => ({
 
 import type { SessionUser } from '../lib/user'
 import { createDb } from '../services/db.server'
+import { applyD1MigrationsWithBaselineColumns } from '../test/d1-baseline-columns'
 import { projectFileRowsQuery } from '../routes/_protected/+lib/project-subpage.server'
 import { listCliArtifacts } from '../services/cli/cli-artifacts.server'
 import {
@@ -68,8 +69,7 @@ const OPENS: Record<string, string[]> = {
 
 beforeAll(async () => {
   await server.listen()
-  await worker.applyD1Migrations('DB')
-  database = (await worker.getEnv()).DB
+  database = await applyD1MigrationsWithBaselineColumns(worker)
   await database.batch([
     database.prepare(
       `INSERT INTO workspaces (id, name, plan, link_sharing_enabled, created_at)

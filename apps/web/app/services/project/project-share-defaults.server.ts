@@ -60,7 +60,11 @@ function outsideProjectWorkspaceSql(
   return sql<boolean>`EXISTS (
     SELECT 1
     FROM (
-      SELECT lower(${email}) AS email, ${workspaceId} AS workspace_id
+      SELECT email, workspace_id,
+        substr(email, instr(email, '@') + 1) AS domain
+      FROM (
+        SELECT lower(${email}) AS email, ${workspaceId} AS workspace_id
+      )
     ) target
     WHERE NOT EXISTS (
         SELECT 1 FROM users home_user
@@ -74,21 +78,47 @@ function outsideProjectWorkspaceSql(
         )
         OR (
           instr(target.email, '@') > 0
+          AND target.domain <> ${BOT_EMAIL_DOMAIN}
           AND EXISTS (
             SELECT 1 FROM workspaces project_workspace
             WHERE project_workspace.id = target.workspace_id
-              AND project_workspace.hd IS NOT NULL
-              AND project_workspace.hd <> ''
-              AND substr(target.email, instr(target.email, '@') + 1)
-                NOT IN (lower(project_workspace.hd), ${BOT_EMAIL_DOMAIN})
+              AND (
+                coalesce(project_workspace.hd, '') <> ''
+                OR coalesce(project_workspace.email_domain, '') <> ''
+                OR EXISTS (
+                  SELECT 1 FROM workspace_domain_claims company_claim
+                  WHERE company_claim.workspace_id = target.workspace_id
+                )
+              )
+              AND target.domain NOT IN (
+                lower(coalesce(project_workspace.hd, '')),
+                lower(coalesce(project_workspace.email_domain, ''))
+              )
           )
           AND NOT EXISTS (
             SELECT 1 FROM workspace_domain_claims claim
             WHERE claim.workspace_id = target.workspace_id
-              AND claim.domain = substr(target.email, instr(target.email, '@') + 1)
+              AND claim.domain = target.domain
           )
         )
       )
+  )`
+}
+
+export function externalAudienceSql(
+  email: Expression<string> | RawBuilder<string>,
+  workspaceId: Expression<string> | RawBuilder<string>,
+): RawBuilder<boolean> {
+  return sql<boolean>`(
+    ${outsideProjectWorkspaceSql(email, workspaceId)}
+    OR EXISTS (
+      SELECT 1 FROM workspaces audience_workspace
+      WHERE audience_workspace.id = ${workspaceId}
+        AND coalesce(audience_workspace.hd, '') <> ''
+        AND instr(${email}, '@') > 0
+        AND lower(substr(${email}, instr(${email}, '@') + 1))
+          NOT IN (lower(audience_workspace.hd), ${BOT_EMAIL_DOMAIN})
+    )
   )`
 }
 
@@ -139,7 +169,13 @@ export async function listProjectShareDefaults(
     .innerJoin('artifact_containers as c', 'c.id', 'd.project_container_id')
     .leftJoin('users as u', (join) =>
       join.on(
-        sql<boolean>`${lowerEmail('u.email')} = ${lowerEmail('d.email')}`,
+        sql<boolean>`u.id = (
+          SELECT candidate.id FROM users candidate
+          WHERE ${lowerEmail('candidate.email')} = ${lowerEmail('d.email')}
+          ORDER BY candidate.workspace_id = c.workspace_id DESC,
+            candidate.created_at, candidate.id
+          LIMIT 1
+        )`,
       ),
     )
     .select([

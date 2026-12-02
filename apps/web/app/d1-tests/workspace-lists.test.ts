@@ -11,6 +11,7 @@ import type { SessionUser } from '../lib/user'
 import type { DB } from '../types/db'
 import type { Kysely } from 'kysely'
 import { createDb } from '../services/db.server'
+import { applyD1MigrationsWithBaselineColumns } from '../test/d1-baseline-columns'
 import { resolveCliCandidates } from '../services/cli/cli-resolve.server'
 import { listFeedEvents } from '../services/events.server'
 import {
@@ -59,10 +60,8 @@ const FILES = [
 
 beforeAll(async () => {
   await server.listen()
-  await worker.applyD1Migrations('DB')
-  database = (await worker.getEnv()).DB
+  database = await applyD1MigrationsWithBaselineColumns(worker)
   await database.batch([
-    database.prepare(`ALTER TABLE workspaces ADD COLUMN ms_tenant_id TEXT`),
     database.prepare(
       `INSERT INTO workspaces (id, name, plan, link_sharing_enabled, created_at)
        VALUES ('wl-a', 'A', 'free', 1, '${at}'), ('wl-b', 'B', 'free', 1, '${at}')`,

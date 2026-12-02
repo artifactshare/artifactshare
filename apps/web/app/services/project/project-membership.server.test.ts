@@ -606,6 +606,22 @@ describe('listProjectsForIndex', () => {
     expect(rows.find((r) => r.id === 'p1')?.hasExternal).toBe(true)
     expect(rows.find((r) => r.id === 'p2')?.hasExternal).toBe(false)
   })
+
+  test('external chip flags an off-domain address in a Microsoft workspace', async () => {
+    const { db, project, grant } = await fixture()
+    await db
+      .updateTable('workspaces')
+      .set({ hd: null, ms_tenant_id: 'tenant-1', email_domain: 'example.com' })
+      .where('id', '=', 'w1')
+      .execute()
+    await project('p1')
+    await project('p2')
+    await grant('p1', 'guest@client.example')
+    await grant('p2', 'new@example.com')
+    const rows = await listProjectsForIndex(db, user({ hd: null }))
+    expect(rows.find((r) => r.id === 'p1')?.hasExternal).toBe(true)
+    expect(rows.find((r) => r.id === 'p2')?.hasExternal).toBe(false)
+  })
 })
 
 describe('dropdown and counts hygiene', () => {
