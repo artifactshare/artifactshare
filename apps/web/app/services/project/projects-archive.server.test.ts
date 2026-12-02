@@ -442,6 +442,144 @@ describe('listArchivedWorkspaceProjects', () => {
   })
 })
 
+describe('project managers', () => {
+  const MANAGER = {
+    id: 'u-manager',
+    email: 'manager@example.com',
+    emailVerified: true,
+  }
+  const CONTRIBUTOR = {
+    id: 'u-contributor',
+    email: 'contributor@example.com',
+    emailVerified: true,
+  }
+  const VIEWER = {
+    id: 'u-viewer',
+    email: 'viewer@example.com',
+    emailVerified: true,
+  }
+  const OUTSIDE_MANAGER = {
+    id: 'u-outside',
+    email: 'manager@other.example',
+    emailVerified: true,
+  }
+  const REMOVED_MANAGER = {
+    id: 'u-removed',
+    email: 'removed@example.com',
+    emailVerified: true,
+  }
+
+  let db: Kysely<DB>
+  beforeEach(async () => {
+    ;({ db } = createMigratedInMemoryDb())
+    await seed(db)
+    await db
+      .insertInto('users')
+      .values([
+        user(MANAGER.id, MANAGER.email, 'ws-a'),
+        user(CONTRIBUTOR.id, CONTRIBUTOR.email, 'ws-a'),
+        user(VIEWER.id, VIEWER.email, 'ws-a'),
+        user(OUTSIDE_MANAGER.id, OUTSIDE_MANAGER.email, 'ws-b'),
+        user(REMOVED_MANAGER.id, REMOVED_MANAGER.email, 'ws-a'),
+      ])
+      .execute()
+    await db
+      .insertInto('workspace_members')
+      .values({
+        workspace_id: 'ws-a',
+        user_id: REMOVED_MANAGER.id,
+        role: 'member',
+        status: 'removed',
+        created_at: TS,
+        updated_at: TS,
+      })
+      .execute()
+    const audience = [
+      [MANAGER.email, 'manager'],
+      [CONTRIBUTOR.email, 'contributor'],
+      [VIEWER.email, 'viewer'],
+      [OUTSIDE_MANAGER.email, 'manager'],
+      [REMOVED_MANAGER.email, 'manager'],
+    ] as const
+    await db
+      .insertInto('project_share_defaults')
+      .values(
+        ['project-a', 'project-empty'].flatMap((projectId) =>
+          audience.map(([email, role]) => ({
+            id: `${projectId}-${email}`,
+            project_container_id: projectId,
+            email,
+            role,
+            display_name: null,
+            created_by_id: OWNER.id,
+            created_at: TS,
+            updated_at: TS,
+          })),
+        ),
+      )
+      .execute()
+  })
+  afterEach(async () => {
+    await db.destroy()
+  })
+
+  test('a manager archives and restores a project they did not create', async () => {
+    expect(await archiveProjectContainer(db, WS, 'project-a', MANAGER)).toBe(
+      'ok',
+    )
+    expect(await archivedAtOf(db, 'project-a')).not.toBeNull()
+
+    expect(await unarchiveProjectContainer(db, WS, 'project-a', MANAGER)).toBe(
+      'ok',
+    )
+    expect(await archivedAtOf(db, 'project-a')).toBeNull()
+  })
+
+  test('a manager deletes an empty project they did not create', async () => {
+    expect(await deleteProjectContainer(db, WS, 'project-empty', MANAGER)).toBe(
+      'ok',
+    )
+    expect(await containerExists(db, 'project-empty')).toBe(false)
+  })
+
+  test.each([
+    ['a contributor', CONTRIBUTOR],
+    ['a viewer', VIEWER],
+    ['a manager from another workspace', OUTSIDE_MANAGER],
+    ['a removed member with a manager entry', REMOVED_MANAGER],
+  ])('%s cannot archive, restore or delete', async (_, actor) => {
+    expect(await archiveProjectContainer(db, WS, 'project-a', actor)).toBe(
+      'forbidden',
+    )
+    expect(await archivedAtOf(db, 'project-a')).toBeNull()
+
+    await archiveProjectContainer(db, WS, 'project-a', OWNER)
+    expect(await unarchiveProjectContainer(db, WS, 'project-a', actor)).toBe(
+      'forbidden',
+    )
+    expect(await archivedAtOf(db, 'project-a')).not.toBeNull()
+
+    expect(await deleteProjectContainer(db, WS, 'project-empty', actor)).toBe(
+      'forbidden',
+    )
+    expect(await containerExists(db, 'project-empty')).toBe(true)
+  })
+
+  test('the archived list marks the projects the viewer may restore and delete', async () => {
+    await archiveProjectContainer(db, WS, 'project-a', OWNER)
+    const canManage = async (viewer: typeof OWNER) =>
+      (await listArchivedWorkspaceProjects(db, WS, viewer)).find(
+        (row) => row.id === 'project-a',
+      )?.canManage
+
+    expect(await canManage(OWNER)).toBe(true)
+    expect(await canManage(ADMIN)).toBe(true)
+    expect(await canManage(MANAGER)).toBe(true)
+    expect(await canManage(CONTRIBUTOR)).toBe(false)
+    expect(await canManage(OTHER)).toBe(false)
+  })
+})
+
 async function containerOf(db: Kysely<DB>, shareableId: string) {
   const row = await db
     .selectFrom('shareables')
