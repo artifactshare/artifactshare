@@ -81,6 +81,12 @@ export function projectRoleAllows(
   )
 }
 
+export function projectRoleFromRank(rank: number): ProjectShareRole | null {
+  return (
+    PROJECT_SHARE_ROLES.find((role) => PROJECT_ROLE_RANK[role] === rank) ?? null
+  )
+}
+
 type ProjectRoleRungs<T> = {
   inWorkspace: () => T
   workspaceProject: () => T

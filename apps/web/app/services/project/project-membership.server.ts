@@ -1,62 +1,16 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
-import { lowerEmail } from '~/lib/grant-emails.server'
-import { grantMatchEmail } from '../access.server'
 import {
   projectAccessAllowedSql,
+  projectActionAllowedSql,
   visibleShareables,
-  workspaceAccessRevokedSql,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
-import { activeWorkspaceAdminSql } from '~/modules/access'
 
 type Db = Kysely<DB>
 export type MembershipResult = 'joined' | 'left' | 'not-found' | 'forbidden'
 export const externalGrantDomainSql = sql<boolean>`w.hd is not null and w.hd <> '' and instr(d.email,'@') > 0 and lower(substr(d.email, instr(d.email,'@')+1)) <> lower(w.hd) and lower(substr(d.email, instr(d.email,'@')+1)) <> 'bots.artifactshare.invalid'`
-
-function visibleProjectContainerToViewerSql(user: SessionUser) {
-  const workspaceAccessRevoked = workspaceAccessRevokedSql(
-    sql.ref('c.workspace_id'),
-    user.id,
-  )
-  return sql<boolean>`(
-    c.archived_at IS NULL
-    AND (
-      (
-        c.workspace_id = ${user.workspaceId}
-        AND (
-          (
-            NOT ${workspaceAccessRevoked}
-            AND (
-              c.base_visibility = 'workspace'
-              OR c.created_by_id = ${user.id}
-            )
-          )
-          OR EXISTS (
-            SELECT 1 FROM project_share_defaults d
-            WHERE d.project_container_id = c.id
-              AND ${lowerEmail('d.email')} = ${grantMatchEmail(user)}
-          )
-          OR ${activeWorkspaceAdminSql({
-            workspaceId: sql.ref('c.workspace_id'),
-            userId: user.id,
-            teamPlanOnly: true,
-          })}
-        )
-      )
-      OR (
-        c.workspace_id <> ${user.workspaceId}
-        AND EXISTS (
-          SELECT 1 FROM project_share_defaults d
-          WHERE d.project_container_id = c.id
-            AND ${lowerEmail('d.email')} = ${grantMatchEmail(user)}
-        )
-      )
-    )
-  )`
-}
 
 async function accessibleProject(db: Db, id: string, user: SessionUser) {
   return await db
@@ -64,7 +18,8 @@ async function accessibleProject(db: Db, id: string, user: SessionUser) {
     .select(['c.id', 'c.workspace_id', 'c.base_visibility'])
     .where('c.id', '=', id)
     .where('c.kind', '=', 'project')
-    .where(visibleProjectContainerToViewerSql(user))
+    .where('c.archived_at', 'is', null)
+    .where(projectActionAllowedSql('c', user, 'project.view'))
     .executeTakeFirst()
 }
 
@@ -203,11 +158,6 @@ export async function listJoinedProjectsForDropdown(
   user: SessionUser,
   limit: number,
 ) {
-  const email = grantMatchEmail(user)
-  const workspaceAccessRevoked = workspaceAccessRevokedSql(
-    sql.ref('c.workspace_id'),
-    user.id,
-  )
   const rows = await db
     .selectFrom('project_members as pm')
     .innerJoin('artifact_containers as c', 'c.id', 'pm.container_id')
@@ -223,22 +173,7 @@ export async function listJoinedProjectsForDropdown(
     .where('pm.user_id', '=', user.id)
     .where('c.kind', '=', 'project')
     .where('c.archived_at', 'is', null)
-    .where((eb) =>
-      eb.or([
-        eb.and([
-          eb('c.workspace_id', '=', user.workspaceId),
-          eb.or([
-            sql<boolean>`NOT ${workspaceAccessRevoked} AND (c.base_visibility = 'workspace' OR c.created_by_id = ${user.id})`,
-            sql<boolean>`exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=${email})`,
-            sql<boolean>`exists(select 1 from workspace_members wm inner join workspaces w2 on w2.id = wm.workspace_id where wm.workspace_id=c.workspace_id and wm.user_id=${user.id} and wm.role in ('owner','admin') and wm.status='active' and ${planInTierSql('w2.plan', ['team'])})`,
-          ]),
-        ]),
-        eb.and([
-          eb('c.workspace_id', '!=', user.workspaceId),
-          sql<boolean>`exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=${email})`,
-        ]),
-      ]),
-    )
+    .where(projectActionAllowedSql('c', user, 'project.view'))
     .orderBy('c.updated_at', 'desc')
     .limit(limit)
     .execute()
@@ -256,26 +191,7 @@ function participantsWithAccessQuery(db: Db, containerId: string) {
     .innerJoin('users as u', 'u.id', 'pm.user_id')
     .innerJoin('artifact_containers as c', 'c.id', 'pm.container_id')
     .where('pm.container_id', '=', containerId)
-    .where(
-      sql<boolean>`(
-        (u.workspace_id = c.workspace_id AND (
-          (
-            NOT ${workspaceAccessRevokedSql(
-              sql.ref('c.workspace_id'),
-              sql.ref('u.id'),
-            )}
-            AND (
-              c.base_visibility = 'workspace'
-              OR pm.user_id = c.created_by_id
-            )
-          )
-          OR exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=lower(u.email) and u.email_verified = 1)
-          OR exists(select 1 from workspace_members wm inner join workspaces w2 on w2.id = wm.workspace_id where wm.workspace_id=c.workspace_id and wm.user_id=u.id and wm.role in ('owner','admin') and wm.status='active' and ${planInTierSql('w2.plan', ['team'])})
-        ))
-        OR (u.workspace_id <> c.workspace_id AND u.email_verified = 1
-          AND exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=lower(u.email)))
-      )`,
-    )
+    .where(projectActionAllowedSql('c', { row: 'u' }, 'project.view'))
 }
 
 export async function countProjectParticipants(db: Db, containerId: string) {

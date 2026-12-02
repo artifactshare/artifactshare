@@ -4,15 +4,28 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { planTier } from '~/lib/plan-tier'
+import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import type { ProjectShareRole } from '~/lib/shareable-types'
+import {
+  describeCase as describeFileCase,
+  NOW as FILE_NOW,
+  seedAccessMatrix,
+} from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { activeWorkspaceAdminSql } from './workspace-admin'
 import { workspaceAccessRevokedSql } from './revocation'
+import { grantMatchEmail } from '~/services/access.server'
 import {
   canActOnUnarchivedProject,
   canEditProjectContainer,
 } from '~/services/project/projects.server'
+import {
+  anonymousLinkAllowedSql,
+  canListSql,
+  canOpenSql,
+  projectAccessAllowedSql,
+} from './facts'
 import {
   effectiveProjectRole,
   projectActionAllowedSql,
@@ -153,6 +166,251 @@ const ACTIONS = [
   'project.post',
   ...MANAGER_ACTIONS,
 ] as const satisfies readonly ProjectAction[]
+function oldProjectAccessAllowedSql(
+  containerAlias: string,
+  viewerAlias: string,
+) {
+  const container = (column: string) => sql.ref(`${containerAlias}.${column}`)
+  const viewer = (column: string) => sql.ref(`${viewerAlias}.${column}`)
+  return sql<boolean>`(
+    ${viewer('id')} IS NOT NULL
+    AND ${container('kind')} = 'project'
+    AND (
+      (
+        ${viewer('workspace_id')} = ${container('workspace_id')}
+        AND (
+          (
+            NOT ${workspaceAccessRevokedSql(
+              container('workspace_id'),
+              viewer('id'),
+            )}
+            AND (
+              ${container('base_visibility')} = 'workspace'
+              OR ${container('created_by_id')} = ${viewer('id')}
+            )
+          )
+          OR ${activeWorkspaceAdminSql({
+            workspaceId: container('workspace_id'),
+            userId: viewer('id'),
+            teamPlanOnly: true,
+          })}
+          OR (
+            ${viewer('email_verified')} = 1
+            AND EXISTS (
+              SELECT 1
+              FROM project_share_defaults access_allowed_psd
+              WHERE access_allowed_psd.project_container_id = ${container('id')}
+                AND ${lowerEmail('access_allowed_psd.email')} = ${lowerEmail(
+                  `${viewerAlias}.email`,
+                )}
+            )
+          )
+        )
+      )
+      OR (
+        ${viewer('workspace_id')} <> ${container('workspace_id')}
+        AND ${container('archived_at')} IS NULL
+        AND ${viewer('email_verified')} = 1
+        AND EXISTS (
+          SELECT 1
+          FROM project_share_defaults access_allowed_psd
+          WHERE access_allowed_psd.project_container_id = ${container('id')}
+            AND ${lowerEmail('access_allowed_psd.email')} = ${lowerEmail(
+              `${viewerAlias}.email`,
+            )}
+        )
+      )
+    )
+  )`
+}
+
+type SessionActor = Actor & { workspaceId: string }
+
+function oldVisibleProjectContainerToViewerSql(user: SessionActor) {
+  const workspaceAccessRevoked = workspaceAccessRevokedSql(
+    sql.ref('c.workspace_id'),
+    user.id,
+  )
+  return sql<boolean>`(
+    c.archived_at IS NULL
+    AND (
+      (
+        c.workspace_id = ${user.workspaceId}
+        AND (
+          (
+            NOT ${workspaceAccessRevoked}
+            AND (
+              c.base_visibility = 'workspace'
+              OR c.created_by_id = ${user.id}
+            )
+          )
+          OR EXISTS (
+            SELECT 1 FROM project_share_defaults d
+            WHERE d.project_container_id = c.id
+              AND ${lowerEmail('d.email')} = ${grantMatchEmail(user)}
+          )
+          OR ${activeWorkspaceAdminSql({
+            workspaceId: sql.ref('c.workspace_id'),
+            userId: user.id,
+            teamPlanOnly: true,
+          })}
+        )
+      )
+      OR (
+        c.workspace_id <> ${user.workspaceId}
+        AND EXISTS (
+          SELECT 1 FROM project_share_defaults d
+          WHERE d.project_container_id = c.id
+            AND ${lowerEmail('d.email')} = ${grantMatchEmail(user)}
+        )
+      )
+    )
+  )`
+}
+
+function oldJoinedProjectMenuSql(user: SessionActor) {
+  const email = grantMatchEmail(user)
+  const workspaceAccessRevoked = workspaceAccessRevokedSql(
+    sql.ref('c.workspace_id'),
+    user.id,
+  )
+  return sql<boolean>`(
+    c.archived_at IS NULL
+    AND (
+      (
+        c.workspace_id = ${user.workspaceId}
+        AND (
+          NOT ${workspaceAccessRevoked} AND (c.base_visibility = 'workspace' OR c.created_by_id = ${user.id})
+          OR exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=${email})
+          OR exists(select 1 from workspace_members wm inner join workspaces w2 on w2.id = wm.workspace_id where wm.workspace_id=c.workspace_id and wm.user_id=${user.id} and wm.role in ('owner','admin') and wm.status='active' and ${planInTierSql('w2.plan', ['team'])})
+        )
+      )
+      OR (
+        c.workspace_id != ${user.workspaceId}
+        AND exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=${email})
+      )
+    )
+  )`
+}
+
+// participantsWithAccessQuery joined the participant as u and compared
+// pm.user_id, which is u.id; here the participant is actor_row.
+function oldParticipantWithAccessSql() {
+  return sql<boolean>`(
+    (actor_row.workspace_id = c.workspace_id AND (
+      (
+        NOT ${workspaceAccessRevokedSql(
+          sql.ref('c.workspace_id'),
+          sql.ref('actor_row.id'),
+        )}
+        AND (
+          c.base_visibility = 'workspace'
+          OR actor_row.id = c.created_by_id
+        )
+      )
+      OR exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=lower(actor_row.email) and actor_row.email_verified = 1)
+      OR exists(select 1 from workspace_members wm inner join workspaces w2 on w2.id = wm.workspace_id where wm.workspace_id=c.workspace_id and wm.user_id=actor_row.id and wm.role in ('owner','admin') and wm.status='active' and ${planInTierSql('w2.plan', ['team'])})
+    ))
+    OR (actor_row.workspace_id <> c.workspace_id AND actor_row.email_verified = 1
+      AND exists(select 1 from project_share_defaults d where d.project_container_id=c.id and lower(d.email)=lower(actor_row.email)))
+  )`
+}
+
+function oldOpenOrListSql(
+  input: { viewerUserId: string | null; now: string },
+  listing: boolean,
+) {
+  const linkHolder = listing
+    ? sql<boolean>`EXISTS (
+        SELECT 1
+        FROM users list_viewer
+        WHERE list_viewer.id = ${input.viewerUserId}
+          AND list_viewer.workspace_id = shareables.workspace_id
+          AND NOT ${workspaceAccessRevokedSql(
+            sql.ref('shareables.workspace_id'),
+            sql.ref('list_viewer.id'),
+          )}
+      )`
+    : sql<boolean>`1 = 1`
+  const teamAdmin = (workspace: ReturnType<typeof sql.ref>) => sql<boolean>`(
+    open_viewer.workspace_id = ${workspace}
+    AND ${activeWorkspaceAdminSql({
+      workspaceId: workspace,
+      userId: sql.ref('open_viewer.id'),
+      teamPlanOnly: true,
+    })}
+  )`
+  return sql<boolean>`(
+    COALESCE(${anonymousLinkAllowedSql(input.now)} AND ${linkHolder}, 0)
+    OR EXISTS (
+      SELECT 1
+      FROM users open_viewer
+      LEFT JOIN artifact_containers open_container
+        ON open_container.id = shareables.container_id
+        AND open_container.kind = 'project'
+      WHERE open_viewer.id = ${input.viewerUserId}
+        AND (
+          (
+            NOT ${workspaceAccessRevokedSql(
+              sql.ref('shareables.workspace_id'),
+              sql.ref('open_viewer.id'),
+            )}
+            AND (
+              shareables.owner_user_id = open_viewer.id
+              OR (
+                open_viewer.workspace_id = shareables.workspace_id
+                AND (
+                  shareables.visibility = 'workspace'
+                  OR (
+                    shareables.visibility = 'project'
+                    AND open_container.base_visibility = 'workspace'
+                  )
+                )
+              )
+              OR (
+                shareables.visibility = 'project'
+                AND open_container.created_by_id = open_viewer.id
+                AND open_container.workspace_id = open_viewer.workspace_id
+              )
+            )
+          )
+          OR (
+            shareables.visibility = 'link'
+            AND ${teamAdmin(sql.ref('shareables.workspace_id'))}
+          )
+          OR (
+            shareables.visibility = 'project'
+            AND ${teamAdmin(sql.ref('open_container.workspace_id'))}
+          )
+          OR (
+            open_viewer.email_verified = 1
+            AND (
+              EXISTS (
+                SELECT 1
+                FROM shareable_grants open_grant
+                WHERE open_grant.shareable_id = shareables.id
+                  AND ${lowerEmail('open_grant.granted_email')} = ${lowerEmail(
+                    'open_viewer.email',
+                  )}
+              )
+              OR (
+                shareables.visibility = 'project'
+                AND EXISTS (
+                  SELECT 1
+                  FROM project_share_defaults open_audience
+                  WHERE open_audience.project_container_id = open_container.id
+                    AND ${lowerEmail('open_audience.email')} = ${lowerEmail(
+                      'open_viewer.email',
+                    )}
+                )
+              )
+            )
+          )
+        )
+    )
+  )`
+}
+
 const RANK = { viewer: 1, contributor: 2, manager: 3 } as const
 
 type ActorCase = {
@@ -356,7 +614,7 @@ function homeWorkspace(actor: ActorCase) {
     : 'ws-elsewhere'
 }
 
-describe('project roles decide project management as the creator, Team admin and manager rules did', () => {
+describe('project roles decide project access as the old rules did', () => {
   let db: Kysely<DB>
   let matrix: ReturnType<typeof seedMatrix>
 
@@ -616,4 +874,113 @@ describe('project roles decide project management as the creator, Team admin and
     expect(unexplained).toEqual([])
     expect(outsideCreatorRows).toBeGreaterThan(0)
   }, 60_000)
+
+  test('the project list, join, joined-project menu and participant rules decide every row as before', async () => {
+    const mismatches: string[] = []
+    for (const actorCase of matrix.actors) {
+      const { actor } = actorCase
+      const session = { ...actor, workspaceId: homeWorkspace(actorCase) }
+      const rows = await projectRows(actorCase, (query) =>
+        query
+          .select([
+            'c.id',
+            sql<number>`${oldProjectAccessAllowedSql('c', 'actor_row')}`.as(
+              'old_list',
+            ),
+            sql<number>`${projectAccessAllowedSql('c', 'actor_row')}`.as(
+              'list',
+            ),
+            sql<number>`${oldVisibleProjectContainerToViewerSql(session)}`.as(
+              'old_join',
+            ),
+            sql<number>`${oldJoinedProjectMenuSql(session)}`.as('old_menu'),
+            sql<number>`(c.archived_at IS NULL AND ${projectActionAllowedSql(
+              'c',
+              actor,
+              'project.view',
+            )})`.as('join'),
+            sql<number>`${oldParticipantWithAccessSql()}`.as('old_participant'),
+            sql<number>`${projectActionAllowedSql(
+              'c',
+              { row: 'actor_row' },
+              'project.view',
+            )}`.as('participant'),
+          ])
+          .execute(),
+      )
+      for (const project of matrix.projects.get(actorCase.index) ?? []) {
+        const label = describeCase(actorCase, project)
+        const row = rows.get(project.id)
+        if (!row) {
+          mismatches.push(`${label}: project row missing`)
+          continue
+        }
+        const pairs = [
+          ['list', row.old_list, row.list],
+          ['join', row.old_join, row.join],
+          ['menu', row.old_menu, row.join],
+          ['participant', row.old_participant, row.participant],
+        ] as const
+        for (const [name, before, after] of pairs)
+          if (Boolean(before) !== Boolean(after))
+            mismatches.push(`${label}: ${name} ${before} -> ${after}`)
+      }
+    }
+    expect(mismatches).toEqual([])
+  }, 60_000)
+})
+
+describe('project files open and list as before', () => {
+  async function changedOpenAndList(artifactsInContainerWorkspace: boolean) {
+    const { db, sqlite } = createMigratedInMemoryDb()
+    const viewers = seedAccessMatrix(sqlite, { artifactsInContainerWorkspace })
+    const changed: Array<{ label: string; sameWorkspace: boolean }> = []
+    for (const { id } of viewers) {
+      const input = { viewerUserId: id, now: FILE_NOW }
+      const rows = await db
+        .selectFrom('shareables')
+        .innerJoin(
+          'artifact_containers as file_container',
+          'file_container.id',
+          'shareables.container_id',
+        )
+        .select([
+          'shareables.id',
+          sql<number>`shareables.workspace_id = file_container.workspace_id`.as(
+            'same_workspace',
+          ),
+          oldOpenOrListSql(input, false).as('old_open'),
+          canOpenSql(input).as('open'),
+          oldOpenOrListSql(input, true).as('old_list'),
+          canListSql(input).as('list'),
+        ])
+        .where('shareables.id', '>', `${id}/`)
+        .where('shareables.id', '<', `${id}0`)
+        .execute()
+      for (const row of rows)
+        if (
+          Boolean(row.old_open) !== Boolean(row.open) ||
+          Boolean(row.old_list) !== Boolean(row.list)
+        )
+          changed.push({
+            label: `${describeFileCase(row.id)}: open ${String(row.old_open)} -> ${String(row.open)}, list ${String(row.old_list)} -> ${String(row.list)}`,
+            sameWorkspace: row.same_workspace === 1,
+          })
+    }
+    await db.destroy()
+    return changed
+  }
+
+  test('canOpenSql and canListSql match the old rules for every viewer and every file kept in its project workspace', async () => {
+    expect(await changedOpenAndList(true)).toEqual([])
+  }, 120_000)
+
+  // Placement and moves keep a file in its project's workspace. For a file
+  // seeded in another workspace, the project role now reads the project's
+  // workspace, as the project page and project list always did.
+  test('only a file outside its project workspace decides differently', async () => {
+    const changed = await changedOpenAndList(false)
+    expect(changed.filter((row) => row.sameWorkspace)).toEqual([])
+    expect(changed.length).toBeGreaterThan(0)
+  }, 120_000)
 })

@@ -1,9 +1,15 @@
 import { sql, type Kysely } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import type { Visibility } from '~/lib/shareable-types'
+import type { ProjectShareRole, Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
 import { activeWorkspaceAdminSql } from './workspace-admin'
 import { workspaceAccessRevokedSql } from './revocation'
+import {
+  projectActionAllowedSql,
+  projectRoleAllows,
+  projectRoleFromRank,
+  projectRoleRankSql,
+} from './roles'
 import { linkExpiryShape } from '~/lib/link-expiry-sql'
 
 export async function isWorkspaceAccessRevoked(
@@ -72,6 +78,7 @@ export type ViewerAccessFacts = {
   isProjectCreator: boolean
   isProjectAdmin: boolean
   hasProjectGrant: boolean
+  projectRole?: ProjectShareRole | null
   workspaceAccessRevoked: boolean
 }
 
@@ -100,6 +107,7 @@ export type ProjectAccessFacts = {
   isProjectCreator: boolean
   isProjectAdmin: boolean
   hasProjectGrant: boolean
+  projectRole: ProjectShareRole | null
   workspaceAccessRevoked: boolean
 }
 
@@ -114,6 +122,7 @@ export type ProjectAccessFactsRow = {
   access_is_project_creator: number
   access_is_project_admin: number
   access_has_project_grant: number
+  access_project_role_rank: number
   access_workspace_access_revoked: number
 }
 
@@ -176,6 +185,9 @@ export function projectAccessFactSelections(
           `${viewerAlias}.email`,
         )}
     )`.as('access_has_project_grant'),
+    sql<number>`CASE WHEN ${container('kind')} = 'project'
+      THEN ${projectRoleRankSql(containerAlias, { row: viewerAlias })}
+      ELSE 0 END`.as('access_project_role_rank'),
   ] as const
 }
 
@@ -193,6 +205,7 @@ export function projectAccessFactsFromRow(
     isProjectCreator: row.access_is_project_creator === 1,
     isProjectAdmin: row.access_is_project_admin === 1,
     hasProjectGrant: row.access_has_project_grant === 1,
+    projectRole: projectRoleFromRank(row.access_project_role_rank),
     workspaceAccessRevoked: row.access_workspace_access_revoked === 1,
   }
 }
@@ -203,19 +216,10 @@ export function projectAccessAllowed(
 ): boolean {
   if (!projectFacts.viewerUserId || projectFacts.containerKind !== 'project')
     return false
-  if (projectFacts.viewerWorkspaceId === projectFacts.containerWorkspaceId) {
-    return (
-      (!projectFacts.workspaceAccessRevoked &&
-        (projectFacts.containerBaseVisibility === 'workspace' ||
-          projectFacts.isProjectCreator)) ||
-      projectFacts.isProjectAdmin ||
-      (projectFacts.viewerEmailVerified && projectFacts.hasProjectGrant)
-    )
-  }
   return (
-    !projectFacts.containerArchived &&
-    projectFacts.viewerEmailVerified &&
-    projectFacts.hasProjectGrant
+    (projectFacts.viewerWorkspaceId === projectFacts.containerWorkspaceId ||
+      !projectFacts.containerArchived) &&
+    projectRoleAllows(projectFacts.projectRole, 'project.view')
   )
 }
 
@@ -233,51 +237,14 @@ export function projectAccessAllowedSql(
     ${viewer('id')} IS NOT NULL
     AND ${container('kind')} = 'project'
     AND (
-      (
-        ${viewer('workspace_id')} = ${container('workspace_id')}
-        AND (
-          (
-            NOT ${workspaceAccessRevokedSql(
-              container('workspace_id'),
-              viewer('id'),
-            )}
-            AND (
-              ${container('base_visibility')} = 'workspace'
-              OR ${container('created_by_id')} = ${viewer('id')}
-            )
-          )
-          OR ${activeWorkspaceAdminSql({
-            workspaceId: container('workspace_id'),
-            userId: viewer('id'),
-            teamPlanOnly: true,
-          })}
-          OR (
-            ${viewer('email_verified')} = 1
-            AND EXISTS (
-              SELECT 1
-              FROM project_share_defaults access_allowed_psd
-              WHERE access_allowed_psd.project_container_id = ${container('id')}
-                AND ${lowerEmail('access_allowed_psd.email')} = ${lowerEmail(
-                  `${viewerAlias}.email`,
-                )}
-            )
-          )
-        )
-      )
-      OR (
-        ${viewer('workspace_id')} <> ${container('workspace_id')}
-        AND ${container('archived_at')} IS NULL
-        AND ${viewer('email_verified')} = 1
-        AND EXISTS (
-          SELECT 1
-          FROM project_share_defaults access_allowed_psd
-          WHERE access_allowed_psd.project_container_id = ${container('id')}
-            AND ${lowerEmail('access_allowed_psd.email')} = ${lowerEmail(
-              `${viewerAlias}.email`,
-            )}
-        )
-      )
+      ${viewer('workspace_id')} = ${container('workspace_id')}
+      OR ${container('archived_at')} IS NULL
     )
+    AND ${projectActionAllowedSql(
+      containerAlias,
+      { row: viewerAlias },
+      'project.view',
+    )}
   )`
 }
 
@@ -352,28 +319,17 @@ function openOrListSql(
       WHERE open_viewer.id = ${input.viewerUserId}
         AND (
           (
-            NOT ${workspaceAccessRevokedSql(
+            (
+              shareables.owner_user_id = open_viewer.id
+              OR (
+                shareables.visibility = 'workspace'
+                AND open_viewer.workspace_id = shareables.workspace_id
+              )
+            )
+            AND NOT ${workspaceAccessRevokedSql(
               sql.ref('shareables.workspace_id'),
               sql.ref('open_viewer.id'),
             )}
-            AND (
-              shareables.owner_user_id = open_viewer.id
-              OR (
-                open_viewer.workspace_id = shareables.workspace_id
-                AND (
-                  shareables.visibility = 'workspace'
-                  OR (
-                    shareables.visibility = 'project'
-                    AND open_container.base_visibility = 'workspace'
-                  )
-                )
-              )
-              OR (
-                shareables.visibility = 'project'
-                AND open_container.created_by_id = open_viewer.id
-                AND open_container.workspace_id = open_viewer.workspace_id
-              )
-            )
           )
           OR (
             shareables.visibility = 'link'
@@ -381,30 +337,21 @@ function openOrListSql(
           )
           OR (
             shareables.visibility = 'project'
-            AND ${teamAdmin(sql.ref('open_container.workspace_id'))}
+            AND ${projectActionAllowedSql(
+              'open_container',
+              { row: 'open_viewer' },
+              'project.view',
+            )}
           )
           OR (
             open_viewer.email_verified = 1
-            AND (
-              EXISTS (
-                SELECT 1
-                FROM shareable_grants open_grant
-                WHERE open_grant.shareable_id = shareables.id
-                  AND ${lowerEmail('open_grant.granted_email')} = ${lowerEmail(
-                    'open_viewer.email',
-                  )}
-              )
-              OR (
-                shareables.visibility = 'project'
-                AND EXISTS (
-                  SELECT 1
-                  FROM project_share_defaults open_audience
-                  WHERE open_audience.project_container_id = open_container.id
-                    AND ${lowerEmail('open_audience.email')} = ${lowerEmail(
-                      'open_viewer.email',
-                    )}
-                )
-              )
+            AND EXISTS (
+              SELECT 1
+              FROM shareable_grants open_grant
+              WHERE open_grant.shareable_id = shareables.id
+                AND ${lowerEmail('open_grant.granted_email')} = ${lowerEmail(
+                  'open_viewer.email',
+                )}
             )
           )
         )
@@ -427,17 +374,12 @@ export function viewerAccessAllowed(viewer: ViewerAccessFacts): boolean {
     !viewer.workspaceAccessRevoked
   )
     return true
-  if (viewer.visibility === 'project' && viewer.containerKind === 'project') {
-    if (
-      !viewer.workspaceAccessRevoked &&
-      viewer.containerBaseVisibility === 'workspace' &&
-      viewer.viewerWorkspaceId === viewer.artifactWorkspaceId
-    )
-      return true
-    if (viewer.isProjectCreator && !viewer.workspaceAccessRevoked) return true
-    if (viewer.isProjectAdmin) return true
-    if (viewer.viewerEmailVerified && viewer.hasProjectGrant) return true
-  }
+  if (
+    viewer.visibility === 'project' &&
+    viewer.containerKind === 'project' &&
+    projectRoleAllows(viewer.projectRole, 'project.view')
+  )
+    return true
   return viewer.viewerEmailVerified && viewer.hasShareableGrant
 }
 
@@ -534,6 +476,7 @@ export function viewerAccessFactsFromRow(
     isProjectCreator: projectFacts.isProjectCreator,
     isProjectAdmin: projectFacts.isProjectAdmin,
     hasProjectGrant: projectFacts.hasProjectGrant,
+    projectRole: projectFacts.projectRole,
     workspaceAccessRevoked: projectFacts.workspaceAccessRevoked,
   }
 }
