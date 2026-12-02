@@ -1630,6 +1630,7 @@
   "preview.shareDialog.shareFailed": "Sharing failed. Try again in a moment.",
   "preview.shareDialog.errorTokenInvalid": "The saved credential is no longer valid. Log in again, then reopen this dialog.",
   "preview.shareDialog.errorTokenInvalidExplicit": "The token supplied to this preview is invalid or expired. Stop the preview and start it again with a valid token.",
+  "preview.shareDialog.errorBotTokenNotImported": "The token supplied to this preview is a bot token that has not been imported. Stop the preview, import the token once with profiles import-token, then start the preview again with --profile.",
   "preview.shareDialog.errorSelfUploadDisabled": "This account cannot upload its own files. Sign in with Google or Microsoft to share files.",
   "preview.shareDialog.errorWorkspaceAccessRevoked": "This account no longer has access to that workspace.",
   "preview.shareDialog.errorStorageLimit": "The workspace has reached its storage limit.",

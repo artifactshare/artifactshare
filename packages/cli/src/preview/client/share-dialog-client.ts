@@ -35,6 +35,7 @@ interface AuthStatusResponse {
 const SHARE_ERROR_KEYS: Record<string, string> = {
   token_invalid: 'errorTokenInvalid',
   bot_token_invalid: 'errorTokenInvalid',
+  bot_token_not_imported: 'errorBotTokenNotImported',
   self_upload_disabled: 'errorSelfUploadDisabled',
   workspace_access_revoked: 'errorWorkspaceAccessRevoked',
   storage_limit_exceeded: 'errorStorageLimit',

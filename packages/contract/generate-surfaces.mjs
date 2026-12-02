@@ -744,7 +744,8 @@ export function generateOpenApiSurface({ host = 'artifactshare.com' } = {}) {
         cliBearer: {
           type: 'http',
           scheme: 'bearer',
-          description: 'CLI access credential; not an MCP OAuth token.',
+          description:
+            'CLI access credential; not an MCP OAuth token. A workspace bot token (asb_ prefix) must first be imported with profiles import-token. Sent as a bearer, it gets 401 bot-token-not-imported.',
         },
         browserSession: {
           type: 'apiKey',

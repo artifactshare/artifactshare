@@ -24,7 +24,9 @@
   Bot tokens (`asb_` prefix, issued by a workspace admin) use the same command; the first
   refresh consumes the displayed token, overwriting an existing profile credential requires
   `--force`, and a revoked or superseded bot token fails with `bot_token_invalid` (ask the
-  admin to reissue).
+  admin to reissue). Never put a bot token in `ARTIFACTSHARE_TOKEN` or `--token`. Commands
+  refuse it with `bot_token_not_imported` and send nothing. Import it once, then unset
+  `ARTIFACTSHARE_TOKEN`, drop `--token`, and pass `--profile <name>`.
   Administrators can edit an ordinary bot’s approved destinations in Settings → Bots without reimport. `doctor` checks `approved_project_ids` when available, falling back to the singular primary from older servers. Human agent approvals remain single-project.
   Imported API-token profiles are not renewed by the CLI.
   Use `--allow-plaintext-token-store` only on a trusted machine without a native token store.

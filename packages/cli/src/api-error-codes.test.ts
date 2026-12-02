@@ -25,6 +25,7 @@ const CLI_ERROR_CODES_BY_API_CODE = {
   'bot-grant-workspace-invalid': NO_DEDICATED_HANDLING,
   'bot-home-unavailable': NO_DEDICATED_HANDLING,
   'bot-stopped-grant-rejected': NO_DEDICATED_HANDLING,
+  'bot-token-not-imported': NO_DEDICATED_HANDLING,
   'closed-thread': NO_DEDICATED_HANDLING,
   'commit-failed': NO_DEDICATED_HANDLING,
   conflict: NO_DEDICATED_HANDLING,

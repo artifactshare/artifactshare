@@ -605,3 +605,69 @@ for (const command of ['whoami', 'doctor']) {
     })
   }
 }
+
+const UNIMPORTED_BOT_TOKEN = 'asb_unimportedBotSecret'
+const BEARER_SOURCES = [
+  {
+    source: 'env',
+    args: [],
+    env: { ARTIFACTSHARE_TOKEN: UNIMPORTED_BOT_TOKEN },
+  },
+  {
+    source: 'token_option',
+    args: ['--token', UNIMPORTED_BOT_TOKEN],
+    env: { ARTIFACTSHARE_TOKEN: '' },
+  },
+] as const
+
+for (const command of ['whoami', 'doctor']) {
+  for (const { source, args, env } of BEARER_SOURCES) {
+    test(`${command} stops before sending an unimported bot token from ${source}`, async () => {
+      let requests = 0
+      await withServer(
+        (_request, response) => {
+          requests += 1
+          response.setHeader('content-type', 'application/json')
+          response.end(
+            JSON.stringify({
+              user: { id: 'u1', email: 'user@example.com' },
+              workspace: {
+                id: 'ws1',
+                hosted_domain: null,
+                visibility_available: false,
+              },
+              auth: { kind: 'bearer_or_session', ok: true },
+              upload: { ok: true },
+            }),
+          )
+        },
+        async (baseUrl) => {
+          const refused = await runAsync(
+            [command, '--base-url', baseUrl, ...args, '--json'],
+            env,
+          )
+          const payload = expectFailure(refused, {
+            command,
+            code: 'bot_token_not_imported',
+          })
+          assert.equal(requests, 0)
+          assert.doesNotMatch(refused.stderr, /unimportedBotSecret/)
+          assert.equal(payload.error.requires_human, false)
+          assert.equal(payload.error.details.credential_source, source)
+          assert.match(
+            payload.error.recovery.command,
+            /^printf '%s' "\$\w+" \| npx --yes @artifactshare\/cli profiles import-token --profile bot$/,
+          )
+
+          expectSuccess(
+            await runAsync([command, '--base-url', baseUrl, '--json'], {
+              ARTIFACTSHARE_TOKEN: 'ast_ordinaryApiToken',
+            }),
+            command,
+          )
+          assert.equal(requests, 1)
+        },
+      )
+    })
+  }
+}
