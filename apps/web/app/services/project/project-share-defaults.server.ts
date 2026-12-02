@@ -117,16 +117,11 @@ export async function saveProjectShareDefaults(
     roleChanges?: ReadonlyArray<{ email: string; role: ProjectShareRole }>
   },
   ownerEmail?: string | null,
-  options?: {
-    allowNonViewerRoles?: boolean
-    managerRoleEnabled?: boolean
-  },
 ): Promise<
   | 'ok'
   | 'not-found'
   | 'forbidden'
   | 'too-many'
-  | 'role-not-allowed'
   | 'bot-stopped-grant-rejected'
   | 'bot-grant-role-invalid'
   | 'bot-grant-workspace-invalid'
@@ -141,15 +136,6 @@ export async function saveProjectShareDefaults(
     .where('archived_at', 'is', null)
     .executeTakeFirst()
   if (!project) return 'not-found'
-
-  if (options?.allowNonViewerRoles === false) {
-    for (const entry of payload.addEntries ?? []) {
-      if (entry.role !== 'viewer') return 'role-not-allowed'
-    }
-    for (const change of payload.roleChanges ?? []) {
-      if (change.role !== 'viewer') return 'role-not-allowed'
-    }
-  }
 
   const owner = normalizeGrantEmail(ownerEmail)
   const addMap = new Map<string, ProjectShareRole>()
@@ -341,39 +327,9 @@ export async function saveProjectShareDefaults(
     workspaceId,
     projectId,
     actor,
-    {
-      managerRoleEnabled: options?.managerRoleEnabled,
-      requireManagerPolicyCurrent: true,
-    },
   )
-  const nonViewerRoleChanges: string[] = []
-  for (const [email, role] of roleChangeMap) {
-    if (role !== 'viewer') {
-      nonViewerRoleChanges.push(email)
-    }
-  }
-  const hasNonViewerInsert = toInsert.some(
-    (email) => (roleChangeMap.get(email) ?? addMap.get(email)) !== 'viewer',
-  )
-  const nonViewerPolicyGuard = sql<boolean>`
-    (
-      ${hasNonViewerInsert ? sql<boolean>`0 = 1` : sql<boolean>`1 = 1`}
-      AND NOT EXISTS (
-        SELECT 1 FROM project_share_defaults role_target
-        WHERE role_target.project_container_id = ${projectId}
-          AND ${lowerEmail('role_target.email')} IN (
-            SELECT value FROM json_each(${JSON.stringify(nonViewerRoleChanges)})
-          )
-      )
-    ) OR EXISTS (
-      SELECT 1 FROM workspaces role_workspace
-      WHERE role_workspace.id = ${workspaceId}
-        AND role_workspace.plan != 'free'
-        AND role_workspace.external_posting_enabled = 1
-    )`
   const commonGuard = sql<boolean>`
     ${authorityGuard}
-    AND (${nonViewerPolicyGuard})
     AND ${botNotStoppedGuard ?? sql<boolean>`1 = 1`}
     AND ${botWorkspaceGuard ?? sql<boolean>`1 = 1`}
     AND ${botMembershipGuard ?? sql<boolean>`1 = 1`}
@@ -385,9 +341,6 @@ export async function saveProjectShareDefaults(
     .select([
       sql<number>`CASE WHEN ${authorityGuard} THEN 1 ELSE 0 END`.as(
         'authorized',
-      ),
-      sql<number>`CASE WHEN ${nonViewerPolicyGuard} THEN 1 ELSE 0 END`.as(
-        'non_viewer_roles_allowed',
       ),
       sql<number>`CASE WHEN ${botNotStoppedGuard ?? sql<boolean>`1 = 1`} THEN 1 ELSE 0 END`.as(
         'bots_not_stopped',
@@ -421,7 +374,7 @@ export async function saveProjectShareDefaults(
   const actorRemovals = removeEmails.filter((email) =>
     isActorManagerRevocation(email),
   )
-  // The common guard currently binds at most 24 scalar values plus seven JSON
+  // The common guard currently binds at most 18 scalar values plus six JSON
   // arrays. Sixty email parameters keeps each guarded DELETE comfortably below
   // D1's 100-parameter ceiling even if the authority predicate grows slightly.
   for (const emails of chunkArray(ordinaryRemovals, 60)) {
@@ -502,7 +455,6 @@ export async function saveProjectShareDefaults(
   )
   const classified = batchSelectRow<{
     authorized: number
-    non_viewer_roles_allowed: number
     bots_not_stopped: number
     bots_same_workspace: number
     bots_active_members: number
@@ -521,8 +473,6 @@ export async function saveProjectShareDefaults(
   if (Number(classified.bot_role_targets_exist) !== 1) {
     return 'grant-target-invalid'
   }
-  if (Number(classified.non_viewer_roles_allowed) !== 1)
-    return 'role-not-allowed'
 
   // Detect bot-directed writes that committed an unexpected role. Existence
   // alone is not enough: a concurrent insert can win the unique-key race and
@@ -601,7 +551,6 @@ export async function lookupProjectShareDefaultUsers(
   projectId: string,
   user: { id: string; email: string; emailVerified: boolean },
   emails: ReadonlyArray<string>,
-  options?: { managerRoleEnabled?: boolean },
 ): Promise<
   | {
       kind: 'ok'
@@ -614,7 +563,6 @@ export async function lookupProjectShareDefaultUsers(
     workspaceId,
     projectId,
     user,
-    options,
   )
   if (!canEdit) return { kind: 'not-found' }
 

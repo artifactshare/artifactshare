@@ -26,7 +26,6 @@ import {
   canEditProjectContainer,
 } from '../project/projects.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import { activeWorkspaceAdminSql } from '~/modules/access'
 
 export type DeleteShareableResult =
@@ -281,14 +280,7 @@ function shareableDeleteAuthoritySql(
     : null
   const managerAuthority = target.allowManagerDelete
     ? sql<boolean>`
-      EXISTS (
-        SELECT 1
-        FROM workspaces delete_manager_workspace
-        WHERE delete_manager_workspace.id = shareables.workspace_id
-          AND delete_manager_workspace.plan != 'free'
-          AND delete_manager_workspace.external_posting_enabled = 1
-      )
-      AND ${projectContainerEditAuthoritySql(
+      ${projectContainerEditAuthoritySql(
         target.workspaceId,
         target.containerId ?? '',
         {
@@ -296,7 +288,6 @@ function shareableDeleteAuthoritySql(
           email: user.email ?? '',
           emailVerified: user.emailVerified,
         },
-        { managerRoleEnabled: true },
       )}
       AND (
         shareables.visibility = 'project'
@@ -385,19 +376,12 @@ async function canManagerDeleteProjectShareable(
     visibility: string
   },
 ): Promise<boolean> {
-  if (
-    !(await isExternalPostingEnabledForWorkspace(db, target.projectWorkspaceId))
-  ) {
-    return false
-  }
-
   const email = user.email ?? ''
   const canManage = await canEditProjectContainer(
     db,
     target.projectWorkspaceId,
     target.projectContainerId,
     { id: user.id, email, emailVerified: user.emailVerified },
-    { managerRoleEnabled: true },
   )
   if (!canManage) return false
 

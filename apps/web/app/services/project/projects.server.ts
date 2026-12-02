@@ -9,6 +9,7 @@ import type {
 } from '~/lib/shareable-types'
 import { grantMatchEmail } from '~/services/access.server'
 import {
+  externalPostingAllowedSql,
   projectAccessAllowedSql,
   visibleShareables,
   workspaceAccessRevokedSql,
@@ -498,42 +499,50 @@ export async function canEditProjectContainer(
   workspaceId: string,
   projectId: string,
   user: { id: string; email: string; emailVerified: boolean },
-  options?: { managerRoleEnabled?: boolean },
 ): Promise<boolean> {
   const row = await db
     .selectFrom('artifact_containers as c')
     .select('c.id')
     .where('c.id', '=', projectId)
-    .where(
-      projectContainerEditAuthoritySql(workspaceId, projectId, user, options),
-    )
+    .where(projectContainerEditAuthoritySql(workspaceId, projectId, user))
     .executeTakeFirst()
   return row !== undefined
+}
+
+function inProjectWorkspaceSql(
+  workspaceId: RawBuilder<unknown>,
+  userId: string | RawBuilder<unknown>,
+): RawBuilder<boolean> {
+  return sql<boolean>`(
+    EXISTS (
+      SELECT 1
+      FROM users project_workspace_user
+      WHERE project_workspace_user.id = ${userId}
+        AND project_workspace_user.workspace_id = ${workspaceId}
+    )
+    AND NOT ${workspaceAccessRevokedSql(workspaceId, userId)}
+  )`
+}
+
+export function projectManagerAllowedSql(
+  workspaceId: RawBuilder<unknown>,
+  userId: string | RawBuilder<unknown>,
+): RawBuilder<boolean> {
+  return sql<boolean>`(
+    ${inProjectWorkspaceSql(workspaceId, userId)}
+    OR ${externalPostingAllowedSql(workspaceId)}
+  )`
 }
 
 export function projectContainerEditAuthoritySql(
   workspaceId: string,
   projectId: string,
   actor: { id: string; email: string; emailVerified: boolean },
-  options?: {
-    managerRoleEnabled?: boolean
-    requireManagerPolicyCurrent?: boolean
-  },
 ): RawBuilder<boolean> {
   const managerEmail = actor.emailVerified
     ? normalizeGrantEmail(actor.email)
     : null
-  const managerEnabled = options?.managerRoleEnabled === true
-  const managerPolicyCurrent =
-    options?.requireManagerPolicyCurrent !== true
-      ? sql<boolean>`1 = 1`
-      : sql<boolean>`EXISTS (
-          SELECT 1
-          FROM workspaces project_editor_manager_workspace
-          WHERE project_editor_manager_workspace.id = project_editor_container.workspace_id
-            AND project_editor_manager_workspace.plan != 'free'
-            AND project_editor_manager_workspace.external_posting_enabled = 1
-        )`
+  const projectWorkspace = sql.ref('project_editor_container.workspace_id')
   return sql<boolean>`
     EXISTS (
       SELECT 1
@@ -545,26 +554,15 @@ export function projectContainerEditAuthoritySql(
         AND (
           (
             project_editor_container.created_by_id = ${actor.id}
-            AND EXISTS (
-              SELECT 1
-              FROM users project_editor_creator
-              WHERE project_editor_creator.id = ${actor.id}
-                AND project_editor_creator.workspace_id = project_editor_container.workspace_id
-            )
-            AND NOT ${workspaceAccessRevokedSql(
-              sql.ref('project_editor_container.workspace_id'),
-              actor.id,
-            )}
+            AND ${inProjectWorkspaceSql(projectWorkspace, actor.id)}
           )
           OR ${activeWorkspaceAdminSql({
-            workspaceId: sql.ref('project_editor_container.workspace_id'),
+            workspaceId: projectWorkspace,
             userId: actor.id,
             teamPlanOnly: true,
           })}
           OR (
-            ${managerEnabled}
-            AND ${managerEmail} IS NOT NULL
-            AND ${managerPolicyCurrent}
+            ${managerEmail} IS NOT NULL
             AND EXISTS (
               SELECT 1
               FROM project_share_defaults project_editor_manager
@@ -572,6 +570,7 @@ export function projectContainerEditAuthoritySql(
                 AND project_editor_manager.role = 'manager'
                 AND ${lowerEmail('project_editor_manager.email')} = ${managerEmail}
             )
+            AND ${projectManagerAllowedSql(projectWorkspace, actor.id)}
           )
         )
     )`

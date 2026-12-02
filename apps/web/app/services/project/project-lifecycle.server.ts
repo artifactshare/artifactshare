@@ -9,7 +9,6 @@ import { planTier } from '~/lib/plan-tier'
 import {
   type ProjectSummary,
   findWorkspaceProjectAnyState,
-  canEditProjectContainer,
   normalizeProjectName,
   normalizeProjectDescription,
 } from './projects.server'
@@ -315,13 +314,13 @@ export async function editProjectContainerSettings(
       return { kind: 'project-archived' }
     }
     if (!restoreWithMetadata) {
-      const canEdit = await canEditProjectContainer(
+      const project = await loadProjectForManagement(
         db,
         workspaceId,
         projectId,
-        user,
+        user.id,
       )
-      if (!canEdit) return { kind: 'forbidden' }
+      if (!project?.canManage) return { kind: 'forbidden' }
     }
 
     if (wantsMetadata) {
@@ -368,12 +367,10 @@ export async function editProjectContainerSettings(
         user,
         { addEmails: input.addEmails, removeEmails: input.removeEmails },
         user.email,
-        { managerRoleEnabled: false },
       )
       if (result === 'not-found') return { kind: 'not-found' }
       if (result === 'forbidden') return { kind: 'forbidden' }
       if (result === 'too-many') return { kind: 'too-many-grants' }
-      if (result === 'role-not-allowed') return { kind: 'validation-failed' }
       if (result !== 'ok') {
         return { kind: 'bot-grant-rejected', code: result }
       }

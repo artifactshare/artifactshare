@@ -9,7 +9,6 @@ import {
   type RecipientSuggestion,
   type RecipientSuggestionContext,
 } from '~/lib/recipient-suggestions'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import {
   canEditProjectContainer,
@@ -222,13 +221,7 @@ async function canUseSuggestionContext(
     case 'project': {
       const workspaceId = await getProjectContainerWorkspaceId(db, context.id)
       if (!workspaceId) return false
-      const managerRoleEnabled = await isExternalPostingEnabledForWorkspace(
-        db,
-        workspaceId,
-      )
-      return await canEditProjectContainer(db, workspaceId, context.id, user, {
-        managerRoleEnabled,
-      })
+      return await canEditProjectContainer(db, workspaceId, context.id, user)
     }
     default:
       return assertNever(context)
