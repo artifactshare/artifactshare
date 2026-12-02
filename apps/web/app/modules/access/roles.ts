@@ -2,11 +2,12 @@ import { sql, type RawBuilder } from 'kysely'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { PlanTier } from '~/lib/plan-tier'
-import type {
-  ProjectBaseVisibility,
-  ProjectShareRole,
+import {
+  PROJECT_SHARE_ROLES,
+  type ProjectBaseVisibility,
+  type ProjectShareRole,
 } from '~/lib/shareable-types'
-import { workspaceAccessRevokedSql } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 import { activeWorkspaceAdminSql } from './workspace-admin'
 
 const PROJECT_ROLE_RANK = {
@@ -16,6 +17,9 @@ const PROJECT_ROLE_RANK = {
 } as const satisfies Record<ProjectShareRole, number>
 
 const PROJECT_ACTION_MIN_ROLE = {
+  'project.view': 'viewer',
+  'artifact.write': 'viewer',
+  'project.post': 'contributor',
   'project.edit': 'manager',
   'project.archive': 'manager',
   'project.delete': 'manager',
@@ -30,25 +34,27 @@ const adminRequiresTeamPlan = true
 export type ProjectRoleFacts = {
   isCreator: boolean
   inProjectWorkspace: boolean
-  isActiveWorkspaceAdmin: boolean
+  isHomeWorkspaceAdmin: boolean
   workspacePlanTier: PlanTier
   baseVisibility: ProjectBaseVisibility
   verifiedAudienceRole: ProjectShareRole | null
 }
 
-type ProjectActor = { id: string; email: string; emailVerified: boolean }
-
-type SqlOperand = string | RawBuilder<unknown>
+export function workspaceAdminManagesProjects(admin: {
+  isHomeWorkspaceAdmin: boolean
+  workspacePlanTier: PlanTier
+}): boolean {
+  return (
+    admin.isHomeWorkspaceAdmin &&
+    (admin.workspacePlanTier === 'team' || !adminRequiresTeamPlan)
+  )
+}
 
 export function effectiveProjectRole(
   facts: ProjectRoleFacts,
 ): ProjectShareRole | null {
   if (facts.isCreator && facts.inProjectWorkspace) return 'manager'
-  if (
-    facts.isActiveWorkspaceAdmin &&
-    (facts.workspacePlanTier === 'team' || !adminRequiresTeamPlan)
-  )
-    return 'manager'
+  if (workspaceAdminManagesProjects(facts)) return 'manager'
   if (!facts.inProjectWorkspace)
     return facts.verifiedAudienceRole ? 'viewer' : null
   const workspaceRole =
@@ -63,6 +69,65 @@ function higherRole(
   if (!a || !b) return a ?? b
   return PROJECT_ROLE_RANK[a] >= PROJECT_ROLE_RANK[b] ? a : b
 }
+
+export function projectRoleAllows(
+  role: ProjectShareRole | null | undefined,
+  action: ProjectAction,
+): boolean {
+  return (
+    role != null &&
+    PROJECT_ROLE_RANK[role] >=
+      PROJECT_ROLE_RANK[PROJECT_ACTION_MIN_ROLE[action]]
+  )
+}
+
+export function projectRoleFromRank(rank: number): ProjectShareRole | null {
+  return (
+    PROJECT_SHARE_ROLES.find((role) => PROJECT_ROLE_RANK[role] === rank) ?? null
+  )
+}
+
+type ProjectRoleRungs<T> = {
+  inWorkspace: () => T
+  workspaceProject: () => T
+  creator: () => T
+  workspaceAdmin: () => T
+  audience: (atLeast: ProjectShareRole) => T
+  all: (parts: T[]) => T
+  any: (parts: T[]) => T
+}
+
+function projectRoleReaches<T>(
+  min: ProjectShareRole,
+  rungs: ProjectRoleRungs<T>,
+): T {
+  const inWorkspace = rungs.inWorkspace()
+  const inside = [
+    ...(PROJECT_ROLE_RANK.contributor >= PROJECT_ROLE_RANK[min]
+      ? [rungs.workspaceProject()]
+      : []),
+    rungs.creator(),
+    ...(min === 'viewer' ? [] : [rungs.audience(min)]),
+  ]
+  return rungs.any([
+    rungs.all([inWorkspace, rungs.any(inside)]),
+    rungs.workspaceAdmin(),
+    ...(min === 'viewer' ? [rungs.audience('viewer')] : []),
+  ])
+}
+
+export function projectActionReaches<T>(
+  action: ProjectAction,
+  rungs: ProjectRoleRungs<T>,
+): T {
+  return projectRoleReaches(PROJECT_ACTION_MIN_ROLE[action], rungs)
+}
+
+type SqlOperand = string | RawBuilder<unknown>
+
+type ProjectActor =
+  | { id: string; email: string; emailVerified: boolean }
+  | { row: string }
 
 export function inProjectWorkspaceSql(
   workspaceId: RawBuilder<unknown>,
@@ -79,56 +144,120 @@ export function inProjectWorkspaceSql(
   )`
 }
 
-function rankSql(role: ProjectShareRole) {
-  return sql.lit(PROJECT_ROLE_RANK[role])
+function actorTerms(actor: ProjectActor) {
+  if ('row' in actor) {
+    const column = (name: string) => sql.ref(`${actor.row}.${name}`)
+    const home = (workspaceId: RawBuilder<unknown>) =>
+      sql<boolean>`${column('workspace_id')} = ${workspaceId}`
+    return {
+      id: column('id'),
+      home,
+      inWorkspace: (workspaceId: RawBuilder<unknown>) => sql<boolean>`(
+        ${home(workspaceId)}
+        AND NOT ${workspaceAccessRevokedSql(workspaceId, column('id'))}
+      )`,
+      email: (emailColumn: string) => sql<boolean>`(
+        ${column('email_verified')} = 1
+        AND ${lowerEmail(emailColumn)} = ${lowerEmail(`${actor.row}.email`)}
+      )`,
+    }
+  }
+  const email = actor.emailVerified ? normalizeGrantEmail(actor.email) : null
+  return {
+    id: sql`${actor.id}`,
+    home: (workspaceId: RawBuilder<unknown>) => sql<boolean>`EXISTS (
+      SELECT 1
+      FROM users project_home_user
+      WHERE project_home_user.id = ${actor.id}
+        AND project_home_user.workspace_id = ${workspaceId}
+    )`,
+    inWorkspace: (workspaceId: RawBuilder<unknown>) =>
+      inProjectWorkspaceSql(workspaceId, actor.id),
+    email: (emailColumn: string) =>
+      email === null
+        ? sql<boolean>`0 = 1`
+        : sql<boolean>`${lowerEmail(emailColumn)} = ${email}`,
+  }
 }
 
-function audienceRoleRankSql(column: string) {
-  const ranks = Object.entries(PROJECT_ROLE_RANK).map(
-    ([role, rank]) => sql`WHEN ${sql.lit(role)} THEN ${sql.lit(rank)}`,
-  )
-  return sql<number>`CASE ${sql.ref(column)} ${sql.join(ranks, sql` `)} ELSE 0 END`
+type ProjectActionOptions = {
+  creatorAndAdmin?: RawBuilder<boolean>
 }
 
-export function projectRoleRankSql(
+function projectRoleReachesSql(
   containerAlias: string,
   actor: ProjectActor,
-): RawBuilder<number> {
+  min: ProjectShareRole,
+  options: ProjectActionOptions,
+): RawBuilder<boolean> {
   const container = (column: string) => sql.ref(`${containerAlias}.${column}`)
-  const inWorkspace = inProjectWorkspaceSql(container('workspace_id'), actor.id)
-  const audienceRank = actor.emailVerified
-    ? sql<number>`coalesce((
-        SELECT MAX(${audienceRoleRankSql('project_role_audience.role')})
+  const workspaceId = container('workspace_id')
+  const terms = actorTerms(actor)
+  const creatorAndAdmin = (rung: RawBuilder<boolean>) =>
+    options.creatorAndAdmin
+      ? sql<boolean>`(${options.creatorAndAdmin} AND ${rung})`
+      : rung
+  return projectRoleReaches<RawBuilder<boolean>>(min, {
+    inWorkspace: () => terms.inWorkspace(workspaceId),
+    workspaceProject: () =>
+      sql<boolean>`${container('base_visibility')} = 'workspace'`,
+    creator: () =>
+      creatorAndAdmin(
+        sql<boolean>`${container('created_by_id')} = ${terms.id}`,
+      ),
+    workspaceAdmin: () =>
+      creatorAndAdmin(sql<boolean>`(
+        ${terms.home(workspaceId)}
+        AND ${activeWorkspaceAdminSql({
+          workspaceId,
+          userId: terms.id,
+          teamPlanOnly: adminRequiresTeamPlan,
+        })}
+      )`),
+    audience: (atLeast) => {
+      const roles = PROJECT_SHARE_ROLES.filter(
+        (role) => PROJECT_ROLE_RANK[role] >= PROJECT_ROLE_RANK[atLeast],
+      )
+      const roleFilter =
+        atLeast === 'viewer'
+          ? sql``
+          : sql`AND project_role_audience.role IN (${sql.join(roles.map((role) => sql.lit(role)))})`
+      return sql<boolean>`EXISTS (
+        SELECT 1
         FROM project_share_defaults project_role_audience
         WHERE project_role_audience.project_container_id = ${container('id')}
-          AND ${lowerEmail('project_role_audience.email')} = ${normalizeGrantEmail(actor.email)}
-      ), 0)`
-    : sql<number>`0`
-  return sql<number>`(CASE
-    WHEN ${container('created_by_id')} = ${actor.id} AND ${inWorkspace}
-      THEN ${rankSql('manager')}
-    WHEN ${activeWorkspaceAdminSql({
-      workspaceId: container('workspace_id'),
-      userId: actor.id,
-      teamPlanOnly: adminRequiresTeamPlan,
-    })}
-      THEN ${rankSql('manager')}
-    WHEN ${inWorkspace}
-      THEN max(
-        ${audienceRank},
-        CASE WHEN ${container('base_visibility')} = 'workspace'
-          THEN ${rankSql('contributor')} ELSE 0 END
-      )
-    ELSE min(${audienceRank}, ${rankSql('viewer')})
-  END)`
+          ${roleFilter}
+          AND ${terms.email('project_role_audience.email')}
+      )`
+    },
+    all: (parts) => sql<boolean>`(${sql.join(parts, sql` AND `)})`,
+    any: (parts) => sql<boolean>`(${sql.join(parts, sql` OR `)})`,
+  })
 }
 
 export function projectActionAllowedSql(
   containerAlias: string,
   actor: ProjectActor,
   action: ProjectAction,
+  options: ProjectActionOptions = {},
 ): RawBuilder<boolean> {
-  return sql<boolean>`(${projectRoleRankSql(containerAlias, actor)} >= ${rankSql(
+  return projectRoleReachesSql(
+    containerAlias,
+    actor,
     PROJECT_ACTION_MIN_ROLE[action],
-  )})`
+    options,
+  )
+}
+
+export function projectRoleRankSql(
+  containerAlias: string,
+  actor: ProjectActor,
+): RawBuilder<number> {
+  const ranks = [...PROJECT_SHARE_ROLES]
+    .reverse()
+    .map(
+      (role) =>
+        sql`WHEN ${projectRoleReachesSql(containerAlias, actor, role, {})} THEN ${sql.lit(PROJECT_ROLE_RANK[role])}`,
+    )
+  return sql<number>`(CASE ${sql.join(ranks, sql` `)} ELSE 0 END)`
 }

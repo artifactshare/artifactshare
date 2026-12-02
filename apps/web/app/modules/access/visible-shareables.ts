@@ -8,12 +8,8 @@ import {
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { DB } from '~/types/db'
 import { agentReadableShareableSql } from './agent'
-import {
-  anonymousLinkAllowedSql,
-  canListSql,
-  canOpenSql,
-  workspaceAccessRevokedSql,
-} from './facts'
+import { anonymousLinkAllowedSql, canListSql, canOpenSql } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 
 declare const projectAccessBrand: unique symbol
 export type ProjectAccess = {

@@ -1,16 +1,14 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
-import { lowerEmail } from '~/lib/grant-emails.server'
-import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { nowIso } from '~/lib/datetime'
 import {
   type CliAuthority,
   cliWriteAuthority,
 } from '~/lib/cli-authority-policy'
-import { workspaceAccessRevokedSql } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 import { publisherAuthoritySql } from './publisher'
-import { activeWorkspaceAdminSql } from './workspace-admin'
+import { projectActionAllowedSql } from './roles'
 
 export function projectPlacementSql(
   user: { id: string; workspaceId: string },
@@ -19,38 +17,21 @@ export function projectPlacementSql(
 ): RawBuilder<boolean> {
   return sql<boolean>`EXISTS (
     SELECT 1 FROM artifact_containers placement_project
-    JOIN workspaces placement_workspace ON placement_workspace.id = placement_project.workspace_id
     JOIN users placement_user ON placement_user.id = ${user.id}
     WHERE placement_project.id = ${projectId}
       AND placement_project.kind = 'project'
       AND placement_project.archived_at IS NULL
-      AND NOT ${workspaceAccessRevokedSql(sql.ref('placement_project.workspace_id'), user.id)}
       AND placement_project.workspace_id = ${user.workspaceId}
-      AND (
-        placement_user.workspace_id = placement_project.workspace_id
-        OR EXISTS (SELECT 1 FROM workspace_members placement_member
-          WHERE placement_member.workspace_id = placement_project.workspace_id
-            AND placement_member.user_id = placement_user.id AND placement_member.status = 'active')
-      )
-      AND (
-        placement_project.base_visibility = 'workspace'
-        OR (${restrictedAgent ? 0 : 1} AND placement_user.kind = 'human' AND (
-          placement_project.created_by_id = placement_user.id
-          OR (${planInTierSql('placement_workspace.plan', ['team'])} AND ${activeWorkspaceAdminSql(
-            {
-              workspaceId: sql.ref('placement_project.workspace_id'),
-              userId: sql.ref('placement_user.id'),
-              teamPlanOnly: false,
-            },
-          )})
-        ))
-        OR (placement_user.email_verified = 1 AND EXISTS (
-          SELECT 1 FROM project_share_defaults placement_grant
-          WHERE placement_grant.project_container_id = placement_project.id
-            AND ${lowerEmail('placement_grant.email')} = ${lowerEmail('placement_user.email')}
-            AND placement_grant.role IN ('contributor', 'manager')
-        ))
-      )
+      AND ${projectActionAllowedSql(
+        'placement_project',
+        { row: 'placement_user' },
+        'project.post',
+        {
+          creatorAndAdmin: restrictedAgent
+            ? sql<boolean>`0 = 1`
+            : sql<boolean>`placement_user.kind = 'human'`,
+        },
+      )}
   )`
 }
 

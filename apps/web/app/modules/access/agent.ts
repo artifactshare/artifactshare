@@ -3,7 +3,7 @@ import { lowerEmail } from '~/lib/grant-emails.server'
 import type { SessionUser } from '~/lib/user'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { DB } from '~/types/db'
-import { workspaceAccessRevokedSql } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 
 type AgentAuthority = Extract<CliAuthority, { kind: 'agent' }>
 

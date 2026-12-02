@@ -41,8 +41,8 @@ export {
   isWorkspaceAccessRevoked,
   shareableVisibility,
   viewerAccessAllowed,
-  workspaceAccessRevokedSql,
 } from './facts'
+export { workspaceAccessRevokedSql } from './revocation'
 export {
   viewedShareables,
   visibleShareableSql,
@@ -53,7 +53,9 @@ export {
   effectiveProjectRole,
   inProjectWorkspaceSql,
   projectActionAllowedSql,
+  projectActionReaches,
   projectRoleRankSql,
+  workspaceAdminManagesProjects,
 } from './roles'
 export type { ProjectAction, ProjectRoleFacts } from './roles'
 export { openShareable } from './open-shareable'

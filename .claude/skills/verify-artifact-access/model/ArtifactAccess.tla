@@ -20,7 +20,7 @@
 (*   Recent             visibleShareableSql, scope viewed (recents)       *)
 (* Projects: projectAccessAllowed, findWorkspaceProject,                  *)
 (*   findSharedProjectForViewer, listSharedProjects, suggestProjects,     *)
-(*   listJoinedProjectsForDropdown, visibleProjectContainerToViewerSql.   *)
+(*   listJoinedProjectsForDropdown, accessibleProject.                    *)
 (*                                                                         *)
 (* The artifact and its container are in the same workspace, the          *)
 (* "artifact workspace". sameWs says whether the viewer's users.workspace_id *)
@@ -111,7 +111,10 @@ IsProjectCreator == kind = "project" /\ creator /\ sameWs
 IsProjectAdmin == kind = "project" /\ sameWs /\ ActiveAdminRow
 
 (* canOpenSql passes TRUE for the link holder; canListSql passes the viewer's
-   home workspace being the artifact workspace, with access not revoked. *)
+   home workspace being the artifact workspace, with access not revoked. The
+   project branch is roles.ts projectActionAllowedSql with project.view:
+   inside the project workspace the creator or anyone on a workspace project,
+   a Team admin of their home workspace, or any verified audience entry. *)
 OpenWith(linkHolder) ==
     \/ vis = "link" /\ AnonymousLinkAllowed /\ linkHolder
     \/ owner /\ ~Revoked
@@ -128,7 +131,9 @@ Open == OpenWith(TRUE)
 -----------------------------------------------------------------------------
 (* Lists of artifacts. *)
 
-(* Project lookups. modules/access/facts.ts projectAccessAllowed / projectAccessAllowedSql *)
+(* Project lookups. modules/access/facts.ts projectAccessAllowed /
+   projectAccessAllowedSql: roles.ts project.view, and outside the project
+   workspace only while the project is not archived. *)
 ProjectAccessAllowed ==
     /\ kind = "project"
     /\ IF sameWs
@@ -227,8 +232,9 @@ DropdownListed ==
             \/ projectGrant /\ verified
             \/ ActiveAdminRow
        \/ ~sameWs /\ projectGrant /\ verified
-(* project-membership.server.ts visibleProjectContainerToViewerSql: join and
-   leave (accessibleProject) and the membership resource route. *)
+(* project-membership.server.ts accessibleProject: join, leave and the
+   membership resource route, roles.ts projectActionAllowedSql with
+   project.view on a project that is not archived. *)
 (* roles.ts projectActionAllowedSql for the manager actions, as
    projects.server.ts unarchivedProjectActionSql applies it, the creator and
    manager branches: archive, audience edits and deleting another poster's

@@ -1,4 +1,5 @@
 import { linkExpiryShape } from '../../lib/link-expiry-sql'
+import { projectActionReaches } from '../../modules/access'
 import { bindAllowedIds, SearchCapacityError } from './query'
 
 export type SearchVisibility = {
@@ -35,11 +36,19 @@ export function visibilityPredicate(input: SearchVisibility) {
   const identity = () => value(Number(input.identity))
   const ownWorkspace = () => value(Number(input.ownWorkspace))
   const teamAdmin = () => value(Number(input.teamAdmin))
+  const projectView = () =>
+    projectActionReaches<string>('project.view', {
+      inWorkspace: () => `(${identity()}=1 AND ${ownWorkspace()}=1)`,
+      workspaceProject: () => "c.base='workspace'",
+      creator: () => `c.creator=${value(input.actor)}`,
+      workspaceAdmin: () => `${teamAdmin()}=1`,
+      audience: () => member('c.id', input.defaults),
+      all: (parts) => `(${parts.join(' AND ')})`,
+      any: (parts) => `(${parts.join(' OR ')})`,
+    })
   let predicate = `(${member('p.id', input.grants)}
     OR (${identity()}=1 AND (p.owner=${value(input.actor)} OR (${ownWorkspace()}=1 AND p.visibility='workspace')))
-    OR (p.visibility='project' AND c.kind='project' AND (${member('c.id', input.defaults)}
-      OR ${teamAdmin()}=1
-      OR (${identity()}=1 AND ${ownWorkspace()}=1 AND (c.base='workspace' OR c.creator=${value(input.actor)}))))
+    OR (p.visibility='project' AND c.kind='project' AND ${projectView()})
     OR (p.visibility='link' AND (${teamAdmin()}=1 OR (((${identity()}=1 AND ${ownWorkspace()}=1) OR ${member(
       'p.id',
       input.recency.map((r) => r.id),

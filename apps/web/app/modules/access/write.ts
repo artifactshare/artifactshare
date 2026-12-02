@@ -4,19 +4,31 @@ import {
   type CliAuthority,
   cliWriteAuthority,
 } from '~/lib/cli-authority-policy'
-import { lowerEmail } from '~/lib/grant-emails.server'
-import {
-  isActiveShareableOwner,
-  isWorkspaceAccessRevoked,
-  workspaceAccessRevokedSql,
-} from './facts'
+import { isActiveShareableOwner, isWorkspaceAccessRevoked } from './facts'
+import { workspaceAccessRevokedSql } from './revocation'
 import { isPublisherArtifact, publisherArtifactSql } from './publisher'
 import { isAgentPublishableDestination, uploadPlacementSql } from './placement'
-import {
-  activeWorkspaceAdminSql,
-  isTeamWorkspaceAdmin,
-  workspaceAdminQuery,
-} from './workspace-admin'
+import { projectActionAllowedSql } from './roles'
+import { workspaceAdminQuery } from './workspace-admin'
+
+type Writer = {
+  id: string
+  workspaceId: string
+  email?: string | null
+  emailVerified?: boolean
+}
+
+function projectWriteSql(containerAlias: string, user: Writer) {
+  return projectActionAllowedSql(
+    containerAlias,
+    {
+      id: user.id,
+      email: user.email ?? '',
+      emailVerified: user.emailVerified ?? false,
+    },
+    'artifact.write',
+  )
+}
 
 export async function isBotOwnedArtifactAdmin(
   db: Kysely<DB>,
@@ -52,12 +64,7 @@ export async function hasShareableOwnerAuthority(
 
 async function lookupWritableShareable(
   db: Kysely<DB>,
-  user: {
-    id: string
-    workspaceId: string
-    email?: string | null
-    emailVerified?: boolean
-  },
+  user: Writer,
   shareableId: string,
   authority: CliAuthority | null,
   access: 'collaboration' | 'version' = 'collaboration',
@@ -74,8 +81,6 @@ async function lookupWritableShareable(
       'shareables.visibility',
       'shareables.container_id',
       'c.kind as container_kind',
-      'c.base_visibility as container_base_visibility',
-      'c.created_by_id as container_created_by_id',
       'c.archived_at as container_archived_at',
     ])
     .where('shareables.id', '=', shareableId)
@@ -141,22 +146,13 @@ async function lookupWritableShareable(
   ) {
     return null
   }
-  if (
-    (!workspaceAccessRevoked &&
-      (shareable.container_base_visibility === 'workspace' ||
-        shareable.container_created_by_id === user.id)) ||
-    (await isTeamWorkspaceAdmin(db, user, shareable.workspace_id))
-  ) {
-    return shareable
-  }
-  if (!user.email || !user.emailVerified) return null
-  const projectMember = await db
-    .selectFrom('project_share_defaults')
-    .select('id')
-    .where('project_container_id', '=', shareable.container_id!)
-    .where(lowerEmail('email'), '=', user.email.toLowerCase())
+  const project = await db
+    .selectFrom('artifact_containers as writable_project')
+    .select('writable_project.id')
+    .where('writable_project.id', '=', shareable.container_id!)
+    .where(projectWriteSql('writable_project', user))
     .executeTakeFirst()
-  return projectMember ? shareable : null
+  return project ? shareable : null
 }
 
 const WRITABLE: unique symbol = Symbol('writable shareable')
@@ -177,12 +173,7 @@ export async function findWritableShareable(
 }
 
 export function writableShareableSql(
-  user: {
-    id: string
-    workspaceId: string
-    email?: string | null
-    emailVerified?: boolean
-  },
+  user: Writer,
   authority: CliAuthority | null,
   access: 'collaboration' | 'version' = 'collaboration',
 ): RawBuilder<boolean> {
@@ -197,9 +188,6 @@ export function writableShareableSql(
       AND shareables.visibility IN ('workspace', 'project')
       AND ${uploadPlacementSql(user, sql.ref('shareables.container_id'), authority)}`
   }
-  const verifiedEmail = user.emailVerified
-    ? (user.email?.toLowerCase() ?? '')
-    : ''
   const workspaceAccessRevoked = workspaceAccessRevokedSql(
     sql.ref('shareables.workspace_id'),
     user.id,
@@ -235,26 +223,7 @@ export function writableShareableSql(
             WHERE writable_project.id = shareables.container_id
               AND writable_project.kind = 'project'
               AND writable_project.archived_at IS NULL
-              AND (
-                (
-                  NOT ${workspaceAccessRevoked}
-                  AND (
-                    writable_project.base_visibility = 'workspace'
-                    OR writable_project.created_by_id = ${user.id}
-                  )
-                )
-                OR ${activeWorkspaceAdminSql({
-                  workspaceId: sql.ref('shareables.workspace_id'),
-                  userId: user.id,
-                  teamPlanOnly: true,
-                })}
-                OR EXISTS (
-                  SELECT 1 FROM project_share_defaults writable_grant
-                  WHERE writable_grant.project_container_id = writable_project.id
-                    AND lower(writable_grant.email) = ${verifiedEmail}
-                    AND ${verifiedEmail} <> ''
-                )
-              )
+              AND ${projectWriteSql('writable_project', user)}
           )
         )
       )
