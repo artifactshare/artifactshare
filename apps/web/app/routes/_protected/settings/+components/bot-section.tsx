@@ -465,12 +465,14 @@ function BotDestinationSelection({
   onProjectsChange,
   onPrimaryChange,
   pending,
+  excludedProjectIds = [],
 }: {
   projects: SelectedDestination[]
   primary: string
   onProjectsChange: (projects: SelectedDestination[]) => void
   onPrimaryChange: (id: string) => void
   pending: boolean
+  excludedProjectIds?: string[]
 }) {
   const { t } = useT()
   const [candidate, setCandidate] = useState<ProjectCandidateOption | null>(
@@ -533,7 +535,10 @@ function BotDestinationSelection({
           id="bot-add-destination"
           ariaLabelledBy="bot-add-destination-label"
           purpose="bot-destination"
-          excludedProjectIds={projects.map((project) => project.id)}
+          excludedProjectIds={[
+            ...projects.map((project) => project.id),
+            ...excludedProjectIds,
+          ]}
           value={candidate}
           onChange={setCandidate}
         />
@@ -558,6 +563,97 @@ function BotDestinationSelection({
   )
 }
 
+type ViewerProject = { id: string; name: string }
+
+function BotViewerProjectSelection({
+  projects,
+  destinationIds,
+  onProjectsChange,
+  pending,
+}: {
+  projects: ViewerProject[]
+  destinationIds: string[]
+  onProjectsChange: (projects: ViewerProject[]) => void
+  pending: boolean
+}) {
+  const { t } = useT()
+  const [candidate, setCandidate] = useState<ProjectCandidateOption | null>(
+    null,
+  )
+  return (
+    <fieldset
+      disabled={pending}
+      className="flex min-w-0 flex-col gap-[var(--spacing-3)]"
+    >
+      <legend className="text-sm font-medium">
+        {t('team.bots.viewerProjects')}
+      </legend>
+      <TeamMutedParagraph>
+        {t('team.bots.viewerProjectsHint')}
+      </TeamMutedParagraph>
+      {projects.length === 0 ? (
+        <TeamMutedParagraph>
+          {t('team.bots.emptyViewerProjects')}
+        </TeamMutedParagraph>
+      ) : null}
+      {projects.map((project) => (
+        <div
+          key={project.id}
+          className="flex items-center justify-between gap-[var(--spacing-2)]"
+        >
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            {project.name}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label={t('team.bots.removeDestinationLabel', {
+              name: project.name,
+            })}
+            onClick={() =>
+              onProjectsChange(projects.filter((p) => p.id !== project.id))
+            }
+          >
+            {t('team.bots.removeDestination')}
+          </Button>
+        </div>
+      ))}
+      <Field>
+        <FieldLabel id="bot-add-viewer-project-label">
+          {t('team.bots.add.destinationLabel')}
+        </FieldLabel>
+        <ProjectCandidatePicker
+          id="bot-add-viewer-project"
+          ariaLabelledBy="bot-add-viewer-project-label"
+          purpose="bot-destination"
+          excludedProjectIds={[
+            ...destinationIds,
+            ...projects.map((project) => project.id),
+          ]}
+          value={candidate}
+          onChange={setCandidate}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!candidate}
+          onClick={() => {
+            if (!candidate) return
+            onProjectsChange([
+              ...projects,
+              { id: candidate.id, name: candidate.name },
+            ])
+            setCandidate(null)
+          }}
+        >
+          {t('team.bots.addViewerProject')}
+        </Button>
+      </Field>
+    </fieldset>
+  )
+}
+
 function BotDestinations({ bot }: { bot: WorkspaceBotRow }) {
   const { t } = useT()
   return (
@@ -573,6 +669,11 @@ function BotDestinations({ bot }: { bot: WorkspaceBotRow }) {
       ) : (
         <BotDestination bot={bot} />
       )}
+      {bot.viewerProjects?.map((project) => (
+        <div key={project.id}>
+          {project.name} · {t('projectShareDefaults.role.viewer')}
+        </div>
+      ))}
     </>
   )
 }
@@ -593,6 +694,9 @@ function BotDestinationDialog({
     bot.approvedProjects ?? [],
   )
   const [primary, setPrimary] = useState(bot.projectId ?? '')
+  const [viewerProjects, setViewerProjects] = useState<ViewerProject[]>(
+    bot.viewerProjects ?? [],
+  )
   const pending = fetcher.state !== 'idle'
   useFetcherResult(fetcher, (data) => {
     if (data.ok) onClose()
@@ -624,6 +728,13 @@ function BotDestinationDialog({
           primary={primary}
           onProjectsChange={setProjects}
           onPrimaryChange={setPrimary}
+          pending={pending}
+          excludedProjectIds={viewerProjects.map((project) => project.id)}
+        />
+        <BotViewerProjectSelection
+          projects={viewerProjects}
+          destinationIds={projects.map((project) => project.id)}
+          onProjectsChange={setViewerProjects}
           pending={pending}
         />
         <FetcherError
@@ -657,6 +768,7 @@ function BotDestinationDialog({
                   botUserId: bot.id,
                   projectId: primary,
                   projectIds: projects.map((p) => p.id),
+                  viewerProjectIds: viewerProjects.map((p) => p.id),
                   revision: bot.destinationRevision ?? '',
                 },
                 {

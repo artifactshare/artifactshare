@@ -18,6 +18,7 @@ import { nowIso } from '~/lib/datetime'
 import { isPaidPlan, PAID_TIERS } from '~/lib/plan-tier'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
+import { lowerEmail } from '~/lib/grant-emails.server'
 import { REFRESH_CREDENTIAL_TTL_MS } from '~/lib/product-contracts'
 import { computeTextSha256Hex } from '~/lib/sha256'
 import { requireWorkspaceAdmin } from '~/services/workspace/workspace-roles.server'
@@ -45,6 +46,7 @@ export type WorkspaceBotRow = {
   destinationsEditable?: boolean
   destinationRevision?: string
   approvedProjects?: { id: string; name: string; unavailable: boolean }[]
+  viewerProjects?: { id: string; name: string }[]
 }
 
 export type CreateWorkspaceBotResult =
@@ -243,6 +245,18 @@ export async function listWorkspaceBots(
             unavailable: !p.available,
           }))
         : [],
+      viewerProjects: await db
+        .selectFrom('project_share_defaults as g')
+        .innerJoin('artifact_containers as p', 'p.id', 'g.project_container_id')
+        .select(['p.id', 'p.name'])
+        .where(lowerEmail('g.email'), '=', row.email.toLowerCase())
+        .where('g.role', '=', 'viewer')
+        .where('p.workspace_id', '=', workspaceId)
+        .where(
+          sql<boolean>`NOT EXISTS (SELECT 1 FROM bot_destination_projects d WHERE d.family_id = ${row.familyId} AND d.project_id = p.id)`,
+        )
+        .orderBy('p.id')
+        .execute(),
     })),
   )
 }
