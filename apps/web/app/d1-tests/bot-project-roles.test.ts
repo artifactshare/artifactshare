@@ -398,6 +398,110 @@ test('an admin gives a bot view-only projects from its destinations, which it re
   await db.destroy()
 })
 
+test('a CLI list call with project-scoped reads reads no more D1 rows than without', async () => {
+  const { createWorkspaceBot } =
+    await import('../services/bot/bot-members.server')
+  const { listAgentReadableArtifacts } =
+    await import('../services/cli/cli-artifacts.server')
+  const prefix = 'rows'
+  const actor = await seedWorkspace(prefix)
+  const owner = sessionUser({ ...actor, kind: 'human' })
+  const projects = [
+    await seedProject(prefix, 'open', 'workspace'),
+    await seedProject(prefix, 'second', 'workspace'),
+    await seedProject(prefix, 'closed', 'private'),
+    await seedProject(prefix, 'other', 'private'),
+  ]
+  let rowsRead = 0
+  const measured = new Proxy(database, {
+    get(target, property) {
+      if (property !== 'prepare') {
+        const value = Reflect.get(target, property)
+        return typeof value === 'function' ? value.bind(target) : value
+      }
+      return (query: string) => {
+        const observe = (statement: D1PreparedStatement): D1PreparedStatement =>
+          new Proxy(statement, {
+            get(inner, key) {
+              if (key === 'bind')
+                return (...values: unknown[]) => observe(inner.bind(...values))
+              if (key === 'all')
+                return async () => {
+                  const result = await inner.all()
+                  rowsRead += result.meta.rows_read
+                  return result
+                }
+              const value = Reflect.get(inner, key)
+              return typeof value === 'function' ? value.bind(inner) : value
+            },
+          })
+        return observe(target.prepare(query))
+      }
+    },
+  })
+  const db = createDb(database)
+  const created = await createWorkspaceBot(db, actor, {
+    name: 'Reports',
+    projectId: projects[0]!,
+    projectIds: projects,
+  })
+  if (created.kind !== 'ok') throw new Error(created.kind)
+  for (const projectId of projects)
+    for (let i = 0; i < 30; i++) {
+      const uploaded = await uploadShareable(db, owner, {
+        file: new File(['<p>Report</p>'], `report-${i}.html`, {
+          type: 'text/html',
+        }),
+        visibility: i % 2 ? 'workspace' : 'project',
+        grantEmails: [],
+        containerId: projectId,
+      })
+      if (uploaded.kind !== 'ok') throw new Error(uploaded.kind)
+    }
+  const family = await db
+    .selectFrom('cli_family_authorities')
+    .selectAll()
+    .where('user_id', '=', created.botUserId)
+    .executeTakeFirstOrThrow()
+  const bot = sessionUser({
+    id: created.botUserId,
+    workspaceId: actor.workspaceId,
+    email: created.email,
+    kind: 'bot',
+  })
+  const measuredDb = createDb(measured)
+  const reads: Record<string, { rows: number; listed: number }> = {}
+  for (const projectScopedReads of [false, true]) {
+    rowsRead = 0
+    const listed = await listAgentReadableArtifacts(
+      measuredDb,
+      bot,
+      {
+        kind: 'agent',
+        ordinaryBot: true,
+        projectScopedReads,
+        familyId: family.family_id,
+        workspaceId: actor.workspaceId,
+        projectId: projects[0]!,
+        projectNameSnapshot: 'open',
+        agentProfileId: family.agent_profile_id!,
+      },
+      { baseUrl: 'https://example.com' },
+    )
+    if (listed.kind !== 'ok') throw new Error(listed.kind)
+    reads[String(projectScopedReads)] = {
+      rows: rowsRead,
+      listed: listed.data.artifacts.length,
+    }
+  }
+  console.info('cli_list_d1_rows_read', JSON.stringify(reads))
+  expect(reads.true!.listed).toBe(reads.false!.listed)
+  expect(reads.false!.rows).toBeGreaterThan(0)
+  expect(reads.true!.rows).toBeLessThanOrEqual(reads.false!.rows)
+  await measuredDb.destroy()
+  await db.destroy()
+})
+
 test('the backfill gives every ordinary bot a Can post audience row on each destination it lacks one on, and running it again changes nothing', async () => {
   await server.reset()
   database = (await worker.getEnv()).DB
