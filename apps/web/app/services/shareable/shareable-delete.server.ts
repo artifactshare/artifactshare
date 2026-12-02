@@ -22,8 +22,8 @@ import { deleteArtifacts } from '../storage.server'
 import { env } from 'cloudflare:workers'
 import { normalizedEmail } from '~/lib/grant-emails'
 import {
-  projectContainerEditAuthoritySql,
-  canEditProjectContainer,
+  canActOnUnarchivedProject,
+  unarchivedProjectActionSql,
 } from '../project/projects.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { activeWorkspaceAdminSql } from '~/modules/access'
@@ -280,7 +280,7 @@ function shareableDeleteAuthoritySql(
     : null
   const managerAuthority = target.allowManagerDelete
     ? sql<boolean>`
-      ${projectContainerEditAuthoritySql(
+      ${unarchivedProjectActionSql(
         target.workspaceId,
         target.containerId ?? '',
         {
@@ -288,6 +288,7 @@ function shareableDeleteAuthoritySql(
           email: user.email ?? '',
           emailVerified: user.emailVerified,
         },
+        'project.deleteOthersArtifact',
       )}
       AND (
         shareables.visibility = 'project'
@@ -377,13 +378,14 @@ async function canManagerDeleteProjectShareable(
   },
 ): Promise<boolean> {
   const email = user.email ?? ''
-  const canManage = await canEditProjectContainer(
+  const canDelete = await canActOnUnarchivedProject(
     db,
     target.projectWorkspaceId,
     target.projectContainerId,
     { id: user.id, email, emailVerified: user.emailVerified },
+    'project.deleteOthersArtifact',
   )
-  if (!canManage) return false
+  if (!canDelete) return false
 
   if (target.visibility === 'project') return true
 

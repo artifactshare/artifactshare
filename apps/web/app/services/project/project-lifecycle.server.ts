@@ -10,7 +10,6 @@ import {
   type ProjectSummary,
   type ShareableViewer,
   findWorkspaceProjectAnyState,
-  managesProjectSql,
   normalizeProjectName,
   normalizeProjectDescription,
 } from './projects.server'
@@ -19,6 +18,7 @@ import {
   listProjectAudienceEmails,
 } from './project-share-defaults.server'
 import { scheduleWorkspaceSearch } from '../search-index/schedule.server'
+import { projectActionAllowedSql, type ProjectAction } from '~/modules/access'
 
 export type CreateProjectContainerResult =
   | { kind: 'ok'; id: string }
@@ -317,8 +317,9 @@ export async function editProjectContainerSettings(
         workspaceId,
         projectId,
         user,
+        'project.edit',
       )
-      if (!project?.canManage) return { kind: 'forbidden' }
+      if (!project?.allowed) return { kind: 'forbidden' }
     }
 
     if (wantsMetadata) {
@@ -398,8 +399,9 @@ async function loadProjectForManagement(
   workspaceId: string,
   projectId: string,
   actor: ShareableViewer,
+  action: ProjectAction,
 ): Promise<{
-  canManage: boolean
+  allowed: boolean
   archivedAt: string | null
   name: string
   description: string | null
@@ -412,7 +414,7 @@ async function loadProjectForManagement(
       'c.name',
       'c.description',
       'c.base_visibility',
-      sql<number>`${managesProjectSql('c', actor)}`.as('can_manage'),
+      sql<number>`${projectActionAllowedSql('c', actor, action)}`.as('allowed'),
     ])
     .where('c.id', '=', projectId)
     .where('c.workspace_id', '=', workspaceId)
@@ -420,7 +422,7 @@ async function loadProjectForManagement(
     .executeTakeFirst()
   if (!row) return null
   return {
-    canManage: row.can_manage === 1,
+    allowed: row.allowed === 1,
     archivedAt: row.archived_at,
     name: row.name,
     description: row.description,
@@ -439,9 +441,10 @@ export async function archiveProjectContainer(
     workspaceId,
     projectId,
     actor,
+    'project.archive',
   )
   if (!project) return 'not-found'
-  if (!project.canManage) return 'forbidden'
+  if (!project.allowed) return 'forbidden'
   if (project.archivedAt !== null) return 'ok'
 
   const now = nowIso()
@@ -482,9 +485,10 @@ async function restoreProjectContainer(
     workspaceId,
     projectId,
     actor,
+    'project.archive',
   )
   if (!project) return 'not-found'
-  if (!project.canManage) return 'forbidden'
+  if (!project.allowed) return 'forbidden'
   if (project.archivedAt === null && !settings) return 'ok'
 
   const restoredSettings = settings ?? {
@@ -736,9 +740,10 @@ export async function deleteProjectContainer(
     workspaceId,
     projectId,
     actor,
+    'project.delete',
   )
   if (!project) return 'not-found'
-  if (!project.canManage) return 'forbidden'
+  if (!project.allowed) return 'forbidden'
 
   const occupant = await db
     .selectFrom('shareables')

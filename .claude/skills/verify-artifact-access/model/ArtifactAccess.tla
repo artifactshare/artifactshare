@@ -229,10 +229,11 @@ DropdownListed ==
        \/ ~sameWs /\ projectGrant /\ verified
 (* project-membership.server.ts visibleProjectContainerToViewerSql: join and
    leave (accessibleProject) and the membership resource route. *)
-(* projects.server.ts projectContainerEditAuthoritySql via managesProjectSql,
-   the creator and manager branches: archive, audience edits and deleting
-   another poster's file. A manager is an audience entry with the manager
-   role, and counts only inside the project workspace (inProjectWorkspaceSql). *)
+(* roles.ts projectActionAllowedSql for the manager actions, as
+   projects.server.ts unarchivedProjectActionSql applies it, the creator and
+   manager branches: archive, audience edits and deleting another poster's
+   file. A manager is an audience entry with the manager role, and counts only
+   inside the project workspace (inProjectWorkspaceSql). *)
 ProjectManage ==
     /\ kind = "project" /\ ~archived
     /\ \/ creator /\ sameWs /\ ~Revoked

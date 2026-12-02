@@ -9,7 +9,10 @@ import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { activeWorkspaceAdminSql } from './workspace-admin'
 import { workspaceAccessRevokedSql } from './facts'
-import { canEditProjectContainer } from '~/services/project/projects.server'
+import {
+  canActOnUnarchivedProject,
+  canEditProjectContainer,
+} from '~/services/project/projects.server'
 import {
   effectiveProjectRole,
   projectActionAllowedSql,
@@ -398,7 +401,7 @@ describe('project roles decide project management exactly as the creator, Team a
     expect(mismatches).toEqual([])
   }, 60_000)
 
-  test('the settings and audience check matches the old guard', async () => {
+  test('the unarchived checks behind settings, audience, file deletion and access approval match the old guards', async () => {
     const mismatches: string[] = []
     for (const actorCase of matrix.actors) {
       const { actor } = actorCase
@@ -412,22 +415,70 @@ describe('project roles decide project management exactly as the creator, Team a
             sql.ref('c.id'),
             actor,
           )}`.as('edit'),
+          sql<number>`${oldApproveProjectGuardSql('c', actor)}`.as(
+            'approve_guard',
+          ),
         ])
         .where('c.workspace_id', '=', ws)
         .execute()
-      const oldById = new Map(oldRows.map((row) => [row.id, row.edit === 1]))
+      const newGuardRows = await db
+        .selectFrom('artifact_containers as c')
+        .select([
+          'c.id',
+          sql<number>`(c.archived_at IS NULL AND ${projectActionAllowedSql(
+            'c',
+            actor,
+            'project.approveAccessRequest',
+          )})`.as('approve_guard'),
+        ])
+        .where('c.workspace_id', '=', ws)
+        .execute()
+      const oldById = new Map(oldRows.map((row) => [row.id, row]))
+      const newGuardById = new Map(
+        newGuardRows.map((row) => [row.id, row.approve_guard]),
+      )
       const projects = matrix.projects.get(actorCase.index) ?? []
       const decisions = await Promise.all(
-        projects.map(async (project) => ({
-          project,
-          edit: await canEditProjectContainer(db, ws, project.id, actor),
-        })),
+        projects.map(async (project) => {
+          const [edit, deleteOthers, approve] = await Promise.all([
+            canEditProjectContainer(db, ws, project.id, actor),
+            canActOnUnarchivedProject(
+              db,
+              ws,
+              project.id,
+              actor,
+              'project.deleteOthersArtifact',
+            ),
+            canActOnUnarchivedProject(
+              db,
+              ws,
+              project.id,
+              actor,
+              'project.approveAccessRequest',
+            ),
+          ])
+          return { project, edit, deleteOthers, approve }
+        }),
       )
-      for (const { project, edit } of decisions) {
-        const oldEdit = oldById.get(project.id)
+      for (const { project, edit, deleteOthers, approve } of decisions) {
+        const label = describeCase(actorCase, project)
+        const old = oldById.get(project.id)
+        if (!old) {
+          mismatches.push(`${label}: project row missing`)
+          continue
+        }
+        const oldEdit = old.edit === 1
+        const oldApprove = oldEdit && old.approve_guard === 1
+        const newApprove = approve && newGuardById.get(project.id) === 1
         if (edit !== oldEdit)
+          mismatches.push(`${label}: edit was ${oldEdit}, now ${edit}`)
+        if (deleteOthers !== oldEdit)
           mismatches.push(
-            `${describeCase(actorCase, project)}: edit was ${oldEdit}, now ${edit}`,
+            `${label}: delete another poster's file was ${oldEdit}, now ${deleteOthers}`,
+          )
+        if (newApprove !== oldApprove)
+          mismatches.push(
+            `${label}: approve was ${oldApprove}, now ${newApprove}`,
           )
       }
     }
