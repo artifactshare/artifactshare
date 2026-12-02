@@ -372,7 +372,7 @@ describe('requireUserApiWithBearerMiddleware', () => {
         code: 'bot-token-not-imported',
         details: {
           import_command: expect.stringContaining(
-            'profiles import-token --profile <name>',
+            'profiles import-token --profile bot',
           ),
         },
       },

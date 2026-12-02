@@ -779,12 +779,12 @@ export function botTokenNotImportedError(
 ): CliError {
   const fromEnv = source === 'env'
   const tokenVariable = fromEnv ? TOKEN_ENV_VAR : 'TOKEN'
-  const importCommand = `printf '%s' "$${tokenVariable}" | ${CLI_INVOCATION} profiles import-token --profile <name>`
+  const importCommand = `printf '%s' "$${tokenVariable}" | ${CLI_INVOCATION} profiles import-token --profile bot`
   return cliError({
     code: 'bot_token_not_imported',
     message: 'This bot token has not been imported.',
     why: `${fromEnv ? TOKEN_ENV_VAR : TOKEN_OPTION} holds a workspace bot token (${BOT_TOKEN_PREFIX} prefix), which works only after profiles import-token exchanges it for a rotating credential. It was not sent.`,
-    hint: `Import it once with ${importCommand}. The import consumes the displayed token. Then ${fromEnv ? `unset ${TOKEN_ENV_VAR}` : `drop ${TOKEN_OPTION}`} and pass --profile <name>.`,
+    hint: `Import it once with ${importCommand}. The import consumes the displayed token. Then ${fromEnv ? `unset ${TOKEN_ENV_VAR}` : `drop ${TOKEN_OPTION}`} and pass --profile bot.`,
     agentRecoverable: true,
     requiresHuman: false,
     recovery: { kind: 'run_command', command: importCommand },

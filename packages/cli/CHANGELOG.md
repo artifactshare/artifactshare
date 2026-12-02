@@ -5,7 +5,7 @@ For user-facing announcements, see https://artifactshare.com/updates?product=cli
 
 ## 0.24.6 - 2026-12-02
 
-- Explain a workspace bot token that has not been imported. A bot token (`asb_` prefix) set directly in `ARTIFACTSHARE_TOKEN` or `--token` used to be sent as is, so `whoami`, `doctor`, and every other command failed with a bare 401 and no next step. The CLI now stops before sending it, with `bot_token_not_imported` and the command to run: `printf '%s' "$ARTIFACTSHARE_TOKEN" | npx --yes @artifactshare/cli profiles import-token --profile <name>`, then unset `ARTIFACTSHARE_TOKEN` and pass `--profile <name>`. The import consumes the displayed token, so run it once. The server gives the same guidance to a raw bot token sent as a bearer. Update the bundled skill to version 74.
+- Explain a workspace bot token that has not been imported. A bot token (`asb_` prefix) set directly in `ARTIFACTSHARE_TOKEN` or `--token` used to be sent as is, so `whoami`, `doctor`, and every other command failed with a bare 401 and no next step. The CLI now stops before sending it, with `bot_token_not_imported` and the command to run: `printf '%s' "$ARTIFACTSHARE_TOKEN" | npx --yes @artifactshare/cli profiles import-token --profile bot`, then unset `ARTIFACTSHARE_TOKEN` and pass `--profile bot`. The import consumes the displayed token, so run it once. The server gives the same guidance to a raw bot token sent as a bearer. Update the bundled skill to version 74.
 
 ## 0.24.5 - 2026-12-01
 

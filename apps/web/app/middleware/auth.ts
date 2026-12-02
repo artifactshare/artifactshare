@@ -129,12 +129,12 @@ export const requireUserApiWithBearerMiddleware: MiddlewareFunction = async (
   throw new Response('Unauthorized', { status: 401 })
 }
 
-const BOT_TOKEN_IMPORT_COMMAND = `printf '%s' "$TOKEN" | npx --yes @artifactshare/cli profiles import-token --profile <name>`
+const BOT_TOKEN_IMPORT_COMMAND = `printf '%s' "$TOKEN" | npx --yes @artifactshare/cli profiles import-token --profile bot`
 
 function botTokenNotImportedResponse() {
   return errorResponse(
     'bot-token-not-imported',
-    `This is a workspace bot token that has not been imported. Import it once with ${BOT_TOKEN_IMPORT_COMMAND}. The import consumes the token. Then use --profile <name> instead of the raw token.`,
+    `This is a workspace bot token that has not been imported. Import it once with ${BOT_TOKEN_IMPORT_COMMAND}. The import consumes the token. Then use --profile bot instead of the raw token.`,
     401,
     { details: { import_command: BOT_TOKEN_IMPORT_COMMAND } },
   )

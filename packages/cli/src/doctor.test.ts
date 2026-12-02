@@ -656,7 +656,7 @@ for (const command of ['whoami', 'doctor']) {
           assert.equal(payload.error.details.credential_source, source)
           assert.match(
             payload.error.recovery.command,
-            /^printf '%s' "\$\w+" \| npx --yes @artifactshare\/cli profiles import-token --profile <name>$/,
+            /^printf '%s' "\$\w+" \| npx --yes @artifactshare\/cli profiles import-token --profile bot$/,
           )
 
           expectSuccess(
