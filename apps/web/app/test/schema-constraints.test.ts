@@ -949,7 +949,6 @@ describe.each(currentSchemaSources)('constraints (%s)', (_name, create) => {
       set('link_expiry_default_days = 2, link_expiry_max_days = 1'),
     ).toThrow()
     expect(set('link_sharing_enabled = 2')).toThrow()
-    expect(set('external_posting_enabled = 2')).toThrow()
 
     set('link_expiry_default_days = NULL, link_expiry_max_days = NULL')()
   })

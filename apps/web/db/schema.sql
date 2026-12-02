@@ -42,8 +42,6 @@ CREATE TABLE workspaces (
   stripe_subscription_status  TEXT NOT NULL DEFAULT 'none',
   link_sharing_enabled        INTEGER NOT NULL DEFAULT 0
                               CHECK (link_sharing_enabled IN (0, 1)),
-  external_posting_enabled    INTEGER NOT NULL DEFAULT 0
-                              CHECK (external_posting_enabled IN (0, 1)),
   link_expiry_default_days    INTEGER
                               DEFAULT 30
                               CHECK (
