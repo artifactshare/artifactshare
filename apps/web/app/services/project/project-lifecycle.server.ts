@@ -8,7 +8,9 @@ import { isSqliteConstraintError } from '~/lib/d1-errors.server'
 import { planTier } from '~/lib/plan-tier'
 import {
   type ProjectSummary,
+  type ShareableViewer,
   findWorkspaceProjectAnyState,
+  managesProjectSql,
   normalizeProjectName,
   normalizeProjectDescription,
 } from './projects.server'
@@ -16,10 +18,6 @@ import {
   saveProjectShareDefaults,
   listProjectAudienceEmails,
 } from './project-share-defaults.server'
-import {
-  isWorkspaceAccessRevoked,
-  isTeamWorkspaceAdmin,
-} from '~/modules/access'
 import { scheduleWorkspaceSearch } from '../search-index/schedule.server'
 
 export type CreateProjectContainerResult =
@@ -302,7 +300,7 @@ export async function editProjectContainerSettings(
       db,
       workspaceId,
       projectId,
-      user.id,
+      user,
     )
     if (result === 'not-found') return { kind: 'not-found' }
     if (result === 'forbidden') return { kind: 'forbidden' }
@@ -318,7 +316,7 @@ export async function editProjectContainerSettings(
         db,
         workspaceId,
         projectId,
-        user.id,
+        user,
       )
       if (!project?.canManage) return { kind: 'forbidden' }
     }
@@ -342,7 +340,7 @@ export async function editProjectContainerSettings(
           db,
           workspaceId,
           projectId,
-          user.id,
+          user,
           { name, description, baseVisibility },
         )
         if (restored === 'not-found') return { kind: 'not-found' }
@@ -382,7 +380,7 @@ export async function editProjectContainerSettings(
       db,
       workspaceId,
       projectId,
-      user.id,
+      user,
     )
     if (result === 'not-found') return { kind: 'not-found' }
     if (result === 'forbidden') return { kind: 'forbidden' }
@@ -399,7 +397,7 @@ async function loadProjectForManagement(
   db: Kysely<DB>,
   workspaceId: string,
   projectId: string,
-  userId: string,
+  actor: ShareableViewer,
 ): Promise<{
   canManage: boolean
   archivedAt: string | null
@@ -410,23 +408,19 @@ async function loadProjectForManagement(
   const row = await db
     .selectFrom('artifact_containers as c')
     .select([
-      'c.created_by_id',
       'c.archived_at',
       'c.name',
       'c.description',
       'c.base_visibility',
+      sql<number>`${managesProjectSql('c', actor)}`.as('can_manage'),
     ])
     .where('c.id', '=', projectId)
     .where('c.workspace_id', '=', workspaceId)
     .where('c.kind', '=', 'project')
     .executeTakeFirst()
   if (!row) return null
-  const canManage =
-    (row.created_by_id === userId &&
-      !(await isWorkspaceAccessRevoked(db, workspaceId, userId))) ||
-    (await isTeamWorkspaceAdmin(db, { id: userId, workspaceId }, workspaceId))
   return {
-    canManage,
+    canManage: row.can_manage === 1,
     archivedAt: row.archived_at,
     name: row.name,
     description: row.description,
@@ -438,13 +432,13 @@ export async function archiveProjectContainer(
   db: Kysely<DB>,
   workspaceId: string,
   projectId: string,
-  userId: string,
+  actor: ShareableViewer,
 ): Promise<ProjectArchiveResult> {
   const project = await loadProjectForManagement(
     db,
     workspaceId,
     projectId,
-    userId,
+    actor,
   )
   if (!project) return 'not-found'
   if (!project.canManage) return 'forbidden'
@@ -467,16 +461,16 @@ export function unarchiveProjectContainer(
   db: Kysely<DB>,
   workspaceId: string,
   projectId: string,
-  userId: string,
+  actor: ShareableViewer,
 ): Promise<ProjectUnarchiveResult> {
-  return restoreProjectContainer(db, workspaceId, projectId, userId)
+  return restoreProjectContainer(db, workspaceId, projectId, actor)
 }
 
 async function restoreProjectContainer(
   db: Kysely<DB>,
   workspaceId: string,
   projectId: string,
-  userId: string,
+  actor: ShareableViewer,
   settings?: {
     name: string
     description: string | null
@@ -487,7 +481,7 @@ async function restoreProjectContainer(
     db,
     workspaceId,
     projectId,
-    userId,
+    actor,
   )
   if (!project) return 'not-found'
   if (!project.canManage) return 'forbidden'
@@ -735,13 +729,13 @@ export async function deleteProjectContainer(
   db: Kysely<DB>,
   workspaceId: string,
   projectId: string,
-  userId: string,
+  actor: ShareableViewer,
 ): Promise<ProjectDeleteResult> {
   const project = await loadProjectForManagement(
     db,
     workspaceId,
     projectId,
-    userId,
+    actor,
   )
   if (!project) return 'not-found'
   if (!project.canManage) return 'forbidden'

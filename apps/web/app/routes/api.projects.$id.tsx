@@ -41,7 +41,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
   if (op === 'archive') {
     return mapArchiveResult(
-      await archiveProjectContainer(db, user.workspaceId, params.id, user.id),
+      await archiveProjectContainer(db, user.workspaceId, params.id, user),
     )
   }
   if (op === 'unarchive') {
@@ -49,7 +49,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       db,
       user,
       getLocale(request, user.locale),
-      await unarchiveProjectContainer(db, user.workspaceId, params.id, user.id),
+      await unarchiveProjectContainer(db, user.workspaceId, params.id, user),
     )
   }
   if (op === 'delete') {
@@ -57,7 +57,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       db,
       user.workspaceId,
       params.id,
-      user.id,
+      user,
     )
     if (result === 'not-found') {
       return refusalResponse('project-not-found')

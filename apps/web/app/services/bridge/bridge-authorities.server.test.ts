@@ -28,6 +28,8 @@ vi.mock('~/lib/d1-batch.server', async (importOriginal) => {
   }
 })
 
+const ADMIN = { id: 'admin', email: 'admin@example.com', emailVerified: true }
+
 let sqlite: DatabaseSync
 let db: Kysely<DB>
 
@@ -283,7 +285,7 @@ test('ordinary bot approval becomes irrelevant after bridge conversion', async (
       VALUES ('credential-1','bot1','hash','family-1','2099-01-01','2026-01-01');
   `)
   expect(
-    await deleteProjectContainer(db, 'ws1', 'secondary-1', 'admin'),
+    await deleteProjectContainer(db, 'ws1', 'secondary-1', ADMIN),
   ).toMatchObject({ kind: 'has-agent-credentials' })
   expect(
     await createBridgeAuthorityForBot(
@@ -298,12 +300,12 @@ test('ordinary bot approval becomes irrelevant after bridge conversion', async (
       },
     ),
   ).toMatchObject({ kind: 'ok' })
-  expect(await deleteProjectContainer(db, 'ws1', 'secondary-1', 'admin')).toBe(
+  expect(await deleteProjectContainer(db, 'ws1', 'secondary-1', ADMIN)).toBe(
     'ok',
   )
-  expect(
-    await deleteProjectContainer(db, 'ws1', 'fallback-1', 'admin'),
-  ).not.toBe('ok')
+  expect(await deleteProjectContainer(db, 'ws1', 'fallback-1', ADMIN)).not.toBe(
+    'ok',
+  )
 })
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))

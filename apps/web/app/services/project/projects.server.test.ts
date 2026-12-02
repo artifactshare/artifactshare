@@ -38,6 +38,8 @@ import {
 } from './project-placement.server'
 import { projectPlacementSql } from '~/modules/access'
 
+const OWNER = { id: 'u1', email: 'owner@example.com', emailVerified: true }
+
 // Existing normalization tests predate the actor-shaped service boundary and
 // all seed the same creator. Keep their fixtures compact while routing every
 // call through the production actor API.
@@ -706,7 +708,7 @@ describe('project share defaults', () => {
     ).not.toBeNull()
   })
 
-  test('editProjectContainerSettings stays limited to the creator and admins', async () => {
+  test('editProjectContainerSettings lets a project manager edit, archive and restore', async () => {
     await seedUser(db, { id: 'u-manager', email: 'manager@example.com' })
     await seedShareDefault(db, {
       email: 'manager@example.com',
@@ -721,15 +723,70 @@ describe('project share defaults', () => {
     await expect(
       editProjectContainerSettings(db, 'ws-a', 'project-a', manager, {
         name: 'Renamed by manager',
-      }),
-    ).resolves.toEqual({ kind: 'forbidden' })
-    await expect(
-      editProjectContainerSettings(db, 'ws-a', 'project-a', manager, {
+        description: 'Managed',
+        baseVisibility: 'private',
         addEmails: ['new@example.com'],
       }),
-    ).resolves.toEqual({ kind: 'forbidden' })
-    await expect(listEmails()).resolves.toEqual(['manager@example.com'])
+    ).resolves.toMatchObject({
+      kind: 'ok',
+      project: {
+        name: 'Renamed by manager',
+        description: 'Managed',
+        baseVisibility: 'private',
+      },
+      audience: ['manager@example.com', 'new@example.com'],
+    })
+
+    const archived = await editProjectContainerSettings(
+      db,
+      'ws-a',
+      'project-a',
+      manager,
+      { archived: true },
+    )
+    expect(archived.kind).toBe('ok')
+    expect(
+      archived.kind === 'ok' ? archived.project.archivedAt : null,
+    ).not.toBeNull()
+
+    await expect(
+      editProjectContainerSettings(db, 'ws-a', 'project-a', manager, {
+        archived: false,
+        name: 'Restored by manager',
+      }),
+    ).resolves.toMatchObject({
+      kind: 'ok',
+      project: { name: 'Restored by manager', archivedAt: null },
+    })
   })
+
+  test.each(['contributor', 'viewer'] as const)(
+    'editProjectContainerSettings refuses a %s',
+    async (role) => {
+      await seedUser(db, { id: 'u-member', email: 'member@example.com' })
+      await seedShareDefault(db, { email: 'member@example.com', role })
+      const member = {
+        id: 'u-member',
+        email: 'member@example.com',
+        emailVerified: true,
+      }
+
+      await expect(
+        editProjectContainerSettings(db, 'ws-a', 'project-a', member, {
+          name: 'Renamed by member',
+        }),
+      ).resolves.toEqual({ kind: 'forbidden' })
+      await expect(
+        editProjectContainerSettings(db, 'ws-a', 'project-a', member, {
+          archived: true,
+        }),
+      ).resolves.toEqual({ kind: 'forbidden' })
+      await expect(listEmails()).resolves.toEqual(['member@example.com'])
+      await expect(
+        findWorkspaceProjectAnyState(db, 'ws-a', 'project-a', OWNER),
+      ).resolves.toMatchObject({ name: 'Project A', archivedAt: null })
+    },
+  )
 
   test('editProjectContainerSettings refuses metadata edits on archived projects', async () => {
     await db
@@ -860,7 +917,7 @@ describe('concurrent project restore', () => {
       })
 
       await expect(
-        unarchiveProjectContainer(racingDb, 'ws-a', 'project-a', 'u1'),
+        unarchiveProjectContainer(racingDb, 'ws-a', 'project-a', OWNER),
       ).resolves.toBe('ok')
 
       expect(restoredByConcurrentRequest).toBe(true)
@@ -1128,7 +1185,7 @@ describe('canEditProjectContainer', () => {
       .execute()
 
     await expect(
-      archiveProjectContainer(db, 'ws-a', 'project-a', 'u1'),
+      archiveProjectContainer(db, 'ws-a', 'project-a', OWNER),
     ).resolves.toBe('forbidden')
     await expect(
       db
@@ -1623,7 +1680,7 @@ describe('unarchiveProjectContainer plan limits', () => {
   test('rejects unarchive when the active project limit is reached', async () => {
     await seedProjects(6, 0)
     await expect(
-      unarchiveProjectContainer(db, 'ws-a', 'project-0', 'u1'),
+      unarchiveProjectContainer(db, 'ws-a', 'project-0', OWNER),
     ).resolves.toEqual({
       kind: 'project-limit-reached',
       limit: 5,
@@ -1642,7 +1699,7 @@ describe('unarchiveProjectContainer plan limits', () => {
   test('unarchives when below the active project limit', async () => {
     await seedProjects(5, 0)
     await expect(
-      unarchiveProjectContainer(db, 'ws-a', 'project-0', 'u1'),
+      unarchiveProjectContainer(db, 'ws-a', 'project-0', OWNER),
     ).resolves.toBe('ok')
     expect(
       await db
@@ -1678,7 +1735,7 @@ describe('unarchiveProjectContainer plan limits', () => {
     }
 
     await expect(
-      unarchiveProjectContainer(db, 'ws-a', 'project-0', 'u1'),
+      unarchiveProjectContainer(db, 'ws-a', 'project-0', OWNER),
     ).resolves.toBe('ok')
   })
 })

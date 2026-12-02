@@ -1779,7 +1779,7 @@ const projectsEditDefinition = define({
 
 Common failures:
   target_not_found       Use a project id from projects list
-  forbidden              Only the creator or workspace admin can edit project settings
+  forbidden              Only the creator, a member with Can manage, or a workspace admin can edit project settings
   project_archived       Retry with --unarchive, or unarchive first
   project_name_conflict  Choose another name or archive the existing project first
   too_many_grants        Remove project audience entries before adding more

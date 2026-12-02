@@ -1327,7 +1327,7 @@
   "project.errorCreateNotAllowed": "You do not have permission to create projects in this workspace.",
   "project.errorProjectLimitReached": "You've reached your plan's project limit ({limit} projects). Upgrade your plan or archive existing projects.",
   "project.errorProjectLimitBillingLink": "View billing settings",
-  "project.errorEditForbidden": "Only the project creator or a workspace admin can edit this project.",
+  "project.errorEditForbidden": "Only the project creator, a workspace admin, or a project member set to Can manage can edit this project.",
   "project.archive": "Archive",
   "project.delete": "Delete",
   "projectArchive.entryLink": "Archived projects",

@@ -38,11 +38,8 @@ import {
   projectDetailH1ClassName,
 } from '~/components/app/project-detail-styles'
 import { listMainClassName } from '~/components/app/page-shell-styles'
-import { isTeamWorkspaceAdmin } from '~/modules/access'
 type LoaderData = {
-  projects: ProjectSummary[]
-  userId: string
-  isAdmin: boolean
+  projects: (ProjectSummary & { canManage: boolean })[]
   workspaceId: string
   workspaceName: string
 }
@@ -53,20 +50,17 @@ export async function loader({
   const user = requireUser(context)
 
   const db = createDb()
-  const [workspace, projects, isAdmin] = await Promise.all([
+  const [workspace, projects] = await Promise.all([
     db
       .selectFrom('workspaces')
       .select(['name', 'hd'])
       .where('id', '=', user.workspaceId)
       .executeTakeFirst(),
     listArchivedWorkspaceProjects(db, user.workspaceId, user),
-    isTeamWorkspaceAdmin(db, user, user.workspaceId),
   ])
 
   return {
     projects,
-    userId: user.id,
-    isAdmin,
     workspaceId: user.workspaceId,
     workspaceName: workspace?.name ?? workspace?.hd ?? 'Files',
   }
@@ -76,7 +70,7 @@ export default function ArchivedProjects({ loaderData }: Route.ComponentProps) {
   const formatRelative = useRelativeTime()
   const { tPlural, t, locale } = useT()
   const revalidator = useRevalidator()
-  const { projects, userId, isAdmin, workspaceId, workspaceName } = loaderData
+  const { projects, workspaceId, workspaceName } = loaderData
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null)
 
   const refresh = () => revalidator.revalidate()
@@ -139,7 +133,6 @@ export default function ArchivedProjects({ loaderData }: Route.ComponentProps) {
         ) : (
           <ul className="mt-2 list-none p-0">
             {projects.map((project) => {
-              const canManage = isAdmin || project.createdById === userId
               return (
                 <ArchivedProjectRow key={project.id}>
                   <span
@@ -161,7 +154,7 @@ export default function ArchivedProjects({ loaderData }: Route.ComponentProps) {
                         : ''}
                     </small>
                   </div>
-                  {canManage ? (
+                  {project.canManage ? (
                     <div className="max-nav:flex-col max-nav:items-stretch flex shrink-0 gap-2">
                       <UnarchiveProjectButton
                         projectId={project.id}

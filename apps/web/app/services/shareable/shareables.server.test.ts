@@ -6156,12 +6156,7 @@ describe('createVersion', () => {
     ])
     observed = undefined
     expect(
-      await archiveProjectContainer(
-        db,
-        OWNER.workspaceId,
-        'project-a',
-        OWNER.id,
-      ),
+      await archiveProjectContainer(db, OWNER.workspaceId, 'project-a', OWNER),
     ).toBe('ok')
     await Promise.all(searchSync.tasks)
     expect(observed).toEqual([
@@ -6173,7 +6168,7 @@ describe('createVersion', () => {
         db,
         OWNER.workspaceId,
         'project-a',
-        OWNER.id,
+        OWNER,
       ),
     ).toBe('ok')
     await Promise.all(searchSync.tasks)

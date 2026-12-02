@@ -188,7 +188,7 @@ export function registerProjectTools(
     {
       title: 'Edit project',
       description: toolDescription(
-        "Change a project's settings in one call: rename it, edit its description, change its sharing scope, add or remove people from its audience, and archive or unarchive it. Pass only the fields you want to change; omitted fields are left as-is. The audience (add_emails / remove_emails) is who can view the project's private-scoped artifacts, including people outside the workspace. Set archived to true to hide the project from the active list, or false to bring it back. Only the project's creator or a workspace admin can edit it. Editing a project's name, description, scope, or audience requires it to be active — pass archived: false in the same call to unarchive and edit it together.",
+        "Change a project's settings in one call: rename it, edit its description, change its sharing scope, add or remove people from its audience, and archive or unarchive it. Pass only the fields you want to change; omitted fields are left as-is. The audience (add_emails / remove_emails) is who can view the project's private-scoped artifacts, including people outside the workspace. Set archived to true to hide the project from the active list, or false to bring it back. Only the project's creator, an audience member with the manager role (shown as Can manage), or a workspace admin can edit it. Editing a project's name, description, scope, or audience requires it to be active — pass archived: false in the same call to unarchive and edit it together.",
       ),
       outputSchema: EDIT_PROJECT_OUTPUT_SCHEMA,
       annotations: PUBLIC_IDEMPOTENT_DESTRUCTIVE_ANNOTATIONS,
@@ -326,7 +326,7 @@ function projectForbiddenError(): ToolTextResult {
     code: 'forbidden',
     message: 'You do not have permission to edit that project.',
     recoverable_by: 'human',
-    hint: "Only the project's creator or a workspace admin can edit it.",
+    hint: "Only the project's creator, an audience member with the manager role (shown as Can manage), or a workspace admin can edit it.",
   })
 }
 

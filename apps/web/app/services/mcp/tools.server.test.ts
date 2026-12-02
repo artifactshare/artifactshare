@@ -4753,6 +4753,81 @@ describe('headless publish wiring', () => {
     expect(row?.archived_at).not.toBeNull()
   })
 
+  async function seedProjectWithCallerRole(
+    role: 'viewer' | 'contributor' | 'manager',
+  ): Promise<string> {
+    await seedUser(db, { id: 'creator-2', workspaceId: 'ws-a' })
+    const id = await createTestProject(db, 'ws-a', 'creator-2', {
+      name: `Created by someone else (${role})`,
+      description: null,
+      baseVisibility: 'private',
+    })
+    await db
+      .insertInto('project_share_defaults')
+      .values({
+        id: `default-${id}`,
+        project_container_id: id,
+        email: 'owner-1@example.com',
+        role,
+        display_name: null,
+        created_by_id: 'creator-2',
+        created_at: NOW,
+        updated_at: NOW,
+      })
+      .execute()
+    return id
+  }
+
+  test('edit_project lets a project manager edit, archive and restore a project they did not create', async () => {
+    const id = await seedProjectWithCallerRole('manager')
+
+    expect(
+      editProjectContent(
+        await callTool(db, 'edit_project', {
+          id,
+          name: 'Renamed by a manager',
+          add_emails: ['guest@example.com'],
+        }),
+      ),
+    ).toMatchObject({
+      name: 'Renamed by a manager',
+      audience: ['guest@example.com', 'owner-1@example.com'],
+    })
+    expect(
+      editProjectContent(
+        await callTool(db, 'edit_project', { id, archived: true }),
+      ).archived,
+    ).toBe(true)
+    expect(
+      editProjectContent(
+        await callTool(db, 'edit_project', { id, archived: false }),
+      ).archived,
+    ).toBe(false)
+  })
+
+  test.each(['contributor', 'viewer'] as const)(
+    'edit_project refuses a %s',
+    async (role) => {
+      const id = await seedProjectWithCallerRole(role)
+
+      for (const args of [{ name: 'Renamed' }, { archived: true }]) {
+        expect(
+          errorPayload(await callTool(db, 'edit_project', { id, ...args })),
+        ).toMatchObject({ code: 'forbidden' })
+      }
+      await expect(
+        db
+          .selectFrom('artifact_containers')
+          .select(['name', 'archived_at'])
+          .where('id', '=', id)
+          .executeTakeFirst(),
+      ).resolves.toEqual({
+        name: `Created by someone else (${role})`,
+        archived_at: null,
+      })
+    },
+  )
+
   test('edit_project unarchives and edits a project in one call', async () => {
     const id = await createTestProject(db, 'ws-a', 'owner-1', {
       name: 'Dormant',

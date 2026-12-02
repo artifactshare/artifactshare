@@ -48,7 +48,12 @@ import * as serverEntry from '~/entry.server'
 import { action as botsAction } from '~/routes/_protected/settings/_content/bots'
 import { settingsAdminMiddleware } from '~/routes/_protected/settings/+lib/settings-admin.server'
 
-const ADMIN = { id: 'admin1', workspaceId: 'ws1' }
+const ADMIN = {
+  id: 'admin1',
+  workspaceId: 'ws1',
+  email: 'admin1@example.com',
+  emailVerified: true,
+}
 
 let sqlite: DatabaseSync
 let db: Kysely<DB>
@@ -563,7 +568,7 @@ describe('stopWorkspaceBot', () => {
         .get(),
     ).toEqual({ fallback_project_id: null })
     await expect(
-      deleteProjectContainer(db, 'ws1', 'proj1', ADMIN.id),
+      deleteProjectContainer(db, 'ws1', 'proj1', ADMIN),
     ).resolves.toBe('ok')
   })
 
@@ -1106,12 +1111,12 @@ test('secondary approval blocks deletion while live and is detached after stop',
     projectIds: ['a', 'b'],
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
-  expect(await deleteProjectContainer(db, 'ws1', 'b', ADMIN.id)).toEqual({
+  expect(await deleteProjectContainer(db, 'ws1', 'b', ADMIN)).toEqual({
     kind: 'has-agent-credentials',
     holderName: 'Reports',
   })
   await stopWorkspaceBot(db, ADMIN, created.botUserId)
-  expect(await deleteProjectContainer(db, 'ws1', 'b', ADMIN.id)).toBe('ok')
+  expect(await deleteProjectContainer(db, 'ws1', 'b', ADMIN)).toBe('ok')
 })
 
 test.each([

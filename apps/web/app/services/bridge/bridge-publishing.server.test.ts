@@ -685,7 +685,11 @@ describe('trusted bridge conversation binding', () => {
     await bindTrustedBridgeRequest(db, authority, context())
 
     await expect(
-      deleteProjectContainer(db, 'ws1', 'project-1', 'bot1'),
+      deleteProjectContainer(db, 'ws1', 'project-1', {
+        id: 'bot1',
+        email: 'bot@bots.artifactshare.invalid',
+        emailVerified: true,
+      }),
     ).resolves.toBe('ok')
     expect(
       sqlite
