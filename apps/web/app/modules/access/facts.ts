@@ -71,7 +71,7 @@ export type ViewerAccessFacts = {
   artifactWorkspaceId: string
   viewerEmailVerified: boolean
   anonymousLinkAllowed: boolean
-  isTeamAdmin: boolean
+  isWorkspaceAdmin: boolean
   hasShareableGrant: boolean
   containerKind: 'project' | 'inbox' | null
   containerBaseVisibility: 'workspace' | 'private' | null
@@ -88,7 +88,7 @@ export type ViewerAccessFactsRow = ProjectAccessFactsRow & {
   artifact_workspace_id: string
   anonymous_link_allowed: number
   link_suspended: number
-  is_team_admin: number
+  is_workspace_admin: number
   has_shareable_grant: number
 }
 
@@ -175,7 +175,6 @@ export function projectAccessFactSelections(
       AND ${activeWorkspaceAdminSql({
         workspaceId: container('workspace_id'),
         userId: viewer('id'),
-        teamPlanOnly: true,
       })}
     )`.as('access_is_project_admin'),
     sql<number>`EXISTS(
@@ -300,12 +299,13 @@ function openOrListSql(
           )}
       )`
     : sql<boolean>`1 = 1`
-  const teamAdmin = (workspace: ReturnType<typeof sql.ref>) => sql<boolean>`(
+  const workspaceAdmin = (
+    workspace: ReturnType<typeof sql.ref>,
+  ) => sql<boolean>`(
     open_viewer.workspace_id = ${workspace}
     AND ${activeWorkspaceAdminSql({
       workspaceId: workspace,
       userId: sql.ref('open_viewer.id'),
-      teamPlanOnly: true,
     })}
   )`
   return sql<boolean>`(
@@ -333,7 +333,7 @@ function openOrListSql(
           )
           OR (
             shareables.visibility = 'link'
-            AND ${teamAdmin(sql.ref('shareables.workspace_id'))}
+            AND ${workspaceAdmin(sql.ref('shareables.workspace_id'))}
           )
           OR (
             shareables.visibility = 'project'
@@ -371,7 +371,7 @@ export function viewerAccessAllowed(viewer: ViewerAccessFacts): boolean {
     !viewer.workspaceAccessRevoked
   )
     return true
-  if (viewer.visibility === 'link' && viewer.isTeamAdmin) return true
+  if (viewer.visibility === 'link' && viewer.isWorkspaceAdmin) return true
   if (
     viewer.visibility === 'workspace' &&
     viewer.viewerWorkspaceId === viewer.artifactWorkspaceId &&
@@ -432,9 +432,8 @@ export function viewerAccessFactsQuery(
         AND ${activeWorkspaceAdminSql({
           workspaceId: sql.ref('shareables.workspace_id'),
           userId: sql.ref('access_viewer.id'),
-          teamPlanOnly: true,
         })}
-      )`.as('is_team_admin'),
+      )`.as('is_workspace_admin'),
       sql<number>`EXISTS(
         SELECT 1 FROM shareable_grants sg
         WHERE sg.shareable_id = shareables.id
@@ -477,7 +476,7 @@ export function viewerAccessFactsFromRow(
     viewerEmailVerified: projectFacts.viewerEmailVerified,
     anonymousLinkAllowed: row.anonymous_link_allowed === 1,
     linkSuspended: row.link_suspended === 1,
-    isTeamAdmin: row.is_team_admin === 1,
+    isWorkspaceAdmin: row.is_workspace_admin === 1,
     hasShareableGrant: row.has_shareable_grant === 1,
     containerKind: projectFacts.containerKind,
     containerBaseVisibility: projectFacts.containerBaseVisibility,

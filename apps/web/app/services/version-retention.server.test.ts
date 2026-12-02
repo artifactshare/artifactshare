@@ -128,7 +128,7 @@ test('pruned anchors retain their quoted text and comment messages', async () =>
       entrypointPath: '/index.html',
       r2Key: 'key4',
       isOwner: true,
-      isTeamWorkspaceAdmin: false,
+      isWorkspaceAdmin: false,
     },
     { id: 'u1' },
   )

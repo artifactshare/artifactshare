@@ -50,7 +50,6 @@ VARIABLES
     creator,       \* artifact_containers.created_by_id = viewer
     archived,      \* artifact_containers.archived_at IS NOT NULL
     member,        \* workspace_members row of the viewer (see Memberships)
-    teamPlan,      \* workspaces.plan is in the team tier (planInTierSql ['team'])
     botStopped,    \* the viewer is a bot with bot_stopped_at set
     verified,      \* users.email_verified = 1
     shareGrant,    \* a shareable_grants row for the viewer's email
@@ -62,7 +61,7 @@ VARIABLES
     recency        \* a shareable_viewer_recency row for the viewer
 
 vars == <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
-          teamPlan, botStopped, verified, shareGrant, projectGrant, suspended,
+          botStopped, verified, shareGrant, projectGrant, suspended,
           expiry, linkSharing, joined, recency>>
 
 (* Facts that the schema and the product keep together. *)
@@ -76,7 +75,7 @@ TypeOK ==
     /\ owner \in BOOLEAN /\ sameWs \in BOOLEAN
     /\ kind \in {"inbox", "project"} /\ baseVis \in {"workspace", "private"}
     /\ creator \in BOOLEAN /\ archived \in BOOLEAN
-    /\ member \in Memberships /\ teamPlan \in BOOLEAN /\ botStopped \in BOOLEAN
+    /\ member \in Memberships /\ botStopped \in BOOLEAN
     /\ verified \in BOOLEAN /\ shareGrant \in BOOLEAN /\ projectGrant \in BOOLEAN
     /\ suspended \in BOOLEAN /\ expiry \in Expiries /\ linkSharing \in BOOLEAN
     /\ joined \in BOOLEAN /\ recency \in BOOLEAN
@@ -92,9 +91,9 @@ ActiveLinkExpiry(e) == e \in {"none", "future", "futureFrac"}
    a removed member, or a stopped bot. *)
 Revoked == member = "removed" \/ botStopped
 
-(* EXISTS workspace_members ... status = 'active' AND role IN ('owner','admin')
-   AND planInTierSql(plan, ['team']), in the artifact workspace. *)
-ActiveAdminRow == member = "admin" /\ teamPlan
+(* EXISTS workspace_members ... status = 'active' AND role IN ('owner','admin'),
+   in the artifact workspace, on every plan. *)
+ActiveAdminRow == member = "admin"
 
 -----------------------------------------------------------------------------
 (* Opening the artifact. openShareable: facts.ts facts -> viewerAccessAllowed *)
@@ -103,8 +102,8 @@ ActiveAdminRow == member = "admin" /\ teamPlan
    holder branch of canOpenSql and canListSql, and the recents link rule. *)
 AnonymousLinkAllowed ==
     vis = "link" /\ ~suspended /\ ActiveLinkExpiry(expiry) /\ linkSharing
-(* facts: is_team_admin also requires access_viewer.workspace_id = shareables.workspace_id *)
-IsTeamAdmin == sameWs /\ ActiveAdminRow
+(* facts: is_workspace_admin also requires access_viewer.workspace_id = shareables.workspace_id *)
+IsWorkspaceAdmin == sameWs /\ ActiveAdminRow
 (* projectAccessFactSelections: access_is_project_creator also requires
    access_viewer.workspace_id = the container's workspace_id *)
 IsProjectCreator == kind = "project" /\ creator /\ sameWs
@@ -114,13 +113,13 @@ IsProjectAdmin == kind = "project" /\ sameWs /\ ActiveAdminRow
    home workspace being the artifact workspace, with access not revoked. The
    project branch is roles.ts projectActionAllowedSql with project.view:
    inside the project workspace the creator or anyone on a workspace project,
-   a Team admin of their home workspace, or any verified audience entry, and
+   an admin of their home workspace, or any verified audience entry, and
    none of them for a viewer whose access is revoked (the active rung). A
    grant opens only while the viewer's access is not revoked. *)
 OpenWith(linkHolder) ==
     \/ vis = "link" /\ AnonymousLinkAllowed /\ linkHolder
     \/ owner /\ ~Revoked
-    \/ vis = "link" /\ IsTeamAdmin
+    \/ vis = "link" /\ IsWorkspaceAdmin
     \/ vis = "workspace" /\ sameWs /\ ~Revoked
     \/ vis = "project" /\ kind = "project" /\
          \/ ~Revoked /\ baseVis = "workspace" /\ sameWs
@@ -289,7 +288,7 @@ SearchLinkNeedsGrantOrView ==
    through a grant or an active admin row, never by holding the link. *)
 RevokedLinkListNeedsGrant ==
     (CanListSql /\ vis = "link" /\ Revoked)
-        => (verified /\ shareGrant) \/ IsTeamAdmin
+        => (verified /\ shareGrant) \/ IsWorkspaceAdmin
 
 (* A viewer whose access to the workspace is revoked has no project role and
    no grant there, so they open only a link file and no project page. *)
@@ -327,7 +326,7 @@ ProjectOpenIsListed == ProjectOpen => (IndexListed \/ SharedListed)
 (* Writes. Each changes one fact; UNCHANGED covers the rest. *)
 
 Facts == <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
-           teamPlan, botStopped, verified, shareGrant, projectGrant, suspended,
+           botStopped, verified, shareGrant, projectGrant, suspended,
            expiry, linkSharing>>
 
 (* Start from any valid set of facts. A project's creator joins it when it is
@@ -336,7 +335,7 @@ Init ==
     /\ vis \in Visibilities /\ owner \in BOOLEAN /\ sameWs \in BOOLEAN
     /\ kind \in {"inbox", "project"} /\ baseVis \in {"workspace", "private"}
     /\ creator \in BOOLEAN /\ archived \in BOOLEAN /\ member \in Memberships
-    /\ teamPlan \in BOOLEAN /\ botStopped \in BOOLEAN /\ verified \in BOOLEAN
+    /\ botStopped \in BOOLEAN /\ verified \in BOOLEAN
     /\ shareGrant \in BOOLEAN /\ projectGrant \in BOOLEAN
     /\ suspended \in BOOLEAN /\ expiry \in Expiries /\ linkSharing \in BOOLEAN
     /\ joined = (kind = "project" /\ creator)
@@ -344,55 +343,51 @@ Init ==
     /\ Valid
 
 ChangeVisibility == \E x \in Visibilities : vis' = x
-    /\ UNCHANGED <<owner, sameWs, kind, baseVis, creator, archived, member, teamPlan,
+    /\ UNCHANGED <<owner, sameWs, kind, baseVis, creator, archived, member,
                    botStopped, verified, shareGrant, projectGrant, suspended, expiry,
                    linkSharing, joined, recency>>
 SuspendOrResumeLink == suspended' = ~suspended
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member, teamPlan,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
                    botStopped, verified, shareGrant, projectGrant, expiry,
                    linkSharing, joined, recency>>
 (* Setting or reopening an expiry, or time passing it. *)
 ChangeExpiry == \E x \in Expiries : expiry' = x
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member, teamPlan,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
                    botStopped, verified, shareGrant, projectGrant, suspended,
                    linkSharing, joined, recency>>
 ToggleLinkSharing == linkSharing' = ~linkSharing
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member, teamPlan,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
                    botStopped, verified, shareGrant, projectGrant, suspended, expiry,
                    joined, recency>>
 ChangeBaseVisibility == kind = "project"
     /\ baseVis' = (IF baseVis = "workspace" THEN "private" ELSE "workspace")
-    /\ UNCHANGED <<vis, owner, sameWs, kind, creator, archived, member, teamPlan,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, creator, archived, member,
                    botStopped, verified, shareGrant, projectGrant, suspended, expiry,
                    linkSharing, joined, recency>>
 ArchiveOrRestoreProject == kind = "project" /\ archived' = ~archived
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, member, teamPlan,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, member,
                    botStopped, verified, shareGrant, projectGrant, suspended, expiry,
                    linkSharing, joined, recency>>
 ChangeAudience == kind = "project" /\ projectGrant' = ~projectGrant
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member, teamPlan,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
                    botStopped, verified, shareGrant, suspended, expiry,
                    linkSharing, joined, recency>>
 ChangeArtifactGrant == shareGrant' = ~shareGrant
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member, teamPlan,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
                    botStopped, verified, projectGrant, suspended, expiry,
                    linkSharing, joined, recency>>
 (* Removing, restoring, promoting or demoting the member. *)
 ChangeMembership == \E m \in Memberships : member' = m /\ (sameWs => m # "none")
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, teamPlan,
-                   botStopped, verified, shareGrant, projectGrant, suspended, expiry,
-                   linkSharing, joined, recency>>
-ChangePlan == teamPlan' = ~teamPlan
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived,
                    botStopped, verified, shareGrant, projectGrant, suspended, expiry,
                    linkSharing, joined, recency>>
 StopOrRestartBot == botStopped' = ~botStopped
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member, teamPlan,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
                    verified, shareGrant, projectGrant, suspended, expiry,
                    linkSharing, joined, recency>>
 (* Sign-in with a provider that does or does not assert a verified email. *)
 ChangeEmailVerification == verified' = ~verified
-    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member, teamPlan,
+    /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
                    botStopped, shareGrant, projectGrant, suspended, expiry,
                    linkSharing, joined, recency>>
 (* project-membership.server.ts joinProject / leaveProject: both call
@@ -409,7 +404,7 @@ ViewArtifact == Open /\ ~recency /\ recency' = TRUE
 Next ==
     \/ ChangeVisibility \/ SuspendOrResumeLink \/ ChangeExpiry \/ ToggleLinkSharing
     \/ ChangeBaseVisibility \/ ArchiveOrRestoreProject \/ ChangeAudience
-    \/ ChangeArtifactGrant \/ ChangeMembership \/ ChangePlan \/ StopOrRestartBot
+    \/ ChangeArtifactGrant \/ ChangeMembership \/ StopOrRestartBot
     \/ ChangeEmailVerification \/ JoinProject \/ LeaveProject \/ ViewArtifact
 
 Spec == Init /\ [][Next]_vars

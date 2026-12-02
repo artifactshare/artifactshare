@@ -228,7 +228,7 @@ test.each([
       expect(
         viewerAccessAllowed({
           ...access!,
-          isTeamAdmin: false,
+          isWorkspaceAdmin: false,
           isProjectAdmin: false,
         }),
       ).toBe(true)
@@ -290,22 +290,23 @@ test.each([
 )
 
 test.each(['owner', 'admin'] as const)(
-  'Team %s discovers the private project files it can open',
+  'an %s discovers the private project files it can open on every plan',
   async (role) => {
     fixture.sqlite.exec(`UPDATE shareables SET visibility='project';
     INSERT INTO workspace_members (workspace_id,user_id,role,status,created_at,updated_at) VALUES ('source','viewer','${role}','active','${now}','${now}');`)
-    const access = await facts(fixture.db, {
-      shareableId: 'file',
-      viewerUserId: 'viewer',
-      now,
-    })
-    expect(viewerAccessAllowed(access!)).toBe(true)
-    expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
-    fixture.sqlite.exec("UPDATE workspaces SET plan='free' WHERE id='source';")
-    expect(await discoverCandidates(fixture.db, input)).toEqual([])
-    fixture.sqlite.exec(
-      "UPDATE workspaces SET plan='team' WHERE id='source'; UPDATE workspace_members SET role='member';",
-    )
+    for (const plan of ['free', 'plus', 'team']) {
+      fixture.sqlite.exec(
+        `UPDATE workspaces SET plan='${plan}' WHERE id='source';`,
+      )
+      const access = await facts(fixture.db, {
+        shareableId: 'file',
+        viewerUserId: 'viewer',
+        now,
+      })
+      expect(viewerAccessAllowed(access!)).toBe(true)
+      expect(await discoverCandidates(fixture.db, input)).toHaveLength(1)
+    }
+    fixture.sqlite.exec("UPDATE workspace_members SET role='member';")
     expect(await discoverCandidates(fixture.db, input)).toEqual([])
   },
 )
@@ -403,7 +404,7 @@ test.each([
     expect(
       viewerAccessAllowed({
         ...access!,
-        isTeamAdmin: false,
+        isWorkspaceAdmin: false,
         isProjectAdmin: false,
       }),
     ).toBe(true)

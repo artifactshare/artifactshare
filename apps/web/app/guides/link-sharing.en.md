@@ -13,7 +13,7 @@ The recipient URL uses a dedicated subdomain for that file. Owners still open `h
 
 Every recipient page has a small ⓘ next to the author that explains the page was published by an Artifact Share user and offers a **Report** action. For newer accounts, clicking a link that leaves Artifact Share also shows the destination and asks the recipient to continue or cancel (opening a link in a new tab with a modifier key skips this step).
 
-The latest end date you can select is set by the workspace policy. New links start with the workspace default. New workspaces start with a 30-day default and no maximum. Existing workspaces use their currently saved expiration settings, and changing plans does not rewrite them. Owners can change these settings in the web settings; Team admins can change them too.
+The latest end date you can select is set by the workspace policy. New links start with the workspace default. New workspaces start with a 30-day default and no maximum. Existing workspaces use their currently saved expiration settings, and changing plans does not rewrite them. Owners and admins can change these settings in the web settings.
 
 ## After expiration, the URL alone no longer grants access
 
@@ -21,12 +21,12 @@ After the end date, a person who only has the URL can no longer view the file. T
 
 Publishers and admins can see that the link has expired and view its current expiration. To share it by link again, republish it with a new end date or no expiration, within the current workspace policy.
 
-Existing links also stop working for URL-only access when a Team admin disables link sharing across the workspace. Enabling link sharing again does not automatically republish links that have already expired.
+Existing links also stop working for URL-only access when an owner or admin turns off link sharing across a Team workspace. Enabling link sharing again does not automatically republish links that have already expired.
 
 ## Availability and controls differ by plan
 
-- Free lets people select link sharing for each file, with the same expiration controls as Plus. New workspaces start with no maximum, so no expiration is available without changing a setting. Existing workspaces use their currently saved maximum, which an owner can change in the web settings.
-- Plus lets people select link sharing for each file. The owner can set the default expiration for new links and the maximum expiration people may choose. Plus does not include a workspace-wide switch for link sharing.
+- Free lets people select link sharing for each file, with the same expiration controls as Plus. New workspaces start with no maximum, so no expiration is available without changing a setting. Existing workspaces use their currently saved maximum, which an owner or admin can change in the web settings.
+- Plus lets people select link sharing for each file. Owners and admins can set the default expiration for new links and the maximum expiration people may choose. Plus does not include a workspace-wide switch for link sharing.
 - Team lets owners and admins manage the expiration policy and enable or disable link sharing across the workspace. In a new Team workspace, link sharing is disabled.
 
 The default and maximum expiration can be any whole number from 1 to 365 days. The default can be set to **No expiration**, and the maximum can be set to **No limit**. A no-expiration default is available only when the maximum has no limit. Lowering the maximum also shortens existing links that expire later, including links with no expiration. Management policies can be changed only in the web settings.

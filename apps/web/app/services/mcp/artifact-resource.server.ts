@@ -13,7 +13,7 @@ import { grantMatchEmail } from '~/services/access.server'
 import {
   visibleShareables,
   workspaceAccessRevokedSql,
-  isTeamWorkspaceAdmin,
+  isHomeWorkspaceAdmin,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { MAX_ARTIFACT_SOURCE_CHARS } from '~/services/artifact/artifact-readback.server'
@@ -95,7 +95,7 @@ export function registerArtifactResource(
         }
 
         const viewer = mcpUserAsSessionUser(user)
-        const isWorkspaceAdmin = await isTeamWorkspaceAdmin(
+        const isWorkspaceAdmin = await isHomeWorkspaceAdmin(
           ctx.db,
           viewer,
           viewer.workspaceId,

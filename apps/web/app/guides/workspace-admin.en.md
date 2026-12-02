@@ -2,9 +2,9 @@
 
 > Admins keep the workspace running day to day. The owner retains control of billing, admin appointments, and ownership.
 
-As an admin, you can manage ordinary members, workspace settings, Slack integration, Team projects, and comments. You can also view private Team projects when operational work requires it. You do not need the owner for these routine tasks.
+As an admin, you can manage ordinary members, workspace settings, Slack integration, projects, and comments on every plan. You can also view private projects when operational work requires it. You do not need the owner for these routine tasks.
 
-For workspace-wide link sharing controls on the Team plan, see the [link sharing guide](/guides/link-sharing).
+Admins can also change the workspace link sharing policy. The plan decides which settings exist; see the [link sharing guide](/guides/link-sharing).
 
 ## Manage an ordinary member's departure from Settings
 
@@ -24,7 +24,7 @@ You can change the workspace name at the top of **Settings**. Enter the new name
 
 Under **Settings** and **Integrations**, you can connect Artifact Share to Slack, add another Slack workspace, or disconnect an existing connection.
 
-For Team projects, admins can manage projects and view private projects even when they are not project members. On a file, admins can organize comments by resolving or reopening threads and removing comments or threads when necessary.
+Admins can manage every project in the workspace and view private projects even when they are not project members. On a file, admins can organize comments by resolving or reopening threads and removing comments or threads when necessary.
 
 ## Ask the owner for owner-only changes
 

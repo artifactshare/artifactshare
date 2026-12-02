@@ -2,10 +2,7 @@ import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import {
-  isTeamWorkspaceAdmin,
-  isWorkspaceAdminOnAnyPlan,
-} from '~/modules/access'
+import { isHomeWorkspaceAdmin } from '~/modules/access'
 
 async function seedWorkspaces(db: Kysely<DB>) {
   await db
@@ -77,7 +74,7 @@ async function seedWorkspaces(db: Kysely<DB>) {
     .execute()
 }
 
-describe('isWorkspaceAdminOnAnyPlan', () => {
+describe('isHomeWorkspaceAdmin', () => {
   let db: Kysely<DB>
 
   beforeEach(async () => {
@@ -115,7 +112,7 @@ describe('isWorkspaceAdminOnAnyPlan', () => {
   })
 
   test('grants a recorded admin of the workspace', async () => {
-    const result = await isWorkspaceAdminOnAnyPlan(
+    const result = await isHomeWorkspaceAdmin(
       db,
       { id: 'admin-1', workspaceId: 'ws-a' },
       'ws-a',
@@ -124,7 +121,7 @@ describe('isWorkspaceAdminOnAnyPlan', () => {
   })
 
   test('denies a non-admin member of the workspace', async () => {
-    const result = await isWorkspaceAdminOnAnyPlan(
+    const result = await isHomeWorkspaceAdmin(
       db,
       { id: 'owner-1', workspaceId: 'ws-a' },
       'ws-a',
@@ -135,82 +132,11 @@ describe('isWorkspaceAdminOnAnyPlan', () => {
   test('denies when the user belongs to a different workspace than the target', async () => {
     // admin-1 is a recorded admin of ws-a, but the caller's own workspace is
     // ws-b — admin rights never cross workspaces, so the guard denies it.
-    const result = await isWorkspaceAdminOnAnyPlan(
+    const result = await isHomeWorkspaceAdmin(
       db,
       { id: 'admin-1', workspaceId: 'ws-b' },
       'ws-a',
     )
     expect(result).toBe(false)
-  })
-})
-
-describe('isTeamWorkspaceAdmin', () => {
-  let db: Kysely<DB>
-
-  beforeEach(async () => {
-    db = createMigratedInMemoryDb().db
-    await seedWorkspaces(db)
-    await db
-      .insertInto('users')
-      .values({
-        id: 'admin-1',
-        email: 'admin@example.com',
-        email_verified: 1,
-        name: 'Admin',
-        image: null,
-        created_at: '2026-05-22T00:00:00.000Z',
-        updated_at: '2026-05-22T00:00:00.000Z',
-        workspace_id: 'ws-a',
-        locale: null,
-      })
-      .execute()
-    await db
-      .insertInto('workspace_members')
-      .values({
-        workspace_id: 'ws-a',
-        user_id: 'admin-1',
-        role: 'admin',
-        status: 'active',
-        created_at: '2026-05-22T00:00:00.000Z',
-        updated_at: '2026-05-22T00:00:00.000Z',
-      })
-      .execute()
-  })
-
-  afterEach(async () => {
-    await db.destroy()
-  })
-
-  test('grants a team workspace admin', async () => {
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'team' })
-      .where('id', '=', 'ws-a')
-      .execute()
-
-    const result = await isTeamWorkspaceAdmin(
-      db,
-      { id: 'admin-1', workspaceId: 'ws-a' },
-      'ws-a',
-    )
-    expect(result).toBe(true)
-  })
-
-  test('denies a free workspace admin', async () => {
-    const result = await isTeamWorkspaceAdmin(
-      db,
-      { id: 'admin-1', workspaceId: 'ws-a' },
-      'ws-a',
-    )
-    expect(result).toBe(false)
-  })
-
-  test('isWorkspaceAdminOnAnyPlan stays true for a free workspace admin', async () => {
-    const result = await isWorkspaceAdminOnAnyPlan(
-      db,
-      { id: 'admin-1', workspaceId: 'ws-a' },
-      'ws-a',
-    )
-    expect(result).toBe(true)
   })
 })

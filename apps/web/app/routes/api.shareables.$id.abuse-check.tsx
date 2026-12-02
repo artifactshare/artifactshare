@@ -2,10 +2,7 @@ import { env } from 'cloudflare:workers'
 import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
-import {
-  isActiveShareableOwner,
-  isWorkspaceAdminOnAnyPlan,
-} from '~/modules/access'
+import { isActiveShareableOwner, isHomeWorkspaceAdmin } from '~/modules/access'
 import { createDb } from '~/services/db.server'
 import { startLinkAbuseJudgment } from '~/services/link/link-abuse-signals.server'
 import type { Route } from './+types/api.shareables.$id.abuse-check'
@@ -33,7 +30,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     shareable.visibility === 'link' &&
     (shareable.owner_user_id === user.id
       ? await isActiveShareableOwner(db, shareable, user.id)
-      : await isWorkspaceAdminOnAnyPlan(db, user, shareable.workspace_id))
+      : await isHomeWorkspaceAdmin(db, user, shareable.workspace_id))
   if (!authorized) {
     return refusalResponse('artifact-not-found')
   }

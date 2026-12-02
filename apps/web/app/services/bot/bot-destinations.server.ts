@@ -163,7 +163,7 @@ export async function updateWorkspaceBotDestinations(
   }
   const now = nowIso()
   const marker = `${now.slice(0, -1)}${Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b % 10).join('')}Z`
-  const adminAndBot = sql<boolean>`${activeWorkspaceAdminSql({ workspaceId: actor.workspaceId, userId: actor.id, teamPlanOnly: false })}
+  const adminAndBot = sql<boolean>`${activeWorkspaceAdminSql({ workspaceId: actor.workspaceId, userId: actor.id })}
     AND EXISTS (SELECT 1 FROM users u WHERE u.id = ${bot.id} AND u.workspace_id = ${actor.workspaceId} AND u.bot_stopped_at IS NULL AND u.updated_at = ${input.revision})`
   const assertions = [
     adminAndBot,

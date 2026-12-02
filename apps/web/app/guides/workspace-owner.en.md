@@ -4,7 +4,7 @@
 
 Each workspace has one active owner. The owner has every admin capability, but some decisions stay with the owner alone: managing billing, appointing admins, and deciding who becomes the next owner.
 
-For member removal, file transfers, workspace naming, Slack, Team projects, and comments, follow the [workspace admin guide](/guides/workspace-admin). Those procedures work the same way for owners.
+For member removal, file transfers, workspace naming, Slack, projects, and comments, follow the [workspace admin guide](/guides/workspace-admin). Those procedures work the same way for owners.
 
 ## Billing stays with the owner
 

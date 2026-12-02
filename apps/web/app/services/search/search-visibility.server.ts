@@ -2,11 +2,7 @@ import { sql } from 'kysely'
 import type { Db } from '../db.server'
 import { grantMatchEmail } from '../access.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { planTier } from '~/lib/plan-tier'
-import {
-  visibleShareables,
-  workspaceAdminManagesProjects,
-} from '~/modules/access'
+import { visibleShareables } from '~/modules/access'
 import {
   loadDiscoveryViewer,
   type DiscoveryViewer,
@@ -63,26 +59,21 @@ export async function searchVisibilitySources(
     db
       .selectFrom('users as u')
       .leftJoin('workspace_members as m', 'm.user_id', 'u.id')
-      .leftJoin('workspaces as w', 'w.id', 'm.workspace_id')
       .select([
         'u.kind',
         'u.bot_stopped_at',
         'm.workspace_id',
         'm.status',
         'm.role',
-        'w.plan',
       ])
       .where('u.id', '=', actor)
       .execute(),
   ])
-  const teamAdmin = identityRows.some(
+  const workspaceAdmin = identityRows.some(
     (row) =>
       row.workspace_id === viewer.workspace_id &&
       row.status === 'active' &&
-      workspaceAdminManagesProjects({
-        isHomeWorkspaceAdmin: row.role === 'owner' || row.role === 'admin',
-        workspacePlanTier: planTier(row.plan),
-      }),
+      (row.role === 'owner' || row.role === 'admin'),
   )
   const workspaces = [
     ...new Set([
@@ -112,7 +103,7 @@ export async function searchVisibilitySources(
       actor,
       identity,
       ownWorkspace: viewer.workspace_id === workspaceId,
-      teamAdmin: teamAdmin && viewer.workspace_id === workspaceId,
+      teamAdmin: workspaceAdmin && viewer.workspace_id === workspaceId,
       grants: grants
         .filter((r) => r.workspace_id === workspaceId)
         .map((r) => r.id),

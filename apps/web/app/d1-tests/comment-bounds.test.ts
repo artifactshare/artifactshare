@@ -50,7 +50,7 @@ const access: CommentAccess = {
   entrypointPath: '/index.html',
   r2Key: 'synthetic.html',
   isOwner: false,
-  isTeamWorkspaceAdmin: false,
+  isWorkspaceAdmin: false,
 }
 
 beforeAll(async () => {

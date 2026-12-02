@@ -941,7 +941,8 @@ describe(
                 : { authority, agentProfileId: `${prefix}-profile` }),
             })
           expect(hookCalled).toBe(true)
-          if (change === 'allowed') expect(result.kind).toBe('ok')
+          if (change === 'allowed' || change === 'plan-downgrade')
+            expect(result.kind).toBe('ok')
           else {
             expect(result.kind).toBe(
               family.endsWith('create')

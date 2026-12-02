@@ -1,7 +1,6 @@
 import { sql, type RawBuilder } from 'kysely'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import type { PlanTier } from '~/lib/plan-tier'
 import {
   PROJECT_SHARE_ROLES,
   type ProjectBaseVisibility,
@@ -29,26 +28,13 @@ const PROJECT_ACTION_MIN_ROLE = {
 
 export type ProjectAction = keyof typeof PROJECT_ACTION_MIN_ROLE
 
-const adminRequiresTeamPlan = true
-
 export type ProjectRoleFacts = {
   isCreator: boolean
   inProjectWorkspace: boolean
   workspaceAccessRevoked: boolean
   isHomeWorkspaceAdmin: boolean
-  workspacePlanTier: PlanTier
   baseVisibility: ProjectBaseVisibility
   verifiedAudienceRole: ProjectShareRole | null
-}
-
-export function workspaceAdminManagesProjects(admin: {
-  isHomeWorkspaceAdmin: boolean
-  workspacePlanTier: PlanTier
-}): boolean {
-  return (
-    admin.isHomeWorkspaceAdmin &&
-    (admin.workspacePlanTier === 'team' || !adminRequiresTeamPlan)
-  )
 }
 
 export function effectiveProjectRole(
@@ -56,7 +42,7 @@ export function effectiveProjectRole(
 ): ProjectShareRole | null {
   if (facts.workspaceAccessRevoked) return null
   if (facts.isCreator && facts.inProjectWorkspace) return 'manager'
-  if (workspaceAdminManagesProjects(facts)) return 'manager'
+  if (facts.isHomeWorkspaceAdmin) return 'manager'
   if (!facts.inProjectWorkspace)
     return facts.verifiedAudienceRole ? 'viewer' : null
   const workspaceRole =
@@ -213,11 +199,7 @@ function projectRoleReachesSql(
     workspaceAdmin: () =>
       creatorAndAdmin(sql<boolean>`(
         ${terms.home(workspaceId)}
-        AND ${activeWorkspaceAdminSql({
-          workspaceId,
-          userId: terms.id,
-          teamPlanOnly: adminRequiresTeamPlan,
-        })}
+        AND ${activeWorkspaceAdminSql({ workspaceId, userId: terms.id })}
       )`),
     audience: (atLeast) => {
       const roles = PROJECT_SHARE_ROLES.filter(

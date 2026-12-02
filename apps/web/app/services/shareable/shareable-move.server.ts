@@ -8,7 +8,7 @@ import {
 } from '~/lib/cli-authority-policy'
 import {
   activeWorkspaceAdminSql,
-  isTeamWorkspaceAdmin,
+  isHomeWorkspaceAdmin,
   hasShareableOwnerAuthority,
   findWritableShareable,
   writableShareableSql,
@@ -97,7 +97,7 @@ export async function moveShareableContainer(
 
   const privileged =
     (await hasShareableOwnerAuthority(db, user, shareable)) ||
-    (await isTeamWorkspaceAdmin(db, user, user.workspaceId))
+    (await isHomeWorkspaceAdmin(db, user, user.workspaceId))
   const collaborativeMove =
     (await findWritableShareable(db, user, shareableId, null)) !== null
   const allowed = privileged || collaborativeMove
@@ -137,19 +137,12 @@ export async function moveShareableContainer(
   }
 
   const moved = shareable.container_id !== destContainerId
-  const moveAdmin = (teamPlanOnly: boolean) =>
-    activeWorkspaceAdminSql({
-      workspaceId: sql.ref('shareables.workspace_id'),
-      userId: user.id,
-      teamPlanOnly,
-    })
   const sourceAuthority = sql<boolean>`(
     ${writableShareableSql(user, null)}
-    OR ${moveAdmin(true)}
-    OR (${moveAdmin(false)} AND EXISTS (
-      SELECT 1 FROM users move_owner
-      WHERE move_owner.id = shareables.owner_user_id AND move_owner.kind = 'bot'
-    ))
+    OR ${activeWorkspaceAdminSql({
+      workspaceId: sql.ref('shareables.workspace_id'),
+      userId: user.id,
+    })}
   )`
   const sourcePredicate = sql<boolean>`shareables.id = ${shareableId}
     AND shareables.workspace_id = ${user.workspaceId} AND ${sourceAuthority}`
@@ -264,7 +257,7 @@ export async function listMoveDestinations(
 
   const allowed =
     (await hasShareableOwnerAuthority(db, user, shareable)) ||
-    (await isTeamWorkspaceAdmin(db, user, user.workspaceId)) ||
+    (await isHomeWorkspaceAdmin(db, user, user.workspaceId)) ||
     (await findWritableShareable(db, user, shareableId, null)) !== null
   if (!allowed) return { kind: 'not-found' }
 

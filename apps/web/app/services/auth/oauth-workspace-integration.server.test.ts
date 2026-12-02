@@ -1900,12 +1900,10 @@ describe('OAuth workspace integration', () => {
           }),
         ],
         shareableIds: ['share-project'],
-        beforeTeamAdminAudience: [
+        beforeAdminAudience: [
           { userId: 'u-source-admin', email: 'admin@personal.test' },
         ],
-        afterTeamAdminAudience: [
-          { userId: 'u-admin', email: 'admin@corp.com' },
-        ],
+        afterAdminAudience: [{ userId: 'u-admin', email: 'admin@corp.com' }],
       }),
     ])
     expect(plan.shareables[0]).toEqual(

@@ -7,7 +7,7 @@ import {
   type AgentReadAuthorization,
   openShareable,
   isActiveShareableOwner,
-  isTeamWorkspaceAdmin,
+  isHomeWorkspaceAdmin,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { displayTitle } from '~/lib/display-title'
@@ -23,7 +23,7 @@ export interface CommentAccess {
   entrypointPath: string | null
   r2Key: string | null
   isOwner: boolean
-  isTeamWorkspaceAdmin: boolean
+  isWorkspaceAdmin: boolean
   projectId?: string | null
 }
 
@@ -180,7 +180,7 @@ export async function commentAccessFromVerifiedShareable(
   user: SessionUser,
   shareable: VerifiedCommentShareable,
 ): Promise<CommentAccess> {
-  const [owner, teamWorkspaceAdmin] = await Promise.all([
+  const [owner, workspaceAdmin] = await Promise.all([
     isActiveShareableOwner(
       db,
       {
@@ -189,7 +189,7 @@ export async function commentAccessFromVerifiedShareable(
       },
       user.id,
     ),
-    isTeamWorkspaceAdmin(db, user, shareable.workspaceId),
+    isHomeWorkspaceAdmin(db, user, shareable.workspaceId),
   ])
   return {
     shareableId: shareable.id,
@@ -202,6 +202,6 @@ export async function commentAccessFromVerifiedShareable(
     entrypointPath: shareable.entrypointPath,
     r2Key: shareable.r2Key,
     isOwner: owner,
-    isTeamWorkspaceAdmin: teamWorkspaceAdmin,
+    isWorkspaceAdmin: workspaceAdmin,
   }
 }

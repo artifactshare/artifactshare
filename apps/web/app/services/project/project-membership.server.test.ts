@@ -186,33 +186,41 @@ describe('joinProject / leaveProject', () => {
   })
 })
 
-describe('team admin access', () => {
-  test('team workspace owner can see and join a private project without a grant', async () => {
-    const { db, project } = await fixture()
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'team' })
-      .where('id', '=', 'w1')
-      .execute()
-    await db
-      .insertInto('workspace_members')
-      .values({
-        workspace_id: 'w1',
-        user_id: 'u1',
-        role: 'owner',
-        status: 'active',
-        created_at: '2026-01-01T00:00:00Z',
-        updated_at: '2026-01-01T00:00:00Z',
-      })
-      .execute()
-    await project('p-priv', { visibility: 'private' })
-    const rows = await listProjectsForIndex(db, user())
-    expect(rows.map((r) => r.id)).toContain('p-priv')
-    expect(await joinProject(db, { containerId: 'p-priv', user: user() })).toBe(
-      'joined',
-    )
-    expect(await countProjectParticipants(db, 'p-priv')).toBe(1)
-  })
+describe('workspace admin access', () => {
+  test.each([
+    ['free', 'owner'],
+    ['free', 'admin'],
+    ['plus', 'admin'],
+    ['team', 'owner'],
+  ] as const)(
+    'a %s workspace %s can see and join a private project without a grant',
+    async (plan, role) => {
+      const { db, project } = await fixture()
+      await db
+        .updateTable('workspaces')
+        .set({ plan })
+        .where('id', '=', 'w1')
+        .execute()
+      await db
+        .insertInto('workspace_members')
+        .values({
+          workspace_id: 'w1',
+          user_id: 'u1',
+          role,
+          status: 'active',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        })
+        .execute()
+      await project('p-priv', { visibility: 'private' })
+      const rows = await listProjectsForIndex(db, user())
+      expect(rows.map((r) => r.id)).toContain('p-priv')
+      expect(
+        await joinProject(db, { containerId: 'p-priv', user: user() }),
+      ).toBe('joined')
+      expect(await countProjectParticipants(db, 'p-priv')).toBe(1)
+    },
+  )
 })
 
 describe('listProjectsForIndex', () => {

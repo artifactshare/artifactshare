@@ -80,7 +80,7 @@ describe('getArtifactReadback', () => {
       entrypointPath: null,
       r2Key: 'artifacts/abc123def4/ver123/index.md',
       isOwner: true,
-      isTeamWorkspaceAdmin: false,
+      isWorkspaceAdmin: false,
       projectId: 'project-a',
     })
     fetchArtifactSourceMock.mockResolvedValue({
@@ -167,7 +167,7 @@ describe('getArtifactReadback', () => {
       entrypointPath: null,
       r2Key: 'artifacts/theirs/ver999/index.md',
       isOwner: false,
-      isTeamWorkspaceAdmin: false,
+      isWorkspaceAdmin: false,
     })
     const shared = await getArtifactReadback({} as never, user, {
       id: 'theirs',
@@ -192,7 +192,7 @@ describe('getArtifactReadback', () => {
       artifactKind: 'markdown_page',
       entrypointPath: null,
       r2Key: 'artifacts/shared/ver123/index.md',
-      isTeamWorkspaceAdmin: false,
+      isWorkspaceAdmin: false,
     })
     listArtifactVersionsMock.mockResolvedValue({
       versions: [
@@ -300,7 +300,7 @@ describe('getArtifactReadback', () => {
       artifactKind: 'static_site',
       entrypointPath: 'index.html',
       r2Key: 'artifacts/site123abc/ver123/',
-      isTeamWorkspaceAdmin: false,
+      isWorkspaceAdmin: false,
     })
 
     const result = await getArtifactReadback({} as never, user, {
