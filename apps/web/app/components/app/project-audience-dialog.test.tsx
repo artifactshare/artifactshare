@@ -174,7 +174,9 @@ test('a member from another workspace shows view only while a teammate keeps the
         rowFor('teammate@example.com')?.querySelector('[aria-label="Role"]')
           ?.textContent,
       ).toBe('Can post')
-      expect(document.body.textContent).toContain('They can only view files.')
+      expect(document.body.textContent).toContain(
+        '1 person is outside your company. They can only view files.',
+      )
     },
   )
 })
