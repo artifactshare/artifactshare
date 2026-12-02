@@ -1213,6 +1213,31 @@ describe('/a/:id loader', () => {
     expect(result.artifact.canReplaceFile).toBe(true)
   })
 
+  test('allows a workspace member to add a browser version to a workspace file', async () => {
+    const { sqlite } = seedViewerWorld()
+    sqlite.exec(
+      `UPDATE shareables SET visibility = 'workspace' WHERE id = '${ARTIFACT}'`,
+    )
+    const { context } = viewerSession(
+      sessionUser({
+        id: 'u2',
+        email: 'viewer@example.com',
+        emailVerified: true,
+        selfUploadEnabled: true,
+        name: 'Viewer',
+        workspaceId: 'ws1',
+        hd: 'example.com',
+        locale: 'en',
+      }),
+    )
+
+    const result = await openViewer(context)
+
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.artifact.canReplaceFile).toBe(true)
+  })
+
   test('keeps version upload hidden when a writable viewer cannot self-upload', async () => {
     const { sqlite } = seedViewerWorld()
     seedGrant(sqlite, ARTIFACT, 'code@outside.example')

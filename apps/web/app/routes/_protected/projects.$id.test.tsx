@@ -172,13 +172,14 @@ function loaderArgs(projectId = 'proj1') {
   })
 }
 
-async function privateProjectWithoutExternalPosting(
+async function privateProject(
   plan: 'free' | 'plus' | 'team',
+  externalPosting: 'on' | 'off',
 ) {
   const { db } = await fixture()
   await db
     .updateTable('workspaces')
-    .set({ plan, external_posting_enabled: 0 })
+    .set({ plan, external_posting_enabled: externalPosting === 'on' ? 1 : 0 })
     .where('id', '=', 'w1')
     .execute()
   await db
@@ -438,10 +439,18 @@ describe('project detail loader', () => {
     await db.destroy()
   })
 
-  test.each(['free', 'plus', 'team'] as const)(
-    'on %s with external posting off, the creator makes a member a contributor who can then upload',
-    async (plan) => {
-      const { db } = await privateProjectWithoutExternalPosting(plan)
+  const projectWorkspaces = [
+    { plan: 'free', externalPosting: 'off' },
+    { plan: 'plus', externalPosting: 'off' },
+    { plan: 'team', externalPosting: 'off' },
+    { plan: 'plus', externalPosting: 'on' },
+    { plan: 'team', externalPosting: 'on' },
+  ] as const
+
+  test.each(projectWorkspaces)(
+    'on $plan with external posting $externalPosting, the creator makes a member a contributor who can then upload',
+    async ({ plan, externalPosting }) => {
+      const { db } = await privateProject(plan, externalPosting)
       const saved = await saveAudience({
         addEntries: [{ email: 'u2@example.com', role: 'contributor' }],
       })
@@ -455,10 +464,10 @@ describe('project detail loader', () => {
     },
   )
 
-  test.each(['free', 'plus', 'team'] as const)(
-    'on %s with external posting off, a manager edits the audience of a private project',
-    async (plan) => {
-      const { db } = await privateProjectWithoutExternalPosting(plan)
+  test.each(projectWorkspaces)(
+    'on $plan with external posting $externalPosting, a manager edits the audience of a private project',
+    async ({ plan, externalPosting }) => {
+      const { db } = await privateProject(plan, externalPosting)
       await db
         .insertInto('project_share_defaults')
         .values({
@@ -660,6 +669,87 @@ describe('shared project pins visibility', () => {
       's-project',
     ])
   })
+})
+
+describe('a person from another workspace in the project audience', () => {
+  async function sharedProject(
+    role: 'viewer' | 'contributor' | 'manager',
+    externalPosting: 'on' | 'off',
+  ) {
+    const { db } = await fixture()
+    await db
+      .updateTable('workspaces')
+      .set({
+        plan: 'team',
+        external_posting_enabled: externalPosting === 'on' ? 1 : 0,
+      })
+      .where('id', '=', 'w1')
+      .execute()
+    await db
+      .updateTable('artifact_containers')
+      .set({ base_visibility: 'private' })
+      .where('id', '=', 'proj1')
+      .execute()
+    await insertShareable(db, 's-project')
+    await db
+      .updateTable('shareables')
+      .set({ visibility: 'project' })
+      .where('id', '=', 's-project')
+      .execute()
+    await db
+      .insertInto('workspaces')
+      .values({ id: 'w2', name: 'Partner', created_at: '2026-01-01' })
+      .execute()
+    await db
+      .insertInto('users')
+      .values({
+        id: 'u9',
+        email: 'guest@partner.example.com',
+        name: 'guest',
+        email_verified: 1,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        workspace_id: 'w2',
+      })
+      .execute()
+    await db
+      .insertInto('project_share_defaults')
+      .values({
+        id: 'guest-grant',
+        project_container_id: 'proj1',
+        email: 'guest@partner.example.com',
+        role,
+        created_by_id: 'u1',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      })
+      .execute()
+    viewer = {
+      ...viewer,
+      id: 'u9',
+      workspaceId: 'w2',
+      email: 'guest@partner.example.com',
+    }
+    return { db }
+  }
+
+  test.each([
+    { role: 'viewer', externalPosting: 'off' },
+    { role: 'viewer', externalPosting: 'on' },
+    { role: 'contributor', externalPosting: 'off' },
+    { role: 'contributor', externalPosting: 'on' },
+    { role: 'manager', externalPosting: 'off' },
+    { role: 'manager', externalPosting: 'on' },
+  ] as const)(
+    'opens the project and its files as a $role with external posting $externalPosting',
+    async ({ role, externalPosting }) => {
+      const { db } = await sharedProject(role, externalPosting)
+      const data = await loader(loaderArgs())
+      expect(data.access).toBe('shared')
+      expect(data.files.map((file) => file.id)).toEqual(['s-project'])
+      await db.destroy()
+    },
+  )
 })
 
 describe('pin action', () => {
