@@ -16,6 +16,7 @@ import {
 import {
   effectiveProjectRole,
   projectActionAllowedSql,
+  projectRoleAllows,
   projectRoleRankSql,
   type ProjectAction,
 } from './roles'
@@ -145,6 +146,12 @@ const MANAGER_ACTIONS = [
   'project.delete',
   'project.deleteOthersArtifact',
   'project.approveAccessRequest',
+] as const satisfies readonly ProjectAction[]
+const ACTIONS = [
+  'project.view',
+  'artifact.write',
+  'project.post',
+  ...MANAGER_ACTIONS,
 ] as const satisfies readonly ProjectAction[]
 const RANK = { viewer: 1, contributor: 2, manager: 3 } as const
 
@@ -305,6 +312,12 @@ function describeCase(actor: ActorCase, project: ProjectCase) {
   ].join(', ')
 }
 
+function activeWorkspaceAdmin(actor: ActorCase) {
+  return (
+    actor.membership?.status === 'active' && actor.membership.role !== 'member'
+  )
+}
+
 function specRole(actor: ActorCase, project: ProjectCase) {
   return effectiveProjectRole({
     isCreator: project.creator,
@@ -312,20 +325,38 @@ function specRole(actor: ActorCase, project: ProjectCase) {
       actor.home === 'project workspace' &&
       actor.kind !== 'stopped bot' &&
       actor.membership?.status !== 'removed',
-    isActiveWorkspaceAdmin:
-      actor.membership?.status === 'active' &&
-      actor.membership.role !== 'member',
+    isHomeWorkspaceAdmin:
+      actor.home === 'project workspace' && activeWorkspaceAdmin(actor),
     workspacePlanTier: planTier(actor.plan),
     baseVisibility: project.base,
     verifiedAudienceRole: actor.verified ? project.audienceRole : null,
   })
 }
 
+// The old manage rule took a Team admin row in the project workspace without
+// asking whether that workspace is the holder's home; every open, list, write
+// and post rule asked. No app path writes such a row: granting admin and
+// transferring ownership require the home workspace, and every move between
+// workspaces removes or deletes the old row.
+function adminFromAnotherWorkspace(actor: ActorCase) {
+  return (
+    actor.home === 'other workspace' &&
+    activeWorkspaceAdmin(actor) &&
+    actor.plan === 'team'
+  )
+}
+
 function rankOf(role: ProjectShareRole | null) {
   return role ? RANK[role] : 0
 }
 
-describe('project roles decide project management exactly as the creator, Team admin and manager rules did', () => {
+function homeWorkspace(actor: ActorCase) {
+  return actor.home === 'project workspace'
+    ? `ws-${actor.index}`
+    : 'ws-elsewhere'
+}
+
+describe('project roles decide project management as the creator, Team admin and manager rules did', () => {
   let db: Kysely<DB>
   let matrix: ReturnType<typeof seedMatrix>
 
@@ -339,6 +370,23 @@ describe('project roles decide project management exactly as the creator, Team a
     await db.destroy()
   })
 
+  function containersOf(actorCase: ActorCase) {
+    return db
+      .selectFrom('artifact_containers as c')
+      .innerJoin('users as actor_row', (join) =>
+        join.on('actor_row.id', '=', actorCase.actor.id),
+      )
+      .where('c.workspace_id', '=', `ws-${actorCase.index}`)
+  }
+
+  async function projectRows<Row extends { id: string }>(
+    actorCase: ActorCase,
+    select: (query: ReturnType<typeof containersOf>) => Promise<Row[]>,
+  ) {
+    const rows = await select(containersOf(actorCase))
+    return new Map(rows.map((row) => [row.id, row]))
+  }
+
   test('the matrix covers every combination', () => {
     const projectCount = [...matrix.projects.values()].flat().length
     expect(matrix.actors).toHaveLength(
@@ -349,170 +397,212 @@ describe('project roles decide project management exactly as the creator, Team a
     )
   })
 
-  test('every manager action, in any archive state, matches managesProjectSql, and the SQL rank matches effectiveProjectRole', async () => {
+  test('every action allows exactly the roles the table names, from session values or from the users row, and the SQL rank matches effectiveProjectRole', async () => {
     const mismatches: string[] = []
     for (const actorCase of matrix.actors) {
       const { actor } = actorCase
-      const oldRows = await db
-        .selectFrom('artifact_containers as c')
-        .select([
-          'c.id',
-          sql<number>`${oldManagesProjectSql('c', actor)}`.as('manages'),
-        ])
-        .where('c.workspace_id', '=', `ws-${actorCase.index}`)
-        .execute()
-      const newRows = await db
-        .selectFrom('artifact_containers as c')
-        .select([
-          'c.id',
-          sql<number>`${projectRoleRankSql('c', actor)}`.as('rank'),
-          ...MANAGER_ACTIONS.map((action) =>
-            sql<number>`${projectActionAllowedSql('c', actor, action)}`.as(
-              action,
+      const rows = await projectRows(actorCase, (query) =>
+        query
+          .select([
+            'c.id',
+            sql<number>`${projectRoleRankSql('c', actor)}`.as('rank'),
+            sql<number>`${projectRoleRankSql('c', { row: 'actor_row' })}`.as(
+              'row_rank',
             ),
-          ),
-        ])
-        .where('c.workspace_id', '=', `ws-${actorCase.index}`)
-        .execute()
-      const oldById = new Map(oldRows.map((row) => [row.id, row.manages]))
-      const newById = new Map(newRows.map((row) => [row.id, row]))
+            ...ACTIONS.flatMap((action) => [
+              sql<number>`${projectActionAllowedSql('c', actor, action)}`.as(
+                action,
+              ),
+              sql<number>`${projectActionAllowedSql('c', { row: 'actor_row' }, action)}`.as(
+                `row ${action}`,
+              ),
+            ]),
+          ])
+          .execute(),
+      )
       for (const project of matrix.projects.get(actorCase.index) ?? []) {
         const label = describeCase(actorCase, project)
-        const expected = oldById.get(project.id)
-        const row = newById.get(project.id) as
-          | (Record<ProjectAction, number> & { rank: number })
-          | undefined
-        if (expected === undefined || row === undefined) {
+        const row = rows.get(project.id)
+        if (!row) {
           mismatches.push(`${label}: project row missing`)
           continue
         }
-        for (const action of MANAGER_ACTIONS)
-          if (row[action] !== expected)
-            mismatches.push(
-              `${label}: ${action} was ${expected}, now ${row[action]}`,
-            )
-        const spec = rankOf(specRole(actorCase, project))
-        if (row.rank !== spec)
+        const role = specRole(actorCase, project)
+        if (row.rank !== rankOf(role) || row.row_rank !== rankOf(role))
           mismatches.push(
-            `${label}: SQL rank ${row.rank}, effectiveProjectRole rank ${spec}`,
+            `${label}: SQL rank ${row.rank}, row rank ${row.row_rank}, effectiveProjectRole rank ${rankOf(role)}`,
           )
+        for (const action of ACTIONS) {
+          const expected = Number(projectRoleAllows(role, action))
+          if (row[action] !== expected || row[`row ${action}`] !== expected)
+            mismatches.push(
+              `${label}: ${action} ${row[action]}, from the row ${row[`row ${action}`]}, table ${expected}`,
+            )
+        }
       }
     }
     expect(mismatches).toEqual([])
-  }, 60_000)
+  }, 120_000)
 
-  test('the unarchived checks behind settings, audience, file deletion and access approval match the old guards', async () => {
-    const mismatches: string[] = []
+  test("every manager action matches managesProjectSql, except that a Team admin row outside the holder's home workspace no longer makes a manager", async () => {
+    const unexplained: string[] = []
+    let adminRows = 0
     for (const actorCase of matrix.actors) {
       const { actor } = actorCase
-      const ws = `ws-${actorCase.index}`
-      const oldRows = await db
-        .selectFrom('artifact_containers as c')
-        .select([
-          'c.id',
-          sql<number>`${oldProjectContainerEditAuthoritySql(
-            sql.ref('c.workspace_id'),
-            sql.ref('c.id'),
-            actor,
-          )}`.as('edit'),
-          sql<number>`${oldApproveProjectGuardSql('c', actor)}`.as(
-            'approve_guard',
-          ),
-        ])
-        .where('c.workspace_id', '=', ws)
-        .execute()
-      const newGuardRows = await db
-        .selectFrom('artifact_containers as c')
-        .select([
-          'c.id',
-          sql<number>`(c.archived_at IS NULL AND ${projectActionAllowedSql(
-            'c',
-            actor,
-            'project.approveAccessRequest',
-          )})`.as('approve_guard'),
-        ])
-        .where('c.workspace_id', '=', ws)
-        .execute()
-      const oldById = new Map(oldRows.map((row) => [row.id, row]))
-      const newGuardById = new Map(
-        newGuardRows.map((row) => [row.id, row.approve_guard]),
-      )
-      const projects = matrix.projects.get(actorCase.index) ?? []
-      const decisions = await Promise.all(
-        projects.map(async (project) => {
-          const [edit, deleteOthers, approve] = await Promise.all([
-            canEditProjectContainer(db, ws, project.id, actor),
-            canActOnUnarchivedProject(
-              db,
-              ws,
-              project.id,
-              actor,
-              'project.deleteOthersArtifact',
-            ),
-            canActOnUnarchivedProject(
-              db,
-              ws,
-              project.id,
-              actor,
-              'project.approveAccessRequest',
+      const rows = await projectRows(actorCase, (query) =>
+        query
+          .select([
+            'c.id',
+            sql<number>`${oldManagesProjectSql('c', actor)}`.as('manages'),
+            ...MANAGER_ACTIONS.map((action) =>
+              sql<number>`${projectActionAllowedSql('c', actor, action)}`.as(
+                action,
+              ),
             ),
           ])
-          return { project, edit, deleteOthers, approve }
-        }),
+          .execute(),
       )
-      for (const { project, edit, deleteOthers, approve } of decisions) {
+      for (const project of matrix.projects.get(actorCase.index) ?? []) {
+        const row = rows.get(project.id)
         const label = describeCase(actorCase, project)
-        const old = oldById.get(project.id)
-        if (!old) {
-          mismatches.push(`${label}: project row missing`)
+        if (!row) {
+          unexplained.push(`${label}: project row missing`)
           continue
         }
-        const oldEdit = old.edit === 1
-        const oldApprove = oldEdit && old.approve_guard === 1
-        const newApprove = approve && newGuardById.get(project.id) === 1
-        if (edit !== oldEdit)
-          mismatches.push(`${label}: edit was ${oldEdit}, now ${edit}`)
-        if (deleteOthers !== oldEdit)
-          mismatches.push(
-            `${label}: delete another poster's file was ${oldEdit}, now ${deleteOthers}`,
-          )
-        if (newApprove !== oldApprove)
-          mismatches.push(
-            `${label}: approve was ${oldApprove}, now ${newApprove}`,
-          )
+        const changed = MANAGER_ACTIONS.filter(
+          (action) => row[action] !== row.manages,
+        )
+        if (changed.length === 0) continue
+        if (adminFromAnotherWorkspace(actorCase) && row.manages === 1) {
+          adminRows += 1
+          continue
+        }
+        unexplained.push(`${label}: ${changed.join(', ')} changed`)
       }
     }
-    expect(mismatches).toEqual([])
+    expect(unexplained).toEqual([])
+    expect(adminRows).toBe(
+      matrix.actors.filter(adminFromAnotherWorkspace).length *
+        BASES.length *
+        2 *
+        2 *
+        AUDIENCE_ROLES.length,
+    )
   }, 60_000)
+
+  test("the unarchived checks behind settings, audience, file deletion and access approval match the old guards from the session workspace, and from the project workspace except for a Team admin row outside the holder's home", async () => {
+    const unexplained: string[] = []
+    for (const actorCase of matrix.actors) {
+      const { actor } = actorCase
+      const projects = matrix.projects.get(actorCase.index) ?? []
+      for (const workspaceId of [
+        `ws-${actorCase.index}`,
+        homeWorkspace(actorCase),
+      ]) {
+        const old = await projectRows(actorCase, (query) =>
+          query
+            .select([
+              'c.id',
+              sql<number>`${oldProjectContainerEditAuthoritySql(
+                workspaceId,
+                sql.ref('c.id'),
+                actor,
+              )}`.as('edit'),
+              sql<number>`${oldApproveProjectGuardSql('c', actor)}`.as(
+                'approve_guard',
+              ),
+              sql<number>`(c.archived_at IS NULL AND ${projectActionAllowedSql(
+                'c',
+                actor,
+                'project.approveAccessRequest',
+              )})`.as('new_approve_guard'),
+            ])
+            .execute(),
+        )
+        const decisions = await Promise.all(
+          projects.map(async (project) => {
+            const [edit, deleteOthers, approve] = await Promise.all([
+              canEditProjectContainer(db, workspaceId, project.id, actor),
+              canActOnUnarchivedProject(
+                db,
+                workspaceId,
+                project.id,
+                actor,
+                'project.deleteOthersArtifact',
+              ),
+              canActOnUnarchivedProject(
+                db,
+                workspaceId,
+                project.id,
+                actor,
+                'project.approveAccessRequest',
+              ),
+            ])
+            return { project, edit, deleteOthers, approve }
+          }),
+        )
+        for (const { project, edit, deleteOthers, approve } of decisions) {
+          const label = `${describeCase(actorCase, project)}, checked in ${workspaceId}`
+          const row = old.get(project.id)
+          if (!row) {
+            unexplained.push(`${label}: project row missing`)
+            continue
+          }
+          const oldEdit = row.edit === 1
+          const oldApprove = oldEdit && row.approve_guard === 1
+          const newApprove = approve && row.new_approve_guard === 1
+          if (
+            edit === oldEdit &&
+            deleteOthers === oldEdit &&
+            newApprove === oldApprove
+          )
+            continue
+          if (
+            workspaceId !== homeWorkspace(actorCase) &&
+            adminFromAnotherWorkspace(actorCase) &&
+            oldEdit &&
+            !edit &&
+            !deleteOthers &&
+            !newApprove
+          )
+            continue
+          unexplained.push(
+            `${label}: edit ${oldEdit} -> ${edit}, delete another poster's file ${oldEdit} -> ${deleteOthers}, approve ${oldApprove} -> ${newApprove}`,
+          )
+        }
+      }
+    }
+    expect(unexplained).toEqual([])
+  }, 120_000)
 
   test('the approval guard now refuses a creator from another workspace, whom the approval check before it already refused', async () => {
     const unexplained: string[] = []
     let outsideCreatorRows = 0
     for (const actorCase of matrix.actors) {
-      const rows = await db
-        .selectFrom('artifact_containers as c')
-        .select([
-          'c.id',
-          sql<number>`${oldApproveProjectGuardSql('c', actorCase.actor)}`.as(
-            'old_guard',
-          ),
-          sql<number>`${oldProjectContainerEditAuthoritySql(
-            sql.ref('c.workspace_id'),
-            sql.ref('c.id'),
-            actorCase.actor,
-          )}`.as('old_check'),
-          sql<number>`(c.archived_at IS NULL AND ${projectActionAllowedSql(
-            'c',
-            actorCase.actor,
-            'project.approveAccessRequest',
-          )})`.as('new_guard'),
-        ])
-        .where('c.workspace_id', '=', `ws-${actorCase.index}`)
-        .execute()
-      const byId = new Map(rows.map((row) => [row.id, row]))
+      const rows = await projectRows(actorCase, (query) =>
+        query
+          .select([
+            'c.id',
+            sql<number>`${oldApproveProjectGuardSql('c', actorCase.actor)}`.as(
+              'old_guard',
+            ),
+            sql<number>`${oldProjectContainerEditAuthoritySql(
+              sql.ref('c.workspace_id'),
+              sql.ref('c.id'),
+              actorCase.actor,
+            )}`.as('old_check'),
+            sql<number>`(c.archived_at IS NULL AND ${projectActionAllowedSql(
+              'c',
+              actorCase.actor,
+              'project.approveAccessRequest',
+            )})`.as('new_guard'),
+          ])
+          .execute(),
+      )
       for (const project of matrix.projects.get(actorCase.index) ?? []) {
-        const row = byId.get(project.id)
+        const row = rows.get(project.id)
         if (!row || row.old_guard === row.new_guard) continue
+        if (adminFromAnotherWorkspace(actorCase)) continue
         const outsideCreator =
           project.creator &&
           actorCase.home === 'other workspace' &&
