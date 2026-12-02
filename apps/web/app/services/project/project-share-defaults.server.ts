@@ -17,7 +17,7 @@ import type { DB } from '~/types/db'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { chunkArray } from '~/lib/chunk-array'
 import {
-  projectContainerEditAuthoritySql,
+  unarchivedProjectActionSql,
   canEditProjectContainer,
 } from './projects.server'
 import { nowIso } from '~/lib/datetime'
@@ -381,10 +381,11 @@ export async function saveProjectShareDefaults(
             )
         )`
       : null
-  const authorityGuard = projectContainerEditAuthoritySql(
+  const authorityGuard = unarchivedProjectActionSql(
     workspaceId,
     projectId,
     actor,
+    'project.edit',
   )
   const commonGuard = sql<boolean>`
     ${authorityGuard}

@@ -49,6 +49,13 @@ export {
   visibleShareables,
 } from './visible-shareables'
 export type { ProjectAccess, ShareableScope } from './visible-shareables'
+export {
+  effectiveProjectRole,
+  inProjectWorkspaceSql,
+  projectActionAllowedSql,
+  projectRoleRankSql,
+} from './roles'
+export type { ProjectAction, ProjectRoleFacts } from './roles'
 export { openShareable } from './open-shareable'
 export type { OpenedShareable, OpenShareableInput } from './open-shareable'
 export { checkAnonymousLinkAccess } from './link-access'

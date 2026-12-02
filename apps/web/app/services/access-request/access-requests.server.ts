@@ -7,13 +7,12 @@ import { displayTitle } from '~/lib/display-title'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
+import { canActOnUnarchivedProject } from '../project/projects.server'
 import {
-  canEditProjectContainer,
   inProjectWorkspaceSql,
-} from '../project/projects.server'
-import {
   isActiveShareableOwner,
   openShareable,
+  projectActionAllowedSql,
   workspaceAccessRevokedSql,
   workspaceAdminQuery,
 } from '~/modules/access'
@@ -680,11 +679,12 @@ async function capabilitiesForContext(
     context.visibility === 'project' &&
     context.containerArchivedAt === null
   ) {
-    canGrantProject = await canEditProjectContainer(
+    canGrantProject = await canActOnUnarchivedProject(
       db,
       context.workspaceId,
       context.containerId,
       user,
+      'project.approveAccessRequest',
     )
   }
   return { canGrantArtifact, canGrantProject }
@@ -1155,13 +1155,6 @@ function scopeCapabilityPredicate(
     )`
   }
 
-  const managerEmail = user.emailVerified
-    ? normalizeGrantEmail(user.email)
-    : null
-  const workspaceAccessRevoked = workspaceAccessRevokedSql(
-    sql.ref('current_project.workspace_id'),
-    user.id,
-  )
   return sql<boolean>`EXISTS (
     SELECT 1
     FROM shareables current_shareable
@@ -1172,30 +1165,11 @@ function scopeCapabilityPredicate(
       AND current_shareable.visibility = 'project'
       AND current_project.kind = 'project'
       AND current_project.archived_at IS NULL
-      AND (
-        (
-          current_project.created_by_id = ${user.id}
-          AND NOT ${workspaceAccessRevoked}
-        )
-        OR ${activeWorkspaceAdminSql({
-          workspaceId: sql.ref('current_project.workspace_id'),
-          userId: user.id,
-          teamPlanOnly: true,
-        })}
-        OR (
-          ${managerEmail} IS NOT NULL
-          AND EXISTS (
-            SELECT 1 FROM project_share_defaults current_manager
-            WHERE current_manager.project_container_id = current_project.id
-              AND current_manager.role = 'manager'
-              AND ${lowerEmail('current_manager.email')} = ${managerEmail}
-          )
-          AND ${inProjectWorkspaceSql(
-            sql.ref('current_project.workspace_id'),
-            user.id,
-          )}
-        )
-      )
+      AND ${projectActionAllowedSql(
+        'current_project',
+        user,
+        'project.approveAccessRequest',
+      )}
   )`
 }
 

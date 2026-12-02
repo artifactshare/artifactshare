@@ -1,18 +1,18 @@
 import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { nanoid } from 'nanoid'
-import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { nowIso } from '~/lib/datetime'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import { grantMatchEmail } from '~/services/access.server'
 import {
   projectAccessAllowedSql,
+  projectActionAllowedSql,
   visibleShareables,
   workspaceAccessRevokedSql,
   type ProjectAccess,
+  type ProjectAction,
 } from '~/modules/access'
 import type { DB } from '~/types/db'
-import { activeWorkspaceAdminSql } from '~/modules/access'
 
 export const INBOX_CONTAINER_NAME = '未整理'
 
@@ -311,7 +311,11 @@ export async function listArchivedWorkspaceProjects(
   viewer: ShareableViewer,
 ): Promise<(ProjectSummary & { canManage: boolean })[]> {
   const rows = await projectSummaryQuery(db, workspaceId, viewer, true)
-    .select(sql<number>`${managesProjectSql('c', viewer)}`.as('can_manage'))
+    .select(
+      sql<number>`${projectActionAllowedSql('c', viewer, 'project.archive')}`.as(
+        'can_manage',
+      ),
+    )
     .orderBy('c.archived_at', 'desc')
     .orderBy('c.created_at', 'desc')
     .execute()
@@ -476,81 +480,51 @@ export async function getProjectContainerWorkspaceId(
   return row?.workspace_id ?? null
 }
 
-export async function canEditProjectContainer(
+export function canEditProjectContainer(
   db: Kysely<DB>,
   workspaceId: string,
   projectId: string,
-  user: { id: string; email: string; emailVerified: boolean },
+  user: ShareableViewer,
+): Promise<boolean> {
+  return canActOnUnarchivedProject(
+    db,
+    workspaceId,
+    projectId,
+    user,
+    'project.edit',
+  )
+}
+
+export async function canActOnUnarchivedProject(
+  db: Kysely<DB>,
+  workspaceId: string,
+  projectId: string,
+  actor: ShareableViewer,
+  action: ProjectAction,
 ): Promise<boolean> {
   const row = await db
     .selectFrom('artifact_containers as c')
     .select('c.id')
     .where('c.id', '=', projectId)
-    .where(projectContainerEditAuthoritySql(workspaceId, projectId, user))
+    .where(unarchivedProjectActionSql(workspaceId, projectId, actor, action))
     .executeTakeFirst()
   return row !== undefined
 }
 
-export function inProjectWorkspaceSql(
-  workspaceId: RawBuilder<unknown>,
-  userId: string | RawBuilder<unknown>,
-): RawBuilder<boolean> {
-  return sql<boolean>`(
-    EXISTS (
-      SELECT 1
-      FROM users project_workspace_user
-      WHERE project_workspace_user.id = ${userId}
-        AND project_workspace_user.workspace_id = ${workspaceId}
-    )
-    AND NOT ${workspaceAccessRevokedSql(workspaceId, userId)}
-  )`
-}
-
-export function projectContainerEditAuthoritySql(
+export function unarchivedProjectActionSql(
   workspaceId: string,
   projectId: string,
   actor: ShareableViewer,
+  action: ProjectAction,
 ): RawBuilder<boolean> {
   return sql<boolean>`
     EXISTS (
       SELECT 1
-      FROM artifact_containers project_editor_container
-      WHERE project_editor_container.id = ${projectId}
-        AND project_editor_container.workspace_id = ${workspaceId}
-        AND project_editor_container.kind = 'project'
-        AND project_editor_container.archived_at IS NULL
-        AND ${managesProjectSql('project_editor_container', actor)}
+      FROM artifact_containers project_action_container
+      WHERE project_action_container.id = ${projectId}
+        AND project_action_container.workspace_id = ${workspaceId}
+        AND project_action_container.kind = 'project'
+        AND project_action_container.archived_at IS NULL
+        AND ${projectActionAllowedSql('project_action_container', actor, action)}
     )`
-}
-
-export function managesProjectSql(
-  containerAlias: string,
-  actor: ShareableViewer,
-): RawBuilder<boolean> {
-  const container = (column: string) => sql.ref(`${containerAlias}.${column}`)
-  const managerEmail = actor.emailVerified
-    ? normalizeGrantEmail(actor.email)
-    : null
-  return sql<boolean>`(
-    (
-      ${container('created_by_id')} = ${actor.id}
-      AND ${inProjectWorkspaceSql(container('workspace_id'), actor.id)}
-    )
-    OR ${activeWorkspaceAdminSql({
-      workspaceId: container('workspace_id'),
-      userId: actor.id,
-      teamPlanOnly: true,
-    })}
-    OR (
-      ${managerEmail} IS NOT NULL
-      AND EXISTS (
-        SELECT 1
-        FROM project_share_defaults project_editor_manager
-        WHERE project_editor_manager.project_container_id = ${container('id')}
-          AND project_editor_manager.role = 'manager'
-          AND ${lowerEmail('project_editor_manager.email')} = ${managerEmail}
-      )
-      AND ${inProjectWorkspaceSql(container('workspace_id'), actor.id)}
-    )
-  )`
 }
