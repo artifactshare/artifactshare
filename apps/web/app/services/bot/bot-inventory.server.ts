@@ -258,7 +258,7 @@ function stoppedEmail(run: InventoryRun, bot: Bot, reason: BotStopReason) {
           `it was not used for ${unusedDays} days`,
         ]
       : [
-          '送信先のプロジェクトがすべてアーカイブされたためです。',
+          '投稿先のプロジェクトがすべてアーカイブされたためです。',
           'all of its destination projects are archived',
         ]
   return {
