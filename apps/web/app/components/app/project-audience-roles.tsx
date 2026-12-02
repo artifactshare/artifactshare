@@ -161,14 +161,12 @@ export function AudienceImpactNotes({
   pendingAddCount: number
   pendingRemoveCount: number
 }) {
-  const { t } = useT()
+  const { t, tPlural } = useT()
   return (
     <>
       {externalActiveCount > 0 ? (
         <p className="bg-warning-soft text-warning rounded-[var(--r-md)] border border-[color-mix(in_srgb,var(--warning)_28%,var(--divider))] p-[var(--spacing-2)] font-medium">
-          {t('projectShareDefaults.externalNotice', {
-            count: externalActiveCount,
-          })}
+          {tPlural('projectShareDefaults.externalNotice', externalActiveCount)}
         </p>
       ) : null}
       {artifactCount > 0 && pendingAddCount > 0 ? (
