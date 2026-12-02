@@ -977,7 +977,10 @@ describe('project roles decide project access as the old rules did', () => {
       verifiedAudienceRole: 'viewer',
     } as const
     const restored = { ...facts, workspaceAccessRevoked: false }
-    const restoredOutside = { ...outsideAudience, workspaceAccessRevoked: false }
+    const restoredOutside = {
+      ...outsideAudience,
+      workspaceAccessRevoked: false,
+    }
     expect(effectiveProjectRole(facts)).toBeNull()
     expect(effectiveProjectRole(outsideAudience)).toBeNull()
     expect(effectiveProjectRole(restored)).toBe('manager')
@@ -1398,7 +1401,8 @@ describe('project files open and list as before, except for a revoked viewer', (
         ].map((pair) => pair.map((value) => Boolean(value)))
         if (before![0] === after![0] && before![1] === after![1]) continue
         const [viewerId, container, visibility, , flags] = row.id.split('/')
-        const viewer = VIEWERS[Number(viewerId!.slice(1, viewerId!.indexOf('.')))]!
+        const viewer =
+          VIEWERS[Number(viewerId!.slice(1, viewerId!.indexOf('.')))]!
         const lostOnly =
           (before![0] || !after![0]) &&
           (before![1] || !after![1]) &&
