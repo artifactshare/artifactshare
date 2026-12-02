@@ -194,132 +194,120 @@ test('changing destinations gives a newly added workspace project a Can post aud
   await db.destroy()
 })
 
-test.each([false, true])(
-  'with project-scoped reads %s, a bot reads, lists, finds, comments on and posts to exactly the projects its role allows',
-  async (projectScopedReads) => {
-    const { createWorkspaceBot } =
-      await import('../services/bot/bot-members.server')
-    const { authorizeAgentArtifactRead, isAgentPublishableDestination } =
-      await import('../modules/access')
-    const { loadCommentAccess } =
-      await import('../services/comment/comment-access.server')
-    const { listAgentReadableArtifacts } =
-      await import('../services/cli/cli-artifacts.server')
-    const { discoverCandidates } =
-      await import('../services/search/search-discovery.server')
-    const prefix = `scoped-${projectScopedReads}`
-    const actor = await seedWorkspace(prefix)
-    const owner = sessionUser({ ...actor, kind: 'human' })
-    const projects = {
-      destination: await seedProject(prefix, 'destination', 'workspace'),
-      downgraded: await seedProject(prefix, 'downgraded', 'workspace'),
-      viewed: await seedProject(prefix, 'viewed', 'private'),
-      open: await seedProject(prefix, 'open', 'workspace'),
-      closed: await seedProject(prefix, 'closed', 'private'),
-    }
-    const db = createDb(database)
-    const created = await createWorkspaceBot(db, actor, {
-      name: 'Reports',
-      projectId: projects.destination,
-      projectIds: [projects.destination, projects.downgraded],
-    })
-    if (created.kind !== 'ok') throw new Error(created.kind)
-    await database.batch([
-      database
-        .prepare(
-          "UPDATE project_share_defaults SET role = 'viewer' WHERE project_container_id = ? AND email = ?",
-        )
-        .bind(projects.downgraded, created.email),
-      database
-        .prepare(
-          "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at) VALUES (?, ?, ?, 'viewer', ?, ?)",
-        )
-        .bind(`${prefix}-viewer`, projects.viewed, created.email, at, at),
-    ])
-    const family = await db
-      .selectFrom('cli_family_authorities')
-      .selectAll()
-      .where('user_id', '=', created.botUserId)
-      .executeTakeFirstOrThrow()
-    const authority: Extract<CliAuthority, { kind: 'agent' }> = {
-      kind: 'agent',
-      ordinaryBot: true,
-      projectScopedReads,
-      familyId: family.family_id,
-      workspaceId: actor.workspaceId,
-      projectId: projects.destination,
-      projectNameSnapshot: 'destination',
-      agentProfileId: family.agent_profile_id!,
-    }
-    const bot = sessionUser({
-      id: created.botUserId,
-      workspaceId: actor.workspaceId,
-      email: created.email,
-      kind: 'bot',
-    })
-    const files = new Map<string, string>()
-    for (const [name, projectId] of Object.entries(projects))
-      for (const visibility of ['workspace', 'project'] as const) {
-        const uploaded = await uploadShareable(db, owner, {
-          file: new File(['<p>Report</p>'], `${name}.html`, {
-            type: 'text/html',
-          }),
-          visibility,
-          grantEmails: [],
-          containerId: projectId,
-        })
-        if (uploaded.kind !== 'ok') throw new Error(uploaded.kind)
-        files.set(`${name} ${visibility}`, uploaded.id)
-      }
-    const readable = projectScopedReads
-      ? ['destination', 'downgraded', 'viewed']
-      : ['destination', 'downgraded', 'viewed', 'open']
-    const expected = [...files.keys()]
-      .filter(
-        (key) =>
-          readable.includes(key.split(' ')[0]!) ||
-          (!projectScopedReads && key === 'closed workspace'),
+test('a bot reads, lists, finds, comments on and posts to exactly the projects where it holds a role, and never a project it reaches only as a workspace member', async () => {
+  const { createWorkspaceBot } =
+    await import('../services/bot/bot-members.server')
+  const { authorizeAgentArtifactRead, isAgentPublishableDestination } =
+    await import('../modules/access')
+  const { loadCommentAccess } =
+    await import('../services/comment/comment-access.server')
+  const { listAgentReadableArtifacts } =
+    await import('../services/cli/cli-artifacts.server')
+  const { discoverCandidates } =
+    await import('../services/search/search-discovery.server')
+  const prefix = 'scoped'
+  const actor = await seedWorkspace(prefix)
+  const owner = sessionUser({ ...actor, kind: 'human' })
+  const projects = {
+    destination: await seedProject(prefix, 'destination', 'workspace'),
+    downgraded: await seedProject(prefix, 'downgraded', 'workspace'),
+    viewed: await seedProject(prefix, 'viewed', 'private'),
+    open: await seedProject(prefix, 'open', 'workspace'),
+    closed: await seedProject(prefix, 'closed', 'private'),
+  }
+  const db = createDb(database)
+  const created = await createWorkspaceBot(db, actor, {
+    name: 'Reports',
+    projectId: projects.destination,
+    projectIds: [projects.destination, projects.downgraded],
+  })
+  if (created.kind !== 'ok') throw new Error(created.kind)
+  await database.batch([
+    database
+      .prepare(
+        "UPDATE project_share_defaults SET role = 'viewer' WHERE project_container_id = ? AND email = ?",
       )
-      .sort()
-    const opened: string[] = []
-    const commented: string[] = []
-    for (const [key, id] of files) {
-      const read = await authorizeAgentArtifactRead(db, bot, authority, id)
-      if (read.kind !== 'authorized') continue
-      opened.push(key)
-      if (
-        (await loadCommentAccess(db, bot, id, read.authorization))
-          ?.shareableId === id
+      .bind(projects.downgraded, created.email),
+    database
+      .prepare(
+        "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at) VALUES (?, ?, ?, 'viewer', ?, ?)",
       )
-        commented.push(key)
+      .bind(`${prefix}-viewer`, projects.viewed, created.email, at, at),
+  ])
+  const family = await db
+    .selectFrom('cli_family_authorities')
+    .selectAll()
+    .where('user_id', '=', created.botUserId)
+    .executeTakeFirstOrThrow()
+  const authority: Extract<CliAuthority, { kind: 'agent' }> = {
+    kind: 'agent',
+    ordinaryBot: true,
+    familyId: family.family_id,
+    workspaceId: actor.workspaceId,
+    projectId: projects.destination,
+    projectNameSnapshot: 'destination',
+    agentProfileId: family.agent_profile_id!,
+  }
+  const bot = sessionUser({
+    id: created.botUserId,
+    workspaceId: actor.workspaceId,
+    email: created.email,
+    kind: 'bot',
+  })
+  const files = new Map<string, string>()
+  for (const [name, projectId] of Object.entries(projects))
+    for (const visibility of ['workspace', 'project'] as const) {
+      const uploaded = await uploadShareable(db, owner, {
+        file: new File(['<p>Report</p>'], `${name}.html`, {
+          type: 'text/html',
+        }),
+        visibility,
+        grantEmails: [],
+        containerId: projectId,
+      })
+      if (uploaded.kind !== 'ok') throw new Error(uploaded.kind)
+      files.set(`${name} ${visibility}`, uploaded.id)
     }
-    expect(opened.sort()).toEqual(expected)
-    expect(commented.sort()).toEqual(expected)
-    const keyOf = new Map([...files].map(([key, id]) => [id, key]))
-    const listed = await listAgentReadableArtifacts(db, bot, authority, {
-      baseUrl: 'https://example.com',
-    })
-    if (listed.kind !== 'ok') throw new Error(listed.kind)
-    expect(
-      listed.data.artifacts.map((item) => keyOf.get(item.id)).sort(),
-    ).toEqual(expected)
-    const found = await discoverCandidates(db, {
-      viewerUserId: bot.id,
-      workspaceId: actor.workspaceId,
-      candidateIds: [...files.values()],
-      credentialScope: authority,
-    })
-    expect(found.map((item) => keyOf.get(item.id)).sort()).toEqual(expected)
-    const posting: string[] = []
-    for (const [name, projectId] of Object.entries(projects))
-      if (await isAgentPublishableDestination(db, bot, authority, projectId))
-        posting.push(name)
-    expect(posting).toEqual(
-      projectScopedReads ? ['destination'] : ['destination', 'downgraded'],
+  const readable = ['destination', 'downgraded', 'viewed']
+  const expected = [...files.keys()]
+    .filter((key) => readable.includes(key.split(' ')[0]!))
+    .sort()
+  const opened: string[] = []
+  const commented: string[] = []
+  for (const [key, id] of files) {
+    const read = await authorizeAgentArtifactRead(db, bot, authority, id)
+    if (read.kind !== 'authorized') continue
+    opened.push(key)
+    if (
+      (await loadCommentAccess(db, bot, id, read.authorization))
+        ?.shareableId === id
     )
-    await db.destroy()
-  },
-)
+      commented.push(key)
+  }
+  expect(opened.sort()).toEqual(expected)
+  expect(commented.sort()).toEqual(expected)
+  const keyOf = new Map([...files].map(([key, id]) => [id, key]))
+  const listed = await listAgentReadableArtifacts(db, bot, authority, {
+    baseUrl: 'https://example.com',
+  })
+  if (listed.kind !== 'ok') throw new Error(listed.kind)
+  expect(
+    listed.data.artifacts.map((item) => keyOf.get(item.id)).sort(),
+  ).toEqual(expected)
+  const found = await discoverCandidates(db, {
+    viewerUserId: bot.id,
+    workspaceId: actor.workspaceId,
+    candidateIds: [...files.values()],
+    credentialScope: authority,
+  })
+  expect(found.map((item) => keyOf.get(item.id)).sort()).toEqual(expected)
+  const posting: string[] = []
+  for (const [name, projectId] of Object.entries(projects))
+    if (await isAgentPublishableDestination(db, bot, authority, projectId))
+      posting.push(name)
+  expect(posting).toEqual(['destination'])
+  await db.destroy()
+})
 
 test('an admin gives a bot view-only projects from its destinations, which it reads but cannot post to, and takes them away again', async () => {
   const { createWorkspaceBot, listWorkspaceBots } =
@@ -369,7 +357,6 @@ test('an admin gives a bot view-only projects from its destinations, which it re
   const authority: Extract<CliAuthority, { kind: 'agent' }> = {
     kind: 'agent',
     ordinaryBot: true,
-    projectScopedReads: true,
     familyId: family.family_id,
     workspaceId: actor.workspaceId,
     projectId: destination,
@@ -398,7 +385,7 @@ test('an admin gives a bot view-only projects from its destinations, which it re
   await db.destroy()
 })
 
-test('a CLI list call with project-scoped reads reads no more D1 rows than without', async () => {
+test("a bot's CLI list call reads no more D1 rows than a person's agent token listing the same artifacts", async () => {
   const { createWorkspaceBot } =
     await import('../services/bot/bot-members.server')
   const { listAgentReadableArtifacts } =
@@ -458,46 +445,76 @@ test('a CLI list call with project-scoped reads reads no more D1 rows than witho
       })
       if (uploaded.kind !== 'ok') throw new Error(uploaded.kind)
     }
+  for (const projectId of projects.slice(2))
+    await database
+      .prepare(
+        "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at) VALUES (?, ?, ?, 'viewer', ?, ?)",
+      )
+      .bind(`${projectId}-owner`, projectId, actor.email, at, at)
+      .run()
   const family = await db
     .selectFrom('cli_family_authorities')
     .selectAll()
     .where('user_id', '=', created.botUserId)
     .executeTakeFirstOrThrow()
-  const bot = sessionUser({
-    id: created.botUserId,
+  const agentToken = {
+    kind: 'agent',
     workspaceId: actor.workspaceId,
-    email: created.email,
-    kind: 'bot',
-  })
+    projectId: projects[0]!,
+    projectNameSnapshot: 'open',
+  } as const
+  const listers = {
+    person: {
+      user: owner,
+      authority: {
+        ...agentToken,
+        familyId: `${prefix}-person-family`,
+        agentProfileId: `${prefix}-person-profile`,
+      },
+    },
+    bot: {
+      user: sessionUser({
+        id: created.botUserId,
+        workspaceId: actor.workspaceId,
+        email: created.email,
+        kind: 'bot',
+      }),
+      authority: {
+        ...agentToken,
+        ordinaryBot: true,
+        familyId: family.family_id,
+        agentProfileId: family.agent_profile_id!,
+      },
+    },
+  }
   const measuredDb = createDb(measured)
-  const reads: Record<string, { rows: number; listed: number }> = {}
-  for (const projectScopedReads of [false, true]) {
+  const reads: Record<string, { rows: number; listed: string[] }> = {}
+  for (const [name, { user, authority }] of Object.entries(listers)) {
     rowsRead = 0
     const listed = await listAgentReadableArtifacts(
       measuredDb,
-      bot,
-      {
-        kind: 'agent',
-        ordinaryBot: true,
-        projectScopedReads,
-        familyId: family.family_id,
-        workspaceId: actor.workspaceId,
-        projectId: projects[0]!,
-        projectNameSnapshot: 'open',
-        agentProfileId: family.agent_profile_id!,
-      },
+      user,
+      authority,
       { baseUrl: 'https://example.com' },
     )
     if (listed.kind !== 'ok') throw new Error(listed.kind)
-    reads[String(projectScopedReads)] = {
+    reads[name] = {
       rows: rowsRead,
-      listed: listed.data.artifacts.length,
+      listed: listed.data.artifacts.map((item) => item.id),
     }
   }
-  console.info('cli_list_d1_rows_read', JSON.stringify(reads))
-  expect(reads.true!.listed).toBe(reads.false!.listed)
-  expect(reads.false!.rows).toBeGreaterThan(0)
-  expect(reads.true!.rows).toBeLessThanOrEqual(reads.false!.rows)
+  console.info(
+    'cli_list_d1_rows_read',
+    JSON.stringify({
+      person: reads.person!.rows,
+      bot: reads.bot!.rows,
+      listed: reads.bot!.listed.length,
+    }),
+  )
+  expect(reads.bot!.listed).toHaveLength(50)
+  expect(reads.bot!.listed).toEqual(reads.person!.listed)
+  expect(reads.person!.rows).toBeGreaterThan(0)
+  expect(reads.bot!.rows).toBeLessThanOrEqual(reads.person!.rows)
   await measuredDb.destroy()
   await db.destroy()
 })

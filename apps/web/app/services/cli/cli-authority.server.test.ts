@@ -384,26 +384,8 @@ describe('bot CLI authority resolution', () => {
         projectId: 'project-b',
         projectNameSnapshot: 'Bot output',
         agentProfileId: 'agent-b',
-        projectScopedReads: false,
       },
     )
-  })
-
-  test("a bot's reads are scoped to its projects when its workspace has bot-project-scoped-reads", async () => {
-    seedBotFamily()
-    const { env } = await import('cloudflare:workers')
-    Reflect.set(env, 'DEV_FLAGS', 'bot-project-scoped-reads')
-    try {
-      await expect(
-        resolveCliAuthorityBySessionToken('ass_bot'),
-      ).resolves.toMatchObject({
-        kind: 'agent',
-        ordinaryBot: true,
-        projectScopedReads: true,
-      })
-    } finally {
-      Reflect.deleteProperty(env, 'DEV_FLAGS')
-    }
   })
 
   test('resolves a bridge family only through its bounded bridge authority', async () => {
