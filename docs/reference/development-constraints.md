@@ -34,11 +34,12 @@
 
 - **機械検査で強制済み**:
   - lint ルール `access/no-direct-shareable-read`（`scripts/access-lint-plugin.mjs`）は、テストと `apps/web/app/modules/access` を除く製品コードと Worker が `shareables` を直接読むことを拒否します。例外は関数単位で `management`・`system`・`write` の 3 区分に限り、`scripts/fixtures/access-lint/exemption-baseline.json` から減らす方向にしか変更できません。区分の追加も拒否されます。比較は区分と関数名ごとの数で行うので、関数を別のファイルへ移すときは、表と baseline の両方でパスを書き換えれば通ります。`routes/` と `workers/` の関数は `action` や `loader` のように名前が重なるので、パスまで含めて比べます。
-  - `apps/web/app/modules/access/can-open-sql.test.ts` は SQL の `canOpenSql` と TypeScript の `viewerAccessAllowed` がアクセス行列の全組み合わせで一致すること、`open-shareable.test.ts` は `openShareable` の判定が `canOpenSql` と一致することを検査します。一覧が開ける成果物だけを返すことは `visible-shareables.test.ts` と `pnpm check:access-model`（TLA+）が検査します。
+  - `apps/web/app/modules/access/can-open-sql.test.ts` は SQL の `canOpenSql` と TypeScript の `viewerAccessAllowed` がアクセス行列の全組み合わせで一致すること、`open-shareable.test.ts` は `openShareable` の判定が `canOpenSql` と一致することを検査します。一覧が開ける成果物だけを返すことは `apps/web/app/services/workspace/workspace-lists.server.test.ts`・`apps/web/app/services/project/project-lists.server.test.ts`・`apps/web/app/services/search/search-lists.server.test.ts` と `pnpm check:access-model`（TLA+）が検査します。`apps/web/app/modules/access/roles.test.ts` は、プロジェクトの役割表の各操作の判定が `effectiveProjectRole` と一致することを検査します。
 - **人が判断する現行規則**:
   - 1 件を開く読み取り（成果物ページ、ダウンロード、版、コメント、埋め込み、プレビュー、CLI と agent の 1 件読み取り）は `~/modules/access` の `openShareable` を通します。閲覧者 ID と、`shareables` から始まる select を渡すと、選んだ行と `open`・`denied`・`not-found` の判定が返ります。判定は `canOpenSql` と同じ規則です。
+  - プロジェクトを見る、ファイルを置く、他人のファイルに書く、管理する判定は、`modules/access/roles.ts` の役割表を `projectActionAllowedSql` で通します。成果物ごとの公開範囲と共有、ホームワークスペース、Team 管理者のワークスペース権限、agent の絞り込み、アーカイブは、役割表に入れず、別の層として判定します。
   - 一覧は `visibleShareables` に scope（`discoverable`・`owned`・`agent`・`projectChannel` など）を渡して作り、join・select・絞り込みを足すか、`shareables` という名前の派生テーブルとして join します。条件式だけが必要なら `canListSql`、最近見た一覧なら `viewedShareables` を使います。
-  - 新しい読み取りを足すときは、まず既存の `openShareable` か scope で表せるか確かめます。表せない規則は `modules/access` に scope か事実（fact）として加え、`can-open-sql.test.ts` か `visible-shareables.test.ts` の行列で検査し、判定の形が変わるなら `.claude/skills/verify-artifact-access` のモデルも更新します。呼び出し側に可視性の条件を書き足したり、例外表に鍵を足したりしません。
+  - 新しい読み取りを足すときは、まず既存の `openShareable` か scope で表せるか確かめます。表せない規則は `modules/access` に scope か事実（fact）として加え、`can-open-sql.test.ts` か一覧の行列テスト（`*-lists.server.test.ts`）で検査し、判定の形が変わるなら `.claude/skills/verify-artifact-access` のモデルも更新します。呼び出し側に可視性の条件を書き足したり、例外表に鍵を足したりしません。
 - **復元しない事項**: `viewerDisplayCheck` と移行中（`migrating`）区分は復元しません。
 
 ## React Router と Web UI
