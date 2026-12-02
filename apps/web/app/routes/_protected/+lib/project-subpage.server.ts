@@ -121,16 +121,6 @@ export async function loadProjectSubpageContext(
     return { ctx, project: page.access }
   }
   const shared = page.project
-  const canUpload = await canPlaceIntoProject(db, user, projectId)
-  const sourceHd = shared.sourceWorkspaceHd
-  const shareDefaults = canUpload
-    ? await listProjectShareDefaults(
-        db,
-        shared.workspaceId,
-        shared.id,
-        sourceHd,
-      )
-    : []
   const ctx: ProjectSubpageContext = {
     access: 'shared',
     projectId: shared.id,
@@ -139,13 +129,13 @@ export async function loadProjectSubpageContext(
     projectWorkspaceId: shared.workspaceId,
     archived: false,
     createdByEmail: shared.createdByEmail,
-    workspaceHd: sourceHd,
+    workspaceHd: shared.sourceWorkspaceHd,
     user: toUserInfo(user),
-    canUpload,
+    canUpload: false,
     defaultVisibility: 'project',
     availableVisibilities: ['project'],
     linkSharingAvailable: false,
-    shareDefaults,
+    shareDefaults: [],
   }
   return { ctx, project: page.access }
 }

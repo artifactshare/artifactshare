@@ -21,10 +21,7 @@ import {
   PLAN_STORAGE_QUOTA_BYTES,
   type BillingPlan,
 } from '~/lib/billing-prices'
-import {
-  formatStorageOveragePrice,
-  pricingCopyForBilling,
-} from '~/lib/pricing-content'
+import { formatStorageOveragePrice, PRICING_COPY } from '~/lib/pricing-content'
 import { withLang } from '~/lib/connect-link'
 import { useHydrated } from '~/hooks/use-hydrated'
 import { PlanCard } from '~/components/app/plan-card'
@@ -82,7 +79,6 @@ type BillingView = UsageLoaderData & {
   activeProjectCount: number
   projectLimit: number | null
   entryContext: 'default' | 'projectLimit' | 'usage' | 'plusOverage'
-  externalPostingEnabled: boolean
   contract: SubscriptionContract | null
   monthlyEstimate: MonthlyEstimate | null
 }
@@ -496,20 +492,18 @@ export function CheckoutActions({
   initialPlan,
   initialInterval,
   locale,
-  externalPostingEnabled,
 }: {
   isPending?: boolean
   defaultCurrency: CheckoutCurrency
   initialPlan: CheckoutPlan
   initialInterval: BillingInterval
   locale: 'en' | 'ja'
-  externalPostingEnabled: boolean
 }) {
   const { t } = useT()
   const [currency, setCurrency] = useState(defaultCurrency)
   const [interval, setBillingInterval] =
     useState<BillingInterval>(initialInterval)
-  const copy = pricingCopyForBilling(locale, externalPostingEnabled)
+  const copy = PRICING_COPY[locale]
   const priceInterval = interval === 'monthly' ? 'month' : 'year'
 
   return (
@@ -929,7 +923,6 @@ function BillingActions({
       initialPlan={loaderData.initialPlan}
       initialInterval={loaderData.initialInterval}
       locale={locale}
-      externalPostingEnabled={loaderData.externalPostingEnabled}
     />
   )
 }

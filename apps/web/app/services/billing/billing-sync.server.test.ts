@@ -140,13 +140,12 @@ describe('billing sync service', () => {
     expect(
       sqlite
         .prepare(
-          `SELECT plan, external_posting_enabled, link_expiry_default_days, link_expiry_max_days
+          `SELECT plan, link_expiry_default_days, link_expiry_max_days
            FROM workspaces WHERE id = 'ws1'`,
         )
         .get(),
     ).toEqual({
       plan: 'plus',
-      external_posting_enabled: 1,
       link_expiry_default_days: 7,
       link_expiry_max_days: 14,
     })
@@ -175,14 +174,13 @@ describe('billing sync service', () => {
     expect(
       sqlite
         .prepare(
-          `SELECT link_sharing_enabled, external_posting_enabled,
+          `SELECT link_sharing_enabled,
                   link_expiry_default_days, link_expiry_max_days
            FROM workspaces WHERE id = 'ws1'`,
         )
         .get(),
     ).toEqual({
       link_sharing_enabled: 1,
-      external_posting_enabled: 1,
       link_expiry_default_days: 30,
       link_expiry_max_days: 90,
     })
@@ -304,7 +302,6 @@ describe('billing sync service', () => {
       seedWorkspace(sqlite, { plan: from })
       sqlite.exec(`UPDATE workspaces SET
       link_sharing_enabled = 0,
-      external_posting_enabled = 0,
       link_expiry_default_days = 7,
       link_expiry_max_days = 14
       WHERE id = 'ws1'`)
@@ -323,7 +320,7 @@ describe('billing sync service', () => {
       expect(
         sqlite
           .prepare(
-            `SELECT plan, link_sharing_enabled, external_posting_enabled,
+            `SELECT plan, link_sharing_enabled,
                   link_expiry_default_days, link_expiry_max_days
            FROM workspaces WHERE id = 'ws1'`,
           )
@@ -331,7 +328,6 @@ describe('billing sync service', () => {
       ).toEqual({
         plan: to,
         link_sharing_enabled: 0,
-        external_posting_enabled: 0,
         link_expiry_default_days: 7,
         link_expiry_max_days: 14,
       })
@@ -346,7 +342,6 @@ describe('billing sync service', () => {
     })
     sqlite.exec(`UPDATE workspaces SET
       link_sharing_enabled = 0,
-      external_posting_enabled = 0,
       link_expiry_default_days = 7,
       link_expiry_max_days = 14
       WHERE id = 'ws1'`)
@@ -365,7 +360,7 @@ describe('billing sync service', () => {
     expect(
       sqlite
         .prepare(
-          `SELECT plan, link_sharing_enabled, external_posting_enabled,
+          `SELECT plan, link_sharing_enabled,
                   link_expiry_default_days, link_expiry_max_days
            FROM workspaces WHERE id = 'ws1'`,
         )
@@ -373,7 +368,6 @@ describe('billing sync service', () => {
     ).toEqual({
       plan: 'plus',
       link_sharing_enabled: 0,
-      external_posting_enabled: 0,
       link_expiry_default_days: 7,
       link_expiry_max_days: 14,
     })
@@ -588,12 +582,11 @@ describe('billing sync service', () => {
     expect(
       sqlite
         .prepare(
-          "SELECT link_sharing_enabled, external_posting_enabled, link_expiry_default_days, link_expiry_max_days FROM workspaces WHERE id = 'ws1'",
+          "SELECT link_sharing_enabled, link_expiry_default_days, link_expiry_max_days FROM workspaces WHERE id = 'ws1'",
         )
         .get(),
     ).toEqual({
       link_sharing_enabled: 1,
-      external_posting_enabled: 1,
       link_expiry_default_days: 30,
       link_expiry_max_days: 90,
     })
@@ -631,14 +624,13 @@ describe('billing sync service', () => {
     expect(
       sqlite
         .prepare(
-          `SELECT plan, link_sharing_enabled, external_posting_enabled
+          `SELECT plan, link_sharing_enabled
            FROM workspaces WHERE id = 'ws1'`,
         )
         .get(),
     ).toEqual({
       plan: 'plus',
       link_sharing_enabled: 1,
-      external_posting_enabled: 1,
     })
   })
 
@@ -662,14 +654,13 @@ describe('billing sync service', () => {
     expect(
       sqlite
         .prepare(
-          `SELECT plan, link_sharing_enabled, external_posting_enabled
+          `SELECT plan, link_sharing_enabled
            FROM workspaces WHERE id = 'ws1'`,
         )
         .get(),
     ).toEqual({
       plan: 'plus',
       link_sharing_enabled: 1,
-      external_posting_enabled: 1,
     })
   })
 

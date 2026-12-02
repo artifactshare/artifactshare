@@ -109,19 +109,15 @@ describe('UploadArtifactDialog upload validation', () => {
   )
 
   test.each([
-    [true, 'workspace', false, true],
-    [false, 'workspace', false, false],
-    [true, 'private', false, false],
+    [true, 'workspace', true],
+    [false, 'workspace', false],
+    [true, 'private', false],
   ])(
     'shows Slack notification choice only for eligible destinations and visibility',
-    (hasChannel, visibility, externalPosting, expected) => {
-      expect(
-        shouldShowSlackNotification(
-          hasChannel,
-          visibility as never,
-          externalPosting,
-        ),
-      ).toBe(expected)
+    (hasChannel, visibility, expected) => {
+      expect(shouldShowSlackNotification(hasChannel, visibility as never)).toBe(
+        expected,
+      )
     },
   )
 

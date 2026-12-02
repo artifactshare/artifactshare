@@ -308,7 +308,6 @@ const billing = (
       activeProjectCount: 1,
       projectLimit: null,
       entryContext: 'default',
-      externalPostingEnabled: true,
       monthlyEstimate: null,
     }}
   />

@@ -168,7 +168,6 @@ const FREE: BillingLoaderData = {
   activeProjectCount: 2,
   projectLimit: 5,
   entryContext: 'default',
-  externalPostingEnabled: false,
   contract: null,
   monthlyEstimate: null,
   showOverageProjection: false,
@@ -184,7 +183,6 @@ const TEAM: BillingLoaderData = {
   ...TEAM_SUBSCRIPTION,
   activeProjectCount: 12,
   projectLimit: null,
-  externalPostingEnabled: true,
   contributorCount: 6,
 }
 
@@ -382,7 +380,6 @@ const TEAM_BOTS: BotsLoaderData = {
 const FREE_POLICY: WorkspaceLinkPolicy = {
   plan: 'free',
   linkSharingEnabled: true,
-  externalPostingEnabled: false,
   linkExpiryDefaultDays: 30,
   linkExpiryMaxDays: null,
 }
@@ -390,7 +387,6 @@ const FREE_POLICY: WorkspaceLinkPolicy = {
 const TEAM_POLICY: WorkspaceLinkPolicy = {
   plan: 'team',
   linkSharingEnabled: true,
-  externalPostingEnabled: true,
   linkExpiryDefaultDays: 30,
   linkExpiryMaxDays: 90,
 }

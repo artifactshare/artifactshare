@@ -336,7 +336,6 @@ async function seedExternalProject(
     role?: 'viewer' | 'contributor' | 'manager'
     storageUsedBytes?: number
     plan?: 'free' | 'plus' | 'team'
-    externalPostingEnabled?: boolean
     stripeSubscriptionStatus?: string
   } = {},
 ) {
@@ -348,14 +347,6 @@ async function seedExternalProject(
       name: 'External workspace',
       created_at: '2026-05-22T00:00:00.000Z',
       plan: opts.plan ?? 'plus',
-      external_posting_enabled:
-        opts.externalPostingEnabled === undefined
-          ? opts.plan === 'free'
-            ? 0
-            : 1
-          : opts.externalPostingEnabled
-            ? 1
-            : 0,
       stripe_subscription_status: opts.stripeSubscriptionStatus ?? 'none',
       storage_used_bytes: opts.storageUsedBytes ?? 0,
       storage_updated_at: '2026-05-22T00:00:00.000Z',
@@ -401,6 +392,31 @@ async function seedExternalProject(
       created_by_id: 'ext-admin-1',
       created_at: '2026-05-22T00:00:00.000Z',
       updated_at: '2026-05-22T00:00:00.000Z',
+    })
+    .execute()
+}
+
+// A manager whose home is the project workspace, so manager rights apply.
+const EXT_MANAGER = {
+  id: 'ext-member-1',
+  email: 'member@client.example',
+  emailVerified: true,
+  workspaceId: EXT_WS,
+} as const
+
+async function seedExternalProjectManager(db: Kysely<DB>) {
+  await db
+    .insertInto('users')
+    .values({
+      id: EXT_MANAGER.id,
+      email: EXT_MANAGER.email,
+      email_verified: 1,
+      name: 'Member',
+      image: null,
+      created_at: '2026-05-22T00:00:00.000Z',
+      updated_at: '2026-05-22T00:00:00.000Z',
+      workspace_id: EXT_WS,
+      locale: null,
     })
     .execute()
 }
@@ -1771,192 +1787,45 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     expect(invalid).toEqual({ kind: 'link-expiry-invalid' })
   })
 
-  test('external posting bills the project workspace for storage, contributor, and ownership', async () => {
-    searchSync.enabled = true
-    const observed: Source[][] = []
-    searchSync.sync.mockImplementation(async (workspaceId: string) => {
-      observed.push(await inventory(db, workspaceId).execute())
-    })
-    await seedExternalProject(db)
-    const body = '<p>external</p>'
+  test.each([
+    { role: 'contributor', plan: 'plus' },
+    { role: 'contributor', plan: 'team' },
+    { role: 'manager', plan: 'team' },
+  ] as const)(
+    'a $role from another workspace cannot post into a $plan project',
+    async ({ role, plan }) => {
+      await seedExternalProject(db, { role, plan })
 
-    const result = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', body),
-      visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
-    })
-
-    expect(result.kind).toBe('ok')
-    if (result.kind !== 'ok') return
-
-    const shareable = await db
-      .selectFrom('shareables')
-      .select(['workspace_id', 'owner_user_id', 'container_id'])
-      .where('id', '=', result.id)
-      .executeTakeFirstOrThrow()
-    expect(shareable.workspace_id).toBe(EXT_WS)
-    expect(shareable.owner_user_id).toBe(OWNER.id)
-    expect(shareable.container_id).toBe(EXT_PROJECT)
-    await Promise.all(searchSync.tasks)
-    expect(observed.flat()).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: result.id,
-          workspace_id: EXT_WS,
-          current_version_id: result.versionId,
-        }),
-      ]),
-    )
-
-    // Storage and contributor land on the project workspace, never the poster's.
-    const projectWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(body.length)
-    const posterWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', OWNER.workspaceId)
-      .executeTakeFirstOrThrow()
-    expect(posterWs.storage_used_bytes).toBe(0)
-
-    const projectContributor = await db
-      .selectFrom('workspace_members')
-      .select(['first_contributed_at'])
-      .where('workspace_id', '=', EXT_WS)
-      .where('user_id', '=', OWNER.id)
-      .executeTakeFirstOrThrow()
-    expect(projectContributor.first_contributed_at).not.toBeNull()
-    const posterContributor = await db
-      .selectFrom('workspace_members')
-      .select('user_id')
-      .where('workspace_id', '=', OWNER.workspaceId)
-      .where('user_id', '=', OWNER.id)
-      .executeTakeFirst()
-    expect(posterContributor).toBeUndefined()
-  })
-
-  test('external posting to plus workspace is rejected when over storage quota', async () => {
-    await seedExternalProject(db, {
-      plan: 'plus',
-      storageUsedBytes: PLAN_STORAGE_QUOTA_BYTES.plus,
-    })
-    const body = '<p>over quota</p>'
-
-    const result = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', body),
-      visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
-    })
-
-    expect(result).toEqual({ kind: 'quota-exceeded' })
-    const projectWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(PLAN_STORAGE_QUOTA_BYTES.plus)
-    expect(storageMock.putArtifact).not.toHaveBeenCalled()
-  })
-
-  test('external posting to contracted team workspace succeeds over storage quota and still accounts', async () => {
-    await seedExternalProject(db, {
-      plan: 'team',
-      stripeSubscriptionStatus: 'active',
-      storageUsedBytes: PLAN_STORAGE_QUOTA_BYTES.team,
-    })
-    const body = '<p>over quota</p>'
-
-    const result = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', body),
-      visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
-    })
-
-    expect(result.kind).toBe('ok')
-    const projectWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(
-      PLAN_STORAGE_QUOTA_BYTES.team + body.length,
-    )
-  })
-
-  test('external posting blocks new contributors at the upload guardrail while existing contributors continue', async () => {
-    await seedExternalProject(db)
-    for (let i = 0; i < 3; i++) {
-      await seedExternalContributorFiller(db, `ext-c-${i}`)
-    }
-
-    const result = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', '<p>x</p>'),
-      visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
-      contributorGuardrailLimit: 3,
-    })
-
-    expect(result).toEqual({ kind: 'contributor-limit-exceeded' })
-    await db
-      .insertInto('workspace_members')
-      .values({
-        workspace_id: EXT_WS,
-        user_id: OWNER.id,
-        role: 'member',
-        status: 'active',
-        first_contributed_at: '2026-05-22T00:00:00.000Z',
-        last_contributed_at: '2026-05-22T00:00:00.000Z',
-        removed_at: null,
-        removed_by: null,
-        created_at: '2026-05-22T00:00:00.000Z',
-        updated_at: '2026-05-22T00:00:00.000Z',
+      const result = await uploadShareable(db, OWNER, {
+        file: htmlFile('ext.html', '<p>external</p>'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: EXT_PROJECT,
+        stableKey: null,
       })
-      .execute()
-    const existing = await uploadShareable(db, OWNER, {
-      file: htmlFile('existing.html', '<p>existing</p>'),
-      visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
-      contributorGuardrailLimit: 3,
-    })
-    expect(existing.kind).toBe('ok')
-  })
 
-  test('cross-workspace posting is rejected when the workspace policy is disabled', async () => {
-    await seedExternalProject(db, {
-      plan: 'team',
-      externalPostingEnabled: false,
-    })
-
-    const result = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', '<p>x</p>'),
-      visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
-    })
-
-    expect(result).toEqual({ kind: 'invalid-container' })
-    const projectWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(0)
-    expect(storageMock.putArtifact).not.toHaveBeenCalled()
-  })
+      expect(result).toEqual({ kind: 'invalid-container' })
+      expect(storageMock.putArtifact).not.toHaveBeenCalled()
+      await expect(
+        db
+          .selectFrom('shareables')
+          .select('id')
+          .where('workspace_id', '=', EXT_WS)
+          .execute(),
+      ).resolves.toEqual([])
+      await expect(
+        db
+          .selectFrom('workspaces')
+          .select('storage_used_bytes')
+          .where('id', '=', EXT_WS)
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({ storage_used_bytes: 0 })
+      await expect(slotState(db, EXT_WS, OWNER.id)).resolves.toEqual({
+        firstContributedAt: null,
+        reservations: 0,
+      })
+    },
+  )
 
   test('cross-workspace posting is rejected for a viewer-only relationship', async () => {
     await seedExternalProject(db, { role: 'viewer' })
@@ -1971,33 +1840,6 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
 
     expect(result).toEqual({ kind: 'invalid-container' })
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
-  })
-
-  test('external posting batch failure releases the project workspace slot and quota', async () => {
-    await seedExternalProject(db)
-    sqliteRef.failNextBatch = true
-
-    const result = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', '<p>x</p>'),
-      visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
-    })
-
-    expect(result).toEqual({ kind: 'storage-failed' })
-    expect(storageMock.deleteArtifact).toHaveBeenCalledTimes(1)
-    const projectWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(0)
-    const projectContributor = await slotState(db, EXT_WS, OWNER.id)
-    expect(projectContributor).toEqual({
-      firstContributedAt: null,
-      reservations: 0,
-    })
   })
 
   test('saves initial grants in the same create batch', async () => {
@@ -4473,176 +4315,29 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     ).toBe(0)
   })
 
-  test('external posting bills the project workspace for storage, contributor, R2 prefix, and ownership', async () => {
-    await seedExternalProject(db)
-    const begun = await beginStaticSiteBundleUploadSession(
-      db,
-      OWNER,
-      EXT_PROJECT,
-      null,
-    )
-    expect(begun.kind).toBe('ok')
-    if (begun.kind !== 'ok') throw new Error('expected ok')
-    // The R2 prefix is keyed by the project workspace, not the poster's.
-    expect(begun.session.r2Prefix.startsWith(`${EXT_WS}/`)).toBe(true)
-    await expect(
-      begun.session.addFile(siteFile('/index.html', 16, 'text/html')),
-    ).resolves.toEqual({ kind: 'ok' })
+  test.each([
+    { role: 'contributor', plan: 'plus' },
+    { role: 'contributor', plan: 'team' },
+    { role: 'manager', plan: 'team' },
+  ] as const)(
+    'a $role from another workspace cannot start a static site in a $plan project',
+    async ({ role, plan }) => {
+      await seedExternalProject(db, { role, plan })
 
-    const result = await begun.session.commit('private')
-    expect(result.kind).toBe('ok')
-    if (result.kind !== 'ok') return
+      const begun = await beginStaticSiteBundleUploadSession(
+        db,
+        OWNER,
+        EXT_PROJECT,
+        null,
+      )
 
-    const shareable = await db
-      .selectFrom('shareables')
-      .select(['workspace_id', 'owner_user_id', 'container_id'])
-      .where('id', '=', result.id)
-      .executeTakeFirstOrThrow()
-    expect(shareable.workspace_id).toBe(EXT_WS)
-    expect(shareable.owner_user_id).toBe(OWNER.id)
-    expect(shareable.container_id).toBe(EXT_PROJECT)
-
-    const projectWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(16)
-    const posterWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', OWNER.workspaceId)
-      .executeTakeFirstOrThrow()
-    expect(posterWs.storage_used_bytes).toBe(0)
-
-    const projectContributor = await db
-      .selectFrom('workspace_members')
-      .select(['first_contributed_at'])
-      .where('workspace_id', '=', EXT_WS)
-      .where('user_id', '=', OWNER.id)
-      .executeTakeFirstOrThrow()
-    expect(projectContributor.first_contributed_at).not.toBeNull()
-    const posterContributor = await db
-      .selectFrom('workspace_members')
-      .select('user_id')
-      .where('workspace_id', '=', OWNER.workspaceId)
-      .where('user_id', '=', OWNER.id)
-      .executeTakeFirst()
-    expect(posterContributor).toBeUndefined()
-  })
-
-  test('external static_site posting to plus workspace is rejected when over storage quota', async () => {
-    await seedExternalProject(db, {
-      plan: 'plus',
-      storageUsedBytes: PLAN_STORAGE_QUOTA_BYTES.plus,
-    })
-    const begun = await beginStaticSiteBundleUploadSession(
-      db,
-      OWNER,
-      EXT_PROJECT,
-      null,
-    )
-    expect(begun.kind).toBe('ok')
-    if (begun.kind !== 'ok') throw new Error('expected ok')
-
-    await expect(
-      begun.session.addFile(siteFile('/index.html', 16, 'text/html')),
-    ).resolves.toEqual({ kind: 'quota-exceeded' })
-
-    const projectWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(PLAN_STORAGE_QUOTA_BYTES.plus)
-  })
-
-  test('external static_site posting to contracted team workspace succeeds over storage quota and still accounts', async () => {
-    await seedExternalProject(db, {
-      plan: 'team',
-      stripeSubscriptionStatus: 'active',
-      storageUsedBytes: PLAN_STORAGE_QUOTA_BYTES.team,
-    })
-    const begun = await beginStaticSiteBundleUploadSession(
-      db,
-      OWNER,
-      EXT_PROJECT,
-      null,
-    )
-    expect(begun.kind).toBe('ok')
-    if (begun.kind !== 'ok') throw new Error('expected ok')
-    await expect(
-      begun.session.addFile(siteFile('/index.html', 16, 'text/html')),
-    ).resolves.toEqual({ kind: 'ok' })
-
-    const result = await begun.session.commit('private')
-    expect(result.kind).toBe('ok')
-    const projectWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(
-      PLAN_STORAGE_QUOTA_BYTES.team + 16,
-    )
-  })
-
-  test('external static_site posting blocks new contributors at the upload guardrail while existing contributors continue', async () => {
-    await seedExternalProject(db)
-    for (let i = 0; i < 3; i++) {
-      await seedExternalContributorFiller(db, `ext-s-${i}`)
-    }
-    const begun = await beginStaticSiteBundleUploadSession(
-      db,
-      OWNER,
-      EXT_PROJECT,
-      null,
-      { contributorGuardrailLimit: 3 },
-    )
-    expect(begun.kind).toBe('ok')
-    if (begun.kind !== 'ok') throw new Error('expected ok')
-    await begun.session.addFile(siteFile('/index.html', 16, 'text/html'))
-
-    const result = await begun.session.commit('private')
-    expect(result).toEqual({ kind: 'contributor-limit-exceeded' })
-    await db
-      .insertInto('workspace_members')
-      .values({
-        workspace_id: EXT_WS,
-        user_id: OWNER.id,
-        role: 'member',
-        status: 'active',
-        first_contributed_at: '2026-05-22T00:00:00.000Z',
-        last_contributed_at: '2026-05-22T00:00:00.000Z',
-        removed_at: null,
-        removed_by: null,
-        created_at: '2026-05-22T00:00:00.000Z',
-        updated_at: '2026-05-22T00:00:00.000Z',
+      expect(begun).toEqual({ kind: 'invalid-container' })
+      await expect(slotState(db, EXT_WS, OWNER.id)).resolves.toEqual({
+        firstContributedAt: null,
+        reservations: 0,
       })
-      .execute()
-    const existing = await beginStaticSiteBundleUploadSession(
-      db,
-      OWNER,
-      EXT_PROJECT,
-      null,
-      { contributorGuardrailLimit: 3 },
-    )
-    expect(existing.kind).toBe('ok')
-  })
-
-  test('cross-workspace static_site posting is rejected when the workspace policy is disabled', async () => {
-    await seedExternalProject(db, {
-      plan: 'team',
-      externalPostingEnabled: false,
-    })
-    const begun = await beginStaticSiteBundleUploadSession(
-      db,
-      OWNER,
-      EXT_PROJECT,
-      null,
-    )
-    expect(begun).toEqual({ kind: 'invalid-container' })
-  })
+    },
+  )
 
   test('cross-workspace static_site posting is rejected for a viewer-only relationship', async () => {
     await seedExternalProject(db, { role: 'viewer' })
@@ -4653,34 +4348,6 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
       null,
     )
     expect(begun).toEqual({ kind: 'invalid-container' })
-  })
-
-  test('external static_site batch failure releases the project workspace slot and quota', async () => {
-    await seedExternalProject(db)
-    const begun = await beginStaticSiteBundleUploadSession(
-      db,
-      OWNER,
-      EXT_PROJECT,
-      null,
-    )
-    expect(begun.kind).toBe('ok')
-    if (begun.kind !== 'ok') throw new Error('expected ok')
-    await begun.session.addFile(siteFile('/index.html', 16, 'text/html'))
-    sqliteRef.failNextBatch = true
-
-    const result = await begun.session.commit('private')
-    expect(result).toEqual({ kind: 'storage-failed' })
-    const projectWs = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(projectWs.storage_used_bytes).toBe(0)
-    const projectContributor = await slotState(db, EXT_WS, OWNER.id)
-    expect(projectContributor).toEqual({
-      firstContributedAt: null,
-      reservations: 0,
-    })
   })
 })
 
@@ -6922,172 +6589,14 @@ describe('cross-workspace owner operations', () => {
     sqliteRef.beforeNextBatch = null
   })
 
-  test('createVersion bills the project workspace and consumes no contributor slot', async () => {
+  test('getOwnedShareableSummary returns a file the owner posted into another workspace before', async () => {
     await seedExternalProject(db)
-    const initialBody = '<p>external</p>'
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', initialBody),
+    await seedProjectShareableWithVersions(db, {
+      shareableId: 'legacy-post',
+      ownerUserId: OWNER.id,
       visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
     })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
-
-    const contributorsBefore = await db
-      .selectFrom('workspace_members')
-      .select(db.fn.count<number>('user_id').as('c'))
-      .where('workspace_id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    const projectStorageBefore = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    const posterStorageBefore = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', OWNER.workspaceId)
-      .executeTakeFirstOrThrow()
-    expect(projectStorageBefore.storage_used_bytes).toBe(initialBody.length)
-    expect(posterStorageBefore.storage_used_bytes).toBe(0)
-
-    const newBody = '<p>updated version</p>'
-    const result = await createVersion({
-      db,
-      user: OWNER,
-      shareableId: uploaded.id,
-      file: htmlFile('v2.html', newBody),
-    })
-    expect(result.kind).toBe('ok')
-    if (result.kind !== 'ok') throw new Error('expected ok')
-    expect(artifactLiveMock.getByName).toHaveBeenCalledWith(uploaded.id)
-    expect(artifactLiveMock.notifyVersionChanged).toHaveBeenCalledWith(
-      result.versionId,
-    )
-
-    const projectStorageAfter = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    const posterStorageAfter = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', OWNER.workspaceId)
-      .executeTakeFirstOrThrow()
-    expect(projectStorageAfter.storage_used_bytes).toBe(
-      initialBody.length + newBody.length,
-    )
-    expect(posterStorageAfter.storage_used_bytes).toBe(0)
-
-    const contributorsAfter = await db
-      .selectFrom('workspace_members')
-      .select(db.fn.count<number>('user_id').as('c'))
-      .where('workspace_id', '=', EXT_WS)
-      .executeTakeFirstOrThrow()
-    expect(contributorsAfter.c).toBe(contributorsBefore.c)
-  })
-
-  test('createVersion rejects cross-workspace version upload when destination plan is free', async () => {
-    await seedExternalProject(db)
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', '<p>external</p>'),
-      visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
-    })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
-
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'free' })
-      .where('id', '=', EXT_WS)
-      .execute()
-
-    storageMock.putArtifact.mockClear()
-
-    const result = await createVersion({
-      db,
-      user: OWNER,
-      shareableId: uploaded.id,
-      file: htmlFile('v2.html', '<p>blocked</p>'),
-    })
-
-    expect(result).toEqual({ kind: 'invalid-container' })
-    expect(storageMock.putArtifact).not.toHaveBeenCalled()
-  })
-
-  test('beginStaticSiteBundleVersionUploadSession rejects cross-workspace version when destination plan is free', async () => {
-    await seedExternalProject(db)
-    const begun = await beginStaticSiteBundleUploadSession(
-      db,
-      OWNER,
-      EXT_PROJECT,
-      null,
-    )
-    expect(begun.kind).toBe('ok')
-    if (begun.kind !== 'ok') throw new Error('expected ok')
-    await begun.session.addFile(siteFile('/index.html', 16, 'text/html'))
-    const created = await begun.session.commit('private')
-    expect(created.kind).toBe('ok')
-    if (created.kind !== 'ok') throw new Error('expected ok')
-
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'free' })
-      .where('id', '=', EXT_WS)
-      .execute()
-
-    const versionBegun = await beginStaticSiteBundleVersionUploadSession(
-      db,
-      OWNER,
-      created.id,
-      null,
-    )
-
-    expect(versionBegun).toEqual({ kind: 'invalid-container' })
-  })
-
-  test('beginStaticSiteBundleVersionUploadSession allows cross-workspace version when policy allows it', async () => {
-    await seedExternalProject(db)
-    const begun = await beginStaticSiteBundleUploadSession(
-      db,
-      OWNER,
-      EXT_PROJECT,
-      null,
-    )
-    expect(begun.kind).toBe('ok')
-    if (begun.kind !== 'ok') throw new Error('expected ok')
-    await begun.session.addFile(siteFile('/index.html', 16, 'text/html'))
-    const created = await begun.session.commit('private')
-    expect(created.kind).toBe('ok')
-    if (created.kind !== 'ok') throw new Error('expected ok')
-
-    const versionBegun = await beginStaticSiteBundleVersionUploadSession(
-      db,
-      OWNER,
-      created.id,
-      null,
-    )
-
-    expect(versionBegun.kind).toBe('ok')
-  })
-
-  test('getOwnedShareableSummary returns cross-workspace owned artifacts', async () => {
-    await seedExternalProject(db)
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', '<p>external</p>'),
-      visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
-    })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
+    const uploaded = { id: 'legacy-post' }
 
     const summary = await getOwnedShareableSummary(db, OWNER, uploaded.id)
     expect(summary).not.toBeNull()
@@ -7115,17 +6624,14 @@ describe('cross-workspace owner operations', () => {
     ).toBeNull()
   })
 
-  test('updateShareableMetadata updates cross-workspace owned artifacts', async () => {
+  test('updateShareableMetadata updates a file the owner posted into another workspace before', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', '<p>external</p>'),
+    await seedProjectShareableWithVersions(db, {
+      shareableId: 'legacy-post',
+      ownerUserId: OWNER.id,
       visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
     })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
+    const uploaded = { id: 'legacy-post' }
 
     const result = await updateShareableMetadata(db, OWNER, uploaded.id, {
       visibility: 'workspace',
@@ -7155,15 +6661,12 @@ describe('cross-workspace owner operations', () => {
 
   test('metadata updates use the actual visibility after a stale pre-read', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('stale-visibility.html', '<p>external</p>'),
+    await seedProjectShareableWithVersions(db, {
+      shareableId: 'legacy-post',
+      ownerUserId: OWNER.id,
       visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
     })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
+    const uploaded = { id: 'legacy-post' }
     sqliteRef.beforeNextBatch = async () => {
       await db
         .updateTable('shareables')
@@ -7359,15 +6862,12 @@ describe('cross-workspace owner operations', () => {
 
   test('updateShareableMetadata clears expiry outside link and preserves omitted link expiry', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', '<p>external</p>'),
+    await seedProjectShareableWithVersions(db, {
+      shareableId: 'legacy-post',
+      ownerUserId: OWNER.id,
       visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
     })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
+    const uploaded = { id: 'legacy-post' }
 
     const expiry = '2026-08-01T00:00:00.000Z'
     await db
@@ -7430,11 +6930,11 @@ describe('cross-workspace owner operations', () => {
     })
   })
 
-  test('append honors verified external grants and denies unverified or revoked grants before source read', async () => {
+  test('append refuses a verified grantee from another workspace before reading the source', async () => {
     await seedExternalProject(db)
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
@@ -7443,68 +6943,21 @@ describe('cross-workspace owner operations', () => {
       grantEmails: ['ADMIN@CLIENT.EXAMPLE'],
     })
     if (uploaded.kind !== 'ok') throw new Error('setup failed')
-    storageMock.getArtifact.mockReset()
-    expect(
-      await appendAs(
-        db,
-        { ...EXTERNAL_VIEWER, emailVerified: false },
-        uploaded.id,
-        'next',
-      ),
-    ).toEqual({ kind: 'not-found' })
-    expect(storageMock.getArtifact).not.toHaveBeenCalled()
-    storageMock.getArtifact.mockResolvedValueOnce({
-      size: 18,
-      body: new Blob(['<body>owner</body>']).stream(),
-    })
-    expect(
-      (await appendAs(db, EXTERNAL_VIEWER, uploaded.id, 'next')).kind,
-    ).toBe('ok')
-    await db
-      .deleteFrom('shareable_grants')
-      .where('shareable_id', '=', uploaded.id)
-      .execute()
-    storageMock.getArtifact.mockClear()
-    expect(await appendAs(db, EXTERNAL_VIEWER, uploaded.id, 'denied')).toEqual({
+    storageMock.getArtifact.mockReset().mockResolvedValue(null)
+    storageMock.putArtifact.mockClear()
+
+    expect(await appendAs(db, EXTERNAL_VIEWER, uploaded.id, 'next')).toEqual({
       kind: 'not-found',
     })
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
+    expect(storageMock.putArtifact).not.toHaveBeenCalled()
   })
 
-  test.each([
-    { plan: 'plus', external_posting_enabled: 0 },
-    { plan: 'free', external_posting_enabled: 1 },
-  ] as const)(
-    'append denies a verified external grantee before storage access with policy %j',
-    async (policy) => {
-      await seedExternalProject(db)
-      const uploaded = await uploadShareable(db, OWNER, {
-        file: htmlFile('shared.html', '<body>owner</body>'),
-        visibility: 'private',
-        grantEmails: [EXTERNAL_VIEWER.email],
-      })
-      if (uploaded.kind !== 'ok') throw new Error('setup failed')
-      await db
-        .updateTable('workspaces')
-        .set(policy)
-        .where('id', '=', OWNER.workspaceId)
-        .execute()
-      storageMock.getArtifact.mockReset().mockResolvedValue(null)
-      storageMock.putArtifact.mockClear()
-
-      expect(
-        await appendAs(db, EXTERNAL_VIEWER, uploaded.id, 'denied'),
-      ).toEqual({ kind: 'invalid-container' })
-      expect(storageMock.getArtifact).not.toHaveBeenCalled()
-      expect(storageMock.putArtifact).not.toHaveBeenCalled()
-    },
-  )
-
-  test('verified external artifact grantee can create a version but cannot change metadata', async () => {
+  test('a verified grantee from another workspace cannot create a version or change metadata', async () => {
     await seedExternalProject(db)
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
@@ -7514,108 +6967,36 @@ describe('cross-workspace owner operations', () => {
     })
     expect(uploaded.kind).toBe('ok')
     if (uploaded.kind !== 'ok') throw new Error('expected ok')
+    storageMock.putArtifact.mockClear()
 
     await expect(
       canUpdateShareableVersion(db, EXTERNAL_VIEWER, uploaded.id),
-    ).resolves.toBe(true)
-
-    const result = await createVersion({
-      db,
-      user: EXTERNAL_VIEWER,
-      shareableId: uploaded.id,
-      file: htmlFile('external.html', '<p>external viewer</p>'),
-      expectedCurrentVersionId: uploaded.versionId,
-    })
-
-    expect(result.kind).toBe('ok')
-    if (result.kind !== 'ok') throw new Error('expected ok')
-    await expect(
-      db
-        .selectFrom('versions')
-        .select('created_by_id')
-        .where('id', '=', result.versionId)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ created_by_id: EXTERNAL_VIEWER.id })
-    await expect(
-      db
-        .selectFrom('shareables')
-        .select(['name', 'derived_title'])
-        .where('id', '=', uploaded.id)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ name: 'shared.html', derived_title: null })
+    ).resolves.toBe(false)
     await expect(
       createVersion({
         db,
         user: EXTERNAL_VIEWER,
         shareableId: uploaded.id,
-        file: htmlFile('stale.html', '<p>stale</p>'),
+        file: htmlFile('external.html', '<p>external viewer</p>'),
         expectedCurrentVersionId: uploaded.versionId,
       }),
-    ).resolves.toEqual({
-      kind: 'version-conflict',
-      currentVersionId: result.versionId,
-    })
+    ).resolves.toEqual({ kind: 'not-found' })
+    expect(storageMock.putArtifact).not.toHaveBeenCalled()
     await expect(
       updateShareableMetadata(db, EXTERNAL_VIEWER, uploaded.id, {
         titleOverride: 'External rename',
       }),
     ).resolves.toEqual({ kind: 'not-found' })
-
-    await db
-      .insertInto('workspace_members')
-      .values({
-        workspace_id: OWNER.workspaceId,
-        user_id: EXTERNAL_VIEWER.id,
-        role: 'member',
-        status: 'removed',
-        removed_at: '2026-09-02T00:00:00.000Z',
-        created_at: '2026-08-01T00:00:00.000Z',
-        updated_at: '2026-09-02T00:00:00.000Z',
-      })
-      .execute()
     await expect(
-      canUpdateShareableVersion(db, EXTERNAL_VIEWER, uploaded.id),
-    ).resolves.toBe(true)
+      db
+        .selectFrom('shareables')
+        .select('current_version_id')
+        .where('id', '=', uploaded.id)
+        .executeTakeFirstOrThrow(),
+    ).resolves.toEqual({ current_version_id: uploaded.versionId })
   })
 
-  test('external artifact grants still permit posting after target membership removal', async () => {
-    await seedExternalProject(db)
-    const uploaded = await uploadShareable(db, EXTERNAL_VIEWER, {
-      file: htmlFile('owned-by-client.html', '<p>client</p>'),
-      visibility: 'private',
-      grantEmails: [OWNER.email],
-      containerId: EXT_PROJECT,
-    })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
-
-    await db
-      .insertInto('workspace_members')
-      .values({
-        workspace_id: EXT_WS,
-        user_id: OWNER.id,
-        role: 'member',
-        status: 'removed',
-        removed_at: '2026-09-02T00:00:00.000Z',
-        created_at: '2026-08-01T00:00:00.000Z',
-        updated_at: '2026-09-02T00:00:00.000Z',
-      })
-      .execute()
-
-    await expect(
-      canUpdateShareableVersion(db, OWNER, uploaded.id),
-    ).resolves.toBe(true)
-    const result = await createVersion({
-      db,
-      user: OWNER,
-      shareableId: uploaded.id,
-      file: htmlFile('owner-after-removal.html', '<p>owner</p>'),
-      expectedCurrentVersionId: uploaded.versionId,
-    })
-    expect(result.kind).toBe('ok')
-  })
-
-  test('external placement permits a contributor with no target membership row', async () => {
+  test('external placement is denied to a contributor with no target membership row', async () => {
     await seedExternalProject(db)
     expect(
       await db
@@ -7631,7 +7012,7 @@ describe('cross-workspace owner operations', () => {
       grantEmails: [],
       containerId: EXT_PROJECT,
     })
-    expect(result.kind).toBe('ok')
+    expect(result).toEqual({ kind: 'invalid-container' })
   })
 
   test('external project placement is denied after target membership removal', async () => {
@@ -7658,157 +7039,11 @@ describe('cross-workspace owner operations', () => {
     expect(result).toEqual({ kind: 'invalid-container' })
   })
 
-  test('external artifact grant requires a verified current email and enabled posting policy', async () => {
+  test('a verified grantee from another workspace cannot create a static-site version', async () => {
     await seedExternalProject(db)
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', OWNER.workspaceId)
-      .execute()
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('shared.html', '<p>owner</p>'),
-      visibility: 'private',
-      grantEmails: [EXTERNAL_VIEWER.email],
-    })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
-
-    await expect(
-      createVersion({
-        db,
-        user: { ...EXTERNAL_VIEWER, emailVerified: false },
-        shareableId: uploaded.id,
-        file: htmlFile('unverified.html', '<p>blocked</p>'),
-      }),
-    ).resolves.toEqual({ kind: 'not-found' })
-
-    await db
-      .updateTable('workspaces')
-      .set({ external_posting_enabled: 0 })
-      .where('id', '=', OWNER.workspaceId)
-      .execute()
-    await expect(
-      canUpdateShareableVersion(db, EXTERNAL_VIEWER, uploaded.id),
-    ).resolves.toBe(false)
-    await expect(
-      createVersion({
-        db,
-        user: EXTERNAL_VIEWER,
-        shareableId: uploaded.id,
-        file: htmlFile('disabled.html', '<p>blocked</p>'),
-      }),
-    ).resolves.toEqual({ kind: 'invalid-container' })
-  })
-
-  test('disabling external posting before commit rejects and compensates the upload', async () => {
-    await seedExternalProject(db)
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', OWNER.workspaceId)
-      .execute()
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('shared.html', '<p>owner</p>'),
-      visibility: 'private',
-      grantEmails: [EXTERNAL_VIEWER.email],
-    })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
-    const storageBefore = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', OWNER.workspaceId)
-      .executeTakeFirstOrThrow()
-    sqliteRef.beforeNextBatch = async () => {
-      await db
-        .updateTable('workspaces')
-        .set({ external_posting_enabled: 0 })
-        .where('id', '=', OWNER.workspaceId)
-        .execute()
-    }
-
-    const result = await createVersion({
-      db,
-      user: EXTERNAL_VIEWER,
-      shareableId: uploaded.id,
-      file: htmlFile('disabled-during-upload.html', '<p>blocked</p>'),
-      expectedCurrentVersionId: uploaded.versionId,
-    })
-
-    expect(result).toEqual({ kind: 'invalid-container' })
-    expect(storageMock.deleteArtifact).toHaveBeenCalledTimes(1)
-    await expect(
-      db
-        .selectFrom('workspaces')
-        .select('storage_used_bytes')
-        .where('id', '=', OWNER.workspaceId)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual(storageBefore)
-  })
-
-  test('revoking an external artifact grant before commit rejects and compensates the upload', async () => {
-    await seedExternalProject(db)
-    await db
-      .updateTable('workspaces')
-      .set({
-        plan: 'plus',
-        external_posting_enabled: 1,
-        storage_used_bytes: 20,
-      })
-      .where('id', '=', OWNER.workspaceId)
-      .execute()
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('shared.html', '<p>owner</p>'),
-      visibility: 'private',
-      grantEmails: [EXTERNAL_VIEWER.email],
-    })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
-    const storageBefore = await db
-      .selectFrom('workspaces')
-      .select('storage_used_bytes')
-      .where('id', '=', OWNER.workspaceId)
-      .executeTakeFirstOrThrow()
-    sqliteRef.beforeNextBatch = async () => {
-      await db
-        .deleteFrom('shareable_grants')
-        .where('shareable_id', '=', uploaded.id)
-        .where('granted_email', '=', EXTERNAL_VIEWER.email)
-        .execute()
-    }
-
-    const result = await createVersion({
-      db,
-      user: EXTERNAL_VIEWER,
-      shareableId: uploaded.id,
-      file: htmlFile('revoked.html', '<p>revoked</p>'),
-      expectedCurrentVersionId: uploaded.versionId,
-      label: 'Rejected',
-    })
-
-    expect(result).toEqual({ kind: 'not-found' })
-    expect(storageMock.deleteArtifact).toHaveBeenCalledTimes(1)
-    expect(
-      await db
-        .selectFrom('versions')
-        .select('label')
-        .where('shareable_id', '=', uploaded.id)
-        .execute(),
-    ).toEqual([{ label: null }])
-    await expect(
-      db
-        .selectFrom('workspaces')
-        .select('storage_used_bytes')
-        .where('id', '=', OWNER.workspaceId)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual(storageBefore)
-  })
-
-  test('verified external artifact grantee can create a static-site version', async () => {
-    await seedExternalProject(db)
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
@@ -7823,134 +7058,24 @@ describe('cross-workspace owner operations', () => {
     expect(created.kind).toBe('ok')
     if (created.kind !== 'ok') throw new Error('expected ok')
 
-    const versionBegun = await beginStaticSiteBundleVersionUploadSession(
-      db,
-      EXTERNAL_VIEWER,
-      created.id,
-      null,
-    )
-    expect(versionBegun.kind).toBe('ok')
-    if (versionBegun.kind !== 'ok') throw new Error('expected ok')
-    await versionBegun.session.addFile(
-      siteTextFile('/index.html', '<title>External site</title>', 'text/html'),
-    )
-
-    const result = await versionBegun.session.commitVersion()
-
-    expect(result.kind).toBe('ok')
-    if (result.kind !== 'ok') throw new Error('expected ok')
     await expect(
-      db
-        .selectFrom('versions')
-        .select('created_by_id')
-        .where('id', '=', result.versionId)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ created_by_id: EXTERNAL_VIEWER.id })
-    await expect(
-      db
-        .selectFrom('shareables')
-        .select(['name', 'derived_title'])
-        .where('id', '=', created.id)
-        .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ name: 'Owner site', derived_title: 'Owner site' })
-  })
-
-  test('external static-site update snapshots the current version by default', async () => {
-    await seedExternalProject(db)
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', OWNER.workspaceId)
-      .execute()
-    const initial = await beginStaticSiteBundleUploadSession(db, OWNER)
-    expect(initial.kind).toBe('ok')
-    if (initial.kind !== 'ok') throw new Error('expected ok')
-    await initial.session.addFile(siteFile('/index.html', 16, 'text/html'))
-    const created = await initial.session.commit('private', [
-      EXTERNAL_VIEWER.email,
-    ])
-    expect(created.kind).toBe('ok')
-    if (created.kind !== 'ok') throw new Error('expected ok')
-
-    const external = await beginStaticSiteBundleVersionUploadSession(
-      db,
-      EXTERNAL_VIEWER,
-      created.id,
-    )
-    expect(external.kind).toBe('ok')
-    if (external.kind !== 'ok') throw new Error('expected ok')
-    await external.session.addFile(siteFile('/index.html', 18, 'text/html'))
-
-    const owner = await beginStaticSiteBundleVersionUploadSession(
-      db,
-      OWNER,
-      created.id,
-    )
-    expect(owner.kind).toBe('ok')
-    if (owner.kind !== 'ok') throw new Error('expected ok')
-    await owner.session.addFile(siteFile('/index.html', 20, 'text/html'))
-    const ownerResult = await owner.session.commitVersion()
-    expect(ownerResult.kind).toBe('ok')
-    if (ownerResult.kind !== 'ok') throw new Error('expected ok')
-
-    await expect(external.session.commitVersion()).resolves.toEqual({
-      kind: 'version-conflict',
-      currentVersionId: ownerResult.versionId,
-    })
-  })
-
-  test('static-site update reports policy revocation and compensates uploaded files', async () => {
-    await seedExternalProject(db)
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', OWNER.workspaceId)
-      .execute()
-    const initial = await beginStaticSiteBundleUploadSession(db, OWNER)
-    expect(initial.kind).toBe('ok')
-    if (initial.kind !== 'ok') throw new Error('expected ok')
-    await initial.session.addFile(siteFile('/index.html', 16, 'text/html'))
-    const created = await initial.session.commit('private', [
-      EXTERNAL_VIEWER.email,
-    ])
-    expect(created.kind).toBe('ok')
-    if (created.kind !== 'ok') throw new Error('expected ok')
-    const version = await beginStaticSiteBundleVersionUploadSession(
-      db,
-      EXTERNAL_VIEWER,
-      created.id,
-    )
-    expect(version.kind).toBe('ok')
-    if (version.kind !== 'ok') throw new Error('expected ok')
-    await version.session.addFile(siteFile('/index.html', 18, 'text/html'))
-    sqliteRef.beforeNextBatch = async () => {
-      await db
-        .updateTable('workspaces')
-        .set({ external_posting_enabled: 0 })
-        .where('id', '=', OWNER.workspaceId)
-        .execute()
-    }
-
-    await expect(version.session.commitVersion()).resolves.toEqual({
-      kind: 'invalid-container',
-    })
-    expect(storageMock.deleteArtifactsByPrefix).toHaveBeenCalledWith(
-      {},
-      version.session.r2Prefix,
-    )
+      beginStaticSiteBundleVersionUploadSession(
+        db,
+        EXTERNAL_VIEWER,
+        created.id,
+        null,
+      ),
+    ).resolves.toEqual({ kind: 'not-found' })
   })
 
   test('non-owner cannot operate on cross-workspace artifacts owned by someone else', async () => {
     await seedExternalProject(db)
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext.html', '<p>external</p>'),
+    await seedProjectShareableWithVersions(db, {
+      shareableId: 'legacy-post',
+      ownerUserId: OWNER.id,
       visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
     })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') throw new Error('expected ok')
+    const uploaded = { id: 'legacy-post' }
 
     await seedUser(db, 'other-user')
     const other = { id: 'other-user', workspaceId: 'ws-a' }
@@ -8948,20 +8073,16 @@ describe('deleteShareable', () => {
     errSpy.mockRestore()
   })
 
-  test('owner deletes their own cross-workspace external posting and records the event', async () => {
+  test('owner deletes a file they posted into another workspace before and records the event', async () => {
     await seedExternalProject(db)
-    const body = '<p>external delete</p>'
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('ext-delete.html', body),
+    await seedProjectShareableWithVersions(db, {
+      shareableId: 'legacy-post',
+      ownerUserId: OWNER.id,
       visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
+      name: 'ext-delete.html',
     })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') return
 
-    const result = await deleteShareable(db, OWNER, uploaded.id)
+    const result = await deleteShareable(db, OWNER, 'legacy-post')
 
     expect(result).toEqual({ kind: 'ok' })
 
@@ -8985,7 +8106,7 @@ describe('deleteShareable', () => {
       actor_user_id: OWNER.id,
       action: 'artifact.delete',
       subject_type: 'shareable',
-      subject_id: uploaded.id,
+      subject_id: 'legacy-post',
     })
     expect(JSON.parse(events[0]!.detail!)).toEqual({
       name: 'ext-delete.html',
@@ -9002,11 +8123,12 @@ describe('deleteShareable', () => {
     expect(events).toHaveLength(0)
   })
 
-  test('cross-workspace manager deletes another poster project-visible shareable', async () => {
+  test('a manager in the project workspace deletes another poster project-visible shareable', async () => {
     await seedExternalProject(db, {
-      posterEmail: OWNER.email,
+      posterEmail: EXT_MANAGER.email,
       role: 'manager',
     })
+    await seedExternalProjectManager(db)
     await seedProjectShareableWithVersions(db, {
       shareableId: 'poster-share',
       ownerUserId: 'ext-admin-1',
@@ -9016,7 +8138,7 @@ describe('deleteShareable', () => {
 
     const result = await deleteShareableAllowingProjectManager(
       db,
-      OWNER,
+      EXT_MANAGER,
       'poster-share',
     )
 
@@ -9042,7 +8164,7 @@ describe('deleteShareable', () => {
     const events = await db.selectFrom('audit_events').selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
-      actor_user_id: OWNER.id,
+      actor_user_id: EXT_MANAGER.id,
       action: 'artifact.delete',
       subject_type: 'shareable',
       subject_id: 'poster-share',
@@ -9053,6 +8175,35 @@ describe('deleteShareable', () => {
       project_container_id: EXT_PROJECT,
     })
   })
+
+  test.each(['plus', 'team'] as const)(
+    'a manager from another workspace cannot delete another poster file on %s',
+    async (plan) => {
+      await seedExternalProject(db, {
+        posterEmail: OWNER.email,
+        role: 'manager',
+        plan,
+      })
+      await seedProjectShareableWithVersions(db, {
+        shareableId: 'poster-share',
+        ownerUserId: 'ext-admin-1',
+        visibility: 'project',
+        storageUsedBytes: 1200,
+      })
+
+      await expect(
+        deleteShareableAllowingProjectManager(db, OWNER, 'poster-share'),
+      ).resolves.toEqual({ kind: 'not-found' })
+      await expect(
+        db
+          .selectFrom('shareables')
+          .select('id')
+          .where('id', '=', 'poster-share')
+          .executeTakeFirst(),
+      ).resolves.toEqual({ id: 'poster-share' })
+      expect(storageMock.deleteArtifacts).not.toHaveBeenCalled()
+    },
+  )
 
   test('a creator whose home workspace is another one cannot delete another poster file', async () => {
     await seedExternalProject(db, {
@@ -9089,9 +8240,10 @@ describe('deleteShareable', () => {
 
   test('manager deletion is refused when the manager grant is removed before the batch', async () => {
     await seedExternalProject(db, {
-      posterEmail: OWNER.email,
+      posterEmail: EXT_MANAGER.email,
       role: 'manager',
     })
+    await seedExternalProjectManager(db)
     await seedProjectShareableWithVersions(db, {
       shareableId: 'manager-race-share',
       ownerUserId: 'ext-admin-1',
@@ -9102,13 +8254,13 @@ describe('deleteShareable', () => {
       await db
         .deleteFrom('project_share_defaults')
         .where('project_container_id', '=', EXT_PROJECT)
-        .where('email', '=', OWNER.email)
+        .where('email', '=', EXT_MANAGER.email)
         .execute()
     }
 
     const result = await deleteShareableAllowingProjectManager(
       db,
-      OWNER,
+      EXT_MANAGER,
       'manager-race-share',
     )
 
@@ -9134,9 +8286,10 @@ describe('deleteShareable', () => {
 
   test('manager deletion is refused when an individual grant is removed before the batch', async () => {
     await seedExternalProject(db, {
-      posterEmail: OWNER.email,
+      posterEmail: EXT_MANAGER.email,
       role: 'manager',
     })
+    await seedExternalProjectManager(db)
     await seedProjectShareableWithVersions(db, {
       shareableId: 'manager-private-race',
       ownerUserId: 'ext-admin-1',
@@ -9147,7 +8300,7 @@ describe('deleteShareable', () => {
       .insertInto('shareable_grants')
       .values({
         shareable_id: 'manager-private-race',
-        granted_email: OWNER.email,
+        granted_email: EXT_MANAGER.email,
         granted_at: '2026-09-17T00:00:00.000Z',
         granted_by: 'ext-admin-1',
       })
@@ -9156,12 +8309,16 @@ describe('deleteShareable', () => {
       await db
         .deleteFrom('shareable_grants')
         .where('shareable_id', '=', 'manager-private-race')
-        .where('granted_email', '=', OWNER.email)
+        .where('granted_email', '=', EXT_MANAGER.email)
         .execute()
     }
 
     await expect(
-      deleteShareableAllowingProjectManager(db, OWNER, 'manager-private-race'),
+      deleteShareableAllowingProjectManager(
+        db,
+        EXT_MANAGER,
+        'manager-private-race',
+      ),
     ).resolves.toEqual({ kind: 'not-found' })
     await expect(
       db
@@ -9175,9 +8332,10 @@ describe('deleteShareable', () => {
 
   test('manager deletion is refused when project visibility is lost before the batch', async () => {
     await seedExternalProject(db, {
-      posterEmail: OWNER.email,
+      posterEmail: EXT_MANAGER.email,
       role: 'manager',
     })
+    await seedExternalProjectManager(db)
     await seedProjectShareableWithVersions(db, {
       shareableId: 'manager-visibility-race',
       ownerUserId: 'ext-admin-1',
@@ -9195,7 +8353,7 @@ describe('deleteShareable', () => {
     await expect(
       deleteShareableAllowingProjectManager(
         db,
-        OWNER,
+        EXT_MANAGER,
         'manager-visibility-race',
       ),
     ).resolves.toEqual({ kind: 'not-found' })
@@ -9214,9 +8372,10 @@ describe('deleteShareable', () => {
 
   test('manager cannot delete another poster private shareable', async () => {
     await seedExternalProject(db, {
-      posterEmail: OWNER.email,
+      posterEmail: EXT_MANAGER.email,
       role: 'manager',
     })
+    await seedExternalProjectManager(db)
     await seedProjectShareableWithVersions(db, {
       shareableId: 'private-poster',
       ownerUserId: 'ext-admin-1',
@@ -9226,7 +8385,7 @@ describe('deleteShareable', () => {
 
     const result = await deleteShareableAllowingProjectManager(
       db,
-      OWNER,
+      EXT_MANAGER,
       'private-poster',
     )
 
@@ -9247,64 +8406,15 @@ describe('deleteShareable', () => {
     expect(projectWs.storage_used_bytes).toBe(1200)
   })
 
-  test('manager deletion is rejected when external posting is disabled', async () => {
-    await seedExternalProject(db, {
-      posterEmail: OWNER.email,
-      role: 'manager',
-      plan: 'team',
-      externalPostingEnabled: false,
-    })
-    await seedProjectShareableWithVersions(db, {
-      shareableId: 'flag-off-share',
-      ownerUserId: 'ext-admin-1',
-      visibility: 'project',
-      storageUsedBytes: 1200,
-    })
-
-    const result = await deleteShareableAllowingProjectManager(
-      db,
-      OWNER,
-      'flag-off-share',
-    )
-
-    expect(result).toEqual({ kind: 'not-found' })
-    const remaining = await db
-      .selectFrom('shareables')
-      .select('id')
-      .where('id', '=', 'flag-off-share')
-      .executeTakeFirst()
-    expect(remaining?.id).toBe('flag-off-share')
-  })
-
   test.each(['free', 'team'] as const)(
-    'a manager in the project workspace deletes another poster file on %s with external posting off',
+    'a manager in the project workspace deletes another poster file on %s',
     async (plan) => {
-      const manager = {
-        id: 'ext-member-1',
-        email: 'member@client.example',
-        emailVerified: true,
-        workspaceId: EXT_WS,
-      }
       await seedExternalProject(db, {
-        posterEmail: manager.email,
+        posterEmail: EXT_MANAGER.email,
         role: 'manager',
         plan,
-        externalPostingEnabled: false,
       })
-      await db
-        .insertInto('users')
-        .values({
-          id: manager.id,
-          email: manager.email,
-          email_verified: 1,
-          name: 'Member',
-          image: null,
-          created_at: '2026-05-22T00:00:00.000Z',
-          updated_at: '2026-05-22T00:00:00.000Z',
-          workspace_id: EXT_WS,
-          locale: null,
-        })
-        .execute()
+      await seedExternalProjectManager(db)
       await seedProjectShareableWithVersions(db, {
         shareableId: 'internal-manager-share',
         ownerUserId: 'ext-admin-1',
@@ -9315,7 +8425,7 @@ describe('deleteShareable', () => {
       await expect(
         deleteShareableAllowingProjectManager(
           db,
-          manager,
+          EXT_MANAGER,
           'internal-manager-share',
         ),
       ).resolves.toEqual({ kind: 'ok' })
@@ -9355,16 +8465,12 @@ describe('deleteShareable', () => {
 
   test('concurrent delete is refused without duplicate audit or R2 cleanup', async () => {
     await seedExternalProject(db)
-    const body = '<p>concurrent delete</p>'
-    const uploaded = await uploadShareable(db, OWNER, {
-      file: htmlFile('concurrent-delete.html', body),
+    await seedProjectShareableWithVersions(db, {
+      shareableId: 'legacy-post',
+      ownerUserId: OWNER.id,
       visibility: 'private',
-      grantEmails: [],
-      containerId: EXT_PROJECT,
-      stableKey: null,
     })
-    expect(uploaded.kind).toBe('ok')
-    if (uploaded.kind !== 'ok') return
+    const uploaded = { id: 'legacy-post' }
 
     const storageBefore = await db
       .selectFrom('workspaces')
@@ -9396,9 +8502,10 @@ describe('deleteShareable', () => {
 
   test('manager can delete a privately shared shareable', async () => {
     await seedExternalProject(db, {
-      posterEmail: OWNER.email,
+      posterEmail: EXT_MANAGER.email,
       role: 'manager',
     })
+    await seedExternalProjectManager(db)
     await seedProjectShareableWithVersions(db, {
       shareableId: 'granted-private',
       ownerUserId: 'ext-admin-1',
@@ -9409,7 +8516,7 @@ describe('deleteShareable', () => {
       .insertInto('shareable_grants')
       .values({
         shareable_id: 'granted-private',
-        granted_email: OWNER.email,
+        granted_email: EXT_MANAGER.email,
         granted_at: '2026-05-22T00:00:00.000Z',
         granted_by: 'ext-admin-1',
       })
@@ -9417,7 +8524,7 @@ describe('deleteShareable', () => {
 
     const result = await deleteShareableAllowingProjectManager(
       db,
-      OWNER,
+      EXT_MANAGER,
       'granted-private',
     )
 
@@ -9432,7 +8539,7 @@ describe('deleteShareable', () => {
     const events = await db.selectFrom('audit_events').selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
-      actor_user_id: OWNER.id,
+      actor_user_id: EXT_MANAGER.id,
       action: 'artifact.delete',
       subject_type: 'shareable',
       subject_id: 'granted-private',
@@ -9444,9 +8551,10 @@ describe('deleteShareable', () => {
 
   test('manager cannot delete another poster shareable through the owner-only path', async () => {
     await seedExternalProject(db, {
-      posterEmail: OWNER.email,
+      posterEmail: EXT_MANAGER.email,
       role: 'manager',
     })
+    await seedExternalProjectManager(db)
     await seedProjectShareableWithVersions(db, {
       shareableId: 'opt-in-required',
       ownerUserId: 'ext-admin-1',
@@ -9454,7 +8562,7 @@ describe('deleteShareable', () => {
       storageUsedBytes: 1200,
     })
 
-    const result = await deleteShareable(db, OWNER, 'opt-in-required')
+    const result = await deleteShareable(db, EXT_MANAGER, 'opt-in-required')
 
     expect(result).toEqual({ kind: 'not-found' })
     const remaining = await db
@@ -10040,13 +9148,8 @@ describe('member removal credential blocking', () => {
   })
 
   test.each(['single_file', 'static_site'] as const)(
-    'removed owner can write a %s version through an independent explicit grant',
+    'removed owner cannot write a %s version through an explicit grant from outside the workspace',
     async (kind) => {
-      await db
-        .updateTable('workspaces')
-        .set({ external_posting_enabled: 1 })
-        .where('id', '=', TEAM_WS)
-        .execute()
       const member = removedMemberUser(TEAM_WS)
       let artifactId: string
       if (kind === 'single_file') {
@@ -10096,21 +9199,7 @@ describe('member removal credential blocking', () => {
         .execute()
       await expect(
         canUpdateShareableVersion(db, removedUser, artifactId),
-      ).resolves.toBe(true)
-      const updated = await writeVersion()
-      expect(updated.kind).toBe('ok')
-      if (updated.kind !== 'ok') throw new Error('expected version')
-      await expect(
-        db
-          .selectFrom('shareables')
-          .select('current_version_id')
-          .where('id', '=', artifactId)
-          .executeTakeFirstOrThrow(),
-      ).resolves.toEqual({ current_version_id: updated.versionId })
-      await db
-        .deleteFrom('shareable_grants')
-        .where('shareable_id', '=', artifactId)
-        .execute()
+      ).resolves.toBe(false)
       await expect(writeVersion()).resolves.toEqual({ kind: 'not-found' })
     },
   )
@@ -10916,13 +10005,12 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
           updated_at: now,
         })
         .execute()
-      const created = await uploadShareable(db, OWNER, {
-        file: htmlFile('index.html', '<p>external</p>'),
+      await seedProjectShareableWithVersions(db, {
+        shareableId: 'legacy-post',
+        ownerUserId: OWNER.id,
         visibility: 'private',
-        grantEmails: [],
-        containerId: EXT_PROJECT,
       })
-      if (created.kind !== 'ok') throw new Error('setup failed')
+      const created = { id: 'legacy-post' }
       const before = snapshot()
       expect(
         await editShareableSettings(db, OWNER, created.id, {
@@ -11114,135 +10202,53 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
     },
   )
 
-  test.each([
-    { kind: 'file', revoke: false },
-    { kind: 'file', revoke: true },
-    { kind: 'bundle', revoke: false },
-    { kind: 'bundle', revoke: true },
-  ])(
-    'ordinary external owner version $kind (revoke=$revoke)',
-    async ({ kind, revoke }) => {
+  test.each(['file', 'bundle'] as const)(
+    'a person outside the workspace cannot add a %s version to a file they posted there before',
+    async (kind) => {
       await seedExternalProject(db)
-      const file = () => htmlFile('index.html', '<p>external owner</p>')
-      let id: string
-      if (kind === 'file') {
-        const created = await uploadShareable(db, OWNER, {
-          file: file(),
-          visibility: 'private',
-          grantEmails: [],
-          containerId: EXT_PROJECT,
-        })
-        if (created.kind !== 'ok') throw new Error(created.kind)
-        id = created.id
-      } else {
-        const started = await beginStaticSiteBundleUploadSession(
-          db,
-          OWNER,
-          EXT_PROJECT,
-        )
-        if (started.kind !== 'ok') throw new Error(started.kind)
-        expect((await started.session.addFile(file())).kind).toBe('ok')
-        const created = await started.session.commit('private')
-        if (created.kind !== 'ok') throw new Error(created.kind)
-        id = created.id
-      }
+      await seedProjectShareableWithVersions(db, {
+        shareableId: 'legacy-post',
+        ownerUserId: OWNER.id,
+        visibility: 'project',
+      })
+      if (kind === 'bundle')
+        await db
+          .updateTable('shareables')
+          .set({ artifact_kind: 'static_site' })
+          .where('id', '=', 'legacy-post')
+          .execute()
       const before = snapshot()
       const quota = await db
         .selectFrom('workspaces')
         .select('storage_used_bytes')
         .where('id', '=', EXT_WS)
         .executeTakeFirstOrThrow()
-      const notifications =
-        artifactLiveMock.notifyVersionChanged.mock.calls.length
-      let intercepted = false
-      sqliteRef.beforeNextBatch = async () => {
-        intercepted = true
-        if (revoke)
-          await db
-            .updateTable('workspaces')
-            .set({ external_posting_enabled: 0 })
-            .where('id', '=', EXT_WS)
-            .execute()
-      }
-      let result: { kind: string }
-      if (kind === 'file')
-        result = await createVersion({
-          db,
-          user: OWNER,
-          shareableId: id,
-          file: file(),
-        })
-      else {
-        const started = await beginStaticSiteBundleVersionUploadSession(
-          db,
-          OWNER,
-          id,
-          null,
-        )
-        if (started.kind !== 'ok') throw new Error(started.kind)
-        expect((await started.session.addFile(file())).kind).toBe('ok')
-        result = await started.session.commitVersion()
-      }
-      expect(intercepted).toBe(true)
-      expect(result.kind).toBe(revoke ? 'invalid-container' : 'ok')
-      if (revoke) {
-        expect(snapshot()).toEqual(before)
-        expect(
-          await db
-            .selectFrom('workspaces')
-            .select('storage_used_bytes')
-            .where('id', '=', EXT_WS)
-            .executeTakeFirstOrThrow(),
-        ).toEqual(quota)
-        expect(artifactLiveMock.notifyVersionChanged.mock.calls.length).toBe(
-          notifications,
-        )
-        expect(
-          storageMock.deleteArtifact.mock.calls.length +
-            storageMock.deleteArtifacts.mock.calls.length +
-            storageMock.deleteArtifactsByPrefix.mock.calls.length,
-        ).toBeGreaterThan(0)
-      }
-    },
-  )
 
-  test.each(['file', 'bundle'] as const)(
-    'external policy revocation denies %s create and cleans up',
-    async (kind) => {
-      await seedExternalProject(db)
-      const before = snapshot()
-      sqliteRef.beforeNextBatch = async () => {
-        await db
-          .updateTable('workspaces')
-          .set({ external_posting_enabled: 0 })
-          .where('id', '=', EXT_WS)
-          .execute()
-      }
-      let result: { kind: string }
-      if (kind === 'file')
-        result = await uploadShareable(db, OWNER, {
-          file: htmlFile('index.html', '<p>external</p>'),
-          visibility: 'private',
-          grantEmails: [],
-          containerId: EXT_PROJECT,
-        })
-      else {
-        const started = await beginStaticSiteBundleUploadSession(
-          db,
-          OWNER,
-          EXT_PROJECT,
-        )
-        if (started.kind !== 'ok') throw new Error('begin failed')
-        await started.session.addFile(htmlFile('index.html', '<p>external</p>'))
-        result = await started.session.commit('private')
-      }
+      const result =
+        kind === 'file'
+          ? await createVersion({
+              db,
+              user: OWNER,
+              shareableId: 'legacy-post',
+              file: htmlFile('index.html', '<p>external owner</p>'),
+            })
+          : await beginStaticSiteBundleVersionUploadSession(
+              db,
+              OWNER,
+              'legacy-post',
+              null,
+            )
+
       expect(result).toEqual({ kind: 'invalid-container' })
       expect(snapshot()).toEqual(before)
-      expect(
-        storageMock.deleteArtifact.mock.calls.length +
-          storageMock.deleteArtifacts.mock.calls.length +
-          storageMock.deleteArtifactsByPrefix.mock.calls.length,
-      ).toBeGreaterThan(0)
+      await expect(
+        db
+          .selectFrom('workspaces')
+          .select('storage_used_bytes')
+          .where('id', '=', EXT_WS)
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual(quota)
+      expect(storageMock.putArtifact).not.toHaveBeenCalled()
     },
   )
 })

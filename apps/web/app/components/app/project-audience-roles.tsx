@@ -6,7 +6,6 @@ import {
   use,
 } from 'react'
 import { useT } from '~/hooks/use-t'
-import { isExternalEmail } from '~/lib/grant-emails'
 import { UserKindBadge } from '~/components/app/user-kind-badge'
 import {
   Select,
@@ -70,7 +69,8 @@ export function RoleSelect({
 export interface AudienceRoleContextValue {
   canEdit: boolean
   saving: boolean
-  workspaceHd: string | null
+  isExternal: (email: string) => boolean
+  isOutside: (email: string) => boolean
   pendingAddEmails: ReadonlyArray<string>
   pendingAddRoles: Record<string, ProjectShareRole>
   roleChanges: Record<string, ProjectShareRole>
@@ -103,19 +103,22 @@ export function AudienceEntryMeta({ entry }: { entry: GrantEditorEntry }) {
   if (!ctx) return null
 
   const isPending = ctx.pendingAddEmails.includes(entry.email)
-  const currentRole = isPending
-    ? (ctx.pendingAddRoles[entry.email] ?? ctx.addRole)
-    : (ctx.roleChanges[entry.email] ?? ctx.getDefaultRole(entry.email))
+  const outside = ctx.isOutside(entry.email)
+  const currentRole = outside
+    ? 'viewer'
+    : isPending
+      ? (ctx.pendingAddRoles[entry.email] ?? ctx.addRole)
+      : (ctx.roleChanges[entry.email] ?? ctx.getDefaultRole(entry.email))
 
   return (
     <>
       <UserKindBadge kind={entry.user?.kind} />
-      {isExternalEmail(entry.email, ctx.workspaceHd) ? (
+      {ctx.isExternal(entry.email) ? (
         <span className="border-divider text-muted-foreground rounded-[var(--r-sm)] border px-[var(--spacing-1)] text-xs font-medium">
           {t('projectShareDefaults.external')}
         </span>
       ) : null}
-      {ctx.canEdit ? (
+      {ctx.canEdit && !outside ? (
         <RoleSelect
           value={currentRole}
           disabled={ctx.saving}

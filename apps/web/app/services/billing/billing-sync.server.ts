@@ -280,7 +280,6 @@ async function writeWorkspaceSubscription(
             : defaults.linkSharingEnabled
               ? 1
               : 0,
-        external_posting_enabled: defaults.externalPostingEnabled ? 1 : 0,
       })
     }
   }

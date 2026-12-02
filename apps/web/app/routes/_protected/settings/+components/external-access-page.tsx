@@ -1,7 +1,6 @@
 import { useId, useState, useEffect, type ComponentProps } from 'react'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import {
-  Link,
   useFetcher,
   useLocation,
   useActionData,
@@ -181,14 +180,6 @@ function ExpiryConfirmation({
 
 function resumeGuidanceKey(policy: WorkspaceLinkPolicy, isOwner: boolean) {
   if (isOwner || planTier(policy.plan) === 'team') return
-  if (
-    planTier(policy.plan) === 'individual' &&
-    !policy.externalPostingEnabled
-  ) {
-    return policy.linkSharingEnabled
-      ? 'externalAccess.resume.ownerOnly.externalPosting'
-      : 'externalAccess.resume.ownerOnly.both'
-  }
   if (!policy.linkSharingEnabled)
     return 'externalAccess.resume.ownerOnly.linkSharing'
 }
@@ -249,59 +240,25 @@ function ExternalAccessPolicySection({
         </div>
 
         {!isPlanInTier(policy.plan, 'team') ? (
-          <>
-            <PlusPolicyStatus
-              kind="linkSharing"
-              plan={policy.plan}
-              enabled={policy.linkSharingEnabled}
-              canResume={isOwner}
-              pending={pending}
-              t={t}
-            />
-            <PlusPolicyStatus
-              kind="externalPosting"
-              plan={policy.plan}
-              enabled={policy.externalPostingEnabled}
-              canResume={planTier(policy.plan) === 'individual' && isOwner}
-              pending={pending}
-              t={t}
-            />
-          </>
+          <PlusPolicyStatus
+            plan={policy.plan}
+            enabled={policy.linkSharingEnabled}
+            canResume={isOwner}
+            pending={pending}
+            t={t}
+          />
         ) : (
-          <>
-            <PolicyToggle
-              name="linkSharingEnabled"
-              checked={draft.linkSharingEnabled}
-              onChange={(checked) =>
-                onChange({ ...draft, linkSharingEnabled: checked })
-              }
-              disabled={switchesDisabled}
-              includeHidden={canEditSwitches}
-              title={t('externalAccess.linkSharing')}
-              description={toggleDescription(
-                policy.plan,
-                'linkSharing',
-                canEditSwitches,
-                t,
-              )}
-            />
-            <PolicyToggle
-              name="externalPostingEnabled"
-              checked={draft.externalPostingEnabled}
-              onChange={(checked) =>
-                onChange({ ...draft, externalPostingEnabled: checked })
-              }
-              disabled={switchesDisabled}
-              includeHidden={canEditSwitches}
-              title={t('externalAccess.externalPosting')}
-              description={toggleDescription(
-                policy.plan,
-                'externalPosting',
-                canEditSwitches,
-                t,
-              )}
-            />
-          </>
+          <PolicyToggle
+            name="linkSharingEnabled"
+            checked={draft.linkSharingEnabled}
+            onChange={(checked) =>
+              onChange({ ...draft, linkSharingEnabled: checked })
+            }
+            disabled={switchesDisabled}
+            includeHidden={canEditSwitches}
+            title={t('externalAccess.linkSharing')}
+            description={toggleDescription(policy.plan, canEditSwitches, t)}
+          />
         )}
       </div>
     </SettingsSection>
@@ -469,7 +426,6 @@ function useExternalAccessDraft(policy: WorkspaceLinkPolicy) {
 function policyDraft(policy: WorkspaceLinkPolicy) {
   return {
     linkSharingEnabled: policy.linkSharingEnabled,
-    externalPostingEnabled: policy.externalPostingEnabled,
     defaultDays: String(policy.linkExpiryDefaultDays ?? ''),
     maxDays: String(policy.linkExpiryMaxDays ?? ''),
     defaultUnlimited: policy.linkExpiryDefaultDays === null,
@@ -479,7 +435,6 @@ function policyDraft(policy: WorkspaceLinkPolicy) {
 
 type ExternalAccessDraft = {
   linkSharingEnabled: boolean
-  externalPostingEnabled: boolean
   defaultDays: string
   maxDays: string
   defaultUnlimited: boolean
@@ -492,7 +447,6 @@ function externalAccessDraftIsDirty(
 ) {
   return (
     draft.linkSharingEnabled !== policy.linkSharingEnabled ||
-    draft.externalPostingEnabled !== policy.externalPostingEnabled ||
     (draft.defaultUnlimited ? null : Number(draft.defaultDays)) !==
       policy.linkExpiryDefaultDays ||
     (draft.maxUnlimited ? null : Number(draft.maxDays)) !==
@@ -641,14 +595,12 @@ function ExternalAccessExpiryFields({
 }
 
 function PlusPolicyStatus({
-  kind,
   plan,
   enabled,
   canResume,
   pending,
   t,
 }: {
-  kind: 'linkSharing' | 'externalPosting'
   plan: 'free' | 'plus'
   enabled: boolean
   canResume: boolean
@@ -658,20 +610,12 @@ function PlusPolicyStatus({
   return (
     <div className="border-divider flex items-start justify-between gap-3 border-b pb-3 last:border-b-0 last:pb-0">
       <span className="flex min-w-0 flex-col gap-1">
-        <strong className="text-sm">{t(`externalAccess.${kind}`)}</strong>
+        <strong className="text-sm">{t('externalAccess.linkSharing')}</strong>
         <span className="text-muted-foreground text-sm">
-          {plan === 'free' && kind === 'externalPosting' ? (
-            <Link to="/settings/billing" className="underline">
-              {t('externalAccess.externalPosting.comparePlans')}
-            </Link>
-          ) : (
-            t(
-              enabled
-                ? `externalAccess.${kind}.${plan}`
-                : plan === 'free'
-                  ? 'externalAccess.linkSharing.freeDisabled'
-                  : `externalAccess.${kind}.plusDisabled`,
-            )
+          {t(
+            enabled
+              ? `externalAccess.linkSharing.${plan}`
+              : `externalAccess.linkSharing.${plan}Disabled`,
           )}
         </span>
       </span>
@@ -679,13 +623,13 @@ function PlusPolicyStatus({
         <Button
           type="submit"
           name="resume"
-          id={`resume-${kind}`}
-          value={kind}
+          id="resume-linkSharing"
+          value="linkSharing"
           size="sm"
           variant="outline"
           disabled={pending}
         >
-          {t(`externalAccess.${kind}.resume`)}
+          {t('externalAccess.linkSharing.resume')}
         </Button>
       ) : null}
     </div>
@@ -694,30 +638,14 @@ function PlusPolicyStatus({
 
 function toggleDescription(
   plan: BillingPlan,
-  kind: 'linkSharing' | 'externalPosting',
   canEdit: boolean,
   t: ReturnType<typeof useT>['t'],
 ) {
-  if (plan === 'free') {
-    return t(
-      kind === 'linkSharing'
-        ? 'externalAccess.linkSharing.free'
-        : 'externalAccess.externalPosting.free',
-    )
-  }
-  if (planTier(plan) === 'individual') {
-    return t(
-      kind === 'linkSharing'
-        ? 'externalAccess.linkSharing.plus'
-        : 'externalAccess.externalPosting.plus',
-    )
-  }
+  if (plan === 'free') return t('externalAccess.linkSharing.free')
+  if (planTier(plan) === 'individual')
+    return t('externalAccess.linkSharing.plus')
   return canEdit
-    ? t(
-        kind === 'linkSharing'
-          ? 'externalAccess.linkSharing.team'
-          : 'externalAccess.externalPosting.team',
-      )
+    ? t('externalAccess.linkSharing.team')
     : t('externalAccess.readOnly')
 }
 

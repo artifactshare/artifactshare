@@ -12,14 +12,10 @@ import { BILLING_PRICES, formatPrice, PLAN_DISPLAY } from '~/lib/billing-prices'
 import { formatBytes } from '~/lib/format'
 import { t, type TKey } from '~/lib/i18n'
 import { MESSAGES } from '~/i18n/messages'
-import { EXTERNAL_POSTING_FEATURE, PRICING_COPY } from '~/lib/pricing-content'
+import { PRICING_COPY } from '~/lib/pricing-content'
 import type { SubscriptionContract } from '~/services/billing/billing.server'
 
-function renderCheckout(
-  initialPlan: 'plus' | 'team',
-  isPending = false,
-  externalPostingEnabled = true,
-) {
+function renderCheckout(initialPlan: 'plus' | 'team', isPending = false) {
   const router = createMemoryRouter(
     [
       {
@@ -31,7 +27,6 @@ function renderCheckout(
             initialPlan={initialPlan}
             initialInterval="yearly"
             locale="ja"
-            externalPostingEnabled={externalPostingEnabled}
           />
         ),
       },
@@ -109,7 +104,6 @@ function renderBillingPage(
     activeProjectCount: 4,
     projectLimit,
     entryContext: 'default',
-    externalPostingEnabled: true,
     monthlyEstimate: null,
     ...billingOverrides,
   }
@@ -185,13 +179,6 @@ describe('billing plan comparison', () => {
     expect(html).toContain(PRICING_COPY.ja.save)
     expect(html).toContain(PRICING_COPY.ja.currency)
     expect(html).toContain('href="/ja/pricing"')
-  })
-
-  test('shows external posting according to the workspace policy', () => {
-    expect(renderCheckout('team')).toContain(EXTERNAL_POSTING_FEATURE.ja)
-    expect(renderCheckout('team', false, false)).not.toContain(
-      EXTERNAL_POSTING_FEATURE.ja,
-    )
   })
 })
 

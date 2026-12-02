@@ -87,9 +87,9 @@ Both errors have `recovery.kind: change_input` and are agent-recoverable.
 `unsupported_node_version` requires upgrading Node.js to 22.19.0 or newer;
 it reports the current version and uses `recovery.kind: ask_human` with
 `agent_recoverable: false` and `requires_human: true`.
-A signed-in external human whose verified email is explicitly granted on an
-artifact can also update it when the artifact workspace allows external
-posting. Link access alone does not grant update access.
+People outside the artifact's workspace can view an artifact shared with
+their email but cannot update it. Link access alone does not grant update
+access.
 
 ## Authentication
 

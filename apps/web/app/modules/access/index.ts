@@ -23,7 +23,6 @@ export {
 export type { PublisherAuthority } from './publisher'
 export {
   agentDestinationSql,
-  externalPostingAllowedSql,
   isAgentPublishableDestination,
   projectPlacementSql,
   uploadPlacementSql,

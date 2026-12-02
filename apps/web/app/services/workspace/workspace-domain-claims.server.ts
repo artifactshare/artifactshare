@@ -137,7 +137,6 @@ async function resolveMicrosoftClaimWorkspace(
         AND stripe_subscription_id IS NULL
         AND stripe_subscription_status = 'none'
         AND link_sharing_enabled IN (0, 1)
-        AND external_posting_enabled = 0
         AND link_expiry_default_days = 30
         AND (link_expiry_max_days IS NULL OR link_expiry_max_days = 90)
         AND NOT EXISTS (SELECT 1 FROM users WHERE workspace_id = ${input.workspaceId})
@@ -378,7 +377,6 @@ async function moveUserToWorkspaceIfSafe(
             AND source.stripe_subscription_id IS NULL
             AND source.stripe_subscription_status = 'none'
             AND source.link_sharing_enabled IN (0, 1)
-            AND source.external_posting_enabled = 0
             AND source.link_expiry_default_days = 30
             AND source.link_expiry_max_days IS NULL
             AND lower(source.name) = lower((
@@ -522,7 +520,6 @@ async function moveUserToWorkspaceIfSafe(
     .where('stripe_customer_id', 'is', null)
     .where('stripe_subscription_id', 'is', null)
     .where('stripe_subscription_status', '=', 'none')
-    .where('external_posting_enabled', '=', 0)
     .where('link_expiry_default_days', '=', 30)
     .where('link_expiry_max_days', 'is', null)
     .where(
@@ -760,7 +757,6 @@ export async function workspaceMigrationBlockReasons(
         'workspaces.stripe_subscription_id',
         'workspaces.stripe_subscription_status',
         'workspaces.link_sharing_enabled',
-        'workspaces.external_posting_enabled',
         'workspaces.link_expiry_default_days',
         'workspaces.link_expiry_max_days',
         'workspace_user.email as user_email',
@@ -778,7 +774,6 @@ export async function workspaceMigrationBlockReasons(
       workspace.stripe_customer_id ||
       workspace.stripe_subscription_id ||
       workspace.stripe_subscription_status !== 'none' ||
-      workspace.external_posting_enabled !== 0 ||
       workspace.link_expiry_default_days !== 30 ||
       workspace.link_expiry_max_days !== null ||
       workspace.name.toLowerCase() !==
@@ -1069,7 +1064,6 @@ export async function listWorkspaceMigrationCandidates(
         AND personal_ws.stripe_subscription_id IS NULL
         AND personal_ws.stripe_subscription_status = 'none'
         AND personal_ws.link_sharing_enabled IN (0, 1)
-        AND personal_ws.external_posting_enabled = 0
         AND personal_ws.link_expiry_default_days = 30
         AND personal_ws.link_expiry_max_days IS NULL
         AND lower(personal_ws.name) = lower(users.email || '''s workspace')

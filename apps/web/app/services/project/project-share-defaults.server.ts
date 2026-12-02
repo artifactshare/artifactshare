@@ -6,7 +6,13 @@ import {
   isValidGrantEmail,
   MAX_GRANT_EMAILS,
 } from '~/lib/grant-emails'
-import { type Kysely, sql, type Compilable } from 'kysely'
+import {
+  type Compilable,
+  type Expression,
+  type Kysely,
+  type RawBuilder,
+  sql,
+} from 'kysely'
 import type { DB } from '~/types/db'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { chunkArray } from '~/lib/chunk-array'
@@ -18,6 +24,7 @@ import { nowIso } from '~/lib/datetime'
 import { nanoid } from 'nanoid'
 import { runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { resolveGrantUsersByEmail } from '~/services/grant-users.server'
+import { BOT_EMAIL_DOMAIN } from '~/lib/bot-account'
 
 export type ProjectShareDefault = {
   id: string
@@ -26,6 +33,7 @@ export type ProjectShareDefault = {
   role: ProjectShareRole
   invited: boolean
   isExternal: boolean
+  outside: boolean
   user: {
     id: string
     name: string | null
@@ -35,7 +43,50 @@ export type ProjectShareDefault = {
 }
 
 export type ShareDefaultsLookupResponse = {
-  entries: { email: string; user: ProjectShareDefault['user'] }[]
+  entries: {
+    email: string
+    user: ProjectShareDefault['user']
+    outside: boolean
+  }[]
+}
+
+function outsideProjectWorkspaceSql(
+  email: Expression<string> | RawBuilder<string>,
+  workspaceId: Expression<string> | RawBuilder<string> | string,
+): RawBuilder<boolean> {
+  return sql<boolean>`EXISTS (
+    SELECT 1
+    FROM (
+      SELECT lower(${email}) AS email, ${workspaceId} AS workspace_id
+    ) target
+    WHERE NOT EXISTS (
+        SELECT 1 FROM users home_user
+        WHERE lower(home_user.email) = target.email
+          AND home_user.workspace_id = target.workspace_id
+      )
+      AND (
+        EXISTS (
+          SELECT 1 FROM users other_user
+          WHERE lower(other_user.email) = target.email
+        )
+        OR (
+          instr(target.email, '@') > 0
+          AND EXISTS (
+            SELECT 1 FROM workspaces project_workspace
+            WHERE project_workspace.id = target.workspace_id
+              AND project_workspace.hd IS NOT NULL
+              AND project_workspace.hd <> ''
+              AND substr(target.email, instr(target.email, '@') + 1)
+                NOT IN (lower(project_workspace.hd), ${BOT_EMAIL_DOMAIN})
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM workspace_domain_claims claim
+            WHERE claim.workspace_id = target.workspace_id
+              AND claim.domain = substr(target.email, instr(target.email, '@') + 1)
+          )
+        )
+      )
+  )`
 }
 
 type ProjectShareDefaultRow = {
@@ -47,19 +98,22 @@ type ProjectShareDefaultRow = {
   user_name: string | null
   user_image: string | null
   user_kind?: 'human' | 'bot' | null
+  outside: number
 }
 
 function toProjectShareDefault(
   row: ProjectShareDefaultRow,
   workspaceHd?: string | null,
 ): ProjectShareDefault {
+  const outside = Number(row.outside) === 1
   return {
     id: row.id,
     email: row.email,
     createdAt: row.created_at,
-    role: row.role,
+    role: outside ? 'viewer' : row.role,
     invited: row.user_id === null,
-    isExternal: isExternalEmail(row.email, workspaceHd),
+    isExternal: outside || isExternalEmail(row.email, workspaceHd),
+    outside,
     user: row.user_id
       ? {
           id: row.user_id,
@@ -94,6 +148,10 @@ export async function listProjectShareDefaults(
       'u.name as user_name',
       'u.image as user_image',
       'u.kind as user_kind',
+      sql<number>`CASE WHEN ${outsideProjectWorkspaceSql(
+        sql.ref('d.email'),
+        sql.ref('c.workspace_id'),
+      )} THEN 1 ELSE 0 END`.as('outside'),
     ])
     .where('d.project_container_id', '=', projectId)
     .where('c.workspace_id', '=', workspaceId)
@@ -396,6 +454,12 @@ export async function saveProjectShareDefaults(
     )
   }
 
+  const roleFor = (email: RawBuilder<string>, role: ProjectShareRole) =>
+    sql<ProjectShareRole>`CASE WHEN ${outsideProjectWorkspaceSql(
+      email,
+      workspaceId,
+    )} THEN 'viewer' ELSE ${role} END`
+
   if (toInsert.length > 0) {
     const now = nowIso()
     for (const email of toInsert) {
@@ -403,7 +467,6 @@ export async function saveProjectShareDefaults(
         id: nanoid(),
         project_container_id: projectId,
         email,
-        role: addMap.get(email)!,
         display_name: null,
         created_by_id: actor.id,
         created_at: now,
@@ -411,17 +474,18 @@ export async function saveProjectShareDefaults(
       }
       const insert = db
         .insertInto('project_share_defaults')
-        .columns(Object.keys(values) as (keyof typeof values)[])
+        .columns([...(Object.keys(values) as (keyof typeof values)[]), 'role'])
         .expression((eb) =>
           eb
             .selectFrom('artifact_containers as c')
             .where('c.id', '=', projectId)
             .where(commonGuard)
-            .select(
-              Object.entries(values).map(([column, value]) =>
+            .select([
+              ...Object.entries(values).map(([column, value]) =>
                 eb.val(value).as(column),
               ),
-            ),
+              roleFor(sql<string>`${email}`, addMap.get(email)!).as('role'),
+            ]),
         )
       statements.push(
         insert.onConflict((oc) =>
@@ -436,7 +500,10 @@ export async function saveProjectShareDefaults(
     for (const [email, role] of roleChangeMap) {
       const update = db
         .updateTable('project_share_defaults')
-        .set({ role, updated_at: now })
+        .set({
+          role: roleFor(sql.ref<string>('project_share_defaults.email'), role),
+          updated_at: now,
+        })
         .where('project_container_id', '=', projectId)
         .where(lowerEmail('email'), '=', email)
         .where(commonGuard)
@@ -552,11 +619,7 @@ export async function lookupProjectShareDefaultUsers(
   user: { id: string; email: string; emailVerified: boolean },
   emails: ReadonlyArray<string>,
 ): Promise<
-  | {
-      kind: 'ok'
-      entries: { email: string; user: ProjectShareDefault['user'] }[]
-    }
-  | { kind: 'not-found' }
+  ({ kind: 'ok' } & ShareDefaultsLookupResponse) | { kind: 'not-found' }
 > {
   const canEdit = await canEditProjectContainer(
     db,
@@ -569,8 +632,33 @@ export async function lookupProjectShareDefaultUsers(
   const normalized = normalizeGrantEmailList(emails)
   if (normalized.length === 0) return { kind: 'ok', entries: [] }
 
+  const [users, outsideRows] = await Promise.all([
+    resolveGrantUsersByEmail(db, normalized),
+    db
+      .selectFrom(
+        sql<{ value: string }>`json_each(${JSON.stringify(normalized)})`.as(
+          'address',
+        ),
+      )
+      .select([
+        'address.value as email',
+        sql<number>`CASE WHEN ${outsideProjectWorkspaceSql(
+          sql.ref('address.value'),
+          workspaceId,
+        )} THEN 1 ELSE 0 END`.as('outside'),
+      ])
+      .execute(),
+  ])
+  const outside = new Set(
+    outsideRows
+      .filter((row) => Number(row.outside) === 1)
+      .map((row) => row.email),
+  )
   return {
     kind: 'ok',
-    entries: await resolveGrantUsersByEmail(db, normalized),
+    entries: users.map((entry) => ({
+      ...entry,
+      outside: outside.has(entry.email),
+    })),
   }
 }

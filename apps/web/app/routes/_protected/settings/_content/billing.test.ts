@@ -328,7 +328,6 @@ describe('/settings/billing loader', () => {
       activeProjectCount: 0,
       projectLimit: 20,
       entryContext: 'default',
-      externalPostingEnabled: true,
       monthlyEstimate: expect.objectContaining({ totalAmount: 5 }),
     })
   })
@@ -393,7 +392,7 @@ describe('/settings/billing loader', () => {
     expect(result.defaultCurrency).toBe('jpy')
   })
 
-  test('free loader returns the free quotas and disabled external posting policy', async () => {
+  test('free loader returns the free quotas', async () => {
     await seedAdmin(db, 'u-a', 'ws-a')
     viewer = sessionUser('u-a', 'ws-a')
 
@@ -404,7 +403,6 @@ describe('/settings/billing loader', () => {
 
     expect(result).toMatchObject({
       projectLimit: 5,
-      externalPostingEnabled: false,
     })
   })
 
@@ -447,7 +445,6 @@ describe('/settings/billing loader', () => {
       activeProjectCount: 0,
       projectLimit: null,
       entryContext: 'default',
-      externalPostingEnabled: true,
       monthlyEstimate: null,
     })
   })
@@ -1082,7 +1079,6 @@ async function updateWorkspacePlan(
       plan,
       stripe_subscription_status: status,
       stripe_subscription_id: subscriptionId,
-      external_posting_enabled: plan === 'free' ? 0 : 1,
     })
     .where('id', '=', workspaceId)
     .execute()

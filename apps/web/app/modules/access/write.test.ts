@@ -8,27 +8,13 @@ import {
 } from '~/test/access-matrix-fixture'
 import { findWritableShareable, writableShareableSql } from './write'
 
-test.each([
-  { access: 'collaboration' as const, externalPosting: 0, free: false },
-  { access: 'version' as const, externalPosting: 0, free: false },
-  { access: 'version' as const, externalPosting: 1, free: false },
-  { access: 'version' as const, externalPosting: 1, free: true },
-])(
-  'writableShareableSql decides $access writes (external posting $externalPosting, free $free) the way findWritableShareable does, except the external grant posting policy the batch guard reports',
-  async ({ access, externalPosting, free }) => {
+test.each(['collaboration', 'version'] as const)(
+  'writableShareableSql decides %s writes the way findWritableShareable does, and no one from another workspace writes through a grant',
+  async (access) => {
     const { db, sqlite } = createMigratedInMemoryDb()
     const viewers = seedAccessMatrix(sqlite, {
       viewerIds: VIEWERS.map((_, index) => `v${index}.1`),
     })
-    sqlite
-      .prepare('UPDATE workspaces SET external_posting_enabled = ?')
-      .run(externalPosting)
-    if (free)
-      sqlite
-        .prepare(
-          "UPDATE workspaces SET plan = 'free' WHERE id LIKE '%:artifact'",
-        )
-        .run()
     const mismatches: string[] = []
     for (const { id, viewer } of viewers) {
       const user = {
@@ -52,19 +38,13 @@ test.each([
       for (const row of rows) {
         const allowed =
           (await findWritableShareable(db, user, row.id, null, access)) !== null
-        const externalPolicyRefusal =
-          access === 'version' &&
-          (externalPosting === 0 || free) &&
-          viewer.home === 'other' &&
-          viewer.verified &&
-          viewer.kind === 'human' &&
-          row.id.endsWith('1') &&
-          allowed &&
-          row.writable === 0
-        if (!externalPolicyRefusal && Number(allowed) !== row.writable)
+        if (Number(allowed) !== row.writable)
           mismatches.push(
             `${describeCase(row.id)}: sql=${row.writable} ts=${Number(allowed)}`,
           )
+        const owner = row.id.split('/')[4]![0] === '1'
+        if (viewer.home === 'other' && !owner && (allowed || row.writable))
+          mismatches.push(`${describeCase(row.id)}: writable from outside`)
       }
     }
     expect(mismatches.slice(0, 20)).toEqual([])

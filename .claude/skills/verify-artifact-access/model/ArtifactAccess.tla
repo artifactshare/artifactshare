@@ -231,11 +231,12 @@ DropdownListed ==
    leave (accessibleProject) and the membership resource route. *)
 (* projects.server.ts projectContainerEditAuthoritySql, the creator and
    manager branches: archive, audience edits and deleting another poster's
-   file. A manager is an audience entry with the manager role. *)
+   file. A manager is an audience entry with the manager role, and counts
+   only inside the project workspace (inProjectWorkspaceSql). *)
 ProjectManage ==
     /\ kind = "project" /\ ~archived
     /\ \/ creator /\ sameWs /\ ~Revoked
-       \/ verified /\ projectGrant
+       \/ verified /\ projectGrant /\ sameWs /\ ~Revoked
 Joinable ==
     /\ kind = "project" /\ ~archived
     /\ \/ sameWs /\

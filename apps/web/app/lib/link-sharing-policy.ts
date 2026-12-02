@@ -7,7 +7,6 @@ const LINK_EXPIRY_MAX_DAYS = 365
 export type WorkspaceLinkPolicy = {
   plan: BillingPlan
   linkSharingEnabled: boolean
-  externalPostingEnabled: boolean
   linkExpiryDefaultDays: number | null
   linkExpiryMaxDays: number | null
 }
@@ -29,17 +28,14 @@ const LINK_EXPIRY_STARTING_POLICY = {
 export const LINK_SHARING_PLAN_DEFAULTS = {
   free: {
     linkSharingEnabled: true,
-    externalPostingEnabled: false,
     ...LINK_EXPIRY_STARTING_POLICY,
   },
   plus: {
     linkSharingEnabled: true,
-    externalPostingEnabled: true,
     ...LINK_EXPIRY_STARTING_POLICY,
   },
   team: {
     linkSharingEnabled: false,
-    externalPostingEnabled: true,
     ...LINK_EXPIRY_STARTING_POLICY,
   },
 } as const satisfies Record<BillingPlan, Omit<WorkspaceLinkPolicy, 'plan'>>
@@ -57,7 +53,6 @@ export function linkExpiryStartingColumns(): {
 export function normalizeWorkspaceLinkPolicy(row: {
   plan: BillingPlan | null | undefined
   link_sharing_enabled: number | null | undefined
-  external_posting_enabled: number | null | undefined
   link_expiry_default_days: number | null | undefined
   link_expiry_max_days: number | null | undefined
 }): WorkspaceLinkPolicy {
@@ -65,8 +60,6 @@ export function normalizeWorkspaceLinkPolicy(row: {
   return {
     plan,
     linkSharingEnabled: row.link_sharing_enabled === 1,
-    externalPostingEnabled:
-      plan !== 'free' && row.external_posting_enabled === 1,
     linkExpiryDefaultDays: row.link_expiry_default_days ?? null,
     linkExpiryMaxDays: row.link_expiry_max_days ?? null,
   }
@@ -104,11 +97,6 @@ function validDays(value: number | null): boolean {
       value >= LINK_EXPIRY_MIN_DAYS &&
       value <= LINK_EXPIRY_MAX_DAYS)
   )
-}
-
-export function canUseExternalPosting(policy: WorkspaceLinkPolicy): boolean {
-  if (policy.plan === 'free') return false
-  return policy.externalPostingEnabled
 }
 
 export function isValidUtcIso(value: string): boolean {

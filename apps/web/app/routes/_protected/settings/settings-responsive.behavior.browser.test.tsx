@@ -725,7 +725,6 @@ for (const theme of ['light', 'dark'])
                   policy: {
                     plan,
                     linkSharingEnabled: true,
-                    externalPostingEnabled: true,
                     linkExpiryDefaultDays: unlimited ? null : 30,
                     linkExpiryMaxDays: unlimited ? null : 90,
                   },
@@ -1062,7 +1061,6 @@ const billingData = {
   activeProjectCount: 1,
   projectLimit: null,
   entryContext: 'default' as const,
-  externalPostingEnabled: true,
   contract: null,
   monthlyEstimate: null,
   showOverageProjection: false,
@@ -1419,7 +1417,6 @@ const ledgerPages = () => [
           policy: {
             plan: 'team',
             linkSharingEnabled: true,
-            externalPostingEnabled: true,
             linkExpiryDefaultDays: 30,
             linkExpiryMaxDays: null,
           },

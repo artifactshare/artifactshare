@@ -20,7 +20,6 @@ export type SettingsWorkspaceSnapshot = {
   stripe_subscription_id: string | null
   stripe_subscription_status: string
   link_sharing_enabled: number
-  external_posting_enabled: number
   link_expiry_default_days: number | null
   link_expiry_max_days: number | null
 }
@@ -122,7 +121,6 @@ function readWorkspace(context: Readonly<RouterContextProvider>) {
       'stripe_subscription_id',
       'stripe_subscription_status',
       'link_sharing_enabled',
-      'external_posting_enabled',
       'link_expiry_default_days',
       'link_expiry_max_days',
     ])

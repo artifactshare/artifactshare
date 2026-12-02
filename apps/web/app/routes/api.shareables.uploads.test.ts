@@ -266,7 +266,6 @@ describe('/api/shareables/uploads', () => {
       containerId: 'inbox-1',
       containerKind: 'inbox',
       workspaceId: 'ws1',
-      isExternalPosting: false,
     })
     viewer = owner
   })
@@ -793,28 +792,7 @@ describe('/api/shareables/uploads', () => {
     expect(uploadShareableMock).not.toHaveBeenCalled()
   })
 
-  test('cross-workspace upload remains subject to self-upload access', async () => {
-    resolveUploadContainerMock.mockResolvedValue({
-      kind: 'ok',
-      containerId: 'project-b',
-      containerKind: 'project',
-      workspaceId: 'ws-b',
-      isExternalPosting: true,
-    })
-    checkUploadAccessMock.mockResolvedValue({ kind: 'self-upload-disabled' })
-    const form = new FormData()
-    form.append('file', new File(['x'], 'a.html', { type: 'text/html' }))
-
-    const response = await action(actionArgs(form))
-
-    expect(response.status).toBe(403)
-    await expect(json(response)).resolves.toMatchObject({
-      error: { code: 'self-upload-disabled' },
-    })
-    expect(uploadShareableMock).not.toHaveBeenCalled()
-  })
-
-  test('unknown and unauthorized upload destinations return the same error', async () => {
+  test('unknown, unauthorized and other-workspace upload destinations return the same error', async () => {
     const actual = await vi.importActual<
       typeof import('~/services/project/project-placement.server')
     >('~/services/project/project-placement.server')
@@ -822,11 +800,13 @@ describe('/api/shareables/uploads', () => {
     resolveUploadContainerMock.mockImplementation(actual.resolveUploadContainer)
     sqlite.exec(`
       INSERT INTO workspaces (id, name, created_at) VALUES ('ws1', 'Workspace', '2026-01-01');
-      INSERT INTO users (id, email, name, workspace_id, created_at, updated_at) VALUES ('u1', 'owner@example.com', 'Owner', 'ws1', '2026-01-01', '2026-01-01'), ('other', 'other@example.com', 'Other', 'ws1', '2026-01-01', '2026-01-01');
-      INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, base_visibility, created_at, updated_at) VALUES ('private', 'ws1', 'project', 'other', 'Private', 'private', '2026-01-01', '2026-01-01');
+      INSERT INTO workspaces (id, name, plan, created_at) VALUES ('ws-b', 'Partner', 'team', '2026-01-01');
+      INSERT INTO users (id, email, name, workspace_id, email_verified, created_at, updated_at) VALUES ('u1', 'owner@example.com', 'Owner', 'ws1', 1, '2026-01-01', '2026-01-01'), ('other', 'other@example.com', 'Other', 'ws1', 1, '2026-01-01', '2026-01-01'), ('partner', 'partner@example.org', 'Partner', 'ws-b', 1, '2026-01-01', '2026-01-01');
+      INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, base_visibility, created_at, updated_at) VALUES ('private', 'ws1', 'project', 'other', 'Private', 'private', '2026-01-01', '2026-01-01'), ('outside', 'ws-b', 'project', 'partner', 'Outside', 'private', '2026-01-01', '2026-01-01');
+      INSERT INTO project_share_defaults (id, project_container_id, email, role, created_by_id, created_at, updated_at) VALUES ('outside-grant', 'outside', 'owner@example.com', 'contributor', 'partner', '2026-01-01', '2026-01-01');
     `)
     const bodies = []
-    for (const id of ['missing', 'private']) {
+    for (const id of ['missing', 'private', 'outside']) {
       const form = new FormData()
       form.set(
         'file',
@@ -838,6 +818,7 @@ describe('/api/shareables/uploads', () => {
       bodies.push(await response.json())
     }
     expect(bodies[0]).toEqual(bodies[1])
+    expect(bodies[0]).toEqual(bodies[2])
     expect(bodies[0]).toMatchObject({ error: { code: 'invalid-container' } })
     expect(uploadShareableMock).not.toHaveBeenCalled()
   })
@@ -858,66 +839,12 @@ describe('/api/shareables/uploads', () => {
     expect(checkUploadAccessMock).not.toHaveBeenCalled()
   })
 
-  test('single-file upload rejects publish_key for a cross-workspace destination', async () => {
+  test('static_site upload forwards a project destination to the upload session', async () => {
     resolveUploadContainerMock.mockResolvedValue({
       kind: 'ok',
       containerId: 'project-b',
       containerKind: 'project',
-      workspaceId: 'ws-b',
-      isExternalPosting: true,
-    })
-    const form = new FormData()
-    form.append('file', new File(['x'], 'a.html', { type: 'text/html' }))
-    form.append('visibility', 'private')
-
-    const response = await action(
-      actionArgsFor(
-        'https://artifactshare.test/api/shareables/uploads?publish_key=foo',
-        form,
-      ),
-    )
-
-    expect(response.status).toBe(400)
-    await expect(json(response)).resolves.toMatchObject({
-      error: { code: 'invalid-key' },
-    })
-    expect(uploadShareableMock).not.toHaveBeenCalled()
-  })
-
-  test('static_site upload rejects publish_key for a cross-workspace destination', async () => {
-    resolveUploadContainerMock.mockResolvedValue({
-      kind: 'ok',
-      containerId: 'project-b',
-      containerKind: 'project',
-      workspaceId: 'ws-b',
-      isExternalPosting: true,
-    })
-    const form = new FormData()
-    form.append('file', new File(['x'], 'index.html', { type: 'text/html' }))
-
-    const response = await action(
-      actionArgsFor(
-        'https://artifactshare.test/api/shareables/uploads?artifact_kind=static_site&publish_key=foo',
-        form,
-      ),
-    )
-
-    expect(response.status).toBe(400)
-    await expect(json(response)).resolves.toMatchObject({
-      error: { code: 'invalid-key' },
-    })
-    expect(resolveArtifactKeyMock).not.toHaveBeenCalled()
-    expect(beginStaticSiteBundleUploadSessionMock).not.toHaveBeenCalled()
-    expect(beginStaticSiteBundleVersionUploadSessionMock).not.toHaveBeenCalled()
-  })
-
-  test('static_site upload forwards a cross-workspace destination to the upload session', async () => {
-    resolveUploadContainerMock.mockResolvedValue({
-      kind: 'ok',
-      containerId: 'project-b',
-      containerKind: 'project',
-      workspaceId: 'ws-b',
-      isExternalPosting: true,
+      workspaceId: 'ws1',
     })
     const addFile = vi.fn().mockResolvedValue({ kind: 'ok' })
     const commit = vi.fn().mockResolvedValue({
@@ -965,8 +892,7 @@ describe('/api/shareables/uploads', () => {
       kind: 'ok',
       containerId: 'project-b',
       containerKind: 'project',
-      workspaceId: 'ws-b',
-      isExternalPosting: true,
+      workspaceId: 'ws1',
     })
     const addFile = vi.fn().mockResolvedValue({ kind: 'ok' })
     const commit = vi.fn().mockResolvedValue(commitResult)
@@ -1892,7 +1818,6 @@ describe('/api/shareables/uploads', () => {
         containerId: 'destination-1',
         containerKind,
         workspaceId: 'ws1',
-        isExternalPosting: false,
       })
       resolveArtifactKeyMock.mockResolvedValue({
         kind: 'update',
@@ -1968,7 +1893,6 @@ describe('/api/shareables/uploads', () => {
           containerId: 'destination-1',
           containerKind,
           workspaceId: 'ws1',
-          isExternalPosting: false,
         })
         resolveArtifactKeyMock.mockResolvedValue({
           kind: 'update',
@@ -2052,7 +1976,6 @@ describe('/api/shareables/uploads', () => {
         containerId: 'destination-1',
         containerKind,
         workspaceId: 'ws1',
-        isExternalPosting: false,
       })
       resolveArtifactKeyMock.mockResolvedValue({
         kind: 'update',

@@ -509,7 +509,7 @@ describe('Worker integration harness', () => {
     expect(JSON.stringify(result)).not.toContain('search0003')
   })
 
-  test('workspace search indexes external posting in the project workspace within one minute', async () => {
+  test('an upload from another workspace into a project is refused and indexes nothing', async () => {
     const poster = {
       workspaceId: 'ws-poster',
       userId: 'poster-user',
@@ -529,9 +529,7 @@ describe('Worker integration harness', () => {
     const env = await worker.getEnv()
     const now = new Date().toISOString()
     await env.DB.batch([
-      env.DB.prepare(
-        "UPDATE workspaces SET plan='plus', external_posting_enabled=1 WHERE id='ws-project'",
-      ),
+      env.DB.prepare("UPDATE workspaces SET plan='plus' WHERE id='ws-project'"),
       env.DB.prepare(
         "INSERT INTO artifact_containers (id,workspace_id,kind,created_by_id,name,created_at,updated_at) VALUES ('external-project','ws-project','project','project-user','Project',?,?)",
       ).bind(now, now),
@@ -557,7 +555,6 @@ describe('Worker integration harness', () => {
       `--${boundary}--`,
       '',
     ].join('\r\n')
-    const started = Date.now()
     const response = await worker.fetch('/api/shareables/uploads', {
       method: 'POST',
       headers: {
@@ -566,33 +563,20 @@ describe('Worker integration harness', () => {
       },
       body: form,
     })
-    expect(response.status, await response.clone().text()).toBe(200)
-    const result = (await response.json()) as { id: string; versionId: string }
+    expect(response.status, await response.clone().text()).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'invalid-container' },
+    })
     const destination = await worker.getDurableObjectStorage(
       'WORKSPACE_SEARCH_INDEX',
       { name: 'ws-project:0@apac-ne' },
     )
-    await vi.waitFor(
-      async () => {
-        expect(
-          await destination.exec(
-            "SELECT c.version FROM search JOIN serving_chunks c ON c.id=search.rowid WHERE search MATCH 'body : externalindexedbody' AND c.shareable=?",
-            result.id,
-          ),
-        ).toEqual([{ version: result.versionId }])
-      },
-      { timeout: 55_000, interval: 100 },
-    )
-    expect(Date.now() - started).toBeLessThan(60_000)
-    const source = await worker.getDurableObjectStorage(
-      'WORKSPACE_SEARCH_INDEX',
-      { name: 'ws-poster:0@apac-ne' },
-    )
-    // The source workspace's index was never synced, so it has no storage.
     expect(
-      await source.exec("SELECT name FROM sqlite_master WHERE name='active'"),
+      await destination.exec(
+        "SELECT name FROM sqlite_master WHERE name='active'",
+      ),
     ).toEqual([])
-  }, 60_000)
+  })
 
   test.each(['registry', 'idle'] as const)(
     'workspace search preserves a signal received during the %s await',

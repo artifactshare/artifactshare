@@ -789,20 +789,20 @@ describe('access request service', () => {
 
   test.each([
     {
-      manager: 'an external project manager',
+      manager: 'a project manager from another workspace',
       workspaceId: REQUESTER.workspaceId,
       plan: 'plus',
-      externalPosting: 1,
+      handles: false,
     },
     {
-      manager: 'a project manager in the workspace without external posting',
+      manager: 'a project manager in the workspace',
       workspaceId: OWNER.workspaceId,
       plan: 'free',
-      externalPosting: 0,
+      handles: true,
     },
   ] as const)(
-    'uses $manager when no workspace handler can approve',
-    async ({ workspaceId, plan, externalPosting }) => {
+    'with no workspace handler, $manager receives the request: $handles',
+    async ({ workspaceId, plan, handles }) => {
       const manager: SessionUser = {
         ...PROJECT_CREATOR,
         id: 'project-manager',
@@ -813,7 +813,7 @@ describe('access request service', () => {
       await addBot(db, 'project-bot')
       await db
         .updateTable('workspaces')
-        .set({ plan, external_posting_enabled: externalPosting })
+        .set({ plan })
         .where('id', '=', OWNER.workspaceId)
         .execute()
       await db
@@ -856,10 +856,12 @@ describe('access request service', () => {
 
       const created = await createAccessRequest(db, 'artifact', REQUESTER)
       expect(created).toMatchObject({
-        kind: 'created',
+        kind: handles ? 'created' : 'not-available',
       })
-      await expect(countReceivedAccessRequests(db, manager)).resolves.toBe(1)
-      if (created.kind !== 'created') throw new Error('request setup failed')
+      await expect(countReceivedAccessRequests(db, manager)).resolves.toBe(
+        handles ? 1 : 0,
+      )
+      if (created.kind !== 'created') return
       await expect(
         processAccessRequest(db, created.requestId, manager, {
           kind: 'approve',

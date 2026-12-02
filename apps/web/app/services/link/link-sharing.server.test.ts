@@ -59,7 +59,6 @@ describe('workspace link-sharing service', () => {
         created_at: '2026-07-20T00:00:00.000Z',
         plan: 'team',
         link_sharing_enabled: 1,
-        external_posting_enabled: 1,
         link_expiry_default_days: 30,
         link_expiry_max_days: null,
       })
@@ -720,7 +719,7 @@ describe('workspace link-sharing service', () => {
     const result = await updateWorkspaceExternalAccessPolicy(
       db,
       ADMIN,
-      { linkSharingEnabled: false, externalPostingEnabled: false },
+      { linkSharingEnabled: false },
       '2026-07-20T00:00:00.000Z',
     )
     expect(result.kind).toBe('ok')
@@ -788,14 +787,10 @@ describe('workspace link-sharing service', () => {
     ).resolves.toEqual({ kind: 'forbidden' })
   })
 
-  test('a Free owner can resume link sharing but cannot enable external posting', async () => {
+  test('a Free owner can resume link sharing', async () => {
     await db
       .updateTable('workspaces')
-      .set({
-        plan: 'free',
-        link_sharing_enabled: 0,
-        external_posting_enabled: 1,
-      })
+      .set({ plan: 'free', link_sharing_enabled: 0 })
       .where('id', '=', OWNER.workspaceId)
       .execute()
     await expect(
@@ -806,10 +801,10 @@ describe('workspace link-sharing service', () => {
     await expect(
       db
         .selectFrom('workspaces')
-        .select(['link_sharing_enabled', 'external_posting_enabled'])
+        .select('link_sharing_enabled')
         .where('id', '=', OWNER.workspaceId)
         .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ link_sharing_enabled: 1, external_posting_enabled: 1 })
+    ).resolves.toEqual({ link_sharing_enabled: 1 })
     await expect(
       checkAnonymousLinkAccess(
         db,
@@ -817,11 +812,6 @@ describe('workspace link-sharing service', () => {
         '2026-07-20T00:00:00.000Z',
       ),
     ).resolves.toMatchObject({ kind: 'allowed' })
-    await expect(
-      updateWorkspaceExternalAccessPolicy(db, OWNER, {
-        externalPostingEnabled: true,
-      }),
-    ).resolves.toEqual({ kind: 'forbidden' })
   })
 
   test('rejects policy changes from a non-admin Team member', async () => {
@@ -886,7 +876,6 @@ describe('workspace link-sharing service', () => {
         created_at: '2026-09-05T00:00:00.000Z',
         plan: 'free',
         link_sharing_enabled: 1,
-        external_posting_enabled: 0,
         link_expiry_default_days: 30,
         link_expiry_max_days: null,
       })

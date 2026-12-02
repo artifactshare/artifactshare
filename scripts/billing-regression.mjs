@@ -1028,48 +1028,6 @@ async function seedWorkspaceWithAdmin(stripe, scenarioNum, options = {}) {
   }
 }
 
-async function seedExternalContributor({
-  scenarioNum,
-  targetProjectId,
-  targetAdminUserId,
-}) {
-  const now = nowIso()
-  const workspaceId = brId(`ext-ws${scenarioNum}`)
-  const shareDefaultId = brId(`psd${scenarioNum}`)
-
-  await d1(
-    `INSERT INTO workspaces (
-      id, hd, name, created_at, plan, storage_used_bytes,
-      storage_updated_at, stripe_customer_id, stripe_subscription_id,
-      stripe_subscription_status
-    ) VALUES (
-      '${workspaceId}', NULL, 'External workspace ${scenarioNum}', '${now}',
-      'free', 0, '${now}', NULL, NULL, 'none'
-    )`,
-  )
-  const session = await mintSessionCookie({
-    persona: 'team-member',
-    workspaceId,
-    role: 'member',
-  })
-  await d1(
-    `INSERT INTO project_share_defaults (
-      id, project_container_id, email, role, display_name, created_by_id,
-      created_at, updated_at
-    ) VALUES (
-      '${shareDefaultId}', '${targetProjectId}', '${session.email}', 'contributor',
-      NULL, '${targetAdminUserId}', '${now}', '${now}'
-    )`,
-  )
-
-  return {
-    workspaceId,
-    userId: session.userId,
-    email: session.email,
-    cookie: session.cookie,
-  }
-}
-
 async function createProject(cookie, name) {
   const response = await appFetch('/api/cli/projects', {
     method: 'POST',
@@ -1183,20 +1141,12 @@ async function runScenario1() {
     `expected project-limit-reached error, got ${JSON.stringify(blocked.body)}`,
   )
 
-  assertOk(
-    firstProjectId,
-    'expected first project id for external posting test',
-  )
+  assertOk(firstProjectId, 'expected first project id for the upload test')
 
-  const external = await seedExternalContributor({
-    scenarioNum: 1,
-    targetProjectId: firstProjectId,
-    targetAdminUserId: seed.userId,
-  })
-  const upload = await uploadToProject(external.cookie, firstProjectId)
+  const upload = await uploadToProject(seed.cookie, firstProjectId)
   assertOk(
     upload.response.status === 200,
-    `expected external contributor upload to return 200 on plus plan, got ${upload.response.status}: ${JSON.stringify(upload.body)}`,
+    `expected project upload to return 200 on plus plan, got ${upload.response.status}: ${JSON.stringify(upload.body)}`,
   )
   assertOk(
     upload.body?.id,
@@ -1547,15 +1497,10 @@ async function runScenario6() {
   )
   const projectId = projectBody.project.id
 
-  const external = await seedExternalContributor({
-    scenarioNum: 6,
-    targetProjectId: projectId,
-    targetAdminUserId: seed.userId,
-  })
-  const upload = await uploadToProject(external.cookie, projectId)
+  const upload = await uploadToProject(seed.cookie, projectId)
   assertOk(
     upload.response.status === 200,
-    `expected external contributor upload to return 200 on plus plan, got ${upload.response.status}: ${JSON.stringify(upload.body)}`,
+    `expected project upload to return 200 on plus plan, got ${upload.response.status}: ${JSON.stringify(upload.body)}`,
   )
   assertOk(
     upload.body?.id,
@@ -1577,16 +1522,6 @@ async function runScenario6() {
   assertOk(
     viewResponse.status === 200,
     `expected existing shareable view to return 200 after cancellation, got ${viewResponse.status}`,
-  )
-
-  const blockedUpload = await uploadToProject(external.cookie, projectId)
-  assertOk(
-    blockedUpload.response.status === 400,
-    `expected external contributor upload to be rejected with 400 on free plan, got ${blockedUpload.response.status}`,
-  )
-  assertOk(
-    blockedUpload.body?.error?.code === 'invalid-container',
-    `expected invalid-container error after cancellation, got ${JSON.stringify(blockedUpload.body)}`,
   )
 }
 

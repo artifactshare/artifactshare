@@ -180,7 +180,6 @@ test.each(['loader', 'action', 'preview'])(
                         activeProjectCount: 1,
                         projectLimit: null,
                         entryContext: 'default',
-                        externalPostingEnabled: true,
                         monthlyEstimate: null,
                       }}
                     />

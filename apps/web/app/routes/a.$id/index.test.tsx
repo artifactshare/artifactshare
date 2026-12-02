@@ -313,11 +313,11 @@ function seedViewerWorld() {
   sqlite.exec(`
     INSERT INTO workspaces (
       id, hd, email_domain, name, created_at, plan, link_sharing_enabled,
-      external_posting_enabled, link_expiry_default_days, link_expiry_max_days
+      link_expiry_default_days, link_expiry_max_days
     ) VALUES
-      ('ws1', 'example.com', NULL, 'Example', '${AT}', 'plus', 1, 1, 30, NULL),
-      ('ws2', NULL, NULL, 'Other', '${AT}', 'plus', 1, 0, 30, NULL),
-      ('external-ws', 'outside.example', NULL, 'Outside', '${AT}', 'plus', 1, 0,
+      ('ws1', 'example.com', NULL, 'Example', '${AT}', 'plus', 1, 30, NULL),
+      ('ws2', NULL, NULL, 'Other', '${AT}', 'plus', 1, 30, NULL),
+      ('external-ws', 'outside.example', NULL, 'Outside', '${AT}', 'plus', 1,
         30, NULL);
     INSERT INTO users (
       id, email, email_verified, name, image, created_at, updated_at,
@@ -1190,7 +1190,7 @@ describe('/a/:id loader', () => {
     expect(viewerResult.artifact.canReplaceFile).toBe(false)
   })
 
-  test('allows a non-owner with version-write access to add a browser version', async () => {
+  test('keeps version upload hidden from a person in another workspace with an artifact grant', async () => {
     const { sqlite } = seedViewerWorld()
     seedGrant(sqlite, ARTIFACT, 'viewer@outside.example')
     const { context } = viewerSession(
@@ -1202,6 +1202,31 @@ describe('/a/:id loader', () => {
         name: 'External viewer',
         workspaceId: 'external-ws',
         hd: 'outside.example',
+        locale: 'en',
+      }),
+    )
+
+    const result = await openViewer(context)
+
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.artifact.canReplaceFile).toBe(false)
+  })
+
+  test('allows a workspace member to add a browser version to a workspace file', async () => {
+    const { sqlite } = seedViewerWorld()
+    sqlite.exec(
+      `UPDATE shareables SET visibility = 'workspace' WHERE id = '${ARTIFACT}'`,
+    )
+    const { context } = viewerSession(
+      sessionUser({
+        id: 'u2',
+        email: 'viewer@example.com',
+        emailVerified: true,
+        selfUploadEnabled: true,
+        name: 'Viewer',
+        workspaceId: 'ws1',
+        hd: 'example.com',
         locale: 'en',
       }),
     )

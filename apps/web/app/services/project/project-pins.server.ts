@@ -2,11 +2,7 @@ import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
 import { visibleShareables, type ProjectAccess } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
-import {
-  findProjectPage,
-  getProjectShareRoleForEmail,
-  type ShareableViewer,
-} from './projects.server'
+import { findProjectPage, type ShareableViewer } from './projects.server'
 
 type ProjectPinsDb = Kysely<DB>
 
@@ -133,16 +129,7 @@ export async function setProjectPin(
 ): Promise<SetProjectPinResult> {
   const page = await findProjectPage(db, viewer, input.projectId)
   if (!page) return 'not-found'
-  if (page.kind === 'member') {
-    if (page.project.archivedAt) return 'forbidden'
-  } else {
-    const role = await getProjectShareRoleForEmail(
-      db,
-      input.projectId,
-      viewer.email,
-    )
-    if (role !== 'contributor' && role !== 'manager') return 'forbidden'
-  }
+  if (page.kind !== 'member' || page.project.archivedAt) return 'forbidden'
   const target = await visibleShareables(
     db,
     { kind: 'project', project: page.access },

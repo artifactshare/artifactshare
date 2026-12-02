@@ -3,7 +3,6 @@ import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
-import { PAID_TIERS } from '~/lib/plan-tier'
 import { nowIso } from '~/lib/datetime'
 import {
   type CliAuthority,
@@ -12,15 +11,6 @@ import {
 import { workspaceAccessRevokedSql } from './facts'
 import { publisherAuthoritySql } from './publisher'
 import { activeWorkspaceAdminSql } from './workspace-admin'
-
-export function externalPostingAllowedSql(
-  workspaceId: string | RawBuilder<unknown>,
-): RawBuilder<boolean> {
-  return sql<boolean>`EXISTS (SELECT 1 FROM workspaces posting_workspace
-    WHERE posting_workspace.id = ${workspaceId}
-      AND ${planInTierSql('posting_workspace.plan', PAID_TIERS)}
-      AND posting_workspace.external_posting_enabled = 1)`
-}
 
 export function projectPlacementSql(
   user: { id: string; workspaceId: string },
@@ -35,40 +25,31 @@ export function projectPlacementSql(
       AND placement_project.kind = 'project'
       AND placement_project.archived_at IS NULL
       AND NOT ${workspaceAccessRevokedSql(sql.ref('placement_project.workspace_id'), user.id)}
+      AND placement_project.workspace_id = ${user.workspaceId}
       AND (
-        (placement_project.workspace_id = ${user.workspaceId} AND (
-          placement_user.workspace_id = placement_project.workspace_id
-          OR EXISTS (SELECT 1 FROM workspace_members placement_member
-            WHERE placement_member.workspace_id = placement_project.workspace_id
-              AND placement_member.user_id = placement_user.id AND placement_member.status = 'active')
-        ) AND (
-          placement_project.base_visibility = 'workspace'
-          OR (${restrictedAgent ? 0 : 1} AND placement_user.kind = 'human' AND (
-            placement_project.created_by_id = placement_user.id
-            OR (${planInTierSql('placement_workspace.plan', ['team'])} AND ${activeWorkspaceAdminSql(
-              {
-                workspaceId: sql.ref('placement_project.workspace_id'),
-                userId: sql.ref('placement_user.id'),
-                teamPlanOnly: false,
-              },
-            )})
-          ))
-          OR (placement_user.email_verified = 1 AND EXISTS (
-            SELECT 1 FROM project_share_defaults placement_grant
-            WHERE placement_grant.project_container_id = placement_project.id
-              AND ${lowerEmail('placement_grant.email')} = ${lowerEmail('placement_user.email')}
-              AND placement_grant.role IN ('contributor', 'manager')
-          ))
+        placement_user.workspace_id = placement_project.workspace_id
+        OR EXISTS (SELECT 1 FROM workspace_members placement_member
+          WHERE placement_member.workspace_id = placement_project.workspace_id
+            AND placement_member.user_id = placement_user.id AND placement_member.status = 'active')
+      )
+      AND (
+        placement_project.base_visibility = 'workspace'
+        OR (${restrictedAgent ? 0 : 1} AND placement_user.kind = 'human' AND (
+          placement_project.created_by_id = placement_user.id
+          OR (${planInTierSql('placement_workspace.plan', ['team'])} AND ${activeWorkspaceAdminSql(
+            {
+              workspaceId: sql.ref('placement_project.workspace_id'),
+              userId: sql.ref('placement_user.id'),
+              teamPlanOnly: false,
+            },
+          )})
         ))
-        OR (${restrictedAgent ? 0 : 1} AND placement_user.kind = 'human'
-          AND placement_project.workspace_id <> ${user.workspaceId}
-          AND ${externalPostingAllowedSql(sql.ref('placement_project.workspace_id'))}
-          AND placement_user.email_verified = 1 AND EXISTS (
-            SELECT 1 FROM project_share_defaults placement_external_grant
-            WHERE placement_external_grant.project_container_id = placement_project.id
-              AND ${lowerEmail('placement_external_grant.email')} = ${lowerEmail('placement_user.email')}
-              AND placement_external_grant.role IN ('contributor', 'manager')
-          ))
+        OR (placement_user.email_verified = 1 AND EXISTS (
+          SELECT 1 FROM project_share_defaults placement_grant
+          WHERE placement_grant.project_container_id = placement_project.id
+            AND ${lowerEmail('placement_grant.email')} = ${lowerEmail('placement_user.email')}
+            AND placement_grant.role IN ('contributor', 'manager')
+        ))
       )
   )`
 }

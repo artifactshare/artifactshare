@@ -31,7 +31,6 @@ import {
 import {
   isWorkspaceAccessRevoked,
   uploadPlacementSql,
-  externalPostingAllowedSql,
   findWritableShareable,
   writableShareableSql,
   publisherAuthoritySql,
@@ -41,7 +40,6 @@ import {
   placementAssertionQueries,
 } from '../project/project-placement.server'
 import { nowIso } from '~/lib/datetime'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import {
   normalizeBundlePath,
   validatePreparedStaticSitePath,
@@ -300,7 +298,6 @@ type UploadDestination = {
   containerId: string
   containerKind: 'inbox' | 'project'
   workspaceId: string
-  isExternalPosting: boolean
 }
 
 function missingWorkspace(workspaceId: string): { kind: 'workspace-missing' } {
@@ -394,22 +391,6 @@ export async function beginStaticSiteBundleUploadSession(
   }
 }
 
-async function checkExternalVersionUploadAllowed(
-  db: Kysely<DB>,
-  artifactWorkspaceId: string,
-  posterWorkspaceId: string,
-): Promise<{ kind: 'ok' } | { kind: 'invalid-container' }> {
-  if (artifactWorkspaceId === posterWorkspaceId) {
-    return { kind: 'ok' }
-  }
-
-  if (!(await isExternalPostingEnabledForWorkspace(db, artifactWorkspaceId))) {
-    return { kind: 'invalid-container' }
-  }
-
-  return { kind: 'ok' }
-}
-
 export async function beginStaticSiteBundleVersionUploadSession(
   db: Kysely<DB>,
   user: {
@@ -452,12 +433,9 @@ export async function beginStaticSiteBundleVersionUploadSession(
           : 'copy-forbidden',
     }
   }
-  const externalPosting = await checkExternalVersionUploadAllowed(
-    db,
-    shareable.workspace_id,
-    user.workspaceId,
-  )
-  if (externalPosting.kind !== 'ok') return externalPosting
+  if (shareable.workspace_id !== user.workspaceId) {
+    return { kind: 'invalid-container' }
+  }
   const accounting = {
     workspaceId: shareable.workspace_id,
     contributorGuardrailLimit: CONTRIBUTOR_GUARDRAIL_LIMIT,
@@ -562,10 +540,7 @@ export async function beginStaticSiteBundleVersionUploadSession(
           (agentAuthority !== null || shareable.owner_user_id !== user.id
             ? shareable.current_version_id
             : null),
-        preserveArtifactIdentity:
-          publisher !== null ||
-          (shareable.owner_user_id !== user.id &&
-            shareable.workspace_id !== user.workspaceId),
+        preserveArtifactIdentity: publisher !== null,
         authority: options?.authority ?? null,
         agentProfileId: options?.agentProfileId ?? null,
       },
@@ -817,7 +792,6 @@ export class StaticSiteBundleUploadSession<
       userId: this.user.id,
       now: this.now,
       limit: this.accounting.contributorGuardrailLimit,
-      externalPosting: this.target.destination.isExternalPosting,
     })
     if (contributorReserved.kind === 'workspace-access-revoked') {
       await this.abortUploadedFiles()
@@ -1456,7 +1430,7 @@ export class StaticSiteBundleUploadSession<
           this.shareableId,
           sql<boolean>`EXISTS (SELECT 1 FROM shareables WHERE id = ${this.shareableId}
             AND ${writableShareableSql(this.user, versionTarget.authority, 'version')}
-          AND (shareables.workspace_id = ${this.user.workspaceId} OR ${externalPostingAllowedSql(sql.ref('shareables.workspace_id'))})
+            AND shareables.workspace_id = ${this.user.workspaceId}
             AND ${
               agentAuthority !== null ||
               versionTarget.touchArtifactKeyId !== null
@@ -1508,14 +1482,6 @@ export class StaticSiteBundleUploadSession<
       ) {
         return { kind: 'not-found' }
       }
-      const externalPostingAfterCommit =
-        await checkExternalVersionUploadAllowed(
-          this.db,
-          this.accounting.workspaceId,
-          this.user.workspaceId,
-        )
-      if (externalPostingAfterCommit.kind !== 'ok')
-        return externalPostingAfterCommit
       if (versionTarget.expectedCurrentVersionId !== null) {
         const latest = await this.db
           .selectFrom('shareables')
@@ -1552,14 +1518,6 @@ export class StaticSiteBundleUploadSession<
         'version',
       )
       if (!writableAfterCommit) return { kind: 'not-found' }
-      const externalPostingAfterCommit =
-        await checkExternalVersionUploadAllowed(
-          this.db,
-          this.accounting.workspaceId,
-          this.user.workspaceId,
-        )
-      if (externalPostingAfterCommit.kind !== 'ok')
-        return externalPostingAfterCommit
       if (versionTarget.expectedCurrentVersionId !== null) {
         const latest = await this.db
           .selectFrom('shareables')

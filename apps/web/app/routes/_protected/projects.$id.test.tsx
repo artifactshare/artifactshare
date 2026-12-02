@@ -172,13 +172,11 @@ function loaderArgs(projectId = 'proj1') {
   })
 }
 
-async function privateProjectWithoutExternalPosting(
-  plan: 'free' | 'plus' | 'team',
-) {
+async function privateProject(plan: 'free' | 'plus' | 'team') {
   const { db } = await fixture()
   await db
     .updateTable('workspaces')
-    .set({ plan, external_posting_enabled: 0 })
+    .set({ plan })
     .where('id', '=', 'w1')
     .execute()
   await db
@@ -223,157 +221,6 @@ beforeEach(() => {
 })
 
 describe('project detail loader', () => {
-  test.each(['allowed', 'unverified', 'removed', 'disabled'] as const)(
-    'external contributor upload uses live facts: %s',
-    async (state) => {
-      const { db } = await fixture()
-      await db
-        .insertInto('workspaces')
-        .values({ id: 'w2', name: 'External', created_at: '2026-01-01' })
-        .execute()
-      await db
-        .updateTable('workspaces')
-        .set({
-          plan: 'team',
-          external_posting_enabled: state === 'disabled' ? 0 : 1,
-        })
-        .where('id', '=', 'w2')
-        .execute()
-      await db
-        .updateTable('artifact_containers')
-        .set({
-          workspace_id: 'w2',
-          created_by_id: 'u2',
-          base_visibility: 'private',
-        })
-        .where('id', '=', 'proj1')
-        .execute()
-      await db
-        .insertInto('project_share_defaults')
-        .values({
-          id: 'external-grant',
-          project_container_id: 'proj1',
-          email: 'u1@example.com',
-          role: 'contributor',
-          created_by_id: 'u2',
-          created_at: '2026-01-01',
-          updated_at: '2026-01-01',
-        })
-        .execute()
-      if (state === 'unverified')
-        await db
-          .updateTable('users')
-          .set({ email_verified: 0 })
-          .where('id', '=', 'u1')
-          .execute()
-      if (state === 'removed')
-        await db
-          .insertInto('workspace_members')
-          .values({
-            workspace_id: 'w2',
-            user_id: 'u1',
-            role: 'member',
-            status: 'removed',
-            created_at: '2026-01-01',
-            updated_at: '2026-01-01',
-          })
-          .execute()
-      const data = await loader(loaderArgs())
-      if (data.access !== 'shared') throw new Error('expected shared access')
-      expect(data.canPost).toBe(state === 'allowed')
-      await db.destroy()
-    },
-  )
-
-  test.each(['allowed', 'unverified', 'removed', 'disabled'] as const)(
-    'external manager keeps audience while upload uses live facts: %s',
-    async (state) => {
-      const { db } = await fixture()
-      await db
-        .insertInto('workspaces')
-        .values({ id: 'w2', name: 'External', created_at: '2026-01-01' })
-        .execute()
-      await db
-        .updateTable('workspaces')
-        .set({
-          plan: 'team',
-          external_posting_enabled: 1,
-        })
-        .where('id', '=', 'w2')
-        .execute()
-      await db
-        .updateTable('artifact_containers')
-        .set({
-          workspace_id: 'w2',
-          created_by_id: 'u2',
-          base_visibility: 'private',
-        })
-        .where('id', '=', 'proj1')
-        .execute()
-      await db
-        .insertInto('project_share_defaults')
-        .values({
-          id: 'external-grant',
-          project_container_id: 'proj1',
-          email: 'u1@example.com',
-          role: 'manager',
-          created_by_id: 'u2',
-          created_at: '2026-01-01',
-          updated_at: '2026-01-01',
-        })
-        .execute()
-      await db
-        .insertInto('project_share_defaults')
-        .values({
-          id: 'audience-grant',
-          project_container_id: 'proj1',
-          email: 'viewer@example.com',
-          role: 'viewer',
-          created_by_id: 'u2',
-          created_at: NOW,
-          updated_at: NOW,
-        })
-        .execute()
-      if (state === 'disabled') {
-        const enabled = await loader(loaderArgs())
-        if (enabled.access !== 'shared')
-          throw new Error('expected shared access')
-        expect(enabled.canPost).toBe(true)
-        expect(enabled.canManage).toBe(true)
-        expect(enabled.audienceCount).toBe(1)
-        await db
-          .updateTable('workspaces')
-          .set({ external_posting_enabled: 0 })
-          .where('id', '=', 'w2')
-          .execute()
-      }
-      if (state === 'unverified')
-        await db
-          .updateTable('users')
-          .set({ email_verified: 0 })
-          .where('id', '=', 'u1')
-          .execute()
-      if (state === 'removed')
-        await db
-          .insertInto('workspace_members')
-          .values({
-            workspace_id: 'w2',
-            user_id: 'u1',
-            role: 'member',
-            status: 'removed',
-            created_at: '2026-01-01',
-            updated_at: '2026-01-01',
-          })
-          .execute()
-      const data = await loader(loaderArgs())
-      if (data.access !== 'shared') throw new Error('expected shared access')
-      expect(data.canPost).toBe(state === 'allowed')
-      expect(data.canManage).toBe(state !== 'disabled')
-      expect(data.audienceCount).toBe(state === 'disabled' ? 0 : 1)
-      await db.destroy()
-    },
-  )
-
   test.each(['creator', 'viewer', 'free-admin', 'plus-admin', 'contributor'])(
     'detail upload eligibility follows placement for %s',
     async (actor) => {
@@ -438,10 +285,16 @@ describe('project detail loader', () => {
     await db.destroy()
   })
 
-  test.each(['free', 'plus', 'team'] as const)(
-    'on %s with external posting off, the creator makes a member a contributor who can then upload',
-    async (plan) => {
-      const { db } = await privateProjectWithoutExternalPosting(plan)
+  const projectWorkspaces = [
+    { plan: 'free' },
+    { plan: 'plus' },
+    { plan: 'team' },
+  ] as const
+
+  test.each(projectWorkspaces)(
+    'on $plan, the creator makes a member a contributor who can then upload',
+    async ({ plan }) => {
+      const { db } = await privateProject(plan)
       const saved = await saveAudience({
         addEntries: [{ email: 'u2@example.com', role: 'contributor' }],
       })
@@ -455,10 +308,10 @@ describe('project detail loader', () => {
     },
   )
 
-  test.each(['free', 'plus', 'team'] as const)(
-    'on %s with external posting off, a manager edits the audience of a private project',
-    async (plan) => {
-      const { db } = await privateProjectWithoutExternalPosting(plan)
+  test.each(projectWorkspaces)(
+    'on $plan, a manager edits the audience of a private project',
+    async ({ plan }) => {
+      const { db } = await privateProject(plan)
       await db
         .insertInto('project_share_defaults')
         .values({
@@ -660,6 +513,116 @@ describe('shared project pins visibility', () => {
       's-project',
     ])
   })
+})
+
+describe('a person from another workspace in the project audience', () => {
+  async function sharedProject(role: 'viewer' | 'contributor' | 'manager') {
+    const { db } = await fixture()
+    await db
+      .updateTable('workspaces')
+      .set({ plan: 'team' })
+      .where('id', '=', 'w1')
+      .execute()
+    await db
+      .updateTable('artifact_containers')
+      .set({ base_visibility: 'private' })
+      .where('id', '=', 'proj1')
+      .execute()
+    await insertShareable(db, 's-project')
+    await db
+      .updateTable('shareables')
+      .set({ visibility: 'project' })
+      .where('id', '=', 's-project')
+      .execute()
+    await db
+      .insertInto('workspaces')
+      .values({ id: 'w2', name: 'Partner', created_at: '2026-01-01' })
+      .execute()
+    await db
+      .insertInto('users')
+      .values({
+        id: 'u9',
+        email: 'guest@partner.example.com',
+        name: 'guest',
+        email_verified: 1,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+        workspace_id: 'w2',
+      })
+      .execute()
+    await db
+      .insertInto('project_share_defaults')
+      .values({
+        id: 'guest-grant',
+        project_container_id: 'proj1',
+        email: 'guest@partner.example.com',
+        role,
+        created_by_id: 'u1',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      })
+      .execute()
+    viewer = {
+      ...viewer,
+      id: 'u9',
+      workspaceId: 'w2',
+      email: 'guest@partner.example.com',
+    }
+    return { db }
+  }
+
+  test.each(['viewer', 'contributor', 'manager'] as const)(
+    'opens the project and its files as a %s',
+    async (role) => {
+      const { db } = await sharedProject(role)
+      const data = await loader(loaderArgs())
+      expect(data.access).toBe('shared')
+      expect(data.files.map((file) => file.id)).toEqual(['s-project'])
+      await db.destroy()
+    },
+  )
+
+  test.each(['contributor', 'manager'] as const)(
+    'gets a read-only page as a %s',
+    async (role) => {
+      const { db } = await sharedProject(role)
+      await db
+        .insertInto('project_share_defaults')
+        .values({
+          id: 'audience-grant',
+          project_container_id: 'proj1',
+          email: 'teammate@example.com',
+          role: 'viewer',
+          created_by_id: 'u1',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        })
+        .execute()
+
+      const data = await loader(loaderArgs())
+
+      expect(data.access).toBe('shared')
+      expect(data).not.toMatchObject({ canPost: true })
+      expect(data).not.toMatchObject({ canManage: true })
+      expect(JSON.stringify(data)).not.toContain('teammate@example.com')
+      await db.destroy()
+    },
+  )
+
+  test.each(['contributor', 'manager'] as const)(
+    'cannot pin a project file as a %s',
+    async (role) => {
+      const { db } = await sharedProject(role)
+
+      await expect(
+        action(actionArgs('pin', 's-project')),
+      ).rejects.toMatchObject({ status: 403 })
+      await expect(
+        db.selectFrom('project_pins').selectAll().execute(),
+      ).resolves.toEqual([])
+      await db.destroy()
+    },
+  )
 })
 
 describe('pin action', () => {
