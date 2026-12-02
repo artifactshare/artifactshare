@@ -167,6 +167,7 @@ const MEMBERSHIPS = [
   ),
 ]
 const BASES = ['workspace', 'private'] as const
+const WORKSPACE_DEFAULT_ROLES = ['contributor', 'viewer'] as const
 const AUDIENCE_ROLES = [null, 'viewer', 'contributor', 'manager'] as const
 const MANAGER_ACTIONS = [
   'project.edit',
@@ -664,6 +665,8 @@ function oldVisibilityPredicate(input: SearchVisibility) {
 }
 
 const RANK = { viewer: 1, contributor: 2, manager: 3 } as const
+const PROJECTS_PER_ACTOR =
+  BASES.length * WORKSPACE_DEFAULT_ROLES.length * 2 * 2 * AUDIENCE_ROLES.length
 
 type ActorCase = {
   index: number
@@ -678,6 +681,7 @@ type ActorCase = {
 type ProjectCase = {
   id: string
   base: (typeof BASES)[number]
+  workspaceDefaultRole: (typeof WORKSPACE_DEFAULT_ROLES)[number]
   archived: boolean
   creator: boolean
   audienceRole: (typeof AUDIENCE_ROLES)[number]
@@ -702,8 +706,8 @@ function seedMatrix(sqlite: DatabaseSync) {
   )
   const insertProject = sqlite.prepare(
     `INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name,
-       archived_at, created_at, updated_at, base_visibility)
-     VALUES (?, ?, 'project', ?, ?, ?, ?, ?, ?)`,
+       archived_at, created_at, updated_at, base_visibility, workspace_default_role)
+     VALUES (?, ?, 'project', ?, ?, ?, ?, ?, ?, ?)`,
   )
   const insertAudience = sqlite.prepare(
     `INSERT INTO project_share_defaults (id, project_container_id, email, role,
@@ -759,37 +763,40 @@ function seedMatrix(sqlite: DatabaseSync) {
               )
             const actorProjects: ProjectCase[] = []
             for (const base of BASES)
-              for (const archived of [false, true])
-                for (const creator of [true, false])
-                  for (const audienceRole of AUDIENCE_ROLES) {
-                    const id = `p-${index}-${actorProjects.length}`
-                    insertProject.run(
-                      id,
-                      ws,
-                      creator ? actor.id : `creator-${index}`,
-                      id,
-                      archived ? T : null,
-                      T,
-                      T,
-                      base,
-                    )
-                    if (audienceRole)
-                      insertAudience.run(
-                        `${id}-audience`,
+              for (const workspaceDefaultRole of WORKSPACE_DEFAULT_ROLES)
+                for (const archived of [false, true])
+                  for (const creator of [true, false])
+                    for (const audienceRole of AUDIENCE_ROLES) {
+                      const id = `p-${index}-${actorProjects.length}`
+                      insertProject.run(
                         id,
-                        actor.email.toLowerCase(),
-                        audienceRole,
+                        ws,
+                        creator ? actor.id : `creator-${index}`,
+                        id,
+                        archived ? T : null,
                         T,
                         T,
+                        base,
+                        workspaceDefaultRole,
                       )
-                    actorProjects.push({
-                      id,
-                      base,
-                      archived,
-                      creator,
-                      audienceRole,
-                    })
-                  }
+                      if (audienceRole)
+                        insertAudience.run(
+                          `${id}-audience`,
+                          id,
+                          actor.email.toLowerCase(),
+                          audienceRole,
+                          T,
+                          T,
+                        )
+                      actorProjects.push({
+                        id,
+                        base,
+                        workspaceDefaultRole,
+                        archived,
+                        creator,
+                        audienceRole,
+                      })
+                    }
             actors.push({
               index,
               plan,
@@ -816,6 +823,7 @@ function describeCase(actor: ActorCase, project: ProjectCase) {
     `${actor.plan} plan`,
     actor.verified ? 'verified' : 'unverified',
     `${project.base} project`,
+    `workspace default ${project.workspaceDefaultRole}`,
     project.archived ? 'archived' : 'unarchived',
     project.creator ? 'creator' : 'not creator',
     `audience ${project.audienceRole ?? 'none'}`,
@@ -834,17 +842,38 @@ function revoked(actor: ActorCase) {
   return actor.kind === 'stopped bot' || actor.membership?.status === 'removed'
 }
 
-function specRole(actor: ActorCase, project: ProjectCase) {
-  const facts = {
+function roleFacts(actor: ActorCase, project: ProjectCase) {
+  return {
     isCreator: project.creator,
     inProjectWorkspace: actor.home === 'project workspace',
     workspaceAccessRevoked: revoked(actor),
     isHomeWorkspaceAdmin:
       actor.home === 'project workspace' && activeWorkspaceAdmin(actor),
     baseVisibility: project.base,
+    workspaceDefaultRole: project.workspaceDefaultRole,
+    isBot: actor.kind !== 'human',
     verifiedAudienceRole: actor.verified ? project.audienceRole : null,
   }
-  return effectiveProjectRole(facts)
+}
+
+function specRole(actor: ActorCase, project: ProjectCase) {
+  return effectiveProjectRole(roleFacts(actor, project))
+}
+
+// Placement passes the creator and admin rungs only for a human holding an
+// unrestricted credential.
+function postingRole(
+  actor: ActorCase,
+  project: ProjectCase,
+  restrictedAgent: boolean,
+) {
+  const facts = roleFacts(actor, project)
+  const creatorAndAdmin = actor.kind === 'human' && !restrictedAgent
+  return effectiveProjectRole({
+    ...facts,
+    isCreator: facts.isCreator && creatorAndAdmin,
+    isHomeWorkspaceAdmin: facts.isHomeWorkspaceAdmin && creatorAndAdmin,
+  })
 }
 
 // A revoked actor has no project role, so an old rule that let one in is the
@@ -918,9 +947,7 @@ describe('project roles decide project access as the old rules did', () => {
     expect(matrix.actors).toHaveLength(
       PLANS.length * KINDS.length * HOMES.length * MEMBERSHIPS.length * 2,
     )
-    expect(projectCount).toBe(
-      matrix.actors.length * BASES.length * 2 * 2 * AUDIENCE_ROLES.length,
-    )
+    expect(projectCount).toBe(matrix.actors.length * PROJECTS_PER_ACTOR)
   })
 
   test("a viewer only views; writing to another poster's file takes a contributor, as posting does", () => {
@@ -948,6 +975,8 @@ describe('project roles decide project access as the old rules did', () => {
       workspaceAccessRevoked: true,
       isHomeWorkspaceAdmin: true,
       baseVisibility: 'workspace',
+      workspaceDefaultRole: 'contributor',
+      isBot: false,
       verifiedAudienceRole: 'manager',
     } as const
     const outsideAudience = {
@@ -1000,6 +1029,34 @@ describe('project roles decide project access as the old rules did', () => {
       [...ranksByCase.values()].every((ranks) => ranks.length === PLANS.length),
     ).toBe(true)
   }, 60_000)
+
+  test('on a workspace project whose members only view, a member without a Can post row views, while the audience, creator and admin keep their role and a bot keeps posting', () => {
+    const member = {
+      isCreator: false,
+      inProjectWorkspace: true,
+      workspaceAccessRevoked: false,
+      isHomeWorkspaceAdmin: false,
+      baseVisibility: 'workspace',
+      workspaceDefaultRole: 'viewer',
+      isBot: false,
+      verifiedAudienceRole: null,
+    } as const
+    expect(
+      effectiveProjectRole({ ...member, workspaceDefaultRole: 'contributor' }),
+    ).toBe('contributor')
+    expect(effectiveProjectRole(member)).toBe('viewer')
+    expect(
+      effectiveProjectRole({ ...member, verifiedAudienceRole: 'contributor' }),
+    ).toBe('contributor')
+    expect(effectiveProjectRole({ ...member, isCreator: true })).toBe('manager')
+    expect(
+      effectiveProjectRole({ ...member, isHomeWorkspaceAdmin: true }),
+    ).toBe('manager')
+    expect(effectiveProjectRole({ ...member, isBot: true })).toBe('contributor')
+    expect(
+      effectiveProjectRole({ ...member, baseVisibility: 'private' }),
+    ).toBeNull()
+  })
 
   test('every action allows exactly the roles the table names, from session values or from the users row, and the SQL rank matches effectiveProjectRole', async () => {
     const mismatches: string[] = []
@@ -1096,17 +1153,10 @@ describe('project roles decide project access as the old rules did', () => {
     expect(unexplained).toEqual([])
     expect(adminRows).toBe(
       matrix.actors.filter(adminFromAnotherWorkspace).length *
-        BASES.length *
-        2 *
-        2 *
-        AUDIENCE_ROLES.length,
+        PROJECTS_PER_ACTOR,
     )
     expect(revokedRows).toBe(
-      matrix.actors.filter(revokedHomeAdmin).length *
-        BASES.length *
-        2 *
-        2 *
-        AUDIENCE_ROLES.length,
+      matrix.actors.filter(revokedHomeAdmin).length * PROJECTS_PER_ACTOR,
     )
   }, 60_000)
 
@@ -1309,9 +1359,10 @@ describe('project roles decide project access as the old rules did', () => {
       'participant',
     ])
   }, 60_000)
-  test("placement matches the old rule from the holder's home workspace, and from the project workspace except for an active member row outside the holder's home", async () => {
+  test("placement matches the old rule from the holder's home workspace, and from the project workspace except for an active member row outside the holder's home, and a workspace project whose members only view takes a Can post role", async () => {
     const unexplained: string[] = []
     let outsideMemberRows = 0
+    let viewOnlyMemberRows = 0
     for (const actorCase of matrix.actors) {
       const { actor } = actorCase
       for (const workspaceId of [
@@ -1358,6 +1409,20 @@ describe('project roles decide project access as the old rules did', () => {
               outsideMemberRows += 1
               continue
             }
+            if (
+              project.workspaceDefaultRole === 'viewer' &&
+              before === 1 &&
+              after ===
+                Number(
+                  projectRoleAllows(
+                    postingRole(actorCase, project, restrictedAgent),
+                    'project.post',
+                  ),
+                )
+            ) {
+              viewOnlyMemberRows += 1
+              continue
+            }
             unexplained.push(
               `${label}${restrictedAgent ? ', restricted agent' : ''}: ${before} -> ${after}`,
             )
@@ -1367,7 +1432,8 @@ describe('project roles decide project access as the old rules did', () => {
     }
     expect(unexplained).toEqual([])
     expect(outsideMemberRows).toBeGreaterThan(0)
-  }, 60_000)
+    expect(viewOnlyMemberRows).toBeGreaterThan(0)
+  }, 120_000)
 })
 
 describe('project files open and list as before, except for a revoked viewer', () => {

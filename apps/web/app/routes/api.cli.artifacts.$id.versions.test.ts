@@ -1,18 +1,21 @@
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import {
   agentAuthority,
+  botSessionUser,
   publisherAuthority,
   sessionUser,
 } from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
+import { securityAuditFixture } from '~/test/security-audit-fixture'
 import { beforeEach, expect, test, vi } from 'vitest'
 const authorize = vi.hoisted(() => vi.fn())
 const history = vi.hoisted(() => vi.fn())
+const routeDb = vi.hoisted(() => ({ current: {} as unknown }))
 vi.mock('~/middleware/auth', () => ({
   requireUserApiWithBearerMiddleware: vi.fn(),
 }))
 vi.mock('~/services/db.server', () => ({
-  withDb: (fn: (db: unknown) => unknown) => fn({}),
+  withDb: (fn: (db: unknown) => unknown) => fn(routeDb.current),
 }))
 vi.mock('~/modules/access', async (original) => ({
   ...(await original<typeof import('~/modules/access')>()),
@@ -39,6 +42,7 @@ const args = () =>
 beforeEach(() => {
   vi.clearAllMocks()
   authority = null
+  routeDb.current = {}
 })
 test('human history forwards pagination and returns validated metadata', async () => {
   const data = {
@@ -104,4 +108,48 @@ test('invalid cursor uses validation-failed with restart advice', async () => {
       message: expect.stringContaining('Restart without --cursor'),
     },
   })
+})
+test('a bot reading history leaves an audit row and a failed write keeps the read', async () => {
+  const data = {
+    id: 'abc123def4',
+    retain_versions: 3,
+    version_count: 1,
+    total_size_bytes: 42,
+    versions: [],
+    limit: 50,
+    has_more: false,
+    next_cursor: null,
+  }
+  authorize.mockResolvedValue({
+    kind: 'authorized',
+    authorization: { viewerWorkspaceId: 'ws1' },
+  })
+  history.mockResolvedValue({ kind: 'ok', data })
+  for (const broken of [false, true]) {
+    const audit = securityAuditFixture()
+    routeDb.current = audit.db
+    if (broken) await audit.breakAuditTable()
+    const response = await loader({
+      context: routeContext({
+        user: botSessionUser(),
+        cliAuthority: agentAuthority(),
+        ctx: audit.ctx,
+      }),
+      params: { id: 'abc123def4' },
+      url: new URL('https://example.com/api/cli/artifacts/abc123def4/versions'),
+    } as never)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual(data)
+    if (broken) await audit.settled()
+    else
+      expect(await audit.records()).toMatchObject([
+        {
+          actor_type: 'bot',
+          actor_id: 'bot1',
+          subject_type: 'shareable',
+          subject_id: 'abc123def4',
+          action: 'artifact.read',
+        },
+      ])
+  }
 })

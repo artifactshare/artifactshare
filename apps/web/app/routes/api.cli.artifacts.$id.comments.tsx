@@ -42,6 +42,7 @@ import {
   loadCommentThreadPage,
 } from '~/services/comment/comment-threads.server'
 import { withDb } from '~/services/db.server'
+import { recordBotRead } from '~/services/security/security-audit.server'
 import type { Route } from './+types/api.cli.artifacts.$id.comments'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
@@ -92,6 +93,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
         return errorResponse('invalid-page', 'Invalid comment page.', 400)
       threads = [result.thread]
     } else threads = await loadCommentThreads(db, access, user)
+    recordBotRead(db, context, 'artifact.read', { type: 'shareable', id })
     return Response.json(
       CommentsListResponseSchema.parse({
         artifact_id: id,
@@ -228,6 +230,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     if (result.kind === 'rate-limited' || result.kind === 'thread-capacity')
       return commentPostRefusalResponse(result)
     if (result.kind !== 'ok') return postErrorResponse(result.kind)
+    recordBotRead(db, context, 'comment.post', { type: 'shareable', id })
     return Response.json(
       CommentPostResponseSchema.parse({
         artifact_id: id,

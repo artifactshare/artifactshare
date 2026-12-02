@@ -1,6 +1,11 @@
 import type { SessionUser } from '~/lib/user'
-import { sessionUser } from '~/test/auth-fixtures'
+import {
+  botSessionUser,
+  bridgeAuthority,
+  sessionUser,
+} from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
+import { securityAuditFixture } from '~/test/security-audit-fixture'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createRequestHandler, type ServerBuild } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -221,6 +226,48 @@ describe('/api/cli/artifacts/:id/download/*', () => {
 
     expect(response.status).toBe(404)
     expect(body.error.code).toBe('not-found')
+  })
+
+  test('a bot downloading a file leaves an audit row and a failed write keeps the file', async () => {
+    for (const broken of [false, true]) {
+      getCliDownloadFileMock.mockResolvedValue({
+        kind: 'ok',
+        file: {
+          path: '/assets/app.js',
+          size_bytes: 14,
+          content_type: 'text/javascript',
+          sha256: 'sha-app',
+        },
+        object: { body: new Blob(['console.log(1)']).stream(), size: 14 },
+      })
+      const audit = securityAuditFixture()
+      createDbMock.mockReturnValue(audit.db)
+      if (broken) await audit.breakAuditTable()
+      const response = await loader({
+        context: routeContext({
+          user: botSessionUser(),
+          cliAuthority: bridgeAuthority(),
+          ctx: audit.ctx,
+        }),
+        params: { id: 'site123abc', '*': 'assets/app.js' },
+      } as never)
+      expect(response.status).toBe(200)
+      expect(await response.text()).toBe('console.log(1)')
+      if (broken) await audit.settled()
+      else
+        expect(await audit.records()).toEqual([
+          {
+            workspace_id: 'ws1',
+            actor_type: 'bot',
+            actor_id: 'bot1',
+            client_type: 'cli_family',
+            client_id: 'family-1',
+            subject_type: 'shareable',
+            subject_id: 'site123abc',
+            action: 'artifact.read',
+          },
+        ])
+    }
   })
 })
 

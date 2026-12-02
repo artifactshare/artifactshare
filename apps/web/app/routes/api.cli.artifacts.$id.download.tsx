@@ -16,6 +16,7 @@ import {
   getPublisherDownloadFile,
 } from '~/services/cli/cli-download.server'
 import { withDb } from '~/services/db.server'
+import { recordBotRead } from '~/services/security/security-audit.server'
 import type { Route } from './+types/api.cli.artifacts.$id.download'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
@@ -90,6 +91,7 @@ export async function loader({
         : {}),
     })
     if (result.kind === 'ok') {
+      recordBotRead(db, context, 'artifact.read', { type: 'shareable', id })
       return Response.json(DownloadManifestResponseSchema.parse(result.data))
     }
     return cliArtifactErrorResponse(

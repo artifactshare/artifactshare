@@ -53,6 +53,11 @@ export type Visibility = z.infer<typeof VisibilitySchema>
 export const ProjectBaseVisibilitySchema = z.enum(['workspace', 'private'])
 export type ProjectBaseVisibility = z.infer<typeof ProjectBaseVisibilitySchema>
 
+export const ProjectWorkspaceDefaultRoleSchema = z.enum([
+  'viewer',
+  'contributor',
+])
+
 export const ApiErrorCodeSchema = z.enum([
   'access-changed',
   'access-request-unavailable',
@@ -1243,6 +1248,7 @@ export const ProjectEditRequestSchema = z
     name: z.string().optional(),
     description: z.string().nullable().optional(),
     base_visibility: ProjectBaseVisibilitySchema.nullable().optional(),
+    workspace_default_role: ProjectWorkspaceDefaultRoleSchema.optional(),
     add_emails: z.array(z.string()).optional(),
     remove_emails: z.array(z.string()).optional(),
     archived: z.boolean().optional(),
@@ -1258,6 +1264,7 @@ export const ProjectEditResponseSchema = z.object({
     name: z.string(),
     description: z.string().nullable(),
     base_visibility: ProjectBaseVisibilitySchema,
+    workspace_default_role: ProjectWorkspaceDefaultRoleSchema.optional(),
     file_count: z.number().int().nonnegative().nullable(),
     archived: z.boolean(),
   }),

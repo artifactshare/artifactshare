@@ -103,7 +103,9 @@ npx --yes @artifactshare/cli projects edit <id> --archive --json
   `workspace`. Pass `--visibility private` for a confidential project.
 - `projects edit` changes name, description, visibility, audience
   (`--add-email` / `--remove-email`), and archive state (`--archive` /
-  `--unarchive`).
+  `--unarchive`). On a workspace project, `--workspace-default-role viewer`
+  lets workspace members outside the audience only view, and `contributor`
+  lets them post again. Audience members with Can post keep posting.
 - `init --project-id <id> --json` saves a default project for the working
   directory. `init --dry-run --json` previews the setup without side effects.
 - Run `edit --help`, `projects create --help`, or `projects edit --help` for

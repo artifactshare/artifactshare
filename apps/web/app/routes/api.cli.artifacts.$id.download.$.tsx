@@ -11,6 +11,7 @@ import { getCliAuthority, requireUser } from '~/middleware/context'
 import { authorizeAgentArtifactRead } from '~/modules/access'
 import { getCliDownloadFile } from '~/services/cli/cli-download.server'
 import { withDb } from '~/services/db.server'
+import { recordBotRead } from '~/services/security/security-audit.server'
 import type { Route } from './+types/api.cli.artifacts.$id.download.$'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
@@ -51,6 +52,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
           409,
         )
       }
+      recordBotRead(db, context, 'artifact.read', { type: 'shareable', id })
       return new Response(result.object.body, {
         headers: {
           'content-type': result.file.content_type,

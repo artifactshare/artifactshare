@@ -33,10 +33,11 @@ import {
   saveProjectShareDefaults as saveProjectShareDefaultsService,
 } from './project-share-defaults.server'
 import {
+  canPlaceIntoProject,
   resolveUploadContainer,
   listPlacementProjects,
 } from './project-placement.server'
-import { projectPlacementSql } from '~/modules/access'
+import { findWritableShareable, projectPlacementSql } from '~/modules/access'
 
 const OWNER = { id: 'u1', email: 'owner@example.com', emailVerified: true }
 
@@ -810,6 +811,142 @@ describe('project share defaults', () => {
         { name: 'Nope' },
       ),
     ).resolves.toEqual({ kind: 'project-archived' })
+  })
+})
+
+describe('a workspace project whose members only view', () => {
+  let db: Kysely<DB>
+  const MEMBER = {
+    id: 'u-member',
+    email: 'member@example.com',
+    emailVerified: true,
+  }
+  const POSTER = {
+    id: 'u-poster',
+    email: 'poster@example.com',
+    emailVerified: true,
+  }
+
+  beforeEach(async () => {
+    ;({ db } = createMigratedInMemoryDb())
+    await seedWorkspace(db)
+    await seedProject(db)
+    for (const person of [MEMBER, POSTER])
+      await seedUser(db, { id: person.id, email: person.email })
+    await db
+      .insertInto('workspace_members')
+      .values(
+        ['u1', MEMBER.id, POSTER.id].map((userId) => ({
+          workspace_id: 'ws-a',
+          user_id: userId,
+          role: userId === 'u1' ? ('owner' as const) : ('member' as const),
+          status: 'active' as const,
+          created_at: '2026-05-22T00:00:00.000Z',
+          updated_at: '2026-05-22T00:00:00.000Z',
+        })),
+      )
+      .execute()
+    await seedShareDefault(db, { email: POSTER.email, role: 'contributor' })
+    await db
+      .insertInto('shareables')
+      .values({
+        id: 'owner-file',
+        workspace_id: 'ws-a',
+        owner_user_id: 'u1',
+        slug: null,
+        name: 'owner-file',
+        derived_title: null,
+        title_override: null,
+        description: null,
+        artifact_kind: 'html_page',
+        visibility: 'project',
+        current_version_id: null,
+        container_id: 'project-a',
+        created_at: '2026-05-22T00:00:00.000Z',
+        updated_at: '2026-05-22T00:00:00.000Z',
+        last_accessed_at: null,
+      })
+      .execute()
+  })
+
+  afterEach(async () => {
+    await db.destroy()
+  })
+
+  async function canPostAndWrite(person: typeof MEMBER) {
+    const user = { ...person, workspaceId: 'ws-a' }
+    return {
+      post: await canPlaceIntoProject(db, user, 'project-a'),
+      write: Boolean(await findWritableShareable(db, user, 'owner-file', null)),
+    }
+  }
+
+  test('a new workspace project lets every member post and write, as before', async () => {
+    const created = await createProjectContainer(db, 'ws-a', 'u1', {
+      name: 'Fresh',
+      description: null,
+      baseVisibility: 'workspace',
+    })
+    expect(created.kind).toBe('ok')
+    const id = created.kind === 'ok' ? created.id : ''
+    await expect(
+      findWorkspaceProject(db, 'ws-a', id, OWNER),
+    ).resolves.toMatchObject({ workspaceDefaultRole: 'contributor' })
+    await expect(
+      canPlaceIntoProject(db, { ...MEMBER, workspaceId: 'ws-a' }, id),
+    ).resolves.toBe(true)
+    await expect(canPostAndWrite(MEMBER)).resolves.toEqual({
+      post: true,
+      write: true,
+    })
+  })
+
+  test("a member without a Can post row can only view, while a Can post member still posts and writes another poster's file and the creator still posts", async () => {
+    const result = await editProjectContainerSettings(
+      db,
+      'ws-a',
+      'project-a',
+      OWNER,
+      { workspaceDefaultRole: 'viewer' },
+    )
+    expect(result).toMatchObject({
+      kind: 'ok',
+      project: { baseVisibility: 'workspace', workspaceDefaultRole: 'viewer' },
+    })
+
+    await expect(canPostAndWrite(MEMBER)).resolves.toEqual({
+      post: false,
+      write: false,
+    })
+    await expect(
+      findWorkspaceProject(db, 'ws-a', 'project-a', MEMBER),
+    ).resolves.toMatchObject({ id: 'project-a' })
+    await expect(canPostAndWrite(POSTER)).resolves.toEqual({
+      post: true,
+      write: true,
+    })
+    await expect(
+      canPlaceIntoProject(db, { ...OWNER, workspaceId: 'ws-a' }, 'project-a'),
+    ).resolves.toBe(true)
+
+    await editProjectContainerSettings(db, 'ws-a', 'project-a', OWNER, {
+      workspaceDefaultRole: 'contributor',
+    })
+    await expect(canPostAndWrite(MEMBER)).resolves.toEqual({
+      post: true,
+      write: true,
+    })
+  })
+
+  test('only someone who manages the project changes who can post', async () => {
+    await expect(
+      editProjectContainerSettings(db, 'ws-a', 'project-a', POSTER, {
+        workspaceDefaultRole: 'viewer',
+      }),
+    ).resolves.toEqual({ kind: 'forbidden' })
+    await expect(
+      findWorkspaceProject(db, 'ws-a', 'project-a', OWNER),
+    ).resolves.toMatchObject({ workspaceDefaultRole: 'contributor' })
   })
 })
 

@@ -1264,6 +1264,8 @@
   "project.shareScope.workspace.sub": "社内の全員が閲覧できます",
   "project.shareScope.private": "関係者のみ",
   "project.shareScope.private.sub": "プロジェクトの関係者だけが閲覧できます（社外も可）",
+  "project.workspaceDefaultRole.viewer": "社内のメンバーは閲覧のみ",
+  "project.workspaceDefaultRole.viewer.sub": "関係者に「投稿可」で追加した人は、投稿と編集ができます。",
   "project.scopeChip.workspace": "社内全員",
   "project.scopeChip.private": "プロジェクト",
   "project.audience.ownerOnly": "自分だけ",

@@ -1,8 +1,60 @@
 import type { Compilable, Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
+import type { RouterContextProvider } from 'react-router'
+import { nowIso } from '~/lib/datetime'
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
+import { ctxContext, getCliAuthority, userContext } from '~/middleware/context'
 import type { DB } from '~/types/db'
 
 export type SecurityAuditAction = 'artifact.publish' | 'artifact.update'
+
+export type BotReadAuditAction =
+  | 'artifact.read'
+  | 'artifact.list'
+  | 'artifact.search'
+  | 'comment.post'
+
+export type BotReadAuditSubject = {
+  type: 'shareable' | 'project' | 'workspace'
+  id: string
+}
+
+export function recordBotRead(
+  db: Kysely<DB>,
+  context: Readonly<RouterContextProvider>,
+  action: BotReadAuditAction,
+  subject: BotReadAuditSubject,
+): void {
+  const user = context.get(userContext)
+  if (user?.kind !== 'bot') return
+  const authority = getCliAuthority(context)
+  const failed = (error: unknown) =>
+    logErrorDiagnostic('bot_read_audit_failed', error, { action })
+  try {
+    const write = db
+      .insertInto('security_audit_records')
+      .values({
+        id: nanoid(),
+        workspace_id: user.workspaceId,
+        actor_type: 'bot',
+        actor_id: user.id,
+        client_type: 'cli_family',
+        client_id:
+          authority !== null && 'familyId' in authority
+            ? authority.familyId
+            : null,
+        subject_type: subject.type,
+        subject_id: subject.id,
+        action,
+        created_at: nowIso(),
+      })
+      .execute()
+      .catch(failed)
+    context.get(ctxContext).waitUntil(write)
+  } catch (error) {
+    failed(error)
+  }
+}
 
 export function securityAuditInsertQuery(
   db: Kysely<DB>,

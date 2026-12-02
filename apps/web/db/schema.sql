@@ -241,6 +241,8 @@ CREATE TABLE artifact_containers (
   updated_at      TEXT NOT NULL,
   base_visibility TEXT NOT NULL DEFAULT 'workspace'                                     -- project の公開範囲のベース (kind=project のみ使用)
     CHECK (base_visibility IN ('workspace', 'private')),
+  workspace_default_role TEXT NOT NULL DEFAULT 'contributor'                            -- base_visibility='workspace' のとき、関係者でない社内のメンバーのロール
+    CHECK (workspace_default_role IN ('viewer', 'contributor')),
   CHECK (
     (kind = 'inbox' AND owner_user_id IS NOT NULL) OR
     (kind = 'project')

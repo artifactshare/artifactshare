@@ -68,6 +68,7 @@ const EDIT_PROJECT_OUTPUT_SCHEMA = {
   description: PROJECT_EDIT_FIELDS.description,
   base_visibility: PROJECT_EDIT_FIELDS.base_visibility,
   base_visibility_label: z.string(),
+  workspace_default_role: PROJECT_EDIT_FIELDS.workspace_default_role.unwrap(),
   file_count: mcpOutputField(
     z.number(),
     PROJECT_EDIT_FIELDS.file_count.unwrap(),
@@ -188,7 +189,7 @@ export function registerProjectTools(
     {
       title: 'Edit project',
       description: toolDescription(
-        "Change a project's settings in one call: rename it, edit its description, change its sharing scope, add or remove people from its audience, and archive or unarchive it. Pass only the fields you want to change; omitted fields are left as-is. The audience (add_emails / remove_emails) is who can view the project's private-scoped artifacts, including people outside the workspace. Set archived to true to hide the project from the active list, or false to bring it back. Only the project's creator, an audience member with the manager role (shown as Can manage), or a workspace admin can edit it. Editing a project's name, description, scope, or audience requires it to be active — pass archived: false in the same call to unarchive and edit it together.",
+        "Change a project's settings in one call: rename it, edit its description, change its sharing scope, choose whether people in the workspace can post to a workspace-scope project, add or remove people from its audience, and archive or unarchive it. Pass only the fields you want to change; omitted fields are left as-is. The audience (add_emails / remove_emails) is who can view the project's private-scoped artifacts, including people outside the workspace. Set archived to true to hide the project from the active list, or false to bring it back. Only the project's creator, an audience member with the manager role (shown as Can manage), or a workspace admin can edit it. Editing a project's name, description, scope, or audience requires it to be active — pass archived: false in the same call to unarchive and edit it together.",
       ),
       outputSchema: EDIT_PROJECT_OUTPUT_SCHEMA,
       annotations: PUBLIC_IDEMPOTENT_DESTRUCTIVE_ANNOTATIONS,
@@ -212,6 +213,10 @@ export function registerProjectTools(
           .optional()
           .describe(
             'Sharing scope for the project\'s artifacts: "workspace" = everyone in the company, "private" = only the audience.',
+          ),
+        workspace_default_role:
+          ProjectEditRequestSchema.shape.workspace_default_role.describe(
+            'The role that people in the workspace hold on a workspace-scope project when the audience gives them none higher: "contributor" (shown as Can post, the default) can post and edit other people\'s files, "viewer" (shown as View only) can only view. Audience members with Can post or Can manage keep their role either way.',
           ),
         add_emails: ProjectEditRequestSchema.shape.add_emails.describe(
           "Email addresses to add to the project audience. People in the workspace join with the contributor role (shown as Can post) and can edit the project's files; people outside it join as viewers (shown as View only).",
@@ -242,6 +247,7 @@ export function registerProjectTools(
             args.base_visibility !== undefined
               ? parseProjectBaseVisibility(args.base_visibility)
               : undefined,
+          workspaceDefaultRole: args.workspace_default_role,
           addEmails: args.add_emails,
           removeEmails: args.remove_emails,
           archived: args.archived,
@@ -259,6 +265,7 @@ export function registerProjectTools(
           state.baseVisibility,
           user.locale,
         ),
+        workspace_default_role: state.workspaceDefaultRole,
         file_count: state.fileCount,
         archived: state.archivedAt !== null,
         audience: result.audience,

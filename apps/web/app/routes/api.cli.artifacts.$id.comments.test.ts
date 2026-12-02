@@ -1,7 +1,12 @@
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
-import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
+import {
+  agentAuthority,
+  botSessionUser,
+  sessionUser,
+} from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
+import { securityAuditFixture } from '~/test/security-audit-fixture'
 
 vi.mock('cloudflare:workers', () => ({
   env: { APP_ENV: 'production' },
@@ -759,5 +764,110 @@ describe('/api/cli/artifacts/:id/comments', () => {
         error: { code: item.code },
       })
     }
+  })
+
+  describe('bot audit', () => {
+    function botRequest(
+      audit: ReturnType<typeof securityAuditFixture>,
+      init?: RequestInit,
+    ) {
+      authorizeAgentArtifactReadMock.mockResolvedValue({
+        kind: 'authorized',
+        authorization: { viewerWorkspaceId: 'ws1' },
+      })
+      return {
+        context: routeContext({
+          user: botSessionUser(),
+          cliAuthority: agentAuthority(),
+          ctx: audit.ctx,
+        }),
+        params: { id: 'abc123def4' },
+        request: new Request(
+          'https://example.com/api/cli/artifacts/abc123def4/comments',
+          init,
+        ),
+      } as never
+    }
+
+    test('a bot reading and posting comments leaves one row for each', async () => {
+      const audit = securityAuditFixture()
+      createDbMock.mockReturnValue(audit.db)
+      postArtifactCommentMock.mockResolvedValue({
+        kind: 'ok',
+        threadId: 'thr1',
+        reply: false,
+        thread: THREAD,
+      })
+
+      const listed = await loader(botRequest(audit))
+      const posted = await action(
+        botRequest(audit, {
+          method: 'POST',
+          body: JSON.stringify({ body: 'Looks good' }),
+        }),
+      )
+
+      expect(listed.status).toBe(200)
+      expect(posted.status).toBe(200)
+      expect(await audit.records()).toEqual([
+        {
+          workspace_id: 'ws1',
+          actor_type: 'bot',
+          actor_id: 'bot1',
+          client_type: 'cli_family',
+          client_id: 'family-1',
+          subject_type: 'shareable',
+          subject_id: 'abc123def4',
+          action: 'artifact.read',
+        },
+        {
+          workspace_id: 'ws1',
+          actor_type: 'bot',
+          actor_id: 'bot1',
+          client_type: 'cli_family',
+          client_id: 'family-1',
+          subject_type: 'shareable',
+          subject_id: 'abc123def4',
+          action: 'comment.post',
+        },
+      ])
+    })
+
+    test('a refused post leaves no row', async () => {
+      const audit = securityAuditFixture()
+      createDbMock.mockReturnValue(audit.db)
+      postArtifactCommentMock.mockResolvedValue({ kind: 'forbidden' })
+
+      const posted = await action(
+        botRequest(audit, {
+          method: 'POST',
+          body: JSON.stringify({ body: 'Looks good' }),
+        }),
+      )
+
+      expect(posted.status).toBe(403)
+      expect(await audit.records()).toEqual([])
+    })
+
+    test('a failed audit write keeps the posted comment', async () => {
+      const audit = securityAuditFixture()
+      postArtifactCommentMock.mockResolvedValue({
+        kind: 'ok',
+        threadId: 'thr1',
+        reply: false,
+        thread: THREAD,
+      })
+
+      const posted = await action(
+        botRequest(audit, {
+          method: 'POST',
+          body: JSON.stringify({ body: 'Looks good' }),
+        }),
+      )
+
+      expect(posted.status).toBe(200)
+      expect(await posted.json()).toMatchObject({ thread_id: 'thr1' })
+      await audit.settled()
+    })
   })
 })

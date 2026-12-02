@@ -32,6 +32,7 @@ import {
   type ArtifactReadbackInclude,
 } from '~/services/artifact/artifact-readback-service.server'
 import { withDb } from '~/services/db.server'
+import { recordBotRead } from '~/services/security/security-audit.server'
 import { deleteShareable } from '~/services/shareable/shareable-delete.server'
 import type { Route } from './+types/api.cli.artifacts.$id'
 
@@ -154,6 +155,7 @@ export async function loader({
         : {}),
     })
     if (result.kind === 'ok') {
+      recordBotRead(db, context, 'artifact.read', { type: 'shareable', id })
       return Response.json(ArtifactGetResponseSchema.parse(result.data))
     }
     if (result.kind === 'invalid-offset')

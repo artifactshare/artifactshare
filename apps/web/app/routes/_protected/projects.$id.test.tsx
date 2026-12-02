@@ -346,6 +346,74 @@ describe('project detail loader', () => {
     },
   )
 
+  function saveSettings(fields: Record<string, string>) {
+    return action(
+      routeActionArgs({
+        user: viewer,
+        params: { id: 'proj1' },
+        request: new Request('https://example.com/projects/proj1', {
+          method: 'POST',
+          body: new URLSearchParams({
+            intent: 'update-project',
+            name: 'Project',
+            ...fields,
+          }),
+        }),
+      }),
+    )
+  }
+
+  async function memberCanUpload() {
+    const creator = viewer
+    viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
+    const data = await loader(loaderArgs())
+    viewer = creator
+    if (data.access !== 'member') throw new Error('expected member access')
+    return data.canUpload
+  }
+
+  test('the creator lets members of a workspace project only view, and lets them post again', async () => {
+    const { db } = await fixture()
+    await expect(memberCanUpload()).resolves.toBe(true)
+
+    await saveSettings({
+      base_visibility: 'workspace',
+      workspace_default_role: 'viewer',
+    })
+    const data = await loader(loaderArgs())
+    if (data.access !== 'member') throw new Error('expected member access')
+    expect(data.project).toMatchObject({
+      baseVisibility: 'workspace',
+      workspaceDefaultRole: 'viewer',
+    })
+    await expect(memberCanUpload()).resolves.toBe(false)
+
+    await saveSettings({ base_visibility: 'private' })
+    await saveSettings({ base_visibility: 'workspace' })
+    await expect(memberCanUpload()).resolves.toBe(true)
+    await db.destroy()
+  })
+
+  test('switching a project to members only keeps the view-only setting for when it opens to the workspace again', async () => {
+    const { db } = await fixture()
+    await saveSettings({
+      base_visibility: 'workspace',
+      workspace_default_role: 'viewer',
+    })
+    await saveSettings({ base_visibility: 'private' })
+    await expect(
+      db
+        .selectFrom('artifact_containers')
+        .select(['base_visibility', 'workspace_default_role'])
+        .where('id', '=', 'proj1')
+        .executeTakeFirst(),
+    ).resolves.toEqual({
+      base_visibility: 'private',
+      workspace_default_role: 'viewer',
+    })
+    await db.destroy()
+  })
+
   test('returns pins, feed, ranking, and now', async () => {
     const { db } = await fixture()
     await insertShareable(db, 's1')

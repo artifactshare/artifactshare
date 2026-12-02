@@ -5,6 +5,7 @@ import {
   PROJECT_SHARE_ROLES,
   type ProjectBaseVisibility,
   type ProjectShareRole,
+  type ProjectWorkspaceDefaultRole,
 } from '~/lib/shareable-types'
 import { workspaceAccessRevokedSql } from './revocation'
 import { activeWorkspaceAdminSql } from './workspace-admin'
@@ -34,6 +35,8 @@ export type ProjectRoleFacts = {
   workspaceAccessRevoked: boolean
   isHomeWorkspaceAdmin: boolean
   baseVisibility: ProjectBaseVisibility
+  workspaceDefaultRole: ProjectWorkspaceDefaultRole
+  isBot: boolean
   verifiedAudienceRole: ProjectShareRole | null
 }
 
@@ -45,9 +48,20 @@ export function effectiveProjectRole(
   if (facts.isHomeWorkspaceAdmin) return 'manager'
   if (!facts.inProjectWorkspace)
     return facts.verifiedAudienceRole ? 'viewer' : null
-  const workspaceRole =
-    facts.baseVisibility === 'workspace' ? 'contributor' : null
-  return higherRole(facts.verifiedAudienceRole, workspaceRole)
+  return higherRole(facts.verifiedAudienceRole, workspaceRole(facts))
+}
+
+function workspaceRole(
+  facts: ProjectRoleFacts,
+): ProjectWorkspaceDefaultRole | null {
+  if (facts.baseVisibility !== 'workspace') return null
+  return facts.isBot ? 'contributor' : facts.workspaceDefaultRole
+}
+
+function rolesAtLeast(atLeast: ProjectShareRole): ProjectShareRole[] {
+  return PROJECT_SHARE_ROLES.filter(
+    (role) => PROJECT_ROLE_RANK[role] >= PROJECT_ROLE_RANK[atLeast],
+  )
 }
 
 function higherRole(
@@ -78,7 +92,7 @@ export function projectRoleFromRank(rank: number): ProjectShareRole | null {
 type ProjectRoleRungs<T> = {
   inWorkspace: () => T
   active: () => T
-  workspaceProject: () => T
+  workspaceProject: (atLeast: ProjectShareRole) => T
   creator: () => T
   workspaceAdmin: () => T
   audience: (atLeast: ProjectShareRole) => T
@@ -93,7 +107,7 @@ function projectRoleReaches<T>(
   const inWorkspace = rungs.inWorkspace()
   const inside = [
     ...(PROJECT_ROLE_RANK.contributor >= PROJECT_ROLE_RANK[min]
-      ? [rungs.workspaceProject()]
+      ? [rungs.workspaceProject(min)]
       : []),
     rungs.creator(),
     ...(min === 'viewer' ? [] : [rungs.audience(min)]),
@@ -146,6 +160,7 @@ function actorTerms(actor: ProjectActor) {
       home,
       revoked: (workspaceId: RawBuilder<unknown>) =>
         workspaceAccessRevokedSql(workspaceId, column('id')),
+      bot: sql<boolean>`${column('kind')} = 'bot'`,
       email: (emailColumn: string) => sql<boolean>`(
         ${column('email_verified')} = 1
         AND ${lowerEmail(emailColumn)} = ${lowerEmail(`${actor.row}.email`)}
@@ -163,6 +178,12 @@ function actorTerms(actor: ProjectActor) {
     )`,
     revoked: (workspaceId: RawBuilder<unknown>) =>
       workspaceAccessRevokedSql(workspaceId, actor.id),
+    bot: sql<boolean>`EXISTS (
+      SELECT 1
+      FROM users project_bot_user
+      WHERE project_bot_user.id = ${actor.id}
+        AND project_bot_user.kind = 'bot'
+    )`,
     email: (emailColumn: string) =>
       email === null
         ? sql<boolean>`0 = 1`
@@ -190,8 +211,17 @@ function projectRoleReachesSql(
   return projectRoleReaches<RawBuilder<boolean>>(min, {
     inWorkspace: () => terms.home(workspaceId),
     active: () => sql<boolean>`NOT ${terms.revoked(workspaceId)}`,
-    workspaceProject: () =>
-      sql<boolean>`${container('base_visibility')} = 'workspace'`,
+    workspaceProject: (atLeast) => {
+      const workspace = sql<boolean>`${container('base_visibility')} = 'workspace'`
+      if (atLeast === 'viewer') return workspace
+      return sql<boolean>`(
+        ${workspace}
+        AND (
+          ${container('workspace_default_role')} IN (${sql.join(rolesAtLeast(atLeast).map((role) => sql.lit(role)))})
+          OR ${terms.bot}
+        )
+      )`
+    },
     creator: () =>
       creatorAndAdmin(
         sql<boolean>`${container('created_by_id')} = ${terms.id}`,
@@ -202,13 +232,10 @@ function projectRoleReachesSql(
         AND ${activeWorkspaceAdminSql({ workspaceId, userId: terms.id })}
       )`),
     audience: (atLeast) => {
-      const roles = PROJECT_SHARE_ROLES.filter(
-        (role) => PROJECT_ROLE_RANK[role] >= PROJECT_ROLE_RANK[atLeast],
-      )
       const roleFilter =
         atLeast === 'viewer'
           ? sql``
-          : sql`AND project_role_audience.role IN (${sql.join(roles.map((role) => sql.lit(role)))})`
+          : sql`AND project_role_audience.role IN (${sql.join(rolesAtLeast(atLeast).map((role) => sql.lit(role)))})`
       return sql<boolean>`EXISTS (
         SELECT 1
         FROM project_share_defaults project_role_audience
