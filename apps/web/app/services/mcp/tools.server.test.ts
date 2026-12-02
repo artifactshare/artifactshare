@@ -4731,6 +4731,31 @@ describe('headless publish wiring', () => {
     expect(removed.audience).toEqual(['b@example.com'])
   })
 
+  test('edit_project adds workspace people as contributors and outside people as viewers, like the members dialog', async () => {
+    const id = await createTestProject(db, 'ws-a', 'owner-1', {
+      name: 'Roles',
+      description: null,
+      baseVisibility: 'private',
+    })
+    editProjectContent(
+      await callTool(db, 'edit_project', {
+        id,
+        add_emails: ['teammate@example.com', 'guest@outside.test'],
+      }),
+    )
+    await expect(
+      db
+        .selectFrom('project_share_defaults')
+        .select(['email', 'role'])
+        .where('project_container_id', '=', id)
+        .orderBy('email')
+        .execute(),
+    ).resolves.toEqual([
+      { email: 'guest@outside.test', role: 'viewer' },
+      { email: 'teammate@example.com', role: 'contributor' },
+    ])
+  })
+
   test('edit_project archives a project and hides it from the active list', async () => {
     const id = await createTestProject(db, 'ws-a', 'owner-1', {
       name: 'To archive',
