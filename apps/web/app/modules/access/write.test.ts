@@ -8,21 +8,13 @@ import {
 } from '~/test/access-matrix-fixture'
 import { findWritableShareable, writableShareableSql } from './write'
 
-test.each([
-  { access: 'collaboration' as const, externalPosting: 0 },
-  { access: 'collaboration' as const, externalPosting: 1 },
-  { access: 'version' as const, externalPosting: 0 },
-  { access: 'version' as const, externalPosting: 1 },
-])(
-  'writableShareableSql decides $access writes the way findWritableShareable does, and no one from another workspace writes through a grant (external posting $externalPosting)',
-  async ({ access, externalPosting }) => {
+test.each(['collaboration', 'version'] as const)(
+  'writableShareableSql decides %s writes the way findWritableShareable does, and no one from another workspace writes through a grant',
+  async (access) => {
     const { db, sqlite } = createMigratedInMemoryDb()
     const viewers = seedAccessMatrix(sqlite, {
       viewerIds: VIEWERS.map((_, index) => `v${index}.1`),
     })
-    sqlite
-      .prepare('UPDATE workspaces SET external_posting_enabled = ?')
-      .run(externalPosting)
     const mismatches: string[] = []
     for (const { id, viewer } of viewers) {
       const user = {

@@ -792,19 +792,17 @@ describe('access request service', () => {
       manager: 'a project manager from another workspace',
       workspaceId: REQUESTER.workspaceId,
       plan: 'plus',
-      externalPosting: 1,
       handles: false,
     },
     {
       manager: 'a project manager in the workspace',
       workspaceId: OWNER.workspaceId,
       plan: 'free',
-      externalPosting: 0,
       handles: true,
     },
   ] as const)(
     'with no workspace handler, $manager receives the request: $handles',
-    async ({ workspaceId, plan, externalPosting, handles }) => {
+    async ({ workspaceId, plan, handles }) => {
       const manager: SessionUser = {
         ...PROJECT_CREATOR,
         id: 'project-manager',
@@ -815,7 +813,7 @@ describe('access request service', () => {
       await addBot(db, 'project-bot')
       await db
         .updateTable('workspaces')
-        .set({ plan, external_posting_enabled: externalPosting })
+        .set({ plan })
         .where('id', '=', OWNER.workspaceId)
         .execute()
       await db

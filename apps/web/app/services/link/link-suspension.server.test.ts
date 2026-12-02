@@ -51,7 +51,6 @@ describe('link suspension', () => {
         created_at: at,
         plan: 'free',
         link_sharing_enabled: 1,
-        external_posting_enabled: 0,
         link_expiry_default_days: 30,
         link_expiry_max_days: null,
       })

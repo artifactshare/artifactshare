@@ -3,13 +3,9 @@ import { nanoid } from 'nanoid'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { nowIso } from '~/lib/datetime'
-import type {
-  ProjectBaseVisibility,
-  ProjectShareRole,
-} from '~/lib/shareable-types'
+import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import { grantMatchEmail } from '~/services/access.server'
 import {
-  externalPostingAllowedSql,
   projectAccessAllowedSql,
   visibleShareables,
   workspaceAccessRevokedSql,
@@ -448,24 +444,6 @@ export async function findProjectPage(
     : null
 }
 
-export async function getProjectShareRoleForEmail(
-  db: Kysely<DB>,
-  projectId: string,
-  email: string,
-): Promise<ProjectShareRole | null> {
-  const row = await db
-    .selectFrom('project_share_defaults as d')
-    .innerJoin('artifact_containers as c', 'c.id', 'd.project_container_id')
-    .select('d.role')
-    .where('d.project_container_id', '=', projectId)
-    .where('c.kind', '=', 'project')
-    .where('c.archived_at', 'is', null)
-    .where(lowerEmail('d.email'), '=', normalizeGrantEmail(email))
-    .executeTakeFirst()
-
-  return row?.role ?? null
-}
-
 export async function countProjectVisibilityArtifacts(
   db: Kysely<DB>,
   projectId: string,
@@ -509,7 +487,7 @@ export async function canEditProjectContainer(
   return row !== undefined
 }
 
-function inProjectWorkspaceSql(
+export function inProjectWorkspaceSql(
   workspaceId: RawBuilder<unknown>,
   userId: string | RawBuilder<unknown>,
 ): RawBuilder<boolean> {
@@ -521,16 +499,6 @@ function inProjectWorkspaceSql(
         AND project_workspace_user.workspace_id = ${workspaceId}
     )
     AND NOT ${workspaceAccessRevokedSql(workspaceId, userId)}
-  )`
-}
-
-export function projectManagerAllowedSql(
-  workspaceId: RawBuilder<unknown>,
-  userId: string | RawBuilder<unknown>,
-): RawBuilder<boolean> {
-  return sql<boolean>`(
-    ${inProjectWorkspaceSql(workspaceId, userId)}
-    OR ${externalPostingAllowedSql(workspaceId)}
   )`
 }
 
@@ -570,7 +538,7 @@ export function projectContainerEditAuthoritySql(
                 AND project_editor_manager.role = 'manager'
                 AND ${lowerEmail('project_editor_manager.email')} = ${managerEmail}
             )
-            AND ${projectManagerAllowedSql(projectWorkspace, actor.id)}
+            AND ${inProjectWorkspaceSql(projectWorkspace, actor.id)}
           )
         )
     )`

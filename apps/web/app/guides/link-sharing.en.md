@@ -25,9 +25,9 @@ Existing links also stop working for URL-only access when a Team admin disables 
 
 ## Availability and controls differ by plan
 
-- Free lets people select link sharing for each file, with the same expiration controls as Plus. New workspaces start with no maximum, so no expiration is available without changing a setting. Existing workspaces use their currently saved maximum, which an owner can change in the web settings. Uploads from external members are not included on Free.
-- Plus lets people select link sharing for each file. The owner can set the default expiration for new links and the maximum expiration people may choose. Uploads from external members are also available. Plus does not include workspace-wide switches for link sharing or uploads from external members.
-- Team lets owners and admins manage the expiration policy and enable or disable link sharing and uploads from external members across the workspace. In a new Team workspace, link sharing is disabled and uploads from external members are enabled.
+- Free lets people select link sharing for each file, with the same expiration controls as Plus. New workspaces start with no maximum, so no expiration is available without changing a setting. Existing workspaces use their currently saved maximum, which an owner can change in the web settings.
+- Plus lets people select link sharing for each file. The owner can set the default expiration for new links and the maximum expiration people may choose. Plus does not include a workspace-wide switch for link sharing.
+- Team lets owners and admins manage the expiration policy and enable or disable link sharing across the workspace. In a new Team workspace, link sharing is disabled.
 
 The default and maximum expiration can be any whole number from 1 to 365 days. The default can be set to **No expiration**, and the maximum can be set to **No limit**. A no-expiration default is available only when the maximum has no limit. Lowering the maximum also shortens existing links that expire later, including links with no expiration. Management policies can be changed only in the web settings.
 

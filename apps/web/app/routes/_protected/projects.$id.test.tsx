@@ -172,14 +172,11 @@ function loaderArgs(projectId = 'proj1') {
   })
 }
 
-async function privateProject(
-  plan: 'free' | 'plus' | 'team',
-  externalPosting: 'on' | 'off',
-) {
+async function privateProject(plan: 'free' | 'plus' | 'team') {
   const { db } = await fixture()
   await db
     .updateTable('workspaces')
-    .set({ plan, external_posting_enabled: externalPosting === 'on' ? 1 : 0 })
+    .set({ plan })
     .where('id', '=', 'w1')
     .execute()
   await db
@@ -289,17 +286,15 @@ describe('project detail loader', () => {
   })
 
   const projectWorkspaces = [
-    { plan: 'free', externalPosting: 'off' },
-    { plan: 'plus', externalPosting: 'off' },
-    { plan: 'team', externalPosting: 'off' },
-    { plan: 'plus', externalPosting: 'on' },
-    { plan: 'team', externalPosting: 'on' },
+    { plan: 'free' },
+    { plan: 'plus' },
+    { plan: 'team' },
   ] as const
 
   test.each(projectWorkspaces)(
-    'on $plan with external posting $externalPosting, the creator makes a member a contributor who can then upload',
-    async ({ plan, externalPosting }) => {
-      const { db } = await privateProject(plan, externalPosting)
+    'on $plan, the creator makes a member a contributor who can then upload',
+    async ({ plan }) => {
+      const { db } = await privateProject(plan)
       const saved = await saveAudience({
         addEntries: [{ email: 'u2@example.com', role: 'contributor' }],
       })
@@ -314,9 +309,9 @@ describe('project detail loader', () => {
   )
 
   test.each(projectWorkspaces)(
-    'on $plan with external posting $externalPosting, a manager edits the audience of a private project',
-    async ({ plan, externalPosting }) => {
-      const { db } = await privateProject(plan, externalPosting)
+    'on $plan, a manager edits the audience of a private project',
+    async ({ plan }) => {
+      const { db } = await privateProject(plan)
       await db
         .insertInto('project_share_defaults')
         .values({
@@ -521,17 +516,11 @@ describe('shared project pins visibility', () => {
 })
 
 describe('a person from another workspace in the project audience', () => {
-  async function sharedProject(
-    role: 'viewer' | 'contributor' | 'manager',
-    externalPosting: 'on' | 'off',
-  ) {
+  async function sharedProject(role: 'viewer' | 'contributor' | 'manager') {
     const { db } = await fixture()
     await db
       .updateTable('workspaces')
-      .set({
-        plan: 'team',
-        external_posting_enabled: externalPosting === 'on' ? 1 : 0,
-      })
+      .set({ plan: 'team' })
       .where('id', '=', 'w1')
       .execute()
     await db
@@ -582,17 +571,10 @@ describe('a person from another workspace in the project audience', () => {
     return { db }
   }
 
-  test.each([
-    { role: 'viewer', externalPosting: 'off' },
-    { role: 'viewer', externalPosting: 'on' },
-    { role: 'contributor', externalPosting: 'off' },
-    { role: 'contributor', externalPosting: 'on' },
-    { role: 'manager', externalPosting: 'off' },
-    { role: 'manager', externalPosting: 'on' },
-  ] as const)(
-    'opens the project and its files as a $role with external posting $externalPosting',
-    async ({ role, externalPosting }) => {
-      const { db } = await sharedProject(role, externalPosting)
+  test.each(['viewer', 'contributor', 'manager'] as const)(
+    'opens the project and its files as a %s',
+    async (role) => {
+      const { db } = await sharedProject(role)
       const data = await loader(loaderArgs())
       expect(data.access).toBe('shared')
       expect(data.files.map((file) => file.id)).toEqual(['s-project'])
@@ -601,9 +583,9 @@ describe('a person from another workspace in the project audience', () => {
   )
 
   test.each(['contributor', 'manager'] as const)(
-    'gets a read-only page as a %s, even with external posting on',
+    'gets a read-only page as a %s',
     async (role) => {
-      const { db } = await sharedProject(role, 'on')
+      const { db } = await sharedProject(role)
       await db
         .insertInto('project_share_defaults')
         .values({
@@ -628,9 +610,9 @@ describe('a person from another workspace in the project audience', () => {
   )
 
   test.each(['contributor', 'manager'] as const)(
-    'cannot pin a project file as a %s, even with external posting on',
+    'cannot pin a project file as a %s',
     async (role) => {
-      const { db } = await sharedProject(role, 'on')
+      const { db } = await sharedProject(role)
 
       await expect(
         action(actionArgs('pin', 's-project')),

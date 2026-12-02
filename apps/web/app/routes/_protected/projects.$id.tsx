@@ -54,7 +54,6 @@ import {
   availableVisibilitiesFor,
   defaultVisibilityFor,
 } from '~/lib/shareable-types'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import {
   toUserInfo,
   isOrgWorkspace,
@@ -65,13 +64,11 @@ import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { isLinkSharingAllowedByPolicy } from '~/services/link/link-sharing.server'
 import { parseFormBody } from '~/lib/form'
-import { normalizeGrantEmail } from '~/lib/grant-emails'
 import {
   canEditProjectContainer,
   countProjectVisibilityArtifacts,
   findProjectPage,
   findWorkspaceProject,
-  getProjectShareRoleForEmail,
   normalizeProjectDescription,
   normalizeProjectName,
   parseProjectBaseVisibility,
@@ -176,14 +173,7 @@ type SharedLoaderData = {
   user: UserInfo
   workspaceId: string
   workspaceName: string
-  canPost: boolean
-  canManage: boolean
-  projectWorkspaceHd: string | null
-  audienceCount: number
-  externalAudienceCount: number
-  shareDefaults: ProjectShareDefault[]
   slackChannel: { requiresReauthorization: boolean } | null
-  projectArtifactCount: number
   files: FileRowData[]
   projectActivity: ProjectActivityData
 }
@@ -353,43 +343,17 @@ async function loadSharedProject(
   access: ProjectAccess,
   timeZone: string,
 ): Promise<SharedLoaderData> {
-  const [workspace, rows, externalPostingEnabled, slackChannel] =
-    await Promise.all([
-      db
-        .selectFrom('workspaces')
-        .select(['name', 'hd'])
-        .where('id', '=', user.workspaceId)
-        .executeTakeFirst(),
-      projectFileRowsQuery(db, access, user)
-        .orderBy('shareables.activity_at', 'desc')
-        .execute(),
-      isExternalPostingEnabledForWorkspace(db, project.workspaceId),
-      getContainerSlackChannel(db, project.id),
-    ])
-
-  const role = externalPostingEnabled
-    ? await getProjectShareRoleForEmail(db, project.id, user.email)
-    : null
-  const canPost = await canPlaceIntoProject(db, user, project.id)
-  const canManage = role === 'manager'
-  const defaults =
-    canPost || canManage
-      ? await listProjectShareDefaults(
-          db,
-          project.workspaceId,
-          project.id,
-          project.sourceWorkspaceHd,
-        )
-      : []
-  const viewerEmail = normalizeGrantEmail(user.email)
-  const audienceOthers = defaults.filter((d) => d.email !== viewerEmail)
-  const audienceCount = audienceOthers.length
-  const externalAudienceCount = audienceOthers.filter(
-    (d) => d.isExternal,
-  ).length
-  const projectArtifactCount = canManage
-    ? await countProjectVisibilityArtifacts(db, project.id)
-    : 0
+  const [workspace, rows, slackChannel] = await Promise.all([
+    db
+      .selectFrom('workspaces')
+      .select(['name', 'hd'])
+      .where('id', '=', user.workspaceId)
+      .executeTakeFirst(),
+    projectFileRowsQuery(db, access, user)
+      .orderBy('shareables.activity_at', 'desc')
+      .execute(),
+    getContainerSlackChannel(db, project.id),
+  ])
 
   return {
     access: 'shared',
@@ -397,16 +361,9 @@ async function loadSharedProject(
     user: toUserInfo(user),
     workspaceId: user.workspaceId,
     workspaceName: workspace?.name ?? workspace?.hd ?? 'Files',
-    canPost,
-    canManage,
-    projectWorkspaceHd: project.sourceWorkspaceHd,
-    audienceCount,
-    externalAudienceCount,
-    shareDefaults: canManage ? defaults : [],
     slackChannel: slackChannel
       ? { requiresReauthorization: slackChannel.requiresReauthorization }
       : null,
-    projectArtifactCount,
     files: rows.map((row) =>
       toFileRowData(row, user.id, {
         externalContext: {
@@ -923,166 +880,89 @@ function ProjectFileTable({ files }: { files: FileRowData[] }) {
 
 function SharedProjectDetail({ loaderData }: { loaderData: SharedLoaderData }) {
   const formatRelative = useRelativeTime()
-  const [openDialog, setOpenDialog] = useState<
-    'upload' | 'shareDefaults' | null
-  >(null)
   const { tPlural, t, locale } = useT()
-  const { project, files, canPost, canManage, shareDefaults } = loaderData
+  const { project, files } = loaderData
   const title = project.name
-  const shareDefaultsActionLabel =
-    shareDefaults.length > 0
-      ? t('projectShareDefaults.actionWithCount', {
-          count: shareDefaults.length,
-        })
-      : t('projectShareDefaults.actionEmpty')
   const fileUpdatedAt = files[0]?.modifiedTime ?? null
   const fileUpdated = useMemo(
     () => (fileUpdatedAt ? formatRelative(fileUpdatedAt, locale) : null),
     [fileUpdatedAt, locale, formatRelative],
   )
-  const uploadDestination = useMemo(
-    () => ({
-      containerId: project.id,
-      label: project.name,
-      baseVisibility: project.baseVisibility,
-      externalPosting: {
-        audienceCount: loaderData.audienceCount,
-        externalCount: loaderData.externalAudienceCount,
-        workspaceName: project.sourceWorkspaceName,
-      },
-    }),
-    [
-      project.id,
-      project.name,
-      project.baseVisibility,
-      project.sourceWorkspaceName,
-      loaderData.audienceCount,
-      loaderData.externalAudienceCount,
-    ],
-  )
   return (
-    <>
-      <main className={listMainClassName}>
-        <ProjectPageBreadcrumb title={title} />
-        <section className={projectContextClassName}>
-          <AppPageHeader>
-            <AppPageHeaderMain>
-              <AppPageHeaderTitleRow>
-                <Layers
-                  className={projectMarkClassName}
-                  size={16}
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <AppPageHeaderTitle>{title}</AppPageHeaderTitle>
-                  {project.description ? (
-                    <AppPageHeaderDescription>
-                      {project.description}
-                    </AppPageHeaderDescription>
-                  ) : null}
-                </div>
-              </AppPageHeaderTitleRow>
-            </AppPageHeaderMain>
-            <AppPageHeaderActions>
-              <ProjectParticipantsSummary
-                participants={loaderData.projectActivity.participants}
+    <main className={listMainClassName}>
+      <ProjectPageBreadcrumb title={title} />
+      <section className={projectContextClassName}>
+        <AppPageHeader>
+          <AppPageHeaderMain>
+            <AppPageHeaderTitleRow>
+              <Layers
+                className={projectMarkClassName}
+                size={16}
+                aria-hidden="true"
               />
-              <ProjectMembershipControls
-                joined={loaderData.projectActivity.joined}
-              />
-              {canManage ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setOpenDialog('shareDefaults')}
-                >
-                  {shareDefaultsActionLabel}
-                </Button>
-              ) : null}
-              {canPost ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setOpenDialog('upload')}
-                >
-                  <IconPlus size={14} aria-hidden="true" />
-                  {t('tb.addFile')}
-                </Button>
-              ) : null}
-              {!canPost && !canManage ? (
-                <span className="text-muted-foreground inline-flex items-center rounded-md border px-2 py-0.5 text-xs">
-                  {t('project.sharedReadOnly')}
-                </span>
-              ) : null}
-            </AppPageHeaderActions>
-          </AppPageHeader>
-          <div className={projectSummaryStripClassName}>
-            <span className={projectSummaryItemClassName}>
-              <strong className={projectSummaryLabelClassName}>
-                {t('project.sharedLabel')}
-              </strong>
-              <span className={projectAudienceSummaryClassName}>
-                {project.sourceWorkspaceName}
-              </span>
+              <div className="min-w-0">
+                <AppPageHeaderTitle>{title}</AppPageHeaderTitle>
+                {project.description ? (
+                  <AppPageHeaderDescription>
+                    {project.description}
+                  </AppPageHeaderDescription>
+                ) : null}
+              </div>
+            </AppPageHeaderTitleRow>
+          </AppPageHeaderMain>
+          <AppPageHeaderActions>
+            <ProjectParticipantsSummary
+              participants={loaderData.projectActivity.participants}
+            />
+            <ProjectMembershipControls
+              joined={loaderData.projectActivity.joined}
+            />
+            <span className="text-muted-foreground inline-flex items-center rounded-md border px-2 py-0.5 text-xs">
+              {t('project.sharedReadOnly')}
             </span>
-            <span className={projectSummaryItemClassName}>
-              {tPlural('project.fileCount', files.length)}
-              {' · '}
-              {fileUpdated
-                ? t('project.fileUpdated', { time: fileUpdated })
-                : t('project.created', {
-                    time: formatRelative(project.createdAt, locale),
-                  })}
+          </AppPageHeaderActions>
+        </AppPageHeader>
+        <div className={projectSummaryStripClassName}>
+          <span className={projectSummaryItemClassName}>
+            <strong className={projectSummaryLabelClassName}>
+              {t('project.sharedLabel')}
+            </strong>
+            <span className={projectAudienceSummaryClassName}>
+              {project.sourceWorkspaceName}
             </span>
-          </div>
-        </section>
-        {loaderData.slackChannel?.requiresReauthorization ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {t('project.slack.reauthorizationWarning')}
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        <ProjectRedesignBody
-          projectId={project.id}
-          files={files}
-          pins={loaderData.projectActivity.pins}
-          feed={loaderData.projectActivity.feed}
-          ranking={loaderData.projectActivity.ranking}
-          now={loaderData.projectActivity.now}
-          canPin={canPost}
-          canUpload={canPost}
-          archived={false}
-          onUpload={() => setOpenDialog('upload')}
-          homeOwnerName={loaderData.user.name ?? loaderData.user.email}
-        />
-      </main>
-      {canPost ? (
-        <UploadArtifactDialog
-          open={openDialog === 'upload'}
-          onOpenChange={(v) => setOpenDialog(v ? 'upload' : null)}
-          defaultVisibility="project"
-          workspaceHd={loaderData.projectWorkspaceHd}
-          availableVisibilities={['project']}
-          user={loaderData.user}
-          destination={uploadDestination}
-        />
+          </span>
+          <span className={projectSummaryItemClassName}>
+            {tPlural('project.fileCount', files.length)}
+            {' · '}
+            {fileUpdated
+              ? t('project.fileUpdated', { time: fileUpdated })
+              : t('project.created', {
+                  time: formatRelative(project.createdAt, locale),
+                })}
+          </span>
+        </div>
+      </section>
+      {loaderData.slackChannel?.requiresReauthorization ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t('project.slack.reauthorizationWarning')}
+          </AlertDescription>
+        </Alert>
       ) : null}
-      {canManage ? (
-        <ProjectAudienceDialog
-          open={openDialog === 'shareDefaults'}
-          onOpenChange={(v) => setOpenDialog(v ? 'shareDefaults' : null)}
-          projectId={project.id}
-          canEdit={true}
-          viewerEmail={loaderData.user.email}
-          workspaceHd={loaderData.projectWorkspaceHd}
-          defaults={loaderData.shareDefaults}
-          artifactCount={loaderData.projectArtifactCount}
-        />
-      ) : null}
-    </>
+      <ProjectRedesignBody
+        projectId={project.id}
+        files={files}
+        pins={loaderData.projectActivity.pins}
+        feed={loaderData.projectActivity.feed}
+        ranking={loaderData.projectActivity.ranking}
+        now={loaderData.projectActivity.now}
+        canPin={false}
+        canUpload={false}
+        archived={false}
+        onUpload={() => {}}
+        homeOwnerName={loaderData.user.name ?? loaderData.user.email}
+      />
+    </main>
   )
 }
 

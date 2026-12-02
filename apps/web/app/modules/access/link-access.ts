@@ -34,7 +34,6 @@ export async function checkAnonymousLinkAccess(
       'workspaces.id',
       'workspaces.plan',
       'workspaces.link_sharing_enabled',
-      'workspaces.external_posting_enabled',
       'workspaces.link_expiry_default_days',
       'workspaces.link_expiry_max_days',
       activeLinkExpiry(now).as('link_active'),

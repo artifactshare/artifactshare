@@ -1,8 +1,5 @@
 import { type Kysely, sql, type RawBuilder, type Compilable } from 'kysely'
 import type { DB } from '~/types/db'
-import { normalizeGrantEmail } from '~/lib/grant-emails'
-import { lowerEmail } from '~/lib/grant-emails.server'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import {
   projectPlacementSql,
   workspaceAccessRevokedSql,
@@ -14,61 +11,6 @@ import {
   toProjectSummary,
   getOrCreateInboxContainerId,
 } from './projects.server'
-
-async function resolveCrossWorkspaceProjectContainer(
-  db: Kysely<DB>,
-  user: {
-    id: string
-    email?: string | null
-    emailVerified: boolean
-    workspaceId: string
-  },
-  containerId: string,
-): Promise<
-  | {
-      kind: 'ok'
-      containerId: string
-      containerKind: 'project'
-      workspaceId: string
-      isExternalPosting: true
-    }
-  | { kind: 'invalid-container' }
-> {
-  const email = user.emailVerified ? normalizeGrantEmail(user.email) : null
-  if (!email) return { kind: 'invalid-container' }
-
-  const project = await db
-    .selectFrom('artifact_containers as c')
-    .select(['c.id', 'c.workspace_id'])
-    .where('c.id', '=', containerId)
-    .where('c.kind', '=', 'project')
-    .where('c.archived_at', 'is', null)
-    .where('c.workspace_id', '!=', user.workspaceId)
-    .where(projectPlacementSql(user, sql.ref('c.id')))
-    .where(({ exists, selectFrom }) =>
-      exists(
-        selectFrom('project_share_defaults as d')
-          .select('d.id')
-          .whereRef('d.project_container_id', '=', 'c.id')
-          .where(lowerEmail('d.email'), '=', email)
-          .where('d.role', 'in', ['contributor', 'manager']),
-      ),
-    )
-    .executeTakeFirst()
-  if (!project) return { kind: 'invalid-container' }
-
-  if (!(await isExternalPostingEnabledForWorkspace(db, project.workspace_id))) {
-    return { kind: 'invalid-container' }
-  }
-
-  return {
-    kind: 'ok',
-    containerId: project.id,
-    containerKind: 'project',
-    workspaceId: project.workspace_id,
-    isExternalPosting: true,
-  }
-}
 
 /** Reuse the batch assertion receipt; a denied predicate aborts the D1 batch. */
 export function placementAssertionQueries(
@@ -110,12 +52,7 @@ export async function listPlacementProjects(
 
 export async function resolveUploadContainer(
   db: Kysely<DB>,
-  user: {
-    id: string
-    email?: string | null
-    emailVerified: boolean
-    workspaceId: string
-  },
+  user: { id: string; workspaceId: string },
   containerId: string | null,
   now: string,
 ): Promise<
@@ -124,7 +61,6 @@ export async function resolveUploadContainer(
       containerId: string
       containerKind: 'inbox' | 'project'
       workspaceId: string
-      isExternalPosting: boolean
     }
   | { kind: 'invalid-container' }
 > {
@@ -150,7 +86,6 @@ export async function resolveUploadContainer(
       ),
       containerKind: 'inbox',
       workspaceId: user.workspaceId,
-      isExternalPosting: false,
     }
   }
 
@@ -163,16 +98,13 @@ export async function resolveUploadContainer(
     .where('archived_at', 'is', null)
     .where(projectPlacementSql(user, containerId))
     .executeTakeFirst()
-  if (!project) {
-    return resolveCrossWorkspaceProjectContainer(db, user, containerId)
-  }
+  if (!project) return { kind: 'invalid-container' }
 
   return {
     kind: 'ok',
     containerId: project.id,
     containerKind: 'project',
     workspaceId: user.workspaceId,
-    isExternalPosting: false,
   }
 }
 

@@ -4,7 +4,7 @@ description: Share, publish, upload, host, update, open, or read back existing f
 ---
 
 <!-- artifactshare-skill
-version: 74
+version: 75
 managed: true
 -->
 
@@ -156,9 +156,9 @@ Both errors have `recovery.kind: change_input` and are agent-recoverable.
 it reports the current version and uses `recovery.kind: ask_human` with
 `agent_recoverable: false` and `requires_human: true`.
 
-- A signed-in external human whose verified email is explicitly granted on an
-  artifact can update it when the artifact workspace allows external posting.
-  Link access alone does not grant update access.
+- People outside the artifact's workspace can view an artifact shared with
+  their email but cannot update it. Link access alone does not grant update
+  access.
 
 - To keep an existing share URL, do not run `share --artifact-id`; use `update`.
 - Pass the same kind of input (single file vs directory) it was created with.

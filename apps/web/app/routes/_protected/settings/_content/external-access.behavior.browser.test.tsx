@@ -35,7 +35,6 @@ test('dirty toggles are discarded on navigation, retained on failure, and saved 
   let policy: WorkspaceLinkPolicy = {
     plan: 'team',
     linkSharingEnabled: true,
-    externalPostingEnabled: true,
     linkExpiryDefaultDays: 30,
     linkExpiryMaxDays: 90,
   }
@@ -98,6 +97,9 @@ test('dirty toggles are discarded on navigation, retained on failure, and saved 
     const toggle = page.getByRole('checkbox', { name: /^Link sharing/ })
     await expect.element(toggle).toBeChecked()
     await expect
+      .element(page.getByRole('checkbox', { name: /^External posting/ }))
+      .not.toBeInTheDocument()
+    await expect
       .element(
         page.getByText('All changes on this page require Save changes.', {
           exact: false,
@@ -115,7 +117,6 @@ test('dirty toggles are discarded on navigation, retained on failure, and saved 
     })
     await expect.element(toggle).toBeChecked()
     await toggle.click()
-    await page.getByRole('checkbox', { name: /^External posting/ }).click()
     await page
       .getByRole('spinbutton', { name: 'Default expiration', exact: true })
       .fill('7')
@@ -147,7 +148,6 @@ test('dirty toggles are discarded on navigation, retained on failure, and saved 
     )
     expect(policy).toMatchObject({
       linkSharingEnabled: false,
-      externalPostingEnabled: false,
       linkExpiryDefaultDays: 7,
     })
     expect(submissions).toHaveLength(2)
@@ -172,7 +172,6 @@ test.each([
     let policy: WorkspaceLinkPolicy = {
       plan: 'team',
       linkSharingEnabled: true,
-      externalPostingEnabled: true,
       linkExpiryDefaultDays: 30,
       linkExpiryMaxDays: maximum,
     }
@@ -367,7 +366,6 @@ test('invalid or refused preview cannot save and a later non-reduction bypasses 
   const policy: WorkspaceLinkPolicy = {
     plan: 'team',
     linkSharingEnabled: true,
-    externalPostingEnabled: true,
     linkExpiryDefaultDays: 30,
     linkExpiryMaxDays: 90,
   }
@@ -451,7 +449,6 @@ test('successful recovery with unchanged persisted values clears the previous sa
   const policy: WorkspaceLinkPolicy = {
     plan: 'team',
     linkSharingEnabled: true,
-    externalPostingEnabled: true,
     linkExpiryDefaultDays: 30,
     linkExpiryMaxDays: 90,
   }
@@ -557,7 +554,6 @@ test.each(['preview', 'forbidden'] as const)(
     const policy: WorkspaceLinkPolicy = {
       plan: 'team',
       linkSharingEnabled: true,
-      externalPostingEnabled: true,
       linkExpiryDefaultDays: 30,
       linkExpiryMaxDays: 90,
     }
@@ -567,7 +563,6 @@ test.each(['preview', 'forbidden'] as const)(
       defaultUnlimited: false,
       maxUnlimited: false,
       linkSharingEnabled: false,
-      externalPostingEnabled: false,
     }
     const previewResult = {
       ok: true,
@@ -672,7 +667,6 @@ test.each(['preview', 'forbidden'] as const)(
       expect(saved?.get('defaultDays')).toBe('7')
       expect(saved?.get('maxDays')).toBe('30')
       expect(saved?.getAll('linkSharingEnabled')).toEqual(['false'])
-      expect(saved?.getAll('externalPostingEnabled')).toEqual(['false'])
       expect(saved?.get('confirmedPreviousMaximum')).toBe('90')
       expect(saved?.get('confirmedMaximum')).toBe('30')
       if (kind === 'preview') expect(saved?.get('resume')).toBe('linkSharing')
@@ -692,7 +686,6 @@ test.each([30, 90])(
     const policy: WorkspaceLinkPolicy = {
       plan: 'team',
       linkSharingEnabled: true,
-      externalPostingEnabled: true,
       linkExpiryDefaultDays: 30,
       linkExpiryMaxDays: 90,
     }
@@ -842,7 +835,6 @@ test('product checkboxes preserve checked, unchecked, disabled and coupled expir
   const policy: WorkspaceLinkPolicy = {
     plan: 'team',
     linkSharingEnabled: true,
-    externalPostingEnabled: true,
     linkExpiryDefaultDays: 30,
     linkExpiryMaxDays: null,
   }
@@ -916,7 +908,6 @@ test('permission-disabled product checkboxes retain their state and submit no va
   const policy: WorkspaceLinkPolicy = {
     plan: 'team',
     linkSharingEnabled: true,
-    externalPostingEnabled: true,
     linkExpiryDefaultDays: null,
     linkExpiryMaxDays: null,
   }
@@ -946,7 +937,7 @@ test('permission-disabled product checkboxes retain their state and submit no va
     const controls = container.querySelectorAll<HTMLButtonElement>(
       '[data-slot="checkbox"]',
     )
-    expect(controls).toHaveLength(4)
+    expect(controls).toHaveLength(3)
     const values = new FormData(controls[0]!.closest('form')!)
     for (const control of controls) {
       expect(control.disabled).toBe(true)

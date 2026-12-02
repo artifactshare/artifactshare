@@ -95,9 +95,6 @@ describe('ensureDevSignInUser', () => {
       expect(workspace.link_sharing_enabled).toBe(
         defaults.linkSharingEnabled ? 1 : 0,
       )
-      expect(workspace.external_posting_enabled).toBe(
-        defaults.externalPostingEnabled ? 1 : 0,
-      )
       expect(workspace.link_expiry_default_days).toBe(
         defaults.linkExpiryDefaultDays,
       )
@@ -131,7 +128,6 @@ describe('ensureDevSignInUser', () => {
       .set({
         plan: 'team',
         link_sharing_enabled: 1,
-        external_posting_enabled: 0,
         link_expiry_default_days: 7,
         link_expiry_max_days: 14,
       })
@@ -149,7 +145,6 @@ describe('ensureDevSignInUser', () => {
     ).toMatchObject({
       plan: 'team',
       link_sharing_enabled: 1,
-      external_posting_enabled: 0,
       link_expiry_default_days: 7,
       link_expiry_max_days: 14,
     })

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest'
 import {
-  canUseExternalPosting,
   linkExpiryStartingColumns,
   LINK_SHARING_PLAN_DEFAULTS,
   resolveLinkExpiry,
@@ -10,35 +9,18 @@ import {
 const NOW = '2026-07-20T00:00:00.000Z'
 
 describe('link sharing policy domain', () => {
-  test('provides the plan defaults and gates Free external posting even when stored flags are true', () => {
-    const free = {
-      plan: 'free' as const,
-      ...LINK_SHARING_PLAN_DEFAULTS.free,
-      linkSharingEnabled: true,
-      externalPostingEnabled: true,
-    }
-    expect(canUseExternalPosting(free)).toBe(false)
+  test('provides the plan link sharing defaults', () => {
     expect(LINK_SHARING_PLAN_DEFAULTS.free).toMatchObject({
       linkSharingEnabled: true,
-      externalPostingEnabled: false,
     })
     expect(LINK_SHARING_PLAN_DEFAULTS.plus).toMatchObject({
       linkSharingEnabled: true,
-      externalPostingEnabled: true,
       linkExpiryDefaultDays: 30,
       linkExpiryMaxDays: null,
     })
     expect(LINK_SHARING_PLAN_DEFAULTS.team).toMatchObject({
       linkSharingEnabled: false,
-      externalPostingEnabled: true,
     })
-    const plusWithCarriedTeamPolicy = {
-      plan: 'plus' as const,
-      ...LINK_SHARING_PLAN_DEFAULTS.plus,
-      linkSharingEnabled: false,
-      externalPostingEnabled: false,
-    }
-    expect(canUseExternalPosting(plusWithCarriedTeamPolicy)).toBe(false)
   })
 
   test('validates finite and unlimited expiry relationships', () => {

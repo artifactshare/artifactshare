@@ -152,12 +152,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     )
   }
 
-  const authorized = await resolveAndAuthorizeUpload(
-    db,
-    user,
-    containerId,
-    publishKey,
-  )
+  const authorized = await resolveAndAuthorizeUpload(db, user, containerId)
   if (authorized.kind === 'response') return authorized.response
 
   if (publishKey !== null) {
@@ -457,7 +452,6 @@ async function resolveAndAuthorizeUpload(
     hd?: string | null
   },
   containerId: string | null,
-  publishKey: string | null,
 ): Promise<
   | {
       kind: 'ok'
@@ -465,7 +459,6 @@ async function resolveAndAuthorizeUpload(
         containerId: string
         containerKind: 'inbox' | 'project'
         workspaceId: string
-        isExternalPosting: boolean
       }
     }
   | { kind: 'response'; response: Response }
@@ -491,16 +484,6 @@ async function resolveAndAuthorizeUpload(
     return {
       kind: 'response',
       response: selfUploadDisabledResponse(),
-    }
-  }
-  if (publishKey !== null && destination.isExternalPosting) {
-    return {
-      kind: 'response',
-      response: errorResponse(
-        'invalid-key',
-        'publish_key is not supported for cross-workspace posting.',
-        400,
-      ),
     }
   }
   return { kind: 'ok', destination }
@@ -557,12 +540,7 @@ async function uploadStaticSiteWithSession(
     )
   }
 
-  const authorized = await resolveAndAuthorizeUpload(
-    db,
-    user,
-    containerId,
-    publishKey,
-  )
+  const authorized = await resolveAndAuthorizeUpload(db, user, containerId)
   if (authorized.kind === 'response') return authorized.response
 
   let target:

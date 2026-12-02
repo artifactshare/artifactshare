@@ -377,7 +377,7 @@ beforeEach(() => {
   fixture.sqlite
     .prepare(
       `UPDATE workspaces SET plan = 'plus', stripe_subscription_status = 'active',
-         stripe_subscription_id = 'sub_1', external_posting_enabled = 1`,
+         stripe_subscription_id = 'sub_1'`,
     )
     .run()
   member('owner', 'owner')
@@ -475,7 +475,6 @@ test('paid billing shares the shell reads and computes one projection for both v
   expect(page).toMatchObject({
     canManage: true,
     contract,
-    externalPostingEnabled: true,
     billingConfigured: true,
     hasSubscription: true,
     stripeSubscriptionStatus: 'active',
@@ -499,7 +498,6 @@ test.each(['admin', 'former', 'owner without active membership'])(
       billingConfigured: true,
       hasSubscription: true,
       stripeSubscriptionStatus: 'active',
-      externalPostingEnabled: true,
       showOverageProjection: true,
     })
   },
@@ -558,7 +556,6 @@ test('a full external-access load takes its policy from the shell read', async (
   expect(router.state.loaderData[EXTERNAL_ACCESS].policy).toEqual({
     plan: 'plus',
     linkSharingEnabled: true,
-    externalPostingEnabled: true,
     linkExpiryDefaultDays: 14,
     linkExpiryMaxDays: 60,
   })
@@ -594,7 +591,6 @@ test('an external-access policy refresh on its own uses the feature reader', asy
   const policy = {
     plan: 'plus' as const,
     linkSharingEnabled: true,
-    externalPostingEnabled: true,
     linkExpiryDefaultDays: 14,
     linkExpiryMaxDays: 60,
   }

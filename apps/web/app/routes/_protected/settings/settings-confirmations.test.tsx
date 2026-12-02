@@ -140,7 +140,6 @@ const target = {
 const policy = {
   plan: 'team' as const,
   linkSharingEnabled: true,
-  externalPostingEnabled: true,
   linkExpiryMaxDays: 90,
   linkExpiryDefaultDays: 7,
 }
@@ -182,7 +181,6 @@ const operations = [
       maxDays: '30',
       defaultDays: '7',
       linkSharingEnabled: 'true',
-      externalPostingEnabled: 'true',
     },
   ],
   ['stop', 'bots', '', { botUserId: 'target' }],
@@ -292,7 +290,6 @@ function screenFor(type: keyof typeof pages, intent: string) {
             activeProjectCount: 1,
             projectLimit: null,
             entryContext: 'default',
-            externalPostingEnabled: true,
             contract: {
               plan: 'team',
               interval: 'monthly',

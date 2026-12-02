@@ -9,7 +9,7 @@ import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import {
   canEditProjectContainer,
-  projectManagerAllowedSql,
+  inProjectWorkspaceSql,
 } from '../project/projects.server'
 import {
   isActiveShareableOwner,
@@ -534,7 +534,7 @@ function currentAccessRequestHandlerPredicate(userId: string) {
               ON ${lowerEmail('manager_user.email')} = ${lowerEmail('manager_grant.email')}
             WHERE manager_grant.project_container_id = c.id
               AND manager_grant.role = 'manager'
-              AND ${projectManagerAllowedSql(
+              AND ${inProjectWorkspaceSql(
                 sql.ref('s.workspace_id'),
                 sql.ref('manager_user.id'),
               )}
@@ -1190,7 +1190,7 @@ function scopeCapabilityPredicate(
               AND current_manager.role = 'manager'
               AND ${lowerEmail('current_manager.email')} = ${managerEmail}
           )
-          AND ${projectManagerAllowedSql(
+          AND ${inProjectWorkspaceSql(
             sql.ref('current_project.workspace_id'),
             user.id,
           )}

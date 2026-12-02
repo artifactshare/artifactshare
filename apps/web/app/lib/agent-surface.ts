@@ -321,7 +321,7 @@ export const capabilitiesMd = [
   '',
   '## Link sharing and expiry',
   '',
-  'Free allows per-artifact link sharing with the same expiry settings as Plus. Uploads from external members stay unavailable on Free.',
+  'Free allows per-artifact link sharing with the same expiry settings as Plus.',
   'Plus allows per-artifact link sharing and lets the owner set the default and maximum expiry. Plus has no workspace-wide link-sharing switch.',
   'Team adds workspace-wide link-sharing enable/disable controls for owners and admins. New Team workspaces have link sharing disabled.',
   'The default and maximum expiry are 1 to 365 days. The initial default is 30 days and the initial maximum is unlimited. A no-expiration default requires a no-limit maximum. MCP and CLI return link_expires_at as a UTC timestamp or null.',

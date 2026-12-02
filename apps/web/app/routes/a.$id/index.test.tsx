@@ -313,11 +313,11 @@ function seedViewerWorld() {
   sqlite.exec(`
     INSERT INTO workspaces (
       id, hd, email_domain, name, created_at, plan, link_sharing_enabled,
-      external_posting_enabled, link_expiry_default_days, link_expiry_max_days
+      link_expiry_default_days, link_expiry_max_days
     ) VALUES
-      ('ws1', 'example.com', NULL, 'Example', '${AT}', 'plus', 1, 1, 30, NULL),
-      ('ws2', NULL, NULL, 'Other', '${AT}', 'plus', 1, 0, 30, NULL),
-      ('external-ws', 'outside.example', NULL, 'Outside', '${AT}', 'plus', 1, 0,
+      ('ws1', 'example.com', NULL, 'Example', '${AT}', 'plus', 1, 30, NULL),
+      ('ws2', NULL, NULL, 'Other', '${AT}', 'plus', 1, 30, NULL),
+      ('external-ws', 'outside.example', NULL, 'Outside', '${AT}', 'plus', 1,
         30, NULL);
     INSERT INTO users (
       id, email, email_verified, name, image, created_at, updated_at,

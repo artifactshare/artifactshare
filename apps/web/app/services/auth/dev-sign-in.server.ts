@@ -130,7 +130,6 @@ async function ensureDevSignInWorkspace(
       created_at: now,
       plan,
       link_sharing_enabled: defaults.linkSharingEnabled ? 1 : 0,
-      external_posting_enabled: defaults.externalPostingEnabled ? 1 : 0,
       link_expiry_default_days: defaults.linkExpiryDefaultDays,
       link_expiry_max_days: defaults.linkExpiryMaxDays,
     })

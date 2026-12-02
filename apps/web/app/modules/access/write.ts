@@ -110,27 +110,7 @@ async function lookupWritableShareable(
   if (await isActiveShareableOwner(db, shareable, user.id)) {
     return shareable
   }
-  if (user.workspaceId !== shareable.workspace_id) {
-    if (access !== 'version' || !user.email || !user.emailVerified) return null
-    const externalGrant = await db
-      .selectFrom('shareable_grants as external_grant')
-      .innerJoin('users as external_user', (join) =>
-        join
-          .on('external_user.id', '=', user.id)
-          .on('external_user.kind', '=', 'human')
-          .on('external_user.email_verified', '=', 1),
-      )
-      .select('external_grant.shareable_id')
-      .where('external_grant.shareable_id', '=', shareableId)
-      .where(
-        lowerEmail('external_grant.granted_email'),
-        '=',
-        user.email.toLowerCase(),
-      )
-      .where(lowerEmail('external_user.email'), '=', user.email.toLowerCase())
-      .executeTakeFirst()
-    return externalGrant ? shareable : null
-  }
+  if (user.workspaceId !== shareable.workspace_id) return null
 
   const member = await db
     .selectFrom('workspace_members')
@@ -224,32 +204,6 @@ export function writableShareableSql(
     sql.ref('shareables.workspace_id'),
     user.id,
   )
-  const externalGrant =
-    access === 'version'
-      ? sql<boolean>`
-      OR (
-        shareables.workspace_id != ${user.workspaceId}
-        AND ${verifiedEmail} <> ''
-        AND EXISTS (
-          SELECT 1 FROM users writable_external_user
-          WHERE writable_external_user.id = ${user.id}
-            AND writable_external_user.kind = 'human'
-            AND writable_external_user.email_verified = 1
-            AND lower(writable_external_user.email) = ${verifiedEmail}
-        )
-        AND EXISTS (
-          SELECT 1 FROM shareable_grants writable_external_grant
-          WHERE writable_external_grant.shareable_id = shareables.id
-            AND lower(writable_external_grant.granted_email) = ${verifiedEmail}
-        )
-        AND EXISTS (
-          SELECT 1 FROM workspaces writable_external_workspace
-          WHERE writable_external_workspace.id = shareables.workspace_id
-            AND writable_external_workspace.plan != 'free'
-            AND writable_external_workspace.external_posting_enabled = 1
-        )
-      )`
-      : sql<boolean>``
   return sql<boolean>`
     ((shareables.owner_user_id = ${user.id}
       AND NOT ${workspaceAccessRevoked})
@@ -304,7 +258,7 @@ export function writableShareableSql(
           )
         )
       )
-    )${externalGrant})`
+    ))`
 }
 
 export function ownedShareables(db: Kysely<DB>, userId: string) {

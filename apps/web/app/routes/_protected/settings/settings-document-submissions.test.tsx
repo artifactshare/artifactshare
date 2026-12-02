@@ -269,7 +269,6 @@ const billingLoaderData: ComponentProps<typeof billing.default>['loaderData'] =
     activeProjectCount: 0,
     projectLimit: null,
     entryContext: 'default',
-    externalPostingEnabled: false,
     contract: null,
     monthlyEstimate: null,
     showOverageProjection: false,

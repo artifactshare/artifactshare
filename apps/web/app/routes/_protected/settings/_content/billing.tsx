@@ -34,10 +34,6 @@ import {
 import { createDb } from '~/services/db.server'
 import { requireWorkspaceOwner } from '~/services/workspace/workspace-roles.server'
 import {
-  canUseExternalPosting,
-  normalizeWorkspaceLinkPolicy,
-} from '~/lib/link-sharing-policy'
-import {
   settingsActiveRole,
   settingsWorkspace,
 } from '../+lib/settings-request.server'
@@ -79,21 +75,19 @@ export async function loader({
   )
   const billingConfigured = isBillingConfigured(env)
   const canManage = role === 'owner'
-  const [activeProjectCount, externalPostingEnabled, contract] =
-    await Promise.all([
-      countActiveProjects(db, user.workspaceId),
-      canUseExternalPosting(normalizeWorkspaceLinkPolicy(workspace)),
-      canManage &&
-      hasSubscription &&
-      billingConfigured &&
-      workspace.stripe_subscription_id
-        ? loadSubscriptionContract(
-            createStripeClient(env),
-            env,
-            workspace.stripe_subscription_id,
-          )
-        : Promise.resolve(null),
-    ])
+  const [activeProjectCount, contract] = await Promise.all([
+    countActiveProjects(db, user.workspaceId),
+    canManage &&
+    hasSubscription &&
+    billingConfigured &&
+    workspace.stripe_subscription_id
+      ? loadSubscriptionContract(
+          createStripeClient(env),
+          env,
+          workspace.stripe_subscription_id,
+        )
+      : Promise.resolve(null),
+  ])
 
   const estimateNow = new Date()
   const readProjection = sharedOverageProjection(user.workspaceId, estimateNow)
@@ -139,7 +133,6 @@ export async function loader({
     activeProjectCount,
     projectLimit: projectLimitForPlan(workspace.plan),
     entryContext,
-    externalPostingEnabled,
     contract,
     monthlyEstimate,
   }

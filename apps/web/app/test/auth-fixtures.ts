@@ -46,7 +46,6 @@ export function workspaceSnapshot(
     stripe_subscription_id: null,
     stripe_subscription_status: '',
     link_sharing_enabled: 1,
-    external_posting_enabled: 1,
     link_expiry_default_days: null,
     link_expiry_max_days: null,
     ...overrides,

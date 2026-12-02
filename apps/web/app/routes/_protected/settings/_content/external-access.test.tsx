@@ -41,7 +41,6 @@ test('preview parses the complete draft and resume without invoking a mutation',
     defaultDays: '7',
     maxDays: '30',
     linkSharingEnabled: 'false',
-    externalPostingEnabled: 'false',
     resume: 'linkSharing',
   })
   const result = await action({
@@ -67,7 +66,6 @@ test('preview parses the complete draft and resume without invoking a mutation',
       defaultUnlimited: false,
       maxUnlimited: false,
       linkSharingEnabled: false,
-      externalPostingEnabled: false,
     },
     resume: 'linkSharing',
   })
@@ -78,7 +76,6 @@ test('preview parses the complete draft and resume without invoking a mutation',
       linkExpiryDefaultDays: 7,
       linkExpiryMaxDays: 30,
       linkSharingEnabled: true,
-      externalPostingEnabled: false,
     },
   )
   expect(services.updateWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
@@ -162,7 +159,7 @@ test('successful save returns the authoritative shortened count', async () => {
   })
 })
 
-test('Free owners have a billing link and explicit page-wide save instructions', () => {
+test('Free owners see link sharing only and explicit page-wide save instructions', () => {
   const router = createMemoryRouter([
     {
       path: '/',
@@ -180,7 +177,6 @@ test('Free owners have a billing link and explicit page-wide save instructions',
                 policy: {
                   plan: 'free',
                   linkSharingEnabled: true,
-                  externalPostingEnabled: false,
                   linkExpiryDefaultDays: 30,
                   linkExpiryMaxDays: null,
                 },
@@ -196,10 +192,7 @@ test('Free owners have a billing link and explicit page-wide save instructions',
       <RouterProvider router={router} />
     </LocaleProvider>,
   )
-  expect(html).toContain('href="/settings/billing"')
-  expect(html).toContain(
-    'External posting is available on Plus and Team. View Plan and billing.',
-  )
+  expect(html).not.toMatch(/external posting/i)
   expect(html).toContain('All changes on this page require Save changes.')
   expect(html).not.toContain('Unsaved changes')
   router.dispose()
@@ -254,7 +247,6 @@ test.each([false, true])(
     const policy = {
       plan: 'team' as const,
       linkSharingEnabled: true,
-      externalPostingEnabled: true,
       linkExpiryDefaultDays: 30,
       linkExpiryMaxDays: 90,
     }
@@ -361,7 +353,6 @@ test.each([
                     policy: {
                       plan: 'team',
                       linkSharingEnabled: true,
-                      externalPostingEnabled: true,
                       linkExpiryDefaultDays: 30,
                       linkExpiryMaxDays: 30,
                     },
@@ -410,17 +401,8 @@ test.each(['en', 'ja'] as const)(
     const { t } = bindI18n(locale)
     const resumeGuidance =
       locale === 'en'
-        ? {
-            link: 'Only the workspace owner can resume link sharing.',
-            posting: 'Only the workspace owner can resume external posting.',
-            both: 'Only the workspace owner can resume link sharing and external posting.',
-          }
-        : {
-            link: 'リンク共有を再開できるのは、ワークスペースのオーナーだけです。',
-            posting:
-              '外部からの投稿を再開できるのは、ワークスペースのオーナーだけです。',
-            both: 'リンク共有と外部からの投稿を再開できるのは、ワークスペースのオーナーだけです。',
-          }
+        ? 'Only the workspace owner can resume link sharing.'
+        : 'リンク共有を再開できるのは、ワークスペースのオーナーだけです。'
     for (const [plan, linkSharingEnabled, linkExpiryMaxDays] of [
       ['free', false, 90],
       ['plus', false, 90],
@@ -449,7 +431,6 @@ test.each(['en', 'ja'] as const)(
                       policy: {
                         plan,
                         linkSharingEnabled,
-                        externalPostingEnabled: false,
                         linkExpiryDefaultDays: 14,
                         linkExpiryMaxDays,
                       },
@@ -507,34 +488,22 @@ test.each(['en', 'ja'] as const)(
           !restricted,
         )
         const policy = doc.querySelector('section')!
-        const expectedGuidance =
-          plan === 'free'
-            ? resumeGuidance.link
-            : linkSharingEnabled
-              ? resumeGuidance.posting
-              : resumeGuidance.both
         const paragraphs = [...policy.querySelectorAll('p')].map(
           (p) => p.textContent,
         )
-        expect(
-          Object.values(resumeGuidance).filter((note) =>
-            paragraphs.includes(note),
-          ),
-        ).toEqual(plan !== 'team' && restricted ? [expectedGuidance] : [])
+        expect(paragraphs.includes(resumeGuidance)).toBe(
+          plan !== 'team' && restricted && !linkSharingEnabled,
+        )
         expect(policy.querySelector('#resume-linkSharing') !== null).toBe(
           plan !== 'team' && !restricted && !linkSharingEnabled,
         )
-        expect(policy.querySelector('#resume-externalPosting') !== null).toBe(
-          plan === 'plus' && !restricted,
+        expect(policy.textContent).not.toMatch(
+          /external posting|外部からの投稿/i,
         )
         if (plan === 'team')
           expect(
             policy.textContent.includes(t('externalAccess.readOnly')),
           ).toBe(restricted)
-        if (plan === 'free')
-          expect(policy.textContent).toContain(
-            t('externalAccess.externalPosting.comparePlans'),
-          )
       }
     }
   },

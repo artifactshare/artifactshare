@@ -336,7 +336,6 @@ async function seedExternalProject(
     role?: 'viewer' | 'contributor' | 'manager'
     storageUsedBytes?: number
     plan?: 'free' | 'plus' | 'team'
-    externalPostingEnabled?: boolean
     stripeSubscriptionStatus?: string
   } = {},
 ) {
@@ -348,14 +347,6 @@ async function seedExternalProject(
       name: 'External workspace',
       created_at: '2026-05-22T00:00:00.000Z',
       plan: opts.plan ?? 'plus',
-      external_posting_enabled:
-        opts.externalPostingEnabled === undefined
-          ? opts.plan === 'free'
-            ? 0
-            : 1
-          : opts.externalPostingEnabled
-            ? 1
-            : 0,
       stripe_subscription_status: opts.stripeSubscriptionStatus ?? 'none',
       storage_used_bytes: opts.storageUsedBytes ?? 0,
       storage_updated_at: '2026-05-22T00:00:00.000Z',
@@ -6943,7 +6934,7 @@ describe('cross-workspace owner operations', () => {
     await seedExternalProject(db)
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
@@ -6966,7 +6957,7 @@ describe('cross-workspace owner operations', () => {
     await seedExternalProject(db)
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const uploaded = await uploadShareable(db, OWNER, {
@@ -7052,7 +7043,7 @@ describe('cross-workspace owner operations', () => {
     await seedExternalProject(db)
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', OWNER.workspaceId)
       .execute()
     const begun = await beginStaticSiteBundleUploadSession(db, OWNER)
@@ -8416,13 +8407,12 @@ describe('deleteShareable', () => {
   })
 
   test.each(['free', 'team'] as const)(
-    'a manager in the project workspace deletes another poster file on %s with external posting off',
+    'a manager in the project workspace deletes another poster file on %s',
     async (plan) => {
       await seedExternalProject(db, {
         posterEmail: EXT_MANAGER.email,
         role: 'manager',
         plan,
-        externalPostingEnabled: false,
       })
       await seedExternalProjectManager(db)
       await seedProjectShareableWithVersions(db, {
@@ -9160,11 +9150,6 @@ describe('member removal credential blocking', () => {
   test.each(['single_file', 'static_site'] as const)(
     'removed owner cannot write a %s version through an explicit grant from outside the workspace',
     async (kind) => {
-      await db
-        .updateTable('workspaces')
-        .set({ external_posting_enabled: 1 })
-        .where('id', '=', TEAM_WS)
-        .execute()
       const member = removedMemberUser(TEAM_WS)
       let artifactId: string
       if (kind === 'single_file') {

@@ -20,10 +20,6 @@ export type ComparisonValues =
   | Record<BillingCurrency, readonly string[]>
 type ComparisonRow = { label: string; values: ComparisonValues }
 type Faq = { question: string; answer: string }
-export const EXTERNAL_POSTING_FEATURE = {
-  en: 'Uploads from external members',
-  ja: '社外メンバーからの投稿',
-} as const
 const LINK_SHARING_FEATURE = {
   en: 'Link sharing with expiration settings',
   ja: '認証なしのリンク共有（期限設定付き）',
@@ -75,7 +71,6 @@ const commonFeatures = {
       `Up to ${PLAN_DISPLAY.plus.projects} projects`,
       'No additional fees based on the number of publishers, viewers, or commenters',
       LINK_SHARING_FEATURE.en,
-      EXTERNAL_POSTING_FEATURE.en,
       `Continue beyond ${PLAN_DISPLAY.plus.storage}`,
       'Post directly from AI tools via CLI or MCP server',
       'Share HTML, Markdown, and static sites',
@@ -86,7 +81,6 @@ const commonFeatures = {
       `${PLAN_DISPLAY.team.projects} projects`,
       'No additional fees based on the number of publishers, viewers, or commenters',
       TEAM_LINK_SHARING_FEATURE.en,
-      EXTERNAL_POSTING_FEATURE.en,
       'Contributor and storage management',
       `Continue beyond ${PLAN_DISPLAY.team.storage}`,
       'Post directly from AI tools via CLI or MCP server',
@@ -109,7 +103,6 @@ const commonFeatures = {
       `プロジェクト ${PLAN_DISPLAY.plus.projects} 件`,
       '投稿者・閲覧者・コメント参加者の人数による追加料金なし',
       LINK_SHARING_FEATURE.ja,
-      EXTERNAL_POSTING_FEATURE.ja,
       `${PLAN_DISPLAY.plus.storage} を超えても継続利用可能`,
       'CLI・MCP サーバーから AI で直接投稿',
       'HTML、Markdown、静的サイトの共有',
@@ -120,7 +113,6 @@ const commonFeatures = {
       'プロジェクト数無制限',
       '投稿者・閲覧者・コメント参加者の人数による追加料金なし',
       TEAM_LINK_SHARING_FEATURE.ja,
-      EXTERNAL_POSTING_FEATURE.ja,
       '投稿者と保存容量の運用管理',
       `${PLAN_DISPLAY.team.storage} を超えても継続利用可能`,
       'CLI・MCP サーバーから AI で直接投稿',
@@ -174,7 +166,7 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
             description: '小さな社内試用や単発の共有から始める',
             priceNote: 'クレジットカード不要',
             features: commonFeatures.ja.free,
-            note: `保存容量が ${PLAN_DISPLAY.free.storage} に達すると、新しいアップロードは停止します。社外メンバーからの投稿は Plus プランと Team プランで利用できます。`,
+            note: `保存容量が ${PLAN_DISPLAY.free.storage} に達すると、新しいアップロードは停止します。`,
           },
           plus: {
             description: 'ひとりから少人数で、案件やプロジェクトに継続して使う',
@@ -219,7 +211,6 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
               '期限設定・ワークスペース管理付き',
             ],
           },
-          { label: '社外メンバーからの投稿', values: ['—', 'あり', 'あり'] },
           { label: '投稿者と保存容量の運用管理', values: ['—', '—', 'あり'] },
           {
             label: 'プランの保存容量を超えた継続利用',
@@ -300,7 +291,7 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
             description: 'For small internal trials and one-off sharing',
             priceNote: 'No credit card required',
             features: commonFeatures.en.free,
-            note: `New uploads stop when storage reaches ${PLAN_DISPLAY.free.storage}. Uploads from external members are available on Plus and Team.`,
+            note: `New uploads stop when storage reaches ${PLAN_DISPLAY.free.storage}.`,
           },
           plus: {
             description:
@@ -342,10 +333,6 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
               'With expiration settings',
               'With expiration settings and workspace controls',
             ],
-          },
-          {
-            label: 'Uploads from external members',
-            values: ['—', 'Included', 'Included'],
           },
           {
             label: 'Contributor and storage management',
@@ -413,34 +400,6 @@ export const PRICING_COPY: Record<'en' | 'ja', PricingCopy> = {
   ja: makeCopy('ja'),
 }
 
-export function pricingCopyForBilling(
-  locale: 'en' | 'ja',
-  externalPostingEnabled: boolean,
-): PricingCopy {
-  const copy = PRICING_COPY[locale]
-  if (externalPostingEnabled) return copy
-
-  const externalPostingFeature = EXTERNAL_POSTING_FEATURE[locale]
-  return {
-    ...copy,
-    plans: {
-      ...copy.plans,
-      plus: {
-        ...copy.plans.plus,
-        features: copy.plans.plus.features.filter(
-          (feature) => feature !== externalPostingFeature,
-        ),
-      },
-      team: {
-        ...copy.plans.team,
-        features: copy.plans.team.features.filter(
-          (feature) => feature !== externalPostingFeature,
-        ),
-      },
-    },
-  }
-}
-
 export function comparisonValuesForCurrency(
   values: ComparisonValues,
   currency: BillingCurrency,
@@ -474,5 +433,5 @@ export function pricingMarkdown(): string {
     currency: BillingCurrency,
     interval: PriceInterval,
   ) => formatPrice(currency, BILLING_PRICES[plan][currency][interval])
-  return `# Artifact Share pricing\n\nFree, Plus, and Team plans do not charge by contributor count.\n\n| Plan | JPY monthly | JPY yearly | USD monthly | USD yearly |\n|---|---:|---:|---:|---:|\n| Free | ${p('free', 'jpy', 'month')} | ${p('free', 'jpy', 'year')} | ${p('free', 'usd', 'month')} | ${p('free', 'usd', 'year')} |\n| Plus | ${p('plus', 'jpy', 'month')} | ${p('plus', 'jpy', 'year')} | ${p('plus', 'usd', 'month')} | ${p('plus', 'usd', 'year')} |\n| Team | ${p('team', 'jpy', 'month')} | ${p('team', 'jpy', 'year')} | ${p('team', 'usd', 'month')} | ${p('team', 'usd', 'year')} |\n\n- Free: ${PLAN_DISPLAY.free.storage} storage, ${PLAN_DISPLAY.free.projects} projects. New uploads stop at the storage limit. Per-artifact link sharing with expiration settings is included; uploads from external members are unavailable.\n- Plus: ${PLAN_DISPLAY.plus.storage} storage, ${PLAN_DISPLAY.plus.projects} projects. Per-artifact link sharing with expiration settings and uploads from external members are included.\n- Team: ${PLAN_DISPLAY.team.storage} storage, unlimited projects. Link sharing and uploads from external members include workspace-wide controls.\n- Active Plus and Team subscriptions can continue beyond included storage for ${formatStorageOveragePrice('jpy')} per GB-month or ${formatStorageOveragePrice('usd')} per GB-month.\n- Paid-plan prices exclude tax. Yearly plans are billed once per year.\n\nSee [pricing](https://artifactshare.com/pricing).\n`
+  return `# Artifact Share pricing\n\nFree, Plus, and Team plans do not charge by contributor count.\n\n| Plan | JPY monthly | JPY yearly | USD monthly | USD yearly |\n|---|---:|---:|---:|---:|\n| Free | ${p('free', 'jpy', 'month')} | ${p('free', 'jpy', 'year')} | ${p('free', 'usd', 'month')} | ${p('free', 'usd', 'year')} |\n| Plus | ${p('plus', 'jpy', 'month')} | ${p('plus', 'jpy', 'year')} | ${p('plus', 'usd', 'month')} | ${p('plus', 'usd', 'year')} |\n| Team | ${p('team', 'jpy', 'month')} | ${p('team', 'jpy', 'year')} | ${p('team', 'usd', 'month')} | ${p('team', 'usd', 'year')} |\n\n- Free: ${PLAN_DISPLAY.free.storage} storage, ${PLAN_DISPLAY.free.projects} projects. New uploads stop at the storage limit. Per-artifact link sharing with expiration settings is included.\n- Plus: ${PLAN_DISPLAY.plus.storage} storage, ${PLAN_DISPLAY.plus.projects} projects. Per-artifact link sharing with expiration settings is included.\n- Team: ${PLAN_DISPLAY.team.storage} storage, unlimited projects. Link sharing includes workspace-wide controls.\n- Active Plus and Team subscriptions can continue beyond included storage for ${formatStorageOveragePrice('jpy')} per GB-month or ${formatStorageOveragePrice('usd')} per GB-month.\n- Paid-plan prices exclude tax. Yearly plans are billed once per year.\n\nSee [pricing](https://artifactshare.com/pricing).\n`
 }

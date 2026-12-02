@@ -68,11 +68,6 @@ async function submitPolicy(
     ...(hasFormField(form, 'linkSharingEnabled') && {
       linkSharingEnabled: form.getAll('linkSharingEnabled').includes('true'),
     }),
-    ...(hasFormField(form, 'externalPostingEnabled') && {
-      externalPostingEnabled: form
-        .getAll('externalPostingEnabled')
-        .includes('true'),
-    }),
   }
   function failure(code: string) {
     return data(
@@ -108,13 +103,7 @@ async function submitPolicy(
         .getAll('linkSharingEnabled')
         .some((value) => value === 'true'),
     }),
-    ...(hasFormField(form, 'externalPostingEnabled') && {
-      externalPostingEnabled: form
-        .getAll('externalPostingEnabled')
-        .some((value) => value === 'true'),
-    }),
     ...(resume === 'linkSharing' && { linkSharingEnabled: true }),
-    ...(resume === 'externalPosting' && { externalPostingEnabled: true }),
   }
   const preview = await previewWorkspaceExternalAccessPolicy(
     createDb(),

@@ -531,8 +531,7 @@ const updateDefinition = define({
 
 Access:
   You can update your own artifact or another artifact you have collaborative access to.
-  A verified external viewer can update an artifact explicitly shared with their email
-  when the artifact workspace allows external posting.
+  People outside the artifact's workspace can view an artifact shared with them but cannot update it.
 
 After login --preset agent, pass --expected-version <version-id> using
 data.version.id from the previous successful share or update output.

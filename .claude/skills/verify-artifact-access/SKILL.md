@@ -113,7 +113,7 @@ Assumed:
 - Email matching is exact. `lowerEmail`, `grantMatchEmail`, and the session's `emailVerified` against the database's `email_verified` are one boolean each.
 - Link expiry is one of four classes, read by `activeLinkExpiry`. The string formats behind them are not in the model. Each list, `facts`, and `checkAnonymousLinkAccess` (`modules/access/link-access.ts`) read expiry with `activeLinkExpiry`, so every open, anonymous ones included, decides with it. The search index prefilter builds its expiry clause from the same `linkExpiryShape` (`lib/link-expiry-sql.ts`).
 - Every list in the coverage table starts from `visibleShareables`, so the workspace check lives inside `canListSql` and the scope. The session's `workspaceId` that scope `workspace` and the feed's `mineScopeSql` take is the viewer's `users.workspace_id`.
-- The viewer's own `users.workspace_id` is what `sameWs` means, not a `workspace_members` row. The product does write an active `workspace_members` row outside the holder's own workspace: `reserveContributorSlot` writes one in the host workspace when an external contributor posts into a shared project. `events.server.test.ts` covers that viewer.
+- The viewer's own `users.workspace_id` is what `sameWs` means, not a `workspace_members` row. An active `workspace_members` row outside the holder's own workspace can still exist: `reserveContributorSlot` wrote one in the host workspace when someone from another workspace posted into a shared project, before external posting was removed. `events.server.test.ts` covers that viewer.
 
 Left out:
 

@@ -676,7 +676,6 @@ async function seedStaticSite() {
       created_at: '2026-05-22T00:00:00.000Z',
       plan: 'plus',
       link_sharing_enabled: 1,
-      external_posting_enabled: 1,
     })
     .execute()
   await db
@@ -2568,7 +2567,6 @@ describe('handleArtifactSandboxRequest', () => {
         created_at: '2026-05-22T00:00:00.000Z',
         plan: 'plus',
         link_sharing_enabled: 1,
-        external_posting_enabled: 1,
       })
       .execute()
     await db
@@ -4568,7 +4566,6 @@ describe('handleArtifactSandboxRequest', () => {
         created_at: '2026-05-22T00:00:00.000Z',
         plan: 'plus',
         link_sharing_enabled: 1,
-        external_posting_enabled: 1,
       })
       .execute()
     await db

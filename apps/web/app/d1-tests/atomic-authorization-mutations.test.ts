@@ -110,8 +110,8 @@ async function seedProject(prefix: string) {
     database
       .prepare(
         `INSERT INTO workspaces (
-          id, name, plan, external_posting_enabled, created_at
-        ) VALUES (?, ?, 'team', 1, ?)`,
+          id, name, plan, created_at
+        ) VALUES (?, ?, 'team', ?)`,
       )
       .bind(`${prefix}-ws`, prefix, at),
     database

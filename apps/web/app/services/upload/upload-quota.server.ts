@@ -158,13 +158,11 @@ export async function reserveContributorSlot(
     userId,
     now,
     limit,
-    externalPosting = false,
   }: {
     workspaceId: string
     userId: string
     now: string
     limit: number
-    externalPosting?: boolean
   },
 ): Promise<ContributorSlotReservation> {
   const unreserved = {
@@ -184,17 +182,7 @@ export async function reserveContributorSlot(
       .executeTakeFirst(),
     isWorkspaceAccessRevoked(db, workspaceId, userId),
   ])
-  if (workspaceAccessRevoked) {
-    if (!externalPosting || uploader?.kind !== 'human') {
-      return { kind: 'workspace-access-revoked' }
-    }
-    const workspace = await db
-      .selectFrom('workspaces')
-      .select('id')
-      .where('id', '=', workspaceId)
-      .executeTakeFirst()
-    return workspace ? unreserved : { kind: 'workspace-missing' }
-  }
+  if (workspaceAccessRevoked) return { kind: 'workspace-access-revoked' }
   if (uploader?.kind === 'bot') return unreserved
 
   const holders = contributedOrReservedHumansSql(workspaceId, now)

@@ -313,7 +313,6 @@ export async function loadWorkspaceLinkPolicy(
       'id',
       'plan',
       'link_sharing_enabled',
-      'external_posting_enabled',
       'link_expiry_default_days',
       'link_expiry_max_days',
     ])
@@ -324,7 +323,6 @@ export async function loadWorkspaceLinkPolicy(
 
 export type WorkspaceExternalAccessPatch = Partial<{
   linkSharingEnabled: boolean
-  externalPostingEnabled: boolean
   linkExpiryDefaultDays: number | null
   linkExpiryMaxDays: number | null
 }>
@@ -412,10 +410,8 @@ async function resolveWorkspaceExternalAccessPolicy(
 > {
   if (Object.keys(patch).length === 0) return { kind: 'invalid-patch' }
   if (
-    (patch.linkSharingEnabled !== undefined &&
-      typeof patch.linkSharingEnabled !== 'boolean') ||
-    (patch.externalPostingEnabled !== undefined &&
-      typeof patch.externalPostingEnabled !== 'boolean')
+    patch.linkSharingEnabled !== undefined &&
+    typeof patch.linkSharingEnabled !== 'boolean'
   ) {
     return { kind: 'invalid-patch' }
   }
@@ -426,7 +422,6 @@ async function resolveWorkspaceExternalAccessPolicy(
       'id',
       'plan',
       'link_sharing_enabled',
-      'external_posting_enabled',
       'link_expiry_default_days',
       'link_expiry_max_days',
     ])
@@ -451,12 +446,8 @@ async function resolveWorkspaceExternalAccessPolicy(
 
   if (planTier(current.plan) !== 'team') {
     const onlyResumesDisabledPolicy =
-      (patch.linkSharingEnabled === undefined ||
-        (patch.linkSharingEnabled === true && !current.linkSharingEnabled)) &&
-      (patch.externalPostingEnabled === undefined ||
-        (planTier(current.plan) === 'individual' &&
-          patch.externalPostingEnabled === true &&
-          !current.externalPostingEnabled))
+      patch.linkSharingEnabled === undefined ||
+      (patch.linkSharingEnabled === true && !current.linkSharingEnabled)
     if (!onlyResumesDisabledPolicy) return { kind: 'forbidden' }
   }
 
@@ -466,10 +457,6 @@ async function resolveWorkspaceExternalAccessPolicy(
       patch.linkSharingEnabled !== undefined
         ? patch.linkSharingEnabled
         : current.linkSharingEnabled,
-    externalPostingEnabled:
-      patch.externalPostingEnabled !== undefined
-        ? patch.externalPostingEnabled
-        : current.externalPostingEnabled,
     linkExpiryDefaultDays:
       patch.linkExpiryDefaultDays !== undefined
         ? patch.linkExpiryDefaultDays
@@ -563,9 +550,6 @@ export async function updateWorkspaceExternalAccessPolicy(
   )
   const workspaceSet = {
     link_sharing_enabled: next.linkSharingEnabled ? 1 : 0,
-    ...(current.plan !== 'free' && {
-      external_posting_enabled: next.externalPostingEnabled ? 1 : 0,
-    }),
     link_expiry_default_days: next.linkExpiryDefaultDays,
     link_expiry_max_days: next.linkExpiryMaxDays,
   }

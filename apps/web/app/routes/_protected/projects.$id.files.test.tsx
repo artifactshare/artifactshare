@@ -123,13 +123,13 @@ beforeEach(() => {
 
 describe('project files subpage loader', () => {
   test.each(['contributor', 'manager'] as const)(
-    'a %s from another workspace cannot upload, even with external posting on',
+    'a %s from another workspace cannot upload',
     async (role) => {
       const { db } = await fixture()
 
       await db
         .updateTable('workspaces')
-        .set({ plan: 'team', external_posting_enabled: 1 })
+        .set({ plan: 'team' })
         .where('id', '=', 'w2')
         .execute()
       await db

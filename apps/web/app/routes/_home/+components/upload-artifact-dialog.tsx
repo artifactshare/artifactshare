@@ -123,11 +123,8 @@ async function readUploadError(res: Response) {
 export function shouldShowSlackNotification(
   hasSlackChannel: boolean | undefined,
   visibility: EditableVisibility,
-  hasExternalPosting: boolean,
 ) {
-  return Boolean(
-    hasSlackChannel && (hasExternalPosting || visibility !== 'private'),
-  )
+  return Boolean(hasSlackChannel && visibility !== 'private')
 }
 
 export function appendSlackNotificationPreference(
@@ -173,11 +170,6 @@ interface UploadArtifactDialogProps {
     slackChannelName?: string | null
     slackRequiresReauthorization?: boolean
     shareDefaults?: ReadonlyArray<ProjectUploadShareDefault>
-    externalPosting?: {
-      audienceCount: number
-      externalCount: number
-      workspaceName?: string | null
-    } | null
   } | null
 }
 
@@ -384,11 +376,9 @@ export function UploadArtifactDialog({
     [],
   )
 
-  const externalPosting = destination?.externalPosting ?? null
   const showSlackNotification = shouldShowSlackNotification(
     destination?.hasSlackChannel,
     currentState.visibility,
-    Boolean(externalPosting),
   )
 
   return (
@@ -438,18 +428,16 @@ export function UploadArtifactDialog({
           </button>
         </div>
 
-        {!externalPosting ? (
-          <UploadVisibilitySelector
-            label={t('upload.visibility.label')}
-            visibility={currentState.visibility}
-            workspaceHd={workspaceHd}
-            availableVisibilities={availableVisibilities}
-            t={t}
-            onSelect={(visibility) =>
-              dispatch({ type: 'visibility-selected', visibility })
-            }
-          />
-        ) : null}
+        <UploadVisibilitySelector
+          label={t('upload.visibility.label')}
+          visibility={currentState.visibility}
+          workspaceHd={workspaceHd}
+          availableVisibilities={availableVisibilities}
+          t={t}
+          onSelect={(visibility) =>
+            dispatch({ type: 'visibility-selected', visibility })
+          }
+        />
         <UploadSlackNotification
           visible={showSlackNotification}
           requiresReauthorization={
@@ -468,7 +456,7 @@ export function UploadArtifactDialog({
           destination={destination}
           visibility={currentState.visibility}
         />
-        {currentState.visibility === 'private' && !externalPosting ? (
+        {currentState.visibility === 'private' ? (
           <UploadInitialGrants
             grantInput={currentState.grantInput}
             grantEmails={currentState.grantEmails}
@@ -633,44 +621,6 @@ function UploadDestination({
   )
 }
 
-function ExternalUploadNote({
-  audienceCount,
-  externalCount,
-  workspaceName = null,
-  baseVisibility,
-}: {
-  audienceCount: number
-  externalCount: number
-  workspaceName?: string | null
-  baseVisibility: ProjectBaseVisibility
-}) {
-  const { t } = useT()
-
-  return (
-    <section className={uploadProjectDefaultsClassName}>
-      <p className={uploadProjectDefaultsCopyClassName}>
-        {t('upload.external.savedNote')}
-      </p>
-      {baseVisibility === 'workspace' && workspaceName ? (
-        <p className={uploadProjectDefaultsCopyClassName}>
-          {t('upload.external.workspaceNote', { workspace: workspaceName })}
-        </p>
-      ) : null}
-      <p className={uploadProjectDefaultsCopyClassName}>
-        {externalCount > 0
-          ? t('upload.external.audienceWithExternal', {
-              count: audienceCount,
-              external: externalCount,
-            })
-          : t('upload.external.audience', { count: audienceCount })}
-      </p>
-      <p className={uploadProjectDefaultsCopyClassName}>
-        {t('upload.external.selfNote')}
-      </p>
-    </section>
-  )
-}
-
 function UploadProjectAudience({
   defaults,
   baseVisibility,
@@ -730,16 +680,8 @@ function UploadAudienceNote({
   destination: UploadArtifactDialogProps['destination']
   visibility: EditableVisibility
 }) {
-  const externalPosting = destination?.externalPosting ?? null
   const projectShareDefaults = destination?.shareDefaults ?? []
-  return destination && externalPosting ? (
-    <ExternalUploadNote
-      audienceCount={externalPosting.audienceCount}
-      externalCount={externalPosting.externalCount}
-      workspaceName={externalPosting.workspaceName}
-      baseVisibility={destination.baseVisibility ?? 'workspace'}
-    />
-  ) : destination &&
+  return destination &&
     visibility === 'project' &&
     projectShareDefaults.length > 0 ? (
     <UploadProjectAudience

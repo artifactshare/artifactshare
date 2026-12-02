@@ -301,7 +301,6 @@ export async function loader({
           'artifact_ws.email_domain as artifact_workspace_email_domain',
           'artifact_ws.plan as artifact_workspace_plan',
           'artifact_ws.link_sharing_enabled as artifact_workspace_link_sharing_enabled',
-          'artifact_ws.external_posting_enabled as artifact_workspace_external_posting_enabled',
           'artifact_ws.link_expiry_default_days as artifact_workspace_link_expiry_default_days',
           'artifact_ws.link_expiry_max_days as artifact_workspace_link_expiry_max_days',
           'container_creator.email as container_creator_email',
@@ -383,8 +382,6 @@ export async function loader({
   const linkPolicy = normalizeWorkspaceLinkPolicy({
     plan: shareable.artifact_workspace_plan,
     link_sharing_enabled: shareable.artifact_workspace_link_sharing_enabled,
-    external_posting_enabled:
-      shareable.artifact_workspace_external_posting_enabled,
     link_expiry_default_days:
       shareable.artifact_workspace_link_expiry_default_days,
     link_expiry_max_days: shareable.artifact_workspace_link_expiry_max_days,

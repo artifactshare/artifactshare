@@ -102,7 +102,7 @@ describe('project share defaults', () => {
     await seedWorkspace(db)
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', 'ws-a')
       .execute()
     await seedProject(db)
@@ -898,7 +898,7 @@ describe('canEditProjectContainer', () => {
     ).resolves.toBe(false)
   })
 
-  test('a removed creator with a manager grant cannot edit, whatever the old external posting setting', async () => {
+  test('a removed creator with a manager grant cannot edit', async () => {
     await db
       .insertInto('workspace_members')
       .values({
@@ -916,17 +916,16 @@ describe('canEditProjectContainer', () => {
     })
     const user = { id: 'u1', email: 'owner@example.com', emailVerified: true }
 
-    await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', user),
-    ).resolves.toBe(false)
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', 'ws-a')
-      .execute()
-    await expect(
-      canEditProjectContainer(db, 'ws-a', 'project-a', user),
-    ).resolves.toBe(false)
+    for (const plan of ['free', 'plus', 'team'] as const) {
+      await db
+        .updateTable('workspaces')
+        .set({ plan })
+        .where('id', '=', 'ws-a')
+        .execute()
+      await expect(
+        canEditProjectContainer(db, 'ws-a', 'project-a', user),
+      ).resolves.toBe(false)
+    }
   })
 
   test('a removed creator cannot archive the project through management loading', async () => {
@@ -1020,13 +1019,8 @@ describe('canEditProjectContainer', () => {
     ).resolves.toBe(true)
   })
 
-  test.each([
-    { plan: 'free', external_posting_enabled: 0 },
-    { plan: 'team', external_posting_enabled: 0 },
-    { plan: 'plus', external_posting_enabled: 1 },
-    { plan: 'team', external_posting_enabled: 1 },
-  ] as const)(
-    'a manager from another workspace cannot edit the project ($plan, $external_posting_enabled)',
+  test.each([{ plan: 'free' }, { plan: 'plus' }, { plan: 'team' }] as const)(
+    'a manager from another workspace cannot edit the project ($plan)',
     async (workspace) => {
       await seedWorkspaceB(db)
       await db
@@ -1107,7 +1101,7 @@ describe('canEditProjectContainer', () => {
   })
 })
 
-describe('project roles without external posting', () => {
+describe('project roles inside the workspace', () => {
   let db: Kysely<DB>
   const creator = { id: 'u1', email: 'owner@example.com', emailVerified: true }
   const member = {
@@ -1127,11 +1121,7 @@ describe('project roles without external posting', () => {
     await db.destroy()
   })
 
-  test.each([
-    { plan: 'free', external_posting_enabled: 0 },
-    { plan: 'plus', external_posting_enabled: 0 },
-    { plan: 'team', external_posting_enabled: 0 },
-  ] as const)(
+  test.each([{ plan: 'free' }, { plan: 'plus' }, { plan: 'team' }] as const)(
     'the creator promotes a member to manager, who then edits the audience ($plan)',
     async (workspace) => {
       await db
@@ -1185,7 +1175,7 @@ describe('project roles without external posting', () => {
   )
 })
 
-describe('resolveUploadContainer cross-workspace', () => {
+describe('resolveUploadContainer', () => {
   let db: Kysely<DB>
   const now = '2026-05-22T00:00:00.000Z'
   const poster = {
@@ -1214,7 +1204,6 @@ describe('resolveUploadContainer cross-workspace', () => {
       containerId: 'project-a',
       containerKind: 'project',
       workspaceId: 'ws-a',
-      isExternalPosting: false,
     })
   })
 
@@ -1224,7 +1213,6 @@ describe('resolveUploadContainer cross-workspace', () => {
     if (result.kind !== 'ok') return
     expect(result.containerKind).toBe('inbox')
     expect(result.workspaceId).toBe('ws-a')
-    expect(result.isExternalPosting).toBe(false)
   })
 
   test.each([
@@ -1237,7 +1225,7 @@ describe('resolveUploadContainer cross-workspace', () => {
     async ({ role, plan }) => {
       await db
         .updateTable('workspaces')
-        .set({ plan, external_posting_enabled: 1 })
+        .set({ plan })
         .where('id', '=', 'ws-b')
         .execute()
       await seedShareDefaultForProject(db, {
@@ -1549,7 +1537,7 @@ describe('bot grant guard', () => {
   test('grants viewer and contributor to an active bot', async () => {
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', 'ws-a')
       .execute()
     await expect(
@@ -1870,7 +1858,7 @@ describe('project share-default atomic authorization', () => {
       await seedAtomicBot()
       await db
         .updateTable('workspaces')
-        .set({ plan: 'plus', external_posting_enabled: 1 })
+        .set({ plan: 'plus' })
         .where('id', '=', 'ws-a')
         .execute()
       await seedUser(db, {
@@ -2087,7 +2075,7 @@ describe('project share-default atomic authorization', () => {
   test('refuses a manager save when the manager grant is removed before the batch', async () => {
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', 'ws-a')
       .execute()
     await seedUser(db, { id: 'manager-atomic', email: 'manager@example.com' })
@@ -2130,7 +2118,7 @@ describe('project share-default atomic authorization', () => {
     async ({ home, saved }) => {
       await db
         .updateTable('workspaces')
-        .set({ plan: 'plus', external_posting_enabled: 1 })
+        .set({ plan: 'plus' })
         .where('id', '=', 'ws-a')
         .execute()
       await seedWorkspaceB(db)
@@ -2178,7 +2166,7 @@ describe('project share-default atomic authorization', () => {
   test('refuses a revoked creator even with a manager grant', async () => {
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', 'ws-a')
       .execute()
     await db
@@ -2219,7 +2207,7 @@ describe('project share-default atomic authorization', () => {
   test('applies other writes before a manager removes their own authority', async () => {
     await db
       .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
+      .set({ plan: 'plus' })
       .where('id', '=', 'ws-a')
       .execute()
     await seedUser(db, { id: 'manager-atomic', email: 'manager@example.com' })

@@ -24,7 +24,6 @@ import type { DB } from '~/types/db'
 import {
   isWorkspaceAccessRevoked,
   publisherAuthoritySql,
-  externalPostingAllowedSql,
   uploadPlacementSql,
   findWritableShareable,
   type WritableShareable,
@@ -42,7 +41,6 @@ import {
   resolveLinkSharingWrite,
   type LinkSharingWriteFailure,
 } from '~/services/link/link-sharing.server'
-import { isExternalPostingEnabledForWorkspace } from '~/services/project/project-external-posting.server'
 import {
   resolveUploadContainer,
   placementAssertionQueries,
@@ -194,12 +192,9 @@ export async function appendShareable(
 ): Promise<AppendVersionResult> {
   if (options.authority?.kind === 'publisher') return { kind: 'not-found' }
   const shareableId = shareable.id
-  const externalPosting = await checkExternalVersionUploadAllowed(
-    db,
-    shareable.workspace_id,
-    user.workspaceId,
-  )
-  if (externalPosting.kind !== 'ok') return externalPosting
+  if (shareable.workspace_id !== user.workspaceId) {
+    return { kind: 'invalid-container' }
+  }
   if (
     shareable.artifact_kind === 'static_site' ||
     shareable.artifact_kind === 'pdf' ||
@@ -340,14 +335,8 @@ export async function createVersion(
     return { kind: 'not-found' }
   const agentAuthority = publisher ? null : cliWriteAuthority(authority)
   if (agentAuthority === 'denied') return { kind: 'not-found' }
-  const preserveArtifactIdentity =
-    shareable.owner_user_id !== user.id &&
-    shareable.workspace_id !== user.workspaceId
   const preserveName =
-    requestedPreserveName ||
-    publisher !== null ||
-    agentAuthority !== null ||
-    preserveArtifactIdentity
+    requestedPreserveName || publisher !== null || agentAuthority !== null
   const commitExpectedVersionId =
     expectedCurrentVersionId ??
     (agentAuthority !== null || shareable.owner_user_id !== user.id
@@ -356,12 +345,9 @@ export async function createVersion(
   if (shareable.artifact_kind === 'static_site') {
     return { kind: 'copy-forbidden' }
   }
-  const externalPosting = await checkExternalVersionUploadAllowed(
-    db,
-    shareable.workspace_id,
-    user.workspaceId,
-  )
-  if (externalPosting.kind !== 'ok') return externalPosting
+  if (shareable.workspace_id !== user.workspaceId) {
+    return { kind: 'invalid-container' }
+  }
   const accounting = {
     workspaceId: shareable.workspace_id,
     contributorGuardrailLimit: CONTRIBUTOR_GUARDRAIL_LIMIT,
@@ -475,9 +461,7 @@ export async function createVersion(
       .set({
         ...(preserveName ? {} : { name: file.name }),
         artifact_kind: prepared.artifactKind,
-        ...(preserveArtifactIdentity
-          ? {}
-          : { derived_title: prepared.derivedTitle }),
+        derived_title: prepared.derivedTitle,
         current_version_id: prepared.versionId,
         updated_at: prepared.now,
       })
@@ -515,7 +499,7 @@ export async function createVersion(
         shareableId,
         sql<boolean>`EXISTS (SELECT 1 FROM shareables WHERE id = ${shareableId}
           AND ${writableShareableSql(user, authority, 'version')}
-          AND (shareables.workspace_id = ${user.workspaceId} OR ${externalPostingAllowedSql(sql.ref('shareables.workspace_id'))})
+          AND shareables.workspace_id = ${user.workspaceId}
           AND ${commitExpectedVersionId === undefined ? sql<boolean>`1 = 1` : sql<boolean>`current_version_id = ${commitExpectedVersionId}`}
           AND ${
             agentAuthority !== null || touchArtifactKeyId != null
@@ -551,12 +535,6 @@ export async function createVersion(
       prepared.now,
     )
     if (isLinkPublicationError(err, 'link publication mutation missing')) {
-      const external = await checkExternalVersionUploadAllowed(
-        db,
-        accounting.workspaceId,
-        user.workspaceId,
-      )
-      if (external.kind !== 'ok') return external
       const writable = await findWritableShareable(
         db,
         user,
@@ -580,30 +558,22 @@ export async function createVersion(
 
   if (commitExpectedVersionId !== undefined) {
     if (batchMutationCount(versionInsertResult) === 0) {
-      const [, , writable, latest, externalPostingAfterCommit] =
-        await Promise.all([
-          deleteArtifact(env.BUCKET, prepared.r2Key).catch(() => undefined),
-          releaseQuota(
-            db,
-            accounting.workspaceId,
-            prepared.sizeBytes,
-            prepared.now,
-          ),
-          findWritableShareable(db, user, shareableId, authority, 'version'),
-          db
-            .selectFrom('shareables')
-            .select('current_version_id')
-            .where('id', '=', shareableId)
-            .executeTakeFirst(),
-          checkExternalVersionUploadAllowed(
-            db,
-            accounting.workspaceId,
-            user.workspaceId,
-          ),
-        ])
+      const [, , writable, latest] = await Promise.all([
+        deleteArtifact(env.BUCKET, prepared.r2Key).catch(() => undefined),
+        releaseQuota(
+          db,
+          accounting.workspaceId,
+          prepared.sizeBytes,
+          prepared.now,
+        ),
+        findWritableShareable(db, user, shareableId, authority, 'version'),
+        db
+          .selectFrom('shareables')
+          .select('current_version_id')
+          .where('id', '=', shareableId)
+          .executeTakeFirst(),
+      ])
       if (!writable) return { kind: 'not-found' }
-      if (externalPostingAfterCommit.kind !== 'ok')
-        return externalPostingAfterCommit
       return {
         kind: 'version-conflict',
         currentVersionId: latest?.current_version_id ?? null,
@@ -725,7 +695,6 @@ async function createNewShareableFromFile(
       userId: user.id,
       now: prepared.now,
       limit: accounting.contributorGuardrailLimit,
-      externalPosting: destination.isExternalPosting,
     })
     if (contributorReserved.kind === 'workspace-access-revoked') {
       return { kind: 'workspace-access-revoked' }
@@ -1143,18 +1112,6 @@ async function scheduleArtifactVersionChanged(
     return
   }
   await promise
-}
-
-async function checkExternalVersionUploadAllowed(
-  db: Kysely<DB>,
-  artifactWorkspaceId: string,
-  posterWorkspaceId: string,
-): Promise<{ kind: 'ok' } | { kind: 'invalid-container' }> {
-  if (artifactWorkspaceId === posterWorkspaceId) return { kind: 'ok' }
-  if (!(await isExternalPostingEnabledForWorkspace(db, artifactWorkspaceId))) {
-    return { kind: 'invalid-container' }
-  }
-  return { kind: 'ok' }
 }
 
 async function containsBotGrantEmail(

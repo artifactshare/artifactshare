@@ -338,7 +338,7 @@ describe('suggestRecipients', () => {
     ).resolves.toEqual({ kind: 'forbidden' })
   })
 
-  test('suggests recipients to a project manager in a workspace without external posting', async () => {
+  test('suggests recipients to a project manager in the workspace', async () => {
     const manager: SessionUser = {
       ...OWNER,
       id: 'amy',

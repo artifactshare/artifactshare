@@ -529,9 +529,7 @@ describe('Worker integration harness', () => {
     const env = await worker.getEnv()
     const now = new Date().toISOString()
     await env.DB.batch([
-      env.DB.prepare(
-        "UPDATE workspaces SET plan='plus', external_posting_enabled=1 WHERE id='ws-project'",
-      ),
+      env.DB.prepare("UPDATE workspaces SET plan='plus' WHERE id='ws-project'"),
       env.DB.prepare(
         "INSERT INTO artifact_containers (id,workspace_id,kind,created_by_id,name,created_at,updated_at) VALUES ('external-project','ws-project','project','project-user','Project',?,?)",
       ).bind(now, now),
