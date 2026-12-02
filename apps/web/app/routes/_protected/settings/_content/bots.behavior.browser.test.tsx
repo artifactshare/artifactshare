@@ -76,7 +76,7 @@ const bot = {
 }
 
 test('requires explicit primary replacement, preserves failed input and prevents duplicate saves', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
     Response.json({ projects: [], preferredProject: null, nextCursor: null }),
   )
   await page.viewport(390, 400)
@@ -231,7 +231,7 @@ test('the destinations dialog lists, removes and adds view-only projects and sav
     baseVisibility: 'workspace',
     updatedAt: '2026-01-01',
   }
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
     Response.json({
       projects: [candidate],
       preferredProject: null,
@@ -277,7 +277,7 @@ test('the destinations dialog lists, removes and adds view-only projects and sav
       ),
     )
     await expect
-      .element(page.getByText('Handbook · View only', { exact: true }))
+      .element(page.getByText('Handbook · View only', { exact: true }).last())
       .toBeVisible()
     await page
       .getByRole('button', { name: 'Edit destinations', exact: true })
@@ -497,7 +497,7 @@ test('creation uses the existing picker and recovers from candidate failure and 
 test.each(['bot-conflict', 'bot-stopped'])(
   '%s preserves the draft and refreshes only a revision conflict',
   async (code) => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       Response.json({ projects: [], preferredProject: null, nextCursor: null }),
     )
     let revision = 'original'

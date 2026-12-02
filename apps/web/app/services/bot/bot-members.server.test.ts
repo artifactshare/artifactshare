@@ -895,7 +895,6 @@ describe('ordinary bot approved destinations', () => {
     'archived',
     'foreign',
     'quota',
-    'viewer',
     'non-admin',
     'demoted',
     'stopped',
@@ -922,18 +921,13 @@ describe('ordinary bot approved destinations', () => {
           )
           .run()
       }
-      if (mode === 'quota' || mode === 'viewer') {
-        const count = mode === 'quota' ? 100 : 1
-        for (let i = 0; i < count; i++)
+      if (mode === 'quota')
+        for (let i = 0; i < 100; i++)
           sqlite
             .prepare(
               "INSERT INTO project_share_defaults (id,project_container_id,email,role,created_by_id,created_at,updated_at) VALUES (?,'b',?,'viewer','admin1','2026-01-01','2026-01-01')",
             )
-            .run(
-              `grant-${i}`,
-              mode === 'viewer' ? created.email : `viewer${i}@example.com`,
-            )
-      }
+            .run(`grant-${i}`, `viewer${i}@example.com`)
       if (mode === 'non-admin')
         sqlite
           .prepare(
@@ -976,6 +970,42 @@ describe('ordinary bot approved destinations', () => {
       expect(auditRows('bot.destinations.update')).toHaveLength(0)
     },
   )
+
+  test('adding a destination where the bot only views raises it to Can post', async () => {
+    seedProject('a')
+    seedProject('b', { visibility: 'private' })
+    const created = await createWorkspaceBot(db, ADMIN, {
+      name: 'Reports',
+      projectId: 'a',
+    })
+    if (created.kind !== 'ok') throw new Error(created.kind)
+    sqlite
+      .prepare(
+        "INSERT INTO project_share_defaults (id,project_container_id,email,role,created_by_id,created_at,updated_at) VALUES ('grant-b','b',?,'viewer','admin1','2026-01-01','2026-01-01')",
+      )
+      .run(created.email)
+    const bot = (await listWorkspaceBots(db, 'ws1'))[0]!
+    expect(bot.viewerProjects).toEqual([{ id: 'b', name: 'Project b' }])
+    const { updateWorkspaceBotDestinations } =
+      await import('./bot-destinations.server')
+    expect(
+      await updateWorkspaceBotDestinations(db, ADMIN, {
+        botUserId: bot.id,
+        projectId: 'a',
+        projectIds: ['a', 'b'],
+        viewerProjectIds: [],
+        revision: bot.destinationRevision!,
+      }),
+    ).toEqual({ kind: 'ok' })
+    expect(
+      await db
+        .selectFrom('project_share_defaults')
+        .select('role')
+        .where('project_container_id', '=', 'b')
+        .where('email', '=', created.email)
+        .execute(),
+    ).toEqual([{ role: 'contributor' }])
+  })
 
   test.each(['became-private', 'grant-removed'])(
     'provisions private placement when replacing primary: %s',
