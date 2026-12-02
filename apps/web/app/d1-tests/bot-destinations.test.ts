@@ -35,6 +35,7 @@ vi.mock('cloudflare:workers', () => ({
     },
     ['BETTER_AUTH_' + 'SECRET']: 'd1-test-secret-with-enough-entropy',
   },
+  waitUntil: () => {},
 }))
 
 import { createDb } from '../services/db.server'

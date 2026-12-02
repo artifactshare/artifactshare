@@ -5,12 +5,14 @@ import {
 } from '~/lib/cli-authority-policy'
 import { D1Dialect } from 'kysely-d1'
 import { Kysely, sql } from 'kysely'
-import { env } from 'cloudflare:workers'
+import { env, waitUntil } from 'cloudflare:workers'
 import { nowIso } from '~/lib/datetime'
 import { d1CompatibilityPlugin } from '~/lib/d1-compatibility.server'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import type { DB } from '~/types/db'
 import { publisherAuthoritySql } from '~/modules/access'
+import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
+import { botUseIsStale, recordBotUse } from '~/services/bot/bot-usage.server'
 
 export type CliAuthorityResolution = CliAuthority | 'denied' | null
 
@@ -39,10 +41,7 @@ async function resolveAuthority(
   token: string,
   identifiersOnly: boolean,
 ): Promise<CliAuthorityResolution> {
-  const db = new Kysely<DB>({
-    dialect: new D1Dialect({ database: env.DB }),
-    plugins: [d1CompatibilityPlugin],
-  })
+  const db = authorityDb()
   const now = nowIso()
   try {
     const row = await db
@@ -63,10 +62,16 @@ async function resolveAuthority(
         'bridge_authorities.id',
         'cli_family_authorities.bridge_authority_id',
       )
+      .leftJoin(
+        'bot_inventory',
+        'bot_inventory.bot_user_id',
+        'sessions.user_id',
+      )
       .select(({ exists, selectFrom }) => [
         'users.id as user_id',
         'users.kind as user_kind',
         'users.bot_stopped_at',
+        'bot_inventory.last_used_at as bot_last_used_at',
         'cli_session_authorities.kind',
         'cli_session_authorities.session_id as authority_session_id',
         'cli_session_authorities.preset as session_preset',
@@ -166,6 +171,7 @@ async function resolveAuthority(
         ) {
           return 'denied'
         }
+        if (!identifiersOnly) noteBotUse(row.user_id, row.bot_last_used_at)
         return {
           kind: 'bridge',
           familyId: row.family_id,
@@ -179,6 +185,7 @@ async function resolveAuthority(
         }
       }
       const workspaceId = row.workspace_id
+      if (!identifiersOnly) noteBotUse(row.user_id, row.bot_last_used_at)
       const [approvedProjects, projectScopedReads] = identifiersOnly
         ? [[], false]
         : await Promise.all([
@@ -332,4 +339,21 @@ async function resolveAuthority(
   } finally {
     await db.destroy()
   }
+}
+
+function authorityDb() {
+  return new Kysely<DB>({
+    dialect: new D1Dialect({ database: env.DB }),
+    plugins: [d1CompatibilityPlugin],
+  })
+}
+
+function noteBotUse(botUserId: string, lastUsedAt: string | null) {
+  const now = new Date()
+  if (!botUseIsStale(lastUsedAt, now)) return
+  waitUntil(
+    recordBotUse(authorityDb(), botUserId, now).catch((error: unknown) =>
+      logErrorDiagnostic('bot.last_used', error),
+    ),
+  )
 }

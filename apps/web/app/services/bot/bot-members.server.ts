@@ -4,8 +4,9 @@ import {
   botDestinationPlacementSql,
   normalizeBotDestinations,
 } from './bot-destinations.server'
+import { botAutoStopAt } from '~/lib/bot-inventory'
 import { placementAssertionQueries } from '../project/project-placement.server'
-import { sql, type Expression, type Kysely } from 'kysely'
+import { sql, type Expression, type Kysely, type SqlBool } from 'kysely'
 import { nanoid } from 'nanoid'
 import {
   BOT_TOKEN_PREFIX,
@@ -41,7 +42,8 @@ export type WorkspaceBotRow = {
   projectName: string | null
   projectNameSnapshot: string | null
   credentialLive: boolean
-  lastAuthAt: string | null
+  lastUsedAt: string | null
+  autoStopAt: string | null
   cancelable: boolean
   destinationsEditable?: boolean
   destinationRevision?: string
@@ -174,6 +176,7 @@ export async function listWorkspaceBots(
       'project.id',
       'authority.project_id',
     )
+    .leftJoin('bot_inventory as inventory', 'inventory.bot_user_id', 'users.id')
     .select(({ exists, selectFrom }) => [
       'users.id',
       'users.name',
@@ -193,10 +196,8 @@ export async function listWorkspaceBots(
           .where('credential.revoked_at', 'is', null)
           .where('credential.expires_at', '>', now),
       ).as('credentialLive'),
-      selectFrom('cli_refresh_credentials as any_credential')
-        .select(sql<string | null>`max(any_credential.last_used_at)`.as('m'))
-        .whereRef('any_credential.user_id', '=', 'users.id')
-        .as('lastAuthAt'),
+      sql<string | null>`max(inventory.last_used_at)`.as('lastUsedAt'),
+      sql<string | null>`max(inventory.unused_notice_at)`.as('unusedNoticeAt'),
       botCancellationEligible(sql.ref('users.id')).as('cancelable'),
     ])
     .where('users.workspace_id', '=', workspaceId)
@@ -214,7 +215,13 @@ export async function listWorkspaceBots(
       projectName: row.projectName,
       projectNameSnapshot: row.projectNameSnapshot,
       credentialLive: Boolean(row.credentialLive),
-      lastAuthAt: row.lastAuthAt,
+      lastUsedAt: row.lastUsedAt,
+      autoStopAt: row.botStoppedAt
+        ? null
+        : botAutoStopAt({
+            lastUsedAt: row.lastUsedAt,
+            unusedNoticeAt: row.unusedNoticeAt,
+          }),
       cancelable: Boolean(row.cancelable),
       destinationsEditable: !(await db
         .selectFrom('bridge_authorities')
@@ -854,13 +861,39 @@ export async function stopWorkspaceBot(
   if (admin.kind !== 'ok') return { kind: 'forbidden' }
   const bot = await db
     .selectFrom('users')
-    .select(['id', 'email', 'name', 'bot_stopped_at'])
+    .select(['id', 'email', 'name'])
     .where('id', '=', botUserId)
     .where('workspace_id', '=', actor.workspaceId)
     .where('kind', '=', 'bot')
     .executeTakeFirst()
   if (!bot) return { kind: 'not-found' }
+  await stopBot(db, {
+    workspaceId: actor.workspaceId,
+    actorUserId: actor.id,
+    bot,
+  })
+  const remains = await db
+    .selectFrom('users')
+    .select('id')
+    .where('id', '=', botUserId)
+    .executeTakeFirst()
+  return remains ? { kind: 'ok' } : { kind: 'not-found' }
+}
 
+export type BotStopReason = 'unused' | 'destinations-archived'
+
+export async function stopBot(
+  db: Kysely<DB>,
+  input: {
+    workspaceId: string
+    actorUserId: string | null
+    bot: { id: string; email: string; name: string | null }
+    reason?: BotStopReason
+    when?: Expression<SqlBool>
+  },
+): Promise<boolean> {
+  const { bot, workspaceId } = input
+  const botUserId = bot.id
   const marker = uniqueStopMarker()
   const stoppedNow = sql<boolean>`EXISTS (SELECT 1 FROM users WHERE id = ${botUserId} AND bot_stopped_at = ${marker})`
 
@@ -870,6 +903,7 @@ export async function stopWorkspaceBot(
     .where('id', '=', botUserId)
     .where('kind', '=', 'bot')
     .where('bot_stopped_at', 'is', null)
+    .$if(input.when !== undefined, (query) => query.where(input.when!))
 
   const revokeAudits = db
     .insertInto('audit_events')
@@ -894,8 +928,8 @@ export async function stopWorkspaceBot(
         .groupBy('credential.family_id')
         .select([
           sql<string>`lower(hex(randomblob(16)))`.as('id'),
-          eb.val(actor.workspaceId).as('workspace_id'),
-          eb.val(actor.id).as('actor_user_id'),
+          eb.val(workspaceId).as('workspace_id'),
+          eb.val(input.actorUserId).as('actor_user_id'),
           eb.val('cli.refresh_credential.revoke').as('action'),
           eb.val('user').as('subject_type'),
           eb.val(botUserId).as('subject_id'),
@@ -903,7 +937,7 @@ export async function stopWorkspaceBot(
             'credential_kind', 'cli_refresh',
             'family_id', credential.family_id,
             'target_user_id', ${botUserId},
-            'reason', 'admin'
+            'reason', ${input.reason ?? 'admin'}
           )`.as('detail'),
           eb.val(marker).as('created_at'),
         ]),
@@ -940,10 +974,10 @@ export async function stopWorkspaceBot(
     .set({
       status: 'removed',
       removed_at: marker,
-      removed_by: actor.id,
+      removed_by: input.actorUserId,
       updated_at: marker,
     })
-    .where('workspace_id', '=', actor.workspaceId)
+    .where('workspace_id', '=', workspaceId)
     .where('user_id', '=', botUserId)
     .where('status', '=', 'active')
     .where(stoppedNow)
@@ -972,12 +1006,20 @@ export async function stopWorkspaceBot(
         .where('users.bot_stopped_at', '=', marker)
         .select([
           eb.val(nanoid()).as('id'),
-          eb.val(actor.workspaceId).as('workspace_id'),
-          eb.val(actor.id).as('actor_user_id'),
+          eb.val(workspaceId).as('workspace_id'),
+          eb.val(input.actorUserId).as('actor_user_id'),
           eb.val('bot.stop').as('action'),
           eb.val('user').as('subject_type'),
           eb.val(botUserId).as('subject_id'),
-          eb.val(JSON.stringify({ name: bot.name })).as('detail'),
+          eb
+            .val(
+              JSON.stringify(
+                input.reason
+                  ? { name: bot.name, reason: input.reason }
+                  : { name: bot.name },
+              ),
+            )
+            .as('detail'),
           eb.val(marker).as('created_at'),
         ]),
     )
@@ -994,12 +1036,13 @@ export async function stopWorkspaceBot(
     deleteGrants,
     stopAudit,
   )
-  const remains = await db
+  const stopped = await db
     .selectFrom('users')
     .select('id')
     .where('id', '=', botUserId)
+    .where('bot_stopped_at', '=', marker)
     .executeTakeFirst()
-  return remains ? { kind: 'ok' } : { kind: 'not-found' }
+  return Boolean(stopped)
 }
 
 /**

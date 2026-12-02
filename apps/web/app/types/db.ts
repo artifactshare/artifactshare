@@ -133,6 +133,12 @@ export interface DB {
     project_name_snapshot: string
     created_at: string
   }
+  bot_inventory: {
+    bot_user_id: string
+    last_used_at: string | null
+    unused_notice_at: string | null
+    creator_left_notice_at: string | null
+  }
   cli_family_authorities: CliFamilyAuthoritiesTable
   cli_session_authorities: CliSessionAuthoritiesTable
   deviceCode: DeviceCodeTable

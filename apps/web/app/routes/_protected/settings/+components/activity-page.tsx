@@ -267,8 +267,18 @@ function subjectText(
       return d.name ?? ''
     case 'bot.destinations.update':
       return user ?? d.name ?? ''
-    case 'bot.create':
     case 'bot.stop':
+      return [
+        d.name ?? user,
+        d.stopReason === 'unused'
+          ? t('team.activity.botStop.unused')
+          : d.stopReason === 'destinations-archived'
+            ? t('team.activity.botStop.destinationsArchived')
+            : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    case 'bot.create':
     case 'bot.credential.reissue':
       return d.name ?? user ?? ''
     case 'access_request.created':

@@ -6,6 +6,8 @@ import {
   createStripeClient,
   type BillingEnv,
 } from '../app/services/billing/billing.server'
+import { runBotInventory } from '../app/services/bot/bot-inventory.server'
+import { APEX_HOST } from '../app/lib/hosts'
 import { cleanupExpiredCliRotationReplays } from '../app/services/cli/cli-refresh-credentials.server'
 import { createDb } from '../app/services/db.server'
 import { cleanupExpiredAnonymousViewSignals } from '../app/services/link/link-abuse-signals.server'
@@ -25,6 +27,7 @@ export type ScheduledWorkerEnv = Pick<
   Cloudflare.Env,
   'BETTER_AUTH_URL' | 'SLACK_ALERT_WEBHOOK_URL' | 'BUCKET' | keyof BillingEnv
 > &
+  Partial<Pick<Cloudflare.Env, 'EMAIL'>> &
   SearchEnvironment
 
 export type ScheduledJob = 'reconciliation' | 'slack-notifications'
@@ -123,6 +126,24 @@ async function runDailyReconciliation(run: ScheduledRun): Promise<void> {
     {
       failure: 'link_abuse_signal_cleanup_failed',
       run: ({ db, at }) => cleanupExpiredAnonymousViewSignals(db, at),
+    },
+    run,
+  )
+  await logFailure(
+    {
+      failure: 'bot_inventory_failed',
+      run: ({ db, env, at }) => {
+        const email = env.EMAIL
+        return runBotInventory(db, {
+          now: at,
+          origin: env.BETTER_AUTH_URL,
+          sendEmail: email
+            ? async (message) => {
+                await email.send({ ...message, from: `noreply@${APEX_HOST}` })
+              }
+            : null,
+        })
+      },
     },
     run,
   )
