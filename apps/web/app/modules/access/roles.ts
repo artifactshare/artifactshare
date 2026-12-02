@@ -40,7 +40,7 @@ export type ProjectRoleFacts = {
   verifiedAudienceRole: ProjectShareRole | null
 }
 
-function workspaceAdminManagesProjects(admin: {
+export function workspaceAdminManagesProjects(admin: {
   isHomeWorkspaceAdmin: boolean
   workspacePlanTier: PlanTier
 }): boolean {
@@ -114,6 +114,13 @@ function projectRoleReaches<T>(
     rungs.workspaceAdmin(),
     ...(min === 'viewer' ? [rungs.audience('viewer')] : []),
   ])
+}
+
+export function projectActionReaches<T>(
+  action: ProjectAction,
+  rungs: ProjectRoleRungs<T>,
+): T {
+  return projectRoleReaches(PROJECT_ACTION_MIN_ROLE[action], rungs)
 }
 
 type SqlOperand = string | RawBuilder<unknown>

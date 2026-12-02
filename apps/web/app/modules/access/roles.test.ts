@@ -1,8 +1,9 @@
-import type { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
 import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
+import { linkExpiryShape } from '~/lib/link-expiry-sql'
 import { planTier } from '~/lib/plan-tier'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
 import type { ProjectShareRole } from '~/lib/shareable-types'
@@ -19,6 +20,15 @@ import {
 } from './workspace-admin'
 import { workspaceAccessRevokedSql } from './revocation'
 import { grantMatchEmail } from '~/services/access.server'
+import {
+  bindAllowedIds,
+  SearchCapacityError,
+} from '~/services/search-index/query'
+import {
+  LOCAL_VISIBILITY_SCHEMA,
+  visibilityPredicate,
+  type SearchVisibility,
+} from '~/services/search-index/visibility'
 import {
   canActOnUnarchivedProject,
   canEditProjectContainer,
@@ -606,6 +616,61 @@ function oldProjectPlacementSql(
         ))
       )
   )`
+}
+
+function oldVisibilityPredicate(input: SearchVisibility) {
+  if (input.protocol !== 2) throw new SearchCapacityError()
+  const bindings: Array<string | number> = []
+  const value = (v: string | number) => {
+    bindings.push(v)
+    return '?'
+  }
+  const member = (column: string, ids: string[]) =>
+    '(' +
+    bindAllowedIds(ids)
+      .map(
+        (json) => `${column} IN (SELECT value FROM json_each(${value(json)}))`,
+      )
+      .join(' OR ') +
+    ')'
+  const identity = () => value(Number(input.identity))
+  const ownWorkspace = () => value(Number(input.ownWorkspace))
+  const teamAdmin = () => value(Number(input.teamAdmin))
+  let predicate = `(${member('p.id', input.grants)}
+    OR (${identity()}=1 AND (p.owner=${value(input.actor)} OR (${ownWorkspace()}=1 AND p.visibility='workspace')))
+    OR (p.visibility='project' AND c.kind='project' AND (${member('c.id', input.defaults)}
+      OR ${teamAdmin()}=1
+      OR (${identity()}=1 AND ${ownWorkspace()}=1 AND (c.base='workspace' OR c.creator=${value(input.actor)}))))
+    OR (p.visibility='link' AND (${teamAdmin()}=1 OR (((${identity()}=1 AND ${ownWorkspace()}=1) OR ${member(
+      'p.id',
+      input.recency.map((r) => r.id),
+    )}) AND p.suspended IS NULL
+      AND (p.expires IS NULL OR (${linkExpiryShape(String.raw, 'p.expires')}
+        AND julianday(p.expires)>julianday(${value(input.now)}))) AND w.links=1))))`
+  if (!input.includeArchived)
+    predicate += " AND (c.kind IS NOT 'project' OR c.archived IS NULL)"
+  if (input.home) predicate += " AND c.kind='inbox'"
+  if (input.agent)
+    predicate += ` AND ${ownWorkspace()}=1 AND c.kind='project' AND c.archived IS NULL AND
+    (p.visibility='workspace' OR (p.visibility='project' AND (c.base='workspace' OR ${member('c.id', input.defaults)})))`
+  if (input.viewed) {
+    const eligible = input.recency.filter(
+      (r) =>
+        r.at !== null &&
+        (!input.viewed?.from || r.at >= input.viewed.from) &&
+        (!input.viewed?.to || r.at < input.viewed.to),
+    )
+    predicate += ` AND ${member(
+      'p.id',
+      eligible.map((r) => r.id),
+    )}`
+  }
+  if (bindings.length > 80) throw new SearchCapacityError()
+  return {
+    sql: `EXISTS (SELECT 1 FROM file_policy p LEFT JOIN container_policy c ON c.id=p.container LEFT JOIN workspace_policy w ON w.singleton=1 WHERE p.id=d.shareable AND (${predicate}))
+      OR NOT EXISTS (SELECT 1 FROM file_policy p LEFT JOIN container_policy c ON c.id=p.container JOIN workspace_policy w ON w.singleton=1 WHERE p.id=d.shareable AND (p.container IS NULL OR c.id IS NOT NULL))`,
+    bindings,
+  }
 }
 
 const RANK = { viewer: 1, contributor: 2, manager: 3 } as const
@@ -1295,4 +1360,78 @@ describe('project files are written as before', () => {
     },
     180_000,
   )
+})
+
+describe('the search index decides project files as before', () => {
+  test('the index predicate lists the same files as the old one for every visibility input', () => {
+    const index = new DatabaseSync(':memory:')
+    index.exec(
+      `${LOCAL_VISIBILITY_SCHEMA} CREATE TABLE documents (shareable TEXT PRIMARY KEY);
+       INSERT INTO workspace_policy VALUES (1, 1);`,
+    )
+    const containers: string[] = []
+    for (const kind of ['project', 'inbox'])
+      for (const base of ['workspace', 'private'])
+        for (const creator of ['actor', 'someone'])
+          for (const archived of [null, T]) {
+            const id = `c-${containers.length}`
+            containers.push(id)
+            index
+              .prepare('INSERT INTO container_policy VALUES (?, ?, ?, ?, ?)')
+              .run(id, kind, base, creator, archived)
+          }
+    for (const container of [...containers, null, 'c-missing'])
+      for (const visibility of ['private', 'workspace', 'project', 'link'])
+        for (const owner of ['actor', 'someone']) {
+          const id = `${container}/${visibility}/${owner}`
+          index.prepare('INSERT INTO documents VALUES (?)').run(id)
+          index
+            .prepare('INSERT INTO file_policy VALUES (?, ?, ?, ?, NULL, NULL)')
+            .run(id, owner, container, visibility)
+        }
+    const listed = (predicate: { sql: string; bindings: unknown[] }) =>
+      (
+        index
+          .prepare(
+            `SELECT d.shareable FROM documents d WHERE (${predicate.sql}) ORDER BY 1`,
+          )
+          .all(...(predicate.bindings as string[])) as Array<{
+          shareable: string
+        }>
+      ).map((row) => row.shareable)
+
+    const mismatches: string[] = []
+    let listedProjectFiles = 0
+    for (const identity of [true, false])
+      for (const ownWorkspace of [true, false])
+        for (const teamAdmin of [true, false])
+          for (const defaults of [[], containers.filter((_, i) => i % 3 === 0)])
+            for (const includeArchived of [false, true])
+              for (const home of [false, true])
+                for (const agent of [false, true]) {
+                  const input: SearchVisibility = {
+                    protocol: 2,
+                    actor: 'actor',
+                    identity,
+                    ownWorkspace,
+                    teamAdmin,
+                    grants: [],
+                    defaults,
+                    recency: [],
+                    now: T,
+                    includeArchived,
+                    home,
+                    agent,
+                  }
+                  const before = listed(oldVisibilityPredicate(input))
+                  const after = listed(visibilityPredicate(input))
+                  listedProjectFiles += after.filter((id) =>
+                    id.includes('/project/'),
+                  ).length
+                  if (before.join() !== after.join())
+                    mismatches.push(JSON.stringify(input))
+                }
+    expect(mismatches).toEqual([])
+    expect(listedProjectFiles).toBeGreaterThan(0)
+  })
 })

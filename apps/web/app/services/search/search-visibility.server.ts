@@ -3,7 +3,10 @@ import type { Db } from '../db.server'
 import { grantMatchEmail } from '../access.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { planTier } from '~/lib/plan-tier'
-import { visibleShareables } from '~/modules/access'
+import {
+  visibleShareables,
+  workspaceAdminManagesProjects,
+} from '~/modules/access'
 import {
   loadDiscoveryViewer,
   type DiscoveryViewer,
@@ -76,8 +79,10 @@ export async function searchVisibilitySources(
     (row) =>
       row.workspace_id === viewer.workspace_id &&
       row.status === 'active' &&
-      (row.role === 'owner' || row.role === 'admin') &&
-      planTier(row.plan) === 'team',
+      workspaceAdminManagesProjects({
+        isHomeWorkspaceAdmin: row.role === 'owner' || row.role === 'admin',
+        workspacePlanTier: planTier(row.plan),
+      }),
   )
   const workspaces = [
     ...new Set([

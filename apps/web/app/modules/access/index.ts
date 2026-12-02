@@ -53,7 +53,9 @@ export {
   effectiveProjectRole,
   inProjectWorkspaceSql,
   projectActionAllowedSql,
+  projectActionReaches,
   projectRoleRankSql,
+  workspaceAdminManagesProjects,
 } from './roles'
 export type { ProjectAction, ProjectRoleFacts } from './roles'
 export { openShareable } from './open-shareable'
