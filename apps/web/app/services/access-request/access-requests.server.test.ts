@@ -787,72 +787,88 @@ describe('access request service', () => {
     ).resolves.toBe('pending')
   })
 
-  test('uses an external project manager when no workspace handler can approve', async () => {
-    const manager: SessionUser = {
-      ...PROJECT_CREATOR,
-      id: 'external-manager',
-      email: 'external-manager@example.org',
+  test.each([
+    {
+      manager: 'an external project manager',
       workspaceId: REQUESTER.workspaceId,
-    }
-    await addHuman(db, manager)
-    await addBot(db, 'project-bot')
-    await db
-      .updateTable('workspaces')
-      .set({ plan: 'plus', external_posting_enabled: 1 })
-      .where('id', '=', OWNER.workspaceId)
-      .execute()
-    await db
-      .insertInto('artifact_containers')
-      .values({
-        id: 'managed-project',
-        workspace_id: OWNER.workspaceId,
-        kind: 'project',
-        owner_user_id: null,
-        created_by_id: null,
-        name: 'Managed project',
-        description: null,
-        archived_at: null,
-        created_at: '2026-09-01T00:00:00.000Z',
-        updated_at: '2026-09-01T00:00:00.000Z',
-      })
-      .execute()
-    await db
-      .insertInto('project_share_defaults')
-      .values({
-        id: 'manager-grant',
-        project_container_id: 'managed-project',
-        email: manager.email,
-        role: 'manager',
-        display_name: manager.name,
-        created_by_id: null,
-        created_at: '2026-09-01T00:00:00.000Z',
-        updated_at: '2026-09-01T00:00:00.000Z',
-      })
-      .execute()
-    await db
-      .updateTable('shareables')
-      .set({
-        owner_user_id: 'project-bot',
-        container_id: 'managed-project',
-        visibility: 'project',
-      })
-      .where('id', '=', 'artifact')
-      .execute()
+      plan: 'plus',
+      externalPosting: 1,
+    },
+    {
+      manager: 'a project manager in the workspace without external posting',
+      workspaceId: OWNER.workspaceId,
+      plan: 'free',
+      externalPosting: 0,
+    },
+  ] as const)(
+    'uses $manager when no workspace handler can approve',
+    async ({ workspaceId, plan, externalPosting }) => {
+      const manager: SessionUser = {
+        ...PROJECT_CREATOR,
+        id: 'project-manager',
+        email: 'project-manager@example.org',
+        workspaceId,
+      }
+      await addHuman(db, manager)
+      await addBot(db, 'project-bot')
+      await db
+        .updateTable('workspaces')
+        .set({ plan, external_posting_enabled: externalPosting })
+        .where('id', '=', OWNER.workspaceId)
+        .execute()
+      await db
+        .insertInto('artifact_containers')
+        .values({
+          id: 'managed-project',
+          workspace_id: OWNER.workspaceId,
+          kind: 'project',
+          owner_user_id: null,
+          created_by_id: null,
+          name: 'Managed project',
+          description: null,
+          archived_at: null,
+          created_at: '2026-09-01T00:00:00.000Z',
+          updated_at: '2026-09-01T00:00:00.000Z',
+        })
+        .execute()
+      await db
+        .insertInto('project_share_defaults')
+        .values({
+          id: 'manager-grant',
+          project_container_id: 'managed-project',
+          email: manager.email,
+          role: 'manager',
+          display_name: manager.name,
+          created_by_id: null,
+          created_at: '2026-09-01T00:00:00.000Z',
+          updated_at: '2026-09-01T00:00:00.000Z',
+        })
+        .execute()
+      await db
+        .updateTable('shareables')
+        .set({
+          owner_user_id: 'project-bot',
+          container_id: 'managed-project',
+          visibility: 'project',
+        })
+        .where('id', '=', 'artifact')
+        .execute()
 
-    const created = await createAccessRequest(db, 'artifact', REQUESTER)
-    expect(created).toMatchObject({
-      kind: 'created',
-    })
-    await expect(countReceivedAccessRequests(db, manager)).resolves.toBe(1)
-    if (created.kind !== 'created') throw new Error('request setup failed')
-    await expect(
-      processAccessRequest(db, created.requestId, manager, {
-        kind: 'approve',
-        scope: 'project',
-        expectedProjectId: 'managed-project',
-      }),
-    ).resolves.toEqual({ kind: 'processed', status: 'approved' })
-  })
+      const created = await createAccessRequest(db, 'artifact', REQUESTER)
+      expect(created).toMatchObject({
+        kind: 'created',
+      })
+      await expect(countReceivedAccessRequests(db, manager)).resolves.toBe(1)
+      if (created.kind !== 'created') throw new Error('request setup failed')
+      await expect(
+        processAccessRequest(db, created.requestId, manager, {
+          kind: 'approve',
+          scope: 'project',
+          expectedProjectId: 'managed-project',
+        }),
+      ).resolves.toEqual({ kind: 'processed', status: 'approved' })
+    },
+  )
 
   test('requires a verified requester email at submission time', async () => {
     await expect(

@@ -1221,6 +1221,84 @@ describe('canEditProjectContainer', () => {
   })
 })
 
+describe('project roles without external posting', () => {
+  let db: Kysely<DB>
+  const creator = { id: 'u1', email: 'owner@example.com', emailVerified: true }
+  const member = {
+    id: 'u-member',
+    email: 'member@example.com',
+    emailVerified: true,
+  }
+
+  beforeEach(async () => {
+    ;({ db } = createMigratedInMemoryDb())
+    await seedWorkspace(db)
+    await seedProject(db)
+    await seedUser(db, member)
+  })
+
+  afterEach(async () => {
+    await db.destroy()
+  })
+
+  test.each([
+    { plan: 'free', external_posting_enabled: 0 },
+    { plan: 'plus', external_posting_enabled: 0 },
+    { plan: 'team', external_posting_enabled: 0 },
+  ] as const)(
+    'the creator promotes a member to manager, who then edits the audience ($plan)',
+    async (workspace) => {
+      await db
+        .updateTable('workspaces')
+        .set(workspace)
+        .where('id', '=', 'ws-a')
+        .execute()
+      await saveProjectShareDefaultsService(
+        db,
+        'ws-a',
+        'project-a',
+        creator,
+        { addEmails: [member.email] },
+        creator.email,
+      )
+
+      await expect(
+        saveProjectShareDefaultsService(
+          db,
+          'ws-a',
+          'project-a',
+          creator,
+          { roleChanges: [{ email: member.email, role: 'manager' }] },
+          creator.email,
+        ),
+      ).resolves.toBe('ok')
+      await expect(
+        canEditProjectContainer(db, 'ws-a', 'project-a', member),
+      ).resolves.toBe(true)
+      await expect(
+        saveProjectShareDefaultsService(
+          db,
+          'ws-a',
+          'project-a',
+          member,
+          { addEntries: [{ email: 'new@example.com', role: 'contributor' }] },
+          creator.email,
+        ),
+      ).resolves.toBe('ok')
+      await expect(
+        db
+          .selectFrom('project_share_defaults')
+          .select(['email', 'role'])
+          .orderBy('email')
+          .execute(),
+      ).resolves.toEqual([
+        { email: 'member@example.com', role: 'manager' },
+        { email: 'new@example.com', role: 'contributor' },
+      ])
+    },
+  )
+})
+
 describe('resolveUploadContainer cross-workspace', () => {
   let db: Kysely<DB>
   const now = '2026-05-22T00:00:00.000Z'

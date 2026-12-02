@@ -59,6 +59,7 @@ vi.mock('~/components/ui/dropdown-menu', () => ({
 }))
 
 import ProjectDetail, { action, handle, loader } from './projects.$id'
+import { action as shareDefaultsAction } from '../api.projects.$id.share-defaults'
 import { renderUnderAppShell } from '~/test/app-shell-page'
 import { versionBadgeLabel } from '~/lib/version-badge'
 import { ProjectRedesignBody } from './+components/project-redesign-body'
@@ -169,6 +170,40 @@ function loaderArgs(projectId = 'proj1') {
     params: { id: projectId },
     url: `https://example.com/projects/${projectId}`,
   })
+}
+
+async function privateProjectWithoutExternalPosting(
+  plan: 'free' | 'plus' | 'team',
+) {
+  const { db } = await fixture()
+  await db
+    .updateTable('workspaces')
+    .set({ plan, external_posting_enabled: 0 })
+    .where('id', '=', 'w1')
+    .execute()
+  await db
+    .updateTable('artifact_containers')
+    .set({ base_visibility: 'private' })
+    .where('id', '=', 'proj1')
+    .execute()
+  return { db }
+}
+
+function saveAudience(body: unknown) {
+  return shareDefaultsAction(
+    routeActionArgs({
+      user: viewer,
+      params: { id: 'proj1' },
+      request: new Request(
+        'https://example.com/api/projects/proj1/share-defaults',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      ),
+    }),
+  )
 }
 
 function actionArgs(intent: string, shareableId: string, projectId = 'proj1') {
@@ -402,6 +437,59 @@ describe('project detail loader', () => {
     expect((await loader(loaderArgs())).access).toBe('member')
     await db.destroy()
   })
+
+  test.each(['free', 'plus', 'team'] as const)(
+    'on %s with external posting off, the creator makes a member a contributor who can then upload',
+    async (plan) => {
+      const { db } = await privateProjectWithoutExternalPosting(plan)
+      const saved = await saveAudience({
+        addEntries: [{ email: 'u2@example.com', role: 'contributor' }],
+      })
+      expect(saved.status).toBe(200)
+
+      viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
+      const data = await loader(loaderArgs())
+      if (data.access !== 'member') throw new Error('expected member access')
+      expect(data.canUpload).toBe(true)
+      await db.destroy()
+    },
+  )
+
+  test.each(['free', 'plus', 'team'] as const)(
+    'on %s with external posting off, a manager edits the audience of a private project',
+    async (plan) => {
+      const { db } = await privateProjectWithoutExternalPosting(plan)
+      await db
+        .insertInto('project_share_defaults')
+        .values({
+          id: 'manager-grant',
+          project_container_id: 'proj1',
+          email: 'u2@example.com',
+          role: 'manager',
+          created_by_id: 'u1',
+          created_at: '2026-01-01T00:00:00Z',
+          updated_at: '2026-01-01T00:00:00Z',
+        })
+        .execute()
+      viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
+
+      const data = await loader(loaderArgs())
+      if (data.access !== 'member') throw new Error('expected member access')
+      expect(data.canEditProject).toBe(true)
+      const saved = await saveAudience({
+        addEntries: [{ email: 'new@example.com', role: 'contributor' }],
+      })
+      expect(saved.status).toBe(200)
+      await expect(
+        db
+          .selectFrom('project_share_defaults')
+          .select(['email', 'role'])
+          .where('email', '=', 'new@example.com')
+          .executeTakeFirst(),
+      ).resolves.toEqual({ email: 'new@example.com', role: 'contributor' })
+      await db.destroy()
+    },
+  )
 
   test('returns pins, feed, ranking, and now', async () => {
     const { db } = await fixture()

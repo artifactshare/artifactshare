@@ -9276,6 +9276,59 @@ describe('deleteShareable', () => {
     expect(remaining?.id).toBe('flag-off-share')
   })
 
+  test.each(['free', 'team'] as const)(
+    'a manager in the project workspace deletes another poster file on %s with external posting off',
+    async (plan) => {
+      const manager = {
+        id: 'ext-member-1',
+        email: 'member@client.example',
+        emailVerified: true,
+        workspaceId: EXT_WS,
+      }
+      await seedExternalProject(db, {
+        posterEmail: manager.email,
+        role: 'manager',
+        plan,
+        externalPostingEnabled: false,
+      })
+      await db
+        .insertInto('users')
+        .values({
+          id: manager.id,
+          email: manager.email,
+          email_verified: 1,
+          name: 'Member',
+          image: null,
+          created_at: '2026-05-22T00:00:00.000Z',
+          updated_at: '2026-05-22T00:00:00.000Z',
+          workspace_id: EXT_WS,
+          locale: null,
+        })
+        .execute()
+      await seedProjectShareableWithVersions(db, {
+        shareableId: 'internal-manager-share',
+        ownerUserId: 'ext-admin-1',
+        visibility: 'project',
+        storageUsedBytes: 1200,
+      })
+
+      await expect(
+        deleteShareableAllowingProjectManager(
+          db,
+          manager,
+          'internal-manager-share',
+        ),
+      ).resolves.toEqual({ kind: 'ok' })
+      await expect(
+        db
+          .selectFrom('shareables')
+          .select('id')
+          .where('id', '=', 'internal-manager-share')
+          .executeTakeFirst(),
+      ).resolves.toBeUndefined()
+    },
+  )
+
   test('neither owner nor manager can delete a project shareable', async () => {
     await seedExternalProject(db, { role: 'viewer', posterEmail: OWNER.email })
     await seedProjectShareableWithVersions(db, {
