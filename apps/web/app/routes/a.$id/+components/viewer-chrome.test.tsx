@@ -21,7 +21,7 @@ import {
   historicalViewerShareUrl,
   ViewerChrome,
 } from './viewer-chrome'
-import { LinkIcon } from '@phosphor-icons/react'
+import { FilePdfIcon, FileVideoIcon, LinkIcon } from '@phosphor-icons/react'
 import { iconGlyph } from '~/test/icon-glyph'
 
 vi.mock('~/lib/clipboard', () => ({ copyShareUrl: vi.fn() }))
@@ -238,31 +238,20 @@ describe('ViewerChrome', () => {
     expect(html).not.toContain('aria-label="Back"')
   })
 
-  test('labels a PDF artifact as PDF in the unchanged header', () => {
-    const html = renderChrome({
-      artifact,
-      user: null,
-      renderType: 'pdf',
-      collapsible: false,
-    })
-
-    expect(html).toContain('>PDF<')
-    expect(html).toContain('id="viewer-heading"')
-  })
-
   test.each([
-    ['en', 'Video'],
-    ['ja', '動画'],
+    ['pdf', FilePdfIcon],
+    ['video', FileVideoIcon],
   ] as const)(
-    'labels a video artifact as video in the unchanged header',
-    (locale, label) => {
-      const html = renderChrome(
-        { artifact, user: null, renderType: 'video', collapsible: false },
-        locale,
-      )
+    'marks a %s artifact with its file-type icon in the unchanged header',
+    (renderType, icon) => {
+      const html = renderChrome({
+        artifact,
+        user: null,
+        renderType,
+        collapsible: false,
+      })
 
-      expect(html).toContain(`>${label}<`)
-      expect(html).not.toContain('>MP4<')
+      expect(html).toContain(iconGlyph(icon))
       expect(html).toContain('id="viewer-heading"')
     },
   )
