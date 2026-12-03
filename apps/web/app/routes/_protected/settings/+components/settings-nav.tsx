@@ -171,7 +171,11 @@ export function SettingsNavigation({
               onClick={() => setOpenPath(null)}
               className="text-muted-foreground hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-foreground focus-visible:outline-ring stack:min-h-8 flex min-h-11 items-center gap-2 rounded-md px-3 text-sm no-underline focus-visible:outline-2"
             >
-              <Icon size={16} aria-hidden="true" />
+              <Icon
+                size={16}
+                weight={current?.to === to ? 'fill' : undefined}
+                aria-hidden="true"
+              />
               <span>{t(label)}</span>
             </Link>
           ))}

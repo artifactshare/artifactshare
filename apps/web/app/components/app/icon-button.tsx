@@ -22,11 +22,13 @@ type IconButtonProps = Omit<
 > & {
   icon: PhosphorIcon
   size: keyof typeof sizeClassName
+  active?: boolean
 }
 
 export function IconButton({
   icon: Icon,
   size,
+  active,
   className,
   ...props
 }: IconButtonProps) {
@@ -42,7 +44,11 @@ export function IconButton({
       )}
       {...props}
     >
-      <Icon size={iconSize[size]} aria-hidden="true" />
+      <Icon
+        size={iconSize[size]}
+        weight={active ? 'fill' : undefined}
+        aria-hidden="true"
+      />
     </Button>
   )
 }

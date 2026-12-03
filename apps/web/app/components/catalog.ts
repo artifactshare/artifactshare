@@ -69,7 +69,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     purpose: 'アイコンだけのアプリ操作を同じ寸法で表示する。',
     variants: ['size: sm (28px, 14px icon) / md (30px, 15px icon)'],
     upstreamDiff:
-      'shadcn Button の ghost を土台に、Phosphor の Icon を受け取り、寸法を size から決める。',
+      'shadcn Button の ghost を土台に、Phosphor の Icon を受け取り、寸法を size から決める。active でアイコンを Fill にする。',
   },
   {
     file: 'ui/alert',

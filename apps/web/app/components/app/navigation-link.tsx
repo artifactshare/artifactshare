@@ -35,13 +35,6 @@ export function NavigationLink({
   ref,
   ...linkProps
 }: NavigationLinkProps) {
-  const content = (
-    <>
-      {Icon ? <Icon size={16} aria-hidden="true" /> : null}
-      <span className="max-nav:hidden">{label}</span>
-    </>
-  )
-
   return (
     <Button
       variant="ghost"
@@ -56,7 +49,18 @@ export function NavigationLink({
         end={end}
         aria-label={ariaLabel}
       >
-        {content}
+        {({ isActive }) => (
+          <>
+            {Icon ? (
+              <Icon
+                size={16}
+                weight={isActive ? 'fill' : undefined}
+                aria-hidden="true"
+              />
+            ) : null}
+            <span className="max-nav:hidden">{label}</span>
+          </>
+        )}
       </NavLink>
     </Button>
   )

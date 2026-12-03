@@ -63,8 +63,18 @@ export function TabNavLink({
         className,
       )}
     >
-      {Icon ? <Icon size={16} aria-hidden="true" /> : null}
-      <span>{label}</span>
+      {({ isActive }) => (
+        <>
+          {Icon ? (
+            <Icon
+              size={16}
+              weight={isActive ? 'fill' : undefined}
+              aria-hidden="true"
+            />
+          ) : null}
+          <span>{label}</span>
+        </>
+      )}
     </NavLink>
   )
 }

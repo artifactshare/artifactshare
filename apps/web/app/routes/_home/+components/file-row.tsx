@@ -702,18 +702,16 @@ function FileRowActions({
       pinned={pinned}
     />
   ) : null
-  const pinAction = pinned
-    ? { icon: PushPinIcon, label: t('project.unpin') }
-    : { icon: PushPinIcon, label: t('project.pin') }
   return (
     <span className="relative z-2 inline-flex items-center gap-1 justify-self-end">
       {variant === 'project' && onPinToggle ? (
         <IconButton
           type="button"
-          icon={pinAction.icon}
+          icon={PushPinIcon}
+          active={pinned}
           size="sm"
           className={cn(rowCopyClassName, 'max-wide:hidden')}
-          aria-label={pinAction.label}
+          aria-label={t(pinned ? 'project.unpin' : 'project.pin')}
           onClick={onPinToggle}
         />
       ) : null}
