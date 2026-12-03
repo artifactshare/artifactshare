@@ -272,7 +272,7 @@ function ConnectHostSection({
                 : {})}
             >
               {host.oneClick.label}
-              <ArrowUpRightIcon weight="bold" aria-hidden="true" size={16} />
+              <ArrowUpRightIcon aria-hidden="true" size={16} />
             </a>
             <p className="text-muted-foreground m-0">{host.oneClick.dialog}</p>
             <p className="text-muted-foreground m-0">
@@ -440,11 +440,7 @@ export function ConnectPage({ locale }: { locale: Locale }) {
                       href={choice.href}
                     >
                       {choice.linkLabel}
-                      <ArrowDownIcon
-                        weight="bold"
-                        aria-hidden="true"
-                        size={15}
-                      />
+                      <ArrowDownIcon aria-hidden="true" size={15} />
                     </a>
                   </article>
                 </Stack>

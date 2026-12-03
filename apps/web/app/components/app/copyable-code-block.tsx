@@ -119,13 +119,12 @@ export function CopyableCodeBlock({
             >
               {state === 'copied' ? (
                 <CheckIcon
-                  weight="bold"
                   aria-hidden="true"
                   className="text-success"
                   size={15}
                 />
               ) : (
-                <CopyIcon weight="bold" aria-hidden="true" size={15} />
+                <CopyIcon aria-hidden="true" size={15} />
               )}
               <span>{label}</span>
             </Button>

@@ -448,8 +448,8 @@ shareable の公開範囲 (`Visibility`) を表す pill 形バッジ。shadcn `B
 
 **ルール**:
 
-- weight は Regular を既定にする。完了のチェック、開閉の chevron、`IconButton` の `md` のように線を強めて見せたい箇所だけ `weight="bold"` にする。再生・一時停止・ピン留め中のような塗りの状態は `weight="fill"` にする。Thin・Light・Duotone は使わない。
-- 寸法は `size` で指定する。ボタン内では `Button` の `iconSize` に従い、`IconButton` は寸法と weight を自分の `size` から決める。
+- weight は Bold を既定にする。既定は `lib/icon-defaults.ts` の `iconDefaults` を `IconContext` で配る (`root.tsx` と各 viewer の entry)。個々のアイコンに `weight="bold"` を書かない。再生・一時停止・ピン留め中のような塗りの状態だけ `weight="fill"` にする。Regular・Thin・Light・Duotone は使わない。
+- 寸法は `size` で指定する。ボタン内では `Button` の `iconSize` に従い、`IconButton` は寸法を自分の `size` から決める。
 - 同じ意味には同じアイコンを当てる。対応表がある部品 (§11.9 など) はそれに従う。
 - デザインシステムを表すアイコンは `DiamondsFourIcon` (Figma のコンポーネントの記号) を使う。
 
@@ -536,7 +536,7 @@ visual 検出器の負の対照は `pnpm visual:fault-injection` で実行する
 | 日付 | 版 | 変更内容 |
 |---|---|---|
 | Unreleased | v0.28 | 批評所見の処置を直す・見送るの二つとし、明確な利用者体験・UI の改善と証拠で判断する規則へ変更 |
-| Unreleased | v0.29 | アイコンを Tabler から Phosphor へ移し、weight の使い分けを §11.15 に定義 |
+| Unreleased | v0.29 | アイコンを Tabler から Phosphor へ移し、Bold を既定にして weight の使い分けを §11.15 に定義 |
 
 ### Grouped Settings navigation
 

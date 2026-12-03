@@ -502,7 +502,7 @@ function ViewerChromeCollapseToggle({
         >
           <BrandMark size={16} aria-hidden="true" />
         </span>
-        <CaretUpIcon weight="bold" aria-hidden="true" />
+        <CaretUpIcon aria-hidden="true" />
       </Button>
     </div>
   )

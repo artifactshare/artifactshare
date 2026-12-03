@@ -14,11 +14,6 @@ const iconSize = {
   md: 15,
 } as const
 
-const iconWeight = {
-  sm: 'regular',
-  md: 'bold',
-} as const
-
 // IconButton owns iconSize, as it owns size and variant: its icons always
 // carry their own width and height.
 type IconButtonProps = Omit<
@@ -47,11 +42,7 @@ export function IconButton({
       )}
       {...props}
     >
-      <Icon
-        size={iconSize[size]}
-        weight={iconWeight[size]}
-        aria-hidden="true"
-      />
+      <Icon size={iconSize[size]} aria-hidden="true" />
     </Button>
   )
 }

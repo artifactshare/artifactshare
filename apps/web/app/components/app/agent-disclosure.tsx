@@ -70,7 +70,7 @@ export function AgentDisclosure({
           onClick={onToggle}
         >
           <span>{summaryLabel}</span>
-          <CaretDownIcon weight="bold" aria-hidden="true" size={14} />
+          <CaretDownIcon aria-hidden="true" size={14} />
         </button>
       </Inline>
       <div

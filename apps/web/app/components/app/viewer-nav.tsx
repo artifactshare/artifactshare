@@ -92,7 +92,7 @@ export function ViewerNav({
           className={backClassName}
           aria-label={t('vw.back')}
         >
-          <CaretLeftIcon weight="bold" size={16} aria-hidden="true" />
+          <CaretLeftIcon size={16} aria-hidden="true" />
           <span>{t('vw.back')}</span>
         </Link>
       ) : null}

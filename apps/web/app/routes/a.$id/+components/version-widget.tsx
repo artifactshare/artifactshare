@@ -258,7 +258,7 @@ export function VersionWidget({
         )}
         onClick={() => setOpen((value) => !value)}
       >
-        <ClockCounterClockwiseIcon weight="bold" aria-hidden="true" />
+        <ClockCounterClockwiseIcon aria-hidden="true" />
         <span>{currentLabel}</span>
         {hasNewerVersion ? (
           <strong className="text-link text-xs font-semibold">

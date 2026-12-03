@@ -59,12 +59,7 @@ export function ConnectorUrlCopy({
         className={connectorUrlCopyButtonClassName}
       >
         {state === 'copied' && (
-          <CheckIcon
-            weight="bold"
-            className="text-success"
-            aria-hidden="true"
-            size={14}
-          />
+          <CheckIcon className="text-success" aria-hidden="true" size={14} />
         )}
         <span>{label}</span>
       </button>
