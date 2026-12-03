@@ -112,7 +112,10 @@ describe('detectArtifactTypeForUpload video', () => {
 describe('renderTypeFromKind', () => {
   test('maps the pdf kind to the pdf render type', () => {
     expect(renderTypeFromKind('pdf')).toBe('pdf')
-    expect(renderTypeFromKind('static_site')).toBeNull()
+  })
+
+  test('maps the static site kind to the static site render type', () => {
+    expect(renderTypeFromKind('static_site')).toBe('static_site')
   })
 
   test('maps the video kind to the video render type', () => {
