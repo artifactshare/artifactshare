@@ -139,6 +139,12 @@ export interface DB {
     unused_notice_at: string | null
     creator_left_notice_at: string | null
   }
+  project_bots: {
+    bot_user_id: string
+    project_id: string
+    issued_by_id: string | null
+    created_at: string
+  }
   cli_family_authorities: CliFamilyAuthoritiesTable
   cli_session_authorities: CliSessionAuthoritiesTable
   deviceCode: DeviceCodeTable

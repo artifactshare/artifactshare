@@ -19,6 +19,12 @@ import { IconButton } from '~/components/app/icon-button'
 import { ProjectScopeField } from '~/components/app/project-scope-field'
 import { ProjectAudienceDialog } from '~/components/app/project-audience-dialog'
 import { ProjectSlackDialog } from './+components/project-slack-dialog'
+import {
+  ProjectBotsDialog,
+  type ProjectBots,
+} from './+components/project-bots-dialog'
+import { isFlagOn } from '~/lib/feature-flags.server'
+import { listProjectBots } from '~/services/bot/bot-members.server'
 import { getContainerSlackChannel } from '~/services/slack/slack-notifications.server'
 import {
   ArchiveProjectDialog,
@@ -164,6 +170,7 @@ type MemberLoaderData = {
   slackChannel: Awaited<ReturnType<typeof getContainerSlackChannel>>
   canUpload: boolean
   canEditProject: boolean
+  projectBots: ProjectBots | null
   projectArtifactCount: number
   projectActivity: ProjectActivityData
 }
@@ -300,12 +307,12 @@ export async function loader({
     canPlaceIntoProject(db, user, project.id),
   ])
   const workspaceHd = workspace?.hd ?? user.hd
-  const shareDefaults = await listProjectShareDefaults(
-    db,
-    user.workspaceId,
-    project.id,
-    workspaceHd,
-  )
+  const [shareDefaults, bots, botsEnabled] = await Promise.all([
+    listProjectShareDefaults(db, user.workspaceId, project.id, workspaceHd),
+    canEditProject ? listProjectBots(db, user, project.id) : null,
+    canEditProject &&
+      isFlagOn('bot-members', { workspaceId: user.workspaceId }),
+  ])
 
   return {
     access: 'member',
@@ -332,6 +339,10 @@ export async function loader({
     shareDefaults,
     slackChannel,
     canEditProject,
+    projectBots:
+      bots && (botsEnabled || bots.length > 0)
+        ? { list: bots, canCreate: botsEnabled }
+        : null,
     projectArtifactCount,
     projectActivity: await loadProjectActivity(db, user, access, timeZone),
   }
@@ -540,6 +551,7 @@ type DialogKind =
   | 'archive'
   | 'delete'
   | 'slack'
+  | 'bots'
 
 function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
   const formatRelative = useRelativeTime()
@@ -758,6 +770,12 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
         open={openDialog === 'slack'}
         onOpenChange={(open) => setOpenDialog(open ? 'slack' : null)}
         projectId={project.id}
+      />
+      <ProjectBotsDialog
+        open={openDialog === 'bots'}
+        onOpenChange={(open) => setOpenDialog(open ? 'bots' : null)}
+        projectId={project.id}
+        bots={loaderData.projectBots}
       />
     </>
   )
@@ -1109,6 +1127,11 @@ function MemberProjectMenu({
         {!loaderData.project.archivedAt ? (
           <DropdownMenuItem onSelect={() => setOpenDialog('slack')}>
             {t('project.slack.title')}
+          </DropdownMenuItem>
+        ) : null}
+        {loaderData.projectBots && !loaderData.project.archivedAt ? (
+          <DropdownMenuItem onSelect={() => setOpenDialog('bots')}>
+            {t('project.bots.title')}
           </DropdownMenuItem>
         ) : null}
         {loaderData.canEditProject ? (

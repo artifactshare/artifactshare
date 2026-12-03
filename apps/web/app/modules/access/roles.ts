@@ -25,6 +25,7 @@ const PROJECT_ACTION_MIN_ROLE = {
   'project.delete': 'manager',
   'project.deleteOthersArtifact': 'manager',
   'project.approveAccessRequest': 'manager',
+  'project.bots.manage': 'manager',
 } as const satisfies Record<string, ProjectShareRole>
 
 export type ProjectAction = keyof typeof PROJECT_ACTION_MIN_ROLE

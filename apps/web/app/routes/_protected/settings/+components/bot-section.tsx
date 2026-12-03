@@ -43,7 +43,7 @@ import { BOT_UNUSED_NOTICE_DAYS } from '~/lib/bot-inventory'
 import type { TKey } from '~/i18n/messages'
 import type { WorkspaceBotRow } from '~/services/bot/bot-members.server'
 
-type BotActionResponse = {
+export type BotActionResponse = {
   ok: boolean
   botUserId?: string
   email?: string
@@ -60,6 +60,7 @@ const REISSUE_ERROR_OVERRIDES: Record<string, TKey> = {
 const ERROR_KEYS: Record<string, TKey> = {
   'submission-interrupted': 'settings.submissionInterrupted',
   'bot-name-invalid': 'team.bots.error.bot-name-invalid',
+  'bot-role-invalid': 'project.bots.error.bot-role-invalid',
   'bot-destination-invalid': 'team.bots.error.bot-destination-invalid',
   'bot-limit-reached': 'team.bots.error.bot-limit-reached',
   'bot-conflict': 'team.bots.error.bot-conflict',
@@ -69,7 +70,7 @@ const ERROR_KEYS: Record<string, TKey> = {
   forbidden: 'team.bots.error.forbidden',
 }
 
-function botStatus(
+export function botStatus(
   bot: Pick<WorkspaceBotRow, 'botStoppedAt' | 'credentialLive'>,
 ): 'stopped' | 'expired' | 'active' {
   if (bot.botStoppedAt !== null) return 'stopped'
@@ -327,15 +328,19 @@ export function BotSection({
   )
 }
 
-function BotActionDialog({
+export function BotActionDialog({
   bot,
   intent,
+  action = '/settings/bots',
+  errorOverrides,
   onSuccess,
   onClose,
 }: {
   bot: WorkspaceBotRow
   onSuccess?: () => void
   intent: 'stop' | 'cancel' | 'reissue'
+  action?: string
+  errorOverrides?: Record<string, TKey>
   onClose: () => void
 }) {
   const { t } = useT()
@@ -384,7 +389,7 @@ function BotActionDialog({
           { intent, botUserId: bot.id },
           {
             method: 'post',
-            action: '/settings/bots',
+            action,
             encType: 'application/json',
           },
         )
@@ -398,6 +403,7 @@ function BotActionDialog({
         <FetcherError
           fetcher={fetcher}
           variant={intent === 'reissue' ? 'reissue' : 'create'}
+          overrides={errorOverrides}
         />
       }
     />
@@ -417,7 +423,7 @@ function BotDestination({ bot }: { bot: WorkspaceBotRow }) {
   return <TeamMuted>—</TeamMuted>
 }
 
-function BotStatusBadge({
+export function BotStatusBadge({
   status,
 }: {
   status: 'stopped' | 'expired' | 'active'
@@ -448,7 +454,7 @@ function CopyableEmail({ email }: { email: string }) {
   )
 }
 
-function FetcherError({
+export function FetcherError({
   fetcher,
   variant = 'create',
   overrides = {},
@@ -678,7 +684,7 @@ function BotDestinations({ bot }: { bot: WorkspaceBotRow }) {
             {project.unavailable ? ` · ${t('team.bots.unavailable')}` : ''}
           </div>
         ))
-      ) : (
+      ) : bot.viewerProjects?.length ? null : (
         <BotDestination bot={bot} />
       )}
       {bot.viewerProjects?.map((project) => (
@@ -686,6 +692,15 @@ function BotDestinations({ bot }: { bot: WorkspaceBotRow }) {
           {project.name} · {t('projectShareDefaults.role.viewer')}
         </div>
       ))}
+      {bot.issuedFor ? (
+        <TeamMuted>
+          {t('team.bots.issuedFor', {
+            project: bot.issuedFor.projectName,
+            name:
+              bot.issuedFor.issuedByName ?? bot.issuedFor.issuedByEmail ?? '—',
+          })}
+        </TeamMuted>
+      ) : null}
     </>
   )
 }
@@ -907,7 +922,7 @@ function BotCreateDialog({
   )
 }
 
-function BotTokenDialog({
+export function BotTokenDialog({
   token,
   onShown,
   onCloseAutoFocus,

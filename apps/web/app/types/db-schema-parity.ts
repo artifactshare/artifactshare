@@ -63,6 +63,9 @@ export type DbColumnsMatchSchema = {
       SchemaColumns['bot_destination_projects']
     >
   >
+  project_bots: Expect<
+    Same<DeclaredColumns<DB['project_bots']>, SchemaColumns['project_bots']>
+  >
   bridge_authorities: Expect<
     Same<
       DeclaredColumns<DB['bridge_authorities']>,

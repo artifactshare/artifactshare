@@ -1558,6 +1558,7 @@ describe('project bots action', () => {
       context,
       params: { id: 'proj1' },
       pattern: '/projects/:id/bots',
+      url: new URL(request.url),
     } as Parameters<typeof projectBotsAction>[0])) as unknown as {
       data: Record<string, unknown>
       init: { status?: number } | null

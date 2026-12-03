@@ -520,6 +520,12 @@ export interface SchemaColumns {
     user_id: 'notnull'
     workspace_created: 'notnull'
   }
+  project_bots: {
+    bot_user_id: 'notnull'
+    created_at: 'notnull'
+    issued_by_id: 'nullable'
+    project_id: 'notnull'
+  }
   project_members: {
     container_id: 'notnull'
     joined_at: 'notnull'
