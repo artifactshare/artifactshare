@@ -1,7 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { artifactDeliveryEnabled } from '~/lib/hosts'
-import { renderTypeFromKind, type ArtifactType } from '~/lib/artifact-type'
-import type { ArtifactKind } from '~/lib/shareable-types'
+import { renderTypeFromKind } from '~/lib/artifact-type'
 import { linkDomainContext, userContext } from '~/middleware/context'
 import { openShareable } from '~/modules/access'
 import type { Db } from '~/services/db.server'
@@ -60,7 +59,7 @@ export async function authorizeSandboxDelivery(
   )
   const shareable = opened.kind === 'not-found' ? undefined : opened.shareable
   const artifactKind = shareable?.version_artifact_kind
-  const renderType = artifactKind ? deliveryRenderType(artifactKind) : null
+  const renderType = artifactKind ? renderTypeFromKind(artifactKind) : null
   if (!shareable?.r2_key || !shareable.current_version_id || !renderType) {
     return { ok: false, error: 'not-found', status: 404 } as const
   }
@@ -115,7 +114,7 @@ export async function authorizeSandboxDelivery(
         }
       : undefined
   const versionRenderType = version?.artifact_kind
-    ? deliveryRenderType(version.artifact_kind)
+    ? renderTypeFromKind(version.artifact_kind)
     : null
   if (!version || !versionRenderType) {
     return { ok: false, error: 'not-found', status: 404 } as const
@@ -128,8 +127,4 @@ export async function authorizeSandboxDelivery(
     renderType: versionRenderType,
     uid: user?.id ?? null,
   } as const
-}
-
-function deliveryRenderType(kind: ArtifactKind): ArtifactType | null {
-  return kind === 'static_site' ? 'static_site' : renderTypeFromKind(kind)
 }

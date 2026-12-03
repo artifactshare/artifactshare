@@ -74,6 +74,7 @@ export function renderTypeFromKind(kind: ArtifactKind): ArtifactType | null {
   if (kind === 'html_page') return 'html'
   if (kind === 'pdf') return 'pdf'
   if (kind === 'video') return 'video'
+  if (kind === 'static_site') return 'static_site'
   return null
 }
 
