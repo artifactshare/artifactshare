@@ -358,10 +358,26 @@ jobs:
         run: test "$BROWSER_RESULT" = success
 
   static-validation:
-    name: Public static and unit validation
+    name: Public static and unit validation (${{ matrix.lane }})
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      # Together these lanes run pnpm validate:static. The web unit suite is
+      # sharded because it dominated the lane's wall time.
+      matrix:
+        include:
+          - lane: checks
+            command: pnpm validate:checks
+          - lane: d1 and support units
+            command: pnpm test:d1 && pnpm test:unit:support
+          - lane: web units 1/3
+            command: pnpm test:unit:web --shard=1/3
+          - lane: web units 2/3
+            command: pnpm test:unit:web --shard=2/3
+          - lane: web units 3/3
+            command: pnpm test:unit:web --shard=3/3
     steps:
       # Like the other pull-request lanes, run code only from same-repository
       # pull requests; fork proposals succeed without checkout and are fully
@@ -394,7 +410,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
         if: ${{ steps.classify.outputs.run_static == 'true' }}
-      - run: pnpm validate:static
+      - run: ${{ matrix.command }}
         if: ${{ steps.classify.outputs.run_static == 'true' }}
         env:
           AGENT_RATCHET_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}

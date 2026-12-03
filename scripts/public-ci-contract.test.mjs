@@ -382,28 +382,64 @@ function assertStages(script, required) {
   assert.deepEqual(missing, [], `missing stages in: ${script}`)
 }
 
+function jobCommands(job) {
+  return [
+    ...(job.steps ?? []).map((step) => step.run ?? ''),
+    ...(job.strategy?.matrix?.include ?? []).map((lane) => lane.command ?? ''),
+  ]
+}
+
+test('static lanes together run all of validate:static', () => {
+  const rootPackage = JSON.parse(fs.readFileSync('package.json', 'utf8'))
+  assert.equal(
+    rootPackage.scripts['validate:static'],
+    'pnpm validate:checks && pnpm test:d1 && pnpm test:unit:noncli',
+  )
+  assert.equal(
+    rootPackage.scripts['test:unit:noncli'],
+    'pnpm test:unit:web && pnpm test:unit:support',
+  )
+  const commands = parsedWorkflow.jobs[
+    'static-validation'
+  ].strategy.matrix.include
+    .flatMap((lane) => lane.command.split('&&'))
+    .map((stage) => stage.trim())
+  const shards = commands
+    .map((command) =>
+      /^pnpm test:unit:web --shard=(\d+)\/(\d+)$/u.exec(command),
+    )
+    .filter(Boolean)
+  assert.ok(shards.length > 0)
+  assert.deepEqual(
+    shards.map(([, index, total]) => [Number(index), Number(total)]),
+    shards.map((_, i) => [i + 1, shards.length]),
+  )
+  assert.deepEqual(
+    commands.filter((command) => !command.startsWith('pnpm test:unit:web ')),
+    ['pnpm validate:checks', 'pnpm test:d1', 'pnpm test:unit:support'],
+  )
+})
+
 test('static, CLI, and build lanes preserve complete nonvisual coverage', () => {
   const rootPackage = JSON.parse(fs.readFileSync('package.json', 'utf8'))
-  const staticRuns = parsedWorkflow.jobs['static-validation'].steps
-    .map((step) => step.run ?? '')
-    .join('\n')
+  const staticRuns = jobCommands(parsedWorkflow.jobs['static-validation']).join(
+    '\n',
+  )
   const buildRuns = parsedWorkflow.jobs['build-validation'].steps
     .map((step) => step.run ?? '')
     .join('\n')
   const cliRuns = parsedWorkflow.jobs['cli-validation'].steps
     .map((step) => step.run ?? '')
     .join('\n')
-  assert.match(staticRuns, /pnpm validate:static/u)
+  assert.match(staticRuns, /pnpm validate:checks/u)
   assert.doesNotMatch(staticRuns, /pnpm fixtures:build/u)
   assert.equal(
     (rootPackage.scripts.test.match(/pnpm fixtures:build/gu) ?? []).length,
     1,
   )
   assert.equal(
-    (
-      rootPackage.scripts['test:unit:noncli'].match(/pnpm fixtures:build/gu) ??
-      []
-    ).length,
+    (rootPackage.scripts['test:unit:web'].match(/pnpm fixtures:build/gu) ?? [])
+      .length,
     1,
   )
   const validationRuns = Object.values(parsedWorkflow.jobs)
@@ -415,24 +451,24 @@ test('static, CLI, and build lanes preserve complete nonvisual coverage', () => 
   assert.match(buildRuns, /pnpm db:apply:local/u)
   assert.match(buildRuns, /pnpm check:dev-setup/u)
   assert.match(buildRuns, /pnpm validate:build/u)
-  assert.match(rootPackage.scripts['validate:static'], /pnpm test:unit:noncli/u)
-  assertStages(rootPackage.scripts['validate:static'], [
+  assertStages(rootPackage.scripts['validate:checks'], [
     'pnpm check:dependency-overrides',
-    'pnpm test:d1',
   ])
   assert.equal(
     rootPackage.scripts['test:d1'],
     'pnpm --filter @artifactshare/web test:d1',
   )
-  assert.doesNotMatch(
-    rootPackage.scripts['validate:static'],
-    /artifactshare\/cli/u,
-  )
-  assert.match(rootPackage.scripts['validate:static'], /pnpm check:doctor/u)
+  for (const script of [
+    'validate:checks',
+    'test:unit:web',
+    'test:unit:support',
+  ])
+    assert.doesNotMatch(rootPackage.scripts[script], /artifactshare\/cli/u)
+  assert.match(rootPackage.scripts['validate:checks'], /pnpm check:doctor/u)
   assert.match(cliRuns, /pnpm validate:cli/u)
   // The CLI reference check runs once, in the static lane.
   assert.match(
-    rootPackage.scripts['validate:static'],
+    rootPackage.scripts['validate:checks'],
     /pnpm check:contract-surfaces/u,
   )
   assertStages(rootPackage.scripts['validate:cli'], [
@@ -457,11 +493,9 @@ test('pnpm lint runs the agent pattern ratchet against the pull request or merge
     rootPackage.scripts['lint:ratchet'],
     'node scripts/agent-pattern-ratchet.mjs',
   )
-  assert.match(rootPackage.scripts['validate:static'], /&& pnpm lint &&/u)
+  assert.match(rootPackage.scripts['validate:checks'], /&& pnpm lint &&/u)
   const steps = parsedWorkflow.jobs['static-validation'].steps
-  const validate = steps.find((step) =>
-    /pnpm validate:static/u.test(step.run ?? ''),
-  )
+  const validate = steps.find((step) => step.run === '${{ matrix.command }}')
   assert.equal(
     validate.env?.AGENT_RATCHET_BASE,
     '${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}',
@@ -474,7 +508,7 @@ test('pnpm lint runs the agent pattern ratchet against the pull request or merge
 
 function laneRunning(pattern) {
   const owners = Object.entries(parsedWorkflow.jobs).filter(([, job]) =>
-    (job.steps ?? []).some((step) => pattern.test(step.run ?? '')),
+    jobCommands(job).some((command) => pattern.test(command)),
   )
   assert.equal(owners.length, 1, String(pattern))
   return owners[0][0]
@@ -482,7 +516,10 @@ function laneRunning(pattern) {
 
 test('every merge gate lane keeps the validation only it runs', () => {
   for (const command of [
-    /pnpm validate:static/u,
+    /pnpm validate:checks/u,
+    /pnpm test:d1/u,
+    /pnpm test:unit:support/u,
+    /pnpm test:unit:web/u,
     /pnpm validate:build/u,
     /pnpm validate:cli/u,
     /node --run check:access-model/u,
