@@ -29,8 +29,8 @@ export function FileTypeIcon({ renderType, size = 'md' }: FileTypeIconProps) {
   return (
     <span
       className={cn(
-        'border-divider bg-muted text-muted-foreground inline-flex shrink-0 items-center justify-center border select-none',
-        isSm ? 'size-5 rounded-[var(--r-sm)]' : 'size-6 rounded-[4px]',
+        'border-divider bg-muted text-muted-foreground inline-flex shrink-0 items-center justify-center rounded-[var(--r-sm)] border select-none',
+        isSm ? 'size-5' : 'size-6',
       )}
       aria-hidden="true"
     >
