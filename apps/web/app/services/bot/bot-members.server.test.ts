@@ -9,7 +9,9 @@ import {
 import type { DB } from '~/types/db'
 import { BOT_TOKEN_PREFIX, BOT_EMAIL_DOMAIN } from '~/lib/bot-account'
 import {
+  createProjectBot,
   createWorkspaceBot,
+  listProjectBots,
   listWorkspaceBots,
   reissueWorkspaceBotCredential,
   stopWorkspaceBot,
@@ -48,6 +50,7 @@ import { userContext } from '~/middleware/context'
 import * as serverEntry from '~/entry.server'
 import { action as botsAction } from '~/routes/_protected/settings/_content/bots'
 import { settingsAdminMiddleware } from '~/routes/_protected/settings/+lib/settings-admin.server'
+import { action as projectBotsAction } from '~/routes/_protected/projects.$id.bots'
 
 const ADMIN = {
   id: 'admin1',
@@ -1283,4 +1286,327 @@ test.each([
     ])
   }
   log.mockRestore()
+})
+
+describe('bots a project manager issues', () => {
+  const MANAGER = { id: 'mgr', workspaceId: 'ws1' }
+
+  function grantRole(projectId: string, email: string, role: string) {
+    sqlite
+      .prepare(
+        "INSERT INTO project_share_defaults (id,project_container_id,email,role,created_by_id,created_at,updated_at) VALUES (?,?,?,?,'admin1','2026-01-01','2026-01-01')",
+      )
+      .run(`${projectId}-${email}`, projectId, email, role)
+  }
+
+  function setManagerRole(role: string) {
+    sqlite
+      .prepare(
+        "UPDATE project_share_defaults SET role = ? WHERE email = 'mgr@example.com'",
+      )
+      .run(role)
+  }
+
+  function rolesOf(email: string) {
+    return sqlite
+      .prepare(
+        'SELECT project_container_id AS project, role FROM project_share_defaults WHERE lower(email) = lower(?) ORDER BY project_container_id',
+      )
+      .all(email)
+  }
+
+  function destinationsOf(botUserId: string) {
+    return sqlite
+      .prepare(
+        "SELECT d.project_id AS project FROM bot_destination_projects d JOIN cli_family_authorities f ON f.family_id = d.family_id WHERE f.user_id = ? AND f.status = 'active' ORDER BY d.project_id",
+      )
+      .all(botUserId)
+  }
+
+  function botCount() {
+    return sqlite
+      .prepare("SELECT count(*) AS n FROM users WHERE kind = 'bot'")
+      .get()
+  }
+
+  beforeEach(() => {
+    sqlite.prepare("UPDATE workspaces SET plan = 'plus' WHERE id = 'ws1'").run()
+    seedAdmin('mgr', 'member')
+    seedProject('proj1', { visibility: 'private' })
+    seedProject('proj2', { visibility: 'private' })
+    grantRole('proj1', 'mgr@example.com', 'manager')
+  })
+
+  async function issue(role: 'contributor' | 'viewer' = 'contributor') {
+    const result = await createProjectBot(db, MANAGER, {
+      name: 'Reports',
+      projectId: 'proj1',
+      role,
+    })
+    if (result.kind !== 'ok') throw new Error(result.kind)
+    return result
+  }
+
+  test('a manager who is not an admin issues a bot that posts only into that project', async () => {
+    const bot = await issue()
+    expect(bot.token.startsWith(BOT_TOKEN_PREFIX)).toBe(true)
+    expect(rolesOf(bot.email)).toEqual([
+      { project: 'proj1', role: 'contributor' },
+    ])
+    expect(destinationsOf(bot.botUserId)).toEqual([{ project: 'proj1' }])
+    const audits = sqlite
+      .prepare(
+        "SELECT actor_user_id, subject_id, detail FROM audit_events WHERE action = 'bot.create'",
+      )
+      .all() as { actor_user_id: string; subject_id: string; detail: string }[]
+    expect(audits).toHaveLength(1)
+    expect(audits[0]).toMatchObject({
+      actor_user_id: 'mgr',
+      subject_id: bot.botUserId,
+    })
+    expect(JSON.parse(audits[0]!.detail)).toMatchObject({
+      project_id: 'proj1',
+      project_ids: ['proj1'],
+      role: 'contributor',
+    })
+  })
+
+  test('a read-only bot holds Can view and posts nowhere', async () => {
+    const bot = await issue('viewer')
+    expect(rolesOf(bot.email)).toEqual([{ project: 'proj1', role: 'viewer' }])
+    expect(destinationsOf(bot.botUserId)).toEqual([])
+  })
+
+  test('the admin bot table names the project and the person who issued the bot', async () => {
+    const bot = await issue()
+    const adminBot = await createWorkspaceBot(db, ADMIN, {
+      name: 'Admin bot',
+      projectId: 'proj1',
+    })
+    if (adminBot.kind !== 'ok') throw new Error(adminBot.kind)
+    const rows = await listWorkspaceBots(db, 'ws1')
+    expect(rows.find((row) => row.id === bot.botUserId)).toMatchObject({
+      issuedFor: {
+        projectId: 'proj1',
+        projectName: 'Project proj1',
+        issuedByName: 'User mgr',
+        issuedByEmail: 'mgr@example.com',
+      },
+    })
+    expect(rows.find((row) => row.id === adminBot.botUserId)).toMatchObject({
+      issuedFor: null,
+    })
+  })
+
+  test('the project lists only the bots issued for it, and only to its managers', async () => {
+    const mine = await issue()
+    const adminBot = await createWorkspaceBot(db, ADMIN, {
+      name: 'Admin bot',
+      projectId: 'proj1',
+    })
+    expect(adminBot.kind).toBe('ok')
+    const listed = await listProjectBots(db, MANAGER, 'proj1')
+    expect(listed?.map((bot) => bot.id)).toEqual([mine.botUserId])
+    expect(await listProjectBots(db, MANAGER, 'proj2')).toBeNull()
+  })
+
+  test.each([
+    ['a contributor', 'contributor', 'proj1', 'contributor', 'forbidden'],
+    [
+      'a manager of another project',
+      'manager',
+      'proj2',
+      'contributor',
+      'forbidden',
+    ],
+    [
+      'a role above Can post',
+      'manager',
+      'proj1',
+      'manager',
+      'bot-role-invalid',
+    ],
+  ] as const)(
+    'refuses %s',
+    async (_label, actorRole, projectId, botRole, expected) => {
+      setManagerRole(actorRole)
+      const result = await createProjectBot(db, MANAGER, {
+        name: 'Reports',
+        projectId,
+        role: botRole,
+      })
+      expect(result.kind).toBe(expected)
+      expect(botCount()).toEqual({ n: 0 })
+    },
+  )
+
+  test('the plan bot cap applies to managers too', async () => {
+    sqlite.prepare("UPDATE workspaces SET plan = 'free' WHERE id = 'ws1'").run()
+    await issue()
+    const second = await createProjectBot(db, MANAGER, {
+      name: 'Second',
+      projectId: 'proj1',
+      role: 'contributor',
+    })
+    expect(second.kind).toBe('bot-limit-reached')
+  })
+
+  test('a manager demoted while the bot is being created leaves no bot', async () => {
+    d1BatchHook.callback = () => {
+      d1BatchHook.callback = null
+      setManagerRole('contributor')
+    }
+    const result = await createProjectBot(db, MANAGER, {
+      name: 'Reports',
+      projectId: 'proj1',
+      role: 'contributor',
+    })
+    expect(result.kind).toBe('forbidden')
+    expect(botCount()).toEqual({ n: 0 })
+  })
+
+  test('the manager reissues and stops the bot, and loses both when no longer manager', async () => {
+    const bot = await issue()
+    expect(
+      (await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId)).kind,
+    ).toBe('ok')
+    setManagerRole('contributor')
+    expect(
+      await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId),
+    ).toEqual({ kind: 'forbidden' })
+    expect(await stopWorkspaceBot(db, MANAGER, bot.botUserId)).toEqual({
+      kind: 'forbidden',
+    })
+    expect(await listProjectBots(db, MANAGER, 'proj1')).toBeNull()
+    setManagerRole('manager')
+    expect(await stopWorkspaceBot(db, MANAGER, bot.botUserId)).toEqual({
+      kind: 'ok',
+    })
+    expect(auditRows('bot.stop')).toHaveLength(1)
+  })
+
+  test('an admin keeps full control of a bot a manager issued', async () => {
+    const bot = await issue()
+    expect(
+      (await reissueWorkspaceBotCredential(db, ADMIN, bot.botUserId)).kind,
+    ).toBe('ok')
+    expect(await stopWorkspaceBot(db, ADMIN, bot.botUserId)).toEqual({
+      kind: 'ok',
+    })
+  })
+
+  test('a manager cannot reissue or stop a bot an admin issued', async () => {
+    const adminBot = await createWorkspaceBot(db, ADMIN, {
+      name: 'Admin bot',
+      projectId: 'proj1',
+    })
+    if (adminBot.kind !== 'ok') throw new Error(adminBot.kind)
+    expect(
+      await reissueWorkspaceBotCredential(db, MANAGER, adminBot.botUserId),
+    ).toEqual({ kind: 'forbidden' })
+    expect(await stopWorkspaceBot(db, MANAGER, adminBot.botUserId)).toEqual({
+      kind: 'forbidden',
+    })
+  })
+
+  test('once an admin gives the bot another project, the manager can stop it but not take a new token', async () => {
+    const bot = await issue()
+    const [row] = await listWorkspaceBots(db, 'ws1')
+    const { updateWorkspaceBotDestinations } =
+      await import('./bot-destinations.server')
+    expect(
+      await updateWorkspaceBotDestinations(db, ADMIN, {
+        botUserId: bot.botUserId,
+        projectId: 'proj1',
+        projectIds: ['proj1', 'proj2'],
+        revision: row!.destinationRevision!,
+      }),
+    ).toEqual({ kind: 'ok' })
+    expect(
+      await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId),
+    ).toEqual({ kind: 'forbidden' })
+    expect(await stopWorkspaceBot(db, MANAGER, bot.botUserId)).toEqual({
+      kind: 'ok',
+    })
+  })
+})
+
+describe('project bots action', () => {
+  async function post(body: Record<string, unknown>, flags = 'bot-members') {
+    const { env } = await import('cloudflare:workers')
+    Object.assign(env, { DEV_FLAGS: flags })
+    const request = new Request('https://example.test/projects/proj1/bots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const context = createRequestContext(request)
+    context.set(userContext, {
+      id: 'mgr',
+      workspaceId: 'ws1',
+      kind: 'human',
+      hd: null,
+      msTenantId: null,
+      email: 'mgr@example.com',
+      emailVerified: true,
+      name: null,
+      image: null,
+      locale: null,
+    })
+    const result = (await projectBotsAction({
+      request,
+      context,
+      params: { id: 'proj1' },
+      pattern: '/projects/:id/bots',
+    } as Parameters<typeof projectBotsAction>[0])) as unknown as {
+      data: Record<string, unknown>
+      init: { status?: number } | null
+    }
+    return { status: result.init?.status, body: result.data }
+  }
+
+  beforeEach(() => {
+    seedAdmin('mgr', 'member')
+    seedProject('proj1', { visibility: 'private' })
+    sqlite
+      .prepare(
+        "INSERT INTO project_share_defaults (id,project_container_id,email,role,created_by_id,created_at,updated_at) VALUES ('g','proj1','mgr@example.com','manager','admin1','2026-01-01','2026-01-01')",
+      )
+      .run()
+  })
+
+  test('a manager creates a bot and gets its token', async () => {
+    const created = await post({
+      intent: 'create',
+      name: 'Reports',
+      role: 'contributor',
+    })
+    expect(created.status).toBe(200)
+    expect(created.body).toMatchObject({ ok: true, intent: 'create' })
+    expect(String(created.body.token).startsWith(BOT_TOKEN_PREFIX)).toBe(true)
+  })
+
+  test('the bot-members gate applies to managers', async () => {
+    expect(
+      await post(
+        { intent: 'create', name: 'Reports', role: 'contributor' },
+        '',
+      ),
+    ).toEqual({
+      status: 403,
+      body: { ok: false, code: 'feature-not-available', intent: 'create' },
+    })
+  })
+
+  test('a contributor gets nothing', async () => {
+    sqlite
+      .prepare("UPDATE project_share_defaults SET role = 'contributor'")
+      .run()
+    expect(
+      await post({ intent: 'create', name: 'Reports', role: 'contributor' }),
+    ).toEqual({
+      status: 403,
+      body: { ok: false, code: 'forbidden', intent: 'create' },
+    })
+  })
 })

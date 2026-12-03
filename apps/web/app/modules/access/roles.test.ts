@@ -176,6 +176,7 @@ const MANAGER_ACTIONS = [
   'project.delete',
   'project.deleteOthersArtifact',
   'project.approveAccessRequest',
+  'project.bots.manage',
 ] as const satisfies readonly ProjectAction[]
 const ACTIONS = [
   'project.view',
@@ -974,6 +975,7 @@ describe('project roles decide project access as the old rules did', () => {
       'project.delete': 'manager',
       'project.deleteOthersArtifact': 'manager',
       'project.approveAccessRequest': 'manager',
+      'project.bots.manage': 'manager',
     } as const satisfies Record<(typeof ACTIONS)[number], ProjectShareRole>
     for (const action of ACTIONS)
       for (const role of AUDIENCE_ROLES)
