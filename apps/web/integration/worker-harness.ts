@@ -324,8 +324,10 @@ export async function seedRuntimeUser(args: {
 }
 
 async function applyProductionD1Schema() {
-  const env = await worker.getEnv()
-  const baseline = await readFile(rebuildBaselineUrl, 'utf8')
+  const [env, baseline] = await Promise.all([
+    worker.getEnv(),
+    readFile(rebuildBaselineUrl, 'utf8'),
+  ])
   await env.DB.batch(
     unstable_splitSqlQuery(baseline).map((sql) => env.DB.prepare(sql)),
   )
