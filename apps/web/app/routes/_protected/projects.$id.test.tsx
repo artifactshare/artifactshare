@@ -940,7 +940,7 @@ describe('ProjectRedesignBody rendering', () => {
       fileName: `${id}.md`,
       derivedTitle: `Artifact ${id}`,
       titleOverride: null,
-      renderType: 'markdown_page',
+      renderType: 'md',
       ownerId: 'u1',
       ownerName: 'User One',
       ownerEmail: 'u1@example.com',

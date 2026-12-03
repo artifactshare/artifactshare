@@ -18,8 +18,16 @@ export function BottomTabBar() {
           className="text-muted-foreground aria-[current=page]:text-foreground flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs aria-[current=page]:font-medium"
           aria-label={t(key)}
         >
-          <Icon size={18} aria-hidden="true" />
-          <span>{t(key)}</span>
+          {({ isActive }) => (
+            <>
+              <Icon
+                size={18}
+                weight={isActive ? 'fill' : undefined}
+                aria-hidden="true"
+              />
+              <span>{t(key)}</span>
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
