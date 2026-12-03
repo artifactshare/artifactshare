@@ -1,4 +1,4 @@
-import { IconEye, IconX } from '@tabler/icons-react'
+import { EyeIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, type RefObject } from 'react'
 import { SheetClose, SheetHeader, SheetTitle } from '~/components/ui/sheet'
 import { Button } from '~/components/ui/button'
@@ -82,7 +82,7 @@ export function ViewerListPanel({
     >
       <SheetHeader>
         <SheetTitle>
-          <IconEye size={16} aria-hidden="true" />
+          <EyeIcon size={16} aria-hidden="true" />
           <span>
             {totalViewers === null
               ? t('vw.viewerListMenuItem')
@@ -92,7 +92,7 @@ export function ViewerListPanel({
         <SheetClose asChild>
           <IconButton
             type="button"
-            icon={IconX}
+            icon={XIcon}
             size="md"
             aria-label={t('common.close')}
           />

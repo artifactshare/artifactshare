@@ -145,14 +145,14 @@ import {
 import type { GallerySection } from './kit'
 import { Labeled, GalleryColumn } from './kit'
 import {
-  IconChevronDown,
-  IconExclamationCircle,
-  IconInbox,
-  IconInfoCircle,
-  IconPlus,
-  IconSearch,
-  IconStar,
-} from '@tabler/icons-react'
+  CaretDownIcon,
+  WarningCircleIcon,
+  TrayIcon,
+  InfoIcon,
+  PlusIcon,
+  MagnifyingGlassIcon,
+  StarIcon,
+} from '@phosphor-icons/react'
 
 const SAMPLE_AVATAR =
   'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="%234f46e5"/><text x="32" y="42" font-size="30" fill="white" text-anchor="middle" font-family="sans-serif">A</text></svg>'
@@ -199,12 +199,12 @@ export const uiSections: GallerySection[] = [
     element: (
       <Stack gap="3" className="max-w-xl">
         <Alert>
-          <IconInfoCircle />
+          <InfoIcon />
           <AlertTitle>お知らせ</AlertTitle>
           <AlertDescription>これは通常の通知です。</AlertDescription>
         </Alert>
         <Alert variant="destructive">
-          <IconExclamationCircle />
+          <WarningCircleIcon />
           <AlertTitle>エラー</AlertTitle>
           <AlertDescription>
             問題が発生しました。もう一度お試しください。
@@ -342,14 +342,14 @@ export const uiSections: GallerySection[] = [
         <Labeled label="icon size">
           {BUTTON_ICON_SIZES.map((size) => (
             <Button key={size} size={size} aria-label={`星 ${size}`}>
-              <IconStar />
+              <StarIcon />
             </Button>
           ))}
         </Labeled>
         <Labeled label="state">
           <Button disabled>disabled</Button>
           <Button>
-            <IconPlus />
+            <PlusIcon />
             アイコン付き
           </Button>
           <Button aria-invalid="true">aria-invalid</Button>
@@ -407,7 +407,7 @@ export const uiSections: GallerySection[] = [
         <DropdownMenuTrigger asChild>
           <Button variant="outline">
             メニュー
-            <IconChevronDown />
+            <CaretDownIcon />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent>
@@ -428,14 +428,14 @@ export const uiSections: GallerySection[] = [
       <Empty className="max-w-sm border">
         <EmptyHeader>
           <EmptyMedia variant="icon">
-            <IconInbox />
+            <TrayIcon />
           </EmptyMedia>
           <EmptyTitle>まだ何もありません</EmptyTitle>
           <EmptyDescription>最初の項目を作成しましょう。</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
           <Button size="sm">
-            <IconPlus />
+            <PlusIcon />
             作成
           </Button>
         </EmptyContent>
@@ -494,7 +494,7 @@ export const uiSections: GallerySection[] = [
       <GalleryColumn>
         <InputGroup>
           <InputGroupAddon>
-            <IconSearch />
+            <MagnifyingGlassIcon />
           </InputGroupAddon>
           <InputGroupInput placeholder="検索" aria-label="検索" />
         </InputGroup>

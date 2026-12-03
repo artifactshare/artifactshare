@@ -10,7 +10,7 @@ import {
 import { Inline } from '~/components/layout/inline'
 import { guideFocusRingClassName } from '~/components/app/guide-styles'
 import { cn } from '~/lib/utils'
-import { IconCheck, IconCopy } from '@tabler/icons-react'
+import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
 
 export interface CopyableCodeLabels {
   copy: string
@@ -118,14 +118,14 @@ export function CopyableCodeBlock({
               )}
             >
               {state === 'copied' ? (
-                <IconCheck
+                <CheckIcon
+                  weight="bold"
                   aria-hidden="true"
                   className="text-success"
                   size={15}
-                  strokeWidth={2.4}
                 />
               ) : (
-                <IconCopy aria-hidden="true" size={15} strokeWidth={2.1} />
+                <CopyIcon weight="bold" aria-hidden="true" size={15} />
               )}
               <span>{label}</span>
             </Button>

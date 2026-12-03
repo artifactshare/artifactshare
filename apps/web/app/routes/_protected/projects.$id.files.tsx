@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useFetcher } from 'react-router'
-import { IconStack2 as Layers } from '@tabler/icons-react'
+import { StackIcon } from '@phosphor-icons/react'
 import type { Route } from './+types/projects.$id.files'
 import type { AppShellHandle } from './+components/app-shell'
 import { ProjectPageBreadcrumb } from '~/components/app/project-page-breadcrumb'
@@ -189,7 +189,7 @@ export default function ProjectFiles({
         <AppPageHeader>
           <AppPageHeaderMain>
             <AppPageHeaderTitleRow>
-              <Layers size={16} className="text-link" aria-hidden="true" />
+              <StackIcon size={16} className="text-link" aria-hidden="true" />
               <AppPageHeaderTitle>
                 {t('project.filesPageTitle')}
               </AppPageHeaderTitle>
@@ -214,7 +214,7 @@ export default function ProjectFiles({
         </AppPageHeader>
         {files.length === 0 ? (
           <AppEmptyState
-            icon={<Layers size={16} />}
+            icon={<StackIcon size={16} />}
             title={t('project.noFilesTitle')}
             body={
               ctx.archived

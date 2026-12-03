@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import {
-  IconArrowDown,
-  IconArrowUpRight,
-  IconInfoCircle,
-  IconLink as Link2Icon,
-} from '@tabler/icons-react'
+  ArrowDownIcon,
+  ArrowUpRightIcon,
+  InfoIcon,
+  LinkIcon,
+} from '@phosphor-icons/react'
 import {
   CopyableCodeBlock,
   type CopyableCodeLabels,
@@ -239,7 +239,7 @@ function ConnectHostSection({
             href={`#${host.id}`}
             aria-label={isJa ? 'この節へのリンク' : 'Link to this section'}
           >
-            <Link2Icon aria-hidden="true" size={15} strokeWidth={2} />
+            <LinkIcon aria-hidden="true" size={15} />
           </a>
         </Inline>
       </div>
@@ -251,7 +251,7 @@ function ConnectHostSection({
       {host.note && (
         <div className={cn(guideCalloutClassName, 'mb-5')}>
           <span className={guideCalloutIconClassName} aria-hidden="true">
-            <IconInfoCircle size={18} strokeWidth={2} />
+            <InfoIcon size={18} />
           </span>
           <p className={guideCalloutBodyClassName}>{host.note}</p>
         </div>
@@ -272,11 +272,7 @@ function ConnectHostSection({
                 : {})}
             >
               {host.oneClick.label}
-              <IconArrowUpRight
-                aria-hidden="true"
-                size={16}
-                strokeWidth={2.2}
-              />
+              <ArrowUpRightIcon weight="bold" aria-hidden="true" size={16} />
             </a>
             <p className="text-muted-foreground m-0">{host.oneClick.dialog}</p>
             <p className="text-muted-foreground m-0">
@@ -444,10 +440,10 @@ export function ConnectPage({ locale }: { locale: Locale }) {
                       href={choice.href}
                     >
                       {choice.linkLabel}
-                      <IconArrowDown
+                      <ArrowDownIcon
+                        weight="bold"
                         aria-hidden="true"
                         size={15}
-                        strokeWidth={2.2}
                       />
                     </a>
                   </article>
@@ -483,7 +479,7 @@ export function ConnectPage({ locale }: { locale: Locale }) {
                     className={guideCalloutIconClassName}
                     aria-hidden="true"
                   >
-                    <IconInfoCircle size={18} strokeWidth={2} />
+                    <InfoIcon size={18} />
                   </span>
                   <div>
                     <h3 className={guideCalloutTitleClassName}>{note.label}</h3>

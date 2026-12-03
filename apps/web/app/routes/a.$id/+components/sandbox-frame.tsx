@@ -1,5 +1,5 @@
 import { useState, type ComponentProps } from 'react'
-import { IconCheck, IconFile, IconPlugConnected } from '@tabler/icons-react'
+import { CheckIcon, FileIcon, PlugsConnectedIcon } from '@phosphor-icons/react'
 import { useHydrated } from '~/hooks/use-hydrated'
 import { useT } from '~/hooks/use-t'
 import { classifyCspViolation } from '~/lib/csp-violation-classification'
@@ -46,7 +46,7 @@ export function SandboxFrame(props: SandboxFrameProps) {
         >
           <div className="absolute inset-0 overflow-y-auto">
             <DeniedPanel
-              icon={<IconFile aria-hidden="true" />}
+              icon={<FileIcon aria-hidden="true" />}
               title={t('vw.deliveryUnavailable.title')}
               body={t('vw.deliveryUnavailable.body')}
               actions={
@@ -196,13 +196,13 @@ function SandboxState({ controller }: { controller: SandboxFrameController }) {
     return (
       <div className="absolute inset-0 overflow-y-auto">
         <DeniedPanel
-          icon={<IconPlugConnected aria-hidden="true" />}
+          icon={<PlugsConnectedIcon aria-hidden="true" />}
           title={t('vw.sandboxBlocked.title')}
           body={
             <>
               <p>{t('vw.sandboxBlocked.body')}</p>
               <p className="text-foreground mt-2 flex items-center justify-center gap-1.5 font-medium">
-                <IconCheck aria-hidden="true" size={16} />
+                <CheckIcon aria-hidden="true" size={16} />
                 {t('vw.sandboxBlocked.reassurance')}
               </p>
             </>
@@ -234,13 +234,13 @@ function SandboxState({ controller }: { controller: SandboxFrameController }) {
     return (
       <div className="absolute inset-0 overflow-y-auto">
         <DeniedPanel
-          icon={<IconFile aria-hidden="true" />}
+          icon={<FileIcon aria-hidden="true" />}
           title={t('vw.sandboxPaused.title')}
           body={
             <>
               <p>{t('vw.sandboxPaused.body')}</p>
               <p className="text-foreground mt-2 flex items-center justify-center gap-1.5 font-medium">
-                <IconCheck aria-hidden="true" size={16} />
+                <CheckIcon aria-hidden="true" size={16} />
                 {t('vw.sandboxPaused.reassurance')}
               </p>
             </>

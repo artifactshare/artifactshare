@@ -1,5 +1,5 @@
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
-import { IconAlertTriangle, IconPlug as Plug } from '@tabler/icons-react'
+import { WarningIcon, PlugIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { useFetcher, Link, useOutletContext } from 'react-router'
 import { SettingsPage } from '~/components/form/settings-page'
@@ -167,7 +167,7 @@ function SlackConnectionCard({
             className="bg-muted grid size-9 shrink-0 place-items-center rounded-[var(--r-md)] [&_svg]:size-5.5"
             aria-hidden="true"
           >
-            <Plug size={22} />
+            <PlugIcon size={22} />
           </span>
           <div>
             <CardTitle>{connection.teamName}</CardTitle>
@@ -178,7 +178,7 @@ function SlackConnectionCard({
       {connection.needsReauthorization ? (
         <CardContent className="border-warning/30 bg-warning-soft border-y py-3">
           <Inline gap="2" align="start">
-            <IconAlertTriangle
+            <WarningIcon
               className="text-warning size-4 shrink-0"
               aria-hidden="true"
             />

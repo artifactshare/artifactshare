@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from 'vitest'
 import { renderLocaleMarkup } from '~/test/locale-render'
 import { PublicFooter } from './public-footer'
+import { GithubLogoIcon } from '@phosphor-icons/react'
+import { iconGlyph } from '~/test/icon-glyph'
 
 vi.mock('~/components/app/brand-mark', () => ({ BrandMark: () => <span /> }))
 
@@ -46,7 +48,7 @@ describe('PublicFooter', () => {
       expect(html).toContain(
         'href="https://github.com/artifactshare/artifactshare"',
       )
-      expect(html).toContain('tabler-icon-brand-github')
+      expect(html).toContain(iconGlyph(GithubLogoIcon))
       expect(html).toContain('target="_blank"')
       // A new tab must not hand the opener or the referrer to the other site.
       const external = html.match(

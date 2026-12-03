@@ -1,16 +1,16 @@
 import {
-  IconActivity,
-  IconBoxMultiple,
-  IconChartBar,
-  IconCreditCard,
-  IconPlug,
-  IconTerminal2,
-  IconRobot,
-  IconShare2,
-  IconSettings,
-  IconUsers,
-  IconChevronDown,
-} from '@tabler/icons-react'
+  PulseIcon,
+  CardsIcon,
+  ChartBarIcon,
+  CreditCardIcon,
+  PlugIcon,
+  TerminalWindowIcon,
+  RobotIcon,
+  ExportIcon,
+  GearIcon,
+  UsersIcon,
+  CaretDownIcon,
+} from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import {
   Link,
@@ -40,7 +40,7 @@ const GROUPS: {
   items: {
     to: string
     label: TKey
-    icon: typeof IconUsers
+    icon: typeof UsersIcon
     adminPage?: SettingsAdminPage
   }[]
 }[] = [
@@ -50,34 +50,34 @@ const GROUPS: {
       {
         to: 'tokens',
         label: 'settings.connections',
-        icon: IconTerminal2,
+        icon: TerminalWindowIcon,
       },
       {
         to: 'analytics',
         label: 'settings.analytics',
-        icon: IconChartBar,
+        icon: ChartBarIcon,
       },
     ],
   },
   {
     label: 'settings.group.workspace',
     items: [
-      { to: '.', label: 'team.members', icon: IconUsers },
+      { to: '.', label: 'team.members', icon: UsersIcon },
       {
         to: 'bots',
         label: 'team.bots',
-        icon: IconRobot,
+        icon: RobotIcon,
         adminPage: 'bots',
       },
       {
         to: 'external-access',
         label: 'team.externalAccess',
-        icon: IconShare2,
+        icon: ExportIcon,
       },
       {
         to: 'integrations',
         label: 'team.integrations',
-        icon: IconPlug,
+        icon: PlugIcon,
       },
     ],
   },
@@ -87,24 +87,24 @@ const GROUPS: {
       {
         to: 'activity',
         label: 'team.activity',
-        icon: IconActivity,
+        icon: PulseIcon,
         adminPage: 'activity',
       },
       {
         to: 'inventory',
         label: 'team.inventory',
-        icon: IconBoxMultiple,
+        icon: CardsIcon,
         adminPage: 'inventory',
       },
     ],
   },
   {
     label: 'settings.group.plan',
-    items: [{ to: 'billing', label: 'team.billing', icon: IconCreditCard }],
+    items: [{ to: 'billing', label: 'team.billing', icon: CreditCardIcon }],
   },
   {
     label: 'settings.group.info',
-    items: [{ to: 'general', label: 'team.general', icon: IconSettings }],
+    items: [{ to: 'general', label: 'team.general', icon: GearIcon }],
   },
 ]
 
@@ -198,7 +198,7 @@ export function SettingsNavigation({
                   {t(currentGroup.label)}
                 </span>
               ) : null}
-              <IconChevronDown aria-hidden="true" size={16} />
+              <CaretDownIcon aria-hidden="true" size={16} />
             </Button>
           </SheetTrigger>
           <SheetContent

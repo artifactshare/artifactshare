@@ -4,12 +4,12 @@ import { useEffect, useEffectEvent, useReducer, useRef } from 'react'
 import { useFetcher, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import {
-  IconCheck,
-  IconFileDescription,
-  IconHome,
-  IconSearch,
-  IconStack2 as Layers,
-} from '@tabler/icons-react'
+  CheckIcon,
+  FileTextIcon,
+  HouseIcon,
+  MagnifyingGlassIcon,
+  StackIcon,
+} from '@phosphor-icons/react'
 import {
   Dialog,
   DialogContent,
@@ -230,7 +230,7 @@ export function MoveShareableDialog({
         </DialogHeader>
 
         <div className="bg-muted/40 flex min-w-0 items-center gap-2.5 rounded-md border p-2.5">
-          <IconFileDescription
+          <FileTextIcon
             className="text-muted-foreground size-5 shrink-0"
             aria-hidden="true"
           />
@@ -380,7 +380,7 @@ function DestinationRow({
           {t('move.current')}
         </span>
       ) : isSelected ? (
-        <IconCheck className="text-link size-4.5 shrink-0" aria-hidden="true" />
+        <CheckIcon className="text-link size-4.5 shrink-0" aria-hidden="true" />
       ) : null}
     </button>
   )
@@ -419,7 +419,7 @@ function MoveDestinationOptions({
       {destinations.projects.length > 0 ? (
         <InputGroup>
           <InputGroupAddon>
-            <IconSearch aria-hidden="true" />
+            <MagnifyingGlassIcon aria-hidden="true" />
           </InputGroupAddon>
           <InputGroupInput
             type="search"
@@ -439,7 +439,7 @@ function MoveDestinationOptions({
         {destinations.inbox !== null ? (
           <DestinationRow
             {...rovingProps(INBOX_VALUE)}
-            icon={<IconHome className="size-4" aria-hidden="true" />}
+            icon={<HouseIcon className="size-4" aria-hidden="true" />}
             name={homeLabel}
             hint={t('move.inboxHint')}
             isCurrent={destinations.inbox.isCurrent}
@@ -451,7 +451,7 @@ function MoveDestinationOptions({
           <DestinationRow
             {...rovingProps(p.containerId)}
             key={p.containerId}
-            icon={<Layers size={16} aria-hidden="true" />}
+            icon={<StackIcon size={16} aria-hidden="true" />}
             name={p.name}
             hint={tPlural('move.fileCount', p.fileCount)}
             isCurrent={p.isCurrent}

@@ -7,6 +7,8 @@ import { bindI18n } from '~/lib/i18n'
 import type { Locale } from '~/i18n/messages'
 const language = vi.hoisted(() => ({ locale: 'en' as Locale }))
 import { SettingsNav } from './+components/settings-nav'
+import { PlugIcon, TerminalWindowIcon } from '@phosphor-icons/react'
+import { iconGlyph } from '~/test/icon-glyph'
 
 /** The menu as the Settings shell route at `shell` renders it at `path`. */
 function renderShell(path: string, nav: ReactNode, shell = 'settings') {
@@ -37,12 +39,10 @@ test.each(['en', 'ja'] as const)(
           Content
         </SettingsNav>,
       )
-      expect(html).toMatch(
-        /href="\/settings\/tokens"[^>]*><svg[^>]*tabler-icon-terminal-2/,
-      )
-      expect(html).toMatch(
-        /href="\/settings\/integrations"[^>]*><svg[^>]*tabler-icon-plug/,
-      )
+      const link = (href: string) =>
+        html.match(new RegExp(`href="${href}"[^>]*>(<svg.*?)</a>`))?.[1]
+      expect(link('/settings/tokens')).toContain(iconGlyph(TerminalWindowIcon))
+      expect(link('/settings/integrations')).toContain(iconGlyph(PlugIcon))
       const paths = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1])
       expect(paths).toEqual([
         '/settings/tokens',

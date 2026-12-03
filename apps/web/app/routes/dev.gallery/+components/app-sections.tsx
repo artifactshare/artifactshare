@@ -1,8 +1,4 @@
-import {
-  IconCopy,
-  IconDots as Ellipsis,
-  IconStack2 as Layers,
-} from '@tabler/icons-react'
+import { CopyIcon, DotsThreeIcon, StackIcon } from '@phosphor-icons/react'
 
 import { avatarSlotFor } from '~/lib/user'
 import { AuthorAvatar } from '~/components/app/author-avatar'
@@ -77,8 +73,8 @@ export const appSections: GallerySection[] = [
     file: 'app/icon-button',
     element: (
       <Inline gap="3" align="center">
-        <IconButton icon={IconCopy} size="sm" aria-label="Copy small" />
-        <IconButton icon={Ellipsis} size="md" aria-label="More medium" />
+        <IconButton icon={CopyIcon} size="sm" aria-label="Copy small" />
+        <IconButton icon={DotsThreeIcon} size="md" aria-label="More medium" />
       </Inline>
     ),
   },
@@ -91,13 +87,13 @@ export const appSections: GallerySection[] = [
         <NavigationLink
           variant="topbar"
           to="/projects"
-          icon={Layers}
+          icon={StackIcon}
           label="Projects"
         />
         <TabNav aria-label="Settings navigation" orientation="responsive">
           <TabNavLink
             to="/settings"
-            icon={Layers}
+            icon={StackIcon}
             label="Settings"
             orientation="responsive"
           />
@@ -106,7 +102,7 @@ export const appSections: GallerySection[] = [
           <TabNavLink to="/settings/inventory/projects" label="Projects" end />
           <TabNavLink to="/settings/inventory/artifacts" label="Artifacts" />
         </TabNav>
-        <NavigationLinkDisabled icon={Layers} label="Disabled" />
+        <NavigationLinkDisabled icon={StackIcon} label="Disabled" />
       </Inline>
     ),
   },

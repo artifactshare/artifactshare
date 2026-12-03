@@ -22,7 +22,7 @@ import { useT } from '~/hooks/use-t'
 import { MAX_COMMENT_BODY_LENGTH, quoteCommentText } from '~/lib/comments'
 import { cn } from '~/lib/utils'
 import type { CommentThreadView } from '~/lib/comments'
-import { IconDots, IconTrash } from '@tabler/icons-react'
+import { DotsThreeIcon, TrashIcon } from '@phosphor-icons/react'
 
 type ThreadStatus = CommentThreadView['status']
 
@@ -114,7 +114,7 @@ export function CommentThreadActionsMenu({
       <DropdownMenuTrigger asChild>
         <IconButton
           type="button"
-          icon={IconDots}
+          icon={DotsThreeIcon}
           size="md"
           aria-label={t('comments.moreActions')}
         />
@@ -134,7 +134,7 @@ export function CommentThreadActionsMenu({
             disabled={pendingDelete}
             onSelect={onDeleteRequest}
           >
-            <IconTrash aria-hidden="true" />
+            <TrashIcon aria-hidden="true" />
             {t('comments.delete')}
           </DropdownMenuItem>
         ) : null}

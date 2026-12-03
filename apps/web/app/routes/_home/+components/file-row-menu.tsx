@@ -1,4 +1,4 @@
-import { IconDots } from '@tabler/icons-react'
+import { DotsThreeIcon } from '@phosphor-icons/react'
 import { useT } from '~/hooks/use-t'
 import { Button } from '~/components/ui/button'
 import {
@@ -25,7 +25,7 @@ export function FileRowMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon-sm" aria-label={t('vw.more')}>
-          <IconDots size={18} />
+          <DotsThreeIcon size={18} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

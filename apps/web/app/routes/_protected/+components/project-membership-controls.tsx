@@ -1,5 +1,5 @@
 import { useFetcher } from 'react-router'
-import { IconDots } from '@tabler/icons-react'
+import { DotsThreeIcon } from '@phosphor-icons/react'
 import { AuthorAvatar } from '~/components/app/author-avatar'
 import { IconButton } from '~/components/app/icon-button'
 import { Button } from '~/components/ui/button'
@@ -75,7 +75,7 @@ export function ProjectMembershipControls({
       <DropdownMenuTrigger asChild>
         <IconButton
           type="button"
-          icon={IconDots}
+          icon={DotsThreeIcon}
           size="md"
           aria-label={t('project.membershipMenu')}
         />

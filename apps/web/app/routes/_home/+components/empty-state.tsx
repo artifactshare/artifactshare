@@ -3,7 +3,7 @@ import { Button } from '~/components/ui/button'
 import { AppEmptyState } from '~/components/app/app-empty-state'
 import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
-import { IconPlus } from '@tabler/icons-react'
+import { PlusIcon } from '@phosphor-icons/react'
 
 interface EmptyStateProps {
   variant?: 'files' | 'recent'
@@ -62,7 +62,7 @@ export function EmptyState({
         <>
           {showUploadAction ? (
             <Button type="button" onClick={onUploadClick}>
-              <IconPlus aria-hidden="true" />
+              <PlusIcon aria-hidden="true" />
               <span>{t('upload.cta.primary')}</span>
             </Button>
           ) : null}

@@ -329,10 +329,10 @@ shareable の公開範囲 (`Visibility`) を表す pill 形バッジ。shadcn `B
 
 | visibility | icon | Badge variant |
 |---|---|---|
-| `private` | `IconLock` | `muted` |
-| `project` | `IconUsers` | `success` |
-| `workspace` | `IconBuilding` | `info` |
-| `link` | `IconLink` | `warning` |
+| `private` | `LockIcon` | `muted` |
+| `project` | `UsersIcon` | `success` |
+| `workspace` | `BuildingIcon` | `info` |
+| `link` | `LinkIcon` | `warning` |
 
 `VisibilityGlyph` は `Badge` を使わないため、同じトークンを参照する `glyphClassName` の配色クラスで同等の見た目を与える。
 
@@ -442,6 +442,17 @@ shareable の公開範囲 (`Visibility`) を表す pill 形バッジ。shadcn `B
 
 ---
 
+### 11.15 アイコン
+
+アイコンは Phosphor (`@phosphor-icons/react`) だけを使う。`CheckIcon` のように `Icon` で終わる名前で import する。末尾のない名前は非推奨で、React Router の `Link` などとぶつかる。アイコンを props で受け取る部品は Phosphor の `Icon` 型で受ける。
+
+**ルール**:
+
+- weight は Regular を既定にする。完了のチェック、開閉の chevron、`IconButton` の `md` のように線を強めて見せたい箇所だけ `weight="bold"` にする。再生・一時停止・ピン留め中のような塗りの状態は `weight="fill"` にする。Thin・Light・Duotone は使わない。
+- 寸法は `size` で指定する。ボタン内では `Button` の `iconSize` に従い、`IconButton` は寸法と weight を自分の `size` から決める。
+- 同じ意味には同じアイコンを当てる。対応表がある部品 (§11.9 など) はそれに従う。
+- デザインシステムを表すアイコンは `DiamondsFourIcon` (Figma のコンポーネントの記号) を使う。
+
 ## 12. Voice &amp; Tone
 
 UX Bar の「コピー」と、現行 UI の要件に整合させる。
@@ -525,6 +536,7 @@ visual 検出器の負の対照は `pnpm visual:fault-injection` で実行する
 | 日付 | 版 | 変更内容 |
 |---|---|---|
 | Unreleased | v0.28 | 批評所見の処置を直す・見送るの二つとし、明確な利用者体験・UI の改善と証拠で判断する規則へ変更 |
+| Unreleased | v0.29 | アイコンを Tabler から Phosphor へ移し、weight の使い分けを §11.15 に定義 |
 
 ### Grouped Settings navigation
 

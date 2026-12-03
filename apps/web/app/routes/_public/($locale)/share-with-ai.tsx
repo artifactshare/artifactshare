@@ -42,7 +42,7 @@ import {
 import { socialMeta } from '~/lib/social-meta'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
 import type { Route } from './+types/share-with-ai'
-import { IconInfoCircle } from '@tabler/icons-react'
+import { InfoIcon } from '@phosphor-icons/react'
 export { SHARE_WITH_AI_EN_PATH, SHARE_WITH_AI_JA_PATH }
 
 const EN_CANONICAL = `https://${APEX_HOST}${SHARE_WITH_AI_EN_PATH}`
@@ -265,7 +265,7 @@ export function ShareWithAiPage({ locale }: { locale: Locale }) {
                     className={guideCalloutIconClassName}
                     aria-hidden="true"
                   >
-                    <IconInfoCircle size={18} strokeWidth={2} />
+                    <InfoIcon size={18} />
                   </span>
                   <div>
                     <h3 className={guideCalloutTitleClassName}>{note.label}</h3>

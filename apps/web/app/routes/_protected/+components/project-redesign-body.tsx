@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { PublicationTime } from '~/components/app/publication-time'
 import { Link, useFetcher } from 'react-router'
-import { IconDots, IconStack2 } from '@tabler/icons-react'
+import { DotsThreeIcon, StackIcon } from '@phosphor-icons/react'
 import type { FeedEventRow } from '~/services/events.server'
 import type { listProjectPins } from '~/services/project/project-pins.server'
 import type { listProjectViewRanking } from '~/services/events.server'
@@ -112,7 +112,7 @@ export function ProjectRedesignBody({
   if (sortedFiles.length === 0) {
     return (
       <AppEmptyState
-        icon={<IconStack2 size={16} />}
+        icon={<StackIcon size={16} />}
         title={t('project.noFilesTitle')}
         body={
           archived ? t('project.archivedNoFilesBody') : t('project.noFilesBody')
@@ -163,7 +163,7 @@ export function ProjectRedesignBody({
                         <DropdownMenuTrigger asChild>
                           <IconButton
                             type="button"
-                            icon={IconDots}
+                            icon={DotsThreeIcon}
                             size="sm"
                             aria-label={t('project.pinMenu')}
                           />

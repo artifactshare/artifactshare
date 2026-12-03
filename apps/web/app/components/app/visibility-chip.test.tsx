@@ -1,50 +1,45 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { SVGProps } from 'react'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import type { Visibility } from '~/lib/shareable-types'
 import { VisibilityChip } from './visibility-chip'
-
-vi.mock('@tabler/icons-react', () => {
-  const icon = (name: string) => (props: SVGProps<SVGSVGElement>) => (
-    <svg {...props} data-icon={name} />
-  )
-  return {
-    IconBuilding: icon('building'),
-    IconLink: icon('link'),
-    IconLock: icon('lock'),
-    IconUsers: icon('users'),
-  }
-})
+import {
+  BuildingIcon,
+  LinkIcon,
+  LockIcon,
+  UsersIcon,
+  type Icon,
+} from '@phosphor-icons/react'
+import { iconGlyph } from '~/test/icon-glyph'
 
 const CASES: Array<{
   visibility: Visibility
   label: string
   variant: string
-  icon: string
+  icon: Icon
 }> = [
   {
     visibility: 'private',
     label: 'Private',
     variant: 'muted',
-    icon: 'lock',
+    icon: LockIcon,
   },
   {
     visibility: 'workspace',
     label: 'Workspace',
     variant: 'info',
-    icon: 'building',
+    icon: BuildingIcon,
   },
   {
     visibility: 'project',
     label: 'Project audience',
     variant: 'success',
-    icon: 'users',
+    icon: UsersIcon,
   },
   {
     visibility: 'link',
     label: 'Anyone with the link',
     variant: 'warning',
-    icon: 'link',
+    icon: LinkIcon,
   },
 ]
 
@@ -58,7 +53,7 @@ describe('VisibilityChip', () => {
       expect(html).toMatch(/^<span\b/)
       expect(html).toContain(`data-variant="${variant}"`)
       expect(html).toContain(`title="${label}"`)
-      expect(html).toContain(`data-icon="${icon}"`)
+      expect(html).toContain(iconGlyph(icon))
       expect(html).toContain(`<span>${label}</span>`)
       expect(html).toContain('aria-hidden="true"')
       expect(html).not.toContain('aria-label=')

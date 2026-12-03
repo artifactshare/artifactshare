@@ -1,11 +1,11 @@
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 import {
-  IconCircleCheck,
-  IconInfoCircle,
-  IconAlertTriangle,
-  IconCircleX,
-  IconLoader,
-} from '@tabler/icons-react'
+  CheckCircleIcon,
+  InfoIcon,
+  WarningIcon,
+  XCircleIcon,
+  SpinnerIcon,
+} from '@phosphor-icons/react'
 import { useAnalyticsConsent } from '~/components/app/analytics-consent-provider'
 import { DEFAULT_LOCALE, type Locale } from '~/i18n/messages'
 import { bindI18n } from '~/lib/i18n'
@@ -30,11 +30,11 @@ const Toaster = ({
           }
         : {})}
       icons={{
-        success: <IconCircleCheck className="size-4" />,
-        info: <IconInfoCircle className="size-4" />,
-        warning: <IconAlertTriangle className="size-4" />,
-        error: <IconCircleX className="size-4" />,
-        loading: <IconLoader className="size-4 animate-spin" />,
+        success: <CheckCircleIcon className="size-4" />,
+        info: <InfoIcon className="size-4" />,
+        warning: <WarningIcon className="size-4" />,
+        error: <XCircleIcon className="size-4" />,
+        loading: <SpinnerIcon className="size-4 animate-spin" />,
       }}
       style={
         {

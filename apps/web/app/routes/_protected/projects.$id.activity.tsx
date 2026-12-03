@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useFetcher } from 'react-router'
 import type { Route } from './+types/projects.$id.activity'
 import type { AppShellHandle } from './+components/app-shell'
-import { IconStack2 as Layers } from '@tabler/icons-react'
+import { StackIcon } from '@phosphor-icons/react'
 import { ProjectPageBreadcrumb } from '~/components/app/project-page-breadcrumb'
 import { FeedList } from '../_home/+components/feed-list'
 import {
@@ -152,7 +152,7 @@ export default function ProjectActivity({
       <AppPageHeader>
         <AppPageHeaderMain>
           <AppPageHeaderTitleRow>
-            <Layers size={16} className="text-link" aria-hidden="true" />
+            <StackIcon size={16} className="text-link" aria-hidden="true" />
             <AppPageHeaderTitle>
               {t('project.activityHistory')}
             </AppPageHeaderTitle>
@@ -172,7 +172,7 @@ export default function ProjectActivity({
         </p>
       ) : rows.length === 0 ? (
         <AppEmptyState
-          icon={<Layers size={16} />}
+          icon={<StackIcon size={16} />}
           title={t('project.noActivity')}
         />
       ) : (

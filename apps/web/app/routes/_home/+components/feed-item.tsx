@@ -2,20 +2,20 @@ import { feedLocation } from './feed-location'
 import { feedEventText } from './feed-event-text'
 import { Link } from 'react-router'
 import {
-  IconEye,
-  IconMessage,
-  IconGitBranch,
-  IconPlus,
-} from '@tabler/icons-react'
+  EyeIcon,
+  ChatTextIcon,
+  GitBranchIcon,
+  PlusIcon,
+} from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
 import type { FeedEventRow } from '~/services/events.server'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useT } from '~/hooks/use-t'
 
-const eventIcons: Partial<Record<FeedEventRow['type'], typeof IconEye>> = {
-  artifact_viewed: IconEye,
-  comment_posted: IconMessage,
-  version_published: IconGitBranch,
+const eventIcons: Partial<Record<FeedEventRow['type'], typeof EyeIcon>> = {
+  artifact_viewed: EyeIcon,
+  comment_posted: ChatTextIcon,
+  version_published: GitBranchIcon,
 }
 const eventIconClasses: Partial<Record<FeedEventRow['type'], string>> = {
   artifact_viewed: 'bg-link-soft text-link',
@@ -76,7 +76,7 @@ export function FeedItem({
         ? inline(text, 'title', artifactLink)
         : text
   const location = feedLocation(row, showLocation, t)
-  const Icon = eventIcons[row.type] ?? IconPlus
+  const Icon = eventIcons[row.type] ?? PlusIcon
   const iconClass =
     eventIconClasses[row.type] ?? 'bg-muted text-muted-foreground'
   return (

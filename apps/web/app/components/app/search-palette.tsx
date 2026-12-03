@@ -1,12 +1,12 @@
 import { SearchRequestError, searchResetTime } from '~/lib/search-limit'
 import { readSearchJson } from '~/lib/search-query'
 import {
-  IconSearch,
-  IconX,
-  IconFolder,
-  IconHistory,
-  IconLoader2,
-} from '@tabler/icons-react'
+  MagnifyingGlassIcon,
+  XIcon,
+  FolderIcon,
+  ClockCounterClockwiseIcon,
+  CircleNotchIcon,
+} from '@phosphor-icons/react'
 import {
   useEffect,
   useMemo,
@@ -167,7 +167,7 @@ function SearchTrigger({
       }
       onClick={onOpen}
     >
-      <IconSearch aria-hidden="true" />
+      <MagnifyingGlassIcon aria-hidden="true" />
       <span
         className={cn(
           'min-w-0 flex-1 truncate text-left',
@@ -471,7 +471,7 @@ function PaletteBody({
       }}
     >
       <div className="border-input bg-background flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-md border px-2">
-        <IconSearch
+        <MagnifyingGlassIcon
           className="text-muted-foreground size-4 shrink-0"
           aria-hidden="true"
         />
@@ -492,7 +492,7 @@ function PaletteBody({
             <span className="truncate">
               {t('search.owner')}: {owner.name}
             </span>
-            <IconX aria-label={t('search.removeNamed', { name: owner.name })} />
+            <XIcon aria-label={t('search.removeNamed', { name: owner.name })} />
           </Button>
         ))}
         {scope && (
@@ -509,7 +509,7 @@ function PaletteBody({
             <span className="truncate">
               {t('search.project')}: {scope.name}
             </span>
-            <IconX aria-label={t('search.removeNamed', { name: scope.name })} />
+            <XIcon aria-label={t('search.removeNamed', { name: scope.name })} />
           </Button>
         )}
         <Input
@@ -671,7 +671,7 @@ function PaletteCandidates({
       >
         {status === 'loading' ? (
           <span className="flex items-center gap-2">
-            <IconLoader2
+            <CircleNotchIcon
               className="size-4 motion-safe:animate-spin motion-safe:[animation-duration:var(--anim-spin-duration)]"
               aria-hidden="true"
             />
@@ -723,7 +723,7 @@ function PaletteCandidates({
                     </AvatarFallback>
                   </Avatar>
                 ) : option.kind === 'project' ? (
-                  <IconFolder className="text-muted-foreground size-5 shrink-0" />
+                  <FolderIcon className="text-muted-foreground size-5 shrink-0" />
                 ) : option.kind === 'file' ? (
                   <FileTypeIcon
                     renderType={
@@ -733,9 +733,9 @@ function PaletteCandidates({
                     }
                   />
                 ) : option.key === 'all' ? (
-                  <IconSearch className="size-4 shrink-0" />
+                  <MagnifyingGlassIcon className="size-4 shrink-0" />
                 ) : (
-                  <IconHistory className="size-4 shrink-0" />
+                  <ClockCounterClockwiseIcon className="size-4 shrink-0" />
                 )}
                 <span className="min-w-0 flex-1 space-y-1">
                   <span className="block text-sm">

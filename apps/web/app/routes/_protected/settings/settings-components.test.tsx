@@ -13,7 +13,13 @@ import { StorageMeter } from '~/components/form/storage-meter'
 import { SettingsSubsection } from '~/components/form/settings-subsection'
 import { UsageStat, UsageStats } from './+components/usage-stats'
 import { TabNav, TabNavLink } from '~/components/app/tab-nav'
-import { IconActivity } from '@tabler/icons-react'
+import {
+  CheckIcon,
+  PulseIcon,
+  WarningCircleIcon,
+  WarningIcon,
+} from '@phosphor-icons/react'
+import { iconGlyph } from '~/test/icon-glyph'
 
 describe('settings shared components', () => {
   test('table empty row preserves span and empty semantics', () => {
@@ -112,7 +118,7 @@ describe('settings shared components', () => {
   test('disabled navigation entries expose their unavailable state and note', () => {
     const html = renderToStaticMarkup(
       <NavigationLinkDisabled
-        icon={IconActivity}
+        icon={PulseIcon}
         label="Activity"
         note="(coming soon)"
       />,
@@ -187,10 +193,10 @@ describe('settings notice outcomes', () => {
     expect(html).toContain(kind === 'error' ? 'role="alert"' : 'role="status"')
     expect(html).toContain(
       kind === 'error'
-        ? 'tabler-icon-alert-circle'
+        ? iconGlyph(WarningCircleIcon)
         : kind === 'warning'
-          ? 'tabler-icon-alert-triangle'
-          : 'tabler-icon-check',
+          ? iconGlyph(WarningIcon)
+          : iconGlyph(CheckIcon),
     )
   })
   test.each([false, true])(
@@ -203,7 +209,7 @@ describe('settings notice outcomes', () => {
         </SettingsBanner>,
       )
       expect(html).toContain(urgent ? 'role="alert"' : 'role="status"')
-      expect(html).toContain('tabler-icon-alert-triangle')
+      expect(html).toContain(iconGlyph(WarningIcon))
       expect(html).toContain('<p>Payment past due</p><p>Update payment</p>')
     },
   )

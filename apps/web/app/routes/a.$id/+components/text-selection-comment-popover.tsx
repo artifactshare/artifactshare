@@ -13,7 +13,7 @@ import {
   useInlinePopoverPosition,
   withoutRect,
 } from './inline-comment-popover-utils'
-import { IconMessage, IconX } from '@tabler/icons-react'
+import { ChatTextIcon, XIcon } from '@phosphor-icons/react'
 import { Textarea } from '~/components/ui/textarea'
 
 export function TextSelectionCommentPopover({
@@ -83,13 +83,13 @@ export function TextSelectionCommentPopover({
             className="[&_svg]:size-icon-popover bg-link-soft text-link inline-flex size-5 items-center justify-center rounded-full"
             aria-hidden="true"
           >
-            <IconMessage />
+            <ChatTextIcon />
           </span>
           {t('comments.addInlineTitle')}
         </span>
         <IconButton
           type="button"
-          icon={IconX}
+          icon={XIcon}
           size="md"
           aria-label={t('common.close')}
           onClick={onClose}

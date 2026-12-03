@@ -5,7 +5,7 @@ import { useT } from '~/hooks/use-t'
 import type { Visibility } from '~/lib/shareable-types'
 import type { UserInfo } from '~/lib/user'
 import { ViewerErrorShell } from '~/components/app/viewer-error-shell'
-import { IconLock } from '@tabler/icons-react'
+import { LockIcon } from '@phosphor-icons/react'
 import { signOut } from '~/lib/auth-client'
 
 type PermissionDeniedProps =
@@ -101,7 +101,7 @@ export function PermissionDenied(props: PermissionDeniedProps) {
       return (
         <ViewerErrorShell
           user={props.user}
-          icon={<IconLock strokeWidth={1.6} aria-hidden="true" />}
+          icon={<LockIcon aria-hidden="true" />}
           title={t('denied.title')}
           body={t('denied.privateBody', { owner: ownerLabel })}
           actions={requestAction}
@@ -111,7 +111,7 @@ export function PermissionDenied(props: PermissionDeniedProps) {
     return (
       <ViewerErrorShell
         user={props.user}
-        icon={<IconLock strokeWidth={1.6} aria-hidden="true" />}
+        icon={<LockIcon aria-hidden="true" />}
         title={t('denied.title')}
         body={t('denied.body', { owner: ownerLabel })}
         actions={requestAction}
@@ -122,7 +122,7 @@ export function PermissionDenied(props: PermissionDeniedProps) {
   return (
     <ViewerErrorShell
       user={props.user}
-      icon={<IconLock strokeWidth={1.6} aria-hidden="true" />}
+      icon={<LockIcon aria-hidden="true" />}
       title={t('deniedX.title')}
       body={
         <>

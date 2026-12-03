@@ -1,13 +1,13 @@
 import {
-  IconAdjustmentsHorizontal,
-  IconChevronDown,
-  IconChevronLeft,
-  IconChevronRight,
-  IconDownload,
-  IconLayoutGrid,
-  IconSearch,
-  IconX,
-} from '@tabler/icons-react'
+  SlidersHorizontalIcon,
+  CaretDownIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  DownloadSimpleIcon,
+  SquaresFourIcon,
+  MagnifyingGlassIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import {
   useEffect,
   useLayoutEffect,
@@ -391,7 +391,7 @@ function Toolbar({
           disabled={!ready}
           onClick={() => onSurface('pages')}
         >
-          <IconLayoutGrid className={ICON} aria-hidden="true" />
+          <SquaresFourIcon className={ICON} aria-hidden="true" />
           <span className={WIDE_LABEL}>{text('pdfViewer.pages')}</span>
         </Button>
       </div>
@@ -407,7 +407,7 @@ function Toolbar({
           disabled={!ready || page <= 1}
           onClick={() => runtime.previousPage()}
         >
-          <IconChevronLeft className={ICON} aria-hidden="true" />
+          <CaretLeftIcon className={ICON} aria-hidden="true" />
         </Button>
         <label className="text-muted-foreground max-stack:gap-0.5 flex items-center gap-1 text-sm whitespace-nowrap tabular-nums">
           <Input
@@ -438,7 +438,7 @@ function Toolbar({
           disabled={!ready || page >= pageCount}
           onClick={() => runtime.nextPage()}
         >
-          <IconChevronRight className={ICON} aria-hidden="true" />
+          <CaretRightIcon className={ICON} aria-hidden="true" />
         </Button>
       </div>
       <div className="max-stack:gap-0 flex min-w-0 items-center justify-end gap-1">
@@ -463,7 +463,7 @@ function Toolbar({
           disabled={!ready}
           onClick={onSearch}
         >
-          <IconSearch className={ICON} aria-hidden="true" />
+          <MagnifyingGlassIcon className={ICON} aria-hidden="true" />
         </Button>
         <Button asChild variant="ghost" className={CONTROL}>
           <a
@@ -475,7 +475,7 @@ function Toolbar({
             hidden={!downloadFits}
             onClick={onDownload}
           >
-            <IconDownload className={ICON} aria-hidden="true" />
+            <DownloadSimpleIcon className={ICON} aria-hidden="true" />
             <span className={WIDE_LABEL}>
               {text('pdfViewer.downloadShort')}
             </span>
@@ -555,7 +555,7 @@ function SearchBar({
         aria-label={text('pdfViewer.searchPrevious')}
         onClick={() => runtime.find(query, 'again', true)}
       >
-        <IconChevronLeft className={ICON} aria-hidden="true" />
+        <CaretLeftIcon className={ICON} aria-hidden="true" />
       </Button>
       <Button
         id="search-next"
@@ -564,7 +564,7 @@ function SearchBar({
         aria-label={text('pdfViewer.searchNext')}
         onClick={() => runtime.find(query, 'again', false)}
       >
-        <IconChevronRight className={ICON} aria-hidden="true" />
+        <CaretRightIcon className={ICON} aria-hidden="true" />
       </Button>
       <Button
         id="search-close"
@@ -573,7 +573,7 @@ function SearchBar({
         aria-label={text('pdfViewer.searchClose')}
         onClick={onClose}
       >
-        <IconX className={ICON} aria-hidden="true" />
+        <XIcon className={ICON} aria-hidden="true" />
       </Button>
     </search>
   )
@@ -643,9 +643,9 @@ function DisplaySettings({
           className={CONTROL}
           aria-label={text('pdfViewer.openSettings')}
         >
-          <IconAdjustmentsHorizontal className={ICON} aria-hidden="true" />
+          <SlidersHorizontalIcon className={ICON} aria-hidden="true" />
           <span className={WIDE_LABEL}>{text('pdfViewer.settings')}</span>
-          <IconChevronDown
+          <CaretDownIcon
             className={`text-muted-foreground size-3 ${WIDE_LABEL}`}
             aria-hidden="true"
           />
@@ -775,7 +775,7 @@ function PagesSheet({
               className={CONTROL}
               aria-label={text('pdfViewer.closePages')}
             >
-              <IconX className={ICON} aria-hidden="true" />
+              <XIcon className={ICON} aria-hidden="true" />
             </Button>
           </SheetClose>
         </div>
@@ -798,7 +798,7 @@ function PagesSheet({
               download={fileName}
               onClick={onDownload}
             >
-              <IconDownload className={ICON} aria-hidden="true" />
+              <DownloadSimpleIcon className={ICON} aria-hidden="true" />
               {text('pdfViewer.download')}
             </a>
           </Button>

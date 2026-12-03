@@ -1,5 +1,5 @@
 import { RetentionEditor } from './retention-editor'
-import { IconHistory as HistoryIcon, IconX } from '@tabler/icons-react'
+import { ClockCounterClockwiseIcon, XIcon } from '@phosphor-icons/react'
 import { useRef, useState, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { SheetClose, SheetHeader, SheetTitle } from '~/components/ui/sheet'
@@ -88,13 +88,13 @@ export function HistoryPanel({
     >
       <SheetHeader>
         <SheetTitle>
-          <HistoryIcon size={16} aria-hidden="true" />
+          <ClockCounterClockwiseIcon size={16} aria-hidden="true" />
           <span>{t(titleKey)}</span>
         </SheetTitle>
         <SheetClose asChild>
           <IconButton
             type="button"
-            icon={IconX}
+            icon={XIcon}
             size="md"
             aria-label={t('common.close')}
           />

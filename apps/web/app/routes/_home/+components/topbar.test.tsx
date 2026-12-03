@@ -3,6 +3,14 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
 import { Topbar } from './topbar'
+import {
+  CaretDownIcon,
+  ClockCounterClockwiseIcon,
+  FilesIcon,
+  HouseIcon,
+  StackIcon,
+} from '@phosphor-icons/react'
+import { iconGlyph } from '~/test/icon-glyph'
 
 vi.mock('~/components/app/app-topbar', () => ({
   AppTopbar: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -178,10 +186,10 @@ describe('Topbar nav is text-only on PC', () => {
         <Topbar workspaceName="Workspace" user={user} />
       </MemoryRouter>,
     )
-    expect(html).not.toContain('tabler-icon-home')
-    expect(html).not.toContain('tabler-icon-files')
-    expect(html).not.toContain('tabler-icon-history')
-    expect(html).not.toContain('tabler-icon-stack-2')
+    expect(html).not.toContain(iconGlyph(HouseIcon))
+    expect(html).not.toContain(iconGlyph(FilesIcon))
+    expect(html).not.toContain(iconGlyph(ClockCounterClockwiseIcon))
+    expect(html).not.toContain(iconGlyph(StackIcon))
   })
 
   test('dropdown trigger keeps only the chevron', () => {
@@ -197,7 +205,7 @@ describe('Topbar nav is text-only on PC', () => {
     const trigger = html.match(
       /<button[^>]*aria-label="Projects"[^>]*>([\s\S]*?)<\/button>/,
     )?.[0]
-    expect(trigger).toContain('tabler-icon-chevron-down')
-    expect(trigger).not.toContain('tabler-icon-stack-2')
+    expect(trigger).toContain(iconGlyph(CaretDownIcon))
+    expect(trigger).not.toContain(iconGlyph(StackIcon))
   })
 })

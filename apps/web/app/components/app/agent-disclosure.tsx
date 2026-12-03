@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Inline } from '~/components/layout/inline'
 import { guideFocusRingClassName } from '~/components/app/guide-styles'
 import { cn } from '~/lib/utils'
-import { IconChevronDown } from '@tabler/icons-react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 
 const agentDisclosureSummarySurfaceClassName = cn(
   'mx-auto w-fit cursor-pointer rounded-[var(--r-sm)] border-0 bg-transparent px-[var(--spacing-2)] py-[var(--spacing-1)]',
@@ -70,7 +70,7 @@ export function AgentDisclosure({
           onClick={onToggle}
         >
           <span>{summaryLabel}</span>
-          <IconChevronDown aria-hidden="true" size={14} strokeWidth={2.1} />
+          <CaretDownIcon weight="bold" aria-hidden="true" size={14} />
         </button>
       </Inline>
       <div

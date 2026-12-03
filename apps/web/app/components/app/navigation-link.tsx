@@ -1,4 +1,4 @@
-import type { TablerIcon } from '@tabler/icons-react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import type { ComponentPropsWithRef } from 'react'
 import { NavLink } from 'react-router'
 
@@ -18,7 +18,7 @@ interface NavigationLinkProps extends Omit<
   variant: 'topbar'
   to: string
   end?: boolean
-  icon?: TablerIcon
+  icon?: PhosphorIcon
   label: string
   className?: string
   'aria-label'?: string
@@ -67,7 +67,7 @@ export function NavigationLinkDisabled({
   label,
   note,
 }: {
-  icon: TablerIcon
+  icon: PhosphorIcon
   label: string
   note?: string
 }) {

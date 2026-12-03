@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
-import { IconActivity, IconStack2 as Layers } from '@tabler/icons-react'
+import { PulseIcon, StackIcon } from '@phosphor-icons/react'
 import { describe, expect, test, vi } from 'vitest'
 import { NavigationLink, NavigationLinkDisabled } from './navigation-link'
 
@@ -35,7 +35,7 @@ describe('NavigationLink', () => {
       <NavigationLink
         variant="topbar"
         to="/projects"
-        icon={Layers}
+        icon={StackIcon}
         label="Projects"
       />,
     )
@@ -49,7 +49,7 @@ describe('NavigationLink', () => {
       <NavigationLink
         variant="topbar"
         to="/settings"
-        icon={Layers}
+        icon={StackIcon}
         label="Settings"
         aria-describedby="settings-tooltip"
         data-state="closed"
@@ -62,7 +62,7 @@ describe('NavigationLink', () => {
 
   test('a disabled settings entry is announced and is not a link', () => {
     const html = renderToStaticMarkup(
-      <NavigationLinkDisabled icon={IconActivity} label="Activity" />,
+      <NavigationLinkDisabled icon={PulseIcon} label="Activity" />,
     )
 
     expect(html).toContain('aria-disabled="true"')

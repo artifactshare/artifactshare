@@ -8,7 +8,7 @@ import {
 import { VisibilityGlyph } from '~/components/app/visibility-chip'
 import type { EditableVisibility } from '~/lib/shareable-types'
 import { cn } from '~/lib/utils'
-import { IconChevronDown } from '@tabler/icons-react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 
 const visibilitySelectTriggerClassName = cn(
   'flex w-full cursor-pointer items-center gap-[var(--spacing-2)]',
@@ -69,7 +69,7 @@ export function VisibilitySelect({
               {description(selected)}
             </small>
           </span>
-          <IconChevronDown
+          <CaretDownIcon
             className={visibilitySelectChevronClassName}
             aria-hidden="true"
           />

@@ -21,6 +21,8 @@ import {
   historicalViewerShareUrl,
   ViewerChrome,
 } from './viewer-chrome'
+import { LinkIcon } from '@phosphor-icons/react'
+import { iconGlyph } from '~/test/icon-glyph'
 
 vi.mock('~/lib/clipboard', () => ({ copyShareUrl: vi.fn() }))
 
@@ -873,7 +875,7 @@ describe.each([
         expect(tag).toContain(`aria-label="${name}"`)
         expect(tag).toContain(`title="${label}"`)
         expect(tag).toContain('data-variant="warning"')
-        expect(chip).toContain('tabler-icon-link')
+        expect(chip).toContain(iconGlyph(LinkIcon))
         if (tag.includes('data-regression-responsive="desktop-only"')) {
           expect(tag).toContain('max-phone:hidden')
         } else {

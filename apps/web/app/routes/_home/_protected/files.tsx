@@ -38,7 +38,7 @@ import { createDb } from '~/services/db.server'
 import { visibleShareables, workspaceAccessRevokedSql } from '~/modules/access'
 import { recentQuery } from '~/lib/recent-query'
 import { Button } from '~/components/ui/button'
-import { IconPlus } from '@tabler/icons-react'
+import { PlusIcon } from '@phosphor-icons/react'
 import {
   AppPageHeader,
   AppPageHeaderActions,
@@ -188,7 +188,7 @@ export default function Files({ loaderData }: Route.ComponentProps) {
                 size="sm"
                 onClick={layout.openUploadDialog}
               >
-                <IconPlus size={14} aria-hidden="true" />
+                <PlusIcon size={14} aria-hidden="true" />
                 {t('tb.addFile')}
               </Button>
             </AppPageHeaderActions>

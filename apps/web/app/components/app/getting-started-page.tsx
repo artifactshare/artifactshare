@@ -1,8 +1,8 @@
 import {
-  IconMessageCircle as MessageCircle,
-  IconTerminal2 as Terminal,
-  IconUpload as Upload,
-} from '@tabler/icons-react'
+  ChatCircleIcon,
+  TerminalWindowIcon,
+  UploadSimpleIcon,
+} from '@phosphor-icons/react'
 import { Link } from 'react-router'
 
 import {
@@ -40,13 +40,13 @@ export function GettingStartedPage({
   const copy = gettingStartedCopy(locale)
   const methods: ReadonlyArray<{
     key: keyof Pick<GettingStartedCopy, 'web' | 'cli' | 'mcp'>
-    icon: typeof Upload
+    icon: typeof UploadSimpleIcon
     content: GettingStartedCopy['web' | 'cli' | 'mcp']
     href: string
   }> = [
     {
       key: 'web',
-      icon: Upload,
+      icon: UploadSimpleIcon,
       content: copy.web,
       href: signedIn
         ? '/?upload=1'
@@ -54,13 +54,13 @@ export function GettingStartedPage({
     },
     {
       key: 'cli',
-      icon: Terminal,
+      icon: TerminalWindowIcon,
       content: copy.cli,
       href: withLang('/connect', locale, CONNECT_AI_AGENTS_ANCHOR),
     },
     {
       key: 'mcp',
-      icon: MessageCircle,
+      icon: ChatCircleIcon,
       content: copy.mcp,
       href: withLang('/connect', locale),
     },
@@ -91,7 +91,7 @@ export function GettingStartedPage({
                 className={`${guideChoiceItemSurfaceClassName} flex flex-col gap-[var(--spacing-3)]`}
               >
                 <div className="text-link" aria-hidden="true">
-                  <Icon size={24} strokeWidth={1.8} />
+                  <Icon size={24} />
                 </div>
                 <h2 className={`${guideChoiceTitleClassName} text-lg`}>
                   {content.title}

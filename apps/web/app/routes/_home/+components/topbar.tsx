@@ -1,4 +1,4 @@
-import { IconSettings } from '@tabler/icons-react'
+import { GearIcon } from '@phosphor-icons/react'
 import { useLocation } from 'react-router'
 import { cn } from '~/lib/utils'
 import { useT } from '~/hooks/use-t'
@@ -79,7 +79,7 @@ export function Topbar({
             <NavigationLink
               variant="topbar"
               to="/settings/tokens"
-              icon={IconSettings}
+              icon={GearIcon}
               label={settingsLabel}
               aria-label={settingsLabel}
             />
