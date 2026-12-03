@@ -25,7 +25,6 @@ export type CliAuthority =
       projectId: string
       projectNameSnapshot: string
       ordinaryBot?: boolean
-      projectScopedReads?: boolean
       approvedProjects?: { id: string; name: string }[]
       agentProfileId: string
     }

@@ -151,7 +151,6 @@ export function canonicalSearch(input: SearchInput) {
           projectId: scope.projectId,
           agentProfileId: scope.agentProfileId,
           ordinaryBot: Boolean(scope.ordinaryBot),
-          projectScopedReads: Boolean(scope.projectScopedReads),
         },
       }
     : input.filters

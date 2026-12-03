@@ -1383,6 +1383,9 @@ test('credential discovery intersection excludes home and forbidden siblings bef
       fixture.sqlite.exec(`
       INSERT INTO users(id,email,email_verified,name,workspace_id,kind,created_at,updated_at) VALUES('bot','bot@example.com',1,'Bot','ws','bot','${now}','${now}');
       INSERT INTO workspace_members(workspace_id,user_id,role,status,created_at,updated_at) VALUES('ws','bot','member','active','${now}','${now}');
+      INSERT INTO agent_profiles(id,user_id,workspace_id,created_at) VALUES('profile','bot','ws','${now}');
+      INSERT INTO cli_family_authorities(family_id,user_id,preset,workspace_id,project_id,project_name_snapshot,agent_profile_id,status,created_at,updated_at) VALUES('family','bot','agent','ws','project','Project','profile','active','${now}','${now}');
+      INSERT INTO project_share_defaults(id,project_container_id,email,role,created_at,updated_at) VALUES('bot-viewer','project','bot@example.com','viewer','${now}','${now}');
       UPDATE shareables SET owner_user_id='bot' WHERE id IN ('a','denied');
     `)
       // Both the same-title sibling and a separate private group are discoverable

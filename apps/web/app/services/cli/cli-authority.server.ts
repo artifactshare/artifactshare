@@ -8,7 +8,6 @@ import { Kysely, sql } from 'kysely'
 import { env, waitUntil } from 'cloudflare:workers'
 import { nowIso } from '~/lib/datetime'
 import { d1CompatibilityPlugin } from '~/lib/d1-compatibility.server'
-import { isFlagOn } from '~/lib/feature-flags.server'
 import type { DB } from '~/types/db'
 import { publisherAuthoritySql } from '~/modules/access'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
@@ -184,24 +183,19 @@ async function resolveAuthority(
           externalWorkspaceId: row.bridge_external_workspace_id,
         }
       }
-      const workspaceId = row.workspace_id
       if (!identifiersOnly) noteBotUse(row.user_id, row.bot_last_used_at)
-      const [approvedProjects, projectScopedReads] = identifiersOnly
-        ? [[], false]
-        : await Promise.all([
-            db
-              .selectFrom('bot_destination_projects')
-              .select(['project_id as id', 'project_name_snapshot as name'])
-              .where('family_id', '=', row.family_id)
-              .orderBy('project_id')
-              .execute(),
-            isFlagOn('bot-project-scoped-reads', { workspaceId }),
-          ])
+      const approvedProjects = identifiersOnly
+        ? []
+        : await db
+            .selectFrom('bot_destination_projects')
+            .select(['project_id as id', 'project_name_snapshot as name'])
+            .where('family_id', '=', row.family_id)
+            .orderBy('project_id')
+            .execute()
       return {
         kind: 'agent',
         ordinaryBot: true,
         approvedProjects,
-        projectScopedReads,
         familyId: row.family_id,
         workspaceId: row.workspace_id,
         projectId: row.project_id,
