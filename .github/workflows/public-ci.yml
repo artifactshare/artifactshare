@@ -487,7 +487,33 @@ jobs:
       - run: pnpm db:apply:local
       - name: Verify isolated local D1 recovery
         run: pnpm check:dev-setup
-      - run: pnpm validate:build
+      - run: pnpm validate:build:artifacts
+
+  integration-validation:
+    name: Public Worker integration (${{ matrix.shard }}/${{ matrix.total }})
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        total: [2]
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm build
+      - run: pnpm integration:test:run --shard=${{ matrix.shard }}/${{ matrix.total }}
 
   cli-validation:
     name: Public CLI validation
@@ -651,6 +677,7 @@ jobs:
         static-validation,
         model-validation,
         build-validation,
+        integration-validation,
         cli-validation,
         windows-cli-validation,
         upload-boundary-validation,
@@ -668,6 +695,7 @@ jobs:
           STATIC_RESULT: ${{ needs.static-validation.result }}
           MODEL_RESULT: ${{ needs.model-validation.result }}
           BUILD_RESULT: ${{ needs.build-validation.result }}
+          INTEGRATION_RESULT: ${{ needs.integration-validation.result }}
           CLI_RESULT: ${{ needs.cli-validation.result }}
           UPLOAD_BOUNDARY_RESULT: ${{ needs.upload-boundary-validation.result }}
           WINDOWS_CLI_RESULT: ${{ needs.windows-cli-validation.result }}
@@ -682,6 +710,6 @@ jobs:
             pull_request) expected=skipped ;;
             *) exit 1 ;;
           esac
-          for result in "$BUILD_RESULT" "$CLI_RESULT" "$WINDOWS_CLI_RESULT" "$UPLOAD_BOUNDARY_RESULT" "$BROWSER_RESULT" "$VISUAL_RESULT"; do
+          for result in "$BUILD_RESULT" "$INTEGRATION_RESULT" "$CLI_RESULT" "$WINDOWS_CLI_RESULT" "$UPLOAD_BOUNDARY_RESULT" "$BROWSER_RESULT" "$VISUAL_RESULT"; do
             test "$result" = "$expected"
           done
