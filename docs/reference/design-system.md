@@ -288,7 +288,7 @@ shadcn `Avatar` (`ui/avatar.tsx`) を土台にした `AuthorAvatar` (`components
 
 ### 11.3 File-type icon
 
-HTML 文字を入れる小バッジ。**色は warm-grey に統一**する。amber / 派手色は使わない。
+warm-grey の小さなタイルに、種別を表す Phosphor のアイコンを入れる。HTML は `FileHtmlIcon`、Markdown は `FileMdIcon`、PDF は `FilePdfIcon`、動画は `FileVideoIcon`、サイトは `GlobeIcon`、種別なしは `FileIcon`。対応は `components/app/file-type-icon.tsx` が持つ。**色は warm-grey に統一**する。amber / 派手色は使わない。
 
 ### 11.4 Card (gallery)
 

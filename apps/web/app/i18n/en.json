@@ -1405,7 +1405,6 @@
   "slack.kind.workspace_app": "App",
   "slack.kind.pdf": "PDF",
   "slack.kind.video": "Video",
-  "fileType.video": "Video",
   "vw.sandboxBlocked.title": "Unable to load this file",
   "vw.sandboxBlocked.body": "Your current network may be blocking this file from loading.",
   "vw.sandboxBlocked.reassurance": "The file hasn’t been deleted",
