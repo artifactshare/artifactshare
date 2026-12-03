@@ -1,4 +1,4 @@
-import { IconLoader2 } from '@tabler/icons-react'
+import { CircleNotchIcon } from '@phosphor-icons/react'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
@@ -16,7 +16,7 @@ export function ProjectSlackStatus({
   const { t, locale } = useT()
   return !data ? (
     <div className="flex justify-center py-8">
-      <IconLoader2
+      <CircleNotchIcon
         className="size-5 animate-spin"
         aria-label={t('project.slack.loading')}
       />

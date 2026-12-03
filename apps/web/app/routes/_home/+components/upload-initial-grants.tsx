@@ -20,7 +20,7 @@ import type { Translator } from '~/lib/i18n'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { cn } from '~/lib/utils'
 import type { UserInfo } from '~/lib/user'
-import { IconX } from '@tabler/icons-react'
+import { XIcon } from '@phosphor-icons/react'
 import { RecipientSuggestionInput } from '~/components/app/recipient-suggestion-input'
 import { parseGrantEmails } from '~/lib/grant-emails'
 
@@ -142,7 +142,7 @@ export function UploadInitialGrants({
             </span>
             <IconButton
               type="button"
-              icon={IconX}
+              icon={XIcon}
               size="sm"
               aria-label={t('visibilityDialog.grants.removeAria', {
                 email,

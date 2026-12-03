@@ -24,6 +24,15 @@ vi.mock('react-router', () => ({
 vi.mock('~/lib/datetime', () => ({ formatRelative: () => 'now' }))
 
 import { FeedItem } from './feed-item'
+import {
+  ChatTextIcon,
+  EyeIcon,
+  GitBranchIcon,
+  HouseIcon,
+  PlusIcon,
+  StackIcon,
+} from '@phosphor-icons/react'
+import { iconGlyph } from '~/test/icon-glyph'
 
 const row = (overrides: Partial<FeedEventRow>): FeedEventRow => ({
   id: 'event',
@@ -228,7 +237,7 @@ describe('FeedItem version copy', () => {
         />
       </LocaleProvider>,
     )
-    expect(html).not.toContain('tabler-icon-home')
+    expect(html).not.toContain(iconGlyph(HouseIcon))
     expect(html).not.toContain(t('ja', 'tb.home'))
   })
 })
@@ -240,14 +249,14 @@ describe('FeedItem event icon semantics', () => {
   }
 
   test.each([
-    ['artifact_viewed', 'tabler-icon-eye', 'bg-link-soft text-link'],
-    ['comment_posted', 'tabler-icon-message', 'text-link'],
+    ['artifact_viewed', iconGlyph(EyeIcon), 'bg-link-soft text-link'],
+    ['comment_posted', iconGlyph(ChatTextIcon), 'text-link'],
     [
       'version_published',
-      'tabler-icon-git-branch',
+      iconGlyph(GitBranchIcon),
       'bg-warning-soft text-warning',
     ],
-    ['artifact_created', 'tabler-icon-plus', 'bg-muted text-muted-foreground'],
+    ['artifact_created', iconGlyph(PlusIcon), 'bg-muted text-muted-foreground'],
   ] as const)(
     '%s uses the intended icon and meaning color',
     (type, icon, color) => {
@@ -287,10 +296,10 @@ describe('FeedItem event icon semantics', () => {
         </LocaleProvider>,
       ),
     )
-    expect(comment).toContain('tabler-icon-message')
+    expect(comment).toContain(iconGlyph(ChatTextIcon))
     expect(comment).not.toContain('bg-link-soft')
     expect(comment).toContain('text-link')
-    expect(view).toContain('tabler-icon-eye')
+    expect(view).toContain(iconGlyph(EyeIcon))
     expect(view).toContain('bg-link-soft text-link')
   })
 
@@ -363,7 +372,7 @@ describe('FeedItem location meta', () => {
         />
       </LocaleProvider>,
     )
-    expect(html).toContain('tabler-icon-stack-2')
+    expect(html).toContain(iconGlyph(StackIcon))
     expect(html).toContain('Metrics')
   })
 
@@ -377,7 +386,7 @@ describe('FeedItem location meta', () => {
         />
       </LocaleProvider>,
     )
-    expect(html).toContain('tabler-icon-home')
+    expect(html).toContain(iconGlyph(HouseIcon))
     expect(html).toContain(t('ja', 'tb.home'))
   })
 
@@ -395,8 +404,8 @@ describe('FeedItem location meta', () => {
         />
       </LocaleProvider>,
     )
-    expect(html).not.toContain('tabler-icon-home')
-    expect(html).not.toContain('tabler-icon-stack-2')
+    expect(html).not.toContain(iconGlyph(HouseIcon))
+    expect(html).not.toContain(iconGlyph(StackIcon))
     expect(html).not.toContain('未整理')
   })
 
@@ -409,7 +418,7 @@ describe('FeedItem location meta', () => {
         />
       </LocaleProvider>,
     )
-    expect(html).not.toContain('tabler-icon-stack-2')
+    expect(html).not.toContain(iconGlyph(StackIcon))
   })
 
   test('add bundles keep time only and no trailing title link line', () => {
@@ -429,7 +438,7 @@ describe('FeedItem location meta', () => {
       </LocaleProvider>,
     )
     const meta = html.split('<time')[1] ?? ''
-    expect(meta).not.toContain('tabler-icon-stack-2')
+    expect(meta).not.toContain(iconGlyph(StackIcon))
   })
 
   test('the meta line uses a machine-readable time element', () => {

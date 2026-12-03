@@ -12,7 +12,7 @@ import {
 import { env } from 'cloudflare:workers'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { IconPlus, IconStack2 as Layers } from '@tabler/icons-react'
+import { PlusIcon, StackIcon } from '@phosphor-icons/react'
 import type { Route } from './+types/projects'
 import { ProjectScopeField } from '~/components/app/project-scope-field'
 import { HomeListBreadcrumb } from '~/components/app/home-list-breadcrumb'
@@ -248,14 +248,14 @@ export default function ProjectsIndex({ loaderData }: Route.ComponentProps) {
             size="sm"
             onClick={() => setCreateProjectOpen(true)}
           >
-            <IconPlus size={14} aria-hidden="true" />
+            <PlusIcon size={14} aria-hidden="true" />
             {t('project.create')}
           </Button>
         </AppPageHeaderActions>
       </AppPageHeader>
       {loaderData.rows.length === 0 && !hasShared ? (
         <AppEmptyState
-          icon={<Layers size={16} />}
+          icon={<StackIcon size={16} />}
           title={t('project.emptyTitle')}
           body={t('project.emptyBody')}
         />
@@ -353,7 +353,7 @@ function ProjectDialog({
                   size="sm"
                   onClick={handleAddDescription}
                 >
-                  <IconPlus aria-hidden="true" />
+                  <PlusIcon aria-hidden="true" />
                   {t('project.addDescription')}
                 </Button>
               </div>

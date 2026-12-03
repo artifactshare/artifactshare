@@ -10,7 +10,7 @@ import {
   viewerReturnState,
   viewerReturnTo,
 } from '~/lib/viewer-return'
-import { IconChevronLeft } from '@tabler/icons-react'
+import { CaretLeftIcon } from '@phosphor-icons/react'
 
 export function ViewerNav({
   anonymous = false,
@@ -92,7 +92,7 @@ export function ViewerNav({
           className={backClassName}
           aria-label={t('vw.back')}
         >
-          <IconChevronLeft size={16} strokeWidth={2.2} aria-hidden="true" />
+          <CaretLeftIcon size={16} aria-hidden="true" />
           <span>{t('vw.back')}</span>
         </Link>
       ) : null}

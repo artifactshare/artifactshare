@@ -1,3 +1,5 @@
+import { IconContext } from '@phosphor-icons/react'
+import { iconDefaults } from '~/lib/icon-defaults'
 import {
   isRouteErrorResponse,
   Links,
@@ -181,38 +183,40 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <LocaleProvider locale={locale}>
-          <AnalyticsConsentProvider>
-            <TooltipProvider delayDuration={300} disableHoverableContent>
-              <RenderClockProvider renderedAt={data?.renderedAt ?? null}>
-                {children}
-              </RenderClockProvider>
-            </TooltipProvider>
-            <AnalyticsConsentBanner />
-            <Toaster
-              position="bottom-center"
-              theme={appTheme}
-              locale={locale}
-            />
-          </AnalyticsConsentProvider>
-        </LocaleProvider>
-        <AnalyticsGtag
-          shouldLoadAnalytics={
-            data?.analyticsConsent?.shouldLoadAnalytics ?? false
-          }
-          measurementId={data?.analyticsMeasurementId ?? null}
-          userId={data?.analyticsUserId ?? null}
-        />
-        <AnalyticsSignupTracker signup={data?.analyticsSignup ?? null} />
-        <AnalyticsAuthTracker
-          authenticated={Boolean(data?.user)}
-          signup={data?.analyticsSignup ?? null}
-          shouldLoadAnalytics={
-            data?.analyticsConsent?.shouldLoadAnalytics ?? false
-          }
-        />
-        <ScrollRestoration />
-        <Scripts />
+        <IconContext.Provider value={iconDefaults}>
+          <LocaleProvider locale={locale}>
+            <AnalyticsConsentProvider>
+              <TooltipProvider delayDuration={300} disableHoverableContent>
+                <RenderClockProvider renderedAt={data?.renderedAt ?? null}>
+                  {children}
+                </RenderClockProvider>
+              </TooltipProvider>
+              <AnalyticsConsentBanner />
+              <Toaster
+                position="bottom-center"
+                theme={appTheme}
+                locale={locale}
+              />
+            </AnalyticsConsentProvider>
+          </LocaleProvider>
+          <AnalyticsGtag
+            shouldLoadAnalytics={
+              data?.analyticsConsent?.shouldLoadAnalytics ?? false
+            }
+            measurementId={data?.analyticsMeasurementId ?? null}
+            userId={data?.analyticsUserId ?? null}
+          />
+          <AnalyticsSignupTracker signup={data?.analyticsSignup ?? null} />
+          <AnalyticsAuthTracker
+            authenticated={Boolean(data?.user)}
+            signup={data?.analyticsSignup ?? null}
+            shouldLoadAnalytics={
+              data?.analyticsConsent?.shouldLoadAnalytics ?? false
+            }
+          />
+          <ScrollRestoration />
+          <Scripts />
+        </IconContext.Provider>
       </body>
     </html>
   )

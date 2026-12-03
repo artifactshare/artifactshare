@@ -1,4 +1,4 @@
-import type { TablerIcon } from '@tabler/icons-react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { cn } from '~/lib/utils'
@@ -47,7 +47,7 @@ export function TabNavLink({
   ref,
   ...props
 }: Omit<ComponentPropsWithRef<typeof NavLink>, 'children' | 'className'> & {
-  icon?: TablerIcon
+  icon?: PhosphorIcon
   label: string
   orientation?: 'horizontal' | 'responsive'
   className?: string
@@ -63,8 +63,18 @@ export function TabNavLink({
         className,
       )}
     >
-      {Icon ? <Icon size={16} aria-hidden="true" /> : null}
-      <span>{label}</span>
+      {({ isActive }) => (
+        <>
+          {Icon ? (
+            <Icon
+              size={16}
+              weight={isActive ? 'fill' : undefined}
+              aria-hidden="true"
+            />
+          ) : null}
+          <span>{label}</span>
+        </>
+      )}
     </NavLink>
   )
 }

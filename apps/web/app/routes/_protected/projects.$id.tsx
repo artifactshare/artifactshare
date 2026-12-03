@@ -11,7 +11,7 @@ import {
   useSearchParams,
   useViewTransitionState,
 } from 'react-router'
-import { IconDots, IconPlus, IconStack2 as Layers } from '@tabler/icons-react'
+import { DotsThreeIcon, PlusIcon, StackIcon } from '@phosphor-icons/react'
 import { z } from 'zod'
 import type { Route } from './+types/projects.$id'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
@@ -629,7 +629,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
             <AppPageHeader>
               <AppPageHeaderMain>
                 <AppPageHeaderTitleRow>
-                  <Layers
+                  <StackIcon
                     className={projectMarkClassName}
                     size={16}
                     aria-hidden="true"
@@ -808,7 +808,7 @@ export function MemberDetailActions({
           size="sm"
           onClick={() => setOpenDialog('upload')}
         >
-          <IconPlus size={14} aria-hidden="true" />
+          <PlusIcon size={14} aria-hidden="true" />
           {t('tb.addFile')}
         </Button>
       ) : null}
@@ -904,7 +904,7 @@ function SharedProjectDetail({ loaderData }: { loaderData: SharedLoaderData }) {
         <AppPageHeader>
           <AppPageHeaderMain>
             <AppPageHeaderTitleRow>
-              <Layers
+              <StackIcon
                 className={projectMarkClassName}
                 size={16}
                 aria-hidden="true"
@@ -1099,7 +1099,7 @@ function MemberProjectMenu({
       <DropdownMenuTrigger asChild>
         <IconButton
           type="button"
-          icon={IconDots}
+          icon={DotsThreeIcon}
           size="md"
           className="max-stack:absolute max-stack:top-2.5 max-stack:right-2.5"
           aria-label={t('project.menu')}

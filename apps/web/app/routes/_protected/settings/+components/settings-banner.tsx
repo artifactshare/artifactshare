@@ -3,10 +3,10 @@ import type { TKey } from '~/i18n/messages'
 import type { TeamMutationResult } from '~/lib/team-management'
 import type { ComponentProps } from 'react'
 import {
-  IconCheck,
-  IconAlertTriangle,
-  IconAlertCircle,
-} from '@tabler/icons-react'
+  CheckIcon,
+  WarningIcon,
+  WarningCircleIcon,
+} from '@phosphor-icons/react'
 import { Alert } from '~/components/ui/alert'
 import { cn } from '~/lib/utils'
 
@@ -26,10 +26,10 @@ export function SettingsBanner({
 }) {
   const Icon =
     kind === 'success'
-      ? IconCheck
+      ? CheckIcon
       : kind === 'warning'
-        ? IconAlertTriangle
-        : IconAlertCircle
+        ? WarningIcon
+        : WarningCircleIcon
   return (
     <Alert
       {...props}

@@ -1,6 +1,6 @@
 import type { RefObject } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { IconLock } from '@tabler/icons-react'
+import { LockIcon } from '@phosphor-icons/react'
 import type { FileRowData } from '~/lib/file-row-data'
 import type { RecentRow, RestrictedRecentRow } from '~/lib/recent-row'
 import { EmptyState } from './empty-state'
@@ -313,7 +313,7 @@ function RestrictedRow({
           </span>
         ) : null}
         <span className="bg-muted text-faint flex size-5 shrink-0 items-center justify-center rounded-sm">
-          <IconLock size={14} aria-hidden="true" />
+          <LockIcon size={14} aria-hidden="true" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
           <span

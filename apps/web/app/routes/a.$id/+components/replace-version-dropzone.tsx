@@ -1,4 +1,4 @@
-import { IconLoader, IconUpload as UploadIcon } from '@tabler/icons-react'
+import { SpinnerIcon, UploadSimpleIcon } from '@phosphor-icons/react'
 import { useCallback, useRef, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { cn } from '~/lib/utils'
@@ -55,7 +55,7 @@ export function ReplaceVersionDropzone({
           aria-live="polite"
           aria-busy="true"
         >
-          <IconLoader
+          <SpinnerIcon
             className={cn(
               'size-icon-dropzone text-link animate-spin [animation-duration:var(--anim-spin-duration)]',
               compactOnMobile && 'max-sheet:size-4',
@@ -184,7 +184,7 @@ function DropzoneButton({
         }
       }}
     >
-      <UploadIcon
+      <UploadSimpleIcon
         className={cn(
           'size-icon-dropzone text-link',
           compactOnMobile && 'max-sheet:size-4',

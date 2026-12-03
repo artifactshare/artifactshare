@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFetcher, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
-import { IconCheck, IconHome, IconStack2 as Layers } from '@tabler/icons-react'
+import { CheckIcon, HouseIcon, StackIcon } from '@phosphor-icons/react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -253,7 +253,7 @@ function BulkMoveDialog({
           >
             {destinations.inbox !== null ? (
               <BulkMoveOption
-                icon={<IconHome size={16} aria-hidden="true" />}
+                icon={<HouseIcon size={16} aria-hidden="true" />}
                 label={homeLabel}
                 selected={selected === INBOX_VALUE}
                 disabled={uniformContainer && destinations.inbox.isCurrent}
@@ -264,7 +264,11 @@ function BulkMoveDialog({
               <BulkMoveOption
                 key={project.containerId}
                 icon={
-                  <Layers size={16} className="text-link" aria-hidden="true" />
+                  <StackIcon
+                    size={16}
+                    className="text-link"
+                    aria-hidden="true"
+                  />
                 }
                 label={project.name}
                 selected={selected === project.containerId}
@@ -332,7 +336,7 @@ function BulkMoveOption({
     >
       {icon}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {selected ? <IconCheck size={16} aria-hidden="true" /> : null}
+      {selected ? <CheckIcon size={16} aria-hidden="true" /> : null}
     </button>
   )
 }

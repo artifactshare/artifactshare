@@ -22,7 +22,7 @@ import {
   EmptyDescription,
   EmptyContent,
 } from '~/components/ui/empty'
-import { IconChevronRight, IconSearch } from '@tabler/icons-react'
+import { CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { FileTypeIcon } from './file-type-icon'
 import { renderTypeFromKind } from '~/lib/artifact-type'
 import { openSearchField } from './search-field'
@@ -351,7 +351,7 @@ function SearchResultRow({
               void loadGroup()
           }}
         >
-          <IconChevronRight className={expanded ? 'rotate-90' : ''} />
+          <CaretRightIcon className={expanded ? 'rotate-90' : ''} />
           {t(
             item.groupSizeRelation === 'gte'
               ? 'search.groupLower'
@@ -696,7 +696,7 @@ function SearchNotices({
         <Empty data-search-zero>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <IconSearch aria-hidden="true" />
+              <MagnifyingGlassIcon aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle role="heading" aria-level={2}>
               {searchEmptyTitle(query, owners, ownerName, scope, t)}

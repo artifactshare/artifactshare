@@ -1,10 +1,10 @@
 import { Fragment } from 'react'
 import {
-  IconBrandGithub as GitHub,
-  IconDeviceDesktop as Monitor,
-  IconMoon as Moon,
-  IconSun as Sun,
-} from '@tabler/icons-react'
+  GithubLogoIcon,
+  MonitorIcon,
+  MoonIcon,
+  SunIcon,
+} from '@phosphor-icons/react'
 import { Link, useFetcher, useLocation, useRouteLoaderData } from 'react-router'
 import { BrandMark } from '~/components/app/brand-mark'
 import { useAnalyticsConsent } from '~/components/app/analytics-consent-provider'
@@ -75,12 +75,12 @@ export function PublicFooter({
   const settingClass =
     'text-faint focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:rounded-[var(--r-sm)] hover:text-foreground'
   const themeOptions = [
-    ['system', t('menu.appThemeSystem'), Monitor],
-    ['light', t('menu.appThemeLight'), Sun],
-    ['dark', t('menu.appThemeDark'), Moon],
+    ['system', t('menu.appThemeSystem'), MonitorIcon],
+    ['light', t('menu.appThemeLight'), SunIcon],
+    ['dark', t('menu.appThemeDark'), MoonIcon],
   ] as const
   const ThemeIcon =
-    themeOptions.find(([theme]) => theme === appTheme)?.[2] ?? Monitor
+    themeOptions.find(([theme]) => theme === appTheme)?.[2] ?? MonitorIcon
   return (
     <footer
       data-slot="public-footer"
@@ -125,7 +125,7 @@ export function PublicFooter({
               target="_blank"
               rel="noreferrer"
             >
-              <GitHub className="size-3.5" aria-hidden="true" />
+              <GithubLogoIcon className="size-3.5" aria-hidden="true" />
               GitHub
             </a>
           </div>

@@ -2,7 +2,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, test } from 'vitest'
 import { page } from 'vitest/browser'
-import { IconCheck, IconCopy } from '@tabler/icons-react'
+import { CheckIcon, CopyIcon } from '@phosphor-icons/react'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { Button } from '~/components/ui/button'
@@ -31,15 +31,15 @@ test('buttons keep their rendered icon sizes', async () => {
       root.render(
         <TooltipProvider>
           <Button>
-            <IconCopy aria-hidden="true" size={15} />
+            <CopyIcon aria-hidden="true" size={15} />
             <span>Imposed</span>
           </Button>
           <Button size="sm">
-            <IconCopy aria-hidden="true" size={15} />
+            <CopyIcon aria-hidden="true" size={15} />
             <span>Imposed small</span>
           </Button>
-          <IconButton aria-label="Small" icon={IconCopy} size="sm" />
-          <IconButton aria-label="Medium" icon={IconCopy} size="md" />
+          <IconButton aria-label="Small" icon={CopyIcon} size="sm" />
+          <IconButton aria-label="Medium" icon={CopyIcon} size="md" />
           <CopyableCodeBlock
             code="example"
             name="Token"
@@ -72,11 +72,11 @@ test('an icon with a colour class keeps its own size', async () => {
       root.render(
         <TooltipProvider>
           <Button aria-label="Copied" iconSize="auto">
-            <IconCheck
+            <CheckIcon
+              weight="bold"
               aria-hidden="true"
               className="text-success"
               size={15}
-              strokeWidth={2.4}
             />
             <span>Copied</span>
           </Button>

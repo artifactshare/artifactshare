@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { IconEye, IconMessage, IconStack2 as Layers } from '@tabler/icons-react'
+import { EyeIcon, ChatTextIcon, StackIcon } from '@phosphor-icons/react'
 import type { FileRowData } from '~/lib/file-row-data'
 import type { RailProject } from '~/services/home/home.server'
 import { displayTitle } from '~/lib/display-title'
@@ -24,7 +24,7 @@ function RailCounts({ data }: { data: FileRowData }) {
         className="inline-flex items-center gap-0.5"
         aria-label={tPlural('card.viewCount', data.viewCount)}
       >
-        <IconEye size={12} aria-hidden="true" />
+        <EyeIcon size={12} aria-hidden="true" />
         {data.viewCount}
       </span>
       {data.commentCount > 0 ? (
@@ -32,7 +32,7 @@ function RailCounts({ data }: { data: FileRowData }) {
           className="max-phone:hidden inline-flex items-center gap-0.5"
           aria-label={tPlural('card.commentCount', data.commentCount)}
         >
-          <IconMessage size={12} aria-hidden="true" />
+          <ChatTextIcon size={12} aria-hidden="true" />
           {data.commentCount}
         </span>
       ) : null}
@@ -152,7 +152,7 @@ export function HomeRail({
                     className="flex min-w-0 items-center gap-2 hover:underline"
                     to={`/projects/${p.id}`}
                   >
-                    <Layers
+                    <StackIcon
                       size={14}
                       className="text-link flex-none"
                       aria-hidden="true"

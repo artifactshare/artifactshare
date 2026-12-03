@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Slot } from 'radix-ui'
 
 import { cn } from '~/lib/utils'
-import { IconChevronRight, IconDots } from '@tabler/icons-react'
+import { CaretRightIcon, DotsThreeIcon } from '@phosphor-icons/react'
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<'nav'>) {
   return (
@@ -83,7 +83,7 @@ function BreadcrumbSeparator({
       className={cn('[&>svg]:size-3.5', className)}
       {...props}
     >
-      {children ?? <IconChevronRight />}
+      {children ?? <CaretRightIcon />}
     </li>
   )
 }
@@ -103,7 +103,7 @@ function BreadcrumbEllipsis({
       )}
       {...props}
     >
-      <IconDots />
+      <DotsThreeIcon />
       <span className="sr-only">More</span>
     </span>
   )

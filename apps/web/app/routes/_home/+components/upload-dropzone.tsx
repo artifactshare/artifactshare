@@ -1,4 +1,4 @@
-import { IconUpload as UploadIcon } from '@tabler/icons-react'
+import { UploadSimpleIcon } from '@phosphor-icons/react'
 import { cn } from '~/lib/utils'
 import { filesFromDrop } from '~/lib/upload-drop-items'
 
@@ -62,7 +62,7 @@ export function UploadDropzone({
           .catch(onDropError)
       }}
     >
-      <UploadIcon aria-hidden="true" />
+      <UploadSimpleIcon aria-hidden="true" />
       <span>{label}</span>
       <small>{help}</small>
       <small>{bundleHelp}</small>

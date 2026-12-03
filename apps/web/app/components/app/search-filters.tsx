@@ -2,11 +2,11 @@ import { useState, type ReactNode } from 'react'
 import { useNavigation } from 'react-router'
 import { Button } from '~/components/ui/button'
 import {
-  IconChevronDown,
-  IconFilter,
-  IconSearch,
-  IconX,
-} from '@tabler/icons-react'
+  CaretDownIcon,
+  FunnelIcon,
+  MagnifyingGlassIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import {
   Popover,
   PopoverTrigger,
@@ -80,7 +80,7 @@ export function SearchFilterBar({
               size="sm"
               className="rounded-full"
             >
-              <IconFilter />
+              <FunnelIcon />
               {t('search.filters')}
             </Button>
           </SheetTrigger>
@@ -286,7 +286,7 @@ function SearchFilters({
       <FilterMenu label={t('search.owner')} inline={clearAll} menu="owner">
         <div className="space-y-3" data-search-owner>
           <div className="relative">
-            <IconSearch
+            <MagnifyingGlassIcon
               aria-hidden="true"
               className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             />
@@ -332,7 +332,7 @@ function SearchFilters({
       <FilterMenu label={t('search.project')} inline={clearAll}>
         <div className="space-y-3">
           <div className="relative">
-            <IconSearch
+            <MagnifyingGlassIcon
               aria-hidden="true"
               className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             />
@@ -448,7 +448,7 @@ function FilterMenu({
           className={sort ? 'order-last ml-auto rounded-full' : 'rounded-full'}
         >
           {label}
-          <IconChevronDown />
+          <CaretDownIcon />
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -526,7 +526,7 @@ function SelectedFilters({
             {t(row.key === 'owner' ? 'search.owner' : 'search.project')}:{' '}
             {row.name}
           </span>
-          <IconX aria-label={t('search.removeNamed', { name: row.name })} />
+          <XIcon aria-label={t('search.removeNamed', { name: row.name })} />
         </Button>
       ))}
     </>

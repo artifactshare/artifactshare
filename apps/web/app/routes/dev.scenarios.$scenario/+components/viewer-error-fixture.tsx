@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { ViewerErrorShell } from '~/components/app/viewer-error-shell'
 import { Button } from '~/components/ui/button'
-import { IconAlertTriangle, IconLock } from '@tabler/icons-react'
+import { WarningIcon, LockIcon } from '@phosphor-icons/react'
 
 export function ViewerErrorFixture({
   unexpected = false,
@@ -14,9 +14,9 @@ export function ViewerErrorFixture({
         user={null}
         icon={
           unexpected ? (
-            <IconAlertTriangle aria-hidden="true" />
+            <WarningIcon aria-hidden="true" />
           ) : (
-            <IconLock aria-hidden="true" />
+            <LockIcon aria-hidden="true" />
           )
         }
         title={

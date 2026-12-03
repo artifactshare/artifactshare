@@ -1,12 +1,11 @@
 import { memo, useEffect, useRef } from 'react'
 import { Link, useLocation, useViewTransitionState } from 'react-router'
 import {
-  IconEye,
-  IconMessage,
-  IconPin,
-  IconPinFilled,
-  IconStack2 as Layers,
-} from '@tabler/icons-react'
+  EyeIcon,
+  ChatTextIcon,
+  PushPinIcon,
+  StackIcon,
+} from '@phosphor-icons/react'
 import { IconButton } from '~/components/app/icon-button'
 import { useFileLabels } from '../+hooks/use-file-labels'
 import { AuthorAvatar } from '~/components/app/author-avatar'
@@ -367,7 +366,7 @@ const ProjectFileRowSurface = memo(function ProjectFileRowSurface({
           className="inline-flex items-center gap-1"
           aria-label={tPlural('card.viewCount', data.viewCount)}
         >
-          <IconEye size={13} aria-hidden="true" />
+          <EyeIcon size={13} aria-hidden="true" />
           {data.viewCount}
         </span>
         {data.commentCount > 0 ? (
@@ -375,7 +374,7 @@ const ProjectFileRowSurface = memo(function ProjectFileRowSurface({
             className="max-phone:hidden inline-flex items-center gap-1"
             aria-label={tPlural('card.commentCount', data.commentCount)}
           >
-            <IconMessage size={13} aria-hidden="true" />
+            <ChatTextIcon size={13} aria-hidden="true" />
             {data.commentCount}
           </span>
         ) : null}
@@ -703,18 +702,16 @@ function FileRowActions({
       pinned={pinned}
     />
   ) : null
-  const pinAction = pinned
-    ? { icon: IconPinFilled, label: t('project.unpin') }
-    : { icon: IconPin, label: t('project.pin') }
   return (
     <span className="relative z-2 inline-flex items-center gap-1 justify-self-end">
       {variant === 'project' && onPinToggle ? (
         <IconButton
           type="button"
-          icon={pinAction.icon}
+          icon={PushPinIcon}
+          active={pinned}
           size="sm"
           className={cn(rowCopyClassName, 'max-wide:hidden')}
-          aria-label={pinAction.label}
+          aria-label={t(pinned ? 'project.unpin' : 'project.pin')}
           onClick={onPinToggle}
         />
       ) : null}
@@ -789,7 +786,7 @@ function FileProjectSubline({
               ·{' '}
             </span>
           ) : null}
-          <Layers
+          <StackIcon
             size={13}
             className="text-link flex-none"
             aria-hidden="true"
@@ -818,7 +815,7 @@ function FileCommentPreview({
     data.latestUnreadComment?.body ? (
     <span className={commentPreviewClassName}>
       <span className="text-link inline-flex shrink-0 items-center gap-1">
-        <IconMessage size={13} aria-hidden="true" />
+        <ChatTextIcon size={13} aria-hidden="true" />
         <span>{t('row.newComment')}</span>
       </span>
       <span className="grid min-w-0 gap-0.5">
@@ -897,7 +894,7 @@ function FileMobileMetadata({
           className="inline-flex flex-none items-center gap-1"
           aria-label={tPlural('card.viewCount', data.viewCount)}
         >
-          <IconEye size={13} aria-hidden="true" />
+          <EyeIcon size={13} aria-hidden="true" />
           {data.viewCount}
         </span>
       ) : null}
@@ -1022,7 +1019,7 @@ function FileDesktopMetadata({
               className="inline-flex items-center gap-1"
               aria-label={tPlural('card.viewCount', data.viewCount)}
             >
-              <IconEye size={13} aria-hidden="true" />
+              <EyeIcon size={13} aria-hidden="true" />
               {data.viewCount}
             </span>
             {data.commentCount > 0 ? (
@@ -1030,7 +1027,7 @@ function FileDesktopMetadata({
                 className="inline-flex items-center gap-1"
                 aria-label={tPlural('card.commentCount', data.commentCount)}
               >
-                <IconMessage size={13} aria-hidden="true" />
+                <ChatTextIcon size={13} aria-hidden="true" />
                 {data.commentCount}
               </span>
             ) : null}

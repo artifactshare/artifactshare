@@ -1,6 +1,6 @@
 import { responseJson } from '~/lib/response-json'
 import type { AccessRequestsResponse } from '~/services/access-request/access-requests.server'
-import { IconChevronLeft, IconX } from '@tabler/icons-react'
+import { CaretLeftIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '~/components/ui/button'
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
@@ -455,7 +455,7 @@ export function AccessRequestsSheet({
               disabled={submitting}
               onClick={backToList}
             >
-              <IconChevronLeft aria-hidden="true" />
+              <CaretLeftIcon aria-hidden="true" />
             </Button>
           )}
           <SheetTitle>{t('accessRequests.title')}</SheetTitle>
@@ -467,7 +467,7 @@ export function AccessRequestsSheet({
           aria-label={t('common.close')}
           onClick={() => onOpenChange(false)}
         >
-          <IconX aria-hidden="true" />
+          <XIcon aria-hidden="true" />
         </Button>
       </SheetHeader>
 

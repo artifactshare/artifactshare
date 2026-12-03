@@ -20,7 +20,7 @@ import {
   useInlinePopoverOutsideDismiss,
   useInlinePopoverPosition,
 } from './inline-comment-popover-utils'
-import { IconX } from '@tabler/icons-react'
+import { XIcon } from '@phosphor-icons/react'
 
 export function InlineCommentPopover({
   shareableId,
@@ -174,7 +174,7 @@ export function InlineCommentPopover({
             ) : null}
             <IconButton
               type="button"
-              icon={IconX}
+              icon={XIcon}
               size="md"
               aria-label={t('common.close')}
               onClick={onClose}

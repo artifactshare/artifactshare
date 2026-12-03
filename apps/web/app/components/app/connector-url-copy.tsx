@@ -3,7 +3,7 @@ import { useT } from '~/hooks/use-t'
 import { Inline } from '~/components/layout/inline'
 import { guideFocusRingClassName } from '~/components/app/guide-styles'
 import { cn } from '~/lib/utils'
-import { IconCheck } from '@tabler/icons-react'
+import { CheckIcon } from '@phosphor-icons/react'
 
 interface CopyLabels {
   copy: string
@@ -59,12 +59,7 @@ export function ConnectorUrlCopy({
         className={connectorUrlCopyButtonClassName}
       >
         {state === 'copied' && (
-          <IconCheck
-            className="text-success"
-            aria-hidden="true"
-            size={14}
-            strokeWidth={2.4}
-          />
+          <CheckIcon className="text-success" aria-hidden="true" size={14} />
         )}
         <span>{label}</span>
       </button>

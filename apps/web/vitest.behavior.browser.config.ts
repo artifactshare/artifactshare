@@ -50,7 +50,7 @@ export default defineConfig({
     include: [
       '@mozilla/readability',
       'axe-core',
-      '@tabler/icons-react',
+      '@phosphor-icons/react',
       'class-variance-authority',
       'clsx',
       'dompurify',

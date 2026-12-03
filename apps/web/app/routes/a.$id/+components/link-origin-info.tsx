@@ -1,4 +1,4 @@
-import { IconInfoCircle } from '@tabler/icons-react'
+import { InfoIcon } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Button } from '~/components/ui/button'
@@ -36,7 +36,7 @@ export function LinkOriginInfo({ shareableId }: { shareableId: string }) {
       className="max-phone:size-touch-target hover:bg-accent hover:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 inline-flex size-6 shrink-0 items-center justify-center rounded-[var(--r-sm)] border border-transparent bg-transparent text-inherit outline-none focus-visible:ring-3"
       aria-label={t('vw.linkOrigin.open')}
     >
-      <IconInfoCircle size={14} aria-hidden="true" />
+      <InfoIcon size={14} aria-hidden="true" />
     </button>
   )
   const reportButton = (className?: string) => (

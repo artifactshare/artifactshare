@@ -1,4 +1,4 @@
-import { IconChevronDown } from '@tabler/icons-react'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import { Link, useLocation } from 'react-router'
 import { topbarClassName } from '~/components/app/navigation-link'
 import { ProjectMark } from '~/components/app/project-mark'
@@ -36,7 +36,7 @@ export function ProjectsDropdown({
             aria-current={isCurrent ? 'page' : undefined}
           >
             {t('tb.projects')}
-            <IconChevronDown size={12} aria-hidden="true" />
+            <CaretDownIcon size={12} aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-64">

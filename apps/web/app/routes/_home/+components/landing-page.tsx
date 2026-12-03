@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import {
-  IconArrowUpRight,
-  IconCheck,
-  IconCopy,
-  IconFileText,
-  IconX,
-} from '@tabler/icons-react'
+  ArrowUpRightIcon,
+  CheckIcon,
+  CopyIcon,
+  FileTextIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import { Link, useRouteLoaderData } from 'react-router'
 import { BrandMark } from '~/components/app/brand-mark'
 import { PublicFooter } from '~/components/app/public-footer'
@@ -72,11 +72,11 @@ function CopyButton({ value }: { value: string }) {
         onClick={copy}
       >
         {state === 'copied' ? (
-          <IconCheck className="text-success size-3" aria-hidden="true" />
+          <CheckIcon className="text-success size-3" aria-hidden="true" />
         ) : state === 'failed' ? (
-          <IconX className="text-destructive size-3" aria-hidden="true" />
+          <XIcon className="text-destructive size-3" aria-hidden="true" />
         ) : (
-          <IconCopy className="size-3" aria-hidden="true" />
+          <CopyIcon className="size-3" aria-hidden="true" />
         )}
         {t('lp.hero.copy')}
       </button>
@@ -250,7 +250,7 @@ function HeroStage() {
 function SlackFileChip({ name }: { name: string }) {
   return (
     <div className="border-border bg-muted text-muted-foreground inline-flex max-w-full items-center gap-2 rounded-md border px-3 py-1.5 font-mono text-xs">
-      <IconFileText className="size-3.5 flex-none" aria-hidden="true" />
+      <FileTextIcon className="size-3.5 flex-none" aria-hidden="true" />
       <span className="truncate">{name}</span>
     </div>
   )
@@ -305,7 +305,7 @@ function UseCaseCard({
           <span className="border-border bg-muted text-muted-foreground rounded-sm border px-2 py-0.5 font-mono text-[length:var(--text-size-2xs)] font-semibold">
             {tag}
           </span>
-          <IconArrowUpRight
+          <ArrowUpRightIcon
             className="text-faint group-hover:text-primary size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
             aria-hidden="true"
           />
@@ -572,7 +572,7 @@ function BeforeAfterSection() {
                 </div>
               </div>
               <div className="bg-primary-soft text-primary mt-1 flex items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold">
-                <IconCheck className="size-3.5" aria-hidden="true" />
+                <CheckIcon className="size-3.5" aria-hidden="true" />
                 {t('lp.ba.fixed')}
               </div>
             </div>

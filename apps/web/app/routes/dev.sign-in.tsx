@@ -7,7 +7,7 @@ import { parseFormBody } from '~/lib/form'
 import { isViteDev } from '~/lib/is-vite-dev'
 import { safeInternalNext } from '~/lib/safe-next'
 import { authHandlerWithHangDetection } from '~/services/auth/auth.server'
-import { IconShield, IconUser } from '@tabler/icons-react'
+import { ShieldIcon, UserIcon } from '@phosphor-icons/react'
 
 const DEFAULT_NEXT = '/settings/tokens'
 
@@ -84,28 +84,28 @@ export default function DevSignIn({
         <DevSignInOption
           next={next}
           persona="free-owner"
-          icon={<IconShield className="size-4.5" />}
+          icon={<ShieldIcon className="size-4.5" />}
           name="Free owner"
           note="Free plan · workspace owner"
         />
         <DevSignInOption
           next={next}
           persona="plus-owner"
-          icon={<IconUser className="size-4.5" />}
+          icon={<UserIcon className="size-4.5" />}
           name="Plus owner"
           note="Plus plan · workspace owner"
         />
         <DevSignInOption
           next={next}
           persona="team-owner"
-          icon={<IconShield className="size-4.5" />}
+          icon={<ShieldIcon className="size-4.5" />}
           name="Team owner"
           note="Team plan · can manage workspace access"
         />
         <DevSignInOption
           next={next}
           persona="team-member"
-          icon={<IconUser className="size-4.5" />}
+          icon={<UserIcon className="size-4.5" />}
           name="Team member"
           note="Team plan · view-only workspace access settings"
         />

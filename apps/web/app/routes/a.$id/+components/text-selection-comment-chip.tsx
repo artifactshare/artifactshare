@@ -5,7 +5,7 @@ import {
   useInlinePopoverOutsideDismiss,
   useInlinePopoverPosition,
 } from './inline-comment-popover-utils'
-import { IconMessage } from '@tabler/icons-react'
+import { ChatTextIcon } from '@phosphor-icons/react'
 
 export function TextSelectionCommentChip({
   anchor,
@@ -34,7 +34,7 @@ export function TextSelectionCommentChip({
         aria-label={t('comments.addInlineTitle')}
         onClick={onStart}
       >
-        <IconMessage aria-hidden="true" />
+        <ChatTextIcon aria-hidden="true" />
         <span>{t('comments.comment')}</span>
       </button>
     </div>

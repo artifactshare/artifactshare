@@ -1,15 +1,15 @@
 import { latestViewerHash } from '~/lib/viewer-hash'
 import {
-  IconChevronDown,
-  IconChevronUp,
-  IconChartBar,
-  IconCopy,
-  IconExternalLink,
-  IconDots as Ellipsis,
-  IconHome,
-  IconMessage,
-  IconStack2 as Layers,
-} from '@tabler/icons-react'
+  CaretDownIcon,
+  CaretUpIcon,
+  ChartBarIcon,
+  CopyIcon,
+  ArrowSquareOutIcon,
+  DotsThreeIcon,
+  HouseIcon,
+  ChatTextIcon,
+  StackIcon,
+} from '@phosphor-icons/react'
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Popover as PopoverPrimitive } from 'radix-ui'
@@ -502,7 +502,7 @@ function ViewerChromeCollapseToggle({
         >
           <BrandMark size={16} aria-hidden="true" />
         </span>
-        <IconChevronUp aria-hidden="true" strokeWidth={2.5} />
+        <CaretUpIcon aria-hidden="true" />
       </Button>
     </div>
   )
@@ -717,7 +717,7 @@ function BridgeAttributionPopover({
           aria-label={t('vw.bridgeAttributionOpen', { requester })}
         >
           <span className="min-w-0 truncate">{requester}</span>
-          <IconChevronDown
+          <CaretDownIcon
             className="size-3 shrink-0 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
             aria-hidden="true"
           />
@@ -1094,7 +1094,7 @@ function ViewerActions(props: ViewerActionsProps) {
               aria-label={t('comments.entry')}
               onClick={() => onCommentsOpen?.(commentsButtonRef.current)}
             >
-              <IconMessage aria-hidden="true" />
+              <ChatTextIcon aria-hidden="true" />
               <span>{t('comments.entry')}</span>
               {commentCount > 0 ? (
                 <span className="max-phone:absolute max-phone:-top-1 max-phone:right-[var(--offset-badge-nudge)] max-phone:h-4 max-phone:min-w-4 max-phone:px-1 max-phone:text-[length:var(--text-size-2xs)] h-count-badge min-w-count-badge px-comment-badge-inline text-link inline-flex items-center justify-center rounded-[var(--r-full)] bg-[color-mix(in_srgb,var(--link)_14%,transparent)] text-xs font-semibold">
@@ -1138,7 +1138,7 @@ function ViewerActions(props: ViewerActionsProps) {
               )
             }}
           >
-            <IconCopy size={14} strokeWidth={2} aria-hidden="true" />
+            <CopyIcon size={14} aria-hidden="true" />
             <span>{t('vw.copyUrl')}</span>
           </Button>
         </TooltipTrigger>
@@ -1159,7 +1159,7 @@ function ViewerActions(props: ViewerActionsProps) {
       ) : (
         <>
           <IconButton
-            icon={IconChartBar}
+            icon={ChartBarIcon}
             aria-label={t('analyticsConsent.change')}
             size="sm"
             onClick={(event) => openBanner(event.currentTarget)}
@@ -1318,9 +1318,9 @@ function ViewerFilingLocation({
   const locationLabel = artifact.projectName ?? t('home.inboxLabel')
   const moveLabel = `${locationLabel} · ${t('vw.move')}`
   const locationIcon = artifact.projectName ? (
-    <Layers size={13} aria-hidden="true" />
+    <StackIcon size={13} aria-hidden="true" />
   ) : (
-    <IconHome size={13} aria-hidden="true" />
+    <HouseIcon size={13} aria-hidden="true" />
   )
   const locationContent = (
     <>
@@ -1350,7 +1350,7 @@ function ViewerFilingLocation({
           onClick={onMoveOpen}
         >
           {locationContent}
-          <IconChevronDown size={13} aria-hidden="true" />
+          <CaretDownIcon size={13} aria-hidden="true" />
         </Button>
       ) : artifact.projectName ? (
         <Link
@@ -1408,7 +1408,7 @@ function ViewerOverflowMenu({
             <IconButton
               ref={moreButtonRef}
               type="button"
-              icon={Ellipsis}
+              icon={DotsThreeIcon}
               size="md"
               className={compactActionClassName}
               data-viewer-more-menu-trigger
@@ -1430,7 +1430,7 @@ function ViewerOverflowMenu({
         {bodyHref ? (
           <DropdownMenuItem asChild>
             <a href={bodyHref} target="_blank" rel="noopener">
-              <IconExternalLink size={16} aria-hidden="true" />
+              <ArrowSquareOutIcon size={16} aria-hidden="true" />
               {t('vw.openBody')}
             </a>
           </DropdownMenuItem>

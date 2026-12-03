@@ -34,7 +34,11 @@ import type { Locale } from '~/i18n/messages'
 import { cn } from '~/lib/utils'
 import { getOwnerInitial } from '~/lib/user'
 import type { CommentThreadView } from '~/lib/comments'
-import { IconDots, IconPencil, IconTrash } from '@tabler/icons-react'
+import {
+  DotsThreeIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 
 export function CommentMessageItem({
   message,
@@ -134,7 +138,7 @@ export function CommentMessageItem({
               <DropdownMenuTrigger asChild>
                 <IconButton
                   type="button"
-                  icon={IconDots}
+                  icon={DotsThreeIcon}
                   size="md"
                   aria-label={t('comments.messageActions')}
                 />
@@ -155,7 +159,7 @@ export function CommentMessageItem({
                       setEditDraft(message.body)
                     }}
                   >
-                    <IconPencil aria-hidden="true" />
+                    <PencilSimpleIcon aria-hidden="true" />
                     {t('comments.edit')}
                   </DropdownMenuItem>
                 ) : null}
@@ -165,7 +169,7 @@ export function CommentMessageItem({
                     disabled={pending}
                     onSelect={() => setDeleteConfirmOpen(true)}
                   >
-                    <IconTrash aria-hidden="true" />
+                    <TrashIcon aria-hidden="true" />
                     {t('comments.delete')}
                   </DropdownMenuItem>
                 ) : null}

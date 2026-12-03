@@ -4,10 +4,10 @@ import type {
   ViewerRevisitContext,
 } from '~/lib/viewer-revisit'
 import {
-  IconChevronRight,
-  IconHistory as HistoryIcon,
-  IconX,
-} from '@tabler/icons-react'
+  CaretRightIcon,
+  ClockCounterClockwiseIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import {
   useCallback,
   useId,
@@ -184,7 +184,7 @@ export function VersionWidget({
             <IconButton
               ref={closeButtonRef}
               type="button"
-              icon={IconX}
+              icon={XIcon}
               size="md"
               aria-label={t('common.close')}
               onClick={closePopover}
@@ -205,7 +205,7 @@ export function VersionWidget({
                 ? 'vw.retentionOpenHistory'
                 : 'history.viewAll',
             )}
-            <IconChevronRight size={16} aria-hidden="true" />
+            <CaretRightIcon size={16} aria-hidden="true" />
           </Button>
           {hasNewerVersion ? (
             <VersionUpdateNotice onShowLatest={onShowLatest} />
@@ -258,7 +258,7 @@ export function VersionWidget({
         )}
         onClick={() => setOpen((value) => !value)}
       >
-        <HistoryIcon aria-hidden="true" strokeWidth={2.5} />
+        <ClockCounterClockwiseIcon aria-hidden="true" />
         <span>{currentLabel}</span>
         {hasNewerVersion ? (
           <strong className="text-link text-xs font-semibold">

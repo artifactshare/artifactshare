@@ -2,7 +2,7 @@ import { IconButton } from '~/components/app/icon-button'
 import { useT } from '~/hooks/use-t'
 import { copyShareUrl } from '~/lib/clipboard'
 import { buildShareableUrl } from '~/lib/share-url'
-import { IconCopy } from '@tabler/icons-react'
+import { CopyIcon } from '@phosphor-icons/react'
 import type { Visibility } from '~/lib/shareable-types'
 
 export interface CopyUrlButtonProps {
@@ -25,7 +25,7 @@ export function CopyUrlButton({
   return (
     <IconButton
       type="button"
-      icon={IconCopy}
+      icon={CopyIcon}
       size="sm"
       className={className}
       onClick={(e) => {

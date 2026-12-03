@@ -52,7 +52,7 @@ import {
   type RemovedTeamMember,
   type WorkspaceMemberRole,
 } from '~/lib/team-management'
-import { IconDots } from '@tabler/icons-react'
+import { DotsThreeIcon } from '@phosphor-icons/react'
 
 export interface MembersLoaderData {
   membersPage: MembersPageResult
@@ -528,7 +528,7 @@ function MemberActionsMenu({
         <IconButton
           type="button"
           id={triggerId}
-          icon={IconDots}
+          icon={DotsThreeIcon}
           size="md"
           disabled={pendingForMember}
           aria-label={t('team.members.menu')}

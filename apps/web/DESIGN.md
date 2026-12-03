@@ -16,6 +16,8 @@ Use these sources together. Keep design-system rules and token values in their e
 
 Keep artifact content prominent and application controls restrained. Use familiar sharing and file-management vocabulary, existing components, semantic tokens, readable text, and accessible controls.
 
+Draw icons from Phosphor (`@phosphor-icons/react`) at Bold weight, which the app sets once through `IconContext`. The design system's icon section says when an icon takes Fill.
+
 Preserve the application's shared header and the separate document iframe when refining viewers. The application and the artifact own different controls and content. Respect each surface's existing font and delivery policy.
 
 ## Design Work

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useRevalidator } from 'react-router'
-import { IconStack2 as Layers } from '@tabler/icons-react'
+import { StackIcon } from '@phosphor-icons/react'
 import type { Route } from './+types/projects.archived'
 import {
   DeleteProjectDialog,
@@ -120,7 +120,7 @@ export default function ArchivedProjects({ loaderData }: Route.ComponentProps) {
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon" aria-hidden="true">
-                <Layers size={16} />
+                <StackIcon size={16} />
               </EmptyMedia>
               <EmptyTitle role="heading" aria-level={2}>
                 {t('projectArchive.emptyTitle')}
@@ -139,7 +139,7 @@ export default function ArchivedProjects({ loaderData }: Route.ComponentProps) {
                     className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-md"
                     aria-hidden="true"
                   >
-                    <Layers size={16} />
+                    <StackIcon size={16} />
                   </span>
                   <div className="min-w-0 flex-1">
                     <strong className="block truncate text-sm">

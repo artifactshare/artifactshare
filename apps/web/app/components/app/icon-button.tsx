@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import type { TablerIcon } from '@tabler/icons-react'
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
@@ -14,24 +14,21 @@ const iconSize = {
   md: 15,
 } as const
 
-const iconStrokeWidth = {
-  sm: 2,
-  md: 2.2,
-} as const
-
 // IconButton owns iconSize, as it owns size and variant: its icons always
 // carry their own width and height.
 type IconButtonProps = Omit<
   ComponentProps<typeof Button>,
   'children' | 'iconSize' | 'size' | 'variant'
 > & {
-  icon: TablerIcon
+  icon: PhosphorIcon
   size: keyof typeof sizeClassName
+  active?: boolean
 }
 
 export function IconButton({
   icon: Icon,
   size,
+  active,
   className,
   ...props
 }: IconButtonProps) {
@@ -49,7 +46,7 @@ export function IconButton({
     >
       <Icon
         size={iconSize[size]}
-        strokeWidth={iconStrokeWidth[size]}
+        weight={active ? 'fill' : undefined}
         aria-hidden="true"
       />
     </Button>

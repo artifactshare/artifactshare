@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Checkbox as CheckboxPrimitive } from 'radix-ui'
-import { IconCheck } from '@tabler/icons-react'
+import { CheckIcon } from '@phosphor-icons/react'
 import { cn } from '~/lib/utils'
 
 export function Checkbox({
@@ -17,7 +17,7 @@ export function Checkbox({
       {...props}
     >
       <CheckboxPrimitive.Indicator>
-        <IconCheck className="size-3.5" />
+        <CheckIcon className="size-3.5" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )

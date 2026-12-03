@@ -1,14 +1,14 @@
 import {
-  IconAdjustmentsHorizontal,
-  IconDownload,
-  IconMaximize,
-  IconMinimize,
-  IconPlayerPauseFilled,
-  IconPlayerPlayFilled,
-  IconRewindBackward10,
-  IconVolume,
-  IconVolumeOff,
-} from '@tabler/icons-react'
+  SlidersHorizontalIcon,
+  DownloadSimpleIcon,
+  CornersOutIcon,
+  CornersInIcon,
+  PauseIcon,
+  PlayIcon,
+  ArrowCounterClockwiseIcon,
+  SpeakerHighIcon,
+  SpeakerSlashIcon,
+} from '@phosphor-icons/react'
 import {
   useEffect,
   useLayoutEffect,
@@ -124,7 +124,8 @@ export function VideoViewerApp({
           hidden={!paused || failed || (player.moved && !player.ended)}
           onClick={() => void runtime.togglePlay()}
         >
-          <IconPlayerPlayFilled
+          <PlayIcon
+            weight="fill"
             className="max-stack:size-6 ml-0.5 size-7"
             aria-hidden="true"
           />
@@ -277,9 +278,9 @@ function Controls({
             onClick={() => void runtime.togglePlay()}
           >
             {paused ? (
-              <IconPlayerPlayFilled className={ICON} aria-hidden="true" />
+              <PlayIcon weight="fill" className={ICON} aria-hidden="true" />
             ) : (
-              <IconPlayerPauseFilled className={ICON} aria-hidden="true" />
+              <PauseIcon weight="fill" className={ICON} aria-hidden="true" />
             )}
           </Button>
           <Button
@@ -290,7 +291,7 @@ function Controls({
             disabled={failed}
             onClick={() => runtime.seekBy(-10)}
           >
-            <IconRewindBackward10 className={ICON} aria-hidden="true" />
+            <ArrowCounterClockwiseIcon className={ICON} aria-hidden="true" />
           </Button>
           <span className="max-stack:gap-0.5 max-stack:px-1 flex items-center gap-1.5 px-2 text-xs whitespace-nowrap tabular-nums">
             <output id="elapsed">{formatTime(player.currentTime)}</output>
@@ -315,9 +316,9 @@ function Controls({
               onClick={() => runtime.toggleMute()}
             >
               {player.silent ? (
-                <IconVolumeOff className={ICON} aria-hidden="true" />
+                <SpeakerSlashIcon className={ICON} aria-hidden="true" />
               ) : (
-                <IconVolume className={ICON} aria-hidden="true" />
+                <SpeakerHighIcon className={ICON} aria-hidden="true" />
               )}
             </Button>
             <input
@@ -350,9 +351,9 @@ function Controls({
             }}
           >
             {player.fullscreen ? (
-              <IconMinimize className={ICON} aria-hidden="true" />
+              <CornersInIcon className={ICON} aria-hidden="true" />
             ) : (
-              <IconMaximize className={ICON} aria-hidden="true" />
+              <CornersOutIcon className={ICON} aria-hidden="true" />
             )}
           </Button>
           <Button asChild variant="ghost" className={CONTROL}>
@@ -370,7 +371,7 @@ function Controls({
               }
               onClick={onDownload}
             >
-              <IconDownload className={ICON} aria-hidden="true" />
+              <DownloadSimpleIcon className={ICON} aria-hidden="true" />
               <span className="max-stack:hidden">
                 {text('videoViewer.downloadShort')}
               </span>
@@ -422,7 +423,7 @@ function PlaybackSettings({
           if (!open) speedRef.current?.focus()
         }}
       >
-        <IconAdjustmentsHorizontal className={ICON} aria-hidden="true" />
+        <SlidersHorizontalIcon className={ICON} aria-hidden="true" />
       </Button>
       <div
         ref={panelRef}

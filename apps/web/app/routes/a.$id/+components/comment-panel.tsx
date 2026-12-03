@@ -51,7 +51,7 @@ import {
   commentReplyReducer,
   createCommentReplyState,
 } from './comment-reply-state'
-import { IconMessage, IconX } from '@tabler/icons-react'
+import { ChatTextIcon, XIcon } from '@phosphor-icons/react'
 import { useAnalyticsConsent } from '~/components/app/analytics-consent-provider'
 import { AppSidePanel } from '~/components/app/app-side-panel'
 import { restoreViewerPanelFocus } from './viewer-dom'
@@ -427,13 +427,13 @@ function CommentPanelHeader() {
   return (
     <SheetHeader>
       <SheetTitle>
-        <IconMessage size={16} aria-hidden="true" />
+        <ChatTextIcon size={16} aria-hidden="true" />
         <span>{t('comments.title')}</span>
       </SheetTitle>
       <SheetClose asChild>
         <IconButton
           type="button"
-          icon={IconX}
+          icon={XIcon}
           size="md"
           aria-label={t('common.close')}
         />
@@ -520,7 +520,7 @@ function NewThreadComposer({
             {t('comments.pdfPageLabel', { page: attachedPage.pageNumber })}
             <IconButton
               type="button"
-              icon={IconX}
+              icon={XIcon}
               size="sm"
               aria-label={t('comments.pdfPageRemove', {
                 page: attachedPage.pageNumber,

@@ -18,7 +18,7 @@ import { landingMeta } from '~/lib/landing-meta'
 import { shouldFocusGalleryFallback } from '~/lib/viewer-return'
 import { linkDomainContext, userContext } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { IconPlus } from '@tabler/icons-react'
+import { PlusIcon } from '@phosphor-icons/react'
 import {
   listMyArtifactsLimited,
   listUnopenedOwnedArtifactsLimited,
@@ -305,7 +305,7 @@ function Home({ loaderData }: { loaderData: LoaderData }) {
           {selfUploadEnabled ? (
             <AppPageHeaderActions>
               <Button size="sm" onClick={openUploadDialog}>
-                <IconPlus size={14} aria-hidden="true" />
+                <PlusIcon size={14} aria-hidden="true" />
                 {t('tb.addFile')}
               </Button>
             </AppPageHeaderActions>

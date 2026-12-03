@@ -43,7 +43,7 @@ import { type Visibility } from '~/lib/shareable-types'
 import { toUserInfo, type SessionUser } from '~/lib/user'
 import { ViewerShell } from './+components/viewer-shell'
 import { ArtifactViewTracker } from './+components/artifact-view-tracker'
-import { IconLock } from '@tabler/icons-react'
+import { LockIcon } from '@phosphor-icons/react'
 
 import type { LoaderData } from './+loader.server'
 import { assertNever } from '~/lib/assert-never'
@@ -281,7 +281,7 @@ function PreauthFallback({ canonicalUrl }: { canonicalUrl: string }) {
       <main className={preauthMainClassName}>
         <div className={preauthCardClassName}>
           <span className={preauthLockIconClassName} aria-hidden="true">
-            <IconLock strokeWidth={1.6} aria-hidden="true" />
+            <LockIcon aria-hidden="true" />
           </span>
           <h1 className={preauthTitleClassName}>{t('lp.invite.title')}</h1>
           <Stack gap="12">

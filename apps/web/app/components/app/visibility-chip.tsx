@@ -1,10 +1,10 @@
 import {
-  IconBuilding as Building2,
-  IconLink as LinkIcon,
-  IconLock as Lock,
-  IconUsers as Users,
-  type TablerIcon,
-} from '@tabler/icons-react'
+  BuildingIcon,
+  LinkIcon,
+  LockIcon,
+  UsersIcon,
+  type Icon as PhosphorIcon,
+} from '@phosphor-icons/react'
 import type { ComponentProps, ComponentPropsWithoutRef } from 'react'
 import { Badge } from '~/components/ui/badge'
 import { cn } from '~/lib/utils'
@@ -17,7 +17,7 @@ import {
 import { projectScopeLabelKey } from '~/lib/visibility-labels'
 
 interface VisibilityMeta {
-  icon: TablerIcon
+  icon: PhosphorIcon
   variant: NonNullable<ComponentProps<typeof Badge>['variant']>
   glyphClassName: string
 }
@@ -30,17 +30,17 @@ const VISIBILITY_CHIP_BUTTON =
 
 const VISIBILITY_META: Record<Visibility, VisibilityMeta> = {
   private: {
-    icon: Lock,
+    icon: LockIcon,
     variant: 'muted',
     glyphClassName: 'bg-chip-muted text-muted-foreground',
   },
   project: {
-    icon: Users,
+    icon: UsersIcon,
     variant: 'success',
     glyphClassName: 'bg-success-soft text-success',
   },
   workspace: {
-    icon: Building2,
+    icon: BuildingIcon,
     variant: 'info',
     glyphClassName: 'bg-link-soft text-link',
   },

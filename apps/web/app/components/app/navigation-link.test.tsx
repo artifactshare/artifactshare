@@ -1,41 +1,27 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import type { AnchorHTMLAttributes, ReactNode } from 'react'
-import { IconActivity, IconStack2 as Layers } from '@tabler/icons-react'
-import { describe, expect, test, vi } from 'vitest'
+import type { ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
+import { PulseIcon, StackIcon } from '@phosphor-icons/react'
+import { describe, expect, test } from 'vitest'
 import { NavigationLink, NavigationLinkDisabled } from './navigation-link'
+import { iconGlyph } from '~/test/icon-glyph'
 
-vi.mock('react-router', () => ({
-  NavLink: ({
-    children,
-    to,
-    className,
-    ...props
-  }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'className'> & {
-    children: ReactNode
-    to: string
-    className?: string | ((args: { isActive: boolean }) => string)
-  }) => {
-    const resolvedClassName =
-      typeof className === 'function'
-        ? className({ isActive: true })
-        : className
-    return (
-      <a href={to} className={resolvedClassName} {...props}>
-        {children}
-      </a>
-    )
-  },
-}))
+function renderAt(path: string, node: ReactNode) {
+  return renderToStaticMarkup(
+    <MemoryRouter initialEntries={[path]}>{node}</MemoryRouter>,
+  )
+}
 
 // Here: the element a reader gets, its destination, the props passed through
 // to it, and the disabled state a screen reader announces.
 describe('NavigationLink', () => {
   test('topbar variant renders a labeled link to its destination', () => {
-    const html = renderToStaticMarkup(
+    const html = renderAt(
+      '/',
       <NavigationLink
         variant="topbar"
         to="/projects"
-        icon={Layers}
+        icon={StackIcon}
         label="Projects"
       />,
     )
@@ -45,11 +31,12 @@ describe('NavigationLink', () => {
   })
 
   test('forwards trigger props to the rendered topbar link', () => {
-    const html = renderToStaticMarkup(
+    const html = renderAt(
+      '/',
       <NavigationLink
         variant="topbar"
         to="/settings"
-        icon={Layers}
+        icon={StackIcon}
         label="Settings"
         aria-describedby="settings-tooltip"
         data-state="closed"
@@ -60,9 +47,26 @@ describe('NavigationLink', () => {
     expect(html).toContain('data-state="closed"')
   })
 
+  test.each([
+    ['/projects', 'fill'],
+    ['/', 'regular'],
+  ] as const)('at %s the Projects icon is drawn %s', (path, weight) => {
+    const html = renderAt(
+      path,
+      <NavigationLink
+        variant="topbar"
+        to="/projects"
+        icon={StackIcon}
+        label="Projects"
+      />,
+    )
+
+    expect(html).toContain(iconGlyph(StackIcon, weight))
+  })
+
   test('a disabled settings entry is announced and is not a link', () => {
     const html = renderToStaticMarkup(
-      <NavigationLinkDisabled icon={IconActivity} label="Activity" />,
+      <NavigationLinkDisabled icon={PulseIcon} label="Activity" />,
     )
 
     expect(html).toContain('aria-disabled="true"')

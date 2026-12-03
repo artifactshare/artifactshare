@@ -26,7 +26,7 @@ import type {
   GrantEditorEntry,
   GrantEditorRowStatus,
 } from './grant-editor-state'
-import { IconX } from '@tabler/icons-react'
+import { XIcon } from '@phosphor-icons/react'
 import { RecipientSuggestionInput } from './recipient-suggestion-input'
 import type { RecipientSuggestionContext } from '~/lib/recipient-suggestions'
 import { parseGrantEmails } from '~/lib/grant-emails'
@@ -219,7 +219,7 @@ export function GrantEditorRow({
       {canEdit ? (
         <IconButton
           type="button"
-          icon={IconX}
+          icon={XIcon}
           size="sm"
           aria-label={t('visibilityDialog.grants.removeAria', {
             email: entry.email,

@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from 'react'
 import { useLocation, useNavigate, useRevalidator } from 'react-router'
-import { IconFolderOpen, IconStack2 as Layers } from '@tabler/icons-react'
+import { FolderOpenIcon, StackIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import {
@@ -423,7 +423,7 @@ export function UploadArtifactDialog({
             disabled={currentState.uploading}
             onClick={() => directoryInputRef.current?.click()}
           >
-            <IconFolderOpen aria-hidden="true" />
+            <FolderOpenIcon aria-hidden="true" />
             <span>{t('upload.pick.folder')}</span>
           </button>
         </div>
@@ -607,7 +607,7 @@ function UploadDestination({
       </span>
       <strong className={uploadDestinationBadgeClassName}>
         {destination ? (
-          <Layers
+          <StackIcon
             className={uploadDestinationIconClassName}
             size={16}
             aria-hidden="true"
