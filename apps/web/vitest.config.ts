@@ -43,6 +43,7 @@ export default defineConfig({
   test: {
     // Threads reduce full-suite runtime while retaining per-file isolation.
     pool: 'threads',
+    setupFiles: ['app/test/no-host-proxy.ts'],
     include: [
       'app/**/*.test.ts',
       'app/**/*.test.tsx',
