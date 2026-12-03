@@ -270,6 +270,7 @@ const aggregateResultVariables = {
   'static-validation': 'STATIC_RESULT',
   'model-validation': 'MODEL_RESULT',
   'build-validation': 'BUILD_RESULT',
+  'integration-validation': 'INTEGRATION_RESULT',
   'cli-validation': 'CLI_RESULT',
   'windows-cli-validation': 'WINDOWS_CLI_RESULT',
   'upload-boundary-validation': 'UPLOAD_BOUNDARY_RESULT',
@@ -450,7 +451,7 @@ test('static, CLI, and build lanes preserve complete nonvisual coverage', () => 
   assert.doesNotMatch(buildRuns, /pnpm fixtures:build/u)
   assert.match(buildRuns, /pnpm db:apply:local/u)
   assert.match(buildRuns, /pnpm check:dev-setup/u)
-  assert.match(buildRuns, /pnpm validate:build/u)
+  assert.match(buildRuns, /pnpm validate:build:artifacts/u)
   assertStages(rootPackage.scripts['validate:checks'], [
     'pnpm check:dependency-overrides',
   ])
@@ -475,9 +476,32 @@ test('static, CLI, and build lanes preserve complete nonvisual coverage', () => 
     'pnpm --filter @artifactshare/cli test',
     'pnpm --filter @artifactshare/cli test:package',
   ])
-  assert.match(rootPackage.scripts['validate:build'], /pnpm build/u)
-  assert.match(rootPackage.scripts['validate:build'], /integration:test:run/u)
-  assert.match(rootPackage.scripts['validate:build'], /pnpm test:runtime/u)
+  assert.equal(
+    rootPackage.scripts['validate:build'],
+    'pnpm validate:build:artifacts && pnpm integration:test:run',
+  )
+  assert.match(rootPackage.scripts['validate:build:artifacts'], /pnpm build/u)
+  assert.match(
+    rootPackage.scripts['validate:build:artifacts'],
+    /pnpm test:runtime/u,
+  )
+  const integration = parsedWorkflow.jobs['integration-validation']
+  assert.ok(
+    integration.steps.some((step) => step.run === 'pnpm build'),
+    'integration lane builds the Worker it tests',
+  )
+  assert.ok(
+    integration.steps.some(
+      (step) =>
+        step.run ===
+        'pnpm integration:test:run --shard=${{ matrix.shard }}/${{ matrix.total }}',
+    ),
+  )
+  const [total] = integration.strategy.matrix.total
+  assert.deepEqual(
+    integration.strategy.matrix.shard,
+    Array.from({ length: total }, (_, i) => i + 1),
+  )
   assertStages(rootPackage.scripts['validate:nonvisual'], [
     'pnpm validate:static',
     'pnpm validate:cli',
@@ -521,6 +545,7 @@ test('every merge gate lane keeps the validation only it runs', () => {
     /pnpm test:unit:support/u,
     /pnpm test:unit:web/u,
     /pnpm validate:build/u,
+    /pnpm integration:test:run/u,
     /pnpm validate:cli/u,
     /node --run check:access-model/u,
     /node --run check:billing-model/u,
