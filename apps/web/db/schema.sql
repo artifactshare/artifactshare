@@ -1653,6 +1653,16 @@ WHEN NOT EXISTS (
 BEGIN
   SELECT RAISE(ABORT, 'invalid bot destination');
 END;
+-- Per-bot lifecycle facts for the bot inventory. last_used_at is the last
+-- time the bot's credential authenticated a request, written at most once a
+-- day. The notice columns record that workspace admins were told, so the
+-- daily job does not tell them twice.
+CREATE TABLE bot_inventory (
+  bot_user_id            TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  last_used_at           TEXT,
+  unused_notice_at       TEXT,
+  creator_left_notice_at TEXT
+);
 -- Operator-only identifiers; intentionally no product foreign keys.
 CREATE TABLE security_deception_signals (
   id TEXT PRIMARY KEY NOT NULL,

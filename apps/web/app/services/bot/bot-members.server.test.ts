@@ -39,6 +39,7 @@ vi.mock('~/lib/d1-batch.server', async (importOriginal) => {
 
 vi.mock('cloudflare:workers', () => ({
   env: { DB: createD1MockFromSqliteRef(sqliteRef) },
+  waitUntil: () => {},
 }))
 
 import { createRequestHandler, UNSAFE_decodeViaTurboStream } from 'react-router'

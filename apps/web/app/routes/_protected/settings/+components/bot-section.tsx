@@ -39,6 +39,7 @@ import { useFetcherResult } from '~/hooks/use-fetcher-result'
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { writeClipboardText } from '~/lib/clipboard'
+import { BOT_UNUSED_NOTICE_DAYS } from '~/lib/bot-inventory'
 import type { TKey } from '~/i18n/messages'
 import type { WorkspaceBotRow } from '~/services/bot/bot-members.server'
 
@@ -133,7 +134,7 @@ export function BotSection({
           <TableRow>
             <TableHead>{t('team.bots.name')}</TableHead>
             <TableHead>{t('team.bots.destination')}</TableHead>
-            <TableHead>{t('team.bots.lastAuth')}</TableHead>
+            <TableHead>{t('team.bots.lastUsed')}</TableHead>
             <TableHead>{t('team.members.actions')}</TableHead>
           </TableRow>
         </TableHeader>
@@ -172,12 +173,23 @@ export function BotSection({
                   <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
                     <TeamMuted>
                       <span className="md:hidden">
-                        {t('team.bots.lastAuth')}:{' '}
+                        {t('team.bots.lastUsed')}:{' '}
                       </span>
-                      {bot.lastAuthAt
-                        ? formatRelative(bot.lastAuthAt, locale)
-                        : '—'}
+                      {bot.lastUsedAt
+                        ? formatRelative(bot.lastUsedAt, locale)
+                        : t('team.bots.neverUsed')}
                     </TeamMuted>
+                    {bot.autoStopAt ? (
+                      <TeamMutedParagraph>
+                        {t('team.bots.autoStop', {
+                          days: BOT_UNUSED_NOTICE_DAYS,
+                          date: new Date(bot.autoStopAt).toLocaleDateString(
+                            locale === 'ja' ? 'ja-JP' : 'en-US',
+                            { timeZone: 'UTC' },
+                          ),
+                        })}
+                      </TeamMutedParagraph>
+                    ) : null}
                   </TableCell>
                   <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
                     {status !== 'stopped' || bot.cancelable ? (

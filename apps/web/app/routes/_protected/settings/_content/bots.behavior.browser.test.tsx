@@ -66,7 +66,8 @@ const bot = {
   projectName: 'Reports',
   projectNameSnapshot: 'Reports',
   credentialLive: true,
-  lastAuthAt: null,
+  lastUsedAt: null,
+  autoStopAt: null,
   cancelable: false,
   destinationRevision: 'revision',
   approvedProjects: [
@@ -139,7 +140,7 @@ test('requires explicit primary replacement, preserves failed input and prevents
     expect(bounds.left).toBeGreaterThanOrEqual(0)
     expect(bounds.right).toBeLessThanOrEqual(390)
     await expect
-      .element(page.getByText('Last credential refresh:', { exact: true }))
+      .element(page.getByText('Last used:', { exact: true }))
       .toBeVisible()
     await edit.click()
     const dialog = page.getByRole('dialog')

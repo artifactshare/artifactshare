@@ -107,6 +107,12 @@ export interface SchemaColumns {
     project_id: 'notnull'
     project_name_snapshot: 'notnull'
   }
+  bot_inventory: {
+    bot_user_id: 'notnull'
+    creator_left_notice_at: 'nullable'
+    last_used_at: 'nullable'
+    unused_notice_at: 'nullable'
+  }
   bridge_authorities: {
     agent_profile_id: 'notnull'
     bot_user_id: 'notnull'

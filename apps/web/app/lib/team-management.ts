@@ -88,6 +88,7 @@ export interface AuditEventEntry {
     deliveryOutcome?: string | null
     resolutionScope?: string | null
     decisionStatus?: string | null
+    stopReason?: string | null
   }
 }
 

@@ -147,6 +147,7 @@ export async function loadAuditEventsPage(
           deliveryOutcome: stringValue('delivery_outcome'),
           resolutionScope: stringValue('resolution_scope'),
           decisionStatus: stringValue('decision_status'),
+          stopReason: row.action === 'bot.stop' ? stringValue('reason') : null,
         },
       }
     }),
