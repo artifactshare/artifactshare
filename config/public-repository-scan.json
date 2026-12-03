@@ -228,7 +228,7 @@
     },
     {
       "category": "credential",
-      "path": "^(?:apps/web/.*\\.test\\.(?:ts|tsx)|apps/web/integration/harness\\.test\\.ts)$",
+      "path": "^apps/web/.*\\.test\\.(?:ts|tsx)$",
       "pattern": "(?:BETTER_AUTH_SECRET|GOOGLE_CLIENT_SECRET)[ \\t]*:[ \\t]*[\"'](?:test-|integration-test-only-)",
       "reason": "bounded synthetic authentication secrets in automated tests"
     },
