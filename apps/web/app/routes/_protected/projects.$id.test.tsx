@@ -24,7 +24,7 @@ let viewer = projectViewer()
 
 vi.mock('~/services/db.server', () => ({ createDb: () => dbHolder.db }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/lib/feature-flags.server', () => ({}))
+vi.mock('~/lib/feature-flags.server', () => ({ isFlagOn: async () => false }))
 vi.mock('~/services/link/link-sharing.server', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('~/services/link/link-sharing.server')
@@ -64,6 +64,7 @@ import { renderUnderAppShell } from '~/test/app-shell-page'
 import { versionBadgeLabel } from '~/lib/version-badge'
 import { ProjectRedesignBody } from './+components/project-redesign-body'
 import { MemberDetailActions } from './projects.$id'
+import { createProjectBot } from '~/services/bot/bot-members.server'
 
 type Db = Kysely<DB>
 
@@ -345,6 +346,44 @@ describe('project detail loader', () => {
       await db.destroy()
     },
   )
+
+  test('a manager sees the bots issued for the project after bots are turned off, a contributor never does', async () => {
+    const { db } = await privateProject('plus')
+    viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
+    await db
+      .insertInto('project_share_defaults')
+      .values({
+        id: 'manager-grant',
+        project_container_id: 'proj1',
+        email: 'u2@example.com',
+        role: 'manager',
+        created_by_id: 'u1',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      })
+      .execute()
+    const created = await createProjectBot(
+      db,
+      { id: 'u2', workspaceId: 'w1' },
+      { name: 'Reports', projectId: 'proj1', role: 'contributor' },
+    )
+    expect(created.kind).toBe('ok')
+    let data = await loader(loaderArgs())
+    if (data.access !== 'member') throw new Error('expected member access')
+    expect(data.projectBots).toMatchObject({
+      canCreate: false,
+      list: [{ name: 'Reports' }],
+    })
+    await db
+      .updateTable('project_share_defaults')
+      .set({ role: 'contributor' })
+      .where('id', '=', 'manager-grant')
+      .execute()
+    data = await loader(loaderArgs())
+    if (data.access !== 'member') throw new Error('expected member access')
+    expect(data.projectBots).toBeNull()
+    await db.destroy()
+  })
 
   function saveSettings(fields: Record<string, string>) {
     return action(

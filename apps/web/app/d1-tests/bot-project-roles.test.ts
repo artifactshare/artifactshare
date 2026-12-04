@@ -519,6 +519,106 @@ test("a bot's CLI list call reads no more D1 rows than a person's agent token li
   await db.destroy()
 })
 
+test('a project manager who is not an admin issues bots that post or only view in that project and nowhere else, then takes a new token and stops them', async () => {
+  const {
+    createProjectBot,
+    listProjectBots,
+    reissueWorkspaceBotCredential,
+    stopWorkspaceBot,
+  } = await import('../services/bot/bot-members.server')
+  const { isAgentPublishableDestination } = await import('../modules/access')
+  const prefix = 'issued'
+  const owner = await seedWorkspace(prefix)
+  const team = await seedProject(prefix, 'team', 'workspace')
+  const other = await seedProject(prefix, 'other', 'workspace')
+  const manager = {
+    id: `${prefix}-manager`,
+    workspaceId: owner.workspaceId,
+    email: `${prefix}-manager@example.com`,
+  }
+  await database.batch([
+    database
+      .prepare(
+        "INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id, kind) VALUES (?, ?, 1, 'Manager', ?, ?, ?, 'human')",
+      )
+      .bind(manager.id, manager.email, at, at, manager.workspaceId),
+    database
+      .prepare(
+        "INSERT INTO workspace_members (workspace_id, user_id, role, status, created_at, updated_at) VALUES (?, ?, 'member', 'active', ?, ?)",
+      )
+      .bind(manager.workspaceId, manager.id, at, at),
+    database
+      .prepare(
+        "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_by_id, created_at, updated_at) VALUES (?, ?, ?, 'manager', ?, ?, ?)",
+      )
+      .bind(`${prefix}-grant`, team, manager.email, owner.id, at, at),
+  ])
+  const db = createDb(database)
+  const poster = await createProjectBot(db, manager, {
+    name: 'Poster',
+    projectId: team,
+    role: 'contributor',
+  })
+  const reader = await createProjectBot(db, manager, {
+    name: 'Reader',
+    projectId: team,
+    role: 'viewer',
+  })
+  if (poster.kind !== 'ok') throw new Error(poster.kind)
+  if (reader.kind !== 'ok') throw new Error(reader.kind)
+  expect(await audience(team, poster.email)).toEqual(['contributor'])
+  expect(await audience(team, reader.email)).toEqual(['viewer'])
+  expect(
+    (await listProjectBots(db, manager, team))?.map((bot) => bot.name).sort(),
+  ).toEqual(['Poster', 'Reader'])
+  for (const [created, canPost] of [
+    [poster, true],
+    [reader, false],
+  ] as const) {
+    const family = await db
+      .selectFrom('cli_family_authorities')
+      .selectAll()
+      .where('user_id', '=', created.botUserId)
+      .executeTakeFirstOrThrow()
+    const authority: Extract<CliAuthority, { kind: 'agent' }> = {
+      kind: 'agent',
+      ordinaryBot: true,
+      familyId: family.family_id,
+      workspaceId: manager.workspaceId,
+      projectId: team,
+      projectNameSnapshot: 'team',
+      agentProfileId: family.agent_profile_id!,
+    }
+    const bot = sessionUser({
+      id: created.botUserId,
+      workspaceId: manager.workspaceId,
+      email: created.email,
+      kind: 'bot',
+    })
+    expect(
+      await isAgentPublishableDestination(db, bot, authority, team),
+      created.email,
+    ).toBe(canPost)
+    expect(await isAgentPublishableDestination(db, bot, authority, other)).toBe(
+      false,
+    )
+  }
+  expect(
+    (await reissueWorkspaceBotCredential(db, manager, poster.botUserId)).kind,
+  ).toBe('ok')
+  expect(await stopWorkspaceBot(db, manager, reader.botUserId)).toEqual({
+    kind: 'ok',
+  })
+  const audit = await database
+    .prepare(
+      "SELECT actor_user_id FROM audit_events WHERE action = 'bot.create' AND subject_id = ?",
+    )
+    .bind(poster.botUserId)
+    .first<{ actor_user_id: string }>()
+  expect(audit).toEqual({ actor_user_id: manager.id })
+  await db.destroy()
+})
+
 test('the backfill gives every ordinary bot a Can post audience row on each destination it lacks one on, and running it again changes nothing', async () => {
   await server.reset()
   database = (await worker.getEnv()).DB

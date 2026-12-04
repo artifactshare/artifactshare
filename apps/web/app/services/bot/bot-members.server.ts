@@ -6,7 +6,13 @@ import {
 } from './bot-destinations.server'
 import { botAutoStopAt } from '~/lib/bot-inventory'
 import { placementAssertionQueries } from '../project/project-placement.server'
-import { sql, type Expression, type Kysely, type SqlBool } from 'kysely'
+import {
+  sql,
+  type Expression,
+  type Kysely,
+  type RawBuilder,
+  type SqlBool,
+} from 'kysely'
 import { nanoid } from 'nanoid'
 import {
   BOT_TOKEN_PREFIX,
@@ -26,8 +32,8 @@ import { requireWorkspaceAdmin } from '~/services/workspace/workspace-roles.serv
 import type { DB } from '~/types/db'
 import {
   activeWorkspaceAdminSql,
+  projectActionAllowedSql,
   projectPlacementSql,
-  workspaceAdminQuery,
 } from '~/modules/access'
 
 const FREE_PLAN_ACTIVE_BOT_LIMIT = 1
@@ -49,12 +55,21 @@ export type WorkspaceBotRow = {
   destinationRevision?: string
   approvedProjects?: { id: string; name: string; unavailable: boolean }[]
   viewerProjects?: { id: string; name: string }[]
+  issuedFor?: {
+    projectId: string
+    projectName: string
+    issuedByName: string | null
+    issuedByEmail: string | null
+  } | null
 }
+
+type ProjectBotRole = 'contributor' | 'viewer'
 
 export type CreateWorkspaceBotResult =
   | { kind: 'ok'; botUserId: string; email: string; token: string }
   | { kind: 'forbidden' }
   | { kind: 'bot-name-invalid' }
+  | { kind: 'bot-role-invalid' }
   | { kind: 'bot-destination-invalid' }
   | { kind: 'bot-limit-reached' }
   | { kind: 'bot-conflict' }
@@ -79,6 +94,67 @@ export type ReissueWorkspaceBotResult =
   | { kind: 'bot-conflict' }
 
 type Actor = { id: string; workspaceId: string }
+
+function projectBotManagerSql(
+  actor: Actor,
+  projectId: string | RawBuilder<unknown>,
+): RawBuilder<boolean> {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM artifact_containers bot_project
+    JOIN users bot_manager ON bot_manager.id = ${actor.id} AND bot_manager.kind = 'human'
+    WHERE bot_project.id = ${projectId}
+      AND bot_project.workspace_id = ${actor.workspaceId}
+      AND bot_project.kind = 'project'
+      AND ${projectActionAllowedSql('bot_project', { row: 'bot_manager' }, 'project.bots.manage')}
+  )`
+}
+
+function botControlSql(
+  actor: Actor,
+  botUserId: string,
+  only: 'stop' | 'stop-or-new-token',
+): RawBuilder<boolean> {
+  const confinedToIssuedProject =
+    only === 'stop-or-new-token'
+      ? sql<boolean>`AND NOT EXISTS (
+        SELECT 1 FROM project_share_defaults issued_role
+        WHERE ${lowerEmail('issued_role.email')} = ${lowerEmail('issued_bot.email')}
+          AND issued_role.project_container_id <> issued.project_id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM bot_destination_projects issued_destination
+        JOIN cli_family_authorities issued_family
+          ON issued_family.family_id = issued_destination.family_id
+        WHERE issued_family.user_id = issued.bot_user_id
+          AND issued_family.status = 'active'
+          AND issued_destination.project_id <> issued.project_id
+      )`
+      : sql``
+  return sql<boolean>`(${activeWorkspaceAdminSql({ workspaceId: actor.workspaceId, userId: actor.id })}
+    OR EXISTS (
+      SELECT 1 FROM project_bots issued
+      JOIN users issued_bot ON issued_bot.id = issued.bot_user_id
+      WHERE issued.bot_user_id = ${botUserId}
+        AND issued_bot.workspace_id = ${actor.workspaceId}
+        AND ${projectBotManagerSql(actor, sql.ref('issued.project_id'))}
+        ${confinedToIssuedProject}
+    ))`
+}
+
+async function actorHolds(
+  db: Kysely<DB>,
+  actor: Actor,
+  authority: RawBuilder<boolean>,
+): Promise<boolean> {
+  return Boolean(
+    await db
+      .selectFrom('users')
+      .select('id')
+      .where('id', '=', actor.id)
+      .where(authority)
+      .executeTakeFirst(),
+  )
+}
 
 /**
  * Request-unique ISO timestamp: the stop CAS marker. Appending random digits
@@ -158,6 +234,7 @@ export async function listWorkspaceBots(
   db: Kysely<DB>,
   workspaceId: string,
   now: string = nowIso(),
+  issuedForProjectId?: string,
 ): Promise<WorkspaceBotRow[]> {
   const rows = await db
     .selectFrom('users')
@@ -177,6 +254,13 @@ export async function listWorkspaceBots(
       'authority.project_id',
     )
     .leftJoin('bot_inventory as inventory', 'inventory.bot_user_id', 'users.id')
+    .leftJoin('project_bots as issued', 'issued.bot_user_id', 'users.id')
+    .leftJoin(
+      'artifact_containers as issued_project',
+      'issued_project.id',
+      'issued.project_id',
+    )
+    .leftJoin('users as issuer', 'issuer.id', 'issued.issued_by_id')
     .select(({ exists, selectFrom }) => [
       'users.id',
       'users.name',
@@ -199,9 +283,16 @@ export async function listWorkspaceBots(
       sql<string | null>`max(inventory.last_used_at)`.as('lastUsedAt'),
       sql<string | null>`max(inventory.unused_notice_at)`.as('unusedNoticeAt'),
       botCancellationEligible(sql.ref('users.id')).as('cancelable'),
+      sql<string | null>`max(issued.project_id)`.as('issuedProjectId'),
+      sql<string | null>`max(issued_project.name)`.as('issuedProjectName'),
+      sql<string | null>`max(issuer.name)`.as('issuedByName'),
+      sql<string | null>`max(issuer.email)`.as('issuedByEmail'),
     ])
     .where('users.workspace_id', '=', workspaceId)
     .where('users.kind', '=', 'bot')
+    .$if(issuedForProjectId !== undefined, (query) =>
+      query.where('issued.project_id', '=', issuedForProjectId!),
+    )
     .groupBy('users.id')
     .orderBy('users.created_at', 'desc')
     .execute()
@@ -264,8 +355,27 @@ export async function listWorkspaceBots(
         )
         .orderBy('p.id')
         .execute(),
+      issuedFor:
+        row.issuedProjectId && row.issuedProjectName
+          ? {
+              projectId: row.issuedProjectId,
+              projectName: row.issuedProjectName,
+              issuedByName: row.issuedByName,
+              issuedByEmail: row.issuedByEmail,
+            }
+          : null,
     })),
   )
+}
+
+export async function listProjectBots(
+  db: Kysely<DB>,
+  actor: Actor,
+  projectId: string,
+): Promise<WorkspaceBotRow[] | null> {
+  if (!(await actorHolds(db, actor, projectBotManagerSql(actor, projectId))))
+    return null
+  return listWorkspaceBots(db, actor.workspaceId, nowIso(), projectId)
 }
 
 /**
@@ -274,13 +384,46 @@ export async function listWorkspaceBots(
  * bot cap is its SELECT predicate, and the active-bot-name unique index (or
  * users.email UNIQUE) makes concurrent-create losers fail the whole batch.
  */
-export async function createWorkspaceBot(
+export function createWorkspaceBot(
   db: Kysely<DB>,
   actor: Actor,
   input: { name: string; projectId: string; projectIds?: unknown },
 ): Promise<CreateWorkspaceBotResult> {
-  const admin = await requireWorkspaceAdmin(db, actor)
-  if (admin.kind !== 'ok') return { kind: 'forbidden' }
+  return createBot(db, actor, input, null)
+}
+
+export function createProjectBot(
+  db: Kysely<DB>,
+  actor: Actor,
+  input: { name: string; projectId: string; role: string },
+): Promise<CreateWorkspaceBotResult> {
+  if (input.role !== 'contributor' && input.role !== 'viewer')
+    return Promise.resolve({ kind: 'bot-role-invalid' })
+  return createBot(
+    db,
+    actor,
+    {
+      name: input.name,
+      projectId: input.projectId,
+      projectIds: [input.projectId],
+    },
+    { role: input.role },
+  )
+}
+
+async function createBot(
+  db: Kysely<DB>,
+  actor: Actor,
+  input: { name: string; projectId: string; projectIds?: unknown },
+  issue: { role: ProjectBotRole } | null,
+): Promise<CreateWorkspaceBotResult> {
+  const authority = issue
+    ? projectBotManagerSql(actor, input.projectId)
+    : activeWorkspaceAdminSql({
+        workspaceId: actor.workspaceId,
+        userId: actor.id,
+      })
+  if (!(await actorHolds(db, actor, authority))) return { kind: 'forbidden' }
   const projectIds = normalizeBotDestinations(
     input.projectId,
     input.projectIds ?? [input.projectId],
@@ -355,12 +498,7 @@ export async function createWorkspaceBot(
         .selectFrom('workspaces')
         .where('workspaces.id', '=', actor.workspaceId)
         .where(projectPlacementSql(actor, input.projectId))
-        .where(
-          activeWorkspaceAdminSql({
-            workspaceId: actor.workspaceId,
-            userId: actor.id,
-          }),
-        )
+        .where(authority)
         .where(
           activeBotCountQuery(db, actor.workspaceId),
           '<',
@@ -543,7 +681,7 @@ export async function createWorkspaceBot(
           eb.val(nanoid()).as('id'),
           eb.val(input.projectId).as('project_container_id'),
           eb.val(email).as('email'),
-          eb.val('contributor' as const).as('role'),
+          eb.val(issue?.role ?? 'contributor').as('role'),
           eb.val(name).as('display_name'),
           eb.val(actor.id).as('created_by_id'),
           eb.val(now).as('created_at'),
@@ -581,6 +719,7 @@ export async function createWorkspaceBot(
                 project_id: input.projectId,
                 project_ids: projectIds,
                 project_name: project.name,
+                ...(issue ? { role: issue.role } : {}),
               }),
             )
             .as('detail'),
@@ -604,7 +743,7 @@ export async function createWorkspaceBot(
           now,
         ),
       ),
-      ...projectIds.map((id) =>
+      ...(issue?.role === 'viewer' ? [] : projectIds).map((id) =>
         db
           .insertInto('bot_destination_projects')
           .columns([
@@ -628,6 +767,29 @@ export async function createWorkspaceBot(
       ),
       credentialInsert,
       grantInsert,
+      ...(issue
+        ? [
+            db
+              .insertInto('project_bots')
+              .columns([
+                'bot_user_id',
+                'project_id',
+                'issued_by_id',
+                'created_at',
+              ])
+              .expression((eb) =>
+                eb
+                  .selectFrom('users')
+                  .where('id', '=', botUserId)
+                  .select([
+                    eb.val(botUserId).as('bot_user_id'),
+                    eb.val(input.projectId).as('project_id'),
+                    eb.val(actor.id).as('issued_by_id'),
+                    eb.val(now).as('created_at'),
+                  ]),
+              ),
+          ]
+        : []),
       ...projectIds.flatMap((id) =>
         id === input.projectId
           ? []
@@ -654,12 +816,7 @@ export async function createWorkspaceBot(
     .where('id', '=', botUserId)
     .executeTakeFirst()
   if (!created) {
-    const stillAdmin = await workspaceAdminQuery(
-      db,
-      actor.id,
-      actor.workspaceId,
-    ).executeTakeFirst()
-    if (!stillAdmin) return { kind: 'forbidden' }
+    if (!(await actorHolds(db, actor, authority))) return { kind: 'forbidden' }
     const destination = await db
       .selectFrom('artifact_containers')
       .select('id')
@@ -857,8 +1014,8 @@ export async function stopWorkspaceBot(
   actor: Actor,
   botUserId: string,
 ): Promise<StopWorkspaceBotResult> {
-  const admin = await requireWorkspaceAdmin(db, actor)
-  if (admin.kind !== 'ok') return { kind: 'forbidden' }
+  if (!(await actorHolds(db, actor, botControlSql(actor, botUserId, 'stop'))))
+    return { kind: 'forbidden' }
   const bot = await db
     .selectFrom('users')
     .select(['id', 'email', 'name'])
@@ -1057,8 +1214,8 @@ export async function reissueWorkspaceBotCredential(
   actor: Actor,
   botUserId: string,
 ): Promise<ReissueWorkspaceBotResult> {
-  const admin = await requireWorkspaceAdmin(db, actor)
-  if (admin.kind !== 'ok') return { kind: 'forbidden' }
+  const control = botControlSql(actor, botUserId, 'stop-or-new-token')
+  if (!(await actorHolds(db, actor, control))) return { kind: 'forbidden' }
   const bot = await db
     .selectFrom('users')
     .select(['id', 'name', 'bot_stopped_at'])
@@ -1258,7 +1415,7 @@ export async function reissueWorkspaceBotCredential(
         db,
         actor.workspaceId,
         nanoid(),
-        sql<boolean>`EXISTS (SELECT 1 FROM cli_family_authorities WHERE family_id = ${source.family_id} AND status = 'active' AND updated_at = ${source.updated_at}) AND ${activeWorkspaceAdminSql({ workspaceId: actor.workspaceId, userId: actor.id })}`,
+        sql<boolean>`EXISTS (SELECT 1 FROM cli_family_authorities WHERE family_id = ${source.family_id} AND status = 'active' AND updated_at = ${source.updated_at}) AND ${control}`,
         now,
       ),
       supersede,
