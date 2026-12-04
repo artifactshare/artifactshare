@@ -18,7 +18,7 @@ export async function authorizeSandboxDelivery(
     params: { id: string }
     request: Request
   },
-  policy: 'refresh' | 'body',
+  policy: 'refresh' | 'body' | 'text',
 ) {
   if (!artifactDeliveryEnabled(env))
     return { ok: false, error: 'delivery-unavailable', status: 503 } as const
@@ -46,6 +46,8 @@ export async function authorizeSandboxDelivery(
           'shareables.workspace_id',
           'shareables.owner_user_id',
           'shareables.name',
+          'shareables.derived_title',
+          'shareables.title_override',
           'shareables.visibility',
           'shareables.container_id',
           'shareables.current_version_id',
@@ -89,7 +91,7 @@ export async function authorizeSandboxDelivery(
     return { ok: false, error: 'missing-version', status: 400 } as const
   }
   if (
-    policy === 'body' &&
+    policy !== 'refresh' &&
     !user &&
     (await anonymousLinkLowTrust(db, shareable))
   ) {

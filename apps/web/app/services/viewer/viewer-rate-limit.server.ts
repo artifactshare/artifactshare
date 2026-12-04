@@ -55,7 +55,7 @@ export function isViewerRateLimitedPath(request: Request): boolean {
     routeSegments.length === 3 &&
     routeSegments[0]?.toLowerCase() === 'a' &&
     routeSegments[1] &&
-    routeSegments[2]?.toLowerCase() === 'body'
+    ['body', 'text'].includes(routeSegments[2]?.toLowerCase() ?? '')
   )
     return true
   if (decodeSegment(segments.at(-1))?.toLowerCase() === '_.data') {
