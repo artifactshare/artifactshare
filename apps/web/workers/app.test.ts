@@ -212,16 +212,22 @@ describe('app worker link-domain routing', () => {
     },
   )
 
-  test.each([
-    ['abc123def4', 'GET', 200],
-    ['abc123def4', 'HEAD', 200],
-    ['abc123def4', 'POST', 404],
-    ['other12345', 'GET', 404],
-    ['%61bc123def4', 'GET', 404],
-  ])('body path %s %s stays artifact-bound', async (id, method, status) => {
+  test.each(
+    ['body', 'text'].flatMap((route) =>
+      (
+        [
+          ['abc123def4', 'GET', 200],
+          ['abc123def4', 'HEAD', 200],
+          ['abc123def4', 'POST', 404],
+          ['other12345', 'GET', 404],
+          ['%61bc123def4', 'GET', 404],
+        ] as const
+      ).map(([id, method, status]) => [route, id, method, status] as const),
+    ),
+  )('%s path %s %s stays artifact-bound', async (route, id, method, status) => {
     const response = await app.fetch(
       workerRequest(
-        `https://abc123def4.artifactshare.link/a/${id}/body?version=v1`,
+        `https://abc123def4.artifactshare.link/a/${id}/${route}?version=v1`,
         {
           method,
           headers: { Cookie: 'session=secret', Authorization: 'Bearer secret' },
@@ -238,6 +244,47 @@ describe('app worker link-domain routing', () => {
       expect(forwarded.headers.has('authorization')).toBe(false)
     } else expect(requestHandlerMock).not.toHaveBeenCalled()
   })
+
+  test.each([
+    ['/', null, '/'],
+    ['/', '*/*', '/'],
+    ['/', 'text/markdown', '/a/abc123def4/text'],
+    ['/', 'text/plain', '/a/abc123def4/text'],
+    [
+      '/a/abc123def4',
+      'text/markdown, text/html;q=0.9, */*;q=0.8',
+      '/a/abc123def4/text',
+    ],
+    [
+      '/',
+      'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      '/',
+    ],
+    ['/', 'text/html, text/markdown', '/'],
+    ['/', 'text/markdown;q=0.5, text/html', '/'],
+    ['/', 'text/markdown;q=0', '/'],
+    ['/_.data', 'text/markdown', '/_.data'],
+  ])(
+    'routes viewer path %s with Accept %s to %s',
+    async (path, accept, forwardedPath) => {
+      const response = await app.fetch(
+        workerRequest(
+          `https://abc123def4.artifactshare.link${path}?version=old`,
+          { headers: accept === null ? {} : { accept } },
+        ),
+        productionEnv({ maintenance: false }),
+        executionContext(),
+      )
+
+      expect(response.status).toBe(200)
+      const forwarded = requestHandlerMock.mock.calls.at(-1)![0]!
+      expect(new URL(forwarded.url).pathname).toBe(forwardedPath)
+      expect(new URL(forwarded.url).searchParams.has('version')).toBe(false)
+      expect(response.headers.get('vary')).toBe(
+        path === '/_.data' ? null : 'Accept',
+      )
+    },
+  )
 
   test('forwards the viewer-only data paths the anonymous page needs', async () => {
     for (const path of [
