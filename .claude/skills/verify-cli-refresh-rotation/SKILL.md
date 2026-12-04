@@ -36,10 +36,10 @@ Run the check when a change touches any of these. The model describes them as of
 | `apps/web/app/services/auth/auth.server.ts`, the `databaseHooks.session.create.before` hook that sets `CLI_DEVICE_SESSION_USER_AGENT` | `DeviceLogin` |
 | `apps/web/app/lib/d1-batch.server.ts` `runD1Batch` (one batch = one atomic step) | every `*Batch` action |
 
-**Sync commit: `a610d712c4967b9bae2ba078885e08add1c1ff83`.** To see whether covered code moved since then:
+**Sync commit: `b6b65b7dfdc0c10851fe7e8df4bc77b037d75eea`.** To see whether covered code moved since then:
 
 ```sh
-git diff --stat a610d712c4967b9bae2ba078885e08add1c1ff83 -- $(node -e "import('./.claude/skills/verify-cli-refresh-rotation/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat b6b65b7dfdc0c10851fe7e8df4bc77b037d75eea -- $(node -e "import('./.claude/skills/verify-cli-refresh-rotation/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 If a covered function changed, read the diff against the model before you trust a pass. A pass on a model that no longer matches the code proves nothing.
@@ -96,7 +96,7 @@ Assumed: D1 runs each `runD1Batch` call as one transaction. The SQLite test fixt
 Left out:
 
 - Time: credential and session expiry, the 10-minute rotation retry window, and `cleanupExpiredCliRotationReplays`.
-- `issueCliRefreshCredential`, so new families and the linking of a device-login session to a family.
+- `issueCliRefreshCredential`, so new families and the linking of a device-login session to a family. Every family is issued through a device-login session, which the issue batch links to the new family. The model starts from a family with no sessions, and one legacy refresh reaches the same shape: a live root credential with one linked session.
 - Bots (stop and token reissue), the `cli_family_authorities` status, preset, and publisher identity checks, and the session authority rows.
 - The admin and member-removal paths (`revokeAllCliRefreshCredentialFamiliesForMember`, team management), which reuse `buildCliRefreshCredentialRevocationStatements` with an extra guard.
 - The CLI side: how `packages/cli` stores tokens and retries.
