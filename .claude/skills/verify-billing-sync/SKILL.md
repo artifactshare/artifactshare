@@ -34,10 +34,10 @@ Run the check when a change touches any of these. The model describes them as of
 | `apps/web/app/routes/api.stripe.webhook.tsx` `action`, `recordWebhookEvent` (an event stays pending until its sync commits; a `conflict` answers 500 so Stripe delivers it again) | `pending`, `SyncReadWorkspace`, `SyncWrite` |
 | `apps/web/app/routes/_protected/settings/_content/billing.tsx` the `checkout` intent (loads the workspace, then calls `createCheckoutSession`) | `TabReadWorkspace` |
 
-**Sync commit: `a610d712c4967b9bae2ba078885e08add1c1ff83`.** To see whether covered code moved since then:
+**Sync commit: `b6b65b7dfdc0c10851fe7e8df4bc77b037d75eea`.** To see whether covered code moved since then:
 
 ```sh
-git diff --stat a610d712c4967b9bae2ba078885e08add1c1ff83 -- $(node -e "import('./.claude/skills/verify-billing-sync/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat b6b65b7dfdc0c10851fe7e8df4bc77b037d75eea -- $(node -e "import('./.claude/skills/verify-billing-sync/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 If a covered function changed, read the diff against the model before you trust a pass. A pass on a model that no longer matches the code proves nothing.
