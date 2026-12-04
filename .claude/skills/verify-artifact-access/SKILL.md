@@ -1,6 +1,6 @@
 ---
 name: verify-artifact-access
-description: Model-check with TLA+ (TLC) that the artifact and project lists show a viewer only what that viewer can open, and that lists keep up with project audience, link suspension, link expiry, archive, and membership changes. Use after a change to an access predicate in apps/web/app/modules/access (facts.ts, open-shareable.ts, visible-shareables.ts), projects.server.ts, project-membership.server.ts, events.server.ts, search-discovery.server.ts, or home.server.ts, and when a list and the artifact page disagree.
+description: Model-check with TLA+ (TLC) that the artifact and project lists show a viewer only what that viewer can open, and that lists keep up with project audience, link suspension, link expiry, archive, and membership changes. Use after a change to an access predicate in apps/web/app/modules/access (facts.ts, roles.ts, open-shareable.ts, visible-shareables.ts), projects.server.ts, project-membership.server.ts, events.server.ts, search-discovery.server.ts, or home.server.ts, and when a list and the artifact page disagree.
 ---
 
 # Verify artifact access
@@ -27,8 +27,9 @@ Each rule is an INVARIANT in `model/ArtifactAccess.tla`. "Open" means `viewerAcc
 | `WorkspaceListIsSearched` | Every unarchived file the workspace lists show is found by search. | A file the files page shows cannot be searched. |
 | `RecentOpens` | Each artifact in recents and the search palette (scope `viewed` and `recentShownSql`) opens for the viewer. | Recents show a live row (current title, owner, version and unread counts) for an artifact the viewer may not open, and the search palette matches its current title. |
 | `ListedLinkNeedsGrant` | A project list or count, the project activity, or the activity feed shows a link file to a viewer from another workspace only when they own it or were sent it. | Holding a link is not being sent it: the list would hand out the URLs of every live link file in a shared project. |
-| `ProjectFileOpenMatchesProjectPage` | A project-visibility file that opens through its project opens only for a viewer whose project page opens. | A creator outside the project's workspace opens files the project page denies. |
+| `ProjectFileOpenMatchesProjectPage` | A project-visibility file that opens through its project opens only for a viewer whose project page opens. | Someone the project page refuses, such as a removed member or an unverified address in the audience, opens its files. |
 | `ProjectListsOpen` | Every unarchived project on the projects page, the shared list, the suggestions, the joined dropdown, and every project the viewer may join or leave has a project page that opens. | Project names leak, or links lead to 404. |
+| `OutsideManagesNoProject` | A viewer from another workspace manages no project there, whatever role their audience entry names and whatever `workspace_members` row they hold there. They can view, not manage. | Someone outside the workspace edits a project's audience, archives it, or deletes another poster's file, as outside managers could while external posting existed. |
 | `ProjectManageOpens` | A project the viewer may manage (archive, edit the audience, delete another poster's file) has a project page that opens for them. | Someone the project page refuses changes the project's audience or deletes its files. |
 | `ProjectOpenIsListed` | Every project whose page opens is on the projects page. | A project the viewer can use cannot be found. |
 
@@ -36,11 +37,12 @@ Each rule is an INVARIANT in `model/ArtifactAccess.tla`. "Open" means `viewerAcc
 
 ## When to use
 
-Run the check when a change touches any of these. The model describes them as of the sync commit below. All paths are under `apps/web/app/`. `COVERS` in `check.mjs` lists these files and adds every file that imports an access decision (`visibleShareables`, `canListSql`, `canOpenSql`, `viewerAccessAllowed`, and the other predicates above) from `~/modules/access`. CI runs this check on a pull request that changes one of them, the model, `check.mjs`, or `scripts/lib/tlc-check.mjs`, and in every merge group.
+Run the check when a change touches any of these. The model describes them as of the sync commit below. All paths are under `apps/web/app/`. `COVERS` in `check.mjs` lists these files and adds every file that imports an access decision (`visibleShareables`, `canListSql`, `canOpenSql`, `viewerAccessAllowed`, the role table's `projectActionAllowedSql`, `projectRoleRankSql` and `projectActionReaches`, and the other predicates above) from `~/modules/access`. CI runs this check on a pull request that changes one of them, the model, `check.mjs`, or `scripts/lib/tlc-check.mjs`, and in every merge group.
 
 | Code | Model operators |
 | --- | --- |
-| `modules/access/facts.ts` `viewerAccessAllowed` and `facts`; `modules/access/open-shareable.ts` `openShareable`, which every single-artifact read calls (the artifact page, downloads, versions, comments, embeds, previews, access requests, Slack unfurls, and the sandbox Worker) | `Open`, `AnonymousLinkAllowed`, `IsWorkspaceAdmin`, `IsProjectCreator`, `IsProjectAdmin` |
+| `modules/access/roles.ts` `projectRoleReaches`, the one project role ladder, as `projectActionAllowedSql` builds it for one action's role and `projectRoleRankSql` for each role: the `inWorkspace`, `workspaceProject`, `creator`, `audience`, `workspaceAdmin` and `active` rungs, for `project.view` and the manager actions | `ProjectRoleRung`, `ProjectRoleReaches`, `ProjectView` |
+| `modules/access/facts.ts` `viewerAccessAllowed` and `facts`; `modules/access/open-shareable.ts` `openShareable`, which every single-artifact read calls (the artifact page, downloads, versions, comments, embeds, previews, access requests, Slack unfurls, and the sandbox Worker). The project branch reads the loaded `projectRole` (`projectRoleRankSql`) with `project.view`; no decision reads the loaded `isProjectCreator`, `isProjectAdmin` or `hasProjectGrant` | `Open`, `AnonymousLinkAllowed`, `IsWorkspaceAdmin` |
 | `modules/access/facts.ts` `activeLinkExpiry` | `ActiveLinkExpiry` |
 | `modules/access/revocation.ts` `workspaceAccessRevokedSql`; `modules/access/facts.ts` `isWorkspaceAccessRevoked` | `Revoked` |
 | `modules/access/facts.ts` `projectAccessAllowed`, `projectAccessAllowedSql`, which read `project.view` from `modules/access/roles.ts` (`projectActionAllowedSql`, and `projectRoleRankSql` for the loaded facts) | `ProjectAccessAllowed` |
@@ -49,7 +51,7 @@ Run the check when a change touches any of these. The model describes them as of
 | same file, `projectSummaryQuery` via `findWorkspaceProject`, and `sharedProjectSummaryQuery` via `findSharedProjectForViewer` and `listSharedProjects`, which reads `project.view` from `modules/access/roles.ts` | `WorkspaceProjectFound`, `SharedProjectFound`, `SharedListed` |
 | `modules/access/facts.ts` `canOpenSql` (equal to `viewerAccessAllowed` on every row of `can-open-sql.test.ts`), whose project branch is `projectActionAllowedSql` with `project.view` | `CanOpenSql` |
 | same file, `canListSql`: `canOpenSql` with the link holder branch limited to the artifact workspace and to viewers whose access is not revoked | `CanListSql` |
-| `modules/access/roles.ts` `projectActionAllowedSql` for the manager actions (`projectRoleRankSql`, the creator and audience-manager branches), and `services/project/projects.server.ts` `unarchivedProjectActionSql`, which applies it to unarchived projects | `ProjectManage` |
+| `modules/access/roles.ts` `projectActionAllowedSql` with a manager action, as `services/project/projects.server.ts` `unarchivedProjectActionSql` applies it to unarchived projects (settings and audience edits, deleting another poster's file, approving access) and `services/project/project-lifecycle.server.ts` `loadProjectForManagement` applies it to archiving | `ProjectManage` |
 | `modules/access/visible-shareables.ts` `visibleShareables` with scope `project`, and the `ProjectAccess` from `services/project/projects.server.ts` `findProjectPage`: `routes/_protected/projects.$id.tsx` `loader` and `loadSharedProject`, `routes/_protected/+lib/project-subpage.server.ts` `projectFileRowsQuery`, `services/project/project-pins.server.ts` `listProjectPins`, `services/cli/cli-artifacts.server.ts` `listCliArtifacts` with a project | `ProjectOpen`, `ProjectPageFiles`, `SharedProjectFiles` |
 | `visibleShareables` with scope `listedProject`: the file and new counts of `services/project/project-membership.server.ts` `listProjectsForIndex` and `listJoinedProjectsForDropdown`, and of `services/project/projects.server.ts` `listWorkspaceProjects` and `listSharedProjects` | `IndexListed`, `ProjectFileCount` |
 | same file, `suggestProjects`, `listJoinedProjectsForDropdown`, `accessibleProject` | `SuggestListed`, `DropdownListed`, `Joinable` |
@@ -61,10 +63,10 @@ Run the check when a change touches any of these. The model describes them as of
 | `services/home/home.server.ts` `recentShareableAccessPredicate` and `recentShownSql`, the home recents through `viewedShareables`, and the recents of `services/search/search-palette.server.ts` `searchPalette`: scope `viewed` (`modules/access/visible-shareables.ts`) | `Recent` |
 | `services/viewer/views.server.ts` `recordViewerRecency` (a row when the viewer opens the page) | `ViewArtifact` |
 
-**Sync commit: `a610d712c4967b9bae2ba078885e08add1c1ff83`.** Every operator in the table was re-read against the code at this commit. To see whether covered code moved since then:
+**Sync commit: `b6b65b7dfdc0c10851fe7e8df4bc77b037d75eea`.** Every operator in the table was re-read against the code at this commit. To see whether covered code moved since then:
 
 ```sh
-git diff --stat a610d712c4967b9bae2ba078885e08add1c1ff83 -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat b6b65b7dfdc0c10851fe7e8df4bc77b037d75eea -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 These files are large, so a diff there does not always touch a covered function. Read the diff of each covered function against its operator before you trust a pass. A pass on a model that no longer matches the code proves nothing.
@@ -98,7 +100,7 @@ If the code does what the path says, it is a real bug: report it with that test,
 ## Update the model for an intended change
 
 1. Find the operators that the changed functions map to in the table above.
-2. Each operator copies one SQL predicate or one TypeScript decision. Copy the guards clause by clause, in the code's order, not a summary of them, and keep the code comment next to a guard that has one. A caller's scope, such as `shareables.workspace_id = user.workspaceId`, becomes `sameWs` in the operator.
+2. Each operator copies one SQL predicate or one TypeScript decision. Copy the guards clause by clause, in the code's order, not a summary of them, and keep the code comment next to a guard that has one. A caller's scope, such as `shareables.workspace_id = user.workspaceId`, becomes `sameWs` in the operator. A project decision that reads the role table calls `ProjectRoleReaches` or `ProjectView`, as the code calls `projectActionAllowedSql`; change a rung in `ProjectRoleRung`, not a copy at a call site.
 3. A new fact a decision reads becomes a variable with a write action that changes it. A new list becomes an operator and a `...Opens` rule.
 4. If a guard text that a mutation targets changed, update its `find` and `replace` in `MUTATIONS`. The run refuses a mutation whose text is missing. If you add a guard that a rule depends on, add a mutation for it and confirm it breaks that rule.
 5. If you add a rule, add it to the INVARIANTS in `model/ArtifactAccess.cfg`, add a row to the rules table, and show it failing on a mutation.
@@ -116,10 +118,14 @@ Assumed:
 - Link expiry is one of four classes, read by `activeLinkExpiry`. The string formats behind them are not in the model. Each list, `facts`, and `checkAnonymousLinkAccess` (`modules/access/link-access.ts`) read expiry with `activeLinkExpiry`, so every open, anonymous ones included, decides with it. The search index prefilter builds its expiry clause from the same `linkExpiryShape` (`lib/link-expiry-sql.ts`).
 - Every list in the coverage table starts from `visibleShareables`, so the workspace check lives inside `canListSql` and the scope. The session's `workspaceId` that scope `workspace` and the feed's `mineScopeSql` take is the viewer's `users.workspace_id`.
 - The viewer's own `users.workspace_id` is what `sameWs` means, not a `workspace_members` row. An active `workspace_members` row outside the holder's own workspace can still exist: `reserveContributorSlot` wrote one in the host workspace when someone from another workspace posted into a shared project, before external posting was removed. `events.server.test.ts` covers that viewer.
+- Audience entries have no role in the model. Every verified audience entry reaches the manager role, so `ProjectManage` holds in more states than the code, which can only make `ProjectManageOpens` and `OutsideManagesNoProject` stricter. `project.view` reads no audience role.
 
 Left out:
 
 - Anonymous viewers (they open only through `AnonymousLinkAllowed`), agent credential scopes (`agentReadableShareableSql` and scope `agent`), bot-specific grants, the owner's own list (scope `owned`), and Slack project channel posts (scope `projectChannel`).
+- Ordinary bots. A bot credential resolves to an agent authority, so a bot reads, lists and searches through the agent rule, which reads only projects where the bot holds an explicit role (`explicitRoleProjectIdsSql`, and `projectActionAllowedSql` with `explicitBotRoles`). When that rule allows a read, `services/comment/comment-access.server.ts` `loadShareableViewAccess` serves the artifact even if `openShareable` denies it, so the agent rule must stay inside `Open`. Read against the code, it does, but the model does not check it. Bridge bots read as signed-in viewers and are in the model.
+- Contributor actions (`project.post`, `artifact.write`, placement) and the project's `workspace_default_role`, which only they read.
+- Manager actions in any archive state: restoring or deleting an archived project (`loadProjectForManagement`) and `project.bots.manage` (`services/bot/bot-members.server.ts` `projectBotManagerSql`). `ProjectManage` covers unarchived projects only.
 - The activity feed's relation filter (the `artifact_created`, owner, and recency branches of slice `mine`). Leaving it out makes the model list more than the code, so it cannot hide a breach of `ActivityFeedOpens`.
 - The search palette's own filters and `listRailProjects`. Search index freshness: the model checks the eligibility SQL, not the index.
 - Who may write: the authority checks on visibility, audience, and archive changes. Every write is allowed in the model.

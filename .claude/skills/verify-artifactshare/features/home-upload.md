@@ -7,11 +7,13 @@ A signed-in user chooses `Add a file` on Home, picks a single HTML, Markdown, PD
 - `upload-open` opens the `Turn AI-generated files into shareable links` dialog with the destination `Save to <persona>'s home`.
 - `upload-file` uploads one file from the file chooser.
 - `upload-folder` uploads a built static-site folder via `Upload site folder`.
-- `upload-audience` sets who can view before uploading (`Who can view`, default `Specific people`).
+- `upload-audience` sets who can view before uploading (`Who can view`, a menu button; default `Specific people` for the dev personas, `Everyone in this workspace` for a Google or Microsoft company account).
 
 ## How to get to it (user POV)
 
 - Home (`/`) › `Add a file` button.
+- `My files` (`/files`) › `Add a file`, and `/?upload=1` (the getting-started link), open the same dialog.
+- The button and dialog are shown only when the workspace allows uploads from the web (`selfUploadEnabled`).
 - Dragging a file onto the drop area in that dialog.
 
 ## Driving it with Playwright and the CLI

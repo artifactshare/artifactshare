@@ -314,7 +314,7 @@ try {
     jaPage,
     () =>
       jaPage
-        .getByRole('button', { name: uiText('ja', 'comments.title'), exact: true })
+        .getByRole('button', { name: uiText('ja', 'comments.entry'), exact: true })
         .click(),
     jaSheet,
   )

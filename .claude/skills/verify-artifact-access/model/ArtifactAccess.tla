@@ -18,7 +18,8 @@
 (*   ProjectActivity    visibleShareables, scope project                  *)
 (*   Search             visibleShareables, scope discoverable (search)    *)
 (*   Recent             visibleShareableSql, scope viewed (recents)       *)
-(* Projects: projectAccessAllowed, findWorkspaceProject,                  *)
+(* Projects: roles.ts projectRoleReaches (the project role ladder),        *)
+(*   projectAccessAllowed, findWorkspaceProject,                          *)
 (*   findSharedProjectForViewer, listSharedProjects, suggestProjects,     *)
 (*   listJoinedProjectsForDropdown, accessibleProject.                    *)
 (*                                                                         *)
@@ -96,6 +97,35 @@ Revoked == member = "removed" \/ botStopped
 ActiveAdminRow == member = "admin"
 
 -----------------------------------------------------------------------------
+(* The project role. roles.ts projectRoleReaches(min) is the one ladder that
+   every project decision reads: projectActionAllowedSql builds it for one
+   action's role, projectRoleRankSql for each role in turn (the role that
+   facts loads), and the search index prefilter through
+   projectActionReaches. The model reads two roles: "viewer" (project.view)
+   and "manager" (the manager actions). It has no audience roles, so a
+   verified audience entry reaches the manager role too, which lets the
+   manager ladder hold in more states than the code. Bots are not special
+   here: explicitBotRoles is passed only by the agent read rule and
+   placement, which the model leaves out. *)
+
+(* The rungs, in the code's order: inside the project workspace (inWorkspace,
+   the viewer's users.workspace_id) a workspace project for roles up to
+   contributor, the creator, or an audience entry of the role; an active
+   owner or admin row of the project workspace when it is the viewer's home
+   (workspaceAdmin); and, for view only, a verified audience entry from any
+   workspace. *)
+ProjectRoleRung(min) ==
+    \/ sameWs /\ \/ min = "viewer" /\ baseVis = "workspace"
+                 \/ creator
+                 \/ min = "manager" /\ verified /\ projectGrant
+    \/ sameWs /\ ActiveAdminRow
+    \/ min = "viewer" /\ verified /\ projectGrant
+(* rungs.all([rungs.any(...), rungs.active()]): no rung holds while the
+   viewer's access to the project workspace is revoked. *)
+ProjectRoleReaches(min) == ProjectRoleRung(min) /\ ~Revoked
+ProjectView == ProjectRoleReaches("viewer")
+
+-----------------------------------------------------------------------------
 (* Opening the artifact. openShareable: facts.ts facts -> viewerAccessAllowed *)
 
 (* facts.ts anonymousLinkAllowedSql: facts' anonymous_link_allowed, the link
@@ -104,51 +134,39 @@ AnonymousLinkAllowed ==
     vis = "link" /\ ~suspended /\ ActiveLinkExpiry(expiry) /\ linkSharing
 (* facts: is_workspace_admin also requires access_viewer.workspace_id = shareables.workspace_id *)
 IsWorkspaceAdmin == sameWs /\ ActiveAdminRow
-(* projectAccessFactSelections: access_is_project_creator also requires
-   access_viewer.workspace_id = the container's workspace_id *)
-IsProjectCreator == kind = "project" /\ creator /\ sameWs
-IsProjectAdmin == kind = "project" /\ sameWs /\ ActiveAdminRow
 
-(* canOpenSql passes TRUE for the link holder; canListSql passes the viewer's
-   home workspace being the artifact workspace, with access not revoked. The
-   project branch is roles.ts projectActionAllowedSql with project.view:
-   inside the project workspace the creator or anyone on a workspace project,
-   an admin of their home workspace, or any verified audience entry, and
-   none of them for a viewer whose access is revoked (the active rung). A
-   grant opens only while the viewer's access is not revoked. *)
+(* viewerAccessAllowed, in its order. The project branch reads the project
+   role that facts loads with projectRoleRankSql, through projectRoleAllows
+   with project.view; canOpenSql's project branch is projectActionAllowedSql
+   with project.view. Neither reads the loaded isProjectCreator,
+   isProjectAdmin or hasProjectGrant. canOpenSql passes TRUE for the link
+   holder; canListSql passes the viewer's home workspace being the artifact
+   workspace, with access not revoked. *)
 OpenWith(linkHolder) ==
     \/ vis = "link" /\ AnonymousLinkAllowed /\ linkHolder
     \/ owner /\ ~Revoked
     \/ vis = "link" /\ IsWorkspaceAdmin
     \/ vis = "workspace" /\ sameWs /\ ~Revoked
-    \/ vis = "project" /\ kind = "project" /\
-         \/ ~Revoked /\ baseVis = "workspace" /\ sameWs
-         \/ IsProjectCreator /\ ~Revoked
-         \/ IsProjectAdmin /\ ~Revoked
-         \/ verified /\ projectGrant /\ ~Revoked
+    \/ vis = "project" /\ kind = "project" /\ ProjectView
     \/ verified /\ shareGrant /\ ~Revoked
 Open == OpenWith(TRUE)
 
 -----------------------------------------------------------------------------
 (* Lists of artifacts. *)
 
-(* Project lookups. modules/access/facts.ts projectAccessAllowed /
-   projectAccessAllowedSql: roles.ts project.view, and outside the project
-   workspace only while the project is not archived. A revoked viewer has no
-   role, inside the workspace or out. *)
+(* Project lookups. modules/access/facts.ts projectAccessAllowedSql (and
+   projectAccessAllowed on the loaded role): a project, inside the viewer's
+   workspace in any archive state and outside it only while not archived,
+   and roles.ts project.view. *)
 ProjectAccessAllowed ==
     /\ kind = "project"
-    /\ ~Revoked
-    /\ IF sameWs
-         THEN \/ baseVis = "workspace" \/ creator
-              \/ IsProjectAdmin
-              \/ verified /\ projectGrant
-         ELSE ~archived /\ verified /\ projectGrant
+    /\ sameWs \/ ~archived
+    /\ ProjectView
 (* projects.server.ts findWorkspaceProject (projectSummaryQuery, archived = false) *)
 WorkspaceProjectFound == sameWs /\ kind = "project" /\ ~archived /\ ProjectAccessAllowed
 (* projects.server.ts findSharedProjectForViewer (sharedProjectSummaryQuery):
    an unarchived project and roles.ts projectActionAllowedSql with project.view *)
-SharedProjectFound == kind = "project" /\ ~archived /\ ProjectAccessAllowed
+SharedProjectFound == kind = "project" /\ ~archived /\ ProjectView
 (* projects.$id.tsx loader: findWorkspaceProject, else findSharedProjectForViewer, else 404 *)
 ProjectOpen == WorkspaceProjectFound \/ SharedProjectFound
 
@@ -228,36 +246,28 @@ IndexListed == ProjectAccessAllowed
 SharedListed == ~sameWs /\ SharedProjectFound
 (* project-membership.server.ts suggestProjects (includeArchived = false) *)
 SuggestListed == ProjectAccessAllowed /\ ~archived
-(* project-membership.server.ts listJoinedProjectsForDropdown: roles.ts
-   projectActionAllowedSql with project.view on an unarchived project *)
+(* project-membership.server.ts listJoinedProjectsForDropdown: a
+   project_members row, an unarchived project, and roles.ts
+   projectActionAllowedSql with project.view *)
 DropdownListed ==
     /\ joined /\ kind = "project" /\ ~archived
-    /\ ~Revoked
-    /\ \/ sameWs /\
-            \/ baseVis = "workspace" \/ creator
-            \/ projectGrant /\ verified
-            \/ ActiveAdminRow
-       \/ ~sameWs /\ projectGrant /\ verified
+    /\ ProjectView
+(* roles.ts projectActionAllowedSql with a manager action, on an unarchived
+   project: projects.server.ts unarchivedProjectActionSql (settings and
+   audience edits, deleting another poster's file, approving access), and
+   project-lifecycle.server.ts loadProjectForManagement archiving a project
+   that is not archived. Restore and delete of an archived project, and
+   project.bots.manage, apply the same role in any archive state and are not
+   in ProjectManage. *)
+ProjectManage ==
+    /\ kind = "project" /\ ~archived
+    /\ ProjectRoleReaches("manager")
 (* project-membership.server.ts accessibleProject: join, leave and the
    membership resource route, roles.ts projectActionAllowedSql with
    project.view on a project that is not archived. *)
-(* roles.ts projectActionAllowedSql for the manager actions, as
-   projects.server.ts unarchivedProjectActionSql applies it, the creator and
-   manager branches: archive, audience edits and deleting another poster's
-   file. A manager is an audience entry with the manager role, and counts only
-   inside the project workspace (inProjectWorkspaceSql). *)
-ProjectManage ==
-    /\ kind = "project" /\ ~archived
-    /\ \/ creator /\ sameWs /\ ~Revoked
-       \/ verified /\ projectGrant /\ sameWs /\ ~Revoked
 Joinable ==
     /\ kind = "project" /\ ~archived
-    /\ ~Revoked
-    /\ \/ sameWs /\
-            \/ baseVis = "workspace" \/ creator
-            \/ projectGrant /\ verified
-            \/ ActiveAdminRow
-       \/ ~sameWs /\ projectGrant /\ verified
+    /\ ProjectView
 
 -----------------------------------------------------------------------------
 (* Rules. Each is checked in every reachable state. *)
@@ -321,6 +331,11 @@ ProjectListsOpen ==
     /\ Joinable => ProjectOpen
 ProjectManageOpens == ProjectManage => ProjectOpen
 ProjectOpenIsListed == ProjectOpen => (IndexListed \/ SharedListed)
+
+(* A viewer from another workspace manages no project there, whatever role
+   their audience entry names and whatever workspace_members row they hold
+   there: they can view, not manage. *)
+OutsideManagesNoProject == ProjectManage => sameWs
 
 -----------------------------------------------------------------------------
 (* Writes. Each changes one fact; UNCHANGED covers the rest. *)

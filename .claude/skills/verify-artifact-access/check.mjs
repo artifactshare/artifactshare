@@ -35,7 +35,7 @@ const LISTED_COVERS = [
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const ACCESS_DECISIONS =
-  /^(visibleShareables|viewedShareables|canListSql|canOpenSql|viewerAccessAllowed|projectAccessAllowedSql|projectAccessAllowed|workspaceAccessRevokedSql|anonymousLinkAllowedSql|activeLinkExpiry)$/
+  /^(visibleShareables|viewedShareables|canListSql|canOpenSql|viewerAccessAllowed|projectAccessAllowedSql|projectAccessAllowed|projectActionAllowedSql|projectRoleRankSql|projectActionReaches|workspaceAccessRevokedSql|anonymousLinkAllowedSql|activeLinkExpiry)$/
 const ACCESS_IMPORT =
   /import\s*\{([^}]*)\}\s*from\s*'(?:~\/modules\/access|(?:\.\.\/)+modules\/access)(?:\/[^']*)?'/g
 
@@ -78,10 +78,10 @@ const KNOWN_FINDINGS = {}
 
 const MUTATIONS = [
   {
-    name: 'open-creator-ignores-revocation',
-    code: 'viewerAccessAllowed: the project creator branch loses !facts.workspaceAccessRevoked',
-    find: '         \\/ IsProjectCreator /\\ ~Revoked',
-    replace: '         \\/ IsProjectCreator',
+    name: 'open-project-reads-audience-fact',
+    code: 'viewerAccessAllowed and canOpenSql read the loaded audience row (hasProjectGrant: any email, any access state) instead of the project.view role',
+    find: '    \\/ vis = "project" /\\ kind = "project" /\\ ProjectView',
+    replace: '    \\/ vis = "project" /\\ kind = "project" /\\ projectGrant',
     breaks: 'ProjectFileOpenMatchesProjectPage',
   },
   {
@@ -113,11 +113,11 @@ const MUTATIONS = [
     breaks: 'ListedLinkNeedsGrant',
   },
   {
-    name: 'open-creator-outside-workspace',
-    code: 'access_is_project_creator and the canOpenSql creator branch lose the workspace check',
-    find: 'IsProjectCreator == kind = "project" /\\ creator /\\ sameWs',
-    replace: 'IsProjectCreator == kind = "project" /\\ creator',
-    breaks: 'ProjectFileOpenMatchesProjectPage',
+    name: 'role-admin-outside-workspace',
+    code: "roles.ts projectRoleReaches: the workspaceAdmin rung loses terms.home, so an active admin row in a workspace that is not the holder's home counts",
+    find: '    \\/ sameWs /\\ ActiveAdminRow\n',
+    replace: '    \\/ ActiveAdminRow\n',
+    breaks: 'OutsideManagesNoProject',
   },
   {
     name: 'search-viewed-without-recency',
@@ -141,10 +141,26 @@ const MUTATIONS = [
     breaks: 'RevokedLinkListNeedsGrant',
   },
   {
-    name: 'manage-creator-outside-workspace',
-    code: 'projectRoleRankSql: the creator branch loses the home workspace check',
-    find: '    /\\ \\/ creator /\\ sameWs /\\ ~Revoked\n       \\/ verified /\\ projectGrant',
-    replace: '    /\\ \\/ creator /\\ ~Revoked\n       \\/ verified /\\ projectGrant',
+    name: 'role-creator-outside-workspace',
+    code: 'roles.ts projectRoleReaches: the creator rung leaves the inWorkspace check',
+    find: '    \\/ sameWs /\\ \\/ min = "viewer" /\\ baseVis = "workspace"\n                 \\/ creator\n',
+    replace:
+      '    \\/ creator\n    \\/ sameWs /\\ \\/ min = "viewer" /\\ baseVis = "workspace"\n',
+    breaks: 'OutsideManagesNoProject',
+  },
+  {
+    name: 'role-manager-audience-outside-workspace',
+    code: 'roles.ts projectRoleReaches: the audience rung of a role above viewer leaves the inWorkspace check, as it did while external posting let outside managers manage',
+    find: '                 \\/ min = "manager" /\\ verified /\\ projectGrant\n    \\/ sameWs /\\ ActiveAdminRow',
+    replace:
+      '    \\/ min = "manager" /\\ verified /\\ projectGrant\n    \\/ sameWs /\\ ActiveAdminRow',
+    breaks: 'OutsideManagesNoProject',
+  },
+  {
+    name: 'manage-archived-project',
+    code: 'unarchivedProjectActionSql loses archived_at IS NULL, so a manager edits the audience of an archived project',
+    find: 'ProjectManage ==\n    /\\ kind = "project" /\\ ~archived',
+    replace: 'ProjectManage ==\n    /\\ kind = "project"',
     breaks: 'ProjectManageOpens',
   },
   {
@@ -158,7 +174,8 @@ const MUTATIONS = [
     name: 'project-page-without-viewer',
     code: 'findWorkspaceProject calls projectSummaryQuery without the viewer, so projectAccessAllowedSql is skipped',
     find: 'WorkspaceProjectFound == sameWs /\\ kind = "project" /\\ ~archived /\\ ProjectAccessAllowed',
-    replace: 'WorkspaceProjectFound == sameWs /\\ kind = "project" /\\ ~archived',
+    replace:
+      'WorkspaceProjectFound == sameWs /\\ kind = "project" /\\ ~archived',
     breaks: 'ProjectOpenIsListed',
   },
 ]
@@ -202,15 +219,17 @@ MUTATIONS.push(
   {
     name: 'open-audience-ignores-revocation',
     code: 'roles.ts projectRoleReaches: the audience viewer rung escapes the active rung',
-    find: '         \\/ verified /\\ projectGrant /\\ ~Revoked',
-    replace: '         \\/ verified /\\ projectGrant',
+    find: 'ProjectRoleReaches(min) == ProjectRoleRung(min) /\\ ~Revoked',
+    replace:
+      'ProjectRoleReaches(min) ==\n    \\/ ProjectRoleRung(min) /\\ ~Revoked\n    \\/ min = "viewer" /\\ verified /\\ projectGrant',
     breaks: 'RevokedOpensOnlyLinks',
   },
   {
     name: 'shared-project-ignores-revocation',
     code: 'sharedProjectSummaryQuery reads the audience row instead of project.view',
-    find: 'SharedProjectFound == kind = "project" /\\ ~archived /\\ ProjectAccessAllowed',
-    replace: 'SharedProjectFound == kind = "project" /\\ ~archived /\\ verified /\\ projectGrant',
+    find: 'SharedProjectFound == kind = "project" /\\ ~archived /\\ ProjectView',
+    replace:
+      'SharedProjectFound == kind = "project" /\\ ~archived /\\ verified /\\ projectGrant',
     breaks: 'RevokedFindsNoProject',
   },
   {
