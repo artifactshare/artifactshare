@@ -30,6 +30,8 @@ import { useViewerComments } from '../+hooks/use-viewer-comments'
 import { useViewerFileDrag } from '../+hooks/use-viewer-file-drag'
 import { useViewerList } from '../+hooks/use-viewer-list'
 import { SandboxFrame } from './sandbox-frame'
+import { ArtifactTextFallback } from './artifact-text-fallback'
+import type { ViewerArtifactText } from '../+loader.server'
 import {
   pdfCommentPage,
   PdfPageContext,
@@ -88,6 +90,7 @@ export type ViewerShellArtifact = {
   versions?: ReadonlyArray<VersionRow>
   comments?: ReadonlyArray<CommentThreadView>
   revisitContext?: ViewerRevisitContext | null
+  text?: ViewerArtifactText | null
 } & Parameters<typeof ViewerChrome>[0]['artifact']
 
 const emptyCommentThreads: ReadonlyArray<CommentThreadView> = []
@@ -983,6 +986,9 @@ function ViewerBody({
       onCommentLocationChange={handleCommentLocationChange}
       sandboxPermissions="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-downloads"
     >
+      {artifact.text ? (
+        <ArtifactTextFallback artifactId={artifact.id} text={artifact.text} />
+      ) : null}
       {canReplaceFile && !state.uploading && state.dropCatcherVisible ? (
         <DropCatcher
           active={state.dropActive}

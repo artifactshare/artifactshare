@@ -687,6 +687,7 @@
   "vw.deliveryUnavailable.body": "少し待ってから、このページを再読み込みしてください。",
   "vw.deliveryUnavailable.reload": "再読み込み",
   "vw.frameLoading": "読み込んでいます…",
+  "vw.artifactText.truncated": "本文は途中までです。全文はこちら:",
   "vw.bundleMissing.title": "サイトを表示できません",
   "vw.bundleMissing.body": "サイトが削除されたか、このバージョンは存在しません。",
   "common.close": "閉じる",
