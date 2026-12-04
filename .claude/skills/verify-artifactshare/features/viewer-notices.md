@@ -4,7 +4,7 @@ The viewer tells people two things along the bottom edge: the sandbox security b
 
 ## Sub-features
 
-- `security-banner` lists the blocked resources for the file being viewed, with a count and an expandable `What was blocked` section.
+- `security-banner` lists the blocked resources for the file being viewed, with a count and an expandable `What was blocked` section. An editor also sees a `Browser environment` group for violations that came from the browser, not the file (`csp-violation-classification.ts`).
 - `toast-placement` lifts toasts above the comment sheet while it is open and drops them back when it closes.
 - `toast-copy-recovery` shows the link to copy by hand when the browser refuses the clipboard, with a close button and, where the caller offers it, an `Open sharing settings` action.
 - `toast-over-consent` keeps a toast readable above the analytics consent banner, which takes the same bottom edge.
@@ -13,6 +13,7 @@ The viewer tells people two things along the bottom edge: the sandbox security b
 
 - Viewer (`/a/<id>`) of a file whose HTML loads scripts, stylesheets, or frames from an origin the sandbox does not allow (the allowlisted CDNs, such as `cdn.jsdelivr.net`, are not blocked): the banner appears under the file, above the version chip.
 - Viewer › `Comments` › a thread › `More actions` › `Copy link`. With a browser that allows the clipboard this shows `Copied`; with one that refuses it (a locked-down browser, a sandboxed frame, an insecure origin) it shows the recovery toast instead.
+- Viewer top bar › `Copy link`, for someone who can change who can view. Its recovery toast adds `Open sharing settings`, which opens `Change who can view this file`. The thread's `Copy link` never offers that action.
 
 ## Driving it with Playwright and the CLI
 
@@ -28,6 +29,7 @@ Preconditions:
 - **Toast.** In a thread, `More actions` › `Copy link`. The toast is `[data-sonner-toast]`, holds `Couldn't copy · copy this link manually` with the link below it, and a button named `Close notification` (`toast.close`, `通知を閉じる` in Japanese). It has no timeout, so it can be measured and the sheet closed under it.
 - **Placement.** With the sheet open the toast sits fully above it (bottom `492`, sheet top `504`) and over the banner (banner top `388`), and `document.elementFromPoint` at nine points inside the toast returns the toast or its children. Closing the sheet drops the same toast to the bottom offset (bottom `828` of `844`).
 - **Over the consent banner.** With the sheet closed and the toast still up, the account button › `Analytics settings` (`analyticsConsent.change`) opens the consent banner, a `region` named `Analytics consent`, along the bottom edge: 366×118 against the toast's 358×112, so the toast sits inside it. The toast still answers `elementFromPoint` at all nine points, because it paints above the banner's `--z-consent-banner` (40).
+- **Open sharing settings.** In a context that refuses the clipboard, the owner clicks the top bar `Copy link`. The toast holds a button named `Open sharing settings`, and clicking it opens the dialog `Change who can view this file`.
 - **Second view.** The capture of each state (`05-toast-above-sheet`, `06-toast-sheet-closed`, `07-toast-over-consent-banner`) shows the toast over the banner it shares the edge with.
 
 ## Gotchas
@@ -39,4 +41,5 @@ Preconditions:
 - On desktop the offset while the panel is open (`var(--spacing-6)`, 24px) is the same as sonner's own default, so the lift is only visible at phone widths.
 - The security banner sits inside the page's own stacking context, below every positioned element at the body level, so the toast is above it whatever the toaster's `z-index` is. The analytics consent banner is the toaster's sibling at the body level, so there `z-index` is what decides, and that is where a lowered toast is seen.
 - A modal dialog (`Change who can view`) puts `pointer-events: none` on the body, and the toast inherits it. It is still painted above the dialog, but `elementFromPoint` answers the dialog overlay, so do not measure the toast's place over a modal dialog.
-- `getByRole('button', { name: 'Comments', exact: true })` matches the top bar button; in Japanese it is `コメント`.
+- `getByRole('button', { name: 'Comments', exact: true })` matches the top bar button (`comments.entry`; the sheet's dialog name is `comments.title`); in Japanese it is `コメント`.
+- On a phone the consent banner is hidden while the comment sheet is open (`analytics-consent-banner.tsx`), so close the sheet before opening `Analytics settings`.
