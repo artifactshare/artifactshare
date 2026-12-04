@@ -687,6 +687,7 @@
   "vw.deliveryUnavailable.body": "Please reload this page shortly.",
   "vw.deliveryUnavailable.reload": "Reload",
   "vw.frameLoading": "Loading…",
+  "vw.artifactText.truncated": "The text above is cut short. Full text:",
   "vw.bundleMissing.title": "Site unavailable",
   "vw.bundleMissing.body": "The bundle was removed or the current version is missing.",
   "common.close": "Close",

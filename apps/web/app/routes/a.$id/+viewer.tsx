@@ -86,11 +86,14 @@ export function meta({ loaderData }: { loaderData?: LoaderData }) {
     return tags
   }
   if (loaderData?.kind === 'static_site' || loaderData?.kind === 'ok') {
-    return sharedPreviewMeta(
-      loaderData.artifact,
-      robots,
-      loaderData.canonicalUrl,
-    )
+    return [
+      ...sharedPreviewMeta(
+        loaderData.artifact,
+        robots,
+        loaderData.canonicalUrl,
+      ),
+      ...artifactTextLink(loaderData.artifact, loaderData.canonicalUrl),
+    ]
   }
   return [{ title: 'Artifact Share' }, robots]
 }
@@ -129,6 +132,25 @@ function sharedPreviewMeta(
     )
   }
   return tags
+}
+
+function artifactTextLink(
+  artifact: { id: string; text?: { format: 'markdown' | 'text' } | null },
+  canonicalUrl: string,
+) {
+  if (!artifact.text) return []
+  return [
+    {
+      tagName: 'link' as const,
+      rel: 'alternate',
+      type:
+        artifact.text.format === 'markdown' ? 'text/markdown' : 'text/plain',
+      href: new URL(
+        `/a/${encodeURIComponent(artifact.id)}/text`,
+        canonicalUrl,
+      ).toString(),
+    },
+  ]
 }
 
 function sharedPreviewDescription(artifact: SharePreviewArtifact): string {

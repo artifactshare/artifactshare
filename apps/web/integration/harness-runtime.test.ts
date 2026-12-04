@@ -444,6 +444,32 @@ describe('Worker integration harness: runtime', () => {
       )
       expect(await redirected.text()).toBe('')
     }
+
+    await env.DB.prepare("UPDATE workspaces SET plan = 'plus' WHERE id = ?")
+      .bind(owner.workspaceId)
+      .run()
+    const linkUrl = `https://${uploaded.id}.localhost:5173/`
+    const text = await worker.fetch(linkUrl, {
+      headers: { Accept: 'text/markdown, text/html;q=0.9' },
+    })
+    expect(text.status).toBe(200)
+    expect(text.headers.get('Content-Type')).toBe('text/plain; charset=utf-8')
+    expect(text.headers.get('Vary')).toBe('Accept')
+    const body = await text.text()
+    expect(body.startsWith('# Runtime wiring\n\n')).toBe(true)
+    expect(body).toContain('replacementbody appendedsearchbody')
+    expect(body).not.toContain('secret-runtime-body')
+    const page = await worker.fetch(linkUrl, {
+      headers: { Accept: 'text/html,*/*;q=0.8' },
+    })
+    expect(page.headers.get('Content-Type')).toContain('text/html')
+    const pageHtml = await page.text()
+    expect(pageHtml).toContain(
+      `<link rel="alternate" type="text/plain" href="${linkUrl}a/${uploaded.id}/text"/>`,
+    )
+    expect(pageHtml).toMatch(
+      /<div inert="" [^>]*><div [^>]*>[^<]*replacementbody appendedsearchbody</,
+    )
   }, 180_000)
 
   test('verifies Stripe webhook signatures with the runtime Web Crypto provider', async () => {

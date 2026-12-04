@@ -273,7 +273,11 @@ export default {
       context.set(linkDomainContext, { shareableId: linkShareableId })
     }
     const response = await requestHandler(routerRequest, context)
-    return linkShareableId ? withLinkHostRobotsHeader(response) : response
+    if (!linkShareableId) return response
+    const linkResponse = withLinkHostRobotsHeader(response)
+    return isLinkViewerPage(request, linkShareableId)
+      ? withVaryAccept(linkResponse)
+      : linkResponse
   },
 } satisfies ExportedHandler<Cloudflare.Env>
 
@@ -339,7 +343,8 @@ function linkDomainRequest(
     url.pathname === `/a/${encodedId}.data` ||
     url.pathname === `/a/${encodedId}/og-image` ||
     ((request.method === 'GET' || request.method === 'HEAD') &&
-      url.pathname === `/a/${encodedId}/body`) ||
+      (url.pathname === `/a/${encodedId}/body` ||
+        url.pathname === `/a/${encodedId}/text`)) ||
     url.pathname === `/api/shareables/${encodedId}/sandbox-token` ||
     url.pathname === `/api/shareables/${encodedId}/sandbox-block-report` ||
     (request.method === 'POST' &&
@@ -356,6 +361,11 @@ function linkDomainRequest(
   if (!allowed) return linkDomainNotFound(request.method)
 
   if (viewerDocumentPath) url.searchParams.delete('version')
+  if (
+    isLinkViewerPage(request, shareableId) &&
+    prefersText(request.headers.get('accept'))
+  )
+    url.pathname = `/a/${encodedId}/text`
   const headers = new Headers(request.headers)
   headers.delete('authorization')
   const cookie = headers.get('cookie')
@@ -371,6 +381,42 @@ function linkDomainRequest(
     else headers.delete('cookie')
   }
   return new Request(url, new Request(request, { headers }))
+}
+
+function isLinkViewerPage(request: Request, shareableId: string): boolean {
+  const { pathname } = new URL(request.url)
+  return (
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    (pathname === '/' || pathname === `/a/${encodeURIComponent(shareableId)}`)
+  )
+}
+
+function prefersText(accept: string | null): boolean {
+  const ranges = (accept ?? '').split(',').map((range, order) => {
+    const [type = '', ...params] = range
+      .split(';')
+      .map((part) => part.trim().toLowerCase())
+    const q = params.find((param) => param.startsWith('q='))
+    return { type, q: q === undefined ? 1 : Number(q.slice(2)) || 0, order }
+  })
+  const text = ranges
+    .filter(
+      (range) => range.type === 'text/markdown' || range.type === 'text/plain',
+    )
+    .sort((a, b) => b.q - a.q || a.order - b.order)[0]
+  const html = ['text/html', 'text/*', '*/*']
+    .map((type) => ranges.find((range) => range.type === type))
+    .find((range) => range !== undefined)
+  if (!text || text.q === 0) return false
+  return (
+    !html || text.q > html.q || (text.q === html.q && text.order < html.order)
+  )
+}
+
+function withVaryAccept(response: Response): Response {
+  const copy = new Response(response.body, response)
+  copy.headers.append('Vary', 'Accept')
+  return copy
 }
 
 function isLinkDomainManifestRequest(url: URL, encodedId: string): boolean {

@@ -9,6 +9,8 @@ import { TooltipProvider } from '~/components/ui/tooltip'
 import { BOT_EMAIL_DOMAIN } from '~/lib/bot-account'
 import { verifySandboxTokenDetailed } from '~/lib/sandbox-token'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
+import { r2OnMemory } from '~/test/r2-on-memory'
+import { Window } from 'happy-dom'
 import { renderLocaleMarkup } from '~/test/locale-render'
 import { routeContext } from '~/test/route-args'
 import { sessionUser } from '~/test/auth-fixtures'
@@ -21,6 +23,7 @@ const d1 = vi.hoisted(() => ({
   afterStatement: null as ((sql: string) => void) | null,
 }))
 const commentLiveMock = vi.hoisted(() => ({ getByName: vi.fn() }))
+const bucketRef = vi.hoisted(() => ({ current: null as R2Bucket | null }))
 
 vi.mock('cloudflare:workers', async () => {
   const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
@@ -47,6 +50,9 @@ vi.mock('cloudflare:workers', async () => {
       BETTER_AUTH_URL: 'https://artifactshare.com',
       VIEW_DEDUP: {},
       ARTIFACT_LIVE: commentLiveMock,
+      get BUCKET() {
+        return bucketRef.current
+      },
       DB: {
         prepare: (sql: string) => {
           d1.statements.push(sql)
@@ -82,7 +88,7 @@ vi.mock('~/services/link/link-abuse-signals.server', () => ({
 }))
 
 import { AgentHelpContent, buildPreauthCliOpenCommand } from './+viewer'
-import { loader, meta } from './index'
+import ViewerRoute, { loader, meta } from './index'
 
 const AT = '2026-01-01T00:00:00.000Z'
 const PUBLISHED_AT = '2026-05-24T00:00:00.000Z'
@@ -307,6 +313,7 @@ function seedBridgeAttribution(
 function seedViewerWorld() {
   const { sqlite, db } = createMigratedInMemoryDb()
   sqliteRef.current = sqlite
+  bucketRef.current = r2OnMemory()
   d1.statements.length = 0
   d1.failing = null
   d1.afterStatement = null
@@ -1602,6 +1609,96 @@ describe('/a/:id loader', () => {
       )
     },
   )
+
+  async function openMarkdownLink(
+    viewer: 'anonymous' | 'owner',
+    plan: 'plus' | 'free',
+    source: string,
+  ) {
+    const { sqlite } = seedViewerWorld()
+    sqlite.prepare(`UPDATE workspaces SET plan = ? WHERE id = 'ws1'`).run(plan)
+    sqlite.exec(`
+      UPDATE shareables SET visibility = 'link', name = 'notes.md',
+        artifact_kind = 'markdown_page' WHERE id = '${ARTIFACT}';
+      UPDATE versions SET artifact_kind = 'markdown_page',
+        entrypoint_path = '/notes.md' WHERE id = 'v1';
+    `)
+    await bucketRef.current!.put(`artifacts/${ARTIFACT}/v1/index.html`, source)
+    recordViewAndNotifyViewCountMock.mockResolvedValue({ counted: true })
+    const { context } =
+      viewer === 'anonymous' ? viewerSession(null, ARTIFACT) : viewerSession()
+    const result = await openViewer(context)
+    expect(result.kind).toBe('ok')
+    return {
+      html: renderLocaleMarkup(
+        <TooltipProvider>
+          <ViewerRoute loaderData={result} />
+        </TooltipProvider>,
+        { locale: 'en' },
+      ),
+      alternates: meta({ loaderData: result }).filter(
+        (tag) => 'tagName' in tag && tag.tagName === 'link',
+      ),
+    }
+  }
+
+  test.each([
+    { viewer: 'anonymous', plan: 'plus', shown: true },
+    { viewer: 'owner', plan: 'plus', shown: false },
+    { viewer: 'anonymous', plan: 'free', shown: false },
+  ] as const)(
+    'puts the artifact text in the viewer HTML for $viewer on $plan: $shown',
+    async ({ viewer, plan, shown }) => {
+      const { html, alternates } = await openMarkdownLink(
+        viewer,
+        plan,
+        '# Launch plan\n\nShip <b>the</b> text & keep the iframe.\n',
+      )
+
+      expect(html.includes('# Launch plan')).toBe(shown)
+      expect(
+        html.includes(
+          'Ship &lt;b&gt;the&lt;/b&gt; text &amp; keep the iframe.',
+        ),
+      ).toBe(shown)
+      expect(html).not.toContain('<b>the</b>')
+      expect(alternates).toEqual(
+        shown
+          ? [
+              {
+                tagName: 'link',
+                rel: 'alternate',
+                type: 'text/markdown',
+                href: `https://${ARTIFACT}.artifactshare.link/a/${ARTIFACT}/text`,
+              },
+            ]
+          : [],
+      )
+      if (shown) {
+        const window = new Window()
+        window.document.body.innerHTML = html
+        const holder = [...window.document.querySelectorAll('[inert]')].find(
+          (element) => element.textContent.includes('# Launch plan'),
+        )
+        expect(holder).toBeDefined()
+        expect(holder!.closest('[hidden], [aria-hidden="true"]')).toBeNull()
+        expect(html).not.toContain(`/a/${ARTIFACT}/text`)
+        await window.happyDOM.close()
+      }
+    },
+  )
+
+  test('cuts long artifact text in the viewer HTML and points to the full text', async () => {
+    const source = `${'a'.repeat(20_000)}TAIL-BEYOND-THE-CAP`
+
+    const { html } = await openMarkdownLink('anonymous', 'plus', source)
+
+    expect(html).toContain('a'.repeat(20_000))
+    expect(html).not.toContain('TAIL-BEYOND-THE-CAP')
+    expect(html).toContain(
+      `The text above is cut short. Full text: <a href="/a/${ARTIFACT}/text">/a/${ARTIFACT}/text</a>`,
+    )
+  })
 
   test('logs and contains view recording failure from waitUntil', async () => {
     const { sqlite } = seedViewerWorld()

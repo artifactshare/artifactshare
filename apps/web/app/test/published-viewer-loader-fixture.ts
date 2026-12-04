@@ -11,13 +11,14 @@ const testAuthSecret = vi.hoisted(
   () => 'test-secret-with-enough-entropy-for-hmac',
 )
 
-vi.mock('cloudflare:workers', () => ({
+vi.mock('cloudflare:workers', async () => ({
   env: {
     APP_ENV: 'production',
     BETTER_AUTH_SECRET: testAuthSecret,
     BETTER_AUTH_URL: 'https://artifactshare.com',
     VIEW_DEDUP: {},
     ARTIFACT_LIVE: {},
+    BUCKET: (await import('~/test/r2-on-memory')).r2OnMemory(),
   },
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => db }))

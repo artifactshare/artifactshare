@@ -21,6 +21,10 @@ import { lowerEmail } from '~/lib/grant-emails.server'
 import { isProduction, linkViewerUrl, devAppPort } from '~/lib/hosts'
 import { isPrefetchRequest } from '~/lib/prefetch-request.server'
 import { anonymousLinkLowTrust } from '~/services/link/link-trust.server'
+import {
+  readArtifactText,
+  type ArtifactText,
+} from '~/services/artifact/artifact-text.server'
 import { linkViewerHistoryUrl } from '~/lib/link-viewer-history'
 import { signSandboxUrl } from '~/lib/sandbox-token'
 import { normalizeEmailDomain } from '~/lib/workspace-domains'
@@ -70,8 +74,11 @@ import { loadViewerRevisitContext } from '~/services/viewer/viewer-revisit.serve
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
 import type { Route } from './+types/index'
 
+export type ViewerArtifactText = ArtifactText & { truncated: boolean }
+
 interface ArtifactSummary {
   entrypointPath?: string | null
+  text?: ViewerArtifactText | null
   id: string
   storageKey: string
   name: string
@@ -981,12 +988,13 @@ async function buildLinkAnonymousResponse(
 
   const fileName = shareable.name
   const isStaticSite = shareable.version_artifact_kind === 'static_site'
-  const [lowTrust, bridgeAttribution, bundlePaths] = await Promise.all([
+  const [lowTrust, bridgeAttribution, bundlePaths, text] = await Promise.all([
     anonymousLinkLowTrust(db, shareable),
     shareable.owner_kind === 'bot'
       ? loadBridgeAttributionOrNull(db, shareable.current_version_id!)
       : null,
     isStaticSite ? loadBundlePaths(db, shareable.current_version_id!) : null,
+    loadViewerText(shareable),
   ])
   const ownerName = shareable.owner_name
   const ownerInitial = getOwnerInitial(ownerName, shareable.owner_email ?? '')
@@ -1003,6 +1011,7 @@ async function buildLinkAnonymousResponse(
     id: shareable.id,
     storageKey,
     entrypointPath: shareable.entrypoint_path,
+    text: lowTrust ? null : text,
     name: fileName,
     derivedTitle: shareable.derived_title,
     titleOverride: shareable.title_override,
@@ -1152,6 +1161,34 @@ async function buildLinkAnonymousResponse(
     },
     anonymousCookieHeader,
   )
+}
+
+const VIEWER_TEXT_CHARS = 20_000
+
+async function loadViewerText(shareable: {
+  id: string
+  r2_key: string
+  entrypoint_path: string | null
+  version_artifact_kind: string | null
+}): Promise<ViewerArtifactText | null> {
+  try {
+    const loaded = await readArtifactText({
+      r2_key: shareable.r2_key,
+      entrypoint_path: shareable.entrypoint_path,
+      artifact_kind: shareable.version_artifact_kind,
+    })
+    if (!loaded?.text.trim()) return null
+    return {
+      format: loaded.format,
+      text: loaded.text.slice(0, VIEWER_TEXT_CHARS),
+      truncated: loaded.text.length > VIEWER_TEXT_CHARS,
+    }
+  } catch (error) {
+    logErrorDiagnostic('viewer_text_failed', error, {
+      shareableId: shareable.id,
+    })
+    return null
+  }
 }
 
 function loadBridgeAttribution(
