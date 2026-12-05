@@ -38,7 +38,6 @@ vi.mock('cloudflare:workers', () => ({
 const {
   authObservationPayload,
   authRouteGroup,
-  requireBridgeBearerMiddleware,
   requireUserApiWithBearerMiddleware,
   requireUserMiddleware,
   sessionMiddleware,
@@ -144,12 +143,7 @@ describe('requireUserApiWithBearerMiddleware', () => {
     vi.restoreAllMocks()
   })
 
-  test.each([
-    '/api/cli/artifacts',
-    '/api/cli/doctor',
-    '/api/cli/resolve',
-    '/api/bridge/v1/health',
-  ])(
+  test.each(['/api/cli/artifacts', '/api/cli/doctor', '/api/cli/resolve'])(
     'does not invoke the handler for unknown authority on %s',
     async (path) => {
       const context = createContext()
@@ -387,78 +381,6 @@ describe('requireUserApiWithBearerMiddleware', () => {
     expect(response.status).toBe(401)
     await expect(response.text()).resolves.toBe('Unauthorized')
     expect(getSessionUserFromBearerMock).toHaveBeenCalledTimes(1)
-  })
-
-  test('returns bridge JSON for an invalid bridge bearer', async () => {
-    getSessionUserFromBearerMock.mockResolvedValue(null)
-    const request = new Request('https://example.test/api/bridge/v1/health', {
-      headers: { Authorization: 'Bearer invalid-session-token' },
-    })
-
-    const response = (await requireBridgeBearerMiddleware(
-      createArgs(request),
-      vi.fn(),
-    )) as Response
-
-    expect(response.status).toBe(401)
-    await expect(response.json()).resolves.toMatchObject({
-      schema_version: 1,
-      ok: false,
-      error: { code: 'unauthorized', retryable: false },
-    })
-  })
-
-  test('returns bridge JSON when a non-bridge authority is scope denied', async () => {
-    getSessionUserFromBearerMock.mockResolvedValue({ id: 'agent-user' })
-    resolveCliAuthorityBySessionTokenMock.mockResolvedValue({
-      kind: 'agent',
-      familyId: 'family-1',
-      workspaceId: 'workspace-1',
-      projectId: 'project-1',
-      projectNameSnapshot: 'Project',
-      agentProfileId: 'agent-1',
-    })
-    const request = new Request('https://example.test/api/bridge/v1/requests', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer session-token' },
-    })
-
-    const response = (await requireBridgeBearerMiddleware(
-      createArgs(request),
-      vi.fn(),
-    )) as Response
-
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toMatchObject({
-      schema_version: 1,
-      ok: false,
-      error: { code: 'unsupported-authority', retryable: false },
-    })
-  })
-
-  test('returns retryable bridge JSON when bearer resolution throws', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
-    getSessionUserFromBearerMock.mockRejectedValue(new Error('D1 unavailable'))
-    const request = new Request('https://example.test/api/bridge/v1/health', {
-      headers: { Authorization: 'Bearer session-token' },
-    })
-
-    const response = (await requireBridgeBearerMiddleware(
-      createArgs(request),
-      vi.fn(),
-    )) as Response
-
-    expect(response.status).toBe(500)
-    await expect(response.json()).resolves.toMatchObject({
-      schema_version: 1,
-      ok: false,
-      error: {
-        code: 'internal-error',
-        retryable: true,
-        retry_after_ms: 1_000,
-      },
-    })
-    expect(consoleError).toHaveBeenCalled()
   })
 })
 

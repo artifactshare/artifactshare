@@ -197,20 +197,18 @@ export function BotSection({
                       <div className="flex flex-wrap gap-[var(--spacing-2)]">
                         {status !== 'stopped' ? (
                           <>
-                            {bot.destinationsEditable !== false ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                id={`bot-destinations-${bot.id}`}
-                                onClick={() => {
-                                  setNotice(null)
-                                  setEditTarget(bot)
-                                }}
-                              >
-                                {t('team.bots.editDestinations')}
-                              </Button>
-                            ) : null}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              id={`bot-destinations-${bot.id}`}
+                              onClick={() => {
+                                setNotice(null)
+                                setEditTarget(bot)
+                              }}
+                            >
+                              {t('team.bots.editDestinations')}
+                            </Button>
                             <Button
                               type="button"
                               variant="outline"

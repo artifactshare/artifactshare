@@ -17,7 +17,6 @@ import {
 import * as access from '~/modules/access'
 import { type CommentThreadView } from '~/lib/comments'
 import { isExternalAuthorEmail } from '~/lib/grant-emails'
-import { lowerEmail } from '~/lib/grant-emails.server'
 import { isProduction, linkViewerUrl, devAppPort } from '~/lib/hosts'
 import { isPrefetchRequest } from '~/lib/prefetch-request.server'
 import { anonymousLinkLowTrust } from '~/services/link/link-trust.server'
@@ -27,7 +26,6 @@ import {
 } from '~/services/artifact/artifact-text.server'
 import { linkViewerHistoryUrl } from '~/lib/link-viewer-history'
 import { signSandboxUrl } from '~/lib/sandbox-token'
-import { normalizeEmailDomain } from '~/lib/workspace-domains'
 import { normalizeWorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import {
   availableVisibilitiesFor,
@@ -69,7 +67,6 @@ import {
   logLinkAbuseSignalFailure,
   recordAnonymousViewSignalAndMaybeJudge,
 } from '~/services/link/link-abuse-signals.server'
-import { findWorkspaceIdByDomainClaim } from '~/services/workspace/workspace-domain-claims.server'
 import { loadViewerRevisitContext } from '~/services/viewer/viewer-revisit.server'
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
 import type { Route } from './+types/index'
@@ -88,7 +85,6 @@ interface ArtifactSummary {
   ownerId: string
   ownerEmail: string | null
   ownerName: string | null
-  bridgeRequesterLabel: string | null
   ownerImage: string | null
   ownerInitial: string
   ownerIsExternal: boolean
@@ -305,7 +301,6 @@ export async function loader({
           'return_project.base_visibility as return_project_base_visibility',
           'return_project.archived_at as return_project_archived_at',
           'artifact_ws.hd as artifact_workspace_hd',
-          'artifact_ws.email_domain as artifact_workspace_email_domain',
           'artifact_ws.plan as artifact_workspace_plan',
           'artifact_ws.link_sharing_enabled as artifact_workspace_link_sharing_enabled',
           'artifact_ws.link_expiry_default_days as artifact_workspace_link_expiry_default_days',
@@ -492,7 +487,6 @@ export async function loader({
     commentAccess,
     latestCommentCreatedAt,
     viewerListStats,
-    bridgeAttribution,
     bundleFiles,
   ] = await Promise.all([
     loadHistoryVersions(
@@ -534,9 +528,6 @@ export async function loader({
           return null
         })
       : null,
-    shareable.owner_kind === 'bot'
-      ? loadBridgeAttributionOrNull(db, displayedVersion.id)
-      : null,
     isStaticSite ? loadBundlePaths(db, displayedVersion.id) : null,
   ])
   const { canReplaceFile, grants, hasDirectGrants, retentionMetadata } =
@@ -562,7 +553,7 @@ export async function loader({
     throw new Response('Not found', { status: 404 })
   }
   const displayedVersionOrdinal = displayedHistoryVersion.ordinal
-  const [comments, revisitContext, bridgeRequester] = await Promise.all([
+  const [comments, revisitContext] = await Promise.all([
     isHistoricalVersion
       ? ([] as ReadonlyArray<CommentThreadView>)
       : loadCommentThreads(db, commentAccess, user),
@@ -577,15 +568,6 @@ export async function loader({
           return null
         })
       : null,
-    bridgeRequesterPresentation(
-      db,
-      bridgeAttribution,
-      shareable.workspace_id,
-      shareable.artifact_workspace_hd,
-      shareable.artifact_workspace_email_domain,
-      shareable.container_creator_email,
-      { allowEmailFallback: shareable.workspace_id === user.workspaceId },
-    ),
   ])
   const canViewViewerList = viewerListStats?.requesterEligible ?? false
   const showViewerListMetaEntry = canViewViewerList
@@ -607,16 +589,13 @@ export async function loader({
     ownerId: shareable.owner_user_id,
     ownerEmail: shareable.owner_email,
     ownerName,
-    bridgeRequesterLabel: bridgeRequester.label,
     ownerImage: shareable.owner_image,
     ownerInitial,
-    ownerIsExternal: bridgeAttribution
-      ? bridgeRequester.isExternal
-      : isExternalAuthorEmail(
-          shareable.owner_email,
-          shareable.artifact_workspace_hd,
-          shareable.container_creator_email,
-        ),
+    ownerIsExternal: isExternalAuthorEmail(
+      shareable.owner_email,
+      shareable.artifact_workspace_hd,
+      shareable.container_creator_email,
+    ),
     ownerKind,
     viewCount: Number(shareable.view_count ?? 0),
     visibility: shareable.visibility,
@@ -927,10 +906,7 @@ async function buildLinkAnonymousResponse(
     owner_image: string | null
     owner_created_at: string
     workspace_id: string
-    artifact_workspace_hd: string | null
-    artifact_workspace_email_domain: string | null
     artifact_workspace_plan: BillingPlan | null
-    container_creator_email: string | null
     r2_key: string
     entrypoint_path: string | null
     fallback_to_index: number | null
@@ -988,25 +964,13 @@ async function buildLinkAnonymousResponse(
 
   const fileName = shareable.name
   const isStaticSite = shareable.version_artifact_kind === 'static_site'
-  const [lowTrust, bridgeAttribution, bundlePaths, text] = await Promise.all([
+  const [lowTrust, bundlePaths, text] = await Promise.all([
     anonymousLinkLowTrust(db, shareable),
-    shareable.owner_kind === 'bot'
-      ? loadBridgeAttributionOrNull(db, shareable.current_version_id!)
-      : null,
     isStaticSite ? loadBundlePaths(db, shareable.current_version_id!) : null,
     loadViewerText(shareable),
   ])
   const ownerName = shareable.owner_name
   const ownerInitial = getOwnerInitial(ownerName, shareable.owner_email ?? '')
-  const bridgeRequester = await bridgeRequesterPresentation(
-    db,
-    bridgeAttribution,
-    shareable.workspace_id,
-    shareable.artifact_workspace_hd,
-    shareable.artifact_workspace_email_domain,
-    shareable.container_creator_email,
-    { allowEmailFallback: false },
-  )
   const baseArtifact = {
     id: shareable.id,
     storageKey,
@@ -1019,10 +983,9 @@ async function buildLinkAnonymousResponse(
     ownerId: shareable.owner_user_id,
     ownerEmail: shareable.owner_email,
     ownerName,
-    bridgeRequesterLabel: bridgeRequester.label,
     ownerImage: shareable.owner_image,
     ownerInitial,
-    ownerIsExternal: bridgeRequester.isExternal,
+    ownerIsExternal: false,
     ownerKind: shareable.owner_kind,
     viewCount: Number(shareable.view_count ?? 0),
     visibility: shareable.visibility as Visibility,
@@ -1188,101 +1151,6 @@ async function loadViewerText(shareable: {
       shareableId: shareable.id,
     })
     return null
-  }
-}
-
-function loadBridgeAttribution(
-  db: ReturnType<typeof createDb>,
-  versionId: string,
-) {
-  return db
-    .selectFrom('bridge_operations')
-    .select(['requester_display_name', 'requester_verified_email'])
-    .where('version_id', '=', versionId)
-    .executeTakeFirst()
-}
-
-async function loadBridgeAttributionOrNull(
-  db: ReturnType<typeof createDb>,
-  versionId: string,
-) {
-  try {
-    return await loadBridgeAttribution(db, versionId)
-  } catch (error) {
-    logErrorDiagnostic('bridge attribution failed', error)
-    return null
-  }
-}
-
-const EMAIL_ADDRESS_IN_TEXT = /[^\s<>]+@[^\s<>]+/u
-
-async function bridgeRequesterPresentation(
-  db: ReturnType<typeof createDb>,
-  attribution: Awaited<ReturnType<typeof loadBridgeAttribution>> | null,
-  workspaceId: string,
-  workspaceHd: string | null,
-  workspaceEmailDomain: string | null,
-  selfEmail: string | null,
-  options: { allowEmailFallback: boolean },
-) {
-  if (!attribution) return { label: null, isExternal: false }
-
-  const displayName = attribution.requester_display_name
-  const displayNameIsEmail =
-    displayName !== null && EMAIL_ADDRESS_IN_TEXT.test(displayName)
-  const label =
-    (displayNameIsEmail ? null : displayName) ??
-    (options.allowEmailFallback ? attribution.requester_verified_email : null)
-
-  const workspaceDomain = workspaceHd ?? workspaceEmailDomain
-  let isExternal =
-    label !== null &&
-    isExternalAuthorEmail(
-      attribution.requester_verified_email,
-      workspaceDomain,
-      selfEmail,
-    )
-  if (isExternal) {
-    try {
-      const activeMember = await db
-        .selectFrom('users')
-        .innerJoin('workspace_members', (join) =>
-          join
-            .onRef('workspace_members.user_id', '=', 'users.id')
-            .on('workspace_members.workspace_id', '=', workspaceId),
-        )
-        .select('users.id')
-        .where('users.kind', '=', 'human')
-        .where('workspace_members.status', '!=', 'removed')
-        .where(
-          lowerEmail('users.email'),
-          '=',
-          attribution.requester_verified_email,
-        )
-        .executeTakeFirst()
-      if (activeMember) isExternal = false
-    } catch (error) {
-      logErrorDiagnostic('bridge requester membership lookup failed', error)
-    }
-  }
-  if (isExternal) {
-    const requesterDomain = normalizeEmailDomain(
-      attribution.requester_verified_email,
-    )
-    let claimedWorkspaceId: string | null = null
-    try {
-      claimedWorkspaceId = requesterDomain
-        ? await findWorkspaceIdByDomainClaim(db, requesterDomain)
-        : null
-    } catch (error) {
-      logErrorDiagnostic('bridge requester domain claim lookup failed', error)
-    }
-    if (claimedWorkspaceId === workspaceId) isExternal = false
-  }
-
-  return {
-    label,
-    isExternal,
   }
 }
 

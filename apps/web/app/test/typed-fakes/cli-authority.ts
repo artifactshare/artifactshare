@@ -46,20 +46,4 @@ export const cliAuthority = {
       kind: 'agent',
     }
   },
-  bridge(
-    overrides: Partial<Omit<Variant<'bridge'>, 'kind'>> = {},
-  ): Variant<'bridge'> {
-    return {
-      familyId: 'family-bridge',
-      bridgeAuthorityId: 'bridge-1',
-      workspaceId: 'ws1',
-      fallbackProjectId: 'fallback-1',
-      agentProfileId: 'agent-bridge',
-      sourceKind: 'qm',
-      sourceInstallationId: 'install-1',
-      externalWorkspaceId: 'slack-ws-1',
-      ...overrides,
-      kind: 'bridge',
-    }
-  },
 }

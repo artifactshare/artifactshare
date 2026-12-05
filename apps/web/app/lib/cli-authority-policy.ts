@@ -28,17 +28,6 @@ export type CliAuthority =
       approvedProjects?: { id: string; name: string }[]
       agentProfileId: string
     }
-  | {
-      kind: 'bridge'
-      familyId: string
-      bridgeAuthorityId: string
-      workspaceId: string
-      fallbackProjectId: string
-      agentProfileId: string
-      sourceKind: string
-      sourceInstallationId: string
-      externalWorkspaceId: string
-    }
 
 export function cliReadAuthority(authority: CliAuthority | null | undefined) {
   if (!authority) return null
@@ -49,7 +38,6 @@ export function cliReadAuthority(authority: CliAuthority | null | undefined) {
       return authority
     case 'unrestricted':
     case 'bootstrap':
-    case 'bridge':
       return null
     default: {
       authority satisfies never
@@ -66,7 +54,6 @@ export function cliWriteAuthority(authority: CliAuthority | null | undefined) {
     case 'unrestricted':
     case 'bootstrap':
       return null
-    case 'bridge':
     case 'publisher':
       return 'denied'
     default: {
@@ -87,29 +74,11 @@ export function allowsHumanCliMutation(
     case 'bootstrap':
       return allowBootstrap
     case 'agent':
-    case 'bridge':
     case 'publisher':
       return false
     default: {
       authority satisfies never
       return false
-    }
-  }
-}
-
-export function bridgeCliAuthority(authority: CliAuthority | null | undefined) {
-  if (!authority) return null
-  switch (authority.kind) {
-    case 'bridge':
-      return authority
-    case 'unrestricted':
-    case 'bootstrap':
-    case 'agent':
-    case 'publisher':
-      return null
-    default: {
-      authority satisfies never
-      return null
     }
   }
 }

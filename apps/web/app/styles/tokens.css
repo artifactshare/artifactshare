@@ -36,7 +36,6 @@
   --anim-spin-duration: 800ms;
   --max-width-viewer-title: min(46vw, 640px);
   --max-width-viewer-project: min(160px, 42vw);
-  --max-width-viewer-attribution: min(144px, 32vw);
   --width-viewer-attribution-popover: min(
     288px,
     calc(100vw - var(--spacing-4))

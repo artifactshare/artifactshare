@@ -56,7 +56,6 @@ export function agentDestinationSql(
         AND scope_user.workspace_id = scope_family.workspace_id
         AND scope_family.agent_profile_id = ${authority.agentProfileId}
         AND scope_family.preset = 'agent' AND scope_family.status = 'active'
-        AND scope_family.bridge_authority_id IS NULL
         AND EXISTS (SELECT 1 FROM cli_refresh_credentials scope_credential
           WHERE scope_credential.family_id = scope_family.family_id
             AND scope_credential.revoked_at IS NULL AND scope_credential.expires_at > ${nowIso()})
@@ -64,7 +63,6 @@ export function agentDestinationSql(
           (scope_user.kind = 'human' AND scope_family.project_id = ${containerId}
             AND ${containerId} = ${authority.projectId})
           OR (scope_user.kind = 'bot' AND scope_user.bot_stopped_at IS NULL
-            AND NOT EXISTS (SELECT 1 FROM bridge_authorities scope_bridge WHERE scope_bridge.bot_user_id = scope_user.id)
             AND EXISTS (SELECT 1 FROM bot_destination_projects scope_destination
               WHERE scope_destination.family_id = scope_family.family_id
                 AND scope_destination.project_id = ${containerId}))

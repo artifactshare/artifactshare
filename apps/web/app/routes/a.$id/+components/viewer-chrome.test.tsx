@@ -331,58 +331,12 @@ describe('ViewerChrome', () => {
     expect(html).not.toContain('role="button"')
   })
 
-  test('attributes a bridge-published artifact to the requester via the bot', () => {
-    const html = renderChrome({
-      artifact: {
-        ...artifact,
-        ownerName: 'Publishing bot',
-        ownerEmail: 'publishing-bot@example.com',
-        ownerKind: 'bot',
-        bridgeRequesterLabel: 'Aki Tanaka',
-        ownerIsExternal: true,
-      },
-      user: null,
-      renderType: 'html',
-    })
-
-    expect(html).toContain('data-bridge-attribution-trigger="true"')
-    expect(html).toContain('title="Aki Tanaka"')
-    expect(html).toContain('aria-label="Show share details for Aki Tanaka"')
-    expect(html).not.toContain('(via Publishing bot)')
-    expect(html).not.toContain('External')
-    expect(html).not.toContain('data-testid="bot-badge"')
-    expect(html).not.toContain('aki@example.com')
-    expect(html).toMatch(
-      /<span[^>]*data-viewer-owner-segment[^>]*class="[^"]*max-viewer:hidden[^"]*"/,
-    )
-    expect(html).toContain('max-viewer:inline-flex max-phone:hidden')
-  })
-
-  test('falls back to the verified requester email for bridge attribution', () => {
+  test('keeps the publishing bot readable on anonymous phones', () => {
     const html = renderChrome({
       artifact: {
         ...artifact,
         ownerName: 'Publishing bot',
         ownerKind: 'bot',
-        bridgeRequesterLabel: 'aki@example.com',
-      },
-      user: null,
-      renderType: 'html',
-    })
-
-    expect(html).toContain('title="aki@example.com"')
-    expect(html).toContain(
-      'aria-label="Show share details for aki@example.com"',
-    )
-  })
-
-  test('keeps the publishing bot readable on anonymous phones without a requester label', () => {
-    const html = renderChrome({
-      artifact: {
-        ...artifact,
-        ownerName: 'Publishing bot',
-        ownerKind: 'bot',
-        bridgeRequesterLabel: null,
       },
       user: null,
       renderType: 'html',

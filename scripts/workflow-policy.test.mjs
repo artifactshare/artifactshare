@@ -11,7 +11,6 @@ const secretOwners = new Map([
     'CLOUDFLARE_API_TOKEN',
     ['deploy-production.yml', 'observability-token-probe.yml'],
   ],
-  ['NPM_QM_BRIDGE_BOOTSTRAP_TOKEN', ['release-qm-bridge.yml']],
 ])
 
 // npm provenance needs an OIDC token, and only in the job that publishes.
@@ -509,7 +508,7 @@ for (const [name, overrides, expected, file] of [
       steps: [checkoutStep, secretStep('CLOUDFLARE_API_TOKEN')],
     }),
     ['secret-allowlist'],
-    'release-qm-bridge.yml',
+    'release-cli.yml',
   ],
   [
     'rejects a secret outside the production environment',

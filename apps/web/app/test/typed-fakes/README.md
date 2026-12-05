@@ -1,7 +1,7 @@
 # Typed test fakes
 
-Use `cliAuthority.agent({ workspaceId })` (or unrestricted, bootstrap, publisher,
-bridge), `workerEnv` for scheduled Worker dependencies, `stripeSubscription` and
+Use `cliAuthority.agent({ workspaceId })` (or unrestricted, bootstrap,
+publisher), `workerEnv` for scheduled Worker dependencies, `stripeSubscription` and
 `stripeClient` for billing sync, `dataTransfer` for upload expansion,
 `d1Database`/`d1Statement` for the D1 adapter, and `parentWindow(page)` for the
 PDF/video parent fixture controls. Each accepts partial typed overrides. Unused

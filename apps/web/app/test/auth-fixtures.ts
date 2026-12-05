@@ -105,20 +105,3 @@ export function publisherAuthority(
     ...overrides,
   }
 }
-
-export function bridgeAuthority(
-  overrides: Partial<AuthorityOf<'bridge'>> = {},
-): CliAuthority {
-  return {
-    kind: 'bridge',
-    familyId: 'family-1',
-    bridgeAuthorityId: 'bridge-1',
-    workspaceId: 'ws1',
-    fallbackProjectId: 'project-1',
-    agentProfileId: 'agent-1',
-    sourceKind: 'slack',
-    sourceInstallationId: 'install-1',
-    externalWorkspaceId: 'external-1',
-    ...overrides,
-  }
-}

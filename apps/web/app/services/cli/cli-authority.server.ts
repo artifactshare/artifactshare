@@ -57,11 +57,6 @@ async function resolveAuthority(
         'cli_session_authorities.family_id',
       )
       .leftJoin(
-        'bridge_authorities',
-        'bridge_authorities.id',
-        'cli_family_authorities.bridge_authority_id',
-      )
-      .leftJoin(
         'bot_inventory',
         'bot_inventory.bot_user_id',
         'sessions.user_id',
@@ -95,35 +90,7 @@ async function resolveAuthority(
             >`${sql.ref('cli_family_authorities.project_name_snapshot')}`
         ).as('project_name_snapshot'),
         'cli_family_authorities.agent_profile_id',
-        'cli_family_authorities.bridge_authority_id',
         'cli_family_authorities.status',
-        'bridge_authorities.workspace_id as bridge_workspace_id',
-        'bridge_authorities.id as bridge_row_id',
-        'bridge_authorities.bot_user_id as bridge_bot_user_id',
-        'bridge_authorities.agent_profile_id as bridge_agent_profile_id',
-        (identifiersOnly
-          ? sql<
-              string | null
-            >`CASE WHEN ${sql.ref('bridge_authorities.source_kind')} IS NULL THEN NULL WHEN ${sql.ref('bridge_authorities.source_kind')} = '' THEN '' ELSE 'valid' END`
-          : sql<string | null>`${sql.ref('bridge_authorities.source_kind')}`
-        ).as('bridge_source_kind'),
-        (identifiersOnly
-          ? sql<
-              string | null
-            >`CASE WHEN ${sql.ref('bridge_authorities.source_installation_id')} IS NULL THEN NULL WHEN ${sql.ref('bridge_authorities.source_installation_id')} = '' THEN '' ELSE 'valid' END`
-          : sql<
-              string | null
-            >`${sql.ref('bridge_authorities.source_installation_id')}`
-        ).as('bridge_source_installation_id'),
-        (identifiersOnly
-          ? sql<
-              string | null
-            >`CASE WHEN ${sql.ref('bridge_authorities.external_workspace_id')} IS NULL THEN NULL WHEN ${sql.ref('bridge_authorities.external_workspace_id')} = '' THEN '' ELSE 'valid' END`
-          : sql<
-              string | null
-            >`${sql.ref('bridge_authorities.external_workspace_id')}`
-        ).as('bridge_external_workspace_id'),
-        'bridge_authorities.fallback_project_id as bridge_fallback_project_id',
         exists(
           selectFrom('cli_refresh_credentials')
             .select('cli_refresh_credentials.id')
@@ -156,32 +123,6 @@ async function resolveAuthority(
         !row.family_credential_live
       ) {
         return 'denied'
-      }
-      if (row.bridge_authority_id !== null) {
-        if (
-          row.bridge_row_id !== row.bridge_authority_id ||
-          row.bridge_workspace_id !== row.workspace_id ||
-          row.bridge_bot_user_id !== row.user_id ||
-          row.bridge_agent_profile_id !== row.agent_profile_id ||
-          row.bridge_fallback_project_id !== row.project_id ||
-          !row.bridge_source_kind ||
-          !row.bridge_source_installation_id ||
-          !row.bridge_external_workspace_id
-        ) {
-          return 'denied'
-        }
-        if (!identifiersOnly) noteBotUse(row.user_id, row.bot_last_used_at)
-        return {
-          kind: 'bridge',
-          familyId: row.family_id,
-          bridgeAuthorityId: row.bridge_authority_id,
-          workspaceId: row.workspace_id,
-          fallbackProjectId: row.project_id,
-          agentProfileId: row.agent_profile_id,
-          sourceKind: row.bridge_source_kind,
-          sourceInstallationId: row.bridge_source_installation_id,
-          externalWorkspaceId: row.bridge_external_workspace_id,
-        }
       }
       if (!identifiersOnly) noteBotUse(row.user_id, row.bot_last_used_at)
       const approvedProjects = identifiersOnly
@@ -266,7 +207,6 @@ async function resolveAuthority(
         row.publisher_client_id !== client.id ||
         row.project_id !== null ||
         row.agent_profile_id !== null ||
-        row.bridge_authority_id !== null ||
         row.project_name_snapshot !== null
       )
         return 'denied'

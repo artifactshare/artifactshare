@@ -585,7 +585,7 @@ test('migration backfills only ordinary bot families without changing issued aut
     )
   }
   await seedProject('migration')
-  for (const kind of ['ordinary', 'stopped', 'bridge', 'human']) {
+  for (const kind of ['ordinary', 'stopped', 'human']) {
     await database.batch([
       database
         .prepare(
@@ -606,23 +606,15 @@ test('migration backfills only ordinary bot families without changing issued aut
         )
         .bind(`${kind}-profile`, kind, at),
     ])
-    if (kind === 'bridge')
-      await database
-        .prepare(
-          "INSERT INTO bridge_authorities (id,workspace_id,bot_user_id,agent_profile_id,source_kind,source_installation_id,external_workspace_id,fallback_project_id,created_at,updated_at) VALUES ('bridge','migration-ws','bridge','bridge-profile','qm','test','test','migration-project',?,?)",
-        )
-        .bind(at, at)
-        .run()
     await database.batch([
       database
         .prepare(
-          "INSERT INTO cli_family_authorities (family_id,user_id,preset,workspace_id,project_id,project_name_snapshot,agent_profile_id,bridge_authority_id,status,created_at,updated_at) VALUES (?,?,'agent','migration-ws','migration-project','Original name',?,?,?, ?,?)",
+          "INSERT INTO cli_family_authorities (family_id,user_id,preset,workspace_id,project_id,project_name_snapshot,agent_profile_id,status,created_at,updated_at) VALUES (?,?,'agent','migration-ws','migration-project','Original name',?,?,?,?)",
         )
         .bind(
           kind,
           kind,
           `${kind}-profile`,
-          kind === 'bridge' ? kind : null,
           kind === 'stopped' ? 'revoked' : 'active',
           at,
           at,

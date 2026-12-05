@@ -66,42 +66,6 @@ export type DbColumnsMatchSchema = {
   project_bots: Expect<
     Same<DeclaredColumns<DB['project_bots']>, SchemaColumns['project_bots']>
   >
-  bridge_authorities: Expect<
-    Same<
-      DeclaredColumns<DB['bridge_authorities']>,
-      SchemaColumns['bridge_authorities']
-    >
-  >
-  bridge_conversation_ids: Expect<
-    Same<
-      DeclaredColumns<DB['bridge_conversation_ids']>,
-      SchemaColumns['bridge_conversation_ids']
-    >
-  >
-  bridge_conversations: Expect<
-    Same<
-      DeclaredColumns<DB['bridge_conversations']>,
-      SchemaColumns['bridge_conversations']
-    >
-  >
-  bridge_dm_artifacts: Expect<
-    Same<
-      DeclaredColumns<DB['bridge_dm_artifacts']>,
-      SchemaColumns['bridge_dm_artifacts']
-    >
-  >
-  bridge_operations: Expect<
-    Same<
-      DeclaredColumns<DB['bridge_operations']>,
-      SchemaColumns['bridge_operations']
-    >
-  >
-  bridge_requests: Expect<
-    Same<
-      DeclaredColumns<DB['bridge_requests']>,
-      SchemaColumns['bridge_requests']
-    >
-  >
   cli_family_authorities: Expect<
     Same<
       DeclaredColumns<DB['cli_family_authorities']>,

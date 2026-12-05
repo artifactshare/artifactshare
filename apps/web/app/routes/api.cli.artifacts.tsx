@@ -54,8 +54,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   }
   const { project_id: projectId, query, cursor } = queryParams.data
   const resolved = getCliAuthority(context)
-  if (resolved?.kind === 'bridge' || resolved?.kind === 'bootstrap')
-    return cliScopeDeniedResponse()
+  if (resolved?.kind === 'bootstrap') return cliScopeDeniedResponse()
   const authority = cliReadAuthority(resolved)
   if (authority === 'denied') return cliScopeDeniedResponse()
   const auditSubject: BotReadAuditSubject = projectId

@@ -628,7 +628,7 @@ test('the backfill gives every ordinary bot a Can post audience row on each dest
   const open = await seedProject(prefix, 'open', 'workspace')
   const closed = await seedProject(prefix, 'closed', 'private')
   const viewed = await seedProject(prefix, 'viewed', 'workspace')
-  const kinds = ['ordinary', 'revoked', 'bridge', 'human'] as const
+  const kinds = ['ordinary', 'revoked', 'human'] as const
   for (const kind of kinds) {
     await database.batch([
       database
@@ -651,23 +651,15 @@ test('the backfill gives every ordinary bot a Can post audience row on each dest
         )
         .bind(`${kind}-profile`, kind, at),
     ])
-    if (kind === 'bridge')
-      await database
-        .prepare(
-          "INSERT INTO bridge_authorities (id, workspace_id, bot_user_id, agent_profile_id, source_kind, source_installation_id, external_workspace_id, fallback_project_id, created_at, updated_at) VALUES ('bridge', 'backfill-ws', 'bridge', 'bridge-profile', 'qm', 'test', 'test', ?, ?, ?)",
-        )
-        .bind(open, at, at)
-        .run()
     await database
       .prepare(
-        "INSERT INTO cli_family_authorities (family_id, user_id, preset, workspace_id, project_id, project_name_snapshot, agent_profile_id, bridge_authority_id, status, created_at, updated_at) VALUES (?, ?, 'agent', 'backfill-ws', ?, 'open', ?, ?, ?, ?, ?)",
+        "INSERT INTO cli_family_authorities (family_id, user_id, preset, workspace_id, project_id, project_name_snapshot, agent_profile_id, status, created_at, updated_at) VALUES (?, ?, 'agent', 'backfill-ws', ?, 'open', ?, ?, ?, ?)",
       )
       .bind(
         kind,
         kind,
         open,
         `${kind}-profile`,
-        kind === 'bridge' ? 'bridge' : null,
         kind === 'revoked' ? 'revoked' : 'active',
         at,
         at,

@@ -113,77 +113,9 @@ export interface SchemaColumns {
     last_used_at: 'nullable'
     unused_notice_at: 'nullable'
   }
-  bridge_authorities: {
-    agent_profile_id: 'notnull'
-    bot_user_id: 'notnull'
-    created_at: 'notnull'
-    external_workspace_id: 'notnull'
-    fallback_project_id: 'nullable'
-    id: 'notnull'
-    source_installation_id: 'notnull'
-    source_kind: 'notnull'
-    updated_at: 'notnull'
-    workspace_id: 'notnull'
-  }
-  bridge_conversation_ids: {
-    bridge_authority_id: 'notnull'
-    created_at: 'notnull'
-    external_conversation_id: 'notnull'
-    mapping_id: 'notnull'
-  }
-  bridge_conversations: {
-    bridge_authority_id: 'notnull'
-    conversation_kind: 'notnull'
-    conversation_name: 'nullable'
-    created_at: 'notnull'
-    id: 'notnull'
-    privacy_ceiling: 'notnull'
-    privacy_epoch: 'notnull'
-    project_id: 'notnull'
-    updated_at: 'notnull'
-  }
-  bridge_dm_artifacts: {
-    artifact_id: 'notnull'
-    bridge_authority_id: 'notnull'
-    created_at: 'notnull'
-    requester_stable_id: 'notnull'
-  }
-  bridge_operations: {
-    artifact_id: 'notnull'
-    bridge_authority_id: 'notnull'
-    created_at: 'notnull'
-    id: 'notnull'
-    lease_generation: 'notnull'
-    operation: 'notnull'
-    request_id: 'notnull'
-    requester_display_name: 'nullable'
-    requester_stable_id: 'notnull'
-    requester_verified_email: 'notnull'
-    version_id: 'nullable'
-  }
-  bridge_requests: {
-    bridge_authority_id: 'notnull'
-    conversation_ids_json: 'notnull'
-    created_at: 'notnull'
-    lease_expires_at: 'nullable'
-    lease_generation: 'nullable'
-    mapping_created: 'notnull'
-    mapping_id: 'nullable'
-    project_created: 'notnull'
-    request_id: 'notnull'
-    requester_stable_id: 'notnull'
-    requester_verified_email: 'notnull'
-    result_artifact_id: 'nullable'
-    result_version_id: 'nullable'
-    routing_class: 'notnull'
-    stable_digest: 'nullable'
-    status: 'notnull'
-    updated_at: 'notnull'
-  }
   cli_family_authorities: {
     agent_profile_id: 'nullable'
     approved_at: 'nullable'
-    bridge_authority_id: 'nullable'
     created_at: 'notnull'
     device_name: 'nullable'
     family_id: 'notnull'

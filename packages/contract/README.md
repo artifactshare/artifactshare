@@ -89,7 +89,7 @@ unchanged. Authorized history at
 version menu and full history show the label as plain text.
 `GET /api/shareables/:id/versions` remains a current-version lookup.
 Labels are update-only: initial uploads, `share --key`, `append`, preview,
-bridge publishing, and MCP update inputs do not accept them.
+and MCP update inputs do not accept them.
 
 ### Quoted comment positions
 
@@ -121,7 +121,7 @@ Version size is the logical sum of that version's files. Workspace quota counts
 physical objects once across retained versions; only sent files add bytes.
 Pruning keeps objects referenced by remaining versions. Version URLs retain
 immutable manifests. This is a REST API feature: there are no CLI `update`
-flags, MCP inputs, or bridge inputs for inheritance.
+flags or MCP inputs for inheritance.
 
 ### Publisher device credentials (API only)
 

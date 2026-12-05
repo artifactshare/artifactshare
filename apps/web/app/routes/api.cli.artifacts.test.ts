@@ -78,7 +78,7 @@ describe('/api/cli/artifacts', () => {
     expect(listAgentReadableArtifactsMock).not.toHaveBeenCalled()
   })
 
-  test.each(['publisher', 'bridge', 'bootstrap'])(
+  test.each(['publisher', 'bootstrap'])(
     'denies %s search before data access',
     async (kind) => {
       const response = await listArtifacts({

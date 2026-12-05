@@ -648,7 +648,7 @@ describe('owner version retention API', () => {
       fixture.sqlite.prepare('SELECT storage_used_bytes FROM workspaces').get(),
     ).toEqual({ storage_used_bytes: 10 })
   })
-  test.each(['agent', 'bridge', 'bootstrap'])(
+  test.each(['agent', 'bootstrap'])(
     'rejects %s credentials before editing or pruning',
     async (kind) => {
       authority = { kind, preset: 'agent' } as unknown as CliAuthority
