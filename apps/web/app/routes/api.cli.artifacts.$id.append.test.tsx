@@ -6,7 +6,6 @@ import { expectApiError } from '~/test/api-error'
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
 const publishMock = vi.hoisted(() => vi.fn())
-const publishPrincipalMock = vi.hoisted(() => vi.fn())
 vi.mock('~/services/db.server', () => ({
   withDb: (callback: (db: unknown) => unknown) => callback({}),
 }))
@@ -20,7 +19,6 @@ vi.mock('~/middleware/auth', () => ({
 }))
 vi.mock('~/modules/publish', () => ({
   publish: publishMock,
-  publishPrincipal: publishPrincipalMock,
 }))
 
 import { action, middleware } from './api.cli.artifacts.$id.append'
@@ -47,7 +45,6 @@ describe('/api/cli/artifacts/:id/append', () => {
         visibility: 'private',
       }
     })
-    publishPrincipalMock.mockReset().mockReturnValue({ kind: 'human' })
     viewer = owner
   })
 
@@ -102,12 +99,12 @@ describe('/api/cli/artifacts/:id/append', () => {
     } as never)
 
     expect(response.status).toBe(200)
-    expect(publishPrincipalMock).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'u1' }),
-      null,
-    )
     expect(publishMock).toHaveBeenCalledWith({
-      actor: { kind: 'human' },
+      actor: {
+        kind: 'human',
+        user: expect.objectContaining({ id: 'u1' }),
+        channel: { via: 'web' },
+      },
       target: { kind: 'append', artifactId: 'abc123def4' },
       content: { kind: 'append', content: expect.any(Function) },
       waitUntil: expect.any(Function),
@@ -164,10 +161,7 @@ describe('/api/cli/artifacts/:id/append', () => {
                 '~/modules/publish',
               )
             publishMock.mockImplementation(actual.publish)
-            publishPrincipalMock.mockReturnValue({
-              kind: 'human',
-              user: { ...viewer, selfUploadEnabled: false },
-            })
+            viewer = { ...owner, selfUploadEnabled: false }
           }
           const request = new Request(
             'https://artifactshare.test/api/cli/artifacts/abc123def4/append',

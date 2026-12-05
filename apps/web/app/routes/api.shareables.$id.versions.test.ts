@@ -10,7 +10,6 @@ import { routeContext } from '~/test/route-args'
 const putBundleFileMock = vi.hoisted(() => vi.fn())
 
 const publishMock = vi.hoisted(() => vi.fn())
-const publishPrincipalMock = vi.hoisted(() => vi.fn())
 const beginStaticSiteBundleVersionUploadSessionMock = vi.hoisted(() => vi.fn())
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
 const waitUntilMock = vi.hoisted(() => vi.fn())
@@ -45,7 +44,6 @@ vi.mock('~/services/static-site/static-site-upload-session.server', () => ({
 }))
 vi.mock('~/modules/publish', () => ({
   publish: publishMock,
-  publishPrincipal: publishPrincipalMock,
 }))
 vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: checkUploadAccessMock,
@@ -168,15 +166,6 @@ describe('/api/shareables/:id/versions', () => {
   beforeEach(() => {
     authority = null
     publishMock.mockReset()
-    publishPrincipalMock.mockReset().mockReturnValue({
-      kind: 'human',
-      user: {
-        id: 'u1',
-        kind: 'human',
-        email: 'owner@example.com',
-        workspaceId: 'ws1',
-      },
-    })
     beginStaticSiteBundleVersionUploadSessionMock.mockReset()
     requireUserApiWithBearerMiddlewareMock.mockReset()
     waitUntilMock.mockReset()
