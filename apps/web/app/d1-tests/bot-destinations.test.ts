@@ -340,8 +340,9 @@ describe(
               result = await publish({
                 db: guarded,
                 actor: {
-                  kind: 'bot',
+                  kind: 'agent',
                   user: { ...user, kind: 'bot', selfUploadEnabled: true },
+                  channel: { via: 'cli' },
                   authority,
                 },
                 target: { kind: 'append', artifactId },

@@ -68,7 +68,7 @@ import {
   type EditShareableSettingsResult,
 } from '~/services/shareable/shareable-settings.server'
 import { deleteShareable } from '~/services/shareable/shareable-delete.server'
-import { publish, publishPrincipal, type Principal } from '~/modules/publish'
+import { publish } from '~/modules/publish'
 import type {
   CreateVersionResult,
   UploadShareableResult,
@@ -87,7 +87,7 @@ import { findRecentPublish, recordArtifactPost } from './posts.server'
 import { ARTIFACT_PREVIEW_TEMPLATE_URI } from './preview-widget.server'
 import { getArtifactReadback } from '~/services/artifact/artifact-readback-service.server'
 import { recordFirstArtifactPost } from '~/services/first-post-analytics.server'
-import { securityAuditInsertQuery } from '~/services/security/security-audit.server'
+import { actorFrom, type Actor } from '~/modules/access'
 import {
   isArtifactsSearch,
   searchCliArtifacts,
@@ -481,7 +481,7 @@ export function registerArtifactTools(
 
       const file = buildArtifactFile(args.content, format)
       const result = await publish({
-        actor: mcpPublishPrincipal(user),
+        actor: mcpActor(ctx, user),
         db: ctx.db,
         target: { kind: 'create' },
         destination: containerId
@@ -499,16 +499,6 @@ export function registerArtifactTools(
         ...(args.link_expires_at !== undefined
           ? { linkExpiresAt: args.link_expires_at }
           : {}),
-        auditQuery: ({ workspaceId, shareableId, createdAt }) =>
-          securityAuditInsertQuery(ctx.db, {
-            workspaceId,
-            actorId: user.id,
-            clientId: ctx.identity.clientId,
-            development: ctx.identity.mode === 'dev',
-            subjectId: shareableId,
-            action: 'artifact.publish',
-            createdAt,
-          }),
       })
       if (
         result.kind === 'forbidden' ||
@@ -616,7 +606,7 @@ export function registerArtifactTools(
       const format = inferFormat(args.content, args.format)
       const file = buildArtifactFile(args.content, format)
       const result = await publish({
-        actor: mcpPublishPrincipal(user),
+        actor: mcpActor(ctx, user),
         db: ctx.db,
         target: { kind: 'update', artifactId: args.id },
         content: {
@@ -626,16 +616,6 @@ export function registerArtifactTools(
           mediaType: file.type,
         },
         waitUntil: (promise) => ctx.executionContext.waitUntil(promise),
-        auditQuery: ({ workspaceId, shareableId, createdAt }) =>
-          securityAuditInsertQuery(ctx.db, {
-            workspaceId,
-            actorId: user.id,
-            clientId: ctx.identity.clientId,
-            development: ctx.identity.mode === 'dev',
-            subjectId: shareableId,
-            action: 'artifact.update',
-            createdAt,
-          }),
       })
       if (
         result.kind === 'forbidden' ||
@@ -715,7 +695,7 @@ export function registerArtifactTools(
       if (wsLimited) return wsLimited
 
       const result = await publish({
-        actor: mcpPublishPrincipal(user),
+        actor: mcpActor(ctx, user),
         db: ctx.db,
         target: { kind: 'append', artifactId: args.id },
         content: { kind: 'append', content: args.content },
@@ -1508,14 +1488,16 @@ export function publishContentHash(args: {
   return computeTextSha256(canonical)
 }
 
-function mcpPublishPrincipal(
-  user: McpUser,
-): Extract<Principal, { kind: 'human' }> {
-  const actor = publishPrincipal(user, null)
-  if (!actor || actor.kind !== 'human') {
-    throw new TypeError(
-      'MCP publish identity must resolve to a human principal.',
-    )
+function mcpActor(ctx: McpRequestContext, user: McpUser): Actor {
+  const actor = actorFrom(user, null, {
+    via: 'mcp',
+    client: {
+      kind: ctx.identity.mode === 'dev' ? 'development' : 'oauth_client',
+      id: ctx.identity.clientId,
+    },
+  })
+  if (!actor) {
+    throw new TypeError('MCP publish identity must resolve to a human actor.')
   }
   return actor
 }

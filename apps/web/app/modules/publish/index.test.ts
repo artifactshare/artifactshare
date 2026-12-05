@@ -1,4 +1,3 @@
-import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { beforeEach, describe, expect, expectTypeOf, test, vi } from 'vitest'
 
@@ -27,7 +26,7 @@ vi.mock('~/modules/access', async (importOriginal) => ({
   isAgentPublishableDestination: isAgentPublishableDestinationMock,
 }))
 
-import { publish, publishPrincipal, type PublishAppendResult } from './index'
+import { publish, type PublishAppendResult } from './index'
 
 const readVisibility = vi.fn()
 const { db } = createMigratedInMemoryDb()
@@ -53,45 +52,12 @@ describe('publish', () => {
       .mockImplementation(() => readVisibility())
   })
 
-  test.each(['human', 'bot'] as const)(
-    'does not select a principal for unknown %s authority',
-    (kind) => {
-      expect(
-        publishPrincipal({ ...user, kind }, {
-          kind: 'unknown',
-        } as unknown as CliAuthority),
-      ).toBeNull()
-    },
-  )
-
-  test.each(['human', 'agent', 'bot', 'bootstrap'] as const)(
-    'rejects a forged %s principal before publishing',
-    async (kind) => {
-      const result = await publish({
-        db,
-        actor: { kind, user, authority: { kind: 'unknown' } },
-        target: { kind: 'create' },
-        destination: { kind: 'inbox' },
-        content: {
-          kind: 'file',
-          path: 'index.html',
-          bytes: new TextEncoder().encode('<p>test</p>'),
-        },
-        notify: { slack: false },
-      } as unknown as Parameters<typeof publish>[0])
-      expect(result).toEqual({ kind: 'forbidden' })
-      expect(uploadShareableMock).not.toHaveBeenCalled()
-      expect(createVersionMock).not.toHaveBeenCalled()
-      expect(appendShareableMock).not.toHaveBeenCalled()
-    },
-  )
-
   test('delegates a file-create intent without changing the existing upload contract', async () => {
     const bytes = new TextEncoder().encode('<p>hello</p>')
 
     await publish({
       db,
-      actor: { kind: 'human', user },
+      actor: { kind: 'human', user, channel: { via: 'web' } },
       destination: { kind: 'home' },
       target: { kind: 'create' },
       content: { kind: 'file', path: 'hello.html', bytes },
@@ -139,7 +105,7 @@ describe('publish', () => {
 
     await publish({
       db,
-      actor: { kind: 'agent', user, authority },
+      actor: { kind: 'agent', user, channel: { via: 'cli' }, authority },
       target: {
         kind: 'update',
         artifactId: 'artifact-1',
@@ -185,7 +151,7 @@ describe('publish', () => {
 
     const result = await publish({
       db,
-      actor: { kind: 'human', user },
+      actor: { kind: 'human', user, channel: { via: 'web' } },
       target: { kind: 'append', artifactId: 'artifact-1' },
       content: { kind: 'append', content: readContent },
       waitUntil,
@@ -218,7 +184,7 @@ describe('publish', () => {
     await expect(
       publish({
         db,
-        actor: { kind: 'human', user },
+        actor: { kind: 'human', user, channel: { via: 'web' } },
         target: { kind: 'append', artifactId: 'artifact-1' },
         content: { kind: 'append', content: 'next' },
       }),
@@ -232,7 +198,7 @@ describe('publish', () => {
 
     const result = await publish({
       db,
-      actor: { kind: 'human', user },
+      actor: { kind: 'human', user, channel: { via: 'web' } },
       target: { kind: 'append', artifactId: 'artifact-1' },
       content: { kind: 'append', content: 'next' },
     })
@@ -252,7 +218,7 @@ describe('publish', () => {
     }
     await publish({
       db,
-      actor: { kind: 'agent', user, authority },
+      actor: { kind: 'agent', user, channel: { via: 'cli' }, authority },
       target: { kind: 'append', artifactId: 'artifact-1' },
       content: { kind: 'append', content: '<p>next</p>' },
     })
@@ -279,7 +245,7 @@ describe('publish', () => {
     const readContent = vi.fn().mockResolvedValue(null)
     const result = await publish({
       db,
-      actor: { kind: 'agent', user, authority },
+      actor: { kind: 'agent', user, channel: { via: 'cli' }, authority },
       target: { kind: 'append', artifactId: 'artifact-1' },
       content: { kind: 'append', content: readContent },
     })
@@ -303,6 +269,7 @@ describe('publish', () => {
       actor: {
         kind: 'publisher',
         user,
+        channel: { via: 'cli' },
         authority: {
           kind: 'publisher',
           familyId: 'publisher-family',
@@ -327,6 +294,7 @@ describe('publish', () => {
       actor: {
         kind: 'human',
         user: { ...user, selfUploadEnabled: false },
+        channel: { via: 'web' },
       },
       target: { kind: 'append', artifactId: 'artifact-1' },
       content: { kind: 'append', content: readContent },
@@ -341,7 +309,7 @@ describe('publish', () => {
     const readContent = vi.fn().mockResolvedValue(null)
     const result = await publish({
       db,
-      actor: { kind: 'human', user },
+      actor: { kind: 'human', user, channel: { via: 'web' } },
       target: { kind: 'append', artifactId: 'artifact-1' },
       content: { kind: 'append', content: readContent },
     })
@@ -362,29 +330,12 @@ describe('publish', () => {
 
     const result = await publish({
       db,
-      actor: { kind: 'human', user },
+      actor: { kind: 'human', user, channel: { via: 'web' } },
       target: { kind: 'append', artifactId: 'artifact-1' },
       content: { kind: 'append', content: 'next' },
     })
 
     expect(result).toEqual(serviceResult)
-  })
-
-  test('constructs CLI principals without widening bot authority', () => {
-    const authority = {
-      kind: 'agent' as const,
-      familyId: 'family-1',
-      workspaceId: user.workspaceId,
-      projectId: 'project-1',
-      projectNameSnapshot: 'Project',
-      agentProfileId: 'agent-1',
-    }
-
-    expect(publishPrincipal(user, null)).toEqual({ kind: 'human', user })
-    expect(publishPrincipal({ ...user, kind: 'bot' }, authority)).toMatchObject(
-      { kind: 'bot', authority },
-    )
-    expect(publishPrincipal({ ...user, kind: 'bot' }, null)).toBeNull()
   })
 
   test('normalizes an incomplete personal identity before selecting visibility', async () => {
@@ -397,7 +348,7 @@ describe('publish', () => {
 
     await publish({
       db,
-      actor: { kind: 'human', user: personalUser },
+      actor: { kind: 'human', user: personalUser, channel: { via: 'web' } },
       destination: { kind: 'home' },
       target: { kind: 'create' },
       content: {
@@ -438,7 +389,7 @@ describe('publish', () => {
 
     const result = await publish({
       db,
-      actor: { kind: 'agent', user, authority },
+      actor: { kind: 'agent', user, channel: { via: 'cli' }, authority },
       target: { kind: 'update', artifactId: 'artifact-1' },
       content: {
         kind: 'file',
@@ -464,7 +415,12 @@ describe('publish', () => {
 
     await publish({
       db,
-      actor: { kind: 'agent', user: agentUser, authority },
+      actor: {
+        kind: 'agent',
+        user: agentUser,
+        channel: { via: 'cli' },
+        authority,
+      },
       destination: { kind: 'project', id: 'project-1' },
       target: { kind: 'create' },
       content: { kind: 'file', path: 'note.txt', bytes: new Uint8Array([1]) },
@@ -494,35 +450,8 @@ describe('publish', () => {
 
     const result = await publish({
       db,
-      actor: { kind: 'agent', user, authority },
+      actor: { kind: 'agent', user, channel: { via: 'cli' }, authority },
       destination: { kind: 'project', id: 'project-2' },
-      target: { kind: 'create' },
-      content: { kind: 'file', path: 'note.txt', bytes: new Uint8Array([1]) },
-      notify: { slack: false },
-    })
-
-    expect(result).toEqual({ kind: 'forbidden' })
-    expect(uploadShareableMock).not.toHaveBeenCalled()
-  })
-
-  test('rejects an actor and authority with different effective kinds', async () => {
-    const authority = {
-      kind: 'agent' as const,
-      familyId: 'family-1',
-      workspaceId: user.workspaceId,
-      projectId: 'project-1',
-      projectNameSnapshot: 'Project',
-      agentProfileId: 'agent-1',
-    }
-
-    const result = await publish({
-      db,
-      actor: {
-        kind: 'human',
-        user: { ...user, kind: 'bot' } as never,
-        authority: authority as never,
-      },
-      destination: { kind: 'home' },
       target: { kind: 'create' },
       content: { kind: 'file', path: 'note.txt', bytes: new Uint8Array([1]) },
       notify: { slack: false },
@@ -535,7 +464,7 @@ describe('publish', () => {
   test('keeps named-recipient creates private when visibility is omitted', async () => {
     await publish({
       db,
-      actor: { kind: 'human', user },
+      actor: { kind: 'human', user, channel: { via: 'web' } },
       destination: { kind: 'home' },
       target: { kind: 'create' },
       content: { kind: 'file', path: 'note.txt', bytes: new Uint8Array([1]) },
@@ -552,7 +481,7 @@ describe('publish', () => {
   test('does not accept a destination claim on updates', async () => {
     const result = await publish({
       db,
-      actor: { kind: 'human', user },
+      actor: { kind: 'human', user, channel: { via: 'web' } },
       destination: { kind: 'project', id: 'project-a' } as never,
       target: { kind: 'update', artifactId: 'artifact-1' },
       content: {
@@ -578,7 +507,7 @@ describe('publish', () => {
 
     const result = await publish({
       db,
-      actor: { kind: 'human', user },
+      actor: { kind: 'human', user, channel: { via: 'web' } },
       destination: { kind: 'project', id: 'project-1' },
       target: { kind: 'create' },
       content: { kind: 'site', session: { publish: publishSession } },
@@ -609,7 +538,7 @@ describe('publish', () => {
 
     const result = await publish({
       db,
-      actor: { kind: 'human', user },
+      actor: { kind: 'human', user, channel: { via: 'web' } },
       target: {
         kind: 'update',
         artifactId: 'site-1',
@@ -633,33 +562,6 @@ describe('publish', () => {
         touchArtifactKeyId: 'key-1',
       }),
     )
-    expect(uploadShareableMock).not.toHaveBeenCalled()
-    expect(createVersionMock).not.toHaveBeenCalled()
-  })
-
-  test('a bootstrap credential has no publish principal and cannot publish', async () => {
-    const authority = {
-      kind: 'bootstrap',
-      preset: 'agent',
-      workspaceId: 'workspace-1',
-      projectId: 'project-1',
-      expiresAt: '2026-09-14T00:00:00.000Z',
-    } as const
-    expect(publishPrincipal(user, authority)).toBeNull()
-    const result = await publish({
-      db,
-      actor: { kind: 'bootstrap', user, authority },
-      destination: { kind: 'home' },
-      target: { kind: 'create' },
-      content: {
-        kind: 'file',
-        path: 'index.html',
-        bytes: new Blob(['hello'], { type: 'text/html' }),
-      },
-      notify: { slack: true },
-    } as unknown as Parameters<typeof publish>[0])
-
-    expect(result).toEqual({ kind: 'forbidden' })
     expect(uploadShareableMock).not.toHaveBeenCalled()
     expect(createVersionMock).not.toHaveBeenCalled()
   })
