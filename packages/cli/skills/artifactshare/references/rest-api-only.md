@@ -28,7 +28,7 @@ Version size is the logical sum of that version's files. Workspace quota counts
 physical objects once across retained versions; only sent files add bytes.
 Pruning keeps objects referenced by remaining versions. Version URLs retain
 immutable manifests. This is a REST API feature: there are no CLI `update`
-flags, MCP inputs, or bridge inputs for inheritance.
+flags or MCP inputs for inheritance.
 
 ### Publisher device credentials (API only)
 

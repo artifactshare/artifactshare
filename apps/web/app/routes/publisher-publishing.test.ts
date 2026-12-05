@@ -983,7 +983,6 @@ test('adopt route accepts owner unrestricted and genuine sessions and denies oth
     authority,
     { kind: 'agent' },
     { kind: 'bootstrap' },
-    { kind: 'bridge' },
   ] as CliAuthority[]) {
     context.set(cliAuthorityContext, denied)
     expect(

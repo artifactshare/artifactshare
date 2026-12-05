@@ -27,8 +27,6 @@ export type {
 } from './session-types.server'
 import { withDb } from '~/services/db.server'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
-import { executeBridgePublishIntent } from '~/services/bridge/bridge-publish-session.server'
-import type { BridgePublishResult } from '~/services/bridge/bridge-publish-types.server'
 import type { DB } from '~/types/db'
 import {
   isAgentPublishableDestination,
@@ -49,7 +47,6 @@ export type PublishUser = {
 type UnrestrictedAuthority = Extract<CliAuthority, { kind: 'unrestricted' }>
 type PublisherAuthority = Extract<CliAuthority, { kind: 'publisher' }>
 type AgentAuthority = Extract<CliAuthority, { kind: 'agent' }>
-type BridgeAuthority = Extract<CliAuthority, { kind: 'bridge' }>
 type HumanPublishUser = PublishUser & { kind: 'human' }
 type BotPublishUser = PublishUser & { kind: 'bot' }
 
@@ -62,7 +59,6 @@ export type Principal =
   | { kind: 'publisher'; user: HumanPublishUser; authority: PublisherAuthority }
   | { kind: 'agent'; user: PublishUser; authority: AgentAuthority }
   | { kind: 'bot'; user: BotPublishUser; authority: AgentAuthority }
-  | { kind: 'bridge'; user: PublishUser; authority: BridgeAuthority }
 
 export function publishPrincipal(
   user: PublishUser,
@@ -81,8 +77,6 @@ export function publishPrincipal(
       return user.kind === 'bot'
         ? { kind: 'bot', user: { ...user, kind: 'bot' }, authority }
         : { kind: 'agent', user, authority }
-    case 'bridge':
-      return user.kind === 'bot' ? null : { kind: 'bridge', user, authority }
     case 'bootstrap':
       return null
     case 'unrestricted':
@@ -158,22 +152,10 @@ type PublishAppendIntent = PublishIntentBase & {
   content: Extract<PublishContent, { kind: 'append' }>
 }
 
-export type PublishBridgeIntent = PublishIntentBase & {
-  actor: Extract<Principal, { kind: 'bridge' }>
-  idempotencyKey: string
-  bridge: {
-    metadata: unknown
-    files: readonly File[]
-    origin: string
-    now: Date
-  }
-}
-
 export type PublishIntent =
   | PublishCreateIntent
   | PublishUpdateIntent
   | PublishAppendIntent
-  | PublishBridgeIntent
 
 export type PublishAppendResult =
   | { kind: 'invalid-append-content' }
@@ -189,7 +171,6 @@ export type PublishResult =
   | CreateVersionResult
   | StaticSiteContentSessionResult
   | PublishAppendResult
-  | BridgePublishResult
   | { kind: 'forbidden' }
   | { kind: 'expected-version-required' }
 
@@ -211,9 +192,6 @@ export function publish(
 export function publish(
   intent: PublishIntent & { content: SiteContent },
 ): Promise<StaticSiteContentSessionResult | PublishBoundaryFailure>
-export function publish(
-  intent: PublishBridgeIntent,
-): Promise<BridgePublishResult | { kind: 'forbidden' }>
 export async function publish(intent: PublishIntent): Promise<PublishResult> {
   if (intent.db) return await publishWithDb(intent, intent.db)
   return await withDb((db) => publishWithDb(intent, db))
@@ -238,9 +216,6 @@ async function publishWithDb(
         if (intent.actor.kind !== 'agent' && intent.actor.kind !== 'bot')
           return { kind: 'forbidden' }
         break
-      case 'bridge':
-        if (intent.actor.kind !== 'bridge') return { kind: 'forbidden' }
-        break
       default: {
         authority satisfies never
         return { kind: 'forbidden' }
@@ -252,27 +227,6 @@ async function publishWithDb(
     (intent.actor.kind === 'bot' && user.kind !== 'bot')
   )
     return { kind: 'forbidden' }
-  if (intent.actor.kind === 'bridge') {
-    if (!isBridgeIntent(intent)) return { kind: 'forbidden' }
-    const bridgeAuthority = intent.actor.authority
-    if (
-      user.kind !== 'bot' ||
-      user.workspaceId !== bridgeAuthority.workspaceId
-    ) {
-      return { kind: 'forbidden' }
-    }
-    return await executeBridgePublishIntent({
-      db,
-      authority: bridgeAuthority,
-      user,
-      idempotencyKey: intent.idempotencyKey,
-      metadata: intent.bridge.metadata,
-      files: intent.bridge.files,
-      origin: intent.bridge.origin,
-      now: intent.bridge.now,
-    })
-  }
-  if (isBridgeIntent(intent)) return { kind: 'forbidden' }
   if (intent.target.kind !== 'create' && intent.destination !== undefined) {
     return { kind: 'forbidden' }
   }
@@ -445,10 +399,6 @@ async function publishWithDb(
 
 function isUpdateIntent(intent: PublishIntent): intent is PublishUpdateIntent {
   return 'target' in intent && intent.target.kind === 'update'
-}
-
-function isBridgeIntent(intent: PublishIntent): intent is PublishBridgeIntent {
-  return 'bridge' in intent
 }
 
 function isAppendIntent(intent: PublishIntent): intent is PublishAppendIntent {

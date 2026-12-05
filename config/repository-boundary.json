@@ -170,7 +170,6 @@
     "packages/cli/",
     "packages/contract/",
     "packages/npm-reserved/",
-    "packages/qm-bridge/",
     "packages/viewer-kit/",
     "scripts/fixtures/agent-pattern-ratchet/",
     "proposals/",
@@ -203,7 +202,6 @@
       ".github/workflows/observability-token-probe.yml",
       ".github/workflows/public-ci.yml",
       ".github/workflows/release-cli.yml",
-      ".github/workflows/release-qm-bridge.yml",
       ".github/workflows/release-npm-reserved.yml",
       ".github/workflows/flaky-detector.yml",
       ".github/workflows/nightly-journeys.yml"

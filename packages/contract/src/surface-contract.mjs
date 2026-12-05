@@ -672,7 +672,7 @@ export const REST_OPERATIONS = {
   '/api/cli/artifacts/{id}/adopt': {
     post: restOperation(
       'Assign an artifact to a publisher client',
-      'Current human owner only, using unrestricted CLI Bearer or browser session. Target client must belong to the owner in the same workspace. Strict JSON. Replaces effective assignment; repeat assignment is audited. Publisher, agent, bootstrap and bridge cannot adopt.',
+      'Current human owner only, using unrestricted CLI Bearer or browser session. Target client must belong to the owner in the same workspace. Strict JSON. Replaces effective assignment; repeat assignment is audited. Publisher, agent and bootstrap cannot adopt.',
       restRef('PublisherAdoptResponse'),
       restRef('PublisherAdoptRequest'),
       ['unrestricted', 'browser-session'],

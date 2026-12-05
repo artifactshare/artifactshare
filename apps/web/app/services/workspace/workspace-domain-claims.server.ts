@@ -157,7 +157,6 @@ async function resolveMicrosoftClaimWorkspace(
         AND NOT EXISTS (SELECT 1 FROM publisher_clients WHERE workspace_id = ${input.workspaceId})
         AND NOT EXISTS (SELECT 1 FROM cli_family_authorities WHERE workspace_id = ${input.workspaceId})
         AND NOT EXISTS (SELECT 1 FROM cli_session_authorities WHERE workspace_id = ${input.workspaceId})
-        AND NOT EXISTS (SELECT 1 FROM bridge_authorities WHERE workspace_id = ${input.workspaceId})
         AND NOT EXISTS (SELECT 1 FROM slack_workspaces WHERE workspace_id = ${input.workspaceId})
         AND NOT EXISTS (SELECT 1 FROM mcp_artifact_posts WHERE workspace_id = ${input.workspaceId})
         AND NOT EXISTS (SELECT 1 FROM artifact_keys WHERE workspace_id = ${input.workspaceId})
@@ -284,7 +283,6 @@ function deleteWorkspaceIfUnreferenced(db: Kysely<DB>, workspaceId: string) {
         AND NOT EXISTS (SELECT 1 FROM publisher_clients WHERE workspace_id = ${workspaceId})
         AND NOT EXISTS (SELECT 1 FROM cli_family_authorities WHERE workspace_id = ${workspaceId})
         AND NOT EXISTS (SELECT 1 FROM cli_session_authorities WHERE workspace_id = ${workspaceId})
-        AND NOT EXISTS (SELECT 1 FROM bridge_authorities WHERE workspace_id = ${workspaceId})
         AND NOT EXISTS (SELECT 1 FROM slack_workspaces WHERE workspace_id = ${workspaceId})
         AND NOT EXISTS (SELECT 1 FROM mcp_artifact_posts WHERE workspace_id = ${workspaceId})
         AND NOT EXISTS (SELECT 1 FROM artifact_keys WHERE workspace_id = ${workspaceId})
@@ -408,8 +406,6 @@ async function moveUserToWorkspaceIfSafe(
         AND NOT EXISTS (SELECT 1 FROM cli_family_authorities
           WHERE workspace_id = ${input.currentWorkspaceId})
         AND NOT EXISTS (SELECT 1 FROM cli_session_authorities
-          WHERE workspace_id = ${input.currentWorkspaceId})
-        AND NOT EXISTS (SELECT 1 FROM bridge_authorities
           WHERE workspace_id = ${input.currentWorkspaceId})
         AND NOT EXISTS (SELECT 1 FROM slack_workspaces
           WHERE workspace_id = ${input.currentWorkspaceId})
@@ -592,14 +588,6 @@ async function moveUserToWorkspaceIfSafe(
             eb
               .selectFrom('cli_session_authorities')
               .select('session_id')
-              .where('workspace_id', '=', input.currentWorkspaceId),
-          ),
-        ),
-        eb.not(
-          eb.exists(
-            eb
-              .selectFrom('bridge_authorities')
-              .select('id')
               .where('workspace_id', '=', input.currentWorkspaceId),
           ),
         ),
@@ -815,7 +803,6 @@ export async function workspaceMigrationBlockReasons(
           OR EXISTS (SELECT 1 FROM publisher_clients WHERE workspace_id = ${workspaceId})
           OR EXISTS (SELECT 1 FROM cli_family_authorities WHERE workspace_id = ${workspaceId})
           OR EXISTS (SELECT 1 FROM cli_session_authorities WHERE workspace_id = ${workspaceId})
-          OR EXISTS (SELECT 1 FROM bridge_authorities WHERE workspace_id = ${workspaceId})
           OR EXISTS (SELECT 1 FROM slack_workspaces WHERE workspace_id = ${workspaceId})
           OR EXISTS (SELECT 1 FROM mcp_artifact_posts WHERE workspace_id = ${workspaceId})
         ) AS has_integrations
@@ -1100,7 +1087,6 @@ export async function listWorkspaceMigrationCandidates(
         OR EXISTS (SELECT 1 FROM publisher_clients WHERE workspace_id = personal_ws.id)
         OR EXISTS (SELECT 1 FROM cli_family_authorities WHERE workspace_id = personal_ws.id)
         OR EXISTS (SELECT 1 FROM cli_session_authorities WHERE workspace_id = personal_ws.id)
-        OR EXISTS (SELECT 1 FROM bridge_authorities WHERE workspace_id = personal_ws.id)
         OR EXISTS (SELECT 1 FROM slack_workspaces WHERE workspace_id = personal_ws.id)
         OR EXISTS (SELECT 1 FROM mcp_artifact_posts WHERE workspace_id = personal_ws.id)
       ) AS sourceWorkspaceHasIntegrations,

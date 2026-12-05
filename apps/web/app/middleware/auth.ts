@@ -1,4 +1,3 @@
-import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { settingsSubmissionMiddleware } from '~/lib/settings-confirmation'
 import { redirect, type MiddlewareFunction } from 'react-router'
 import {
@@ -18,7 +17,6 @@ import {
   allowsCliOperation,
   cliScopeDeniedResponse,
 } from '~/lib/cli-agent-operations'
-import { bridgeErrorResponse } from '~/lib/bridge-api.server'
 import { errorResponse } from '~/lib/api-errors'
 import { BOT_TOKEN_PREFIX } from '~/lib/bot-account'
 import { authSourceContext, cliAuthorityContext, userContext } from './context'
@@ -138,44 +136,6 @@ function botTokenNotImportedResponse() {
     401,
     { details: { import_command: BOT_TOKEN_IMPORT_COMMAND } },
   )
-}
-
-export const requireBridgeBearerMiddleware: MiddlewareFunction = async (
-  args,
-  next,
-) => {
-  let enteredRoute = false
-  try {
-    return await requireUserApiWithBearerMiddleware(args, () => {
-      enteredRoute = true
-      return next()
-    })
-  } catch (error) {
-    if (!enteredRoute) {
-      if (error instanceof Response && error.status === 401) {
-        return bridgeErrorResponse(
-          'unauthorized',
-          'The bridge credential is invalid or expired.',
-          401,
-        )
-      }
-      if (error instanceof Response && error.status === 403) {
-        return bridgeErrorResponse(
-          'unsupported-authority',
-          'This credential is not a bridge authority.',
-          403,
-        )
-      }
-      logErrorDiagnostic('bridge_auth_failed', error)
-      return bridgeErrorResponse(
-        'internal-error',
-        'The bridge authentication check failed.',
-        500,
-        { retryable: true, retryAfterMs: 1_000 },
-      )
-    }
-    throw error
-  }
 }
 
 export function authObservationPayload(

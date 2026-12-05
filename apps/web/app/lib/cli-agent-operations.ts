@@ -37,11 +37,6 @@ const PUBLISHER_RULES: Rule[] = [
   { method: 'GET', pattern: /^\/api\/cli\/artifacts\/[^/]+\/download$/ },
 ]
 
-const BRIDGE_RULES: Rule[] = [
-  { method: 'GET', pattern: /^\/api\/bridge\/v1\/health$/ },
-  { method: 'POST', pattern: /^\/api\/bridge\/v1\/requests$/ },
-]
-
 export function allowsCliOperation(
   authority: CliAuthority,
   method: string,
@@ -59,9 +54,6 @@ export function allowsCliOperation(
       break
     case 'publisher':
       rules = PUBLISHER_RULES
-      break
-    case 'bridge':
-      rules = BRIDGE_RULES
       break
     default: {
       authority satisfies never

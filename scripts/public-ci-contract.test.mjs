@@ -22,7 +22,6 @@ const publicPackagePaths = [
   'package.json',
   'apps/web/package.json',
   'packages/cli/package.json',
-  'packages/qm-bridge/package.json',
   'packages/npm-reserved/package.json',
   'tools/static-site-fixtures/package.json',
 ]
@@ -901,43 +900,6 @@ test('reserved package release is protected, tag-only, and OIDC-only', () => {
   assert.match(runs, /test "\$bin_status" -eq 1/)
   assert.match(text, /npm publish --access public --provenance --tag latest/)
   assert.doesNotMatch(text, /secrets\./)
-})
-
-test('qm bridge release is manual, protected, and publishes one verified tarball', () => {
-  const releaseWorkflow = YAML.parse(
-    fs.readFileSync('.github/workflows/release-qm-bridge.yml', 'utf8'),
-  )
-  const { version } = releaseWorkflow.on.workflow_dispatch.inputs
-  assert.equal(version.required, true)
-  assert.equal(version.type, 'string')
-
-  const pack = releaseWorkflow.jobs.pack
-  const packText = JSON.stringify(pack)
-  const packRuns = pack.steps.map((step) => step.run ?? '').join('\n')
-  assert.match(packRuns, /test "\$GITHUB_REF_NAME" = "main"/)
-  assert.match(
-    packRuns,
-    /test "\$GITHUB_SHA" = "\$\(git rev-parse origin\/main\)"/,
-  )
-  assert.match(packRuns, /test "\$RELEASE_VERSION" = "\$PKG_VERSION"/)
-  assert.match(packRuns, /npm view.*PKG_NAME.*PKG_VERSION.*version/)
-  assert.match(packRuns, /@artifactshare\/qm-bridge typecheck/)
-  assert.match(packRuns, /@artifactshare\/qm-bridge test/)
-  assert.match(packRuns, /@artifactshare\/qm-bridge pack/)
-  assert.match(packRuns, /invalid_cli_usage/)
-  assert.match(packText, /actions\/upload-artifact@[0-9a-f]{40}/)
-  assert.doesNotMatch(packText, /secrets\./)
-
-  const publish = releaseWorkflow.jobs.publish
-  assert.equal(publish.needs, 'pack')
-  assert.equal(publish.environment, 'production')
-  const publishRuns = publish.steps.map((step) => step.run ?? '').join('\n')
-  assert.match(publishRuns, /sha256sum --check SHA256SUMS/)
-  assert.match(publishRuns, /test "\$\{#tarballs\[@\]\}" -eq 1/)
-  assert.match(
-    publishRuns,
-    /npm publish "\$\{tarballs\[0\]\}" --access public --provenance/,
-  )
 })
 
 test('every container in public CI is the locked Playwright image', () => {

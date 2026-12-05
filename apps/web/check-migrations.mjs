@@ -167,6 +167,28 @@ const allowedLegacyDrops = new Map([
   // Reserved-domain assertion guard table; created and dropped within the
   // migration itself.
   ['0084_bot_users.sql', ['_migration_0084_guard']],
+  // Drops the bridge tables after a guard asserts they are empty, and rebuilds
+  // cli_family_authorities without bridge_authority_id. Its two child tables
+  // are copied to temp tables and dropped first, so no cascade fires, and
+  // guards assert row counts and family linkage survived.
+  [
+    '0145_drop_bridge.sql',
+    [
+      '_migration_0145_guard',
+      'bridge_operations',
+      'bridge_dm_artifacts',
+      'bridge_requests',
+      'bridge_conversation_ids',
+      'bridge_conversations',
+      'bridge_authorities',
+      'bot_destination_projects',
+      'bot_destination_projects_tmp',
+      'cli_family_authorities',
+      'cli_family_authorities_tmp',
+      'cli_session_authorities',
+      'cli_session_authorities_tmp',
+    ],
+  ],
   [
     '0087_slack_notification_expiry.sql',
     [

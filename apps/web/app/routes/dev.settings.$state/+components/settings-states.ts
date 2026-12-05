@@ -341,7 +341,6 @@ const TEAM_BOTS: BotsLoaderData = {
       lastUsedAt: '2026-11-26T01:05:00.000Z',
       autoStopAt: null,
       cancelable: false,
-      destinationsEditable: true,
       destinationRevision: 'fixture-1',
       approvedProjects: [
         { ...WEBSITE, unavailable: false },
@@ -360,7 +359,6 @@ const TEAM_BOTS: BotsLoaderData = {
       lastUsedAt: '2026-08-29T18:00:00.000Z',
       autoStopAt: '2026-12-27T17:00:00.000Z',
       cancelable: false,
-      destinationsEditable: true,
       destinationRevision: 'fixture-1',
       approvedProjects: [{ ...LAUNCH, unavailable: false }],
     },

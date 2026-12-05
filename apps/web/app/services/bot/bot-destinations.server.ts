@@ -151,9 +151,6 @@ export async function updateWorkspaceBotDestinations(
     .where('id', '=', input.botUserId)
     .where('workspace_id', '=', actor.workspaceId)
     .where('kind', '=', 'bot')
-    .where(
-      sql<boolean>`NOT EXISTS (SELECT 1 FROM bridge_authorities b WHERE b.bot_user_id = users.id)`,
-    )
     .executeTakeFirst()
   if (!bot) return { kind: 'not-found' }
   if (bot.bot_stopped_at) return { kind: 'bot-stopped' }
@@ -164,7 +161,6 @@ export async function updateWorkspaceBotDestinations(
     .where('user_id', '=', bot.id)
     .where('status', '=', 'active')
     .where('preset', '=', 'agent')
-    .where('bridge_authority_id', 'is', null)
     .execute()
   if (!families.length) return { kind: 'bot-destination-invalid' }
   const existing = await db

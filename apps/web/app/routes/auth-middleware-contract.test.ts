@@ -4,7 +4,6 @@ type AuthMiddleware =
   | 'requireUserMiddleware'
   | 'requireUserApiMiddleware'
   | 'requireUserApiWithBearerMiddleware'
-  | 'requireBridgeBearerMiddleware'
 
 const expectedMiddleware: Record<string, AuthMiddleware> = {
   '_home/_protected/_layout.tsx': 'requireUserMiddleware',
@@ -17,8 +16,6 @@ const expectedMiddleware: Record<string, AuthMiddleware> = {
   'api.access-requests.count.tsx': 'requireUserApiMiddleware',
   'api.access-requests.tsx': 'requireUserApiMiddleware',
   'api.artifacts.$id.sharing-context.tsx': 'requireUserApiMiddleware',
-  'api.bridge.v1.health.ts': 'requireBridgeBearerMiddleware',
-  'api.bridge.v1.requests.ts': 'requireBridgeBearerMiddleware',
   'api.cli.artifacts.$id.append.tsx': 'requireUserApiWithBearerMiddleware',
   'api.cli.artifacts.$id.comments.tsx': 'requireUserApiWithBearerMiddleware',
   'api.cli.artifacts.$id.download.$.tsx': 'requireUserApiWithBearerMiddleware',
@@ -86,7 +83,7 @@ function importedAuthMiddleware(source: string): AuthMiddleware | null {
     /import\s*\{([^}]*)\}\s*from\s*['"]~\/middleware\/auth['"]/,
   )?.[1]
   const middlewareMatch = namedImport?.match(
-    /\b(requireUserMiddleware|requireUserApiMiddleware|requireUserApiWithBearerMiddleware|requireBridgeBearerMiddleware)\b/,
+    /\b(requireUserMiddleware|requireUserApiMiddleware|requireUserApiWithBearerMiddleware)\b/,
   )
   return (middlewareMatch?.[1] as AuthMiddleware | undefined) ?? null
 }

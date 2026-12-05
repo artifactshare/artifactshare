@@ -346,7 +346,7 @@ Existing unlabeled rows are unchanged. Authorized history at
 version menu and full history show the label as plain text.
 `GET /api/shareables/:id/versions` remains a current-version lookup.
 Labels are update-only: initial uploads, `share --key`, `append`, preview,
-bridge publishing, and MCP update inputs do not accept them.
+and MCP update inputs do not accept them.
 
 ### Quoted comment positions
 
@@ -380,7 +380,7 @@ Version size is the logical sum of that version's files. Workspace quota counts
 physical objects once across retained versions; only sent files add bytes.
 Pruning keeps objects referenced by remaining versions. Version URLs retain
 immutable manifests. This is a REST API feature: there are no CLI `update`
-flags, MCP inputs, or bridge inputs for inheritance.
+flags or MCP inputs for inheritance.
 
 ### Publisher device credentials (API only)
 
@@ -655,7 +655,7 @@ Filter by repeatable `--owner-user-ids` (MCP array `owner_user_ids`, user IDs, n
 
 Search returns up to 50 grouped representatives per page, excerpts, `group_size` and `group_size_relation`, and `total` matching groups capped at 1000. `eq` means exact; `gte` means a lower bound. Group sizes count allowed matching documents with the same normalized title across the search, not just this page. Repeat normalized filters with `next_cursor`; restart without cursor after changing filters or credentials. Relative periods stay anchored to the first page.
 
-Human CLI and MCP OAuth use person discovery. Restricted agents and bots search only its intersection with their readable project range; search omits their version/retention summaries. Publisher, bridge and bootstrap credentials cannot list/search. MCP OAuth does not accept bots.
+Human CLI and MCP OAuth use person discovery. Restricted agents and bots search only its intersection with their readable project range; search omits their version/retention summaries. Publisher and bootstrap credentials cannot list/search. MCP OAuth does not accept bots.
 
 Rephrase the query and search again before concluding that nothing exists.
 A completed zero-result search succeeds with this `search_hint`; errors and capacity failures are not empty results. Retry with fewer or different words before concluding absence. For a query with two or more normalized terms and no matches for all terms, search automatically retries for any of the terms. No additional flag or OR syntax is needed. Results from this fallback carry the hint: "No documents matched all query terms. These results match any of the terms. Rephrase the query and search again." If search fails because search capacity was exceeded (the CLI reports `service_error` with `details.api_code` `search_capacity_exceeded`; the API answers HTTP 503), narrow the query or filters and search again; this error is not a zero-result search.

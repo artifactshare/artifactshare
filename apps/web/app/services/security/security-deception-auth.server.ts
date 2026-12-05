@@ -23,13 +23,7 @@ export interface DeceptionPrincipal {
     | 'publisher_client'
     | null
   client_id: string | null
-  authority_kind:
-    | 'unrestricted'
-    | 'bootstrap'
-    | 'agent'
-    | 'publisher'
-    | 'bridge'
-    | null
+  authority_kind: 'unrestricted' | 'bootstrap' | 'agent' | 'publisher' | null
   agent_profile_id: string | null
   publisher_client_id: string | null
 }

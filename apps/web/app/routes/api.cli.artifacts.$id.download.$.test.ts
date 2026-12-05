@@ -1,12 +1,13 @@
 import type { SessionUser } from '~/lib/user'
 import {
   botSessionUser,
-  bridgeAuthority,
+  agentAuthority,
   sessionUser,
 } from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
 import { securityAuditFixture } from '~/test/security-audit-fixture'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
+import { sql } from 'kysely'
 import { createRequestHandler, type ServerBuild } from 'react-router'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -241,12 +242,19 @@ describe('/api/cli/artifacts/:id/download/*', () => {
         object: { body: new Blob(['console.log(1)']).stream(), size: 14 },
       })
       const audit = securityAuditFixture()
+      for (const row of [
+        sql`INSERT INTO workspaces (id, name, plan, created_at) VALUES ('ws1', 'Example', 'team', '2026-01-01')`,
+        sql`INSERT INTO users (id, email, email_verified, name, kind, workspace_id, created_at, updated_at) VALUES ('bot1', 'bot1@example.test', 1, 'Test Bot', 'bot', 'ws1', '2026-01-01', '2026-01-01')`,
+        sql`INSERT INTO artifact_containers (id, workspace_id, kind, name, base_visibility, created_by_id, created_at, updated_at) VALUES ('project-1', 'ws1', 'project', 'Approved project', 'workspace', 'bot1', '2026-01-01', '2026-01-01')`,
+        sql`INSERT INTO shareables (id, workspace_id, owner_user_id, container_id, name, artifact_kind, visibility, created_at, updated_at) VALUES ('site123abc', 'ws1', 'bot1', 'project-1', 'Site', 'static_site', 'workspace', '2026-01-01', '2026-01-01')`,
+      ])
+        await row.execute(audit.db)
       createDbMock.mockReturnValue(audit.db)
       if (broken) await audit.breakAuditTable()
       const response = await loader({
         context: routeContext({
           user: botSessionUser(),
-          cliAuthority: bridgeAuthority(),
+          cliAuthority: agentAuthority(),
           ctx: audit.ctx,
         }),
         params: { id: 'site123abc', '*': 'assets/app.js' },

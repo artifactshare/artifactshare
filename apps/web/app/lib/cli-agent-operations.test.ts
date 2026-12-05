@@ -7,7 +7,6 @@ import {
 } from './cli-agent-operations'
 
 const agent = cliAuthority.agent()
-const bridge = cliAuthority.bridge()
 
 describe('agent operation declaration', () => {
   test('allows the bounded read, publish, append and comment surface', () => {
@@ -56,19 +55,6 @@ describe('agent operation declaration', () => {
     )
   })
 
-  test('limits bridge credentials to the bridge health and request endpoints', () => {
-    expect(allowsCliOperation(bridge, 'GET', '/api/bridge/v1/health')).toBe(
-      true,
-    )
-    expect(allowsCliOperation(bridge, 'POST', '/api/bridge/v1/requests')).toBe(
-      true,
-    )
-    expect(allowsCliOperation(bridge, 'POST', '/api/shareables/uploads')).toBe(
-      false,
-    )
-    expect(allowsCliOperation(bridge, 'GET', '/api/cli/artifacts')).toBe(false)
-  })
-
   test('returns the stable default-deny envelope', async () => {
     const response = cliScopeDeniedResponse()
     expect(response.status).toBe(403)
@@ -88,8 +74,6 @@ test.each([
   ['GET', '/api/cli/doctor'],
   ['GET', '/api/cli/resolve'],
   ['POST', '/api/cli/projects'],
-  ['GET', '/api/bridge/v1/health'],
-  ['POST', '/api/bridge/v1/requests'],
 ])('denies unknown authority for %s %s', (method, path) => {
   expect(
     allowsCliOperation(
@@ -135,7 +119,6 @@ test.each([
   ['PATCH', '/api/shareables/abc123def4'],
   ['GET', '/api/shareables/abc123def4/versions'],
   ['POST', '/api/cli/shareables/abc123def4/move'],
-  ['POST', '/api/bridge/v1/requests'],
   ['PUT', '/api/shareables/uploads'],
 ])('publisher denies %s %s', (method, path) =>
   expect(allowsCliOperation(publisher, method, path)).toBe(false),
@@ -146,10 +129,6 @@ test('search query parameters preserve the existing list credential allowlist', 
     'https://example.test/api/cli/artifacts?q=body&owner_user_ids=owner&date_field=updated&days=7',
   ).pathname
   expect(allowsCliOperation(agent, 'GET', pathname)).toBe(true)
-  for (const authority of [
-    cliAuthority.publisher(),
-    cliAuthority.bootstrap(),
-    bridge,
-  ])
+  for (const authority of [cliAuthority.publisher(), cliAuthority.bootstrap()])
     expect(allowsCliOperation(authority, 'GET', pathname)).toBe(false)
 })
