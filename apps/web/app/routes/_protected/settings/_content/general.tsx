@@ -5,10 +5,7 @@ import { parseForm, stringValue } from '~/lib/form'
 import { settingsFailure } from '~/lib/settings-submission'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import {
-  loadWorkspaceOwner,
-  updateWorkspaceName,
-} from '~/services/workspace/team-management.server'
+import { loadWorkspaceOwner, updateWorkspaceName } from '~/modules/membership'
 import GeneralPage, {
   type GeneralLoaderData,
 } from '../+components/general-page'

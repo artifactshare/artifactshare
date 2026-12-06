@@ -16,7 +16,7 @@ vi.mock('cloudflare:workers', () => ({
 }))
 
 import { getSessionUserFromBearer } from './auth.server'
-import { removeWorkspaceMember } from '../workspace/team-management.server'
+import { removeWorkspaceMember } from '~/modules/membership'
 
 describe('getSessionUserFromBearer', () => {
   let sqlite: DatabaseSync

@@ -9,11 +9,11 @@ import {
   findWorkspaceIdForMicrosoftTenantDomain,
   findWorkspaceIdByDomainClaim,
   ensureWorkspaceDomainClaim,
-} from '../workspace/workspace-domain-claims.server'
+} from '~/modules/membership'
 import {
   ensureWorkspaceAdmin,
   ensureActiveWorkspaceMembership,
-} from '../workspace/workspace-roles.server'
+} from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import {
   type GoogleIdTokenPayload,

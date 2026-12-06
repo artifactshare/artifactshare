@@ -15,7 +15,7 @@ import {
   loadSubscriptionContract,
   type SubscriptionContract,
 } from '~/services/billing/billing.server'
-import { countWorkspaceContributors } from '~/services/workspace/team-management.server'
+import { countWorkspaceContributors } from '~/modules/membership'
 import { createDb } from '~/services/db.server'
 import type { SettingsWorkspaceSnapshot } from '../+lib/settings-request.server'
 

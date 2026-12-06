@@ -32,7 +32,7 @@ import {
   isActiveSubscriptionStatus,
 } from '~/lib/billing-plan.server'
 import { createDb } from '~/services/db.server'
-import { requireWorkspaceOwner } from '~/services/workspace/workspace-roles.server'
+import { requireWorkspaceOwner } from '~/modules/access'
 import {
   settingsActiveRole,
   settingsWorkspace,

@@ -11,7 +11,7 @@ import { d1CompatibilityPlugin } from '~/lib/d1-compatibility.server'
 import type { DB } from '~/types/db'
 import { publisherAuthoritySql } from '~/modules/access'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
-import { botUseIsStale, recordBotUse } from '~/services/bot/bot-usage.server'
+import { botUseIsStale, recordBotUse } from '~/modules/membership'
 
 export type CliAuthorityResolution = CliAuthority | 'denied' | null
 

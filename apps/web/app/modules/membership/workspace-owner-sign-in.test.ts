@@ -3,8 +3,8 @@ import { upgradeEnvironment } from '~/test/better-auth-upgrade-fixture'
 import { d1OnSqlite } from '~/test/d1-on-sqlite'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import * as batches from '~/lib/d1-batch.server'
-import * as team from '~/services/workspace/workspace-roles.server'
-import * as claims from '~/services/workspace/workspace-domain-claims.server'
+import * as team from '~/modules/access'
+import * as claims from './workspace-domain-claims.server'
 import {
   createAuth,
   getSessionUserFromBearer,

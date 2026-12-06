@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/workspace/workspace-audit-events.server', () => ({
+vi.mock('~/modules/membership', () => ({
   loadAuditEventsPage: mocks.loadAuditEventsPage,
 }))
 

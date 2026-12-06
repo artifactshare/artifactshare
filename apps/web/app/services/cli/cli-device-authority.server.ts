@@ -1,5 +1,5 @@
 import { sql } from 'kysely'
-import { withDb } from '../db.server'
+import { withDb } from '~/services/db.server'
 import { runD1BatchWithResults } from '~/lib/d1-batch.server'
 import {
   PublisherClientNameSchema,

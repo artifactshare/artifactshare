@@ -7,7 +7,7 @@ import {
 } from '~/lib/workspace-domains'
 import { env } from 'cloudflare:workers'
 import { createSessionDb } from './auth-session-db.server'
-import { ensureDomainClaimWorkspace } from '../workspace/workspace-domain-claims.server'
+import { ensureDomainClaimWorkspace } from '~/modules/membership'
 import { nowIso } from '~/lib/datetime'
 
 const UTF8_DECODER = new TextDecoder()

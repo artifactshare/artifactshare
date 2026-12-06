@@ -47,7 +47,8 @@ const botService = vi.hoisted(() => ({
   listWorkspaceBots: vi.fn(async () => [{ id: 'bot-1', name: 'Nightly' }]),
   reissue: vi.fn(async () => ({ kind: 'ok' as const, token: 'bot-secret' })),
 }))
-vi.mock('~/services/bot/bot-members.server', () => ({
+vi.mock('~/modules/membership', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/membership')>()),
   listWorkspaceBots: botService.listWorkspaceBots,
   reissueWorkspaceBotCredential: botService.reissue,
   cancelWorkspaceBot: vi.fn(),

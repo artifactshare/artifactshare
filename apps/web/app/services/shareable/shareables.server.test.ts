@@ -154,7 +154,7 @@ import {
 } from '../artifact/artifact-keys.server'
 import { loadCommentAccess } from '~/modules/comment'
 import { createApiToken, findUserByApiToken } from '../api-tokens.server'
-import { removeWorkspaceMember } from '../workspace/team-management.server'
+import { removeWorkspaceMember } from '~/modules/membership'
 
 const OWNER = {
   id: 'owner-1',

@@ -9,7 +9,7 @@ import {
   SLACK_INSTALL_BOT_SCOPES,
   slackOauthCallbackUrl,
 } from '~/services/slack/slack.server'
-import { requireWorkspaceAdmin } from '~/services/workspace/workspace-roles.server'
+import { requireWorkspaceAdmin } from '~/modules/access'
 import type { Route } from './+types/integrations.slack.install'
 
 export async function loader({ request, context }: Route.LoaderArgs) {

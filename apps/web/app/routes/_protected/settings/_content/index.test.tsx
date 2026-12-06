@@ -25,7 +25,7 @@ const services = vi.hoisted(() => ({
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/workspace/team-management.server', () => services)
+vi.mock('~/modules/membership', () => services)
 
 const pageState = vi.hoisted(() => ({ context: null as unknown }))
 
@@ -110,7 +110,7 @@ import TeamMembersPage from './index'
 import BotsPage from './bots'
 import { MemberConfirmation } from '../+components/member-confirmation'
 import type { TeamContributor } from '~/lib/team-management'
-import type { WorkspaceBotRow } from '~/services/bot/bot-members.server'
+import type { WorkspaceBotRow } from '~/modules/membership'
 
 const viewer = sessionUser({ id: 'owner', workspaceId: 'workspace' })
 

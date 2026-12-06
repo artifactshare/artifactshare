@@ -60,16 +60,12 @@ const shellReads = vi.hoisted(() => ({
 vi.mock('./+lib/settings-request.server', () => ({
   loadSettingsShell: shellReads.shell,
 }))
-vi.mock('~/services/workspace/team-management.server', async (original) => ({
-  ...(await original<
-    typeof import('~/services/workspace/team-management.server')
-  >()),
+vi.mock('~/modules/membership', async (original) => ({
+  ...(await original<typeof import('~/modules/membership')>()),
   updateWorkspaceName,
 }))
-vi.mock('~/services/workspace/workspace-roles.server', async (original) => ({
-  ...(await original<
-    typeof import('~/services/workspace/workspace-roles.server')
-  >()),
+vi.mock('~/modules/access', async (original) => ({
+  ...(await original<typeof import('~/modules/access')>()),
   requireWorkspaceOwner: () => ({ kind: 'ok' }),
 }))
 vi.mock('~/services/api-tokens.server', async (original) => ({

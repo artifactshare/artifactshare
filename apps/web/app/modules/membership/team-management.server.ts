@@ -2,7 +2,8 @@ import {
   requireWorkspaceAdmin,
   requireWorkspaceOwner,
   activeWorkspaceOwnerQuery,
-} from './workspace-roles.server'
+  workspaceAdminQuery,
+} from '~/modules/access'
 import {
   LINK_SHARING_PLAN_DEFAULTS,
   linkExpiryStartingColumns,
@@ -42,7 +43,6 @@ export type {
   RemovedTeamMember,
   TeamMutationResult,
 } from '~/lib/team-management'
-import { workspaceAdminQuery } from '~/modules/access'
 
 export async function revokeWorkspaceMemberCliSessions(
   db: Kysely<DB>,

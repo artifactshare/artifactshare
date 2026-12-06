@@ -16,7 +16,7 @@ import { Input } from '~/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
-import type { WorkspaceBotRow } from '~/services/bot/bot-members.server'
+import type { WorkspaceBotRow } from '~/modules/membership'
 import {
   BotActionDialog,
   BotStatusBadge,

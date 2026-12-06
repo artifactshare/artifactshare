@@ -69,7 +69,7 @@ function contributor(id: string, role: 'owner' | 'admin' | 'member') {
     role,
   }
 }
-vi.mock('~/services/workspace/team-management.server', () => ({
+vi.mock('~/modules/membership', () => ({
   parseMembersPageFilters: () => ({
     query: '',
     role: 'all',

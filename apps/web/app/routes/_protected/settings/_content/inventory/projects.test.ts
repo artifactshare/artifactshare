@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   artifacts: vi.fn(),
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/workspace/workspace-inventory.server', () => ({
+vi.mock('~/modules/membership', () => ({
   loadWorkspaceInventoryProjectsPage: mocks.projects,
   loadWorkspaceInventoryArtifactsPage: mocks.artifacts,
 }))

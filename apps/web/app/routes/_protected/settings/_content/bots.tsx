@@ -1,4 +1,11 @@
-import { updateWorkspaceBotDestinations } from '~/services/bot/bot-destinations.server'
+import {
+  updateWorkspaceBotDestinations,
+  cancelWorkspaceBot,
+  createWorkspaceBot,
+  listWorkspaceBots,
+  reissueWorkspaceBotCredential,
+  stopWorkspaceBot,
+} from '~/modules/membership'
 import { data } from 'react-router'
 import { z } from 'zod'
 import {
@@ -7,13 +14,6 @@ import {
 } from '~/lib/settings-confirmation'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { requireUser } from '~/middleware/context'
-import {
-  cancelWorkspaceBot,
-  createWorkspaceBot,
-  listWorkspaceBots,
-  reissueWorkspaceBotCredential,
-  stopWorkspaceBot,
-} from '~/services/bot/bot-members.server'
 import { createDb } from '~/services/db.server'
 import { assertNever } from '~/lib/assert-never'
 import { requireSettingsAdminPage } from '../+lib/settings-admin.server'

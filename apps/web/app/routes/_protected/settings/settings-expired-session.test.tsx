@@ -56,10 +56,12 @@ const services = vi.hoisted(() => ({
   search: vi.fn(),
   preview: vi.fn(),
 }))
-vi.mock('~/services/workspace/team-management.server', () => ({
+vi.mock('~/modules/membership', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/membership')>()),
   searchAssetTransferRecipients: services.search,
 }))
-vi.mock('~/services/workspace/workspace-roles.server', () => ({
+vi.mock('~/modules/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/access')>()),
   requireWorkspaceAdmin: async () => ({ kind: 'ok' }),
   requireWorkspaceOwner: async () => ({ kind: 'ok' }),
 }))

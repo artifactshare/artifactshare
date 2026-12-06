@@ -189,9 +189,9 @@ describe(
       'enforces live approval, credential and placement for %s',
       async (operation) => {
         const { createWorkspaceBot, listWorkspaceBots, stopWorkspaceBot } =
-          await import('../services/bot/bot-members.server')
+          await import('~/modules/membership')
         const { updateWorkspaceBotDestinations } =
-          await import('../services/bot/bot-destinations.server')
+          await import('~/modules/membership')
         for (const change of [
           'allowed',
           'remove',
@@ -448,9 +448,9 @@ test.each(['demotion', 'stop', 'edit', 'reissue', 'quota', 'archive'] as const)(
       listWorkspaceBots,
       stopWorkspaceBot,
       reissueWorkspaceBotCredential,
-    } = await import('../services/bot/bot-members.server')
+    } = await import('~/modules/membership')
     const { updateWorkspaceBotDestinations } =
-      await import('../services/bot/bot-destinations.server')
+      await import('~/modules/membership')
     const prefix = `edit-${change}`
     await seedProject(prefix)
     const actor = { id: `${prefix}-owner`, workspaceId: `${prefix}-ws` }
@@ -718,11 +718,10 @@ test('migration backfills only ordinary bot families without changing issued aut
   const { resolveCliAuthorityBySessionToken } =
     await import('../services/cli/cli-authority.server')
   const { refreshCliSession } =
-    await import('../services/cli/cli-refresh-credentials.server')
-  const { listWorkspaceBots } =
-    await import('../services/bot/bot-members.server')
+    await import('~/services/cli/cli-refresh-credentials.server')
+  const { listWorkspaceBots } = await import('~/modules/membership')
   const { updateWorkspaceBotDestinations } =
-    await import('../services/bot/bot-destinations.server')
+    await import('~/modules/membership')
   const original = await resolveCliAuthorityBySessionToken('ordinary-token')
   if (!original || original === 'denied' || original.kind !== 'agent')
     throw new Error('migrated session did not authenticate')
@@ -871,9 +870,9 @@ test('migration backfills only ordinary bot families without changing issued aut
 
 test('private destination audience and bot read/comment access survive posting approval removal', async () => {
   const { createWorkspaceBot, listWorkspaceBots } =
-    await import('../services/bot/bot-members.server')
+    await import('~/modules/membership')
   const { updateWorkspaceBotDestinations } =
-    await import('../services/bot/bot-destinations.server')
+    await import('~/modules/membership')
   const { authorizeAgentArtifactRead } = await import('../modules/access')
   const { isAgentPublishableDestination } = await import('../modules/access')
   const { loadShareableViewAccess, loadCommentAccess } =
@@ -1033,11 +1032,11 @@ test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
   'existing bot session placement follows %s',
   async (change) => {
     const { createWorkspaceBot, listWorkspaceBots } =
-      await import('../services/bot/bot-members.server')
+      await import('~/modules/membership')
     const { updateWorkspaceBotDestinations } =
-      await import('../services/bot/bot-destinations.server')
+      await import('~/modules/membership')
     const { refreshCliSession } =
-      await import('../services/cli/cli-refresh-credentials.server')
+      await import('~/services/cli/cli-refresh-credentials.server')
     const { resolveCliAuthorityBySessionToken } =
       await import('../services/cli/cli-authority.server')
     const { deleteProjectContainer } = await import('~/modules/organize')

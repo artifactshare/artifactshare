@@ -3,7 +3,7 @@ import type { AuditEventsPageResult } from '~/lib/team-management'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { requireSettingsAdminPage } from '../+lib/settings-admin.server'
-import { loadAuditEventsPage } from '~/services/workspace/workspace-audit-events.server'
+import { loadAuditEventsPage } from '~/modules/membership'
 import { parsePageParam } from '~/lib/pagination'
 import ActivityPage from '../+components/activity-page'
 

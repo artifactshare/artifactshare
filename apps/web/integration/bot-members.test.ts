@@ -146,9 +146,8 @@ const {
   listWorkspaceBots,
   reissueWorkspaceBotCredential,
   stopWorkspaceBot,
-} = await import('../app/services/bot/bot-members.server')
-const { refreshCliSession } =
-  await import('../app/services/cli/cli-refresh-credentials.server')
+} = await import('../app/modules/membership')
+const { refreshCliSession } = await import('../app/modules/membership')
 const { createDb } = await import('../app/services/db.server')
 
 async function applyProductionD1Schema() {

@@ -16,15 +16,13 @@ vi.mock('~/services/db.server', () => ({ createDb: () => db }))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: services.isFlagOn,
 }))
-vi.mock('~/services/bot/bot-members.server', () => ({
+vi.mock('~/modules/membership', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/membership')>()),
   listWorkspaceBots: vi.fn(),
   cancelWorkspaceBot: vi.fn(),
   createWorkspaceBot: vi.fn(),
   reissueWorkspaceBotCredential: vi.fn(),
   stopWorkspaceBot: vi.fn(),
-}))
-
-vi.mock('~/services/bot/bot-destinations.server', () => ({
   updateWorkspaceBotDestinations: services.updateWorkspaceBotDestinations,
 }))
 

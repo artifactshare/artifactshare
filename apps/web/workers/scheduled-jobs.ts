@@ -6,9 +6,9 @@ import {
   createStripeClient,
   type BillingEnv,
 } from '../app/services/billing/billing.server'
-import { runBotInventory } from '../app/services/bot/bot-inventory.server'
-import { APEX_HOST } from '../app/lib/hosts'
+import { runBotInventory } from '../app/modules/membership'
 import { cleanupExpiredCliRotationReplays } from '../app/services/cli/cli-refresh-credentials.server'
+import { APEX_HOST } from '../app/lib/hosts'
 import { createDb } from '../app/services/db.server'
 import {
   cleanupExpiredAnonymousViewSignals,

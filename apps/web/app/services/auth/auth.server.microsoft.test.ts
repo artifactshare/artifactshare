@@ -21,7 +21,7 @@ import {
   ensureWorkspace,
   resolveOAuthWorkspaceAfterAccountCreate,
 } from './auth-workspace-provisioning.server'
-import { ensureWorkspaceDomainClaim } from '../workspace/workspace-domain-claims.server'
+import { ensureWorkspaceDomainClaim } from '~/modules/membership'
 
 function createMicrosoftIdToken(payload: Record<string, unknown>): string {
   const header = Buffer.from(

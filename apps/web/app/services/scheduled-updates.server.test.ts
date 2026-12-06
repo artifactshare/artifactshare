@@ -1,4 +1,4 @@
-import { loadWorkspaceInventoryArtifactsPage } from './workspace/workspace-inventory.server'
+import { loadWorkspaceInventoryArtifactsPage } from '~/modules/membership'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.server'

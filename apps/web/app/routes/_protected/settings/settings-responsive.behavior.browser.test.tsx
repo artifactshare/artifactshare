@@ -54,7 +54,7 @@ const services = vi.hoisted(() => ({
     page: 1,
   }),
 }))
-vi.mock('~/services/workspace/team-management.server', () => services)
+vi.mock('~/modules/membership', () => services)
 vi.mock('./+lib/settings-request.server', () => ({
   settingsActiveAdmin: async () => true,
 }))

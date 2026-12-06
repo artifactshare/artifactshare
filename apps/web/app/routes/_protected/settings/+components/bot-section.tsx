@@ -41,7 +41,7 @@ import { useRelativeTime } from '~/components/app/render-clock'
 import { writeClipboardText } from '~/lib/clipboard'
 import { BOT_UNUSED_NOTICE_DAYS } from '~/lib/bot-inventory'
 import type { TKey } from '~/i18n/messages'
-import type { WorkspaceBotRow } from '~/services/bot/bot-members.server'
+import type { WorkspaceBotRow } from '~/modules/membership'
 
 export type BotActionResponse = {
   ok: boolean

@@ -82,7 +82,8 @@ vi.mock('~/services/viewer/views.server', () => ({
   recordViewerRecency: () => Promise.resolve(undefined),
   recordViewAndNotifyViewCount: () => Promise.resolve({ counted: true }),
 }))
-vi.mock('~/services/workspace/workspace-domain-claims.server', () => ({
+vi.mock('~/modules/membership', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/membership')>()),
   findWorkspaceIdByDomainClaim: () => Promise.resolve(null),
 }))
 vi.mock('~/services/viewer/viewer-revisit.server', () => ({
