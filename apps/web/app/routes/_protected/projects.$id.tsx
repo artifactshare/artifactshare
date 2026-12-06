@@ -24,7 +24,7 @@ import {
   type ProjectBots,
 } from './+components/project-bots-dialog'
 import { isFlagOn } from '~/lib/feature-flags.server'
-import { listProjectBots } from '~/services/bot/bot-members.server'
+import { listProjectBots } from '~/modules/membership'
 import { getContainerSlackChannel } from '~/services/slack/slack-notifications.server'
 import {
   ArchiveProjectDialog,

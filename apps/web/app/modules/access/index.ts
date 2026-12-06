@@ -75,3 +75,10 @@ export type {
   ProjectAccessFactsRow,
   ViewerAccessFacts,
 } from './facts'
+export {
+  activeWorkspaceOwnerQuery,
+  ensureActiveWorkspaceMembership,
+  ensureWorkspaceAdmin,
+  requireWorkspaceAdmin,
+  requireWorkspaceOwner,
+} from './workspace-roles.server'

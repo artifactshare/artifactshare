@@ -51,17 +51,17 @@ import {
   isApiToken,
   touchApiTokenLastUsedByHash,
 } from '../api-tokens.server'
+import { maybeMoveUserToClaimedWorkspace } from '~/modules/membership'
+import { CLI_DEVICE_SESSION_USER_AGENT } from '~/services/cli/cli-refresh-credentials.server'
 import {
   ensureWorkspaceAdmin,
   ensureActiveWorkspaceMembership,
-} from '../workspace/workspace-roles.server'
+} from '~/modules/access'
 import {
   clearWorkspaceCreatedIfMoved,
   insertPendingSignup,
   type SignupMethod,
 } from '../signup-analytics.server'
-import { maybeMoveUserToClaimedWorkspace } from '../workspace/workspace-domain-claims.server'
-import { CLI_DEVICE_SESSION_USER_AGENT } from '../cli/cli-refresh-credentials.server'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 const GOOGLE_SIGNIN_SCOPES = ['openid', 'email', 'profile']

@@ -25,9 +25,8 @@ import {
 } from '~/lib/shareable-types'
 import { loadPreviewExcerpt } from '~/services/content.server'
 import type { Db } from '../db.server'
-import { openShareable } from '~/modules/access'
-import { type TeamMutationResult } from '../workspace/team-management.server'
-import { requireWorkspaceAdmin } from '../workspace/workspace-roles.server'
+import { openShareable, requireWorkspaceAdmin } from '~/modules/access'
+import type { TeamMutationResult } from '~/modules/membership'
 import { escapeSlackText } from '~/lib/slack-escape'
 
 export interface SlackLinkSharedEvent {

@@ -62,7 +62,7 @@ import { renderUnderAppShell } from '~/test/app-shell-page'
 import { versionBadgeLabel } from '~/lib/version-badge'
 import { ProjectRedesignBody } from './+components/project-redesign-body'
 import { MemberDetailActions } from './projects.$id'
-import { createProjectBot } from '~/services/bot/bot-members.server'
+import { createProjectBot } from '~/modules/membership'
 
 type Db = Kysely<DB>
 

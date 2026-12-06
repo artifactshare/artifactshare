@@ -15,6 +15,7 @@ const PLUGINS = [
   'access',
   'unused-import',
   'server-module',
+  'test-reliability',
 ]
 
 function assertPlugin(plugin) {

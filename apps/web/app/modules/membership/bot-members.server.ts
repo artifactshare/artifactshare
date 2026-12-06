@@ -28,13 +28,13 @@ import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { REFRESH_CREDENTIAL_TTL_MS } from '~/lib/product-contracts'
 import { computeTextSha256Hex } from '~/lib/sha256'
-import { requireWorkspaceAdmin } from '~/services/workspace/workspace-roles.server'
-import type { DB } from '~/types/db'
 import {
+  requireWorkspaceAdmin,
   activeWorkspaceAdminSql,
   projectActionAllowedSql,
   projectPlacementSql,
 } from '~/modules/access'
+import type { DB } from '~/types/db'
 
 const FREE_PLAN_ACTIVE_BOT_LIMIT = 1
 const PAID_PLAN_ACTIVE_BOT_LIMIT = 10

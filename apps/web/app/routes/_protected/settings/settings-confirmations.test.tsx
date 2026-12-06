@@ -41,7 +41,7 @@ vi.mock('~/services/auth/auth.server', () => ({
   getSessionUser,
   readBearerSessionToken: () => null,
 }))
-vi.mock('~/services/workspace/team-management.server', () => ({
+vi.mock('~/modules/membership', () => ({
   transferWorkspaceOwner: mutate,
   grantWorkspaceAdmin: mutate,
   revokeWorkspaceAdmin: mutate,
@@ -49,22 +49,20 @@ vi.mock('~/services/workspace/team-management.server', () => ({
   removeWorkspaceMember: mutate,
   restoreWorkspaceMember: mutate,
   transferRemovedMemberAssets: mutate,
-}))
-vi.mock('~/services/workspace/workspace-roles.server', () => ({
-  requireWorkspaceOwner: () => ({ kind: 'ok' }),
-}))
-vi.mock('~/services/bot/bot-members.server', () => ({
   cancelWorkspaceBot: mutate,
   stopWorkspaceBot: mutate,
   reissueWorkspaceBotCredential: mutate,
 }))
-vi.mock('~/services/bot/bot-destinations.server', () => ({}))
+vi.mock('~/modules/access', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/access')>()),
+  requireWorkspaceOwner: () => ({ kind: 'ok' }),
+}))
 vi.mock('~/lib/feature-flags.server', () => ({}))
-vi.mock('~/services/api-tokens.server', () => ({ revokeApiToken: mutate }))
 vi.mock('~/services/cli/cli-refresh-credentials.server', () => ({
   revokeAllCliRefreshCredentialFamilies: mutate,
   revokeCliRefreshCredentialFamily: mutate,
 }))
+vi.mock('~/services/api-tokens.server', () => ({ revokeApiToken: mutate }))
 vi.mock('~/services/billing/billing.server', async (original) => {
   const { parseBillingInterval, parseCheckoutPlan } =
     await original<typeof import('~/services/billing/billing.server')>()

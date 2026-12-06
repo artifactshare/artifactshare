@@ -55,7 +55,8 @@ vi.mock('~/services/billing/billing.server', async (importOriginal) => {
     loadSubscriptionContract: contractMock,
   }
 })
-vi.mock('~/services/workspace/team-management.server', () => ({
+vi.mock('~/modules/membership', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/membership')>()),
   countWorkspaceContributors: countContributorsMock,
 }))
 

@@ -1,5 +1,5 @@
 import { SettingsPage } from '~/components/form/settings-page'
-import type { WorkspaceBotRow } from '~/services/bot/bot-members.server'
+import type { WorkspaceBotRow } from '~/modules/membership'
 import { BotSection } from './bot-section'
 
 export interface BotsLoaderData {

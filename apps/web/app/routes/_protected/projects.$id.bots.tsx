@@ -8,7 +8,7 @@ import {
   createProjectBot,
   reissueWorkspaceBotCredential,
   stopWorkspaceBot,
-} from '~/services/bot/bot-members.server'
+} from '~/modules/membership'
 import { createDb } from '~/services/db.server'
 
 const ProjectBotRequestSchema = z.discriminatedUnion('intent', [

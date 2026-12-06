@@ -7,7 +7,7 @@ import {
   slackOauthCallbackUrl,
   verifySlackInstallState,
 } from '~/services/slack/slack.server'
-import { requireWorkspaceAdmin } from '~/services/workspace/workspace-roles.server'
+import { requireWorkspaceAdmin } from '~/modules/access'
 import type { Route } from './+types/api.slack.oauth.callback'
 
 export async function loader({ request }: Route.LoaderArgs): Promise<Response> {

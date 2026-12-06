@@ -24,7 +24,7 @@ test('keeps the result code and source frames and drops message text', () => {
   )
   error.stack = [
     `Error: ${error.message}`,
-    '    at createDestination (app/services/bot/bot-destinations.server.ts:251:11)',
+    '    at createDestination (app/modules/membership/bot-destinations.server.ts:251:11)',
     '    at https://app.example/s/synthetic-share-id?token=synthetic-token:1:2',
     '    at action (/build/assets/bots-abc.js?v=synthetic-query#frag:12:34)',
     '    at async callRouteHandler (index.js:9:8)',
@@ -40,7 +40,7 @@ test('keeps the result code and source frames and drops message text', () => {
     cause: 'Error',
     code: 'D1_ERROR',
     frames: [
-      'createDestination (app/services/bot/bot-destinations.server.ts:251:11)',
+      'createDestination (app/modules/membership/bot-destinations.server.ts:251:11)',
       'action (/build/assets/bots-abc.js:12:34)',
       'async callRouteHandler (index.js:9:8)',
     ],

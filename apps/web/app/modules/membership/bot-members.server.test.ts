@@ -685,9 +685,9 @@ describe('ordinary bot approved destinations', () => {
     })
     if (created.kind !== 'ok') throw new Error(created.kind)
     const { refreshCliSession } =
-      await import('../cli/cli-refresh-credentials.server')
+      await import('~/services/cli/cli-refresh-credentials.server')
     const { resolveCliAuthorityBySessionToken } =
-      await import('../cli/cli-authority.server')
+      await import('~/services/cli/cli-authority.server')
     const { isAgentPublishableDestination } = await import('~/modules/access')
     const session = await refreshCliSession(
       db,

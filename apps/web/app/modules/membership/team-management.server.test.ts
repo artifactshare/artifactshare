@@ -4,9 +4,17 @@ import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createD1BatchDbMock, createD1BatchFixture } from '~/test/d1-batch-mock'
 import type { DB } from '~/types/db'
-import { createApiToken, findUserByApiToken } from '../api-tokens.server'
-import { openShareable } from '~/modules/access'
-import { issueCliRefreshCredential } from '../cli/cli-refresh-credentials.server'
+import {
+  createApiToken,
+  findUserByApiToken,
+} from '~/services/api-tokens.server'
+import {
+  openShareable,
+  ensureWorkspaceAdmin,
+  requireWorkspaceAdmin,
+  requireWorkspaceOwner,
+} from '~/modules/access'
+import { issueCliRefreshCredential } from '~/services/cli/cli-refresh-credentials.server'
 import { seedCliDeviceSession } from '~/test/db-seed-fixture'
 
 const sqliteRef = vi.hoisted(() => ({
@@ -47,11 +55,6 @@ import {
   updateWorkspaceName,
   WORKSPACE_NAME_MAX_LENGTH,
 } from './team-management.server'
-import {
-  ensureWorkspaceAdmin,
-  requireWorkspaceAdmin,
-  requireWorkspaceOwner,
-} from './workspace-roles.server'
 import { loadAuditEventsPage } from './workspace-audit-events.server'
 import {
   loadWorkspaceInventoryArtifactsPage,

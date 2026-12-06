@@ -146,8 +146,7 @@ async function audience(projectId: string, email: string) {
 }
 
 test('a new bot gets a Can post audience row on each destination, a workspace project included', async () => {
-  const { createWorkspaceBot } =
-    await import('../services/bot/bot-members.server')
+  const { createWorkspaceBot } = await import('~/modules/membership')
   const prefix = 'grant'
   const actor = await seedWorkspace(prefix)
   const open = await seedProject(prefix, 'open', 'workspace')
@@ -167,9 +166,9 @@ test('a new bot gets a Can post audience row on each destination, a workspace pr
 
 test('changing destinations gives a newly added workspace project a Can post audience row', async () => {
   const { createWorkspaceBot, listWorkspaceBots } =
-    await import('../services/bot/bot-members.server')
+    await import('~/modules/membership')
   const { updateWorkspaceBotDestinations } =
-    await import('../services/bot/bot-destinations.server')
+    await import('~/modules/membership')
   const prefix = 'update'
   const actor = await seedWorkspace(prefix)
   const open = await seedProject(prefix, 'open', 'workspace')
@@ -195,8 +194,7 @@ test('changing destinations gives a newly added workspace project a Can post aud
 })
 
 test('a bot reads, lists, finds, comments on and posts to exactly the projects where it holds a role, and never a project it reaches only as a workspace member', async () => {
-  const { createWorkspaceBot } =
-    await import('../services/bot/bot-members.server')
+  const { createWorkspaceBot } = await import('~/modules/membership')
   const { authorizeAgentArtifactRead, isAgentPublishableDestination } =
     await import('../modules/access')
   const { loadCommentAccess } = await import('../modules/comment')
@@ -310,9 +308,9 @@ test('a bot reads, lists, finds, comments on and posts to exactly the projects w
 
 test('an admin gives a bot view-only projects from its destinations, which it reads but cannot post to, and takes them away again', async () => {
   const { createWorkspaceBot, listWorkspaceBots } =
-    await import('../services/bot/bot-members.server')
+    await import('~/modules/membership')
   const { updateWorkspaceBotDestinations } =
-    await import('../services/bot/bot-destinations.server')
+    await import('~/modules/membership')
   const { isAgentPublishableDestination } = await import('../modules/access')
   const prefix = 'viewer'
   const actor = await seedWorkspace(prefix)
@@ -385,8 +383,7 @@ test('an admin gives a bot view-only projects from its destinations, which it re
 })
 
 test("a bot's CLI list call reads no more D1 rows than a person's agent token listing the same artifacts", async () => {
-  const { createWorkspaceBot } =
-    await import('../services/bot/bot-members.server')
+  const { createWorkspaceBot } = await import('~/modules/membership')
   const { listAgentReadableArtifacts } =
     await import('../services/cli/cli-artifacts.server')
   const prefix = 'rows'
@@ -524,7 +521,7 @@ test('a project manager who is not an admin issues bots that post or only view i
     listProjectBots,
     reissueWorkspaceBotCredential,
     stopWorkspaceBot,
-  } = await import('../services/bot/bot-members.server')
+  } = await import('~/modules/membership')
   const { isAgentPublishableDestination } = await import('../modules/access')
   const prefix = 'issued'
   const owner = await seedWorkspace(prefix)

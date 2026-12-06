@@ -22,7 +22,7 @@ vi.mock('cloudflare:workers', () => ({
     BETTER_AUTH_URL: 'https://example.com',
   },
 }))
-vi.mock('../mcp/server.server', () => ({
+vi.mock('~/services/mcp/server.server', () => ({
   createMcpServer: () => ({ connect: async () => {} }),
 }))
 vi.mock(
@@ -36,9 +36,12 @@ vi.mock(
     },
   }),
 )
-import { createAuth } from '../auth/auth.server'
-import { createApiToken, findUserByApiToken } from '../api-tokens.server'
-import { handleMcpRequest } from '../mcp/transport.server'
+import { createAuth } from '~/services/auth/auth.server'
+import {
+  createApiToken,
+  findUserByApiToken,
+} from '~/services/api-tokens.server'
+import { handleMcpRequest } from '~/services/mcp/transport.server'
 import {
   removeWorkspaceMember,
   restoreWorkspaceMember,

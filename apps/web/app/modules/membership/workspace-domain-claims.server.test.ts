@@ -116,13 +116,13 @@ describe('workspace domain claims', () => {
     await seedWorkspace(db, {
       id: 'ws-tenant',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
       microsoftTenantId: 'tenant-1',
     })
 
     await expect(
       ensureDomainClaimWorkspace(db, {
-        domain: 'corp.com',
+        domain: 'corp.test',
         source: 'microsoft_verified_domain',
         providerTenantId: 'tenant-1',
         now: '2026-06-26T00:00:00.000Z',
@@ -138,7 +138,7 @@ describe('workspace domain claims', () => {
         .select(['domain', 'workspace_id', 'provider_tenant_id'])
         .executeTakeFirstOrThrow(),
     ).resolves.toEqual({
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspace_id: 'ws-tenant',
       provider_tenant_id: 'tenant-1',
     })
@@ -148,13 +148,13 @@ describe('workspace domain claims', () => {
     const db = setup()
     const [first, second] = await Promise.all([
       ensureDomainClaimWorkspace(db, {
-        domain: 'a.corp.com',
+        domain: 'a.corp.test',
         source: 'microsoft_verified_domain',
         providerTenantId: 'tenant-concurrent',
         now: '2026-06-26T00:00:00.000Z',
       }),
       ensureDomainClaimWorkspace(db, {
-        domain: 'b.corp.com',
+        domain: 'b.corp.test',
         source: 'microsoft_verified_domain',
         providerTenantId: 'tenant-concurrent',
         now: '2026-06-26T00:00:00.000Z',
@@ -199,13 +199,13 @@ describe('workspace domain claims', () => {
     await seedWorkspace(db, {
       id: 'ws-tenant',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
       microsoftTenantId: 'tenant-1',
     })
     await seedWorkspace(db, {
       id: 'ws-duplicate',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
     })
     await db
       .updateTable('workspaces')
@@ -213,7 +213,7 @@ describe('workspace domain claims', () => {
       .where('id', '=', 'ws-duplicate')
       .execute()
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-duplicate',
       source: 'microsoft_verified_domain',
       providerTenantId: 'tenant-1',
@@ -230,7 +230,7 @@ describe('workspace domain claims', () => {
       })
       .execute()
 
-    await expect(findWorkspaceIdByDomainClaim(db, 'corp.com')).resolves.toBe(
+    await expect(findWorkspaceIdByDomainClaim(db, 'corp.test')).resolves.toBe(
       'ws-tenant',
     )
   })
@@ -240,16 +240,16 @@ describe('workspace domain claims', () => {
     await seedWorkspace(db, {
       id: 'ws-tenant',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
       microsoftTenantId: 'tenant-1',
     })
     await seedWorkspace(db, {
       id: 'ws-duplicate',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
     })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-duplicate',
       source: 'microsoft_verified_domain',
       providerTenantId: 'tenant-1',
@@ -257,15 +257,15 @@ describe('workspace domain claims', () => {
     })
     await seedUser(db, {
       id: 'u-existing',
-      email: 'existing@corp.com',
+      email: 'existing@corp.test',
       workspaceId: 'ws-duplicate',
     })
 
-    await expect(findWorkspaceIdByDomainClaim(db, 'corp.com')).resolves.toBe(
+    await expect(findWorkspaceIdByDomainClaim(db, 'corp.test')).resolves.toBe(
       'ws-duplicate',
     )
     await expect(
-      findWorkspaceIdForMicrosoftTenantDomain(db, 'tenant-1', 'corp.com'),
+      findWorkspaceIdForMicrosoftTenantDomain(db, 'tenant-1', 'corp.test'),
     ).resolves.toBe('ws-duplicate')
   })
 
@@ -274,16 +274,16 @@ describe('workspace domain claims', () => {
     await seedWorkspace(db, {
       id: 'ws-tenant',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
       microsoftTenantId: 'tenant-1',
     })
     await seedWorkspace(db, {
       id: 'ws-duplicate',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
     })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-duplicate',
       source: 'microsoft_verified_domain',
       providerTenantId: 'tenant-1',
@@ -300,11 +300,11 @@ describe('workspace domain claims', () => {
       })
       .execute()
 
-    await expect(findWorkspaceIdByDomainClaim(db, 'corp.com')).resolves.toBe(
+    await expect(findWorkspaceIdByDomainClaim(db, 'corp.test')).resolves.toBe(
       'ws-duplicate',
     )
     await expect(
-      findWorkspaceIdForMicrosoftTenantDomain(db, 'tenant-1', 'corp.com'),
+      findWorkspaceIdForMicrosoftTenantDomain(db, 'tenant-1', 'corp.test'),
     ).resolves.toBe('ws-duplicate')
   })
 
@@ -345,17 +345,21 @@ describe('workspace domain claims', () => {
 
   test('moves a verified owner out of an empty viewer workspace', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-viewer', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u-owner',
-      email: 'owner@corp.com',
+      email: 'owner@corp.test',
       workspaceId: 'ws-viewer',
     })
     await db
@@ -373,7 +377,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u-owner',
-        email: 'owner@corp.com',
+        email: 'owner@corp.test',
         currentWorkspaceId: 'ws-viewer',
       }),
     ).resolves.toBe('ws-org')
@@ -389,17 +393,21 @@ describe('workspace domain claims', () => {
 
   test('moves a verified owner when the source has only zero-usage history', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-viewer', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u-owner',
-      email: 'owner@corp.com',
+      email: 'owner@corp.test',
       workspaceId: 'ws-viewer',
     })
     await db
@@ -416,7 +424,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u-owner',
-        email: 'owner@corp.com',
+        email: 'owner@corp.test',
         currentWorkspaceId: 'ws-viewer',
       }),
     ).resolves.toBe('ws-org')
@@ -431,17 +439,21 @@ describe('workspace domain claims', () => {
 
   test('reports nonzero source usage as a migration wait reason', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-viewer', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u-owner',
-      email: 'owner@corp.com',
+      email: 'owner@corp.test',
       workspaceId: 'ws-viewer',
     })
     await db
@@ -458,7 +470,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u-owner',
-        email: 'owner@corp.com',
+        email: 'owner@corp.test',
         currentWorkspaceId: 'ws-viewer',
       }),
     ).resolves.toBeNull()
@@ -472,17 +484,21 @@ describe('workspace domain claims', () => {
 
   test('reports nullable source expiry policy as configured', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-viewer', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u-owner',
-      email: 'owner@corp.com',
+      email: 'owner@corp.test',
       workspaceId: 'ws-viewer',
     })
     await db
@@ -504,17 +520,21 @@ describe('workspace domain claims', () => {
 
   test('reports an ambiguous 90-day source maximum as configured', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-viewer', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u-owner',
-      email: 'owner@corp.com',
+      email: 'owner@corp.test',
       workspaceId: 'ws-viewer',
     })
     await db
@@ -533,10 +553,14 @@ describe('workspace domain claims', () => {
 
   test('promotes an existing target admin before the newly moved member', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-viewer', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
@@ -548,7 +572,7 @@ describe('workspace domain claims', () => {
     })
     await seedUser(db, {
       id: 'u-mover',
-      email: 'mover@corp.com',
+      email: 'mover@corp.test',
       workspaceId: 'ws-viewer',
     })
     await db
@@ -576,7 +600,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u-mover',
-        email: 'mover@corp.com',
+        email: 'mover@corp.test',
         currentWorkspaceId: 'ws-viewer',
       }),
     ).resolves.toBe('ws-org')
@@ -656,16 +680,20 @@ describe('workspace domain claims', () => {
 
   test('repairs an ownerless claimed workspace when the user is already there', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u-member',
-      email: 'member@corp.com',
+      email: 'member@corp.test',
       workspaceId: 'ws-org',
     })
     await db
@@ -683,7 +711,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u-member',
-        email: 'member@corp.com',
+        email: 'member@corp.test',
         currentWorkspaceId: 'ws-org',
       }),
     ).resolves.toBeNull()
@@ -740,16 +768,16 @@ describe('workspace domain claims', () => {
     await seedWorkspace(db, {
       id: 'ws-tenant',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
       microsoftTenantId: 'tenant-1',
     })
     await seedWorkspace(db, {
       id: 'ws-claim',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
     })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-claim',
       source: 'microsoft_verified_domain',
       providerTenantId: 'tenant-1',
@@ -757,7 +785,7 @@ describe('workspace domain claims', () => {
     })
     await seedUser(db, {
       id: 'u-owner',
-      email: 'owner@corp.com',
+      email: 'owner@corp.test',
       workspaceId: 'ws-tenant',
     })
     await db
@@ -775,7 +803,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u-owner',
-        email: 'owner@corp.com',
+        email: 'owner@corp.test',
         currentWorkspaceId: 'ws-tenant',
       }),
     ).resolves.toBeNull()
@@ -790,17 +818,21 @@ describe('workspace domain claims', () => {
 
   test('does not move a user with a removed membership at the target workspace', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     await db
@@ -819,7 +851,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).resolves.toBe(null)
@@ -834,17 +866,21 @@ describe('workspace domain claims', () => {
 
   test('rolls back when target membership is removed after the preflight check', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     sqliteRef.beforeNextBatch = () => {
@@ -861,7 +897,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).rejects.toThrow()
@@ -947,17 +983,21 @@ describe('workspace domain claims', () => {
 
   test('rolls back when agent data appears before the move batch', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     await db
@@ -983,7 +1023,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).rejects.toThrow()
@@ -1012,17 +1052,21 @@ describe('workspace domain claims', () => {
 
   test('rolls back when an API token appears before the move batch', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     sqliteRef.beforeNextBatch = () => {
@@ -1038,7 +1082,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).rejects.toThrow()
@@ -1065,18 +1109,18 @@ describe('workspace domain claims', () => {
       await seedWorkspace(db, {
         id: 'ws-org',
         hd: null,
-        emailDomain: 'corp.com',
+        emailDomain: 'corp.test',
       })
       await seedWorkspace(db, { id: 'ws-personal', hd: null })
       await ensureWorkspaceDomainClaim(db, {
-        domain: 'corp.com',
+        domain: 'corp.test',
         workspaceId: 'ws-org',
         source: 'google_hd',
         now: '2026-06-26T00:00:00.000Z',
       })
       await seedUser(db, {
         id: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         workspaceId: 'ws-personal',
       })
       sqliteRef.current?.exec(`
@@ -1092,7 +1136,7 @@ describe('workspace domain claims', () => {
       await expect(
         maybeMoveUserToClaimedWorkspace(db, {
           userId: 'u1',
-          email: 'alice@corp.com',
+          email: 'alice@corp.test',
           currentWorkspaceId: 'ws-personal',
         }),
       ).resolves.toBeNull()
@@ -1114,7 +1158,7 @@ describe('workspace domain claims', () => {
       await expect(
         maybeMoveUserToClaimedWorkspace(db, {
           userId: 'u1',
-          email: 'alice@corp.com',
+          email: 'alice@corp.test',
           currentWorkspaceId: 'ws-personal',
         }),
       ).resolves.toBe('ws-org')
@@ -1123,17 +1167,21 @@ describe('workspace domain claims', () => {
 
   test('rolls back when a delegated OAuth token appears before the move batch', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     sqliteRef.current?.exec(`
@@ -1153,7 +1201,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).rejects.toThrow()
@@ -1168,17 +1216,21 @@ describe('workspace domain claims', () => {
 
   test('rolls back when a shareable appears in the source workspace before the move batch', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     await db
@@ -1215,7 +1267,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).rejects.toThrow()
@@ -1247,17 +1299,21 @@ describe('workspace domain claims', () => {
     ['an ambiguous 90-day maximum', { link_expiry_max_days: 90 }],
   ] as const)('keeps a personal workspace with %s', async (_label, expiry) => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     await db
@@ -1269,7 +1325,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).resolves.toBeNull()
@@ -1284,17 +1340,21 @@ describe('workspace domain claims', () => {
 
   test('keeps a renamed personal workspace', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     await db
@@ -1306,7 +1366,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).resolves.toBeNull()
@@ -1321,17 +1381,21 @@ describe('workspace domain claims', () => {
 
   test('moves an empty verified personal user into claimed workspace', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     let moveStatements: D1BatchStmt[] = []
@@ -1342,7 +1406,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).resolves.toBe('ws-org')
@@ -1361,18 +1425,22 @@ describe('workspace domain claims', () => {
 
   test('deletes the empty personal workspace using the live user email', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await seedUser(db, {
       id: 'u1',
-      email: 'current@corp.com',
+      email: 'current@corp.test',
       workspaceId: 'ws-personal',
     })
 
     await expect(
       moveUserToWorkspaceForOAuth(db, {
         userId: 'u1',
-        email: 'stale@corp.com',
+        email: 'stale@corp.test',
         currentWorkspaceId: 'ws-personal',
         targetWorkspaceId: 'ws-org',
       }),
@@ -1388,29 +1456,33 @@ describe('workspace domain claims', () => {
 
   test('moves a default personal workspace created from a mixed-case email', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     await db
       .updateTable('workspaces')
-      .set({ name: "Alice@Corp.com's workspace" })
+      .set({ name: "Alice@Corp.test's workspace" })
       .where('id', '=', 'ws-personal')
       .execute()
 
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).resolves.toBe('ws-org')
@@ -1425,17 +1497,21 @@ describe('workspace domain claims', () => {
 
   test('keeps the source workspace when it has a Slack integration', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     await db
@@ -1455,7 +1531,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).resolves.toBeNull()
@@ -1478,17 +1554,21 @@ describe('workspace domain claims', () => {
 
   test('keeps users with API tokens in personal workspace and reports migration candidate', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     await db
@@ -1505,18 +1585,18 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).resolves.toBe(null)
 
     await expect(listWorkspaceMigrationCandidates(db)).resolves.toMatchObject([
       {
-        domain: 'corp.com',
+        domain: 'corp.test',
         claimWorkspaceId: 'ws-org',
         personalWorkspaceId: 'ws-personal',
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         apiTokensCount: 1,
       },
     ])
@@ -1547,17 +1627,21 @@ describe('workspace domain claims', () => {
 
   test('keeps users with stateless OAuth consent in their current workspace', async () => {
     const db = setup()
-    await seedWorkspace(db, { id: 'ws-org', hd: null, emailDomain: 'corp.com' })
+    await seedWorkspace(db, {
+      id: 'ws-org',
+      hd: null,
+      emailDomain: 'corp.test',
+    })
     await seedWorkspace(db, { id: 'ws-personal', hd: null })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-org',
       source: 'google_hd',
       now: '2026-06-26T00:00:00.000Z',
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-personal',
     })
     sqliteRef.current?.exec(`
@@ -1570,7 +1654,7 @@ describe('workspace domain claims', () => {
     await expect(
       maybeMoveUserToClaimedWorkspace(db, {
         userId: 'u1',
-        email: 'alice@corp.com',
+        email: 'alice@corp.test',
         currentWorkspaceId: 'ws-personal',
       }),
     ).resolves.toBeNull()
@@ -1587,16 +1671,16 @@ describe('workspace domain claims', () => {
     await seedWorkspace(db, {
       id: 'ws-claim',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
     })
     await seedWorkspace(db, {
       id: 'ws-ms-tenant',
       hd: null,
-      emailDomain: 'corp.com',
+      emailDomain: 'corp.test',
       microsoftTenantId: 'tenant-1',
     })
     await ensureWorkspaceDomainClaim(db, {
-      domain: 'corp.com',
+      domain: 'corp.test',
       workspaceId: 'ws-claim',
       source: 'microsoft_verified_domain',
       providerTenantId: 'tenant-1',
@@ -1604,7 +1688,7 @@ describe('workspace domain claims', () => {
     })
     await seedUser(db, {
       id: 'u1',
-      email: 'alice@corp.com',
+      email: 'alice@corp.test',
       workspaceId: 'ws-ms-tenant',
     })
     await db
@@ -1620,7 +1704,7 @@ describe('workspace domain claims', () => {
 
     await expect(listWorkspaceMigrationCandidates(db)).resolves.toMatchObject([
       {
-        domain: 'corp.com',
+        domain: 'corp.test',
         claimWorkspaceId: 'ws-claim',
         personalWorkspaceId: 'ws-ms-tenant',
         userId: 'u1',

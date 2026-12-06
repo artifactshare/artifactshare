@@ -146,7 +146,7 @@ const {
   listWorkspaceBots,
   reissueWorkspaceBotCredential,
   stopWorkspaceBot,
-} = await import('../app/services/bot/bot-members.server')
+} = await import('../app/modules/membership')
 const { refreshCliSession } =
   await import('../app/services/cli/cli-refresh-credentials.server')
 const { createDb } = await import('../app/services/db.server')

@@ -43,21 +43,14 @@ const { updateWorkspaceName, viewer, adminReads, adminRead } = vi.hoisted(
     }
   },
 )
-vi.mock('~/services/workspace/team-management.server', () => ({
+vi.mock('~/modules/membership', () => ({
   updateWorkspaceName,
-}))
-vi.mock('~/services/workspace/workspace-audit-events.server', () => ({
   loadAuditEventsPage: adminRead('activity'),
-}))
-vi.mock('~/services/workspace/workspace-inventory.server', () => ({
   loadWorkspaceInventoryProjectsPage: adminRead('inventory projects'),
   loadWorkspaceInventoryArtifactsPage: adminRead('inventory artifacts'),
   parseInventoryArtifactsFilters: () => ({}),
-}))
-vi.mock('~/services/bot/bot-members.server', () => ({
   listWorkspaceBots: adminRead('bots'),
 }))
-vi.mock('~/services/bot/bot-destinations.server', () => ({}))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: async () => false,
 }))

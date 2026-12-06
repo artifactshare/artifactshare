@@ -16,7 +16,7 @@ import {
   previewPlanChange,
   type PlanChangePreview,
 } from '~/services/billing/billing.server'
-import { requireWorkspaceOwner } from '~/services/workspace/workspace-roles.server'
+import { requireWorkspaceOwner } from '~/modules/access'
 
 export const middleware = [requireUserApiMiddleware]
 

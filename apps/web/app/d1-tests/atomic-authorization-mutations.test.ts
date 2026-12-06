@@ -28,15 +28,15 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 
-import { removeWorkspaceMember } from '../services/workspace/team-management.server'
+import { removeWorkspaceMember } from '~/modules/membership'
+import {
+  CLI_DEVICE_SESSION_USER_AGENT,
+  issueCliRefreshCredential,
+} from '~/services/cli/cli-refresh-credentials.server'
 import {
   createApiToken,
   findUserByApiToken,
 } from '../services/api-tokens.server'
-import {
-  CLI_DEVICE_SESSION_USER_AGENT,
-  issueCliRefreshCredential,
-} from '../services/cli/cli-refresh-credentials.server'
 import { createDb } from '../services/db.server'
 import { applyD1MigrationsWithBaselineColumns } from '../test/d1-baseline-columns'
 import {

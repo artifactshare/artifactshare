@@ -14,7 +14,7 @@ import { nowIso } from '~/lib/datetime'
 import { decodeBase64Url } from '~/lib/base64url'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import type { DB } from '~/types/db'
-import { ensureWorkspaceAdmin } from '../workspace/workspace-roles.server'
+import { ensureWorkspaceAdmin } from '~/modules/access'
 
 export type OAuthWorkspaceIntegrationSource =
   | 'google_hd'

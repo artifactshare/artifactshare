@@ -14,6 +14,7 @@ import {
   canListSql,
   canOpenSql,
   workspaceAccessRevokedSql,
+  authorizeAgentArtifactRead,
 } from '~/modules/access'
 import {
   CONTAINERS,
@@ -23,17 +24,16 @@ import {
 } from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import { authorizeAgentArtifactRead } from '~/modules/access'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
-import { listAgentReadableArtifacts } from '../cli/cli-artifacts.server'
-import { resolveCliCandidates } from '../cli/cli-resolve.server'
-import { listFeedEvents } from '../events.server'
+import { listAgentReadableArtifacts } from '~/services/cli/cli-artifacts.server'
+import { resolveCliCandidates } from '~/services/cli/cli-resolve.server'
+import { listFeedEvents } from '~/services/events.server'
 import {
   listMyArtifactsLimited,
   listRecentArtifactsLimited,
-} from '../home/home.server'
-import { registerArtifactResource } from '../mcp/artifact-resource.server'
-import { searchPalette } from '../search/search-palette.server'
+} from '~/services/home/home.server'
+import { registerArtifactResource } from '~/services/mcp/artifact-resource.server'
+import { searchPalette } from '~/services/search/search-palette.server'
 
 const VIEWER_SAMPLE = [1, 2, 3, 8, 14, 15, 16, 21, 28, 30].flatMap((index) => [
   `v${index}.0`,

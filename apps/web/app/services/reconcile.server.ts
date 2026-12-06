@@ -13,7 +13,7 @@ import {
   cleanupExpiredDeceptionSignals,
   SECURITY_AUDIT_CLEANUP_BATCH_SIZE,
 } from './security/security-audit.server'
-import { reconcileWorkspaceMigrationWaits } from './workspace/workspace-migration-waits.server'
+import { reconcileWorkspaceMigrationWaits } from '~/modules/membership'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 export type ReconciliationOptions = {

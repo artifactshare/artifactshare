@@ -11,7 +11,7 @@ import {
 } from '~/lib/link-sharing-policy'
 import { planTier } from '~/lib/plan-tier'
 import type { DB } from '~/types/db'
-import { ensureActiveWorkspaceMembership } from '../workspace/workspace-roles.server'
+import { ensureActiveWorkspaceMembership } from '~/modules/access'
 import { assertBotSignInAllowedForUserId } from './bot-sign-in.server'
 
 type DevSignInPersona =

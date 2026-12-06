@@ -65,7 +65,7 @@ vi.mock('cloudflare:workers', () => ({
 import { betterAuth, type BetterAuthOptions } from 'better-auth'
 import { runWithEndpointContext } from '@better-auth/core/context'
 import { createAuth } from './auth.server'
-import { ensureWorkspaceDomainClaim } from '../workspace/workspace-domain-claims.server'
+import { ensureWorkspaceDomainClaim } from '~/modules/membership'
 
 const NOW = '2026-06-26T00:00:00.000Z'
 

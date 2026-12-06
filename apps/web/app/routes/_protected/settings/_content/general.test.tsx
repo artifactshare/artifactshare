@@ -12,7 +12,7 @@ const services = vi.hoisted(() => ({
   loadWorkspaceOwner: vi.fn(),
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/workspace/team-management.server', () => services)
+vi.mock('~/modules/membership', () => services)
 import { action, loader, default as GeneralPage } from './general'
 
 const viewer = sessionUser({ id: 'user', workspaceId: 'workspace' })

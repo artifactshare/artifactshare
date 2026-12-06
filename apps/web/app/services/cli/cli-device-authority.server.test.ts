@@ -53,9 +53,9 @@ const {
   storeDeviceAuthorizationIntent,
 } = await import('./cli-device-authority.server')
 
-const { action, loader } = await import('../../routes/api.auth.$')
+const { action, loader } = await import('~/routes/api.auth.$')
 const { loader: approvalContextLoader } =
-  await import('../../routes/api.cli.device-approval')
+  await import('~/routes/api.cli.device-approval')
 
 describe('CLI device authorization intent', () => {
   let sqlite: DatabaseSync
@@ -801,9 +801,9 @@ describe('CLI device authorization intent', () => {
       fixedProjectError: false,
     })
     sqlite.exec("UPDATE deviceCode SET userId = 'mover' WHERE id = 'dc1'")
-    const auth = await vi.importActual<typeof import('../auth/auth.server')>(
-      '../auth/auth.server',
-    )
+    const auth = await vi.importActual<
+      typeof import('~/services/auth/auth.server')
+    >('../auth/auth.server')
     const request = new Request('https://example.test/device', {
       headers: { Authorization: 'Bearer pending-mover' },
     })

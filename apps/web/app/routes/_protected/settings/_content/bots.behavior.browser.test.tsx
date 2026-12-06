@@ -20,14 +20,11 @@ const services = vi.hoisted(() => ({
   cancelWorkspaceBot: vi.fn(),
   reissueWorkspaceBotCredential: vi.fn(),
 }))
-vi.mock('~/services/bot/bot-members.server', () => services)
-vi.mock('~/services/bot/bot-destinations.server', () => services)
+vi.mock('~/modules/membership', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: () => true,
 }))
-
-vi.mock('~/services/workspace/team-management.server', () => ({}))
 
 const viewer = sessionUser({ id: 'admin', workspaceId: 'workspace' })
 
