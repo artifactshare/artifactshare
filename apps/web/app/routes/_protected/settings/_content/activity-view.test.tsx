@@ -55,12 +55,10 @@ describe('access request activity rows', () => {
     expect(html).toContain(t('ja', 'team.activity.system'))
   })
 
-  test('labels an old incomplete delivery as unknown without relabeling unrelated null actors', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-09-01T01:00:00.000Z'))
+  test('labels a failed delivery without relabeling unrelated null actors', () => {
     const html = renderActivity({
       events: [
-        event('access_request.slack.attempting'),
+        event('access_request.slack.failed'),
         {
           ...event('artifact.delete'),
           id: 'legacy',
@@ -73,7 +71,7 @@ describe('access request activity rows', () => {
     })
 
     expect(html).toContain(
-      t('ja', 'team.activity.action.access_request.slack.unknown'),
+      t('ja', 'team.activity.action.access_request.slack.failed'),
     )
     expect(html.split(t('ja', 'team.activity.system')).length - 1).toBe(3)
     expect(html).toContain('Deleted artifact.html')

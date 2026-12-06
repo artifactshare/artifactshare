@@ -1170,37 +1170,18 @@ BEGIN
   SELECT RAISE(ABORT, 'api tokens are not available to bot users');
 END;
 
--- ────────────────────────────────────────────────
--- audit_events (workspace audit log)
--- ────────────────────────────────────────────────
--- General audit log for workspace operations. actor_user_id is the only FK;
--- subject fields are stored as values so records survive subject removal.
-CREATE TABLE audit_events (
-  id             TEXT PRIMARY KEY,
-  workspace_id   TEXT NOT NULL,
-  actor_user_id  TEXT REFERENCES users(id) ON DELETE SET NULL,
-  action         TEXT NOT NULL,
-  subject_type   TEXT NOT NULL,
-  subject_id     TEXT NOT NULL,
-  detail         TEXT,
-  created_at     TEXT NOT NULL
-);
-CREATE INDEX audit_events_workspace_created ON audit_events(workspace_id, created_at DESC);
-CREATE INDEX audit_events_workspace_actor_action_created
-  ON audit_events(workspace_id, actor_user_id, action, created_at DESC, id DESC);
-
 CREATE TRIGGER access_requests_audit_created
 AFTER INSERT ON access_requests
 WHEN NEW.status = 'pending'
 BEGIN
-  INSERT INTO audit_events (
+  INSERT INTO activities (
     id,
     workspace_id,
     actor_user_id,
-    action,
+    type,
     subject_type,
     subject_id,
-    detail,
+    payload,
     created_at
   )
   SELECT
@@ -1238,14 +1219,14 @@ CREATE TRIGGER access_requests_audit_resolved
 AFTER UPDATE OF status ON access_requests
 WHEN OLD.status = 'pending' AND NEW.status IN ('approved', 'rejected')
 BEGIN
-  INSERT INTO audit_events (
+  INSERT INTO activities (
     id,
     workspace_id,
     actor_user_id,
-    action,
+    type,
     subject_type,
     subject_id,
-    detail,
+    payload,
     created_at
   )
   SELECT
@@ -1340,29 +1321,6 @@ CREATE TABLE access_request_notification_attempts (
   id TEXT PRIMARY KEY,
   created_at TEXT NOT NULL
 );
-
--- Copies rows the previous Worker still writes to audit_events during a
--- deploy. Dropped with audit_events in the next release.
-CREATE TRIGGER audit_events_copy_to_activities AFTER INSERT ON audit_events
-WHEN NEW.action NOT LIKE 'access_request.%.attempting'
-BEGIN
-  INSERT OR IGNORE INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_type, subject_id, payload, created_at)
-  VALUES (NEW.id, NEW.workspace_id, NEW.action, NULL, NEW.actor_user_id, NEW.subject_type, NEW.subject_id, NEW.detail, NEW.created_at);
-END;
-
-CREATE TRIGGER audit_events_copy_attempts AFTER INSERT ON audit_events
-WHEN NEW.id LIKE 'access-request-notification:%'
-BEGIN
-  INSERT OR IGNORE INTO access_request_notification_attempts (id, created_at)
-  VALUES (NEW.id, NEW.created_at);
-END;
-
-CREATE TRIGGER audit_events_copy_outcome_to_activities AFTER UPDATE OF action ON audit_events
-WHEN NEW.action NOT LIKE 'access_request.%.attempting'
-BEGIN
-  INSERT OR IGNORE INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_type, subject_id, payload, created_at)
-  VALUES (NEW.id, NEW.workspace_id, NEW.action, NULL, NEW.actor_user_id, NEW.subject_type, NEW.subject_id, NEW.detail, NEW.created_at);
-END;
 
 CREATE TABLE project_pins (
   container_id      TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE CASCADE,
