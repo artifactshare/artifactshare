@@ -25,6 +25,7 @@
     "analytics/typed-sender": "error",
     "module-boundary/no-internal-imports": "error",
     "test-reliability/observed-waits": "error",
+    "test-reliability/browser-module-mock": "error",
     "plan-tier/no-plan-name-comparison": "error",
     "file-url-path/no-url-pathname": "error",
     "access/no-direct-shareable-read": "error",

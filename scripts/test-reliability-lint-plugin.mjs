@@ -96,9 +96,44 @@ function documentedWait(node, source) {
       /test-wait: elapsed-time\s*[—:-]\s*\S.+/.test(comment.value),
     )
 }
+const BROWSER_MODULE_MOCK_MESSAGE =
+  'Replace the whole app module in browser test code. Loading the real module index pulls its server graph into the browser, where Vite can stall and mock factories that await each other deadlock.'
+const appModule = (node) =>
+  node?.type === 'Literal' &&
+  typeof node.value === 'string' &&
+  /^~\/modules\/[^/]+$/.test(node.value)
+const viCall = (node, name) =>
+  node.callee?.type === 'MemberExpression' &&
+  node.callee.object?.type === 'Identifier' &&
+  node.callee.object.name === 'vi' &&
+  member(node.callee) === name
 export default {
   meta: { name: 'test-reliability' },
   rules: {
+    'browser-module-mock': {
+      meta: { type: 'problem', schema: [] },
+      create(context) {
+        const file = relative(root, context.filename).replaceAll('\\', '/')
+        const browserTest = /\.browser\.test\.[cm]?[jt]sx?$/.test(file)
+        const sharedHelper = /^apps\/web\/app\/(?:[^/]+\/)*test\//.test(file)
+        if (!browserTest && !sharedHelper) return {}
+        return {
+          CallExpression(node) {
+            const [specifier, factory] = node.arguments
+            const spreadsReal =
+              viCall(node, 'mock') &&
+              appModule(specifier) &&
+              factory?.params?.length > 0
+            const loadsReal =
+              ['importActual', 'importMock'].includes(member(node.callee)) &&
+              viCall(node, member(node.callee)) &&
+              appModule(specifier)
+            if (spreadsReal || loadsReal)
+              context.report({ node, message: BROWSER_MODULE_MOCK_MESSAGE })
+          },
+        }
+      },
+    },
     'observed-waits': {
       meta: { type: 'problem', schema: [] },
       create(context) {

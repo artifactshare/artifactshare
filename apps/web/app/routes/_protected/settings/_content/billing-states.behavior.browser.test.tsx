@@ -23,8 +23,7 @@ const authorize = vi.hoisted(() =>
     .fn<() => Promise<{ kind: 'ok' | 'forbidden' }>>()
     .mockResolvedValue({ kind: 'ok' }),
 )
-vi.mock('~/modules/access', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/modules/access')>()),
+vi.mock('~/modules/access', () => ({
   requireWorkspaceOwner: authorize,
 }))
 

@@ -22,6 +22,7 @@ vi.mock('cloudflare:workers', async () => ({
   },
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => db }))
+// oxlint-disable-next-line test-reliability/browser-module-mock -- access is the dependency leaf, and every other module here is replaced whole, so no mock factory waits on this one.
 vi.mock('~/modules/access', async (original) => {
   const [actual, { openShareableFrom }] = await Promise.all([
     original<typeof import('~/modules/access')>(),
@@ -82,8 +83,7 @@ vi.mock('~/services/viewer/views.server', () => ({
   recordViewerRecency: () => Promise.resolve(undefined),
   recordViewAndNotifyViewCount: () => Promise.resolve({ counted: true }),
 }))
-vi.mock('~/modules/membership', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/modules/membership')>()),
+vi.mock('~/modules/membership', () => ({
   findWorkspaceIdByDomainClaim: () => Promise.resolve(null),
 }))
 vi.mock('~/services/viewer/viewer-revisit.server', () => ({

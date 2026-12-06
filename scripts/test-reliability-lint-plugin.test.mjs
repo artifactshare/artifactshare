@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import test from 'node:test'
+import { lintFixturePrefix } from './lib/lint-fixture-paths.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 test('real Oxlint rejects dangerous waits and interactions, accepts capability, cleanup and time contracts', () => {
@@ -126,6 +127,86 @@ await new Promise((resolve) => queueMicrotask(resolve))
       'production.ts': 'button?.click()',
     })
     assert.equal(good.status, 0, good.output)
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+test('real Oxlint rejects loading a real app module in a browser test and allows a full replacement', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'browser-module-mock-'))
+  const lint = (name, code) => {
+    const file = join(directory, name)
+    writeFileSync(file, code)
+    const result = spawnSync(
+      'pnpm',
+      ['exec', 'vp', 'lint', '-c', '.oxlintrc.json', '--format', 'json', file],
+      { cwd: root, encoding: 'utf8' },
+    )
+    return {
+      status: result.status,
+      output: result.stdout + result.stderr,
+      codes: JSON.parse(result.stdout).diagnostics.map((row) => row.code),
+    }
+  }
+  const spread = `vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal()),
+  listProjects: vi.fn(),
+}))
+`
+  const actual = `const real = await vi.importActual('~/modules/access')
+`
+  const full = `vi.mock('~/modules/organize', () => ({ listProjects: vi.fn() }))
+vi.mock('react-router', async (importOriginal) => ({ ...(await importOriginal()) }))
+`
+  try {
+    for (const [name, code] of [
+      ['spread.browser.test.tsx', spread],
+      ['actual.browser.test.tsx', actual],
+    ]) {
+      const result = lint(name, code)
+      assert.notEqual(result.status, 0, result.output)
+      assert.ok(
+        result.codes.some((rule) => rule.includes('browser-module-mock')),
+        name,
+      )
+    }
+    const allowed = lint('full.browser.test.tsx', full)
+    assert.equal(allowed.status, 0, allowed.output)
+    const helperDirectory = mkdtempSync(
+      join(root, lintFixturePrefix('test-reliability')),
+    )
+    try {
+      const helper = join(helperDirectory, 'test', 'fixture.ts')
+      mkdirSync(join(helperDirectory, 'test'))
+      writeFileSync(helper, spread)
+      const result = spawnSync(
+        'pnpm',
+        [
+          'exec',
+          'vp',
+          'lint',
+          '-c',
+          '.oxlintrc.json',
+          '--format',
+          'json',
+          helper,
+        ],
+        { cwd: root, encoding: 'utf8' },
+      )
+      assert.ok(
+        JSON.parse(result.stdout).diagnostics.some((row) =>
+          row.code.includes('browser-module-mock'),
+        ),
+        result.stdout + result.stderr,
+      )
+    } finally {
+      rmSync(helperDirectory, { recursive: true, force: true })
+    }
+    const unit = lint('spread.test.ts', spread)
+    assert.ok(
+      !unit.codes.some((rule) => rule.includes('browser-module-mock')),
+      unit.output,
+    )
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
