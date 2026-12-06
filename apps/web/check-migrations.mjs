@@ -49,6 +49,7 @@ const allowedProtectedDrops = new Map([
     ['project_grants', 'projects'],
   ],
   ['0045_project_share_default_roles.sql', ['project_share_defaults']],
+  ['0151_drop_security_audit_records.sql', ['security_audit_records']],
 ])
 
 const allowedProtectedDeletes = new Map([
@@ -193,6 +194,7 @@ const allowedLegacyDrops = new Map([
   ['0147_drop_events.sql', ['_migration_0147_guard', 'events']],
   ['0148_audit_activities.sql', ['activities']],
   ['0149_drop_audit_events.sql', ['_migration_0149_guard', 'audit_events']],
+  ['0151_drop_security_audit_records.sql', ['_migration_0151_guard']],
   [
     '0087_slack_notification_expiry.sql',
     [

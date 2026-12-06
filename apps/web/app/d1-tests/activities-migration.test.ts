@@ -17,6 +17,7 @@ const DROP_EVENTS = '0147_drop_events.sql'
 const AUDIT_ACTIVITIES = '0148_audit_activities.sql'
 const DROP_AUDIT_EVENTS = '0149_drop_audit_events.sql'
 const SECURITY_ACTIVITIES = '0150_security_activities.sql'
+const DROP_SECURITY = '0151_drop_security_audit_records.sql'
 
 interface SeededAuditEvent {
   id: string
@@ -460,4 +461,41 @@ test('moves security records into activities, then copies what the previous Work
       .bind(at)
       .run(),
   ).rejects.toThrow()
+})
+
+async function applyThroughSecurityActivities() {
+  await insertSecurityRecord('mcp', 'client-1')
+  await applyThroughAuditActivities()
+  await runSql(migrationSql(DROP_AUDIT_EVENTS))
+  await runSql(migrationSql(SECURITY_ACTIVITIES))
+}
+
+test('drops security_audit_records once every record is in activities', async () => {
+  await applyThroughSecurityActivities()
+
+  await runSql(migrationSql(DROP_SECURITY))
+
+  expect(
+    await database
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE name LIKE 'security_audit_records%' OR name LIKE '_migration_%'",
+      )
+      .all(),
+  ).toMatchObject({ results: [] })
+  expect(await securityRows()).toEqual([securityActivity('mcp', 'client-1')])
+})
+
+test('keeps security_audit_records when a record is missing from activities', async () => {
+  await applyThroughSecurityActivities()
+  await database.prepare("DELETE FROM activities WHERE id = 'mcp'").run()
+
+  await expect(runSql(migrationSql(DROP_SECURITY))).rejects.toThrow()
+
+  expect(
+    (
+      await database
+        .prepare('SELECT id FROM security_audit_records')
+        .all<{ id: string }>()
+    ).results,
+  ).toEqual([{ id: 'mcp' }])
 })

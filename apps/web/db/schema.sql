@@ -1266,27 +1266,6 @@ BEGIN
   WHERE s.id = NEW.shareable_id;
 END;
 
--- Durable security attribution. Identifiers are values rather than foreign
--- keys so normal subject, actor, and workspace deletion cannot erase records.
-CREATE TABLE security_audit_records (
-  id           TEXT PRIMARY KEY,
-  workspace_id TEXT NOT NULL,
-  actor_type   TEXT NOT NULL,
-  actor_id     TEXT NOT NULL,
-  client_type  TEXT NOT NULL,
-  client_id    TEXT,
-  subject_type TEXT NOT NULL,
-  subject_id   TEXT NOT NULL,
-  action       TEXT NOT NULL,
-  created_at   TEXT NOT NULL,
-  CHECK (client_type <> 'oauth_client' OR client_id IS NOT NULL)
-);
-CREATE INDEX security_audit_workspace_created ON security_audit_records(workspace_id, created_at DESC);
-CREATE INDEX security_audit_subject_created ON security_audit_records(subject_type, subject_id, created_at DESC);
-CREATE INDEX security_audit_actor_created ON security_audit_records(actor_type, actor_id, created_at DESC);
-CREATE INDEX security_audit_client_created ON security_audit_records(client_type, client_id, created_at DESC);
-CREATE INDEX security_audit_cleanup ON security_audit_records(created_at, id);
-
 -- activities (what happened: the feed and the workspace audit log). Feed rows
 -- name a shareable; audit rows name a subject_type. Rows outlive the
 -- artifacts and users they name.
@@ -1318,14 +1297,6 @@ CREATE INDEX activities_type_created ON activities(type, created_at);
 CREATE INDEX activities_type_workspace_shareable ON activities(type, workspace_id, shareable_id);
 CREATE INDEX activities_audit_workspace_created ON activities(workspace_id, created_at DESC, id) WHERE subject_type IS NOT NULL;
 CREATE INDEX activities_workspace_actor_type_created ON activities(workspace_id, actor_user_id, type, created_at DESC, id DESC);
-
--- Copies rows the previous Worker still writes to security_audit_records
--- during a deploy. Dropped with security_audit_records in the next release.
-CREATE TRIGGER security_audit_records_copy_to_activities AFTER INSERT ON security_audit_records
-BEGIN
-  INSERT OR IGNORE INTO activities (id, workspace_id, type, actor_user_id, subject_type, subject_id, client_type, client_id, created_at)
-  VALUES (NEW.id, NEW.workspace_id, NEW.action, NEW.actor_id, NEW.subject_type, NEW.subject_id, NEW.client_type, NEW.client_id, NEW.created_at);
-END;
 
 CREATE TABLE access_request_notification_attempts (
   id TEXT PRIMARY KEY,

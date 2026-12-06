@@ -90,7 +90,6 @@ export interface DB {
   contributor_slot_reservations: ContributorSlotReservationsTable
   workspace_migration_waits: WorkspaceMigrationWaitsTable
   workspace_migration_wait_alert_state: WorkspaceMigrationWaitAlertStateTable
-  security_audit_records: SecurityAuditRecordsTable
   activities: ActivitiesTable
   access_request_notification_attempts: { id: string; created_at: string }
   project_pins: ProjectPinsTable
@@ -212,19 +211,6 @@ interface LinkAbuseJudgmentGatesTable {
   shareable_id: string
   kind: 'automatic' | 'manual'
   expires_at: string
-}
-
-interface SecurityAuditRecordsTable {
-  id: string
-  workspace_id: string
-  actor_type: string
-  actor_id: string
-  client_type: string
-  client_id: string | null
-  subject_type: string
-  subject_id: string
-  action: string
-  created_at: string
 }
 
 interface FirstPostAnalyticsTable {
