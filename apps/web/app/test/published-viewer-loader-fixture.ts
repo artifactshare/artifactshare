@@ -58,8 +58,7 @@ vi.mock('~/modules/sharing', () => ({
   logLinkAbuseSignalFailure: vi.fn(),
   recordAnonymousViewSignalAndMaybeJudge: () => Promise.resolve(undefined),
 }))
-vi.mock('~/modules/comment', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/modules/comment')>()),
+vi.mock('~/modules/comment', () => ({
   commentAccessFromVerifiedShareable: () =>
     Promise.resolve({
       isWorkspaceAdmin: false,
