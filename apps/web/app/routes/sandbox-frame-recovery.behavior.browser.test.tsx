@@ -499,9 +499,20 @@ describe('SandboxFrame recovery', () => {
     )
     const host = await renderFrame()
     const frame = host.querySelector('iframe')!
-    expect(frame.contentWindow).not.toBeNull()
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        const onLoad = () => {
+          if (frame.contentDocument?.title !== 'Pageshow fixture') return
+          frame.removeEventListener('load', onLoad)
+          resolve()
+        }
+        frame.addEventListener('load', onLoad)
+        frame.srcdoc = '<!doctype html><title>Pageshow fixture</title>'
+      })
+    })
 
     const postMessage = vi.spyOn(frame.contentWindow!, 'postMessage')
+    await act(async () => frame.dispatchEvent(new Event('load')))
     await act(async () => {
       completeSandboxHandshake(frame, postMessage)
     })
