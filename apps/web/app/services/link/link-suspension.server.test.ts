@@ -290,7 +290,7 @@ describe('link suspension', () => {
     expect(notices.at(-1)).toMatchObject({ kind: 'resumed' })
 
     const events = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select(['type', 'actor_user_id', 'payload'])
       .where('shareable_id', '=', 'linked0001')
       .orderBy('created_at', 'asc')
@@ -361,7 +361,7 @@ describe('link suspension', () => {
       }),
     ])
     const event = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select('payload')
       .where('shareable_id', '=', 'botlink001')
       .executeTakeFirstOrThrow()

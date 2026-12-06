@@ -228,7 +228,9 @@ test('publisher endpoints create, download and update with provenance and requir
   })
   expect(
     fixture
-      .current!.prepare("SELECT * FROM events WHERE type = 'version_published'")
+      .current!.prepare(
+        "SELECT * FROM activities WHERE type = 'version_published'",
+      )
       .all(),
   ).toEqual([])
   await Promise.all(background)
@@ -1529,7 +1531,7 @@ test.each(['replacement', 'inherited'] as const)(
     expect(notify.mock.calls.length).toBe(notificationsBefore + 1)
     expect(
       await fixture
-        .db!.selectFrom('events')
+        .db!.selectFrom('activities')
         .select('type')
         .where('shareable_id', '=', created.id)
         .execute(),

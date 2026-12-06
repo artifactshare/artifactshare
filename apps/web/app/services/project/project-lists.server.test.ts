@@ -149,10 +149,10 @@ function seedProjectActivity(
       SELECT s.container_id, s.id, '${NOW}' FROM shareables s
       JOIN artifact_containers c ON c.id = s.container_id
       WHERE c.kind = 'project';
-    INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
+    INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
       SELECT 'viewed:' || id, workspace_id, 'artifact_viewed', id, NULL, NULL, '${NOW}'
       FROM shareables;
-    INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
+    INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
       SELECT 'created:' || id, workspace_id, 'artifact_created', id, owner_user_id, 'created:' || id, '${NOW}'
       FROM shareables;
     INSERT OR IGNORE INTO project_members (container_id, user_id, joined_at, last_seen_at)

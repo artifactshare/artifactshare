@@ -135,7 +135,7 @@ describe('D1 comment bounds', () => {
     })
     const events = await database
       .prepare(
-        "SELECT count(*) AS count FROM events WHERE shareable_id = 'comment-artifact' AND type = 'comment_posted'",
+        "SELECT count(*) AS count FROM activities WHERE shareable_id = 'comment-artifact' AND type = 'comment_posted'",
       )
       .first<{ count: number }>()
     expect(events?.count).toBe(1)

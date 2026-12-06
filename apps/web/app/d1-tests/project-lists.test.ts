@@ -120,7 +120,7 @@ beforeAll(async () => {
        SELECT 'pl-project', id, '${at}' FROM shareables WHERE container_id = 'pl-project'`,
     ),
     database.prepare(
-      `INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
+      `INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
        SELECT 'viewed-' || id, 'pl-a', 'artifact_viewed', id, NULL, NULL, '${now}' FROM shareables WHERE container_id = 'pl-project'
        UNION ALL
        SELECT 'created-' || id, 'pl-a', 'artifact_created', id, owner_user_id, 'created-' || id, '${now}' FROM shareables WHERE container_id = 'pl-project'`,

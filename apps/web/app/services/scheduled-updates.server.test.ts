@@ -161,11 +161,11 @@ test('badges follow current versions while pins use only non-publisher updates, 
 
 test('scheduled changes suppress unread and revisit signals and historical feed events, then human changes restore them', async () => {
   await publish('machine1', 1, true)
-  expect(await fixture.db.selectFrom('events').selectAll().execute()).toEqual(
-    [],
-  )
+  expect(
+    await fixture.db.selectFrom('activities').selectAll().execute(),
+  ).toEqual([])
   fixture.sqlite.exec(
-    `INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at) VALUES ('legacy', 'ws1', 'version_published', 'abc123def4', 'u2', 'machine1', '${machineTime}')`,
+    `INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at) VALUES ('legacy', 'ws1', 'version_published', 'abc123def4', 'u2', 'machine1', '${machineTime}')`,
   )
   const feed = () =>
     listFeedEvents(fixture.db, {
@@ -283,7 +283,7 @@ test('historical publisher rows do not fill a mixed-day version aggregate gap', 
   await publish('human1', 1, false)
   await publish('machine2', 2, true)
   fixture.sqlite.exec(
-    `INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at) VALUES ('legacy', 'ws1', 'version_published', 'abc123def4', 'u2', 'machine2', '${machineTime}')`,
+    `INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at) VALUES ('legacy', 'ws1', 'version_published', 'abc123def4', 'u2', 'machine2', '${machineTime}')`,
   )
   await publish('human3', 3, false)
   const feed = await listFeedEvents(fixture.db, {

@@ -1686,7 +1686,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     expect(versionRow.size_bytes).toBe(body.length)
     expect(versionRow.r2_key).toMatch(/^artifacts\/.+\/.+\/index\.html$/)
 
-    const events = await db.selectFrom('events').selectAll().execute()
+    const events = await db.selectFrom('activities').selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       type: 'artifact_created',
@@ -2622,7 +2622,7 @@ describe('commitDialogChanges', () => {
     if (result.kind !== 'ok') return
     expect(result.visibility).toBe('project')
     const event = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select(['actor_user_id', 'payload'])
       .where('shareable_id', '=', 'share1')
       .where('type', '=', 'visibility_changed')
@@ -2655,7 +2655,7 @@ describe('commitDialogChanges', () => {
       .executeTakeFirstOrThrow()
     expect(row.visibility).toBe('workspace')
     const event = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select('payload')
       .where('shareable_id', '=', 'share1')
       .where('type', '=', 'visibility_changed')
@@ -2695,7 +2695,7 @@ describe('commitDialogChanges', () => {
     expect(preserved.linkExpiresAt).toBe(currentExpiry)
     await expect(
       db
-        .selectFrom('events')
+        .selectFrom('activities')
         .select('id')
         .where('shareable_id', '=', 'share1')
         .where('type', '=', 'visibility_changed')
@@ -2713,7 +2713,7 @@ describe('commitDialogChanges', () => {
       .executeTakeFirstOrThrow()
     expect(row).toEqual({ visibility: 'private', link_expires_at: null })
     const event = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select(['actor_user_id', 'payload'])
       .where('shareable_id', '=', 'share1')
       .where('type', '=', 'visibility_changed')
@@ -3030,7 +3030,7 @@ describe('commitDialogChanges', () => {
     ).resolves.toEqual({ visibility: 'private', link_expires_at: null })
     await expect(
       db
-        .selectFrom('events')
+        .selectFrom('activities')
         .select('id')
         .where('shareable_id', '=', 'share1')
         .where('type', '=', 'visibility_changed')
@@ -3077,7 +3077,7 @@ describe('commitDialogChanges', () => {
     ).resolves.toEqual({ visibility: 'link', link_expires_at: originalExpiry })
     await expect(
       db
-        .selectFrom('events')
+        .selectFrom('activities')
         .select('id')
         .where('shareable_id', '=', 'share1')
         .where('type', '=', 'visibility_changed')
@@ -3380,7 +3380,7 @@ INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot
     expect(shareable.artifact_kind).toBe('static_site')
     expect(shareable.visibility).toBe('private')
 
-    const events = await db.selectFrom('events').selectAll().execute()
+    const events = await db.selectFrom('activities').selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       type: 'artifact_created',
@@ -5281,7 +5281,7 @@ describe('StaticSiteBundleVersionUploadSession', () => {
       begun.session.versionId,
     )
     const versionEvents = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .selectAll()
       .where('type', '=', 'version_published')
       .execute()
@@ -6401,7 +6401,7 @@ describe('createVersion', () => {
       0xff, 0xfe, 0x41,
     ])
 
-    const events = await db.selectFrom('events').selectAll().execute()
+    const events = await db.selectFrom('activities').selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       type: 'version_published',
@@ -6472,7 +6472,7 @@ describe('createVersion', () => {
       .executeTakeFirstOrThrow()
     expect(after.storage_used_bytes).toBe(before.storage_used_bytes)
     expect(storageMock.deleteArtifact).toHaveBeenCalledTimes(1)
-    expect(await db.selectFrom('events').selectAll().execute()).toEqual([])
+    expect(await db.selectFrom('activities').selectAll().execute()).toEqual([])
   })
 
   test('rejects replacing a static_site shareable with a single file', async () => {
@@ -6642,7 +6642,7 @@ describe('cross-workspace owner operations', () => {
     expect(row.visibility).toBe('workspace')
     expect(row.title_override).toBe('Custom Title')
     const event = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select(['actor_user_id', 'payload'])
       .where('shareable_id', '=', uploaded.id)
       .where('type', '=', 'visibility_changed')
@@ -6676,7 +6676,7 @@ describe('cross-workspace owner operations', () => {
       }),
     ).resolves.toEqual({ kind: 'ok', linkExpiresAt: null })
     const event = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select('payload')
       .where('shareable_id', '=', uploaded.id)
       .where('type', '=', 'visibility_changed')
@@ -6842,7 +6842,7 @@ describe('cross-workspace owner operations', () => {
     ).resolves.toEqual({ kind: 'not-found' })
     await expect(
       db
-        .selectFrom('events')
+        .selectFrom('activities')
         .select('id')
         .where('type', '=', 'visibility_changed')
         .execute(),
@@ -6894,7 +6894,7 @@ describe('cross-workspace owner operations', () => {
     expect(row).toEqual({ visibility: 'link', link_expires_at: expiry })
     await expect(
       db
-        .selectFrom('events')
+        .selectFrom('activities')
         .select('id')
         .where('shareable_id', '=', uploaded.id)
         .where('type', '=', 'visibility_changed')
@@ -6913,7 +6913,7 @@ describe('cross-workspace owner operations', () => {
       .executeTakeFirstOrThrow()
     expect(row).toEqual({ visibility: 'private', link_expires_at: null })
     const event = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select(['actor_user_id', 'payload'])
       .where('shareable_id', '=', uploaded.id)
       .where('type', '=', 'visibility_changed')
@@ -7306,7 +7306,7 @@ describe('cross-workspace owner operations', () => {
     })
     await expect(
       db
-        .selectFrom('events')
+        .selectFrom('activities')
         .select('id')
         .where('shareable_id', '=', uploaded.id)
         .where('type', '=', 'visibility_changed')
@@ -7378,7 +7378,7 @@ describe('cross-workspace owner operations', () => {
     ).resolves.toEqual([])
     await expect(
       db
-        .selectFrom('events')
+        .selectFrom('activities')
         .select('id')
         .where('shareable_id', '=', uploaded.id)
         .where('type', '=', 'visibility_changed')
@@ -7574,7 +7574,7 @@ describe('cross-workspace owner operations', () => {
     ).resolves.toEqual(beforePublication)
     await expect(
       db
-        .selectFrom('events')
+        .selectFrom('activities')
         .select('id')
         .where('shareable_id', '=', uploaded.id)
         .where('type', '=', 'visibility_changed')
@@ -10039,7 +10039,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         .selectFrom('link_publications')
         .selectAll()
         .execute()
-      const events = await db.selectFrom('events').selectAll().execute()
+      const events = await db.selectFrom('activities').selectAll().execute()
       await db
         .updateTable('workspaces')
         .set({ link_sharing_enabled: 0 })
@@ -10081,7 +10081,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       expect(
         await db.selectFrom('link_publications').selectAll().execute(),
       ).toEqual(publications)
-      expect(await db.selectFrom('events').selectAll().execute()).toEqual(
+      expect(await db.selectFrom('activities').selectAll().execute()).toEqual(
         events,
       )
       expect(
@@ -10160,7 +10160,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         .executeTakeFirstOrThrow(),
     ).toEqual({ visibility: 'private', link_expires_at: null })
     const event = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select('payload')
       .where('shareable_id', '=', created.id)
       .where('type', '=', 'visibility_changed')

@@ -962,7 +962,7 @@ describe('workspace link-sharing service', () => {
     // Legacy events no longer drive the limit. The durable ledger retains one
     // greatest timestamp for each published artifact.
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values([
         {
           id: 'ev-old',
@@ -1064,7 +1064,7 @@ describe('workspace link-sharing service', () => {
     expect((await write({ dailyLimit: 4 })).kind).toBe('ok')
     // Adding a legacy event does not change the durable count.
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values({
         id: 'ev-3',
         workspace_id: 'ws-free',

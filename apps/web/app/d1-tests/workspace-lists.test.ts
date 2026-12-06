@@ -116,7 +116,7 @@ beforeAll(async () => {
       `UPDATE shareables SET current_version_id = 'v-' || id WHERE container_id = 'wl-project'`,
     ),
     database.prepare(
-      `INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
+      `INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
        SELECT 'created-' || id, 'wl-a', 'artifact_created', id, owner_user_id, 'created-' || id, '${now}'
        FROM shareables WHERE container_id = 'wl-project'`,
     ),
@@ -282,7 +282,7 @@ describe('workspace and global lists on D1', () => {
           params: ['link'],
         },
         {
-          sql: 'SELECT e.id FROM events e JOIN (SELECT * FROM shareables ORDER BY activity_at LIMIT 10) s ON s.id = e.shareable_id',
+          sql: 'SELECT e.id FROM activities e JOIN (SELECT * FROM shareables ORDER BY activity_at LIMIT 10) s ON s.id = e.shareable_id',
           params: [],
         },
       ],

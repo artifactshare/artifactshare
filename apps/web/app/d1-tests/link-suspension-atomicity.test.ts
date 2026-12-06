@@ -84,7 +84,7 @@ async function transitionCounts(shareableId: string) {
   const [event, audit, shareable] = await Promise.all([
     database
       .prepare(
-        "SELECT COUNT(*) AS count FROM events WHERE shareable_id = ? AND type IN ('link_suspended', 'link_resumed')",
+        "SELECT COUNT(*) AS count FROM activities WHERE shareable_id = ? AND type IN ('link_suspended', 'link_resumed')",
       )
       .bind(shareableId)
       .first<{ count: number }>(),
@@ -186,7 +186,7 @@ describe('link suspension D1 atomicity', { concurrent: false }, () => {
     ])
     const appealCount = await database
       .prepare(
-        "SELECT COUNT(*) AS count FROM events WHERE shareable_id = ? AND type = 'link_appealed'",
+        "SELECT COUNT(*) AS count FROM activities WHERE shareable_id = ? AND type = 'link_appealed'",
       )
       .bind(shareableId)
       .first<{ count: number }>()
@@ -215,7 +215,7 @@ describe('link suspension D1 atomicity', { concurrent: false }, () => {
     const results = await Promise.all([appeal(), appeal()])
     const count = await database
       .prepare(
-        "SELECT COUNT(*) AS count FROM events WHERE shareable_id = ? AND type = 'link_appealed'",
+        "SELECT COUNT(*) AS count FROM activities WHERE shareable_id = ? AND type = 'link_appealed'",
       )
       .bind(shareableId)
       .first<{ count: number }>()

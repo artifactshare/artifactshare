@@ -189,6 +189,7 @@ const allowedLegacyDrops = new Map([
       'cli_session_authorities_tmp',
     ],
   ],
+  ['0146_activities.sql', ['_migration_0146_guard']],
   [
     '0087_slack_notification_expiry.sql',
     [

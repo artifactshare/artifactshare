@@ -538,7 +538,7 @@ describe('shared project pins visibility', () => {
     const viewedAt = new Date(Date.now() - 60_000).toISOString()
     for (const id of ['s-project', 's-internal'])
       await db
-        .insertInto('events')
+        .insertInto('activities')
         .values({
           id: `ev-${id}`,
           workspace_id: 'w1',

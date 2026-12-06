@@ -231,7 +231,7 @@ describe('D1 compatibility', { concurrent: false }, () => {
          SELECT COUNT(*)
          FROM (
            SELECT 1
-           FROM events
+           FROM activities
            WHERE type = 'visibility_changed'
              AND workspace_id = 'workspace-under-test'
              AND json_extract(payload, '$.to') = 'link'
@@ -242,7 +242,7 @@ describe('D1 compatibility', { concurrent: false }, () => {
       .all<{ detail: string }>()
 
     expect(plan.results.map((step) => step.detail).join('\n')).toContain(
-      'events_type_workspace_shareable',
+      'activities_type_workspace_shareable',
     )
   })
 
@@ -556,7 +556,7 @@ describe('D1 compatibility', { concurrent: false }, () => {
         }),
         db
           .prepare(
-            `INSERT INTO events (
+            `INSERT INTO activities (
                id, workspace_id, type, shareable_id, actor_user_id,
                subject_id, payload, created_at
              ) VALUES (
@@ -586,7 +586,7 @@ describe('D1 compatibility', { concurrent: false }, () => {
       .prepare(
         `SELECT
            (SELECT visibility FROM shareables WHERE id = 'rollback-target') AS visibility,
-           (SELECT COUNT(*) FROM events WHERE id = 'rollback-event') AS events,
+           (SELECT COUNT(*) FROM activities WHERE id = 'rollback-event') AS events,
            (SELECT COUNT(*) FROM link_publications
              WHERE workspace_id = ? AND shareable_id = 'rollback-target') AS publications,
            (SELECT COUNT(*) FROM link_publication_attempts

@@ -215,7 +215,7 @@ describe('events helpers', () => {
     },
   ) {
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values({
         id: values.id,
         workspace_id: 'w1',
@@ -283,7 +283,7 @@ describe('events helpers', () => {
     shareableId = 's1',
   ) {
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values({
         id,
         workspace_id: 'w1',
@@ -734,7 +734,7 @@ describe('events helpers', () => {
     const { db } = await fixture()
     await insertView(db, 'view-1', '2026-01-03T12:00:00Z', null)
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values({
         id: 'event-2',
         workspace_id: 'w1',
@@ -899,7 +899,7 @@ describe('events helpers', () => {
     await insertVersion(db, 'v2', 's1', 'u2', '2026-01-02T10:00:00Z')
     await insertVersion(db, 'v3', 's1', 'u2', '2026-01-02T11:00:00Z')
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values([
         {
           id: 'e2',
@@ -1206,11 +1206,13 @@ describe('events helpers', () => {
     const { db } = await fixture()
     await artifactCreatedEventQuery(db, { versionId: 'v1' }).execute()
     await artifactCreatedEventQuery(db, { versionId: 'v1' }).execute()
-    expect(await db.selectFrom('events').selectAll().execute()).toHaveLength(1)
+    expect(
+      await db.selectFrom('activities').selectAll().execute(),
+    ).toHaveLength(1)
     expect(
       (
         await db
-          .selectFrom('events')
+          .selectFrom('activities')
           .select('workspace_id')
           .executeTakeFirstOrThrow()
       ).workspace_id,
@@ -1232,14 +1234,14 @@ describe('events helpers', () => {
     expect(
       (
         await db
-          .selectFrom('events')
+          .selectFrom('activities')
           .select('actor_user_id')
           .executeTakeFirstOrThrow()
       ).actor_user_id,
     ).toBeNull()
     await expect(
       db
-        .insertInto('events')
+        .insertInto('activities')
         .values({
           id: 'bad',
           workspace_id: 'w1',
@@ -1271,22 +1273,34 @@ describe('events helpers', () => {
     const { db } = await fixture()
     await expect(
       sql`
-        INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
+        INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
         VALUES (${`bad-${name}`}, 'w1', ${values.type}, 's1', ${values.actor_user_id}, ${values.subject_id}, 'x')
       `.execute(db),
     ).rejects.toThrow()
   })
 
-  test('cascades events when a shareable is deleted', async () => {
+  test('keeps activities when their shareable is deleted', async () => {
     const { db, sqlite } = await fixture()
     sqlite.exec('PRAGMA foreign_keys = ON')
     await artifactViewedEventQuery(db, {
       shareableId: 's1',
       actorUserId: null,
-      viewedAt: 'x',
+      viewedAt: '2026-01-02T12:00:00Z',
     }).execute()
+    const feedOf = () =>
+      listFeedEvents(db, {
+        user: feedUser,
+        timeZone: 'UTC',
+        slice: 'all',
+        targetRows: 10,
+        maxRawEvents: 10,
+      })
+    expect((await feedOf()).rows).toHaveLength(1)
     await db.deleteFrom('shareables').where('id', '=', 's1').execute()
-    expect(await db.selectFrom('events').selectAll().execute()).toEqual([])
+    expect(
+      await db.selectFrom('activities').select('shareable_id').execute(),
+    ).toEqual([{ shareable_id: 's1' }])
+    expect((await feedOf()).rows).toEqual([])
   })
 
   describe('local day bundling (tz offset)', () => {
@@ -1350,8 +1364,8 @@ describe('events helpers', () => {
 
       const query = captured.find(
         (sqlText) =>
-          sqlText.includes('events.created_at >= ?') &&
-          sqlText.includes('events.created_at < ?') &&
+          sqlText.includes('activities.created_at >= ?') &&
+          sqlText.includes('activities.created_at < ?') &&
           sqlText.includes(distinguishingColumn),
       )
       expect(
@@ -1538,7 +1552,7 @@ describe('events helpers', () => {
           })
           .execute()
         await db
-          .insertInto('events')
+          .insertInto('activities')
           .values({
             id: eid,
             workspace_id: 'w1',
@@ -1738,7 +1752,7 @@ describe('feed location fields', () => {
       ['e-proj', 's-proj', '2026-01-05T00:00:00Z'],
     ] as const)
       await db
-        .insertInto('events')
+        .insertInto('activities')
         .values({
           id: eid,
           workspace_id: 'w1',
@@ -1905,7 +1919,7 @@ describe('project slice and ranking', () => {
       })
       .execute()
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values(
         projectEvent({
           id: values.eventId,
@@ -1923,7 +1937,7 @@ describe('project slice and ranking', () => {
     const { db } = await projectFixture()
     // container 外 (c1 の s1) のイベントは出ない。private (p2) は u1 に見えない。
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values([
         projectEvent({
           id: 'e-in',
@@ -2005,7 +2019,7 @@ describe('project slice and ranking', () => {
       })
       .execute()
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values([
         projectEvent({
           id: 'va1',
@@ -2081,7 +2095,7 @@ describe('project slice and ranking', () => {
       .where('id', '=', 'p1')
       .execute()
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values([
         projectEvent({
           id: 'g1',
@@ -2127,7 +2141,7 @@ describe('project slice and ranking', () => {
       .where('user_id', '=', 'u1')
       .execute()
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values(
         projectEvent({
           id: 'e-removed',
@@ -2190,7 +2204,7 @@ describe('project slice and ranking', () => {
       // id ごとに件数を変えて順位を作る (p1=7, r0=6, ..., r4=2)
       for (let n = 0; n < 7 - idx; n++) {
         await db
-          .insertInto('events')
+          .insertInto('activities')
           .values(
             projectEvent({
               id: `ev${seq++}`,
@@ -2208,7 +2222,7 @@ describe('project slice and ranking', () => {
     // 窓が広がる実装ならこの 10 件が数に入り r4 が 1 位になる
     for (let n = 0; n < 10; n++) {
       await db
-        .insertInto('events')
+        .insertInto('activities')
         .values(
           projectEvent({
             id: `ev-old${n}`,
@@ -2323,7 +2337,7 @@ describe('mine participation feed', () => {
         })
         .execute()
       await db
-        .insertInto('events')
+        .insertInto('activities')
         .values({
           id: `e-${id}`,
           workspace_id: 'w1',
@@ -2511,7 +2525,7 @@ describe('mine participation feed', () => {
         })
         .execute()
       await db
-        .insertInto('events')
+        .insertInto('activities')
         .values({
           id: `e-${id}`,
           workspace_id: 'w2',
@@ -2680,7 +2694,7 @@ describe('project activity for a cross-workspace contributor', () => {
         ['viewed', 'artifact_viewed', null],
       ] as const)
         await db
-          .insertInto('events')
+          .insertInto('activities')
           .values({
             id: `${id}-${suffix}`,
             workspace_id: 'w-host',
@@ -2717,7 +2731,7 @@ describe('project activity for a cross-workspace contributor', () => {
       })
       .execute()
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values({
         id: 'host-only-commented',
         workspace_id: 'w-host',
@@ -2835,7 +2849,7 @@ describe('recount chunks under the D1 bind limit', () => {
         VALUES ('hv${i}', 1, 'h${i}', 'markdown_page', 'published', '/index.md', 'hv${i}', 1, 'x', 'u2', '${day(0)}', '${day(0)}');
       INSERT INTO shareable_viewer_recency (shareable_id, viewer_user_id, first_viewed_at, last_viewed_at)
         VALUES ('h${i}', 'u1', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-      INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
+      INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
         VALUES ('add${i}', 'w1', 'artifact_created', 'h${i}', 'u2', 'add${i}', '${day(0)}'),
                ('ver${i}', 'w1', 'version_published', 'h${i}', 'u2', 'hv${i}', '${day(0)}'),
                ('view${i}', 'w1', 'artifact_viewed', 'o${i}', 'u2', NULL, '${day(i)}');`,

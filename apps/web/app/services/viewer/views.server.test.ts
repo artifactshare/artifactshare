@@ -79,7 +79,9 @@ describe('views.server', () => {
 
     expect(first).toEqual({ counted: true })
     expect(duplicate).toEqual({ counted: false })
-    expect(await db.selectFrom('events').selectAll().execute()).toHaveLength(1)
+    expect(
+      await db.selectFrom('activities').selectAll().execute(),
+    ).toHaveLength(1)
 
     const shareable = await db
       .selectFrom('shareables')
@@ -280,7 +282,7 @@ describe('views.server', () => {
       .select((eb) => eb.fn.count<number>('shareable_id').as('count'))
       .executeTakeFirstOrThrow()
     expect(recency.count).toBe(0)
-    const events = await db.selectFrom('events').selectAll().execute()
+    const events = await db.selectFrom('activities').selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       type: 'artifact_viewed',
@@ -483,7 +485,9 @@ describe('views.server', () => {
         { hmacSecret: 'test-secret', now: '2026-06-29T00:00:00.000Z' },
       ),
     ).rejects.toThrow('kv unavailable')
-    expect(await db.selectFrom('events').selectAll().execute()).toHaveLength(0)
+    expect(
+      await db.selectFrom('activities').selectAll().execute(),
+    ).toHaveLength(0)
   })
 
   test('issues and verifies the anonymous viewer cookie', async () => {

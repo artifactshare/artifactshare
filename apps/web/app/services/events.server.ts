@@ -16,6 +16,11 @@ import {
   type ShareableScope,
 } from '~/modules/access'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
+import {
+  FEED_ACTIVITY_TYPES,
+  RETAINED_ACTIVITY_TYPES,
+  type FeedActivityType,
+} from '~/lib/activity-kinds'
 
 export { timezoneDayUtcRange } from '~/lib/timezone-boundary.server'
 
@@ -36,13 +41,6 @@ const VERSION_RECOUNT_KEY_CHUNK_SIZE = 28
 const COMMENT_RECOUNT_KEY_CHUNK_SIZE = 20
 const ADD_RECOUNT_KEY_CHUNK_SIZE = 20
 const VIEW_DIGEST_KEY_CHUNK_SIZE = 18
-const FEED_EVENT_TYPES = [
-  'artifact_created',
-  'version_published',
-  'comment_posted',
-  'artifact_viewed',
-] as const satisfies ReadonlyArray<DB['events']['type']>
-type FeedEventType = (typeof FEED_EVENT_TYPES)[number]
 
 export type FeedUser = {
   id: string
@@ -57,7 +55,7 @@ export type FeedCursor = {
 }
 export type FeedEventRow = {
   id: string
-  type: FeedEventType
+  type: FeedActivityType
   shareableId: string
   shareableTitle: string
   actorId: string | null
@@ -207,50 +205,54 @@ async function readFeedBatch(
   limit: number,
 ) {
   return await db
-    .selectFrom('events')
+    .selectFrom('activities')
     .innerJoin(
       feedShareables(db, scope, now),
       'shareables.id',
-      'events.shareable_id',
+      'activities.shareable_id',
     )
     .leftJoin(
       'artifact_containers as projectContainers',
       'projectContainers.id',
       'shareables.container_id',
     )
-    .leftJoin('users as actors', 'actors.id', 'events.actor_user_id')
-    .leftJoin('comment_messages', 'comment_messages.id', 'events.subject_id')
+    .leftJoin('users as actors', 'actors.id', 'activities.actor_user_id')
+    .leftJoin(
+      'comment_messages',
+      'comment_messages.id',
+      'activities.subject_id',
+    )
     .leftJoin(
       'versions as subject_versions',
       'subject_versions.id',
-      'events.subject_id',
+      'activities.subject_id',
     )
     .select([
-      'events.id as id',
-      'events.type as type',
-      'events.shareable_id as shareableId',
+      'activities.id as id',
+      'activities.type as type',
+      'activities.shareable_id as shareableId',
       displayTitleSql('shareables').as('shareableTitle'),
-      'events.actor_user_id as actorId',
+      'activities.actor_user_id as actorId',
       'actors.name as actorName',
       'subject_versions.number as versionNumber',
       'comment_messages.body as commentBody',
-      'events.created_at as createdAt',
+      'activities.created_at as createdAt',
       'shareables.container_id as containerId',
       'projectContainers.name as containerName',
       'projectContainers.kind as containerKind',
       'projectContainers.owner_user_id as containerOwnerId',
     ])
-    .where('events.type', 'in', FEED_EVENT_TYPES)
-    .$narrowType<{ type: FeedEventType }>()
+    .where('activities.type', 'in', FEED_ACTIVITY_TYPES)
+    .$narrowType<{ type: FeedActivityType }>()
     .where((eb) =>
       eb.or([
-        eb('events.type', '<>', 'comment_posted'),
+        eb('activities.type', '<>', 'comment_posted'),
         eb('comment_messages.id', 'is not', null),
       ]),
     )
     .where((eb) =>
       eb.or([
-        eb('events.type', '<>', 'version_published'),
+        eb('activities.type', '<>', 'version_published'),
         eb.and([
           eb('subject_versions.id', 'is not', null),
           eb('subject_versions.created_by_publisher_client_id', 'is', null),
@@ -263,8 +265,8 @@ async function readFeedBatch(
         .where((eb) =>
           eb.or([
             eb.and([
-              eb('events.type', '=', 'artifact_created'),
-              eb('events.actor_user_id', '<>', user.id),
+              eb('activities.type', '=', 'artifact_created'),
+              eb('activities.actor_user_id', '<>', user.id),
               eb.exists(
                 sql`(select 1 from project_members pm where pm.container_id = shareables.container_id and pm.user_id = ${user.id})`,
               ),
@@ -276,16 +278,19 @@ async function readFeedBatch(
                 user.id,
               )}`,
               eb.or([
-                eb('events.actor_user_id', 'is', null),
-                eb('events.actor_user_id', '<>', user.id),
+                eb('activities.actor_user_id', 'is', null),
+                eb('activities.actor_user_id', '<>', user.id),
               ]),
             ]),
             eb.and([
               eb.exists(
-                sql`(select 1 from shareable_viewer_recency svr where svr.shareable_id = events.shareable_id and svr.viewer_user_id = ${user.id})`,
+                sql`(select 1 from shareable_viewer_recency svr where svr.shareable_id = activities.shareable_id and svr.viewer_user_id = ${user.id})`,
               ),
-              eb('events.type', 'in', ['version_published', 'comment_posted']),
-              eb('events.actor_user_id', '<>', user.id),
+              eb('activities.type', 'in', [
+                'version_published',
+                'comment_posted',
+              ]),
+              eb('activities.actor_user_id', '<>', user.id),
             ]),
           ]),
         ),
@@ -293,16 +298,16 @@ async function readFeedBatch(
     .$if(cursor !== undefined, (query) =>
       query.where((eb) =>
         eb.or([
-          eb('events.created_at', '<', cursor!.createdAt),
+          eb('activities.created_at', '<', cursor!.createdAt),
           eb.and([
-            eb('events.created_at', '=', cursor!.createdAt),
-            eb('events.id', '<', cursor!.id),
+            eb('activities.created_at', '=', cursor!.createdAt),
+            eb('activities.id', '<', cursor!.id),
           ]),
         ]),
       ),
     )
-    .orderBy('events.created_at', 'desc')
-    .orderBy('events.id', 'desc')
+    .orderBy('activities.created_at', 'desc')
+    .orderBy('activities.id', 'desc')
     .limit(limit)
     .execute()
 }
@@ -412,7 +417,7 @@ function dayCaseSql(rows: FeedBatchRow[], timeZone: string) {
   return sql<string>`case ${sql.join(
     rows.map((row) => {
       const { day, start, end } = dayWindow(row.createdAt, timeZone)
-      return sql`when events.created_at >= ${start} and events.created_at < ${end} then ${day}`
+      return sql`when activities.created_at >= ${start} and activities.created_at < ${end} then ${day}`
     }),
     sql` `,
   )} end`
@@ -439,20 +444,20 @@ async function readOwnedViewEvents(
   const out = []
   for (const keyChunk of chunks(viewRows, VIEW_DIGEST_KEY_CHUNK_SIZE)) {
     const countRows = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .innerJoin(
         feedShareables(db, workspaceScope(user), now),
         'shareables.id',
-        'events.shareable_id',
+        'activities.shareable_id',
       )
       .select([
-        'events.shareable_id as shareableId',
+        'activities.shareable_id as shareableId',
         'shareables.owner_user_id as ownerId',
         displayTitleSql('shareables').as('title'),
         dayCaseSql(keyChunk, timeZone).as('day'),
-        'events.actor_user_id as actorId',
+        'activities.actor_user_id as actorId',
       ])
-      .where('events.type', '=', 'artifact_viewed')
+      .where('activities.type', '=', 'artifact_viewed')
       .where('shareables.owner_user_id', '=', user.id)
       .where(
         sql<boolean>`NOT ${workspaceAccessRevokedSql(
@@ -462,8 +467,8 @@ async function readOwnedViewEvents(
       )
       .where((eb) =>
         eb.or([
-          eb('events.actor_user_id', 'is', null),
-          eb('events.actor_user_id', '<>', user.id),
+          eb('activities.actor_user_id', 'is', null),
+          eb('activities.actor_user_id', '<>', user.id),
         ]),
       )
       .where(
@@ -471,7 +476,7 @@ async function readOwnedViewEvents(
           keyChunk,
           timeZone,
           (_row, { start, end }) =>
-            sql`events.created_at >= ${start} and events.created_at < ${end}`,
+            sql`activities.created_at >= ${start} and activities.created_at < ${end}`,
         ),
       )
       .execute()
@@ -548,32 +553,32 @@ async function countViewsPerArtifact(
   const counts = new Map<string, ViewCount>()
   for (const keyChunk of chunks(viewRows, RECOUNT_KEY_CHUNK_SIZE)) {
     const countRows = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .innerJoin(
         feedShareables(db, scope, now),
         'shareables.id',
-        'events.shareable_id',
+        'activities.shareable_id',
       )
       .select([
-        'events.shareable_id as shareableId',
+        'activities.shareable_id as shareableId',
         dayCaseSql(keyChunk, timeZone).as('day'),
-        sql<number>`count(distinct case when events.actor_user_id is not null and events.actor_user_id <> shareables.owner_user_id then events.actor_user_id end)`.as(
+        sql<number>`count(distinct case when activities.actor_user_id is not null and activities.actor_user_id <> shareables.owner_user_id then activities.actor_user_id end)`.as(
           'unique',
         ),
-        sql<number>`sum(case when events.actor_user_id is null then 1 else 0 end)`.as(
+        sql<number>`sum(case when activities.actor_user_id is null then 1 else 0 end)`.as(
           'anonymous',
         ),
       ])
-      .where('events.type', '=', 'artifact_viewed')
+      .where('activities.type', '=', 'artifact_viewed')
       .where(
         anyDayWindowSql(
           keyChunk,
           timeZone,
           (row, { start, end }) =>
-            sql`events.shareable_id = ${row.shareableId} and events.created_at >= ${start} and events.created_at < ${end}`,
+            sql`activities.shareable_id = ${row.shareableId} and activities.created_at >= ${start} and activities.created_at < ${end}`,
         ),
       )
-      .groupBy([sql`events.shareable_id`, dayCaseSql(keyChunk, timeZone)])
+      .groupBy([sql`activities.shareable_id`, dayCaseSql(keyChunk, timeZone)])
       .execute()
     for (const count of countRows)
       counts.set(`${count.shareableId}:${count.day}`, {
@@ -591,34 +596,34 @@ async function readVersionRunCandidates(
   const candidates = []
   for (const keyChunk of chunks(versionRows, VERSION_RECOUNT_KEY_CHUNK_SIZE)) {
     const chunk = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .innerJoin(
         feedShareables(db, workspaceScope(user), now),
         'shareables.id',
-        'events.shareable_id',
+        'activities.shareable_id',
       )
-      .innerJoin('versions', 'versions.id', 'events.subject_id')
+      .innerJoin('versions', 'versions.id', 'activities.subject_id')
       .select([
-        'events.shareable_id as shareableId',
-        'events.actor_user_id as actorId',
-        'events.created_at as createdAt',
+        'activities.shareable_id as shareableId',
+        'activities.actor_user_id as actorId',
+        'activities.created_at as createdAt',
         'versions.number as versionNumber',
       ])
-      .where('events.type', '=', 'version_published')
+      .where('activities.type', '=', 'version_published')
       .where('versions.created_by_publisher_client_id', 'is', null)
       .where('shareables.owner_user_id', '<>', user.id)
       .where((eb) =>
         eb.exists(
-          sql`(select 1 from shareable_viewer_recency svr where svr.shareable_id = events.shareable_id and svr.viewer_user_id = ${user.id})`,
+          sql`(select 1 from shareable_viewer_recency svr where svr.shareable_id = activities.shareable_id and svr.viewer_user_id = ${user.id})`,
         ),
       )
-      .where('events.actor_user_id', '<>', user.id)
+      .where('activities.actor_user_id', '<>', user.id)
       .where(
         anyDayWindowSql(
           keyChunk,
           timeZone,
           (row, { start, end }) =>
-            sql`events.shareable_id = ${row.shareableId} and events.created_at >= ${start} and events.created_at < ${end}`,
+            sql`activities.shareable_id = ${row.shareableId} and activities.created_at >= ${start} and activities.created_at < ${end}`,
         ),
       )
       .execute()
@@ -670,26 +675,30 @@ async function readCommentRunCandidates(
   const candidates = []
   for (const keyChunk of chunks(commentRows, COMMENT_RECOUNT_KEY_CHUNK_SIZE)) {
     const chunk = await db
-      .selectFrom('events')
-      .innerJoin('comment_messages', 'comment_messages.id', 'events.subject_id')
+      .selectFrom('activities')
+      .innerJoin(
+        'comment_messages',
+        'comment_messages.id',
+        'activities.subject_id',
+      )
       .select([
-        'events.actor_user_id as actorId',
-        'events.shareable_id as shareableId',
-        'events.created_at as createdAt',
-        'events.id as id',
+        'activities.actor_user_id as actorId',
+        'activities.shareable_id as shareableId',
+        'activities.created_at as createdAt',
+        'activities.id as id',
         'comment_messages.body as body',
       ])
-      .where('events.type', '=', 'comment_posted')
+      .where('activities.type', '=', 'comment_posted')
       .where(
         anyDayWindowSql(
           keyChunk,
           timeZone,
           (row, { start, end }) =>
-            sql`events.actor_user_id = ${row.actorId} and events.shareable_id = ${row.shareableId} and events.created_at >= ${start} and events.created_at < ${end}`,
+            sql`activities.actor_user_id = ${row.actorId} and activities.shareable_id = ${row.shareableId} and activities.created_at >= ${start} and activities.created_at < ${end}`,
         ),
       )
-      .orderBy('events.created_at', 'desc')
-      .orderBy('events.id', 'desc')
+      .orderBy('activities.created_at', 'desc')
+      .orderBy('activities.id', 'desc')
       .execute()
     candidates.push(...chunk)
   }
@@ -722,27 +731,27 @@ async function readAddRunCandidates(
   const candidates = []
   for (const keyChunk of chunks(addRows, ADD_RECOUNT_KEY_CHUNK_SIZE)) {
     const chunk = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .innerJoin(
         feedShareables(db, scope, now),
         'shareables.id',
-        'events.shareable_id',
+        'activities.shareable_id',
       )
       .select([
-        'events.actor_user_id as actorId',
+        'activities.actor_user_id as actorId',
         'shareables.container_id as containerId',
-        'events.created_at as createdAt',
+        'activities.created_at as createdAt',
       ])
-      .where('events.type', '=', 'artifact_created')
-      .where('events.actor_user_id', 'is not', null)
-      .where('events.actor_user_id', '<>', user.id)
+      .where('activities.type', '=', 'artifact_created')
+      .where('activities.actor_user_id', 'is not', null)
+      .where('activities.actor_user_id', '<>', user.id)
       .where(mineScopeSql(user))
       .where(
         anyDayWindowSql(
           keyChunk,
           timeZone,
           (row, { start, end }) =>
-            sql`events.actor_user_id=${row.actorId} and shareables.container_id=${row.containerId} and events.created_at >= ${start} and events.created_at < ${end}`,
+            sql`activities.actor_user_id=${row.actorId} and shareables.container_id=${row.containerId} and activities.created_at >= ${start} and activities.created_at < ${end}`,
         ),
       )
       .execute()
@@ -841,13 +850,13 @@ export async function listProjectViewRanking(
   { project, now }: { project: ProjectAccess; now: string },
 ) {
   return await db
-    .selectFrom('events')
+    .selectFrom('activities')
     .innerJoin(
       visibleShareables(db, { kind: 'project', project }, now)
         .selectAll()
         .as('shareables'),
       'shareables.id',
-      'events.shareable_id',
+      'activities.shareable_id',
     )
     .select([
       'shareables.id as shareableId',
@@ -857,9 +866,9 @@ export async function listProjectViewRanking(
       'shareables.artifact_kind as artifactKind',
       sql<number>`count(*)`.as('viewCount'),
     ])
-    .where('events.type', '=', 'artifact_viewed')
+    .where('activities.type', '=', 'artifact_viewed')
     .where(
-      'events.created_at',
+      'activities.created_at',
       '>=',
       // 格納形式 (ISO 8601 T 区切り + Z) と同じ書式で比較する。datetime() の
       // 空白区切りだと 10 文字目 'T' > ' ' で窓が最大 1 日広がる
@@ -883,7 +892,7 @@ export function artifactCreatedEventQuery(
   { versionId }: { versionId: string },
 ) {
   return db
-    .insertInto('events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
@@ -917,7 +926,7 @@ export function versionPublishedEventQuery(
   { versionId }: { versionId: string },
 ) {
   return db
-    .insertInto('events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
@@ -957,7 +966,7 @@ export function commentPostedEventQuery(
   },
 ) {
   return db
-    .insertInto('events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
@@ -988,7 +997,7 @@ export function artifactViewedEventQuery(
   args: { shareableId: string; actorUserId: string | null; viewedAt: string },
 ) {
   return db
-    .insertInto('events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
@@ -1048,7 +1057,7 @@ export function visibilityChangedEvent(
     .where(args.predicate)
     .where(sql<boolean>`visibility <> ${args.to}`)
   const query = db
-    .insertInto('events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
@@ -1073,22 +1082,28 @@ export function visibilityChangePredicate(
 }
 export function pruneRetainedEventsQuery(
   db: EventDb,
-  { cutoffIso, limit }: { cutoffIso: string; limit: number },
+  { now, limit }: { now: Date; limit: number },
 ) {
-  return db
-    .deleteFrom('events')
-    .where(
-      'id',
-      'in',
-      db
-        .selectFrom('events')
-        .select('id')
-        .where('type', 'in', [
-          'artifact_viewed',
-          'link_reported',
-          'link_appealed',
-        ])
-        .where('created_at', '<', cutoffIso)
-        .limit(limit),
-    )
+  return db.deleteFrom('activities').where(
+    'id',
+    'in',
+    db
+      .selectFrom('activities')
+      .select('id')
+      .where((eb) =>
+        eb.or(
+          RETAINED_ACTIVITY_TYPES.map(({ type, days }) =>
+            eb.and([
+              eb('type', '=', type),
+              eb(
+                'created_at',
+                '<',
+                new Date(now.getTime() - days * 86_400_000).toISOString(),
+              ),
+            ]),
+          ),
+        ),
+      )
+      .limit(limit),
+  )
 }

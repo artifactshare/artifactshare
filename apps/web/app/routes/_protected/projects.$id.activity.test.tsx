@@ -143,7 +143,7 @@ async function fixture() {
 
 async function insertView(db: Db, id: string, shareableId: string, at: string) {
   await db
-    .insertInto('events')
+    .insertInto('activities')
     .values({
       id,
       workspace_id: 'w1',

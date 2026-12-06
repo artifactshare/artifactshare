@@ -883,7 +883,7 @@ function disposableEmptyWorkspaceCondition(
       AND NOT EXISTS (SELECT 1 FROM slack_workspaces WHERE workspace_id = ${workspaceId})
       AND NOT EXISTS (SELECT 1 FROM mcp_artifact_posts WHERE workspace_id = ${workspaceId})
       AND NOT EXISTS (SELECT 1 FROM artifact_keys WHERE workspace_id = ${workspaceId})
-      AND NOT EXISTS (SELECT 1 FROM events WHERE workspace_id = ${workspaceId})
+      AND NOT EXISTS (SELECT 1 FROM activities JOIN shareables ON shareables.id = activities.shareable_id WHERE activities.workspace_id = ${workspaceId})
     `
 }
 

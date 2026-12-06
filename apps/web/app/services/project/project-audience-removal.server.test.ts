@@ -143,7 +143,7 @@ async function seed() {
       })
       .execute()
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values({
         id: `${id}-created`,
         workspace_id: 'w-host',
@@ -179,7 +179,7 @@ async function seed() {
     })
     .execute()
   await db
-    .insertInto('events')
+    .insertInto('activities')
     .values({
       id: 'memo-commented',
       workspace_id: 'w-host',
@@ -326,7 +326,7 @@ describe('a guest removed from a project audience', () => {
       })
       .execute()
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values({
         id: 'reply-posted',
         workspace_id: 'w-host',

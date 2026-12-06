@@ -161,7 +161,7 @@ async function placementSnapshot(workspaceId: string) {
     'SELECT * FROM shareable_grants WHERE shareable_id IN (SELECT id FROM shareables WHERE workspace_id = ?)',
     'SELECT * FROM project_pins WHERE shareable_id IN (SELECT id FROM shareables WHERE workspace_id = ?)',
     'SELECT * FROM artifact_keys WHERE workspace_id = ?',
-    'SELECT * FROM events WHERE workspace_id = ?',
+    'SELECT * FROM activities WHERE workspace_id = ?',
     'SELECT * FROM slack_notification_outbox WHERE shareable_id IN (SELECT id FROM shareables WHERE workspace_id = ?)',
     'SELECT * FROM link_publication_attempts WHERE workspace_id = ?',
     'SELECT * FROM link_publications WHERE workspace_id = ?',

@@ -68,7 +68,7 @@ function seed(sqlite: ReturnType<typeof createMigratedInMemoryDb>['sqlite']) {
   const containerNumber = `CAST(substr(c.id, instr(c.id, '/') + 1) AS INTEGER)`
   sqlite.exec(`
     UPDATE shareables SET name = id;
-    INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
+    INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, created_at)
       SELECT 'created:' || id, workspace_id, 'artifact_created', id, owner_user_id, 'created:' || id, '${NOW}'
       FROM shareables;
     INSERT OR IGNORE INTO project_members (container_id, user_id, joined_at, last_seen_at)

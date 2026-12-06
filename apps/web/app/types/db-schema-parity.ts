@@ -21,6 +21,9 @@ export type DbColumnsMatchSchema = {
   accounts: Expect<
     Same<DeclaredColumns<DB['accounts']>, SchemaColumns['accounts']>
   >
+  activities: Expect<
+    Same<DeclaredColumns<DB['activities']>, SchemaColumns['activities']>
+  >
   agent_profiles: Expect<
     Same<DeclaredColumns<DB['agent_profiles']>, SchemaColumns['agent_profiles']>
   >

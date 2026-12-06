@@ -1220,7 +1220,7 @@ describe('/a/:id loader', () => {
         })
         sqlite
           .prepare(
-            `INSERT INTO events (
+            `INSERT INTO activities (
               id, workspace_id, type, shareable_id, actor_user_id, subject_id,
               payload, created_at
             ) VALUES (?, 'ws1', 'visibility_changed', ?, 'u1', ?,
