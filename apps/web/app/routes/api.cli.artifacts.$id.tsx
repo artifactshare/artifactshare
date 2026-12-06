@@ -16,10 +16,11 @@ import {
   refusalResponse,
   methodNotAllowed,
 } from '~/lib/api-errors'
+import { deleteShareable } from '~/modules/organize'
 import {
   cliDeleteArtifactErrorResponse,
   deleteArtifactSuccessBody,
-} from '~/services/project/project-actions-adapter.server'
+} from '~/services/cli/project-responses.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { authorizeAgentArtifactRead } from '~/modules/access'
@@ -30,7 +31,6 @@ import {
 } from '~/services/artifact/artifact-readback-service.server'
 import { withDb } from '~/services/db.server'
 import { recordBotRead } from '~/services/security/security-audit.server'
-import { deleteShareable } from '~/services/shareable/shareable-delete.server'
 import type { Route } from './+types/api.cli.artifacts.$id'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

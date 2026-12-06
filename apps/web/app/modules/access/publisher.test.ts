@@ -15,7 +15,7 @@ import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
 } from '~/services/static-site/static-site-upload-session.server'
-import { deleteShareable } from '~/services/shareable/shareable-delete.server'
+import { deleteShareable } from '~/modules/organize'
 import { publisherArtifactSql } from './publisher'
 import { d1OnSqlite } from '~/test/d1-on-sqlite'
 import { applyMigrations } from '~/test/sqlite-fixture'

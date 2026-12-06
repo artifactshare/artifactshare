@@ -28,7 +28,7 @@ vi.mock('~/services/artifact/artifact-readback-service.server', () => ({
   getCliArtifactReadback: getArtifactReadbackMock,
   getPublisherArtifactReadback: getPublisherArtifactReadbackMock,
 }))
-vi.mock('~/services/shareable/shareable-delete.server', () => ({
+vi.mock('~/modules/organize', () => ({
   deleteShareable: deleteShareableMock,
 }))
 vi.mock('~/modules/access', async (original) => ({

@@ -820,8 +820,7 @@ describe('bot member lifecycle on real D1', () => {
   })
 
   test('grant pre-read → stop commit → grant write: the grant does not come back', async () => {
-    const { saveProjectShareDefaults } =
-      await import('../app/services/project/project-share-defaults.server')
+    const { saveProjectShareDefaults } = await import('../app/modules/organize')
     await seedAudienceProject()
     const created = await createWorkspaceBot(db, ADMIN, {
       name: 'Bot',
@@ -854,8 +853,7 @@ describe('bot member lifecycle on real D1', () => {
   })
 
   test('mixed bulk save (bot + human) is all-or-nothing when a stop wins the race', async () => {
-    const { saveProjectShareDefaults } =
-      await import('../app/services/project/project-share-defaults.server')
+    const { saveProjectShareDefaults } = await import('../app/modules/organize')
     await seedAudienceProject()
     const botA = await createWorkspaceBot(db, ADMIN, {
       name: 'Bot A',

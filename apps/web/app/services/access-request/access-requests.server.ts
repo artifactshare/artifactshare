@@ -7,7 +7,7 @@ import { displayTitle } from '~/lib/display-title'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
-import { canActOnUnarchivedProject } from '../project/projects.server'
+import { canActOnUnarchivedProject } from '~/modules/organize'
 import {
   inProjectWorkspaceSql,
   isActiveShareableOwner,

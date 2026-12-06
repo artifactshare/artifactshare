@@ -5,7 +5,7 @@ import {
   linkPublicationAttemptValues,
   isLinkPublicationError,
   buildLinkPublishRateLimitFailure,
-} from '../link/link-sharing.server'
+} from '~/services/link/link-sharing.server'
 import {
   type EditableVisibility,
   visibilityForContainer,
@@ -15,12 +15,12 @@ import {
   type MoveDestination,
   moveShareableContainer,
 } from './shareable-move.server'
-import { batchMutationCount } from './shareables.server'
+import { batchMutationCount } from '~/services/shareable/shareables.server'
 import {
   type OwnedShareableSummary,
   toOwnedShareableSummary,
   getOwnedShareableSummary,
-} from '../owned-shareables.server'
+} from '~/services/owned-shareables.server'
 import { type Kysely, sql, type Compilable, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import {
@@ -40,7 +40,7 @@ import { nowIso } from '~/lib/datetime'
 import {
   visibilityChangePredicate,
   visibilityChangedEvent,
-} from '../events.server'
+} from '~/services/events.server'
 import {
   deleteUnconsumedLinkPublicationAttemptQuery,
   deleteLinkPublicationAttemptQuery,
@@ -51,10 +51,10 @@ import {
   assertRequestedGrantEmailsQuery,
   hasConstraintConflictMessage,
   commitSharingChanges,
-} from './shareable-sharing.server'
+} from '~/services/shareable/shareable-sharing.server'
 import { runD1BatchWithResults, runD1Batch } from '~/lib/d1-batch.server'
-import { scheduleWorkspaceSearch } from '../search-index/schedule.server'
-import { getOrCreateInboxContainerId } from '../project/projects.server'
+import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
+import { getOrCreateInboxContainerId } from './projects.server'
 import { isOrgWorkspace } from '~/lib/user'
 import { MAX_GRANT_EMAILS, normalizedEmail } from '~/lib/grant-emails'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'

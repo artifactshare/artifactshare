@@ -20,7 +20,7 @@ import {
   saveProjectShareDefaults,
   listProjectAudienceEmails,
 } from './project-share-defaults.server'
-import { scheduleWorkspaceSearch } from '../search-index/schedule.server'
+import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
 import { projectActionAllowedSql, type ProjectAction } from '~/modules/access'
 
 export type CreateProjectContainerResult =

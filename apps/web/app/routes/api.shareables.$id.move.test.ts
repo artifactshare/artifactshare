@@ -7,15 +7,10 @@ const moveShareableContainer = vi.hoisted(() => vi.fn())
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock(
-  '~/services/shareable/shareable-move.server',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('~/services/shareable/shareable-move.server')
-    >()),
-    moveShareableContainer,
-  }),
-)
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
+  moveShareableContainer,
+}))
 
 import { action } from './api.shareables.$id.move'
 

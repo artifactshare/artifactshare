@@ -32,7 +32,7 @@ import {
 import {
   canActOnUnarchivedProject,
   canEditProjectContainer,
-} from '~/services/project/projects.server'
+} from '~/modules/organize'
 import {
   anonymousLinkAllowedSql,
   canListSql,

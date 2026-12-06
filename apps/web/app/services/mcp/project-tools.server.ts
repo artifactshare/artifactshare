@@ -24,18 +24,16 @@ import {
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { McpRequestContext, McpUser } from './identity.server'
-import { listPlacementProjects } from '~/services/project/project-placement.server'
-import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import {
+  listPlacementProjects,
   normalizeProjectName,
   normalizeProjectDescription,
   parseProjectBaseVisibility,
-} from '~/services/project/projects.server'
-import {
   createProjectContainer,
   editProjectContainerSettings,
   type EditProjectContainerSettingsResult,
-} from '~/services/project/project-lifecycle.server'
+} from '~/modules/organize'
+import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { isSupportedLocale, DEFAULT_LOCALE } from '~/i18n/messages'
 import { MAX_GRANT_EMAILS } from '~/lib/grant-emails'

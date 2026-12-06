@@ -104,7 +104,8 @@ vi.mock('~/services/artifact/artifact-keys.server', async () => {
 vi.mock('~/services/upload/upload-access.server', () => ({
   checkUploadAccess: checkUploadAccessMock,
 }))
-vi.mock('~/services/project/project-placement.server', () => ({
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
   resolveUploadContainer: resolveUploadContainerMock,
 }))
 vi.mock('~/services/first-post-analytics.server', () => ({
@@ -762,9 +763,10 @@ describe('/api/shareables/uploads', () => {
   })
 
   test('unknown, unauthorized and other-workspace upload destinations return the same error', async () => {
-    const actual = await vi.importActual<
-      typeof import('~/services/project/project-placement.server')
-    >('~/services/project/project-placement.server')
+    const actual =
+      await vi.importActual<typeof import('~/modules/organize')>(
+        '~/modules/organize',
+      )
     const sqlite = replaceDatabase()
     resolveUploadContainerMock.mockImplementation(actual.resolveUploadContainer)
     sqlite.exec(`

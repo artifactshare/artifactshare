@@ -13,10 +13,8 @@ vi.mock('~/middleware/auth', () => ({
 vi.mock('~/services/db.server', () => ({
   createDb: () => ({ mocked: true }),
 }))
-vi.mock('~/services/shareable/shareable-settings.server', () => ({
+vi.mock('~/modules/organize', () => ({
   updateShareableMetadata: updateShareableMetadataMock,
-}))
-vi.mock('~/services/shareable/shareable-delete.server', () => ({
   deleteShareableAllowingProjectManager: deleteShareableMock,
 }))
 

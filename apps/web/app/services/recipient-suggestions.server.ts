@@ -13,7 +13,7 @@ import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import {
   canEditProjectContainer,
   getProjectContainerWorkspaceId,
-} from '~/services/project/projects.server'
+} from '~/modules/organize'
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
 import { ownedShareables } from '~/modules/access'

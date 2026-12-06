@@ -1,4 +1,4 @@
-import { resolveArtifactKey } from '../artifact/artifact-keys.server'
+import { resolveArtifactKey } from '~/services/artifact/artifact-keys.server'
 import type { DatabaseSync } from 'node:sqlite'
 import { sql, type Kysely } from 'kysely'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'

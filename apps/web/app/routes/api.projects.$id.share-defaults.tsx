@@ -13,12 +13,10 @@ import { createDb } from '~/services/db.server'
 import {
   canEditProjectContainer,
   getProjectContainerWorkspaceId,
-} from '~/services/project/projects.server'
-import {
   lookupProjectShareDefaultUsers,
   saveProjectShareDefaults,
   type ShareDefaultsLookupResponse,
-} from '~/services/project/project-share-defaults.server'
+} from '~/modules/organize'
 import type { Route } from './+types/api.projects.$id.share-defaults'
 
 export const middleware = [requireUserApiMiddleware]

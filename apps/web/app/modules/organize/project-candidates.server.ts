@@ -1,6 +1,6 @@
 import { sql } from 'kysely'
 import { z } from 'zod'
-import { withDb } from '../db.server'
+import { withDb } from '~/services/db.server'
 import { env } from 'cloudflare:workers'
 import type { SessionUser } from '~/lib/user'
 import { nowIso } from '~/lib/datetime'

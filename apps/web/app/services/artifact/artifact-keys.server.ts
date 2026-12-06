@@ -3,7 +3,7 @@ import { nowIso } from '~/lib/datetime'
 import { ARTIFACT_KEY_MAX_LENGTH } from '~/lib/product-contracts'
 import type { ArtifactKind, Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
-import { resolveUploadContainer } from '../project/project-placement.server'
+import { resolveUploadContainer } from '~/modules/organize'
 
 export function normalizeArtifactKey(raw: string): string | null {
   const key = raw.trim()

@@ -18,14 +18,12 @@ import {
 import {
   listJoinedProjectsForDropdown,
   listProjectsForIndex,
-} from '../services/project/project-membership.server'
-import { listProjectPins } from '../services/project/project-pins.server'
-import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
-import {
+  listProjectPins,
   findProjectPage,
   listSharedProjects,
   listWorkspaceProjects,
-} from '../services/project/projects.server'
+} from '~/modules/organize'
+import { recording, unboundedShareableReads } from '../test/shareable-read-plan'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),

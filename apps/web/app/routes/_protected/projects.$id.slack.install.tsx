@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { redirect } from 'react-router'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { findWorkspaceProject } from '~/services/project/projects.server'
+import { findWorkspaceProject } from '~/modules/organize'
 import {
   signSlackNotifyState,
   slackNotifyOauthCallbackUrl,

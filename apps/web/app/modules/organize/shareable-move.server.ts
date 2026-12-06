@@ -18,16 +18,16 @@ import { nowIso } from '~/lib/datetime'
 import {
   getOrCreateInboxContainerId,
   INBOX_CONTAINER_NAME,
-} from '../project/projects.server'
+} from './projects.server'
 import {
   placementAssertionQueries,
   listPlacementProjects,
-} from '../project/project-placement.server'
-import { visibilityChangedEvent } from '../events.server'
+} from './project-placement.server'
+import { visibilityChangedEvent } from '~/services/events.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
-import { isLinkPublicationError } from '../link/link-sharing.server'
-import { scheduleWorkspaceSearch } from '../search-index/schedule.server'
-import { externalAudienceSql } from '../project/project-share-defaults.server'
+import { isLinkPublicationError } from '~/services/link/link-sharing.server'
+import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
+import { externalAudienceSql } from './project-share-defaults.server'
 import { displayTitle } from '~/lib/display-title'
 
 export type MoveDestination =

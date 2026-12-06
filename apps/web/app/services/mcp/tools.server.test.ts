@@ -99,7 +99,7 @@ import {
   startCommentThread,
   loadCommentAccess,
 } from '~/modules/comment'
-import { createProjectContainer } from '~/services/project/project-lifecycle.server'
+import { createProjectContainer } from '~/modules/organize'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import type { CommentThreadView } from '~/lib/comments'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'

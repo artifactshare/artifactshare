@@ -38,7 +38,8 @@ vi.mock('~/services/owned-shareables.server', () => ({
 vi.mock('~/services/artifact/artifact-versions.server', () => ({
   listArtifactVersions: listArtifactVersionsMock,
 }))
-vi.mock('~/services/project/projects.server', () => ({
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
   findProjectPage: findProjectPageMock,
 }))
 

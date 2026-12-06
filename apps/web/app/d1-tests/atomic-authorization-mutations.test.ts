@@ -39,14 +39,16 @@ import {
 } from '../services/cli/cli-refresh-credentials.server'
 import { createDb } from '../services/db.server'
 import { applyD1MigrationsWithBaselineColumns } from '../test/d1-baseline-columns'
-import { saveProjectShareDefaults } from '../services/project/project-share-defaults.server'
+import {
+  saveProjectShareDefaults,
+  editShareableSettings,
+  deleteShareable,
+  moveShareableContainer,
+} from '~/modules/organize'
 import {
   beginStaticSiteBundleUploadSession,
   beginStaticSiteBundleVersionUploadSession,
 } from '../services/static-site/static-site-upload-session.server'
-import { editShareableSettings } from '../services/shareable/shareable-settings.server'
-import { deleteShareable } from '../services/shareable/shareable-delete.server'
-import { moveShareableContainer } from '../services/shareable/shareable-move.server'
 import { uploadShareable, createVersion } from '../modules/publish'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 

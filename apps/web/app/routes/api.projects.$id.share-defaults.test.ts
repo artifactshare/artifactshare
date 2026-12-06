@@ -12,11 +12,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/project/projects.server', () => ({
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
   canEditProjectContainer: mocks.canEdit,
   getProjectContainerWorkspaceId: mocks.workspace,
-}))
-vi.mock('~/services/project/project-share-defaults.server', () => ({
   lookupProjectShareDefaultUsers: mocks.lookup,
   saveProjectShareDefaults: mocks.save,
 }))

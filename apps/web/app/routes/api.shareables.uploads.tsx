@@ -54,7 +54,7 @@ import {
   type ResolveArtifactKeyResult,
 } from '~/services/artifact/artifact-keys.server'
 import { createDb } from '~/services/db.server'
-import { resolveUploadContainer } from '~/services/project/project-placement.server'
+import { resolveUploadContainer } from '~/modules/organize'
 import { publish } from '~/modules/publish'
 import {
   staticSitePublishResponse,

@@ -11,15 +11,15 @@ import {
   refusalResponse,
   methodNotAllowed,
 } from '~/lib/api-errors'
+import { editShareableSettings } from '~/modules/organize'
 import {
   cliEditErrorResponse,
   cliEditSuccessBody,
-} from '~/services/shareable/shareable-settings-adapter.server'
+} from '~/services/cli/shareable-settings-responses.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { saveRetention } from '~/services/retention-settings.server'
 import { withDb } from '~/services/db.server'
-import { editShareableSettings } from '~/services/shareable/shareable-settings.server'
 import type { Route } from './+types/api.cli.shareables.$id.edit'
 import { ownedShareables, publisherArtifactSql } from '~/modules/access'
 

@@ -8,11 +8,9 @@ import type { OwnedShareableSummary } from '~/services/owned-shareables.server'
 import type {
   EditShareableSettingsPayload,
   EditShareableSettingsResult,
-} from '~/services/shareable/shareable-settings.server'
-import type {
   MoveDestination,
   MoveShareableResult,
-} from '~/services/shareable/shareable-move.server'
+} from '~/modules/organize'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 
 export function payloadFromMcpEditArgs(args: {
