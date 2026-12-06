@@ -141,7 +141,7 @@ function insertEvent(
     payload?: string | null
   },
 ) {
-  insert(sqlite, 'events', {
+  insert(sqlite, 'activities', {
     id: event.id,
     workspace_id: 'ws1',
     type: event.type,
