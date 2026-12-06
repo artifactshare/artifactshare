@@ -9,16 +9,11 @@ const dbMock = vi.hoisted(() => ({ kind: 'db' }))
 
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => dbMock }))
-vi.mock('~/services/access-request/access-requests.server', () => ({
+vi.mock('~/modules/sharing', () => ({
   processAccessRequest: processAccessRequestMock,
   countReceivedAccessRequests: countReceivedAccessRequestsMock,
+  sendAccessRequestResolutionNotifications: sendResolutionMock,
 }))
-vi.mock(
-  '~/services/access-request/access-request-resolution-notifications.server',
-  () => ({
-    sendAccessRequestResolutionNotifications: sendResolutionMock,
-  }),
-)
 
 import { action } from './api.access-requests.$id'
 

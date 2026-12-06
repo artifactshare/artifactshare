@@ -68,7 +68,7 @@ import {
 } from '~/lib/user'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { isLinkSharingAllowedByPolicy } from '~/services/link/link-sharing.server'
+import { isLinkSharingAllowedByPolicy } from '~/modules/sharing'
 import { parseFormBody } from '~/lib/form'
 import {
   canEditProjectContainer,

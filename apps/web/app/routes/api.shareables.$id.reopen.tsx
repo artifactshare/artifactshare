@@ -6,7 +6,7 @@ import {
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { reopenExpiredLink } from '~/services/link/link-sharing.server'
+import { reopenExpiredLink } from '~/modules/sharing'
 import type { Route } from './+types/api.shareables.$id.reopen'
 import { assertNever } from '~/lib/assert-never'
 

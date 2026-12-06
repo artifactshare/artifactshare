@@ -10,8 +10,10 @@ import { runBotInventory } from '../app/services/bot/bot-inventory.server'
 import { APEX_HOST } from '../app/lib/hosts'
 import { cleanupExpiredCliRotationReplays } from '../app/services/cli/cli-refresh-credentials.server'
 import { createDb } from '../app/services/db.server'
-import { cleanupExpiredAnonymousViewSignals } from '../app/services/link/link-abuse-signals.server'
-import { cleanupExpiredLinkPublications } from '../app/services/link/link-sharing.server'
+import {
+  cleanupExpiredAnonymousViewSignals,
+  cleanupExpiredLinkPublications,
+} from '../app/modules/sharing'
 import {
   runReconciliation,
   type ReconciliationOptions,

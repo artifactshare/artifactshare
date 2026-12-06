@@ -253,7 +253,7 @@ DropdownListed ==
     /\ joined /\ kind = "project" /\ ~archived
     /\ ProjectView
 (* roles.ts projectActionAllowedSql with a manager action, on an unarchived
-   project: projects.server.ts unarchivedProjectActionSql (settings and
+   project: access/roles.ts unarchivedProjectActionSql (settings and
    audience edits, deleting another poster's file, approving access), and
    project-lifecycle.server.ts loadProjectForManagement archiving a project
    that is not archived. Restore and delete of an archived project, and

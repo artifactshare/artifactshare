@@ -11,8 +11,8 @@ import {
   linkPublicationAttemptValues,
   isLinkPublicationError,
   buildLinkPublishRateLimitFailure,
-} from '../link/link-sharing.server'
-import { resolveGrantUsersByEmail } from '../grant-users.server'
+} from './link-sharing.server'
+import { resolveGrantUsersByEmail } from '~/services/grant-users.server'
 import { nowIso } from '~/lib/datetime'
 import { isOrgWorkspace } from '~/lib/user'
 import {
@@ -23,7 +23,7 @@ import {
 import {
   visibilityChangePredicate,
   visibilityChangedEvent,
-} from '../events.server'
+} from '~/services/events.server'
 import {
   ownedShareables,
   workspaceAccessRevokedSql,
@@ -33,7 +33,7 @@ import {
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
-import { scheduleWorkspaceSearch } from '../search-index/schedule.server'
+import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
 
 export function hasConstraintConflictMessage(
   err: unknown,

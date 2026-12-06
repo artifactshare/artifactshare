@@ -10,10 +10,7 @@ import { readJsonBody } from '~/lib/json-body.server'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import {
-  commitDialogChanges,
-  type GrantEntry,
-} from '~/services/shareable/shareable-sharing.server'
+import { commitDialogChanges, type GrantEntry } from '~/modules/sharing'
 import type { Route } from './+types/api.shareables.$id.save'
 import { assertNever } from '~/lib/assert-never'
 

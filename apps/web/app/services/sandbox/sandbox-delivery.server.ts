@@ -5,7 +5,7 @@ import { linkDomainContext, userContext } from '~/middleware/context'
 import { openShareable } from '~/modules/access'
 import type { Db } from '~/services/db.server'
 import type { RouterContextProvider } from 'react-router'
-import { anonymousLinkLowTrust } from '../link/link-trust.server'
+import { anonymousLinkLowTrust } from '~/modules/sharing'
 
 export async function authorizeSandboxDelivery(
   db: Db,

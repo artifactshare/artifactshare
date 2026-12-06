@@ -4,7 +4,7 @@ import { createDb } from '~/services/db.server'
 import {
   countReceivedAccessRequests,
   type AccessRequestCountResponse,
-} from '~/services/access-request/access-requests.server'
+} from '~/modules/sharing'
 import type { Route } from './+types/api.access-requests.count'
 import { methodNotAllowed } from '~/lib/api-errors'
 

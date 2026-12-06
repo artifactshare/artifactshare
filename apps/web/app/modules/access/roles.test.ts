@@ -29,10 +29,8 @@ import {
   visibilityPredicate,
   type SearchVisibility,
 } from '~/services/search-index/visibility'
-import {
-  canActOnUnarchivedProject,
-  canEditProjectContainer,
-} from '~/modules/organize'
+import { canEditProjectContainer } from '~/modules/organize'
+import { canActOnUnarchivedProject } from './roles'
 import {
   anonymousLinkAllowedSql,
   canListSql,

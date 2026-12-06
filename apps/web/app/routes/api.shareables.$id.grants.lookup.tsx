@@ -9,10 +9,7 @@ import { MAX_EMAILS_PER_REQUEST } from '~/lib/grant-emails'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import {
-  lookupGrantUsers,
-  type GrantLookupResult,
-} from '~/services/shareable/shareable-sharing.server'
+import { lookupGrantUsers, type GrantLookupResult } from '~/modules/sharing'
 import type { Route } from './+types/api.shareables.$id.grants.lookup'
 
 export const middleware = [requireUserApiMiddleware]

@@ -7,16 +7,16 @@ import { displayTitle } from '~/lib/display-title'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { runD1Batch } from '~/lib/d1-batch.server'
-import { canActOnUnarchivedProject } from '~/modules/organize'
 import {
+  canActOnUnarchivedProject,
   inProjectWorkspaceSql,
   isActiveShareableOwner,
   openShareable,
   projectActionAllowedSql,
   workspaceAccessRevokedSql,
   workspaceAdminQuery,
+  activeWorkspaceAdminSql,
 } from '~/modules/access'
-import { activeWorkspaceAdminSql } from '~/modules/access'
 
 export type AccessRequestStatus = 'pending' | 'approved' | 'rejected'
 export type AccessRequestScope = 'artifact' | 'project'

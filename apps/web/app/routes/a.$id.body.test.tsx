@@ -23,7 +23,8 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
-vi.mock('~/services/link/link-trust.server', () => ({
+vi.mock('~/modules/sharing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/sharing')>()),
   anonymousLinkLowTrust: () => Promise.resolve(state.lowTrust),
 }))
 import { linkDomainContext, userContext } from '~/middleware/context'

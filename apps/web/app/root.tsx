@@ -56,7 +56,7 @@ import {
   readUpdatesNotice,
   updatesNoticePresentation,
 } from '~/lib/updates-notice.server'
-import { countReceivedAccessRequests } from '~/services/access-request/access-requests.server'
+import { countReceivedAccessRequests } from '~/modules/sharing'
 import { linkViewerHistoryUrl } from '~/lib/link-viewer-history'
 export { shouldRevalidate } from '~/lib/root-locale'
 

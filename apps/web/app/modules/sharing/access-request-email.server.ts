@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers'
 import { APEX_HOST } from '~/lib/hosts'
 import { deliverAuditedAccessRequestNotification } from './access-request-audit.server'
 import type { AccessRequestApprover } from './access-requests.server'
-import type { Db } from '../db.server'
+import type { Db } from '~/services/db.server'
 
 export async function sendAccessRequestNotifications(
   db: Db,

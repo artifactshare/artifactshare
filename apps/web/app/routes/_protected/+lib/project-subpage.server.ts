@@ -11,7 +11,7 @@ import {
   defaultVisibilityFor,
 } from '~/lib/shareable-types'
 import { isOrgWorkspace, toUserInfo, type SessionUser } from '~/lib/user'
-import { isLinkSharingAllowedByPolicy } from '~/services/link/link-sharing.server'
+import { isLinkSharingAllowedByPolicy } from '~/modules/sharing'
 import {
   findProjectPage,
   canPlaceIntoProject,

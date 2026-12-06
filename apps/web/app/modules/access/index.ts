@@ -56,6 +56,8 @@ export {
   projectActionAllowedSql,
   projectActionReaches,
   projectRoleRankSql,
+  canActOnUnarchivedProject,
+  unarchivedProjectActionSql,
 } from './roles'
 export type { ProjectAction, ProjectRoleFacts } from './roles'
 export { openShareable } from './open-shareable'

@@ -9,7 +9,7 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/link/link-reports.server', () => ({ recordLinkReport }))
+vi.mock('~/modules/sharing', () => ({ recordLinkReport }))
 
 import {
   action,

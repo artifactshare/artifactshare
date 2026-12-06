@@ -5,7 +5,16 @@ import {
   linkPublicationAttemptValues,
   isLinkPublicationError,
   buildLinkPublishRateLimitFailure,
-} from '~/services/link/link-sharing.server'
+  deleteUnconsumedLinkPublicationAttemptQuery,
+  deleteLinkPublicationAttemptQuery,
+  normalizeGrantEmails,
+  loadGrantEmails,
+  containsBotGrantEmail,
+  insertGrantEmailsWithinLimitQuery,
+  assertRequestedGrantEmailsQuery,
+  hasConstraintConflictMessage,
+  commitSharingChanges,
+} from '~/modules/sharing'
 import {
   type EditableVisibility,
   visibilityForContainer,
@@ -41,17 +50,6 @@ import {
   visibilityChangePredicate,
   visibilityChangedEvent,
 } from '~/services/events.server'
-import {
-  deleteUnconsumedLinkPublicationAttemptQuery,
-  deleteLinkPublicationAttemptQuery,
-  normalizeGrantEmails,
-  loadGrantEmails,
-  containsBotGrantEmail,
-  insertGrantEmailsWithinLimitQuery,
-  assertRequestedGrantEmailsQuery,
-  hasConstraintConflictMessage,
-  commitSharingChanges,
-} from '~/services/shareable/shareable-sharing.server'
 import { runD1BatchWithResults, runD1Batch } from '~/lib/d1-batch.server'
 import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
 import { getOrCreateInboxContainerId } from './projects.server'

@@ -11,7 +11,7 @@ import { createDb } from '~/services/db.server'
 import {
   LINK_APPEAL_MESSAGE_MAX,
   appealLinkSuspension,
-} from '~/services/link/link-suspension.server'
+} from '~/modules/sharing'
 import type { Route } from './+types/api.shareables.$id.appeal'
 
 export const middleware = [requireUserApiMiddleware]

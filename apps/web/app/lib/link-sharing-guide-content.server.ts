@@ -1,7 +1,7 @@
 import { renderMarkdownBody as renderMarkdown } from '~/lib/markdown-renderer.server'
 import type { Locale } from '~/i18n/messages'
 
-const modules = import.meta.glob('../../guides/link-sharing.*.md', {
+const modules = import.meta.glob('../guides/link-sharing.*.md', {
   query: '?raw',
   eager: true,
   import: 'default',

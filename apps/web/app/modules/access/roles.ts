@@ -1,4 +1,5 @@
-import { sql, type RawBuilder } from 'kysely'
+import { sql, type Kysely, type RawBuilder } from 'kysely'
+import type { DB } from '~/types/db'
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import {
@@ -284,4 +285,38 @@ export function projectRoleRankSql(
         sql`WHEN ${projectRoleReachesSql(containerAlias, actor, role, options)} THEN ${sql.lit(PROJECT_ROLE_RANK[role])}`,
     )
   return sql<number>`(CASE ${sql.join(ranks, sql` `)} ELSE 0 END)`
+}
+
+export async function canActOnUnarchivedProject(
+  db: Kysely<DB>,
+  workspaceId: string,
+  projectId: string,
+  actor: ProjectActor,
+  action: ProjectAction,
+): Promise<boolean> {
+  const row = await db
+    .selectFrom('artifact_containers as c')
+    .select('c.id')
+    .where('c.id', '=', projectId)
+    .where(unarchivedProjectActionSql(workspaceId, projectId, actor, action))
+    .executeTakeFirst()
+  return row !== undefined
+}
+
+export function unarchivedProjectActionSql(
+  workspaceId: string,
+  projectId: string,
+  actor: ProjectActor,
+  action: ProjectAction,
+): RawBuilder<boolean> {
+  return sql<boolean>`
+    EXISTS (
+      SELECT 1
+      FROM artifact_containers project_action_container
+      WHERE project_action_container.id = ${projectId}
+        AND project_action_container.workspace_id = ${workspaceId}
+        AND project_action_container.kind = 'project'
+        AND project_action_container.archived_at IS NULL
+        AND ${projectActionAllowedSql('project_action_container', actor, action)}
+    )`
 }

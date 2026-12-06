@@ -5,8 +5,11 @@ import { DEFAULT_LOCALE, isSupportedLocale, type Locale } from '~/i18n/messages'
 import { t } from '~/lib/i18n'
 import { displayTitle } from '~/lib/display-title'
 import { deliverAuditedAccessRequestNotification } from './access-request-audit.server'
-import type { Db } from '../db.server'
-import { hasSlackBotScope, postSlackDirectMessage } from '../slack/slack.server'
+import type { Db } from '~/services/db.server'
+import {
+  hasSlackBotScope,
+  postSlackDirectMessage,
+} from '~/services/slack/slack.server'
 import { escapeSlackText } from '~/lib/slack-escape'
 
 type ResolutionStatus = 'approved' | 'rejected'

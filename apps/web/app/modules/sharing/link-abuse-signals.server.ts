@@ -2,7 +2,7 @@ import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { nanoid } from 'nanoid'
 import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
-import type { LinkAbuseTrigger } from '../link-abuse-judgment/types'
+import type { LinkAbuseTrigger } from '~/services/link-abuse-judgment/types'
 
 export const AD_CLICK_PARAMS = [
   'gclid',

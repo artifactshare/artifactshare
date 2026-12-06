@@ -1,15 +1,15 @@
 import { responseJson } from '~/lib/response-json'
-import type { AccessRequestsResponse } from '~/services/access-request/access-requests.server'
+import type {
+  AccessRequestsResponse,
+  AccessRequestScope,
+  ReceivedAccessRequest,
+} from '~/modules/sharing'
 import { CaretLeftIcon, XIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '~/components/ui/button'
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
 import { SheetHeader, SheetTitle } from '~/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
-import type {
-  AccessRequestScope,
-  ReceivedAccessRequest,
-} from '~/services/access-request/access-requests.server'
 import { useT } from '~/hooks/use-t'
 import {
   AppSidePanel,

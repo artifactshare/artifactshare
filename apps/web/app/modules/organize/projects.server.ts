@@ -1,4 +1,4 @@
-import { sql, type Kysely, type RawBuilder } from 'kysely'
+import { sql, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import { nowIso } from '~/lib/datetime'
 import type {
@@ -6,12 +6,12 @@ import type {
   ProjectWorkspaceDefaultRole,
 } from '~/lib/shareable-types'
 import {
+  canActOnUnarchivedProject,
   projectAccessAllowedSql,
   projectActionAllowedSql,
   visibleShareables,
   workspaceAccessRevokedSql,
   type ProjectAccess,
-  type ProjectAction,
 } from '~/modules/access'
 import type { DB } from '~/types/db'
 
@@ -497,38 +497,4 @@ export function canEditProjectContainer(
     user,
     'project.edit',
   )
-}
-
-export async function canActOnUnarchivedProject(
-  db: Kysely<DB>,
-  workspaceId: string,
-  projectId: string,
-  actor: ShareableViewer,
-  action: ProjectAction,
-): Promise<boolean> {
-  const row = await db
-    .selectFrom('artifact_containers as c')
-    .select('c.id')
-    .where('c.id', '=', projectId)
-    .where(unarchivedProjectActionSql(workspaceId, projectId, actor, action))
-    .executeTakeFirst()
-  return row !== undefined
-}
-
-export function unarchivedProjectActionSql(
-  workspaceId: string,
-  projectId: string,
-  actor: ShareableViewer,
-  action: ProjectAction,
-): RawBuilder<boolean> {
-  return sql<boolean>`
-    EXISTS (
-      SELECT 1
-      FROM artifact_containers project_action_container
-      WHERE project_action_container.id = ${projectId}
-        AND project_action_container.workspace_id = ${workspaceId}
-        AND project_action_container.kind = 'project'
-        AND project_action_container.archived_at IS NULL
-        AND ${projectActionAllowedSql('project_action_container', actor, action)}
-    )`
 }

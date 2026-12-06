@@ -25,7 +25,7 @@ import {
 } from './project-placement.server'
 import { visibilityChangedEvent } from '~/services/events.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
-import { isLinkPublicationError } from '~/services/link/link-sharing.server'
+import { isLinkPublicationError } from '~/modules/sharing'
 import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
 import { externalAudienceSql } from './project-share-defaults.server'
 import { displayTitle } from '~/lib/display-title'

@@ -81,7 +81,8 @@ vi.mock('~/services/viewer/views.server', () => ({
   recordViewerRecency: recordViewerRecencyMock,
   recordViewAndNotifyViewCount: recordViewAndNotifyViewCountMock,
 }))
-vi.mock('~/services/link/link-abuse-signals.server', () => ({
+vi.mock('~/modules/sharing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/sharing')>()),
   logLinkAbuseSignalFailure: logLinkAbuseSignalFailureMock,
   recordAnonymousViewSignalAndMaybeJudge:
     recordAnonymousViewSignalAndMaybeJudgeMock,

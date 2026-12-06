@@ -6,7 +6,8 @@ const h = vi.hoisted(() => ({ db: null as any }))
 vi.mock('~/services/db.server', () => ({ createDb: () => h.db }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: () => {} }))
-vi.mock('~/services/link/link-sharing.server', () => ({
+vi.mock('~/modules/sharing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/sharing')>()),
   loadWorkspaceLinkPolicy: async () => null,
 }))
 import { loader } from './api.artifacts.$id.sharing-context'

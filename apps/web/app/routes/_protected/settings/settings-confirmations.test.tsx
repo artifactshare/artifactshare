@@ -89,7 +89,8 @@ vi.mock('~/services/billing/billing-usage.server', () => ({}))
 vi.mock('~/services/slack/slack.server', () => ({
   deleteWorkspaceSlackConnection: mutate,
 }))
-vi.mock('~/services/link/link-sharing.server', () => ({
+vi.mock('~/modules/sharing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/sharing')>()),
   updateWorkspaceExternalAccessPolicy: mutate,
   previewWorkspaceExternalAccessPolicy: () => ({
     kind: 'preview',

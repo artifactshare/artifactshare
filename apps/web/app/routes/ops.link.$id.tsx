@@ -10,7 +10,7 @@ import {
   resumeLink,
   suspendLink,
   type LinkSuspensionState,
-} from '~/services/link/link-suspension.server'
+} from '~/modules/sharing'
 import type { Route } from './+types/ops.link.$id'
 import { methodNotAllowed } from '~/lib/api-errors'
 
