@@ -34,17 +34,14 @@ import {
 import {
   COMMENT_THREAD_LIST_LIMIT,
   postArtifactComment,
-  loadCommentAccessForThread,
-  changeComment,
+  editComment,
   type ChangeCommentInput,
   type PostArtifactCommentResult,
   type CommentMutationResult,
-} from '~/services/comment/comments.server'
-import { loadCommentAccess } from '~/services/comment/comment-access.server'
-import {
+  loadCommentAccess,
   loadCommentThreadPage,
   loadCommentThreads,
-} from '~/services/comment/comment-threads.server'
+} from '~/modules/comment'
 import { validateCommentPageRequest } from '~/lib/comment-page'
 import {
   toAgentCommentThread,
@@ -352,17 +349,10 @@ export function registerCommentTools(
       if (!user) return unresolvedUserError()
 
       const sessionUser = mcpUserAsSessionUser(user)
-      const access = await loadCommentAccessForThread(
+      const result = await editComment(
         ctx.db,
         sessionUser,
-        args.thread_id,
-      )
-      if (!access) return threadNotFoundError()
-
-      const result = await changeComment(
-        ctx.db,
-        access,
-        sessionUser,
+        { threadId: args.thread_id },
         updateCommentInput(args),
         commentMutationOptions,
       )
@@ -398,17 +388,10 @@ export function registerCommentTools(
       if (!user) return unresolvedUserError()
 
       const sessionUser = mcpUserAsSessionUser(user)
-      const access = await loadCommentAccessForThread(
+      const result = await editComment(
         ctx.db,
         sessionUser,
-        args.thread_id,
-      )
-      if (!access) return threadNotFoundError()
-
-      const result = await changeComment(
-        ctx.db,
-        access,
-        sessionUser,
+        { threadId: args.thread_id },
         {
           kind: 'update',
           threadId: args.thread_id,
@@ -448,17 +431,10 @@ export function registerCommentTools(
       if (!user) return unresolvedUserError()
 
       const sessionUser = mcpUserAsSessionUser(user)
-      const access = await loadCommentAccessForThread(
+      const result = await editComment(
         ctx.db,
         sessionUser,
-        args.thread_id,
-      )
-      if (!access) return threadNotFoundError()
-
-      const result = await changeComment(
-        ctx.db,
-        access,
-        sessionUser,
+        { threadId: args.thread_id },
         {
           kind: 'update',
           threadId: args.thread_id,
@@ -505,17 +481,10 @@ export function registerCommentTools(
       if (!user) return unresolvedUserError()
 
       const sessionUser = mcpUserAsSessionUser(user)
-      const access = await loadCommentAccessForThread(
+      const result = await editComment(
         ctx.db,
         sessionUser,
-        args.thread_id,
-      )
-      if (!access) return threadNotFoundError()
-
-      const result = await changeComment(
-        ctx.db,
-        access,
-        sessionUser,
+        { threadId: args.thread_id },
         {
           kind: 'delete',
           threadId: args.thread_id,

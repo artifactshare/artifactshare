@@ -19,7 +19,7 @@ import {
 import { normalizeGrantEmail } from '~/lib/grant-emails'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { nowIso } from '~/lib/datetime'
-import { commentThreadWindowExpression } from '../comment/comment-thread-window.server'
+import { commentThreadWindowExpression } from '~/modules/comment'
 
 function commentCountSelect(eb: ExpressionBuilder<DB, 'shareables'>) {
   return eb

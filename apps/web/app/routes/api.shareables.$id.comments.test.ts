@@ -10,38 +10,15 @@ const mocks = vi.hoisted(() => ({
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/comment/comments.server', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('~/services/comment/comments.server')
-  >()),
-  createCommentThread: mocks.create,
-}))
-vi.mock('~/services/comment/comment-access.server', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('~/services/comment/comment-access.server')
-  >()),
+vi.mock('~/modules/comment', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/comment')>()),
+  startCommentThread: mocks.create,
   loadCommentAccess: mocks.access,
+  storeAnchorResolutions: mocks.write,
+  loadCommentThreadPage: mocks.page,
 }))
-vi.mock(
-  '~/services/comment/comment-anchors.server',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('~/services/comment/comment-anchors.server')
-    >()),
-    storeAnchorResolutions: mocks.write,
-  }),
-)
-vi.mock(
-  '~/services/comment/comment-threads.server',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('~/services/comment/comment-threads.server')
-    >()),
-    loadCommentThreadPage: mocks.page,
-  }),
-)
 import { action, loader } from './api.shareables.$id.comments'
-import { isAnchorResolution } from '~/services/comment/comment-anchors.server'
+import { isAnchorResolution } from '~/modules/comment'
 
 const payload = {
   intent: 'anchor-resolutions',
@@ -179,9 +156,11 @@ test('forwards a static-site selection location and maps its rejection', async (
   expect(mocks.create).toHaveBeenCalledWith(
     expect.anything(),
     expect.anything(),
-    expect.anything(),
-    'Check',
-    expect.objectContaining({ targetPath: '/index.html#/billing' }),
+    {
+      artifactId: 'artifact',
+      body: 'Check',
+      anchor: expect.objectContaining({ targetPath: '/index.html#/billing' }),
+    },
     expect.anything(),
   )
   expect(response.status).toBe(400)
@@ -209,9 +188,7 @@ test('forwards a PDF page anchor exactly and refuses malformed ones before any w
   expect(mocks.create).toHaveBeenCalledWith(
     expect.anything(),
     expect.anything(),
-    expect.anything(),
-    'Check',
-    anchor,
+    { artifactId: 'artifact', body: 'Check', anchor: anchor },
     expect.anything(),
   )
   mocks.create.mockClear()
@@ -252,9 +229,11 @@ test('accepts the pre-deploy text selection payload as a legacy selector', async
   expect(mocks.create).toHaveBeenCalledWith(
     expect.anything(),
     expect.anything(),
-    expect.anything(),
-    'Check',
-    expect.objectContaining({ ...anchor, selectorFormat: undefined }),
+    {
+      artifactId: 'artifact',
+      body: 'Check',
+      anchor: expect.objectContaining({ ...anchor, selectorFormat: undefined }),
+    },
     expect.anything(),
   )
 })
@@ -281,11 +260,14 @@ test.each([
   expect(mocks.create).toHaveBeenCalledWith(
     expect.anything(),
     expect.anything(),
-    expect.anything(),
-    'Check',
-    expect.objectContaining({
-      locus: locus && typeof locus.headings[0] === 'string' ? locus : undefined,
-    }),
+    {
+      artifactId: 'artifact',
+      body: 'Check',
+      anchor: expect.objectContaining({
+        locus:
+          locus && typeof locus.headings[0] === 'string' ? locus : undefined,
+      }),
+    },
     expect.anything(),
   )
 })

@@ -93,7 +93,7 @@ export const SHAREABLE_READ_EXEMPTIONS = {
   write: [
     'apps/web/app/modules/publish/operations.server.ts#createVersion',
     'apps/web/app/modules/publish/operations.server.ts#didShareableIdAppearAfterBatchFailure',
-    'apps/web/app/services/comment/comments.server.ts#createCommentThread',
+    'apps/web/app/modules/comment/comments.server.ts#createCommentThread',
     'apps/web/app/services/project/project-pins.server.ts#pinShareable',
     'apps/web/app/services/shareable/shareables.server.ts#generateUniqueShareableId',
     'apps/web/app/services/static-site/static-site-upload-session.server.ts#didShareableIdAppearAfterBatchFailure',

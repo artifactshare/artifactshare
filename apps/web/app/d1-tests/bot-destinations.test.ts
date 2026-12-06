@@ -877,7 +877,7 @@ test('private destination audience and bot read/comment access survive posting a
   const { authorizeAgentArtifactRead } = await import('../modules/access')
   const { isAgentPublishableDestination } = await import('../modules/access')
   const { loadShareableViewAccess, loadCommentAccess } =
-    await import('../services/comment/comment-access.server')
+    await import('../modules/comment')
   const prefix = 'private-audience'
   await seedProject(prefix)
   const db = createDb(database)

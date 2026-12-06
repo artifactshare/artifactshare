@@ -199,8 +199,7 @@ test('a bot reads, lists, finds, comments on and posts to exactly the projects w
     await import('../services/bot/bot-members.server')
   const { authorizeAgentArtifactRead, isAgentPublishableDestination } =
     await import('../modules/access')
-  const { loadCommentAccess } =
-    await import('../services/comment/comment-access.server')
+  const { loadCommentAccess } = await import('../modules/comment')
   const { listAgentReadableArtifacts } =
     await import('../services/cli/cli-artifacts.server')
   const { discoverCandidates } =

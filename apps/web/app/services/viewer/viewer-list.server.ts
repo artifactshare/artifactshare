@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 import type { SessionUser } from '~/lib/user'
-import { loadShareableViewAccess } from '~/services/comment/comment-access.server'
+import { loadShareableViewAccess } from '~/modules/comment'
 import { d1DatabaseFor } from '~/services/db.server'
 import type { DB } from '~/types/db'
 

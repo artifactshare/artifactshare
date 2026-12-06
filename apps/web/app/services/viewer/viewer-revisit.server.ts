@@ -1,6 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import type { DB } from '~/types/db'
-import { commentThreadWindowExpression } from '../comment/comment-thread-window.server'
+import { commentThreadWindowExpression } from '~/modules/comment'
 
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
 

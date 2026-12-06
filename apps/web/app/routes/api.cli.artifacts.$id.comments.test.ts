@@ -14,7 +14,7 @@ vi.mock('cloudflare:workers', () => ({
 
 const requireUserApiWithBearerMiddlewareMock = vi.hoisted(() => vi.fn())
 const createDbMock = vi.hoisted(() => vi.fn())
-const changeCommentMock = vi.hoisted(() => vi.fn())
+const editCommentMock = vi.hoisted(() => vi.fn())
 const loadCommentAccessMock = vi.hoisted(() => vi.fn())
 const loadCommentThreadsMock = vi.hoisted(() => vi.fn())
 const postArtifactCommentMock = vi.hoisted(() => vi.fn())
@@ -31,15 +31,12 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/comment/comments.server', () => ({
+vi.mock('~/modules/comment', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/comment')>()),
   COMMENT_THREAD_LIST_LIMIT: 50,
-  changeComment: changeCommentMock,
+  editComment: editCommentMock,
   postArtifactComment: postArtifactCommentMock,
-}))
-vi.mock('~/services/comment/comment-access.server', () => ({
   loadCommentAccess: loadCommentAccessMock,
-}))
-vi.mock('~/services/comment/comment-threads.server', () => ({
   loadCommentThreads: loadCommentThreadsMock,
 }))
 
@@ -151,7 +148,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
     authority = null
     requireUserApiWithBearerMiddlewareMock.mockReset()
     createDbMock.mockReset()
-    changeCommentMock.mockReset()
+    editCommentMock.mockReset()
     loadCommentAccessMock.mockReset()
     loadCommentThreadsMock.mockReset()
     postArtifactCommentMock.mockReset()
@@ -163,8 +160,9 @@ describe('/api/cli/artifacts/:id/comments', () => {
       visibility: 'private',
     })
     loadCommentThreadsMock.mockResolvedValue([THREAD])
-    changeCommentMock.mockResolvedValue({
+    editCommentMock.mockResolvedValue({
       kind: 'ok',
+      visibility: 'private',
       threadId: 'thr1',
       thread: THREAD,
       threads: [THREAD],
@@ -380,7 +378,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
       const response = await action(postArgs(payload))
       expect(response.status).toBe(403)
     }
-    expect(changeCommentMock).not.toHaveBeenCalled()
+    expect(editCommentMock).not.toHaveBeenCalled()
   })
 
   test('Agent missing DB viewer returns 401 before final comment response', async () => {
@@ -584,15 +582,10 @@ describe('/api/cli/artifacts/:id/comments', () => {
     )
     const body = await response.json()
 
-    expect(loadCommentAccessMock).toHaveBeenCalledWith(
+    expect(editCommentMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ id: 'u1' }),
-      'abc123def4',
-    )
-    expect(changeCommentMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ shareableId: 'abc123def4' }),
-      expect.objectContaining({ id: 'u1' }),
+      { artifactId: 'abc123def4' },
       { kind: 'update', messageId: 'msg1', body: 'Updated' },
       expect.objectContaining({ waitUntil: expect.any(Function) }),
     )
@@ -612,27 +605,28 @@ describe('/api/cli/artifacts/:id/comments', () => {
       thread_id: 'thr1',
       thread: AGENT_THREAD,
     })
-    expect(changeCommentMock).toHaveBeenLastCalledWith(
+    expect(editCommentMock).toHaveBeenLastCalledWith(
       expect.anything(),
-      expect.objectContaining({ shareableId: 'abc123def4' }),
       expect.objectContaining({ id: 'u1' }),
+      { artifactId: 'abc123def4' },
       { kind: 'update', threadId: 'thr1', resolved: true },
       expect.objectContaining({ waitUntil: expect.any(Function) }),
     )
 
     await action(postArgs({ action: 'reopen', thread_id: 'thr1' }))
-    expect(changeCommentMock).toHaveBeenLastCalledWith(
+    expect(editCommentMock).toHaveBeenLastCalledWith(
       expect.anything(),
-      expect.objectContaining({ shareableId: 'abc123def4' }),
       expect.objectContaining({ id: 'u1' }),
+      { artifactId: 'abc123def4' },
       { kind: 'update', threadId: 'thr1', resolved: false },
       expect.objectContaining({ waitUntil: expect.any(Function) }),
     )
   })
 
   test('action deletes a message only when it belongs to the thread', async () => {
-    changeCommentMock.mockResolvedValue({
+    editCommentMock.mockResolvedValue({
       kind: 'ok',
+      visibility: 'private',
       threadId: 'thr1',
       deleted: true,
       threadDeleted: false,
@@ -645,10 +639,10 @@ describe('/api/cli/artifacts/:id/comments', () => {
     )
     const body = await response.json()
 
-    expect(changeCommentMock).toHaveBeenCalledWith(
+    expect(editCommentMock).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ shareableId: 'abc123def4' }),
       expect.objectContaining({ id: 'u1' }),
+      { artifactId: 'abc123def4' },
       { kind: 'delete', threadId: 'thr1', messageId: 'msg1' },
       expect.objectContaining({ waitUntil: expect.any(Function) }),
     )
@@ -661,7 +655,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
       thread: AGENT_THREAD,
     })
 
-    changeCommentMock.mockResolvedValueOnce({ kind: 'invalid-message' })
+    editCommentMock.mockResolvedValueOnce({ kind: 'invalid-message' })
     const mismatch = await action(
       postArgs({ action: 'delete', thread_id: 'thr1', message_id: 'msg1' }),
     )
@@ -672,8 +666,9 @@ describe('/api/cli/artifacts/:id/comments', () => {
   })
 
   test('action deletes a whole thread', async () => {
-    changeCommentMock.mockResolvedValue({
+    editCommentMock.mockResolvedValue({
       kind: 'ok',
+      visibility: 'private',
       threadId: 'thr1',
       deleted: true,
       threadDeleted: true,
@@ -685,10 +680,10 @@ describe('/api/cli/artifacts/:id/comments', () => {
     )
     const body = await response.json()
 
-    expect(changeCommentMock).toHaveBeenCalledWith(
+    expect(editCommentMock).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ shareableId: 'abc123def4' }),
       expect.objectContaining({ id: 'u1' }),
+      { artifactId: 'abc123def4' },
       { kind: 'delete', threadId: 'thr1' },
       expect.objectContaining({ waitUntil: expect.any(Function) }),
     )
@@ -711,7 +706,7 @@ describe('/api/cli/artifacts/:id/comments', () => {
     ] as const
 
     for (const item of cases) {
-      changeCommentMock.mockResolvedValue({ kind: item.kind })
+      editCommentMock.mockResolvedValue({ kind: item.kind })
       const response = await action(
         postArgs({ action: 'edit', message_id: 'msg1', body: 'Updated' }),
       )

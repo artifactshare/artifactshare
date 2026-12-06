@@ -30,13 +30,10 @@ vi.mock('cloudflare:workers', () => ({ env: { APP_ENV: 'development' } }))
 const access = vi.hoisted(() => vi.fn())
 const history = vi.hoisted(() => vi.fn())
 const fetchSource = vi.hoisted(() => vi.fn())
-vi.mock('~/services/comment/comments.server', () => ({
+vi.mock('~/modules/comment', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/comment')>()),
   COMMENT_THREAD_LIST_LIMIT: 50,
-}))
-vi.mock('~/services/comment/comment-access.server', () => ({
   loadCommentAccess: access,
-}))
-vi.mock('~/services/comment/comment-threads.server', () => ({
   loadCommentThreads: vi.fn(),
 }))
 vi.mock('~/services/content.server', () => ({
@@ -55,7 +52,7 @@ vi.mock('~/services/db.server', () => ({
   withDb: (fn: (db: unknown) => unknown) => fn({}),
 }))
 import { loader as readArtifact } from '~/routes/api.cli.artifacts.$id'
-import { loadCommentThreads } from '../comment/comment-threads.server'
+import { loadCommentThreads } from '~/modules/comment'
 import {
   getArtifactReadback,
   getPublisherArtifactReadback,
