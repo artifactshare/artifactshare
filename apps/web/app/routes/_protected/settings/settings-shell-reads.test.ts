@@ -52,8 +52,8 @@ vi.mock('~/services/db.server', () => ({
       transformResult: async ({ result }) => result,
     }),
 }))
-vi.mock('~/services/link/link-sharing.server', async (original) => ({
-  ...(await original<typeof import('~/services/link/link-sharing.server')>()),
+vi.mock('~/modules/sharing', async (original) => ({
+  ...(await original<typeof import('~/modules/sharing')>()),
   loadWorkspaceLinkPolicy: policyReads,
 }))
 const joined = vi.hoisted(() => vi.fn(async () => []))

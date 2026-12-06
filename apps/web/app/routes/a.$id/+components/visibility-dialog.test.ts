@@ -6,7 +6,7 @@ import {
   remainingGrantSlotsAfterRestore,
 } from '~/components/app/grant-editor-state'
 import { MAX_GRANT_EMAILS, parseGrantEmails } from '~/lib/grant-emails'
-import type { GrantEntry } from '~/services/shareable/shareable-sharing.server'
+import type { GrantEntry } from '~/modules/sharing'
 import {
   createVisibilityDialogState,
   getVisibilityDialogGrantView,

@@ -6,7 +6,7 @@ import {
   listReceivedAccessRequests,
   listSentAccessRequests,
   type AccessRequestsResponse,
-} from '~/services/access-request/access-requests.server'
+} from '~/modules/sharing'
 import type { Route } from './+types/api.access-requests'
 import { methodNotAllowed } from '~/lib/api-errors'
 

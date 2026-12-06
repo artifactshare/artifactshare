@@ -52,7 +52,8 @@ vi.mock('../_home/+components/bottom-tab-bar', () => ({
 vi.mock('../_home/+components/feed-list', () => ({
   FeedList: () => <div data-feed-list="true" />,
 }))
-vi.mock('~/services/link/link-sharing.server', () => ({
+vi.mock('~/modules/sharing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/sharing')>()),
   isLinkSharingAllowedByPolicy: async () => false,
   loadWorkspaceLinkPolicy: async () => null,
 }))

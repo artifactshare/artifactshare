@@ -30,8 +30,7 @@ vi.mock('~/components/app/page-breadcrumb', () => ({
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: vi.fn() }))
-vi.mock('~/modules/organize', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/modules/organize')>()),
+vi.mock('~/modules/organize', () => ({
   createProjectContainer: vi.fn(),
   listSharedProjects: vi.fn(),
   listWorkspaceProjects: vi.fn(),

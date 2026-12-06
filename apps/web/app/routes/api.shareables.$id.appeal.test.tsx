@@ -7,7 +7,7 @@ const appealLinkSuspension = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/link/link-suspension.server', () => ({
+vi.mock('~/modules/sharing', () => ({
   LINK_APPEAL_MESSAGE_MAX: 1000,
   appealLinkSuspension,
 }))

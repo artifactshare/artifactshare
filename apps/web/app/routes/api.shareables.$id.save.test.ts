@@ -12,7 +12,7 @@ vi.mock('~/middleware/auth', () => ({
 vi.mock('~/services/db.server', () => ({
   createDb: () => ({ mocked: true }),
 }))
-vi.mock('~/services/shareable/shareable-sharing.server', () => ({
+vi.mock('~/modules/sharing', () => ({
   commitDialogChanges: commitDialogChangesMock,
 }))
 

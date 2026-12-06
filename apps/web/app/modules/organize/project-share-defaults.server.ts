@@ -19,10 +19,8 @@ import {
 import type { DB } from '~/types/db'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { chunkArray } from '~/lib/chunk-array'
-import {
-  unarchivedProjectActionSql,
-  canEditProjectContainer,
-} from './projects.server'
+import { canEditProjectContainer } from './projects.server'
+import { unarchivedProjectActionSql } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import { nanoid } from 'nanoid'
 import { runD1BatchWithResults } from '~/lib/d1-batch.server'

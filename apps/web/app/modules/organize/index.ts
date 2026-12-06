@@ -43,7 +43,6 @@ export {
   type ShareDefaultsLookupResponse,
 } from './project-share-defaults.server'
 export {
-  canActOnUnarchivedProject,
   canEditProjectContainer,
   countActiveProjects,
   countProjectVisibilityArtifacts,

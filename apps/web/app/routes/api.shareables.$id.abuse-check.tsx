@@ -4,7 +4,7 @@ import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { isActiveShareableOwner, isHomeWorkspaceAdmin } from '~/modules/access'
 import { createDb } from '~/services/db.server'
-import { startLinkAbuseJudgment } from '~/services/link/link-abuse-signals.server'
+import { startLinkAbuseJudgment } from '~/modules/sharing'
 import type { Route } from './+types/api.shareables.$id.abuse-check'
 import { assertNever } from '~/lib/assert-never'
 

@@ -2,7 +2,7 @@ import { redirect, useNavigate, useSearchParams } from 'react-router'
 import { AccessRequestsSheet } from '~/components/app/access-requests-sheet'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { getReceivedAccessRequestTarget } from '~/services/access-request/access-requests.server'
+import { getReceivedAccessRequestTarget } from '~/modules/sharing'
 import type { Route } from './+types/access-requests'
 export async function loader({ url, context }: Route.LoaderArgs) {
   const requestId = url.searchParams.get('request')

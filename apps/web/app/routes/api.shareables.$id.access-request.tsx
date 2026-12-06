@@ -3,9 +3,11 @@ import { ctxContext } from '~/middleware/context'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { createAccessRequest } from '~/services/access-request/access-requests.server'
-import { sendAccessRequestNotifications } from '~/services/access-request/access-request-email.server'
-import { sendAccessRequestSlackNotifications } from '~/services/access-request/access-request-slack.server'
+import {
+  createAccessRequest,
+  sendAccessRequestNotifications,
+  sendAccessRequestSlackNotifications,
+} from '~/modules/sharing'
 import type { Route } from './+types/api.shareables.$id.access-request'
 
 export const middleware = [requireUserApiMiddleware]

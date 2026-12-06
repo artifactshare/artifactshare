@@ -17,7 +17,7 @@ import type {
   ProjectBaseVisibility,
   Visibility,
 } from '~/lib/shareable-types'
-import type { GrantEntry } from '~/services/shareable/shareable-sharing.server'
+import type { GrantEntry } from '~/modules/sharing'
 import { MoveShareableDialog } from '../../a.$id/+components/move-shareable-dialog'
 import { RemoveConfirmDialog } from '../../a.$id/+components/remove-confirm-dialog'
 import { VisibilityDialog } from '../../a.$id/+components/visibility-dialog'

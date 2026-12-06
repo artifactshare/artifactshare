@@ -25,10 +25,8 @@ let viewer = projectViewer()
 vi.mock('~/services/db.server', () => ({ createDb: () => dbHolder.db }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/lib/feature-flags.server', () => ({ isFlagOn: async () => false }))
-vi.mock('~/services/link/link-sharing.server', async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import('~/services/link/link-sharing.server')
-  >()),
+vi.mock('~/modules/sharing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/sharing')>()),
   isLinkSharingAllowedByPolicy: async () => false,
 }))
 vi.mock('react-router', async (importOriginal) => {

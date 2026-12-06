@@ -127,7 +127,7 @@ import {
   commitDialogChanges,
   listGrants,
   lookupGrantUsers,
-} from './shareable-sharing.server'
+} from '~/modules/sharing'
 import {
   editShareableSettings,
   updateShareableMetadata,

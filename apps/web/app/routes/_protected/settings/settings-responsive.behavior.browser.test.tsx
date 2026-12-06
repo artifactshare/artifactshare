@@ -39,7 +39,7 @@ import { BotSection } from './+components/bot-section'
 import ExternalAccessPage from './_content/external-access'
 import { SettingsUnderAppShell } from '~/test/app-shell-page'
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/services/link/link-sharing.server', () => ({}))
+vi.mock('~/modules/sharing', () => ({}))
 const services = vi.hoisted(() => ({
   updateWorkspaceName: vi.fn(),
   removeWorkspaceMember: vi.fn(),

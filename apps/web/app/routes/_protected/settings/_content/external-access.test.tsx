@@ -12,7 +12,7 @@ const services = vi.hoisted(() => ({
   updateWorkspaceExternalAccessPolicy: vi.fn(),
   loadWorkspaceLinkPolicy: vi.fn(),
 }))
-vi.mock('~/services/link/link-sharing.server', () => services)
+vi.mock('~/modules/sharing', () => services)
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
 import ExternalAccessPage, { action } from './external-access'

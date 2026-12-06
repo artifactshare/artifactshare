@@ -19,7 +19,14 @@ import { type CommentThreadView } from '~/lib/comments'
 import { isExternalAuthorEmail } from '~/lib/grant-emails'
 import { isProduction, linkViewerUrl, devAppPort } from '~/lib/hosts'
 import { isPrefetchRequest } from '~/lib/prefetch-request.server'
-import { anonymousLinkLowTrust } from '~/services/link/link-trust.server'
+import {
+  anonymousLinkLowTrust,
+  getRequesterAccessRequestStatus,
+  listGrants,
+  type GrantEntry,
+  logLinkAbuseSignalFailure,
+  recordAnonymousViewSignalAndMaybeJudge,
+} from '~/modules/sharing'
 import {
   readArtifactText,
   type ArtifactText,
@@ -52,21 +59,12 @@ import {
   loadCommentThreads,
 } from '~/modules/comment'
 import { countShareableViewers } from '~/services/viewer/viewer-list.server'
-import { getRequesterAccessRequestStatus } from '~/services/access-request/access-requests.server'
 import { canUpdateShareableVersion } from '~/services/owned-shareables.server'
-import {
-  listGrants,
-  type GrantEntry,
-} from '~/services/shareable/shareable-sharing.server'
 import {
   anonymousViewIdentifier,
   recordViewerRecency,
   recordViewAndNotifyViewCount,
 } from '~/services/viewer/views.server'
-import {
-  logLinkAbuseSignalFailure,
-  recordAnonymousViewSignalAndMaybeJudge,
-} from '~/services/link/link-abuse-signals.server'
 import { loadViewerRevisitContext } from '~/services/viewer/viewer-revisit.server'
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
 import type { Route } from './+types/index'

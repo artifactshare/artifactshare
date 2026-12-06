@@ -40,7 +40,7 @@ import {
   linkPublicationAttemptValues,
   resolveLinkSharingWrite,
   type LinkSharingWriteFailure,
-} from '~/services/link/link-sharing.server'
+} from '~/modules/sharing'
 import {
   resolveUploadContainer,
   placementAssertionQueries,

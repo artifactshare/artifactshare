@@ -51,11 +51,14 @@ vi.mock('~/modules/access', async (original) => {
 vi.mock('~/services/owned-shareables.server', () => ({
   canUpdateShareableVersion: () => Promise.resolve(false),
 }))
-vi.mock('~/services/shareable/shareable-sharing.server', () => ({
+vi.mock('~/modules/sharing', () => ({
+  anonymousLinkLowTrust: () => Promise.resolve(false),
   listGrants: vi.fn(() => Promise.resolve({ kind: 'ok', grants: [] })),
+  getRequesterAccessRequestStatus: () => Promise.resolve(null),
+  logLinkAbuseSignalFailure: vi.fn(),
+  recordAnonymousViewSignalAndMaybeJudge: () => Promise.resolve(undefined),
 }))
-vi.mock('~/modules/comment', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/modules/comment')>()),
+vi.mock('~/modules/comment', () => ({
   commentAccessFromVerifiedShareable: () =>
     Promise.resolve({
       isWorkspaceAdmin: false,
@@ -70,9 +73,6 @@ vi.mock('~/services/viewer/viewer-list.server', () => ({
       viewerCount: 0,
     }),
 }))
-vi.mock('~/services/access-request/access-requests.server', () => ({
-  getRequesterAccessRequestStatus: () => Promise.resolve(null),
-}))
 vi.mock('~/services/viewer/views.server', () => ({
   anonymousViewIdentifier: () =>
     Promise.resolve({
@@ -81,10 +81,6 @@ vi.mock('~/services/viewer/views.server', () => ({
     }),
   recordViewerRecency: () => Promise.resolve(undefined),
   recordViewAndNotifyViewCount: () => Promise.resolve({ counted: true }),
-}))
-vi.mock('~/services/link/link-abuse-signals.server', () => ({
-  logLinkAbuseSignalFailure: vi.fn(),
-  recordAnonymousViewSignalAndMaybeJudge: () => Promise.resolve(undefined),
 }))
 vi.mock('~/services/workspace/workspace-domain-claims.server', () => ({
   findWorkspaceIdByDomainClaim: () => Promise.resolve(null),

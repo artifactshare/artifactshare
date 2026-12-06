@@ -7,6 +7,9 @@ import {
   isPublisherArtifact,
   publisherArtifactSql,
   hasShareableOwnerAuthority,
+  activeWorkspaceAdminSql,
+  canActOnUnarchivedProject,
+  unarchivedProjectActionSql,
 } from '~/modules/access'
 import { nowIso } from '~/lib/datetime'
 import {
@@ -21,12 +24,7 @@ import { chunkArray } from '~/lib/chunk-array'
 import { deleteArtifacts } from '~/services/storage.server'
 import { env } from 'cloudflare:workers'
 import { normalizedEmail } from '~/lib/grant-emails'
-import {
-  canActOnUnarchivedProject,
-  unarchivedProjectActionSql,
-} from './projects.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
-import { activeWorkspaceAdminSql } from '~/modules/access'
 
 export type DeleteShareableResult =
   | { kind: 'ok' }

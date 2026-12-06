@@ -15,7 +15,8 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/link/link-suspension.server', () => ({
+vi.mock('~/modules/sharing', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/sharing')>()),
   LINK_SUSPENSION_REASON_MAX: 300,
   linkSuspensionState: async (_db: unknown, id: string) =>
     id === 'abc123def4'
