@@ -611,7 +611,7 @@ test('a project manager who is not an admin issues bots that post or only view i
   })
   const audit = await database
     .prepare(
-      "SELECT actor_user_id FROM audit_events WHERE action = 'bot.create' AND subject_id = ?",
+      "SELECT actor_user_id FROM activities WHERE type = 'bot.create' AND subject_id = ?",
     )
     .bind(poster.botUserId)
     .first<{ actor_user_id: string }>()

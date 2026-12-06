@@ -561,7 +561,11 @@ describe('billing sync service', () => {
         sqlite.prepare("SELECT * FROM workspaces WHERE id = 'ws1'").get(),
         'workspace rollback',
       ).toEqual(before)
-      expect(sqlite.prepare('SELECT * FROM audit_events').all()).toHaveLength(0)
+      expect(
+        sqlite
+          .prepare('SELECT * FROM activities WHERE subject_type IS NOT NULL')
+          .all(),
+      ).toHaveLength(0)
       expect(
         sqlite
           .prepare(
@@ -590,7 +594,11 @@ describe('billing sync service', () => {
       link_expiry_default_days: 30,
       link_expiry_max_days: 90,
     })
-    expect(sqlite.prepare('SELECT * FROM audit_events').all()).toHaveLength(1)
+    expect(
+      sqlite
+        .prepare('SELECT * FROM activities WHERE subject_type IS NOT NULL')
+        .all(),
+    ).toHaveLength(1)
     expect(
       sqlite
         .prepare(
@@ -690,24 +698,24 @@ describe('billing sync service', () => {
     expect(result).toEqual({ kind: 'ok' })
     const audits = sqlite
       .prepare(
-        `SELECT action, subject_type, subject_id, actor_user_id, detail
-         FROM audit_events`,
+        `SELECT type, subject_type, subject_id, actor_user_id, payload
+         FROM activities`,
       )
       .all() as Array<{
-      action: string
+      type: string
       subject_type: string
       subject_id: string
       actor_user_id: string | null
-      detail: string
+      payload: string
     }>
     expect(audits).toHaveLength(1)
     expect(audits[0]).toMatchObject({
-      action: 'plan.change',
+      type: 'plan.change',
       subject_type: 'workspace',
       subject_id: 'ws1',
       actor_user_id: null,
     })
-    expect(JSON.parse(audits[0]!.detail)).toEqual({
+    expect(JSON.parse(audits[0]!.payload)).toEqual({
       stripe_event_id: 'evt_plan',
       from: 'free',
       to: 'plus',
@@ -729,7 +737,11 @@ describe('billing sync service', () => {
     expect(retry).toEqual({ kind: 'ok' })
     expect(
       (
-        sqlite.prepare('SELECT COUNT(*) AS count FROM audit_events').get() as {
+        sqlite
+          .prepare(
+            'SELECT COUNT(*) AS count FROM activities WHERE subject_type IS NOT NULL',
+          )
+          .get() as {
           count: number
         }
       ).count,
@@ -940,10 +952,10 @@ describe('syncing on the return from Checkout', () => {
       }
 
       const audits = sqlite
-        .prepare(`SELECT action, detail FROM audit_events`)
-        .all() as Array<{ action: string; detail: string }>
-      expect(audits.map((row) => row.action)).toEqual(['plan.change'])
-      expect(JSON.parse(audits[0]!.detail)).toMatchObject({
+        .prepare(`SELECT type, payload FROM activities`)
+        .all() as Array<{ type: string; payload: string }>
+      expect(audits.map((row) => row.type)).toEqual(['plan.change'])
+      expect(JSON.parse(audits[0]!.payload)).toMatchObject({
         from: 'free',
         to: 'team',
       })

@@ -257,9 +257,9 @@ test('publisher bundle, assignment, guarded retention and delete batches', async
     expect(await adopt()).toEqual({ kind: 'ok' })
     expect(
       await db
-        .selectFrom('audit_events')
+        .selectFrom('activities')
         .select('id')
-        .where('action', '=', 'artifact.publisher_adopted')
+        .where('type', '=', 'artifact.publisher_adopted')
         .execute(),
     ).toHaveLength(2)
     expect(

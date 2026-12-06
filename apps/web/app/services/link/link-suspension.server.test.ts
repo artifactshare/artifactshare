@@ -367,11 +367,11 @@ describe('link suspension', () => {
       .executeTakeFirstOrThrow()
     expect(event.payload).not.toContain('owner@example.com')
     const audit = await db
-      .selectFrom('audit_events')
-      .select('detail')
+      .selectFrom('activities')
+      .select('payload')
       .where('subject_id', '=', 'botlink001')
       .executeTakeFirstOrThrow()
-    expect(audit.detail).not.toContain('recipients')
+    expect(audit.payload).not.toContain('recipients')
   })
 
   test('skips delivery when the snapshotted email changes before commit', async () => {

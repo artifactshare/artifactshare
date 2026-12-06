@@ -93,6 +93,7 @@ export interface DB {
   audit_events: AuditEventsTable
   security_audit_records: SecurityAuditRecordsTable
   activities: ActivitiesTable
+  access_request_notification_attempts: { id: string; created_at: string }
   project_pins: ProjectPinsTable
   billing_webhook_events: BillingWebhookEventsTable
   workspace_storage_daily_usage: WorkspaceStorageDailyUsageTable
@@ -233,21 +234,56 @@ interface FirstPostAnalyticsTable {
   first_posted_at: string
 }
 
+type ActivityFeedType =
+  | 'artifact_created'
+  | 'version_published'
+  | 'comment_posted'
+  | 'artifact_viewed'
+  | 'visibility_changed'
+  | 'link_reported'
+  | 'link_suspended'
+  | 'link_resumed'
+  | 'link_appealed'
+
+type ActivityAuditType =
+  | 'access_request.approved'
+  | 'access_request.created'
+  | 'access_request.email.failed'
+  | 'access_request.email.succeeded'
+  | 'access_request.rejected'
+  | 'access_request.slack.failed'
+  | 'access_request.slack.succeeded'
+  | 'admin.grant'
+  | 'admin.revoke'
+  | 'artifact.delete'
+  | 'artifact.publisher_adopted'
+  | 'assets.transfer'
+  | 'bot.cancel'
+  | 'bot.create'
+  | 'bot.credential.reissue'
+  | 'bot.destinations.update'
+  | 'bot.stop'
+  | 'cli.refresh_credential.issue'
+  | 'cli.refresh_credential.revoke'
+  | 'cli.refresh_credential.rotate'
+  | 'cli.refresh_credential.use_legacy'
+  | 'member.remove'
+  | 'member.restore'
+  | 'owner.transfer'
+  | 'plan.change'
+  | 'shareable.link.reopen'
+  | 'shareable.link.resume'
+  | 'shareable.link.suspend'
+  | 'workspace.external_access.change'
+  | 'workspace.integration.apply'
+
 interface ActivitiesTable {
   id: string
   workspace_id: string
-  type:
-    | 'artifact_created'
-    | 'version_published'
-    | 'comment_posted'
-    | 'artifact_viewed'
-    | 'visibility_changed'
-    | 'link_reported'
-    | 'link_suspended'
-    | 'link_resumed'
-    | 'link_appealed'
-  shareable_id: string
+  type: ActivityFeedType | ActivityAuditType
+  shareable_id: string | null
   actor_user_id: string | null
+  subject_type: string | null
   subject_id: string | null
   payload: string | null
   created_at: string

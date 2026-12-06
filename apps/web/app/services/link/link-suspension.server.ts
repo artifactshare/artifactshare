@@ -241,15 +241,15 @@ async function transitionLink(
     // statements sequentially in one transaction, so a losing transition
     // has no event and therefore no audit row.
     db
-      .insertInto('audit_events')
+      .insertInto('activities')
       .columns([
         'id',
         'workspace_id',
         'actor_user_id',
-        'action',
+        'type',
         'subject_type',
         'subject_id',
-        'detail',
+        'payload',
         'created_at',
       ])
       .expression((eb) =>
@@ -263,11 +263,11 @@ async function transitionLink(
               .val(
                 suspending ? 'shareable.link.suspend' : 'shareable.link.resume',
               )
-              .as('action'),
+              .as('type'),
             eb.val('shareable').as('subject_type'),
             'activities.shareable_id as subject_id',
             sql<string>`json_remove(activities.payload, '$.recipients')`.as(
-              'detail',
+              'payload',
             ),
             'activities.created_at',
           ])

@@ -285,7 +285,7 @@ describe(
           .first<{ storage_used_bytes: number; storage_updated_at: string }>(),
         database
           .prepare(
-            'SELECT COUNT(*) AS count FROM audit_events WHERE subject_id = ?',
+            'SELECT COUNT(*) AS count FROM activities WHERE subject_id = ? AND subject_type IS NOT NULL',
           )
           .bind(`${prefix}-share`)
           .first<{ count: number }>(),
@@ -324,7 +324,7 @@ describe(
           .first<{ storage_used_bytes: number }>(),
         database
           .prepare(
-            'SELECT COUNT(*) AS count FROM audit_events WHERE subject_id = ?',
+            'SELECT COUNT(*) AS count FROM activities WHERE subject_id = ? AND subject_type IS NOT NULL',
           )
           .bind(`${prefix}-share`)
           .first<{ count: number }>(),
@@ -369,7 +369,7 @@ describe(
 
 const removalFailures = {
   none: null,
-  audit: /^insert into "audit_events"/,
+  audit: /^insert into "activities"/,
   api: /^update "api_tokens"/,
   access: /^delete from "oauthAccessToken"/,
   refresh: /^delete from "oauthRefreshToken"/,
@@ -523,19 +523,16 @@ it.each(Object.entries(removalFailures))(
         ),
       ).toBe(finalFailed)
       const audits = await db
-        .selectFrom('audit_events')
+        .selectFrom('activities')
         .selectAll()
         .where('workspace_id', '=', ws)
-        .where('action', 'in', [
-          'member.remove',
-          'cli.refresh_credential.revoke',
-        ])
+        .where('type', 'in', ['member.remove', 'cli.refresh_credential.revoke'])
         .execute()
       expect(audits.length).toBe(finalFailed ? 0 : 2)
       if (!finalFailed)
         expect(
           JSON.parse(
-            audits.find((row) => row.action === 'member.remove')!.detail!,
+            audits.find((row) => row.type === 'member.remove')!.payload!,
           ),
         ).toMatchObject({
           revoked_api_token_count: 1,
@@ -598,13 +595,13 @@ it.each(Object.entries(removalFailures))(
             ),
           ).toEqual({ kind: 'ok' })
           const removals = await retryDb
-            .selectFrom('audit_events')
-            .select('detail')
+            .selectFrom('activities')
+            .select('payload')
             .where('workspace_id', '=', ws)
-            .where('action', '=', 'member.remove')
+            .where('type', '=', 'member.remove')
             .execute()
           expect(removals).toHaveLength(1)
-          expect(JSON.parse(removals[0]!.detail!)).toMatchObject({
+          expect(JSON.parse(removals[0]!.payload!)).toMatchObject({
             revoked_api_token_count: 1,
             revoked_oauth_token_count: 2,
           })
@@ -627,7 +624,6 @@ async function placementSnapshot(workspaceId: string) {
     'SELECT * FROM project_pins WHERE shareable_id IN (SELECT id FROM shareables WHERE workspace_id = ?)',
     'SELECT * FROM artifact_keys WHERE workspace_id = ?',
     'SELECT * FROM activities WHERE workspace_id = ?',
-    'SELECT * FROM audit_events WHERE workspace_id = ?',
     'SELECT * FROM slack_notification_outbox WHERE shareable_id IN (SELECT id FROM shareables WHERE workspace_id = ?)',
     'SELECT * FROM link_publication_attempts WHERE workspace_id = ?',
     'SELECT * FROM link_publications WHERE workspace_id = ?',

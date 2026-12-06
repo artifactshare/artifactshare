@@ -12,6 +12,12 @@ type Expect<T extends true> = T
 
 export type DbTablesMatchSchema = Expect<Same<keyof DB, keyof SchemaColumns>>
 export type DbColumnsMatchSchema = {
+  access_request_notification_attempts: Expect<
+    Same<
+      DeclaredColumns<DB['access_request_notification_attempts']>,
+      SchemaColumns['access_request_notification_attempts']
+    >
+  >
   access_requests: Expect<
     Same<
       DeclaredColumns<DB['access_requests']>,

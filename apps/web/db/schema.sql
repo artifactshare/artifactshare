@@ -1306,26 +1306,63 @@ CREATE INDEX security_audit_actor_created ON security_audit_records(actor_type, 
 CREATE INDEX security_audit_client_created ON security_audit_records(client_type, client_id, created_at DESC);
 CREATE INDEX security_audit_cleanup ON security_audit_records(created_at, id);
 
--- activities (activity history that outlives the artifacts and users it names)
+-- activities (what happened: the feed and the workspace audit log). Feed rows
+-- name a shareable; audit rows name a subject_type. Rows outlive the
+-- artifacts and users they name.
 CREATE TABLE activities (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-  type TEXT NOT NULL CHECK (type IN ('artifact_created', 'version_published', 'comment_posted', 'artifact_viewed', 'visibility_changed', 'link_reported', 'link_suspended', 'link_resumed', 'link_appealed')),
-  shareable_id TEXT NOT NULL,
+  type TEXT NOT NULL,
+  shareable_id TEXT,
   actor_user_id TEXT,
+  subject_type TEXT,
   subject_id TEXT,
   payload TEXT CHECK (payload IS NULL OR json_valid(payload)),
   created_at TEXT NOT NULL,
-  CHECK ((type = 'artifact_viewed') = (subject_id IS NULL)),
-  CHECK (type IN ('artifact_viewed', 'link_reported', 'link_suspended', 'link_resumed') OR actor_user_id IS NOT NULL),
+  CHECK ((subject_type IS NULL) = (shareable_id IS NOT NULL)),
+  CHECK (subject_type IS NOT NULL OR type IN ('artifact_created', 'version_published', 'comment_posted', 'artifact_viewed', 'visibility_changed', 'link_reported', 'link_suspended', 'link_resumed', 'link_appealed')),
+  CHECK (subject_type IS NOT NULL OR (type = 'artifact_viewed') = (subject_id IS NULL)),
+  CHECK (type IN ('artifact_viewed', 'link_reported', 'link_suspended', 'link_resumed') OR subject_type IS NOT NULL OR actor_user_id IS NOT NULL),
   CHECK (type NOT IN ('link_reported', 'link_suspended', 'link_resumed') OR actor_user_id IS NULL),
-  CHECK (type NOT IN ('visibility_changed', 'link_reported', 'link_suspended', 'link_resumed', 'link_appealed') OR payload IS NOT NULL)
+  CHECK (type NOT IN ('visibility_changed', 'link_reported', 'link_suspended', 'link_resumed', 'link_appealed') OR payload IS NOT NULL),
+  CHECK (subject_type IS NULL OR subject_id IS NOT NULL)
 );
-CREATE UNIQUE INDEX activities_type_subject ON activities(type, subject_id) WHERE subject_id IS NOT NULL;
+
+CREATE UNIQUE INDEX activities_type_subject ON activities(type, subject_id) WHERE subject_id IS NOT NULL AND subject_type IS NULL;
 CREATE INDEX activities_workspace_created ON activities(workspace_id, created_at DESC, id);
 CREATE INDEX activities_shareable_created ON activities(shareable_id, created_at DESC);
 CREATE INDEX activities_type_created ON activities(type, created_at);
 CREATE INDEX activities_type_workspace_shareable ON activities(type, workspace_id, shareable_id);
+CREATE INDEX activities_audit_workspace_created ON activities(workspace_id, created_at DESC, id) WHERE subject_type IS NOT NULL;
+CREATE INDEX activities_workspace_actor_type_created ON activities(workspace_id, actor_user_id, type, created_at DESC, id DESC);
+
+CREATE TABLE access_request_notification_attempts (
+  id TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL
+);
+
+-- Copies rows the previous Worker still writes to audit_events during a
+-- deploy. Dropped with audit_events in the next release.
+CREATE TRIGGER audit_events_copy_to_activities AFTER INSERT ON audit_events
+WHEN NEW.action NOT LIKE 'access_request.%.attempting'
+BEGIN
+  INSERT OR IGNORE INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_type, subject_id, payload, created_at)
+  VALUES (NEW.id, NEW.workspace_id, NEW.action, NULL, NEW.actor_user_id, NEW.subject_type, NEW.subject_id, NEW.detail, NEW.created_at);
+END;
+
+CREATE TRIGGER audit_events_copy_attempts AFTER INSERT ON audit_events
+WHEN NEW.id LIKE 'access-request-notification:%'
+BEGIN
+  INSERT OR IGNORE INTO access_request_notification_attempts (id, created_at)
+  VALUES (NEW.id, NEW.created_at);
+END;
+
+CREATE TRIGGER audit_events_copy_outcome_to_activities AFTER UPDATE OF action ON audit_events
+WHEN NEW.action NOT LIKE 'access_request.%.attempting'
+BEGIN
+  INSERT OR IGNORE INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_type, subject_id, payload, created_at)
+  VALUES (NEW.id, NEW.workspace_id, NEW.action, NULL, NEW.actor_user_id, NEW.subject_type, NEW.subject_id, NEW.detail, NEW.created_at);
+END;
 
 CREATE TABLE project_pins (
   container_id      TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE CASCADE,

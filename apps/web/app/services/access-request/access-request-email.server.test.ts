@@ -26,15 +26,15 @@ describe('access request email notifications', () => {
       })
       .execute()
     await db
-      .insertInto('audit_events')
+      .insertInto('activities')
       .values({
         id: 'access-request-created:request-1',
         workspace_id: 'workspace',
         actor_user_id: null,
-        action: 'access_request.created',
+        type: 'access_request.created',
         subject_type: 'access_request',
         subject_id: 'request-1',
-        detail: JSON.stringify({
+        payload: JSON.stringify({
           access_request_id: 'request-1',
           artifact_id: 'artifact',
           artifact_title: 'Roadmap',
@@ -70,7 +70,7 @@ describe('access request email notifications', () => {
       'https://artifactshare.test/access-requests?request=request-1',
     )
     await expect(emailAudit(db)).resolves.toMatchObject({
-      action: 'access_request.email.succeeded',
+      type: 'access_request.email.succeeded',
     })
   })
 
@@ -80,7 +80,7 @@ describe('access request email notifications', () => {
 
     await expect(send(db)).resolves.toBeUndefined()
     await expect(emailAudit(db)).resolves.toMatchObject({
-      action: 'access_request.email.failed',
+      type: 'access_request.email.failed',
     })
     const serialized = JSON.stringify(error.mock.calls)
     expect(serialized).toContain('access_request_email_failed')
@@ -107,9 +107,12 @@ async function send(db: Kysely<DB>) {
 
 async function emailAudit(db: Kysely<DB>) {
   return await db
-    .selectFrom('audit_events')
-    .select(['action', 'detail'])
+    .selectFrom('activities')
+    .select(['type', 'payload'])
     .where('subject_id', '=', 'request-1')
-    .where('action', 'like', 'access_request.email.%')
+    .where('type', 'in', [
+      'access_request.email.succeeded',
+      'access_request.email.failed',
+    ])
     .executeTakeFirstOrThrow()
 }

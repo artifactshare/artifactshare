@@ -266,7 +266,7 @@ const guardedPages = [
 
 beforeEach(() => {
   fixture.sqlite.exec(
-    'DELETE FROM audit_events; DELETE FROM artifact_containers; DELETE FROM workspace_members; DELETE FROM users; DELETE FROM workspaces',
+    'DELETE FROM activities; DELETE FROM artifact_containers; DELETE FROM workspace_members; DELETE FROM users; DELETE FROM workspaces',
   )
   seedWorkspace(fixture.sqlite)
   setPlan('team')
@@ -278,7 +278,7 @@ beforeEach(() => {
   fixture.sqlite.exec(`
     INSERT INTO artifact_containers (id, workspace_id, kind, name, created_at, updated_at)
       VALUES ('p1', 'ws1', 'project', 'Ledger Alpha', '2026-05-26T00:00:00.000Z', '2026-05-26T00:00:00.000Z');
-    INSERT INTO audit_events (id, workspace_id, actor_user_id, action, subject_type, subject_id, detail, created_at)
+    INSERT INTO activities (id, workspace_id, actor_user_id, type, subject_type, subject_id, payload, created_at)
       VALUES ('e1', 'ws1', 'owner', 'workspace.rename', 'workspace', 'ws1', '{"name":"Audit Beacon"}', '2026-05-26T00:00:00.000Z');
   `)
   botService.listWorkspaceBots.mockClear()

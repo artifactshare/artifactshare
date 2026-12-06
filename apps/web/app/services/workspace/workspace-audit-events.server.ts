@@ -11,14 +11,15 @@ export async function loadAuditEventsPage(
   requestedPage: number,
 ): Promise<AuditEventsPageResult> {
   const base = db
-    .selectFrom('audit_events')
-    .leftJoin('users as actor', 'actor.id', 'audit_events.actor_user_id')
+    .selectFrom('activities')
+    .leftJoin('users as actor', 'actor.id', 'activities.actor_user_id')
     .leftJoin('users as subject', (join) =>
       join
-        .onRef('subject.id', '=', 'audit_events.subject_id')
-        .on('audit_events.subject_type', '=', 'user'),
+        .onRef('subject.id', '=', 'activities.subject_id')
+        .on('activities.subject_type', '=', 'user'),
     )
-    .where('audit_events.workspace_id', '=', workspaceId)
+    .where('activities.workspace_id', '=', workspaceId)
+    .where('activities.subject_type', 'is not', null)
   const totalRow = await base
     .select(({ fn }) => fn.countAll<number>().as('count'))
     .executeTakeFirstOrThrow()
@@ -31,11 +32,11 @@ export async function loadAuditEventsPage(
   )
   const rows = await base
     .select([
-      'audit_events.id',
-      'audit_events.action',
-      'audit_events.detail',
-      'audit_events.subject_id as audit_subject_id',
-      'audit_events.created_at',
+      'activities.id',
+      'activities.type',
+      'activities.payload',
+      'activities.subject_id as audit_subject_id',
+      'activities.created_at',
       'actor.id as actor_id',
       'actor.email as actor_email',
       'actor.name as actor_name',
@@ -47,8 +48,8 @@ export async function loadAuditEventsPage(
       'subject.image as subject_image',
       'subject.kind as subject_kind',
     ])
-    .orderBy('audit_events.created_at', 'desc')
-    .orderBy('audit_events.id', 'desc')
+    .orderBy('activities.created_at', 'desc')
+    .orderBy('activities.id', 'desc')
     .limit(AUDIT_EVENTS_PAGE_SIZE)
     .offset((page - 1) * AUDIT_EVENTS_PAGE_SIZE)
     .execute()
@@ -56,10 +57,10 @@ export async function loadAuditEventsPage(
     total,
     page,
     events: rows.map((row) => {
-      const raw = row.detail
+      const raw = row.payload
         ? (() => {
             try {
-              return JSON.parse(row.detail) as Record<string, unknown>
+              return JSON.parse(row.payload) as Record<string, unknown>
             } catch {
               return null
             }
@@ -73,7 +74,7 @@ export async function loadAuditEventsPage(
         'access_request.created',
         'access_request.approved',
         'access_request.rejected',
-      ].includes(row.action)
+      ].includes(row.type)
       const snapshotActorEmail = stringValue('actor_email')
       const snapshotActor =
         accessRequestActorAction && snapshotActorEmail
@@ -87,7 +88,7 @@ export async function loadAuditEventsPage(
           : null
       return {
         id: row.id,
-        action: row.action,
+        action: row.type,
         createdAt: row.created_at,
         actor:
           snapshotActor ??
@@ -120,7 +121,7 @@ export async function loadAuditEventsPage(
           artifactCount: count,
           accessRequestId: stringValue('access_request_id'),
           artifactId:
-            row.action === 'artifact.publisher_adopted'
+            row.type === 'artifact.publisher_adopted'
               ? row.audit_subject_id
               : stringValue('artifact_id'),
           publisherClientId: stringValue('publisher_client_id'),
@@ -147,7 +148,7 @@ export async function loadAuditEventsPage(
           deliveryOutcome: stringValue('delivery_outcome'),
           resolutionScope: stringValue('resolution_scope'),
           decisionStatus: stringValue('decision_status'),
-          stopReason: row.action === 'bot.stop' ? stringValue('reason') : null,
+          stopReason: row.type === 'bot.stop' ? stringValue('reason') : null,
         },
       }
     }),

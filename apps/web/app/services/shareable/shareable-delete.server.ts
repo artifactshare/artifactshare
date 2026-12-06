@@ -188,15 +188,15 @@ async function deleteShareableWithAuthority(
   ) {
     batch.push(
       db
-        .insertInto('audit_events')
+        .insertInto('activities')
         .columns([
           'id',
           'workspace_id',
           'actor_user_id',
-          'action',
+          'type',
           'subject_type',
           'subject_id',
-          'detail',
+          'payload',
           'created_at',
         ])
         .expression((eb) =>
@@ -207,14 +207,14 @@ async function deleteShareableWithAuthority(
               eb.val(nanoid(16)).as('id'),
               'shareables.workspace_id',
               eb.val(user.id).as('actor_user_id'),
-              eb.val('artifact.delete').as('action'),
+              eb.val('artifact.delete').as('type'),
               eb.val('shareable').as('subject_type'),
               'shareables.id as subject_id',
               sql<string>`json_object(
                 'name', shareables.name,
                 'project_container_id', shareables.container_id,
                 'owner_user_id', shareables.owner_user_id
-              )`.as('detail'),
+              )`.as('payload'),
               eb.val(now).as('created_at'),
             ]),
         ),

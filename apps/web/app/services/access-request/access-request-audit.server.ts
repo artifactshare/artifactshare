@@ -1,10 +1,19 @@
-import { sql, type Kysely } from 'kysely'
+import type { Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import type { DB } from '~/types/db'
 
-export type AccessRequestNotificationChannel = 'email' | 'slack'
+type AccessRequestNotificationChannel = 'email' | 'slack'
 export type AccessRequestNotificationOutcome = 'succeeded' | 'failed'
-export type AccessRequestNotificationPurpose = 'request' | 'resolution'
+type AccessRequestNotificationPurpose = 'request' | 'resolution'
+
+interface AccessRequestNotificationTarget {
+  requestId: string
+  channel: AccessRequestNotificationChannel
+  endpointKey: string
+  recipientUserId: string
+  recipientEmail: string
+  purpose?: AccessRequestNotificationPurpose
+}
 
 interface AccessRequestCreatedSnapshot {
   access_request_id: string
@@ -23,16 +32,15 @@ interface AccessRequestCreatedSnapshot {
   actor_email: string
 }
 
+interface NotificationReservation {
+  eventId: string
+  workspaceId: string
+  snapshot: AccessRequestCreatedSnapshot
+}
+
 export async function deliverAuditedAccessRequestNotification(
   db: Kysely<DB>,
-  input: {
-    requestId: string
-    channel: AccessRequestNotificationChannel
-    endpointKey: string
-    recipientUserId: string
-    recipientEmail: string
-    purpose?: AccessRequestNotificationPurpose
-  },
+  input: AccessRequestNotificationTarget,
   deliver: () => Promise<void>,
 ): Promise<AccessRequestNotificationOutcome | 'not-attempted'> {
   const reservation = await reserveNotificationAttempt(db, input)
@@ -44,73 +52,54 @@ export async function deliverAuditedAccessRequestNotification(
   } catch {
     outcome = 'failed'
   }
-  await persistNotificationOutcome(db, reservation.eventId, input, outcome)
+  await persistNotificationOutcome(db, reservation, input, outcome)
   return outcome
 }
 
 async function reserveNotificationAttempt(
   db: Kysely<DB>,
-  input: {
-    requestId: string
-    channel: AccessRequestNotificationChannel
-    endpointKey: string
-    recipientUserId: string
-    recipientEmail: string
-    purpose?: AccessRequestNotificationPurpose
-  },
-): Promise<{ eventId: string } | null> {
+  input: AccessRequestNotificationTarget,
+): Promise<NotificationReservation | null> {
   try {
     const eventId = await notificationEventId(input)
-    const sourceEventId =
-      (input.purpose ?? 'request') === 'resolution'
-        ? decisionEventId(input.requestId)
-        : createdEventId(input.requestId)
+    const resolution = (input.purpose ?? 'request') === 'resolution'
     const source = await db
-      .selectFrom('audit_events')
-      .select(['workspace_id', 'detail'])
-      .where('id', '=', sourceEventId)
+      .selectFrom('activities')
+      .select(['workspace_id', 'payload'])
       .where(
-        'action',
+        'id',
+        '=',
+        resolution
+          ? decisionEventId(input.requestId)
+          : createdEventId(input.requestId),
+      )
+      .where(
+        'type',
         'in',
-        (input.purpose ?? 'request') === 'resolution'
-          ? ['access_request.approved', 'access_request.rejected']
-          : ['access_request.created'],
+        resolution
+          ? (['access_request.approved', 'access_request.rejected'] as const)
+          : (['access_request.created'] as const),
       )
       .executeTakeFirst()
-    if (!source?.detail) {
+    if (!source?.payload) {
       logReservationFailure(input)
       return null
     }
 
-    const snapshot = parseCreatedSnapshot(source.detail, input.requestId)
+    const snapshot = parseCreatedSnapshot(source.payload, input.requestId)
     if (!snapshot) {
       logReservationFailure(input)
       return null
     }
-    const detail = JSON.stringify({
-      ...snapshot,
-      recipient_id: input.recipientUserId,
-      recipient_email: input.recipientEmail,
-      notification_channel: input.channel,
-      notification_purpose: input.purpose ?? 'request',
-      delivery_outcome: 'attempting',
-    })
-    const inserted = await db
-      .insertInto('audit_events')
-      .values({
-        id: eventId,
-        workspace_id: source.workspace_id,
-        actor_user_id: null,
-        action: `access_request.${input.channel}.attempting`,
-        subject_type: 'access_request',
-        subject_id: input.requestId,
-        detail,
-        created_at: nowIso(),
-      })
+    const reserved = await db
+      .insertInto('access_request_notification_attempts')
+      .values({ id: eventId, created_at: nowIso() })
       .onConflict((oc) => oc.column('id').doNothing())
       .returning('id')
       .executeTakeFirst()
-    return inserted ? { eventId } : null
+    return reserved
+      ? { eventId, workspaceId: source.workspace_id, snapshot }
+      : null
   } catch {
     logReservationFailure(input)
     return null
@@ -132,23 +121,33 @@ function logReservationFailure(input: {
 
 async function persistNotificationOutcome(
   db: Kysely<DB>,
-  eventId: string,
-  input: {
-    requestId: string
-    channel: AccessRequestNotificationChannel
-  },
+  reservation: NotificationReservation,
+  input: AccessRequestNotificationTarget,
   outcome: AccessRequestNotificationOutcome,
 ): Promise<void> {
+  const payload = JSON.stringify({
+    ...reservation.snapshot,
+    recipient_id: input.recipientUserId,
+    recipient_email: input.recipientEmail,
+    notification_channel: input.channel,
+    notification_purpose: input.purpose ?? 'request',
+    delivery_outcome: outcome,
+  })
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       await db
-        .updateTable('audit_events')
-        .set({
-          action: `access_request.${input.channel}.${outcome}`,
-          detail: sql<string>`json_set(detail, '$.delivery_outcome', ${outcome})`,
+        .insertInto('activities')
+        .values({
+          id: reservation.eventId,
+          workspace_id: reservation.workspaceId,
+          actor_user_id: null,
+          type: `access_request.${input.channel}.${outcome}`,
+          subject_type: 'access_request',
+          subject_id: input.requestId,
+          payload,
+          created_at: nowIso(),
         })
-        .where('id', '=', eventId)
-        .where('action', '=', `access_request.${input.channel}.attempting`)
+        .onConflict((oc) => oc.column('id').doNothing())
         .execute()
       return
     } catch {}
@@ -164,11 +163,11 @@ async function persistNotificationOutcome(
 }
 
 function parseCreatedSnapshot(
-  detail: string,
+  payload: string,
   requestId: string,
 ): AccessRequestCreatedSnapshot | null {
   try {
-    const value = JSON.parse(detail) as Partial<AccessRequestCreatedSnapshot>
+    const value = JSON.parse(payload) as Partial<AccessRequestCreatedSnapshot>
     if (
       value.access_request_id !== requestId ||
       typeof value.artifact_id !== 'string' ||
@@ -196,12 +195,9 @@ function decisionEventId(requestId: string): string {
   return `access-request-decision:${requestId}`
 }
 
-async function notificationEventId(input: {
-  requestId: string
-  channel: AccessRequestNotificationChannel
-  endpointKey: string
-  purpose?: AccessRequestNotificationPurpose
-}): Promise<string> {
+async function notificationEventId(
+  input: AccessRequestNotificationTarget,
+): Promise<string> {
   const purpose = input.purpose ?? 'request'
   const identity =
     purpose === 'request'

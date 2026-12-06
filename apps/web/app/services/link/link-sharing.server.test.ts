@@ -536,7 +536,7 @@ describe('workspace link-sharing service', () => {
     const before = {
       policy: await db.selectFrom('workspaces').selectAll().execute(),
       links: await db.selectFrom('shareables').selectAll().execute(),
-      audit: await db.selectFrom('audit_events').selectAll().execute(),
+      audit: await db.selectFrom('activities').selectAll().execute(),
     }
     const preview = await previewWorkspaceExternalAccessPolicy(
       db,
@@ -556,7 +556,7 @@ describe('workspace link-sharing service', () => {
     expect(await db.selectFrom('shareables').selectAll().execute()).toEqual(
       before.links,
     )
-    expect(await db.selectFrom('audit_events').selectAll().execute()).toEqual(
+    expect(await db.selectFrom('activities').selectAll().execute()).toEqual(
       before.audit,
     )
     const result = await updateWorkspaceExternalAccessPolicy(
@@ -594,9 +594,7 @@ describe('workspace link-sharing service', () => {
       maximumDays: 7,
       shortenedLinkCount: 0,
     })
-    expect(await db.selectFrom('audit_events').selectAll().execute()).toEqual(
-      [],
-    )
+    expect(await db.selectFrom('activities').selectAll().execute()).toEqual([])
   })
 
   test.each(['free', 'plus'] as const)(
@@ -704,12 +702,12 @@ describe('workspace link-sharing service', () => {
       { id: 'unlimited-link', link_expires_at: '2026-08-19T00:00:00.000Z' },
     ])
     const event = await db
-      .selectFrom('audit_events')
-      .select(['actor_user_id', 'action', 'detail'])
+      .selectFrom('activities')
+      .select(['actor_user_id', 'type', 'payload'])
       .executeTakeFirstOrThrow()
     expect(event.actor_user_id).toBe(ADMIN.id)
-    expect(event.action).toBe('workspace.external_access.change')
-    expect(event.detail).toContain('"shortened_link_count":2')
+    expect(event.type).toBe('workspace.external_access.change')
+    expect(event.payload).toContain('"shortened_link_count":2')
 
     const extension = await updateWorkspaceExternalAccessPolicy(
       db,
@@ -878,13 +876,13 @@ describe('workspace link-sharing service', () => {
       ).resolves.toEqual({ link_expires_at: '2026-08-19T00:00:00.000Z' })
       await expect(
         db
-          .selectFrom('audit_events')
-          .select(['actor_user_id', 'action'])
-          .where('action', '=', 'shareable.link.reopen')
+          .selectFrom('activities')
+          .select(['actor_user_id', 'type'])
+          .where('type', '=', 'shareable.link.reopen')
           .executeTakeFirstOrThrow(),
       ).resolves.toEqual({
         actor_user_id: ADMIN.id,
-        action: 'shareable.link.reopen',
+        type: 'shareable.link.reopen',
       })
     },
   )

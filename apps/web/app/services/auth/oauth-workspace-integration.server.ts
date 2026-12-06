@@ -195,7 +195,7 @@ export async function applyOAuthWorkspaceIntegration(
 ): Promise<OAuthWorkspaceIntegrationApplyResult> {
   const auditEventId = `oauth-workspace-integration:${plan.planId}`
   const existingAudit = await db
-    .selectFrom('audit_events')
+    .selectFrom('activities')
     .select('id')
     .where('id', '=', auditEventId)
     .executeTakeFirst()
@@ -281,9 +281,9 @@ export async function applyOAuthWorkspaceIntegration(
       )
       .where(repairTargetIsSafe)
     const repairGuard = sql`
-      INSERT OR IGNORE INTO audit_events (
-        id, workspace_id, actor_user_id, action, subject_type, subject_id,
-        detail, created_at
+      INSERT OR IGNORE INTO activities (
+        id, workspace_id, actor_user_id, type, subject_type, subject_id,
+        payload, created_at
       )
       SELECT
         ${repairAuditEventId},
@@ -339,7 +339,7 @@ export async function applyOAuthWorkspaceIntegration(
     await executeBatch(...queries)
 
     const audit = await db
-      .selectFrom('audit_events')
+      .selectFrom('activities')
       .select('id')
       .where('id', '=', repairAuditEventId)
       .executeTakeFirst()
@@ -507,8 +507,8 @@ export async function applyOAuthWorkspaceIntegration(
     afterAdminAudience,
   )
   const resourceGuard = sql`
-    INSERT INTO audit_events (
-      id, workspace_id, action, subject_type, subject_id, created_at
+    INSERT INTO activities (
+      id, workspace_id, type, subject_type, subject_id, created_at
     )
     SELECT
       ${`${auditEventId}:resource-guard`},
@@ -777,15 +777,15 @@ export async function applyOAuthWorkspaceIntegration(
   })
   queries.push(
     db
-      .insertInto('audit_events')
+      .insertInto('activities')
       .columns([
         'id',
         'workspace_id',
         'actor_user_id',
-        'action',
+        'type',
         'subject_type',
         'subject_id',
-        'detail',
+        'payload',
         'created_at',
       ])
       .expression((eb) =>
@@ -798,10 +798,10 @@ export async function applyOAuthWorkspaceIntegration(
             eb.val(auditEventId).as('id'),
             eb.val(targetWorkspaceId).as('workspace_id'),
             eb.val(confirmations.actorUserId ?? null).as('actor_user_id'),
-            eb.val('workspace.integration.apply').as('action'),
+            eb.val('workspace.integration.apply').as('type'),
             eb.val('user').as('subject_type'),
             eb.val(userId).as('subject_id'),
-            eb.val(detail).as('detail'),
+            eb.val(detail).as('payload'),
             eb.val(now).as('created_at'),
           ]),
       )
@@ -815,7 +815,7 @@ export async function applyOAuthWorkspaceIntegration(
   await executeBatch(...queries)
 
   const audit = await db
-    .selectFrom('audit_events')
+    .selectFrom('activities')
     .select('id')
     .where('id', '=', auditEventId)
     .executeTakeFirst()

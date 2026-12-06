@@ -262,7 +262,9 @@ async function tableCounts(botUserId: string) {
         .bind(botUserId)
         .first<{ c: number }>(),
       rawDb
-        .prepare('SELECT COUNT(*) AS c FROM audit_events WHERE subject_id = ?')
+        .prepare(
+          'SELECT COUNT(*) AS c FROM activities WHERE subject_id = ? AND subject_type IS NOT NULL',
+        )
         .bind(botUserId)
         .first<{ c: number }>(),
     ])
@@ -347,11 +349,11 @@ describe('bot member lifecycle on real D1', () => {
     })
     const actions = await rawDb
       .prepare(
-        'SELECT action FROM audit_events WHERE subject_id = ? ORDER BY created_at',
+        'SELECT type FROM activities WHERE subject_id = ? ORDER BY created_at',
       )
       .bind(created.botUserId)
-      .all<{ action: string }>()
-    expect(actions.results.map((row) => row.action)).toEqual([
+      .all<{ type: string }>()
+    expect(actions.results.map((row) => row.type)).toEqual([
       'bot.create',
       'bot.cancel',
     ])
@@ -386,11 +388,11 @@ describe('bot member lifecycle on real D1', () => {
     )
     const actions = await rawDb
       .prepare(
-        'SELECT action FROM audit_events WHERE subject_id = ? ORDER BY created_at',
+        'SELECT type FROM activities WHERE subject_id = ? ORDER BY created_at',
       )
       .bind(created.botUserId)
-      .all<{ action: string }>()
-    expect(actions.results.map((row) => row.action)).toEqual([
+      .all<{ type: string }>()
+    expect(actions.results.map((row) => row.type)).toEqual([
       'bot.create',
       'cli.refresh_credential.revoke',
       'bot.stop',
@@ -496,9 +498,7 @@ describe('bot member lifecycle on real D1', () => {
     expect(state.users).toBe(1)
     expect(state.sessions).toBe(1)
     const cancelAudits = await rawDb
-      .prepare(
-        "SELECT COUNT(*) AS c FROM audit_events WHERE action = 'bot.cancel'",
-      )
+      .prepare("SELECT COUNT(*) AS c FROM activities WHERE type = 'bot.cancel'")
       .first<{ c: number }>()
     expect(cancelAudits?.c).toBe(0)
   })
@@ -570,9 +570,7 @@ describe('bot member lifecycle on real D1', () => {
       credentials: 1,
     })
     const orphanAudits = await rawDb
-      .prepare(
-        "SELECT COUNT(*) AS c FROM audit_events WHERE action = 'bot.create'",
-      )
+      .prepare("SELECT COUNT(*) AS c FROM activities WHERE type = 'bot.create'")
       .first<{ c: number }>()
     expect(orphanAudits?.c).toBe(1)
   })
@@ -613,7 +611,9 @@ describe('bot member lifecycle on real D1', () => {
 
   test('creation race window: an archived destination denies creation atomically', async () => {
     const auditCountBefore = await rawDb
-      .prepare('SELECT COUNT(*) AS c FROM audit_events')
+      .prepare(
+        'SELECT COUNT(*) AS c FROM activities WHERE subject_type IS NOT NULL',
+      )
       .first<{ c: number }>()
     envRef.beforeNextBatch = async () => {
       // The destination is archived after the pre-check but before the batch.
@@ -629,16 +629,18 @@ describe('bot member lifecycle on real D1', () => {
     })
     expect(result.kind).toBe('bot-destination-invalid')
     const auditCountAfter = await rawDb
-      .prepare('SELECT COUNT(*) AS c FROM audit_events')
+      .prepare(
+        'SELECT COUNT(*) AS c FROM activities WHERE subject_type IS NOT NULL',
+      )
       .first<{ c: number }>()
     expect(auditCountAfter?.c).toBe(auditCountBefore?.c)
     // The final INSERT denies creation atomically: no bot or audit rows
     // remain, and no active family needs reclaiming.
     const audits = await rawDb
       .prepare(
-        "SELECT action, COUNT(*) AS c FROM audit_events WHERE action IN ('bot.create','bot.stop') GROUP BY action",
+        "SELECT type, COUNT(*) AS c FROM activities WHERE type IN ('bot.create','bot.stop') GROUP BY type",
       )
-      .all<{ action: string; c: number }>()
+      .all<{ type: string; c: number }>()
     expect(audits.results).toEqual([])
     const bots = await rawDb
       .prepare("SELECT COUNT(*) AS c FROM users WHERE kind = 'bot'")
@@ -685,9 +687,7 @@ describe('bot member lifecycle on real D1', () => {
     expect(second.kind).toBe('ok')
 
     const stopAudits = await rawDb
-      .prepare(
-        "SELECT COUNT(*) AS c FROM audit_events WHERE action = 'bot.stop'",
-      )
+      .prepare("SELECT COUNT(*) AS c FROM activities WHERE type = 'bot.stop'")
       .first<{ c: number }>()
     expect(stopAudits?.c).toBe(1)
     const state = await tableCounts(created.botUserId)

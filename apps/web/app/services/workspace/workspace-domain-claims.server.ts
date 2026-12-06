@@ -466,8 +466,8 @@ async function moveUserToWorkspaceIfSafe(
     )
     .onConflict((oc) => oc.columns(['workspace_id', 'user_id']).doNothing())
   const targetMembershipGuard = sql`
-    INSERT INTO audit_events (
-      id, workspace_id, action, subject_type, subject_id, created_at
+    INSERT INTO activities (
+      id, workspace_id, type, subject_type, subject_id, created_at
     )
     SELECT
       ${`workspace-move-guard:${input.userId}:${now}`},

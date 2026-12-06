@@ -90,7 +90,7 @@ async function transitionCounts(shareableId: string) {
       .first<{ count: number }>(),
     database
       .prepare(
-        "SELECT COUNT(*) AS count FROM audit_events WHERE subject_id = ? AND action IN ('shareable.link.suspend', 'shareable.link.resume')",
+        "SELECT COUNT(*) AS count FROM activities WHERE subject_id = ? AND type IN ('shareable.link.suspend', 'shareable.link.resume')",
       )
       .bind(shareableId)
       .first<{ count: number }>(),
@@ -144,14 +144,12 @@ describe('link suspension D1 atomicity', { concurrent: false }, () => {
   })
 
   it.each([
-    ['audit insert', /insert into "audit_events"/u],
+    ['audit insert', /insert into "activities" \([^)]*"subject_type"/u],
     ['shareable update', /update "shareables"/u],
   ])(
     'rolls back every production transition statement when the %s fails',
-    async (_, pattern) => {
-      const shareableId = pattern.source.includes('audit')
-        ? 'atomic003a'
-        : 'atomic004a'
+    async (label, pattern) => {
+      const shareableId = label.includes('audit') ? 'atomic003a' : 'atomic004a'
       await seedShareable(shareableId)
       const db = createDb(failStatement(database, pattern))
 

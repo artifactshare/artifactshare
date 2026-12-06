@@ -7845,9 +7845,7 @@ describe('deleteShareable', () => {
       storage_used_bytes: 3500,
       storage_updated_at: '2026-05-22T00:00:00.000Z',
     })
-    expect(await db.selectFrom('audit_events').selectAll().execute()).toEqual(
-      [],
-    )
+    expect(await db.selectFrom('activities').selectAll().execute()).toEqual([])
     expect(storageMock.deleteArtifacts).not.toHaveBeenCalled()
   })
 
@@ -8094,16 +8092,16 @@ describe('deleteShareable', () => {
       .executeTakeFirstOrThrow()
     expect(posterWs.storage_used_bytes).toBe(3500)
 
-    const events = await db.selectFrom('audit_events').selectAll().execute()
+    const events = await db.selectFrom('activities').selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       workspace_id: EXT_WS,
       actor_user_id: OWNER.id,
-      action: 'artifact.delete',
+      type: 'artifact.delete',
       subject_type: 'shareable',
       subject_id: 'legacy-post',
     })
-    expect(JSON.parse(events[0]!.detail!)).toEqual({
+    expect(JSON.parse(events[0]!.payload!)).toEqual({
       name: 'ext-delete.html',
       project_container_id: EXT_PROJECT,
       owner_user_id: OWNER.id,
@@ -8114,7 +8112,7 @@ describe('deleteShareable', () => {
     const result = await deleteShareable(db, OWNER, 'share1')
 
     expect(result).toEqual({ kind: 'ok' })
-    const events = await db.selectFrom('audit_events').select('id').execute()
+    const events = await db.selectFrom('activities').select('id').execute()
     expect(events).toHaveLength(0)
   })
 
@@ -8156,16 +8154,16 @@ describe('deleteShareable', () => {
       .executeTakeFirstOrThrow()
     expect(projectWs.storage_used_bytes).toBe(0)
 
-    const events = await db.selectFrom('audit_events').selectAll().execute()
+    const events = await db.selectFrom('activities').selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       actor_user_id: EXT_MANAGER.id,
-      action: 'artifact.delete',
+      type: 'artifact.delete',
       subject_type: 'shareable',
       subject_id: 'poster-share',
       workspace_id: EXT_WS,
     })
-    expect(JSON.parse(events[0]!.detail!)).toMatchObject({
+    expect(JSON.parse(events[0]!.payload!)).toMatchObject({
       owner_user_id: 'ext-admin-1',
       project_container_id: EXT_PROJECT,
     })
@@ -8273,9 +8271,7 @@ describe('deleteShareable', () => {
       .where('id', '=', EXT_WS)
       .executeTakeFirstOrThrow()
     expect(workspace.storage_used_bytes).toBe(1200)
-    expect(await db.selectFrom('audit_events').selectAll().execute()).toEqual(
-      [],
-    )
+    expect(await db.selectFrom('activities').selectAll().execute()).toEqual([])
     expect(storageMock.deleteArtifacts).not.toHaveBeenCalled()
   })
 
@@ -8391,7 +8387,7 @@ describe('deleteShareable', () => {
       .where('id', '=', 'private-poster')
       .executeTakeFirst()
     expect(remaining?.id).toBe('private-poster')
-    const events = await db.selectFrom('audit_events').select('id').execute()
+    const events = await db.selectFrom('activities').select('id').execute()
     expect(events).toHaveLength(0)
     const projectWs = await db
       .selectFrom('workspaces')
@@ -8482,7 +8478,7 @@ describe('deleteShareable', () => {
     expect(result).toEqual({ kind: 'not-found' })
     expect(storageMock.deleteArtifacts).not.toHaveBeenCalled()
 
-    const events = await db.selectFrom('audit_events').select('id').execute()
+    const events = await db.selectFrom('activities').select('id').execute()
     expect(events).toHaveLength(0)
 
     const storageAfter = await db
@@ -8531,15 +8527,15 @@ describe('deleteShareable', () => {
       .executeTakeFirst()
     expect(remaining).toBeUndefined()
 
-    const events = await db.selectFrom('audit_events').selectAll().execute()
+    const events = await db.selectFrom('activities').selectAll().execute()
     expect(events).toHaveLength(1)
     expect(events[0]).toMatchObject({
       actor_user_id: EXT_MANAGER.id,
-      action: 'artifact.delete',
+      type: 'artifact.delete',
       subject_type: 'shareable',
       subject_id: 'granted-private',
     })
-    expect(JSON.parse(events[0]!.detail!)).toMatchObject({
+    expect(JSON.parse(events[0]!.payload!)).toMatchObject({
       owner_user_id: 'ext-admin-1',
     })
   })
@@ -8567,7 +8563,7 @@ describe('deleteShareable', () => {
       .executeTakeFirst()
     expect(remaining?.id).toBe('opt-in-required')
     expect(storageMock.deleteArtifacts).not.toHaveBeenCalled()
-    const events = await db.selectFrom('audit_events').select('id').execute()
+    const events = await db.selectFrom('activities').select('id').execute()
     expect(events).toHaveLength(0)
   })
 })
@@ -9722,7 +9718,6 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
       'shareable_grants',
       'project_pins',
       'activities',
-      'audit_events',
       'slack_notification_outbox',
       'link_publication_attempts',
       'link_publications',
