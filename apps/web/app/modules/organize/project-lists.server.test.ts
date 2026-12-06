@@ -21,8 +21,11 @@ import {
 } from '~/test/access-matrix-fixture'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import { listCliArtifacts } from '../cli/cli-artifacts.server'
-import { listFeedEvents, listProjectViewRanking } from '../events.server'
+import { listCliArtifacts } from '~/services/cli/cli-artifacts.server'
+import {
+  listFeedEvents,
+  listProjectViewRanking,
+} from '~/services/events.server'
 import {
   listJoinedProjectsForDropdown,
   listProjectsForIndex,

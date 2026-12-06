@@ -13,18 +13,18 @@ import {
   releasedObjectBytes,
   OBJECT_REFERENCE_CHUNK,
   unreferencedObjectKeys,
-} from '../physical-storage.server'
+} from '~/services/physical-storage.server'
 import { nanoid } from 'nanoid'
 import { runD1BatchWithResults } from '~/lib/d1-batch.server'
-import { scheduleWorkspaceSearch } from '../search-index/schedule.server'
+import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
 import { chunkArray } from '~/lib/chunk-array'
-import { deleteArtifacts } from '../storage.server'
+import { deleteArtifacts } from '~/services/storage.server'
 import { env } from 'cloudflare:workers'
 import { normalizedEmail } from '~/lib/grant-emails'
 import {
   canActOnUnarchivedProject,
   unarchivedProjectActionSql,
-} from '../project/projects.server'
+} from './projects.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { activeWorkspaceAdminSql } from '~/modules/access'
 

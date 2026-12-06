@@ -56,18 +56,18 @@ import { isOrgWorkspace } from '~/lib/user'
 import { DEFAULT_LOCALE, isSupportedLocale } from '~/i18n/messages'
 import { computeTextSha256 } from '~/lib/sha256'
 import { isoMsAgo } from '~/lib/datetime'
-import { payloadFromMcpEditArgs } from '~/services/shareable/shareable-settings-adapter.server'
-import { deleteArtifactSuccessBody } from '~/services/project/project-actions-adapter.server'
-import {
-  getOwnedShareableSummary,
-  type OwnedShareableSummary,
-} from '~/services/owned-shareables.server'
 import {
   editShareableSettings,
   updateShareableMetadata,
   type EditShareableSettingsResult,
-} from '~/services/shareable/shareable-settings.server'
-import { deleteShareable } from '~/services/shareable/shareable-delete.server'
+  deleteShareable,
+} from '~/modules/organize'
+import { deleteArtifactSuccessBody } from '~/services/cli/project-responses.server'
+import { payloadFromMcpEditArgs } from '~/services/cli/shareable-settings-responses.server'
+import {
+  getOwnedShareableSummary,
+  type OwnedShareableSummary,
+} from '~/services/owned-shareables.server'
 import { publish } from '~/modules/publish'
 import type {
   CreateVersionResult,

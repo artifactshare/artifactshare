@@ -42,7 +42,7 @@ import {
   type SearchInput,
   type DiscoveryFilters,
 } from '~/lib/search-input'
-import { suggestProjects } from '../project/project-membership.server'
+import { suggestProjects } from '~/modules/organize'
 async function indexPage(
   index: SearchIndex,
   input: IndexSearchInput,

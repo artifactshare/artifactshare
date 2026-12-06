@@ -3,11 +3,11 @@ import { expressionBuilder, sql } from 'kysely'
 import type { ShareableFileRow } from '~/lib/file-row-data'
 import type { DB } from '~/types/db'
 import type { SessionUser } from '~/lib/user'
-import type { listJoinedProjectsForDropdown } from '../project/project-membership.server'
 import {
+  type listJoinedProjectsForDropdown,
   listMyProjects,
   type ShareableViewer,
-} from '../project/projects.server'
+} from '~/modules/organize'
 import { grantMatchEmail } from '../access.server'
 import {
   anonymousLinkAllowedSql,

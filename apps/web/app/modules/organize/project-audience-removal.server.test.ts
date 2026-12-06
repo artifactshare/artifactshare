@@ -8,11 +8,11 @@ import { facts, viewerAccessAllowed } from '~/modules/access'
 import type { SessionUser } from '~/lib/user'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
-import { listFeedEvents } from '../events.server'
-import { listRecentArtifactsLimited } from '../home/home.server'
+import { listFeedEvents } from '~/services/events.server'
+import { listRecentArtifactsLimited } from '~/services/home/home.server'
 import { joinProject } from './project-membership.server'
-import { searchPalette } from '../search/search-palette.server'
-import { recordViewerRecency } from '../viewer/views.server'
+import { searchPalette } from '~/services/search/search-palette.server'
+import { recordViewerRecency } from '~/services/viewer/views.server'
 
 // A guest from another workspace joins a project through its audience, then
 // the host removes them from the audience. The project_members row stays, but

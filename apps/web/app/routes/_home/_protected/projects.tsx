@@ -47,14 +47,12 @@ import {
   normalizeProjectName,
   parseProjectBaseVisibility,
   type SharedProjectSummary,
-} from '~/services/project/projects.server'
-import { createProjectContainer } from '~/services/project/project-lifecycle.server'
-import type { HomeLayoutContext } from '../+components/home-main'
-import {
+  createProjectContainer,
   joinProject,
   leaveProject,
   listProjectsForIndex,
-} from '~/services/project/project-membership.server'
+} from '~/modules/organize'
+import type { HomeLayoutContext } from '../+components/home-main'
 import { RedesignedProjectsIndex } from '../+components/projects-redesign'
 import { AppEmptyState } from '~/components/app/app-empty-state'
 import {

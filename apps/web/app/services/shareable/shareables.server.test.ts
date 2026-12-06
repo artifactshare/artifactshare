@@ -131,15 +131,14 @@ import {
 import {
   editShareableSettings,
   updateShareableMetadata,
-} from './shareable-settings.server'
-import {
   deleteShareable,
   deleteShareableAllowingProjectManager,
-} from './shareable-delete.server'
-import {
   listMoveDestinations,
   moveShareableContainer,
-} from './shareable-move.server'
+  resolveUploadContainer,
+  archiveProjectContainer,
+  unarchiveProjectContainer,
+} from '~/modules/organize'
 import {
   publish as publishArtifact,
   appendShareable,
@@ -155,11 +154,6 @@ import {
 } from '../artifact/artifact-keys.server'
 import { loadCommentAccess } from '~/modules/comment'
 import { createApiToken, findUserByApiToken } from '../api-tokens.server'
-import { resolveUploadContainer } from '../project/project-placement.server'
-import {
-  archiveProjectContainer,
-  unarchiveProjectContainer,
-} from '../project/project-lifecycle.server'
 import { removeWorkspaceMember } from '../workspace/team-management.server'
 
 const OWNER = {

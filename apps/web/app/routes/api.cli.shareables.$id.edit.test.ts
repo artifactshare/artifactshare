@@ -26,11 +26,12 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/shareable/shareable-settings.server', () => ({
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
   editShareableSettings: editShareableSettingsMock,
 }))
 
-import { moveShareableContainer } from '~/services/shareable/shareable-move.server'
+import { moveShareableContainer } from '~/modules/organize'
 import { action } from './api.cli.shareables.$id.edit'
 
 let viewer: SessionUser = sessionUser()
@@ -300,9 +301,10 @@ describe('owner version retention API', () => {
     } as never)
 
   async function useRealEdit() {
-    const actual = await vi.importActual<
-      typeof import('~/services/shareable/shareable-settings.server')
-    >('~/services/shareable/shareable-settings.server')
+    const actual =
+      await vi.importActual<typeof import('~/modules/organize')>(
+        '~/modules/organize',
+      )
     editShareableSettingsMock.mockImplementation(actual.editShareableSettings)
     fixture.sqlite.exec(
       `INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, created_at, updated_at) VALUES ('prj1', 'ws1', 'project', 'u1', 'Project', '2026-09-01', '2026-09-01');`,

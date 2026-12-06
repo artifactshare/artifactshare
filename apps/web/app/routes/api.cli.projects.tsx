@@ -17,9 +17,9 @@ import {
   normalizeProjectDescription,
   normalizeProjectName,
   parseProjectBaseVisibility,
-} from '~/services/project/projects.server'
-import { createProjectContainer } from '~/services/project/project-lifecycle.server'
-import { listPlacementProjects } from '~/services/project/project-placement.server'
+  createProjectContainer,
+  listPlacementProjects,
+} from '~/modules/organize'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import type { Route } from './+types/api.cli.projects'

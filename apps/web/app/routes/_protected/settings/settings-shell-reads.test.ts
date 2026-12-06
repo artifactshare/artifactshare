@@ -58,7 +58,8 @@ vi.mock('~/services/link/link-sharing.server', async (original) => ({
 }))
 const joined = vi.hoisted(() => vi.fn(async () => []))
 const policyReads = vi.hoisted(() => vi.fn())
-vi.mock('~/services/project/project-membership.server', () => ({
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
   listJoinedProjectsForDropdown: joined,
 }))
 vi.mock('~/lib/feature-flags.server', () => ({

@@ -30,17 +30,14 @@ vi.mock('~/components/app/page-breadcrumb', () => ({
 }))
 
 vi.mock('~/services/db.server', () => ({ createDb: vi.fn() }))
-vi.mock('~/services/project/project-lifecycle.server', () => ({
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
   createProjectContainer: vi.fn(),
-}))
-vi.mock('~/services/project/projects.server', () => ({
   listSharedProjects: vi.fn(),
   listWorkspaceProjects: vi.fn(),
   normalizeProjectDescription: vi.fn(),
   normalizeProjectName: vi.fn(),
   parseProjectBaseVisibility: vi.fn(),
-}))
-vi.mock('~/services/project/project-membership.server', () => ({
   joinProject: vi.fn(),
   leaveProject: vi.fn(),
   listProjectsForIndex: vi.fn(),

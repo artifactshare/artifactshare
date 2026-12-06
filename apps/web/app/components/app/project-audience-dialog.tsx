@@ -1,5 +1,8 @@
 import { responseJson } from '~/lib/response-json'
-import type { ShareDefaultsLookupResponse } from '~/services/project/project-share-defaults.server'
+import type {
+  ShareDefaultsLookupResponse,
+  ProjectShareDefault,
+} from '~/modules/organize'
 import { useReducer, useState } from 'react'
 import { useRevalidator } from 'react-router'
 import { toast } from 'sonner'
@@ -46,7 +49,6 @@ import {
   DEFAULT_PROJECT_ADD_ROLE,
   type ProjectShareRole,
 } from '~/lib/shareable-types'
-import type { ProjectShareDefault } from '~/services/project/project-share-defaults.server'
 
 interface ProjectAudienceDialogProps {
   open: boolean

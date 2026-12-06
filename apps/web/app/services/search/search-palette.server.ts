@@ -1,6 +1,5 @@
 import { sql, type Kysely } from 'kysely'
-import { listProjectsForIndex } from '../project/project-membership.server'
-import { listSharedProjects } from '../project/projects.server'
+import { listProjectsForIndex, listSharedProjects } from '~/modules/organize'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import { recentShownSql } from '../home/home.server'

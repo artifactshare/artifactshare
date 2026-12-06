@@ -5,7 +5,7 @@ import {
   normalizeBotDestinations,
 } from './bot-destinations.server'
 import { botAutoStopAt } from '~/lib/bot-inventory'
-import { placementAssertionQueries } from '../project/project-placement.server'
+import { placementAssertionQueries } from '~/modules/organize'
 import {
   sql,
   type Expression,

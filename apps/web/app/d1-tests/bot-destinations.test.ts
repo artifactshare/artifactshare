@@ -1040,8 +1040,7 @@ test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
       await import('../services/cli/cli-refresh-credentials.server')
     const { resolveCliAuthorityBySessionToken } =
       await import('../services/cli/cli-authority.server')
-    const { deleteProjectContainer } =
-      await import('../services/project/project-lifecycle.server')
+    const { deleteProjectContainer } = await import('~/modules/organize')
     const prefix = `session-${change}`
     await seedProject(prefix)
     const actor = {

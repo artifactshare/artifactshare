@@ -81,13 +81,18 @@ import {
   parseProjectWorkspaceDefaultRole,
   type ProjectSummary,
   type SharedProjectSummary,
-} from '~/services/project/projects.server'
-import { canPlaceIntoProject } from '~/services/project/project-placement.server'
-import {
+  canPlaceIntoProject,
   listProjectShareDefaults,
   type ProjectShareDefault,
-} from '~/services/project/project-share-defaults.server'
-import { updateProjectContainer } from '~/services/project/project-lifecycle.server'
+  updateProjectContainer,
+  listProjectPins,
+  setProjectPin,
+  countProjectParticipants,
+  joinProject,
+  leaveProject,
+  listProjectParticipants,
+  touchProjectSeen,
+} from '~/modules/organize'
 import { toFileRowData, type FileRowData } from '~/lib/file-row-data'
 import { FileRow } from '../_home/+components/file-row'
 import {
@@ -119,17 +124,6 @@ import {
 import { projectFileRowsQuery } from './+lib/project-subpage.server'
 import { getViewerTimezone } from '~/lib/viewer-timezone.server'
 import type { ProjectAccess } from '~/modules/access'
-import {
-  listProjectPins,
-  setProjectPin,
-} from '~/services/project/project-pins.server'
-import {
-  countProjectParticipants,
-  joinProject,
-  leaveProject,
-  listProjectParticipants,
-  touchProjectSeen,
-} from '~/services/project/project-membership.server'
 import {
   listFeedEvents,
   listProjectViewRanking,

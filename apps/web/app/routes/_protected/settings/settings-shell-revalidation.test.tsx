@@ -24,7 +24,8 @@ import * as members from './_content/index'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/services/project/project-membership.server', () => ({
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
   listJoinedProjectsForDropdown: async () => [],
 }))
 // The stored workspace and tokens the real loaders and actions read and write.

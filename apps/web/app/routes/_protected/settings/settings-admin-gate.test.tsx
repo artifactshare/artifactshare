@@ -54,7 +54,8 @@ vi.mock('~/services/bot/bot-members.server', () => ({
   createWorkspaceBot: vi.fn(),
   stopWorkspaceBot: vi.fn(),
 }))
-vi.mock('~/services/project/project-membership.server', () => ({
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
   listJoinedProjectsForDropdown: async () => [],
 }))
 

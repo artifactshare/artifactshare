@@ -12,8 +12,10 @@ import { EDITABLE_VISIBILITIES } from '~/lib/shareable-types'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { updateShareableMetadata } from '~/services/shareable/shareable-settings.server'
-import { deleteShareableAllowingProjectManager } from '~/services/shareable/shareable-delete.server'
+import {
+  updateShareableMetadata,
+  deleteShareableAllowingProjectManager,
+} from '~/modules/organize'
 import { assertNever } from '~/lib/assert-never'
 import type { Route } from './+types/api.shareables.$id'
 

@@ -13,7 +13,8 @@ const slack = vi.hoisted(() => ({
 vi.mock('cloudflare:workers', () => ({ env: { SLACK_CLIENT_ID: 'client-id' } }))
 vi.mock('~/services/db.server', () => ({ createDb: () => state.db }))
 vi.mock('~/services/slack/slack.server', () => slack)
-vi.mock('~/services/project/projects.server', () => ({
+vi.mock('~/modules/organize', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/organize')>()),
   findWorkspaceProject: async (
     db: Kysely<DB>,
     workspaceId: string,

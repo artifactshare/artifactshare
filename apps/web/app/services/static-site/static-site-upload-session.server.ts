@@ -38,7 +38,7 @@ import {
 import {
   resolveUploadContainer,
   placementAssertionQueries,
-} from '../project/project-placement.server'
+} from '~/modules/organize'
 import { nowIso } from '~/lib/datetime'
 import {
   normalizeBundlePath,

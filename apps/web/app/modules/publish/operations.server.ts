@@ -44,7 +44,7 @@ import {
 import {
   resolveUploadContainer,
   placementAssertionQueries,
-} from '~/services/project/project-placement.server'
+} from '~/modules/organize'
 import { slackNotificationEnqueueQuery } from '~/services/slack/slack-notifications.server'
 import { deleteArtifact, putArtifact } from '~/services/storage.server'
 import {

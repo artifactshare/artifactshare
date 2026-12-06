@@ -5,7 +5,7 @@ import { projectFileRowsQuery } from '~/routes/_protected/+lib/project-subpage.s
 import { toFileRowData } from '~/lib/file-row-data'
 import { versionBadgeLabel } from '~/lib/version-badge'
 import { listCliArtifacts } from './cli/cli-artifacts.server'
-import { listProjectPins } from './project/project-pins.server'
+import { listProjectPins } from '~/modules/organize'
 import { testProjectAccess } from '~/test/project-access'
 import { listRecentArtifactsLimited } from './home/home.server'
 import { listOwnedShareables } from './owned-shareables.server'

@@ -58,7 +58,7 @@ vi.mock('~/services/workspace/team-management.server', () => services)
 vi.mock('./+lib/settings-request.server', () => ({
   settingsActiveAdmin: async () => true,
 }))
-vi.mock('~/services/project/project-membership.server', () => ({}))
+vi.mock('~/modules/organize', () => ({}))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 import MembersPage, {
   action as membersAction,

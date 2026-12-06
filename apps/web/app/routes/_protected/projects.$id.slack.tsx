@@ -3,7 +3,7 @@ import type { Route } from './+types/projects.$id.slack'
 import { parseFormBody } from '~/lib/form'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { findWorkspaceProject } from '~/services/project/projects.server'
+import { findWorkspaceProject } from '~/modules/organize'
 import {
   clearContainerSlackChannel,
   getContainerSlackChannel,

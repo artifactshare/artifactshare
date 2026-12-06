@@ -17,10 +17,11 @@ vi.mock('~/services/db.server', () => ({
   createDb: createDbMock,
   withDb: (fn: (db: unknown) => unknown) => fn(createDbMock()),
 }))
-vi.mock('~/services/project/project-lifecycle.server', async () => {
-  const actual = await vi.importActual<
-    typeof import('~/services/project/project-lifecycle.server')
-  >('~/services/project/project-lifecycle.server')
+vi.mock('~/modules/organize', async () => {
+  const actual =
+    await vi.importActual<typeof import('~/modules/organize')>(
+      '~/modules/organize',
+    )
   return {
     ...actual,
     editProjectContainerSettings: editProjectContainerSettingsMock,

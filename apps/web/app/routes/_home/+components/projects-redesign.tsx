@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useFetcher } from 'react-router'
-import type { SharedProjectSummary } from '~/services/project/projects.server'
-import type { listProjectsForIndex } from '~/services/project/project-membership.server'
+import type {
+  SharedProjectSummary,
+  listProjectsForIndex,
+} from '~/modules/organize'
 import { ProjectMark } from '~/components/app/project-mark'
 import { ProjectNewBadge } from '~/components/app/project-new-badge'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'

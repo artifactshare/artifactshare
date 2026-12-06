@@ -9,14 +9,16 @@ import {
   methodNotAllowed,
 } from '~/lib/api-errors'
 import {
+  parseProjectBaseVisibility,
+  editProjectContainerSettings,
+} from '~/modules/organize'
+import {
   cliProjectEditErrorResponse,
   cliProjectResponse,
-} from '~/services/project/project-actions-adapter.server'
+} from '~/services/cli/project-responses.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
-import { parseProjectBaseVisibility } from '~/services/project/projects.server'
-import { editProjectContainerSettings } from '~/services/project/project-lifecycle.server'
 import type { Route } from './+types/api.cli.projects.$id'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

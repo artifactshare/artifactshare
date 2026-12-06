@@ -5,16 +5,16 @@ import {
 } from '@artifactshare/contract'
 import { refusalResponse, methodNotAllowed } from '~/lib/api-errors'
 import {
+  moveDestinationFromWire,
+  moveShareableContainer,
+} from '~/modules/organize'
+import {
   cliMoveErrorResponse,
   cliMoveSuccessBody,
-} from '~/services/shareable/shareable-settings-adapter.server'
+} from '~/services/cli/shareable-settings-responses.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
-import {
-  moveDestinationFromWire,
-  moveShareableContainer,
-} from '~/services/shareable/shareable-move.server'
 import type { Route } from './+types/api.cli.shareables.$id.move'
 
 export const middleware = [requireUserApiWithBearerMiddleware]

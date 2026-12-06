@@ -61,7 +61,7 @@ vi.mock('~/services/bot/bot-destinations.server', () => ({}))
 vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: async () => false,
 }))
-vi.mock('~/services/project/project-membership.server', () => ({}))
+vi.mock('~/modules/organize', () => ({}))
 vi.mock('~/services/billing/billing.server', () => ({}))
 vi.mock('~/services/billing/billing-usage.server', () => ({}))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))

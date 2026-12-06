@@ -29,7 +29,7 @@ import {
   type TeamMutationResult,
   type WorkspaceMemberRole,
 } from '~/lib/team-management'
-import { INBOX_CONTAINER_NAME } from '~/services/project/projects.server'
+import { INBOX_CONTAINER_NAME } from '~/modules/organize'
 import {
   buildCliRefreshCredentialRevocationStatements,
   revokeAllCliRefreshCredentialFamiliesForMember as revokeMemberCliFamilies,

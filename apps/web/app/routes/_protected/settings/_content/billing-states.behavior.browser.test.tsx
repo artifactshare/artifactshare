@@ -27,7 +27,7 @@ vi.mock('~/services/workspace/workspace-roles.server', () => ({
   requireWorkspaceOwner: authorize,
 }))
 
-vi.mock('~/services/project/project-membership.server', () => ({}))
+vi.mock('~/modules/organize', () => ({}))
 vi.mock('~/services/billing/billing-usage.server', () => ({}))
 
 const viewer = sessionUser({ id: 'owner' })

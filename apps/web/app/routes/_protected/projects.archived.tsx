@@ -29,7 +29,7 @@ import { createDb } from '~/services/db.server'
 import {
   listArchivedWorkspaceProjects,
   type ProjectSummary,
-} from '~/services/project/projects.server'
+} from '~/modules/organize'
 import {
   projectContextClassName,
   projectDetailActionsClassName,

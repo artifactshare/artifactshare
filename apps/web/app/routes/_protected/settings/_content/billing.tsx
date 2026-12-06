@@ -40,7 +40,7 @@ import {
 import { settingsShellShouldRevalidate } from '../+lib/shell-revalidation'
 import { checkoutReturnMiddleware } from '../+lib/checkout-return.server'
 import { projectLimitForPlan } from '~/lib/billing-plan.server'
-import { countActiveProjects } from '~/services/project/projects.server'
+import { countActiveProjects } from '~/modules/organize'
 import BillingPage, {
   type BillingLoaderData,
 } from '../+components/billing-page'

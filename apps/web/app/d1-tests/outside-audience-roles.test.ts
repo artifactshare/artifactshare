@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 import { createDb } from '../services/db.server'
-import { listProjectShareDefaults } from '../services/project/project-share-defaults.server'
+import { listProjectShareDefaults } from '~/modules/organize'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),
