@@ -1,0 +1,106 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { createTestHarness, unstable_splitSqlQuery } from 'wrangler'
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+
+const server = createTestHarness({
+  root: fileURLToPath(new URL('../..', import.meta.url)),
+  workers: [{ configPath: './wrangler.sandbox.jsonc' }],
+})
+const worker = server.getWorker<{ DB: D1Database }>()
+let database: D1Database
+
+const at = '2026-12-01T00:00:00.000Z'
+const BASELINE = '0055_d1_name_cutover_clean_rebuild_v2.sql'
+const ACTIVITIES = '0146_activities.sql'
+
+async function runSql(source: string, keepPragma = true) {
+  await database.batch(
+    unstable_splitSqlQuery(source)
+      .filter((statement) => keepPragma || !/^\s*PRAGMA/iu.test(statement))
+      .map((statement) => database.prepare(statement)),
+  )
+}
+
+function migrationSql(name: string) {
+  return readFileSync(
+    new URL(`../../db/migrations/${name}`, import.meta.url),
+    'utf8',
+  )
+}
+
+async function rows(table: string) {
+  return (
+    await database
+      .prepare(
+        `SELECT id, workspace_id, type, shareable_id, actor_user_id, subject_id, payload, created_at FROM ${table} ORDER BY id`,
+      )
+      .all()
+  ).results
+}
+
+beforeAll(async () => {
+  await server.listen()
+})
+
+afterAll(async () => {
+  await server.close()
+})
+
+beforeEach(async () => {
+  await server.reset()
+  database = (await worker.getEnv()).DB
+  await runSql(
+    readFileSync(
+      new URL(`../../db/baselines/${BASELINE}`, import.meta.url),
+      'utf8',
+    ),
+    false,
+  )
+  for (const name of readdirSync(
+    new URL('../../db/migrations/', import.meta.url),
+  ).sort()) {
+    if (name <= BASELINE || name >= ACTIVITIES || !name.endsWith('.sql'))
+      continue
+    await runSql(migrationSql(name))
+  }
+  await database.batch(
+    [
+      "INSERT INTO workspaces (id, name, plan, created_at) VALUES ('ws', 'ws', 'team', ?1)",
+      "INSERT INTO users (id, email, email_verified, name, kind, workspace_id, created_at, updated_at) VALUES ('owner', 'owner@example.com', 1, 'owner', 'human', 'ws', ?1, ?1)",
+      "INSERT INTO artifact_containers (id, workspace_id, kind, owner_user_id, created_by_id, name, created_at, updated_at) VALUES ('inbox', 'ws', 'inbox', 'owner', 'owner', 'Inbox', ?1, ?1)",
+      "INSERT INTO shareables (id, workspace_id, owner_user_id, name, artifact_kind, visibility, created_at, updated_at, container_id) VALUES ('artifact', 'ws', 'owner', 'Report', 'html_page', 'workspace', ?1, ?1, 'inbox')",
+      "INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, payload, created_at) VALUES ('view', 'ws', 'artifact_viewed', 'artifact', NULL, NULL, NULL, ?1)",
+      "INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, payload, created_at) VALUES ('visibility', 'ws', 'visibility_changed', 'artifact', 'owner', 'change', '{\"from\":\"private\",\"to\":\"workspace\"}', ?1)",
+    ].map((statement) => database.prepare(statement).bind(at)),
+  )
+})
+
+test('copies every event, then copies what the previous Worker still writes', async () => {
+  await runSql(migrationSql(ACTIVITIES))
+  expect(await rows('activities')).toEqual(await rows('events'))
+  expect(await rows('activities')).toHaveLength(2)
+
+  await database
+    .prepare(
+      "INSERT INTO events (id, workspace_id, type, shareable_id, actor_user_id, subject_id, payload, created_at) VALUES ('late-view', 'ws', 'artifact_viewed', 'artifact', NULL, NULL, NULL, ?)",
+    )
+    .bind(at)
+    .run()
+
+  expect(await rows('activities')).toEqual(await rows('events'))
+  expect(
+    await database
+      .prepare("SELECT name FROM sqlite_master WHERE name LIKE '_migration_%'")
+      .all(),
+  ).toMatchObject({ results: [] })
+})
+
+test('keeps activities after the artifact and its events are deleted', async () => {
+  await runSql(migrationSql(ACTIVITIES))
+
+  await database.prepare("DELETE FROM shareables WHERE id = 'artifact'").run()
+
+  expect(await rows('events')).toEqual([])
+  expect(await rows('activities')).toHaveLength(2)
+})

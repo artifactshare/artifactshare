@@ -93,6 +93,7 @@ export interface DB {
   audit_events: AuditEventsTable
   security_audit_records: SecurityAuditRecordsTable
   events: EventsTable
+  activities: EventsTable
   project_pins: ProjectPinsTable
   billing_webhook_events: BillingWebhookEventsTable
   workspace_storage_daily_usage: WorkspaceStorageDailyUsageTable

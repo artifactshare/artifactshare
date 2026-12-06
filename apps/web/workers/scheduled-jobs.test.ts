@@ -56,7 +56,7 @@ function rows<T>(sql: string): T[] {
 
 function seedPrunableEvent() {
   run(
-    `INSERT INTO events (id, workspace_id, type, shareable_id, created_at)
+    `INSERT INTO activities (id, workspace_id, type, shareable_id, created_at)
      VALUES ('old-view', 'ws1', 'artifact_viewed', 'abc123def4', '2026-01-01T00:00:00.000Z')`,
   )
 }
@@ -226,12 +226,12 @@ describe('daily reconciliation cron', () => {
     expect(rows('SELECT id FROM anonymous_view_signals')).toEqual([
       { id: 'old-signal' },
     ])
-    expect(rows('SELECT id FROM events')).toEqual([{ id: 'old-view' }])
+    expect(rows('SELECT id FROM activities')).toEqual([{ id: 'old-view' }])
 
     await runScheduled(DAILY_CRON, scheduledEnv(), SCHEDULED_AT)
 
     expect(rows('SELECT * FROM anonymous_view_signals')).toEqual([])
-    expect(rows('SELECT * FROM events')).toEqual([])
+    expect(rows('SELECT * FROM activities')).toEqual([])
   })
 
   test('reviews the bot inventory and mails admins only in the daily branch', async () => {
@@ -266,7 +266,7 @@ describe('daily reconciliation cron', () => {
     seedExpiredAnonymousView()
     vi.spyOn(console, 'log').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    sqlite.exec('DROP TABLE events')
+    sqlite.exec('DROP TABLE activities')
 
     await expect(
       runScheduled(DAILY_CRON, scheduledEnv(), SCHEDULED_AT),
@@ -285,7 +285,7 @@ describe('daily reconciliation cron', () => {
     expect(error).toHaveBeenCalledWith('scheduled_cron_unmapped', {
       cron: '7 3 * * 1',
     })
-    expect(rows('SELECT * FROM events')).toEqual([])
+    expect(rows('SELECT * FROM activities')).toEqual([])
     // The frequent branch did not run in its place.
     expect(rows('SELECT id FROM slack_notification_outbox')).toEqual([
       { id: 'outbox1' },

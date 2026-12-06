@@ -230,7 +230,7 @@ describe('comments server', () => {
     expect(threads[0]?.updatedAt).toBe('2026-05-29T00:05:00.000Z')
 
     const events = await fixture.db
-      .selectFrom('events')
+      .selectFrom('activities')
       .selectAll()
       .orderBy('created_at', 'asc')
       .execute()
@@ -1175,7 +1175,7 @@ describe('comments server', () => {
       ids[targetPath] = result.threadId
     }
     const events = async () =>
-      (await fixture.db.selectFrom('events').selectAll().execute()).length
+      (await fixture.db.selectFrom('activities').selectAll().execute()).length
     const eventCount = await events()
     const write = (targetPath: string, threadIds: string[]) =>
       storeAnchorResolutions(fixture.db, access, {

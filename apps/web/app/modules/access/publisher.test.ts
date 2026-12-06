@@ -208,7 +208,7 @@ test('publisher bundle, assignment, guarded retention and delete batches', async
     })
     expect(
       await db
-        .selectFrom('events')
+        .selectFrom('activities')
         .selectAll()
         .where('shareable_id', '=', id)
         .where('type', '=', 'version_published')

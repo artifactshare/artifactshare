@@ -27,6 +27,16 @@ export interface SchemaColumns {
     updated_at: 'notnull'
     user_id: 'notnull'
   }
+  activities: {
+    actor_user_id: 'nullable'
+    created_at: 'notnull'
+    id: 'notnull'
+    payload: 'nullable'
+    shareable_id: 'notnull'
+    subject_id: 'nullable'
+    type: 'notnull'
+    workspace_id: 'notnull'
+  }
   agent_profiles: {
     created_at: 'notnull'
     id: 'notnull'

@@ -203,7 +203,7 @@ async function transitionLink(
   await runD1Batch(
     db,
     db
-      .insertInto('events')
+      .insertInto('activities')
       .columns([
         'id',
         'workspace_id',
@@ -254,10 +254,10 @@ async function transitionLink(
       ])
       .expression((eb) =>
         eb
-          .selectFrom('events')
+          .selectFrom('activities')
           .select([
             eb.val(nanoid(16)).as('id'),
-            'events.workspace_id',
+            'activities.workspace_id',
             eb.val(null).as('actor_user_id'),
             eb
               .val(
@@ -265,13 +265,13 @@ async function transitionLink(
               )
               .as('action'),
             eb.val('shareable').as('subject_type'),
-            'events.shareable_id as subject_id',
-            sql<string>`json_remove(events.payload, '$.recipients')`.as(
+            'activities.shareable_id as subject_id',
+            sql<string>`json_remove(activities.payload, '$.recipients')`.as(
               'detail',
             ),
-            'events.created_at',
+            'activities.created_at',
           ])
-          .where('events.id', '=', eventId),
+          .where('activities.id', '=', eventId),
       ),
     db
       .updateTable('shareables')
@@ -285,13 +285,13 @@ async function transitionLink(
         'id',
         'in',
         db
-          .selectFrom('events')
+          .selectFrom('activities')
           .select('shareable_id')
           .where('id', '=', eventId),
       ),
   )
   const recorded = await db
-    .selectFrom('events')
+    .selectFrom('activities')
     .select('id')
     .where('id', '=', eventId)
     .executeTakeFirst()
@@ -470,7 +470,7 @@ export async function appealLinkSuspension(
   const message = clipCodePoints(args.message, LINK_APPEAL_MESSAGE_MAX)
   const eventId = nanoid()
   const insert = db
-    .insertInto('events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
@@ -499,7 +499,7 @@ export async function appealLinkSuspension(
         .where('link_suspended_at', 'is not', null)
         .where(
           sql<boolean>`NOT EXISTS (
-            SELECT 1 FROM events AS recent
+            SELECT 1 FROM activities AS recent
             WHERE recent.shareable_id = shareables.id
               AND recent.type = 'link_appealed'
               AND recent.created_at >= ${since}
@@ -507,7 +507,7 @@ export async function appealLinkSuspension(
         ),
     )
   const classification = db.selectNoFrom([
-    sql<number>`EXISTS(SELECT 1 FROM events WHERE id = ${eventId})`.as(
+    sql<number>`EXISTS(SELECT 1 FROM activities WHERE id = ${eventId})`.as(
       'inserted',
     ),
     sql<number>`EXISTS(SELECT 1 FROM shareables WHERE id = ${args.shareableId})`.as(
@@ -530,7 +530,7 @@ export async function appealLinkSuspension(
   if (!classified) {
     const recovered = await db
       .selectNoFrom([
-        sql<number>`EXISTS(SELECT 1 FROM events WHERE id = ${eventId})`.as(
+        sql<number>`EXISTS(SELECT 1 FROM activities WHERE id = ${eventId})`.as(
           'inserted',
         ),
         sql<number>`EXISTS(SELECT 1 FROM shareables WHERE id = ${args.shareableId})`.as(

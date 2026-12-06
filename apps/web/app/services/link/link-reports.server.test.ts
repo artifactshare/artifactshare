@@ -80,7 +80,7 @@ describe('recordLinkReport', () => {
     ).resolves.toBe('recorded')
 
     const event = await db
-      .selectFrom('events')
+      .selectFrom('activities')
       .selectAll()
       .where('type', '=', 'link_reported')
       .executeTakeFirstOrThrow()
@@ -112,7 +112,7 @@ describe('recordLinkReport', () => {
       }),
     ).resolves.toBe('not-found')
     await expect(
-      db.selectFrom('events').select('id').execute(),
+      db.selectFrom('activities').select('id').execute(),
     ).resolves.toHaveLength(0)
     expect(warn).not.toHaveBeenCalled()
   })
@@ -124,7 +124,7 @@ describe('recordLinkReport', () => {
       (_, itemIndex) => itemIndex,
     )) {
       await db
-        .insertInto('events')
+        .insertInto('activities')
         .values({
           id: `report-${reportIndex}`,
           workspace_id: 'ws123abcde',
@@ -153,7 +153,7 @@ describe('recordLinkReport', () => {
     ).resolves.toBe('suppressed')
     await expect(
       db
-        .selectFrom('events')
+        .selectFrom('activities')
         .select(({ fn }) => fn.countAll<number>().as('count'))
         .where('type', '=', 'link_reported')
         .executeTakeFirstOrThrow(),

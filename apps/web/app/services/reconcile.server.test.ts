@@ -1007,7 +1007,7 @@ describe('runReconciliation', () => {
       .where('id', '=', 'v1')
       .execute()
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values([
         {
           id: 'old-view',
@@ -1062,11 +1062,13 @@ describe('runReconciliation', () => {
     await runReconciliation(db, fakeBucket, NOW)
     logSpy.mockRestore()
     expect(
-      (await db.selectFrom('events').select('id').execute()).map((r) => r.id),
+      (await db.selectFrom('activities').select('id').execute()).map(
+        (r) => r.id,
+      ),
     ).toEqual(expect.arrayContaining(['new-view', 'new-report', 'old-created']))
     expect(
       await db
-        .selectFrom('events')
+        .selectFrom('activities')
         .selectAll()
         .where('id', 'in', ['old-view', 'old-report'])
         .execute(),
@@ -1083,7 +1085,7 @@ describe('runReconciliation', () => {
       sizeBytes: 1,
     })
     await db
-      .insertInto('events')
+      .insertInto('activities')
       .values([
         {
           id: 'old-a',
@@ -1108,11 +1110,14 @@ describe('runReconciliation', () => {
     await (
       await import('./events.server')
     )
-      .pruneRetainedEventsQuery(db, { cutoffIso: '2026-02-01', limit: 1 })
+      .pruneRetainedEventsQuery(db, {
+        now: new Date('2026-05-02T00:00:00.000Z'),
+        limit: 1,
+      })
       .execute()
     expect(
       await db
-        .selectFrom('events')
+        .selectFrom('activities')
         .selectAll()
         .where('type', '=', 'artifact_viewed')
         .execute(),

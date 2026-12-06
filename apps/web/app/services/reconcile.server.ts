@@ -306,11 +306,8 @@ export async function runReconciliation(
   const errors: unknown[] = []
 
   try {
-    const cutoffIso = new Date(
-      now.getTime() - 90 * 24 * 60 * 60 * 1000,
-    ).toISOString()
     const pruneResult = await pruneRetainedEventsQuery(db, {
-      cutoffIso,
+      now,
       limit: 1000,
     }).executeTakeFirst()
     console.log(

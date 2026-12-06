@@ -20,7 +20,7 @@ export async function recordLinkReport(
     Date.parse(reportedAt) - 24 * 60 * 60 * 1000,
   ).toISOString()
   const event = await db
-    .insertInto('events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
@@ -57,7 +57,7 @@ export async function recordLinkReport(
         .where(
           sql<boolean>`(
             SELECT COUNT(*)
-            FROM events AS recent_report
+            FROM activities AS recent_report
             WHERE recent_report.shareable_id = shareables.id
               AND recent_report.type = 'link_reported'
               AND recent_report.created_at >= ${cutoff}

@@ -20,7 +20,7 @@ export async function anonymousLinkLowTrust(
   let linkPublishCount = 0
   if (normalizePlan(shareable.artifact_workspace_plan) === 'free') {
     const boundedVisibilityEvents = db
-      .selectFrom('events')
+      .selectFrom('activities')
       .select(sql<number>`1`.as('present'))
       .where('workspace_id', '=', shareable.workspace_id)
       .where('type', '=', 'visibility_changed')
