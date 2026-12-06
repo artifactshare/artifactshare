@@ -29,7 +29,7 @@ export function metricQueries(sinceIso) {
   COUNT(*) AS publishes,
   COUNT(DISTINCT e.workspace_id) AS workspaces,
   COUNT(DISTINCT e.shareable_id) AS artifacts
-FROM events e JOIN workspaces w ON w.id = e.workspace_id
+FROM activities e JOIN workspaces w ON w.id = e.workspace_id
 WHERE e.type = 'visibility_changed'
   AND json_extract(e.payload, '$.to') = 'link'
   AND e.created_at >= '${since}'
@@ -37,7 +37,7 @@ GROUP BY w.plan ORDER BY w.plan`,
     anonymousViews: `SELECT w.plan AS plan,
   COUNT(*) AS anonymous_views,
   COUNT(DISTINCT e.shareable_id) AS artifacts
-FROM events e
+FROM activities e
 JOIN shareables s ON s.id = e.shareable_id
 JOIN workspaces w ON w.id = s.workspace_id
 WHERE e.type = 'artifact_viewed'
