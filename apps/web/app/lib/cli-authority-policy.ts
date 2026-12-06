@@ -29,21 +29,8 @@ export type CliAuthority =
       agentProfileId: string
     }
 
-export function cliReadAuthority(authority: CliAuthority | null | undefined) {
-  if (!authority) return null
-  switch (authority.kind) {
-    case 'publisher':
-      return 'denied'
-    case 'agent':
-      return authority
-    case 'unrestricted':
-    case 'bootstrap':
-      return null
-    default: {
-      authority satisfies never
-      return 'denied'
-    }
-  }
+export function cliAgentAuthority(authority: CliAuthority | null | undefined) {
+  return authority?.kind === 'agent' ? authority : null
 }
 
 export function cliWriteAuthority(authority: CliAuthority | null | undefined) {

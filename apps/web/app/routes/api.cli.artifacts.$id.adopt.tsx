@@ -27,8 +27,6 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const user = requireUser(context)
   const authority = getCliAuthority(context)
   const browser = context.get(authSourceContext) === 'cookie'
-  if (authority ? authority.kind !== 'unrestricted' : !browser)
-    return cliScopeDeniedResponse()
   if (browser) {
     if (!isSameOriginRequest(request))
       return errorResponse('forbidden', 'Same-origin request required.', 403)

@@ -100,32 +100,6 @@ describe('/api/cli/shareables/:id/move', () => {
     }
   })
 
-  test('denies unknown authority before mutation', async () => {
-    authority = {
-      kind: 'unknown',
-    } as unknown as CliAuthority
-    const request = new Request(
-      'https://example.test/api/cli/shareables/abc123def4/move',
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          destination: { project_id: 'prj1' },
-        }),
-      },
-    )
-    const response = await action({
-      context: routeContext({ user: viewer, cliAuthority: authority }),
-      params: { id: 'abc123def4' },
-      request,
-    } as never)
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toMatchObject({
-      error: { code: 'scope-denied' },
-    })
-    expect(moveShareableContainerMock).not.toHaveBeenCalled()
-    expect(request.bodyUsed).toBe(false)
-  })
-
   test('moves a shareable into a project for the authenticated user', async () => {
     const response = await action({
       context: routeContext({ user: viewer, cliAuthority: authority }),

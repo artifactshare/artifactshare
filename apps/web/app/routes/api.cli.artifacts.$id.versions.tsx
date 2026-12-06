@@ -2,8 +2,7 @@ import {
   ArtifactIdParamsSchema,
   ArtifactVersionsResponseSchema,
 } from '@artifactshare/contract'
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { errorResponse, refusalResponse } from '~/lib/api-errors'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
@@ -17,8 +16,7 @@ import { assertNever } from '~/lib/assert-never'
 export const middleware = [requireUserApiWithBearerMiddleware]
 export async function loader({ context, params, url }: Route.LoaderArgs) {
   const user = requireUser(context)
-  const authority = cliReadAuthority(getCliAuthority(context))
-  if (authority === 'denied') return cliScopeDeniedResponse()
+  const authority = cliAgentAuthority(getCliAuthority(context))
   const parsed = ArtifactIdParamsSchema.safeParse(params)
   if (!parsed.success) return refusalResponse('artifact-not-found')
   return await withDb(async (db) => {

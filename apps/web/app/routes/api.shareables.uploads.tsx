@@ -1,7 +1,7 @@
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   allowsHumanCliMutation,
-  cliReadAuthority,
+  cliAgentAuthority,
   type CliAuthority,
 } from '~/lib/cli-authority-policy'
 import {
@@ -90,8 +90,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const db = createDb()
   const authority = getCliAuthority(context)
   const publisher = authority?.kind === 'publisher'
-  const agentAuthority = publisher ? null : cliReadAuthority(authority)
-  if (agentAuthority === 'denied') return cliScopeDeniedResponse()
+  const agentAuthority = cliAgentAuthority(authority)
 
   const searchParams = new URL(request.url).searchParams
   const query = parseUploadQuery(searchParams, publisher)
@@ -525,9 +524,7 @@ async function uploadStaticSiteWithSession(
   queryContainerId?: string,
   keyVisibility?: Visibility,
 ): Promise<Response> {
-  const agentAuthority =
-    authority?.kind === 'publisher' ? null : cliReadAuthority(authority)
-  if (agentAuthority === 'denied') return cliScopeDeniedResponse()
+  const agentAuthority = cliAgentAuthority(authority)
   const containerId = parseUploadContainerId(queryContainerId)
   if (
     agentAuthority !== null &&

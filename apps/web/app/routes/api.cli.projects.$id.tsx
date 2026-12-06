@@ -1,5 +1,3 @@
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
-import { allowsHumanCliMutation } from '~/lib/cli-authority-policy'
 import {
   ProjectEditRequestSchema,
   ProjectEditResponseSchema,
@@ -15,7 +13,7 @@ import {
   cliProjectResponse,
 } from '~/services/project/project-actions-adapter.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
-import { getCliAuthority, requireUser } from '~/middleware/context'
+import { requireUser } from '~/middleware/context'
 import { withDb } from '~/services/db.server'
 import { parseProjectBaseVisibility } from '~/services/project/projects.server'
 import { editProjectContainerSettings } from '~/services/project/project-lifecycle.server'
@@ -28,8 +26,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return methodNotAllowed()
   }
   const user = requireUser(context)
-  if (!allowsHumanCliMutation(getCliAuthority(context)))
-    return cliScopeDeniedResponse()
   const parsedParams = ProjectIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
     return refusalResponse('project-not-found')

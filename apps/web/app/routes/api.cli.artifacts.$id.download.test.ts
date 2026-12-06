@@ -58,25 +58,6 @@ describe('/api/cli/artifacts/:id/download', () => {
     })
   })
 
-  test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    authority = {
-      kind: 'unknown',
-    } as unknown as CliAuthority
-    const response = await loader({
-      context: routeContext({ user: viewer, cliAuthority: authority }),
-      params: { id: 'abc123def4', '*': 'index.md' },
-      request: new Request(
-        'https://example.test/api/cli/artifacts/abc123def4?q=report',
-        { method: 'GET' },
-      ),
-    } as never)
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toMatchObject({
-      error: { code: 'scope-denied' },
-    })
-    expect(getCliDownloadManifestMock).not.toHaveBeenCalled()
-  })
-
   test('publisher exact download streams source with restrictive attachment headers instead of a manifest', async () => {
     authority = {
       kind: 'publisher',

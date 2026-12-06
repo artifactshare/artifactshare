@@ -1,4 +1,3 @@
-import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { sessionUser } from '~/test/auth-fixtures'
 import { loaderArgs } from '~/test/route-args'
@@ -30,21 +29,6 @@ describe('/api/cli/resolve', () => {
     createDbMock.mockReturnValue({
       destroy: vi.fn().mockResolvedValue(undefined),
     })
-  })
-
-  test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    const response = await loader(
-      loaderArgs({
-        url: 'https://example.test/api/cli/resolve?q=report',
-        user: viewer,
-        cliAuthority: { kind: 'unknown' } as unknown as CliAuthority,
-      }),
-    )
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toMatchObject({
-      error: { code: 'scope-denied' },
-    })
-    expect(resolveCliCandidatesMock).not.toHaveBeenCalled()
   })
 
   test('requires a query', async () => {

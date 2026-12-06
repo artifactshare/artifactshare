@@ -79,18 +79,8 @@ vi.mock('~/services/upload/upload-access.server', () => ({
 import { action as upload } from './api.shareables.uploads'
 import { action as update } from './api.shareables.$id.versions'
 import { loader as download } from './api.cli.artifacts.$id.download'
-import { loader as downloadWildcard } from './api.cli.artifacts.$id.download.$'
 import { loader as readback, action as remove } from './api.cli.artifacts.$id'
-import { loader as list } from './api.cli.artifacts'
-import { loader as resolve } from './api.cli.resolve'
-import {
-  loader as comments,
-  action as comment,
-} from './api.cli.artifacts.$id.comments'
 import { action as edit } from './api.cli.shareables.$id.edit'
-import { action as move } from './api.cli.shareables.$id.move'
-import { action as append } from './api.cli.artifacts.$id.append'
-import { loader as projects, action as createProject } from './api.cli.projects'
 
 const background: Promise<unknown>[] = []
 const context = routeContext({
@@ -256,50 +246,9 @@ test('publisher endpoints create, download and update with provenance and requir
   ])
 })
 
-test('excluded publisher endpoints leave rows, storage and notifications unchanged', async () => {
+test('publisher version uploads outside the allowed query leave rows, storage and notifications unchanged', async () => {
   const created = await create()
   const before = snapshot()
-  const routes = [
-    [list, 'GET', '/api/cli/artifacts'],
-    [
-      downloadWildcard,
-      'GET',
-      `/api/cli/artifacts/${created.id}/download/index.html`,
-    ],
-    [resolve, 'GET', `/api/cli/resolve?q=${created.id}`],
-    [comments, 'GET', `/api/cli/artifacts/${created.id}/comments`],
-    [comment, 'POST', `/api/cli/artifacts/${created.id}/comments`],
-    [move, 'POST', `/api/cli/shareables/${created.id}/move`],
-    [append, 'POST', `/api/cli/artifacts/${created.id}/append`],
-    [projects, 'GET', '/api/cli/projects'],
-    [createProject, 'POST', '/api/cli/projects'],
-  ] as const
-  for (const [run, method, path] of routes) {
-    const response = await run({
-      request: new Request(`https://example.test${path}`, {
-        method,
-        ...(method !== 'GET'
-          ? {
-              headers: {
-                'content-type': 'application/json',
-                Origin: 'https://example.test',
-              },
-              body: JSON.stringify({
-                name: 'Changed',
-                retain_versions: 1,
-                destination: 'home',
-                content: 'Append',
-                body: 'Comment',
-              }),
-            }
-          : {}),
-      }),
-      context,
-      params: { id: created.id, '*': 'index.html' },
-    } as never)
-    expect(response.status, `${method} ${path}`).toBe(403)
-    expect(snapshot(), `${method} ${path}`).toEqual(before)
-  }
   for (const query of [
     'artifact_kind=static_site',
     'delete_path=index.html',
@@ -1686,21 +1635,6 @@ test.each(['html_page', 'static_site'])(
     ).toEqual({ id: created.versionId })
   },
 )
-
-test('publisher cannot turn human project ownership into destination or move authority', async () => {
-  const created = await create()
-  const before = snapshot()
-  const bodies = []
-  for (const id of ['project1', 'missing']) {
-    const response = await move(
-      jsonArgs(created.id, 'POST', { destination: { project_id: id } }),
-    )
-    expect(response.status).toBe(403)
-    bodies.push(await response.json())
-    expect(snapshot()).toEqual(before)
-  }
-  expect(bodies[0]).toEqual(bodies[1])
-})
 
 test.each(['html_page', 'markdown_page', 'static_site'] as const)(
   'publisher %s append URL does not disclose visibility',

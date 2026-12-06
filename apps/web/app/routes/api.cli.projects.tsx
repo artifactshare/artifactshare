@@ -1,8 +1,4 @@
-import {
-  allowsHumanCliMutation,
-  cliReadAuthority,
-} from '~/lib/cli-authority-policy'
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import {
   ProjectCreateRequestSchema,
   ProjectCreateResponseSchema,
@@ -33,8 +29,7 @@ export const middleware = [requireUserApiWithBearerMiddleware]
 
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context)
-  const authority = cliReadAuthority(getCliAuthority(context))
-  if (authority === 'denied') return cliScopeDeniedResponse()
+  const authority = cliAgentAuthority(getCliAuthority(context))
   if (authority !== null) {
     const candidates = authority.ordinaryBot
       ? [...(authority.approvedProjects ?? [])].sort((a, b) =>
@@ -87,8 +82,6 @@ export async function action({ request, context }: Route.ActionArgs) {
     return methodNotAllowed()
   }
   const user = requireUser(context)
-  if (!allowsHumanCliMutation(getCliAuthority(context)))
-    return cliScopeDeniedResponse()
   const body = await request.json().catch(() => null)
   const parsedBody = ProjectCreateRequestSchema.safeParse(
     body && typeof body === 'object' && !Array.isArray(body)

@@ -1,5 +1,3 @@
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   ArtifactIdParamsSchema,
   CliMoveRequestSchema,
@@ -26,8 +24,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return methodNotAllowed()
   }
   const user = requireUser(context)
-  if (cliReadAuthority(getCliAuthority(context)) === 'denied')
-    return cliScopeDeniedResponse()
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
     return refusalResponse('artifact-not-found')

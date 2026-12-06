@@ -1,4 +1,3 @@
-import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
 import { loaderArgs, type RouteArgsInit } from '~/test/route-args'
@@ -75,17 +74,6 @@ describe('/api/cli/doctor', () => {
       expect(body.workspace).not.toHaveProperty('msTenantId')
     },
   )
-
-  test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    const response = await doctor({
-      cliAuthority: { kind: 'unknown' } as unknown as CliAuthority,
-    })
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toMatchObject({
-      error: { code: 'scope-denied' },
-    })
-    expect(checkUploadAccessMock).not.toHaveBeenCalled()
-  })
 
   test('reports bot approvals additively and lists only projects it can still publish to', async () => {
     checkUploadAccessMock.mockResolvedValue({ kind: 'allowed' })

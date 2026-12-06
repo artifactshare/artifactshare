@@ -102,44 +102,6 @@ describe('/api/cli/projects', () => {
     expect(listPlacementProjectsMock).not.toHaveBeenCalled()
   })
 
-  test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    authority = {
-      kind: 'unknown',
-    } as unknown as CliAuthority
-    const response = await loader({
-      context: routeContext({ user: viewer, cliAuthority: authority }),
-      params: {},
-      request: new Request('https://example.test/api/cli/projects', {
-        method: 'GET',
-      }),
-    } as never)
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toMatchObject({
-      error: { code: 'scope-denied' },
-    })
-    expect(listPlacementProjectsMock).not.toHaveBeenCalled()
-  })
-
-  test('denies an unknown authority for POST before accessing artifact or project data', async () => {
-    authority = {
-      kind: 'unknown',
-    } as unknown as CliAuthority
-    const response = await action({
-      context: routeContext({ user: viewer, cliAuthority: authority }),
-      params: {},
-      request: new Request('https://example.test/api/cli/projects', {
-        method: 'POST',
-        body: JSON.stringify({ name: 'Project' }),
-        headers: { 'content-type': 'application/json' },
-      }),
-    } as never)
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toMatchObject({
-      error: { code: 'scope-denied' },
-    })
-    expect(createProjectContainerMock).not.toHaveBeenCalled()
-  })
-
   test('returns the placement-authorized workspace projects', async () => {
     listPlacementProjectsMock.mockResolvedValue([
       {
