@@ -436,7 +436,7 @@ describe('views.server', () => {
   test('keeps the view successful when only the event insert fails', async () => {
     const { db } = await setup()
     const kv = memoryKv()
-    await sql`DROP TABLE events`.execute(db)
+    await sql`DROP TABLE activities`.execute(db)
 
     const first = await recordView(
       db,

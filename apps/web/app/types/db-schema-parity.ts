@@ -132,7 +132,6 @@ export type DbColumnsMatchSchema = {
   deviceCode: Expect<
     Same<DeclaredColumns<DB['deviceCode']>, SchemaColumns['deviceCode']>
   >
-  events: Expect<Same<DeclaredColumns<DB['events']>, SchemaColumns['events']>>
   first_post_analytics: Expect<
     Same<
       DeclaredColumns<DB['first_post_analytics']>,

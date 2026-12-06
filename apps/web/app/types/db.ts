@@ -92,8 +92,7 @@ export interface DB {
   workspace_migration_wait_alert_state: WorkspaceMigrationWaitAlertStateTable
   audit_events: AuditEventsTable
   security_audit_records: SecurityAuditRecordsTable
-  events: EventsTable
-  activities: EventsTable
+  activities: ActivitiesTable
   project_pins: ProjectPinsTable
   billing_webhook_events: BillingWebhookEventsTable
   workspace_storage_daily_usage: WorkspaceStorageDailyUsageTable
@@ -234,7 +233,7 @@ interface FirstPostAnalyticsTable {
   first_posted_at: string
 }
 
-interface EventsTable {
+interface ActivitiesTable {
   id: string
   workspace_id: string
   type:
