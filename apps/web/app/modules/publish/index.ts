@@ -1,5 +1,5 @@
-import { cliReadAuthority, type CliAuthority } from '~/lib/cli-authority-policy'
-import type { Compilable, Kysely } from 'kysely'
+import { cliReadAuthority } from '~/lib/cli-authority-policy'
+import type { Kysely } from 'kysely'
 import { visibilityForNewArtifact } from '~/lib/shareable-types'
 import type { Visibility } from '~/lib/shareable-types'
 import { isOrgWorkspace } from '~/lib/user'
@@ -31,76 +31,18 @@ import type { DB } from '~/types/db'
 import {
   isAgentPublishableDestination,
   findWritableShareable,
+  type Actor,
 } from '~/modules/access'
-
-export type PublishUser = {
-  id: string
-  kind: 'human' | 'bot'
-  email?: string | null
-  emailVerified?: boolean
-  workspaceId: string
-  hd?: string | null
-  msTenantId?: string | null
-  selfUploadEnabled?: boolean
-}
-
-type UnrestrictedAuthority = Extract<CliAuthority, { kind: 'unrestricted' }>
-type PublisherAuthority = Extract<CliAuthority, { kind: 'publisher' }>
-type AgentAuthority = Extract<CliAuthority, { kind: 'agent' }>
-type HumanPublishUser = PublishUser & { kind: 'human' }
-type BotPublishUser = PublishUser & { kind: 'bot' }
-
-export type Principal =
-  | {
-      kind: 'human'
-      user: HumanPublishUser
-      authority?: UnrestrictedAuthority | null
-    }
-  | { kind: 'publisher'; user: HumanPublishUser; authority: PublisherAuthority }
-  | { kind: 'agent'; user: PublishUser; authority: AgentAuthority }
-  | { kind: 'bot'; user: BotPublishUser; authority: AgentAuthority }
-
-export function publishPrincipal(
-  user: PublishUser,
-  authority: CliAuthority | null,
-): Principal | null {
-  if (!authority)
-    return user.kind === 'bot'
-      ? null
-      : { kind: 'human', user: { ...user, kind: 'human' } }
-  switch (authority.kind) {
-    case 'publisher':
-      return user.kind === 'bot'
-        ? null
-        : { kind: 'publisher', user: { ...user, kind: 'human' }, authority }
-    case 'agent':
-      return user.kind === 'bot'
-        ? { kind: 'bot', user: { ...user, kind: 'bot' }, authority }
-        : { kind: 'agent', user, authority }
-    case 'bootstrap':
-      return null
-    case 'unrestricted':
-      return user.kind === 'bot'
-        ? null
-        : { kind: 'human', user: { ...user, kind: 'human' }, authority }
-    default: {
-      authority satisfies never
-      return null
-    }
-  }
-}
+import {
+  securityAuditInsertQuery,
+  type SecurityAuditAction,
+} from '~/services/security/security-audit.server'
 
 type FileEntry = {
   path: string
   bytes: ArrayBuffer | ArrayBufferView | Blob
   mediaType?: string
 }
-
-type PublishAuditQuery = (input: {
-  workspaceId: string
-  shareableId: string
-  createdAt: string
-}) => Compilable<unknown>
 
 type PublishDestination =
   | { kind: 'home'; id?: undefined }
@@ -120,11 +62,10 @@ type PublishContent =
     }
 
 type PublishIntentBase = {
-  actor: Principal
+  actor: Actor
 
   db?: Kysely<DB>
   waitUntil?: (promise: Promise<unknown>) => void
-  auditQuery?: PublishAuditQuery
 }
 
 type PublishCreateIntent = PublishIntentBase & {
@@ -201,32 +142,9 @@ async function publishWithDb(
   intent: PublishIntent,
   db: Kysely<DB>,
 ): Promise<PublishResult> {
-  const user = intent.actor.user
-  const authority = intent.actor.authority ?? null
-  if (authority) {
-    switch (authority.kind) {
-      case 'unrestricted':
-        if (intent.actor.kind !== 'human') return { kind: 'forbidden' }
-        break
-      case 'publisher':
-        if (intent.actor.kind !== 'publisher' || user.kind !== 'human')
-          return { kind: 'forbidden' }
-        break
-      case 'agent':
-        if (intent.actor.kind !== 'agent' && intent.actor.kind !== 'bot')
-          return { kind: 'forbidden' }
-        break
-      default: {
-        authority satisfies never
-        return { kind: 'forbidden' }
-      }
-    }
-  } else if (intent.actor.kind !== 'human') return { kind: 'forbidden' }
-  if (
-    (intent.actor.kind === 'human' && user.kind !== 'human') ||
-    (intent.actor.kind === 'bot' && user.kind !== 'bot')
-  )
-    return { kind: 'forbidden' }
+  const { actor } = intent
+  const user = actor.user
+  const authority = actor.kind === 'human' ? null : actor.authority
   if (intent.target.kind !== 'create' && intent.destination !== undefined) {
     return { kind: 'forbidden' }
   }
@@ -332,7 +250,7 @@ async function publishWithDb(
         : {}),
       ...(authority ? { authority } : {}),
       ...(agentProfileId !== undefined ? { agentProfileId } : {}),
-      ...(intent.auditQuery ? { auditQuery: intent.auditQuery } : {}),
+      ...securityAudit(db, actor, 'artifact.update'),
     })
   }
 
@@ -393,8 +311,33 @@ async function publishWithDb(
     ...(createIntent.linkExpiresAt !== undefined
       ? { linkExpiresAt: createIntent.linkExpiresAt }
       : {}),
-    ...(createIntent.auditQuery ? { auditQuery: createIntent.auditQuery } : {}),
+    ...securityAudit(db, actor, 'artifact.publish'),
   })
+}
+
+function securityAudit(
+  db: Kysely<DB>,
+  actor: Actor,
+  action: SecurityAuditAction,
+) {
+  if (actor.channel.via !== 'mcp') return {}
+  const { client } = actor.channel
+  return {
+    auditQuery: (input: {
+      workspaceId: string
+      shareableId: string
+      createdAt: string
+    }) =>
+      securityAuditInsertQuery(db, {
+        workspaceId: input.workspaceId,
+        actorId: actor.user.id,
+        clientId: client.id,
+        development: client.kind === 'development',
+        subjectId: input.shareableId,
+        action,
+        createdAt: input.createdAt,
+      }),
+  }
 }
 
 function isUpdateIntent(intent: PublishIntent): intent is PublishUpdateIntent {

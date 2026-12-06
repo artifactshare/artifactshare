@@ -1,3 +1,5 @@
+export { actorFrom } from './actor'
+export type { Actor, ActorChannel, ActorUser } from './actor'
 export {
   activeWorkspaceAdminSql,
   isHomeWorkspaceAdmin,

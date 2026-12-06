@@ -17,10 +17,15 @@ import { createVersionFailureResponse } from '~/services/create-version-response
 import { runStaticSiteVersionUpload } from '~/services/static-site/static-site-version-upload.server'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
-import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
+import {
+  ctxContext,
+  getActor,
+  getCliAuthority,
+  requireUser,
+} from '~/middleware/context'
 import { openShareable, shareableVisibility } from '~/modules/access'
 import { createDb } from '~/services/db.server'
-import { publish, publishPrincipal } from '~/modules/publish'
+import { publish } from '~/modules/publish'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import type { Route } from './+types/api.shareables.$id.versions'
 
@@ -197,7 +202,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     return errorResponse('missing-file', 'File is required.', 400)
   }
 
-  const actor = publishPrincipal(user, authority)
+  const actor = getActor(context)
   if (!actor) return refusalResponse('artifact-not-found')
   const result = await publish({
     db,

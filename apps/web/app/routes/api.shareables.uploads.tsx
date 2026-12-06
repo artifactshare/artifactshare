@@ -38,7 +38,12 @@ import { isOrgWorkspace } from '~/lib/user'
 import { visibilityForContainer, type Visibility } from '~/lib/shareable-types'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
-import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
+import {
+  ctxContext,
+  getActor,
+  getCliAuthority,
+  requireUser,
+} from '~/middleware/context'
 import * as middlewareContext from '~/middleware/context'
 import { recordFirstArtifactPost } from '~/services/first-post-analytics.server'
 import { getAnalyticsConsent } from '~/lib/analytics-consent.server'
@@ -50,7 +55,7 @@ import {
 } from '~/services/artifact/artifact-keys.server'
 import { createDb } from '~/services/db.server'
 import { resolveUploadContainer } from '~/services/project/project-placement.server'
-import { publish, publishPrincipal } from '~/modules/publish'
+import { publish } from '~/modules/publish'
 import {
   staticSitePublishResponse,
   staticSiteRequestContent,
@@ -66,7 +71,7 @@ import {
 } from '~/lib/product-contracts'
 import type { Route } from './+types/api.shareables.uploads'
 import { assertNever } from '~/lib/assert-never'
-import { isAgentPublishableDestination } from '~/modules/access'
+import { actorFrom, isAgentPublishableDestination } from '~/modules/access'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 
@@ -194,7 +199,7 @@ export async function action({ request, context }: Route.ActionArgs) {
           },
         )
       }
-      const actor = publishPrincipal(user, authority)
+      const actor = getActor(context)
       if (!actor)
         return errorResponse('forbidden', 'Upload is not allowed.', 403)
       const updated = await publish({
@@ -261,7 +266,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
   }
 
-  const actor = publishPrincipal(user, authority)
+  const actor = getActor(context)
   if (!actor) return errorResponse('forbidden', 'Upload is not allowed.', 403)
   const result = await publish({
     db,
@@ -617,7 +622,7 @@ async function uploadStaticSiteWithSession(
   const content = staticSiteRequestContent(request, {
     expectedContainerId: containerId,
   })
-  const actor = publishPrincipal(user, authority)
+  const actor = actorFrom(user, authority, { via: channel })
   if (!actor) return errorResponse('forbidden', 'Upload is not allowed.', 403)
   const publishResult =
     target.kind === 'create'

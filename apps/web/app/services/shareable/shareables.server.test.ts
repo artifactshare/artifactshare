@@ -9957,6 +9957,7 @@ INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,
         actor: {
           kind: 'agent',
           user: { ...OWNER, kind: 'human', selfUploadEnabled: true },
+          channel: { via: 'cli' },
           authority: agent,
         },
         target: { kind: 'append', artifactId: created.id },

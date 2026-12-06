@@ -14,8 +14,13 @@ import {
 } from '~/lib/api-errors'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
-import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
-import { publish, publishPrincipal } from '~/modules/publish'
+import {
+  ctxContext,
+  getActor,
+  getCliAuthority,
+  requireUser,
+} from '~/middleware/context'
+import { publish } from '~/modules/publish'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import type { Route } from './+types/api.cli.artifacts.$id.append'
 
@@ -31,7 +36,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     return refusalResponse('artifact-not-found')
   }
   const { id } = parsedParams.data
-  const actor = publishPrincipal(user, getCliAuthority(context))
+  const actor = getActor(context)
   if (!actor) {
     return errorResponse(
       'forbidden',

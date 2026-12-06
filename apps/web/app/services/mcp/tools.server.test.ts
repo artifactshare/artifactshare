@@ -1993,7 +1993,10 @@ describe('headless publish wiring', () => {
     )
     expect(publishBoundarySpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        actor: expect.objectContaining({ kind: 'human' }),
+        actor: expect.objectContaining({
+          kind: 'human',
+          channel: expect.objectContaining({ via: 'mcp' }),
+        }),
         db,
         target: { kind: 'create' },
         destination: { kind: 'home' },
@@ -2004,9 +2007,21 @@ describe('headless publish wiring', () => {
         visibility: 'workspace',
         grantEmails: [],
         notify: { slack: false },
-        auditQuery: expect.any(Function),
       }),
     )
+    expect(
+      await db
+        .selectFrom('security_audit_records')
+        .select(['actor_id', 'client_type', 'client_id', 'action'])
+        .execute(),
+    ).toEqual([
+      {
+        actor_id: 'owner-1',
+        client_type: 'oauth_client',
+        client_id: 'client-1',
+        action: 'artifact.publish',
+      },
+    ])
   })
 
   test('share_artifact trims a title and truncates it to the cap', async () => {
@@ -2607,7 +2622,10 @@ describe('headless publish wiring', () => {
     expect(body.error).toBeUndefined()
     expect(publishBoundarySpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        actor: expect.objectContaining({ kind: 'human' }),
+        actor: expect.objectContaining({
+          kind: 'human',
+          channel: expect.objectContaining({ via: 'mcp' }),
+        }),
         db,
         target: { kind: 'update', artifactId: published.id },
         content: expect.objectContaining({
@@ -2615,7 +2633,6 @@ describe('headless publish wiring', () => {
           path: 'artifact.md',
         }),
         waitUntil: expect.any(Function),
-        auditQuery: expect.any(Function),
       }),
     )
 
