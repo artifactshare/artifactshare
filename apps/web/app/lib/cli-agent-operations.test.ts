@@ -73,7 +73,20 @@ test.each([
   ['GET', '/api/cli/artifacts'],
   ['GET', '/api/cli/doctor'],
   ['GET', '/api/cli/resolve'],
+  ['GET', '/api/cli/projects'],
   ['POST', '/api/cli/projects'],
+  ['POST', '/api/cli/projects/project-1'],
+  ['GET', '/api/cli/artifacts/abc123def4'],
+  ['DELETE', '/api/cli/artifacts/abc123def4'],
+  ['GET', '/api/cli/artifacts/abc123def4/download'],
+  ['GET', '/api/cli/artifacts/abc123def4/download/index.html'],
+  ['GET', '/api/cli/artifacts/abc123def4/comments'],
+  ['POST', '/api/cli/artifacts/abc123def4/comments'],
+  ['POST', '/api/cli/artifacts/abc123def4/append'],
+  ['POST', '/api/cli/shareables/abc123def4/edit'],
+  ['POST', '/api/cli/shareables/abc123def4/move'],
+  ['POST', '/api/shareables/uploads'],
+  ['POST', '/api/shareables/abc123def4/versions'],
 ])('denies unknown authority for %s %s', (method, path) => {
   expect(
     allowsCliOperation(
@@ -131,4 +144,42 @@ test('search query parameters preserve the existing list credential allowlist', 
   expect(allowsCliOperation(agent, 'GET', pathname)).toBe(true)
   for (const authority of [cliAuthority.publisher(), cliAuthority.bootstrap()])
     expect(allowsCliOperation(authority, 'GET', pathname)).toBe(false)
+})
+
+const scoped = [
+  cliAuthority.agent(),
+  cliAuthority.bootstrap(),
+  cliAuthority.publisher(),
+]
+test.each([
+  ['POST', '/api/cli/artifacts/abc123def4/adopt'],
+  ['POST', '/api/cli/shareables/abc123def4/move'],
+  ['GET', '/api/cli/resolve'],
+  ['POST', '/api/cli/projects'],
+  ['POST', '/api/cli/projects/project-1'],
+])('denies every scoped credential %s %s', (method, path) => {
+  for (const authority of scoped)
+    expect(allowsCliOperation(authority, method, path)).toBe(false)
+})
+
+test.each([
+  ['DELETE', '/api/cli/artifacts/abc123def4'],
+  ['POST', '/api/cli/shareables/abc123def4/edit'],
+  ['PATCH', '/api/cli/shareables/abc123def4/edit'],
+])('only the publisher scope may %s %s', (method, path) => {
+  expect(allowsCliOperation(cliAuthority.agent(), method, path)).toBe(false)
+  expect(allowsCliOperation(cliAuthority.bootstrap(), method, path)).toBe(false)
+})
+
+test.each([
+  ['GET', '/api/cli/artifacts'],
+  ['GET', '/api/cli/projects'],
+  ['GET', '/api/cli/artifacts/abc123def4/versions'],
+  ['GET', '/api/cli/artifacts/abc123def4/comments'],
+  ['POST', '/api/cli/artifacts/abc123def4/comments'],
+  ['POST', '/api/cli/artifacts/abc123def4/append'],
+  ['GET', '/api/cli/artifacts/abc123def4/download/index.html'],
+])('only the agent scope may %s %s', (method, path) => {
+  expect(allowsCliOperation(cliAuthority.publisher(), method, path)).toBe(false)
+  expect(allowsCliOperation(cliAuthority.bootstrap(), method, path)).toBe(false)
 })

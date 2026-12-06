@@ -2,7 +2,6 @@ import type { CliAuthority } from '~/lib/cli-authority-policy'
 import {
   agentAuthority,
   botSessionUser,
-  publisherAuthority,
   sessionUser,
 } from '~/test/auth-fixtures'
 import { routeContext } from '~/test/route-args'
@@ -63,11 +62,6 @@ test('human history forwards pagination and returns validated metadata', async (
     id: 'abc123def4',
     cursor: 'next',
   })
-})
-test('publisher history remains scope denied', async () => {
-  authority = publisherAuthority()
-  expect((await loader(args())).status).toBe(403)
-  expect(history).not.toHaveBeenCalled()
 })
 test('agent denied and missing viewer retain 404 and 401 precedence', async () => {
   authority = agentAuthority()

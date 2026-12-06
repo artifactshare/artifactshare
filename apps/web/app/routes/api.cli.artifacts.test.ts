@@ -64,33 +64,6 @@ describe('/api/cli/artifacts', () => {
     })
   })
 
-  test('denies an unknown authority for GET before accessing artifact or project data', async () => {
-    const response = await listArtifacts({
-      url: 'https://example.test/api/cli/artifacts/abc123def4?q=report',
-      params: { id: 'abc123def4', '*': 'index.md' },
-      cliAuthority: { kind: 'unknown' } as unknown as CliAuthority,
-    })
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toMatchObject({
-      error: { code: 'scope-denied' },
-    })
-    expect(listCliArtifactsMock).not.toHaveBeenCalled()
-    expect(listAgentReadableArtifactsMock).not.toHaveBeenCalled()
-  })
-
-  test.each(['publisher', 'bootstrap'])(
-    'denies %s search before data access',
-    async (kind) => {
-      const response = await listArtifacts({
-        url: 'https://example.test/api/cli/artifacts?q=body',
-        cliAuthority: { kind } as unknown as CliAuthority,
-      })
-      expect(response.status).toBe(403)
-      expect(createDbMock).not.toHaveBeenCalled()
-      expect(searchCliArtifactsMock).not.toHaveBeenCalled()
-    },
-  )
-
   test.each([
     'q=body&query=',
     'q=body&query=title',

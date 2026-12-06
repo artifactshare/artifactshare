@@ -1,7 +1,4 @@
-import {
-  allowsHumanCliMutation,
-  cliReadAuthority,
-} from '~/lib/cli-authority-policy'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   CLI_STATIC_METADATA_HEADER,
@@ -128,8 +125,7 @@ export async function loader({
         'This artifact cannot be read as a single source file.',
       )
     }
-    const authority = cliReadAuthority(resolved)
-    if (authority === 'denied') return cliScopeDeniedResponse()
+    const authority = cliAgentAuthority(resolved)
     const agentRead =
       authority !== null
         ? await authorizeAgentArtifactRead(db, user, authority, id)
@@ -178,8 +174,6 @@ export async function action({ context, params, request }: Route.ActionArgs) {
 
   const user = requireUser(context)
   const authority = getCliAuthority(context)
-  if (authority?.kind !== 'publisher' && !allowsHumanCliMutation(authority))
-    return cliScopeDeniedResponse()
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
     return refusalResponse('artifact-not-found')

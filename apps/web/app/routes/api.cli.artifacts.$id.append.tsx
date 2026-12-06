@@ -1,5 +1,3 @@
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   ArtifactAppendRequestSchema,
   ArtifactAppendResponseSchema,
@@ -14,12 +12,7 @@ import {
 } from '~/lib/api-errors'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
-import {
-  ctxContext,
-  getActor,
-  getCliAuthority,
-  requireUser,
-} from '~/middleware/context'
+import { ctxContext, getActor, requireUser } from '~/middleware/context'
 import { publish } from '~/modules/publish'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import type { Route } from './+types/api.cli.artifacts.$id.append'
@@ -29,8 +22,6 @@ export const middleware = [requireUserApiWithBearerMiddleware]
 export async function action({ request, context, params }: Route.ActionArgs) {
   if (request.method !== 'POST') return methodNotAllowed()
   const user = requireUser(context)
-  if (cliReadAuthority(getCliAuthority(context)) === 'denied')
-    return cliScopeDeniedResponse()
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
     return refusalResponse('artifact-not-found')

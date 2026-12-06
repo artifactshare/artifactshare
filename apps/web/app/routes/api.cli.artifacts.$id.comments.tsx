@@ -4,7 +4,7 @@ import {
   refusalResponse,
   methodNotAllowed,
 } from '~/lib/api-errors'
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import {
   ArtifactIdParamsSchema,
   CommentActionResponseSchema,
@@ -56,8 +56,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
   const { id } = parsedParams.data
   const url = new URL(request.url)
   return await withDb(async (db) => {
-    const authority = cliReadAuthority(getCliAuthority(context))
-    if (authority === 'denied') return cliScopeDeniedResponse()
+    const authority = cliAgentAuthority(getCliAuthority(context))
     const agentRead =
       authority !== null
         ? await authorizeAgentArtifactRead(db, user, authority, id)
@@ -120,8 +119,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   const user = requireUser(context)
   const url = new URL(request.url)
   return await withDb(async (db) => {
-    const authority = cliReadAuthority(getCliAuthority(context))
-    if (authority === 'denied') return cliScopeDeniedResponse()
+    const authority = cliAgentAuthority(getCliAuthority(context))
     let agentReadAuthorization
     if (authority !== null) {
       if (hasActionField(rawPayload)) return cliScopeDeniedResponse()

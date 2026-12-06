@@ -1,6 +1,5 @@
 import { workspaceSearchIndexes } from '~/services/search-index/indexes.server'
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import {
   ArtifactsListQuerySchema,
   ArtifactsListResponseSchema,
@@ -53,10 +52,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     )
   }
   const { project_id: projectId, query, cursor } = queryParams.data
-  const resolved = getCliAuthority(context)
-  if (resolved?.kind === 'bootstrap') return cliScopeDeniedResponse()
-  const authority = cliReadAuthority(resolved)
-  if (authority === 'denied') return cliScopeDeniedResponse()
+  const authority = cliAgentAuthority(getCliAuthority(context))
   const auditSubject: BotReadAuditSubject = projectId
     ? { type: 'project', id: projectId }
     : { type: 'workspace', id: user.workspaceId }

@@ -25,7 +25,7 @@ import { type Kysely, sql, type Compilable, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import {
   type CliAuthority,
-  cliReadAuthority,
+  cliWriteAuthority,
   allowsHumanCliMutation,
 } from '~/lib/cli-authority-policy'
 import {
@@ -105,7 +105,7 @@ export async function updateShareableMetadata(
   },
   authority: CliAuthority | null = null,
 ): Promise<UpdateShareableMetadataResult> {
-  if (cliReadAuthority(authority) === 'denied') return { kind: 'not-found' }
+  if (cliWriteAuthority(authority) === 'denied') return { kind: 'not-found' }
   if (
     patch.visibility === undefined &&
     patch.linkExpiresAt === undefined &&

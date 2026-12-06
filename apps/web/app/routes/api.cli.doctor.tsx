@@ -1,7 +1,6 @@
 import { withDb } from '~/services/db.server'
 import { isOrgWorkspace } from '~/lib/user'
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { CliDoctorResponseSchema } from '@artifactshare/contract'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'
@@ -19,8 +18,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     (resolved?.kind === 'bootstrap' && resolved.preset === 'publisher')
       ? resolved
       : null
-  const authority = publisher ? null : cliReadAuthority(resolved)
-  if (authority === 'denied') return cliScopeDeniedResponse()
+  const authority = cliAgentAuthority(resolved)
   const permission = await checkUploadAccess(user)
   const publishableProjectIds = authority?.ordinaryBot
     ? await withDb(async (db) => {

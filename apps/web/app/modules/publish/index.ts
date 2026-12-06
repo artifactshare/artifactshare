@@ -1,4 +1,3 @@
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
 import type { Kysely } from 'kysely'
 import { visibilityForNewArtifact } from '~/lib/shareable-types'
 import type { Visibility } from '~/lib/shareable-types'
@@ -174,8 +173,7 @@ async function publishWithDb(
         return { kind: 'forbidden' }
     }
   }
-  const agentAuthority = publisher ? null : cliReadAuthority(authority)
-  if (agentAuthority === 'denied') return { kind: 'forbidden' }
+  const agentAuthority = actor.kind === 'agent' ? actor.authority : null
   const authorityAgentProfileId =
     agentAuthority !== null ? agentAuthority.agentProfileId : null
   const agentProfileId = authorityAgentProfileId ?? undefined

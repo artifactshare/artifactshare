@@ -60,26 +60,6 @@ describe('/api/cli/projects/:id', () => {
     })
   })
 
-  test('denies an unknown authority for POST before accessing artifact or project data', async () => {
-    authority = {
-      kind: 'unknown',
-    } as unknown as CliAuthority
-    const response = await action({
-      context: routeContext({ user: viewer, cliAuthority: authority }),
-      params: { id: 'prj1' },
-      request: new Request('https://example.test/api/cli/projects/prj1', {
-        method: 'POST',
-        body: JSON.stringify({ name: 'Project' }),
-        headers: { 'content-type': 'application/json' },
-      }),
-    } as never)
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toMatchObject({
-      error: { code: 'scope-denied' },
-    })
-    expect(editProjectContainerSettingsMock).not.toHaveBeenCalled()
-  })
-
   test('updates metadata and audience for the authenticated workspace', async () => {
     const response = await action({
       context: routeContext({ user: viewer, cliAuthority: authority }),

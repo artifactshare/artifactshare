@@ -1,4 +1,4 @@
-import { cliReadAuthority, cliWriteAuthority } from '~/lib/cli-authority-policy'
+import { cliWriteAuthority } from '~/lib/cli-authority-policy'
 import { shareableVisibility } from '~/modules/access'
 import {
   FormDataParseError,
@@ -157,7 +157,7 @@ async function publishStaticSiteCreate(
   const agentAuthority =
     context.authority?.kind === 'publisher'
       ? null
-      : cliReadAuthority(context.authority)
+      : cliWriteAuthority(context.authority)
   if (agentAuthority === 'denied')
     return { kind: 'static-site-visibility-forbidden' }
   const begun =

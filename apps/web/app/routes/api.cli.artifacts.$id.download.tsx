@@ -1,5 +1,4 @@
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import {
   ArtifactIdParamsSchema,
   DownloadManifestResponseSchema,
@@ -71,8 +70,7 @@ export async function loader({
         },
       })
     }
-    const authority = cliReadAuthority(resolved)
-    if (authority === 'denied') return cliScopeDeniedResponse()
+    const authority = cliAgentAuthority(resolved)
     const agentRead =
       authority !== null
         ? await authorizeAgentArtifactRead(db, user, authority, id)

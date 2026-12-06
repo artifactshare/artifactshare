@@ -1,9 +1,5 @@
 import { displayTitle } from '~/lib/display-title'
-import {
-  allowsHumanCliMutation,
-  cliReadAuthority,
-} from '~/lib/cli-authority-policy'
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
+import { allowsHumanCliMutation } from '~/lib/cli-authority-policy'
 import {
   ArtifactIdParamsSchema,
   CliEditRequestSchema,
@@ -41,8 +37,6 @@ export async function action({
     return methodNotAllowed()
   }
   const user = requireUser(context)
-  if (!publisher && cliReadAuthority(authority) === 'denied')
-    return cliScopeDeniedResponse()
   const parsedParams = ArtifactIdParamsSchema.safeParse(params)
   if (!parsedParams.success) {
     return refusalResponse('artifact-not-found')

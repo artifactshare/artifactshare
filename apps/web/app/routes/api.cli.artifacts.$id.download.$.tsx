@@ -1,5 +1,4 @@
-import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { DownloadFileParamsSchema } from '@artifactshare/contract'
 import {
   cliArtifactErrorResponse,
@@ -25,8 +24,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const { id, '*': path } = parsedParams.data
   const filePath = `/${path}`
   return await withDb(async (db) => {
-    const authority = cliReadAuthority(getCliAuthority(context))
-    if (authority === 'denied') return cliScopeDeniedResponse()
+    const authority = cliAgentAuthority(getCliAuthority(context))
     const agentRead =
       authority !== null
         ? await authorizeAgentArtifactRead(db, user, authority, id)

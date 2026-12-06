@@ -1,4 +1,4 @@
-import { cliReadAuthority } from '~/lib/cli-authority-policy'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import {
   ArtifactIdParamsSchema,
@@ -70,8 +70,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const db = createDb()
   const authority = getCliAuthority(context)
   const publisher = authority?.kind === 'publisher'
-  const agentAuthority = publisher ? null : cliReadAuthority(authority)
-  if (agentAuthority === 'denied') return cliScopeDeniedResponse()
+  const agentAuthority = cliAgentAuthority(authority)
   const searchParams = new URL(request.url).searchParams
   if (publisher && searchParams.getAll('artifact_kind').length > 1) {
     return errorResponse('validation-failed', 'Invalid version query.', 400)
