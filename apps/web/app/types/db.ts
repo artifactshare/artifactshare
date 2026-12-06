@@ -276,16 +276,26 @@ type ActivityAuditType =
   | 'workspace.external_access.change'
   | 'workspace.integration.apply'
 
+type ActivitySecurityType =
+  | 'artifact.list'
+  | 'artifact.publish'
+  | 'artifact.read'
+  | 'artifact.search'
+  | 'artifact.update'
+  | 'comment.post'
+
 interface ActivitiesTable {
   id: string
   workspace_id: string
-  type: ActivityFeedType | ActivityAuditType
+  type: ActivityFeedType | ActivityAuditType | ActivitySecurityType
   shareable_id: string | null
   actor_user_id: string | null
   subject_type: string | null
   subject_id: string | null
   payload: string | null
   created_at: string
+  client_type: 'oauth_client' | 'development' | 'cli_family' | null
+  client_id: string | null
 }
 
 interface ProjectPinsTable {

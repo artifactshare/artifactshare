@@ -90,6 +90,12 @@ const ACTIVITY_KINDS = {
     feed: false,
     retentionDays: null,
   },
+  'artifact.list': { audit: false, feed: false, retentionDays: 400 },
+  'artifact.publish': { audit: false, feed: false, retentionDays: 400 },
+  'artifact.read': { audit: false, feed: false, retentionDays: 400 },
+  'artifact.search': { audit: false, feed: false, retentionDays: 400 },
+  'artifact.update': { audit: false, feed: false, retentionDays: 400 },
+  'comment.post': { audit: false, feed: false, retentionDays: 400 },
 } as const satisfies Record<ActivityType, ActivityKind>
 
 type Kinds = typeof ACTIVITY_KINDS

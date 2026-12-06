@@ -32,12 +32,12 @@ export function recordBotRead(
     logErrorDiagnostic('bot_read_audit_failed', error, { action })
   try {
     const write = db
-      .insertInto('security_audit_records')
+      .insertInto('activities')
       .values({
         id: nanoid(),
         workspace_id: user.workspaceId,
-        actor_type: 'bot',
-        actor_id: user.id,
+        type: action,
+        actor_user_id: user.id,
         client_type: 'cli_family',
         client_id:
           authority !== null && 'familyId' in authority
@@ -45,7 +45,6 @@ export function recordBotRead(
             : null,
         subject_type: subject.type,
         subject_id: subject.id,
-        action,
         created_at: nowIso(),
       })
       .execute()
@@ -68,46 +67,21 @@ export function securityAuditInsertQuery(
     createdAt: string
   },
 ): Compilable<unknown> {
-  return db.insertInto('security_audit_records').values({
+  return db.insertInto('activities').values({
     id: nanoid(),
     workspace_id: input.workspaceId,
-    actor_type: 'user',
-    actor_id: input.actorId,
+    type: input.action,
+    actor_user_id: input.actorId,
     client_type: input.development ? 'development' : 'oauth_client',
     client_id: input.clientId,
     subject_type: 'shareable',
     subject_id: input.subjectId,
-    action: input.action,
     created_at: input.createdAt,
   })
 }
 
 const SECURITY_AUDIT_RETENTION_DAYS = 400
 export const SECURITY_AUDIT_CLEANUP_BATCH_SIZE = 1000
-
-export async function cleanupExpiredSecurityAuditRecords(
-  db: Kysely<DB>,
-  now: Date,
-): Promise<number> {
-  const cutoff = new Date(
-    now.getTime() - SECURITY_AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000,
-  ).toISOString()
-  const result = await db
-    .deleteFrom('security_audit_records')
-    .where(
-      'id',
-      'in',
-      db
-        .selectFrom('security_audit_records')
-        .select('id')
-        .where('created_at', '<=', cutoff)
-        .orderBy('created_at')
-        .orderBy('id')
-        .limit(SECURITY_AUDIT_CLEANUP_BATCH_SIZE),
-    )
-    .executeTakeFirst()
-  return Number(result.numDeletedRows)
-}
 
 export async function cleanupExpiredDeceptionSignals(
   db: Kysely<DB>,

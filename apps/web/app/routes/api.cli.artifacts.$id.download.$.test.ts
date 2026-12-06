@@ -224,7 +224,6 @@ describe('/api/cli/artifacts/:id/download/*', () => {
       })
       const audit = securityAuditFixture()
       for (const row of [
-        sql`INSERT INTO workspaces (id, name, plan, created_at) VALUES ('ws1', 'Example', 'team', '2026-01-01')`,
         sql`INSERT INTO users (id, email, email_verified, name, kind, workspace_id, created_at, updated_at) VALUES ('bot1', 'bot1@example.test', 1, 'Test Bot', 'bot', 'ws1', '2026-01-01', '2026-01-01')`,
         sql`INSERT INTO artifact_containers (id, workspace_id, kind, name, base_visibility, created_by_id, created_at, updated_at) VALUES ('project-1', 'ws1', 'project', 'Approved project', 'workspace', 'bot1', '2026-01-01', '2026-01-01')`,
         sql`INSERT INTO shareables (id, workspace_id, owner_user_id, container_id, name, artifact_kind, visibility, created_at, updated_at) VALUES ('site123abc', 'ws1', 'bot1', 'project-1', 'Site', 'static_site', 'workspace', '2026-01-01', '2026-01-01')`,
@@ -247,13 +246,12 @@ describe('/api/cli/artifacts/:id/download/*', () => {
         expect(await audit.records()).toEqual([
           {
             workspace_id: 'ws1',
-            actor_type: 'bot',
-            actor_id: 'bot1',
+            actor_user_id: 'bot1',
             client_type: 'cli_family',
             client_id: 'family-1',
             subject_type: 'shareable',
             subject_id: 'site123abc',
-            action: 'artifact.read',
+            type: 'artifact.read',
           },
         ])
     }

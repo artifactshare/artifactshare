@@ -2011,15 +2011,16 @@ describe('headless publish wiring', () => {
     )
     expect(
       await db
-        .selectFrom('security_audit_records')
-        .select(['actor_id', 'client_type', 'client_id', 'action'])
+        .selectFrom('activities')
+        .select(['actor_user_id', 'client_type', 'client_id', 'type'])
+        .where('client_type', 'is not', null)
         .execute(),
     ).toEqual([
       {
-        actor_id: 'owner-1',
+        actor_user_id: 'owner-1',
         client_type: 'oauth_client',
         client_id: 'client-1',
-        action: 'artifact.publish',
+        type: 'artifact.publish',
       },
     ])
   })

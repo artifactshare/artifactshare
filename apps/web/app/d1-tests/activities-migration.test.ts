@@ -16,6 +16,7 @@ const ACTIVITIES = '0146_activities.sql'
 const DROP_EVENTS = '0147_drop_events.sql'
 const AUDIT_ACTIVITIES = '0148_audit_activities.sql'
 const DROP_AUDIT_EVENTS = '0149_drop_audit_events.sql'
+const SECURITY_ACTIVITIES = '0150_security_activities.sql'
 
 interface SeededAuditEvent {
   id: string
@@ -394,4 +395,69 @@ test('keeps audit_events when an audit row is missing from activities', async ()
   await expect(runSql(migrationSql(DROP_AUDIT_EVENTS))).rejects.toThrow()
 
   expect(await auditEventRows()).toHaveLength(3)
+})
+
+async function insertSecurityRecord(id: string, clientId: string | null) {
+  await database
+    .prepare(
+      `INSERT INTO security_audit_records (id, workspace_id, actor_type, actor_id, client_type, client_id, subject_type, subject_id, action, created_at)
+       VALUES (?1, 'ws', 'user', 'owner', ?2, ?3, 'shareable', 'artifact', 'artifact.update', ?4)`,
+    )
+    .bind(id, clientId ? 'oauth_client' : 'development', clientId, at)
+    .run()
+}
+
+async function securityRows() {
+  return (
+    await database
+      .prepare(
+        'SELECT id, workspace_id, type, shareable_id, actor_user_id, subject_type, subject_id, client_type, client_id, payload, created_at FROM activities WHERE client_type IS NOT NULL ORDER BY id',
+      )
+      .all()
+  ).results
+}
+
+function securityActivity(id: string, clientId: string | null) {
+  return {
+    id,
+    workspace_id: 'ws',
+    type: 'artifact.update',
+    shareable_id: null,
+    actor_user_id: 'owner',
+    subject_type: 'shareable',
+    subject_id: 'artifact',
+    client_type: clientId ? 'oauth_client' : 'development',
+    client_id: clientId,
+    payload: null,
+    created_at: at,
+  }
+}
+
+test('moves security records into activities, then copies what the previous Worker still writes', async () => {
+  await insertSecurityRecord('mcp', 'client-1')
+  await insertSecurityRecord('dev', null)
+  await applyThroughAuditActivities()
+  await runSql(migrationSql(DROP_AUDIT_EVENTS))
+  const audit = await auditRows()
+
+  await runSql(migrationSql(SECURITY_ACTIVITIES))
+
+  expect(await securityRows()).toEqual([
+    securityActivity('dev', null),
+    securityActivity('mcp', 'client-1'),
+  ])
+  await insertSecurityRecord('late', 'client-2')
+  expect(await securityRows()).toContainEqual(
+    securityActivity('late', 'client-2'),
+  )
+  expect(await auditRows()).toEqual(expect.arrayContaining(audit))
+  expect(await auditRows()).toHaveLength(audit.length + 3)
+  await expect(
+    database
+      .prepare(
+        "INSERT INTO activities (id, workspace_id, type, actor_user_id, subject_type, subject_id, client_type, created_at) VALUES ('no-client', 'ws', 'artifact.update', 'owner', 'shareable', 'artifact', 'oauth_client', ?1)",
+      )
+      .bind(at)
+      .run(),
+  ).rejects.toThrow()
 })

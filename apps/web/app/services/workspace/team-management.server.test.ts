@@ -402,7 +402,7 @@ describe('team-management service', () => {
     })
   })
 
-  test('counts and lists audit rows only, leaving feed activity out', async () => {
+  test('counts and lists audit rows only, leaving feed and security activity out', async () => {
     seedWorkspace(sqlite, 'team')
     seedUser(sqlite, 'actor')
     sqlite
@@ -417,6 +417,13 @@ describe('team-management service', () => {
         `INSERT INTO activities
          (id, workspace_id, actor_user_id, type, shareable_id, subject_id, created_at)
          VALUES ('feed-row', 'ws1', 'actor', 'version_published', 's1', 'v1', '2026-09-01T00:01:00.000Z')`,
+      )
+      .run()
+    sqlite
+      .prepare(
+        `INSERT INTO activities
+         (id, workspace_id, actor_user_id, type, subject_type, subject_id, client_type, client_id, created_at)
+         VALUES ('security-row', 'ws1', 'actor', 'artifact.update', 'shareable', 's1', 'oauth_client', 'client-1', '2026-09-01T00:02:00.000Z')`,
       )
       .run()
 
