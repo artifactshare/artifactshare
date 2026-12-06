@@ -161,7 +161,7 @@ async function placementSnapshot(workspaceId: string) {
     'SELECT * FROM shareable_grants WHERE shareable_id IN (SELECT id FROM shareables WHERE workspace_id = ?)',
     'SELECT * FROM project_pins WHERE shareable_id IN (SELECT id FROM shareables WHERE workspace_id = ?)',
     'SELECT * FROM artifact_keys WHERE workspace_id = ?',
-    'SELECT * FROM activities WHERE workspace_id = ?',
+    'SELECT * FROM activities WHERE workspace_id = ? AND subject_type IS NULL',
     'SELECT * FROM slack_notification_outbox WHERE shareable_id IN (SELECT id FROM shareables WHERE workspace_id = ?)',
     'SELECT * FROM link_publication_attempts WHERE workspace_id = ?',
     'SELECT * FROM link_publications WHERE workspace_id = ?',
@@ -545,10 +545,10 @@ test.each(['demotion', 'stop', 'edit', 'reissue', 'quota', 'archive'] as const)(
           .execute(),
       ).toEqual([])
       const audits = await db
-        .selectFrom('audit_events')
-        .select('detail')
+        .selectFrom('activities')
+        .select('payload')
         .where('workspace_id', '=', actor.workspaceId)
-        .where('action', '=', 'bot.destinations.update')
+        .where('type', '=', 'bot.destinations.update')
         .execute()
       expect(audits).toHaveLength(change === 'edit' ? 1 : 0)
     } finally {

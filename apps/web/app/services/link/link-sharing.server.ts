@@ -375,14 +375,14 @@ export async function reopenExpiredLink(
     .where('id', '=', shareableId)
     .where('workspace_id', '=', actor.workspaceId)
     .where('visibility', '=', 'link')
-  const audit = db.insertInto('audit_events').values({
+  const audit = db.insertInto('activities').values({
     id: nanoid(16),
     workspace_id: actor.workspaceId,
     actor_user_id: actor.id,
-    action: 'shareable.link.reopen',
+    type: 'shareable.link.reopen',
     subject_type: 'shareable',
     subject_id: shareableId,
-    detail: JSON.stringify({
+    payload: JSON.stringify({
       before_link_expires_at: shareable.link_expires_at,
       after_link_expires_at: resolved.linkExpiresAt,
     }),
@@ -565,14 +565,14 @@ export async function updateWorkspaceExternalAccessPolicy(
     )
   }
   queries.push(
-    db.insertInto('audit_events').values({
+    db.insertInto('activities').values({
       id: nanoid(16),
       workspace_id: actor.workspaceId,
       actor_user_id: actor.id,
-      action: 'workspace.external_access.change',
+      type: 'workspace.external_access.change',
       subject_type: 'workspace',
       subject_id: actor.workspaceId,
-      detail: JSON.stringify({
+      payload: JSON.stringify({
         before: current,
         after: next,
         shortened_link_count: shortenedLinkCount,

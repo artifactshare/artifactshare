@@ -297,14 +297,14 @@ export async function updateWorkspaceBotDestinations(
     )
   }
   queries.push(
-    db.insertInto('audit_events').values({
+    db.insertInto('activities').values({
       id: nanoid(),
       workspace_id: actor.workspaceId,
       actor_user_id: actor.id,
-      action: 'bot.destinations.update',
+      type: 'bot.destinations.update',
       subject_type: 'user',
       subject_id: bot.id,
-      detail: JSON.stringify({
+      payload: JSON.stringify({
         name: bot.name,
         project_id: input.projectId,
         project_ids: ids,

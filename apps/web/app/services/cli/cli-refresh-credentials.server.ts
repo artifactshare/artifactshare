@@ -403,15 +403,15 @@ export async function issueCliRefreshCredential(
         )
     : null
   const supersedeAudit = db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -422,7 +422,7 @@ export async function issueCliRefreshCredential(
           sql<string>`lower(hex(randomblob(16)))`.as('id'),
           'users.workspace_id',
           eb.val(userId).as('actor_user_id'),
-          eb.val('cli.refresh_credential.revoke').as('action'),
+          eb.val('cli.refresh_credential.revoke').as('type'),
           eb.val('user').as('subject_type'),
           eb.val(userId).as('subject_id'),
           sql<string>`json_object(
@@ -430,7 +430,7 @@ export async function issueCliRefreshCredential(
                 'family_id', prior.family_id,
                 'target_user_id', ${userId},
                 'reason', ${'re_login' satisfies CliCredentialRevokeReason}
-              )`.as('detail'),
+              )`.as('payload'),
           eb.val(now).as('created_at'),
         ])
         .where('prior.user_id', '=', userId)
@@ -1221,15 +1221,15 @@ export function buildCliRefreshCredentialRevocationStatements(
     return query
   }
   const audit = db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -1243,7 +1243,7 @@ export function buildCliRefreshCredentialRevocationStatements(
             ? eb.val(input.workspaceId).as('workspace_id')
             : 'users.workspace_id',
           eb.val(input.actorUserId).as('actor_user_id'),
-          eb.val('cli.refresh_credential.revoke').as('action'),
+          eb.val('cli.refresh_credential.revoke').as('type'),
           eb.val('user').as('subject_type'),
           eb.val(input.targetUserId).as('subject_id'),
           sql<string>`json_object(
@@ -1254,7 +1254,7 @@ export function buildCliRefreshCredentialRevocationStatements(
             'target_email', users.email,
             'reason', ${input.reason},
             'revocation_batch_id', ${revocationBatchId}
-          )`.as('detail'),
+          )`.as('payload'),
           eb.val(now).as('created_at'),
         ]),
     )
@@ -1441,7 +1441,11 @@ function auditInsert(
   input: {
     id: string
     userId: string
-    action: string
+    action:
+      | 'cli.refresh_credential.issue'
+      | 'cli.refresh_credential.revoke'
+      | 'cli.refresh_credential.rotate'
+      | 'cli.refresh_credential.use_legacy'
     credentialId: string
     detail: Record<string, string>
     createdAt: string
@@ -1504,15 +1508,15 @@ function auditInsert(
     )
   }
   return db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -1520,12 +1524,12 @@ function auditInsert(
         eb.val(input.id).as('id'),
         'users.workspace_id',
         eb.val(input.userId).as('actor_user_id'),
-        eb.val(input.action).as('action'),
+        eb.val(input.action).as('type'),
         eb
           .val(input.subjectType ?? 'cli_refresh_credential')
           .as('subject_type'),
         eb.val(input.credentialId).as('subject_id'),
-        eb.val(JSON.stringify(input.detail)).as('detail'),
+        eb.val(JSON.stringify(input.detail)).as('payload'),
         eb.val(input.createdAt).as('created_at'),
       ]),
     )

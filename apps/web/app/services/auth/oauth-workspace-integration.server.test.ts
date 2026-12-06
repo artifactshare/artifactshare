@@ -152,7 +152,7 @@ describe('OAuth workspace integration', () => {
               },
             },
           ),
-        ).rejects.toThrow('NOT NULL constraint failed: audit_events.action')
+        ).rejects.toThrow('NOT NULL constraint failed: activities.type')
         expect(
           await db
             .selectFrom('workspaces')
@@ -487,15 +487,15 @@ describe('OAuth workspace integration', () => {
       {
         batch: async (...queries) => {
           await db
-            .insertInto('audit_events')
+            .insertInto('activities')
             .values({
               id: auditEventId,
               workspace_id: 'ws-tenant',
               actor_user_id: null,
-              action: 'workspace.integration.apply',
+              type: 'workspace.integration.apply',
               subject_type: 'workspace_domain_claim',
               subject_id: 'corp.com',
-              detail: null,
+              payload: null,
               created_at: NOW,
             })
             .execute()
@@ -1097,7 +1097,7 @@ describe('OAuth workspace integration', () => {
           },
         },
       ),
-    ).rejects.toThrow('NOT NULL constraint failed: audit_events.action')
+    ).rejects.toThrow('NOT NULL constraint failed: activities.type')
     await expectUserWorkspace(db, 'u1', 'ws-personal')
   })
 
@@ -1239,7 +1239,7 @@ describe('OAuth workspace integration', () => {
           },
         },
       ),
-    ).rejects.toThrow('NOT NULL constraint failed: audit_events.action')
+    ).rejects.toThrow('NOT NULL constraint failed: activities.type')
     await expectShareable(db, 'share-1', 'ws-personal', 'link')
     await expect(
       db
@@ -1274,7 +1274,7 @@ describe('OAuth workspace integration', () => {
           },
         },
       ),
-    ).rejects.toThrow('NOT NULL constraint failed: audit_events.action')
+    ).rejects.toThrow('NOT NULL constraint failed: activities.type')
     await expectShareable(db, 'share-1', 'ws-personal', 'private')
     await db
       .updateTable('shareables')
@@ -2005,7 +2005,7 @@ describe('OAuth workspace integration', () => {
           },
         },
       ),
-    ).rejects.toThrow('NOT NULL constraint failed: audit_events.action')
+    ).rejects.toThrow('NOT NULL constraint failed: activities.type')
     await expect(
       db
         .selectFrom('users')
@@ -2195,8 +2195,9 @@ async function expectShareable(
 
 async function countAudits(db: Kysely<DB>) {
   const row = await db
-    .selectFrom('audit_events')
+    .selectFrom('activities')
     .select(({ fn }) => fn.countAll<number>().as('count'))
+    .where('subject_type', 'is not', null)
     .executeTakeFirst()
   return Number(row?.count ?? 0)
 }

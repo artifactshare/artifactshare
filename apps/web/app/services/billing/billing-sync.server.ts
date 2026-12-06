@@ -294,15 +294,15 @@ async function writeWorkspaceSubscription(
     })
     batch.push(
       db
-        .insertInto('audit_events')
+        .insertInto('activities')
         .columns([
           'id',
           'workspace_id',
           'actor_user_id',
-          'action',
+          'type',
           'subject_type',
           'subject_id',
-          'detail',
+          'payload',
           'created_at',
         ])
         .expression((eb) =>
@@ -315,10 +315,10 @@ async function writeWorkspaceSubscription(
               eb.val(nanoid(16)).as('id'),
               eb.val(workspace.id).as('workspace_id'),
               eb.val(null).as('actor_user_id'),
-              eb.val('plan.change').as('action'),
+              eb.val('plan.change').as('type'),
               eb.val('workspace').as('subject_type'),
               eb.val(workspace.id).as('subject_id'),
-              eb.val(planChangeDetail).as('detail'),
+              eb.val(planChangeDetail).as('payload'),
               eb.val(now).as('created_at'),
             ]),
         ),

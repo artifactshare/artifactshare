@@ -201,16 +201,16 @@ async function findPreferredProjectId(
   }
 
   const row = await env.DB.prepare(
-    `SELECT json_extract(a.detail, '$.project_id') AS project_id
-       FROM audit_events a
+    `SELECT json_extract(a.payload, '$.project_id') AS project_id
+       FROM activities a
       WHERE a.workspace_id = ? AND a.actor_user_id = ?
-        AND a.action = 'bot.create' AND json_valid(a.detail)
+        AND a.type = 'bot.create' AND json_valid(a.payload)
         AND EXISTS (
           SELECT 1 FROM cli_family_authorities fa
           WHERE fa.user_id = a.subject_id AND fa.preset = 'agent'
             AND fa.status = 'active'
             AND fa.approved_at IS NOT NULL
-            AND fa.project_id = json_extract(a.detail, '$.project_id')
+            AND fa.project_id = json_extract(a.payload, '$.project_id')
         )
       ORDER BY a.created_at DESC, a.id DESC
       LIMIT 1`,

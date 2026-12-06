@@ -681,7 +681,7 @@ describe('Worker integration harness: runtime', () => {
           })
           expect(
             await env.DB.prepare(
-              'SELECT COUNT(*) AS count FROM audit_events',
+              'SELECT COUNT(*) AS count FROM activities WHERE subject_type IS NOT NULL',
             ).first(),
           ).toEqual({ count: 0 })
           failRetrieval = false
@@ -713,7 +713,7 @@ describe('Worker integration harness: runtime', () => {
       })
       expect(
         await env.DB.prepare(
-          'SELECT COUNT(*) AS count FROM audit_events',
+          'SELECT COUNT(*) AS count FROM activities WHERE subject_type IS NOT NULL',
         ).first(),
       ).toEqual({ count: 1 })
     },

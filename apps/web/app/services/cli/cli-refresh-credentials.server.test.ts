@@ -383,7 +383,7 @@ describe('cli-refresh-credentials service', () => {
         'cli_session_authorities',
         'cli_refresh_sessions',
         'sessions',
-        'audit_events',
+        'activities',
       ]
       const snapshot = () =>
         tables.map((table) =>
@@ -757,7 +757,7 @@ describe('cli-refresh-credentials service', () => {
     expect(readActiveRefreshFamilies(sqlite)).toHaveLength(1)
     expect(readCredentialRevokeAudits(sqlite)).toEqual([
       expect.objectContaining({
-        detail: expect.stringContaining('re_login'),
+        payload: expect.stringContaining('re_login'),
       }),
     ])
     expect(
@@ -875,11 +875,11 @@ describe('cli-refresh-credentials service', () => {
     expect(
       sqlite
         .prepare(
-          `SELECT action FROM audit_events
-           WHERE action = 'cli.refresh_credential.use_legacy'`,
+          `SELECT type FROM activities
+           WHERE type = 'cli.refresh_credential.use_legacy'`,
         )
         .get(),
-    ).toEqual({ action: 'cli.refresh_credential.use_legacy' })
+    ).toEqual({ type: 'cli.refresh_credential.use_legacy' })
   })
 
   test('rejects the legacy request shape after a family has rotated', async () => {
@@ -1209,12 +1209,12 @@ describe('cli-refresh-credentials service', () => {
     expect(
       sqlite
         .prepare(
-          `SELECT action FROM audit_events
-           WHERE action LIKE 'cli.refresh_credential.%'
+          `SELECT type FROM activities
+           WHERE type LIKE 'cli.refresh_credential.%'
            ORDER BY created_at, rowid`,
         )
         .all()
-        .map((row) => row.action),
+        .map((row) => row.type),
     ).toEqual([
       'cli.refresh_credential.issue',
       'cli.refresh_credential.rotate',
@@ -1343,7 +1343,7 @@ describe('cli-refresh-credentials service', () => {
       actor_user_id: 'u1',
       subject_id: 'u1',
     })
-    expect(JSON.parse(audits[0]!.detail)).toEqual(
+    expect(JSON.parse(audits[0]!.payload)).toEqual(
       expect.objectContaining({ reason: 'self', target_user_id: 'u1' }),
     )
   })
@@ -1402,7 +1402,7 @@ describe('cli-refresh-credentials service', () => {
     const audits = readCredentialRevokeAudits(sqlite)
     expect(audits).toHaveLength(2)
     for (const audit of audits) {
-      expect(JSON.parse(audit.detail)).toEqual(
+      expect(JSON.parse(audit.payload)).toEqual(
         expect.objectContaining({ reason: 'self_all', target_user_id: 'u1' }),
       )
     }
@@ -1686,7 +1686,7 @@ describe('cli-refresh-credentials service', () => {
     ).toBe('forbidden')
     expect(readActiveRefreshFamilies(sqlite, 'u2')).toHaveLength(0)
     expect(readActiveRefreshFamilies(sqlite, 'u3')).toHaveLength(1)
-    expect(JSON.parse(readCredentialRevokeAudits(sqlite)[0]!.detail)).toEqual(
+    expect(JSON.parse(readCredentialRevokeAudits(sqlite)[0]!.payload)).toEqual(
       expect.objectContaining({ reason: 'admin', target_user_id: 'u2' }),
     )
   })
@@ -1714,13 +1714,13 @@ function readActiveRefreshFamilies(db: DatabaseSync, userId = 'u1') {
 function readCredentialRevokeAudits(db: DatabaseSync) {
   return db
     .prepare(
-      `SELECT actor_user_id, subject_id, detail FROM audit_events
-       WHERE action = 'cli.refresh_credential.revoke' ORDER BY created_at, id`,
+      `SELECT actor_user_id, subject_id, payload FROM activities
+       WHERE type = 'cli.refresh_credential.revoke' ORDER BY created_at, id`,
     )
     .all() as Array<{
     actor_user_id: string
     subject_id: string
-    detail: string
+    payload: string
   }>
 }
 

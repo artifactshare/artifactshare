@@ -64,12 +64,15 @@ describe('access request Slack notifications', () => {
     )
     await expect(
       db
-        .selectFrom('audit_events')
-        .select('action')
+        .selectFrom('activities')
+        .select('type')
         .where('subject_id', '=', 'request-1')
-        .where('action', 'like', 'access_request.slack.%')
+        .where('type', 'in', [
+          'access_request.slack.succeeded',
+          'access_request.slack.failed',
+        ])
         .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ action: 'access_request.slack.succeeded' })
+    ).resolves.toEqual({ type: 'access_request.slack.succeeded' })
   })
 
   test('uses plain-text blocks and escapes mention-like content in fallback text', () => {
@@ -152,12 +155,15 @@ describe('access request Slack notifications', () => {
     expect(serialized).not.toContain('Roadmap')
     await expect(
       db
-        .selectFrom('audit_events')
-        .select('action')
+        .selectFrom('activities')
+        .select('type')
         .where('subject_id', '=', 'request-2')
-        .where('action', 'like', 'access_request.slack.%')
+        .where('type', 'in', [
+          'access_request.slack.succeeded',
+          'access_request.slack.failed',
+        ])
         .executeTakeFirstOrThrow(),
-    ).resolves.toEqual({ action: 'access_request.slack.failed' })
+    ).resolves.toEqual({ type: 'access_request.slack.failed' })
   })
 })
 
@@ -185,16 +191,16 @@ async function seedBase(db: Kysely<DB>) {
     })
     .execute()
   await db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .values(
       ['request-1', 'request-2', 'request-large'].map((requestId) => ({
         id: `access-request-created:${requestId}`,
         workspace_id: 'workspace-a',
         actor_user_id: 'approver-ja',
-        action: 'access_request.created',
+        type: 'access_request.created',
         subject_type: 'access_request',
         subject_id: requestId,
-        detail: JSON.stringify({
+        payload: JSON.stringify({
           access_request_id: requestId,
           artifact_id: 'artifact-1',
           artifact_title: 'Roadmap',

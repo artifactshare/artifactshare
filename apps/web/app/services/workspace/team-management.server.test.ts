@@ -247,8 +247,8 @@ describe('team-management service', () => {
     seedUser(sqlite, 'actor')
     seedUser(sqlite, 'subject')
     const insert = sqlite.prepare(
-      `INSERT INTO audit_events
-       (id, workspace_id, actor_user_id, action, subject_type, subject_id, detail, created_at)
+      `INSERT INTO activities
+       (id, workspace_id, actor_user_id, type, subject_type, subject_id, payload, created_at)
        VALUES (?, 'ws1', ?, ?, 'user', ?, ?, ?)`,
     )
     const details = [
@@ -263,7 +263,7 @@ describe('team-management service', () => {
       JSON.stringify({ from: 'free', to: 'team' }),
       JSON.stringify({ name: 'Deleted artifact' }),
       null,
-      '{not json',
+      '[]',
     ]
     const actions = [
       'member.remove',
@@ -310,7 +310,7 @@ describe('team-management service', () => {
     seedWorkspace(sqlite, 'team')
     seedUser(sqlite, 'owner1')
     sqlite
-      .prepare(`INSERT INTO audit_events (id, workspace_id, actor_user_id, action, subject_type, subject_id, detail, created_at)
+      .prepare(`INSERT INTO activities (id, workspace_id, actor_user_id, type, subject_type, subject_id, payload, created_at)
       VALUES ('event1', 'ws1', 'owner1', 'artifact.publisher_adopted', 'shareable', 'abc123def4', ?, '2026-09-01T00:00:00.000Z')`)
       .run(
         JSON.stringify({
@@ -361,22 +361,22 @@ describe('team-management service', () => {
     })
     sqlite
       .prepare(
-        `INSERT INTO audit_events
-         (id, workspace_id, actor_user_id, action, subject_type, subject_id, detail, created_at)
+        `INSERT INTO activities
+         (id, workspace_id, actor_user_id, type, subject_type, subject_id, payload, created_at)
          VALUES (?, ?, NULL, 'access_request.created', 'access_request', 'request-1', ?, ?)`,
       )
       .run('request-event', 'ws1', detail, '2026-09-01T00:00:00.000Z')
     sqlite
       .prepare(
-        `INSERT INTO audit_events
-         (id, workspace_id, actor_user_id, action, subject_type, subject_id, detail, created_at)
+        `INSERT INTO activities
+         (id, workspace_id, actor_user_id, type, subject_type, subject_id, payload, created_at)
          VALUES (?, ?, NULL, 'access_request.created', 'access_request', 'request-2', ?, ?)`,
       )
       .run('foreign-event', 'ws2', detail, '2026-09-01T00:01:00.000Z')
     sqlite
       .prepare(
-        `INSERT INTO audit_events
-         (id, workspace_id, actor_user_id, action, subject_type, subject_id, detail, created_at)
+        `INSERT INTO activities
+         (id, workspace_id, actor_user_id, type, subject_type, subject_id, payload, created_at)
          VALUES (?, ?, NULL, 'access_request.email.succeeded', 'access_request', 'request-1', ?, ?)`,
       )
       .run('notification-event', 'ws1', detail, '2026-09-01T00:02:00.000Z')
@@ -400,6 +400,29 @@ describe('team-management service', () => {
         projectName: 'Planning',
       },
     })
+  })
+
+  test('counts and lists audit rows only, leaving feed activity out', async () => {
+    seedWorkspace(sqlite, 'team')
+    seedUser(sqlite, 'actor')
+    sqlite
+      .prepare(
+        `INSERT INTO activities
+         (id, workspace_id, actor_user_id, type, subject_type, subject_id, payload, created_at)
+         VALUES ('audit-row', 'ws1', 'actor', 'member.remove', 'user', 'actor', '{}', '2026-09-01T00:00:00.000Z')`,
+      )
+      .run()
+    sqlite
+      .prepare(
+        `INSERT INTO activities
+         (id, workspace_id, actor_user_id, type, shareable_id, subject_id, created_at)
+         VALUES ('feed-row', 'ws1', 'actor', 'version_published', 's1', 'v1', '2026-09-01T00:01:00.000Z')`,
+      )
+      .run()
+
+    const page = await loadAuditEventsPage(db, 'ws1', 1)
+    expect(page.total).toBe(1)
+    expect(page.events.map((event) => event.id)).toEqual(['audit-row'])
   })
 
   test('authorizes each active owner and admin membership directly', async () => {
@@ -471,17 +494,17 @@ describe('team-management service', () => {
     expect(readRole(sqlite, 'u2')).toBe('member')
     expect(readRole(sqlite, 'u3')).toBe('admin')
     const audits = readAuditEvents(sqlite, 'ws1')
-    expect(audits.map((event) => event.action)).toEqual([
+    expect(audits.map((event) => event.type)).toEqual([
       'admin.grant',
       'admin.grant',
       'admin.revoke',
     ])
     expect(
       audits.map((event) => ({
-        action: event.action,
+        action: event.type,
         actor: event.actor_user_id,
         target: event.subject_id,
-        detail: JSON.parse(event.detail!),
+        detail: JSON.parse(event.payload!),
       })),
     ).toEqual([
       {
@@ -801,7 +824,7 @@ describe('team-management service', () => {
     const audits = readAuditEvents(sqlite, 'ws1')
     expect(audits).toHaveLength(1)
     expect(audits[0]).toMatchObject({
-      action: 'owner.transfer',
+      type: 'owner.transfer',
       subject_type: 'user',
       subject_id: 'u2',
       actor_user_id: 'u1',
@@ -821,7 +844,7 @@ describe('team-management service', () => {
     expect(readRole(sqlite, 'u1')).toBe('admin')
     expect(readRole(sqlite, 'u2')).toBe('owner')
     expect(readAuditEvents(sqlite, 'ws1')[0]).toMatchObject({
-      action: 'owner.transfer',
+      type: 'owner.transfer',
       actor_user_id: 'u1',
       subject_id: 'u2',
     })
@@ -841,7 +864,7 @@ describe('team-management service', () => {
     expect(readRole(sqlite, 'u2')).toBe('owner')
     expect(
       readAuditEvents(sqlite, 'ws1').filter(
-        (event) => event.action === 'owner.transfer',
+        (event) => event.type === 'owner.transfer',
       ),
     ).toHaveLength(1)
   })
@@ -985,16 +1008,16 @@ describe('team-management service', () => {
     })
 
     const audits = readAuditEvents(sqlite, 'ws1').filter(
-      (event) => event.action === 'member.remove',
+      (event) => event.type === 'member.remove',
     )
     expect(audits).toHaveLength(1)
     expect(audits[0]).toMatchObject({
-      action: 'member.remove',
+      type: 'member.remove',
       subject_type: 'user',
       subject_id: 'u2',
       actor_user_id: 'u1',
     })
-    expect(JSON.parse(audits[0]!.detail!)).toEqual({
+    expect(JSON.parse(audits[0]!.payload!)).toEqual({
       email: 'u2@example.com',
       name: 'User u2',
       revoked_api_token_count: 0,
@@ -1104,9 +1127,9 @@ describe('team-management service', () => {
         .get(),
     ).toEqual({ n: 1 })
     const audit = readAuditEvents(sqlite, 'ws1').find(
-      (event) => event.action === 'member.remove',
+      (event) => event.type === 'member.remove',
     )!
-    expect(JSON.parse(audit.detail!)).toEqual({
+    expect(JSON.parse(audit.payload!)).toEqual({
       email: 'u2@example.com',
       name: 'User u2',
       revoked_api_token_count: 2,
@@ -1121,7 +1144,7 @@ describe('team-management service', () => {
     })
     expect(
       readAuditEvents(sqlite, 'ws1').filter(
-        (event) => event.action === 'member.remove',
+        (event) => event.type === 'member.remove',
       ),
     ).toHaveLength(1)
     await restoreWorkspaceMember(db, user('u1'), 'u2')
@@ -1174,10 +1197,10 @@ describe('team-management service', () => {
         .get(),
     ).toEqual({ n: 0 })
     const removals = readAuditEvents(sqlite, 'ws1').filter(
-      (event) => event.action === 'member.remove',
+      (event) => event.type === 'member.remove',
     )
     expect(removals).toHaveLength(1)
-    expect(JSON.parse(removals[0]!.detail!)).toMatchObject({
+    expect(JSON.parse(removals[0]!.payload!)).toMatchObject({
       revoked_api_token_count: 1,
       revoked_oauth_token_count: 3,
     })
@@ -1242,10 +1265,10 @@ describe('team-management service', () => {
     })
     expect(observed).toBe(true)
     const removals = readAuditEvents(sqlite, 'ws1').filter(
-      (event) => event.action === 'member.remove',
+      (event) => event.type === 'member.remove',
     )
     expect(removals).toHaveLength(1)
-    expect(JSON.parse(removals[0]!.detail!)).toMatchObject({
+    expect(JSON.parse(removals[0]!.payload!)).toMatchObject({
       revoked_api_token_count: 1,
       revoked_oauth_token_count: 3,
     })
@@ -1356,16 +1379,16 @@ describe('team-management service', () => {
         .get(),
     ).toEqual({ oauth_token_version: 1 })
     const removals = readAuditEvents(sqlite, 'ws1').filter(
-      (event) => event.action === 'member.remove',
+      (event) => event.type === 'member.remove',
     )
     expect(removals).toHaveLength(2)
-    expect(JSON.parse(removals[1]!.detail!)).toMatchObject({
+    expect(JSON.parse(removals[1]!.payload!)).toMatchObject({
       revoked_api_token_count: 0,
       revoked_oauth_token_count: 0,
     })
     expect(
       readAuditEvents(sqlite, 'ws1').filter(
-        (event) => event.action === 'member.credentials.revoke',
+        (event) => event.type === 'member.credentials.revoke',
       ),
     ).toHaveLength(0)
   })
@@ -1505,13 +1528,13 @@ describe('team-management service', () => {
     })
     expect(
       readAuditEvents(sqlite, 'ws1').filter(
-        (event) => event.action === 'member.remove',
+        (event) => event.type === 'member.remove',
       ),
     ).toHaveLength(1)
     const removalAudit = readAuditEvents(sqlite, 'ws1').find(
-      (event) => event.action === 'member.remove',
+      (event) => event.type === 'member.remove',
     )!
-    expect(JSON.parse(removalAudit.detail!)).toEqual({
+    expect(JSON.parse(removalAudit.payload!)).toEqual({
       email: 'u2@example.com',
       name: 'User u2',
       revoked_api_token_count: 1,
@@ -1574,15 +1597,15 @@ describe('team-management service', () => {
         .get(),
     ).toEqual({ oauth_token_version: 0 })
     const audits = readAuditEvents(sqlite, 'ws1').filter(
-      (event) => event.action === 'member.remove',
+      (event) => event.type === 'member.remove',
     )
     expect(
       readAuditEvents(sqlite, 'ws1').filter(
-        (event) => event.action === 'member.credentials.revoke',
+        (event) => event.type === 'member.credentials.revoke',
       ),
     ).toHaveLength(0)
     if (scenario === 'elsewhere')
-      expect(JSON.parse(audits[0]!.detail!)).toMatchObject({
+      expect(JSON.parse(audits[0]!.payload!)).toMatchObject({
         revoked_api_token_count: 0,
         revoked_oauth_token_count: 0,
       })
@@ -1633,12 +1656,12 @@ describe('team-management service', () => {
         .get(),
     ).toEqual({ count: 0 })
     const credentialAudits = readAuditEvents(sqlite, 'ws1').filter(
-      (event) => event.action === 'cli.refresh_credential.revoke',
+      (event) => event.type === 'cli.refresh_credential.revoke',
     )
     expect(credentialAudits).toHaveLength(3)
     for (const audit of credentialAudits) {
       expect(audit.actor_user_id).toBe('u1')
-      expect(JSON.parse(audit.detail!)).toEqual(
+      expect(JSON.parse(audit.payload!)).toEqual(
         expect.objectContaining({
           reason: 'member_removal',
           target_user_id: 'u2',
@@ -1824,7 +1847,7 @@ describe('team-management service', () => {
     })
     expect(
       readAuditEvents(sqlite, 'ws1')
-        .map((event) => event.action)
+        .map((event) => event.type)
         .sort(),
     ).toEqual(['member.remove'])
     const activity = await loadAuditEventsPage(db, 'ws1', 1)
@@ -2073,18 +2096,18 @@ describe('team-management service', () => {
         .get(),
     ).toEqual({ handler_user_id: 'u1' })
     const audits = readAuditEvents(sqlite, 'ws1').filter(
-      (event) => event.action === 'assets.transfer',
+      (event) => event.type === 'assets.transfer',
     )
     expect(audits).toHaveLength(1)
-    expect(audits[0]!.action).toBe('assets.transfer')
-    expect(JSON.parse(audits[0]!.detail!).artifact_count).toBe(2)
+    expect(audits[0]!.type).toBe('assets.transfer')
+    expect(JSON.parse(audits[0]!.payload!).artifact_count).toBe(2)
 
     await expect(
       transferRemovedMemberAssets(db, user('u1'), 'u2', 'u1'),
     ).resolves.toEqual({ kind: 'ok' })
     expect(
       readAuditEvents(sqlite, 'ws1').filter(
-        (event) => event.action === 'assets.transfer',
+        (event) => event.type === 'assets.transfer',
       ),
     ).toHaveLength(1)
     expect(readInboxCount(sqlite, 'ws1', 'u1')).toBe(1)
@@ -2212,9 +2235,9 @@ describe('team-management service', () => {
     )
     expect(readUserWorkspaceId(sqlite, 'u2')).toBe('ws1')
     expect(readMembershipStatus(sqlite, 'u2', 'ws1')).toBe('active')
-    expect(readAuditEvents(sqlite, 'ws1').map((event) => event.action)).toEqual(
-      ['member.restore'],
-    )
+    expect(readAuditEvents(sqlite, 'ws1').map((event) => event.type)).toEqual([
+      'member.restore',
+    ])
     await expect(restoreWorkspaceMember(db, user('u1'), 'u2')).resolves.toEqual(
       { kind: 'ok' },
     )
@@ -2275,7 +2298,7 @@ describe('team-management service', () => {
     seedContributor(sqlite, 'writer')
     seedAdmin(sqlite, 'audited')
     seedAdmin(sqlite, 'writer')
-    sqlite.exec(`INSERT INTO audit_events (id,workspace_id,subject_type,subject_id,action,created_at)
+    sqlite.exec(`INSERT INTO activities (id,workspace_id,subject_type,subject_id,type,created_at)
       VALUES ('grant','ws1','user','audited','admin.grant','2025')`)
 
     await ensureWorkspaceAdmin(db, 'ws1', '2026')
@@ -2698,17 +2721,17 @@ function readWorkspaceCount(db: DatabaseSync) {
 function readAuditEvents(db: DatabaseSync, workspaceId: string) {
   return db
     .prepare(
-      `SELECT action, subject_type, subject_id, actor_user_id, detail
-       FROM audit_events
-       WHERE workspace_id = ?
+      `SELECT type, subject_type, subject_id, actor_user_id, payload
+       FROM activities
+       WHERE workspace_id = ? AND subject_type IS NOT NULL
        ORDER BY created_at ASC, rowid ASC`,
     )
     .all(workspaceId) as Array<{
-    action: string
+    type: string
     subject_type: string
     subject_id: string
     actor_user_id: string | null
-    detail: string | null
+    payload: string | null
   }>
 }
 

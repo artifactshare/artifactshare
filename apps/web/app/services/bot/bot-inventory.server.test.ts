@@ -89,10 +89,10 @@ function botState(botUserId: string) {
 function stopAudits(botUserId: string) {
   return sqlite
     .prepare(
-      `SELECT actor_user_id AS actor, detail FROM audit_events
-       WHERE action = 'bot.stop' AND subject_id = ?`,
+      `SELECT actor_user_id AS actor, payload FROM activities
+       WHERE type = 'bot.stop' AND subject_id = ?`,
     )
-    .all(botUserId) as Array<{ actor: string | null; detail: string }>
+    .all(botUserId) as Array<{ actor: string | null; payload: string }>
 }
 
 function recordUse(botUserId: string, at: Date) {
@@ -160,7 +160,10 @@ describe('unused bots', () => {
     expect(stopAudits(bot)).toEqual([
       {
         actor: null,
-        detail: JSON.stringify({ name: 'Nightly report', reason: 'unused' }),
+        payload: JSON.stringify({
+          name: 'Nightly report',
+          reason: 'unused',
+        }),
       },
     ])
     expect(sent.map((m) => m.to).sort()).toEqual([
@@ -270,7 +273,7 @@ describe('orphaned bots', () => {
     expect(stopAudits(bot)).toEqual([
       {
         actor: null,
-        detail: JSON.stringify({
+        payload: JSON.stringify({
           name: 'Digest',
           reason: 'destinations-archived',
         }),

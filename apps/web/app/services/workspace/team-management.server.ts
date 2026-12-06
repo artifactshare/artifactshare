@@ -340,15 +340,15 @@ export async function transferRemovedMemberAssets(
   await runD1Batch(
     db,
     db
-      .insertInto('audit_events')
+      .insertInto('activities')
       .columns([
         'id',
         'workspace_id',
         'actor_user_id',
-        'action',
+        'type',
         'subject_type',
         'subject_id',
-        'detail',
+        'payload',
         'created_at',
       ])
       .expression((eb) =>
@@ -374,11 +374,11 @@ export async function transferRemovedMemberAssets(
             eb.val(nanoid(16)).as('id'),
             eb.val(actor.workspaceId).as('workspace_id'),
             eb.val(actor.id).as('actor_user_id'),
-            eb.val('assets.transfer').as('action'),
+            eb.val('assets.transfer').as('type'),
             eb.val('user').as('subject_type'),
             eb.val(targetUserId).as('subject_id'),
             sql<string>`json_object('recipient_user_id', ${recipientUserId}, 'recipient_email', users.email, 'artifact_count', (SELECT COUNT(*) FROM shareables WHERE workspace_id = ${actor.workspaceId} AND owner_user_id = ${targetUserId}))`.as(
-              'detail',
+              'payload',
             ),
             eb.val(now).as('created_at'),
           ]),
@@ -558,15 +558,15 @@ export async function restoreWorkspaceMember(
   await runD1Batch(
     db,
     db
-      .insertInto('audit_events')
+      .insertInto('activities')
       .columns([
         'id',
         'workspace_id',
         'actor_user_id',
-        'action',
+        'type',
         'subject_type',
         'subject_id',
-        'detail',
+        'payload',
         'created_at',
       ])
       .expression((eb) =>
@@ -578,10 +578,10 @@ export async function restoreWorkspaceMember(
             eb.val(nanoid(16)).as('id'),
             eb.val(actor.workspaceId).as('workspace_id'),
             eb.val(actor.id).as('actor_user_id'),
-            eb.val('member.restore').as('action'),
+            eb.val('member.restore').as('type'),
             eb.val('user').as('subject_type'),
             eb.val(targetUserId).as('subject_id'),
-            eb.val(detail).as('detail'),
+            eb.val(detail).as('payload'),
             eb.val(now).as('created_at'),
           ]),
       ),
@@ -702,15 +702,15 @@ export async function transferWorkspaceOwner(
     return { kind: 'not-found' }
   }
   const auditInsert = db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -732,10 +732,10 @@ export async function transferWorkspaceOwner(
           eb.val(auditId).as('id'),
           eb.val(actor.workspaceId).as('workspace_id'),
           eb.val(actor.id).as('actor_user_id'),
-          eb.val('owner.transfer').as('action'),
+          eb.val('owner.transfer').as('type'),
           eb.val('user').as('subject_type'),
           eb.val(targetUserId).as('subject_id'),
-          eb.val(transferDetail).as('detail'),
+          eb.val(transferDetail).as('payload'),
           eb.val(now).as('created_at'),
         ]),
     )
@@ -770,12 +770,12 @@ export async function transferWorkspaceOwner(
     .where(({ exists }) =>
       exists(
         db
-          .selectFrom('audit_events')
+          .selectFrom('activities')
           .select('id')
           .where('id', '=', auditId)
           .where('workspace_id', '=', actor.workspaceId)
           .where('actor_user_id', '=', actor.id)
-          .where('action', '=', 'owner.transfer'),
+          .where('type', '=', 'owner.transfer'),
       ),
     )
 
@@ -790,7 +790,7 @@ export async function transferWorkspaceOwner(
       .where('role', '=', 'owner')
       .executeTakeFirst(),
     db
-      .selectFrom('audit_events')
+      .selectFrom('activities')
       .select('id')
       .where('id', '=', auditId)
       .executeTakeFirst(),
@@ -889,19 +889,19 @@ export async function removeWorkspaceMember(
   // after our own version increment and workspace move, without admitting a
   // request whose initial guard failed.
   const removalGuard = sql<boolean>`${membershipGuard} and exists (
-    select 1 from audit_events where id = ${removalAuditId}
+    select 1 from activities where id = ${removalAuditId}
   )`
   const removalBatch: Compilable<unknown>[] = [
     db
-      .insertInto('audit_events')
+      .insertInto('activities')
       .columns([
         'id',
         'workspace_id',
         'actor_user_id',
-        'action',
+        'type',
         'subject_type',
         'subject_id',
-        'detail',
+        'payload',
         'created_at',
       ])
       .expression((eb) =>
@@ -919,10 +919,10 @@ export async function removeWorkspaceMember(
             eb.val(removalAuditId).as('id'),
             eb.val(oldWorkspaceId).as('workspace_id'),
             eb.val(actor.id).as('actor_user_id'),
-            eb.val('member.remove').as('action'),
+            eb.val('member.remove').as('type'),
             eb.val('user').as('subject_type'),
             eb.val(targetUserId).as('subject_id'),
-            removalDetail.as('detail'),
+            removalDetail.as('payload'),
             eb.val(now).as('created_at'),
           ]),
       ),
@@ -1168,15 +1168,15 @@ async function runRoleMutationBatch(
     target_user_id: targetUserId,
   })
   const audit = db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -1196,10 +1196,10 @@ async function runRoleMutationBatch(
           eb.val(auditId).as('id'),
           eb.val(actor.workspaceId).as('workspace_id'),
           eb.val(actor.id).as('actor_user_id'),
-          eb.val(action).as('action'),
+          eb.val(action).as('type'),
           eb.val('user').as('subject_type'),
           eb.val(targetUserId).as('subject_id'),
-          eb.val(detail).as('detail'),
+          eb.val(detail).as('payload'),
           eb.val(now).as('created_at'),
         ]),
     )
@@ -1212,7 +1212,7 @@ async function runRoleMutationBatch(
     .where('status', '=', 'active')
     .where(({ exists }) =>
       exists(
-        db.selectFrom('audit_events').select('id').where('id', '=', auditId),
+        db.selectFrom('activities').select('id').where('id', '=', auditId),
       ),
     )
   await runD1Batch(db, audit, update)

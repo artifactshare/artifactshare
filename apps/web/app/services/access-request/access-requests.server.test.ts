@@ -287,16 +287,16 @@ describe('access request service', () => {
     if (created.kind !== 'created') throw new Error('request setup failed')
 
     const createdEvent = await db
-      .selectFrom('audit_events')
-      .select(['workspace_id', 'actor_user_id', 'action', 'detail'])
+      .selectFrom('activities')
+      .select(['workspace_id', 'actor_user_id', 'type', 'payload'])
       .where('id', '=', `access-request-created:${created.requestId}`)
       .executeTakeFirstOrThrow()
     expect(createdEvent).toMatchObject({
       workspace_id: OWNER.workspaceId,
       actor_user_id: REQUESTER.id,
-      action: 'access_request.created',
+      type: 'access_request.created',
     })
-    expect(JSON.parse(createdEvent.detail!)).toMatchObject({
+    expect(JSON.parse(createdEvent.payload!)).toMatchObject({
       access_request_id: created.requestId,
       artifact_id: 'artifact',
       artifact_title: 'Roadmap.html',
@@ -314,15 +314,15 @@ describe('access request service', () => {
       }),
     ).resolves.toEqual({ kind: 'processed', status: 'approved' })
     const decisionEvent = await db
-      .selectFrom('audit_events')
-      .select(['actor_user_id', 'action', 'detail'])
+      .selectFrom('activities')
+      .select(['actor_user_id', 'type', 'payload'])
       .where('id', '=', `access-request-decision:${created.requestId}`)
       .executeTakeFirstOrThrow()
     expect(decisionEvent).toMatchObject({
       actor_user_id: OWNER.id,
-      action: 'access_request.approved',
+      type: 'access_request.approved',
     })
-    expect(JSON.parse(decisionEvent.detail!)).toMatchObject({
+    expect(JSON.parse(decisionEvent.payload!)).toMatchObject({
       actor_name: OWNER.name,
       actor_email: OWNER.email,
       resolution_scope: 'artifact',
@@ -332,7 +332,7 @@ describe('access request service', () => {
     await db.deleteFrom('shareables').where('id', '=', 'artifact').execute()
     await expect(
       db
-        .selectFrom('audit_events')
+        .selectFrom('activities')
         .select(({ fn }) => fn.countAll<number>().as('count'))
         .where('subject_id', '=', created.requestId)
         .executeTakeFirstOrThrow(),

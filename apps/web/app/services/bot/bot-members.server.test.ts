@@ -100,15 +100,15 @@ function seedProject(
     )
 }
 
-function auditRows(action: string) {
+function auditRows(type: string) {
   return sqlite
     .prepare(
-      `SELECT action, subject_id, detail FROM audit_events WHERE action = ? ORDER BY created_at`,
+      `SELECT type, subject_id, payload FROM activities WHERE type = ? ORDER BY created_at`,
     )
-    .all(action) as Array<{
-    action: string
+    .all(type) as Array<{
+    type: string
     subject_id: string
-    detail: string
+    payload: string
   }>
 }
 
@@ -203,7 +203,7 @@ describe('createWorkspaceBot', () => {
       expect(
         sqlite
           .prepare(
-            "SELECT count(*) AS n FROM audit_events WHERE action = 'bot.create'",
+            "SELECT count(*) AS n FROM activities WHERE type = 'bot.create'",
           )
           .get(),
       ).toEqual({ n: 0 })
@@ -273,16 +273,16 @@ describe('createWorkspaceBot', () => {
 
     const audits = auditRows('bot.create')
     expect(audits).toHaveLength(1)
-    const detail = JSON.parse(audits[0]!.detail)
-    expect(detail).toEqual({
+    const payload = JSON.parse(audits[0]!.payload)
+    expect(payload).toEqual({
       name: 'Deploy bot',
       project_id: 'proj1',
       project_ids: ['proj1'],
       project_name: 'Project proj1',
     })
     // No token, hash, or generated email in the audit detail.
-    expect(audits[0]!.detail).not.toContain(result.token)
-    expect(audits[0]!.detail).not.toContain(result.email)
+    expect(audits[0]!.payload).not.toContain(result.token)
+    expect(audits[0]!.payload).not.toContain(result.email)
   })
 
   test('adds a contributor grant for a private destination', async () => {
@@ -964,9 +964,9 @@ describe('ordinary bot approved destinations', () => {
       projectId: 'b',
       approvedProjects: [{ id: 'b' }],
     })
-    expect(JSON.parse(auditRows('bot.destinations.update')[0]!.detail)).toEqual(
-      { name: 'Reports', project_id: 'b', project_ids: ['b'] },
-    )
+    expect(
+      JSON.parse(auditRows('bot.destinations.update')[0]!.payload),
+    ).toEqual({ name: 'Reports', project_id: 'b', project_ids: ['b'] })
   })
 })
 
@@ -1237,15 +1237,15 @@ describe('bots a project manager issues', () => {
     expect(destinationsOf(bot.botUserId)).toEqual([{ project: 'proj1' }])
     const audits = sqlite
       .prepare(
-        "SELECT actor_user_id, subject_id, detail FROM audit_events WHERE action = 'bot.create'",
+        "SELECT actor_user_id, subject_id, payload FROM activities WHERE type = 'bot.create'",
       )
-      .all() as { actor_user_id: string; subject_id: string; detail: string }[]
+      .all() as { actor_user_id: string; subject_id: string; payload: string }[]
     expect(audits).toHaveLength(1)
     expect(audits[0]).toMatchObject({
       actor_user_id: 'mgr',
       subject_id: bot.botUserId,
     })
-    expect(JSON.parse(audits[0]!.detail)).toMatchObject({
+    expect(JSON.parse(audits[0]!.payload)).toMatchObject({
       project_id: 'proj1',
       project_ids: ['proj1'],
       role: 'contributor',

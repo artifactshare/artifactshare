@@ -219,7 +219,7 @@ test('failed removal preserves the workspace and credentials; retry rejects them
   ).toEqual({ status: 'active' })
   expect(
     sqlite
-      .prepare("SELECT id FROM audit_events WHERE action = 'member.remove'")
+      .prepare("SELECT id FROM activities WHERE type = 'member.remove'")
       .all(),
   ).toEqual([])
   expect(

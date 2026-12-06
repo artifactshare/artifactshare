@@ -205,7 +205,10 @@ function botCancellationEligible(botUserId: string | Expression<unknown>) {
     AND NOT EXISTS (SELECT 1 FROM comment_threads t WHERE t.created_by_id = ${botUserId})
     AND NOT EXISTS (SELECT 1 FROM comment_messages m WHERE m.created_by_id = ${botUserId})
     AND NOT EXISTS (SELECT 1 FROM artifact_keys k WHERE k.owner_user_id = ${botUserId})
-    AND NOT EXISTS (SELECT 1 FROM audit_events a WHERE a.actor_user_id = ${botUserId})
+    AND NOT EXISTS (
+      SELECT 1 FROM activities a
+      WHERE a.actor_user_id = ${botUserId} AND a.subject_type IS NOT NULL
+    )
     AND NOT EXISTS (
       SELECT 1 FROM shareables s
       JOIN agent_profiles p ON p.id = s.created_by_agent_profile_id
@@ -674,15 +677,15 @@ async function createBot(
     )
 
   const auditInsert = db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -693,7 +696,7 @@ async function createBot(
           eb.val(nanoid()).as('id'),
           eb.val(actor.workspaceId).as('workspace_id'),
           eb.val(actor.id).as('actor_user_id'),
-          eb.val('bot.create').as('action'),
+          eb.val('bot.create').as('type'),
           eb.val('user').as('subject_type'),
           eb.val(botUserId).as('subject_id'),
           eb
@@ -706,7 +709,7 @@ async function createBot(
                 ...(issue ? { role: issue.role } : {}),
               }),
             )
-            .as('detail'),
+            .as('payload'),
           eb.val(now).as('created_at'),
         ]),
     )
@@ -898,15 +901,15 @@ export async function cancelWorkspaceBot(
   const eligible = botCancellationEligible(botUserId)
   const now = nowIso()
   const audit = db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -920,10 +923,10 @@ export async function cancelWorkspaceBot(
           eb.val(nanoid()).as('id'),
           eb.val(actor.workspaceId).as('workspace_id'),
           eb.val(actor.id).as('actor_user_id'),
-          eb.val('bot.cancel').as('action'),
+          eb.val('bot.cancel').as('type'),
           eb.val('user').as('subject_type'),
           eb.val(botUserId).as('subject_id'),
-          eb.val(JSON.stringify({ name: bot.name })).as('detail'),
+          eb.val(JSON.stringify({ name: bot.name })).as('payload'),
           eb.val(now).as('created_at'),
         ]),
     )
@@ -1042,15 +1045,15 @@ export async function stopBot(
     .$if(input.when !== undefined, (query) => query.where(input.when!))
 
   const revokeAudits = db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -1066,7 +1069,7 @@ export async function stopBot(
           sql<string>`lower(hex(randomblob(16)))`.as('id'),
           eb.val(workspaceId).as('workspace_id'),
           eb.val(input.actorUserId).as('actor_user_id'),
-          eb.val('cli.refresh_credential.revoke').as('action'),
+          eb.val('cli.refresh_credential.revoke').as('type'),
           eb.val('user').as('subject_type'),
           eb.val(botUserId).as('subject_id'),
           sql<string>`json_object(
@@ -1074,7 +1077,7 @@ export async function stopBot(
             'family_id', credential.family_id,
             'target_user_id', ${botUserId},
             'reason', ${input.reason ?? 'admin'}
-          )`.as('detail'),
+          )`.as('payload'),
           eb.val(marker).as('created_at'),
         ]),
     )
@@ -1118,15 +1121,15 @@ export async function stopBot(
     .where(stoppedNow)
 
   const stopAudit = db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -1138,7 +1141,7 @@ export async function stopBot(
           eb.val(nanoid()).as('id'),
           eb.val(workspaceId).as('workspace_id'),
           eb.val(input.actorUserId).as('actor_user_id'),
-          eb.val('bot.stop').as('action'),
+          eb.val('bot.stop').as('type'),
           eb.val('user').as('subject_type'),
           eb.val(botUserId).as('subject_id'),
           eb
@@ -1149,7 +1152,7 @@ export async function stopBot(
                   : { name: bot.name },
               ),
             )
-            .as('detail'),
+            .as('payload'),
           eb.val(marker).as('created_at'),
         ]),
     )
@@ -1346,15 +1349,15 @@ export async function reissueWorkspaceBotCredential(
     )
 
   const reissueAudit = db
-    .insertInto('audit_events')
+    .insertInto('activities')
     .columns([
       'id',
       'workspace_id',
       'actor_user_id',
-      'action',
+      'type',
       'subject_type',
       'subject_id',
-      'detail',
+      'payload',
       'created_at',
     ])
     .expression((eb) =>
@@ -1366,10 +1369,10 @@ export async function reissueWorkspaceBotCredential(
           eb.val(nanoid()).as('id'),
           eb.val(actor.workspaceId).as('workspace_id'),
           eb.val(actor.id).as('actor_user_id'),
-          eb.val('bot.credential.reissue').as('action'),
+          eb.val('bot.credential.reissue').as('type'),
           eb.val('user').as('subject_type'),
           eb.val(botUserId).as('subject_id'),
-          eb.val(JSON.stringify({ name: bot.name })).as('detail'),
+          eb.val(JSON.stringify({ name: bot.name })).as('payload'),
           eb.val(now).as('created_at'),
         ]),
     )

@@ -628,9 +628,9 @@ test('adoption preserves provenance, replaces scope, and audits repeated assignm
     (await edit(jsonArgs(created.id, 'POST', { retain_versions: 1 }))).status,
   ).toBe(404)
   const events = await fixture
-    .db!.selectFrom('audit_events')
+    .db!.selectFrom('activities')
     .selectAll()
-    .where('action', '=', 'artifact.publisher_adopted')
+    .where('type', '=', 'artifact.publisher_adopted')
     .execute()
   expect(events).toHaveLength(2)
   expect(events[0]).toMatchObject({
@@ -639,7 +639,7 @@ test('adoption preserves provenance, replaces scope, and audits repeated assignm
     subject_type: 'shareable',
     subject_id: created.id,
   })
-  expect(JSON.parse(events[0]!.detail!)).toEqual({
+  expect(JSON.parse(events[0]!.payload!)).toEqual({
     artifact_title: 'report.html',
     previous_publisher_client_id: 'client1',
     previous_publisher_client_name: 'Reports',
@@ -992,13 +992,13 @@ test('adoption compare-and-set and failed audit cannot mutate assignment', async
   ).toEqual({ kind: 'conflict' })
   expect(
     await fixture
-      .db!.selectFrom('audit_events')
+      .db!.selectFrom('activities')
       .selectAll()
-      .where('action', '=', 'artifact.publisher_adopted')
+      .where('type', '=', 'artifact.publisher_adopted')
       .execute(),
   ).toEqual([])
   fixture.current!.exec(
-    "CREATE TRIGGER reject_adoption BEFORE INSERT ON audit_events WHEN NEW.action = 'artifact.publisher_adopted' BEGIN SELECT RAISE(ABORT, 'audit failure'); END",
+    "CREATE TRIGGER reject_adoption BEFORE INSERT ON activities WHEN NEW.type = 'artifact.publisher_adopted' BEGIN SELECT RAISE(ABORT, 'audit failure'); END",
   )
   await expect(
     adoptPublisherArtifact(
@@ -1065,9 +1065,9 @@ test('adoption rejects foreign clients, foreign artifacts, nonowners and revoked
   ).toEqual({ kind: 'not-found' })
   expect(
     await fixture
-      .db!.selectFrom('audit_events')
+      .db!.selectFrom('activities')
       .select('id')
-      .where('action', '=', 'artifact.publisher_adopted')
+      .where('type', '=', 'artifact.publisher_adopted')
       .execute(),
   ).toEqual([])
 })

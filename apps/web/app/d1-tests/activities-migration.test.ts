@@ -14,6 +14,41 @@ const at = '2026-12-01T00:00:00.000Z'
 const BASELINE = '0055_d1_name_cutover_clean_rebuild_v2.sql'
 const ACTIVITIES = '0146_activities.sql'
 const DROP_EVENTS = '0147_drop_events.sql'
+const AUDIT_ACTIVITIES = '0148_audit_activities.sql'
+
+interface SeededAuditEvent {
+  id: string
+  actor: string | null
+  action: string
+  subjectType: string
+  subjectId: string
+  detail: string
+}
+
+const REMOVAL: SeededAuditEvent = {
+  id: 'removal',
+  actor: 'owner',
+  action: 'member.remove',
+  subjectType: 'user',
+  subjectId: 'owner',
+  detail: '{"email":"owner@example.com"}',
+}
+const ATTEMPTING: SeededAuditEvent = {
+  id: 'access-request-notification:x',
+  actor: null,
+  action: 'access_request.email.attempting',
+  subjectType: 'access_request',
+  subjectId: 'request-1',
+  detail: '{"delivery_outcome":"attempting"}',
+}
+const SUCCEEDED: SeededAuditEvent = {
+  id: 'access-request-notification:y',
+  actor: null,
+  action: 'access_request.email.succeeded',
+  subjectType: 'access_request',
+  subjectId: 'request-2',
+  detail: '{"delivery_outcome":"succeeded"}',
+}
 
 async function runSql(source: string, keepPragma = true) {
   await database.batch(
@@ -38,6 +73,83 @@ async function rows(table: string) {
       )
       .all()
   ).results
+}
+
+async function feedRows() {
+  return (
+    await database
+      .prepare(
+        `SELECT id, workspace_id, type, shareable_id, actor_user_id, subject_id, payload, created_at FROM activities WHERE subject_type IS NULL ORDER BY id`,
+      )
+      .all()
+  ).results
+}
+
+async function auditRows() {
+  return (
+    await database
+      .prepare(
+        `SELECT id, workspace_id, type, shareable_id, actor_user_id, subject_type, subject_id, payload, created_at FROM activities WHERE subject_type IS NOT NULL ORDER BY id`,
+      )
+      .all()
+  ).results
+}
+
+async function auditEventRows() {
+  return (
+    await database
+      .prepare(
+        `SELECT id, workspace_id, actor_user_id, action, subject_type, subject_id, detail, created_at FROM audit_events ORDER BY id`,
+      )
+      .all()
+  ).results
+}
+
+async function attemptIds() {
+  return (
+    await database
+      .prepare(
+        'SELECT id FROM access_request_notification_attempts ORDER BY id',
+      )
+      .all<{ id: string }>()
+  ).results.map((row) => row.id)
+}
+
+async function insertAuditEvent(event: SeededAuditEvent) {
+  await database
+    .prepare(
+      `INSERT INTO audit_events (id, workspace_id, actor_user_id, action, subject_type, subject_id, detail, created_at)
+       VALUES (?1, 'ws', ?2, ?3, ?4, ?5, ?6, ?7)`,
+    )
+    .bind(
+      event.id,
+      event.actor,
+      event.action,
+      event.subjectType,
+      event.subjectId,
+      event.detail,
+      at,
+    )
+    .run()
+}
+
+async function seedAuditEvents() {
+  for (const event of [REMOVAL, ATTEMPTING, SUCCEEDED])
+    await insertAuditEvent(event)
+}
+
+function activityOf(event: SeededAuditEvent) {
+  return {
+    id: event.id,
+    workspace_id: 'ws',
+    type: event.action,
+    shareable_id: null,
+    actor_user_id: event.actor,
+    subject_type: event.subjectType,
+    subject_id: event.subjectId,
+    payload: event.detail,
+    created_at: at,
+  }
 }
 
 beforeAll(async () => {
@@ -127,4 +239,103 @@ test('keeps events when a row is missing from activities', async () => {
   await expect(runSql(migrationSql(DROP_EVENTS))).rejects.toThrow()
 
   expect(await rows('events')).toHaveLength(2)
+})
+
+test('moves the audit log into activities and leaves the feed rows alone', async () => {
+  await seedAuditEvents()
+  await runSql(migrationSql(ACTIVITIES))
+  await runSql(migrationSql(DROP_EVENTS))
+  const feed = await rows('activities')
+  expect(feed).toHaveLength(2)
+
+  await runSql(migrationSql(AUDIT_ACTIVITIES))
+
+  expect(await feedRows()).toEqual(feed)
+  expect(await auditRows()).toEqual([
+    activityOf(SUCCEEDED),
+    activityOf(REMOVAL),
+  ])
+  expect(await attemptIds()).toEqual([ATTEMPTING.id, SUCCEEDED.id])
+})
+
+test('copies what the previous Worker still writes to audit_events', async () => {
+  await seedAuditEvents()
+  await runSql(migrationSql(ACTIVITIES))
+  await runSql(migrationSql(DROP_EVENTS))
+  await runSql(migrationSql(AUDIT_ACTIVITIES))
+
+  const late: SeededAuditEvent = {
+    id: 'late-bot',
+    actor: 'owner',
+    action: 'bot.create',
+    subjectType: 'user',
+    subjectId: 'owner',
+    detail: '{"name":"Nightly"}',
+  }
+  const lateAttempt: SeededAuditEvent = {
+    id: 'access-request-notification:z',
+    actor: null,
+    action: 'access_request.slack.attempting',
+    subjectType: 'access_request',
+    subjectId: 'request-3',
+    detail: '{"delivery_outcome":"attempting"}',
+  }
+  await insertAuditEvent(late)
+  await insertAuditEvent(lateAttempt)
+
+  expect(await auditRows()).toEqual([
+    activityOf(SUCCEEDED),
+    activityOf(late),
+    activityOf(REMOVAL),
+  ])
+  expect(await attemptIds()).toEqual([
+    ATTEMPTING.id,
+    SUCCEEDED.id,
+    lateAttempt.id,
+  ])
+
+  await database
+    .prepare(
+      `UPDATE audit_events SET action = 'access_request.slack.succeeded', detail = ?1 WHERE id = ?2`,
+    )
+    .bind('{"delivery_outcome":"succeeded"}', lateAttempt.id)
+    .run()
+
+  expect(await auditRows()).toEqual([
+    activityOf(SUCCEEDED),
+    activityOf({
+      ...lateAttempt,
+      action: 'access_request.slack.succeeded',
+      detail: '{"delivery_outcome":"succeeded"}',
+    }),
+    activityOf(late),
+    activityOf(REMOVAL),
+  ])
+})
+
+test('aborts and keeps both tables when an audit id already names an activity', async () => {
+  await seedAuditEvents()
+  await runSql(migrationSql(ACTIVITIES))
+  await runSql(migrationSql(DROP_EVENTS))
+  await database
+    .prepare(
+      `INSERT INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, payload, created_at)
+       VALUES (?1, 'ws', 'artifact_viewed', 'artifact', NULL, NULL, NULL, ?2)`,
+    )
+    .bind(REMOVAL.id, at)
+    .run()
+  const feed = await rows('activities')
+  const audited = await auditEventRows()
+
+  await expect(runSql(migrationSql(AUDIT_ACTIVITIES))).rejects.toThrow()
+
+  expect(await rows('activities')).toEqual(feed)
+  expect(await auditEventRows()).toEqual(audited)
+  expect(
+    await database
+      .prepare(
+        `SELECT name FROM sqlite_master WHERE name IN ('activities_next', 'access_request_notification_attempts') OR name LIKE '_migration_%'`,
+      )
+      .all(),
+  ).toMatchObject({ results: [] })
 })

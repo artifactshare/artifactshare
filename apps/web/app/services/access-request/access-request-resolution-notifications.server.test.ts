@@ -89,12 +89,12 @@ describe('access request resolution notifications', () => {
 
       const audits = await resolutionAudits(db)
       expect(audits).toHaveLength(2)
-      expect(audits.map((row) => row.action).sort()).toEqual([
+      expect(audits.map((row) => row.type).sort()).toEqual([
         'access_request.email.succeeded',
         'access_request.slack.succeeded',
       ])
       for (const row of audits) {
-        expect(JSON.parse(row.detail!)).toMatchObject({
+        expect(JSON.parse(row.payload!)).toMatchObject({
           recipient_id: 'requester',
           recipient_email: 'requester@example.com',
           notification_purpose: 'resolution',
@@ -124,9 +124,10 @@ describe('access request resolution notifications', () => {
       ),
     ).resolves.toBeUndefined()
 
-    expect(
-      (await resolutionAudits(db)).map((row) => row.action).sort(),
-    ).toEqual(['access_request.email.failed', 'access_request.slack.failed'])
+    expect((await resolutionAudits(db)).map((row) => row.type).sort()).toEqual([
+      'access_request.email.failed',
+      'access_request.slack.failed',
+    ])
     const logged = JSON.stringify(error.mock.calls)
     expect(logged).not.toContain('mail secret')
     expect(logged).not.toContain('slack secret')
@@ -134,7 +135,7 @@ describe('access request resolution notifications', () => {
 
   test('notifies a pending request that predates the created-event trigger', async () => {
     await db
-      .deleteFrom('audit_events')
+      .deleteFrom('activities')
       .where('id', '=', 'access-request-created:request-1')
       .execute()
     await setResolution(db, 'approved')
@@ -171,7 +172,7 @@ describe('access request resolution notifications', () => {
     ).resolves.toBeUndefined()
 
     expect(mail.send).toHaveBeenCalledOnce()
-    expect((await resolutionAudits(db)).map((row) => row.action)).toEqual([
+    expect((await resolutionAudits(db)).map((row) => row.type)).toEqual([
       'access_request.email.succeeded',
     ])
     expect(JSON.stringify(error.mock.calls)).toContain(
@@ -379,13 +380,18 @@ async function setResolution(db: Kysely<DB>, status: 'approved' | 'rejected') {
 
 async function resolutionAudits(db: Kysely<DB>) {
   const rows = await db
-    .selectFrom('audit_events')
-    .select(['action', 'detail'])
+    .selectFrom('activities')
+    .select(['type', 'payload'])
     .where('subject_id', '=', 'request-1')
-    .where('action', 'like', 'access_request.%')
+    .where('type', 'in', [
+      'access_request.email.succeeded',
+      'access_request.email.failed',
+      'access_request.slack.succeeded',
+      'access_request.slack.failed',
+    ])
     .execute()
   return rows.filter((row) => {
-    const detail = row.detail ? JSON.parse(row.detail) : null
-    return detail?.notification_purpose === 'resolution'
+    const payload = row.payload ? JSON.parse(row.payload) : null
+    return payload?.notification_purpose === 'resolution'
   })
 }

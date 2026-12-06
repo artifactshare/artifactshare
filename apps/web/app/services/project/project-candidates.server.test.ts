@@ -351,9 +351,9 @@ describe('project candidate search', () => {
       )`)
       .run()
     sqlite
-      .prepare(`INSERT INTO audit_events (
-        id, workspace_id, actor_user_id, action, subject_type, subject_id,
-        detail, created_at
+      .prepare(`INSERT INTO activities (
+        id, workspace_id, actor_user_id, type, subject_type, subject_id,
+        payload, created_at
       ) VALUES (
         'audit-bot-1', 'ws1', 'u1', 'bot.create', 'user', 'bot-1',
         '{"project_id":"project-05"}', '2026-02-01T00:00:00.000Z'
@@ -386,9 +386,9 @@ describe('project candidate search', () => {
       )`)
       .run()
     sqlite
-      .prepare(`INSERT INTO audit_events (
-        id, workspace_id, actor_user_id, action, subject_type, subject_id,
-        detail, created_at
+      .prepare(`INSERT INTO activities (
+        id, workspace_id, actor_user_id, type, subject_type, subject_id,
+        payload, created_at
       ) VALUES (
         'audit-bot-failed', 'ws1', 'u1', 'bot.create', 'user', 'bot-failed',
         '{"project_id":"project-06"}', '2026-03-01T00:00:00.000Z'

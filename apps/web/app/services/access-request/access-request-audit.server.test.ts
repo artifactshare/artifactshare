@@ -19,15 +19,15 @@ describe('access request notification audit', () => {
       })
       .execute()
     await db
-      .insertInto('audit_events')
+      .insertInto('activities')
       .values({
         id: 'access-request-created:request-1',
         workspace_id: 'workspace',
         actor_user_id: null,
-        action: 'access_request.created',
+        type: 'access_request.created',
         subject_type: 'access_request',
         subject_id: 'request-1',
-        detail: JSON.stringify({
+        payload: JSON.stringify({
           access_request_id: 'request-1',
           artifact_id: 'artifact',
           artifact_title: 'Roadmap',
@@ -72,10 +72,16 @@ describe('access request notification audit', () => {
     expect(deliver).toHaveBeenCalledOnce()
     await expect(notificationRows(db)).resolves.toMatchObject([
       {
-        action: 'access_request.slack.succeeded',
+        type: 'access_request.slack.succeeded',
         subject_id: 'request-1',
       },
     ])
+    await expect(
+      db
+        .selectFrom('access_request_notification_attempts')
+        .select('id')
+        .execute(),
+    ).resolves.toHaveLength(1)
   })
 
   test('keeps the shipped request notification idempotency key', async () => {
@@ -89,15 +95,9 @@ describe('access request notification audit', () => {
       byte.toString(16).padStart(2, '0'),
     ).join('')
     await db
-      .insertInto('audit_events')
+      .insertInto('access_request_notification_attempts')
       .values({
         id: `access-request-notification:${hex}`,
-        workspace_id: 'workspace',
-        actor_user_id: null,
-        action: 'access_request.email.succeeded',
-        subject_type: 'access_request',
-        subject_id: 'request-1',
-        detail: '{}',
         created_at: '2026-09-01T00:00:30.000Z',
       })
       .execute()
@@ -144,11 +144,11 @@ describe('access request notification audit', () => {
     ).resolves.toBe('succeeded')
     const rows = await notificationRows(db)
     expect(rows).toHaveLength(2)
-    expect(rows.map((row) => row.action).sort()).toEqual([
+    expect(rows.map((row) => row.type).sort()).toEqual([
       'access_request.slack.failed',
       'access_request.slack.succeeded',
     ])
-    expect(rows.every((row) => !row.detail?.includes('link-'))).toBe(true)
+    expect(rows.every((row) => !row.payload?.includes('link-'))).toBe(true)
   })
 
   test('reserves request and resolution notifications independently', async () => {
@@ -162,20 +162,20 @@ describe('access request notification audit', () => {
     }
 
     const created = await db
-      .selectFrom('audit_events')
-      .select(['workspace_id', 'detail'])
+      .selectFrom('activities')
+      .select(['workspace_id', 'payload'])
       .where('id', '=', 'access-request-created:request-1')
       .executeTakeFirstOrThrow()
     await db
-      .insertInto('audit_events')
+      .insertInto('activities')
       .values({
         id: 'access-request-decision:request-1',
         workspace_id: created.workspace_id,
         actor_user_id: null,
-        action: 'access_request.approved',
+        type: 'access_request.approved',
         subject_type: 'access_request',
         subject_id: 'request-1',
-        detail: created.detail,
+        payload: created.payload,
         created_at: '2026-09-01T00:01:00.000Z',
       })
       .execute()
@@ -194,12 +194,12 @@ describe('access request notification audit', () => {
 
     expect(deliver).toHaveBeenCalledTimes(2)
     const rows = await db
-      .selectFrom('audit_events')
-      .select('detail')
-      .where('action', '=', 'access_request.email.succeeded')
+      .selectFrom('activities')
+      .select('payload')
+      .where('type', '=', 'access_request.email.succeeded')
       .execute()
     expect(
-      rows.map((row) => JSON.parse(row.detail!).notification_purpose).sort(),
+      rows.map((row) => JSON.parse(row.payload!).notification_purpose).sort(),
     ).toEqual(['request', 'resolution'])
   })
 
@@ -224,9 +224,12 @@ describe('access request notification audit', () => {
 
 async function notificationRows(db: Kysely<DB>) {
   return await db
-    .selectFrom('audit_events')
-    .select(['action', 'subject_id', 'detail'])
-    .where('action', 'like', 'access_request.slack.%')
+    .selectFrom('activities')
+    .select(['type', 'subject_id', 'payload'])
+    .where('type', 'in', [
+      'access_request.slack.succeeded',
+      'access_request.slack.failed',
+    ])
     .orderBy('id')
     .execute()
 }

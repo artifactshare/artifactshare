@@ -132,10 +132,10 @@ async function noticeUnusedBots(db: Kysely<DB>, run: InventoryRun) {
 
 async function noticeBotsWhoseCreatorLeft(db: Kysely<DB>, run: InventoryRun) {
   const creator = sql`(
-    SELECT a.actor_user_id FROM audit_events a
+    SELECT a.actor_user_id FROM activities a
     WHERE a.workspace_id = users.workspace_id
       AND a.created_at >= users.created_at
-      AND a.action = 'bot.create' AND a.subject_id = users.id
+      AND a.type = 'bot.create' AND a.subject_id = users.id
     ORDER BY a.created_at LIMIT 1
   )`
   const bots = await activeBots(db)

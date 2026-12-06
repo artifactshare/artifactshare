@@ -40,15 +40,15 @@ export async function adoptPublisherArtifact(
   const [, result] = await runD1BatchWithResults(
     db,
     db
-      .insertInto('audit_events')
+      .insertInto('activities')
       .columns([
         'id',
         'workspace_id',
         'actor_user_id',
-        'action',
+        'type',
         'subject_type',
         'subject_id',
-        'detail',
+        'payload',
         'created_at',
       ])
       .expression((eb) =>
@@ -59,7 +59,7 @@ export async function adoptPublisherArtifact(
             eb.val(nanoid(16)).as('id'),
             'workspace_id',
             eb.val(user.id).as('actor_user_id'),
-            eb.val('artifact.publisher_adopted').as('action'),
+            eb.val('artifact.publisher_adopted').as('type'),
             eb.val('shareable').as('subject_type'),
             'id as subject_id',
             sql<string>`json_object(
@@ -68,7 +68,7 @@ export async function adoptPublisherArtifact(
               'previous_publisher_client_name', (SELECT name FROM publisher_clients WHERE id = COALESCE(shareables.assigned_publisher_client_id, shareables.created_by_publisher_client_id)),
               'publisher_client_id', ${clientId},
               'publisher_client_name', (SELECT name FROM publisher_clients WHERE id = ${clientId})
-            )`.as('detail'),
+            )`.as('payload'),
             eb.val(nowIso()).as('created_at'),
           ]),
       ),

@@ -243,7 +243,7 @@ async function readFeedBatch(
       'projectContainers.owner_user_id as containerOwnerId',
     ])
     .where('activities.type', 'in', FEED_ACTIVITY_TYPES)
-    .$narrowType<{ type: FeedActivityType }>()
+    .$narrowType<{ type: FeedActivityType; shareableId: string }>()
     .where((eb) =>
       eb.or([
         eb('activities.type', '<>', 'comment_posted'),
@@ -458,6 +458,7 @@ async function readOwnedViewEvents(
         'activities.actor_user_id as actorId',
       ])
       .where('activities.type', '=', 'artifact_viewed')
+      .$narrowType<{ shareableId: string }>()
       .where('shareables.owner_user_id', '=', user.id)
       .where(
         sql<boolean>`NOT ${workspaceAccessRevokedSql(
@@ -610,6 +611,7 @@ async function readVersionRunCandidates(
         'versions.number as versionNumber',
       ])
       .where('activities.type', '=', 'version_published')
+      .$narrowType<{ shareableId: string }>()
       .where('versions.created_by_publisher_client_id', 'is', null)
       .where('shareables.owner_user_id', '<>', user.id)
       .where((eb) =>
@@ -689,6 +691,7 @@ async function readCommentRunCandidates(
         'comment_messages.body as body',
       ])
       .where('activities.type', '=', 'comment_posted')
+      .$narrowType<{ shareableId: string }>()
       .where(
         anyDayWindowSql(
           keyChunk,

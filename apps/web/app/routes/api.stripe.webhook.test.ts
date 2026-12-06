@@ -444,7 +444,7 @@ function readPlanChangeAuditCount(sqlite: DatabaseSync): number {
   return (
     sqlite
       .prepare(
-        `SELECT COUNT(*) AS count FROM audit_events WHERE action = 'plan.change'`,
+        `SELECT COUNT(*) AS count FROM activities WHERE type = 'plan.change'`,
       )
       .get() as { count: number }
   ).count
