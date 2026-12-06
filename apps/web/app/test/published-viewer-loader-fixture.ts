@@ -51,8 +51,8 @@ vi.mock('~/modules/access', async (original) => {
 vi.mock('~/services/owned-shareables.server', () => ({
   canUpdateShareableVersion: () => Promise.resolve(false),
 }))
-vi.mock('~/modules/sharing', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~/modules/sharing')>()),
+vi.mock('~/modules/sharing', () => ({
+  anonymousLinkLowTrust: () => Promise.resolve(false),
   listGrants: vi.fn(() => Promise.resolve({ kind: 'ok', grants: [] })),
   getRequesterAccessRequestStatus: () => Promise.resolve(null),
   logLinkAbuseSignalFailure: vi.fn(),
