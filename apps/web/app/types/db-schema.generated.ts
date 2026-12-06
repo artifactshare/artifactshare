@@ -89,16 +89,6 @@ export interface SchemaColumns {
     updated_at: 'notnull'
     workspace_id: 'notnull'
   }
-  audit_events: {
-    action: 'notnull'
-    actor_user_id: 'nullable'
-    created_at: 'notnull'
-    detail: 'nullable'
-    id: 'notnull'
-    subject_id: 'notnull'
-    subject_type: 'notnull'
-    workspace_id: 'notnull'
-  }
   billing_overage_charges: {
     created_at: 'notnull'
     month: 'notnull'

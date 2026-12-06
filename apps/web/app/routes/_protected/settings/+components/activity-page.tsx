@@ -180,31 +180,19 @@ const ACTIONS = {
   'bot.stop': true,
   'bot.credential.reissue': true,
   'access_request.created': true,
-  'access_request.email.attempting': true,
   'access_request.email.succeeded': true,
   'access_request.email.failed': true,
-  'access_request.email.unknown': true,
-  'access_request.slack.attempting': true,
   'access_request.slack.succeeded': true,
   'access_request.slack.failed': true,
-  'access_request.slack.unknown': true,
   'access_request.approved': true,
   'access_request.rejected': true,
 } as const
-
-const NOTIFICATION_OUTCOME_WINDOW_MS = 15 * 60 * 1000
 
 function actionText(
   event: AuditEventEntry,
   t: (key: TKey, vars?: Record<string, string | number>) => string,
 ): string {
-  let action = event.action
-  if (
-    action.endsWith('.attempting') &&
-    Date.now() - Date.parse(event.createdAt) >= NOTIFICATION_OUTCOME_WINDOW_MS
-  ) {
-    action = action.replace(/\.attempting$/u, '.unknown')
-  }
+  const action = event.action
   const actionKey = `team.activity.action.${action}` as TKey
   return action in ACTIONS ? t(actionKey) : action
 }
@@ -290,10 +278,8 @@ function subjectText(
             })
           : null,
       ])
-    case 'access_request.email.attempting':
     case 'access_request.email.succeeded':
     case 'access_request.email.failed':
-    case 'access_request.slack.attempting':
     case 'access_request.slack.succeeded':
     case 'access_request.slack.failed':
       return accessRequestDetails(event, t, [d.recipientEmail])

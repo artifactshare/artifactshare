@@ -15,6 +15,7 @@ const BASELINE = '0055_d1_name_cutover_clean_rebuild_v2.sql'
 const ACTIVITIES = '0146_activities.sql'
 const DROP_EVENTS = '0147_drop_events.sql'
 const AUDIT_ACTIVITIES = '0148_audit_activities.sql'
+const DROP_AUDIT_EVENTS = '0149_drop_audit_events.sql'
 
 interface SeededAuditEvent {
   id: string
@@ -338,4 +339,59 @@ test('aborts and keeps both tables when an audit id already names an activity', 
       )
       .all(),
   ).toMatchObject({ results: [] })
+})
+
+async function applyThroughAuditActivities() {
+  await seedAuditEvents()
+  for (const name of [ACTIVITIES, DROP_EVENTS, AUDIT_ACTIVITIES])
+    await runSql(migrationSql(name))
+}
+
+test('drops audit_events and records access requests in activities', async () => {
+  await applyThroughAuditActivities()
+  const audit = await auditRows()
+
+  await runSql(migrationSql(DROP_AUDIT_EVENTS))
+
+  expect(
+    await database
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE name = 'audit_events' OR name LIKE 'audit_events_%' OR name LIKE '_migration_%'",
+      )
+      .all(),
+  ).toMatchObject({ results: [] })
+  expect(await auditRows()).toEqual(audit)
+
+  await database
+    .prepare(
+      "INSERT INTO access_requests (id, shareable_id, requester_user_id, handler_user_id, status, created_at, updated_at) VALUES ('request', 'artifact', 'owner', 'owner', 'pending', ?1, ?1)",
+    )
+    .bind(at)
+    .run()
+
+  expect(
+    await database
+      .prepare(
+        "SELECT type, subject_type, subject_id, shareable_id FROM activities WHERE id = 'access-request-created:request'",
+      )
+      .all(),
+  ).toMatchObject({
+    results: [
+      {
+        type: 'access_request.created',
+        subject_type: 'access_request',
+        subject_id: 'request',
+        shareable_id: null,
+      },
+    ],
+  })
+})
+
+test('keeps audit_events when an audit row is missing from activities', async () => {
+  await applyThroughAuditActivities()
+  await database.prepare("DELETE FROM activities WHERE id = 'removal'").run()
+
+  await expect(runSql(migrationSql(DROP_AUDIT_EVENTS))).rejects.toThrow()
+
+  expect(await auditEventRows()).toHaveLength(3)
 })

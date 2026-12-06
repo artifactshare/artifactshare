@@ -51,9 +51,6 @@ export type DbColumnsMatchSchema = {
   artifact_keys: Expect<
     Same<DeclaredColumns<DB['artifact_keys']>, SchemaColumns['artifact_keys']>
   >
-  audit_events: Expect<
-    Same<DeclaredColumns<DB['audit_events']>, SchemaColumns['audit_events']>
-  >
   billing_overage_charges: Expect<
     Same<
       DeclaredColumns<DB['billing_overage_charges']>,

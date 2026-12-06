@@ -90,7 +90,6 @@ export interface DB {
   contributor_slot_reservations: ContributorSlotReservationsTable
   workspace_migration_waits: WorkspaceMigrationWaitsTable
   workspace_migration_wait_alert_state: WorkspaceMigrationWaitAlertStateTable
-  audit_events: AuditEventsTable
   security_audit_records: SecurityAuditRecordsTable
   activities: ActivitiesTable
   access_request_notification_attempts: { id: string; created_at: string }
@@ -359,17 +358,6 @@ interface WorkspaceMigrationWaitAlertStateTable {
   revision: number
   updated_at: string
   lease_until: string
-}
-
-interface AuditEventsTable {
-  id: string
-  workspace_id: string
-  actor_user_id: string | null
-  action: string
-  subject_type: string
-  subject_id: string
-  detail: string | null
-  created_at: string
 }
 
 interface BillingWebhookEventsTable {
