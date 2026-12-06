@@ -10,7 +10,6 @@ import {
 import { deleteArtifacts, listArtifacts } from './storage.server'
 import { pruneRetainedEventsQuery } from './events.server'
 import {
-  cleanupExpiredSecurityAuditRecords,
   cleanupExpiredDeceptionSignals,
   SECURITY_AUDIT_CLEANUP_BATCH_SIZE,
 } from './security/security-audit.server'
@@ -306,14 +305,20 @@ export async function runReconciliation(
   const errors: unknown[] = []
 
   try {
-    const pruneResult = await pruneRetainedEventsQuery(db, {
-      now,
-      limit: 1000,
-    }).executeTakeFirst()
+    let deleted = 0
+    for (;;) {
+      const pruneResult = await pruneRetainedEventsQuery(db, {
+        now,
+        limit: 1000,
+      }).executeTakeFirst()
+      const batch = Number(pruneResult?.numDeletedRows ?? 0)
+      deleted += batch
+      if (batch < 1000) break
+    }
     console.log(
       JSON.stringify({
         event: 'reconcile_retained_events_prune_done',
-        deleted: Number(pruneResult?.numDeletedRows ?? 0),
+        deleted,
       }),
     )
   } catch (err) {
@@ -417,24 +422,6 @@ export async function runReconciliation(
     )
   } catch (err) {
     console.log(JSON.stringify(formatError('r2_references', err)))
-    errors.push(err)
-  }
-
-  try {
-    let deleted = 0
-    for (;;) {
-      const batch = await cleanupExpiredSecurityAuditRecords(db, now)
-      deleted += batch
-      if (batch < SECURITY_AUDIT_CLEANUP_BATCH_SIZE) break
-    }
-    console.log(
-      JSON.stringify({
-        event: 'reconcile_security_audit_cleanup_done',
-        deleted,
-      }),
-    )
-  } catch (err) {
-    console.log(JSON.stringify(formatError('security_audit_cleanup', err)))
     errors.push(err)
   }
 

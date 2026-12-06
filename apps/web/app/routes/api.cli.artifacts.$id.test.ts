@@ -517,13 +517,12 @@ describe('/api/cli/artifacts/:id', () => {
       expect(await audit.records()).toEqual([
         {
           workspace_id: 'ws1',
-          actor_type: 'bot',
-          actor_id: 'bot1',
+          actor_user_id: 'bot1',
           client_type: 'cli_family',
           client_id: 'family-1',
           subject_type: 'shareable',
           subject_id: 'abc123def4',
-          action: 'artifact.read',
+          type: 'artifact.read',
         },
       ])
     })

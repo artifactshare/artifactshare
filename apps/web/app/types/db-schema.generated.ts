@@ -33,6 +33,8 @@ export interface SchemaColumns {
   }
   activities: {
     actor_user_id: 'nullable'
+    client_id: 'nullable'
+    client_type: 'nullable'
     created_at: 'notnull'
     id: 'notnull'
     payload: 'nullable'

@@ -20,6 +20,7 @@ export async function loadAuditEventsPage(
     )
     .where('activities.workspace_id', '=', workspaceId)
     .where('activities.subject_type', 'is not', null)
+    .where('activities.client_type', 'is', null)
   const totalRow = await base
     .select(({ fn }) => fn.countAll<number>().as('count'))
     .executeTakeFirstOrThrow()

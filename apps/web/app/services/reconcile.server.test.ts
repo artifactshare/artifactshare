@@ -799,16 +799,15 @@ describe('runReconciliation', () => {
       'reconcile_billing_overage_skipped',
       'reconcile_error',
       'reconcile_r2_references_done',
-      'reconcile_security_audit_cleanup_done',
       'reconcile_security_deception_cleanup_done',
       'reconcile_done',
     ])
-    const doneLog = JSON.parse(logSpy.mock.calls[10]?.[0] as string)
+    const doneLog = JSON.parse(logSpy.mock.calls[9]?.[0] as string)
     expect(doneLog.failed_jobs).toBe(1)
     logSpy.mockRestore()
   })
 
-  test('deception cleanup failure is sanitized and aggregated after the existing audit cleanup', async () => {
+  test('deception cleanup failure is sanitized and aggregated after the retained activity prune', async () => {
     await db.schema.dropTable('security_deception_signals').execute()
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -820,7 +819,7 @@ describe('runReconciliation', () => {
     )
     expect(
       events.some(
-        (event) => event.event === 'reconcile_security_audit_cleanup_done',
+        (event) => event.event === 'reconcile_retained_events_prune_done',
       ),
     ).toBe(true)
     expect(events.at(-1)).toMatchObject({
@@ -945,7 +944,6 @@ describe('runReconciliation', () => {
       'reconcile_billing_overage_skipped',
       'reconcile_r2_done',
       'reconcile_r2_references_done',
-      'reconcile_security_audit_cleanup_done',
       'reconcile_security_deception_cleanup_done',
       'reconcile_done',
     ])
@@ -1073,6 +1071,30 @@ describe('runReconciliation', () => {
         .where('id', 'in', ['old-view', 'old-report'])
         .execute(),
     ).toEqual([])
+  })
+
+  test('prunes every expired activity even past one batch', async () => {
+    await seedWorkspaceAndUser(db)
+    for (let index = 0; index < 1001; index++) {
+      await db
+        .insertInto('activities')
+        .values({
+          id: `read-${index}`,
+          workspace_id: 'ws-owner-1',
+          type: 'artifact.read',
+          actor_user_id: 'owner-1',
+          subject_type: 'shareable',
+          subject_id: 'share1',
+          client_type: 'cli_family',
+          client_id: 'family-1',
+          created_at: '2024-01-01T00:00:00.000Z',
+        })
+        .execute()
+    }
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    await runReconciliation(db, fakeBucket, NOW)
+    logSpy.mockRestore()
+    expect(await db.selectFrom('activities').select('id').execute()).toEqual([])
   })
 
   test('pruneRetainedEventsQuery honors its limit', async () => {

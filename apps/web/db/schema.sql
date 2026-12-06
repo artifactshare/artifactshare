@@ -1300,6 +1300,8 @@ CREATE TABLE activities (
   subject_id TEXT,
   payload TEXT CHECK (payload IS NULL OR json_valid(payload)),
   created_at TEXT NOT NULL,
+  client_type TEXT CHECK (client_type IS NULL OR client_type IN ('oauth_client', 'development', 'cli_family')),
+  client_id TEXT CHECK (client_type IS NOT 'oauth_client' OR client_id IS NOT NULL),
   CHECK ((subject_type IS NULL) = (shareable_id IS NOT NULL)),
   CHECK (subject_type IS NOT NULL OR type IN ('artifact_created', 'version_published', 'comment_posted', 'artifact_viewed', 'visibility_changed', 'link_reported', 'link_suspended', 'link_resumed', 'link_appealed')),
   CHECK (subject_type IS NOT NULL OR (type = 'artifact_viewed') = (subject_id IS NULL)),
@@ -1316,6 +1318,14 @@ CREATE INDEX activities_type_created ON activities(type, created_at);
 CREATE INDEX activities_type_workspace_shareable ON activities(type, workspace_id, shareable_id);
 CREATE INDEX activities_audit_workspace_created ON activities(workspace_id, created_at DESC, id) WHERE subject_type IS NOT NULL;
 CREATE INDEX activities_workspace_actor_type_created ON activities(workspace_id, actor_user_id, type, created_at DESC, id DESC);
+
+-- Copies rows the previous Worker still writes to security_audit_records
+-- during a deploy. Dropped with security_audit_records in the next release.
+CREATE TRIGGER security_audit_records_copy_to_activities AFTER INSERT ON security_audit_records
+BEGIN
+  INSERT OR IGNORE INTO activities (id, workspace_id, type, actor_user_id, subject_type, subject_id, client_type, client_id, created_at)
+  VALUES (NEW.id, NEW.workspace_id, NEW.action, NEW.actor_id, NEW.subject_type, NEW.subject_id, NEW.client_type, NEW.client_id, NEW.created_at);
+END;
 
 CREATE TABLE access_request_notification_attempts (
   id TEXT PRIMARY KEY,
