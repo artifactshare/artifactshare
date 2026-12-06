@@ -13,6 +13,7 @@ let database: D1Database
 const at = '2026-12-01T00:00:00.000Z'
 const BASELINE = '0055_d1_name_cutover_clean_rebuild_v2.sql'
 const ACTIVITIES = '0146_activities.sql'
+const DROP_EVENTS = '0147_drop_events.sql'
 
 async function runSql(source: string, keepPragma = true) {
   await database.batch(
@@ -103,4 +104,27 @@ test('keeps activities after the artifact and its events are deleted', async () 
 
   expect(await rows('events')).toEqual([])
   expect(await rows('activities')).toHaveLength(2)
+})
+
+test('drops events and its trigger once every row is in activities', async () => {
+  await runSql(migrationSql(ACTIVITIES))
+  await runSql(migrationSql(DROP_EVENTS))
+
+  expect(
+    await database
+      .prepare(
+        "SELECT name FROM sqlite_master WHERE name IN ('events', 'events_copy_to_activities') OR name LIKE '_migration_%'",
+      )
+      .all(),
+  ).toMatchObject({ results: [] })
+  expect(await rows('activities')).toHaveLength(2)
+})
+
+test('keeps events when a row is missing from activities', async () => {
+  await runSql(migrationSql(ACTIVITIES))
+  await database.prepare("DELETE FROM activities WHERE id = 'view'").run()
+
+  await expect(runSql(migrationSql(DROP_EVENTS))).rejects.toThrow()
+
+  expect(await rows('events')).toHaveLength(2)
 })

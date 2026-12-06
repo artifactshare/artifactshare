@@ -1306,27 +1306,6 @@ CREATE INDEX security_audit_actor_created ON security_audit_records(actor_type, 
 CREATE INDEX security_audit_client_created ON security_audit_records(client_type, client_id, created_at DESC);
 CREATE INDEX security_audit_cleanup ON security_audit_records(created_at, id);
 
--- events (shared activity and view history)
-CREATE TABLE events (
-  id TEXT PRIMARY KEY,
-  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
-  type TEXT NOT NULL CHECK (type IN ('artifact_created', 'version_published', 'comment_posted', 'artifact_viewed', 'visibility_changed', 'link_reported', 'link_suspended', 'link_resumed', 'link_appealed')),
-  shareable_id TEXT NOT NULL REFERENCES shareables(id) ON DELETE CASCADE,
-  actor_user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
-  subject_id TEXT,
-  payload TEXT CHECK (payload IS NULL OR json_valid(payload)),
-  created_at TEXT NOT NULL,
-  CHECK ((type = 'artifact_viewed') = (subject_id IS NULL)),
-  CHECK (type IN ('artifact_viewed', 'link_reported', 'link_suspended', 'link_resumed') OR actor_user_id IS NOT NULL),
-  CHECK (type NOT IN ('link_reported', 'link_suspended', 'link_resumed') OR actor_user_id IS NULL),
-  CHECK (type NOT IN ('visibility_changed', 'link_reported', 'link_suspended', 'link_resumed', 'link_appealed') OR payload IS NOT NULL)
-);
-CREATE UNIQUE INDEX events_type_subject ON events(type, subject_id) WHERE subject_id IS NOT NULL;
-CREATE INDEX events_workspace_created ON events(workspace_id, created_at DESC, id);
-CREATE INDEX events_shareable_created ON events(shareable_id, created_at DESC);
-CREATE INDEX events_type_created ON events(type, created_at);
-CREATE INDEX events_type_workspace_shareable ON events(type, workspace_id, shareable_id);
-
 -- activities (activity history that outlives the artifacts and users it names)
 CREATE TABLE activities (
   id TEXT PRIMARY KEY,
@@ -1347,14 +1326,6 @@ CREATE INDEX activities_workspace_created ON activities(workspace_id, created_at
 CREATE INDEX activities_shareable_created ON activities(shareable_id, created_at DESC);
 CREATE INDEX activities_type_created ON activities(type, created_at);
 CREATE INDEX activities_type_workspace_shareable ON activities(type, workspace_id, shareable_id);
-
--- Copies rows the previous Worker still writes to events during a deploy.
--- Dropped with events in the next release.
-CREATE TRIGGER events_copy_to_activities AFTER INSERT ON events
-BEGIN
-  INSERT OR IGNORE INTO activities (id, workspace_id, type, shareable_id, actor_user_id, subject_id, payload, created_at)
-  VALUES (NEW.id, NEW.workspace_id, NEW.type, NEW.shareable_id, NEW.actor_user_id, NEW.subject_id, NEW.payload, NEW.created_at);
-END;
 
 CREATE TABLE project_pins (
   container_id      TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE CASCADE,

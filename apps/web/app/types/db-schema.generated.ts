@@ -272,16 +272,6 @@ export interface SchemaColumns {
     userCode: 'notnull'
     userId: 'nullable'
   }
-  events: {
-    actor_user_id: 'nullable'
-    created_at: 'notnull'
-    id: 'notnull'
-    payload: 'nullable'
-    shareable_id: 'notnull'
-    subject_id: 'nullable'
-    type: 'notnull'
-    workspace_id: 'notnull'
-  }
   first_post_analytics: {
     channel: 'nullable'
     first_posted_at: 'notnull'

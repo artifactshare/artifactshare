@@ -66,7 +66,7 @@ function seeded() {
       updated_at: start,
     })
   const publish = (id, workspace, shareable, to, createdAt) =>
-    insert('events', {
+    insert('activities', {
       id,
       workspace_id: workspace,
       type: 'visibility_changed',
@@ -88,7 +88,7 @@ function seeded() {
   )
   publish('ev-5', 'w-free', 'art-free-2', 'link', '2026-09-01T00:00:00.000Z')
   const view = (id, workspace, shareable, actor, createdAt) =>
-    insert('events', {
+    insert('activities', {
       id,
       workspace_id: workspace,
       type: 'artifact_viewed',
