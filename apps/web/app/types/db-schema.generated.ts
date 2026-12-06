@@ -556,18 +556,6 @@ export interface SchemaColumns {
     requests: 'notnull'
     workspace_id: 'notnull'
   }
-  security_audit_records: {
-    action: 'notnull'
-    actor_id: 'notnull'
-    actor_type: 'notnull'
-    client_id: 'nullable'
-    client_type: 'notnull'
-    created_at: 'notnull'
-    id: 'notnull'
-    subject_id: 'notnull'
-    subject_type: 'notnull'
-    workspace_id: 'notnull'
-  }
   security_deception_delivery_control: {
     id: 'notnull'
     lease_expires_at: 'nullable'

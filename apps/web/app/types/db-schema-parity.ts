@@ -298,12 +298,6 @@ export type DbColumnsMatchSchema = {
       SchemaColumns['search_workspace_daily_usage']
     >
   >
-  security_audit_records: Expect<
-    Same<
-      DeclaredColumns<DB['security_audit_records']>,
-      SchemaColumns['security_audit_records']
-    >
-  >
   security_deception_delivery_control: Expect<
     Same<
       DeclaredColumns<DB['security_deception_delivery_control']>,
