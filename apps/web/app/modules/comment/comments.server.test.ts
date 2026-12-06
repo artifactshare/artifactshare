@@ -16,7 +16,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Kysely } from 'kysely'
 import { createD1BatchDbMock, createD1BatchFixture } from '~/test/d1-batch-mock'
-import { toAgentCommentThread } from '../artifact/artifact-readback.server'
+import { toAgentCommentThread } from '~/services/artifact/artifact-readback.server'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import {

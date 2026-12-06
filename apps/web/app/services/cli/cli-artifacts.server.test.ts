@@ -23,10 +23,9 @@ const listArtifactVersionsMock = vi.hoisted(() => vi.fn())
 const listOwnedShareablesMock = vi.hoisted(() => vi.fn())
 const findProjectPageMock = vi.hoisted(() => vi.fn())
 
-vi.mock('~/services/comment/comment-access.server', () => ({
+vi.mock('~/modules/comment', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/modules/comment')>()),
   loadCommentAccess: loadCommentAccessMock,
-}))
-vi.mock('~/services/comment/comment-threads.server', () => ({
   loadCommentThreads: loadCommentThreadsMock,
 }))
 vi.mock('~/services/content.server', () => ({

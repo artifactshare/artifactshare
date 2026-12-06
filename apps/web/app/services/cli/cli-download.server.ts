@@ -5,7 +5,7 @@ import type { SessionUser } from '~/lib/user'
 import { PDF_MIME_TYPE, VIDEO_MIME_TYPE } from '~/lib/artifact-type'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import { singleFileFormat } from '~/services/artifact/artifact-readback.server'
-import { loadCommentAccess } from '~/services/comment/comment-access.server'
+import { loadCommentAccess } from '~/modules/comment'
 import { getArtifact, type StoredArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 import {

@@ -4,24 +4,21 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
-import { createDb } from '../services/db.server'
+import { createDb } from '~/services/db.server'
 import {
   admitCommentPost,
   commentInsertFailure,
-} from '../services/comment/comment-post-admission.server'
-import {
-  changeComment,
-  replyToCommentThread,
-} from '../services/comment/comments.server'
+} from './comment-post-admission.server'
+import { changeComment, replyToCommentThread } from './comments.server'
 import {
   loadCommentThreadPage,
   loadCommentThreads,
-} from '../services/comment/comment-threads.server'
-import { type CommentAccess } from '../services/comment/comment-access.server'
-import type { SessionUser } from '../lib/user'
+} from './comment-threads.server'
+import { type CommentAccess } from './comment-access.server'
+import type { SessionUser } from '~/lib/user'
 
 const server = createTestHarness({
-  root: fileURLToPath(new URL('../..', import.meta.url)),
+  root: fileURLToPath(new URL('../../..', import.meta.url)),
   workers: [{ configPath: './wrangler.sandbox.jsonc' }],
 })
 const worker = server.getWorker<{ DB: D1Database }>()

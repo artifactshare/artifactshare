@@ -14,9 +14,11 @@ import {
   toAgentCommentThread,
   type ArtifactSourceFormat,
 } from '~/services/artifact/artifact-readback.server'
-import { COMMENT_THREAD_LIST_LIMIT } from '~/services/comment/comments.server'
-import { loadCommentAccess } from '~/services/comment/comment-access.server'
-import { loadCommentThreads } from '~/services/comment/comment-threads.server'
+import {
+  COMMENT_THREAD_LIST_LIMIT,
+  loadCommentAccess,
+  loadCommentThreads,
+} from '~/modules/comment'
 import { fetchArtifactSource } from '~/services/content.server'
 import { listArtifactVersions } from '~/services/artifact/artifact-versions.server'
 import { listOwnedArtifactVersions } from '~/services/owned-shareables.server'

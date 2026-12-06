@@ -153,7 +153,7 @@ import {
   normalizeArtifactKey,
   resolveArtifactKey,
 } from '../artifact/artifact-keys.server'
-import { loadCommentAccess } from '../comment/comment-access.server'
+import { loadCommentAccess } from '~/modules/comment'
 import { createApiToken, findUserByApiToken } from '../api-tokens.server'
 import { resolveUploadContainer } from '../project/project-placement.server'
 import {

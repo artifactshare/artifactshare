@@ -73,10 +73,7 @@ import type {
   CreateVersionResult,
   UploadShareableResult,
 } from '~/modules/publish'
-import {
-  loadCommentAccess,
-  loadShareableViewAccess,
-} from '~/services/comment/comment-access.server'
+import { loadCommentAccess, loadShareableViewAccess } from '~/modules/comment'
 import {
   loadMcpUser,
   mcpUserAsSessionUser,

@@ -1,4 +1,16 @@
-import { parseCommentPageQuery } from '~/services/comment/comment-message-window.server'
+import {
+  parseCommentPageQuery,
+  COMMENT_THREAD_LIST_LIMIT,
+  editComment,
+  postArtifactComment,
+  type ChangeCommentInput,
+  type CommentMutationResult,
+  type PostArtifactCommentInput,
+  type PostArtifactCommentResult,
+  loadCommentAccess,
+  loadCommentThreads,
+  loadCommentThreadPage,
+} from '~/modules/comment'
 import {
   commentPostRefusalResponse,
   refusalResponse,
@@ -27,20 +39,6 @@ import {
   agentCommentMutationFields,
   agentCommentDeletionFields,
 } from '~/services/artifact/artifact-readback.server'
-import {
-  COMMENT_THREAD_LIST_LIMIT,
-  changeComment,
-  postArtifactComment,
-  type ChangeCommentInput,
-  type CommentMutationResult,
-  type PostArtifactCommentInput,
-  type PostArtifactCommentResult,
-} from '~/services/comment/comments.server'
-import { loadCommentAccess } from '~/services/comment/comment-access.server'
-import {
-  loadCommentThreads,
-  loadCommentThreadPage,
-} from '~/services/comment/comment-threads.server'
 import { withDb } from '~/services/db.server'
 import { recordBotRead } from '~/services/security/security-audit.server'
 import type { Route } from './+types/api.cli.artifacts.$id.comments'
@@ -146,19 +144,19 @@ export async function action({ context, params, request }: Route.ActionArgs) {
         return errorResponse('invalid-comment', 'Invalid comment payload.', 400)
       }
       const actionPayload = parsedPayload.data
-      const access = await loadCommentAccess(db, user, id)
-      if (!access) return refusalResponse('artifact-not-found')
       const options = {
         waitUntil: (promise: Promise<unknown>) =>
           context.get(ctxContext).waitUntil(promise),
       }
-      const result = await changeComment(
+      const result = await editComment(
         db,
-        access,
         user,
+        { artifactId: id },
         commentChangeInput(actionPayload),
         options,
       )
+      if (result.kind === 'not-found')
+        return refusalResponse('artifact-not-found')
       if (result.kind === 'rate-limited' || result.kind === 'thread-capacity')
         return commentPostRefusalResponse(result)
       if (result.kind !== 'ok') return actionErrorResponse(result.kind)
@@ -168,7 +166,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
         return Response.json(
           CommentDeleteResponseSchema.parse({
             artifact_id: id,
-            share_url: shareUrl(url.origin, id, access.visibility),
+            share_url: shareUrl(url.origin, id, result.visibility),
             thread_id: result.threadId,
             deleted: true,
             thread_deleted: result.threadDeleted,
@@ -183,7 +181,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       return Response.json(
         CommentActionResponseSchema.parse({
           artifact_id: id,
-          share_url: shareUrl(url.origin, id, access.visibility),
+          share_url: shareUrl(url.origin, id, result.visibility),
           thread_id: result.threadId,
           ...agentCommentMutationFields(result),
         }),

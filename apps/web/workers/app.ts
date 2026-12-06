@@ -33,7 +33,7 @@ import {
   anchorAuthInit,
   getBrowserSessionContext,
 } from '../app/services/auth/auth.server'
-import { loadCommentAccess } from '../app/services/comment/comment-access.server'
+import { loadCommentAccess } from '../app/modules/comment'
 import { createDb, withDb } from '../app/services/db.server'
 import { getOwnerInitial } from '../app/lib/user'
 import { MAINTENANCE_REQUEST_HEADER } from '../app/lib/maintenance'

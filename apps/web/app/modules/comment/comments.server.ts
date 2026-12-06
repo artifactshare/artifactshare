@@ -42,7 +42,7 @@ import {
 import type { Visibility } from '~/lib/shareable-types'
 import type { SessionUser } from '~/lib/user'
 import { isActiveShareableOwner } from '~/modules/access'
-import { commentPostedEventQuery } from '../events.server'
+import { commentPostedEventQuery } from '~/services/events.server'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
 
@@ -141,7 +141,7 @@ type CommentMutationStepResult =
   | { kind: 'ok' }
   | Exclude<CommentMutationResult, { kind: 'ok' }>
 
-export async function loadCommentAccessForThread(
+async function loadCommentAccessForThread(
   db: Kysely<DB>,
   user: SessionUser,
   threadId: string,
@@ -1103,4 +1103,67 @@ export async function postArtifactComment(
     ...(refreshRequired ? { refreshRequired } : {}),
     visibility: access.visibility,
   }
+}
+
+export type CommentTarget = { artifactId: string } | { threadId: string }
+
+export async function startCommentThread(
+  db: Kysely<DB>,
+  user: SessionUser,
+  input: {
+    artifactId: string
+    body: string
+    anchor?: CommentThreadAnchorInput | null
+  },
+  options?: CommentMutationOptions,
+): Promise<CreateCommentThreadResult> {
+  const access = await loadCommentAccess(db, user, input.artifactId)
+  if (!access) return { kind: 'not-found' }
+  return createCommentThread(
+    db,
+    access,
+    user,
+    input.body,
+    input.anchor,
+    options,
+  )
+}
+
+export async function replyToComment(
+  db: Kysely<DB>,
+  user: SessionUser,
+  input: { artifactId: string; threadId: string; body: string },
+  options?: CommentMutationOptions,
+): Promise<CommentMutationResult> {
+  const access = await loadCommentAccess(db, user, input.artifactId)
+  if (!access) return { kind: 'not-found' }
+  return replyToCommentThread(
+    db,
+    access,
+    user,
+    input.threadId,
+    input.body,
+    options,
+  )
+}
+
+type EditCommentResult =
+  | (Extract<ChangeCommentResult, { kind: 'ok' }> & { visibility: Visibility })
+  | Exclude<ChangeCommentResult, { kind: 'ok' }>
+
+export async function editComment(
+  db: Kysely<DB>,
+  user: SessionUser,
+  target: CommentTarget,
+  input: ChangeCommentInput,
+  options?: CommentMutationOptions,
+): Promise<EditCommentResult> {
+  const access =
+    'artifactId' in target
+      ? await loadCommentAccess(db, user, target.artifactId)
+      : await loadCommentAccessForThread(db, user, target.threadId)
+  if (!access) return { kind: 'not-found' }
+  const result = await changeComment(db, access, user, input, options)
+  if (result.kind !== 'ok') return result
+  return { ...result, visibility: access.visibility }
 }

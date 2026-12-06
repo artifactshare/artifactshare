@@ -46,11 +46,11 @@ import {
   userContext,
 } from '~/middleware/context'
 import { createDb, type Db } from '~/services/db.server'
-import { commentAccessFromVerifiedShareable } from '~/services/comment/comment-access.server'
 import {
+  commentAccessFromVerifiedShareable,
   latestOtherCommentCreatedAt,
   loadCommentThreads,
-} from '~/services/comment/comment-threads.server'
+} from '~/modules/comment'
 import { countShareableViewers } from '~/services/viewer/viewer-list.server'
 import { getRequesterAccessRequestStatus } from '~/services/access-request/access-requests.server'
 import { canUpdateShareableVersion } from '~/services/owned-shareables.server'

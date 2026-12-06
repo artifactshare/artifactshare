@@ -94,11 +94,11 @@ import {
 } from '~/services/owned-shareables.server'
 import { createVersion, uploadShareable } from '~/modules/publish'
 import {
-  changeComment,
-  createCommentThread,
-} from '~/services/comment/comments.server'
-import { loadCommentAccess } from '~/services/comment/comment-access.server'
-import { loadCommentThreads } from '~/services/comment/comment-threads.server'
+  editComment,
+  loadCommentThreads,
+  startCommentThread,
+  loadCommentAccess,
+} from '~/modules/comment'
 import { createProjectContainer } from '~/services/project/project-lifecycle.server'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import type { CommentThreadView } from '~/lib/comments'
@@ -3416,14 +3416,10 @@ describe('headless publish wiring', () => {
 
   test('list_comments returns threads with messages and ids', async () => {
     const { sessionUser, id } = await publishOwnerDoc()
-    const access = await loadCommentAccess(db, sessionUser, id)
-    if (!access) throw new Error('expected comment access')
-    const created = await createCommentThread(
-      db,
-      access,
-      sessionUser,
-      'Looks good to me',
-    )
+    const created = await startCommentThread(db, sessionUser, {
+      artifactId: id,
+      body: 'Looks good to me',
+    })
     expect(created.kind).toBe('ok')
 
     const body = await callTool(db, 'list_comments', { id })
@@ -3471,14 +3467,10 @@ describe('headless publish wiring', () => {
       containerId: null,
     })
     if (published.kind !== 'ok') throw new Error('publish failed')
-    const access = await loadCommentAccess(db, mateSession, published.id)
-    if (!access) throw new Error('expected comment access')
-    const created = await createCommentThread(
-      db,
-      access,
-      mateSession,
-      'Mate left a note',
-    )
+    const created = await startCommentThread(db, mateSession, {
+      artifactId: published.id,
+      body: 'Mate left a note',
+    })
     if (created.kind !== 'ok') throw new Error('seed thread failed')
 
     const body = await callTool(db, 'list_comments', {
@@ -3648,14 +3640,10 @@ describe('headless publish wiring', () => {
     })
     vi.setSystemTime(new Date('2026-06-01T00:00:00.000Z'))
     const { sessionUser, id } = await publishOwnerDoc()
-    const access = await loadCommentAccess(db, sessionUser, id)
-    if (!access) throw new Error('expected access')
-    const created = await createCommentThread(
-      db,
-      access,
-      sessionUser,
-      'Browser/service admission',
-    )
+    const created = await startCommentThread(db, sessionUser, {
+      artifactId: id,
+      body: 'Browser/service admission',
+    })
     if (created.kind !== 'ok') throw new Error('seed failed')
     for (let i = 0; i < 19; i++) {
       const posted = await callTool(db, 'post_comment', {
@@ -3715,14 +3703,10 @@ describe('headless publish wiring', () => {
 
   test('post_comment replies to an existing thread', async () => {
     const { sessionUser, id } = await publishOwnerDoc()
-    const access = await loadCommentAccess(db, sessionUser, id)
-    if (!access) throw new Error('expected comment access')
-    const created = await createCommentThread(
-      db,
-      access,
-      sessionUser,
-      'First note',
-    )
+    const created = await startCommentThread(db, sessionUser, {
+      artifactId: id,
+      body: 'First note',
+    })
     if (created.kind !== 'ok') throw new Error('seed thread failed')
 
     // Fast bounded readback can put both writes in one millisecond. Establish
@@ -3760,20 +3744,21 @@ describe('headless publish wiring', () => {
 
   test('post_comment refuses a reply to a resolved thread', async () => {
     const { sessionUser, id } = await publishOwnerDoc()
-    const access = await loadCommentAccess(db, sessionUser, id)
-    if (!access) throw new Error('expected comment access')
-    const created = await createCommentThread(
-      db,
-      access,
-      sessionUser,
-      'To be resolved',
-    )
-    if (created.kind !== 'ok') throw new Error('seed thread failed')
-    const resolved = await changeComment(db, access, sessionUser, {
-      kind: 'update',
-      threadId: created.threadId,
-      resolved: true,
+    const created = await startCommentThread(db, sessionUser, {
+      artifactId: id,
+      body: 'To be resolved',
     })
+    if (created.kind !== 'ok') throw new Error('seed thread failed')
+    const resolved = await editComment(
+      db,
+      sessionUser,
+      { artifactId: id },
+      {
+        kind: 'update',
+        threadId: created.threadId,
+        resolved: true,
+      },
+    )
     expect(resolved.kind).toBe('ok')
 
     const body = await callTool(db, 'post_comment', {
@@ -3879,12 +3864,10 @@ describe('headless publish wiring', () => {
     const access = (await loadCommentAccess(db, sessionUser, id))!
     const expected = []
     for (const [index, before] of ['first ', 'second '].entries()) {
-      const created = await createCommentThread(
-        db,
-        access,
-        sessionUser,
-        'Check',
-        {
+      const created = await startCommentThread(db, sessionUser, {
+        artifactId: access.shareableId,
+        body: 'Check',
+        anchor: {
           selectorFormat: 'normalized-v1',
           versionId: access.currentVersionId!,
           quotedText: 'word',
@@ -3897,7 +3880,7 @@ describe('headless publish wiring', () => {
           ambiguousAtCreation: index === 1,
           cssPath: null,
         },
-      )
+      })
       if (created.kind !== 'ok') throw new Error('creation failed')
       expected.push({
         kind: 'text',
@@ -3936,13 +3919,11 @@ describe('headless publish wiring', () => {
       .where('id', '=', versionId!)
       .execute()
     const access = (await loadCommentAccess(db, sessionUser, id))!
-    const created = await createCommentThread(
-      db,
-      access,
-      sessionUser,
-      'Legend is reversed',
-      { kind: 'pdf-page', pageNumber: 12, versionId: versionId! },
-    )
+    const created = await startCommentThread(db, sessionUser, {
+      artifactId: access.shareableId,
+      body: 'Legend is reversed',
+      anchor: { kind: 'pdf-page', pageNumber: 12, versionId: versionId! },
+    })
     if (created.kind !== 'ok') throw new Error('creation failed')
     const { number } = await db
       .selectFrom('versions')
@@ -4163,7 +4144,10 @@ describe('headless publish wiring', () => {
     const { sessionUser, id } = await publishOwnerDoc('# Doc\n\nThe text here.')
     const access = await loadCommentAccess(db, sessionUser, id)
     if (!access) throw new Error('expected comment access')
-    const created = await createCommentThread(db, access, sessionUser, 'First')
+    const created = await startCommentThread(db, sessionUser, {
+      artifactId: access.shareableId,
+      body: 'First',
+    })
     if (created.kind !== 'ok') throw new Error('seed thread failed')
 
     const body = await callTool(db, 'post_comment', {
@@ -4187,7 +4171,10 @@ describe('headless publish wiring', () => {
     const authorSession = mcpUserAsSessionUser(author)
     const access = await loadCommentAccess(db, authorSession, id)
     if (!access) throw new Error('expected comment access')
-    const created = await createCommentThread(db, access, authorSession, body)
+    const created = await startCommentThread(db, authorSession, {
+      artifactId: access.shareableId,
+      body: body,
+    })
     if (created.kind !== 'ok') throw new Error('seed thread failed')
     const message = await db
       .selectFrom('comment_messages')
@@ -4352,8 +4339,14 @@ describe('headless publish wiring', () => {
     const sessionUser = mcpUserAsSessionUser(user)
     const access = await loadCommentAccess(db, sessionUser, id)
     if (!access) throw new Error('expected comment access')
-    const first = await createCommentThread(db, access, sessionUser, 'First')
-    const second = await createCommentThread(db, access, sessionUser, 'Second')
+    const first = await startCommentThread(db, sessionUser, {
+      artifactId: access.shareableId,
+      body: 'First',
+    })
+    const second = await startCommentThread(db, sessionUser, {
+      artifactId: access.shareableId,
+      body: 'Second',
+    })
     if (first.kind !== 'ok' || second.kind !== 'ok') {
       throw new Error('seed thread failed')
     }
@@ -4428,14 +4421,10 @@ describe('headless publish wiring', () => {
       containerId: null,
     })
     if (published.kind !== 'ok') throw new Error('publish failed')
-    const access = await loadCommentAccess(db, mateSession, published.id)
-    if (!access) throw new Error('expected comment access')
-    const created = await createCommentThread(
-      db,
-      access,
-      mateSession,
-      'Mate only',
-    )
+    const created = await startCommentThread(db, mateSession, {
+      artifactId: published.id,
+      body: 'Mate only',
+    })
     if (created.kind !== 'ok') throw new Error('seed thread failed')
 
     // owner-1 can view the workspace artifact but is neither the author, the

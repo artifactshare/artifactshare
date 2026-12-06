@@ -4,7 +4,7 @@ import type { ArtifactVersionsResponse } from '@artifactshare/contract'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
 import type { AgentReadAuthorization } from '~/modules/access'
-import { loadCommentAccess } from '../comment/comment-access.server'
+import { loadCommentAccess } from '~/modules/comment'
 import { loadArtifactVersionSummaries } from './artifact-version-summary.server'
 import { decodeJsonCursor, encodeJsonCursor } from '~/lib/json-cursor'
 

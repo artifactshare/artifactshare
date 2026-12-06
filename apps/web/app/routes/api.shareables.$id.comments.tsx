@@ -1,7 +1,20 @@
 import { z } from 'zod'
 import { parseTextLocus } from '~/lib/csp-reporter'
 import { readJson } from '~/lib/json-body.server'
-import { parseCommentPageQuery } from '~/services/comment/comment-message-window.server'
+import {
+  parseCommentPageQuery,
+  editComment,
+  replyToComment,
+  startCommentThread,
+  type CommentMutationOptions,
+  parseAnchorResolutionsPayload,
+  storeAnchorResolutions,
+  type CommentAnchorInput,
+  type PdfPageAnchorInput,
+  loadCommentAccess,
+  loadCommentThreads,
+  loadCommentThreadPage,
+} from '~/modules/comment'
 import {
   errorResponse,
   commentPostRefusalResponse,
@@ -11,22 +24,6 @@ import {
 import { isPdfPageNumber, MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { ctxContext, requireUser } from '~/middleware/context'
-import {
-  changeComment,
-  createCommentThread,
-  replyToCommentThread,
-} from '~/services/comment/comments.server'
-import {
-  parseAnchorResolutionsPayload,
-  storeAnchorResolutions,
-  type CommentAnchorInput,
-  type PdfPageAnchorInput,
-} from '~/services/comment/comment-anchors.server'
-import { loadCommentAccess } from '~/services/comment/comment-access.server'
-import {
-  loadCommentThreads,
-  loadCommentThreadPage,
-} from '~/services/comment/comment-threads.server'
 import { createDb } from '~/services/db.server'
 import type { Route } from './+types/api.shareables.$id.comments'
 import { assertNever } from '~/lib/assert-never'
@@ -101,12 +98,15 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   if (!payload) {
     return errorResponse('invalid-comment-body', 'Invalid comment body.', 400)
   }
-  const db = createDb()
-  const access = await loadCommentAccess(db, user, params.id)
-  if (!access) return refusalResponse('artifact-not-found')
-  const result = await handleCommentMutation(db, access, user, payload, {
-    waitUntil: (promise) => context.get(ctxContext).waitUntil(promise),
-  })
+  const result = await handleCommentMutation(
+    createDb(),
+    user,
+    params.id,
+    payload,
+    {
+      waitUntil: (promise) => context.get(ctxContext).waitUntil(promise),
+    },
+  )
 
   switch (result.kind) {
     case 'ok':
@@ -148,10 +148,10 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 
 function handleCommentMutation(
   db: ReturnType<typeof createDb>,
-  access: NonNullable<Awaited<ReturnType<typeof loadCommentAccess>>>,
   user: ReturnType<typeof requireUser>,
+  artifactId: string,
   payload: CommentPayload,
-  options: Parameters<typeof createCommentThread>[5],
+  options: CommentMutationOptions,
 ) {
   const mutationOptions = {
     ...options,
@@ -163,31 +163,28 @@ function handleCommentMutation(
         }
       : {}),
   }
+  const target = { artifactId }
   switch (payload.intent) {
     case 'create-thread':
-      return createCommentThread(
+      return startCommentThread(
         db,
-        access,
         user,
-        payload.body,
-        payload.anchor,
+        { artifactId, body: payload.body, anchor: payload.anchor },
         mutationOptions,
       )
     case 'reply':
-      return replyToCommentThread(
+      return replyToComment(
         db,
-        access,
         user,
-        payload.threadId,
-        payload.body,
+        { artifactId, threadId: payload.threadId, body: payload.body },
         mutationOptions,
       )
     case 'resolve':
     case 'reopen':
-      return changeComment(
+      return editComment(
         db,
-        access,
         user,
+        target,
         {
           kind: 'update',
           threadId: payload.threadId,
@@ -196,26 +193,26 @@ function handleCommentMutation(
         mutationOptions,
       )
     case 'update-message':
-      return changeComment(
+      return editComment(
         db,
-        access,
         user,
+        target,
         { kind: 'update', messageId: payload.messageId, body: payload.body },
         mutationOptions,
       )
     case 'delete-message':
-      return changeComment(
+      return editComment(
         db,
-        access,
         user,
+        target,
         { kind: 'delete', messageId: payload.messageId },
         mutationOptions,
       )
     case 'delete-thread':
-      return changeComment(
+      return editComment(
         db,
-        access,
         user,
+        target,
         { kind: 'delete', threadId: payload.threadId },
         mutationOptions,
       )
