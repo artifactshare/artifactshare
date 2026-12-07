@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useFetcher } from 'react-router'
 import { useRoleLabel } from '~/components/app/project-audience-roles'
-import { BotBadge } from '~/components/app/user-kind-badge'
+import { Inline } from '~/components/layout/inline'
+import { Stack } from '~/components/layout/stack'
 import { TeamMuted, TeamMutedParagraph } from '~/components/form/team-muted'
+import { settingsSubheadingClassName } from '~/components/form/settings-text-styles'
 import { Button } from '~/components/ui/button'
 import {
   Dialog,
@@ -20,12 +22,17 @@ import type { TKey } from '~/i18n/messages'
 import type { WorkspaceBotRow } from '~/modules/membership'
 import {
   BotActionDialog,
+  BotChangeOwnerDialog,
   BotStatusBadge,
   BotTokenDialog,
   FetcherError,
   botStatus,
   type BotActionResponse,
 } from '../settings/+components/bot-section'
+import {
+  BotRowMenu,
+  type BotMenuAction,
+} from '../settings/+components/bot-row-menu'
 
 export type ProjectBots = { list: WorkspaceBotRow[]; canCreate: boolean }
 
@@ -35,17 +42,24 @@ const ERROR_OVERRIDES: Record<string, TKey> = {
 
 type Role = 'contributor' | 'viewer'
 
+type Target = {
+  bot: WorkspaceBotRow
+  intent: 'stop' | 'reissue' | 'remove-project' | 'transfer-owner'
+}
+
 export function ProjectBotsDialog({
   open,
   onOpenChange,
   projectId,
   projectName,
+  currentUser,
   bots,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   projectId: string
   projectName: string
+  currentUser: { id: string; name: string | null; email: string }
   bots: ProjectBots | null
 }) {
   if (!open || !bots) return null
@@ -54,6 +68,7 @@ export function ProjectBotsDialog({
       onOpenChange={onOpenChange}
       projectId={projectId}
       projectName={projectName}
+      currentUser={currentUser}
       bots={bots}
     />
   )
@@ -63,11 +78,13 @@ function ProjectBotsDialogContent({
   onOpenChange,
   projectId,
   projectName,
+  currentUser,
   bots,
 }: {
   onOpenChange: (open: boolean) => void
   projectId: string
   projectName: string
+  currentUser: { id: string; name: string | null; email: string }
   bots: ProjectBots
 }) {
   const { t } = useT()
@@ -77,10 +94,7 @@ function ProjectBotsDialogContent({
   const [name, setName] = useState('')
   const [role, setRole] = useState<Role>('contributor')
   const [dismissedToken, setDismissedToken] = useState<string | null>(null)
-  const [target, setTarget] = useState<{
-    bot: WorkspaceBotRow
-    intent: 'stop' | 'reissue' | 'remove-project'
-  } | null>(null)
+  const [target, setTarget] = useState<Target | null>(null)
   const pending = create.state !== 'idle'
   const token =
     create.state === 'idle' &&
@@ -105,116 +119,59 @@ function ProjectBotsDialogContent({
           {bots.list.length === 0 ? (
             <TeamMutedParagraph>{t('project.bots.empty')}</TeamMutedParagraph>
           ) : (
-            <ul className="flex flex-col gap-[var(--spacing-3)]">
-              {bots.list.map((bot) => {
-                const status = botStatus(bot)
-                return (
-                  <li
+            <Stack gap="3" asChild>
+              <ul>
+                {bots.list.map((bot) => (
+                  <ProjectBotRow
                     key={bot.id}
-                    data-testid="project-bot"
-                    className="flex flex-wrap items-center justify-between gap-[var(--spacing-2)]"
-                  >
-                    <div className="flex min-w-0 flex-col gap-[var(--spacing-1)]">
-                      <span className="flex flex-wrap items-center gap-[var(--spacing-2)]">
-                        <span className="min-w-0 [overflow-wrap:anywhere]">
-                          {bot.name}
-                        </span>
-                        <BotBadge />
-                        <BotStatusBadge status={status} />
-                      </span>
-                      <TeamMuted>
-                        {roleLabel(
-                          bot.projectRoles.find(
-                            (project) => project.id === projectId,
-                          )?.role ?? 'contributor',
-                        )}
-                      </TeamMuted>
-                    </div>
-                    {status !== 'stopped' ? (
-                      <div className="flex flex-wrap gap-[var(--spacing-2)]">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          data-testid="project-bot-remove"
-                          aria-label={t('team.bots.removeProjectLabel', {
-                            name: bot.name ?? bot.email,
-                            project: projectName,
-                          })}
-                          onClick={() =>
-                            setTarget({ bot, intent: 'remove-project' })
-                          }
-                        >
-                          {t('team.bots.removeProject')}
-                        </Button>
-                        {bot.viewerCanControl ? (
-                          <>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                setTarget({ bot, intent: 'reissue' })
-                              }
-                            >
-                              {t('team.bots.reissue')}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              onClick={() => setTarget({ bot, intent: 'stop' })}
-                            >
-                              {t('team.bots.stop')}
-                            </Button>
-                          </>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </li>
-                )
-              })}
-            </ul>
+                    bot={bot}
+                    projectId={projectId}
+                    roleLabel={roleLabel}
+                    onTarget={setTarget}
+                  />
+                ))}
+              </ul>
+            </Stack>
           )}
           {bots.canCreate ? (
-            <fieldset
-              disabled={pending}
-              className="flex min-w-0 flex-col gap-[var(--spacing-3)] border-t pt-[var(--spacing-4)]"
-            >
-              <legend className="sr-only">{t('team.bots.add.title')}</legend>
-              <Field>
-                <FieldLabel htmlFor="project-bot-name">
-                  {t('team.bots.add.nameLabel')}
-                </FieldLabel>
-                <Input
-                  id="project-bot-name"
-                  value={name}
-                  maxLength={30}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </Field>
-              <Field>
-                <FieldLabel id="project-bot-role-label">
-                  {t('project.bots.role')}
-                </FieldLabel>
-                <RadioGroup
-                  aria-labelledby="project-bot-role-label"
-                  value={role}
-                  onValueChange={(value) => setRole(value as Role)}
-                >
-                  {(['contributor', 'viewer'] as const).map((option) => (
-                    <label
-                      key={option}
-                      className="flex items-center gap-[var(--spacing-2)] text-sm"
-                    >
-                      <RadioGroupItem value={option} />
-                      {t(`projectShareDefaults.role.${option}`)}
-                    </label>
-                  ))}
-                </RadioGroup>
-              </Field>
-              <FetcherError fetcher={create} overrides={ERROR_OVERRIDES} />
-            </fieldset>
+            <Stack gap="3" asChild>
+              <fieldset disabled={pending} className="min-w-0 border-t pt-4">
+                <legend className={settingsSubheadingClassName}>
+                  {t('team.bots.add.title')}
+                </legend>
+                <Field>
+                  <FieldLabel htmlFor="project-bot-name">
+                    {t('team.bots.add.nameLabel')}
+                  </FieldLabel>
+                  <Input
+                    id="project-bot-name"
+                    value={name}
+                    maxLength={30}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel id="project-bot-role-label">
+                    {t('project.bots.role')}
+                  </FieldLabel>
+                  <RadioGroup
+                    aria-labelledby="project-bot-role-label"
+                    value={role}
+                    onValueChange={(value) => setRole(value as Role)}
+                  >
+                    {(['contributor', 'viewer'] as const).map((option) => (
+                      <Inline gap="2" align="center" key={option} asChild>
+                        <label className="text-sm">
+                          <RadioGroupItem value={option} />
+                          {t(`projectShareDefaults.role.${option}`)}
+                        </label>
+                      </Inline>
+                    ))}
+                  </RadioGroup>
+                </Field>
+                <FetcherError fetcher={create} overrides={ERROR_OVERRIDES} />
+              </fieldset>
+            </Stack>
           ) : null}
           <DialogFooter>
             <Button
@@ -252,17 +209,103 @@ function ProjectBotsDialogContent({
           }}
         />
       ) : null}
-      {target ? (
+      {target?.intent === 'transfer-owner' ? (
+        <BotChangeOwnerDialog
+          key={`transfer-owner-${target.bot.id}`}
+          bot={target.bot}
+          currentUser={currentUser}
+          action={action}
+          triggerId={`project-bot-menu-${target.bot.id}`}
+          onSuccess={() => setTarget(null)}
+          onClose={() => setTarget(null)}
+        />
+      ) : null}
+      {target && target.intent !== 'transfer-owner' ? (
         <BotActionDialog
           key={`${target.intent}-${target.bot.id}`}
           bot={target.bot}
           intent={target.intent}
           vars={{ project: projectName }}
           action={action}
+          triggerId={`project-bot-menu-${target.bot.id}`}
           errorOverrides={ERROR_OVERRIDES}
           onClose={() => setTarget(null)}
         />
       ) : null}
     </>
+  )
+}
+
+function ProjectBotRow({
+  bot,
+  projectId,
+  roleLabel,
+  onTarget,
+}: {
+  bot: WorkspaceBotRow
+  projectId: string
+  roleLabel: ReturnType<typeof useRoleLabel>
+  onTarget: (target: Target) => void
+}) {
+  const { t } = useT()
+  const status = botStatus(bot)
+  const name = bot.name ?? bot.email
+  const owner =
+    bot.ownership.state === 'ownerless'
+      ? t('team.bots.owner.none')
+      : (bot.ownership.owner.name ?? bot.ownership.owner.email)
+  const here =
+    bot.projectRoles.find((project) => project.id === projectId)?.role ??
+    'contributor'
+  const actions: BotMenuAction[] = []
+  if (bot.viewerCanControl && status !== 'stopped')
+    actions.push({
+      key: 'reissue',
+      label: 'team.bots.reissue',
+      onSelect: () => onTarget({ bot, intent: 'reissue' }),
+    })
+  if (bot.viewerCanControl)
+    actions.push({
+      key: 'transfer-owner',
+      label: 'team.bots.owner.change',
+      onSelect: () => onTarget({ bot, intent: 'transfer-owner' }),
+    })
+  if (status !== 'stopped')
+    actions.push({
+      key: 'remove-project',
+      label: 'team.bots.removeProject',
+      destructive: true,
+      onSelect: () => onTarget({ bot, intent: 'remove-project' }),
+    })
+  if (bot.viewerCanControl && status !== 'stopped')
+    actions.push({
+      key: 'stop',
+      label: 'team.bots.stop',
+      destructive: true,
+      onSelect: () => onTarget({ bot, intent: 'stop' }),
+    })
+
+  return (
+    <Inline gap="2" align="start" justify="between" asChild>
+      <li data-testid="project-bot" className="min-w-0">
+        <Stack gap="0.5" className="min-w-0">
+          <Inline gap="2" align="center" className="min-w-0">
+            <span className="truncate" title={name}>
+              {bot.name}
+            </span>
+            <BotStatusBadge status={status} />
+          </Inline>
+          <TeamMuted>
+            {roleLabel(here)}
+            {` · ${t('team.bots.owner')}: ${owner}`}
+          </TeamMuted>
+        </Stack>
+        <BotRowMenu
+          name={name}
+          triggerId={`project-bot-menu-${bot.id}`}
+          actions={actions}
+        />
+      </li>
+    </Inline>
   )
 }

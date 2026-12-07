@@ -770,6 +770,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
         onOpenChange={(open) => setOpenDialog(open ? 'bots' : null)}
         projectId={project.id}
         projectName={project.name}
+        currentUser={loaderData.user}
         bots={loaderData.projectBots}
       />
     </>
