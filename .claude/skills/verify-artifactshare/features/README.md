@@ -43,3 +43,4 @@ Each feature has a shipped journey in `scripts/journeys/` that proves it end to 
 - [Projects](./projects.md) covers creating a project from the UI and the CLI, sharing into it, and its file list.
 - [Viewer notices](./viewer-notices.md) covers the sandbox security banner and where toasts sit when the comment sheet is open on a phone.
 - [Settings and billing](./settings-billing.md) covers the owner and member views of Settings, renaming the workspace, revoking an API token, storage usage, and every Plan and billing state, the Stripe ones through dev fixtures.
+- [Bot project roles](./bot-project-roles.md) covers creating a workspace bot, importing its token, and posting, reading and being refused by its role in each project.

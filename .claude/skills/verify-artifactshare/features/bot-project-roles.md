@@ -1,0 +1,41 @@
+# Bot project roles
+
+A workspace bot is a member that is not a person. It starts with no access, and what it may do is decided only by its role in each project: `Can post` lets it read and post there, `View only` lets it read, and no role lets it do neither. A workspace admin creates the bot in its first project on the Settings bots page and can take a project away again; a project manager gives the bot a role from that project's own members editor, the same editor and the same roles people get.
+
+## Sub-features
+
+- `bot-create` creates the bot in one project on `/settings/bots`, and shows its token once.
+- `bot-token-import` exchanges that one-time token for a rotating credential with `artifactshare profiles import-token --profile <name>`.
+- `bot-post-by-role` lets the bot post into exactly the projects where it holds `Can post`, and refuses the rest.
+- `bot-role-from-members` gives the bot a role in another project from `Project members`, with no second list to keep in step.
+- `bot-view-only` keeps reading and takes posting away.
+- `bot-remove-project` deletes the bot's role in one project from the Settings bots page, which takes both posting and reading there away.
+
+## How to get to it (user POV)
+
+- Settings › `Bots` (`/settings/bots`) › `Add bot`, then the bot's row lists every project it is in with its role and a `Remove` button per project.
+- Project page › `Add project members` / `<n> project members` › type the bot's email, keep `Can post`, `Add`, `Save`.
+- Terminal, on the automation host: `printf '%s' "$TOKEN" | artifactshare profiles import-token --profile bot`, then `artifactshare projects list --profile bot` and `artifactshare share <path> --project-id <id> --profile bot`.
+
+## Driving it with Playwright and the CLI
+
+Preconditions:
+
+- `stack.mjs doctor` is all `ok`. The run's `dev.vars` carries `DEV_FLAGS=bot-members`, which the repo's `.dev.vars` already sets; without it `Add bot` is not offered.
+- The journey signs in as `Team owner`, which is both a workspace admin and the creator (so a manager) of the projects it makes.
+
+- **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/bot-project-roles.mjs`. It prints one `ok` line per step and ends with `PASS bot-project-roles`. The evidence is in `evidence/bot-project-roles/`.
+- **Create the bot.** On `/settings/bots`, `Add bot` opens the dialog `Add a bot` with a `Bot name` textbox and the project picker under `First project`. The picker loads asynchronously, so wait for `#bot-project` before driving it: in a workspace with up to 8 projects it is a `group` of buttons named after each project, and above that a `combobox` to search, so branch on its `role` attribute. `Create bot` opens `Bot token`, whose `[data-testid="bot-token"]` holds an `asb_…` token; the `Close` button needs the "I stored the token" checkbox first, and the dialog has two buttons named `Close` (the footer one and the corner icon), so take the first.
+- **Import the token.** `runCli(..., ['profiles', 'import-token', '--profile', <name>, '--allow-plaintext-token-store', '--json'], { stdin: token })`. The harness turns the OS credential store off, so the import needs `--allow-plaintext-token-store`; it writes into the run's throwaway CLI home. A bot token is not a bearer token: passing it as `ARTIFACTSHARE_TOKEN` fails with `bot_token_not_imported`. The run's CLI home outlives one journey, so import into a per-run profile name rather than replacing an earlier run's credential. `whoami --json --profile <name>` then reports a `@bots.artifactshare.invalid` email.
+- **Post by role.** `projects list --json` lists exactly the projects where the bot holds `Can post`. `share <file> --project-id <id> --json` exits `0` there with `data.destination.type: project`, and exits non-zero with `error.code: forbidden` for a project where it holds no role.
+- **Give it a role as a project manager.** Open the project page and click the members button (named `Add project members`, or `<n> project members` once the project has any). In the `Project members` dialog the recipient field is a `combobox` named `Enter a name or email address`, not a textbox, and the add row's `Role` combobox already reads `Can post`, so fill the bot's email and click `Add` without touching it. `Save` closes the dialog. The bot's `projects list` then holds both projects and `share --project-id` succeeds in the new one, with no reissue and no second list.
+- **View only.** Reopen the dialog, set the bot row's `Role` to `View only`, `Save`. `share --project-id` is refused, `artifacts get <id> --json` on a file in that project still exits `0`, and `projects list` drops the project, because that list is where the bot may post.
+- **Remove the project.** On `/settings/bots` the bot's row has one `[data-testid="bot-project"]` per project, each with the project name, the role label and a `Remove` button whose accessible name is `Remove <bot> from <project>`. Its alert dialog confirms with `Remove from project`, and a `status` region then reads `Removed <bot> from <project>.`. Afterwards `projects list` holds only the first project, `share` is refused, and `artifacts get` on the file there fails with `target_not_found`.
+
+## Gotchas
+
+- The project picker renders `Loading projects…` first. Clicking before it settles reads the wrong branch, so wait for `#bot-project`.
+- Opening the add row's `Role` select before clicking `Add` leaves the `Add` button disabled; the default role is already `Can post`, so assert it instead of changing it.
+- `projects list` for a bot is its post destinations, not everything it can read. A `View only` project is readable and absent from that list; assert reading with `artifacts get`.
+- A bot name is capped at 30 characters, so a stamped name needs slicing.
+- Evidence: `redactSecrets` covers `ast_`, `asb_`, `asr_` and `ass_`, so the token dialog's screenshot and aria snapshot carry `[redacted token]`. Keep any new credential prefix in that pattern.
