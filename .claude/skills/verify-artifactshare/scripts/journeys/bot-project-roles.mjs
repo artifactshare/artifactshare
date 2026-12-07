@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Journey: a bot may post exactly where it holds the Can post role. A Team
 // owner creates two projects, adds a bot to the first one, and the bot's CLI
-// posts there and is refused in the second. The owner then adds the bot to the
-// second project as a project member with Can post, and the same CLI posts
-// there; View only takes posting away but keeps reading; removing the role on
-// the Settings bots page takes the project away altogether.
+// posts there and is refused in the second. The project manager then picks the
+// bot by name in the second project's members dialog, where no address is
+// shown and Can manage is not offered, and the same CLI posts there; View only
+// takes posting away but keeps reading; removing the role on the Settings bots
+// page takes the project away altogether.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/bot-project-roles.mjs [--run <id>]
 //
@@ -86,6 +87,16 @@ const openMembers = async (page, projectId) => {
     dialog,
   )
   return dialog
+}
+
+// Opens a row's role picker and returns the roles it offers, leaving it open so
+// the caller can pick one.
+const botRoleOptions = async (row) => {
+  await row
+    .getByRole('combobox', { name: t('projectShareDefaults.role.ariaLabel') })
+    .click()
+  const texts = await page.getByRole('option').allInnerTexts()
+  return texts.map((text) => text.trim())
 }
 
 const saveMembers = async (page, dialog) => {
@@ -206,23 +217,51 @@ try {
   })
 
   let dialog = await openMembers(page, otherId)
-  await dialog
-    .getByRole('combobox', {
-      name: t('visibilityDialog.grants.inputPlaceholder'),
-    })
-    .fill(botEmail)
   const addRole = dialog
     .getByRole('combobox', { name: t('projectShareDefaults.role.ariaLabel') })
     .first()
   const addRoleText = (await addRole.innerText()).trim()
   if (addRoleText !== roleLabel('contributor'))
     throw new Error(`the add row offers ${addRoleText}, not Can post`)
+  // The manager types part of the bot's name, the way they would a person's.
+  const nameFragment = botName.slice(0, 20)
   await dialog
-    .getByRole('button', { name: t('visibilityDialog.grants.addButton') })
+    .getByRole('combobox', {
+      name: t('visibilityDialog.grants.inputPlaceholder'),
+    })
+    .fill(nameFragment)
+  const suggestion = page.getByRole('option', {
+    name: new RegExp(botName, 'u'),
+  })
+  await suggestion.waitFor()
+  const suggestionText = (await suggestion.innerText()).trim()
+  if (suggestionText.includes('@'))
+    throw new Error(`the suggestion shows an address: ${suggestionText}`)
+  const picked = await capture(run, FEATURE, '09-pick-bot-by-name', page)
+  if (picked.aria.includes('bots.artifactshare.invalid'))
+    throw new Error('the suggestion put the bot address in the page')
+  await suggestion.click()
+
+  const botRow = dialog.getByRole('listitem').filter({ hasText: botName })
+  await botRow.waitFor()
+  const rowText = (await botRow.innerText()).trim()
+  if (rowText.includes('@'))
+    throw new Error(`the bot row shows an address: ${rowText}`)
+  const added = await capture(run, FEATURE, '09b-bot-added-by-name', page)
+  if (added.aria.includes('bots.artifactshare.invalid'))
+    throw new Error('the bot address reached the accessibility tree')
+  const offered = await botRoleOptions(botRow)
+  if (offered.join('|') !== [roleLabel('viewer'), roleLabel('contributor')].join('|'))
+    throw new Error(`the bot row offers ${JSON.stringify(offered)}`)
+  await page
+    .getByRole('option', { name: roleLabel('contributor'), exact: true })
     .click()
-  await capture(run, FEATURE, '09-add-bot-as-member', page, dialog)
   await saveMembers(page, dialog)
-  step('the project manager adds the bot to the second project as Can post')
+  step('the project manager picks the bot by name and gives it Can post', {
+    nameFragment,
+    suggestionText,
+    offered,
+  })
 
   const secondList = botProjects('10-bot-projects-two')
   if (secondList.join() !== [homeId, otherId].sort().join())
@@ -237,11 +276,13 @@ try {
   })
 
   dialog = await openMembers(page, otherId)
-  const botRow = dialog.getByRole('listitem').filter({ hasText: botEmail })
-  await botRow
-    .getByRole('combobox', { name: t('projectShareDefaults.role.ariaLabel') })
+  const savedRow = dialog.getByRole('listitem').filter({ hasText: botName })
+  const savedOffered = await botRoleOptions(savedRow)
+  if (savedOffered.includes(roleLabel('manager')))
+    throw new Error(`the saved bot row offers ${JSON.stringify(savedOffered)}`)
+  await page
+    .getByRole('option', { name: roleLabel('viewer'), exact: true })
     .click()
-  await page.getByRole('option', { name: roleLabel('viewer') }).click()
   await capture(run, FEATURE, '12-downgrade-to-viewer', page, dialog)
   await saveMembers(page, dialog)
 
