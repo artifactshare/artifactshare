@@ -118,6 +118,7 @@ describe('suggestRecipients', () => {
       kind: 'ok',
       candidates: [
         {
+          kind: 'person',
           email: 'amy@example.com',
           user: { id: 'amy', name: 'Amy Active', image: null },
           displayName: 'Amy Active',
@@ -153,6 +154,7 @@ describe('suggestRecipients', () => {
       kind: 'ok',
       candidates: [
         {
+          kind: 'person',
           email: 'bob@example.org',
           user: null,
           displayName: null,
@@ -203,6 +205,7 @@ describe('suggestRecipients', () => {
       kind: 'ok',
       candidates: [
         {
+          kind: 'person',
           email: 'person@example.org',
           user: { id: 'julia', name: 'Julia History', image: null },
           displayName: 'Julia History',
@@ -339,6 +342,164 @@ describe('suggestRecipients', () => {
   })
 
   test('suggests recipients to a project manager in the workspace', async () => {
+    const manager = await seedProjectManager()
+
+    await expect(
+      suggestRecipients(
+        db,
+        manager,
+        { kind: 'project', id: 'project' },
+        'zoe',
+        [],
+      ),
+    ).resolves.toEqual({
+      kind: 'ok',
+      candidates: [
+        {
+          kind: 'person',
+          email: 'team-amy@example.com',
+          user: { id: 'contains', name: 'Zoe', image: null },
+          displayName: 'Zoe',
+        },
+      ],
+    })
+  })
+
+  test('suggests a running same-workspace bot by name in a project', async () => {
+    const manager = await seedProjectManager()
+    await db
+      .updateTable('users')
+      .set({ name: 'Release notes' })
+      .where('id', '=', 'bot')
+      .execute()
+
+    await expect(
+      suggestRecipients(
+        db,
+        manager,
+        { kind: 'project', id: 'project' },
+        'release',
+        [],
+      ),
+    ).resolves.toEqual({
+      kind: 'ok',
+      candidates: [
+        {
+          kind: 'bot',
+          email: BOT_EMAIL,
+          userId: 'bot',
+          name: 'Release notes',
+        },
+      ],
+    })
+  })
+
+  test('never matches a bot on its internal address', async () => {
+    const manager = await seedProjectManager()
+
+    await expect(
+      suggestRecipients(
+        db,
+        manager,
+        { kind: 'project', id: 'project' },
+        'bots.artifactshare.invalid',
+        [],
+      ),
+    ).resolves.toEqual({ kind: 'ok', candidates: [] })
+  })
+
+  test('keeps bots out of artifact-level sharing suggestions', async () => {
+    await expect(
+      suggestRecipients(
+        db,
+        OWNER,
+        { kind: 'shareable', id: 'owned' },
+        'bot',
+        [],
+      ),
+    ).resolves.toEqual({ kind: 'ok', candidates: [] })
+  })
+
+  test('leaves out a stopped bot, a bot in another workspace, and one already added', async () => {
+    const manager = await seedProjectManager()
+    await db
+      .insertInto('workspaces')
+      .values({
+        id: 'ws-other',
+        hd: 'other.example',
+        name: 'Workspace Other',
+        created_at: '2026-08-01T00:00:00.000Z',
+      })
+      .execute()
+    await db
+      .insertInto('users')
+      .values([
+        botRow('keeper-bot', `keeper@${BOT_EMAIL_DOMAIN}`, 'Shared bot keeper'),
+        {
+          ...botRow(
+            'stopped-bot',
+            `stopped@${BOT_EMAIL_DOMAIN}`,
+            'Shared bot stopped',
+          ),
+          bot_stopped_at: '2026-08-10T00:00:00.000Z',
+        },
+        {
+          ...botRow(
+            'other-bot',
+            `other@${BOT_EMAIL_DOMAIN}`,
+            'Shared bot elsewhere',
+          ),
+          workspace_id: 'ws-other',
+        },
+        botRow('added-bot', `added@${BOT_EMAIL_DOMAIN}`, 'Shared bot added'),
+      ])
+      .execute()
+    await db
+      .insertInto('workspace_members')
+      .values([
+        memberRow('keeper-bot', 'active'),
+        memberRow('stopped-bot', 'active'),
+        { ...memberRow('other-bot', 'active'), workspace_id: 'ws-other' },
+        memberRow('added-bot', 'active'),
+      ])
+      .execute()
+    await db
+      .insertInto('project_share_defaults')
+      .values({
+        id: 'added-bot-grant',
+        project_container_id: 'project',
+        email: `added@${BOT_EMAIL_DOMAIN}`,
+        role: 'contributor',
+        created_by_id: 'owner',
+        created_at: '2026-08-01T00:00:00.000Z',
+        updated_at: '2026-08-01T00:00:00.000Z',
+      })
+      .execute()
+
+    // The eligible bot is the negative control: the same query reaches it, so
+    // the other three are missing for their own reason, not a failed match.
+    await expect(
+      suggestRecipients(
+        db,
+        manager,
+        { kind: 'project', id: 'project' },
+        'shared bot',
+        [],
+      ),
+    ).resolves.toEqual({
+      kind: 'ok',
+      candidates: [
+        {
+          kind: 'bot',
+          email: `keeper@${BOT_EMAIL_DOMAIN}`,
+          userId: 'keeper-bot',
+          name: 'Shared bot keeper',
+        },
+      ],
+    })
+  })
+
+  async function seedProjectManager(): Promise<SessionUser> {
     const manager: SessionUser = {
       ...OWNER,
       id: 'amy',
@@ -373,26 +534,8 @@ describe('suggestRecipients', () => {
         updated_at: '2026-08-01T00:00:00.000Z',
       })
       .execute()
-
-    await expect(
-      suggestRecipients(
-        db,
-        manager,
-        { kind: 'project', id: 'project' },
-        'zoe',
-        [],
-      ),
-    ).resolves.toEqual({
-      kind: 'ok',
-      candidates: [
-        {
-          email: 'team-amy@example.com',
-          user: { id: 'contains', name: 'Zoe', image: null },
-          displayName: 'Zoe',
-        },
-      ],
-    })
-  })
+    return manager
+  }
 })
 
 function userRow(id: string, email: string, name: string) {
@@ -408,6 +551,14 @@ function userRow(id: string, email: string, name: string) {
     workspace_id: 'ws-a',
     locale: 'en',
     kind: 'human' as const,
+  }
+}
+
+function botRow(id: string, email: string, name: string) {
+  return {
+    ...userRow(id, email, name),
+    kind: 'bot' as const,
+    bot_stopped_at: null,
   }
 }
 

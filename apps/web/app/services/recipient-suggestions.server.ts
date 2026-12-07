@@ -20,9 +20,11 @@ import { ownedShareables } from '~/modules/access'
 import { assertNever } from '~/lib/assert-never'
 
 type Candidate = RecipientSuggestion & {
-  source: 'workspace' | 'history'
+  source: 'workspace' | 'bot' | 'history'
   lastUsedAt: string | null
 }
+
+const SOURCE_RANK = { workspace: 0, bot: 1, history: 2 } as const
 
 export type RecipientSuggestionsResult =
   | { kind: 'ok'; candidates: RecipientSuggestion[] }
@@ -48,7 +50,7 @@ export async function suggestRecipients(
     excluded.add(normalizeGrantEmail(email))
   }
 
-  const [workspaceRows, grantRows, projectRows] = await Promise.all([
+  const [workspaceRows, botRows, grantRows, projectRows] = await Promise.all([
     db
       .selectFrom('workspace_members as m')
       .innerJoin('users as u', 'u.id', 'm.user_id')
@@ -68,6 +70,7 @@ export async function suggestRecipients(
       .orderBy('u.email', 'asc')
       .limit(32)
       .execute(),
+    suggestableBots(db, user, context, query),
     db
       .selectFrom('shareable_grants as g')
       .leftJoin('users as u', (join) =>
@@ -147,10 +150,23 @@ export async function suggestRecipients(
     const email = normalizeGrantEmail(row.email)
     if (excluded.has(email)) continue
     candidates.set(email, {
+      kind: 'person',
       email,
       user: { id: row.id, name: row.name, image: row.image },
       displayName: row.name,
       source: 'workspace',
+      lastUsedAt: null,
+    })
+  }
+  for (const row of botRows) {
+    const email = normalizeGrantEmail(row.email)
+    if (excluded.has(email) || candidates.has(email)) continue
+    candidates.set(email, {
+      kind: 'bot',
+      email,
+      userId: row.id,
+      name: row.name,
+      source: 'bot',
       lastUsedAt: null,
     })
   }
@@ -171,6 +187,7 @@ export async function suggestRecipients(
       continue
     }
     candidates.set(email, {
+      kind: 'person',
       email,
       user: resolved
         ? { id: resolved.id, name: resolved.name, image: resolved.image }
@@ -186,11 +203,53 @@ export async function suggestRecipients(
     candidates: Array.from(candidates.values())
       .sort((a, b) => compareCandidates(a, b, query))
       .slice(0, RECIPIENT_SUGGESTION_LIMIT)
-      .map(
-        ({ source: _source, lastUsedAt: _lastUsedAt, ...candidate }) =>
-          candidate,
-      ),
+      .map(toSuggestion),
   }
+}
+
+function toSuggestion(candidate: Candidate): RecipientSuggestion {
+  return candidate.kind === 'bot'
+    ? {
+        kind: 'bot',
+        email: candidate.email,
+        userId: candidate.userId,
+        name: candidate.name,
+      }
+    : {
+        kind: 'person',
+        email: candidate.email,
+        user: candidate.user,
+        displayName: candidate.displayName,
+      }
+}
+
+async function suggestableBots(
+  db: Kysely<DB>,
+  user: SessionUser,
+  context: RecipientSuggestionContext,
+  query: string,
+): Promise<{ id: string; email: string; name: string }[]> {
+  if (context.kind !== 'project') return []
+  const rows = await db
+    .selectFrom('workspace_members as m')
+    .innerJoin('users as u', 'u.id', 'm.user_id')
+    .select(['u.id', 'u.email', 'u.name'])
+    .where('m.workspace_id', '=', user.workspaceId)
+    .where('m.status', '=', 'active')
+    .where('u.kind', '=', 'bot')
+    .where('u.workspace_id', '=', user.workspaceId)
+    .where('u.bot_stopped_at', 'is', null)
+    .where('u.name', 'is not', null)
+    .where(sql<boolean>`instr(lower(u.name), ${query}) > 0`)
+    .orderBy(
+      sql<number>`CASE WHEN instr(lower(u.name), ${query}) = 1 THEN 0 ELSE 1 END`,
+    )
+    .orderBy('u.name', 'asc')
+    .limit(32)
+    .execute()
+  return rows.flatMap((row) =>
+    row.name === null ? [] : [{ id: row.id, email: row.email, name: row.name }],
+  )
 }
 
 async function canUseSuggestionContext(
@@ -276,7 +335,8 @@ function compareCandidates(a: Candidate, b: Candidate, query: string): number {
   const aPrefix = candidateMatchesPrefix(a, query) ? 0 : 1
   const bPrefix = candidateMatchesPrefix(b, query) ? 0 : 1
   if (aPrefix !== bPrefix) return aPrefix - bPrefix
-  if (a.source !== b.source) return a.source === 'workspace' ? -1 : 1
+  if (a.source !== b.source)
+    return SOURCE_RANK[a.source] - SOURCE_RANK[b.source]
   if (a.lastUsedAt !== b.lastUsedAt) {
     return (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? '')
   }
@@ -284,6 +344,9 @@ function compareCandidates(a: Candidate, b: Candidate, query: string): number {
 }
 
 function candidateMatchesPrefix(candidate: RecipientSuggestion, query: string) {
+  if (candidate.kind === 'bot') {
+    return candidate.name.toLowerCase().startsWith(query)
+  }
   return (
     candidate.email.startsWith(query) ||
     (candidate.user?.name ?? candidate.displayName ?? '')

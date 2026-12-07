@@ -8,11 +8,13 @@ import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { parseGrantEmails } from '~/lib/grant-emails'
 import {
   isRecipientSuggestionQuery,
+  recipientSuggestionName,
   type RecipientSuggestion,
   type RecipientSuggestionContext,
 } from '~/lib/recipient-suggestions'
 import { getOwnerInitial } from '~/lib/user'
 import { cn } from '~/lib/utils'
+import { BotBadge } from '~/components/app/user-kind-badge'
 
 type SearchState =
   | { status: 'idle'; candidates: RecipientSuggestion[] }
@@ -38,7 +40,7 @@ export function RecipientSuggestionInput({
   excludedEmails: ReadonlyArray<string>
   ownerEmail?: string | null
   onChange: (value: string) => void
-  onCommit: (value?: string) => void
+  onCommit: (value?: string, chosen?: RecipientSuggestion) => void
   labels: {
     placeholder: string
     loading: string
@@ -75,7 +77,7 @@ export function RecipientSuggestionInput({
   const choose = (candidate: RecipientSuggestion) => {
     setSearch({ status: 'idle', candidates: [] })
     setActive(-1)
-    onCommit(candidate.email)
+    onCommit(candidate.email, candidate)
     requestAnimationFrame(() => inputRef.current?.focus())
   }
 
@@ -194,24 +196,7 @@ export function RecipientSuggestionInput({
                   onPointerDown={(event) => event.preventDefault()}
                   onClick={() => choose(candidate)}
                 >
-                  <AuthorAvatar
-                    id={candidate.user?.id ?? candidate.email}
-                    image={candidate.user?.image ?? null}
-                    initial={getOwnerInitial(
-                      candidate.user?.name ?? candidate.displayName,
-                      candidate.email,
-                    )}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      {candidate.user?.name ??
-                        candidate.displayName ??
-                        candidate.email}
-                    </span>
-                    {candidate.user?.name || candidate.displayName ? (
-                      <RecipientEmail email={candidate.email} />
-                    ) : null}
-                  </span>
+                  <RecipientSuggestionIdentity candidate={candidate} />
                 </button>
               ))
             )}
@@ -270,6 +255,33 @@ function useRecipientSearch(
     },
   )
   return { search, setSearch, active, setActive }
+}
+
+function RecipientSuggestionIdentity({
+  candidate,
+}: {
+  candidate: RecipientSuggestion
+}) {
+  const name = recipientSuggestionName(candidate)
+  const bot = candidate.kind === 'bot'
+  return (
+    <>
+      <AuthorAvatar
+        id={bot ? candidate.userId : (candidate.user?.id ?? candidate.email)}
+        image={bot ? null : (candidate.user?.image ?? null)}
+        initial={getOwnerInitial(name, candidate.email)}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-[var(--spacing-2)]">
+          <span className="min-w-0 truncate text-sm font-medium">{name}</span>
+          {bot ? <BotBadge /> : null}
+        </span>
+        {!bot && (candidate.user?.name || candidate.displayName) ? (
+          <RecipientEmail email={candidate.email} />
+        ) : null}
+      </span>
+    </>
+  )
 }
 
 function RecipientEmail({ email }: { email: string }) {

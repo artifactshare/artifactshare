@@ -2,6 +2,10 @@
 import React from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import type {
+  RecipientSuggestion,
+  RecipientSuggestionContext,
+} from '~/lib/recipient-suggestions'
 import { RecipientSuggestionInput } from './recipient-suggestion-input'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -36,6 +40,7 @@ describe('RecipientSuggestionInput', () => {
       Response.json({
         candidates: [
           {
+            kind: 'person',
             email: 'amy@example.com',
             user: { id: 'amy', name: 'Amy', image: null },
             displayName: 'Amy',
@@ -68,7 +73,57 @@ describe('RecipientSuggestionInput', () => {
         new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
       )
     })
-    expect(onCommit).toHaveBeenCalledWith('amy@example.com')
+    expect(onCommit).toHaveBeenCalledWith('amy@example.com', {
+      kind: 'person',
+      email: 'amy@example.com',
+      user: { id: 'amy', name: 'Amy', image: null },
+      displayName: 'Amy',
+    })
+  })
+
+  test('shows a bot suggestion by name and commits it with its identity', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          candidates: [
+            {
+              kind: 'bot',
+              email: 'bot-abc@bots.artifactshare.invalid',
+              userId: 'bot-1',
+              name: 'Release notes bot',
+            },
+          ],
+        }),
+      ),
+    )
+    const onCommit = vi.fn()
+    await render({ onCommit, context: { kind: 'project', id: 'project-1' } })
+    const input = container.querySelector('input')!
+
+    await changeInput(input, 'release')
+    await React.act(async () => {
+      await vi.advanceTimersByTimeAsync(200)
+      await Promise.resolve()
+    })
+    const option = document.querySelector('[role="option"]')!
+    expect(option.textContent).toContain('Release notes bot')
+    expect(option.textContent).not.toContain('bots.artifactshare.invalid')
+
+    await React.act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      )
+    })
+    expect(onCommit).toHaveBeenCalledWith(
+      'bot-abc@bots.artifactshare.invalid',
+      {
+        kind: 'bot',
+        email: 'bot-abc@bots.artifactshare.invalid',
+        userId: 'bot-1',
+        name: 'Release notes bot',
+      },
+    )
   })
 
   test('allows spaces in names but commits a valid email on space', async () => {
@@ -126,6 +181,7 @@ describe('RecipientSuggestionInput', () => {
         Response.json({
           candidates: [
             {
+              kind: 'person',
               email: 'amy@example.com',
               user: { id: 'amy', name: 'Amy', image: null },
               displayName: 'Amy',
@@ -213,9 +269,11 @@ describe('RecipientSuggestionInput', () => {
   async function render({
     onCommit,
     onParentKeyDown,
+    context = { kind: 'shareable', id: 'shareable-1' },
   }: {
-    onCommit: (value?: string) => void
+    onCommit: (value?: string, chosen?: RecipientSuggestion) => void
     onParentKeyDown?: () => void
+    context?: RecipientSuggestionContext
   }) {
     function Harness() {
       const [value, setValue] = React.useState('')
@@ -224,7 +282,7 @@ describe('RecipientSuggestionInput', () => {
           <RecipientSuggestionInput
             value={value}
             disabled={false}
-            context={{ kind: 'shareable', id: 'shareable-1' }}
+            context={context}
             excludedEmails={[]}
             ownerEmail="owner@example.com"
             onChange={setValue}
