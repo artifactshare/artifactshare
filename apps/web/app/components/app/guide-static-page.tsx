@@ -25,6 +25,7 @@ const FRESHNESS_KEYS = {
   '/guides/workspace-admin': PUBLIC_GUIDE_KEYS.workspaceAdmin,
   '/guides/link-sharing': PUBLIC_GUIDE_KEYS.linkSharing,
   '/guides/search': PUBLIC_GUIDE_KEYS.search,
+  '/guides/bots': PUBLIC_GUIDE_KEYS.bots,
 } as const satisfies Record<string, PublicGuideKey | null>
 
 export function GuideStaticPage({

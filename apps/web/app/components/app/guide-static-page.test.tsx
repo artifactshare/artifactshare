@@ -43,6 +43,7 @@ describe('GuideStaticPage', () => {
     ['/guides/workspace-admin', 'workspace-admin'],
     ['/guides/link-sharing', 'link-sharing'],
     ['/guides/search', 'search'],
+    ['/guides/bots', 'bots'],
   ] as const)(
     'renders the %s verified date immediately after its heading',
     (path, guide) => {

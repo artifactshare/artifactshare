@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" width="880" height="440" role="img" aria-labelledby="t d">
+  <title id="t">How a workspace, people, bots, projects, roles and owners fit together</title>
+  <desc id="d">A workspace holds members, who are people and bots, and projects. People and bots both reach a project through a role they hold in it. A bot's role is only View only or Can post, and a project open to everyone in the workspace does not let a bot in on its own. Every bot has one owner.</desc>
+  <style>
+    :root { color-scheme: light dark; }
+    .bg { fill: #ffffff; }
+    .frame { fill: none; stroke: rgba(55,53,47,0.18); stroke-width: 1.5; stroke-dasharray: 6 5; }
+    .card { fill: #ffffff; stroke: rgba(55,53,47,0.18); stroke-width: 1.5; }
+    .chip { fill: #f7f6f3; stroke: rgba(55,53,47,0.1); stroke-width: 1; }
+    .arrow { fill: none; stroke: rgba(55,53,47,0.55); stroke-width: 1.5; }
+    .head { fill: rgba(55,53,47,0.55); }
+    .h { fill: #37352f; font-weight: 650; }
+    .s { fill: rgba(55,53,47,0.72); }
+    .k { fill: rgba(55,53,47,0.86); }
+    text { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #111315; }
+      .frame { stroke: rgba(231,226,216,0.24); }
+      .card { fill: #14171a; stroke: rgba(231,226,216,0.24); }
+      .chip { fill: #181b1e; stroke: rgba(231,226,216,0.13); }
+      .arrow { stroke: rgba(231,226,216,0.6); }
+      .head { fill: rgba(231,226,216,0.6); }
+      .h { fill: #e7e2d8; }
+      .s { fill: rgba(231,226,216,0.66); }
+      .k { fill: rgba(231,226,216,0.77); }
+    }
+  </style>
+  <rect class="bg" x="0" y="0" width="880" height="440" rx="8"/>
+
+  <rect class="frame" x="20" y="20" width="840" height="400" rx="18"/>
+  <text class="h" x="44" y="52" font-size="15">Workspace</text>
+
+  <rect class="card" x="52" y="92" width="172" height="76" rx="12"/>
+  <text class="h" x="70" y="124" font-size="16">Person</text>
+  <text class="s" x="70" y="148" font-size="12">A workspace member</text>
+
+  <rect class="card" x="52" y="268" width="172" height="76" rx="12"/>
+  <text class="h" x="70" y="300" font-size="16">Bot</text>
+  <text class="s" x="70" y="324" font-size="12">A member, not a person</text>
+
+  <path class="arrow" d="M138 168 L138 260"/>
+  <path class="head" d="M138 268 l-5 -9 h10 Z"/>
+  <text class="k" x="150" y="222" font-size="12">owner</text>
+
+  <text class="k" x="392" y="108" font-size="12.5" text-anchor="middle">role in the member list,</text>
+  <text class="k" x="392" y="126" font-size="12.5" text-anchor="middle">or the workspace default</text>
+  <path class="arrow" d="M224 140 L540 140"/>
+  <path class="head" d="M548 140 l-9 -5 v10 Z"/>
+
+  <text class="k" x="392" y="276" font-size="12.5" text-anchor="middle">role in the member list</text>
+  <text class="k" x="392" y="294" font-size="12.5" text-anchor="middle">(View only or Can post)</text>
+  <path class="arrow" d="M224 308 L540 308"/>
+  <path class="head" d="M548 308 l-9 -5 v10 Z"/>
+
+  <rect class="card" x="556" y="84" width="252" height="264" rx="12"/>
+  <text class="h" x="578" y="116" font-size="16">Project</text>
+  <text class="s" x="578" y="140" font-size="12">Open to whoever holds a role</text>
+
+  <rect class="chip" x="578" y="160" width="86" height="26" rx="13"/>
+  <text class="k" x="621" y="177" font-size="12" text-anchor="middle">View only</text>
+  <text class="s" x="676" y="177" font-size="12">read</text>
+
+  <rect class="chip" x="578" y="200" width="86" height="26" rx="13"/>
+  <text class="k" x="621" y="217" font-size="12" text-anchor="middle">Can post</text>
+  <text class="s" x="676" y="217" font-size="12">+ post</text>
+
+  <rect class="chip" x="578" y="240" width="86" height="26" rx="13"/>
+  <text class="k" x="621" y="257" font-size="12" text-anchor="middle">Can manage</text>
+  <text class="s" x="676" y="257" font-size="12">+ settings</text>
+
+  <text class="s" x="578" y="300" font-size="12">A bot holds View only</text>
+  <text class="s" x="578" y="318" font-size="12">or Can post, never more.</text>
+
+  <text class="s" x="52" y="388" font-size="12">A project open to everyone in the workspace still does not let a bot in on its own.</text>
+</svg>
