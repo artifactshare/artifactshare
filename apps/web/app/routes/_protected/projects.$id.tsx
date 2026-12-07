@@ -564,10 +564,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
   )
   const showShareDefaultsAction =
     shareDefaults.length > 0 || loaderData.canEditProject
-  const shareDefaultsActionLabel = projectShareDefaultsLabel(
-    shareDefaults.length,
-    t,
-  )
+  const shareDefaultsActionLabel = projectShareDefaultsLabel(shareDefaults, t)
   const title = project.name
   const isTransitioning = useViewTransitionState(`/projects/${project.id}`)
   const fileUpdatedAt = files[0]?.modifiedTime ?? null
@@ -1082,11 +1079,11 @@ function memberProjectAudienceSummary(
         ? t('project.audience.ownerOnly')
         : externalShareDefaultCount > 0
           ? t('project.audience.privateMembers', {
-              count: shareDefaults.length,
+              count: countMembers(shareDefaults).people,
               external: externalShareDefaultCount,
             })
           : t('project.audience.privateMembersInternal', {
-              count: shareDefaults.length,
+              count: countMembers(shareDefaults).people,
             })
   return audienceSummary
 }
@@ -1157,10 +1154,19 @@ function MemberProjectMenu({
 }
 
 function projectShareDefaultsLabel(
-  count: number,
+  shareDefaults: MemberLoaderData['shareDefaults'],
   t: ReturnType<typeof useT>['t'],
 ) {
-  return count > 0
-    ? t('projectShareDefaults.actionWithCount', { count })
+  const { people, bots } = countMembers(shareDefaults)
+  if (bots > 0) return t('projectShareDefaults.actionWithBots', { people, bots })
+  return people > 0
+    ? t('projectShareDefaults.actionWithCount', { count: people })
     : t('projectShareDefaults.actionEmpty')
+}
+
+function countMembers(shareDefaults: MemberLoaderData['shareDefaults']) {
+  const bots = shareDefaults.filter(
+    (entry) => entry.user?.kind === 'bot',
+  ).length
+  return { people: shareDefaults.length - bots, bots }
 }
