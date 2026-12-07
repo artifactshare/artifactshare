@@ -45,7 +45,13 @@ vi.mock('~/lib/feature-flags.server', () => ({
 }))
 const botService = vi.hoisted(() => ({
   listWorkspaceBots: vi.fn(async () => [
-    { id: 'bot-1', name: 'Nightly', projectRoles: [] },
+    {
+      id: 'bot-1',
+      name: 'Nightly',
+      projectRoles: [],
+      ownership: { state: 'ownerless', autoStopAt: null },
+      viewerCanControl: false,
+    },
   ]),
   reissue: vi.fn(async () => ({ kind: 'ok' as const, token: 'bot-secret' })),
 }))
