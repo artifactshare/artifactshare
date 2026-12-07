@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 600" width="560" height="600" role="img" aria-labelledby="t d">
   <title id="t">ワークスペース・人・bot・プロジェクト・ロール・責任者の関係</title>
-  <desc id="d">ワークスペースの中に、人と bot というメンバーと、プロジェクトがあります。人と bot はどちらも、プロジェクトごとのロールを通じてそのプロジェクトを使います。人は関係者一覧のロールか社内の既定ロールを受け取り、bot は関係者一覧のロール（閲覧のみか投稿可だけ）しか受け取りません。bot には責任者が 1 人います。</desc>
+  <desc id="d">ワークスペースの中に、人と bot というメンバーと、プロジェクトがあります。人と bot はどちらも、プロジェクトごとのロールを通じてそのプロジェクトを使います。人はメンバー一覧のロールか社内の既定ロールを受け取り、bot はメンバー一覧のロール（閲覧のみか投稿可だけ）しか受け取りません。bot には責任者が 1 人います。</desc>
   <style>
     :root { color-scheme: light dark; }
     .bg { fill: #ffffff; }
@@ -44,12 +44,12 @@
 
   <path class="arrow" d="M112 136 L112 222"/>
   <path class="head" d="M112 230 l-5 -9 h10 Z"/>
-  <text class="k" x="124" y="172" font-size="11.5">関係者一覧のロール</text>
+  <text class="k" x="124" y="172" font-size="11.5">メンバー一覧のロール</text>
   <text class="k" x="124" y="190" font-size="11.5">または社内の既定ロール</text>
 
   <path class="arrow" d="M448 136 L448 222"/>
   <path class="head" d="M448 230 l-5 -9 h10 Z"/>
-  <text class="k" x="436" y="172" font-size="11.5" text-anchor="end">関係者一覧のロール</text>
+  <text class="k" x="436" y="172" font-size="11.5" text-anchor="end">メンバー一覧のロール</text>
   <text class="k" x="436" y="190" font-size="11.5" text-anchor="end">（閲覧のみ・投稿可だけ）</text>
 
   <rect class="card" x="32" y="230" width="496" height="250" rx="12"/>
@@ -66,7 +66,7 @@
 
   <rect class="chip" x="54" y="390" width="84" height="26" rx="13"/>
   <text class="k" x="96" y="407" font-size="11.5" text-anchor="middle">管理可</text>
-  <text class="s" x="154" y="407" font-size="11.5">＋ 設定・関係者・bot</text>
+  <text class="s" x="154" y="407" font-size="11.5">＋ 設定・メンバー（人と bot）</text>
 
   <text class="s" x="54" y="450" font-size="11.5">bot が持てるのは 閲覧のみ と 投稿可 だけです。</text>
 

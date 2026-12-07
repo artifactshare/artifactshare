@@ -16,17 +16,16 @@ Roles are per project. Holding Can manage in one project says nothing about the 
 
 ## What each role can do
 
-|                                    | View only | Can post | Can manage |
-| ---------------------------------- | :-------: | :------: | :--------: |
-| See the project and its files      |     ✓     |    ✓     |     ✓      |
-| Post a file                        |           |    ✓     |     ✓      |
-| Update a file somebody else posted |           |    ✓     |     ✓      |
-| Change the project's settings      |           |          |     ✓      |
-| Add and remove project members     |           |          |     ✓      |
-| Add and remove bots                |           |          |     ✓      |
-| Delete somebody else's file        |           |          |     ✓      |
-| Approve an access request          |           |          |     ✓      |
-| Archive and delete the project     |           |          |     ✓      |
+|                                         | View only | Can post | Can manage |
+| --------------------------------------- | :-------: | :------: | :--------: |
+| See the project and its files           |     ✓     |    ✓     |     ✓      |
+| Post a file                             |           |    ✓     |     ✓      |
+| Update a file somebody else posted      |           |    ✓     |     ✓      |
+| Change the project's settings           |           |          |     ✓      |
+| Add and remove members, people and bots |           |          |     ✓      |
+| Delete somebody else's file             |           |          |     ✓      |
+| Approve an access request               |           |          |     ✓      |
+| Archive and delete the project          |           |          |     ✓      |
 
 ## How your role is decided
 
