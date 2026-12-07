@@ -28,6 +28,24 @@ export const PROJECT_SHARE_ROLES = [
 
 export const DEFAULT_PROJECT_ADD_ROLE: ProjectShareRole = 'contributor'
 
+export const BOT_PROJECT_ROLES = [
+  'viewer',
+  'contributor',
+] as const satisfies ReadonlyArray<ProjectShareRole>
+
+export function projectRolesFor(
+  kind: 'human' | 'bot' | null | undefined,
+): ReadonlyArray<ProjectShareRole> {
+  return kind === 'bot' ? BOT_PROJECT_ROLES : PROJECT_SHARE_ROLES
+}
+
+export function projectRoleFor(
+  kind: 'human' | 'bot' | null | undefined,
+  role: ProjectShareRole,
+): ProjectShareRole {
+  return projectRolesFor(kind).includes(role) ? role : DEFAULT_PROJECT_ADD_ROLE
+}
+
 export type ProjectWorkspaceDefaultRole = Exclude<ProjectShareRole, 'manager'>
 
 export const EDITABLE_VISIBILITIES: ReadonlySet<EditableVisibility> = new Set([

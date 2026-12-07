@@ -1,4 +1,5 @@
 import {
+  BOT_PROJECT_ROLES,
   DEFAULT_PROJECT_ADD_ROLE,
   type ProjectShareRole,
 } from '~/lib/shareable-types'
@@ -306,7 +307,9 @@ export async function saveProjectShareDefaults(
     // an email present in both — check the same precedence here or an
     // add(viewer)+roleChange(manager) combo bypasses the manager rejection.
     const role = roleChangeMap.get(email) ?? addMap.get(email)
-    if (role === 'manager') return 'bot-grant-role-invalid'
+    if (role !== undefined && !botRoleAllowed(role)) {
+      return 'bot-grant-role-invalid'
+    }
   }
   // A bot role change must reference an existing grant row. Validating this
   // BEFORE the batch keeps the failure from arriving after unrelated
@@ -622,6 +625,10 @@ export async function saveProjectShareDefaults(
   }
 
   return 'ok'
+}
+
+function botRoleAllowed(role: ProjectShareRole): boolean {
+  return (BOT_PROJECT_ROLES as ReadonlyArray<ProjectShareRole>).includes(role)
 }
 
 function batchSelectRow<T>(result: unknown): T | null {

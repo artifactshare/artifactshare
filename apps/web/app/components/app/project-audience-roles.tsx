@@ -17,6 +17,8 @@ import {
 import type { TKey } from '~/lib/i18n'
 import {
   PROJECT_SHARE_ROLES,
+  projectRoleFor,
+  projectRolesFor,
   type ProjectShareRole,
 } from '~/lib/shareable-types'
 import type { GrantEditorEntry } from './grant-editor-state'
@@ -35,10 +37,12 @@ export function useRoleLabel() {
 export function RoleSelect({
   value,
   disabled,
+  roles = PROJECT_SHARE_ROLES,
   onChange,
 }: {
   value: ProjectShareRole
   disabled: boolean
+  roles?: ReadonlyArray<ProjectShareRole>
   onChange: (role: ProjectShareRole) => void
 }) {
   const { t } = useT()
@@ -56,7 +60,7 @@ export function RoleSelect({
         <SelectValue>{roleLabel(value)}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {PROJECT_SHARE_ROLES.map((role) => (
+        {roles.map((role) => (
           <SelectItem key={role} value={role}>
             {roleLabel(role)}
           </SelectItem>
@@ -104,15 +108,19 @@ export function AudienceEntryMeta({ entry }: { entry: GrantEditorEntry }) {
 
   const isPending = ctx.pendingAddEmails.includes(entry.email)
   const outside = ctx.isOutside(entry.email)
+  const kind = entry.user?.kind
   const currentRole = outside
     ? 'viewer'
-    : isPending
-      ? (ctx.pendingAddRoles[entry.email] ?? ctx.addRole)
-      : (ctx.roleChanges[entry.email] ?? ctx.getDefaultRole(entry.email))
+    : projectRoleFor(
+        kind,
+        isPending
+          ? (ctx.pendingAddRoles[entry.email] ?? ctx.addRole)
+          : (ctx.roleChanges[entry.email] ?? ctx.getDefaultRole(entry.email)),
+      )
 
   return (
     <>
-      <UserKindBadge kind={entry.user?.kind} />
+      <UserKindBadge kind={kind} />
       {ctx.isExternal(entry.email) ? (
         <span className="border-divider text-muted-foreground rounded-[var(--r-sm)] border px-[var(--spacing-1)] text-xs font-medium">
           {t('projectShareDefaults.external')}
@@ -122,6 +130,7 @@ export function AudienceEntryMeta({ entry }: { entry: GrantEditorEntry }) {
         <RoleSelect
           value={currentRole}
           disabled={ctx.saving}
+          roles={projectRolesFor(kind)}
           onChange={(role) => {
             if (isPending) {
               ctx.setPendingAddRoles((prev) => ({

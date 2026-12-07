@@ -10,14 +10,30 @@ export type RecipientSuggestionContext =
   | { kind: 'shareable'; id: string }
   | { kind: 'project'; id: string }
 
-export type RecipientSuggestion = {
-  email: string
-  user: {
-    id: string
-    name: string | null
-    image: string | null
-  } | null
-  displayName: string | null
+export type RecipientSuggestion =
+  | {
+      kind: 'person'
+      email: string
+      user: {
+        id: string
+        name: string | null
+        image: string | null
+      } | null
+      displayName: string | null
+    }
+  | {
+      kind: 'bot'
+      email: string
+      userId: string
+      name: string
+    }
+
+export function recipientSuggestionName(
+  candidate: RecipientSuggestion,
+): string {
+  return candidate.kind === 'bot'
+    ? candidate.name
+    : (candidate.user?.name ?? candidate.displayName ?? candidate.email)
 }
 
 export function isRecipientSuggestionQuery(value: string): boolean {
