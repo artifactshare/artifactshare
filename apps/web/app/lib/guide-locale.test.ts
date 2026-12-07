@@ -39,6 +39,12 @@ describe('guide-locale updates paths', () => {
     expect(pathGuideLocale('/guides/search')).toBe('en')
     expect(pathGuideLocale('/ja/guides/search')).toBe('ja')
   })
+  test('treats the bots guide as a public locale pair', () => {
+    expect(isPublicPagePath('/guides/bots')).toBe(true)
+    expect(isPublicPagePath('/ja/guides/bots')).toBe(true)
+    expect(pathGuideLocale('/guides/bots')).toBe('en')
+    expect(pathGuideLocale('/ja/guides/bots')).toBe('ja')
+  })
   test('treats private mobile handoff guides as public locale pairs', () => {
     expect(isPublicPagePath('/guides/private-mobile-design-handoff')).toBe(true)
     expect(isPublicPagePath('/ja/guides/private-mobile-design-handoff')).toBe(

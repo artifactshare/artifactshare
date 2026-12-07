@@ -557,6 +557,7 @@ describe('AnalyticsGtag', () => {
     ['/guides/workspace-owner', 'Guide'],
     ['/guides/link-sharing', 'Guide'],
     ['/guides/search', 'Guide'],
+    ['/guides/bots', 'Guide'],
     ['/guides/private-mobile-design-handoff', 'Guide'],
     ['/en/updates/name', 'Updates'],
     ['/updates', 'Updates'],
