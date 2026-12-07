@@ -34,6 +34,7 @@ let database: D1Database
 const at = '2026-12-01T00:00:00.000Z'
 const BASELINE = '0055_d1_name_cutover_clean_rebuild_v2.sql'
 const BACKFILL = '0142_bot_destination_audience.sql'
+const OWNERS = '0152_bot_owners.sql'
 
 async function runSql(source: string, keepPragma = true) {
   await database.batch(
@@ -232,9 +233,7 @@ test('a Can post role in another project lets the bot post there until an admin 
   expect(await isAgentPublishableDestination(db, bot, authority, added)).toBe(
     true,
   )
-  expect(
-    (await listWorkspaceBots(db, actor.workspaceId))[0]!.projectRoles,
-  ).toEqual([
+  expect((await listWorkspaceBots(db, actor))[0]!.projectRoles).toEqual([
     { id: added, name: 'added', role: 'contributor', archived: false },
     { id: open, name: 'open', role: 'contributor', archived: false },
   ])
@@ -382,7 +381,7 @@ test('a view-only role lets a bot read but not post, and an admin takes it away 
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
   const roles = async () =>
-    (await listWorkspaceBots(db, actor.workspaceId))[0]!.projectRoles
+    (await listWorkspaceBots(db, actor))[0]!.projectRoles
   expect(await roles()).toEqual([
     { id: home, name: 'home', role: 'contributor', archived: false },
   ])
@@ -579,7 +578,7 @@ test("a bot's CLI list call reads no more D1 rows than a person's agent token li
 
 test('a project manager who is not an admin issues bots that post or only view in that project and nowhere else, then takes a new token and stops them', async () => {
   const {
-    createProjectBot,
+    createWorkspaceBot,
     listProjectBots,
     reissueWorkspaceBotCredential,
     stopWorkspaceBot,
@@ -612,12 +611,12 @@ test('a project manager who is not an admin issues bots that post or only view i
       .bind(`${prefix}-grant`, team, manager.email, owner.id, at, at),
   ])
   const db = createDb(database)
-  const poster = await createProjectBot(db, manager, {
+  const poster = await createWorkspaceBot(db, manager, {
     name: 'Poster',
     projectId: team,
     role: 'contributor',
   })
-  const reader = await createProjectBot(db, manager, {
+  const reader = await createWorkspaceBot(db, manager, {
     name: 'Reader',
     projectId: team,
     role: 'viewer',
@@ -674,6 +673,88 @@ test('a project manager who is not an admin issues bots that post or only view i
     .bind(poster.botUserId)
     .first<{ actor_user_id: string }>()
   expect(audit).toEqual({ actor_user_id: manager.id })
+  await db.destroy()
+})
+
+test('a bot stops 30 days after the notice that its owner left, and not before', async () => {
+  const { createWorkspaceBot, runBotInventory } =
+    await import('~/modules/membership')
+  const prefix = 'ownerleft'
+  const owner = await seedWorkspace(prefix)
+  const project = await seedProject(prefix, 'team', 'workspace')
+  const admin = `${prefix}-admin`
+  await database.batch([
+    database
+      .prepare(
+        "INSERT INTO users (id, email, email_verified, name, created_at, updated_at, workspace_id, kind) VALUES (?, ?, 1, 'Admin', ?, ?, ?, 'human')",
+      )
+      .bind(admin, `${admin}@example.com`, at, at, owner.workspaceId),
+    database
+      .prepare(
+        "INSERT INTO workspace_members (workspace_id, user_id, role, status, created_at, updated_at) VALUES (?, ?, 'admin', 'active', ?, ?)",
+      )
+      .bind(owner.workspaceId, admin, at, at),
+  ])
+  const db = createDb()
+  const created = await createWorkspaceBot(db, owner, {
+    name: 'Reports',
+    projectId: project,
+  })
+  if (created.kind !== 'ok') throw new Error(created.kind)
+  expect(
+    (
+      await database
+        .prepare('SELECT owner_user_id FROM bot_owners WHERE bot_user_id = ?')
+        .bind(created.botUserId)
+        .first<{ owner_user_id: string | null }>()
+    )?.owner_user_id,
+  ).toBe(owner.id)
+
+  const sent: string[] = []
+  const run = (days: number) =>
+    runBotInventory(db, {
+      now: new Date(Date.parse(at) + days * 24 * 60 * 60 * 1000),
+      origin: 'https://artifactshare.com',
+      sendEmail: async (message) => {
+        sent.push(message.to)
+      },
+    })
+  const stoppedAt = async () =>
+    (
+      await database
+        .prepare('SELECT bot_stopped_at FROM users WHERE id = ?')
+        .bind(created.botUserId)
+        .first<{ bot_stopped_at: string | null }>()
+    )?.bot_stopped_at ?? null
+
+  await run(1)
+  expect(sent).toEqual([])
+
+  await database
+    .prepare(
+      "UPDATE workspace_members SET status = 'removed', removed_at = ? WHERE workspace_id = ? AND user_id = ?",
+    )
+    .bind(at, owner.workspaceId, owner.id)
+    .run()
+  await run(2)
+  expect(sent).toEqual([`${admin}@example.com`])
+  expect(await stoppedAt()).toBeNull()
+
+  await run(31)
+  expect(await stoppedAt()).toBeNull()
+
+  await run(33)
+  expect(await stoppedAt()).not.toBeNull()
+  expect(
+    (
+      await database
+        .prepare(
+          "SELECT payload FROM activities WHERE type = 'bot.stop' AND subject_id = ?",
+        )
+        .bind(created.botUserId)
+        .first<{ payload: string }>()
+    )?.payload,
+  ).toBe(JSON.stringify({ name: 'Reports', reason: 'owner-left' }))
   await db.destroy()
 })
 
@@ -790,4 +871,87 @@ test('the backfill gives every ordinary bot a Can post audience row on each dest
   ])
   await runSql(source)
   expect(await snapshot()).toEqual(after)
+})
+
+test('the owner backfill reads project_bots, then the bot.create record, and leaves the rest ownerless', async () => {
+  await server.reset()
+  database = (await worker.getEnv()).DB
+  await migrate((name) => name < OWNERS)
+  const prefix = 'owners'
+  await seedWorkspace(prefix)
+  const project = await seedProject(prefix, 'team', 'workspace')
+  for (const person of ['issuer', 'maker'] as const)
+    await database
+      .prepare(
+        "INSERT INTO users (id, email, email_verified, name, kind, workspace_id, created_at, updated_at) VALUES (?, ?, 1, ?, 'human', ?, ?, ?)",
+      )
+      .bind(person, `${person}@example.com`, person, `${prefix}-ws`, at, at)
+      .run()
+  for (const bot of ['issued', 'made', 'orphan', 'made-by-gone'] as const)
+    await database
+      .prepare(
+        "INSERT INTO users (id, email, email_verified, name, kind, workspace_id, created_at, updated_at) VALUES (?, ?, 1, ?, 'bot', ?, ?, ?)",
+      )
+      .bind(
+        bot,
+        `${bot}@bots.artifactshare.invalid`,
+        bot,
+        `${prefix}-ws`,
+        at,
+        at,
+      )
+      .run()
+  await database
+    .prepare(
+      'INSERT INTO project_bots (bot_user_id, project_id, issued_by_id, created_at) VALUES (?, ?, ?, ?)',
+    )
+    .bind('issued', project, 'issuer', at)
+    .run()
+  for (const [bot, actor] of [
+    ['issued', 'maker'],
+    ['made', 'maker'],
+    ['made-by-gone', 'vanished'],
+  ] as const)
+    await database
+      .prepare(
+        "INSERT INTO activities (id, workspace_id, type, actor_user_id, subject_type, subject_id, created_at) VALUES (?, ?, 'bot.create', ?, 'user', ?, ?)",
+      )
+      .bind(`${bot}-create`, `${prefix}-ws`, actor, bot, at)
+      .run()
+
+  await runSql(
+    readFileSync(
+      new URL(`../../db/migrations/${OWNERS}`, import.meta.url),
+      'utf8',
+    ),
+  )
+  expect(
+    (
+      await database
+        .prepare(
+          'SELECT bot_user_id, owner_user_id, owner_left_notice_at FROM bot_owners ORDER BY bot_user_id',
+        )
+        .all<Record<string, unknown>>()
+    ).results,
+  ).toEqual([
+    {
+      bot_user_id: 'issued',
+      owner_user_id: 'issuer',
+      owner_left_notice_at: null,
+    },
+    { bot_user_id: 'made', owner_user_id: 'maker', owner_left_notice_at: null },
+    {
+      bot_user_id: 'made-by-gone',
+      owner_user_id: null,
+      owner_left_notice_at: null,
+    },
+    { bot_user_id: 'orphan', owner_user_id: null, owner_left_notice_at: null },
+  ])
+  expect(
+    (
+      await database
+        .prepare("SELECT * FROM pragma_table_info('bot_inventory')")
+        .all<{ name: string }>()
+    ).results.map((column) => column.name),
+  ).toEqual(['bot_user_id', 'last_used_at', 'unused_notice_at'])
 })

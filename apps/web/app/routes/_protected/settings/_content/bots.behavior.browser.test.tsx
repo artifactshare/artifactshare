@@ -54,6 +54,8 @@ beforeAll(async () => {
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
 afterEach(() => vi.restoreAllMocks())
 
+const VIEWER = { id: 'admin1', name: 'Admin', email: 'admin@example.test' }
+
 const bot = {
   id: 'reports',
   name: 'Reporting bot',
@@ -67,6 +69,8 @@ const bot = {
     { id: 'a', name: 'Reports', role: 'contributor' as const, archived: false },
     { id: 'b', name: 'Management', role: 'viewer' as const, archived: false },
   ],
+  ownership: { state: 'owned' as const, owner: VIEWER },
+  viewerCanControl: true,
 }
 
 test('lists every project with its role and removes the bot from one of them', async () => {
@@ -101,6 +105,7 @@ test('lists every project with its role and removes the bot from one of them', a
               },
             ]}
             canCreate={false}
+            currentUser={VIEWER}
           />
         ),
         action: submitBot,
@@ -220,7 +225,7 @@ test('creation picks one project and recovers from candidate failure and empty c
     [
       {
         path: '/settings/bots',
-        element: <BotSection bots={[]} canCreate />,
+        element: <BotSection bots={[]} canCreate currentUser={VIEWER} />,
         action: submitBot,
       },
     ],
@@ -339,7 +344,11 @@ test.each([
             ],
           }),
           Component: () => (
-            <BotSection bots={useLoaderData().bots} canCreate={false} />
+            <BotSection
+              bots={useLoaderData().bots}
+              canCreate={false}
+              currentUser={VIEWER}
+            />
           ),
           action: submitBot,
         },
@@ -621,7 +630,10 @@ test.each(['en', 'ja'] as const)(
       }),
     )
     const router = createMemoryRouter([
-      { path: '/', element: <BotSection bots={[]} canCreate /> },
+      {
+        path: '/',
+        element: <BotSection bots={[]} canCreate currentUser={VIEWER} />,
+      },
     ])
     const container = document.createElement('div')
     document.body.appendChild(container)
@@ -674,7 +686,11 @@ test('stop returns focus to the Bots heading when revalidation removes the row',
         path: '/settings/bots',
         loader: () => bots,
         Component: () => (
-          <BotSection bots={useLoaderData<typeof bots>()} canCreate={false} />
+          <BotSection
+            bots={useLoaderData<typeof bots>()}
+            canCreate={false}
+            currentUser={VIEWER}
+          />
         ),
         action: submitBot,
       },

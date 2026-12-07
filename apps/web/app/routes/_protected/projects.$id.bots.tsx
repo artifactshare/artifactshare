@@ -5,8 +5,9 @@ import { assertNever } from '~/lib/assert-never'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { requireUser } from '~/middleware/context'
 import {
-  createProjectBot,
+  createWorkspaceBot,
   reissueWorkspaceBotCredential,
+  removeBotProjectRole,
   stopWorkspaceBot,
 } from '~/modules/membership'
 import { createDb } from '~/services/db.server'
@@ -18,7 +19,7 @@ const ProjectBotRequestSchema = z.discriminatedUnion('intent', [
     role: z.string(),
   }),
   z.object({
-    intent: z.enum(['stop', 'reissue']),
+    intent: z.enum(['stop', 'reissue', 'remove-project']),
     botUserId: z.string().min(1),
   }),
 ])
@@ -64,7 +65,7 @@ async function submit(
     case 'create':
       if (!(await isFlagOn('bot-members', { workspaceId: user.workspaceId })))
         return { kind: 'feature-not-available' } as const
-      return createProjectBot(db, actor, {
+      return createWorkspaceBot(db, actor, {
         name: request.name,
         projectId,
         role: request.role,
@@ -73,6 +74,11 @@ async function submit(
       return stopWorkspaceBot(db, actor, request.botUserId)
     case 'reissue':
       return reissueWorkspaceBotCredential(db, actor, request.botUserId)
+    case 'remove-project':
+      return removeBotProjectRole(db, actor, {
+        botUserId: request.botUserId,
+        projectId,
+      })
     default:
       return assertNever(request)
   }

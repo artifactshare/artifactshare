@@ -130,7 +130,11 @@ export interface DB {
     bot_user_id: string
     last_used_at: string | null
     unused_notice_at: string | null
-    creator_left_notice_at: string | null
+  }
+  bot_owners: {
+    bot_user_id: string
+    owner_user_id: string | null
+    owner_left_notice_at: string | null
   }
   project_bots: {
     bot_user_id: string
@@ -247,6 +251,7 @@ type ActivityAuditType =
   | 'bot.create'
   | 'bot.credential.reissue'
   | 'bot.destinations.update'
+  | 'bot.owner.transfer'
   | 'bot.project.remove'
   | 'bot.stop'
   | 'cli.refresh_credential.issue'

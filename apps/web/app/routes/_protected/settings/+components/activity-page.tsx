@@ -177,6 +177,7 @@ const ACTIONS = {
   'cli.refresh_credential.revoke': true,
   'bot.create': true,
   'bot.destinations.update': true,
+  'bot.owner.transfer': true,
   'bot.project.remove': true,
   'bot.stop': true,
   'bot.credential.reissue': true,
@@ -256,6 +257,8 @@ function subjectText(
       return d.name ?? ''
     case 'bot.destinations.update':
       return user ?? d.name ?? ''
+    case 'bot.owner.transfer':
+      return [d.name ?? user, d.recipientEmail].filter(Boolean).join(' \u00b7 ')
     case 'bot.project.remove':
       return [d.name ?? user, d.projectName].filter(Boolean).join(' \u00b7 ')
     case 'bot.stop':
@@ -265,7 +268,9 @@ function subjectText(
           ? t('team.activity.botStop.unused')
           : d.stopReason === 'destinations-archived'
             ? t('team.activity.botStop.destinationsArchived')
-            : null,
+            : d.stopReason === 'owner-left'
+              ? t('team.activity.botStop.ownerLeft')
+              : null,
       ]
         .filter(Boolean)
         .join(' · ')

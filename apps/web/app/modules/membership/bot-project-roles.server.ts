@@ -6,9 +6,28 @@ import { lowerEmail } from '~/lib/grant-emails.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import type { ProjectShareRole } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
-import { activeWorkspaceAdminSql, projectPlacementSql } from '~/modules/access'
+import {
+  activeWorkspaceAdminSql,
+  projectActionAllowedSql,
+  projectPlacementSql,
+} from '~/modules/access'
+import type { RawBuilder } from 'kysely'
 
 type Actor = { id: string; workspaceId: string }
+
+export function projectBotManagerSql(
+  actor: Actor,
+  projectId: string | RawBuilder<unknown>,
+): RawBuilder<boolean> {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM artifact_containers bot_project
+    JOIN users bot_manager ON bot_manager.id = ${actor.id} AND bot_manager.kind = 'human'
+    WHERE bot_project.id = ${projectId}
+      AND bot_project.workspace_id = ${actor.workspaceId}
+      AND bot_project.kind = 'project'
+      AND ${projectActionAllowedSql('bot_project', { row: 'bot_manager' }, 'project.bots.manage')}
+  )`
+}
 
 export type BotProjectRole = {
   id: string
@@ -75,17 +94,19 @@ export async function removeBotProjectRole(
   actor: Actor,
   input: { botUserId: string; projectId: string },
 ): Promise<RemoveBotProjectRoleResult> {
-  const admin = activeWorkspaceAdminSql({
+  // invariant: a project's managers take a bot out of their own project
+  // (test: apps/web/app/modules/membership/bot-members.server.test.ts)
+  const authority = sql<boolean>`(${activeWorkspaceAdminSql({
     workspaceId: actor.workspaceId,
     userId: actor.id,
-  })
+  })} OR ${projectBotManagerSql(actor, input.projectId)})`
   if (
     !(await db
       .selectFrom('users')
       .select('id')
       .where('id', '=', actor.id)
       .where('kind', '=', 'human')
-      .where(admin)
+      .where(authority)
       .executeTakeFirst())
   )
     return { kind: 'forbidden' }
@@ -113,7 +134,7 @@ export async function removeBotProjectRole(
     db
       .deleteFrom('project_share_defaults')
       .where('id', '=', role.id)
-      .where(admin),
+      .where(authority),
     db
       .insertInto('activities')
       .columns([
@@ -130,7 +151,7 @@ export async function removeBotProjectRole(
         eb
           .selectFrom('users')
           .where('users.id', '=', bot.id)
-          .where(admin)
+          .where(authority)
           .where(
             sql<boolean>`NOT EXISTS (SELECT 1 FROM project_share_defaults g WHERE g.id = ${role.id})`,
           )

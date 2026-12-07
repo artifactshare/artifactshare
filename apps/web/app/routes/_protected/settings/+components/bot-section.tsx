@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useFetcher } from 'react-router'
 import { SettingsBanner } from './settings-banner'
 import { ConfirmActionDialog } from './confirm-action-dialog'
+import { RecipientPicker } from './recipient-picker'
 import { BotBadge } from '~/components/app/user-kind-badge'
 import { TeamMuted, TeamMutedParagraph } from '~/components/form/team-muted'
 import { SettingsSection } from '~/components/form/settings-section'
@@ -63,6 +64,7 @@ const ERROR_KEYS: Record<string, TKey> = {
   'bot-name-invalid': 'team.bots.error.bot-name-invalid',
   'bot-role-invalid': 'project.bots.error.bot-role-invalid',
   'bot-destination-invalid': 'team.bots.error.bot-destination-invalid',
+  'bot-owner-invalid': 'team.bots.error.bot-owner-invalid',
   'bot-limit-reached': 'team.bots.error.bot-limit-reached',
   'bot-conflict': 'team.bots.error.bot-conflict',
   'bot-stopped': 'team.bots.error.bot-stopped',
@@ -82,9 +84,11 @@ export function botStatus(
 export function BotSection({
   bots,
   canCreate,
+  currentUser,
 }: {
   bots: WorkspaceBotRow[]
   canCreate: boolean
+  currentUser: { id: string; name: string | null; email: string }
 }) {
   const formatRelative = useRelativeTime()
   const { t, locale } = useT()
@@ -102,6 +106,7 @@ export function BotSection({
   const [reissueTarget, setReissueTarget] = useState<WorkspaceBotRow | null>(
     null,
   )
+  const [ownerTarget, setOwnerTarget] = useState<WorkspaceBotRow | null>(null)
 
   return (
     <SettingsSection
@@ -139,13 +144,14 @@ export function BotSection({
           <TableRow>
             <TableHead>{t('team.bots.name')}</TableHead>
             <TableHead>{t('team.bots.projects')}</TableHead>
+            <TableHead>{t('team.bots.owner')}</TableHead>
             <TableHead>{t('team.bots.lastUsed')}</TableHead>
             <TableHead>{t('team.members.actions')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {bots.length === 0 ? (
-            <TableEmptyRow colSpan={4}>{t('team.bots.empty')}</TableEmptyRow>
+            <TableEmptyRow colSpan={5}>{t('team.bots.empty')}</TableEmptyRow>
           ) : (
             bots.map((bot) => {
               const status = botStatus(bot)
@@ -182,6 +188,20 @@ export function BotSection({
                               setNotice(null)
                               setRemoveTarget({ bot, project })
                             }
+                      }
+                    />
+                  </TableCell>
+                  <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
+                    <span className="md:hidden">{t('team.bots.owner')}: </span>
+                    <BotOwner
+                      bot={bot}
+                      onChange={
+                        bot.viewerCanControl
+                          ? () => {
+                              setNotice(null)
+                              setOwnerTarget(bot)
+                            }
+                          : null
                       }
                     />
                   </TableCell>
@@ -278,6 +298,22 @@ export function BotSection({
           onClose={() => setRemoveTarget(null)}
         />
       ) : null}
+      {ownerTarget ? (
+        <BotChangeOwnerDialog
+          key={`owner-${ownerTarget.id}`}
+          bot={ownerTarget}
+          currentUser={currentUser}
+          onSuccess={() =>
+            setNotice({
+              intent: 'transfer-owner',
+              text: t('team.bots.owner.change.success', {
+                name: ownerTarget.name ?? ownerTarget.email,
+              }),
+            })
+          }
+          onClose={() => setOwnerTarget(null)}
+        />
+      ) : null}
       {canCreate ? (
         <BotCreateDialog
           onCreated={() =>
@@ -335,9 +371,17 @@ export function BotSection({
   )
 }
 
+const CONFIRM_COPY = {
+  stop: 'stop',
+  cancel: 'cancel',
+  reissue: 'reissue',
+  'remove-project': 'removeProject',
+} as const
+
 export function BotActionDialog({
   bot,
   intent,
+  vars,
   action = '/settings/bots',
   errorOverrides,
   onSuccess,
@@ -345,12 +389,14 @@ export function BotActionDialog({
 }: {
   bot: WorkspaceBotRow
   onSuccess?: () => void
-  intent: 'stop' | 'cancel' | 'reissue'
+  intent: 'stop' | 'cancel' | 'reissue' | 'remove-project'
+  vars?: Record<string, string>
   action?: string
   errorOverrides?: Record<string, TKey>
   onClose: () => void
 }) {
   const { t } = useT()
+  const copy = CONFIRM_COPY[intent]
   const fetcher = useFetcher<BotActionResponse>()
   const pending = fetcher.state !== 'idle'
   const complete = !pending && fetcher.data?.ok
@@ -401,11 +447,14 @@ export function BotActionDialog({
           },
         )
       }}
-      title={t(`team.bots.${intent}Confirm.title`, { name: bot.name ?? '' })}
-      description={t(`team.bots.${intent}Confirm.body`)}
-      action={t(`team.bots.${intent}Confirm.action`)}
+      title={t(`team.bots.${copy}Confirm.title`, {
+        name: bot.name ?? bot.email,
+        ...vars,
+      })}
+      description={t(`team.bots.${copy}Confirm.body`)}
+      action={t(`team.bots.${copy}Confirm.action`)}
       pending={pending}
-      pendingLabel={t(`team.bots.${intent}Confirm.pending`)}
+      pendingLabel={t(`team.bots.${copy}Confirm.pending`)}
       result={
         <FetcherError
           fetcher={fetcher}
@@ -515,16 +564,130 @@ function BotProjects({
           </div>
         ))
       )}
-      {bot.issuedFor ? (
-        <TeamMuted>
-          {t('team.bots.issuedFor', {
-            project: bot.issuedFor.projectName,
-            name:
-              bot.issuedFor.issuedByName ?? bot.issuedFor.issuedByEmail ?? '—',
-          })}
-        </TeamMuted>
-      ) : null}
     </>
+  )
+}
+
+function BotOwner({
+  bot,
+  onChange,
+}: {
+  bot: WorkspaceBotRow
+  onChange: (() => void) | null
+}) {
+  const { t, locale } = useT()
+  const ownership = bot.ownership
+  const autoStopAt = ownership.state === 'owned' ? null : ownership.autoStopAt
+  return (
+    <div
+      className="flex flex-col gap-[var(--spacing-1)]"
+      data-testid="bot-owner"
+      data-owner-state={ownership.state}
+    >
+      {ownership.state === 'ownerless' ? (
+        <TeamMuted>{t('team.bots.owner.none')}</TeamMuted>
+      ) : (
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          {ownership.owner.name ?? ownership.owner.email}
+        </span>
+      )}
+      {ownership.state !== 'owned' ? (
+        <TeamMutedParagraph>
+          {autoStopAt
+            ? t('team.bots.owner.leftStops', {
+                date: new Date(autoStopAt).toLocaleDateString(
+                  locale === 'ja' ? 'ja-JP' : 'en-US',
+                  { timeZone: 'UTC' },
+                ),
+              })
+            : t('team.bots.owner.left')}
+        </TeamMutedParagraph>
+      ) : null}
+      {onChange ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="w-fit px-0"
+          id={`bot-change-owner-${bot.id}`}
+          aria-label={t('team.bots.owner.changeLabel', {
+            name: bot.name ?? bot.email,
+          })}
+          onClick={onChange}
+        >
+          {t('team.bots.owner.change')}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+function BotChangeOwnerDialog({
+  bot,
+  currentUser,
+  onSuccess,
+  onClose,
+}: {
+  bot: WorkspaceBotRow
+  currentUser: { id: string; name: string | null; email: string }
+  onSuccess: () => void
+  onClose: () => void
+}) {
+  const { t } = useT()
+  const fetcher = useFetcher<BotActionResponse>()
+  const [selection, setSelection] = useState<string | null>(null)
+  const ownerUserId = selection ?? currentUser.id
+  const pending = fetcher.state !== 'idle'
+  const complete = !pending && fetcher.data?.ok
+  useFetcherResult(fetcher, (data) => {
+    if (data.ok) onClose()
+  })
+  return (
+    <ConfirmActionDialog
+      open
+      returnFocusId={
+        complete ? `bot-row-${bot.id}` : `bot-change-owner-${bot.id}`
+      }
+      fallbackFocusId="bots-heading"
+      afterCloseFocus={complete ? onSuccess : undefined}
+      awaitResult
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      onConfirm={() => {
+        void fetcher.submit(
+          { intent: 'transfer-owner', botUserId: bot.id, ownerUserId },
+          {
+            method: 'post',
+            action: '/settings/bots',
+            encType: 'application/json',
+          },
+        )
+      }}
+      title={t('team.bots.owner.changeConfirm.title', {
+        name: bot.name ?? bot.email,
+      })}
+      description={t('team.bots.owner.changeConfirm.body')}
+      action={t('team.bots.owner.changeConfirm.action')}
+      pending={pending}
+      pendingLabel={t('team.bots.owner.changeConfirm.pending')}
+      result={
+        <>
+          <RecipientPicker
+            labelKey="team.bots.owner.changeConfirm.pick"
+            excludeUserId={
+              bot.ownership.state === 'ownerless' ? '' : bot.ownership.owner.id
+            }
+            currentUser={currentUser}
+            value={ownerUserId}
+            onChange={setSelection}
+            disabled={pending}
+            allowNone={false}
+          />
+          <FetcherError fetcher={fetcher} />
+        </>
+      }
+    />
   )
 }
 

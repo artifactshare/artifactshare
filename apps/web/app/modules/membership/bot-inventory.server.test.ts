@@ -13,6 +13,7 @@ const { runBotInventory } = await import('./bot-inventory.server')
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const ORIGIN = 'https://artifactshare.com'
+const ADMIN = { id: 'owner1', workspaceId: 'ws1' }
 
 type Sent = { to: string; subject: string; text: string }
 
@@ -234,37 +235,108 @@ describe('unused bots', () => {
     const used = daysFromNow(-1).toISOString()
     recordUse(bot, new Date(used))
 
-    expect(await listWorkspaceBots(db, 'ws1')).toMatchObject([
+    expect(await listWorkspaceBots(db, ADMIN)).toMatchObject([
       { id: bot, lastUsedAt: used, autoStopAt: null },
     ])
 
     const noticeAt = daysFromNow(91)
     await run(noticeAt)
-    const [row] = await listWorkspaceBots(db, 'ws1')
+    const [row] = await listWorkspaceBots(db, ADMIN)
     expect(row!.lastUsedAt).toBe(used)
     expect(Date.parse(row!.autoStopAt!)).toBe(noticeAt.getTime() + 30 * DAY_MS)
   })
 })
 
 describe('orphaned bots', () => {
-  test('tells the remaining admins once when the person who created a bot leaves', async () => {
-    await createBot('Release notes', 'admin2')
+  function removeMember(id: string) {
+    sqlite
+      .prepare(
+        "UPDATE workspace_members SET status = 'removed', removed_at = ? WHERE user_id = ?",
+      )
+      .run(new Date().toISOString(), id)
+  }
+
+  test('tells the remaining admins once when the bot loses its owner', async () => {
+    const bot = await createBot('Release notes', 'admin2')
     await run(daysFromNow(1))
     expect(sent).toEqual([])
 
-    sqlite
-      .prepare(
-        "UPDATE workspace_members SET status = 'removed', removed_at = ? WHERE user_id = 'admin2'",
-      )
-      .run(new Date().toISOString())
+    removeMember('admin2')
     await run(daysFromNow(1))
     expect(sent.map((m) => m.to)).toEqual(['owner1@example.com'])
     expect(sent[0]!.subject).toContain('Release notes')
     expect(sent[0]!.text).toContain('admin2@example.com')
+    expect(botState(bot).stoppedAt).toBeNull()
 
     sent = []
     await run(daysFromNow(2))
     expect(sent).toEqual([])
+  })
+
+  test('stops the bot 30 days after the notice when nobody takes it over', async () => {
+    const bot = await createBot('Release notes', 'admin2')
+    removeMember('admin2')
+    await run(daysFromNow(1))
+    expect(sent).toHaveLength(1)
+    sent = []
+
+    await run(daysFromNow(30))
+    expect(botState(bot).stoppedAt).toBeNull()
+    expect(sent).toEqual([])
+
+    await run(daysFromNow(32))
+    expect(botState(bot).stoppedAt).not.toBeNull()
+    expect(stopAudits(bot)).toEqual([
+      {
+        actor: null,
+        payload: JSON.stringify({
+          name: 'Release notes',
+          reason: 'owner-left',
+        }),
+      },
+    ])
+    expect(sent.map((m) => m.to)).toEqual(['owner1@example.com'])
+  })
+
+  test('a new owner keeps the bot and arms the notice again', async () => {
+    const bot = await createBot('Release notes', 'admin2')
+    removeMember('admin2')
+    await run(daysFromNow(1))
+    expect(sent).toHaveLength(1)
+    sent = []
+
+    const { transferBotOwnership } = await import('./bot-owners.server')
+    expect(
+      await transferBotOwnership(db, ADMIN, {
+        botUserId: bot,
+        ownerUserId: 'owner1',
+      }),
+    ).toEqual({ kind: 'ok' })
+
+    await run(daysFromNow(32))
+    expect(botState(bot).stoppedAt).toBeNull()
+    expect(sent).toEqual([])
+
+    seedMember('admin3', 'admin')
+    removeMember('owner1')
+    await run(daysFromNow(33))
+    expect(sent.map((m) => m.to)).toEqual(['admin3@example.com'])
+    expect(sent[0]!.text).toContain('owner1@example.com')
+  })
+
+  test('tells the admins about a bot whose owner row never named anyone', async () => {
+    const bot = await createBot('Release notes', 'admin2')
+    sqlite
+      .prepare(
+        'UPDATE bot_owners SET owner_user_id = NULL WHERE bot_user_id = ?',
+      )
+      .run(bot)
+    await run(daysFromNow(1))
+    expect(sent.map((m) => m.to).sort()).toEqual([
+      'admin2@example.com',
+      'owner1@example.com',
+    ])
+    expect(sent[0]!.text).toContain('nobody responsible')
   })
 
   test('stops a bot once every project it holds a role in is archived', async () => {

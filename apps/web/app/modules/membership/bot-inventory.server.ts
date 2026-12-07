@@ -1,5 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import {
+  BOT_OWNER_LEFT_STOP_DAYS,
   BOT_UNUSED_NOTICE_DAYS,
   BOT_UNUSED_STOP_DAYS,
   daysAfter,
@@ -8,6 +9,7 @@ import {
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { DB } from '~/types/db'
+import { botOwnerActiveSql } from './bot-owners.server'
 import { stopBot, type BotStopReason } from './bot-members.server'
 
 const BOTS_PER_STEP = 100
@@ -52,9 +54,18 @@ export async function runBotInventory(
 ): Promise<void> {
   await stopBotsWithArchivedDestinations(db, run)
   await stopUnusedBots(db, run)
+  await stopBotsNobodyTookOver(db, run)
+  await rearmOwnerNotice(db)
   await noticeUnusedBots(db, run)
-  await noticeBotsWhoseCreatorLeft(db, run)
+  await noticeBotsWithoutActiveOwner(db, run)
 }
+
+const noActiveOwnerSql = sql<boolean>`NOT EXISTS (
+  SELECT 1 FROM bot_owners owned
+  WHERE owned.bot_user_id = users.id
+    AND owned.owner_user_id IS NOT NULL
+    AND ${botOwnerActiveSql(sql.ref('owned.owner_user_id'), sql.ref('users.workspace_id'))}
+)`
 
 function botRoleProjectSql(archived: 'any' | 'live') {
   return sql<boolean>`EXISTS (
@@ -123,47 +134,119 @@ async function noticeUnusedBots(db: Kysely<DB>, run: InventoryRun) {
   const noticeAt = run.now.toISOString()
   for (const bot of bots) {
     await noticeOnce(db, run, bot, {
-      column: 'unused_notice_at',
-      previous: bot.unusedNoticeAt,
-      at: noticeAt,
+      claim: () => claimUnusedNotice(db, bot.id, bot.unusedNoticeAt, noticeAt),
+      rollback: () =>
+        db
+          .updateTable('bot_inventory')
+          .set({ unused_notice_at: bot.unusedNoticeAt })
+          .where('bot_user_id', '=', bot.id)
+          .where('unused_notice_at', '=', noticeAt)
+          .execute()
+          .then(() => undefined),
       email: unusedEmail(run, bot, daysAfter(noticeAt, BOT_UNUSED_STOP_DAYS)),
     })
   }
 }
 
-async function noticeBotsWhoseCreatorLeft(db: Kysely<DB>, run: InventoryRun) {
-  const creator = sql`(
-    SELECT a.actor_user_id FROM activities a
-    WHERE a.workspace_id = users.workspace_id
-      AND a.created_at >= users.created_at
-      AND a.type = 'bot.create' AND a.subject_id = users.id
-    ORDER BY a.created_at LIMIT 1
+async function stopBotsNobodyTookOver(db: Kysely<DB>, run: InventoryRun) {
+  const stopBefore = daysBefore(run.now, BOT_OWNER_LEFT_STOP_DAYS)
+  const unclaimedSinceNotice = sql<boolean>`${noActiveOwnerSql} AND EXISTS (
+    SELECT 1 FROM bot_owners owned
+    WHERE owned.bot_user_id = users.id AND owned.owner_left_notice_at <= ${stopBefore}
   )`
-  const bots = await activeBots(db)
-    .innerJoin('users as creator', (join) =>
-      join.on(sql.ref('creator.id'), '=', creator),
-    )
-    .select(['creator.name as creatorName', 'creator.email as creatorEmail'])
-    .where('inventory.creator_left_notice_at', 'is', null)
-    .where(
-      sql<boolean>`NOT EXISTS (
-        SELECT 1 FROM workspace_members m
-        WHERE m.workspace_id = users.workspace_id AND m.user_id = creator.id
-          AND m.status = 'active'
-      )`,
+  const bots = await activeBots(db).where(unclaimedSinceNotice).execute()
+  for (const bot of bots) {
+    await stopAndTell(db, run, bot, 'owner-left', unclaimedSinceNotice)
+  }
+}
+
+function rearmOwnerNotice(db: Kysely<DB>) {
+  return db
+    .updateTable('bot_owners')
+    .set({ owner_left_notice_at: null })
+    .where('owner_left_notice_at', 'is not', null)
+    .where(({ exists, selectFrom }) =>
+      exists(
+        selectFrom('users')
+          .select('users.id')
+          .whereRef('users.id', '=', 'bot_owners.bot_user_id')
+          .where(({ not }) => not(noActiveOwnerSql)),
+      ),
     )
     .execute()
+}
+
+async function noticeBotsWithoutActiveOwner(db: Kysely<DB>, run: InventoryRun) {
+  const bots = await activeBots(db)
+    .leftJoin('bot_owners as owned', 'owned.bot_user_id', 'users.id')
+    .leftJoin('users as owner', 'owner.id', 'owned.owner_user_id')
+    .select(['owner.name as ownerName', 'owner.email as ownerEmail'])
+    .where(noActiveOwnerSql)
+    .where(({ eb, or }) =>
+      or([
+        eb('owned.owner_left_notice_at', 'is', null),
+        eb('owned.bot_user_id', 'is', null),
+      ]),
+    )
+    .execute()
+  const at = run.now.toISOString()
   for (const bot of bots) {
     await noticeOnce(db, run, bot, {
-      column: 'creator_left_notice_at',
-      previous: null,
-      at: run.now.toISOString(),
-      email: creatorLeftEmail(run, bot, {
-        name: bot.creatorName,
-        email: bot.creatorEmail,
+      claim: () => claimOwnerLeftNotice(db, bot.id, at),
+      rollback: () => releaseOwnerLeftNotice(db, bot.id, at),
+      email: ownerLeftEmail(run, bot, {
+        name: bot.ownerName,
+        email: bot.ownerEmail,
+        stopAt: daysAfter(at, BOT_OWNER_LEFT_STOP_DAYS),
       }),
     })
   }
+}
+
+async function claimOwnerLeftNotice(db: Kysely<DB>, botId: string, at: string) {
+  const claim = await db
+    .insertInto('bot_owners')
+    .values({ bot_user_id: botId, owner_left_notice_at: at })
+    .onConflict((conflict) =>
+      conflict
+        .column('bot_user_id')
+        .doUpdateSet({ owner_left_notice_at: at })
+        .where('bot_owners.owner_left_notice_at', 'is', null),
+    )
+    .executeTakeFirst()
+  return Boolean(claim.numInsertedOrUpdatedRows)
+}
+
+async function releaseOwnerLeftNotice(
+  db: Kysely<DB>,
+  botId: string,
+  at: string,
+) {
+  await db
+    .updateTable('bot_owners')
+    .set({ owner_left_notice_at: null })
+    .where('bot_user_id', '=', botId)
+    .where('owner_left_notice_at', '=', at)
+    .execute()
+}
+
+async function claimUnusedNotice(
+  db: Kysely<DB>,
+  botId: string,
+  previous: string | null,
+  at: string,
+) {
+  const claim = await db
+    .insertInto('bot_inventory')
+    .values({ bot_user_id: botId, unused_notice_at: at })
+    .onConflict((conflict) =>
+      conflict
+        .column('bot_user_id')
+        .doUpdateSet({ unused_notice_at: at })
+        .where('bot_inventory.unused_notice_at', 'is', previous),
+    )
+    .executeTakeFirst()
+  return Boolean(claim.numInsertedOrUpdatedRows)
 }
 
 async function noticeOnce(
@@ -171,32 +254,15 @@ async function noticeOnce(
   run: InventoryRun,
   bot: Bot,
   notice: {
-    column: 'unused_notice_at' | 'creator_left_notice_at'
-    previous: string | null
-    at: string
+    claim: () => Promise<boolean>
+    rollback: () => Promise<void>
     email: Omit<BotNoticeEmail, 'to'>
   },
 ) {
-  const { column, previous, at } = notice
-  const claim = await db
-    .insertInto('bot_inventory')
-    .values({ bot_user_id: bot.id, [column]: at })
-    .onConflict((conflict) =>
-      conflict
-        .column('bot_user_id')
-        .doUpdateSet({ [column]: at })
-        .where(sql.ref(`bot_inventory.${column}`), 'is', previous),
-    )
-    .executeTakeFirst()
-  if (!claim.numInsertedOrUpdatedRows) return
+  if (!(await notice.claim())) return
   const delivered = await tellAdmins(db, run, bot.workspaceId, notice.email)
   if (delivered !== 'failed') return
-  await db
-    .updateTable('bot_inventory')
-    .set({ [column]: previous })
-    .where('bot_user_id', '=', bot.id)
-    .where(column, '=', at)
-    .execute()
+  await notice.rollback()
 }
 
 async function tellAdmins(
@@ -258,10 +324,15 @@ function stoppedEmail(run: InventoryRun, bot: Bot, reason: BotStopReason) {
           `${unusedDays} 日間使われなかったためです。`,
           `it was not used for ${unusedDays} days`,
         ]
-      : [
-          '入っているプロジェクトがすべてアーカイブされたためです。',
-          'every project it belongs to is archived',
-        ]
+      : reason === 'owner-left'
+        ? [
+            `責任者がワークスペースを離れてから ${BOT_OWNER_LEFT_STOP_DAYS} 日のあいだ、引き継ぐ人がいなかったためです。`,
+            `nobody took it over in the ${BOT_OWNER_LEFT_STOP_DAYS} days after its owner left the workspace`,
+          ]
+        : [
+            '入っているプロジェクトがすべてアーカイブされたためです。',
+            'every project it belongs to is archived',
+          ]
   return {
     subject: `bot を停止しました / Bot stopped: ${name}`,
     text: [
@@ -274,23 +345,30 @@ function stoppedEmail(run: InventoryRun, bot: Bot, reason: BotStopReason) {
   }
 }
 
-function creatorLeftEmail(
+function ownerLeftEmail(
   run: InventoryRun,
   bot: Bot,
-  creator: { name: string | null; email: string },
+  former: { name: string | null; email: string | null; stopAt: string },
 ) {
   const name = displayName(bot)
-  const who = creator.name?.trim()
-    ? `${creator.name.trim()} (${creator.email})`
-    : creator.email
+  const date = former.stopAt.slice(0, 10)
+  const who = former.email
+    ? former.name?.trim()
+      ? `${former.name.trim()} (${former.email})`
+      : former.email
+    : null
   return {
-    subject: `作成者が離れた bot / Bot creator left: ${name}`,
+    subject: `責任者がいない bot / Bot without an owner: ${name}`,
     text: [
-      `bot「${name}」を作成した ${who} がワークスペースを離れました。この bot が今も必要か確認してください。`,
-      `${who}, who created the bot “${name}”, has left the workspace. Check whether the bot is still needed.`,
+      who
+        ? `bot「${name}」の責任者だった ${who} がワークスペースを離れました。${date} までに責任者を引き継がなければ、自動で停止します。`
+        : `bot「${name}」には責任者がいません。${date} までに責任者を決めなければ、自動で停止します。`,
+      who
+        ? `${who}, who was responsible for the bot “${name}”, has left the workspace. It will be stopped on ${date} unless someone takes it over.`
+        : `The bot “${name}” has nobody responsible for it. It will be stopped on ${date} unless someone takes it over.`,
       '',
-      `bot を確認: ${botsUrl(run)}`,
-      `Review bots: ${botsUrl(run)}`,
+      `責任者を変更: ${botsUrl(run)}`,
+      `Change the owner: ${botsUrl(run)}`,
     ].join('\n'),
   }
 }

@@ -334,7 +334,7 @@ describe('bot member lifecycle on real D1', () => {
         .bind(created.email.toUpperCase(), NOW),
     ])
 
-    const listed = await listWorkspaceBots(db, ADMIN.workspaceId)
+    const listed = await listWorkspaceBots(db, ADMIN)
     expect(listed).toHaveLength(1)
     expect(listed[0]?.cancelable).toBe(true)
     const canceled = await cancelWorkspaceBot(db, ADMIN, created.botUserId)
@@ -381,7 +381,7 @@ describe('bot member lifecycle on real D1', () => {
     if (created.kind !== 'ok') return
     await stopWorkspaceBot(db, ADMIN, created.botUserId)
 
-    const listed = await listWorkspaceBots(db, ADMIN.workspaceId)
+    const listed = await listWorkspaceBots(db, ADMIN)
     expect(listed[0]?.cancelable).toBe(true)
     expect((await cancelWorkspaceBot(db, ADMIN, created.botUserId)).kind).toBe(
       'ok',
@@ -418,7 +418,7 @@ describe('bot member lifecycle on real D1', () => {
       ).kind,
     ).toBe('ok')
 
-    const listed = await listWorkspaceBots(db, ADMIN.workspaceId)
+    const listed = await listWorkspaceBots(db, ADMIN)
     expect(listed[0]?.cancelable).toBe(false)
     expect((await cancelWorkspaceBot(db, ADMIN, created.botUserId)).kind).toBe(
       'bot-used',

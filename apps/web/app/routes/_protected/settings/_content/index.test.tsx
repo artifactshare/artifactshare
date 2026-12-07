@@ -449,6 +449,11 @@ describe('/settings/bots page', () => {
     const loaderData = {
       bots,
       botCreationEnabled: true,
+      currentUser: {
+        id: 'admin1',
+        name: 'Admin',
+        email: 'admin@example.test',
+      },
     }
     return renderToStaticMarkup(
       <LocaleProvider locale="en">
@@ -474,6 +479,11 @@ describe('/settings/bots page', () => {
     lastUsedAt: '2026-07-01T00:00:00.000Z',
     autoStopAt: null,
     projectRoles: [],
+    ownership: {
+      state: 'owned' as const,
+      owner: { id: 'admin1', name: 'Admin', email: 'admin@example.test' },
+    },
+    viewerCanControl: true,
   }
 
   test('shows every project the bot is in with its role and an archived marker', () => {

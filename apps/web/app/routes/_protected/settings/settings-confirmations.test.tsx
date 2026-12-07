@@ -310,6 +310,11 @@ function screenFor(type: keyof typeof pages, intent: string) {
         <bots.default
           loaderData={{
             botCreationEnabled: false,
+            currentUser: {
+              id: 'admin1',
+              name: 'Admin',
+              email: 'admin@example.test',
+            },
             bots: [
               {
                 ...target,
@@ -319,6 +324,15 @@ function screenFor(type: keyof typeof pages, intent: string) {
                 autoStopAt: null,
                 cancelable: intent === 'cancel',
                 projectRoles: [],
+                ownership: {
+                  state: 'owned',
+                  owner: {
+                    id: 'admin1',
+                    name: 'Admin',
+                    email: 'admin@example.test',
+                  },
+                },
+                viewerCanControl: true,
               },
             ],
           }}

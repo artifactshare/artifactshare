@@ -259,7 +259,13 @@ const bot = {
       archived: false,
     },
   ],
+  ownership: {
+    state: 'owned' as const,
+    owner: { id: 'owner', name: 'O'.repeat(30), email: longEmail },
+  },
+  viewerCanControl: true,
 }
+const botViewer = { id: 'viewer', name: 'Viewer', email: longEmail }
 const shell: SettingsLoaderData = {
   kind: 'team',
   workspace: {
@@ -588,7 +594,7 @@ for (const theme of ['light', 'dark'])
       try {
         await page.viewport(390, 844)
         await withScreen(
-          <BotSection bots={[bot]} canCreate />,
+          <BotSection bots={[bot]} canCreate currentUser={botViewer} />,
           async (container) => {
             const name = page.getByText(bot.name, { exact: true }).element()
             expect(fits(name)).toBe(true)
@@ -1403,7 +1409,10 @@ const ledgerPages = () => [
       />
     ),
   },
-  { path: '/settings/bots', content: <BotSection bots={[bot]} canCreate /> },
+  {
+    path: '/settings/bots',
+    content: <BotSection bots={[bot]} canCreate currentUser={botViewer} />,
+  },
   {
     path: '/settings/general',
     content: (
