@@ -15,8 +15,6 @@ import {
 import { PublicFooter } from '~/components/app/public-footer'
 import { GuideHtmlWithFreshness } from './guide-freshness'
 
-// A guide carries its last-verified date; a legal document does not. Adding a
-// guide here is one row, and the type keeps every path accounted for.
 const FRESHNESS_KEYS = {
   '/privacy': null,
   '/terms': null,
