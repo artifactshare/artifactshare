@@ -14,6 +14,7 @@ import {
   EmptyDescription,
 } from '~/components/ui/empty'
 import { Button } from '~/components/ui/button'
+import { Stack } from '~/components/layout/stack'
 import { useT } from '~/hooks/use-t'
 
 export default function SettingsContent() {
@@ -34,12 +35,10 @@ export function ErrorBoundary({ error }: { error: unknown }) {
           <h2>{t(`settings.error.${key}.title`)}</h2>
         </EmptyTitle>
         <EmptyDescription>
-          {t(`settings.error.${key}.description`)}
-          {bots ? (
-            <span className="mt-[var(--spacing-2)] block">
-              {t('settings.error.forbidden.bots')}
-            </span>
-          ) : null}
+          <Stack gap="2">
+            <span>{t(`settings.error.${key}.description`)}</span>
+            {bots ? <span>{t('settings.error.forbidden.bots')}</span> : null}
+          </Stack>
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

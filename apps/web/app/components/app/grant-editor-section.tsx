@@ -16,6 +16,8 @@ import {
   grantsListClassName,
   grantsRowBodyClassName,
   grantsRowClassName,
+  grantsRowControlsClassName,
+  grantsRowControlsWrapClassName,
   grantsRowMetaClassName,
   grantsRowStatusClassName,
   grantsRowSubClassName,
@@ -183,6 +185,7 @@ export function GrantEditorRow({
     <li
       className={cn(
         grantsRowClassName,
+        subtitle && 'flex-wrap',
         status === 'pending-add' && 'bg-link-soft',
       )}
     >
@@ -198,31 +201,38 @@ export function GrantEditorRow({
         badges={badges}
         subtitle={subtitle}
       />
-      {showRole ? (
-        <div className={grantsRowMetaClassName}>{children}</div>
-      ) : null}
-      {status ? (
-        <span
-          className={cn(
-            grantsRowStatusClassName,
-            pendingRemove ? 'text-muted-foreground' : 'text-link',
-          )}
-        >
-          {status === 'pending-add'
-            ? t('visibilityDialog.grants.status.pendingAdd')
-            : t('visibilityDialog.grants.status.pendingRemove')}
-        </span>
-      ) : null}
-      {canEdit ? (
-        <IconButton
-          type="button"
-          icon={XIcon}
-          size="sm"
-          aria-label={identity.removeLabel}
-          disabled={saving}
-          onClick={() => onRemove(entry.email)}
-        />
-      ) : null}
+      <div
+        className={cn(
+          grantsRowControlsClassName,
+          subtitle && grantsRowControlsWrapClassName,
+        )}
+      >
+        {showRole ? (
+          <div className={grantsRowMetaClassName}>{children}</div>
+        ) : null}
+        {status ? (
+          <span
+            className={cn(
+              grantsRowStatusClassName,
+              pendingRemove ? 'text-muted-foreground' : 'text-link',
+            )}
+          >
+            {status === 'pending-add'
+              ? t('visibilityDialog.grants.status.pendingAdd')
+              : t('visibilityDialog.grants.status.pendingRemove')}
+          </span>
+        ) : null}
+        {canEdit ? (
+          <IconButton
+            type="button"
+            icon={XIcon}
+            size="sm"
+            aria-label={identity.removeLabel}
+            disabled={saving}
+            onClick={() => onRemove(entry.email)}
+          />
+        ) : null}
+      </div>
     </li>
   )
 }
