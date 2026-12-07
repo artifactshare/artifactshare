@@ -155,6 +155,10 @@ const guideProseClassName = cn(
   '[&_code.block+p]:mt-[var(--spacing-3)]',
   '[&_blockquote]:text-muted-foreground [&_blockquote]:border-border [&_blockquote]:bg-muted [&_blockquote]:my-4 [&_blockquote]:rounded-r-[var(--r-md)] [&_blockquote]:border-l-3 [&_blockquote]:px-4 [&_blockquote]:py-3',
   '[&_hr]:border-border [&_hr]:m-0 [&_hr]:my-8 [&_hr]:border-0 [&_hr]:border-t',
+  '[&_img]:border-border [&_img]:bg-card [&_img]:m-0 [&_img]:mb-4 [&_img]:block [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-[var(--r-md)] [&_img]:border',
+  '[&_table]:border-border [&_table]:m-0 [&_table]:mb-4 [&_table]:w-full [&_table]:border-collapse [&_table]:text-sm',
+  '[&_th]:border-border [&_th]:text-foreground [&_th]:border-b [&_th]:px-2 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold',
+  '[&_td]:border-border [&_td]:text-muted-foreground [&_td]:border-b [&_td]:px-2 [&_td]:py-2 [&_td]:align-top',
 )
 
 export function GuideProse({
