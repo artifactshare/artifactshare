@@ -26,6 +26,12 @@ Under **Settings** and **Integrations**, you can connect Artifact Share to Slack
 
 Admins can manage every project in the workspace and view private projects even when they are not project members. On a file, admins can organize comments by resolving or reopening threads and removing comments or threads when necessary.
 
+## Bots are an admin's job too
+
+**Settings > Bots** is open to workspace admins. It lists every bot in the workspace with its owner, the projects it is in, and when it was last used. An admin can reissue any bot's token, stop it, or hand it to a new owner.
+
+Admins are told when a bot's owner leaves the workspace and when a bot has gone unused for a long time. A bot nobody takes over stops on its own, so when a notice arrives, decide whether to give the bot a new owner or let it stop. The [bots and project roles guide](/guides/bots) explains how project roles are decided and how bots fit into them.
+
 ## Ask the owner for owner-only changes
 
 Admins cannot manage checkout, billing, plan changes, or the customer portal. They also cannot appoint or remove admins, or transfer ownership. Ask the current owner whenever one of these changes is needed.
