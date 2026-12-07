@@ -530,11 +530,25 @@ test.each(['demotion', 'already-removed', 'stop'] as const)(
           "INSERT INTO workspace_members (workspace_id,user_id,role,status,created_at,updated_at) VALUES (?,?,'owner','active',?,?)",
         )
         .bind(actor.workspaceId, actor.id, at, at),
+      // A manager of the project may take a bot out of it, so the project is
+      // built by someone else: the demoted actor is then left with no
+      // authority over it at all.
+      database
+        .prepare(
+          "INSERT INTO users (id,email,email_verified,name,created_at,updated_at,workspace_id,kind) VALUES (?,?,1,'Builder',?,?,?,'human')",
+        )
+        .bind(
+          `${prefix}-builder`,
+          `${prefix}-builder@example.com`,
+          at,
+          at,
+          actor.workspaceId,
+        ),
       database
         .prepare(
           "INSERT INTO artifact_containers (id,workspace_id,kind,name,base_visibility,created_by_id,created_at,updated_at) VALUES (?,?,'project','Private','private',?,?,?)",
         )
-        .bind(b, actor.workspaceId, actor.id, at, at),
+        .bind(b, actor.workspaceId, `${prefix}-builder`, at, at),
     ])
     const db = createDb(database)
     const created = await createWorkspaceBot(db, actor, {
