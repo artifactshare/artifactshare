@@ -57,7 +57,11 @@ async function renderDialog(
           workspaceHd="example.com"
           defaults={defaults}
           artifactCount={0}
-          currentUser={{ id: 'owner', name: 'Owner', email: 'owner@example.com' }}
+          currentUser={{
+            id: 'owner',
+            name: 'Owner',
+            email: 'owner@example.com',
+          }}
           bots={null}
         />
       ),

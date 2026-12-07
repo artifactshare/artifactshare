@@ -47,7 +47,9 @@ export function ErrorBoundary({ error }: { error: unknown }) {
         </Button>
         {bots ? (
           <Button asChild variant="secondary">
-            <Link to="/projects">{t('settings.error.forbidden.bots.back')}</Link>
+            <Link to="/projects">
+              {t('settings.error.forbidden.bots.back')}
+            </Link>
           </Button>
         ) : null}
       </EmptyContent>

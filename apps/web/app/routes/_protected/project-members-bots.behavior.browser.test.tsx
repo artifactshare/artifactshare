@@ -236,11 +236,10 @@ test('a bot already in the members list keeps its name and the two roles in Japa
 test('one list holds people and bots, counts them apart, and puts people first', async () => {
   const { t } = bindI18n('ja')
   stubApi()
-  const { dispose } = await renderDialog(
-    'ja',
-    [BOT_GRANT, PERSON_GRANT],
-    { list: [botRowData()], canCreate: true },
-  )
+  const { dispose } = await renderDialog('ja', [BOT_GRANT, PERSON_GRANT], {
+    list: [botRowData()],
+    canCreate: true,
+  })
   try {
     await vi.waitFor(() => expect(botRow()).toBeDefined())
     const names = [...document.querySelectorAll('[role="dialog"] li')].map(

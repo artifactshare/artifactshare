@@ -1158,7 +1158,8 @@ function projectShareDefaultsLabel(
   t: ReturnType<typeof useT>['t'],
 ) {
   const { people, bots } = countMembers(shareDefaults)
-  if (bots > 0) return t('projectShareDefaults.actionWithBots', { people, bots })
+  if (bots > 0)
+    return t('projectShareDefaults.actionWithBots', { people, bots })
   return people > 0
     ? t('projectShareDefaults.actionWithCount', { count: people })
     : t('projectShareDefaults.actionEmpty')

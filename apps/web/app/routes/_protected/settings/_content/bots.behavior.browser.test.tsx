@@ -150,7 +150,9 @@ test('lists every project with its role and removes the bot from one of them', a
       .element(page.getByText('Projects:', { exact: true }))
       .toBeVisible()
     const rows = page.getByTestId('bot-project')
-    await expect.element(rows.nth(0)).toHaveTextContent('ReportsCan postRemove from project')
+    await expect
+      .element(rows.nth(0))
+      .toHaveTextContent('ReportsCan postRemove from project')
     await expect
       .element(rows.nth(1))
       .toHaveTextContent('ManagementView onlyRemove from project')
@@ -258,7 +260,9 @@ test('creation picks one project and recovers from candidate failure and empty c
         </LocaleProvider>,
       ),
     )
-    await page.getByRole('button', { name: 'Create a bot', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Create a bot', exact: true })
+      .click()
     const dialog = page.getByRole('dialog')
     await expect.element(dialog).toBeVisible()
     expect(dialog.element().getBoundingClientRect().height).toBeLessThanOrEqual(
