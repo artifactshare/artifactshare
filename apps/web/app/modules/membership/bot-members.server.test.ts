@@ -1220,6 +1220,47 @@ describe('bots a project manager issues', () => {
     })
   })
 
+  test('the owner may hand the bot over, and the handover moves that right', async () => {
+    const bot = await issue()
+    seedAdmin('mgr2', 'member')
+    grantRole('proj1', 'mgr2@example.com', 'manager')
+    const other = { id: 'mgr2', workspaceId: 'ws1' }
+    const { transferBotOwnership, viewerControlsBot } =
+      await import('./bot-owners.server')
+    expect(await viewerControlsBot(db, MANAGER, bot.botUserId)).toBe(true)
+    expect(await viewerControlsBot(db, other, bot.botUserId)).toBe(false)
+    expect(await viewerControlsBot(db, ADMIN, bot.botUserId)).toBe(true)
+
+    expect(
+      await transferBotOwnership(db, MANAGER, {
+        botUserId: bot.botUserId,
+        ownerUserId: 'mgr2',
+      }),
+    ).toEqual({ kind: 'ok' })
+    expect(await viewerControlsBot(db, MANAGER, bot.botUserId)).toBe(false)
+    expect(await viewerControlsBot(db, other, bot.botUserId)).toBe(true)
+    expect((await listWorkspaceBots(db, ADMIN))[0]!.ownership).toMatchObject({
+      state: 'owned',
+      owner: { id: 'mgr2' },
+    })
+  })
+
+  test('a manager who does not own the bot cannot hand it over', async () => {
+    const bot = await issue()
+    seedAdmin('mgr2', 'member')
+    grantRole('proj1', 'mgr2@example.com', 'manager')
+    const { transferBotOwnership, viewerControlsBot } =
+      await import('./bot-owners.server')
+    expect(
+      await transferBotOwnership(
+        db,
+        { id: 'mgr2', workspaceId: 'ws1' },
+        { botUserId: bot.botUserId, ownerUserId: 'mgr2' },
+      ),
+    ).toEqual({ kind: 'forbidden' })
+    expect(await viewerControlsBot(db, MANAGER, bot.botUserId)).toBe(true)
+  })
+
   test('a manager of the project who does not own the bot removes it from the project only', async () => {
     const bot = await issue()
     seedAdmin('mgr2', 'member')
@@ -1309,6 +1350,50 @@ describe('project bots action', () => {
     ).toEqual({
       status: 403,
       body: { ok: false, code: 'feature-not-available', intent: 'create' },
+    })
+  })
+
+  test('the owner hands the bot over from the project page', async () => {
+    const created = await post({
+      intent: 'create',
+      name: 'Reports',
+      role: 'contributor',
+    })
+    const botUserId = String(created.body.botUserId)
+    seedAdmin('mgr2', 'member')
+    expect(
+      await post({ intent: 'transfer-owner', botUserId, ownerUserId: 'mgr2' }),
+    ).toEqual({
+      status: 200,
+      body: { ok: true, code: 'ok', intent: 'transfer-owner' },
+    })
+    expect((await listWorkspaceBots(db, ADMIN))[0]!.ownership).toMatchObject({
+      state: 'owned',
+      owner: { id: 'mgr2' },
+    })
+    expect(
+      await post({ intent: 'transfer-owner', botUserId, ownerUserId: 'mgr' }),
+    ).toEqual({
+      status: 403,
+      body: { ok: false, code: 'forbidden', intent: 'transfer-owner' },
+    })
+  })
+
+  test('a handover to someone outside the workspace is refused', async () => {
+    const created = await post({
+      intent: 'create',
+      name: 'Reports',
+      role: 'contributor',
+    })
+    expect(
+      await post({
+        intent: 'transfer-owner',
+        botUserId: String(created.body.botUserId),
+        ownerUserId: 'nobody',
+      }),
+    ).toEqual({
+      status: 400,
+      body: { ok: false, code: 'bot-owner-invalid', intent: 'transfer-owner' },
     })
   })
 
