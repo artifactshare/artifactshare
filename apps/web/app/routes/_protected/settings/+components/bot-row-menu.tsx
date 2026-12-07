@@ -43,7 +43,7 @@ export function BotRowMenu({
           aria-label={t('team.bots.menu', { name })}
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="max-w-72">
+      <DropdownMenuContent align="end" className="w-auto max-w-72">
         {note ? (
           <p
             data-testid="bot-menu-note"
