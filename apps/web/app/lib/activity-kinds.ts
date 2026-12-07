@@ -52,6 +52,7 @@ const ACTIVITY_KINDS = {
   'bot.create': { audit: true, feed: false, retentionDays: null },
   'bot.credential.reissue': { audit: true, feed: false, retentionDays: null },
   'bot.destinations.update': { audit: true, feed: false, retentionDays: null },
+  'bot.project.remove': { audit: true, feed: false, retentionDays: null },
   'bot.stop': { audit: true, feed: false, retentionDays: null },
   'cli.refresh_credential.issue': {
     audit: true,

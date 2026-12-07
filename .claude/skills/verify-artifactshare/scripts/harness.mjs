@@ -132,11 +132,12 @@ export async function stableBox(locator, { tries = 40, interval = 100 } = {}) {
 
 // An API token is shown in full exactly once, on the Settings page, and a red
 // nightly run uploads this evidence where anyone can read it, so no capture may
-// carry a usable credential. The pattern is the whole token: `ast_` and the
-// base64url of its 32 random bytes.
-const API_TOKEN = /ast_[A-Za-z0-9_-]+/u
+// carry a usable credential. The pattern is the whole token: the prefix of an
+// API token (`ast_`), a bot token (`asb_`) or a CLI refresh or session
+// credential (`asr_`, `ass_`), and the base64url of its 32 random bytes.
+const API_TOKEN = /as[tbrs]_[A-Za-z0-9_-]+/u
 const API_TOKENS = new RegExp(API_TOKEN, 'gu')
-const REDACTED = '[redacted api token]'
+const REDACTED = '[redacted token]'
 
 function redactSecrets(text) {
   return text.replaceAll(API_TOKENS, REDACTED)
@@ -239,7 +240,7 @@ export function runCli(
   feature,
   name,
   args,
-  { token, cwd, insecureLocalhost = true } = {},
+  { token, cwd, stdin, insecureLocalhost = true } = {},
 ) {
   assertCliBuildCurrent()
   const home = join(run.runDir, 'cli-home')
@@ -262,6 +263,7 @@ export function runCli(
     cwd: cwd ?? home,
     env,
     encoding: 'utf8',
+    ...(stdin === undefined ? {} : { input: stdin }),
   })
   const record = {
     command: redactSecrets(`artifactshare ${argv.join(' ')}`),

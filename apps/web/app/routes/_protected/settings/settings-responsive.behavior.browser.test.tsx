@@ -248,12 +248,17 @@ const bot = {
   email: longEmail,
   botStoppedAt: null,
   credentialLive: true,
-  projectId: 'reports',
-  projectName: 'Reports',
-  projectNameSnapshot: 'Reports',
   lastUsedAt: null,
   autoStopAt: null,
   cancelable: false,
+  projectRoles: [
+    {
+      id: 'reports',
+      name: 'R'.repeat(40),
+      role: 'contributor' as const,
+      archived: false,
+    },
+  ],
 }
 const shell: SettingsLoaderData = {
   kind: 'team',
@@ -595,6 +600,18 @@ for (const theme of ['light', 'dark'])
               name.style.cssText = nameStyle
             }
             expect(fits(name)).toBe(true)
+            const botProject = page
+              .getByText(bot.projectRoles[0]!.name, { exact: true })
+              .element()
+            expect(fits(botProject)).toBe(true)
+            const botProjectStyle = botProject.style.cssText
+            try {
+              botProject.style.overflowWrap = 'normal'
+              expect(fits(botProject)).toBe(false)
+            } finally {
+              botProject.style.cssText = botProjectStyle
+            }
+            expect(fits(botProject)).toBe(true)
             const email = page.getByRole('button', { name: longEmail })
             const element = email.element()
             expect(fits(element)).toBe(true)

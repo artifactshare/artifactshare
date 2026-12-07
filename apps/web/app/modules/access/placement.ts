@@ -62,12 +62,23 @@ export function agentDestinationSql(
         AND (
           (scope_user.kind = 'human' AND scope_family.project_id = ${containerId}
             AND ${containerId} = ${authority.projectId})
-          OR (scope_user.kind = 'bot' AND scope_user.bot_stopped_at IS NULL
-            AND EXISTS (SELECT 1 FROM bot_destination_projects scope_destination
-              WHERE scope_destination.family_id = scope_family.family_id
-                AND scope_destination.project_id = ${containerId}))
+          OR (scope_user.kind = 'bot' AND scope_user.bot_stopped_at IS NULL)
         )
     ) AND ${projectPlacementSql(user, containerId, true, true)}`
+}
+
+export function listBotPostableProjects(
+  db: Kysely<DB>,
+  bot: { id: string; workspaceId: string },
+) {
+  return db
+    .selectFrom('artifact_containers as p')
+    .select(['p.id', 'p.name'])
+    .where('p.workspace_id', '=', bot.workspaceId)
+    .where('p.kind', '=', 'project')
+    .where(projectPlacementSql(bot, sql.ref('p.id'), true, true))
+    .orderBy('p.id')
+    .execute()
 }
 
 export function uploadPlacementSql(

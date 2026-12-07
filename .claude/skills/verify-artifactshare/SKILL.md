@@ -57,7 +57,7 @@ Two harnesses, both through `scripts/harness.mjs`:
   - `actUntil(page, act, settled)` runs `act` once the network is idle and runs it again if `settled` never appears. Use it for the first interaction after a load: React can discard the server HTML and re-render, and a click in that window is lost, so a longer timeout alone never finds the dialog.
   - `uiText(locale, key, vars)` and `countedLabel(locale, stem, n)` read the app's own catalog. Assert a value the app renders (a count, a state label) through them, so rewritten copy does not fail a journey, and keep literal English for the role names the feature files list as handles.
 - **CLI**: `runCli(run, feature, name, args, { token, cwd })` runs `packages/cli/dist/index.js` with `ARTIFACTSHARE_BASE_URL=<run app origin>`, `--insecure-localhost`, a throwaway `HOME` and `ARTIFACTSHARE_CONFIG_HOME` under the run, and the native token store disabled. It never reads the developer's saved production credentials. Get the token the way a user does: `createApiToken(page, run, name)` creates it in Settings › AI tools and CLI and reads the value shown once.
-  - The run serves HTTPS with the development certificate, so `runCli` passes `--insecure-localhost`. Pass `insecureLocalhost: false` to see what happens without it. `--json` prints a failure to stderr, and `result.json` is parsed from whichever stream holds it.
+  - The run serves HTTPS with the development certificate, so `runCli` passes `--insecure-localhost`. Pass `insecureLocalhost: false` to see what happens without it. Pass `stdin: '<text>'` for a command that reads standard input, e.g. `profiles import-token`. `--json` prints a failure to stderr, and `result.json` is parsed from whichever stream holds it.
   - **Never run the CLI without `ARTIFACTSHARE_BASE_URL`.** Its default is production. Before any write, check that `whoami --json` reports an `@artifactshare.local` email.
 
 Shipped journeys (proven end to end):
@@ -70,9 +70,10 @@ node .claude/skills/verify-artifactshare/scripts/journeys/sharing.mjs [--run <id
 node .claude/skills/verify-artifactshare/scripts/journeys/projects.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/viewer-notices.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/settings-billing.mjs [--run <id>]
+node .claude/skills/verify-artifactshare/scripts/journeys/bot-project-roles.mjs [--run <id>]
 ```
 
-Each journey uses unique names, so they can run one after another on the same stack. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all seven that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
+Each journey uses unique names, so they can run one after another on the same stack. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all eight that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
 
 Write new journeys as `scripts/journeys/<feature>.mjs` that import `harness.mjs`, following that file. The feature map in `features/` lists the handles for each feature.
 
@@ -82,7 +83,7 @@ Everything goes to `.verify-artifactshare/runs/<id>/evidence/<feature>/`:
 
 - `NN-<step>.png` + `NN-<step>.aria.yml` (first line is the page URL) from `capture(run, feature, name, page)`.
 - `NN-<step>.cli.json` from `runCli`, containing the exact command, base URL, exit code, stdout, and stderr.
-- No API token: `capture` masks any `ast_…` on screen out of the image and rewrites it out of the aria text, and `runCli` rewrites it out of the recorded command and streams. A red nightly run uploads this directory, so keep every new secret out of it the same way.
+- No token: `capture` masks any `ast_…`, `asb_…`, `asr_…` or `ass_…` on screen out of the image and rewrites it out of the aria text, and `runCli` rewrites it out of the recorded command and streams. A red nightly run uploads this directory, so keep every new secret out of it the same way.
 - `steps.json`, which lists each step the journey passed (written even when it fails, so a failure shows how far it got).
 
 Proof standards:
@@ -115,6 +116,7 @@ Check that the ports are free afterwards: `lsof -nP -iTCP:<app port>,<sandbox po
 | `scripts/journeys/projects.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/projects.mjs [--run <id>]` |
 | `scripts/journeys/viewer-notices.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/viewer-notices.mjs [--run <id>]` |
 | `scripts/journeys/settings-billing.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/settings-billing.mjs [--run <id>]` |
+| `scripts/journeys/bot-project-roles.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/bot-project-roles.mjs [--run <id>]` |
 
 ## Feature map
 

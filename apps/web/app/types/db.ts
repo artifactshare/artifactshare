@@ -247,6 +247,7 @@ type ActivityAuditType =
   | 'bot.create'
   | 'bot.credential.reissue'
   | 'bot.destinations.update'
+  | 'bot.project.remove'
   | 'bot.stop'
   | 'cli.refresh_credential.issue'
   | 'cli.refresh_credential.revoke'

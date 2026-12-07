@@ -672,8 +672,7 @@ async function findLiveAgentCredentialHolder(
     SELECT users.name AS name
     FROM cli_family_authorities AS fa
     JOIN users ON users.id = fa.user_id
-    WHERE (fa.project_id = ${projectId} OR EXISTS (
-      SELECT 1 FROM bot_destination_projects d WHERE d.family_id = fa.family_id AND d.project_id = ${projectId}))
+    WHERE fa.project_id = ${projectId}
       AND (${liveFamilySql(now)})
     LIMIT 1
   `.execute(db)
@@ -702,11 +701,6 @@ async function detachNonLiveAgentCredentials(
   projectId: string,
   now: string,
 ): Promise<void> {
-  await sql`DELETE FROM bot_destination_projects
-    WHERE project_id = ${projectId} AND NOT EXISTS (
-      SELECT 1 FROM cli_family_authorities fa
-      WHERE fa.family_id = bot_destination_projects.family_id AND (${liveFamilySql(now)})
-    )`.execute(db)
   await sql`
     UPDATE cli_family_authorities
     SET project_id = NULL

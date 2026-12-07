@@ -25,6 +25,7 @@ export type { PublisherAuthority } from './publisher'
 export {
   agentDestinationSql,
   isAgentPublishableDestination,
+  listBotPostableProjects,
   projectPlacementSql,
   uploadPlacementSql,
 } from './placement'

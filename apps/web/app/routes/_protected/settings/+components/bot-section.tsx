@@ -1,7 +1,7 @@
 import { REFRESH_CREDENTIAL_TTL_DAYS } from '@artifactshare/contract'
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
 import { useState } from 'react'
-import { useFetcher, useRevalidator } from 'react-router'
+import { useFetcher } from 'react-router'
 import { SettingsBanner } from './settings-banner'
 import { ConfirmActionDialog } from './confirm-action-dialog'
 import { BotBadge } from '~/components/app/user-kind-badge'
@@ -21,11 +21,11 @@ import {
 } from '~/components/ui/dialog'
 import { Field, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
 import {
   ProjectCandidatePicker,
   type ProjectCandidateOption,
 } from '~/components/app/project-candidate-picker'
+import { useRoleLabel } from '~/components/app/project-audience-roles'
 import {
   Table,
   TableBody,
@@ -41,7 +41,7 @@ import { useRelativeTime } from '~/components/app/render-clock'
 import { writeClipboardText } from '~/lib/clipboard'
 import { BOT_UNUSED_NOTICE_DAYS } from '~/lib/bot-inventory'
 import type { TKey } from '~/i18n/messages'
-import type { WorkspaceBotRow } from '~/modules/membership'
+import type { BotProjectRole, WorkspaceBotRow } from '~/modules/membership'
 
 export type BotActionResponse = {
   ok: boolean
@@ -59,6 +59,7 @@ const REISSUE_ERROR_OVERRIDES: Record<string, TKey> = {
 
 const ERROR_KEYS: Record<string, TKey> = {
   'submission-interrupted': 'settings.submissionInterrupted',
+  'not-found': 'team.bots.error.not-found',
   'bot-name-invalid': 'team.bots.error.bot-name-invalid',
   'bot-role-invalid': 'project.bots.error.bot-role-invalid',
   'bot-destination-invalid': 'team.bots.error.bot-destination-invalid',
@@ -92,7 +93,10 @@ export function BotSection({
   )
   useSettingsEntryChangeIgnoringReplace(() => setNotice(null))
   const [createOpen, setCreateOpen] = useState(false)
-  const [editTarget, setEditTarget] = useState<WorkspaceBotRow | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<{
+    bot: WorkspaceBotRow
+    project: BotProjectRole
+  } | null>(null)
   const [stopTarget, setStopTarget] = useState<WorkspaceBotRow | null>(null)
   const [cancelTarget, setCancelTarget] = useState<WorkspaceBotRow | null>(null)
   const [reissueTarget, setReissueTarget] = useState<WorkspaceBotRow | null>(
@@ -134,7 +138,7 @@ export function BotSection({
         <TableHeader className="hidden md:table-header-group">
           <TableRow>
             <TableHead>{t('team.bots.name')}</TableHead>
-            <TableHead>{t('team.bots.destination')}</TableHead>
+            <TableHead>{t('team.bots.projects')}</TableHead>
             <TableHead>{t('team.bots.lastUsed')}</TableHead>
             <TableHead>{t('team.members.actions')}</TableHead>
           </TableRow>
@@ -163,13 +167,23 @@ export function BotSection({
                         <BotStatusBadge status={status} />
                       </span>
                       <CopyableEmail email={bot.email} />
-                      <div className="whitespace-normal md:hidden">
-                        <BotDestinations bot={bot} />
-                      </div>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    <BotDestinations bot={bot} />
+                  <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
+                    <span className="md:hidden">
+                      {t('team.bots.projects')}:{' '}
+                    </span>
+                    <BotProjects
+                      bot={bot}
+                      onRemove={
+                        status === 'stopped'
+                          ? null
+                          : (project) => {
+                              setNotice(null)
+                              setRemoveTarget({ bot, project })
+                            }
+                      }
+                    />
                   </TableCell>
                   <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
                     <TeamMuted>
@@ -197,18 +211,6 @@ export function BotSection({
                       <div className="flex flex-wrap gap-[var(--spacing-2)]">
                         {status !== 'stopped' ? (
                           <>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              id={`bot-destinations-${bot.id}`}
-                              onClick={() => {
-                                setNotice(null)
-                                setEditTarget(bot)
-                              }}
-                            >
-                              {t('team.bots.editDestinations')}
-                            </Button>
                             <Button
                               type="button"
                               variant="outline"
@@ -259,14 +261,21 @@ export function BotSection({
         </TableBody>
       </Table>
 
-      {editTarget ? (
-        <BotDestinationDialog
-          key={editTarget.id}
-          bot={editTarget}
-          onSaved={() =>
-            setNotice({ intent: 'destinations', text: t('team.status.ok') })
+      {removeTarget ? (
+        <BotRemoveProjectDialog
+          key={`${removeTarget.bot.id}-${removeTarget.project.id}`}
+          bot={removeTarget.bot}
+          project={removeTarget.project}
+          onSuccess={() =>
+            setNotice({
+              intent: 'remove-project',
+              text: t('team.bots.removeProject.success', {
+                name: removeTarget.bot.name ?? removeTarget.bot.email,
+                project: removeTarget.project.name,
+              }),
+            })
           }
-          onClose={() => setEditTarget(null)}
+          onClose={() => setRemoveTarget(null)}
         />
       ) : null}
       {canCreate ? (
@@ -408,19 +417,6 @@ export function BotActionDialog({
   )
 }
 
-function BotDestination({ bot }: { bot: WorkspaceBotRow }) {
-  const { t } = useT()
-  if (bot.projectName) return <span>{bot.projectName}</span>
-  if (bot.projectNameSnapshot) {
-    return (
-      <TeamMuted>
-        {t('team.bots.destinationDeleted', { name: bot.projectNameSnapshot })}
-      </TeamMuted>
-    )
-  }
-  return <TeamMuted>—</TeamMuted>
-}
-
 export function BotStatusBadge({
   status,
 }: {
@@ -473,223 +469,52 @@ export function FetcherError({
   return <SettingsBanner kind="error">{t(key)}</SettingsBanner>
 }
 
-type SelectedDestination = { id: string; name: string; unavailable?: boolean }
-
-function BotDestinationSelection({
-  projects,
-  primary,
-  onProjectsChange,
-  onPrimaryChange,
-  pending,
-  excludedProjectIds = [],
+function BotProjects({
+  bot,
+  onRemove,
 }: {
-  projects: SelectedDestination[]
-  primary: string
-  onProjectsChange: (projects: SelectedDestination[]) => void
-  onPrimaryChange: (id: string) => void
-  pending: boolean
-  excludedProjectIds?: string[]
+  bot: WorkspaceBotRow
+  onRemove: ((project: BotProjectRole) => void) | null
 }) {
   const { t } = useT()
-  const [candidate, setCandidate] = useState<ProjectCandidateOption | null>(
-    null,
-  )
-  return (
-    <fieldset
-      disabled={pending}
-      className="flex min-w-0 flex-col gap-[var(--spacing-3)]"
-    >
-      <legend className="text-sm font-medium">
-        {t('team.bots.destination')}
-      </legend>
-      {projects.length === 0 ? (
-        <TeamMutedParagraph>
-          {t('team.bots.emptyDestinations')}
-        </TeamMutedParagraph>
-      ) : null}
-      <RadioGroup
-        value={primary}
-        onValueChange={onPrimaryChange}
-        className="gap-[var(--spacing-3)]"
-      >
-        {projects.map((project) => (
-          <div
-            key={project.id}
-            className="flex items-center justify-between gap-[var(--spacing-2)]"
-          >
-            <label className="flex items-center gap-[var(--spacing-2)]">
-              <RadioGroupItem
-                value={project.id}
-                disabled={project.unavailable && primary !== project.id}
-              />
-              {project.name}{' '}
-              {primary === project.id ? `(${t('team.bots.primary')})` : ''}
-              {project.unavailable ? ` · ${t('team.bots.unavailable')}` : ''}
-            </label>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              aria-label={t('team.bots.removeDestinationLabel', {
-                name: project.name,
-              })}
-              disabled={projects.length === 1 || primary === project.id}
-              onClick={() =>
-                onProjectsChange(projects.filter((p) => p.id !== project.id))
-              }
-            >
-              {t('team.bots.removeDestination')}
-            </Button>
-          </div>
-        ))}
-      </RadioGroup>
-      <Field>
-        <FieldLabel id="bot-add-destination-label">
-          {t('team.bots.add.destinationLabel')}
-        </FieldLabel>
-        <ProjectCandidatePicker
-          id="bot-add-destination"
-          ariaLabelledBy="bot-add-destination-label"
-          purpose="bot-destination"
-          excludedProjectIds={[
-            ...projects.map((project) => project.id),
-            ...excludedProjectIds,
-          ]}
-          value={candidate}
-          onChange={setCandidate}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!candidate || projects.some((p) => p.id === candidate.id)}
-          onClick={() => {
-            if (!candidate) return
-            onProjectsChange([...projects, candidate])
-            if (!primary) onPrimaryChange(candidate.id)
-            setCandidate(null)
-          }}
-        >
-          {t('team.bots.addDestination')}
-        </Button>
-      </Field>
-      {projects.length > 0 ? (
-        <TeamMutedParagraph>{t('team.bots.primaryHint')}</TeamMutedParagraph>
-      ) : null}
-    </fieldset>
-  )
-}
-
-type ViewerProject = { id: string; name: string }
-
-function BotViewerProjectSelection({
-  projects,
-  destinationIds,
-  onProjectsChange,
-  pending,
-}: {
-  projects: ViewerProject[]
-  destinationIds: string[]
-  onProjectsChange: (projects: ViewerProject[]) => void
-  pending: boolean
-}) {
-  const { t } = useT()
-  const [candidate, setCandidate] = useState<ProjectCandidateOption | null>(
-    null,
-  )
-  return (
-    <fieldset
-      disabled={pending}
-      className="flex min-w-0 flex-col gap-[var(--spacing-3)]"
-    >
-      <legend className="text-sm font-medium">
-        {t('team.bots.viewerProjects')}
-      </legend>
-      <TeamMutedParagraph>
-        {t('team.bots.viewerProjectsHint')}
-      </TeamMutedParagraph>
-      {projects.length === 0 ? (
-        <TeamMutedParagraph>
-          {t('team.bots.emptyViewerProjects')}
-        </TeamMutedParagraph>
-      ) : null}
-      {projects.map((project) => (
-        <div
-          key={project.id}
-          className="flex items-center justify-between gap-[var(--spacing-2)]"
-        >
-          <span className="min-w-0 [overflow-wrap:anywhere]">
-            {project.name}
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-label={t('team.bots.removeDestinationLabel', {
-              name: project.name,
-            })}
-            onClick={() =>
-              onProjectsChange(projects.filter((p) => p.id !== project.id))
-            }
-          >
-            {t('team.bots.removeDestination')}
-          </Button>
-        </div>
-      ))}
-      <Field>
-        <FieldLabel id="bot-add-viewer-project-label">
-          {t('team.bots.add.destinationLabel')}
-        </FieldLabel>
-        <ProjectCandidatePicker
-          id="bot-add-viewer-project"
-          ariaLabelledBy="bot-add-viewer-project-label"
-          purpose="bot-destination"
-          excludedProjectIds={[
-            ...destinationIds,
-            ...projects.map((project) => project.id),
-          ]}
-          value={candidate}
-          onChange={setCandidate}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!candidate}
-          onClick={() => {
-            if (!candidate) return
-            onProjectsChange([
-              ...projects,
-              { id: candidate.id, name: candidate.name },
-            ])
-            setCandidate(null)
-          }}
-        >
-          {t('team.bots.addViewerProject')}
-        </Button>
-      </Field>
-    </fieldset>
-  )
-}
-
-function BotDestinations({ bot }: { bot: WorkspaceBotRow }) {
-  const { t } = useT()
+  const roleLabel = useRoleLabel()
   return (
     <>
-      {bot.approvedProjects?.length ? (
-        bot.approvedProjects.map((project) => (
-          <div data-available={!project.unavailable} key={project.id}>
-            {project.name}
-            {project.id === bot.projectId ? ` · ${t('team.bots.primary')}` : ''}
-            {project.unavailable ? ` · ${t('team.bots.unavailable')}` : ''}
+      {bot.projectRoles.length === 0 ? (
+        <TeamMuted>{t('team.bots.noProjects')}</TeamMuted>
+      ) : (
+        bot.projectRoles.map((project) => (
+          <div
+            key={project.id}
+            data-testid="bot-project"
+            data-archived={project.archived}
+            className="flex min-w-0 flex-wrap items-center gap-[var(--spacing-2)]"
+          >
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {project.name}
+            </span>
+            <TeamMuted>
+              {roleLabel(project.role)}
+              {project.archived ? ` · ${t('team.bots.archivedProject')}` : ''}
+            </TeamMuted>
+            {onRemove ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                id={`bot-remove-project-${bot.id}-${project.id}`}
+                aria-label={t('team.bots.removeProjectLabel', {
+                  name: bot.name ?? bot.email,
+                  project: project.name,
+                })}
+                onClick={() => onRemove(project)}
+              >
+                {t('team.bots.removeProject')}
+              </Button>
+            ) : null}
           </div>
         ))
-      ) : bot.viewerProjects?.length ? null : (
-        <BotDestination bot={bot} />
       )}
-      {bot.viewerProjects?.map((project) => (
-        <div key={project.id}>
-          {project.name} · {t('projectShareDefaults.role.viewer')}
-        </div>
-      ))}
       {bot.issuedFor ? (
         <TeamMuted>
           {t('team.bots.issuedFor', {
@@ -703,112 +528,63 @@ function BotDestinations({ bot }: { bot: WorkspaceBotRow }) {
   )
 }
 
-function BotDestinationDialog({
+function BotRemoveProjectDialog({
   bot,
+  project,
+  onSuccess,
   onClose,
-  onSaved,
 }: {
   bot: WorkspaceBotRow
+  project: BotProjectRole
+  onSuccess: () => void
   onClose: () => void
-  onSaved: () => void
 }) {
   const { t } = useT()
-  const { revalidate, state: refreshState } = useRevalidator()
   const fetcher = useFetcher<BotActionResponse>()
-  const [projects, setProjects] = useState<SelectedDestination[]>(
-    bot.approvedProjects ?? [],
-  )
-  const [primary, setPrimary] = useState(bot.projectId ?? '')
-  const [viewerProjects, setViewerProjects] = useState<ViewerProject[]>(
-    bot.viewerProjects ?? [],
-  )
   const pending = fetcher.state !== 'idle'
+  const complete = !pending && fetcher.data?.ok
   useFetcherResult(fetcher, (data) => {
     if (data.ok) onClose()
-    else if (data.intent === 'destinations' && data.code === 'bot-conflict')
-      void revalidate()
   })
   return (
-    <Dialog
+    <ConfirmActionDialog
       open
+      returnFocusId={
+        complete
+          ? `bot-row-${bot.id}`
+          : `bot-remove-project-${bot.id}-${project.id}`
+      }
+      fallbackFocusId="bots-heading"
+      afterCloseFocus={complete ? onSuccess : undefined}
+      awaitResult
+      destructive
       onOpenChange={(open) => {
-        if (!open && !pending && refreshState === 'idle') onClose()
+        if (!open) onClose()
       }}
-    >
-      <DialogContent
-        className="max-h-dvh overflow-y-auto"
-        onCloseAutoFocus={() => {
-          document.getElementById(`bot-destinations-${bot.id}`)?.focus()
-          if (fetcher.data?.ok) onSaved()
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>{t('team.bots.editDestinations')}</DialogTitle>
-          <DialogDescription>
-            {bot.name} · {t('team.bots.add.destinationHint')}
-          </DialogDescription>
-        </DialogHeader>
-        <BotDestinationSelection
-          projects={projects}
-          primary={primary}
-          onProjectsChange={setProjects}
-          onPrimaryChange={setPrimary}
-          pending={pending}
-          excludedProjectIds={viewerProjects.map((project) => project.id)}
-        />
-        <BotViewerProjectSelection
-          projects={viewerProjects}
-          destinationIds={projects.map((project) => project.id)}
-          onProjectsChange={setViewerProjects}
-          pending={pending}
-        />
-        <FetcherError
-          fetcher={fetcher}
-          overrides={{
-            'bot-conflict': 'team.bots.error.destinations-conflict',
-          }}
-        />
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending || refreshState !== 'idle'}
-            onClick={onClose}
-          >
-            {t('team.bots.close')}
-          </Button>
-          <Button
-            type="button"
-            disabled={
-              pending ||
-              !primary ||
-              !projects.length ||
-              fetcher.data?.code === 'bot-conflict' ||
-              Boolean(fetcher.data?.ok)
-            }
-            onClick={() =>
-              fetcher.submit(
-                {
-                  intent: 'destinations',
-                  botUserId: bot.id,
-                  projectId: primary,
-                  projectIds: projects.map((p) => p.id),
-                  viewerProjectIds: viewerProjects.map((p) => p.id),
-                  revision: bot.destinationRevision ?? '',
-                },
-                {
-                  method: 'post',
-                  action: '/settings/bots',
-                  encType: 'application/json',
-                },
-              )
-            }
-          >
-            {t('team.bots.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      onConfirm={() => {
+        void fetcher.submit(
+          {
+            intent: 'remove-project',
+            botUserId: bot.id,
+            projectId: project.id,
+          },
+          {
+            method: 'post',
+            action: '/settings/bots',
+            encType: 'application/json',
+          },
+        )
+      }}
+      title={t('team.bots.removeProjectConfirm.title', {
+        name: bot.name ?? bot.email,
+        project: project.name,
+      })}
+      description={t('team.bots.removeProjectConfirm.body')}
+      action={t('team.bots.removeProjectConfirm.action')}
+      pending={pending}
+      pendingLabel={t('team.bots.removeProjectConfirm.pending')}
+      result={<FetcherError fetcher={fetcher} />}
+    />
   )
 }
 
@@ -824,8 +600,7 @@ function BotCreateDialog({
   const { t } = useT()
   const fetcher = useFetcher<BotActionResponse>()
   const [name, setName] = useState('')
-  const [projects, setProjects] = useState<SelectedDestination[]>([])
-  const [primary, setPrimary] = useState('')
+  const [project, setProject] = useState<ProjectCandidateOption | null>(null)
   const [dismissedToken, setDismissedToken] = useState<string | null>(null)
   const token =
     fetcher.state === 'idle' &&
@@ -842,7 +617,7 @@ function BotCreateDialog({
           <DialogHeader>
             <DialogTitle>{t('team.bots.add.title')}</DialogTitle>
             <DialogDescription>
-              {t('team.bots.add.destinationHint')}
+              {t('team.bots.add.projectHint')}
             </DialogDescription>
           </DialogHeader>
           <div className="flex min-w-0 flex-col gap-[var(--spacing-4)]">
@@ -857,38 +632,44 @@ function BotCreateDialog({
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
-            <BotDestinationSelection
-              projects={projects}
-              primary={primary}
-              onProjectsChange={setProjects}
-              onPrimaryChange={setPrimary}
-              pending={pending}
-            />
+            <fieldset disabled={pending} className="min-w-0">
+              <Field>
+                <FieldLabel id="bot-project-label">
+                  {t('team.bots.add.projectLabel')}
+                </FieldLabel>
+                <ProjectCandidatePicker
+                  id="bot-project"
+                  ariaLabelledBy="bot-project-label"
+                  purpose="bot-destination"
+                  value={project}
+                  onChange={setProject}
+                />
+              </Field>
+            </fieldset>
             <FetcherError fetcher={fetcher} />
           </div>
           <DialogFooter>
-            {(!name.trim() || !primary) && (
+            {(!name.trim() || !project) && (
               <TeamMutedParagraph id="bot-create-guidance">
                 {t(
                   !name.trim()
                     ? 'team.bots.add.nameRequired'
-                    : 'team.bots.add.primaryRequired',
+                    : 'team.bots.add.projectRequired',
                 )}
               </TeamMutedParagraph>
             )}
             <Button
               type="button"
               aria-describedby={
-                !name.trim() || !primary ? 'bot-create-guidance' : undefined
+                !name.trim() || !project ? 'bot-create-guidance' : undefined
               }
-              disabled={pending || !name.trim() || !primary}
+              disabled={pending || !name.trim() || !project}
               onClick={() =>
                 fetcher.submit(
                   {
                     intent: 'create',
                     name,
-                    projectId: primary,
-                    projectIds: projects.map((p) => p.id),
+                    projectId: project?.id ?? '',
                   },
                   {
                     method: 'post',
@@ -910,8 +691,7 @@ function BotCreateDialog({
           onClose={() => {
             setDismissedToken(token)
             setName('')
-            setProjects([])
-            setPrimary('')
+            setProject(null)
             onOpenChange(false)
           }}
         />

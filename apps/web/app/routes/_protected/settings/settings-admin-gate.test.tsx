@@ -44,7 +44,9 @@ vi.mock('~/lib/feature-flags.server', () => ({
   isFlagOn: async () => true,
 }))
 const botService = vi.hoisted(() => ({
-  listWorkspaceBots: vi.fn(async () => [{ id: 'bot-1', name: 'Nightly' }]),
+  listWorkspaceBots: vi.fn(async () => [
+    { id: 'bot-1', name: 'Nightly', projectRoles: [] },
+  ]),
   reissue: vi.fn(async () => ({ kind: 'ok' as const, token: 'bot-secret' })),
 }))
 vi.mock('~/modules/membership', async (importOriginal) => ({

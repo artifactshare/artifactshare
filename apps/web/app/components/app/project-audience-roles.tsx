@@ -27,7 +27,7 @@ const ROLE_LABEL_KEYS = {
   manager: 'projectShareDefaults.role.manager',
 } as const satisfies Record<ProjectShareRole, TKey>
 
-function useRoleLabel() {
+export function useRoleLabel() {
   const { t } = useT()
   return (role: ProjectShareRole) => t(ROLE_LABEL_KEYS[role])
 }

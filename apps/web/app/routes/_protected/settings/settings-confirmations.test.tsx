@@ -314,13 +314,11 @@ function screenFor(type: keyof typeof pages, intent: string) {
               {
                 ...target,
                 botStoppedAt: null,
-                projectId: 'project',
-                projectName: 'Reports',
-                projectNameSnapshot: 'Reports',
                 credentialLive: true,
                 lastUsedAt: null,
                 autoStopAt: null,
                 cancelable: intent === 'cancel',
+                projectRoles: [],
               },
             ],
           }}

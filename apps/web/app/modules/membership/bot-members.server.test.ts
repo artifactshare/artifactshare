@@ -277,8 +277,8 @@ describe('createWorkspaceBot', () => {
     expect(payload).toEqual({
       name: 'Deploy bot',
       project_id: 'proj1',
-      project_ids: ['proj1'],
       project_name: 'Project proj1',
+      role: 'contributor',
     })
     // No token, hash, or generated email in the audit detail.
     expect(audits[0]!.payload).not.toContain(result.token)
@@ -640,7 +640,7 @@ describe('reissueWorkspaceBotCredential', () => {
 })
 
 describe('listWorkspaceBots', () => {
-  test('reports status, destination, and auth-refresh time', async () => {
+  test('reports status, projects with roles, and auth-refresh time', async () => {
     seedProject('proj1')
     const created = await createWorkspaceBot(db, ADMIN, {
       name: 'Bot',
@@ -654,9 +654,15 @@ describe('listWorkspaceBots', () => {
       name: 'Bot',
       email: created.email,
       botStoppedAt: null,
-      projectId: 'proj1',
-      projectName: 'Project proj1',
       credentialLive: true,
+      projectRoles: [
+        {
+          id: 'proj1',
+          name: 'Project proj1',
+          role: 'contributor',
+          archived: false,
+        },
+      ],
     })
 
     // Expired credential → credentialLive false, bot still listed.
@@ -675,8 +681,19 @@ describe('listWorkspaceBots', () => {
   })
 })
 
-describe('ordinary bot approved destinations', () => {
-  test('keeps issued authentication and primary while adding private placement, then revokes only posting', async () => {
+describe("a bot's project roles", () => {
+  async function addRole(
+    projectId: string,
+    email: string,
+    role: 'viewer' | 'contributor',
+  ) {
+    const { saveProjectShareDefaults } = await import('~/modules/organize')
+    return saveProjectShareDefaults(db, 'ws1', projectId, ADMIN, {
+      addEntries: [{ email, role }],
+    })
+  }
+
+  test('a Can post role in another project follows an open CLI session, and removing it revokes only posting', async () => {
     seedProject('a')
     seedProject('b', { visibility: 'private' })
     const created = await createWorkspaceBot(db, ADMIN, {
@@ -689,6 +706,7 @@ describe('ordinary bot approved destinations', () => {
     const { resolveCliAuthorityBySessionToken } =
       await import('~/services/cli/cli-authority.server')
     const { isAgentPublishableDestination } = await import('~/modules/access')
+    const { removeBotProjectRole } = await import('./bot-project-roles.server')
     const session = await refreshCliSession(
       db,
       created.token,
@@ -706,17 +724,10 @@ describe('ordinary bot approved destinations', () => {
       workspaceId: 'ws1',
       email: created.email,
     }
-    const { updateWorkspaceBotDestinations } =
-      await import('./bot-destinations.server')
-    let bot = (await listWorkspaceBots(db, 'ws1'))[0]!
-    expect(
-      await updateWorkspaceBotDestinations(db, ADMIN, {
-        botUserId: bot.id,
-        projectId: 'a',
-        projectIds: ['a', 'b', 'b'],
-        revision: bot.destinationRevision!,
-      }),
-    ).toEqual({ kind: 'ok' })
+    expect(await isAgentPublishableDestination(db, user, authority, 'b')).toBe(
+      false,
+    )
+    expect(await addRole('b', created.email, 'contributor')).toBe('ok')
     expect(await isAgentPublishableDestination(db, user, authority, 'b')).toBe(
       true,
     )
@@ -739,14 +750,10 @@ describe('ordinary bot approved destinations', () => {
         )
       ).kind,
     ).toBe('ok')
-    const stale = bot.destinationRevision!
-    bot = (await listWorkspaceBots(db, 'ws1'))[0]!
     expect(
-      await updateWorkspaceBotDestinations(db, ADMIN, {
-        botUserId: bot.id,
-        projectId: 'a',
-        projectIds: ['a'],
-        revision: bot.destinationRevision!,
+      await removeBotProjectRole(db, ADMIN, {
+        botUserId: created.botUserId,
+        projectId: 'b',
       }),
     ).toEqual({ kind: 'ok' })
     expect(await isAgentPublishableDestination(db, user, authority, 'b')).toBe(
@@ -756,47 +763,35 @@ describe('ordinary bot approved destinations', () => {
       true,
     )
     expect(
-      await db
-        .selectFrom('project_share_defaults')
-        .select('role')
-        .where('project_container_id', '=', 'b')
-        .where('email', '=', created.email)
-        .execute(),
-    ).toEqual([{ role: 'contributor' }])
-    expect(
-      await updateWorkspaceBotDestinations(db, ADMIN, {
-        botUserId: bot.id,
-        projectId: 'a',
-        projectIds: ['a', 'b'],
-        revision: stale,
-      }),
-    ).toEqual({ kind: 'bot-conflict' })
-    expect(auditRows('bot.destinations.update')).toHaveLength(2)
+      await resolveCliAuthorityBySessionToken(session.sessionToken),
+    ).toMatchObject({ approvedProjects: [{ id: 'a' }] })
+    expect(JSON.parse(auditRows('bot.project.remove')[0]!.payload)).toEqual({
+      name: 'Reports',
+      project_id: 'b',
+      project_name: 'Project b',
+      role: 'contributor',
+    })
   })
 
   test.each([
-    'empty',
-    'primary-outside',
-    'archived',
-    'foreign',
-    'quota',
     'non-admin',
     'demoted',
-    'stopped',
+    'unknown-bot',
+    'no-role',
+    'foreign-project',
   ] as const)(
-    'rejects %s without partial approvals, grants or audit',
+    'removing a role refuses %s and writes no audit',
     async (mode) => {
       seedProject('a')
-      seedProject('b', {
-        visibility: 'private',
-        archived: mode === 'archived',
-      })
+      seedProject('b', { visibility: 'private' })
       const created = await createWorkspaceBot(db, ADMIN, {
         name: 'Reports',
         projectId: 'a',
       })
       if (created.kind !== 'ok') throw new Error(created.kind)
-      if (mode === 'foreign') {
+      if (mode !== 'no-role' && mode !== 'foreign-project')
+        expect(await addRole('b', created.email, 'contributor')).toBe('ok')
+      if (mode === 'foreign-project') {
         sqlite.exec(
           "INSERT INTO workspaces (id,name,created_at) VALUES ('ws2','Other','2026-01-01')",
         )
@@ -806,22 +801,12 @@ describe('ordinary bot approved destinations', () => {
           )
           .run()
       }
-      if (mode === 'quota')
-        for (let i = 0; i < 100; i++)
-          sqlite
-            .prepare(
-              "INSERT INTO project_share_defaults (id,project_container_id,email,role,created_by_id,created_at,updated_at) VALUES (?,'b',?,'viewer','admin1','2026-01-01','2026-01-01')",
-            )
-            .run(`grant-${i}`, `viewer${i}@example.com`)
       if (mode === 'non-admin')
         sqlite
           .prepare(
             "UPDATE workspace_members SET role = 'member' WHERE user_id = 'admin1'",
           )
           .run()
-      if (mode === 'stopped')
-        await stopWorkspaceBot(db, ADMIN, created.botUserId)
-      const bot = (await listWorkspaceBots(db, 'ws1'))[0]!
       if (mode === 'demoted')
         d1BatchHook.callback = () => {
           d1BatchHook.callback = null
@@ -831,243 +816,61 @@ describe('ordinary bot approved destinations', () => {
             )
             .run()
         }
-      const { updateWorkspaceBotDestinations } =
-        await import('./bot-destinations.server')
-      const result = await updateWorkspaceBotDestinations(db, ADMIN, {
-        botUserId: bot.id,
-        projectId: mode === 'primary-outside' ? 'b' : 'a',
-        projectIds:
-          mode === 'empty'
-            ? []
-            : mode === 'primary-outside'
-              ? ['a']
-              : ['a', 'b'],
-        revision: bot.destinationRevision!,
+      const { removeBotProjectRole } =
+        await import('./bot-project-roles.server')
+      const result = await removeBotProjectRole(db, ADMIN, {
+        botUserId: mode === 'unknown-bot' ? 'missing' : created.botUserId,
+        projectId: 'b',
       })
-      if (mode === 'demoted') expect(result.kind).toBe('bot-conflict')
-      expect(result.kind).not.toBe('ok')
-      expect(
-        await db
-          .selectFrom('bot_destination_projects')
-          .select('project_id')
-          .execute(),
-      ).toEqual([{ project_id: 'a' }])
-      expect(auditRows('bot.destinations.update')).toHaveLength(0)
-    },
-  )
-
-  test('adding a destination where the bot only views raises it to Can post', async () => {
-    seedProject('a')
-    seedProject('b', { visibility: 'private' })
-    const created = await createWorkspaceBot(db, ADMIN, {
-      name: 'Reports',
-      projectId: 'a',
-    })
-    if (created.kind !== 'ok') throw new Error(created.kind)
-    sqlite
-      .prepare(
-        "INSERT INTO project_share_defaults (id,project_container_id,email,role,created_by_id,created_at,updated_at) VALUES ('grant-b','b',?,'viewer','admin1','2026-01-01','2026-01-01')",
+      expect(result.kind).toBe(
+        mode === 'non-admin' || mode === 'demoted' ? 'forbidden' : 'not-found',
       )
-      .run(created.email)
-    const bot = (await listWorkspaceBots(db, 'ws1'))[0]!
-    expect(bot.viewerProjects).toEqual([{ id: 'b', name: 'Project b' }])
-    const { updateWorkspaceBotDestinations } =
-      await import('./bot-destinations.server')
-    expect(
-      await updateWorkspaceBotDestinations(db, ADMIN, {
-        botUserId: bot.id,
-        projectId: 'a',
-        projectIds: ['a', 'b'],
-        viewerProjectIds: [],
-        revision: bot.destinationRevision!,
-      }),
-    ).toEqual({ kind: 'ok' })
-    expect(
-      await db
-        .selectFrom('project_share_defaults')
-        .select('role')
-        .where('project_container_id', '=', 'b')
-        .where('email', '=', created.email)
-        .execute(),
-    ).toEqual([{ role: 'contributor' }])
-  })
-
-  test.each(['became-private', 'grant-removed'])(
-    'provisions private placement when replacing primary: %s',
-    async (change) => {
-      seedProject('a')
-      seedProject('b', {
-        visibility: change === 'grant-removed' ? 'private' : 'workspace',
-      })
-      const created = await createWorkspaceBot(db, ADMIN, {
-        name: 'Reports',
-        projectId: 'a',
-        projectIds: ['a', 'b'],
-      })
-      if (created.kind !== 'ok') throw new Error(created.kind)
-      await db
-        .updateTable('artifact_containers')
-        .set({ base_visibility: 'private' })
-        .where('id', '=', 'b')
-        .execute()
-      await db
-        .deleteFrom('project_share_defaults')
-        .where('project_container_id', '=', 'b')
-        .execute()
-      const { updateWorkspaceBotDestinations } =
-        await import('./bot-destinations.server')
-      const bot = (await listWorkspaceBots(db, 'ws1'))[0]!
-      expect(
-        await updateWorkspaceBotDestinations(db, ADMIN, {
-          botUserId: bot.id,
-          projectId: 'b',
-          projectIds: ['a', 'b'],
-          revision: bot.destinationRevision!,
-        }),
-      ).toEqual({ kind: 'ok' })
       expect(
         await db
           .selectFrom('project_share_defaults')
-          .select(['role', 'created_by_id'])
-          .where('project_container_id', '=', 'b')
+          .select('project_container_id')
           .where('email', '=', created.email)
+          .orderBy('project_container_id')
           .execute(),
-      ).toEqual([{ role: 'contributor', created_by_id: ADMIN.id }])
-      expect((await listWorkspaceBots(db, 'ws1'))[0]!.projectId).toBe('b')
+      ).toEqual(
+        mode === 'no-role' || mode === 'foreign-project'
+          ? [{ project_container_id: 'a' }]
+          : [{ project_container_id: 'a' }, { project_container_id: 'b' }],
+      )
+      expect(auditRows('bot.project.remove')).toHaveLength(0)
     },
   )
-
-  test('replaces primary explicitly and reissues the current set without changing grants', async () => {
-    seedProject('a')
-    seedProject('b')
-    const created = await createWorkspaceBot(db, ADMIN, {
-      name: 'Reports',
-      projectId: 'a',
-      projectIds: ['a', 'b'],
-    })
-    if (created.kind !== 'ok') throw new Error(created.kind)
-    const { updateWorkspaceBotDestinations } =
-      await import('./bot-destinations.server')
-    const bot = (await listWorkspaceBots(db, 'ws1'))[0]!
-    expect(
-      await updateWorkspaceBotDestinations(db, ADMIN, {
-        botUserId: bot.id,
-        projectId: 'b',
-        projectIds: ['b'],
-        revision: bot.destinationRevision!,
-      }),
-    ).toEqual({ kind: 'ok' })
-    expect((await reissueWorkspaceBotCredential(db, ADMIN, bot.id)).kind).toBe(
-      'ok',
-    )
-    expect((await listWorkspaceBots(db, 'ws1'))[0]).toMatchObject({
-      projectId: 'b',
-      approvedProjects: [{ id: 'b' }],
-    })
-    expect(
-      JSON.parse(auditRows('bot.destinations.update')[0]!.payload),
-    ).toEqual({ name: 'Reports', project_id: 'b', project_ids: ['b'] })
-  })
 })
 
-test.each(['contributor', 'manager'] as const)(
-  'adding a private destination reuses an existing %s at full quota',
-  async (role) => {
-    seedProject('a')
-    seedProject('b', { visibility: 'private' })
-    const created = await createWorkspaceBot(db, ADMIN, {
-      name: 'Reports',
-      projectId: 'a',
-    })
-    if (created.kind !== 'ok') throw new Error(created.kind)
-    for (let i = 0; i < 50; i++)
-      sqlite
-        .prepare(
-          "INSERT INTO project_share_defaults (id,project_container_id,email,role,created_by_id,created_at,updated_at) VALUES (?,'b',?,?,'admin1','2026-01-01','2026-01-01')",
-        )
-        .run(
-          `existing-${i}`,
-          i === 0 ? created.email.toUpperCase() : `viewer${i}@example.com`,
-          i === 0 ? role : 'viewer',
-        )
-    const before = await db
-      .selectFrom('project_share_defaults')
-      .selectAll()
-      .orderBy('id')
-      .execute()
-    const bot = (await listWorkspaceBots(db, 'ws1'))[0]!
-    const { updateWorkspaceBotDestinations } =
-      await import('./bot-destinations.server')
-    expect(
-      await updateWorkspaceBotDestinations(db, ADMIN, {
-        botUserId: bot.id,
-        projectId: 'a',
-        projectIds: ['a', 'b'],
-        revision: bot.destinationRevision!,
-      }),
-    ).toEqual({ kind: 'ok' })
-    expect(
-      await db
-        .selectFrom('project_share_defaults')
-        .selectAll()
-        .orderBy('id')
-        .execute(),
-    ).toEqual(before)
-  },
-)
-
-test('secondary approval blocks deletion while live and is detached after stop', async () => {
+test('deleting the project a bot was created for is blocked while live and allowed after stop', async () => {
   seedProject('a')
-  seedProject('b')
   const created = await createWorkspaceBot(db, ADMIN, {
     name: 'Reports',
     projectId: 'a',
-    projectIds: ['a', 'b'],
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
-  expect(await deleteProjectContainer(db, 'ws1', 'b', ADMIN)).toEqual({
+  expect(await deleteProjectContainer(db, 'ws1', 'a', ADMIN)).toEqual({
     kind: 'has-agent-credentials',
     holderName: 'Reports',
   })
   await stopWorkspaceBot(db, ADMIN, created.botUserId)
-  expect(await deleteProjectContainer(db, 'ws1', 'b', ADMIN)).toBe('ok')
+  expect(await deleteProjectContainer(db, 'ws1', 'a', ADMIN)).toBe('ok')
 })
 
-test.each([
-  'healthy',
-  'constraint',
-  'placement',
-  'destination-trigger',
-  'wrapped',
-  'unrelated',
-])('real destinations action handles %s batch', async (mode) => {
+test('the real settings route removes a bot from a project', async () => {
   seedProject('a')
-  seedProject('b')
+  seedProject('b', { visibility: 'private' })
   const created = await createWorkspaceBot(db, ADMIN, {
     name: 'Reports',
     projectId: 'a',
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
-  const [bot] = await listWorkspaceBots(db, 'ws1')
-  if (!bot) throw new Error('Missing bot')
-  d1BatchHook.callback = () => {
-    if (mode === 'constraint')
-      sqlite
-        .prepare(
-          "INSERT INTO workspaces SELECT * FROM workspaces WHERE id = 'ws1'",
-        )
-        .run()
-    if (mode === 'placement')
-      throw new Error('D1_ERROR: link publication mutation missing')
-    if (mode === 'destination-trigger')
-      throw new Error('D1_ERROR: invalid bot destination: SQLITE_CONSTRAINT')
-    if (mode === 'wrapped')
-      throw new Error('D1 batch rejected', {
-        cause: new Error('link publication mutation missing'),
-      })
-    if (mode === 'unrelated')
-      throw new Error('constraint metadata query unavailable')
-  }
+  const { saveProjectShareDefaults } = await import('~/modules/organize')
+  expect(
+    await saveProjectShareDefaults(db, 'ws1', 'b', ADMIN, {
+      addEntries: [{ email: created.email, role: 'contributor' }],
+    }),
+  ).toBe('ok')
   const handler = createRequestHandler(
     {
       entry: {
@@ -1105,11 +908,9 @@ test.each([
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      intent: 'destinations',
-      botUserId: bot.id,
-      projectId: 'a',
-      projectIds: ['a', 'b'],
-      revision: bot.destinationRevision,
+      intent: 'remove-project',
+      botUserId: created.botUserId,
+      projectId: 'b',
     }),
   })
   const context = createRequestContext(request)
@@ -1124,49 +925,18 @@ test.each([
     image: null,
     locale: null,
   })
-  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
   const response = await handler(request, context)
-  expect(response.status).toBe(
-    mode === 'healthy' ? 200 : mode === 'unrelated' ? 500 : 409,
-  )
+  expect(response.status).toBe(200)
   if (!response.body) throw new Error('Missing action result')
   const result = await UNSAFE_decodeViaTurboStream(response.body, globalThis)
-  if (mode === 'healthy') {
-    expect(result.value).toEqual({
-      data: { ok: true, code: 'ok', intent: 'destinations' },
-    })
-    expect(log).not.toHaveBeenCalled()
-  } else if (mode === 'unrelated') {
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          operation: 'router.error',
-          cause: 'Error',
-          frames: expect.any(Array),
-          method: 'POST',
-          routeId: 'bots',
-        },
-      ],
-    ])
-  } else {
-    expect(result.value).toMatchObject({
-      data: { ok: false, code: 'bot-conflict', intent: 'destinations' },
-    })
-    expect(log.mock.calls).toEqual([
-      [
-        {
-          operation: 'bot.destinations',
-          cause: 'Error',
-          ...((mode === 'placement' || mode === 'destination-trigger') && {
-            code: 'D1_ERROR',
-          }),
-          ...(mode === 'wrapped' && { innerCause: 'Error' }),
-          frames: expect.any(Array),
-        },
-      ],
-    ])
-  }
-  log.mockRestore()
+  expect(result.value).toEqual({
+    data: { ok: true, code: 'ok', intent: 'remove-project' },
+  })
+  expect(
+    (await listWorkspaceBots(db, 'ws1'))[0]!.projectRoles.map(
+      (project) => project.id,
+    ),
+  ).toEqual(['a'])
 })
 
 describe('bots a project manager issues', () => {
@@ -1194,14 +964,6 @@ describe('bots a project manager issues', () => {
         'SELECT project_container_id AS project, role FROM project_share_defaults WHERE lower(email) = lower(?) ORDER BY project_container_id',
       )
       .all(email)
-  }
-
-  function destinationsOf(botUserId: string) {
-    return sqlite
-      .prepare(
-        "SELECT d.project_id AS project FROM bot_destination_projects d JOIN cli_family_authorities f ON f.family_id = d.family_id WHERE f.user_id = ? AND f.status = 'active' ORDER BY d.project_id",
-      )
-      .all(botUserId)
   }
 
   function botCount() {
@@ -1234,7 +996,6 @@ describe('bots a project manager issues', () => {
     expect(rolesOf(bot.email)).toEqual([
       { project: 'proj1', role: 'contributor' },
     ])
-    expect(destinationsOf(bot.botUserId)).toEqual([{ project: 'proj1' }])
     const audits = sqlite
       .prepare(
         "SELECT actor_user_id, subject_id, payload FROM activities WHERE type = 'bot.create'",
@@ -1247,7 +1008,6 @@ describe('bots a project manager issues', () => {
     })
     expect(JSON.parse(audits[0]!.payload)).toMatchObject({
       project_id: 'proj1',
-      project_ids: ['proj1'],
       role: 'contributor',
     })
   })
@@ -1255,7 +1015,6 @@ describe('bots a project manager issues', () => {
   test('a read-only bot holds Can view and posts nowhere', async () => {
     const bot = await issue('viewer')
     expect(rolesOf(bot.email)).toEqual([{ project: 'proj1', role: 'viewer' }])
-    expect(destinationsOf(bot.botUserId)).toEqual([])
   })
 
   test('the admin bot table names the project and the person who issued the bot', async () => {
@@ -1392,17 +1151,12 @@ describe('bots a project manager issues', () => {
 
   test('once an admin gives the bot another project, the manager can stop it but not take a new token', async () => {
     const bot = await issue()
-    const [row] = await listWorkspaceBots(db, 'ws1')
-    const { updateWorkspaceBotDestinations } =
-      await import('./bot-destinations.server')
+    const { saveProjectShareDefaults } = await import('~/modules/organize')
     expect(
-      await updateWorkspaceBotDestinations(db, ADMIN, {
-        botUserId: bot.botUserId,
-        projectId: 'proj1',
-        projectIds: ['proj1', 'proj2'],
-        revision: row!.destinationRevision!,
+      await saveProjectShareDefaults(db, 'ws1', 'proj2', ADMIN, {
+        addEntries: [{ email: bot.email, role: 'contributor' }],
       }),
-    ).toEqual({ kind: 'ok' })
+    ).toBe('ok')
     expect(
       await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId),
     ).toEqual({ kind: 'forbidden' })

@@ -173,8 +173,73 @@ async function placementSnapshot(workspaceId: string) {
   ).map((result) => result.results)
 }
 
+async function addBotRole(
+  workspaceId: string,
+  projectId: string,
+  actor: { id: string; email: string },
+  botEmail: string,
+  role: 'viewer' | 'contributor',
+) {
+  const { saveProjectShareDefaults } = await import('~/modules/organize')
+  const db = createDb(database)
+  try {
+    return await saveProjectShareDefaults(
+      db,
+      workspaceId,
+      projectId,
+      { ...actor, emailVerified: true },
+      { addEntries: [{ email: botEmail, role }] },
+    )
+  } finally {
+    await db.destroy()
+  }
+}
+
+async function changeBotRole(
+  workspaceId: string,
+  projectId: string,
+  actor: { id: string; email: string },
+  botEmail: string,
+  role: 'viewer' | 'contributor',
+) {
+  const { saveProjectShareDefaults } = await import('~/modules/organize')
+  const db = createDb(database)
+  try {
+    return await saveProjectShareDefaults(
+      db,
+      workspaceId,
+      projectId,
+      { ...actor, emailVerified: true },
+      { roleChanges: [{ email: botEmail, role }] },
+    )
+  } finally {
+    await db.destroy()
+  }
+}
+
+async function removeBotRole(
+  workspaceId: string,
+  projectId: string,
+  actor: { id: string; email: string },
+  botEmail: string,
+) {
+  const { saveProjectShareDefaults } = await import('~/modules/organize')
+  const db = createDb(database)
+  try {
+    return await saveProjectShareDefaults(
+      db,
+      workspaceId,
+      projectId,
+      { ...actor, emailVerified: true },
+      { removeEmails: [botEmail] },
+    )
+  } finally {
+    await db.destroy()
+  }
+}
+
 describe(
-  'ordinary bot destinations at the real D1 commit boundary',
+  'ordinary bot posting at the real D1 commit boundary',
   { concurrent: false },
   () => {
     it.each([
@@ -186,23 +251,25 @@ describe(
       'key-site',
       'append',
     ] as const)(
-      'enforces live approval, credential and placement for %s',
+      'enforces the live contributor role, credential and placement for %s',
       async (operation) => {
-        const { createWorkspaceBot, listWorkspaceBots, stopWorkspaceBot } =
-          await import('~/modules/membership')
-        const { updateWorkspaceBotDestinations } =
+        const { createWorkspaceBot, stopWorkspaceBot } =
           await import('~/modules/membership')
         for (const change of [
           'allowed',
-          'remove',
+          'role-removed',
+          'role-downgraded',
           'stop',
           'credential',
           'archive',
-          'grant',
         ] as const) {
           const prefix = `bot-${operation}-${change}`
           await seedProject(prefix)
-          const actor = { id: `${prefix}-owner`, workspaceId: `${prefix}-ws` }
+          const actor = {
+            id: `${prefix}-owner`,
+            workspaceId: `${prefix}-ws`,
+            email: `${prefix}@example.com`,
+          }
           const a = `${prefix}-project`
           const b = `${prefix}-private`
           await database.batch([
@@ -221,9 +288,17 @@ describe(
           const bot = await createWorkspaceBot(db, actor, {
             name: 'Reports',
             projectId: a,
-            projectIds: [a, b],
           })
           if (bot.kind !== 'ok') throw new Error(bot.kind)
+          expect(
+            await addBotRole(
+              actor.workspaceId,
+              b,
+              actor,
+              bot.email,
+              'contributor',
+            ),
+          ).toBe('ok')
           const family = await db
             .selectFrom('cli_family_authorities')
             .selectAll()
@@ -298,19 +373,20 @@ describe(
           const guarded = createDb(
             beforeFirstBatch(database, async () => {
               intercepted = true
-              if (change === 'remove') {
-                const inventory = (
-                  await listWorkspaceBots(db, actor.workspaceId)
-                )[0]!
+              if (change === 'role-removed')
                 expect(
-                  await updateWorkspaceBotDestinations(db, actor, {
-                    botUserId: user.id,
-                    projectId: a,
-                    projectIds: [a],
-                    revision: inventory.destinationRevision!,
-                  }),
-                ).toEqual({ kind: 'ok' })
-              }
+                  await removeBotRole(actor.workspaceId, b, actor, bot.email),
+                ).toBe('ok')
+              if (change === 'role-downgraded')
+                expect(
+                  await changeBotRole(
+                    actor.workspaceId,
+                    b,
+                    actor,
+                    bot.email,
+                    'viewer',
+                  ),
+                ).toBe('ok')
               if (change === 'stop')
                 expect(await stopWorkspaceBot(db, actor, user.id)).toEqual({
                   kind: 'ok',
@@ -326,11 +402,6 @@ describe(
                   .updateTable('artifact_containers')
                   .set({ archived_at: at })
                   .where('id', '=', b)
-                  .execute()
-              if (change === 'grant')
-                await db
-                  .deleteFrom('project_share_defaults')
-                  .where('project_container_id', '=', b)
                   .execute()
             }),
           )
@@ -405,7 +476,6 @@ describe(
                   : 'not-found',
             )
             if (change !== 'allowed') {
-              // Management audits are expected; publication state and accounting are not.
               const after = await placementSnapshot(actor.workspaceId)
               expect(after).toEqual(before)
               expect([...bucketObjects].sort()).toEqual(objects)
@@ -417,7 +487,7 @@ describe(
                   .executeTakeFirstOrThrow(),
               ).toEqual(usage)
             }
-            if (change === 'remove')
+            if (change === 'role-removed' || change === 'role-downgraded')
               expect(
                 (
                   await uploadShareable(db, user, {
@@ -440,20 +510,18 @@ describe(
   },
 )
 
-test.each(['demotion', 'stop', 'edit', 'reissue', 'quota', 'archive'] as const)(
-  'destination edit rolls back on concurrent %s',
+test.each(['demotion', 'already-removed', 'stop'] as const)(
+  'removing a bot from a project is safe under a concurrent %s',
   async (change) => {
-    const {
-      createWorkspaceBot,
-      listWorkspaceBots,
-      stopWorkspaceBot,
-      reissueWorkspaceBotCredential,
-    } = await import('~/modules/membership')
-    const { updateWorkspaceBotDestinations } =
+    const { createWorkspaceBot, removeBotProjectRole, stopWorkspaceBot } =
       await import('~/modules/membership')
-    const prefix = `edit-${change}`
+    const prefix = `remove-${change}`
     await seedProject(prefix)
-    const actor = { id: `${prefix}-owner`, workspaceId: `${prefix}-ws` }
+    const actor = {
+      id: `${prefix}-owner`,
+      workspaceId: `${prefix}-ws`,
+      email: `${prefix}@example.com`,
+    }
     const a = `${prefix}-project`
     const b = `${prefix}-private`
     await database.batch([
@@ -474,7 +542,15 @@ test.each(['demotion', 'stop', 'edit', 'reissue', 'quota', 'archive'] as const)(
       projectId: a,
     })
     if (created.kind !== 'ok') throw new Error(created.kind)
-    const bot = (await listWorkspaceBots(db, actor.workspaceId))[0]!
+    expect(
+      await addBotRole(
+        actor.workspaceId,
+        b,
+        actor,
+        created.email,
+        'contributor',
+      ),
+    ).toBe('ok')
     const guarded = createDb(
       beforeFirstBatch(database, async () => {
         if (change === 'demotion')
@@ -483,59 +559,23 @@ test.each(['demotion', 'stop', 'edit', 'reissue', 'quota', 'archive'] as const)(
             .set({ role: 'member' })
             .where('user_id', '=', actor.id)
             .execute()
-        if (change === 'stop') await stopWorkspaceBot(db, actor, bot.id)
-        if (change === 'reissue')
+        if (change === 'already-removed')
           expect(
-            (await reissueWorkspaceBotCredential(db, actor, bot.id)).kind,
+            await removeBotRole(actor.workspaceId, b, actor, created.email),
           ).toBe('ok')
-        if (change === 'edit')
-          expect(
-            await updateWorkspaceBotDestinations(db, actor, {
-              botUserId: bot.id,
-              projectId: a,
-              projectIds: [a],
-              revision: bot.destinationRevision!,
-            }),
-          ).toEqual({ kind: 'ok' })
-        if (change === 'archive')
-          await db
-            .updateTable('artifact_containers')
-            .set({ archived_at: at })
-            .where('id', '=', b)
-            .execute()
-        if (change === 'quota') {
-          for (let i = 0; i < 50; i++)
-            await db
-              .insertInto('project_share_defaults')
-              .values({
-                id: `${prefix}-${i}`,
-                project_container_id: b,
-                email: `person${i}@example.com`,
-                role: 'viewer',
-                created_by_id: actor.id,
-                created_at: at,
-                updated_at: at,
-              })
-              .execute()
-        }
+        if (change === 'stop')
+          expect(await stopWorkspaceBot(db, actor, created.botUserId)).toEqual({
+            kind: 'ok',
+          })
       }),
     )
     try {
       expect(
-        await updateWorkspaceBotDestinations(guarded, actor, {
-          botUserId: bot.id,
+        await removeBotProjectRole(guarded, actor, {
+          botUserId: created.botUserId,
           projectId: b,
-          projectIds: [a, b],
-          revision: bot.destinationRevision!,
         }),
-      ).toEqual({ kind: 'bot-conflict' })
-      expect(
-        await db
-          .selectFrom('bot_destination_projects')
-          .select('project_id')
-          .where('project_id', '=', b)
-          .execute(),
-      ).toEqual([])
+      ).toEqual({ kind: change === 'demotion' ? 'forbidden' : 'ok' })
       expect(
         await db
           .selectFrom('project_share_defaults')
@@ -543,14 +583,15 @@ test.each(['demotion', 'stop', 'edit', 'reissue', 'quota', 'archive'] as const)(
           .where('email', '=', created.email)
           .where('project_container_id', '=', b)
           .execute(),
-      ).toEqual([])
-      const audits = await db
-        .selectFrom('activities')
-        .select('payload')
-        .where('workspace_id', '=', actor.workspaceId)
-        .where('type', '=', 'bot.destinations.update')
-        .execute()
-      expect(audits).toHaveLength(change === 'edit' ? 1 : 0)
+      ).toEqual(change === 'demotion' ? [expect.objectContaining({})] : [])
+      expect(
+        await db
+          .selectFrom('activities')
+          .select('payload')
+          .where('workspace_id', '=', actor.workspaceId)
+          .where('type', '=', 'bot.project.remove')
+          .execute(),
+      ).toHaveLength(change === 'demotion' ? 0 : 1)
     } finally {
       await guarded.destroy()
       await db.destroy()
@@ -558,7 +599,53 @@ test.each(['demotion', 'stop', 'edit', 'reissue', 'quota', 'archive'] as const)(
   },
 )
 
-test('migration backfills only ordinary bot families without changing issued authentication', async () => {
+test('deleting a project a bot only holds a role in succeeds, and its own project is refused while the credential is live', async () => {
+  const { createWorkspaceBot } = await import('~/modules/membership')
+  const { deleteProjectContainer } = await import('~/modules/organize')
+  const prefix = 'delete-project'
+  await seedProject(prefix)
+  const actor = {
+    id: `${prefix}-owner`,
+    workspaceId: `${prefix}-ws`,
+    email: `${prefix}@example.com`,
+    emailVerified: true,
+  }
+  const a = `${prefix}-project`
+  const b = `${prefix}-private`
+  await database.batch([
+    database
+      .prepare(
+        "INSERT INTO workspace_members (workspace_id,user_id,role,status,created_at,updated_at) VALUES (?,?,'owner','active',?,?)",
+      )
+      .bind(actor.workspaceId, actor.id, at, at),
+    database
+      .prepare(
+        "INSERT INTO artifact_containers (id,workspace_id,kind,name,base_visibility,created_by_id,created_at,updated_at) VALUES (?,?,'project','Private B','private',?,?,?)",
+      )
+      .bind(b, actor.workspaceId, actor.id, at, at),
+  ])
+  const db = createDb(database)
+  try {
+    const bot = await createWorkspaceBot(db, actor, {
+      name: 'Reports',
+      projectId: a,
+    })
+    if (bot.kind !== 'ok') throw new Error(bot.kind)
+    expect(
+      await addBotRole(actor.workspaceId, b, actor, bot.email, 'contributor'),
+    ).toBe('ok')
+    expect(await deleteProjectContainer(db, actor.workspaceId, b, actor)).toBe(
+      'ok',
+    )
+    expect(
+      await deleteProjectContainer(db, actor.workspaceId, a, actor),
+    ).toMatchObject({ kind: 'has-agent-credentials' })
+  } finally {
+    await db.destroy()
+  }
+})
+
+test('migrating to the destination tables leaves existing bot authentication untouched', async () => {
   await server.reset()
   database = (await worker.getEnv()).DB
   const baseline = '0055_d1_name_cutover_clean_rebuild_v2.sql'
@@ -606,6 +693,11 @@ test('migration backfills only ordinary bot families without changing issued aut
           "INSERT INTO agent_profiles (id,user_id,workspace_id,created_at) VALUES (?,?,'migration-ws',?)",
         )
         .bind(`${kind}-profile`, kind, at),
+      database
+        .prepare(
+          "INSERT INTO workspace_members (workspace_id,user_id,role,status,created_at,updated_at) VALUES ('migration-ws',?,'member','active',?,?)",
+        )
+        .bind(kind, at, at),
     ])
     await database.batch([
       database
@@ -674,22 +766,12 @@ test('migration backfills only ordinary bot families without changing issued aut
   expect(after.map((result) => result.results)).toEqual(
     before.map((result) => result.results),
   )
-  expect(
-    (
-      await database
-        .prepare('SELECT * FROM bot_destination_projects ORDER BY family_id')
-        .all()
-    ).results,
-  ).toEqual(
-    ['ordinary', 'stopped'].map((family_id) => ({
-      family_id,
-      project_id: 'migration-project',
-      project_name_snapshot: 'Original name',
-      created_at: at,
-    })),
-  )
   const db = createDb(database)
-  const actor = { id: 'migration-owner', workspaceId: 'migration-ws' }
+  const actor = {
+    id: 'migration-owner',
+    workspaceId: 'migration-ws',
+    email: 'migration@example.com',
+  }
   await database.batch([
     database
       .prepare(
@@ -719,24 +801,19 @@ test('migration backfills only ordinary bot families without changing issued aut
     await import('../services/cli/cli-authority.server')
   const { refreshCliSession } =
     await import('~/services/cli/cli-refresh-credentials.server')
-  const { listWorkspaceBots } = await import('~/modules/membership')
-  const { updateWorkspaceBotDestinations } =
-    await import('~/modules/membership')
   const original = await resolveCliAuthorityBySessionToken('ordinary-token')
   if (!original || original === 'denied' || original.kind !== 'agent')
     throw new Error('migrated session did not authenticate')
   expect(original.projectId).toBe('migration-project')
-  const inventory = (await listWorkspaceBots(db, actor.workspaceId)).find(
-    (bot) => bot.id === 'ordinary',
-  )!
   expect(
-    await updateWorkspaceBotDestinations(db, actor, {
-      botUserId: 'ordinary',
-      projectId: 'migration-project',
-      projectIds: ['migration-project', 'migration-b'],
-      revision: inventory.destinationRevision!,
-    }),
-  ).toEqual({ kind: 'ok' })
+    await addBotRole(
+      actor.workspaceId,
+      'migration-b',
+      actor,
+      'ordinary@bots.artifactshare.invalid',
+      'contributor',
+    ),
+  ).toBe('ok')
   const refreshed = await refreshCliSession(
     db,
     'ordinary-refresh-token',
@@ -790,17 +867,14 @@ test('migration backfills only ordinary bot families without changing issued aut
       ).toBe('ok')
     }
   }
-  const latest = (await listWorkspaceBots(db, actor.workspaceId)).find(
-    (bot) => bot.id === 'ordinary',
-  )!
   expect(
-    await updateWorkspaceBotDestinations(db, actor, {
-      botUserId: 'ordinary',
-      projectId: 'migration-project',
-      projectIds: ['migration-project'],
-      revision: latest.destinationRevision!,
-    }),
-  ).toEqual({ kind: 'ok' })
+    await removeBotRole(
+      actor.workspaceId,
+      'migration-b',
+      actor,
+      'ordinary@bots.artifactshare.invalid',
+    ),
+  ).toBe('ok')
   const secondary = await db
     .selectFrom('shareables')
     .select(['id', 'current_version_id'])
@@ -809,7 +883,7 @@ test('migration backfills only ordinary bot families without changing issued aut
   for (const token of ['ordinary-token', refreshed.sessionToken]) {
     const authority = await resolveCliAuthorityBySessionToken(token)
     if (!authority || authority === 'denied' || authority.kind !== 'agent')
-      throw new Error('remaining primary lost authentication')
+      throw new Error('remaining project lost authentication')
     for (const artifact of secondary) {
       expect(
         (
@@ -852,35 +926,23 @@ test('migration backfills only ordinary bot families without changing issued aut
       ).kind,
     ).toBe('ok')
   }
-  expect(
-    (
-      await uploadShareable(db, user, {
-        file: file(),
-        visibility: 'project',
-        grantEmails: [],
-        containerId: 'migration-b',
-        stableKey: null,
-        authority: original,
-        agentProfileId: original.agentProfileId,
-      })
-    ).kind,
-  ).toBe('invalid-container')
   await db.destroy()
 })
 
-test('private destination audience and bot read/comment access survive posting approval removal', async () => {
-  const { createWorkspaceBot, listWorkspaceBots } =
-    await import('~/modules/membership')
-  const { updateWorkspaceBotDestinations } =
-    await import('~/modules/membership')
-  const { authorizeAgentArtifactRead } = await import('../modules/access')
-  const { isAgentPublishableDestination } = await import('../modules/access')
+test('a bot downgraded to view only keeps read and comment access and cannot post', async () => {
+  const { createWorkspaceBot } = await import('~/modules/membership')
+  const { authorizeAgentArtifactRead, isAgentPublishableDestination } =
+    await import('../modules/access')
   const { loadShareableViewAccess, loadCommentAccess } =
     await import('../modules/comment')
   const prefix = 'private-audience'
   await seedProject(prefix)
   const db = createDb(database)
-  const actor = { id: `${prefix}-owner`, workspaceId: `${prefix}-ws` }
+  const actor = {
+    id: `${prefix}-owner`,
+    workspaceId: `${prefix}-ws`,
+    email: `${prefix}@example.com`,
+  }
   const a = `${prefix}-project`
   const b = `${prefix}-private`
   await db
@@ -910,9 +972,11 @@ test('private destination audience and bot read/comment access survive posting a
   const created = await createWorkspaceBot(db, actor, {
     name: 'Reports',
     projectId: a,
-    projectIds: [a, b],
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
+  expect(
+    await addBotRole(actor.workspaceId, b, actor, created.email, 'contributor'),
+  ).toBe('ok')
   const family = await db
     .selectFrom('cli_family_authorities')
     .selectAll()
@@ -998,15 +1062,9 @@ test('private destination audience and bot read/comment access survive posting a
   expect((await loadShareableViewAccess(db, user, report.id))?.id).toBe(
     report.id,
   )
-  const inventory = (await listWorkspaceBots(db, actor.workspaceId))[0]!
   expect(
-    await updateWorkspaceBotDestinations(db, actor, {
-      botUserId: user.id,
-      projectId: a,
-      projectIds: [a],
-      revision: inventory.destinationRevision!,
-    }),
-  ).toEqual({ kind: 'ok' })
+    await changeBotRole(actor.workspaceId, b, actor, created.email, 'viewer'),
+  ).toBe('ok')
   expect(await isAgentPublishableDestination(db, user, authority, b)).toBe(
     false,
   )
@@ -1020,26 +1078,22 @@ test('private destination audience and bot read/comment access survive posting a
   expect(
     await db
       .selectFrom('project_share_defaults')
-      .select('id')
+      .select('role')
       .where('project_container_id', '=', b)
       .where('email', '=', user.email)
       .executeTakeFirst(),
-  ).toBeDefined()
+  ).toEqual({ role: 'viewer' })
   await db.destroy()
 })
 
-test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
+test.each(['archive-secondary', 'revoke-secondary-role'] as const)(
   'existing bot session placement follows %s',
   async (change) => {
-    const { createWorkspaceBot, listWorkspaceBots } =
-      await import('~/modules/membership')
-    const { updateWorkspaceBotDestinations } =
-      await import('~/modules/membership')
+    const { createWorkspaceBot } = await import('~/modules/membership')
     const { refreshCliSession } =
       await import('~/services/cli/cli-refresh-credentials.server')
     const { resolveCliAuthorityBySessionToken } =
       await import('../services/cli/cli-authority.server')
-    const { deleteProjectContainer } = await import('~/modules/organize')
     const prefix = `session-${change}`
     await seedProject(prefix)
     const actor = {
@@ -1066,9 +1120,11 @@ test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
     const bot = await createWorkspaceBot(db, actor, {
       name: 'Reports',
       projectId: a,
-      projectIds: [a, b],
     })
     if (bot.kind !== 'ok') throw new Error(bot.kind)
+    expect(
+      await addBotRole(actor.workspaceId, b, actor, bot.email, 'contributor'),
+    ).toBe('ok')
     const session = await refreshCliSession(
       db,
       bot.token,
@@ -1076,42 +1132,22 @@ test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
       'test-secret',
     )
     if (session.kind !== 'ok') throw new Error(session.kind)
-    if (change === 'replace-primary') {
-      const inventory = (await listWorkspaceBots(db, actor.workspaceId))[0]!
-      expect(
-        await updateWorkspaceBotDestinations(db, actor, {
-          botUserId: bot.botUserId,
-          projectId: b,
-          projectIds: [b],
-          revision: inventory.destinationRevision!,
-        }),
-      ).toEqual({ kind: 'ok' })
-      expect(
-        await deleteProjectContainer(db, actor.workspaceId, a, actor),
-      ).toBe('ok')
-      expect(
-        await deleteProjectContainer(db, actor.workspaceId, b, actor),
-      ).toMatchObject({ kind: 'has-agent-credentials' })
-    } else if (change === 'archive-secondary') {
+    if (change === 'archive-secondary')
       await db
         .updateTable('artifact_containers')
         .set({ archived_at: at })
         .where('id', '=', b)
         .execute()
-    } else {
-      await db
-        .deleteFrom('project_share_defaults')
-        .where('project_container_id', '=', b)
-        .where('email', '=', bot.email)
-        .execute()
-    }
+    else
+      expect(await removeBotRole(actor.workspaceId, b, actor, bot.email)).toBe(
+        'ok',
+      )
     const authority = await resolveCliAuthorityBySessionToken(
       session.sessionToken,
     )
     if (!authority || authority === 'denied' || authority.kind !== 'agent')
       throw new Error('existing session lost authentication')
-    expect(authority.projectId).toBe(change === 'replace-primary' ? b : a)
-    if (change === 'replace-primary') return
+    expect(authority.projectId).toBe(a)
 
     const { RouterContextProvider } = await import('react-router')
     const { userContext, cliAuthorityContext } =
@@ -1134,7 +1170,7 @@ test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
         ok: true,
         authority: {
           project_id: a,
-          approved_project_ids: expect.arrayContaining([a, b]),
+          approved_project_ids: [a],
           publishable_project_ids: [a],
         },
       },
@@ -1143,5 +1179,6 @@ test.each(['replace-primary', 'archive-secondary', 'revoke-secondary-grant'])(
     expect(await (await projects({ context } as never)).json()).toMatchObject({
       projects: [{ id: a }],
     })
+    await db.destroy()
   },
 )

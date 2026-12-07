@@ -1,9 +1,9 @@
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
-  botDestinationGrant,
-  botDestinationPlacementSql,
-  normalizeBotDestinations,
-} from './bot-destinations.server'
+  canAddBotToProjectSql,
+  listBotProjectRoles,
+  type BotProjectRole,
+} from './bot-project-roles.server'
 import { botAutoStopAt } from '~/lib/bot-inventory'
 import { placementAssertionQueries } from '~/modules/organize'
 import {
@@ -44,16 +44,11 @@ export type WorkspaceBotRow = {
   name: string | null
   email: string
   botStoppedAt: string | null
-  projectId: string | null
-  projectName: string | null
-  projectNameSnapshot: string | null
   credentialLive: boolean
   lastUsedAt: string | null
   autoStopAt: string | null
   cancelable: boolean
-  destinationRevision?: string
-  approvedProjects?: { id: string; name: string; unavailable: boolean }[]
-  viewerProjects?: { id: string; name: string }[]
+  projectRoles: BotProjectRole[]
   issuedFor?: {
     projectId: string
     projectName: string
@@ -119,14 +114,6 @@ function botControlSql(
         SELECT 1 FROM project_share_defaults issued_role
         WHERE ${lowerEmail('issued_role.email')} = ${lowerEmail('issued_bot.email')}
           AND issued_role.project_container_id <> issued.project_id
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM bot_destination_projects issued_destination
-        JOIN cli_family_authorities issued_family
-          ON issued_family.family_id = issued_destination.family_id
-        WHERE issued_family.user_id = issued.bot_user_id
-          AND issued_family.status = 'active'
-          AND issued_destination.project_id <> issued.project_id
       )`
       : sql``
   return sql<boolean>`(${activeWorkspaceAdminSql({ workspaceId: actor.workspaceId, userId: actor.id })}
@@ -240,11 +227,6 @@ export async function listWorkspaceBots(
         )`,
       ),
     )
-    .leftJoin(
-      'artifact_containers as project',
-      'project.id',
-      'authority.project_id',
-    )
     .leftJoin('bot_inventory as inventory', 'inventory.bot_user_id', 'users.id')
     .leftJoin('project_bots as issued', 'issued.bot_user_id', 'users.id')
     .leftJoin(
@@ -257,14 +239,8 @@ export async function listWorkspaceBots(
       'users.id',
       'users.name',
       'users.email',
-      'users.updated_at as destinationRevision',
       sql<string | null>`max(authority.family_id)`.as('familyId'),
       'users.bot_stopped_at as botStoppedAt',
-      sql<string | null>`max(authority.project_id)`.as('projectId'),
-      sql<string | null>`max(project.name)`.as('projectName'),
-      sql<string | null>`max(authority.project_name_snapshot)`.as(
-        'projectNameSnapshot',
-      ),
       exists(
         selectFrom('cli_refresh_credentials as credential')
           .select('credential.id')
@@ -294,9 +270,6 @@ export async function listWorkspaceBots(
       name: row.name,
       email: row.email,
       botStoppedAt: row.botStoppedAt,
-      projectId: row.projectId,
-      projectName: row.projectName,
-      projectNameSnapshot: row.projectNameSnapshot,
       credentialLive: Boolean(row.credentialLive),
       lastUsedAt: row.lastUsedAt,
       autoStopAt: row.botStoppedAt
@@ -306,42 +279,7 @@ export async function listWorkspaceBots(
             unusedNoticeAt: row.unusedNoticeAt,
           }),
       cancelable: Boolean(row.cancelable),
-      destinationRevision: row.destinationRevision,
-      approvedProjects: row.familyId
-        ? (
-            await db
-              .selectFrom('bot_destination_projects as d')
-              .innerJoin('artifact_containers as p', 'p.id', 'd.project_id')
-              .select([
-                'p.id',
-                'p.name',
-                projectPlacementSql(
-                  { id: row.id, workspaceId },
-                  sql.ref('p.id'),
-                  true,
-                ).as('available'),
-              ])
-              .where('d.family_id', '=', row.familyId)
-              .orderBy('p.id')
-              .execute()
-          ).map((p) => ({
-            id: p.id,
-            name: p.name,
-            unavailable: !p.available,
-          }))
-        : [],
-      viewerProjects: await db
-        .selectFrom('project_share_defaults as g')
-        .innerJoin('artifact_containers as p', 'p.id', 'g.project_container_id')
-        .select(['p.id', 'p.name'])
-        .where(lowerEmail('g.email'), '=', row.email.toLowerCase())
-        .where('g.role', '=', 'viewer')
-        .where('p.workspace_id', '=', workspaceId)
-        .where(
-          sql<boolean>`NOT EXISTS (SELECT 1 FROM bot_destination_projects d WHERE d.family_id = ${row.familyId} AND d.project_id = p.id)`,
-        )
-        .orderBy('p.id')
-        .execute(),
+      projectRoles: await listBotProjectRoles(db, workspaceId, row.email),
       issuedFor:
         row.issuedProjectId && row.issuedProjectName
           ? {
@@ -374,7 +312,7 @@ export async function listProjectBots(
 export function createWorkspaceBot(
   db: Kysely<DB>,
   actor: Actor,
-  input: { name: string; projectId: string; projectIds?: unknown },
+  input: { name: string; projectId: string },
 ): Promise<CreateWorkspaceBotResult> {
   return createBot(db, actor, input, null)
 }
@@ -389,11 +327,7 @@ export function createProjectBot(
   return createBot(
     db,
     actor,
-    {
-      name: input.name,
-      projectId: input.projectId,
-      projectIds: [input.projectId],
-    },
+    { name: input.name, projectId: input.projectId },
     { role: input.role },
   )
 }
@@ -401,7 +335,7 @@ export function createProjectBot(
 async function createBot(
   db: Kysely<DB>,
   actor: Actor,
-  input: { name: string; projectId: string; projectIds?: unknown },
+  input: { name: string; projectId: string },
   issue: { role: ProjectBotRole } | null,
 ): Promise<CreateWorkspaceBotResult> {
   const authority = issue
@@ -411,11 +345,7 @@ async function createBot(
         userId: actor.id,
       })
   if (!(await actorHolds(db, actor, authority))) return { kind: 'forbidden' }
-  const projectIds = normalizeBotDestinations(
-    input.projectId,
-    input.projectIds ?? [input.projectId],
-  )
-  if (!projectIds) return { kind: 'bot-destination-invalid' }
+  if (!input.projectId) return { kind: 'bot-destination-invalid' }
   const name = normalizeBotDisplayName(input.name)
   if (!name) return { kind: 'bot-name-invalid' }
 
@@ -442,17 +372,15 @@ async function createBot(
 
   const botUserId = nanoid()
   const email = generateBotEmail()
-  for (const id of projectIds) {
-    if (
-      !(await db
-        .selectFrom('users')
-        .select('id')
-        .where('id', '=', actor.id)
-        .where(botDestinationPlacementSql(actor, id, email))
-        .executeTakeFirst())
-    )
-      return { kind: 'bot-destination-invalid' }
-  }
+  if (
+    !(await db
+      .selectFrom('users')
+      .select('id')
+      .where('id', '=', actor.id)
+      .where(canAddBotToProjectSql(actor, input.projectId, email))
+      .executeTakeFirst())
+  )
+    return { kind: 'bot-destination-invalid' }
   const profileId = nanoid()
   const familyId = nanoid()
   const credentialId = familyId
@@ -704,9 +632,8 @@ async function createBot(
               JSON.stringify({
                 name,
                 project_id: input.projectId,
-                project_ids: projectIds,
                 project_name: project.name,
-                ...(issue ? { role: issue.role } : {}),
+                role: issue?.role ?? 'contributor',
               }),
             )
             .as('payload'),
@@ -721,36 +648,12 @@ async function createBot(
       memberInsert,
       profileInsert,
       familyInsert,
-      ...projectIds.flatMap((id) =>
-        placementAssertionQueries(
-          db,
-          actor.workspaceId,
-          nanoid(),
-          sql<boolean>`NOT ${botRowExists} OR ${botDestinationPlacementSql(actor, id, email)}`,
-          now,
-        ),
-      ),
-      ...(issue?.role === 'viewer' ? [] : projectIds).map((id) =>
-        db
-          .insertInto('bot_destination_projects')
-          .columns([
-            'family_id',
-            'project_id',
-            'project_name_snapshot',
-            'created_at',
-          ])
-          .expression((eb) =>
-            eb
-              .selectFrom('artifact_containers')
-              .where('id', '=', id)
-              .where(botRowExists)
-              .select([
-                eb.val(familyId).as('family_id'),
-                'id as project_id',
-                'name as project_name_snapshot',
-                eb.val(now).as('created_at'),
-              ]),
-          ),
+      ...placementAssertionQueries(
+        db,
+        actor.workspaceId,
+        nanoid(),
+        sql<boolean>`NOT ${botRowExists} OR ${canAddBotToProjectSql(actor, input.projectId, email)}`,
+        now,
       ),
       credentialInsert,
       grantInsert,
@@ -777,19 +680,6 @@ async function createBot(
               ),
           ]
         : []),
-      ...projectIds.flatMap((id) =>
-        id === input.projectId
-          ? []
-          : [
-              botDestinationGrant(
-                db,
-                actor,
-                { id: botUserId, email, name },
-                id,
-                now,
-              ),
-            ],
-      ),
       auditInsert,
     )
   } catch (error) {
@@ -1391,33 +1281,6 @@ export async function reissueWorkspaceBotCredential(
       revokeOldCredentials,
       deleteOldSessions,
       familyInsert,
-      db
-        .insertInto('bot_destination_projects')
-        .columns([
-          'family_id',
-          'project_id',
-          'project_name_snapshot',
-          'created_at',
-        ])
-        .expression((eb) =>
-          eb
-            .selectFrom('bot_destination_projects')
-            .where('family_id', '=', source.family_id)
-            .where(
-              sql<boolean>`EXISTS (SELECT 1 FROM cli_family_authorities WHERE family_id = ${familyId})`,
-            )
-            .select([
-              eb.val(familyId).as('family_id'),
-              'project_id',
-              'project_name_snapshot',
-              'created_at',
-            ]),
-        ),
-      db
-        .updateTable('users')
-        .set({ updated_at: uniqueStopMarker() })
-        .where('id', '=', botUserId)
-        .where(botActive),
       credentialInsert,
       reissueAudit,
     )

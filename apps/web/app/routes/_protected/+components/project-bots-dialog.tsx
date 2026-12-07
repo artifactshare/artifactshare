@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useFetcher } from 'react-router'
+import { useRoleLabel } from '~/components/app/project-audience-roles'
 import { BotBadge } from '~/components/app/user-kind-badge'
 import { TeamMuted, TeamMutedParagraph } from '~/components/form/team-muted'
 import { Button } from '~/components/ui/button'
@@ -65,6 +66,7 @@ function ProjectBotsDialogContent({
   bots: ProjectBots
 }) {
   const { t } = useT()
+  const roleLabel = useRoleLabel()
   const action = `/projects/${projectId}/bots`
   const create = useFetcher<BotActionResponse>()
   const [name, setName] = useState('')
@@ -116,10 +118,10 @@ function ProjectBotsDialogContent({
                         <BotStatusBadge status={status} />
                       </span>
                       <TeamMuted>
-                        {t(
-                          bot.viewerProjects?.some((p) => p.id === projectId)
-                            ? 'projectShareDefaults.role.viewer'
-                            : 'projectShareDefaults.role.contributor',
+                        {roleLabel(
+                          bot.projectRoles.find(
+                            (project) => project.id === projectId,
+                          )?.role ?? 'contributor',
                         )}
                       </TeamMuted>
                     </div>
