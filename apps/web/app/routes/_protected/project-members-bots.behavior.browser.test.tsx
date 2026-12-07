@@ -351,3 +351,37 @@ test('the create link opens the create form in the same dialog and shows the tok
     await teardown(dispose)
   }
 })
+
+test('the bots guide is one click from the members dialog, in the reader locale', async () => {
+  const { t } = bindI18n('ja')
+  stubApi()
+  const { dispose } = await renderDialog('ja', [BOT_GRANT], {
+    list: [botRowData()],
+    canCreate: false,
+  })
+  try {
+    const guide = page.getByRole('link', {
+      name: t('projectShareDefaults.bot.guide'),
+    })
+    await expect.element(guide).toBeVisible()
+    expect(guide.element().getAttribute('href')).toBe('/ja/guides/bots')
+  } finally {
+    await teardown(dispose)
+  }
+})
+
+test('a workspace without bots is not offered the bots guide', async () => {
+  const { t } = bindI18n('en')
+  stubApi()
+  const { dispose } = await renderDialog('en', [PERSON_GRANT], null)
+  try {
+    await expect
+      .element(
+        page.getByRole('heading', { name: t('projectShareDefaults.title') }),
+      )
+      .toBeVisible()
+    expect(document.querySelector(`a[href="/guides/bots"]`)).toBeNull()
+  } finally {
+    await teardown(dispose)
+  }
+})

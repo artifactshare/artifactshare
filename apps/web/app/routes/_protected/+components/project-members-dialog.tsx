@@ -55,6 +55,7 @@ import {
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
 import { readErrorTag } from '~/lib/api-errors'
+import { withLang } from '~/lib/connect-link'
 import {
   isExternalEmail,
   MAX_GRANT_EMAILS,
@@ -68,6 +69,8 @@ import {
 import type { RecipientSuggestion } from '~/lib/recipient-suggestions'
 
 export type ProjectBots = { list: WorkspaceBotRow[]; canCreate: boolean }
+
+const botNoteLinkClassName = 'text-link underline underline-offset-2'
 
 interface ProjectMembersDialogProps {
   open: boolean
@@ -404,15 +407,12 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
                     void editor.commitInput(value, chosen)
                   }
                   note={
-                    bots?.canCreate ? (
-                      <button
-                        type="button"
-                        className="text-link underline underline-offset-2"
-                        disabled={editor.saving}
-                        onClick={() => setBotFlow({ kind: 'create' })}
-                      >
-                        {t('team.bots.add')}
-                      </button>
+                    bots ? (
+                      <BotNoteLinks
+                        canCreate={bots.canCreate}
+                        saving={editor.saving}
+                        onCreate={() => setBotFlow({ kind: 'create' })}
+                      />
                     ) : null
                   }
                 >
@@ -529,6 +529,43 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
           onClose={closeFlow}
         />
       ) : null}
+    </>
+  )
+}
+
+function BotNoteLinks({
+  canCreate,
+  saving,
+  onCreate,
+}: {
+  canCreate: boolean
+  saving: boolean
+  onCreate: () => void
+}) {
+  const { t, locale } = useT()
+  return (
+    <>
+      {canCreate ? (
+        <>
+          <button
+            type="button"
+            className={botNoteLinkClassName}
+            disabled={saving}
+            onClick={onCreate}
+          >
+            {t('team.bots.add')}
+          </button>
+          {' · '}
+        </>
+      ) : null}
+      <a
+        className={botNoteLinkClassName}
+        href={withLang('/guides/bots', locale)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {t('projectShareDefaults.bot.guide')}
+      </a>
     </>
   )
 }

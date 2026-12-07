@@ -1897,5 +1897,6 @@
   "settings.error.forbidden.bots.back": "Go to projects",
   "projectShareDefaults.bot.askOwner": "Only the owner and workspace admins can reissue the token, stop the bot, or change its owner. Ask the owner ({owner}) or a workspace admin.",
   "projectShareDefaults.bot.askAdmin": "This bot has no owner. Ask a workspace admin to reissue the token, stop the bot, or change its owner.",
-  "projectShareDefaults.bot.createHint": "The new bot becomes a member of {project}. Its token is shown once, right after it is created."
+  "projectShareDefaults.bot.createHint": "The new bot becomes a member of {project}. Its token is shown once, right after it is created.",
+  "projectShareDefaults.bot.guide": "Bots and project roles"
 }
