@@ -6,6 +6,7 @@ import {
   daysBefore,
 } from '~/lib/bot-inventory'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
+import { lowerEmail } from '~/lib/grant-emails.server'
 import type { DB } from '~/types/db'
 import { stopBot, type BotStopReason } from './bot-members.server'
 
@@ -55,12 +56,12 @@ export async function runBotInventory(
   await noticeBotsWhoseCreatorLeft(db, run)
 }
 
-function activeDestinationSql(archived: 'any' | 'live') {
+function botRoleProjectSql(archived: 'any' | 'live') {
   return sql<boolean>`EXISTS (
-    SELECT 1 FROM cli_family_authorities f
-    JOIN bot_destination_projects d ON d.family_id = f.family_id
-    JOIN artifact_containers p ON p.id = d.project_id
-    WHERE f.user_id = users.id AND f.status = 'active'
+    SELECT 1 FROM project_share_defaults g
+    JOIN artifact_containers p ON p.id = g.project_container_id
+    WHERE ${lowerEmail('g.email')} = ${lowerEmail('users.email')}
+      AND p.workspace_id = users.workspace_id AND p.kind = 'project'
       ${archived === 'live' ? sql`AND p.archived_at IS NULL` : sql``}
   )`
 }
@@ -69,7 +70,7 @@ async function stopBotsWithArchivedDestinations(
   db: Kysely<DB>,
   run: InventoryRun,
 ) {
-  const allArchived = sql<boolean>`${activeDestinationSql('any')} AND NOT ${activeDestinationSql('live')}`
+  const allArchived = sql<boolean>`${botRoleProjectSql('any')} AND NOT ${botRoleProjectSql('live')}`
   const bots = await activeBots(db).where(allArchived).execute()
   for (const bot of bots) {
     await stopAndTell(db, run, bot, 'destinations-archived', allArchived)
@@ -258,8 +259,8 @@ function stoppedEmail(run: InventoryRun, bot: Bot, reason: BotStopReason) {
           `it was not used for ${unusedDays} days`,
         ]
       : [
-          '投稿先のプロジェクトがすべてアーカイブされたためです。',
-          'all of its destination projects are archived',
+          '入っているプロジェクトがすべてアーカイブされたためです。',
+          'every project it belongs to is archived',
         ]
   return {
     subject: `bot を停止しました / Bot stopped: ${name}`,

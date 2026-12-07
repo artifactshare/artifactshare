@@ -49,14 +49,26 @@ function seedProject(id: string) {
 async function createBot(
   name: string,
   creator = 'owner1',
-  projectIds: string[] = ['p1'],
+  projectId = 'p1',
+  alsoIn: string[] = [],
 ) {
   const result = await createWorkspaceBot(
     db,
     { id: creator, workspaceId: 'ws1' },
-    { name, projectId: projectIds[0]!, projectIds },
+    { name, projectId },
   )
   if (result.kind !== 'ok') throw new Error(`create failed: ${result.kind}`)
+  const { saveProjectShareDefaults } = await import('~/modules/organize')
+  for (const id of alsoIn) {
+    const saved = await saveProjectShareDefaults(
+      db,
+      'ws1',
+      id,
+      { id: creator, email: `${creator}@example.com`, emailVerified: true },
+      { addEntries: [{ email: result.email, role: 'contributor' }] },
+    )
+    if (saved !== 'ok') throw new Error(`grant failed: ${saved}`)
+  }
   return result.botUserId
 }
 
@@ -255,8 +267,8 @@ describe('orphaned bots', () => {
     expect(sent).toEqual([])
   })
 
-  test('stops a bot once every destination project is archived', async () => {
-    const bot = await createBot('Digest', 'owner1', ['p1', 'p2'])
+  test('stops a bot once every project it holds a role in is archived', async () => {
+    const bot = await createBot('Digest', 'owner1', 'p1', ['p2'])
     const archive = (id: string) =>
       sqlite
         .prepare('UPDATE artifact_containers SET archived_at = ? WHERE id = ?')
