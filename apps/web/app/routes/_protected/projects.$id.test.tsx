@@ -62,7 +62,7 @@ import { renderUnderAppShell } from '~/test/app-shell-page'
 import { versionBadgeLabel } from '~/lib/version-badge'
 import { ProjectRedesignBody } from './+components/project-redesign-body'
 import { MemberDetailActions } from './projects.$id'
-import { createProjectBot } from '~/modules/membership'
+import { createWorkspaceBot } from '~/modules/membership'
 
 type Db = Kysely<DB>
 
@@ -360,7 +360,7 @@ describe('project detail loader', () => {
         updated_at: '2026-01-01T00:00:00Z',
       })
       .execute()
-    const created = await createProjectBot(
+    const created = await createWorkspaceBot(
       db,
       { id: 'u2', workspaceId: 'w1' },
       { name: 'Reports', projectId: 'proj1', role: 'contributor' },

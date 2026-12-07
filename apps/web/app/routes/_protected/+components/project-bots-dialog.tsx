@@ -39,11 +39,13 @@ export function ProjectBotsDialog({
   open,
   onOpenChange,
   projectId,
+  projectName,
   bots,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   projectId: string
+  projectName: string
   bots: ProjectBots | null
 }) {
   if (!open || !bots) return null
@@ -51,6 +53,7 @@ export function ProjectBotsDialog({
     <ProjectBotsDialogContent
       onOpenChange={onOpenChange}
       projectId={projectId}
+      projectName={projectName}
       bots={bots}
     />
   )
@@ -59,10 +62,12 @@ export function ProjectBotsDialog({
 function ProjectBotsDialogContent({
   onOpenChange,
   projectId,
+  projectName,
   bots,
 }: {
   onOpenChange: (open: boolean) => void
   projectId: string
+  projectName: string
   bots: ProjectBots
 }) {
   const { t } = useT()
@@ -74,7 +79,7 @@ function ProjectBotsDialogContent({
   const [dismissedToken, setDismissedToken] = useState<string | null>(null)
   const [target, setTarget] = useState<{
     bot: WorkspaceBotRow
-    intent: 'stop' | 'reissue'
+    intent: 'stop' | 'reissue' | 'remove-project'
   } | null>(null)
   const pending = create.state !== 'idle'
   const token =
@@ -126,23 +131,44 @@ function ProjectBotsDialogContent({
                       </TeamMuted>
                     </div>
                     {status !== 'stopped' ? (
-                      <div className="flex gap-[var(--spacing-2)]">
+                      <div className="flex flex-wrap gap-[var(--spacing-2)]">
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => setTarget({ bot, intent: 'reissue' })}
+                          data-testid="project-bot-remove"
+                          aria-label={t('team.bots.removeProjectLabel', {
+                            name: bot.name ?? bot.email,
+                            project: projectName,
+                          })}
+                          onClick={() =>
+                            setTarget({ bot, intent: 'remove-project' })
+                          }
                         >
-                          {t('team.bots.reissue')}
+                          {t('team.bots.removeProject')}
                         </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => setTarget({ bot, intent: 'stop' })}
-                        >
-                          {t('team.bots.stop')}
-                        </Button>
+                        {bot.viewerCanControl ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                setTarget({ bot, intent: 'reissue' })
+                              }
+                            >
+                              {t('team.bots.reissue')}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => setTarget({ bot, intent: 'stop' })}
+                            >
+                              {t('team.bots.stop')}
+                            </Button>
+                          </>
+                        ) : null}
                       </div>
                     ) : null}
                   </li>
@@ -231,6 +257,7 @@ function ProjectBotsDialogContent({
           key={`${target.intent}-${target.bot.id}`}
           bot={target.bot}
           intent={target.intent}
+          vars={{ project: projectName }}
           action={action}
           errorOverrides={ERROR_OVERRIDES}
           onClose={() => setTarget(null)}

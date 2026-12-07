@@ -9,7 +9,6 @@ import {
 import type { DB } from '~/types/db'
 import { BOT_TOKEN_PREFIX, BOT_EMAIL_DOMAIN } from '~/lib/bot-account'
 import {
-  createProjectBot,
   createWorkspaceBot,
   listProjectBots,
   listWorkspaceBots,
@@ -159,6 +158,16 @@ describe('createWorkspaceBot', () => {
     async (change) => {
       seedProject('private', { visibility: 'private' })
       seedUser(sqlite, 'creator')
+      if (change !== 'placement') {
+        // Managers of the project may create bots in it, so the actor has to
+        // lose that role as well to be left with no authority at all.
+        seedUser(sqlite, 'builder')
+        sqlite
+          .prepare(
+            "UPDATE artifact_containers SET created_by_id = 'builder' WHERE id = 'private'",
+          )
+          .run()
+      }
       if (change === 'demoted-admin')
         sqlite
           .prepare(
@@ -648,7 +657,7 @@ describe('listWorkspaceBots', () => {
     })
     expect(created.kind).toBe('ok')
     if (created.kind !== 'ok') return
-    const [bot] = await listWorkspaceBots(db, 'ws1')
+    const [bot] = await listWorkspaceBots(db, ADMIN)
     expect(bot).toMatchObject({
       id: created.botUserId,
       name: 'Bot',
@@ -671,12 +680,12 @@ describe('listWorkspaceBots', () => {
         `UPDATE cli_refresh_credentials SET expires_at = '2020-01-01T00:00:00.000Z'`,
       )
       .run()
-    const [expired] = await listWorkspaceBots(db, 'ws1')
+    const [expired] = await listWorkspaceBots(db, ADMIN)
     expect(expired!.credentialLive).toBe(false)
     expect(expired!.botStoppedAt).toBeNull()
 
     await stopWorkspaceBot(db, ADMIN, created.botUserId)
-    const [stopped] = await listWorkspaceBots(db, 'ws1')
+    const [stopped] = await listWorkspaceBots(db, ADMIN)
     expect(stopped!.botStoppedAt).not.toBeNull()
   })
 })
@@ -798,6 +807,16 @@ describe("a bot's project roles", () => {
         sqlite
           .prepare(
             "UPDATE artifact_containers SET workspace_id = 'ws2' WHERE id = 'b'",
+          )
+          .run()
+      }
+      if (mode === 'non-admin' || mode === 'demoted') {
+        // The project's own manager may remove a bot from it, so the actor
+        // has to lose that role as well to be left with no authority.
+        seedUser(sqlite, 'builder')
+        sqlite
+          .prepare(
+            "UPDATE artifact_containers SET created_by_id = 'builder' WHERE id = 'b'",
           )
           .run()
       }
@@ -933,7 +952,7 @@ test('the real settings route removes a bot from a project', async () => {
     data: { ok: true, code: 'ok', intent: 'remove-project' },
   })
   expect(
-    (await listWorkspaceBots(db, 'ws1'))[0]!.projectRoles.map(
+    (await listWorkspaceBots(db, ADMIN))[0]!.projectRoles.map(
       (project) => project.id,
     ),
   ).toEqual(['a'])
@@ -981,7 +1000,7 @@ describe('bots a project manager issues', () => {
   })
 
   async function issue(role: 'contributor' | 'viewer' = 'contributor') {
-    const result = await createProjectBot(db, MANAGER, {
+    const result = await createWorkspaceBot(db, MANAGER, {
       name: 'Reports',
       projectId: 'proj1',
       role,
@@ -1017,37 +1036,54 @@ describe('bots a project manager issues', () => {
     expect(rolesOf(bot.email)).toEqual([{ project: 'proj1', role: 'viewer' }])
   })
 
-  test('the admin bot table names the project and the person who issued the bot', async () => {
+  test('the bots table names whoever created each bot as its owner', async () => {
     const bot = await issue()
     const adminBot = await createWorkspaceBot(db, ADMIN, {
       name: 'Admin bot',
       projectId: 'proj1',
     })
     if (adminBot.kind !== 'ok') throw new Error(adminBot.kind)
-    const rows = await listWorkspaceBots(db, 'ws1')
-    expect(rows.find((row) => row.id === bot.botUserId)).toMatchObject({
-      issuedFor: {
-        projectId: 'proj1',
-        projectName: 'Project proj1',
-        issuedByName: 'User mgr',
-        issuedByEmail: 'mgr@example.com',
-      },
+    const rows = await listWorkspaceBots(db, ADMIN)
+    expect(rows.find((row) => row.id === bot.botUserId)!.ownership).toEqual({
+      state: 'owned',
+      owner: { id: 'mgr', name: 'User mgr', email: 'mgr@example.com' },
     })
-    expect(rows.find((row) => row.id === adminBot.botUserId)).toMatchObject({
-      issuedFor: null,
+    expect(
+      rows.find((row) => row.id === adminBot.botUserId)!.ownership,
+    ).toEqual({
+      state: 'owned',
+      owner: { id: 'admin1', name: 'User admin1', email: 'admin1@example.com' },
     })
   })
 
-  test('the project lists only the bots issued for it, and only to its managers', async () => {
+  test('the project lists every bot that holds a role in it, and only to its managers', async () => {
     const mine = await issue()
     const adminBot = await createWorkspaceBot(db, ADMIN, {
       name: 'Admin bot',
       projectId: 'proj1',
     })
-    expect(adminBot.kind).toBe('ok')
+    if (adminBot.kind !== 'ok') throw new Error(adminBot.kind)
     const listed = await listProjectBots(db, MANAGER, 'proj1')
-    expect(listed?.map((bot) => bot.id)).toEqual([mine.botUserId])
+    expect(listed?.map((bot) => bot.id).sort()).toEqual(
+      [mine.botUserId, adminBot.botUserId].sort(),
+    )
     expect(await listProjectBots(db, MANAGER, 'proj2')).toBeNull()
+  })
+
+  test('the manager sees its own bot as controllable and the admin bot as not', async () => {
+    const mine = await issue()
+    const adminBot = await createWorkspaceBot(db, ADMIN, {
+      name: 'Admin bot',
+      projectId: 'proj1',
+    })
+    if (adminBot.kind !== 'ok') throw new Error(adminBot.kind)
+    const listed = (await listProjectBots(db, MANAGER, 'proj1'))!
+    expect(
+      Object.fromEntries(listed.map((bot) => [bot.id, bot.viewerCanControl])),
+    ).toEqual({
+      [mine.botUserId]: true,
+      [adminBot.botUserId]: false,
+    })
   })
 
   test.each([
@@ -1070,7 +1106,7 @@ describe('bots a project manager issues', () => {
     'refuses %s',
     async (_label, actorRole, projectId, botRole, expected) => {
       setManagerRole(actorRole)
-      const result = await createProjectBot(db, MANAGER, {
+      const result = await createWorkspaceBot(db, MANAGER, {
         name: 'Reports',
         projectId,
         role: botRole,
@@ -1083,7 +1119,7 @@ describe('bots a project manager issues', () => {
   test('the plan bot cap applies to managers too', async () => {
     sqlite.prepare("UPDATE workspaces SET plan = 'free' WHERE id = 'ws1'").run()
     await issue()
-    const second = await createProjectBot(db, MANAGER, {
+    const second = await createWorkspaceBot(db, MANAGER, {
       name: 'Second',
       projectId: 'proj1',
       role: 'contributor',
@@ -1096,7 +1132,7 @@ describe('bots a project manager issues', () => {
       d1BatchHook.callback = null
       setManagerRole('contributor')
     }
-    const result = await createProjectBot(db, MANAGER, {
+    const result = await createWorkspaceBot(db, MANAGER, {
       name: 'Reports',
       projectId: 'proj1',
       role: 'contributor',
@@ -1105,24 +1141,41 @@ describe('bots a project manager issues', () => {
     expect(botCount()).toEqual({ n: 0 })
   })
 
-  test('the manager reissues and stops the bot, and loses both when no longer manager', async () => {
+  test('the owner reissues and stops the bot even after losing the project role', async () => {
     const bot = await issue()
     expect(
       (await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId)).kind,
     ).toBe('ok')
     setManagerRole('contributor')
-    expect(
-      await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId),
-    ).toEqual({ kind: 'forbidden' })
-    expect(await stopWorkspaceBot(db, MANAGER, bot.botUserId)).toEqual({
-      kind: 'forbidden',
-    })
     expect(await listProjectBots(db, MANAGER, 'proj1')).toBeNull()
-    setManagerRole('manager')
+    expect(
+      (await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId)).kind,
+    ).toBe('ok')
     expect(await stopWorkspaceBot(db, MANAGER, bot.botUserId)).toEqual({
       kind: 'ok',
     })
     expect(auditRows('bot.stop')).toHaveLength(1)
+  })
+
+  test('an owner who left the workspace controls nothing', async () => {
+    const bot = await issue()
+    sqlite
+      .prepare(
+        "UPDATE workspace_members SET status = 'removed' WHERE user_id = 'mgr'",
+      )
+      .run()
+    expect(
+      await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId),
+    ).toEqual({
+      kind: 'forbidden',
+    })
+    expect(await stopWorkspaceBot(db, MANAGER, bot.botUserId)).toEqual({
+      kind: 'forbidden',
+    })
+    expect((await listWorkspaceBots(db, ADMIN))[0]!.ownership).toMatchObject({
+      state: 'owner-left',
+      autoStopAt: null,
+    })
   })
 
   test('an admin keeps full control of a bot a manager issued', async () => {
@@ -1143,13 +1196,15 @@ describe('bots a project manager issues', () => {
     if (adminBot.kind !== 'ok') throw new Error(adminBot.kind)
     expect(
       await reissueWorkspaceBotCredential(db, MANAGER, adminBot.botUserId),
-    ).toEqual({ kind: 'forbidden' })
+    ).toEqual({
+      kind: 'forbidden',
+    })
     expect(await stopWorkspaceBot(db, MANAGER, adminBot.botUserId)).toEqual({
       kind: 'forbidden',
     })
   })
 
-  test('once an admin gives the bot another project, the manager can stop it but not take a new token', async () => {
+  test('the owner keeps control once an admin gives the bot another project', async () => {
     const bot = await issue()
     const { saveProjectShareDefaults } = await import('~/modules/organize')
     expect(
@@ -1158,11 +1213,34 @@ describe('bots a project manager issues', () => {
       }),
     ).toBe('ok')
     expect(
-      await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId),
-    ).toEqual({ kind: 'forbidden' })
+      (await reissueWorkspaceBotCredential(db, MANAGER, bot.botUserId)).kind,
+    ).toBe('ok')
     expect(await stopWorkspaceBot(db, MANAGER, bot.botUserId)).toEqual({
       kind: 'ok',
     })
+  })
+
+  test('a manager of the project who does not own the bot removes it from the project only', async () => {
+    const bot = await issue()
+    seedAdmin('mgr2', 'member')
+    grantRole('proj1', 'mgr2@example.com', 'manager')
+    const other = { id: 'mgr2', workspaceId: 'ws1' }
+    expect(
+      await reissueWorkspaceBotCredential(db, other, bot.botUserId),
+    ).toEqual({
+      kind: 'forbidden',
+    })
+    expect(await stopWorkspaceBot(db, other, bot.botUserId)).toEqual({
+      kind: 'forbidden',
+    })
+    const { removeBotProjectRole } = await import('./bot-project-roles.server')
+    expect(
+      await removeBotProjectRole(db, other, {
+        botUserId: bot.botUserId,
+        projectId: 'proj1',
+      }),
+    ).toEqual({ kind: 'ok' })
+    expect(rolesOf(bot.email)).toEqual([])
   })
 })
 

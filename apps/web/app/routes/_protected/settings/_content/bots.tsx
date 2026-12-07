@@ -5,6 +5,7 @@ import {
   listWorkspaceBots,
   reissueWorkspaceBotCredential,
   stopWorkspaceBot,
+  transferBotOwnership,
 } from '~/modules/membership'
 import { data } from 'react-router'
 import { z } from 'zod'
@@ -30,10 +31,14 @@ export async function loader({
   const user = requireUser(context)
   const db = createDb()
   const [bots, botCreationEnabled] = await Promise.all([
-    listWorkspaceBots(db, user.workspaceId),
+    listWorkspaceBots(db, user),
     isFlagOn('bot-members', { workspaceId: user.workspaceId }),
   ])
-  return { bots, botCreationEnabled }
+  return {
+    bots,
+    botCreationEnabled,
+    currentUser: { id: user.id, name: user.name, email: user.email },
+  }
 }
 
 async function botRequestBody(request: {
@@ -54,6 +59,11 @@ const BotRequestSchema = z.discriminatedUnion('intent', [
     projectId: z.string().min(1),
   }),
   z.object({
+    intent: z.literal('transfer-owner'),
+    botUserId: z.string().min(1),
+    ownerUserId: z.string().min(1),
+  }),
+  z.object({
     intent: z.literal('create'),
     name: z.string(),
     projectId: z.string(),
@@ -69,7 +79,8 @@ function isConfirmation(intent: unknown) {
     intent === 'stop' ||
     intent === 'cancel' ||
     intent === 'reissue' ||
-    intent === 'remove-project'
+    intent === 'remove-project' ||
+    intent === 'transfer-owner'
   )
 }
 
@@ -118,6 +129,10 @@ async function submitBotForm(
       case 'remove-project': {
         const { intent: _intent, ...target } = request
         return removeBotProjectRole(db, actor, target)
+      }
+      case 'transfer-owner': {
+        const { intent: _intent, ...target } = request
+        return transferBotOwnership(db, actor, target)
       }
       case 'create': {
         const { intent: _intent, ...bot } = request

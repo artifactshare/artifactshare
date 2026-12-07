@@ -232,9 +232,7 @@ test('a Can post role in another project lets the bot post there until an admin 
   expect(await isAgentPublishableDestination(db, bot, authority, added)).toBe(
     true,
   )
-  expect(
-    (await listWorkspaceBots(db, actor.workspaceId))[0]!.projectRoles,
-  ).toEqual([
+  expect((await listWorkspaceBots(db, actor))[0]!.projectRoles).toEqual([
     { id: added, name: 'added', role: 'contributor', archived: false },
     { id: open, name: 'open', role: 'contributor', archived: false },
   ])
@@ -382,7 +380,7 @@ test('a view-only role lets a bot read but not post, and an admin takes it away 
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
   const roles = async () =>
-    (await listWorkspaceBots(db, actor.workspaceId))[0]!.projectRoles
+    (await listWorkspaceBots(db, actor))[0]!.projectRoles
   expect(await roles()).toEqual([
     { id: home, name: 'home', role: 'contributor', archived: false },
   ])
@@ -579,7 +577,7 @@ test("a bot's CLI list call reads no more D1 rows than a person's agent token li
 
 test('a project manager who is not an admin issues bots that post or only view in that project and nowhere else, then takes a new token and stops them', async () => {
   const {
-    createProjectBot,
+    createWorkspaceBot,
     listProjectBots,
     reissueWorkspaceBotCredential,
     stopWorkspaceBot,
@@ -612,12 +610,12 @@ test('a project manager who is not an admin issues bots that post or only view i
       .bind(`${prefix}-grant`, team, manager.email, owner.id, at, at),
   ])
   const db = createDb(database)
-  const poster = await createProjectBot(db, manager, {
+  const poster = await createWorkspaceBot(db, manager, {
     name: 'Poster',
     projectId: team,
     role: 'contributor',
   })
-  const reader = await createProjectBot(db, manager, {
+  const reader = await createWorkspaceBot(db, manager, {
     name: 'Reader',
     projectId: team,
     role: 'viewer',

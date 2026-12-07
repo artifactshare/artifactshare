@@ -12,10 +12,12 @@ import {
   type SessionExpired,
 } from '~/lib/session-expired'
 import { displayName, type RecipientSearchData } from '~/lib/team-management'
+import type { TKey } from '~/i18n/messages'
 
 export const NO_ASSET_TRANSFER = 'none'
 
 interface RecipientPickerProps {
+  labelKey?: TKey
   excludeUserId: string
   currentUser: { id: string; name: string | null; email: string }
   value: string
@@ -25,6 +27,7 @@ interface RecipientPickerProps {
 }
 
 export function RecipientPicker({
+  labelKey = 'team.members.assetTransfer.recipient',
   excludeUserId,
   currentUser,
   value,
@@ -63,9 +66,7 @@ export function RecipientPicker({
 
   return (
     <Field>
-      <FieldLabel htmlFor={`${idPrefix}-search`}>
-        {t('team.members.assetTransfer.recipient')}
-      </FieldLabel>
+      <FieldLabel htmlFor={`${idPrefix}-search`}>{t(labelKey)}</FieldLabel>
       <Input
         id={`${idPrefix}-search`}
         type="search"

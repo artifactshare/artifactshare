@@ -326,8 +326,15 @@ const MEMBER_TOKENS: TokensLoaderData = {
 const WEBSITE = { id: 'project-website', name: 'Website redesign' }
 const LAUNCH = { id: 'project-launch', name: 'Q4 launch campaign' }
 
+const BOT_OWNER = {
+  id: 'member-rin',
+  name: 'Rin Takahashi',
+  email: 'rin@example.test',
+}
+
 const TEAM_BOTS: BotsLoaderData = {
   botCreationEnabled: true,
+  currentUser: BOT_OWNER,
   bots: [
     {
       id: 'bot-release-notes',
@@ -342,6 +349,8 @@ const TEAM_BOTS: BotsLoaderData = {
         { ...WEBSITE, role: 'contributor', archived: false },
         { ...LAUNCH, role: 'viewer', archived: false },
       ],
+      ownership: { state: 'owned', owner: BOT_OWNER },
+      viewerCanControl: true,
     },
     {
       id: 'bot-nightly-qa',
@@ -353,6 +362,16 @@ const TEAM_BOTS: BotsLoaderData = {
       autoStopAt: '2026-12-27T17:00:00.000Z',
       cancelable: false,
       projectRoles: [{ ...LAUNCH, role: 'contributor', archived: true }],
+      ownership: {
+        state: 'owner-left',
+        owner: {
+          id: 'member-sora',
+          name: 'Sora Ito',
+          email: 'sora@example.test',
+        },
+        autoStopAt: '2026-12-31T00:00:00.000Z',
+      },
+      viewerCanControl: true,
     },
     {
       id: 'bot-survey-import',
@@ -364,6 +383,8 @@ const TEAM_BOTS: BotsLoaderData = {
       autoStopAt: null,
       cancelable: false,
       projectRoles: [],
+      ownership: { state: 'ownerless', autoStopAt: null },
+      viewerCanControl: false,
     },
   ],
 }
@@ -659,7 +680,7 @@ export const SETTINGS_STATES = {
       members: members([AOI, MAYA, LUCAS], []),
       tokens: OWNER_TOKENS,
       analytics: {},
-      bots: { bots: [], botCreationEnabled: true },
+      bots: { bots: [], botCreationEnabled: true, currentUser: BOT_OWNER },
       externalAccess: { policy: FREE_POLICY },
       integrations: { connections: [] },
       activity: FREE_ACTIVITY,
