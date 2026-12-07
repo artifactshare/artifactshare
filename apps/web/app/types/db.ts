@@ -120,12 +120,6 @@ export interface DB {
     created_at: string
   }
   agent_profiles: AgentProfilesTable
-  bot_destination_projects: {
-    family_id: string
-    project_id: string
-    project_name_snapshot: string
-    created_at: string
-  }
   bot_inventory: {
     bot_user_id: string
     last_used_at: string | null
@@ -135,12 +129,6 @@ export interface DB {
     bot_user_id: string
     owner_user_id: string | null
     owner_left_notice_at: string | null
-  }
-  project_bots: {
-    bot_user_id: string
-    project_id: string
-    issued_by_id: string | null
-    created_at: string
   }
   cli_family_authorities: CliFamilyAuthoritiesTable
   cli_session_authorities: CliSessionAuthoritiesTable

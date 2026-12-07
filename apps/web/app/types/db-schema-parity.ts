@@ -63,15 +63,6 @@ export type DbColumnsMatchSchema = {
       SchemaColumns['billing_webhook_events']
     >
   >
-  bot_destination_projects: Expect<
-    Same<
-      DeclaredColumns<DB['bot_destination_projects']>,
-      SchemaColumns['bot_destination_projects']
-    >
-  >
-  project_bots: Expect<
-    Same<DeclaredColumns<DB['project_bots']>, SchemaColumns['project_bots']>
-  >
   cli_family_authorities: Expect<
     Same<
       DeclaredColumns<DB['cli_family_authorities']>,

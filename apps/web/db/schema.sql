@@ -1473,28 +1473,6 @@ CREATE TABLE oauthClientAssertion (
   expiresAt TEXT NOT NULL
 );
 
-CREATE TABLE bot_destination_projects (
-  family_id TEXT NOT NULL REFERENCES cli_family_authorities(family_id) ON DELETE CASCADE,
-  project_id TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE RESTRICT,
-  project_name_snapshot TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  PRIMARY KEY (family_id, project_id)
-);
-CREATE INDEX bot_destination_projects_project_id ON bot_destination_projects(project_id);
-CREATE TRIGGER bot_destination_projects_validate_insert
-BEFORE INSERT ON bot_destination_projects
-WHEN NOT EXISTS (
-  SELECT 1 FROM cli_family_authorities f
-  JOIN users u ON u.id = f.user_id
-  JOIN artifact_containers p ON p.id = NEW.project_id
-  WHERE f.family_id = NEW.family_id AND f.preset = 'agent'
-    AND u.kind = 'bot'
-    AND p.kind = 'project' AND p.workspace_id = f.workspace_id
-    AND u.workspace_id = f.workspace_id
-)
-BEGIN
-  SELECT RAISE(ABORT, 'invalid bot destination');
-END;
 -- Per-bot lifecycle facts for the bot inventory. last_used_at is the last
 -- time the bot's credential authenticated a request, written at most once a
 -- day. The notice columns record that workspace admins were told, so the
@@ -1517,15 +1495,6 @@ CREATE TABLE bot_owners (
   owner_left_notice_at TEXT
 );
 CREATE INDEX bot_owners_owner_user_id ON bot_owners(owner_user_id);
--- Marks a bot a project manager made from a project page. PR4 drops it; the
--- bot's project roles and bot_owners decide everything about it now.
-CREATE TABLE project_bots (
-  bot_user_id  TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  project_id   TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE CASCADE,
-  issued_by_id TEXT REFERENCES users(id) ON DELETE SET NULL,
-  created_at   TEXT NOT NULL
-);
-CREATE INDEX project_bots_project_id ON project_bots(project_id);
 -- Operator-only identifiers; intentionally no product foreign keys.
 CREATE TABLE security_deception_signals (
   id TEXT PRIMARY KEY NOT NULL,
