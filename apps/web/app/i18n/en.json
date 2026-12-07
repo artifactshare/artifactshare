@@ -1,7 +1,8 @@
 {
   "settings.submissionInterrupted": "The response was interrupted. Check your connection and try again.",
   "settings.error.forbidden.title": "Access denied",
-  "settings.error.forbidden.description": "You need permission to view these settings.",
+  "settings.error.forbidden.description": "Only workspace admins can view these settings.",
+  "settings.error.forbidden.bots": "Only workspace admins can open the workspace-wide bot list. You can manage the bots in your own projects from that project's members.",
   "settings.error.missing.title": "Settings page not found",
   "settings.error.missing.description": "This settings page may have moved or been removed.",
   "settings.error.unexpected.title": "Settings unavailable",
@@ -1894,5 +1895,6 @@
   "team.bots.owner.changeConfirm.pick": "New owner",
   "team.bots.error.bot-owner-invalid": "That member cannot be the owner. Pick a member who is still in this workspace.",
   "team.activity.action.bot.owner.transfer": "Bot owner changed",
-  "team.activity.botStop.ownerLeft": "Nobody took it over"
+  "team.activity.botStop.ownerLeft": "Nobody took it over",
+  "settings.error.forbidden.bots.back": "Go to projects"
 }

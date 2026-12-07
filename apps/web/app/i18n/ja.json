@@ -1,7 +1,8 @@
 {
   "settings.submissionInterrupted": "通信が途切れました。接続を確認して、もう一度お試しください。",
   "settings.error.forbidden.title": "アクセスできません",
-  "settings.error.forbidden.description": "この設定を表示するには権限が必要です。",
+  "settings.error.forbidden.description": "この設定を表示できるのはワークスペース管理者だけです。",
+  "settings.error.forbidden.bots": "ワークスペース全体の bot 一覧を開けるのはワークスペース管理者だけです。自分のプロジェクトの bot は、そのプロジェクトのメンバーから管理できます。",
   "settings.error.missing.title": "設定ページが見つかりません",
   "settings.error.missing.description": "この設定ページは移動または削除された可能性があります。",
   "settings.error.unexpected.title": "設定を表示できません",
@@ -1894,5 +1895,6 @@
   "team.bots.owner.changeConfirm.pick": "新しい責任者",
   "team.bots.error.bot-owner-invalid": "このメンバーは責任者にできません。このワークスペースに残っているメンバーを選んでください。",
   "team.activity.action.bot.owner.transfer": "bot の責任者を変更",
-  "team.activity.botStop.ownerLeft": "引き継ぐ人がいませんでした"
+  "team.activity.botStop.ownerLeft": "引き継ぐ人がいませんでした",
+  "settings.error.forbidden.bots.back": "プロジェクト一覧へ"
 }
