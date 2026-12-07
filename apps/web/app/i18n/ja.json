@@ -811,6 +811,7 @@
   "visibilityDialog.grants.suggestions.empty": "一致する候補はありません",
   "visibilityDialog.grants.suggestions.count": "候補 {count} 件",
   "visibilityDialog.grants.removeAria": "{email} を削除",
+  "visibilityDialog.grants.removeBotAria": "{name} を削除",
   "visibilityDialog.grants.you": "（あなた）",
   "visibilityDialog.link.warn": "この URL はログインなしで誰でも閲覧できます。機密情報を含むファイルには使わないでください。",
   "visibilityDialog.link.unavailable": "このワークスペースではリンク共有が停止中です。ワークスペースのオーナーか管理者が設定から再開できます。",

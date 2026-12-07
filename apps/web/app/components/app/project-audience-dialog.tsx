@@ -47,8 +47,10 @@ import {
 } from '~/lib/grant-emails'
 import {
   DEFAULT_PROJECT_ADD_ROLE,
+  projectRoleFor,
   type ProjectShareRole,
 } from '~/lib/shareable-types'
+import type { RecipientSuggestion } from '~/lib/recipient-suggestions'
 
 interface ProjectAudienceDialogProps {
   open: boolean
@@ -118,8 +120,14 @@ function useProjectAudienceEditor({
 
   const getDefaultRole = (email: string): ProjectShareRole =>
     defaults.find((entry) => entry.email === email)?.role ?? 'viewer'
+  const userKindFor = (email: string) =>
+    view.visibleEntries.find((entry) => entry.email === email)?.user?.kind ??
+    null
 
-  const commitInput = async (value = state.input) => {
+  const commitInput = async (
+    value = state.input,
+    chosen?: RecipientSuggestion,
+  ) => {
     const emails = parseGrantEmails(value, viewerEmail)
     dispatch({ type: 'clear-input' })
     if (emails.length === 0) return
@@ -157,6 +165,22 @@ function useProjectAudienceEditor({
     })
 
     dispatch({ type: 'add-pending-entries', emails: limited })
+    if (chosen?.kind === 'bot' && limited.includes(chosen.email)) {
+      dispatch({
+        type: 'resolve-pending-entries',
+        entries: [
+          {
+            email: chosen.email,
+            user: {
+              id: chosen.userId,
+              name: chosen.name,
+              image: null,
+              kind: 'bot',
+            },
+          },
+        ],
+      })
+    }
 
     try {
       const res = await fetch(endpoint, {
@@ -200,7 +224,10 @@ function useProjectAudienceEditor({
           defaults.some((entry) => entry.email === email) &&
           !state.pendingRemoves.has(email)
         ) {
-          filteredRoleChanges.push({ email, role })
+          filteredRoleChanges.push({
+            email,
+            role: projectRoleFor(userKindFor(email), role),
+          })
         }
       }
 
@@ -211,7 +238,10 @@ function useProjectAudienceEditor({
                 email,
                 role: isOutside(email)
                   ? 'viewer'
-                  : (pendingAddRoles[email] ?? addRole),
+                  : projectRoleFor(
+                      userKindFor(email),
+                      pendingAddRoles[email] ?? addRole,
+                    ),
               })),
             }
           : {}),
@@ -333,7 +363,9 @@ export function ProjectAudienceDialog(props: ProjectAudienceDialogProps) {
                 excludedEmails={view.pendingAddEmails}
                 ownerEmail={props.viewerEmail}
                 onInputChange={editor.setInput}
-                onCommitInput={(value) => void editor.commitInput(value)}
+                onCommitInput={(value, chosen) =>
+                  void editor.commitInput(value, chosen)
+                }
               >
                 <RoleSelect
                   value={editor.addRole}

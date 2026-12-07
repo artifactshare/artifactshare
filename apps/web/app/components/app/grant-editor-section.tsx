@@ -28,7 +28,10 @@ import type {
 } from './grant-editor-state'
 import { XIcon } from '@phosphor-icons/react'
 import { RecipientSuggestionInput } from './recipient-suggestion-input'
-import type { RecipientSuggestionContext } from '~/lib/recipient-suggestions'
+import type {
+  RecipientSuggestion,
+  RecipientSuggestionContext,
+} from '~/lib/recipient-suggestions'
 import { parseGrantEmails } from '~/lib/grant-emails'
 
 export function GrantEditorSection({
@@ -50,7 +53,7 @@ interface GrantEditorInputProps {
   saving: boolean
   limitReached: boolean
   onInputChange: (value: string) => void
-  onCommitInput: (value?: string) => void
+  onCommitInput: (value?: string, chosen?: RecipientSuggestion) => void
   suggestionContext: RecipientSuggestionContext
   excludedEmails: ReadonlyArray<string>
   ownerEmail?: string | null
@@ -181,26 +184,11 @@ export function GrantEditorRow({
         image={identity.image}
         initial={identity.initial}
       />
-      <div className={grantsRowBodyClassName}>
-        <div
-          className={cn(
-            grantsRowTitleClassName,
-            entry.user?.name && 'font-medium',
-            pendingRemove && 'text-faint line-through',
-          )}
-        >
-          {identity.name}
-        </div>
-        <div
-          className={cn(
-            grantsRowSubClassName,
-            entry.user ? 'text-muted-foreground' : 'text-faint',
-            pendingRemove && 'text-faint line-through',
-          )}
-        >
-          {identity.description}
-        </div>
-      </div>
+      <GrantEditorRowText
+        entry={entry}
+        identity={identity}
+        pendingRemove={pendingRemove}
+      />
       {showRole ? (
         <div className={grantsRowMetaClassName}>{children}</div>
       ) : null}
@@ -221,9 +209,7 @@ export function GrantEditorRow({
           type="button"
           icon={XIcon}
           size="sm"
-          aria-label={t('visibilityDialog.grants.removeAria', {
-            email: entry.email,
-          })}
+          aria-label={identity.removeLabel}
           disabled={saving}
           onClick={() => onRemove(entry.email)}
         />
@@ -232,11 +218,66 @@ export function GrantEditorRow({
   )
 }
 
+function GrantEditorRowText({
+  entry,
+  identity,
+  pendingRemove,
+}: {
+  entry: GrantEditorEntry
+  identity: GrantIdentity
+  pendingRemove: boolean
+}) {
+  return (
+    <div className={grantsRowBodyClassName}>
+      <div
+        className={cn(
+          grantsRowTitleClassName,
+          entry.user?.name && 'font-medium',
+          pendingRemove && 'text-faint line-through',
+        )}
+      >
+        {identity.name}
+      </div>
+      {identity.description === null ? null : (
+        <div
+          className={cn(
+            grantsRowSubClassName,
+            entry.user ? 'text-muted-foreground' : 'text-faint',
+            pendingRemove && 'text-faint line-through',
+          )}
+        >
+          {identity.description}
+        </div>
+      )}
+    </div>
+  )
+}
+
+interface GrantIdentity {
+  id: string
+  image: string | null
+  initial: string
+  name: string
+  description: string | null
+  removeLabel: string
+}
+
 function grantIdentity(
   entry: GrantEditorRowProps['entry'],
   showRole: boolean | undefined,
   t: ReturnType<typeof useT>['t'],
-) {
+): GrantIdentity {
+  if (entry.user?.kind === 'bot') {
+    const name = entry.user.name ?? entry.email
+    return {
+      id: entry.user.id,
+      image: null,
+      initial: getOwnerInitial(entry.user.name, entry.email),
+      name,
+      description: null,
+      removeLabel: t('visibilityDialog.grants.removeBotAria', { name }),
+    }
+  }
   const description = !entry.user
     ? t('visibilityDialog.grants.pending')
     : showRole
@@ -248,5 +289,8 @@ function grantIdentity(
     initial: getOwnerInitial(entry.user?.name ?? null, entry.email),
     name: entry.user?.name ?? entry.email,
     description,
+    removeLabel: t('visibilityDialog.grants.removeAria', {
+      email: entry.email,
+    }),
   }
 }

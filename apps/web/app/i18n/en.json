@@ -811,6 +811,7 @@
   "visibilityDialog.grants.suggestions.empty": "No matching people",
   "visibilityDialog.grants.suggestions.count": "{count} suggestions",
   "visibilityDialog.grants.removeAria": "Remove {email}",
+  "visibilityDialog.grants.removeBotAria": "Remove {name}",
   "visibilityDialog.grants.you": "(you)",
   "visibilityDialog.link.warn": "Anyone with this URL can view without signing in. Do not use for files with confidential information.",
   "visibilityDialog.link.unavailable": "Link sharing is paused for this workspace. The workspace owner or an admin can resume it in Settings.",
