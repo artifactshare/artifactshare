@@ -470,37 +470,43 @@ describe('/settings/bots page', () => {
     name: 'Deploy bot',
     email: 'bot-abc@bots.artifactshare.invalid',
     botStoppedAt: null,
-    projectId: 'proj1',
-    projectName: 'Project 1',
-    projectNameSnapshot: 'Project 1',
     credentialLive: true,
     lastUsedAt: '2026-07-01T00:00:00.000Z',
     autoStopAt: null,
+    projectRoles: [],
   }
 
-  test('shows approved destinations and primary with editing available when creation is off', () => {
+  test('shows every project the bot is in with its role and an archived marker', () => {
     const html = renderWithBots([
       {
         ...activeBot,
-        approvedProjects: [
-          { id: 'proj1', name: 'Reports', unavailable: false },
-          { id: 'prj2', name: 'Management', unavailable: true },
+        projectRoles: [
+          {
+            id: 'proj1',
+            name: 'Reports',
+            role: 'contributor',
+            archived: false,
+          },
+          { id: 'prj2', name: 'Management', role: 'viewer', archived: true },
         ],
       },
     ])
     expect(html).toContain('Reports')
     expect(html).toContain('Management')
-    expect(html).toContain('Primary')
-    expect(html).toContain('Unavailable')
-    expect(html).toContain('Edit destinations')
+    expect(html).toContain('Can post')
+    expect(html).toContain('View only')
+    expect(html).toContain('Archived')
   })
 
-  test('active bots render badge, status, email, destination, and actions', () => {
+  test('a bot in no project says so', () => {
+    expect(renderWithBots([activeBot])).toContain('Not in any project')
+  })
+
+  test('active bots render badge, status, email, and actions', () => {
     const html = renderWithBots([activeBot])
     expect(html).toContain('bot-badge')
     expect(html).toContain('Active')
     expect(html).toContain('bot-abc@bots.artifactshare.invalid')
-    expect(html).toContain('Project 1')
     expect(html).toContain('Stop')
     expect(html).toContain('Reissue token')
   })
@@ -530,16 +536,5 @@ describe('/settings/bots page', () => {
     expect(stoppedHtml).not.toContain('>Reissue token<')
     // Stopped rows expose no stop/reissue buttons.
     expect(stoppedHtml).not.toContain('>team.bots.stop<')
-  })
-
-  test('deleted destination falls back to the snapshot label', () => {
-    const orphaned = {
-      ...activeBot,
-      projectId: null,
-      projectName: null,
-      projectNameSnapshot: 'Old project',
-    }
-    const html = renderWithBots([orphaned])
-    expect(html).toContain('Old project (deleted)')
   })
 })

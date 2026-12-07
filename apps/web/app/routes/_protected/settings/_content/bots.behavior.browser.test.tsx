@@ -14,7 +14,7 @@ import { action as botAction } from './bots'
 import { settingsAdminGate } from '../+lib/settings-admin.server'
 import { reproHoldAt } from '~/test/repro-hold'
 const services = vi.hoisted(() => ({
-  updateWorkspaceBotDestinations: vi.fn(),
+  removeBotProjectRole: vi.fn(),
   createWorkspaceBot: vi.fn(),
   stopWorkspaceBot: vi.fn(),
   cancelWorkspaceBot: vi.fn(),
@@ -59,36 +59,27 @@ const bot = {
   name: 'Reporting bot',
   email: 'reports@bots.artifactshare.invalid',
   botStoppedAt: null,
-  projectId: 'a',
-  projectName: 'Reports',
-  projectNameSnapshot: 'Reports',
   credentialLive: true,
   lastUsedAt: null,
   autoStopAt: null,
   cancelable: false,
-  destinationRevision: 'revision',
-  approvedProjects: [
-    { id: 'a', name: 'Reports', unavailable: false },
-    { id: 'b', name: 'Management', unavailable: false },
+  projectRoles: [
+    { id: 'a', name: 'Reports', role: 'contributor' as const, archived: false },
+    { id: 'b', name: 'Management', role: 'viewer' as const, archived: false },
   ],
 }
 
-test('requires explicit primary replacement, preserves failed input and prevents duplicate saves', async () => {
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-    Response.json({ projects: [], preferredProject: null, nextCursor: null }),
-  )
+test('lists every project with its role and removes the bot from one of them', async () => {
   await page.viewport(390, 400)
   const saved: unknown[] = []
   let release: (() => void) | undefined
-  services.updateWorkspaceBotDestinations.mockImplementation(
-    (_db, _user, input) => {
-      saved.push({ intent: 'destinations', ...input })
-      if (saved.length === 1) return { kind: 'bot-destination-invalid' }
-      return new Promise((resolve) => {
-        release = () => resolve({ kind: 'ok' })
-      })
-    },
-  )
+  services.removeBotProjectRole.mockImplementation((_db, _user, input) => {
+    saved.push({ intent: 'remove-project', ...input })
+    if (saved.length === 1) return { kind: 'not-found' }
+    return new Promise((resolve) => {
+      release = () => resolve({ kind: 'ok' })
+    })
+  })
   const router = createMemoryRouter(
     [
       {
@@ -98,9 +89,14 @@ test('requires explicit primary replacement, preserves failed input and prevents
             bots={[
               {
                 ...bot,
-                approvedProjects: [
-                  ...bot.approvedProjects,
-                  { id: 'c', name: 'Archived', unavailable: true },
+                projectRoles: [
+                  ...bot.projectRoles,
+                  {
+                    id: 'c',
+                    name: 'Archived',
+                    role: 'contributor' as const,
+                    archived: true,
+                  },
                 ],
               },
             ]}
@@ -129,91 +125,59 @@ test('requires explicit primary replacement, preserves failed input and prevents
     expect(tableContainer.scrollWidth).toBeLessThanOrEqual(
       tableContainer.clientWidth,
     )
-    const edit = page.getByRole('button', {
-      name: 'Edit destinations',
+    await expect
+      .element(page.getByText('Projects:', { exact: true }))
+      .toBeVisible()
+    const rows = page.getByTestId('bot-project')
+    await expect.element(rows.nth(0)).toHaveTextContent('ReportsCan postRemove')
+    await expect
+      .element(rows.nth(1))
+      .toHaveTextContent('ManagementView onlyRemove')
+    await expect
+      .element(rows.nth(2))
+      .toHaveTextContent('ArchivedCan post \u00b7 ArchivedRemove')
+    expect(rows.nth(2).element().getAttribute('data-archived')).toBe('true')
+    const remove = page.getByRole('button', {
+      name: 'Remove Reporting bot from Management',
       exact: true,
     })
-    const bounds = edit.element().getBoundingClientRect()
+    const bounds = remove.element().getBoundingClientRect()
     expect(bounds.left).toBeGreaterThanOrEqual(0)
     expect(bounds.right).toBeLessThanOrEqual(390)
-    await expect
-      .element(page.getByText('Last used:', { exact: true }))
-      .toBeVisible()
-    await edit.click()
-    const dialog = page.getByRole('dialog')
+    await remove.click()
+    const dialog = page.getByRole('alertdialog')
     await expect.element(dialog).toBeVisible()
-    expect(dialog.element().getBoundingClientRect().height).toBeLessThanOrEqual(
-      400,
-    )
-    expect(container.scrollWidth).toBeLessThanOrEqual(390)
     await expect
       .element(
-        dialog.getByRole('radio', {
-          name: 'Archived · Unavailable',
+        dialog.getByText('Remove Reporting bot from Management?', {
           exact: true,
         }),
       )
-      .toBeDisabled()
-    await dialog
-      .getByRole('button', { name: 'Remove Archived', exact: true })
-      .click()
-    await expect
-      .element(
-        dialog.getByRole('button', { name: 'Remove Reports', exact: true }),
-      )
-      .toBeDisabled()
-    await dialog.getByRole('radio', { name: 'Management', exact: true }).click()
-    await dialog
-      .getByRole('button', { name: 'Remove Reports', exact: true })
-      .click()
-    await expect
-      .element(
-        dialog.getByRole('button', { name: 'Remove Management', exact: true }),
-      )
-      .toBeDisabled()
-    const save = dialog.getByRole('button', {
-      name: 'Save destinations',
+      .toBeVisible()
+    const confirm = dialog.getByRole('button', {
+      name: 'Remove from project',
       exact: true,
     })
-    await save.click()
+    expect(confirm.element().className).toContain('bg-destructive')
+    await confirm.click()
     await expect.element(dialog.getByRole('alert')).toBeVisible()
+    await confirm.click()
     await expect
-      .element(
-        dialog.getByRole('radio', {
-          name: 'Management (Primary)',
-          exact: true,
-        }),
-      )
-      .toBeChecked()
-    await save.click()
-    await expect.element(save).toBeDisabled()
-    await expect
-      .poll(() => saved)
-      .toEqual(
-        [1, 2].map(() => ({
-          intent: 'destinations',
-          botUserId: 'reports',
-          projectId: 'b',
-          projectIds: ['b'],
-          viewerProjectIds: [],
-          revision: 'revision',
-        })),
-      )
+      .element(dialog.getByRole('button', { name: 'Removing…', exact: true }))
+      .toBeDisabled()
     await act(async () => release!())
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+    await expect.element(dialog).not.toBeInTheDocument()
     await expect
-      .element(
-        page.getByRole('button', { name: 'Edit destinations', exact: true }),
-      )
-      .toHaveFocus()
-    await page
-      .getByRole('button', { name: 'Edit destinations', exact: true })
-      .click()
-    await expect
-      .element(
-        page.getByRole('button', { name: 'Save destinations', exact: true }),
-      )
-      .toBeEnabled()
+      .element(page.getByRole('status'))
+      .toHaveTextContent('Removed Reporting bot from Management.')
+    expect(document.activeElement?.id).toBe('bot-row-reports')
+    expect(saved).toEqual(
+      [1, 2].map(() => ({
+        intent: 'remove-project',
+        botUserId: 'reports',
+        projectId: 'b',
+      })),
+    )
   } finally {
     await act(async () => root.unmount())
     router.dispose()
@@ -222,112 +186,7 @@ test('requires explicit primary replacement, preserves failed input and prevents
   }
 })
 
-test('the destinations dialog lists, removes and adds view-only projects and saves them', async () => {
-  const candidate = {
-    id: 'w',
-    name: 'Wiki',
-    baseVisibility: 'workspace',
-    updatedAt: '2026-01-01',
-  }
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-    Response.json({
-      projects: [candidate],
-      preferredProject: null,
-      nextCursor: null,
-    }),
-  )
-  const saved: unknown[] = []
-  services.updateWorkspaceBotDestinations.mockImplementation(
-    (_db, _user, input) => {
-      saved.push(input)
-      return { kind: 'ok' }
-    },
-  )
-  const router = createMemoryRouter(
-    [
-      {
-        path: '/settings/bots',
-        element: (
-          <BotSection
-            bots={[
-              {
-                ...bot,
-                viewerProjects: [{ id: 'h', name: 'Handbook' }],
-              },
-            ]}
-            canCreate={false}
-          />
-        ),
-        action: submitBot,
-      },
-    ],
-    { initialEntries: ['/settings/bots'] },
-  )
-  const container = document.createElement('div')
-  document.body.appendChild(container)
-  const root = createRoot(container)
-  try {
-    await act(async () =>
-      root.render(
-        <LocaleProvider locale={language.locale}>
-          <RouterProvider router={router} />
-        </LocaleProvider>,
-      ),
-    )
-    await expect
-      .element(page.getByText('Handbook · View only', { exact: true }).last())
-      .toBeVisible()
-    await page
-      .getByRole('button', { name: 'Edit destinations', exact: true })
-      .click()
-    const dialog = page.getByRole('dialog')
-    const viewerProjects = dialog.getByRole('group', {
-      name: 'View-only projects',
-      exact: true,
-    })
-    await expect.element(viewerProjects).toBeVisible()
-    await expect
-      .element(viewerProjects.getByText('Handbook', { exact: true }))
-      .toBeVisible()
-    await viewerProjects
-      .getByRole('button', { name: 'Remove Handbook', exact: true })
-      .click()
-    await expect
-      .element(
-        viewerProjects.getByText('No view-only projects yet.', {
-          exact: true,
-        }),
-      )
-      .toBeVisible()
-    await viewerProjects.getByRole('button', { name: /^Wiki/ }).click()
-    await viewerProjects
-      .getByRole('button', { name: 'Add view-only project', exact: true })
-      .click()
-    await expect
-      .element(viewerProjects.getByText('Wiki', { exact: true }))
-      .toBeVisible()
-    await dialog
-      .getByRole('button', { name: 'Save destinations', exact: true })
-      .click()
-    await expect
-      .poll(() => saved)
-      .toEqual([
-        {
-          botUserId: 'reports',
-          projectId: 'a',
-          projectIds: ['a', 'b'],
-          viewerProjectIds: ['w'],
-          revision: 'revision',
-        },
-      ])
-  } finally {
-    await act(async () => root.unmount())
-    router.dispose()
-    container.remove()
-  }
-})
-
-test('creation uses the existing picker and recovers from candidate failure and empty candidates', async () => {
+test('creation picks one project and recovers from candidate failure and empty candidates', async () => {
   const candidate = {
     id: 'b',
     name: 'Management',
@@ -393,15 +252,7 @@ test('creation uses the existing picker and recovers from candidate failure and 
     await dialog.getByRole('button', { name: 'Retry', exact: true }).click()
     await expect
       .element(
-        dialog.getByText(
-          'No destinations added yet. Choose a project and select Add destination.',
-          { exact: true },
-        ),
-      )
-      .toBeVisible()
-    await expect
-      .element(
-        dialog.getByRole('group', { name: 'Project to add', exact: true }),
+        dialog.getByRole('group', { name: 'First project', exact: true }),
       )
       .toBeVisible()
     await expect
@@ -411,60 +262,16 @@ test('creation uses the existing picker and recovers from candidate failure and 
       await page.viewport(width, 800)
       const element = dialog.element() as HTMLElement
       expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth)
-      await expect
-        .element(
-          dialog.getByText(
-            'Select a replacement primary before removing the current primary. Keep at least one destination.',
-            { exact: true },
-          ),
-        )
-        .not.toBeInTheDocument()
-      const addBounds = dialog
-        .getByRole('button', { name: 'Add destination', exact: true })
-        .element()
-        .getBoundingClientRect()
-      expect(addBounds.right).toBeLessThanOrEqual(
-        element.getBoundingClientRect().right,
-      )
-    }
-    await dialog.getByRole('button', { name: /^Management/ }).click()
-    await expect
-      .element(
-        dialog.getByRole('button', { name: 'Add destination', exact: true }),
-      )
-      .toBeEnabled()
-    await dialog
-      .getByRole('button', { name: 'Add destination', exact: true })
-      .click()
-    await expect
-      .element(dialog.getByRole('button', { name: /^Management/ }))
-      .not.toBeInTheDocument()
-    await expect
-      .element(
-        dialog.getByText('All listed projects have been added.', {
-          exact: true,
-        }),
-      )
-      .toBeVisible()
-    await expect
-      .element(
-        dialog.getByText(
-          'Select a replacement primary before removing the current primary. Keep at least one destination.',
-          { exact: true },
-        ),
-      )
-      .toBeVisible()
-    for (const width of [390, 1280]) {
-      await page.viewport(width, 800)
       const hint = dialog
         .getByText(
-          'Select a replacement primary before removing the current primary. Keep at least one destination.',
+          "The bot joins this project as a contributor. Add it to more projects from each project's members.",
           { exact: true },
         )
         .element()
       expect(getComputedStyle(hint).whiteSpace).toBe('normal')
       expect(hint.scrollWidth).toBeLessThanOrEqual(hint.clientWidth)
     }
+    await dialog.getByRole('button', { name: /^Management/ }).click()
     await dialog
       .getByRole('textbox', { name: 'Bot name', exact: true })
       .fill('Reports')
@@ -473,12 +280,7 @@ test('creation uses the existing picker and recovers from candidate failure and 
       .click()
     await vi.waitFor(() =>
       expect(saved).toEqual([
-        {
-          intent: 'create',
-          name: 'Reports',
-          projectId: 'b',
-          projectIds: ['b'],
-        },
+        { intent: 'create', name: 'Reports', projectId: 'b' },
       ]),
     )
     await expect
@@ -491,102 +293,6 @@ test('creation uses the existing picker and recovers from candidate failure and 
     await page.viewport(1280, 800)
   }
 })
-
-test.each(['bot-conflict', 'bot-stopped'])(
-  '%s preserves the draft and refreshes only a revision conflict',
-  async (code) => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-      Response.json({ projects: [], preferredProject: null, nextCursor: null }),
-    )
-    let revision = 'original'
-    const saved: { revision: string }[] = []
-    const loader = vi.fn(() => [{ ...bot, destinationRevision: revision }])
-    function Inventory() {
-      const bots = useLoaderData<typeof loader>()
-      return <BotSection bots={bots} canCreate={false} />
-    }
-    services.updateWorkspaceBotDestinations.mockImplementation(
-      (_db, _user, input) => {
-        saved.push(input)
-        if (saved.length === 1) {
-          revision = 'current'
-          return { kind: code }
-        }
-        return { kind: input.revision === revision ? 'ok' : 'bot-conflict' }
-      },
-    )
-    const router = createMemoryRouter(
-      [
-        {
-          path: '/settings/bots',
-          loader,
-          Component: Inventory,
-          action: submitBot,
-        },
-      ],
-      { initialEntries: ['/settings/bots'] },
-    )
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-    const root = createRoot(container)
-    try {
-      await act(async () =>
-        root.render(
-          <LocaleProvider locale={language.locale}>
-            <RouterProvider router={router} />
-          </LocaleProvider>,
-        ),
-      )
-      const edit = page.getByRole('button', {
-        name: 'Edit destinations',
-        exact: true,
-      })
-      await edit.click()
-      await page.getByRole('radio', { name: 'Management', exact: true }).click()
-      await page
-        .getByRole('button', { name: 'Save destinations', exact: true })
-        .click()
-      await expect.element(page.getByRole('alert')).toBeVisible()
-      await expect
-        .element(
-          page.getByRole('radio', {
-            name: 'Management (Primary)',
-            exact: true,
-          }),
-        )
-        .toBeChecked()
-      const save = page.getByRole('button', {
-        name: 'Save destinations',
-        exact: true,
-      })
-      if (code === 'bot-stopped') {
-        await expect.element(save).toBeEnabled()
-        expect(loader).toHaveBeenCalledTimes(1)
-        return
-      }
-      await expect.element(save).toBeDisabled()
-      await vi.waitFor(() => expect(loader).toHaveBeenCalledTimes(2))
-      await page
-        .getByRole('button', { name: 'Close', exact: true })
-        .first()
-        .click()
-      await edit.click()
-      await page
-        .getByRole('button', { name: 'Save destinations', exact: true })
-        .click()
-      await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
-      expect(saved.map((input) => input.revision)).toEqual([
-        'original',
-        'current',
-      ])
-    } finally {
-      await act(async () => root.unmount())
-      router.dispose()
-      container.remove()
-      await page.viewport(1280, 800)
-    }
-  },
-)
 
 // Browser witness: Radix automatic dismissal and alert geometry cannot be
 // established by a service or static-markup test.
@@ -897,7 +603,7 @@ test.each([
 )
 
 test.each(['en', 'ja'] as const)(
-  'preferred project needs Add destination before creation (%s)',
+  'the preferred project is preselected and creation needs only a name (%s)',
   async (locale) => {
     language.locale = locale
     const { t } = bindI18n(locale)
@@ -935,12 +641,6 @@ test.each(['en', 'ja'] as const)(
       await expect
         .element(dialog.getByRole('button', { name: /Reports/ }))
         .toHaveAttribute('aria-pressed', 'true')
-      await dialog
-        .getByRole('textbox', { name: t('team.bots.add.nameLabel') })
-        .fill('Weekly reports')
-      await expect
-        .element(dialog.getByText(t('team.bots.emptyDestinations')))
-        .toBeVisible()
       const create = dialog.getByRole('button', {
         name: t('team.bots.add.submit'),
         exact: true,
@@ -948,20 +648,10 @@ test.each(['en', 'ja'] as const)(
       await expect.element(create).toBeDisabled()
       const reason = create.element().previousElementSibling!
       await expect.element(page.elementLocator(reason)).toBeVisible()
-      expect(reason.textContent).toBe(
-        locale === 'en'
-          ? 'Choose a project and click “Add destination” to set the primary destination.'
-          : 'プロジェクトを選び、「投稿先を追加」を押して既定の投稿先を決めてください。',
-      )
+      expect(reason.textContent).toBe(t('team.bots.add.nameRequired'))
       await dialog
-        .getByRole('button', {
-          name: t('team.bots.addDestination'),
-          exact: true,
-        })
-        .click()
-      await expect
-        .element(dialog.getByRole('radio', { name: /Reports/ }))
-        .toBeChecked()
+        .getByRole('textbox', { name: t('team.bots.add.nameLabel') })
+        .fill('Weekly reports')
       await expect.element(create).toBeEnabled()
     } finally {
       await act(async () => root.unmount())

@@ -7,7 +7,7 @@ vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 const services = vi.hoisted(() => ({
   isFlagOn: vi.fn(),
-  updateWorkspaceBotDestinations: vi.fn(),
+  removeBotProjectRole: vi.fn(),
 }))
 
 const db = vi.hoisted(() => ({}))
@@ -23,7 +23,7 @@ vi.mock('~/modules/membership', async (importOriginal) => ({
   createWorkspaceBot: vi.fn(),
   reissueWorkspaceBotCredential: vi.fn(),
   stopWorkspaceBot: vi.fn(),
-  updateWorkspaceBotDestinations: services.updateWorkspaceBotDestinations,
+  removeBotProjectRole: services.removeBotProjectRole,
 }))
 
 import { action } from './bots'
@@ -38,23 +38,20 @@ function admittedContext() {
   return context
 }
 
-test.each(['ok', 'forbidden', 'bot-conflict', 'bot-stopped'] as const)(
-  'destination action is available with creation off and preserves %s result',
+test.each(['ok', 'forbidden', 'not-found'] as const)(
+  'removing a project role is available with creation off and preserves %s result',
   async (kind) => {
     services.isFlagOn.mockResolvedValue(false)
-    services.updateWorkspaceBotDestinations.mockResolvedValue({ kind })
-    const input = {
-      intent: 'destinations',
-      botUserId: 'bot',
-      projectId: 'b',
-      projectIds: ['a', 'b'],
-      revision: 'latest',
-    }
+    services.removeBotProjectRole.mockResolvedValue({ kind })
     const response = await action(
       actionArgs({
         request: new Request('https://example.com/settings/bots', {
           method: 'POST',
-          body: JSON.stringify(input),
+          body: JSON.stringify({
+            intent: 'remove-project',
+            botUserId: 'bot',
+            projectId: 'b',
+          }),
         }),
         context: admittedContext(),
       }),
@@ -62,64 +59,27 @@ test.each(['ok', 'forbidden', 'bot-conflict', 'bot-stopped'] as const)(
     expect(response.data).toEqual({
       ok: kind === 'ok',
       code: kind,
-      intent: 'destinations',
+      intent: 'remove-project',
     })
     expect(response.init?.status).toBe(
-      kind === 'ok' ? 200 : kind === 'forbidden' ? 403 : 409,
+      kind === 'ok' ? 200 : kind === 'forbidden' ? 403 : 404,
     )
-    expect(services.updateWorkspaceBotDestinations).toHaveBeenLastCalledWith(
+    expect(services.removeBotProjectRole).toHaveBeenLastCalledWith(
       db,
       { id: viewer.id, workspaceId: viewer.workspaceId },
-      {
-        botUserId: 'bot',
-        projectId: 'b',
-        projectIds: ['a', 'b'],
-        revision: 'latest',
-      },
+      { botUserId: 'bot', projectId: 'b' },
     )
   },
 )
 
-test('destination action forwards the view-only projects', async () => {
-  services.updateWorkspaceBotDestinations.mockResolvedValue({ kind: 'ok' })
-  const input = {
-    intent: 'destinations',
-    botUserId: 'bot',
-    projectId: 'b',
-    projectIds: ['b'],
-    viewerProjectIds: ['c'],
-    revision: 'latest',
-  }
-  const response = await action(
-    actionArgs({
-      request: new Request('https://example.com/settings/bots', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      }),
-      context: admittedContext(),
-    }),
-  )
-  expect(response.init?.status).toBe(200)
-  expect(services.updateWorkspaceBotDestinations).toHaveBeenLastCalledWith(
-    db,
-    { id: viewer.id, workspaceId: viewer.workspaceId },
-    {
-      botUserId: 'bot',
-      projectId: 'b',
-      projectIds: ['b'],
-      viewerProjectIds: ['c'],
-      revision: 'latest',
-    },
-  )
-})
-
 test.each([
-  { intent: 'destinations', botUserId: 'bot', projectId: 'b' },
+  { intent: 'remove-project', botUserId: 'bot' },
+  { intent: 'remove-project', botUserId: 'bot', projectId: '' },
   { intent: 'stop', botUserId: '' },
   { intent: 'rename', botUserId: 'bot' },
   'not an object',
 ])('rejects a malformed bot request as invalid-body: %j', async (input) => {
-  services.updateWorkspaceBotDestinations.mockClear()
+  services.removeBotProjectRole.mockClear()
   const response = await action(
     actionArgs({
       request: new Request('https://example.com/settings/bots', {
@@ -131,5 +91,5 @@ test.each([
   )
   expect(response.data).toMatchObject({ ok: false, code: 'invalid-body' })
   expect(response.init?.status).toBe(400)
-  expect(services.updateWorkspaceBotDestinations).not.toHaveBeenCalled()
+  expect(services.removeBotProjectRole).not.toHaveBeenCalled()
 })

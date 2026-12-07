@@ -20,7 +20,9 @@ vi.mock('cloudflare:workers', () => ({
 
 import { createDb } from '../services/db.server'
 import { uploadShareable } from '../modules/publish'
+import type { Kysely } from 'kysely'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
+import type { DB } from '~/types/db'
 
 const server = createTestHarness({
   root: fileURLToPath(new URL('../..', import.meta.url)),
@@ -145,7 +147,27 @@ async function audience(projectId: string, email: string) {
   ).results.map((row) => row.role)
 }
 
-test('a new bot gets a Can post audience row on each destination, a workspace project included', async () => {
+async function saveAudience(
+  db: Kysely<DB>,
+  actor: { id: string; workspaceId: string; email: string },
+  projectId: string,
+  payload: {
+    addEntries?: { email: string; role: 'viewer' | 'contributor' }[]
+    roleChanges?: { email: string; role: 'viewer' | 'contributor' }[]
+    removeEmails?: string[]
+  },
+) {
+  const { saveProjectShareDefaults } = await import('~/modules/organize')
+  return saveProjectShareDefaults(
+    db,
+    actor.workspaceId,
+    projectId,
+    { ...actor, emailVerified: true },
+    payload,
+  )
+}
+
+test('a new bot gets a Can post audience row on its own project and nothing on the other workspace projects', async () => {
   const { createWorkspaceBot } = await import('~/modules/membership')
   const prefix = 'grant'
   const actor = await seedWorkspace(prefix)
@@ -156,40 +178,79 @@ test('a new bot gets a Can post audience row on each destination, a workspace pr
   const bot = await createWorkspaceBot(db, actor, {
     name: 'Reports',
     projectId: open,
-    projectIds: [open, second, closed],
   })
   if (bot.kind !== 'ok') throw new Error(bot.kind)
-  for (const project of [open, second, closed])
-    expect(await audience(project, bot.email), project).toEqual(['contributor'])
+  expect(await audience(open, bot.email)).toEqual(['contributor'])
+  for (const project of [second, closed])
+    expect(await audience(project, bot.email), project).toEqual([])
   await db.destroy()
 })
 
-test('changing destinations gives a newly added workspace project a Can post audience row', async () => {
-  const { createWorkspaceBot, listWorkspaceBots } =
+test('a Can post role in another project lets the bot post there until an admin removes it', async () => {
+  const { createWorkspaceBot, listWorkspaceBots, removeBotProjectRole } =
     await import('~/modules/membership')
-  const { updateWorkspaceBotDestinations } =
-    await import('~/modules/membership')
+  const { isAgentPublishableDestination } = await import('../modules/access')
   const prefix = 'update'
   const actor = await seedWorkspace(prefix)
   const open = await seedProject(prefix, 'open', 'workspace')
-  const added = await seedProject(prefix, 'added', 'workspace')
+  const added = await seedProject(prefix, 'added', 'private')
   const db = createDb(database)
-  const bot = await createWorkspaceBot(db, actor, {
+  const created = await createWorkspaceBot(db, actor, {
     name: 'Reports',
     projectId: open,
-    projectIds: [open],
   })
-  if (bot.kind !== 'ok') throw new Error(bot.kind)
-  const inventory = (await listWorkspaceBots(db, actor.workspaceId))[0]!
+  if (created.kind !== 'ok') throw new Error(created.kind)
+  const family = await db
+    .selectFrom('cli_family_authorities')
+    .selectAll()
+    .where('user_id', '=', created.botUserId)
+    .executeTakeFirstOrThrow()
+  const authority: Extract<CliAuthority, { kind: 'agent' }> = {
+    kind: 'agent',
+    ordinaryBot: true,
+    familyId: family.family_id,
+    workspaceId: actor.workspaceId,
+    projectId: open,
+    projectNameSnapshot: 'open',
+    agentProfileId: family.agent_profile_id!,
+  }
+  const bot = sessionUser({
+    id: created.botUserId,
+    workspaceId: actor.workspaceId,
+    email: created.email,
+    kind: 'bot',
+  })
+  expect(await isAgentPublishableDestination(db, bot, authority, added)).toBe(
+    false,
+  )
   expect(
-    await updateWorkspaceBotDestinations(db, actor, {
-      botUserId: bot.botUserId,
-      projectId: open,
-      projectIds: [open, added],
-      revision: inventory.destinationRevision!,
+    await saveAudience(db, actor, added, {
+      addEntries: [{ email: created.email, role: 'contributor' }],
+    }),
+  ).toBe('ok')
+  expect(await audience(added, created.email)).toEqual(['contributor'])
+  expect(await isAgentPublishableDestination(db, bot, authority, added)).toBe(
+    true,
+  )
+  expect(
+    (await listWorkspaceBots(db, actor.workspaceId))[0]!.projectRoles,
+  ).toEqual([
+    { id: added, name: 'added', role: 'contributor', archived: false },
+    { id: open, name: 'open', role: 'contributor', archived: false },
+  ])
+  expect(
+    await removeBotProjectRole(db, actor, {
+      botUserId: created.botUserId,
+      projectId: added,
     }),
   ).toEqual({ kind: 'ok' })
-  expect(await audience(added, bot.email)).toEqual(['contributor'])
+  expect(await audience(added, created.email)).toEqual([])
+  expect(await isAgentPublishableDestination(db, bot, authority, added)).toBe(
+    false,
+  )
+  expect(await isAgentPublishableDestination(db, bot, authority, open)).toBe(
+    true,
+  )
   await db.destroy()
 })
 
@@ -216,15 +277,14 @@ test('a bot reads, lists, finds, comments on and posts to exactly the projects w
   const created = await createWorkspaceBot(db, actor, {
     name: 'Reports',
     projectId: projects.destination,
-    projectIds: [projects.destination, projects.downgraded],
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
   await database.batch([
     database
       .prepare(
-        "UPDATE project_share_defaults SET role = 'viewer' WHERE project_container_id = ? AND email = ?",
+        "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at) VALUES (?, ?, ?, 'viewer', ?, ?)",
       )
-      .bind(projects.downgraded, created.email),
+      .bind(`${prefix}-downgraded`, projects.downgraded, created.email, at, at),
     database
       .prepare(
         "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at) VALUES (?, ?, ?, 'viewer', ?, ?)",
@@ -306,46 +366,38 @@ test('a bot reads, lists, finds, comments on and posts to exactly the projects w
   await db.destroy()
 })
 
-test('an admin gives a bot view-only projects from its destinations, which it reads but cannot post to, and takes them away again', async () => {
-  const { createWorkspaceBot, listWorkspaceBots } =
-    await import('~/modules/membership')
-  const { updateWorkspaceBotDestinations } =
+test('a view-only role lets a bot read but not post, and an admin takes it away again', async () => {
+  const { createWorkspaceBot, listWorkspaceBots, removeBotProjectRole } =
     await import('~/modules/membership')
   const { isAgentPublishableDestination } = await import('../modules/access')
   const prefix = 'viewer'
   const actor = await seedWorkspace(prefix)
-  const destination = await seedProject(prefix, 'destination', 'workspace')
+  const home = await seedProject(prefix, 'home', 'workspace')
   const handbook = await seedProject(prefix, 'handbook', 'private')
   const wiki = await seedProject(prefix, 'wiki', 'workspace')
   const db = createDb(database)
   const created = await createWorkspaceBot(db, actor, {
     name: 'Reports',
-    projectId: destination,
-    projectIds: [destination],
+    projectId: home,
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
-  const inventory = async () =>
-    (await listWorkspaceBots(db, actor.workspaceId))[0]!
-  const save = async (viewerProjectIds: unknown) =>
-    updateWorkspaceBotDestinations(db, actor, {
-      botUserId: created.botUserId,
-      projectId: destination,
-      projectIds: [destination],
-      viewerProjectIds,
-      revision: (await inventory()).destinationRevision!,
-    })
-  expect((await inventory()).viewerProjects).toEqual([])
-  expect(await save([destination])).toEqual({
-    kind: 'bot-destination-invalid',
-  })
-  expect(await save([handbook, wiki])).toEqual({ kind: 'ok' })
-  expect((await inventory()).viewerProjects).toEqual([
-    { id: handbook, name: 'handbook' },
-    { id: wiki, name: 'wiki' },
+  const roles = async () =>
+    (await listWorkspaceBots(db, actor.workspaceId))[0]!.projectRoles
+  expect(await roles()).toEqual([
+    { id: home, name: 'home', role: 'contributor', archived: false },
   ])
   for (const project of [handbook, wiki])
-    expect(await audience(project, created.email), project).toEqual(['viewer'])
-  expect(await audience(destination, created.email)).toEqual(['contributor'])
+    expect(
+      await saveAudience(db, actor, project, {
+        addEntries: [{ email: created.email, role: 'viewer' }],
+      }),
+      project,
+    ).toBe('ok')
+  expect(await roles()).toEqual([
+    { id: handbook, name: 'handbook', role: 'viewer', archived: false },
+    { id: home, name: 'home', role: 'contributor', archived: false },
+    { id: wiki, name: 'wiki', role: 'viewer', archived: false },
+  ])
   const family = await db
     .selectFrom('cli_family_authorities')
     .selectAll()
@@ -356,8 +408,8 @@ test('an admin gives a bot view-only projects from its destinations, which it re
     ordinaryBot: true,
     familyId: family.family_id,
     workspaceId: actor.workspaceId,
-    projectId: destination,
-    projectNameSnapshot: 'destination',
+    projectId: home,
+    projectNameSnapshot: 'home',
     agentProfileId: family.agent_profile_id!,
   }
   const bot = sessionUser({
@@ -366,19 +418,23 @@ test('an admin gives a bot view-only projects from its destinations, which it re
     email: created.email,
     kind: 'bot',
   })
+  for (const project of [handbook, wiki])
+    expect(
+      await isAgentPublishableDestination(db, bot, authority, project),
+      project,
+    ).toBe(false)
   expect(
-    await isAgentPublishableDestination(db, bot, authority, handbook),
-  ).toBe(false)
-  expect(await save([wiki])).toEqual({ kind: 'ok' })
-  expect((await inventory()).viewerProjects).toEqual([
-    { id: wiki, name: 'wiki' },
-  ])
+    await removeBotProjectRole(db, actor, {
+      botUserId: created.botUserId,
+      projectId: handbook,
+    }),
+  ).toEqual({ kind: 'ok' })
   expect(await audience(handbook, created.email)).toEqual([])
-  expect(await save(undefined)).toEqual({ kind: 'ok' })
-  expect(await audience(wiki, created.email)).toEqual(['viewer'])
-  expect(await save([])).toEqual({ kind: 'ok' })
-  expect(await audience(wiki, created.email)).toEqual([])
-  expect(await audience(destination, created.email)).toEqual(['contributor'])
+  expect(await roles()).toEqual([
+    { id: home, name: 'home', role: 'contributor', archived: false },
+    { id: wiki, name: 'wiki', role: 'viewer', archived: false },
+  ])
+  expect(await audience(home, created.email)).toEqual(['contributor'])
   await db.destroy()
 })
 
@@ -426,9 +482,15 @@ test("a bot's CLI list call reads no more D1 rows than a person's agent token li
   const created = await createWorkspaceBot(db, actor, {
     name: 'Reports',
     projectId: projects[0]!,
-    projectIds: projects,
   })
   if (created.kind !== 'ok') throw new Error(created.kind)
+  for (const projectId of projects.slice(1))
+    await database
+      .prepare(
+        "INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at) VALUES (?, ?, ?, 'contributor', ?, ?)",
+      )
+      .bind(`${projectId}-bot`, projectId, created.email, at, at)
+      .run()
   for (const projectId of projects)
     for (let i = 0; i < 15; i++) {
       const uploaded = await uploadShareable(db, owner, {

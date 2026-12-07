@@ -1,5 +1,5 @@
 import {
-  updateWorkspaceBotDestinations,
+  removeBotProjectRole,
   cancelWorkspaceBot,
   createWorkspaceBot,
   listWorkspaceBots,
@@ -49,18 +49,14 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 const BotRequestSchema = z.discriminatedUnion('intent', [
   z.object({
-    intent: z.literal('destinations'),
-    botUserId: z.string(),
-    projectId: z.string(),
-    projectIds: z.unknown(),
-    viewerProjectIds: z.unknown().optional(),
-    revision: z.string(),
+    intent: z.literal('remove-project'),
+    botUserId: z.string().min(1),
+    projectId: z.string().min(1),
   }),
   z.object({
     intent: z.literal('create'),
     name: z.string(),
     projectId: z.string(),
-    projectIds: z.unknown(),
   }),
   z.object({
     intent: z.enum(['stop', 'cancel', 'reissue']),
@@ -69,7 +65,12 @@ const BotRequestSchema = z.discriminatedUnion('intent', [
 ])
 
 function isConfirmation(intent: unknown) {
-  return intent === 'stop' || intent === 'cancel' || intent === 'reissue'
+  return (
+    intent === 'stop' ||
+    intent === 'cancel' ||
+    intent === 'reissue' ||
+    intent === 'remove-project'
+  )
 }
 
 export async function clientAction({
@@ -114,9 +115,9 @@ async function submitBotForm(
     if (!parsed.success) return { kind: 'invalid-body' } as const
     const request = parsed.data
     switch (request.intent) {
-      case 'destinations': {
-        const { intent: _intent, ...destinations } = request
-        return updateWorkspaceBotDestinations(db, actor, destinations)
+      case 'remove-project': {
+        const { intent: _intent, ...target } = request
+        return removeBotProjectRole(db, actor, target)
       }
       case 'create': {
         const { intent: _intent, ...bot } = request

@@ -1,4 +1,7 @@
-export { updateWorkspaceBotDestinations } from './bot-destinations.server'
+export {
+  type BotProjectRole,
+  removeBotProjectRole,
+} from './bot-project-roles.server'
 export { runBotInventory } from './bot-inventory.server'
 export {
   cancelWorkspaceBot,

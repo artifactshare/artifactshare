@@ -9,7 +9,10 @@ import { env, waitUntil } from 'cloudflare:workers'
 import { nowIso } from '~/lib/datetime'
 import { d1CompatibilityPlugin } from '~/lib/d1-compatibility.server'
 import type { DB } from '~/types/db'
-import { publisherAuthoritySql } from '~/modules/access'
+import {
+  listBotPostableProjects,
+  publisherAuthoritySql,
+} from '~/modules/access'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { botUseIsStale, recordBotUse } from '~/modules/membership'
 
@@ -127,12 +130,10 @@ async function resolveAuthority(
       if (!identifiersOnly) noteBotUse(row.user_id, row.bot_last_used_at)
       const approvedProjects = identifiersOnly
         ? []
-        : await db
-            .selectFrom('bot_destination_projects')
-            .select(['project_id as id', 'project_name_snapshot as name'])
-            .where('family_id', '=', row.family_id)
-            .orderBy('project_id')
-            .execute()
+        : await listBotPostableProjects(db, {
+            id: row.user_id,
+            workspaceId: row.workspace_id,
+          })
       return {
         kind: 'agent',
         ordinaryBot: true,
