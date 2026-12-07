@@ -3,7 +3,7 @@ export {
   removeBotProjectRole,
 } from './bot-project-roles.server'
 export { runBotInventory } from './bot-inventory.server'
-export { transferBotOwnership } from './bot-owners.server'
+export { transferBotOwnership, viewerControlsBot } from './bot-owners.server'
 export {
   cancelWorkspaceBot,
   createWorkspaceBot,
