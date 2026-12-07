@@ -9,6 +9,7 @@ import {
   reissueWorkspaceBotCredential,
   removeBotProjectRole,
   stopWorkspaceBot,
+  transferBotOwnership,
 } from '~/modules/membership'
 import { createDb } from '~/services/db.server'
 
@@ -21,6 +22,11 @@ const ProjectBotRequestSchema = z.discriminatedUnion('intent', [
   z.object({
     intent: z.enum(['stop', 'reissue', 'remove-project']),
     botUserId: z.string().min(1),
+  }),
+  z.object({
+    intent: z.literal('transfer-owner'),
+    botUserId: z.string().min(1),
+    ownerUserId: z.string().min(1),
   }),
 ])
 
@@ -78,6 +84,11 @@ async function submit(
       return removeBotProjectRole(db, actor, {
         botUserId: request.botUserId,
         projectId,
+      })
+    case 'transfer-owner':
+      return transferBotOwnership(db, actor, {
+        botUserId: request.botUserId,
+        ownerUserId: request.ownerUserId,
       })
     default:
       return assertNever(request)

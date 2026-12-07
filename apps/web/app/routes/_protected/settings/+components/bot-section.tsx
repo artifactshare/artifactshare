@@ -5,7 +5,7 @@ import { useFetcher } from 'react-router'
 import { SettingsBanner } from './settings-banner'
 import { ConfirmActionDialog } from './confirm-action-dialog'
 import { RecipientPicker } from './recipient-picker'
-import { BotBadge } from '~/components/app/user-kind-badge'
+import { TeamActions } from './team-actions'
 import { TeamMuted, TeamMutedParagraph } from '~/components/form/team-muted'
 import { SettingsSection } from '~/components/form/settings-section'
 import { TableEmptyRow } from '~/components/form/table-empty-row'
@@ -35,7 +35,8 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table'
-import { useCopyState } from '~/hooks/use-copy-state'
+import { Inline } from '~/components/layout/inline'
+import { Stack } from '~/components/layout/stack'
 import { useFetcherResult } from '~/hooks/use-fetcher-result'
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
@@ -43,6 +44,7 @@ import { writeClipboardText } from '~/lib/clipboard'
 import { BOT_UNUSED_NOTICE_DAYS } from '~/lib/bot-inventory'
 import type { TKey } from '~/i18n/messages'
 import type { BotProjectRole, WorkspaceBotRow } from '~/modules/membership'
+import { BotRowMenu } from './bot-row-menu'
 
 export type BotActionResponse = {
   ok: boolean
@@ -52,6 +54,9 @@ export type BotActionResponse = {
   code: string
   intent: string
 }
+
+const nameOnOneLine =
+  'truncate max-md:overflow-visible max-md:[overflow-wrap:anywhere] max-md:whitespace-normal'
 
 const REISSUE_ERROR_OVERRIDES: Record<string, TKey> = {
   'bot-destination-invalid': 'team.bots.error.reissue-destination-gone',
@@ -146,7 +151,9 @@ export function BotSection({
             <TableHead>{t('team.bots.projects')}</TableHead>
             <TableHead>{t('team.bots.owner')}</TableHead>
             <TableHead>{t('team.bots.lastUsed')}</TableHead>
-            <TableHead>{t('team.members.actions')}</TableHead>
+            <TableHead className="text-right">
+              {t('team.members.actions')}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -161,24 +168,23 @@ export function BotSection({
                   tabIndex={-1}
                   key={bot.id}
                   data-testid="bot-row"
-                  className="flex min-w-0 flex-col md:table-row"
+                  className="flex min-w-0 flex-col max-md:relative md:table-row"
                 >
-                  <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
-                    <div className="flex flex-col gap-[var(--spacing-1)]">
-                      <span className="flex flex-wrap items-center gap-[var(--spacing-2)]">
-                        <span className="min-w-0 max-md:max-w-full max-md:[overflow-wrap:anywhere]">
-                          {bot.name}
-                        </span>
-                        <BotBadge />
-                        <BotStatusBadge status={status} />
+                  <TableCell className="min-w-0 max-md:w-full max-md:pr-10 max-md:whitespace-normal">
+                    <Inline gap="2" align="center" className="min-w-0">
+                      <span
+                        className={nameOnOneLine}
+                        title={bot.name ?? bot.email}
+                      >
+                        {bot.name}
                       </span>
-                      <CopyableEmail email={bot.email} />
-                    </div>
+                      <BotStatusBadge status={status} />
+                    </Inline>
                   </TableCell>
                   <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
-                    <span className="md:hidden">
-                      {t('team.bots.projects')}:{' '}
-                    </span>
+                    <TeamMuted className="md:hidden">
+                      {t('team.bots.projects')}:
+                    </TeamMuted>
                     <BotProjects
                       bot={bot}
                       onRemove={
@@ -192,87 +198,93 @@ export function BotSection({
                     />
                   </TableCell>
                   <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
-                    <span className="md:hidden">{t('team.bots.owner')}: </span>
-                    <BotOwner
-                      bot={bot}
-                      onChange={
-                        bot.viewerCanControl
-                          ? () => {
-                              setNotice(null)
-                              setOwnerTarget(bot)
-                            }
-                          : null
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
-                    <TeamMuted>
-                      <span className="md:hidden">
-                        {t('team.bots.lastUsed')}:{' '}
-                      </span>
-                      {bot.lastUsedAt
-                        ? formatRelative(bot.lastUsedAt, locale)
-                        : t('team.bots.neverUsed')}
+                    <TeamMuted className="md:hidden">
+                      {t('team.bots.owner')}:
                     </TeamMuted>
-                    {bot.autoStopAt ? (
-                      <TeamMutedParagraph>
-                        {t('team.bots.autoStop', {
-                          days: BOT_UNUSED_NOTICE_DAYS,
-                          date: new Date(bot.autoStopAt).toLocaleDateString(
-                            locale === 'ja' ? 'ja-JP' : 'en-US',
-                            { timeZone: 'UTC' },
-                          ),
-                        })}
-                      </TeamMutedParagraph>
-                    ) : null}
+                    <BotOwner bot={bot} />
                   </TableCell>
                   <TableCell className="min-w-0 max-md:w-full max-md:whitespace-normal">
-                    {status !== 'stopped' || bot.cancelable ? (
-                      <div className="flex flex-wrap gap-[var(--spacing-2)]">
-                        {status !== 'stopped' ? (
-                          <>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              id={`bot-reissue-${bot.id}`}
-                              onClick={() => {
-                                setNotice(null)
-                                setReissueTarget(bot)
-                              }}
-                            >
-                              {t('team.bots.reissue')}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              id={`bot-stop-${bot.id}`}
-                              onClick={() => {
-                                setNotice(null)
-                                setStopTarget(bot)
-                              }}
-                            >
-                              {t('team.bots.stop')}
-                            </Button>
-                          </>
-                        ) : null}
-                        {bot.cancelable ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            id={`bot-cancel-${bot.id}`}
-                            onClick={() => {
-                              setNotice(null)
-                              setCancelTarget(bot)
-                            }}
-                          >
-                            {t('team.bots.cancel')}
-                          </Button>
-                        ) : null}
-                      </div>
-                    ) : null}
+                    <Stack gap="0.5" className="md:max-w-56">
+                      <TeamMuted className="md:hidden">
+                        {t('team.bots.lastUsed')}:
+                      </TeamMuted>
+                      <TeamMuted>
+                        {bot.lastUsedAt
+                          ? formatRelative(bot.lastUsedAt, locale)
+                          : t('team.bots.neverUsed')}
+                      </TeamMuted>
+                      {bot.autoStopAt ? (
+                        <TeamMuted className="whitespace-normal">
+                          {t('team.bots.autoStop', {
+                            days: BOT_UNUSED_NOTICE_DAYS,
+                            date: new Date(bot.autoStopAt).toLocaleDateString(
+                              locale === 'ja' ? 'ja-JP' : 'en-US',
+                              { timeZone: 'UTC' },
+                            ),
+                          })}
+                        </TeamMuted>
+                      ) : null}
+                    </Stack>
+                  </TableCell>
+                  <TableCell className="min-w-0 max-md:absolute max-md:top-0 max-md:right-0 max-md:w-auto max-md:whitespace-normal">
+                    <TeamActions>
+                      <BotRowMenu
+                        name={bot.name ?? bot.email}
+                        triggerId={`bot-menu-${bot.id}`}
+                        actions={[
+                          ...(status !== 'stopped'
+                            ? [
+                                {
+                                  key: 'reissue',
+                                  label: 'team.bots.reissue' as const,
+                                  onSelect: () => {
+                                    setNotice(null)
+                                    setReissueTarget(bot)
+                                  },
+                                },
+                              ]
+                            : []),
+                          ...(bot.viewerCanControl
+                            ? [
+                                {
+                                  key: 'transfer-owner',
+                                  label: 'team.bots.owner.change' as const,
+                                  onSelect: () => {
+                                    setNotice(null)
+                                    setOwnerTarget(bot)
+                                  },
+                                },
+                              ]
+                            : []),
+                          ...(status !== 'stopped'
+                            ? [
+                                {
+                                  key: 'stop',
+                                  label: 'team.bots.stop' as const,
+                                  destructive: true,
+                                  onSelect: () => {
+                                    setNotice(null)
+                                    setStopTarget(bot)
+                                  },
+                                },
+                              ]
+                            : []),
+                          ...(bot.cancelable
+                            ? [
+                                {
+                                  key: 'cancel',
+                                  label: 'team.bots.cancel' as const,
+                                  destructive: true,
+                                  onSelect: () => {
+                                    setNotice(null)
+                                    setCancelTarget(bot)
+                                  },
+                                },
+                              ]
+                            : []),
+                        ]}
+                      />
+                    </TeamActions>
                   </TableCell>
                 </TableRow>
               )
@@ -303,6 +315,7 @@ export function BotSection({
           key={`owner-${ownerTarget.id}`}
           bot={ownerTarget}
           currentUser={currentUser}
+          triggerId={`bot-menu-${ownerTarget.id}`}
           onSuccess={() =>
             setNotice({
               intent: 'transfer-owner',
@@ -329,6 +342,7 @@ export function BotSection({
           key={cancelTarget.id}
           bot={cancelTarget}
           intent="cancel"
+          triggerId={`bot-menu-${cancelTarget.id}`}
           onSuccess={() =>
             setNotice({
               intent: 'cancel',
@@ -345,6 +359,7 @@ export function BotSection({
           key={stopTarget.id}
           bot={stopTarget}
           intent="stop"
+          triggerId={`bot-menu-${stopTarget.id}`}
           onSuccess={() =>
             setNotice({
               intent: 'stop',
@@ -361,6 +376,7 @@ export function BotSection({
           key={reissueTarget.id}
           bot={reissueTarget}
           intent="reissue"
+          triggerId={`bot-menu-${reissueTarget.id}`}
           onSuccess={() =>
             setNotice({ intent: 'reissue', text: t('team.status.ok') })
           }
@@ -384,6 +400,7 @@ export function BotActionDialog({
   vars,
   action = '/settings/bots',
   errorOverrides,
+  triggerId,
   onSuccess,
   onClose,
 }: {
@@ -393,6 +410,7 @@ export function BotActionDialog({
   vars?: Record<string, string>
   action?: string
   errorOverrides?: Record<string, TKey>
+  triggerId: string
   onClose: () => void
 }) {
   const { t } = useT()
@@ -412,7 +430,7 @@ export function BotActionDialog({
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           const target =
-            document.getElementById(`bot-reissue-${bot.id}`) ??
+            document.getElementById(triggerId) ??
             document.getElementById('bots-heading')
           target?.focus()
           onSuccess?.()
@@ -427,7 +445,7 @@ export function BotActionDialog({
           ? intent === 'stop'
             ? `bot-row-${bot.id}`
             : 'bots-heading'
-          : `bot-${intent}-${bot.id}`
+          : triggerId
       }
       fallbackFocusId="bots-heading"
       afterCloseFocus={complete ? onSuccess : undefined}
@@ -481,22 +499,6 @@ export function BotStatusBadge({
   return <Badge variant="success">{t('team.bots.status.active')}</Badge>
 }
 
-function CopyableEmail({ email }: { email: string }) {
-  const { t } = useT()
-  const { state, copy } = useCopyState(email, { resetMs: 1500 })
-  return (
-    <Button
-      type="button"
-      variant="link"
-      className="text-muted-foreground h-auto w-fit max-w-full justify-start p-0 text-left text-xs font-normal [overflow-wrap:anywhere] whitespace-normal"
-      title={t('team.bots.copyEmail')}
-      onClick={copy}
-    >
-      {state === 'copied' ? t('team.bots.emailCopied') : email}
-    </Button>
-  )
-}
-
 export function FetcherError({
   fetcher,
   variant = 'create',
@@ -527,72 +529,81 @@ function BotProjects({
 }) {
   const { t } = useT()
   const roleLabel = useRoleLabel()
+  if (bot.projectRoles.length === 0)
+    return <TeamMuted>{t('team.bots.noProjects')}</TeamMuted>
   return (
-    <>
-      {bot.projectRoles.length === 0 ? (
-        <TeamMuted>{t('team.bots.noProjects')}</TeamMuted>
-      ) : (
-        bot.projectRoles.map((project) => (
-          <div
+    <Stack gap="0.5" asChild>
+      <ul>
+        {bot.projectRoles.map((project) => (
+          <Inline
             key={project.id}
-            data-testid="bot-project"
-            data-archived={project.archived}
-            className="flex min-w-0 flex-wrap items-center gap-[var(--spacing-2)]"
+            gap="2"
+            align="center"
+            justify="between"
+            asChild
           >
-            <span className="min-w-0 [overflow-wrap:anywhere]">
-              {project.name}
-            </span>
-            <TeamMuted>
-              {roleLabel(project.role)}
-              {project.archived ? ` · ${t('team.bots.archivedProject')}` : ''}
-            </TeamMuted>
-            {onRemove ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                id={`bot-remove-project-${bot.id}-${project.id}`}
-                aria-label={t('team.bots.removeProjectLabel', {
-                  name: bot.name ?? bot.email,
-                  project: project.name,
-                })}
-                onClick={() => onRemove(project)}
-              >
-                {t('team.bots.removeProject')}
-              </Button>
-            ) : null}
-          </div>
-        ))
-      )}
-    </>
+            <li
+              data-testid="bot-project"
+              data-archived={project.archived}
+              className="min-w-0"
+            >
+              <span className={nameOnOneLine} title={project.name}>
+                {project.name}
+              </span>
+              <Inline gap="1" align="center" className="shrink-0">
+                <TeamMuted>
+                  {roleLabel(project.role)}
+                  {project.archived
+                    ? ` · ${t('team.bots.archivedProject')}`
+                    : ''}
+                </TeamMuted>
+                {onRemove ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    id={`bot-remove-project-${bot.id}-${project.id}`}
+                    aria-label={t('team.bots.removeProjectLabel', {
+                      name: bot.name ?? bot.email,
+                      project: project.name,
+                    })}
+                    onClick={() => onRemove(project)}
+                  >
+                    {t('team.bots.removeProject')}
+                  </Button>
+                ) : null}
+              </Inline>
+            </li>
+          </Inline>
+        ))}
+      </ul>
+    </Stack>
   )
 }
 
-function BotOwner({
-  bot,
-  onChange,
-}: {
-  bot: WorkspaceBotRow
-  onChange: (() => void) | null
-}) {
+function BotOwner({ bot }: { bot: WorkspaceBotRow }) {
   const { t, locale } = useT()
   const ownership = bot.ownership
   const autoStopAt = ownership.state === 'owned' ? null : ownership.autoStopAt
   return (
-    <div
-      className="flex flex-col gap-[var(--spacing-1)]"
+    <Stack
+      gap="0.5"
+      className="min-w-0"
       data-testid="bot-owner"
       data-owner-state={ownership.state}
     >
       {ownership.state === 'ownerless' ? (
         <TeamMuted>{t('team.bots.owner.none')}</TeamMuted>
       ) : (
-        <span className="min-w-0 [overflow-wrap:anywhere]">
+        <span
+          className={nameOnOneLine}
+          title={ownership.owner.name ?? ownership.owner.email}
+        >
           {ownership.owner.name ?? ownership.owner.email}
         </span>
       )}
       {ownership.state !== 'owned' ? (
-        <TeamMutedParagraph>
+        <TeamMuted className="whitespace-normal">
           {autoStopAt
             ? t('team.bots.owner.leftStops', {
                 date: new Date(autoStopAt).toLocaleDateString(
@@ -601,35 +612,24 @@ function BotOwner({
                 ),
               })
             : t('team.bots.owner.left')}
-        </TeamMutedParagraph>
+        </TeamMuted>
       ) : null}
-      {onChange ? (
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="w-fit px-0"
-          id={`bot-change-owner-${bot.id}`}
-          aria-label={t('team.bots.owner.changeLabel', {
-            name: bot.name ?? bot.email,
-          })}
-          onClick={onChange}
-        >
-          {t('team.bots.owner.change')}
-        </Button>
-      ) : null}
-    </div>
+    </Stack>
   )
 }
 
-function BotChangeOwnerDialog({
+export function BotChangeOwnerDialog({
   bot,
   currentUser,
+  action = '/settings/bots',
+  triggerId,
   onSuccess,
   onClose,
 }: {
   bot: WorkspaceBotRow
   currentUser: { id: string; name: string | null; email: string }
+  action?: string
+  triggerId: string
   onSuccess: () => void
   onClose: () => void
 }) {
@@ -645,9 +645,7 @@ function BotChangeOwnerDialog({
   return (
     <ConfirmActionDialog
       open
-      returnFocusId={
-        complete ? `bot-row-${bot.id}` : `bot-change-owner-${bot.id}`
-      }
+      returnFocusId={complete ? `bot-row-${bot.id}` : triggerId}
       fallbackFocusId="bots-heading"
       afterCloseFocus={complete ? onSuccess : undefined}
       awaitResult
@@ -659,7 +657,7 @@ function BotChangeOwnerDialog({
           { intent: 'transfer-owner', botUserId: bot.id, ownerUserId },
           {
             method: 'post',
-            action: '/settings/bots',
+            action,
             encType: 'application/json',
           },
         )
@@ -675,6 +673,7 @@ function BotChangeOwnerDialog({
         <>
           <RecipientPicker
             labelKey="team.bots.owner.changeConfirm.pick"
+            botUserId={bot.id}
             excludeUserId={
               bot.ownership.state === 'ownerless' ? '' : bot.ownership.owner.id
             }

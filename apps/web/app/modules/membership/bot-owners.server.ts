@@ -47,6 +47,22 @@ export function botOwnerOrAdminSql(
     ))`
 }
 
+export async function viewerControlsBot(
+  db: Kysely<DB>,
+  actor: Actor,
+  botUserId: string,
+): Promise<boolean> {
+  return Boolean(
+    await db
+      .selectFrom('users')
+      .select('id')
+      .where('id', '=', actor.id)
+      .where('kind', '=', 'human')
+      .where(botOwnerOrAdminSql(actor, botUserId))
+      .executeTakeFirst(),
+  )
+}
+
 export async function transferBotOwnership(
   db: Kysely<DB>,
   actor: Actor,

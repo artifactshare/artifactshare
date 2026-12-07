@@ -5,7 +5,10 @@ import { readConfirmationResource } from '~/lib/session-expired'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
-import { searchAssetTransferRecipients } from '~/modules/membership'
+import {
+  searchAssetTransferRecipients,
+  viewerControlsBot,
+} from '~/modules/membership'
 import { requireWorkspaceAdmin } from '~/modules/access'
 
 export const middleware = [requireUserApiMiddleware]
@@ -22,11 +25,14 @@ export async function loader({
   const url = new URL(request.url)
   const query = url.searchParams.get('q')?.trim() ?? ''
   const exclude = url.searchParams.get('exclude') ?? undefined
+  const botUserId = url.searchParams.get('bot')
 
   try {
     const db = createDb()
-    const authorized = await requireWorkspaceAdmin(db, user)
-    if (authorized.kind !== 'ok') {
+    const authorized = botUserId
+      ? await viewerControlsBot(db, user, botUserId)
+      : (await requireWorkspaceAdmin(db, user)).kind === 'ok'
+    if (!authorized) {
       return { query, recipients: [], total: 0 }
     }
 

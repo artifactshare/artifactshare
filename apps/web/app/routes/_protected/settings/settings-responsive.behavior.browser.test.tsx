@@ -587,10 +587,6 @@ for (const theme of ['light', 'dark'])
       const previousTheme = document.documentElement.dataset.theme
       document.documentElement.dataset.theme = theme
       language.locale = locale
-      const originalWrite = navigator.clipboard.writeText
-      const clipboard = vi
-        .spyOn(navigator.clipboard, 'writeText')
-        .mockResolvedValue()
       try {
         await page.viewport(390, 844)
         await withScreen(
@@ -618,26 +614,22 @@ for (const theme of ['light', 'dark'])
               botProject.style.cssText = botProjectStyle
             }
             expect(fits(botProject)).toBe(true)
-            const email = page.getByRole('button', { name: longEmail })
-            const element = email.element()
-            expect(fits(element)).toBe(true)
+            const owner = page
+              .getByText(bot.ownership.owner.name, { exact: true })
+              .element()
+            expect(fits(owner)).toBe(true)
+            expect(getComputedStyle(owner).whiteSpace).toBe('normal')
+            expect(getComputedStyle(owner).overflowWrap).toBe('anywhere')
+            const menu = page
+              .getByRole('button', {
+                name: bindI18n(locale).t('team.bots.menu', { name: bot.name }),
+              })
+              .element()
+            expect(fits(menu)).toBe(true)
+            expect(container.textContent).not.toContain(longEmail)
             expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
               391,
             )
-            expect(element.getBoundingClientRect().height).toBeGreaterThan(
-              parseFloat(getComputedStyle(element).lineHeight),
-            )
-            // Reapply the original nowrap fault, then restore and recheck.
-            const before = element.style.cssText
-            try {
-              element.style.whiteSpace = 'nowrap'
-              expect(fits(element)).toBe(false)
-            } finally {
-              element.style.cssText = before
-            }
-            expect(fits(element)).toBe(true)
-            await email.click()
-            expect(clipboard).toHaveBeenCalledWith(longEmail)
             expect(container.querySelector('main')).not.toBeNull()
           },
         )
@@ -724,13 +716,11 @@ for (const theme of ['light', 'dark'])
             )
         }
       } finally {
-        clipboard.mockRestore()
         if (previousTheme === undefined)
           delete document.documentElement.dataset.theme
         else document.documentElement.dataset.theme = previousTheme
         await page.viewport(1280, 800)
       }
-      expect(navigator.clipboard.writeText).toBe(originalWrite)
       expect(document.documentElement.dataset.theme).toBe(previousTheme)
       expect([innerWidth, innerHeight]).toEqual([1280, 800])
     })

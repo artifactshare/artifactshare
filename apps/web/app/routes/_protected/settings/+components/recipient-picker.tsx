@@ -19,6 +19,7 @@ export const NO_ASSET_TRANSFER = 'none'
 interface RecipientPickerProps {
   labelKey?: TKey
   excludeUserId: string
+  botUserId?: string
   currentUser: { id: string; name: string | null; email: string }
   value: string
   onChange: (userId: string) => void
@@ -29,6 +30,7 @@ interface RecipientPickerProps {
 export function RecipientPicker({
   labelKey = 'team.members.assetTransfer.recipient',
   excludeUserId,
+  botUserId,
   currentUser,
   value,
   onChange,
@@ -45,6 +47,7 @@ export function RecipientPicker({
   useSignInOnSessionExpired(fetcher.data, openedOn)
 
   const params = new URLSearchParams({ q: trimmed, exclude: excludeUserId })
+  if (botUserId) params.set('bot', botUserId)
   const href = `/settings/recipients?${params}`
   useDebouncedRequest(href, 250, () => load(href))
 

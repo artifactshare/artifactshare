@@ -182,9 +182,9 @@ const operations = [
       linkSharingEnabled: 'true',
     },
   ],
-  ['stop', 'bots', '', { botUserId: 'target' }],
-  ['cancel', 'bots', '', { botUserId: 'target' }],
-  ['reissue', 'bots', '', { botUserId: 'target' }],
+  ['stop', 'bots', 'Stop', { botUserId: 'target' }],
+  ['cancel', 'bots', 'Cancel creation', { botUserId: 'target' }],
+  ['reissue', 'bots', 'Reissue token', { botUserId: 'target' }],
 ] as const
 
 const pages = {
@@ -541,11 +541,11 @@ async function openConfirmation(
   container: HTMLElement,
 ) {
   if (label) {
-    await dom.press(
-      await dom.find(() =>
-        dom.byRole(container, 'button', 'Member actions menu'),
-      ),
-    )
+    const menu =
+      type === 'bots'
+        ? bindI18n('en').t('team.bots.menu', { name: target.name })
+        : 'Member actions menu'
+    await dom.press(await dom.find(() => dom.byRole(container, 'button', menu)))
     await dom.press(
       await dom.find(() => dom.byRole(document.body, 'menuitem', label)),
     )
@@ -568,9 +568,6 @@ async function openConfirmation(
       'revoke-cli-family': '#revoke-family-target',
       'revoke-all-cli-families': '[id^="revoke-all-"]',
       'disconnect-slack': '#disconnect-target',
-      stop: '#bot-stop-target',
-      cancel: '#bot-cancel-target',
-      reissue: '#bot-reissue-target',
     }
     const trigger = await vi.waitFor(() => {
       const button = Array.from(
@@ -613,11 +610,14 @@ for (const operation of operations)
         }
         const firstButton = () => dialogEl()?.querySelector('button') ?? null
         const alert = () => dialogEl()?.querySelector('[role="alert"]') ?? null
-        const returnTrigger = label
-          ? container.querySelector('[aria-haspopup="menu"]')
-          : type === 'billing'
-            ? container.querySelector('[data-billing-change="plan"]')
-            : null
+        // Bots return focus to the row or the heading instead, which the
+        // bots behavior test covers.
+        const returnTrigger =
+          label && type === 'members'
+            ? container.querySelector('[aria-haspopup="menu"]')
+            : type === 'billing'
+              ? container.querySelector('[data-billing-change="plan"]')
+              : null
         if (intent === 'transfer-owner')
           await vi.waitFor(() =>
             expect(dialogEl()?.textContent).toContain(
@@ -693,7 +693,7 @@ for (const operation of operations)
             )
             await vi.waitFor(() =>
               expect(document.activeElement).toBe(
-                container.querySelector('#bot-reissue-target'),
+                container.querySelector('#bot-menu-target'),
               ),
             )
           }
