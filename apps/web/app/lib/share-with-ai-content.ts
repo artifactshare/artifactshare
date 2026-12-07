@@ -240,9 +240,9 @@ const JA: ShareWithAiContent = {
       id: 'visibility',
       title: '共有範囲を変える',
       routes: ['mcp', 'cli'],
-      ask: 'このファイルを関係者のみにして。 https://artifactshare.com/a/abc123',
-      output: '✓ プロジェクトの関係者のみに変更しました。',
-      detail: '社内全員かプロジェクトの関係者のみかを切り替えられます。',
+      ask: 'このファイルをメンバーのみにして。 https://artifactshare.com/a/abc123',
+      output: '✓ プロジェクトのメンバーのみに変更しました。',
+      detail: '社内全員かプロジェクトのメンバーのみかを切り替えられます。',
     },
     {
       id: 'publish-site',

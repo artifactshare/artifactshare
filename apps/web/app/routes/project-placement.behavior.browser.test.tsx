@@ -141,7 +141,7 @@ describe('authorized destination responses', () => {
       expect(document.body.textContent).toContain(
         locale === 'en'
           ? "The destination project's members will be able to view this, and the current project's members will lose access."
-          : '移動先プロジェクトの関係者が閲覧できるようになり、今のプロジェクトの関係者は閲覧できなくなります。',
+          : '移動先プロジェクトのメンバーが閲覧できるようになり、今のプロジェクトのメンバーは閲覧できなくなります。',
       )
     },
   )

@@ -305,7 +305,7 @@ describe('scopeLabel', () => {
 describe('projectScopeLabel', () => {
   test('labels each base visibility from the i18n catalog', () => {
     expect(projectScopeLabel('workspace', 'ja')).toBe('社内全員')
-    expect(projectScopeLabel('private', 'ja')).toBe('関係者のみ')
+    expect(projectScopeLabel('private', 'ja')).toBe('メンバーのみ')
     expect(projectScopeLabel('workspace', 'en')).toBe(
       'Everyone in this workspace',
     )
