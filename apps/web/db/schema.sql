@@ -1500,14 +1500,25 @@ END;
 -- day. The notice columns record that workspace admins were told, so the
 -- daily job does not tell them twice.
 CREATE TABLE bot_inventory (
-  bot_user_id            TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  last_used_at           TEXT,
-  unused_notice_at       TEXT,
-  creator_left_notice_at TEXT
+  bot_user_id      TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  last_used_at     TEXT,
+  unused_notice_at TEXT
 );
--- A bot a project manager issued for one project. The managers of that
--- project may list it, give it a new token, and stop it. A bot a workspace
--- admin issued has no row.
+-- One responsible person per bot. owner_user_id names the member who answers
+-- for it: they and the workspace admins give it a new token, stop it and hand
+-- it over. It becomes NULL when that person's row is deleted, which leaves the
+-- bot ownerless, and a bot with no row here is ownerless too.
+-- owner_left_notice_at records that the workspace admins were told the bot has
+-- no active owner, so the daily job tells them once, and it is the day the 30
+-- days to the automatic stop start.
+CREATE TABLE bot_owners (
+  bot_user_id          TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  owner_user_id        TEXT REFERENCES users(id) ON DELETE SET NULL,
+  owner_left_notice_at TEXT
+);
+CREATE INDEX bot_owners_owner_user_id ON bot_owners(owner_user_id);
+-- Marks a bot a project manager made from a project page. PR4 drops it; the
+-- bot's project roles and bot_owners decide everything about it now.
 CREATE TABLE project_bots (
   bot_user_id  TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   project_id   TEXT NOT NULL REFERENCES artifact_containers(id) ON DELETE CASCADE,

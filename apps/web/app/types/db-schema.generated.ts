@@ -116,9 +116,13 @@ export interface SchemaColumns {
   }
   bot_inventory: {
     bot_user_id: 'notnull'
-    creator_left_notice_at: 'nullable'
     last_used_at: 'nullable'
     unused_notice_at: 'nullable'
+  }
+  bot_owners: {
+    bot_user_id: 'notnull'
+    owner_left_notice_at: 'nullable'
+    owner_user_id: 'nullable'
   }
   cli_family_authorities: {
     agent_profile_id: 'nullable'
