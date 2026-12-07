@@ -512,13 +512,14 @@ describe('/settings/bots page', () => {
     expect(renderWithBots([activeBot])).toContain('Not in any project')
   })
 
-  test('active bots render badge, status, email, and actions', () => {
+  test('active bots render their status and actions, and not their address', () => {
     const html = renderWithBots([activeBot])
-    expect(html).toContain('bot-badge')
     expect(html).toContain('Active')
-    expect(html).toContain('bot-abc@bots.artifactshare.invalid')
+    expect(html).not.toContain('bot-abc@bots.artifactshare.invalid')
+    expect(html).toContain('Actions for Deploy bot')
     expect(html).toContain('Stop')
     expect(html).toContain('Reissue token')
+    expect(html).toContain('Change owner')
   })
 
   test('a bot noticed as unused says when it stops unless it is used', () => {

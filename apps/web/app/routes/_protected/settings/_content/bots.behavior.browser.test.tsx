@@ -56,6 +56,22 @@ afterEach(() => vi.restoreAllMocks())
 
 const VIEWER = { id: 'admin1', name: 'Admin', email: 'admin@example.test' }
 
+// Every bot action sits behind the row's one `…` menu, as on the members
+// table, so a journey through them opens that menu first.
+const rowMenu = (name: string, locale: 'en' | 'ja' = 'en') =>
+  page.getByRole('button', {
+    name: bindI18n(locale).t('team.bots.menu', { name }),
+    exact: true,
+  })
+const chooseAction = async (
+  name: string,
+  item: string,
+  locale: 'en' | 'ja' = 'en',
+) => {
+  await rowMenu(name, locale).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
+}
+
 const bot = {
   id: 'reports',
   name: 'Reporting bot',
@@ -366,9 +382,7 @@ test.each([
           </LocaleProvider>,
         ),
       )
-      const trigger = page
-        .getByRole('button', { name: triggerLabel, exact: true })
-        .first()
+      const trigger = rowMenu('Reporting bot', locale)
       const status = container.querySelector(
         '[data-bot-result], [role="status"]',
       )!
@@ -391,7 +405,7 @@ test.each([
         childList: true,
       })
       const dialog = page.getByRole('alertdialog')
-      await trigger.click()
+      await chooseAction('Reporting bot', triggerLabel, locale)
       await expect.element(dialog).toBeVisible()
       await vi.waitFor(() =>
         expect(dialog.element().contains(document.activeElement)).toBe(true),
@@ -399,7 +413,7 @@ test.each([
       await userEvent.keyboard('{Escape}')
       await expect.element(dialog).not.toBeInTheDocument()
       await expect.element(trigger).toHaveFocus()
-      await trigger.click()
+      await chooseAction('Reporting bot', triggerLabel, locale)
       await expect.element(dialog).toBeVisible()
       const confirm = dialog.getByRole('button', {
         name: actionLabel,
@@ -485,12 +499,11 @@ test.each([
         )
       }
       if (intent === 'stop') {
-        await page
-          .getByRole('button', {
-            name: bindI18n(locale).t('team.bots.reissue'),
-            exact: true,
-          })
-          .click()
+        await chooseAction(
+          'Other bot',
+          bindI18n(locale).t('team.bots.reissue'),
+          locale,
+        )
         await expect.element(dialog).toBeVisible()
         expect(status.textContent).toBe('')
         await userEvent.keyboard('{Escape}')
@@ -590,13 +603,10 @@ test.each([
             },
           ]),
         )
-        expect(document.activeElement?.id).toBe('bot-reissue-reports')
+        expect(document.activeElement?.id).toBe('bot-menu-reports')
       }
       observer.disconnect()
-      await page
-        .getByRole('button', { name: triggerLabel, exact: true })
-        .last()
-        .click()
+      await chooseAction('Other bot', triggerLabel, locale)
       await expect.element(page.getByRole('alertdialog')).toBeVisible()
       await expect
         .element(page.getByRole('alertdialog').getByRole('alert'))
@@ -708,7 +718,7 @@ test('stop returns focus to the Bots heading when revalidation removes the row',
         </LocaleProvider>,
       ),
     )
-    await page.getByRole('button', { name: 'Stop', exact: true }).click()
+    await chooseAction('Reporting bot', 'Stop')
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Stop bot', exact: true })
