@@ -25,7 +25,10 @@ const {
 
 // Exercise both projections for every existing policy/diagnostic scenario.
 async function resolveCliAuthorityBySessionToken(token: string) {
+  const full = vi.spyOn(sqliteRef.current!, 'prepare')
   const ordinary = await ordinaryResolve(token)
+  const fullStatements = full.mock.calls.map(([query]) => query).join('\n')
+  full.mockRestore()
   const prepare = vi.spyOn(sqliteRef.current!, 'prepare')
   const identifiers = await resolveCliAuthorityIdentifiers(token)
   const statements = prepare.mock.calls.map(([query]) => query)
@@ -48,7 +51,12 @@ async function resolveCliAuthorityBySessionToken(token: string) {
   expect(statements.join('\n')).not.toMatch(
     /select[^;]*"publisher_clients"\."name"/i,
   )
-  expect(statements.join('\n')).not.toMatch(/from "bot_destination_projects"/i)
+  // An ordinary bot's postable projects cost a second query. The full
+  // projection pays it; the identifier projection must not.
+  const postableProjects = /from "artifact_containers" as "p"/i
+  expect(statements.join('\n')).not.toMatch(postableProjects)
+  if (ordinary !== null && ordinary !== 'denied' && 'ordinaryBot' in ordinary)
+    expect(fullStatements).toMatch(postableProjects)
   return ordinary
 }
 

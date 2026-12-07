@@ -1199,8 +1199,7 @@ describe('uploadShareable', () => {
     sqliteRef.current!
       .exec(`INSERT INTO agent_profiles (id,user_id,workspace_id,created_at) VALUES ('bot-profile','bot1','ws-a','2026-01-01');
 INSERT INTO cli_family_authorities (family_id,user_id,preset,workspace_id,project_id,project_name_snapshot,agent_profile_id,status,created_at,updated_at) VALUES ('bot-family','bot1','agent','ws-a','project-a','Project','bot-profile','active','2026-01-01','2026-01-01');
-INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,created_at) VALUES ('bot-family','bot1','bot-family-hash','bot-family','2099-01-01','2026-01-01');
-INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot,created_at) VALUES ('bot-family','project-a','Project','2026-01-01');`)
+INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,created_at) VALUES ('bot-family','bot1','bot-family-hash','bot-family','2099-01-01','2026-01-01');`)
     const result = await uploadShareable(
       db,
       {
@@ -3240,8 +3239,7 @@ describe('StaticSiteBundleUploadSession', () => {
       }
       sqliteRef.current!
         .exec(`INSERT INTO cli_family_authorities (family_id,user_id,preset,workspace_id,project_id,project_name_snapshot,agent_profile_id,status,created_at,updated_at) VALUES ('bot-family','${bot.id}','agent','ws-a','project-a','Project','bot-profile','active','2026-01-01','2026-01-01');
-INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,created_at) VALUES ('bot-family','${bot.id}','bot-family-hash','bot-family','2099-01-01','2026-01-01');
-INSERT INTO bot_destination_projects (family_id,project_id,project_name_snapshot,created_at) SELECT 'bot-family','project-a','Project','2026-01-01' WHERE ${allowed ? 1 : 0};`)
+INSERT INTO cli_refresh_credentials (id,user_id,token_hash,family_id,expires_at,created_at) VALUES ('bot-family','${bot.id}','bot-family-hash','bot-family','2099-01-01','2026-01-01');`)
       const form = new FormData()
       form.set('visibility', 'project')
       form.set('container_id', 'project-a')

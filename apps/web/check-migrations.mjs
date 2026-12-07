@@ -196,6 +196,10 @@ const allowedLegacyDrops = new Map([
   ['0149_drop_audit_events.sql', ['_migration_0149_guard', 'audit_events']],
   ['0151_drop_security_audit_records.sql', ['_migration_0151_guard']],
   [
+    '0153_drop_bot_tables.sql',
+    ['_migration_0153_guard', 'bot_destination_projects', 'project_bots'],
+  ],
+  [
     '0087_slack_notification_expiry.sql',
     [
       'container_slack_channels',

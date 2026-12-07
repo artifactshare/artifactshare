@@ -108,12 +108,6 @@ export interface SchemaColumns {
     received_at: 'notnull'
     stripe_event_id: 'notnull'
   }
-  bot_destination_projects: {
-    created_at: 'notnull'
-    family_id: 'notnull'
-    project_id: 'notnull'
-    project_name_snapshot: 'notnull'
-  }
   bot_inventory: {
     bot_user_id: 'notnull'
     last_used_at: 'nullable'
@@ -452,12 +446,6 @@ export interface SchemaColumns {
     tracked_at: 'nullable'
     user_id: 'notnull'
     workspace_created: 'notnull'
-  }
-  project_bots: {
-    bot_user_id: 'notnull'
-    created_at: 'notnull'
-    issued_by_id: 'nullable'
-    project_id: 'notnull'
   }
   project_members: {
     container_id: 'notnull'
