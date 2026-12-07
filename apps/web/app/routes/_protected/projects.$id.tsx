@@ -17,12 +17,11 @@ import type { Route } from './+types/projects.$id'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { IconButton } from '~/components/app/icon-button'
 import { ProjectScopeField } from '~/components/app/project-scope-field'
-import { ProjectAudienceDialog } from '~/components/app/project-audience-dialog'
-import { ProjectSlackDialog } from './+components/project-slack-dialog'
 import {
-  ProjectBotsDialog,
+  ProjectMembersDialog,
   type ProjectBots,
-} from './+components/project-bots-dialog'
+} from './+components/project-members-dialog'
+import { ProjectSlackDialog } from './+components/project-slack-dialog'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { listProjectBots } from '~/modules/membership'
 import { getContainerSlackChannel } from '~/services/slack/slack-notifications.server'
@@ -334,7 +333,7 @@ export async function loader({
     slackChannel,
     canEditProject,
     projectBots:
-      bots && (botsEnabled || bots.length > 0)
+      bots && !project.archivedAt && (botsEnabled || bots.length > 0)
         ? { list: bots, canCreate: botsEnabled }
         : null,
     projectArtifactCount,
@@ -545,7 +544,6 @@ type DialogKind =
   | 'archive'
   | 'delete'
   | 'slack'
-  | 'bots'
 
 function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
   const formatRelative = useRelativeTime()
@@ -735,15 +733,18 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
         workspaceName={loaderData.workspaceName}
         errorKey={editErrorVisible ? editErrorKey : null}
       />
-      <ProjectAudienceDialog
+      <ProjectMembersDialog
         open={openDialog === 'shareDefaults'}
         onOpenChange={(v) => setOpenDialog(v ? 'shareDefaults' : null)}
         projectId={project.id}
+        projectName={project.name}
         canEdit={loaderData.canEditProject}
         viewerEmail={loaderData.user.email}
         workspaceHd={loaderData.workspaceHd}
         defaults={shareDefaults}
         artifactCount={loaderData.projectArtifactCount}
+        currentUser={loaderData.user}
+        bots={loaderData.projectBots}
       />
       <ArchiveProjectDialog
         open={openDialog === 'archive'}
@@ -764,14 +765,6 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
         open={openDialog === 'slack'}
         onOpenChange={(open) => setOpenDialog(open ? 'slack' : null)}
         projectId={project.id}
-      />
-      <ProjectBotsDialog
-        open={openDialog === 'bots'}
-        onOpenChange={(open) => setOpenDialog(open ? 'bots' : null)}
-        projectId={project.id}
-        projectName={project.name}
-        currentUser={loaderData.user}
-        bots={loaderData.projectBots}
       />
     </>
   )
@@ -1123,11 +1116,6 @@ function MemberProjectMenu({
         {!loaderData.project.archivedAt ? (
           <DropdownMenuItem onSelect={() => setOpenDialog('slack')}>
             {t('project.slack.title')}
-          </DropdownMenuItem>
-        ) : null}
-        {loaderData.projectBots && !loaderData.project.archivedAt ? (
-          <DropdownMenuItem onSelect={() => setOpenDialog('bots')}>
-            {t('project.bots.title')}
           </DropdownMenuItem>
         ) : null}
         {loaderData.canEditProject ? (

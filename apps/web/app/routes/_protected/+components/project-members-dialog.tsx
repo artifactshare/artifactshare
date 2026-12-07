@@ -3,9 +3,23 @@ import type {
   ShareDefaultsLookupResponse,
   ProjectShareDefault,
 } from '~/modules/organize'
+import type { WorkspaceBotRow } from '~/modules/membership'
 import { useReducer, useState } from 'react'
 import { useRevalidator } from 'react-router'
 import { toast } from 'sonner'
+import { useRelativeTime } from '~/components/app/render-clock'
+import { UserKindBadge } from '~/components/app/user-kind-badge'
+import {
+  BotActionDialog,
+  BotChangeOwnerDialog,
+  BotStatusBadge,
+  botStatus,
+} from '../settings/+components/bot-section'
+import {
+  BotRowMenu,
+  type BotMenuAction,
+} from '../settings/+components/bot-row-menu'
+import { ProjectBotCreateDialog } from './project-bot-create-dialog'
 import {
   GrantEditorHeader,
   GrantEditorInput,
@@ -13,6 +27,7 @@ import {
   GrantEditorRow,
   GrantEditorSection,
 } from '~/components/app/grant-editor-section'
+import type { GrantEditorEntry } from '~/components/app/grant-editor-state'
 import {
   countRestoredEntries,
   createGrantEditorState,
@@ -52,18 +67,23 @@ import {
 } from '~/lib/shareable-types'
 import type { RecipientSuggestion } from '~/lib/recipient-suggestions'
 
-interface ProjectAudienceDialogProps {
+export type ProjectBots = { list: WorkspaceBotRow[]; canCreate: boolean }
+
+interface ProjectMembersDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   projectId: string
+  projectName: string
   canEdit: boolean
   viewerEmail: string
   workspaceHd: string | null
   defaults: ReadonlyArray<ProjectShareDefault>
   artifactCount: number
+  currentUser: { id: string; name: string | null; email: string }
+  bots: ProjectBots | null
 }
 
-function useProjectAudienceEditor({
+function useProjectMembersEditor({
   open,
   onOpenChange,
   projectId,
@@ -71,7 +91,7 @@ function useProjectAudienceEditor({
   viewerEmail,
   workspaceHd,
   defaults,
-}: ProjectAudienceDialogProps) {
+}: ProjectMembersDialogProps) {
   const { t } = useT()
   const revalidator = useRevalidator()
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/share-defaults`
@@ -336,98 +356,262 @@ function useProjectAudienceEditor({
   }
 }
 
-export function ProjectAudienceDialog(props: ProjectAudienceDialogProps) {
-  const { open, onOpenChange, canEdit, artifactCount } = props
+type BotFlow =
+  | { kind: 'create' }
+  | { kind: 'reissue' | 'stop' | 'transfer-owner'; bot: WorkspaceBotRow }
+
+export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
+  const { open, onOpenChange, canEdit, artifactCount, bots } = props
   const { t } = useT()
-  const editor = useProjectAudienceEditor(props)
+  const revalidator = useRevalidator()
+  const editor = useProjectMembersEditor(props)
   const { view } = editor
+  const [botFlow, setBotFlow] = useState<BotFlow | null>(null)
+  const botById = new Map((bots?.list ?? []).map((bot) => [bot.id, bot]))
+  const botCount = view.visibleEntries.filter(
+    (entry) =>
+      entry.user?.kind === 'bot' && !editor.pendingRemoves.has(entry.email),
+  ).length
+  const closeFlow = () => setBotFlow(null)
+  const reloadBots = () => {
+    setBotFlow(null)
+    void revalidator.revalidate()
+  }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[var(--breakpoint-phone)] sm:max-w-[var(--breakpoint-phone)]">
-        <DialogHeader>
-          <DialogTitle>{t('projectShareDefaults.title')}</DialogTitle>
-          <DialogDescription>
-            {t('projectShareDefaults.description')}
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-[var(--breakpoint-phone)] sm:max-w-[var(--breakpoint-phone)]">
+          <DialogHeader>
+            <DialogTitle>{t('projectShareDefaults.title')}</DialogTitle>
+            <DialogDescription>
+              {t('projectShareDefaults.description')}
+            </DialogDescription>
+          </DialogHeader>
 
-        <AudienceRoleProvider value={editor.roleContext}>
-          <GrantEditorSection ariaLabel={t('projectShareDefaults.title')}>
-            {canEdit ? (
-              <GrantEditorInput
-                input={editor.input}
-                saving={editor.saving}
-                limitReached={view.limitReached}
-                suggestionContext={{ kind: 'project', id: props.projectId }}
-                excludedEmails={view.pendingAddEmails}
-                ownerEmail={props.viewerEmail}
-                onInputChange={editor.setInput}
-                onCommitInput={(value, chosen) =>
-                  void editor.commitInput(value, chosen)
+          <AudienceRoleProvider value={editor.roleContext}>
+            <GrantEditorSection ariaLabel={t('projectShareDefaults.title')}>
+              {canEdit ? (
+                <GrantEditorInput
+                  input={editor.input}
+                  saving={editor.saving}
+                  limitReached={view.limitReached}
+                  suggestionContext={{ kind: 'project', id: props.projectId }}
+                  excludedEmails={view.pendingAddEmails}
+                  ownerEmail={props.viewerEmail}
+                  onInputChange={editor.setInput}
+                  onCommitInput={(value, chosen) =>
+                    void editor.commitInput(value, chosen)
+                  }
+                  note={
+                    bots?.canCreate ? (
+                      <button
+                        type="button"
+                        className="text-link underline underline-offset-2"
+                        disabled={editor.saving}
+                        onClick={() => setBotFlow({ kind: 'create' })}
+                      >
+                        {t('team.bots.add')}
+                      </button>
+                    ) : null
+                  }
+                >
+                  <RoleSelect
+                    value={editor.addRole}
+                    disabled={editor.saving}
+                    onChange={editor.setAddRole}
+                  />
+                </GrantEditorInput>
+              ) : null}
+
+              <GrantEditorHeader
+                title={t('projectShareDefaults.current')}
+                count={
+                  botCount > 0
+                    ? t('projectShareDefaults.countWithBots', {
+                        people: view.activeCount - botCount,
+                        bots: botCount,
+                      })
+                    : t('projectShareDefaults.count', {
+                        count: view.activeCount,
+                      })
                 }
-              >
-                <RoleSelect
-                  value={editor.addRole}
-                  disabled={editor.saving}
-                  onChange={editor.setAddRole}
-                />
-              </GrantEditorInput>
-            ) : null}
+              />
 
-            <GrantEditorHeader
-              title={t('projectShareDefaults.current')}
-              count={t('projectShareDefaults.count', {
-                count: view.activeCount,
-              })}
-            />
+              {view.visibleEntries.length === 0 ? (
+                <p className="text-faint">{t('projectShareDefaults.empty')}</p>
+              ) : (
+                <GrantEditorList>
+                  {orderMembers(view.visibleEntries).map((entry) => {
+                    const bot =
+                      entry.user?.kind === 'bot'
+                        ? (botById.get(entry.user.id) ?? null)
+                        : null
+                    return (
+                      <GrantEditorRow
+                        key={entry.email}
+                        entry={entry}
+                        saving={editor.saving}
+                        canEdit={canEdit}
+                        status={deriveGrantRowStatus(
+                          entry.email,
+                          view.pendingAddEmails,
+                          editor.pendingRemoves,
+                        )}
+                        showRole
+                        badges={
+                          <>
+                            <UserKindBadge kind={entry.user?.kind} />
+                            {bot ? (
+                              <BotStatusBadge status={botStatus(bot)} />
+                            ) : null}
+                          </>
+                        }
+                        subtitle={bot ? <BotRowMeta bot={bot} /> : undefined}
+                        onRemove={editor.removeRow}
+                      >
+                        <AudienceEntryMeta entry={entry} />
+                        {bot ? (
+                          <BotRowActions bot={bot} onSelect={setBotFlow} />
+                        ) : null}
+                      </GrantEditorRow>
+                    )
+                  })}
+                </GrantEditorList>
+              )}
 
-            {view.visibleEntries.length === 0 ? (
-              <p className="text-faint">{t('projectShareDefaults.empty')}</p>
-            ) : (
-              <GrantEditorList>
-                {view.visibleEntries.map((entry) => (
-                  <GrantEditorRow
-                    key={entry.email}
-                    entry={entry}
-                    saving={editor.saving}
-                    canEdit={canEdit}
-                    status={deriveGrantRowStatus(
-                      entry.email,
-                      view.pendingAddEmails,
-                      editor.pendingRemoves,
-                    )}
-                    showRole
-                    onRemove={editor.removeRow}
-                  >
-                    <AudienceEntryMeta entry={entry} />
-                  </GrantEditorRow>
-                ))}
-              </GrantEditorList>
-            )}
+              <AudienceImpactNotes
+                externalActiveCount={editor.externalActiveCount}
+                artifactCount={artifactCount}
+                pendingAddCount={editor.pendingAddCount}
+                pendingRemoveCount={editor.pendingRemoveCount}
+              />
+            </GrantEditorSection>
+          </AudienceRoleProvider>
 
-            <AudienceImpactNotes
-              externalActiveCount={editor.externalActiveCount}
-              artifactCount={artifactCount}
-              pendingAddCount={editor.pendingAddCount}
-              pendingRemoveCount={editor.pendingRemoveCount}
-            />
-          </GrantEditorSection>
-        </AudienceRoleProvider>
+          <MembersDialogFooter
+            canEdit={canEdit}
+            saving={editor.saving}
+            hasChanges={editor.hasChanges}
+            onClose={() => onOpenChange(false)}
+            onSave={editor.handleSave}
+          />
+        </DialogContent>
+      </Dialog>
 
-        <AudienceDialogFooter
-          canEdit={canEdit}
-          saving={editor.saving}
-          hasChanges={editor.hasChanges}
-          onClose={() => onOpenChange(false)}
-          onSave={editor.handleSave}
+      {botFlow?.kind === 'create' ? (
+        <ProjectBotCreateDialog
+          projectId={props.projectId}
+          projectName={props.projectName}
+          onCreated={() => void revalidator.revalidate()}
+          onClose={closeFlow}
         />
-      </DialogContent>
-    </Dialog>
+      ) : null}
+      {botFlow?.kind === 'transfer-owner' ? (
+        <BotChangeOwnerDialog
+          key={`transfer-owner-${botFlow.bot.id}`}
+          bot={botFlow.bot}
+          currentUser={props.currentUser}
+          action={`/projects/${props.projectId}/bots`}
+          triggerId={`project-bot-menu-${botFlow.bot.id}`}
+          onSuccess={reloadBots}
+          onClose={closeFlow}
+        />
+      ) : null}
+      {botFlow?.kind === 'reissue' || botFlow?.kind === 'stop' ? (
+        <BotActionDialog
+          key={`${botFlow.kind}-${botFlow.bot.id}`}
+          bot={botFlow.bot}
+          intent={botFlow.kind}
+          action={`/projects/${props.projectId}/bots`}
+          triggerId={`project-bot-menu-${botFlow.bot.id}`}
+          onSuccess={reloadBots}
+          onClose={closeFlow}
+        />
+      ) : null}
+    </>
   )
 }
 
-function AudienceDialogFooter({
+function orderMembers(entries: ReadonlyArray<GrantEditorEntry>) {
+  return [
+    ...entries.filter((entry) => entry.user?.kind !== 'bot'),
+    ...entries.filter((entry) => entry.user?.kind === 'bot'),
+  ]
+}
+
+function BotRowMeta({ bot }: { bot: WorkspaceBotRow }) {
+  const { t, locale } = useT()
+  const formatRelative = useRelativeTime()
+  const owner =
+    bot.ownership.state === 'ownerless'
+      ? t('team.bots.owner.none')
+      : (bot.ownership.owner.name ?? bot.ownership.owner.email)
+  const elsewhere = bot.projectRoles.length - 1
+  return (
+    <>
+      {`${t('team.bots.owner')}: ${owner}`}
+      {` · ${
+        bot.lastUsedAt
+          ? `${t('team.bots.lastUsed')}: ${formatRelative(bot.lastUsedAt, locale)}`
+          : t('team.bots.neverUsed')
+      }`}
+      {elsewhere > 0
+        ? ` · ${t('projectShareDefaults.bot.otherProjects', { count: elsewhere })}`
+        : null}
+    </>
+  )
+}
+
+function BotRowActions({
+  bot,
+  onSelect,
+}: {
+  bot: WorkspaceBotRow
+  onSelect: (flow: BotFlow) => void
+}) {
+  const { t } = useT()
+  const live = botStatus(bot) !== 'stopped'
+  const actions: BotMenuAction[] = []
+  if (bot.viewerCanControl && live)
+    actions.push({
+      key: 'reissue',
+      label: 'team.bots.reissue',
+      onSelect: () => onSelect({ kind: 'reissue', bot }),
+    })
+  if (bot.viewerCanControl)
+    actions.push({
+      key: 'transfer-owner',
+      label: 'team.bots.owner.change',
+      onSelect: () => onSelect({ kind: 'transfer-owner', bot }),
+    })
+  if (bot.viewerCanControl && live)
+    actions.push({
+      key: 'stop',
+      label: 'team.bots.stop',
+      destructive: true,
+      onSelect: () => onSelect({ kind: 'stop', bot }),
+    })
+  return (
+    <BotRowMenu
+      name={bot.name ?? bot.email}
+      triggerId={`project-bot-menu-${bot.id}`}
+      actions={actions}
+      note={
+        bot.viewerCanControl
+          ? undefined
+          : bot.ownership.state === 'ownerless'
+            ? t('projectShareDefaults.bot.askAdmin')
+            : t('projectShareDefaults.bot.askOwner', {
+                owner:
+                  bot.ownership.owner.name ?? bot.ownership.owner.email ?? '',
+              })
+      }
+    />
+  )
+}
+
+function MembersDialogFooter({
   canEdit,
   saving,
   hasChanges,

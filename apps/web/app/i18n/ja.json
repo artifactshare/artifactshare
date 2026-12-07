@@ -1375,6 +1375,7 @@
   "projectShareDefaults.current": "現在のメンバー",
   "projectShareDefaults.count": "{count} 人",
   "projectShareDefaults.countWithBots": "人 {people}・bot {bots}",
+  "projectShareDefaults.bot.otherProjects": "ほか {count} プロジェクト",
   "projectShareDefaults.empty": "このプロジェクトのファイルを共有するメンバーを追加します。",
   "projectShareDefaults.external": "社外",
   "projectShareDefaults.role.ariaLabel": "役割",
@@ -1756,7 +1757,6 @@
   "comments.pdfPageOfOtherVersion": "別のバージョンの {page} ページ",
   "comments.versionConflictPage": "PDF が更新されています。ページを再読み込みしてからもう一度投稿してください。",
   "comments.emptyBodyPdfPage": "下の入力欄から表示中のページへコメントできます。ページの × を押すとファイル全体へのコメントになります。",
-  "team.bots.close": "閉じる",
   "team.activity.action.bot.destinations.update": "bot の投稿先を更新",
   "projectPicker.noAdditionalProjects": "表示中のプロジェクトはすべて追加済みです。",
   "search.keyword": "キーワード",
@@ -1872,11 +1872,7 @@
   "team.bots.stopConfirm.pending": "停止中…",
   "team.bots.cancelConfirm.pending": "作成を取り消し中…",
   "team.bots.reissueConfirm.pending": "再発行中…",
-  "project.bots.title": "Bot",
-  "project.bots.description": "このプロジェクトでロールを持つ bot です。どの bot も、ロールを持つプロジェクトでだけ投稿または閲覧できます。ワークスペース管理者にも表示されます。",
-  "project.bots.empty": "このプロジェクトでロールを持つ bot はまだありません。",
   "project.bots.role": "このプロジェクトで bot ができること",
-  "project.bots.error.forbidden": "このプロジェクトの bot を管理できるのは、プロジェクトの管理者だけです。",
   "project.bots.error.bot-role-invalid": "プロジェクトの bot に与えられるのは、投稿可か閲覧のみです。",
   "team.integrations.slack.disconnecting": "連携を解除中…",
   "externalAccess.saving": "保存中…",
@@ -1898,5 +1894,8 @@
   "team.bots.error.bot-owner-invalid": "このメンバーは責任者にできません。このワークスペースに残っているメンバーを選んでください。",
   "team.activity.action.bot.owner.transfer": "bot の責任者を変更",
   "team.activity.botStop.ownerLeft": "引き継ぐ人がいませんでした",
-  "settings.error.forbidden.bots.back": "プロジェクト一覧へ"
+  "settings.error.forbidden.bots.back": "プロジェクト一覧へ",
+  "projectShareDefaults.bot.askOwner": "トークンの再発行、bot の停止、責任者の変更ができるのは、責任者とワークスペース管理者です。責任者（{owner}）かワークスペース管理者に依頼してください。",
+  "projectShareDefaults.bot.askAdmin": "この bot には責任者がいません。トークンの再発行、bot の停止、責任者の変更は、ワークスペース管理者に依頼してください。",
+  "projectShareDefaults.bot.createHint": "作った bot は「{project}」のメンバーになります。トークンは作成直後に 1 度だけ表示されます。"
 }

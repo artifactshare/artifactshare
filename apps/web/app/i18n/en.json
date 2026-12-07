@@ -1375,6 +1375,7 @@
   "projectShareDefaults.current": "Current members",
   "projectShareDefaults.count": "{count} people",
   "projectShareDefaults.countWithBots": "{people} people · {bots} bots",
+  "projectShareDefaults.bot.otherProjects": "{count} other projects",
   "projectShareDefaults.empty": "Add the people you want to give access to this project's files.",
   "projectShareDefaults.external": "External",
   "projectShareDefaults.role.ariaLabel": "Role",
@@ -1756,7 +1757,6 @@
   "comments.pdfPageOfOtherVersion": "Page {page} of another version",
   "comments.versionConflictPage": "The PDF has been updated. Reload the page and post again.",
   "comments.emptyBodyPdfPage": "Add a comment on the page shown from the box below. Press × on the page to comment on the whole file instead.",
-  "team.bots.close": "Close",
   "team.activity.action.bot.destinations.update": "Updated bot destinations",
   "projectPicker.noAdditionalProjects": "All listed projects have been added.",
   "search.keyword": "Keywords",
@@ -1872,11 +1872,7 @@
   "team.bots.stopConfirm.pending": "Stopping…",
   "team.bots.cancelConfirm.pending": "Cancelling creation…",
   "team.bots.reissueConfirm.pending": "Reissuing…",
-  "project.bots.title": "Bots",
-  "project.bots.description": "Bots with a role in this project. Each one works only in the projects where it holds a role. Workspace admins see them too.",
-  "project.bots.empty": "No bots have a role in this project yet.",
   "project.bots.role": "What the bot can do in this project",
-  "project.bots.error.forbidden": "Only managers of this project can manage its bots.",
   "project.bots.error.bot-role-invalid": "A project bot can only post or view.",
   "team.integrations.slack.disconnecting": "Disconnecting…",
   "externalAccess.saving": "Saving…",
@@ -1898,5 +1894,8 @@
   "team.bots.error.bot-owner-invalid": "That member cannot be the owner. Pick a member who is still in this workspace.",
   "team.activity.action.bot.owner.transfer": "Bot owner changed",
   "team.activity.botStop.ownerLeft": "Nobody took it over",
-  "settings.error.forbidden.bots.back": "Go to projects"
+  "settings.error.forbidden.bots.back": "Go to projects",
+  "projectShareDefaults.bot.askOwner": "Only the owner and workspace admins can reissue the token, stop the bot, or change its owner. Ask the owner ({owner}) or a workspace admin.",
+  "projectShareDefaults.bot.askAdmin": "This bot has no owner. Ask a workspace admin to reissue the token, stop the bot, or change its owner.",
+  "projectShareDefaults.bot.createHint": "The new bot becomes a member of {project}. Its token is shown once, right after it is created."
 }

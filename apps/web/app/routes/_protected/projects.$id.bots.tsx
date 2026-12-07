@@ -7,7 +7,6 @@ import { requireUser } from '~/middleware/context'
 import {
   createWorkspaceBot,
   reissueWorkspaceBotCredential,
-  removeBotProjectRole,
   stopWorkspaceBot,
   transferBotOwnership,
 } from '~/modules/membership'
@@ -20,7 +19,7 @@ const ProjectBotRequestSchema = z.discriminatedUnion('intent', [
     role: z.string(),
   }),
   z.object({
-    intent: z.enum(['stop', 'reissue', 'remove-project']),
+    intent: z.enum(['stop', 'reissue']),
     botUserId: z.string().min(1),
   }),
   z.object({
@@ -80,11 +79,6 @@ async function submit(
       return stopWorkspaceBot(db, actor, request.botUserId)
     case 'reissue':
       return reissueWorkspaceBotCredential(db, actor, request.botUserId)
-    case 'remove-project':
-      return removeBotProjectRole(db, actor, {
-        botUserId: request.botUserId,
-        projectId,
-      })
     case 'transfer-owner':
       return transferBotOwnership(db, actor, {
         botUserId: request.botUserId,

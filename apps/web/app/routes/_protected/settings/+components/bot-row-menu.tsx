@@ -21,13 +21,15 @@ export function BotRowMenu({
   name,
   triggerId,
   actions,
+  note,
 }: {
   name: string
   triggerId: string
   actions: BotMenuAction[]
+  note?: string
 }) {
   const { t } = useT()
-  if (actions.length === 0) return null
+  if (actions.length === 0 && !note) return null
   const routine = actions.filter((action) => !action.destructive)
   const destructive = actions.filter((action) => action.destructive)
   return (
@@ -41,7 +43,16 @@ export function BotRowMenu({
           aria-label={t('team.bots.menu', { name })}
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="max-w-72">
+        {note ? (
+          <p
+            data-testid="bot-menu-note"
+            className="text-muted-foreground px-[var(--spacing-2)] py-[var(--spacing-1_5)] text-xs text-pretty"
+          >
+            {note}
+          </p>
+        ) : null}
+        {note && actions.length > 0 ? <DropdownMenuSeparator /> : null}
         {routine.map((action) => (
           <DropdownMenuItem key={action.key} onSelect={action.onSelect}>
             {t(action.label)}

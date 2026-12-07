@@ -6,7 +6,6 @@ import {
   use,
 } from 'react'
 import { useT } from '~/hooks/use-t'
-import { UserKindBadge } from '~/components/app/user-kind-badge'
 import {
   Select,
   SelectContent,
@@ -120,7 +119,6 @@ export function AudienceEntryMeta({ entry }: { entry: GrantEditorEntry }) {
 
   return (
     <>
-      <UserKindBadge kind={kind} />
       {ctx.isExternal(entry.email) ? (
         <span className="border-divider text-muted-foreground rounded-[var(--r-sm)] border px-[var(--spacing-1)] text-xs font-medium">
           {t('projectShareDefaults.external')}
