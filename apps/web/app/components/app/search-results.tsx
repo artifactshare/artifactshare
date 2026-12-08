@@ -172,9 +172,11 @@ function ResultBody({
     query = params.get('q') ?? ''
   const heading = useRef<HTMLHeadingElement>(null)
   const count = (value: number, relation: string) =>
-    tPlural(relation === 'gte' ? 'search.lower' : 'search.count', value, {
-      formatted: value.toLocaleString(locale),
-    })
+    relation === 'gte' && value === 0
+      ? t('search.countPending')
+      : tPlural(relation === 'gte' ? 'search.lower' : 'search.count', value, {
+          formatted: value.toLocaleString(locale),
+        })
   const total = count(initial.total.value, initial.total.relation)
   const owners = params.getAll('owner')
   const ownerName =
@@ -236,6 +238,7 @@ function ResultBody({
         onFewer={() => openSearchField(reduceSearchKeywords(query) ?? query)}
         relax={relax}
         count={count}
+        restartSearch={restartSearch}
       />
       <SearchResultListing
         restartSearch={restartSearch}
@@ -649,6 +652,7 @@ function SearchNotices({
   onFewer,
   relax,
   count,
+  restartSearch,
 }: {
   initial: Result
   itemsLength: number
@@ -661,10 +665,11 @@ function SearchNotices({
   onEdit: () => void
   relax: (filter: string) => void
   count: (value: number, relation: string) => string
+  restartSearch: () => Promise<void>
 }) {
   const { t, locale } = useT()
-  const isEmpty =
-    !itemsLength && initial.total.value === 0 && initial.total.relation === 'eq'
+  const isEmpty = !itemsLength && initial.total.value === 0
+  const isPending = initial.total.relation === 'gte'
   const relaxationButtons = initial.relaxations.map((row) => (
     <Button
       key={row.filter}
@@ -699,12 +704,26 @@ function SearchNotices({
               <MagnifyingGlassIcon aria-hidden="true" />
             </EmptyMedia>
             <EmptyTitle role="heading" aria-level={2}>
-              {searchEmptyTitle(query, owners, ownerName, scope, t)}
+              {isPending
+                ? t(
+                    query.trim()
+                      ? 'search.zeroPending'
+                      : 'search.zeroPendingNoQuery',
+                    { q: query },
+                  )
+                : searchEmptyTitle(query, owners, ownerName, scope, t)}
             </EmptyTitle>
             {scope && <p className="text-muted-foreground text-sm">{scope}</p>}
-            <EmptyDescription>{t('search.searched')}</EmptyDescription>
+            <EmptyDescription>
+              {t(isPending ? 'search.pending' : 'search.searched')}
+            </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
+            {isPending && (
+              <Button variant="outline" onClick={() => void restartSearch()}>
+                {t('search.again')}
+              </Button>
+            )}
             {relaxationButtons}
             <Button variant="outline" onClick={onEdit}>
               {t('search.edit')}
@@ -717,9 +736,7 @@ function SearchNotices({
           </EmptyContent>
         </Empty>
       )}
-      {!itemsLength && initial.total.relation === 'gte' && (
-        <p>{t('search.partial')}</p>
-      )}
+      {!isEmpty && !itemsLength && isPending && <p>{t('search.partial')}</p>}
       {!isEmpty && relaxationButtons}
     </>
   )

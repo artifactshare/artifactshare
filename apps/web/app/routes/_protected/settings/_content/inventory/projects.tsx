@@ -1,4 +1,5 @@
 import type { Route } from './+types/projects'
+import { pageTitleMeta } from '~/lib/page-title'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { loadWorkspaceInventoryProjectsPage } from '~/modules/membership'
@@ -27,3 +28,5 @@ export async function loader({
     ),
   }
 }
+
+export const meta = pageTitleMeta('team.inventory')

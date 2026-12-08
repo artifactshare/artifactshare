@@ -28,6 +28,7 @@ import {
 import TeamMembersPage, {
   type MembersLoaderData,
 } from '../+components/members-page'
+import { pageTitleMeta } from '~/lib/page-title'
 
 // React Router passes loaderData only to a default export declared here.
 export default TeamMembersPage
@@ -163,3 +164,5 @@ export async function clientAction({
     ? confirmationResult(intent, serverAction)
     : serverAction()
 }
+
+export const meta = pageTitleMeta('team.members')

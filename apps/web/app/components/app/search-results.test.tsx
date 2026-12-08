@@ -34,9 +34,11 @@ test('exact, capped and incomplete totals never turn lower bounds into exact zer
     )
     const html = renderToStaticMarkup(<RouterProvider router={router} />)
     expect(html.includes('Up to 1,000 results')).toBe(cap)
-    expect(html.includes('No matches for')).toBe(zero)
+    expect(html.includes('No matches for &quot;alpha&quot;.')).toBe(zero)
     if (total.relation === 'gte')
-      expect(html).toContain(`${total.value.toLocaleString('en')}+`)
+      expect(html).toContain(
+        total.value ? `${total.value.toLocaleString('en')}+` : 'No results yet',
+      )
   }
 })
 

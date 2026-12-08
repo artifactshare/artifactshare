@@ -207,6 +207,18 @@ describe('renderMarkdownDocument', () => {
     expect(out).not.toContain('<x')
   })
 
+  test.each([
+    ['ja', '# はじめに\n\n```sh\nls\n```', 'コードをコピー', 'コピー'],
+    ['en', '# Intro\n\n```sh\nls\n```', 'Copy code', 'Copy'],
+  ])(
+    'labels code copy buttons in the %s document language',
+    (_lang, source, aria, label) => {
+      const out = renderMarkdownDocument(source, { logTiming: false })
+      expect(out).toContain(`aria-label="${aria}"`)
+      expect(out).toMatch(new RegExp(`data-code-copy[^>]*>${label}</button>`))
+    },
+  )
+
   test('labels the finer-headings checkbox in Japanese', () => {
     const out = renderMarkdownDocument('## はじめに\n##### 細部', {
       logTiming: false,

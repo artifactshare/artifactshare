@@ -14,9 +14,31 @@ const markdownExtensions = [markdownDisclosureExtension, httpAutolinkExtension]
 
 export type HeadingIdStrategy = 'legacy' | 'unique'
 
+export type CodeCopyLabels = {
+  label: string
+  ariaLabel: string
+  copied: string
+  copiedAriaLabel: string
+}
+
+export const CODE_COPY_LABELS = {
+  en: {
+    label: 'Copy',
+    ariaLabel: 'Copy code',
+    copied: 'Copied',
+    copiedAriaLabel: 'Code copied',
+  },
+  ja: {
+    label: 'コピー',
+    ariaLabel: 'コードをコピー',
+    copied: 'コピーしました',
+    copiedAriaLabel: 'コードをコピーしました',
+  },
+} satisfies Record<'en' | 'ja', CodeCopyLabels>
+
 export function renderMarkdownBody(
   source: string,
-  options: { headingIds?: HeadingIdStrategy } = {},
+  options: { headingIds?: HeadingIdStrategy; codeCopy?: CodeCopyLabels } = {},
 ): TrustedHtml {
   const parsed = parseMarkdown(source, {
     allowHtml: true,
@@ -29,6 +51,7 @@ export function renderMarkdownBody(
         allowHtml: false,
         extensions: markdownExtensions,
       }),
+      options.codeCopy ?? CODE_COPY_LABELS.en,
     ),
   ) as TrustedHtml
 }
@@ -52,7 +75,7 @@ function uniqueHeadingId(documentUnique: boolean) {
   }
 }
 
-function highlightCode(html: string): string {
+function highlightCode(html: string, copy: CodeCopyLabels): string {
   const highlighted = html.replace(
     /<pre([^>]*)><code(?: class="language-([^" ]+)")?>([\s\S]*?)<\/code><\/pre>/g,
     (
@@ -70,7 +93,7 @@ function highlightCode(html: string): string {
         language === 'mermaid'
           ? original
           : highlightTanStackCode(decodeHtml(encodedCode), language).html
-      return `<figure class="md-code-block" data-lang="${escapeHtml(language)}"><figcaption class="md-code-toolbar" data-anchor-ignore><span class="md-code-label">${escapeHtml(label)}</span><button type="button" class="md-code-copy" data-code-copy data-anchor-ignore aria-label="Copy code">Copy</button></figcaption>${renderedCode}</figure>`
+      return `<figure class="md-code-block" data-lang="${escapeHtml(language)}"><figcaption class="md-code-toolbar" data-anchor-ignore><span class="md-code-label">${escapeHtml(label)}</span><button type="button" class="md-code-copy" data-code-copy data-anchor-ignore aria-label="${escapeHtml(copy.ariaLabel)}" data-copy-label="${escapeHtml(copy.label)}" data-copy-aria-label="${escapeHtml(copy.ariaLabel)}" data-copied-label="${escapeHtml(copy.copied)}" data-copied-aria-label="${escapeHtml(copy.copiedAriaLabel)}">${escapeHtml(copy.label)}</button></figcaption>${renderedCode}</figure>`
     },
   )
   return highlighted.replace(

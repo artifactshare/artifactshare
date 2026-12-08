@@ -9,6 +9,7 @@ import { loadWorkspaceOwner, updateWorkspaceName } from '~/modules/membership'
 import GeneralPage, {
   type GeneralLoaderData,
 } from '../+components/general-page'
+import { pageTitleMeta } from '~/lib/page-title'
 
 // React Router passes loaderData only to a default export declared here.
 export default GeneralPage
@@ -46,3 +47,5 @@ export async function action({ request, context }: Route.ActionArgs) {
       )
     : settingsFailure(submission.intent, result.kind)
 }
+
+export const meta = pageTitleMeta('team.general')

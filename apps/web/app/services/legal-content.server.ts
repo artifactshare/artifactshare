@@ -1,4 +1,4 @@
-import { renderMarkdownBody as renderMarkdown } from '~/lib/markdown-renderer.server'
+import { renderPageMarkdown } from '~/lib/markdown-renderer.server'
 import privacyEnMd from '~/legal/privacy.en.md?raw'
 import privacyJaMd from '~/legal/privacy.ja.md?raw'
 import termsEnMd from '~/legal/terms.en.md?raw'
@@ -14,18 +14,18 @@ interface LegalDoc {
 }
 
 const PRIVACY: LegalDoc = {
-  en: renderMarkdown(privacyEnMd),
-  ja: renderMarkdown(privacyJaMd),
+  en: renderPageMarkdown(privacyEnMd, 'en'),
+  ja: renderPageMarkdown(privacyJaMd, 'ja'),
 }
 
 const TERMS: LegalDoc = {
-  en: renderMarkdown(termsEnMd),
-  ja: renderMarkdown(termsJaMd),
+  en: renderPageMarkdown(termsEnMd, 'en'),
+  ja: renderPageMarkdown(termsJaMd, 'ja'),
 }
 
 const TOKUSHOHO: LegalDoc = {
-  en: renderMarkdown(tokushohoEnMd),
-  ja: renderMarkdown(tokushohoJaMd),
+  en: renderPageMarkdown(tokushohoEnMd, 'en'),
+  ja: renderPageMarkdown(tokushohoJaMd, 'ja'),
 }
 
 export function privacyHtml(locale: Locale): TrustedHtml {

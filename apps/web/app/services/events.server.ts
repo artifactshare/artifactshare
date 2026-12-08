@@ -259,6 +259,17 @@ async function readFeedBatch(
         ]),
       ]),
     )
+    .where((eb) =>
+      eb.or([
+        eb('activities.type', '<>', 'artifact_viewed'),
+        eb('activities.actor_user_id', 'is', null),
+        eb(
+          'activities.actor_user_id',
+          '<>',
+          eb.ref('shareables.owner_user_id'),
+        ),
+      ]),
+    )
     .$if(rules.concernsViewer, (query) =>
       query
         .where(mineScopeSql(user))

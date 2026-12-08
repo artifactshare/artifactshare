@@ -4,6 +4,7 @@ import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { getReceivedAccessRequestTarget } from '~/modules/sharing'
 import type { Route } from './+types/access-requests'
+import { pageTitleMeta } from '~/lib/page-title'
 export async function loader({ url, context }: Route.LoaderArgs) {
   const requestId = url.searchParams.get('request')
   if (!requestId) return null
@@ -41,3 +42,5 @@ export default function AccessRequestsPage() {
     </main>
   )
 }
+
+export const meta = pageTitleMeta('accessRequests.title')

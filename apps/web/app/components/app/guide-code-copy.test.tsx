@@ -4,7 +4,7 @@ import { LocaleProvider } from '~/hooks/use-t'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { renderMarkdownBody } from '~/lib/markdown-renderer.server'
+import { renderPageMarkdown } from '~/lib/markdown-renderer.server'
 import { GuideProse } from './guide-shell'
 import type { Locale } from '~/i18n/messages'
 
@@ -27,8 +27,9 @@ beforeEach(() => {
 
 async function renderGuide(locale: Locale = 'en') {
   localeState.locale = locale
-  const html = renderMarkdownBody(
+  const html = renderPageMarkdown(
     '```bash\necho first\n```\n\n```bash\necho second\n```',
+    locale,
   )
   await act(async () => {
     root.render(

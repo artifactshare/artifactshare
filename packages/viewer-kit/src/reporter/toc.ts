@@ -42,12 +42,17 @@ export function installCodeCopy(ctx: ReporterState) {
     event.preventDefault()
     event.stopPropagation()
 
+    let label = button.getAttribute('data-copy-label') || 'Copy'
+    let ariaLabel = button.getAttribute('data-copy-aria-label') || 'Copy code'
     let copied = function () {
-      button.textContent = 'Copied'
-      button.setAttribute('aria-label', 'Code copied')
+      button.textContent = button.getAttribute('data-copied-label') || 'Copied'
+      button.setAttribute(
+        'aria-label',
+        button.getAttribute('data-copied-aria-label') || 'Code copied',
+      )
       ctx.win.setTimeout(function () {
-        button.textContent = 'Copy'
-        button.setAttribute('aria-label', 'Copy code')
+        button.textContent = label
+        button.setAttribute('aria-label', ariaLabel)
       }, 1500)
     }
     let fallback = function () {

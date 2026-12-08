@@ -17,6 +17,7 @@ import {
 import IntegrationsPage, {
   type IntegrationsLoaderData,
 } from '../+components/integrations-page'
+import { pageTitleMeta } from '~/lib/page-title'
 
 // React Router passes loaderData only to a default export declared here.
 export default IntegrationsPage
@@ -69,3 +70,5 @@ export async function clientAction({
     ? confirmationResult(intent, serverAction)
     : serverAction()
 }
+
+export const meta = pageTitleMeta('team.integrations')

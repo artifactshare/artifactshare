@@ -15,6 +15,7 @@ import type { HomeLayoutContext } from '../../../_home/+components/home-main'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
 import { landingMeta } from '~/lib/landing-meta'
+import { pageTitle } from '~/lib/page-title'
 import { shouldFocusGalleryFallback } from '~/lib/viewer-return'
 import { linkDomainContext, userContext } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -103,6 +104,8 @@ export function meta(
   if (loaderData && 'linkViewer' in loaderData) {
     return viewerMeta({ loaderData: loaderData.linkViewer })
   }
+  if (loaderData?.signedIn)
+    return pageTitle(translate(loaderData.locale, 'tb.home'))
   return landingMeta(loaderData?.locale ?? 'en')
 }
 

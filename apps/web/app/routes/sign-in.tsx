@@ -31,6 +31,7 @@ import { trackEvent } from '~/lib/analytics/track.client'
 import { captureAuthAttempt } from '~/lib/analytics/auth-attempt.client'
 import { captureFirstTouch } from '~/lib/analytics/first-touch.client'
 import { artifactIdFromReturnPath } from '~/lib/analytics/first-touch'
+import { pageTitleMeta } from '~/lib/page-title'
 type Step = 'email' | 'code'
 
 type FormState = {
@@ -391,3 +392,5 @@ function SignInCodeForm({
     </form>
   )
 }
+
+export const meta = pageTitleMeta('signin.title')

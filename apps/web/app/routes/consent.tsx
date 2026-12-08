@@ -18,6 +18,7 @@ import { useT } from '~/hooks/use-t'
 import { FocusedFlowBrand } from '~/components/app/focused-flow-brand'
 import type { TKey } from '~/i18n/messages'
 import { oauthClientInfo, oauthConsent } from '~/lib/auth-client'
+import { pageTitleMeta } from '~/lib/page-title'
 const SCOPE_LABEL: Record<string, TKey> = {
   openid: 'oa.scope.openid',
   profile: 'oa.scope.profile',
@@ -279,3 +280,5 @@ function canonicalQueryIdentity(params: URLSearchParams): string {
   canonical.sort()
   return canonical.toString()
 }
+
+export const meta = pageTitleMeta('oa.consent.title')

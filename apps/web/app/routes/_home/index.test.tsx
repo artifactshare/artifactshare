@@ -261,6 +261,18 @@ describe('/ home page', () => {
   })
 
   test.each([
+    ['en', 'Home · Artifact Share'],
+    ['ja', 'ホーム · Artifact Share'],
+  ] as const)(
+    'a signed-in %s Home names itself in the title',
+    (locale, title) => {
+      expect(meta({ loaderData: { signedIn: true, locale } } as never)).toEqual(
+        [{ title }],
+      )
+    },
+  )
+
+  test.each([
     ['en', 'https://artifactshare.com/'],
     ['ja', 'https://artifactshare.com/ja'],
   ] as const)(

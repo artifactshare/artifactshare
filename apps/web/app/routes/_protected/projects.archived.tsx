@@ -38,6 +38,7 @@ import {
   projectDetailH1ClassName,
 } from '~/components/app/project-detail-styles'
 import { listMainClassName } from '~/components/app/page-shell-styles'
+import { pageTitleMeta } from '~/lib/page-title'
 type LoaderData = {
   projects: (ProjectSummary & { canManage: boolean })[]
   workspaceId: string
@@ -206,3 +207,5 @@ function ArchivedProjectRow({ children }: { children: ReactNode }) {
     </li>
   )
 }
+
+export const meta = pageTitleMeta('projectArchive.listTitle')

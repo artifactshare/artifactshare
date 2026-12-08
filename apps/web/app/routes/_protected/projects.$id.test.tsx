@@ -542,7 +542,7 @@ describe('shared project pins visibility', () => {
           workspace_id: 'w1',
           type: 'artifact_viewed',
           shareable_id: id,
-          actor_user_id: 'u1',
+          actor_user_id: 'u2',
           subject_id: null,
           created_at: viewedAt,
         })

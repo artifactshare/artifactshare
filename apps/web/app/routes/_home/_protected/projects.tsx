@@ -63,6 +63,7 @@ import {
   AppPageHeaderTitle,
   AppPageHeaderTitleRow,
 } from '~/components/app/app-page-header'
+import { pageTitleMeta } from '~/lib/page-title'
 export const PROJECT_LIMIT_BILLING_DESTINATION =
   '/settings/billing?reason=project_limit'
 
@@ -401,3 +402,5 @@ function ProjectDialog({
     </Dialog>
   )
 }
+
+export const meta = pageTitleMeta('tb.projects')

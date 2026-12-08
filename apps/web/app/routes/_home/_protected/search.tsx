@@ -12,6 +12,7 @@ import {
 } from '~/services/search/search-response.server'
 import { SearchResults } from '~/components/app/search-results'
 import type { Route } from './+types/search'
+import { catalogPageTitle } from '~/lib/page-title'
 
 export const middleware = [searchNoStoreMiddleware]
 export async function loader({ url, context }: Route.LoaderArgs) {
@@ -81,4 +82,11 @@ export function ErrorBoundary() {
       </Button>
     </div>
   )
+}
+
+export function meta({ matches, location }: Route.MetaArgs) {
+  const query = new URLSearchParams(location.search).get('q')?.trim()
+  return query
+    ? catalogPageTitle(matches, 'search.heading', { q: query })
+    : catalogPageTitle(matches, 'search.fileHeading')
 }

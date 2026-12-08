@@ -42,6 +42,7 @@ import { userContext } from '~/middleware/context'
 import { cn } from '~/lib/utils'
 import type { TKey } from '~/i18n/messages'
 import type { Route } from './+types/device'
+import { pageTitleMeta } from '~/lib/page-title'
 // better-auth の device-authorization 既定コード長。この長さに達する前に verify を
 // 叩くと、入力途中で invalid エラーが表示される。
 const USER_CODE_LENGTH = 8
@@ -917,3 +918,5 @@ function deviceProjectSelection(
   const effectiveProjectId = effectiveProject?.id ?? ''
   return { fixedProject, effectiveProject, effectiveProjectId }
 }
+
+export const meta = pageTitleMeta('device.title')

@@ -10,7 +10,6 @@ import {
   useNavigate,
 } from 'react-router'
 import { Button } from '~/components/ui/button'
-import { Empty, EmptyContent } from '~/components/ui/empty'
 import { AgentDisclosure } from '~/components/app/agent-disclosure'
 import { AuthBlock } from '~/components/app/auth-card'
 import { BrandMark } from '~/components/app/brand-mark'
@@ -383,23 +382,10 @@ export function AgentHelpContent({
 
 export function ErrorBoundary({ error }: { error: unknown }) {
   const rootData = useRouteLoaderData<{ user: SessionUser | null }>('root')
-  if (!rootData?.user) {
-    return (
-      <main data-screen-capture-error="viewer-route-error-boundary">
-        <Empty>
-          <EmptyContent>
-            <Button asChild>
-              <Link to="/">Back</Link>
-            </Button>
-          </EmptyContent>
-        </Empty>
-      </main>
-    )
-  }
   const is404 = isRouteErrorResponse(error) && error.status === 404
   return (
     <Unavailable
-      user={toUserInfo(rootData.user)}
+      user={rootData?.user ? toUserInfo(rootData.user) : null}
       reason={is404 ? 'missing' : 'open-error'}
       screenCaptureError="viewer-route-error-boundary"
     />

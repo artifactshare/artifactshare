@@ -1120,6 +1120,56 @@ test('empty results reduce keywords for editing and name owner-only scope withou
   ).not.toContain('“”')
 })
 
+test('an incomplete search with no hits says it is not finished and searches again', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ ...result, searchLogId: 'log-b' }))
+  vi.stubGlobal('fetch', fetcher)
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/search',
+        element: (
+          <SearchResults
+            actor="viewer"
+            result={{
+              ...result,
+              items: [],
+              total: { value: 0, relation: 'gte' },
+            }}
+          />
+        ),
+      },
+    ],
+    { initialEntries: ['/search?q=zzzqqq'] },
+  )
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  root.render(<RouterProvider router={router} />)
+  await expect
+    .element(
+      page.getByRole('heading', {
+        name: 'No matches for "zzzqqq" yet.',
+        level: 2,
+      }),
+    )
+    .toBeVisible()
+  await expect
+    .element(
+      page.getByRole('button', { name: 'Search with different keywords' }),
+    )
+    .toBeVisible()
+  expect(document.body.textContent).not.toContain('0+ results')
+  expect(document.body.textContent).not.toContain('collection limit')
+  expect(document.body.textContent).not.toContain('We searched titles')
+  await page.getByRole('button', { name: 'Search again', exact: true }).click()
+  await expect
+    .element(page.getByRole('link', { name: 'Alpha report', exact: true }))
+    .toBeVisible()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})
+
 test('any-word rows label matched terms and capped notice follows explicit sort', async () => {
   const router = createMemoryRouter(
     [
