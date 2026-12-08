@@ -203,3 +203,13 @@ test.each(['en', 'ja'] as const)(
     }
   },
 )
+
+test.each([
+  'cli.refresh_credential.issue',
+  'cli.refresh_credential.rotate',
+  'cli.refresh_credential.use_legacy',
+] as const)('names the %s event in words, not by its key', (action) => {
+  const html = renderActivity({ events: [event(action)], total: 1, page: 1 })
+  expect(html).toContain(t('ja', `team.activity.action.${action}`))
+  expect(html).not.toContain(`${action}<`)
+})
