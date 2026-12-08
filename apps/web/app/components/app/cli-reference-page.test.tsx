@@ -10,6 +10,7 @@ import {
 import surface from '~/lib/cli-reference-surface.generated.json'
 
 vi.mock('react-router', () => ({
+  useLocation: () => ({ pathname: '/' }),
   Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
     <a href={to} {...props}>
       {children}
@@ -17,17 +18,11 @@ vi.mock('react-router', () => ({
   ),
 }))
 vi.mock('./guide-shell', () => ({
-  GuideHomeLink: ({ homeLabel }: { homeLabel: string }) => (
-    <span>{homeLabel}</span>
-  ),
   GuideMain: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   GuideProse: ({ children }: { children: ReactNode }) => (
     <article>{children}</article>
   ),
   GuideShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GuideTopbar: ({ children }: { children: ReactNode }) => (
-    <header>{children}</header>
-  ),
 }))
 vi.mock('./guide-language-switcher', () => ({
   GuideLanguageSwitcher: () => null,

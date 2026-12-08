@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { expectLocalePair } from '~/test/locale-documents'
 
 vi.mock('react-router', () => ({
+  useLocation: () => ({ pathname: '/' }),
   Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
     <a href={to} {...props}>
       {children}
@@ -11,14 +12,8 @@ vi.mock('react-router', () => ({
   ),
 }))
 vi.mock('~/components/app/guide-shell', () => ({
-  GuideHomeLink: ({ homeLabel }: { homeLabel: string }) => (
-    <span>{homeLabel}</span>
-  ),
   GuideMain: ({ children }: { children: ReactNode }) => <main>{children}</main>,
   GuideShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  GuideTopbar: ({ children }: { children: ReactNode }) => (
-    <header>{children}</header>
-  ),
 }))
 vi.mock('~/components/app/guide-toc', () => ({
   GuideRail: () => null,

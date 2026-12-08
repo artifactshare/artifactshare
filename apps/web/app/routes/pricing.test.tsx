@@ -112,7 +112,7 @@ test('pricing keeps all plan cards, Team recommendation, and checkout links', ()
   )
 })
 
-test('pricing leaves page-specific navigation to GuideTopbar', () => {
+test('pricing uses the shared public header with Pricing as the current page', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>
       <PricingPage locale="en" initialCurrency="usd" signedIn={false} />
@@ -122,5 +122,8 @@ test('pricing leaves page-specific navigation to GuideTopbar', () => {
 
   expect(header).toBeDefined()
   expect(header?.match(/href="\/share-with-ai"/g)).toHaveLength(1)
-  expect(header).not.toContain('href="/sign-in"')
+  expect(header).toContain('href="/sign-in"')
+  expect(header).toMatch(
+    /href="\/pricing" aria-current="page"|aria-current="page"[^>]*href="\/pricing"/,
+  )
 })

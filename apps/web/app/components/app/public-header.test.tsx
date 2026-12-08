@@ -1,0 +1,74 @@
+import { describe, expect, test } from 'vitest'
+import { renderLocaleMarkup } from '~/test/locale-render'
+import { PublicHeader } from './public-header'
+
+function anchors(html: string) {
+  return html.match(/<a[^>]*>/g) ?? []
+}
+
+describe('PublicHeader', () => {
+  test.each([
+    ['en', '/', null],
+    ['en', '/pricing/', '/pricing'],
+    ['ja', '/ja/pricing', '/ja/pricing'],
+    ['en', '/guides/search', '/guides'],
+    ['ja', '/ja/guides/cli', '/ja/guides'],
+    ['en', '/updates/some-entry', '/updates'],
+    ['ja', '/ja/share-with-ai', '/ja/share-with-ai'],
+  ] as const)(
+    'shows the same items on %s %s and marks the current section',
+    (locale, pathname, currentHref) => {
+      const html = renderLocaleMarkup(<PublicHeader />, {
+        locale,
+        entries: [pathname],
+      })
+      const prefix = locale === 'ja' ? '/ja' : ''
+      for (const path of [
+        '/about',
+        '/pricing',
+        '/share-with-ai',
+        '/guides',
+        '/updates',
+      ]) {
+        expect(html).toContain(`href="${prefix}${path}"`)
+      }
+      expect(html).toContain('href="/sign-in"')
+      expect(html).toContain(`href="${prefix}/start"`)
+      expect(html).toContain(`href="${locale === 'ja' ? '/ja' : '/'}"`)
+      const current = anchors(html).filter((a) =>
+        a.includes('aria-current="page"'),
+      )
+      if (currentHref === null) {
+        expect(current).toHaveLength(0)
+      } else {
+        expect(current).toHaveLength(1)
+        expect(current[0]).toContain(`href="${currentHref}"`)
+      }
+    },
+  )
+
+  test.each([
+    ['en', '/pricing', '/ja/pricing', '日本語'],
+    ['ja', '/ja/guides/search', '/guides/search', 'English'],
+    ['ja', '/ja', '/', 'English'],
+  ] as const)(
+    'switches %s %s to the same page in the other language',
+    (locale, pathname, otherHref, label) => {
+      const html = renderLocaleMarkup(<PublicHeader />, {
+        locale,
+        entries: [pathname],
+      })
+      const link = anchors(html).find((a) => a.includes(`href="${otherHref}"`))
+      expect(link).toBeDefined()
+      expect(html).toContain(`>${label}<`)
+    },
+  )
+
+  test('offers a phone menu button with an accessible name', () => {
+    const html = renderLocaleMarkup(<PublicHeader />, {
+      locale: 'ja',
+      entries: ['/ja/pricing'],
+    })
+    expect(html).toContain('aria-label="メニュー"')
+  })
+})

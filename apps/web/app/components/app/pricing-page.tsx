@@ -1,7 +1,7 @@
+import { PublicHeader } from '~/components/app/public-header'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BillingSelection } from '~/components/app/billing-toggle'
-import { GuideHomeLink, GuideTopbar } from '~/components/app/guide-shell'
 import { PlanCard } from '~/components/app/plan-card'
 import { PublicFooter } from '~/components/app/public-footer'
 import { Button } from '~/components/ui/button'
@@ -49,9 +49,7 @@ export function PricingPage({
     pricingCheckoutHref(plan, interval, currency, signedIn, locale)
   return (
     <>
-      <GuideTopbar data-regression-region={regressionRegions?.header}>
-        <GuideHomeLink homeLabel={c.homeLabel} />
-      </GuideTopbar>
+      <PublicHeader data-regression-region={regressionRegions?.header} />
       <main
         data-regression-region={regressionRegions?.main}
         className="text-foreground mx-auto max-w-6xl px-6 pt-18 pb-24 max-sm:px-4 max-sm:pt-10"

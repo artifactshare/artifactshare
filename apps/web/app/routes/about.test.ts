@@ -101,7 +101,7 @@ describe('AboutPage', () => {
 
       expect(html).toContain(`href="${connect}"`)
       expect(html).toContain(`href="${start}"`)
-      expect(html.match(new RegExp(`href="${start}"`, 'g'))).toHaveLength(2)
+      expect(html.match(new RegExp(`href="${start}"`, 'g'))).toHaveLength(3)
       expect(html).toContain(`<h1>${heroTitle}</h1>`)
       expect(html).toContain('<h3')
     },
