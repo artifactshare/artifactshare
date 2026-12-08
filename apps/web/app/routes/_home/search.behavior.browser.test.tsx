@@ -1120,6 +1120,41 @@ test('empty results reduce keywords for editing and name owner-only scope withou
   ).not.toContain('“”')
 })
 
+test('an incomplete search with no hits still offers the empty state and its recovery', async () => {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/search',
+        element: (
+          <SearchResults
+            actor="viewer"
+            result={{
+              ...result,
+              items: [],
+              total: { value: 0, relation: 'gte' },
+            }}
+          />
+        ),
+      },
+    ],
+    { initialEntries: ['/search?q=zzzqqq'] },
+  )
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  root.render(<RouterProvider router={router} />)
+  await expect
+    .element(page.getByRole('heading', { name: /zzzqqq/, level: 2 }))
+    .toBeVisible()
+  await expect
+    .element(
+      page.getByRole('button', { name: 'Search with different keywords' }),
+    )
+    .toBeVisible()
+  expect(document.body.textContent).not.toContain('0+ results')
+  expect(document.body.textContent).not.toContain('collection limit')
+})
+
 test('any-word rows label matched terms and capped notice follows explicit sort', async () => {
   const router = createMemoryRouter(
     [
