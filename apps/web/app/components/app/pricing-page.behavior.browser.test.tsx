@@ -67,11 +67,15 @@ describe('pricing page on a phone', () => {
   )
 
   test.each([
-    ['en', 'Compare all', 'Show differences only'],
-    ['ja', 'すべて比較', '違いだけ表示'],
+    ['en', 'Show all rows', 'Showing only the rows that differ between plans.'],
+    [
+      'ja',
+      'すべての項目を表示',
+      'プランで違いのある項目だけを表示しています。',
+    ],
   ] as const)(
     'shows only the rows that differ in %s until the visitor asks for all of them',
-    async (locale, compareAll, differencesOnly) => {
+    async (locale, compareAll, differencesNote) => {
       await page.viewport(390, 844)
       const host = await renderPricing(locale)
       const allRows = host.querySelectorAll('tbody tr').length
@@ -84,11 +88,19 @@ describe('pricing page on a phone', () => {
         expect(row.hasAttribute('data-same-in-every-plan')).toBe(false)
       }
 
-      await page.getByRole('button', { name: compareAll }).click()
+      await expect.element(page.getByText(differencesNote)).toBeVisible()
+      const toggle = page.getByRole('button', { name: compareAll })
+      await expect.element(toggle).toHaveAttribute('aria-expanded', 'false')
+      expect(
+        host.querySelector(
+          `#${CSS.escape(toggle.element().getAttribute('aria-controls') ?? '')}`,
+        )?.tagName,
+      ).toBe('TBODY')
+
+      await toggle.click()
       await vi.waitFor(() => expect(visibleRows(host)).toHaveLength(allRows))
-      await expect
-        .element(page.getByRole('button', { name: differencesOnly }))
-        .toHaveAttribute('aria-expanded', 'true')
+      await expect.element(toggle).toHaveAttribute('aria-expanded', 'true')
+      expect(host.textContent).not.toContain(differencesNote)
     },
   )
 
@@ -99,7 +111,7 @@ describe('pricing page on a phone', () => {
       host.querySelectorAll('tbody tr').length,
     )
     const toggle = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === 'Compare all',
+      (button) => button.textContent === 'Show all rows',
     )
     expect(toggle && getComputedStyle(toggle).display).toBe('none')
   })

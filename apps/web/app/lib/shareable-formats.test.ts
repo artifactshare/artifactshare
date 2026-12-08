@@ -4,7 +4,7 @@ import ja from '~/i18n/ja.json'
 import { PRICING_COPY } from './pricing-content'
 import { SHAREABLE_FORMATS } from './shareable-formats'
 
-const LISTS_FORMATS = /HTML[、,・ ]+Markdown/
+const LISTS_FORMATS = /HTML(?:[、,・ ]+| や | or | and | \/ )Markdown/
 
 function strings(value: unknown): string[] {
   if (typeof value === 'string') return [value]

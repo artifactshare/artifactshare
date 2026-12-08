@@ -117,7 +117,7 @@ export interface ConnectContent {
 const EN: ConnectContent = {
   title: 'Connect Artifact Share to your AI',
   intro:
-    'Artifact Share turns HTML made by AI into browser links. It also supports Markdown, folders, and static sites, with content replacement without changing the URL, history, comments, and project organization.',
+    'Artifact Share turns HTML made by AI into browser links. It also supports Markdown, PDF, MP4 video, folders, and static sites, with content replacement without changing the URL, history, comments, and project organization.',
   capabilities:
     'Use the CLI with Codex, Claude Code, and Cursor Agent. Connect Claude, ChatGPT, Cursor chat, and Claude Cowork through remote MCP.',
   guideFreshness: {
@@ -269,7 +269,7 @@ const EN: ConnectContent = {
 const JA: ConnectContent = {
   title: 'AI に Artifact Share を接続する',
   intro:
-    'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにするサービスです。Markdown、フォルダ、静的サイトにも対応しており、同じ URL のまま更新したり、履歴やコメント、プロジェクトで整理したりできます。',
+    'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにするサービスです。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応しており、同じ URL のまま更新したり、履歴やコメント、プロジェクトで整理したりできます。',
   capabilities:
     'Codex、Claude Code、Cursor Agent では CLI を使います。Claude、ChatGPT、Cursor のチャット、Claude Cowork ではリモート MCP で接続します。',
   guideFreshness: {

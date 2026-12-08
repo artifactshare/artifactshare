@@ -1,5 +1,6 @@
 import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
-import { useState } from 'react'
+import { CaretDownIcon } from '@phosphor-icons/react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { cn } from '~/lib/utils'
 import { BillingSelection } from '~/components/app/billing-toggle'
@@ -52,6 +53,7 @@ export function PricingPage({
     return { row, values, same: values.every((value) => value === values[0]) }
   })
   const hasSameRows = comparisonRows.some(({ same }) => same)
+  const comparisonBodyId = useId()
   const checkoutHref = (plan: BillingPlan) =>
     pricingCheckoutHref(plan, interval, currency, signedIn, locale)
   return (
@@ -110,6 +112,11 @@ export function PricingPage({
         <section className="mt-16 grid gap-10 lg:grid-cols-2">
           <div className="min-w-0">
             <h2 className="m-0 mb-4 text-2xl font-semibold">{c.compare}</h2>
+            {hasSameRows && !compareAll ? (
+              <p className="text-muted-foreground m-0 mb-3 text-sm sm:hidden">
+                {c.compareShowingDifferences}
+              </p>
+            ) : null}
             <Table className="text-sm max-sm:table-fixed max-sm:text-xs max-sm:[overflow-wrap:anywhere]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -130,7 +137,7 @@ export function PricingPage({
                   ))}
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody id={comparisonBodyId}>
                 {comparisonRows.map(({ row, values, same }, rowIndex) => (
                   <TableRow
                     key={`comparison-row-${rowIndex}`}
@@ -167,11 +174,16 @@ export function PricingPage({
               <Button
                 type="button"
                 variant="outline"
-                className="mt-4 w-full sm:hidden"
+                className="mt-4 w-full max-sm:min-h-11 sm:hidden"
                 aria-expanded={compareAll}
+                aria-controls={comparisonBodyId}
                 onClick={() => setCompareAll((value) => !value)}
               >
-                {compareAll ? c.compareDifferences : c.compareAll}
+                {c.compareAll}
+                <CaretDownIcon
+                  aria-hidden="true"
+                  className={cn(compareAll && 'rotate-180')}
+                />
               </Button>
             ) : null}
           </div>
