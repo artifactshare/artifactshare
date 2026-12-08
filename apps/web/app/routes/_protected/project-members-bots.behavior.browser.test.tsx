@@ -35,6 +35,13 @@ const BOT_GRANT: ProjectShareDefault = {
   user: BOT_USER,
 }
 
+const SECOND_BOT_GRANT: ProjectShareDefault = {
+  ...BOT_GRANT,
+  id: 'd3',
+  email: 'bot-7k2m4xqd@bots.artifactshare.invalid',
+  user: { ...BOT_USER, id: 'bot-2', name: 'Changelog' },
+}
+
 const PERSON_GRANT: ProjectShareDefault = {
   id: 'd2',
   email: 'teammate@example.com',
@@ -248,8 +255,12 @@ test('one list holds people and bots, counts them apart, and puts people first',
     expect(names[0]).toContain('Teammate')
     expect(names[1]).toContain(BOT_NAME)
 
+    // One person and one bot, each with its own number and its own noun.
     expect(document.body.textContent).toContain(
-      t('projectShareDefaults.countWithBots', { people: 1, bots: 1 }),
+      t('projectShareDefaults.withBots', {
+        members: t('projectShareDefaults.countOne', { n: 1 }),
+        bots: t('projectShareDefaults.botCountOne', { n: 1 }),
+      }),
     )
 
     // The row carries what the deleted Bot dialog used to hold.
@@ -266,6 +277,28 @@ test('one list holds people and bots, counts them apart, and puts people first',
         `[aria-label="${t('visibilityDialog.grants.removeBotAria', { name: BOT_NAME })}"]`,
       ),
     ).not.toBeNull()
+  } finally {
+    await teardown(dispose)
+  }
+})
+
+test('the English count reads one person and two bots, not "1 people"', async () => {
+  stubApi()
+  // The literal English is the test: this count interpolated a number into a
+  // plural noun, so one person and two bots read "1 people · 2 bots".
+  const { dispose } = await renderDialog('en', [
+    PERSON_GRANT,
+    BOT_GRANT,
+    SECOND_BOT_GRANT,
+  ])
+  try {
+    const text = await vi.waitFor(() => {
+      const dialog = document.querySelector('[role="dialog"]')?.textContent
+      expect(dialog).toContain('bots')
+      return dialog!
+    })
+    expect(text).toContain('1 person \u00b7 2 bots')
+    expect(text).not.toContain('1 people')
   } finally {
     await teardown(dispose)
   }

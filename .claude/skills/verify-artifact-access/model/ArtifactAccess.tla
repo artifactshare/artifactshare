@@ -104,9 +104,9 @@ ActiveAdminRow == member = "admin"
    projectActionReaches. The model reads two roles: "viewer" (project.view)
    and "manager" (the manager actions). It has no audience roles, so a
    verified audience entry reaches the manager role too, which lets the
-   manager ladder hold in more states than the code. Bots are not special
-   here: explicitBotRoles is passed only by the agent read rule and
-   placement, which the model leaves out. *)
+   manager ladder hold in more states than the code. The workspace rung
+   holds for nobody whose users.kind is 'bot', on every path; the model's
+   viewer is never a bot (see Left out). *)
 
 (* The rungs, in the code's order: inside the project workspace (inWorkspace,
    the viewer's users.workspace_id) a workspace project for roles up to

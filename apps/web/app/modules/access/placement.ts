@@ -14,7 +14,6 @@ export function projectPlacementSql(
   user: { id: string; workspaceId: string },
   projectId: string | RawBuilder<unknown>,
   restrictedAgent = false,
-  explicitBotRoles = false,
 ): RawBuilder<boolean> {
   return sql<boolean>`EXISTS (
     SELECT 1 FROM artifact_containers placement_project
@@ -31,7 +30,6 @@ export function projectPlacementSql(
           creatorAndAdmin: restrictedAgent
             ? sql<boolean>`0 = 1`
             : sql<boolean>`placement_user.kind = 'human'`,
-          explicitBotRoles,
         },
       )}
   )`
@@ -64,7 +62,7 @@ export function agentDestinationSql(
             AND ${containerId} = ${authority.projectId})
           OR (scope_user.kind = 'bot' AND scope_user.bot_stopped_at IS NULL)
         )
-    ) AND ${projectPlacementSql(user, containerId, true, true)}`
+    ) AND ${projectPlacementSql(user, containerId, true)}`
 }
 
 export function listBotPostableProjects(
@@ -76,7 +74,7 @@ export function listBotPostableProjects(
     .select(['p.id', 'p.name'])
     .where('p.workspace_id', '=', bot.workspaceId)
     .where('p.kind', '=', 'project')
-    .where(projectPlacementSql(bot, sql.ref('p.id'), true, true))
+    .where(projectPlacementSql(bot, sql.ref('p.id'), true))
     .orderBy('p.id')
     .execute()
 }

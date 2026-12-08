@@ -21,6 +21,7 @@ import {
   ProjectMembersDialog,
   type ProjectBots,
 } from './+components/project-members-dialog'
+import { memberCountLabel } from './+components/project-member-count'
 import { ProjectSlackDialog } from './+components/project-slack-dialog'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { listProjectBots } from '~/modules/membership'
@@ -53,7 +54,7 @@ import { Textarea } from '~/components/ui/textarea'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useT } from '~/hooks/use-t'
 import { toast } from 'sonner'
-import type { TKey } from '~/lib/i18n'
+import type { TKey, Translator } from '~/lib/i18n'
 import type { EditableVisibility } from '~/lib/shareable-types'
 import {
   availableVisibilitiesFor,
@@ -554,17 +555,16 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
   const actionData = useActionData<typeof action>()
   const navigate = useNavigate()
   const navigation = useNavigation()
-  const { t, locale } = useT()
+  const translator = useT()
+  const { t, locale } = translator
   const { project, files } = loaderData
   const shareDefaults = loaderData.shareDefaults
-  const audienceSummary = memberProjectAudienceSummary(
-    project,
-    shareDefaults,
-    t,
-  )
   const showShareDefaultsAction =
     shareDefaults.length > 0 || loaderData.canEditProject
-  const shareDefaultsActionLabel = projectShareDefaultsLabel(shareDefaults, t)
+  const shareDefaultsActionLabel = projectShareDefaultsLabel(
+    shareDefaults,
+    translator,
+  )
   const title = project.name
   const isTransitioning = useViewTransitionState(`/projects/${project.id}`)
   const fileUpdatedAt = files[0]?.modifiedTime ?? null
@@ -672,7 +672,6 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
           }
           <MemberSummaryStrip
             baseVisibility={project.baseVisibility}
-            audienceSummary={audienceSummary}
             fileCount={files.length}
             fileUpdated={fileUpdated}
             createdAt={project.createdAt}
@@ -833,13 +832,11 @@ export function MemberDetailActions({
 
 function MemberSummaryStrip({
   baseVisibility,
-  audienceSummary,
   fileCount,
   fileUpdated,
   createdAt,
 }: {
   baseVisibility: ProjectSummary['baseVisibility']
-  audienceSummary: string
   fileCount: number
   fileUpdated: string | null
   createdAt: string
@@ -1060,34 +1057,6 @@ function EditProjectDialog({
   )
 }
 
-function memberProjectAudienceSummary(
-  project: MemberLoaderData['project'],
-  shareDefaults: MemberLoaderData['shareDefaults'],
-  t: ReturnType<typeof useT>['t'],
-) {
-  const externalShareDefaultCount = shareDefaults.filter(
-    (entry) => entry.isExternal,
-  ).length
-  const audienceSummary =
-    project.baseVisibility === 'workspace'
-      ? externalShareDefaultCount > 0
-        ? t('project.audience.workspacePlusExternal', {
-            count: externalShareDefaultCount,
-          })
-        : t('project.audience.workspaceAll')
-      : shareDefaults.length === 0
-        ? t('project.audience.ownerOnly')
-        : externalShareDefaultCount > 0
-          ? t('project.audience.privateMembers', {
-              count: countMembers(shareDefaults).people,
-              external: externalShareDefaultCount,
-            })
-          : t('project.audience.privateMembersInternal', {
-              count: countMembers(shareDefaults).people,
-            })
-  return audienceSummary
-}
-
 function MemberProjectMenu({
   loaderData,
   leaveFetcher,
@@ -1155,14 +1124,16 @@ function MemberProjectMenu({
 
 function projectShareDefaultsLabel(
   shareDefaults: MemberLoaderData['shareDefaults'],
-  t: ReturnType<typeof useT>['t'],
+  translator: Translator,
 ) {
-  const { people, bots } = countMembers(shareDefaults)
-  if (bots > 0)
-    return t('projectShareDefaults.actionWithBots', { people, bots })
-  return people > 0
-    ? t('projectShareDefaults.actionWithCount', { count: people })
-    : t('projectShareDefaults.actionEmpty')
+  const counts = countMembers(shareDefaults)
+  if (counts.people === 0 && counts.bots === 0)
+    return translator.t('projectShareDefaults.actionEmpty')
+  return memberCountLabel(
+    translator,
+    'projectShareDefaults.actionWithCount',
+    counts,
+  )
 }
 
 function countMembers(shareDefaults: MemberLoaderData['shareDefaults']) {

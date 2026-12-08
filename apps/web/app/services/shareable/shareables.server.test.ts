@@ -229,6 +229,23 @@ async function seedProjectContainer(db: Kysely<DB>) {
     .execute()
 }
 
+// A bot holds no workspace default role, so posting into a project takes an
+// explicit Can post row, the one a project manager adds in the members dialog.
+async function seedBotProjectRole(db: Kysely<DB>, email: string) {
+  await db
+    .insertInto('project_share_defaults')
+    .values({
+      id: `psd-${email}`,
+      project_container_id: 'project-a',
+      email,
+      role: 'contributor',
+      created_at: '2026-05-22T00:00:00.000Z',
+      updated_at: '2026-05-22T00:00:00.000Z',
+    })
+    .onConflict((oc) => oc.doNothing())
+    .execute()
+}
+
 async function seedSlackChannel(db: Kysely<DB>, containerId: string) {
   await db
     .insertInto('slack_workspaces')
@@ -1196,6 +1213,7 @@ describe('uploadShareable', () => {
     // The guardrail limit is already saturated by three humans; the bot's
     // upload still succeeds and neither reserves nor finalizes a slot.
     await seedProjectContainer(db)
+    await seedBotProjectRole(db, 'bot-abc@bots.artifactshare.invalid')
     sqliteRef.current!
       .exec(`INSERT INTO agent_profiles (id,user_id,workspace_id,created_at) VALUES ('bot-profile','bot1','ws-a','2026-01-01');
 INSERT INTO cli_family_authorities (family_id,user_id,preset,workspace_id,project_id,project_name_snapshot,agent_profile_id,status,created_at,updated_at) VALUES ('bot-family','bot1','agent','ws-a','project-a','Project','bot-profile','active','2026-01-01','2026-01-01');
@@ -3197,6 +3215,7 @@ describe('StaticSiteBundleUploadSession', () => {
         id: 'site-bot',
         email: 'bot-site@bots.artifactshare.invalid',
       }
+      await seedBotProjectRole(db, bot.email)
       await db
         .insertInto('users')
         .values({

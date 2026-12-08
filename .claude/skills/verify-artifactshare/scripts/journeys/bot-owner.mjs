@@ -60,7 +60,7 @@ const roleLabel = (role) => t(`projectShareDefaults.role.${role}`)
 // One list holds the project's people and its bots, and it is the only place
 // a project manager reaches either.
 const MEMBERS_BUTTON =
-  /^(?:Add project members|\d+ members(?: · \d+ bots)?)$/u
+  /^(?:Add project members|\d+ members?(?: · \d+ bots?)?)$/u
 
 const openMembersDialog = async (page, projectId) => {
   await page.goto(`${run.appOrigin}/projects/${projectId}`)

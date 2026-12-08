@@ -38,7 +38,7 @@ export type ProjectRoleFacts = {
   isHomeWorkspaceAdmin: boolean
   baseVisibility: ProjectBaseVisibility
   workspaceDefaultRole: ProjectWorkspaceDefaultRole
-  actorKind: 'human' | 'bot' | 'scoped-bot'
+  actorKind: 'human' | 'bot'
   verifiedAudienceRole: ProjectShareRole | null
 }
 
@@ -56,15 +56,9 @@ export function effectiveProjectRole(
 function workspaceRole(
   facts: ProjectRoleFacts,
 ): ProjectWorkspaceDefaultRole | null {
+  if (facts.actorKind === 'bot') return null
   if (facts.baseVisibility !== 'workspace') return null
-  switch (facts.actorKind) {
-    case 'human':
-      return facts.workspaceDefaultRole
-    case 'bot':
-      return 'contributor'
-    case 'scoped-bot':
-      return null
-  }
+  return facts.workspaceDefaultRole
 }
 
 function rolesAtLeast(atLeast: ProjectShareRole): ProjectShareRole[] {
@@ -202,7 +196,6 @@ function actorTerms(actor: ProjectActor) {
 
 type ProjectActionOptions = {
   creatorAndAdmin?: RawBuilder<boolean>
-  explicitBotRoles?: boolean
 }
 
 function projectRoleReachesSql(
@@ -222,15 +215,12 @@ function projectRoleReachesSql(
     inWorkspace: () => terms.home(workspaceId),
     active: () => sql<boolean>`NOT ${terms.revoked(workspaceId)}`,
     workspaceProject: (atLeast) => {
-      const workspace = options.explicitBotRoles
-        ? sql<boolean>`(${container('base_visibility')} = 'workspace' AND NOT ${terms.bot})`
-        : sql<boolean>`${container('base_visibility')} = 'workspace'`
+      const workspace = sql<boolean>`(
+        ${container('base_visibility')} = 'workspace' AND NOT ${terms.bot}
+      )`
       if (atLeast === 'viewer') return workspace
       const defaultRole = sql<boolean>`${container('workspace_default_role')} IN (${sql.join(rolesAtLeast(atLeast).map((role) => sql.lit(role)))})`
-      return sql<boolean>`(
-        ${workspace}
-        AND ${options.explicitBotRoles ? defaultRole : sql<boolean>`(${defaultRole} OR ${terms.bot})`}
-      )`
+      return sql<boolean>`(${workspace} AND ${defaultRole})`
     },
     creator: () =>
       creatorAndAdmin(

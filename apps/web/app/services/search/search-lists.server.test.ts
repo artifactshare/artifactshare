@@ -292,9 +292,12 @@ test('every search path returns the files canListSql lists or the viewer viewed 
       ids(files, discoverable),
     )
 
+    // The agent rule's workspace branch is a person's agent credential. A bot
+    // holds an ordinary-bot one, which reads only its explicit-role projects.
     const agentReadable = (file: File) => {
       const container = CONTAINERS[Number(file.id.split('/')[1])]
       return (
+        user.kind === 'human' &&
         file.workspace_id === user.workspace_id &&
         file.kind === 'project' &&
         file.archived === 0 &&

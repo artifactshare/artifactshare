@@ -30,11 +30,12 @@ export function agentReadableShareableSql(
           AND agent_ac.workspace_id = ${authority.workspaceId}
           AND agent_ac.kind = 'project'
           AND agent_ac.archived_at IS NULL
-          AND ${projectActionAllowedSql('agent_ac', { row: 'agent_bot' }, 'project.view', { explicitBotRoles: true })}
+          AND ${projectActionAllowedSql('agent_ac', { row: 'agent_bot' }, 'project.view')}
       )
     )`
   return sql<boolean>`(
     ${viewer('id')} IS NOT NULL
+    AND ${viewer('kind')} != 'bot'
     AND ${viewer('workspace_id')} = ${authority.workspaceId}
     AND +${shareable('workspace_id')} = ${authority.workspaceId}
     AND NOT ${workspaceAccessRevokedSql(authority.workspaceId, viewer('id'))}

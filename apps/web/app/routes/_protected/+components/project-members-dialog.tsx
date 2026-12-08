@@ -20,6 +20,7 @@ import {
   type BotMenuAction,
 } from '../settings/+components/bot-row-menu'
 import { ProjectBotCreateDialog } from './project-bot-create-dialog'
+import { memberCountLabel } from './project-member-count'
 import {
   GrantEditorHeader,
   GrantEditorInput,
@@ -365,7 +366,8 @@ type BotFlow =
 
 export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
   const { open, onOpenChange, canEdit, artifactCount, bots } = props
-  const { t } = useT()
+  const translator = useT()
+  const { t } = translator
   const revalidator = useRevalidator()
   const editor = useProjectMembersEditor(props)
   const { view } = editor
@@ -426,16 +428,11 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
 
               <GrantEditorHeader
                 title={t('projectShareDefaults.current')}
-                count={
-                  botCount > 0
-                    ? t('projectShareDefaults.countWithBots', {
-                        people: view.activeCount - botCount,
-                        bots: botCount,
-                      })
-                    : t('projectShareDefaults.count', {
-                        count: view.activeCount,
-                      })
-                }
+                count={memberCountLabel(
+                  translator,
+                  'projectShareDefaults.count',
+                  { people: view.activeCount - botCount, bots: botCount },
+                )}
               />
 
               {view.visibleEntries.length === 0 ? (
