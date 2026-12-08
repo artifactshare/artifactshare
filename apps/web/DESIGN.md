@@ -24,4 +24,4 @@ Preserve the application's shared header and the separate document iframe when r
 
 Use Impeccable for UI design and review. Inspect the existing implementation and the references above before proposing changes.
 
-Local previews, mockups, generated critiques, and tool runtime state live in ignored `.impeccable/` directories. They are working material; adopted product decisions belong in the relevant source document.
+Impeccable keeps local previews, mockups, generated critiques, and its runtime state in ignored working folders. That material is not a product decision. Adopted decisions belong in the relevant source document.
