@@ -8,7 +8,7 @@ import {
 } from '~/components/ui/breadcrumb'
 import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
 import { SettingsOutlet } from './settings-outlet'
-import { SettingsNav } from './settings-nav'
+import { SettingsNav, useSettingsNavPlace } from './settings-nav'
 import { PageHeader } from '~/components/form/page-header'
 import { Stack } from '~/components/layout/stack'
 import { SettingsPage } from '~/components/form/settings-page'
@@ -25,6 +25,12 @@ export default function SettingsLayout({
   const { pathname } = useLocation()
   const { t } = useT()
   useReloadOnBackForwardRestore()
+  const { current, shellPath } = useSettingsNavPlace({
+    pathname,
+    currentUserIsAdmin: loaderData.currentUserIsAdmin,
+    workspaceKind: loaderData.kind,
+  })
+  const pageTitle = t(current?.label ?? 'team.settings')
 
   return (
     <main className={settingsMainClassName}>
@@ -39,11 +45,17 @@ export default function SettingsLayout({
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbPage>{t('team.settings')}</BreadcrumbPage>
+                <BreadcrumbLink asChild>
+                  <Link to={shellPath}>{t('team.settings')}</Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </PageBreadcrumb>
-          <PageHeader title={t('team.title')} />
+          <PageHeader title={pageTitle} />
         </div>
 
         <SettingsNav

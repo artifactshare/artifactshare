@@ -62,6 +62,7 @@ const GROUPS: {
   {
     label: 'settings.group.workspace',
     items: [
+      { to: 'general', label: 'team.general', icon: GearIcon },
       { to: '.', label: 'team.members', icon: UsersIcon },
       {
         to: 'bots',
@@ -82,7 +83,7 @@ const GROUPS: {
     ],
   },
   {
-    label: 'settings.group.review',
+    label: 'settings.group.admin',
     items: [
       {
         to: 'activity',
@@ -96,15 +97,8 @@ const GROUPS: {
         icon: CardsIcon,
         adminPage: 'inventory',
       },
+      { to: 'billing', label: 'team.billing', icon: CreditCardIcon },
     ],
-  },
-  {
-    label: 'settings.group.plan',
-    items: [{ to: 'billing', label: 'team.billing', icon: CreditCardIcon }],
-  },
-  {
-    label: 'settings.group.info',
-    items: [{ to: 'general', label: 'team.general', icon: GearIcon }],
   },
 ]
 
@@ -134,14 +128,13 @@ export function settingsNavGroups({
   })).filter((group) => group.items.length)
 }
 
-export function SettingsNavigation({
+export function useSettingsNavPlace({
   pathname,
-  children,
   currentUserIsAdmin,
   workspaceKind,
-}: SettingsNavProps & { pathname: string }) {
-  const { t } = useT()
-  const [openPath, setOpenPath] = useState<string | null>(null)
+}: Pick<SettingsNavProps, 'currentUserIsAdmin' | 'workspaceKind'> & {
+  pathname: string
+}) {
   const shellPath = useResolvedPath('.').pathname
   const groups = settingsNavGroups({ currentUserIsAdmin, workspaceKind }).map(
     (group) => ({
@@ -156,6 +149,22 @@ export function SettingsNavigation({
     matchPath({ path: item.to, end: item.to === shellPath }, pathname)
   const currentGroup = groups.find((group) => group.items.some(matchesItem))
   const current = currentGroup?.items.find(matchesItem)
+  return { groups, currentGroup, current, shellPath }
+}
+
+export function SettingsNavigation({
+  pathname,
+  children,
+  currentUserIsAdmin,
+  workspaceKind,
+}: SettingsNavProps & { pathname: string }) {
+  const { t } = useT()
+  const [openPath, setOpenPath] = useState<string | null>(null)
+  const { groups, currentGroup, current } = useSettingsNavPlace({
+    pathname,
+    currentUserIsAdmin,
+    workspaceKind,
+  })
   const menu = (
     <nav aria-label={t('team.nav.label')} className="flex flex-col gap-4">
       {groups.map((group) => (
