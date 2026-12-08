@@ -1006,7 +1006,6 @@ describe('ProjectRedesignBody rendering', () => {
     canUpload: true,
     archived: false,
     onUpload: () => {},
-    homeOwnerName: 'Owner',
   }
 
   test.each([1, 2])(
@@ -1289,7 +1288,6 @@ test.each(['member', 'shared'] as const)(
             canUpload: false,
             archived: false,
             onUpload: () => {},
-            homeOwnerName: 'Owner',
           }),
         )
       await publish(1, true)

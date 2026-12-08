@@ -61,7 +61,6 @@ export function ProjectRedesignBody({
   canUpload,
   archived,
   onUpload,
-  homeOwnerName,
 }: {
   projectId: string
   files: FileRowData[]
@@ -73,7 +72,6 @@ export function ProjectRedesignBody({
   canUpload: boolean
   archived: boolean
   onUpload: () => void
-  homeOwnerName: string
 }) {
   const formatRelative = useRelativeTime()
   const { t, locale } = useT()
@@ -138,7 +136,7 @@ export function ProjectRedesignBody({
   return (
     <>
       <FileRowDialogs active={rowActions.active} onClose={rowActions.close} />
-      <BulkBar bulk={bulk} files={files} homeOwnerName={homeOwnerName} />
+      <BulkBar bulk={bulk} files={files} />
       {pins.length > 0 ? (
         <section className={redesignSectionClassName}>
           <AppSectionHeader

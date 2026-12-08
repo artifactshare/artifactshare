@@ -43,7 +43,6 @@ describe('authorized destination responses', () => {
                 onOpenChange={() => {}}
                 shareableId="artifact"
                 shareableTitle="Example"
-                homeOwnerName="Owner"
                 isProjectAudience={false}
               />
             </LocaleProvider>
@@ -112,7 +111,6 @@ describe('authorized destination responses', () => {
                 onOpenChange={() => {}}
                 shareableId="artifact"
                 shareableTitle="Example"
-                homeOwnerName="Owner"
                 isProjectAudience
               />
             </LocaleProvider>

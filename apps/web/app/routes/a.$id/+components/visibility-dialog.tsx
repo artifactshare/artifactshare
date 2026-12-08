@@ -260,7 +260,9 @@ function ScopedVisibilityDialog({
       <DialogContent aria-modal="true">
         <DialogHeader>
           <DialogTitle>{t('visibilityDialog.title')}</DialogTitle>
-          <DialogDescription>{t('upload.visibility.label')}</DialogDescription>
+          <DialogDescription className="sr-only">
+            {t('upload.visibility.label')}
+          </DialogDescription>
         </DialogHeader>
 
         <VisibilitySelect

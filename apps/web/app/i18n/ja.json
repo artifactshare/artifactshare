@@ -1264,7 +1264,6 @@
   "author.external": "社外",
   "project.home": "ホーム",
   "project.projects": "プロジェクト",
-  "project.homeTitle": "{name} のホーム",
   "project.listSummary": "{count} 件 · 最近更新順",
   "project.workspaceNote": "プロジェクトは個人ではなく、ワークスペース「{workspaceName}」に作られます。",
   "project.search": "プロジェクトを検索",

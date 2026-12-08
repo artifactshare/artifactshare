@@ -1264,7 +1264,6 @@
   "author.external": "External",
   "project.home": "Home",
   "project.projects": "Projects",
-  "project.homeTitle": "{name}'s home",
   "project.listSummary": "{count} projects · Recently updated",
   "project.workspaceNote": "Projects are created in the {workspaceName} workspace, not in a personal folder.",
   "project.search": "Search projects",

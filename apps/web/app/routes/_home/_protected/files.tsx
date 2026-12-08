@@ -273,11 +273,7 @@ export default function Files({ loaderData }: Route.ComponentProps) {
         </nav>
       )}
       <FileRowDialogs active={rowActions.active} onClose={rowActions.close} />
-      <BulkBar
-        bulk={bulk}
-        files={loaderData.files}
-        homeOwnerName={layout.user.name ?? layout.user.email}
-      />
+      <BulkBar bulk={bulk} files={loaderData.files} />
     </div>
   )
 }

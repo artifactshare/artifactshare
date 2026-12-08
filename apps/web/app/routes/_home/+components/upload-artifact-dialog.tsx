@@ -234,9 +234,7 @@ export function UploadArtifactDialog({
     defaultVisibility,
     open,
   })
-  const homeDestinationLabel = t('project.homeTitle', {
-    name: user.name ?? user.email,
-  })
+  const homeDestinationLabel = t('move.inbox')
   if (currentState !== state) {
     dispatch({ type: 'props-changed', defaultVisibility, open })
   }

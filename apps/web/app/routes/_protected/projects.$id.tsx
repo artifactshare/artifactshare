@@ -711,7 +711,6 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
           canUpload={loaderData.canUpload}
           archived={Boolean(project.archivedAt)}
           onUpload={() => setOpenDialog('upload')}
-          homeOwnerName={loaderData.user.name ?? loaderData.user.email}
         />
       </main>
       {loaderData.canUpload ? (
@@ -974,7 +973,6 @@ function SharedProjectDetail({ loaderData }: { loaderData: SharedLoaderData }) {
         canUpload={false}
         archived={false}
         onUpload={() => {}}
-        homeOwnerName={loaderData.user.name ?? loaderData.user.email}
       />
     </main>
   )
