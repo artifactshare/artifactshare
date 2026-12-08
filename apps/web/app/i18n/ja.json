@@ -1824,7 +1824,7 @@
   "search.to": "終了日",
   "search.loadMore": "続きを表示",
   "search.restart": "検索をやり直す",
-  "search.partial": "検索対象の収集上限に達しました。所有者・プロジェクト・期間で絞り込んでください。",
+  "search.partial": "すべてのファイルを検索しきれませんでした。少し待ってからもう一度検索するか、所有者・プロジェクト・期間で絞り込んでください。",
   "search.countOne": "{formatted} 件",
   "search.countOther": "{formatted} 件",
   "search.lowerOne": "{formatted} 件以上",

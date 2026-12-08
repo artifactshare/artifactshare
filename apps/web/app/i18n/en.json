@@ -1824,7 +1824,7 @@
   "search.to": "To",
   "search.loadMore": "Load more",
   "search.restart": "Restart search",
-  "search.partial": "The search reached its collection limit. Narrow the filters to find more specific matches.",
+  "search.partial": "Not every file could be searched. Try again shortly, or narrow by owner, project or date.",
   "search.countOne": "{formatted} result",
   "search.countOther": "{formatted} results",
   "search.lowerOne": "{formatted}+ result",

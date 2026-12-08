@@ -172,9 +172,13 @@ function ResultBody({
     query = params.get('q') ?? ''
   const heading = useRef<HTMLHeadingElement>(null)
   const count = (value: number, relation: string) =>
-    tPlural(relation === 'gte' ? 'search.lower' : 'search.count', value, {
-      formatted: value.toLocaleString(locale),
-    })
+    tPlural(
+      relation === 'gte' && value > 0 ? 'search.lower' : 'search.count',
+      value,
+      {
+        formatted: value.toLocaleString(locale),
+      },
+    )
   const total = count(initial.total.value, initial.total.relation)
   const owners = params.getAll('owner')
   const ownerName =
@@ -663,8 +667,7 @@ function SearchNotices({
   count: (value: number, relation: string) => string
 }) {
   const { t, locale } = useT()
-  const isEmpty =
-    !itemsLength && initial.total.value === 0 && initial.total.relation === 'eq'
+  const isEmpty = !itemsLength && initial.total.value === 0
   const relaxationButtons = initial.relaxations.map((row) => (
     <Button
       key={row.filter}
