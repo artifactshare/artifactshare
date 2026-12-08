@@ -205,7 +205,10 @@ function subjectText(
       ]
         .filter(Boolean)
         .join(' · ')
+    case 'cli.refresh_credential.issue':
     case 'cli.refresh_credential.revoke':
+    case 'cli.refresh_credential.rotate':
+    case 'cli.refresh_credential.use_legacy':
       return user ?? t('team.tokens.cli.session')
     case 'owner.transfer':
       return user ?? ''

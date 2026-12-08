@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
+import { withLang } from '~/lib/connect-link'
 import type { UserInfo } from '~/lib/user'
 import { BrokenFileIcon } from './broken-file-icon'
 import { ViewerErrorShell } from './viewer-error-shell'
@@ -56,8 +57,9 @@ export function Unavailable({
   screenCaptureError,
   appOrigin,
 }: UnavailableProps) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const { title: titleKey, body: bodyKey } = MESSAGES[reason]
+  const home = user ? '/' : withLang('/', locale)
 
   return (
     <ViewerErrorShell
@@ -70,7 +72,7 @@ export function Unavailable({
       appOrigin={appOrigin}
       actions={
         <Button asChild>
-          <Link to={appOrigin ? new URL('/', appOrigin).toString() : '/'}>
+          <Link to={appOrigin ? new URL(home, appOrigin).toString() : home}>
             {t('unavailable.back')}
           </Link>
         </Button>

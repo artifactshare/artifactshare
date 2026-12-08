@@ -292,7 +292,7 @@ describe('Worker integration harness: runtime', () => {
     })
     expect(missing.status).toBe(404)
     const missingHtml = await missing.text()
-    expect(missingHtml).toContain('This file is no longer available')
+    expect(missingHtml).toContain('We can&#x27;t find this file')
 
     const replaced = await worker.fetch(
       `/api/shareables/${uploaded.id}/versions`,
