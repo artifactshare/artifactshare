@@ -1,15 +1,8 @@
-import { Link, useLocation } from 'react-router'
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 
-import {
-  guideFocusRingRoundedClassName,
-  guideMainClassName,
-} from '~/components/app/guide-styles'
-import { BrandMark } from '~/components/app/brand-mark'
-import { Inline } from '~/components/layout/inline'
+import { guideMainClassName } from '~/components/app/guide-styles'
 import { cn } from '~/lib/utils'
 import { useT } from '~/hooks/use-t'
-import { withLang } from '~/lib/connect-link'
 import { writeClipboardText } from '~/lib/clipboard'
 
 const guideShellGridClassName =

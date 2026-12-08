@@ -12,7 +12,7 @@ import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
 import { cn } from '~/lib/utils'
 
-export const PUBLIC_HEADER_ITEMS = [
+const PUBLIC_HEADER_ITEMS = [
   ['/about', 'lp.nav.product'],
   ['/pricing', 'lp.nav.pricing'],
   ['/share-with-ai', 'lp.nav.useWithAi'],

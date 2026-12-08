@@ -90,7 +90,7 @@ describe('PrivateMobileDesignHandoffPage', () => {
         )
       })
 
-      const button = container.querySelector('main button')
+      const button = container.querySelector<HTMLButtonElement>('main button')
       expect(button?.textContent).toBe(label)
       expect(container.textContent).toContain('2026-07-21')
       expect(

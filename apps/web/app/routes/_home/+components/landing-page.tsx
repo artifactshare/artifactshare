@@ -8,7 +8,6 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import { Link, useRouteLoaderData } from 'react-router'
-import { BrandMark } from '~/components/app/brand-mark'
 import { PublicFooter } from '~/components/app/public-footer'
 import { Button } from '~/components/ui/button'
 import {

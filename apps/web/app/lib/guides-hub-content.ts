@@ -1,7 +1,7 @@
 import type { Locale } from '~/i18n/messages'
 
-export type GuidesHubEntry = { path: string; title: string; body: string }
-export type GuidesHubGroup = {
+type GuidesHubEntry = { path: string; title: string; body: string }
+type GuidesHubGroup = {
   id: string
   title: string
   entries: GuidesHubEntry[]
