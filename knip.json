@@ -5,6 +5,7 @@
     "packages/viewer-kit/src/reporter/state.ts": ["types"]
   },
   "ignore": [
+    ".claude/skills/impeccable/**",
     "apps/web/app/components/ui/**",
     "docs/demo-samples/**",
     "scripts/fixtures/**",

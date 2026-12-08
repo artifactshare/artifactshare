@@ -6,3 +6,4 @@ Read `docs/reference/development-constraints.md` before you change product code.
 - This repository is public. Keep credentials, customer context, private documents, and private URLs out of files, branches, commits, and pull requests.
 - Production writes run only through the protected GitHub `production` Environment and its deploy workflow, never from a local shell.
 - For UI work, read `apps/web/PRODUCT.md` and `apps/web/DESIGN.md` first, and use the existing components and tokens. Product UI changes keep React Doctor at zero warnings and errors.
+- Every product UI change runs the Impeccable skill (`.claude/skills/impeccable`) in Operate mode: `critique` the changed surface before and after, fix each finding in scope or say in the PR why not, and run `detect` on the changed files. Put the before and after scores and the findings in the PR description.
