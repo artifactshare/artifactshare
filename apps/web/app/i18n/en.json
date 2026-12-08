@@ -1374,7 +1374,7 @@
   "projectShareDefaults.actionWithBots": "{people} members · {bots} bots",
   "projectShareDefaults.current": "Current members",
   "projectShareDefaults.count": "{count} people",
-  "projectShareDefaults.countWithBots": "{people} people · {bots} bots",
+  "projectShareDefaults.countWithBots": "People {people} · Bots {bots}",
   "projectShareDefaults.bot.otherProjects": "{count} other projects",
   "projectShareDefaults.empty": "Add the people you want to give access to this project's files.",
   "projectShareDefaults.external": "External",
