@@ -102,18 +102,21 @@ export function PricingPage({
           ))}
         </section>
         <section className="mt-16 grid gap-10 lg:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <h2 className="m-0 mb-4 text-2xl font-semibold">{c.compare}</h2>
-            <Table className="text-sm">
+            <Table className="text-sm max-sm:table-fixed max-sm:text-xs max-sm:[overflow-wrap:anywhere]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="py-3 whitespace-normal" scope="col">
+                  <TableHead
+                    className="py-3 whitespace-normal max-sm:w-[31%] max-sm:px-1"
+                    scope="col"
+                  >
                     {c.comparisonFeature}
                   </TableHead>
                   {['Free', 'Plus', 'Team'].map((plan) => (
                     <TableHead
                       key={plan}
-                      className="py-3 text-center"
+                      className="py-3 text-center max-sm:px-1"
                       scope="col"
                     >
                       {plan}
@@ -127,7 +130,10 @@ export function PricingPage({
                     key={`comparison-row-${rowIndex}`}
                     className="hover:bg-transparent"
                   >
-                    <TableHead className="py-3 whitespace-normal" scope="row">
+                    <TableHead
+                      className="py-3 whitespace-normal max-sm:px-1"
+                      scope="row"
+                    >
                       {row.label}
                     </TableHead>
                     {comparisonValuesForCurrency(row.values, currency).map(
@@ -137,7 +143,7 @@ export function PricingPage({
                         ]
                         return (
                           <TableCell
-                            className="py-3 text-center whitespace-normal"
+                            className="py-3 text-center whitespace-normal max-sm:px-1"
                             key={`comparison-${rowIndex}-${plan}`}
                           >
                             {value}
