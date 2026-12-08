@@ -93,7 +93,7 @@ function highlightCode(html: string, copy: CodeCopyLabels): string {
         language === 'mermaid'
           ? original
           : highlightTanStackCode(decodeHtml(encodedCode), language).html
-      return `<figure class="md-code-block" data-lang="${escapeHtml(language)}"><figcaption class="md-code-toolbar" data-anchor-ignore><span class="md-code-label">${escapeHtml(label)}</span><button type="button" class="md-code-copy" data-code-copy data-anchor-ignore aria-label="${escapeHtml(copy.ariaLabel)}" data-copied-label="${escapeHtml(copy.copied)}" data-copied-aria-label="${escapeHtml(copy.copiedAriaLabel)}">${escapeHtml(copy.label)}</button></figcaption>${renderedCode}</figure>`
+      return `<figure class="md-code-block" data-lang="${escapeHtml(language)}"><figcaption class="md-code-toolbar" data-anchor-ignore><span class="md-code-label">${escapeHtml(label)}</span><button type="button" class="md-code-copy" data-code-copy data-anchor-ignore aria-label="${escapeHtml(copy.ariaLabel)}" data-copy-label="${escapeHtml(copy.label)}" data-copy-aria-label="${escapeHtml(copy.ariaLabel)}" data-copied-label="${escapeHtml(copy.copied)}" data-copied-aria-label="${escapeHtml(copy.copiedAriaLabel)}">${escapeHtml(copy.label)}</button></figcaption>${renderedCode}</figure>`
     },
   )
   return highlighted.replace(

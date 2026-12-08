@@ -1116,6 +1116,9 @@ test('generated copy fallback and highlight styles retain their exclusion attrib
   installCodeCopy(ctx)
   const code = { textContent: 'example' }
   const button = {
+    getAttribute() {
+      return null
+    },
     closest() {
       return {
         querySelector() {
