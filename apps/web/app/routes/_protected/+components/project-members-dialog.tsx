@@ -20,7 +20,11 @@ import {
   type BotMenuAction,
 } from '../settings/+components/bot-row-menu'
 import { ProjectBotCreateDialog } from './project-bot-create-dialog'
-import { memberCountLabel } from './project-member-count'
+import {
+  countProjectMembers,
+  memberCountLabel,
+  peopleBeforeBots,
+} from './project-member-count'
 import {
   GrantEditorHeader,
   GrantEditorInput,
@@ -28,7 +32,6 @@ import {
   GrantEditorRow,
   GrantEditorSection,
 } from '~/components/app/grant-editor-section'
-import type { GrantEditorEntry } from '~/components/app/grant-editor-state'
 import {
   countRestoredEntries,
   createGrantEditorState,
@@ -373,10 +376,11 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
   const { view } = editor
   const [botFlow, setBotFlow] = useState<BotFlow | null>(null)
   const botById = new Map((bots?.list ?? []).map((bot) => [bot.id, bot]))
-  const botCount = view.visibleEntries.filter(
-    (entry) =>
-      entry.user?.kind === 'bot' && !editor.pendingRemoves.has(entry.email),
-  ).length
+  const counts = countProjectMembers(
+    view.visibleEntries.filter(
+      (entry) => !editor.pendingRemoves.has(entry.email),
+    ),
+  )
   const closeFlow = () => setBotFlow(null)
   const reloadBots = () => {
     setBotFlow(null)
@@ -431,7 +435,7 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
                 count={memberCountLabel(
                   translator,
                   'projectShareDefaults.count',
-                  { people: view.activeCount - botCount, bots: botCount },
+                  counts,
                 )}
               />
 
@@ -439,7 +443,7 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
                 <p className="text-faint">{t('projectShareDefaults.empty')}</p>
               ) : (
                 <GrantEditorList>
-                  {orderMembers(view.visibleEntries).map((entry) => {
+                  {peopleBeforeBots(view.visibleEntries).map((entry) => {
                     const bot =
                       entry.user?.kind === 'bot'
                         ? (botById.get(entry.user.id) ?? null)
@@ -565,13 +569,6 @@ function BotNoteLinks({
       </a>
     </>
   )
-}
-
-function orderMembers(entries: ReadonlyArray<GrantEditorEntry>) {
-  return [
-    ...entries.filter((entry) => entry.user?.kind !== 'bot'),
-    ...entries.filter((entry) => entry.user?.kind === 'bot'),
-  ]
 }
 
 function BotRowMeta({ bot }: { bot: WorkspaceBotRow }) {
