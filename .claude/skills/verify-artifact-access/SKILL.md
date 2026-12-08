@@ -44,7 +44,7 @@ Run the check when a change touches any of these. The model describes them as of
 | `modules/access/roles.ts` `projectRoleReaches`, the one project role ladder, as `projectActionAllowedSql` builds it for one action's role and `projectRoleRankSql` for each role: the `inWorkspace`, `workspaceProject`, `creator`, `audience`, `workspaceAdmin` and `active` rungs, for `project.view` and the manager actions | `ProjectRoleRung`, `ProjectRoleReaches`, `ProjectView` |
 | `modules/access/facts.ts` `viewerAccessAllowed` and `facts`; `modules/access/open-shareable.ts` `openShareable`, which every single-artifact read calls (the artifact page, downloads, versions, comments, embeds, previews, access requests, Slack unfurls, and the sandbox Worker). The project branch reads the loaded `projectRole` (`projectRoleRankSql`) with `project.view`; no decision reads the loaded `isProjectCreator`, `isProjectAdmin` or `hasProjectGrant` | `Open`, `AnonymousLinkAllowed`, `IsWorkspaceAdmin` |
 | `modules/access/facts.ts` `activeLinkExpiry` | `ActiveLinkExpiry` |
-| `modules/access/revocation.ts` `workspaceAccessRevokedSql`; `modules/access/facts.ts` `isWorkspaceAccessRevoked` | `Revoked` |
+| `modules/access/revocation.ts` `workspaceAccessRevokedSql`; `modules/access/facts.ts` `isWorkspaceAccessRevoked`: the removed-member clause. The stopped-bot clause never holds for the model's viewer, who is a person | `Revoked` |
 | `modules/access/facts.ts` `projectAccessAllowed`, `projectAccessAllowedSql`, which read `project.view` from `modules/access/roles.ts` (`projectActionAllowedSql`, and `projectRoleRankSql` for the loaded facts) | `ProjectAccessAllowed` |
 | `modules/access/facts.ts` `anonymousLinkAllowedSql` | `AnonymousLinkAllowed` |
 | `visibleShareables` with scope `workspace`: `services/home/home.server.ts` `artifactSelectQuery`, `routes/_home/_protected/files.tsx` `loader`, `services/cli/cli-resolve.server.ts` `artifactCandidates` and `versionCandidates`, `services/events.server.ts` `listFeedEvents` slice `all`. Scope `everywhere`: `services/mcp/artifact-resource.server.ts` `list` and the own files of `services/search/search-palette.server.ts` `searchPalette`, each with its own narrowing | `WorkspaceList` |
@@ -63,10 +63,10 @@ Run the check when a change touches any of these. The model describes them as of
 | `services/home/home.server.ts` `recentShareableAccessPredicate` and `recentShownSql`, the home recents through `viewedShareables`, and the recents of `services/search/search-palette.server.ts` `searchPalette`: scope `viewed` (`modules/access/visible-shareables.ts`) | `Recent` |
 | `services/viewer/views.server.ts` `recordViewerRecency` (a row when the viewer opens the page) | `ViewArtifact` |
 
-**Sync commit: `b6b65b7dfdc0c10851fe7e8df4bc77b037d75eea`.** Every operator in the table was re-read against the code at this commit. To see whether covered code moved since then:
+**Sync commit: `3116e221616de7f5b8f8f1beda41e4a8d2f27bf4`.** Every operator in the table was re-read against the code at this commit. To see whether covered code moved since then:
 
 ```sh
-git diff --stat b6b65b7dfdc0c10851fe7e8df4bc77b037d75eea -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat 3116e221616de7f5b8f8f1beda41e4a8d2f27bf4 -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 These files are large, so a diff there does not always touch a covered function. Read the diff of each covered function against its operator before you trust a pass. A pass on a model that no longer matches the code proves nothing.
@@ -109,7 +109,7 @@ If the code does what the path says, it is a real bug: report it with that test,
 
 ## Scope
 
-Verified: every reachable combination of the facts below for one signed-in viewer, one artifact, and its container, and every order of the writes that change them: visibility (private, workspace, project, link), owner, inbox or project container, project base visibility, project creator, archive, workspace membership (none, member, owner or admin, removed), stopped bot, email verification, artifact grant, project audience, link suspension, link expiry, workspace link sharing, a `project_members` row, and a `shareable_viewer_recency` row. Viewers in the artifact workspace and from another workspace are both covered. About 473,000 states.
+Verified: every reachable combination of the facts below for one signed-in person, one artifact, and its container, and every order of the writes that change them: visibility (private, workspace, project, link), owner, inbox or project container, project base visibility, project creator, archive, workspace membership (none, member, owner or admin, removed), email verification, artifact grant, project audience, link suspension, link expiry, workspace link sharing, a `project_members` row, and a `shareable_viewer_recency` row. Viewers in the artifact workspace and from another workspace are both covered. About 237,000 states.
 
 Assumed:
 
@@ -123,9 +123,9 @@ Assumed:
 Left out:
 
 - Anonymous viewers (they open only through `AnonymousLinkAllowed`), agent credential scopes (`agentReadableShareableSql` and scope `agent`), bot-specific grants, the owner's own list (scope `owned`), and Slack project channel posts (scope `projectChannel`).
-- Ordinary bots. A bot credential resolves to an agent authority, so a bot reads, lists and searches through the agent rule, which reads only projects where the bot holds an explicit role (`explicitRoleProjectIdsSql`, and `projectActionAllowedSql`, whose workspace rung never holds for a bot). When that rule allows a read, `modules/comment/comment-access.server.ts` `loadShareableViewAccess` serves the artifact even if `openShareable` denies it, so the agent rule must stay inside `Open`. Read against the code, it does, but the model does not check it.
+- Bot viewers. The browser session, API tokens, and MCP identities refuse a bot user (`services/auth/auth.server.ts`, `middleware/auth.ts`, `services/mcp/identity.server.ts`), and a bot's CLI credential resolves to an agent authority (`services/cli/cli-authority.server.ts`). The model's viewer is therefore a person, and `Revoked` leaves out the stopped-bot clause. A bot reads, lists and searches through the agent rule, which reads only projects where the bot holds an explicit role (`explicitRoleProjectIdsSql`, and `projectActionAllowedSql`, whose workspace rung never holds for a bot). When that rule allows a read, `modules/comment/comment-access.server.ts` `loadShareableViewAccess` serves the artifact even if `openShareable` denies it, so the agent rule must stay inside `Open`. Read against the code, it does, but the model does not check it.
 - Contributor actions (`project.post`, `artifact.write`, placement) and the project's `workspace_default_role`, which only they read.
-- Manager actions in any archive state: restoring or deleting an archived project (`loadProjectForManagement`) and `project.bots.manage` (`modules/membership/bot-members.server.ts` `projectBotManagerSql`). `ProjectManage` covers unarchived projects only.
+- Manager actions in any archive state: restoring or deleting an archived project (`loadProjectForManagement`) and `project.bots.manage` (`modules/membership/bot-project-roles.server.ts` `projectBotManagerSql`). `ProjectManage` covers unarchived projects only.
 - The activity feed's relation filter (the `artifact_created`, owner, and recency branches of slice `mine`). Leaving it out makes the model list more than the code, so it cannot hide a breach of `ActivityFeedOpens`.
 - The search palette's own filters and `listRailProjects`. Search index freshness: the model checks the eligibility SQL, not the index.
 - Who may write: the authority checks on visibility, audience, and archive changes. Every write is allowed in the model.

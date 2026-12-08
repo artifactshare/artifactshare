@@ -9,6 +9,7 @@ The owner changes who can view a file: only specific people (the default for a F
 - `share-denied` shows a refusal page to a signed-in person without access and a sign-in page to a signed-out visitor.
 - `share-link` turns on link sharing, so a signed-out visitor can open the URL.
 - `share-cli` changes visibility with `artifactshare edit <id-or-url> --visibility <value>`.
+- `share-text` serves a shared file's text to readers that ask for text: `/a/<id>/text`, and the link host when the `Accept` header prefers `text/markdown` or `text/plain`.
 
 ## How to get to it (user POV)
 
@@ -17,6 +18,7 @@ The owner changes who can view a file: only specific people (the default for a F
 - Viewer top bar › `More` › `Change who can view` opens the same dialog.
 - `My files` (`/files`, in the Home rail; Home's own link reads `See all my files` or `All my files (+N unopened)`) › a file row's `More` › `Who can view` opens the same dialog, with the people already saved.
 - The `Add a file` dialog › `Who can view` (before uploading).
+- Any HTTP client: `GET https://<app>/a/<id>/text`, or the link URL with `Accept: text/markdown`.
 - Terminal: `artifactshare edit <id-or-url> --visibility private|workspace|project|link` (for link, `--no-link-expiry` or `--link-expires-at` sets the expiry; without either the workspace default applies), and `artifactshare share <path> --grant-email <email>` or `artifactshare edit <id-or-url> --grant-email <email>` or `--revoke-email <email>`.
 
 ## Driving it with Playwright and the CLI
@@ -39,6 +41,7 @@ Preconditions:
 - **What Save posts.** The journey watches `POST /api/shareables/<id>/save`. Switching to link and saving posts `{"visibility":"link"}`; adding a person and restoring the expiry date posts only `{"addEmails":[…]}`; `No expiration` posts `{"link_expires_at":null}`, and unchecking it restores the finite default and posts that date. While the save is in flight (held with `page.route`), the audience button, the expiry field and `Save` are disabled and the footer's `status` announces the save.
 - **Copy actions.** A link-shared file's dialog shows the read-only `Share link` field, `Copy link`, and `Open as a recipient` (`target="_blank"`, `rel="noopener noreferrer"`) with the same URL. With clipboard permissions granted, `Copy link` writes that URL to the clipboard, the already-mounted `[data-copy-status]` live region announces it, and a signed-out visitor opens the copied URL. The announcement clears after 2.2s.
 - **Link sharing via CLI.** `runCli(..., ['edit', url, '--visibility', 'link', '--no-link-expiry', '--json'], { token })` exits `0`. The signed-out visitor now sees the content at the same `/a/<id>` URL. The owner's top-bar button reads `Link sharing · Change who can view`.
+- **Text for agents.** Share a Markdown file as `Plus owner` with `share <file> --visibility link --no-link-expiry --json`, then `curl` the link URL (`https://<id>.localhost:<port>/`) with `Accept: text/markdown`: `200`, `content-type: text/markdown`, `vary: Accept`, and the file's Markdown as the body. `/a/<id>/text` on the app origin answers the same. With a browser `Accept` the link URL serves the viewer HTML, whose head carries `<link rel="alternate" type="text/markdown" href="…/a/<id>/text">`.
 
 ## Gotchas
 
@@ -48,5 +51,6 @@ Preconditions:
 - Email invitations are not delivered locally. Prove access by signing in as the other persona, not by checking an inbox.
 - A save that leaves the file private closes the dialog, so read the saved state by reopening it. A save that leaves the file link-shared keeps it open.
 - The grant input commits a valid address on blur, so after the audience menu restores focus, press `Enter` in the input instead of clicking `Add`.
-- The local link URL is `https://<id>.localhost:<app port>/`, which Chromium resolves to loopback.
+- The local link URL is `https://<id>.localhost:<app port>/`, which Chromium resolves to loopback. For `curl`, add `--resolve <id>.localhost:<port>:127.0.0.1 -k`.
+- The text output answers `404 Not found` to a signed-out reader of a link file in a low-trust workspace (`modules/sharing/link-trust.server.ts`). A brand-new `Free owner` workspace counts as low-trust, so a link shared by the `sharing` journey gives 404 there; prove the text output as `Plus owner`.
 - The public repo scan rejects literal email addresses in tracked files. Build persona emails in code (the journey joins the two parts).
