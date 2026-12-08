@@ -21,6 +21,7 @@ import {
 import { recentQuery, recentUrl } from '~/lib/recent-query'
 import { getLocale } from '~/lib/i18n.server'
 import { t } from '~/lib/i18n'
+import { pageTitleMeta } from '~/lib/page-title'
 type LoaderData = {
   recentFiles: RecentRow[]
   total: number
@@ -143,3 +144,5 @@ export default function Recent({ loaderData }: Route.ComponentProps) {
     />
   )
 }
+
+export const meta = pageTitleMeta('tb.recent')

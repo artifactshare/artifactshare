@@ -21,6 +21,7 @@ import ApiTokensPage, {
   MAX_TOKEN_NAME_LENGTH,
   type TokensLoaderData,
 } from '../+components/ai-tools-page'
+import { pageTitleMeta } from '~/lib/page-title'
 
 // React Router passes loaderData only to a default export declared here.
 export default ApiTokensPage
@@ -132,3 +133,5 @@ export async function clientAction({
     ? confirmationResult(intent, serverAction)
     : serverAction()
 }
+
+export const meta = pageTitleMeta('settings.connections')

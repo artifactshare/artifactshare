@@ -21,6 +21,7 @@ import ExternalAccessPage, {
   parseDays,
   type ExternalAccessLoaderData,
 } from '../+components/external-access-page'
+import { pageTitleMeta } from '~/lib/page-title'
 
 // React Router passes loaderData only to a default export declared here.
 export default ExternalAccessPage
@@ -149,3 +150,5 @@ async function submitPolicy(
 function hasFormField(form: FormData, name: string): boolean {
   return form.getAll(name).length > 0
 }
+
+export const meta = pageTitleMeta('team.externalAccess')

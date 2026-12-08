@@ -44,6 +44,7 @@ import { countActiveProjects } from '~/modules/organize'
 import BillingPage, {
   type BillingLoaderData,
 } from '../+components/billing-page'
+import { pageTitleMeta } from '~/lib/page-title'
 
 // The page lives in +components so development fixtures can render it without
 // this module's server code. React Router passes loaderData only to a default
@@ -260,3 +261,5 @@ async function submitBilling(
     )
   return settingsFailure(intent, result.kind)
 }
+
+export const meta = pageTitleMeta('team.billing')

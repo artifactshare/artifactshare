@@ -1,4 +1,5 @@
 import type { Route } from './+types/artifacts'
+import { pageTitleMeta } from '~/lib/page-title'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import {
@@ -32,3 +33,5 @@ export async function loader({
     filters,
   }
 }
+
+export const meta = pageTitleMeta('team.inventory')

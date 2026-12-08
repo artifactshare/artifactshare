@@ -14,6 +14,7 @@ import {
 import { DotsThreeIcon, PlusIcon, StackIcon } from '@phosphor-icons/react'
 import { z } from 'zod'
 import type { Route } from './+types/projects.$id'
+import { pageTitle } from '~/lib/page-title'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { IconButton } from '~/components/app/icon-button'
 import { ProjectScopeField } from '~/components/app/project-scope-field'
@@ -1137,4 +1138,9 @@ function projectShareDefaultsLabel(
     'projectShareDefaults.actionWithCount',
     counts,
   )
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  const name = loaderData?.project.name
+  return name ? pageTitle(name) : []
 }

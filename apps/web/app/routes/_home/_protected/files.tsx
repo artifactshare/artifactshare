@@ -47,6 +47,7 @@ import {
   AppPageHeaderTitleRow,
 } from '~/components/app/app-page-header'
 import { AppDividerList } from '~/components/app/app-divider-list'
+import { pageTitleMeta } from '~/lib/page-title'
 type LoaderData = {
   files: FileRowData[]
   total: number
@@ -280,3 +281,5 @@ export default function Files({ loaderData }: Route.ComponentProps) {
     </div>
   )
 }
+
+export const meta = pageTitleMeta('home.myFiles')

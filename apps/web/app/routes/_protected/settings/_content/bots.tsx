@@ -20,6 +20,7 @@ import { assertNever } from '~/lib/assert-never'
 import { requireSettingsAdminPage } from '../+lib/settings-admin.server'
 import BotsPage, { type BotsLoaderData } from '../+components/bots-page'
 import type { Route } from './+types/bots'
+import { pageTitleMeta } from '~/lib/page-title'
 
 // React Router passes loaderData only to a default export declared here.
 export default BotsPage
@@ -168,3 +169,5 @@ async function submitBotForm(
     return fail(code, 409)
   return fail(code, 400)
 }
+
+export const meta = pageTitleMeta('team.bots')
