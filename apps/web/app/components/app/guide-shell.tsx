@@ -1,3 +1,4 @@
+import { PUBLIC_MAIN_ID } from '~/components/app/public-header'
 import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react'
 
 import { guideMainClassName } from '~/components/app/guide-styles'
@@ -19,6 +20,7 @@ export function GuideShell({
 }) {
   return (
     <main
+      id={PUBLIC_MAIN_ID}
       data-guide
       className={cn(
         guideShellGridClassName,

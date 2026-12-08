@@ -1,4 +1,4 @@
-import { PublicHeader } from '~/components/app/public-header'
+import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BillingSelection } from '~/components/app/billing-toggle'
@@ -51,6 +51,7 @@ export function PricingPage({
     <>
       <PublicHeader data-regression-region={regressionRegions?.header} />
       <main
+        id={PUBLIC_MAIN_ID}
         data-regression-region={regressionRegions?.main}
         className="text-foreground mx-auto max-w-6xl px-6 pt-18 pb-24 max-sm:px-4 max-sm:pt-10"
       >

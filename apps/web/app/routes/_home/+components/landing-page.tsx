@@ -1,4 +1,4 @@
-import { PublicHeader } from '~/components/app/public-header'
+import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
 import { useState } from 'react'
 import {
   ArrowUpRightIcon,
@@ -760,7 +760,10 @@ export function LandingPage({
         </p>
       ) : null}
 
-      <main data-regression-region={regression?.regions?.main}>
+      <main
+        id={PUBLIC_MAIN_ID}
+        data-regression-region={regression?.regions?.main}
+      >
         <HeroSection regression={regression} />
 
         <BeforeAfterSection />

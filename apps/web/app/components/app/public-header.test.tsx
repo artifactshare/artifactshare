@@ -15,6 +15,8 @@ describe('PublicHeader', () => {
     ['ja', '/ja/guides/cli', '/ja/guides'],
     ['en', '/updates/some-entry', '/updates'],
     ['ja', '/ja/share-with-ai', '/ja/share-with-ai'],
+    ['en', '/start', '/guides'],
+    ['ja', '/ja/connect', '/ja/guides'],
   ] as const)(
     'shows the same items on %s %s and marks the current section',
     (locale, pathname, currentHref) => {
@@ -63,6 +65,15 @@ describe('PublicHeader', () => {
       expect(html).toContain(`>${label}<`)
     },
   )
+
+  test('lets keyboard users skip the header to the page content', () => {
+    const html = renderLocaleMarkup(<PublicHeader />, {
+      locale: 'ja',
+      entries: ['/ja/guides'],
+    })
+    expect(anchors(html)[0]).toContain('href="#main-content"')
+    expect(html).toContain('>本文へ移動<')
+  })
 
   test('offers a phone menu button with an accessible name', () => {
     const html = renderLocaleMarkup(<PublicHeader />, {
