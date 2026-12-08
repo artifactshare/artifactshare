@@ -183,7 +183,7 @@ const EN: ShareWithAiContent = {
 }
 
 const JA: ShareWithAiContent = {
-  title: 'AI から Artifact Share を使う',
+  title: 'Artifact Share を AI と使う',
   intro:
     'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにします。Markdown、フォルダ、静的サイトにも対応。同じ URL のまま更新し、コメントやプロジェクト整理も使えます。',
   connectLead: {
@@ -306,7 +306,7 @@ const JA: ShareWithAiContent = {
   },
   tocTitle: 'このページの内容',
   og: {
-    title: 'AI から Artifact Share を使う',
+    title: 'Artifact Share を AI と使う',
     description:
       'AI が作った HTML をブラウザで開けるリンクに。Codex、Claude Code、Cursor Agent では CLI、Claude、ChatGPT、Cursor のチャット、Claude Cowork ではリモート MCP を使えます。',
   },

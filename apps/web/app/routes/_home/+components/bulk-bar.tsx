@@ -41,7 +41,6 @@ type Bulk = ReturnType<typeof useBulkActions>
 interface BulkBarProps {
   bulk: Bulk
   files: FileRowData[]
-  homeOwnerName: string
 }
 
 export function BulkBar(props: BulkBarProps) {
@@ -49,7 +48,7 @@ export function BulkBar(props: BulkBarProps) {
   return <BulkBarContent {...props} />
 }
 
-function BulkBarContent({ bulk, files, homeOwnerName }: BulkBarProps) {
+function BulkBarContent({ bulk, files }: BulkBarProps) {
   const { t } = useT()
   const revalidator = useRevalidator()
   const [dialog, setDialog] = useState<'move' | 'remove' | null>(null)
@@ -127,7 +126,7 @@ function BulkBarContent({ bulk, files, homeOwnerName }: BulkBarProps) {
         <BulkMoveDialog
           bulk={bulk}
           files={files}
-          homeOwnerName={homeOwnerName}
+
           onOpenChange={(open) => {
             if (!open) setDialog(null)
           }}
@@ -184,13 +183,11 @@ function BulkBarContent({ bulk, files, homeOwnerName }: BulkBarProps) {
 function BulkMoveDialog({
   bulk,
   files,
-  homeOwnerName,
   onOpenChange,
   onDone,
 }: {
   bulk: Bulk
   files: FileRowData[]
-  homeOwnerName: string
   onOpenChange: (open: boolean) => void
   onDone: (result: BulkResult) => void
 }) {
@@ -207,9 +204,7 @@ function BulkMoveDialog({
   const destinations = isMoveDestinations(destinationsFetcher.data)
     ? destinationsFetcher.data
     : null
-  const homeLabel = homeOwnerName
-    ? t('project.homeTitle', { name: homeOwnerName })
-    : t('move.inbox')
+  const homeLabel = t('move.inbox')
   const containerKeys = new Set(
     bulk.selected.map((id) => {
       const file = files.find((f) => f.id === id)

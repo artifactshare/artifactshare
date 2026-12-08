@@ -6,7 +6,7 @@ import {
   CopyIcon,
   ArrowSquareOutIcon,
   DotsThreeIcon,
-  HouseIcon,
+  FilesIcon,
   ChatTextIcon,
   StackIcon,
 } from '@phosphor-icons/react'
@@ -1175,12 +1175,13 @@ function ViewerFilingLocation({
   returnTo: string
 }) {
   const { t } = useT()
-  const locationLabel = artifact.projectName ?? t('home.inboxLabel')
+  const locationLabel =
+    artifact.projectName ?? t(canMove ? 'home.inboxLabel' : 'search.home')
   const moveLabel = `${locationLabel} · ${t('vw.move')}`
   const locationIcon = artifact.projectName ? (
     <StackIcon size={13} aria-hidden="true" />
   ) : (
-    <HouseIcon size={13} aria-hidden="true" />
+    <FilesIcon size={13} aria-hidden="true" />
   )
   const locationContent = (
     <>
@@ -1437,7 +1438,6 @@ function ViewerDialogs({
           onOpenChange={onMoveChange}
           shareableId={artifact.id}
           shareableTitle={title}
-          homeOwnerName={artifact.ownerName ?? artifact.ownerEmail ?? ''}
           isProjectAudience={currentVisibility === 'project'}
           onReviewVisibility={
             canChangeVisibility ? () => onVisibilityChange(true) : undefined

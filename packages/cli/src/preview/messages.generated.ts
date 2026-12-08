@@ -126,7 +126,7 @@ export const PREVIEW_MESSAGES = {
     'preview.shareDialog.notCarried':
       'Local annotations are not carried over. You can comment again after sharing.',
     'preview.shareDialog.privateDefault':
-      'This account cannot share with everyone in a workspace, so Home defaults to “Specific people”. Choose “Anyone with the link” only when you mean to share with anyone who has the link.',
+      'This account cannot share with everyone in a workspace, so My files defaults to “Specific people”. Choose “Anyone with the link” only when you mean to share with anyone who has the link.',
     'preview.shareDialog.snapshotNote':
       'Captured at {time}. Later changes are not included.',
     'preview.shareDialog.confirm': 'Share',
@@ -292,7 +292,7 @@ export const PREVIEW_MESSAGES = {
     'preview.shareDialog.notCarried':
       'ローカルのコメントは共有先へ引き継がれません。共有後は共有ページで新しくコメントできます',
     'preview.shareDialog.privateDefault':
-      'このアカウントでは「社内全員」を選べないため、ホームの既定は「個別共有」です。リンクを知っている人全員に見せたいときだけ「リンクを知っている全員」を選んでください',
+      'このアカウントでは「社内全員」を選べないため、自分のファイルの既定は「個別共有」です。リンクを知っている人全員に見せたいときだけ「リンクを知っている全員」を選んでください',
     'preview.shareDialog.snapshotNote':
       '{time} 時点の内容です。それ以降の変更は含まれません',
     'preview.shareDialog.confirm': '共有する',

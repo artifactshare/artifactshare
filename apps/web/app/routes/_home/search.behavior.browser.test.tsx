@@ -895,7 +895,7 @@ test('each filter updates URL and loader results immediately and preserves the o
   expect(router.state.location.search).toContain('owner=owner')
   await userEvent.keyboard('{Escape}')
   await page.getByRole('button', { name: 'Project', exact: true }).click()
-  await page.getByRole('radio', { name: 'Home (no project) (1)' }).click()
+  await page.getByRole('radio', { name: 'No project (1)' }).click()
   await vi.waitFor(() =>
     expect(router.state.location.search).toContain('project=home'),
   )

@@ -183,7 +183,6 @@ function ListMoveDialog({
         derivedTitle: file.derivedTitle,
         titleOverride: file.titleOverride,
       })}
-      homeOwnerName={file.ownerName ?? file.ownerEmail ?? ''}
       isProjectAudience={file.visibility === 'project'}
       onMoved={() => revalidator.revalidate()}
     />

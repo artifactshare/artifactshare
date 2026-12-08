@@ -92,7 +92,7 @@ const commonFeatures = {
     free: [
       `保存容量 ${PLAN_DISPLAY.free.storage}`,
       `プロジェクト ${PLAN_DISPLAY.free.projects} 件`,
-      '投稿者・閲覧者・コメント参加者の人数による追加料金なし',
+      '投稿・閲覧・コメントする人数による追加料金なし',
       LINK_SHARING_FEATURE.ja,
       'CLI・MCP サーバーから AI で直接投稿',
       'HTML、Markdown、静的サイトの共有',
@@ -101,7 +101,7 @@ const commonFeatures = {
     plus: [
       `保存容量 ${PLAN_DISPLAY.plus.storage}`,
       `プロジェクト ${PLAN_DISPLAY.plus.projects} 件`,
-      '投稿者・閲覧者・コメント参加者の人数による追加料金なし',
+      '投稿・閲覧・コメントする人数による追加料金なし',
       LINK_SHARING_FEATURE.ja,
       `${PLAN_DISPLAY.plus.storage} を超えても継続利用可能`,
       'CLI・MCP サーバーから AI で直接投稿',
@@ -111,7 +111,7 @@ const commonFeatures = {
     team: [
       `保存容量 ${PLAN_DISPLAY.team.storage}`,
       'プロジェクト数無制限',
-      '投稿者・閲覧者・コメント参加者の人数による追加料金なし',
+      '投稿・閲覧・コメントする人数による追加料金なし',
       TEAM_LINK_SHARING_FEATURE.ja,
       '投稿者と保存容量の運用管理',
       `${PLAN_DISPLAY.team.storage} を超えても継続利用可能`,

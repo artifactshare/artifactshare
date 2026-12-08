@@ -280,11 +280,7 @@ export default function ProjectFiles({
         />
       ) : null}
       <FileRowDialogs active={rowActions.active} onClose={rowActions.close} />
-      <BulkBar
-        bulk={bulk}
-        files={files}
-        homeOwnerName={ctx.user.name ?? ctx.user.email}
-      />
+      <BulkBar bulk={bulk} files={files} />
     </>
   )
 }

@@ -57,7 +57,6 @@ interface MoveShareableDialogProps {
   onOpenChange: (open: boolean) => void
   shareableId: string
   shareableTitle: string
-  homeOwnerName: string
   isProjectAudience: boolean
   onReviewVisibility?: () => void
   onMoved?: () => void
@@ -68,7 +67,6 @@ export function MoveShareableDialog({
   onOpenChange,
   shareableId,
   shareableTitle,
-  homeOwnerName,
   isProjectAudience,
   onReviewVisibility,
   onMoved,
@@ -81,9 +79,7 @@ export function MoveShareableDialog({
   const fetcherState = destinationsFetcher.state
   const fetcherData = destinationsFetcher.data
   const endpoint = `/api/shareables/${encodeURIComponent(shareableId)}/move`
-  const homeLabel = homeOwnerName
-    ? t('project.homeTitle', { name: homeOwnerName })
-    : t('move.inbox')
+  const homeLabel = t('move.inbox')
 
   const [state, dispatch] = useReducer(
     moveShareableDialogReducer,
