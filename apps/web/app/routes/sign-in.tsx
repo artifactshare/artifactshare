@@ -261,7 +261,7 @@ export default function SignIn() {
             >
               {emailOpen
                 ? t('signin.email.collapse')
-                : t('signin.email.expand')}
+                : t('signin.email.toggle')}
             </Button>
           </AuthFootnote>
         </>

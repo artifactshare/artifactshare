@@ -101,7 +101,7 @@ describe('/sign-in', () => {
   test('shows providers first by default', () => {
     const html = renderToStaticMarkup(<SignIn />)
     expect(html).toContain('Sign in')
-    expect(html).toContain('Use email')
+    expect(html).toContain('Sign in with email')
     expect(html).not.toContain('placeholder="Email address"')
     expect(html).toMatch(
       /<div class="mt-5"><div data-slot="sign-in-options"><\/div><\/div>/,

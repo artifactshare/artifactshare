@@ -26,7 +26,7 @@ export function AuthCard({
             <h1 className="text-foreground m-0 text-xl font-semibold">
               {title}
             </h1>
-            <p className="text-muted-foreground m-0 mt-2 text-xs">{sub}</p>
+            <p className="text-muted-foreground m-0 mt-2 text-sm">{sub}</p>
             {children}
           </Stack>
         </div>
@@ -92,7 +92,7 @@ export function AuthDivider({ children }: { children: ReactNode }) {
 
 export function AuthHint({ children }: { children: ReactNode }) {
   return (
-    <p className="text-muted-foreground mb-1 text-left text-xs">{children}</p>
+    <p className="text-muted-foreground mb-1 text-center text-sm">{children}</p>
   )
 }
 

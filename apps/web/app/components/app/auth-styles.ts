@@ -15,8 +15,8 @@ export const authProviderButtonClassName = cn(
 )
 
 export const authEmailLinkClassName = cn(
-  'text-muted-foreground cursor-pointer self-center border-0 bg-transparent text-xs no-underline',
-  'hover:text-foreground hover:underline hover:underline-offset-3',
+  'text-primary inline-flex min-h-11 cursor-pointer items-center gap-[var(--spacing-2)] self-center border-0 bg-transparent text-sm font-medium no-underline',
+  'hover:underline hover:underline-offset-3',
 )
 
 export const preauthMainClassName = cn(
@@ -35,7 +35,7 @@ export const preauthTitleClassName =
   'm-0 mt-[var(--spacing-2)] text-xl font-semibold text-foreground'
 
 export const preauthSubClassName =
-  'm-0 text-xs leading-[var(--lh-loose)] text-muted-foreground'
+  'm-0 text-sm leading-[var(--lh-loose)] text-muted-foreground'
 
 export const preauthFooterLinksClassName = cn(
   'text-muted-foreground text-center text-xs',
