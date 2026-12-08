@@ -15,7 +15,7 @@ export function BottomTabBar() {
           key={to}
           to={to}
           end={to === '/'}
-          className="text-muted-foreground aria-[current=page]:text-foreground flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-xs aria-[current=page]:font-medium"
+          className="text-muted-foreground aria-[current=page]:text-foreground aria-[current=page]:bg-accent focus-visible:ring-ring/50 m-1 flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--r-md)] text-xs whitespace-nowrap outline-none focus-visible:ring-3 aria-[current=page]:font-medium"
           aria-label={t(key)}
         >
           {({ isActive }) => (

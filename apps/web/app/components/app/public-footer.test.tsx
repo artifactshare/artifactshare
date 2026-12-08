@@ -57,7 +57,14 @@ describe('PublicFooter', () => {
       expect(
         new Set(external.match(/rel="([^"]*)"/)![1]!.split(/\s+/)),
       ).toContain('noreferrer')
-      expect(html).toMatch(/<a[^>]*aria-label="[^"]*"[^>]*href="\/"/)
+      expect(html).toMatch(
+        locale === 'ja'
+          ? /<a[^>]*aria-label="[^"]*"[^>]*href="\/ja"/
+          : /<a[^>]*aria-label="[^"]*"[^>]*href="\/"/,
+      )
+      expect(html).toContain(
+        locale === 'ja' ? '表示テーマ: システム設定' : 'Appearance: System',
+      )
     },
   )
 

@@ -163,7 +163,7 @@ function SearchTrigger({
       className={
         resultsPage
           ? 'text-muted-foreground max-nav:min-w-0 max-nav:flex-1 nav:w-full justify-start gap-2'
-          : 'nav:text-muted-foreground nav:w-full nav:justify-start gap-2'
+          : 'nav:text-muted-foreground nav:w-full nav:justify-start max-nav:size-11 max-nav:border-transparent max-nav:bg-transparent max-nav:shadow-none gap-2'
       }
       onClick={onOpen}
     >

@@ -8,7 +8,6 @@ import {
 import { Link, useFetcher, useLocation, useRouteLoaderData } from 'react-router'
 import { BrandMark } from '~/components/app/brand-mark'
 import { useAnalyticsConsent } from '~/components/app/analytics-consent-provider'
-import { IconButton } from '~/components/app/icon-button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,7 +53,7 @@ export function PublicFooter({
     ['/updates', t('updates.pageTitle')],
   ] as const
   const linkClass =
-    'text-muted-foreground focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:rounded-[var(--r-sm)] text-xs no-underline hover:text-foreground hover:underline'
+    'text-muted-foreground focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:rounded-[var(--r-sm)] text-xs no-underline hover:text-foreground hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
   const columnHeadingClass =
     'text-faint m-0 text-xs font-semibold tracking-widest uppercase'
   const links = (items: readonly (readonly [string, string])[]) =>
@@ -73,14 +72,14 @@ export function PublicFooter({
     fetcher.submit({ theme: next }, { method: 'POST', action: '/set-theme' })
   }
   const settingClass =
-    'text-faint focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:rounded-[var(--r-sm)] hover:text-foreground'
+    'text-faint focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:rounded-[var(--r-sm)] hover:text-foreground max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
   const themeOptions = [
     ['system', t('menu.appThemeSystem'), MonitorIcon],
     ['light', t('menu.appThemeLight'), SunIcon],
     ['dark', t('menu.appThemeDark'), MoonIcon],
   ] as const
-  const ThemeIcon =
-    themeOptions.find(([theme]) => theme === appTheme)?.[2] ?? MonitorIcon
+  const [, themeLabel, ThemeIcon] =
+    themeOptions.find(([theme]) => theme === appTheme) ?? themeOptions[0]
   return (
     <footer
       data-slot="public-footer"
@@ -89,10 +88,10 @@ export function PublicFooter({
       className={cn('border-divider w-full border-t px-6 py-8 text-left')}
     >
       {variant === 'full' ? (
-        <div className="max-w-guide-shell-max max-stack:flex-col mx-auto flex flex-wrap gap-x-16 gap-y-8">
-          <div className="flex min-w-48 flex-1 flex-col gap-2">
+        <div className="max-w-guide-shell-max mx-auto flex flex-wrap gap-x-16 gap-y-8">
+          <div className="max-stack:basis-full flex min-w-48 flex-1 flex-col gap-2">
             <Link
-              to="/"
+              to={withLang('/', locale)}
               aria-label={t('vw.homeLink')}
               className={cn(
                 'text-foreground flex items-center gap-2 self-start text-sm font-semibold no-underline hover:opacity-70',
@@ -193,11 +192,16 @@ export function PublicFooter({
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <IconButton
-                icon={ThemeIcon}
-                size="sm"
-                aria-label={t('menu.appTheme')}
-              />
+              <button
+                type="button"
+                className={cn(
+                  settingClass,
+                  'inline-flex min-h-7 cursor-pointer items-center gap-1 border-0 bg-transparent text-xs',
+                )}
+              >
+                <ThemeIcon className="size-3.5" aria-hidden="true" />
+                {t('menu.appTheme')}: {themeLabel}
+              </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-auto">
               <DropdownMenuRadioGroup
