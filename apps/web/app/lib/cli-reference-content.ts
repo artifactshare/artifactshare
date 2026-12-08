@@ -394,7 +394,7 @@ const JA: CliReferenceContent = {
     },
     related: {
       title: '関連ガイド',
-      body: '接続方法は接続ガイド、エージェントへの頼み方は「AI から Artifact Share を使う」ガイド、変更履歴は更新情報、パッケージの詳細は npm ページをご覧ください。',
+      body: '接続方法は接続ガイド、エージェントへの頼み方は「AI と Artifact Share を使う」ガイド、変更履歴は更新情報、パッケージの詳細は npm ページをご覧ください。',
     },
   },
   commandsHeading: '公開コマンド一覧',
@@ -414,7 +414,7 @@ const JA: CliReferenceContent = {
   links: {
     shareWithAi: {
       href: '/share-with-ai',
-      label: 'AI から Artifact Share を使う',
+      label: 'AI と Artifact Share を使う',
     },
     connect: { href: '/connect', label: '接続ガイド' },
     updates: { href: '/updates', label: '更新情報' },

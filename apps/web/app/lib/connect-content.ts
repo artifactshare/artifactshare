@@ -335,7 +335,7 @@ const JA: ConnectContent = {
           text: '完了です。次に「',
           link: {
             href: '/ja/share-with-ai',
-            label: 'AI から Artifact Share を使う',
+            label: 'AI と Artifact Share を使う',
           },
           after: '」をご覧ください。',
         },

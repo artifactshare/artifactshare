@@ -535,7 +535,7 @@ describe('ViewerChrome', () => {
     )
   })
 
-  test('names Home when the file has no project', () => {
+  test('says No project to a viewer who cannot move a file without one', () => {
     const html = renderChrome({
       artifact,
       user: {
@@ -548,11 +548,28 @@ describe('ViewerChrome', () => {
       renderType: 'html',
     })
 
-    expect(html).toContain('Home')
+    expect(html).toContain('No project')
     expect(html).toMatch(
-      /class="[^"]*max-phone:shrink-0[^"]*max-phone:order-first[^"]*" title="Home"/,
+      /class="[^"]*max-phone:shrink-0[^"]*max-phone:order-first[^"]*" title="No project"/,
     )
     expect(html).toMatch(/class="[^"]*max-phone:order-2[^"]*"/)
+  })
+
+  test('says My files to the owner who can move a file without a project', () => {
+    const html = renderChrome({
+      artifact: { ...artifact, canMove: true },
+      user: {
+        id: 'u1',
+        email: 'coji@example.com',
+        name: 'Coji',
+        image: null,
+        initial: 'C',
+      },
+      renderType: 'html',
+    })
+
+    expect(html).toContain('My files')
+    expect(html).not.toContain('No project')
   })
 
   test('uses the current location as the move entry when moving is available', () => {

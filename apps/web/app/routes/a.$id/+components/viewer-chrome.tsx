@@ -1175,7 +1175,8 @@ function ViewerFilingLocation({
   returnTo: string
 }) {
   const { t } = useT()
-  const locationLabel = artifact.projectName ?? t('home.inboxLabel')
+  const locationLabel =
+    artifact.projectName ?? t(canMove ? 'home.inboxLabel' : 'search.home')
   const moveLabel = `${locationLabel} · ${t('vw.move')}`
   const locationIcon = artifact.projectName ? (
     <StackIcon size={13} aria-hidden="true" />
