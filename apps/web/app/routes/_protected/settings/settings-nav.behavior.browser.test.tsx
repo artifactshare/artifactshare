@@ -61,6 +61,7 @@ test('390px settings sheet exposes all groups, closes on selection, and contains
     expect(paths).toEqual([
       '/settings/tokens',
       '/settings/analytics',
+      '/settings/general',
       '/settings',
       '/settings/bots',
       '/settings/external-access',
@@ -68,7 +69,6 @@ test('390px settings sheet exposes all groups, closes on selection, and contains
       '/settings/activity',
       '/settings/inventory',
       '/settings/billing',
-      '/settings/general',
     ])
     await userEvent.keyboard('{Escape}')
     await vi.waitFor(() =>
@@ -80,7 +80,7 @@ test('390px settings sheet exposes all groups, closes on selection, and contains
     for (const path of paths) {
       await page
         .getByRole('button')
-        .filter({ hasText: /Your settings|Workspace|Review|Plan/ })
+        .filter({ hasText: /Your settings|Workspace|Administration/ })
         .click()
       await expect.element(page.getByRole('dialog')).toBeVisible()
       const link = document.querySelector<HTMLAnchorElement>(

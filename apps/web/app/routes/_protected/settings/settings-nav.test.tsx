@@ -67,7 +67,7 @@ test.each(['en', 'ja'] as const)(
       expect(groupHeadings).toEqual([
         t('settings.group.your'),
         t('settings.group.workspace'),
-        t('settings.group.admin'),
+        ...(admin ? [t('settings.group.admin')] : []),
       ])
       if (admin && kind === 'team')
         expect(html).toMatch(

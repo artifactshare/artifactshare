@@ -471,7 +471,6 @@
   "externalAccess.expiry.shortenedOne": "{n} existing link was shortened to match the new maximum expiration.",
   "externalAccess.expiry.shortenedOther": "{n} existing links were shortened to match the new maximum expiration.",
   "externalAccess.save": "Save changes",
-  "billing.title": "Plan and billing",
   "billing.body": "Review your plan and subscription, then manage checkout or the customer portal.",
   "billing.estimate.title": "Estimated bill this month",
   "billing.estimate.plan": "Plan charge",

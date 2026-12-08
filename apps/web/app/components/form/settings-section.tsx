@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Stack } from '~/components/layout/stack'
+import { cn } from '~/lib/utils'
 import { TeamMutedParagraph } from './team-muted'
 
 export function SettingsSection({
@@ -14,7 +15,7 @@ export function SettingsSection({
 }: {
   id?: string
   headingId?: string
-  title: ReactNode
+  title?: ReactNode
   description?: ReactNode
   readOnlyGuidance?: string
   guidanceId?: string
@@ -26,15 +27,17 @@ export function SettingsSection({
       <section id={id}>
         <div className="max-stack:flex-col border-divider flex items-start justify-between gap-4 border-b pb-3">
           <div>
-            <h2
-              id={headingId}
-              tabIndex={headingId ? -1 : undefined}
-              className="m-0 text-base font-semibold"
-            >
-              {title}
-            </h2>
+            {title ? (
+              <h2
+                id={headingId}
+                tabIndex={headingId ? -1 : undefined}
+                className="m-0 text-base font-semibold"
+              >
+                {title}
+              </h2>
+            ) : null}
             {description ? (
-              <TeamMutedParagraph className="m-0 mt-1">
+              <TeamMutedParagraph className={cn('m-0', title && 'mt-1')}>
                 {description}
               </TeamMutedParagraph>
             ) : null}

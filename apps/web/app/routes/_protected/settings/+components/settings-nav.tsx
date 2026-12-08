@@ -115,7 +115,7 @@ export function settingsNavGroups({
   currentUserIsAdmin,
   workspaceKind,
 }: Pick<SettingsNavProps, 'currentUserIsAdmin' | 'workspaceKind'>) {
-  return GROUPS.map((group) => ({
+  const groups = GROUPS.map((group) => ({
     ...group,
     items: group.items.filter(
       ({ adminPage }) =>
@@ -126,6 +126,15 @@ export function settingsNavGroups({
         }) === 'allowed',
     ),
   })).filter((group) => group.items.length)
+  return groups.reduce<typeof groups>((kept, group) => {
+    const previous = kept.at(-1)
+    if (group.items.length === 1 && previous)
+      return [
+        ...kept.slice(0, -1),
+        { ...previous, items: [...previous.items, ...group.items] },
+      ]
+    return [...kept, group]
+  }, [])
 }
 
 export function useSettingsNavPlace({
@@ -205,12 +214,14 @@ export function SettingsNavigation({
               variant="outline"
               className="min-h-11 w-full justify-between"
             >
-              <span>{t(current?.label ?? 'team.settings')}</span>
-              {currentGroup ? (
-                <span className="text-muted-foreground text-xs">
-                  {t(currentGroup.label)}
-                </span>
-              ) : null}
+              <span className="flex flex-col items-start">
+                <span>{t(current?.label ?? 'team.settings')}</span>
+                {currentGroup ? (
+                  <span className="text-muted-foreground text-xs">
+                    {t(currentGroup.label)}
+                  </span>
+                ) : null}
+              </span>
               <CaretDownIcon aria-hidden="true" size={16} />
             </Button>
           </SheetTrigger>

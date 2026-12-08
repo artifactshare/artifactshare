@@ -49,13 +49,13 @@ export default function SettingsLayout({
                   <Link to={shellPath}>{t('team.settings')}</Link>
                 </BreadcrumbLink>
               </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
+              <BreadcrumbSeparator className="max-stack:hidden" />
+              <BreadcrumbItem className="max-stack:hidden">
                 <BreadcrumbPage>{pageTitle}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </PageBreadcrumb>
-          <PageHeader title={pageTitle} />
+          <PageHeader title={pageTitle} headingId="settings-page-heading" />
         </div>
 
         <SettingsNav

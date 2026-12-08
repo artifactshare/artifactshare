@@ -471,7 +471,6 @@
   "externalAccess.expiry.shortenedOne": "既存リンク {n} 件の有効期限を、新しい最長期限に合わせて短縮しました。",
   "externalAccess.expiry.shortenedOther": "既存リンク {n} 件の有効期限を、新しい最長期限に合わせて短縮しました。",
   "externalAccess.save": "変更を保存",
-  "billing.title": "プランと請求",
   "billing.body": "プランと契約状況を確認し、Checkout やカスタマーポータルから変更できます。",
   "billing.estimate.title": "今月の請求見込み",
   "billing.estimate.plan": "プラン料金",

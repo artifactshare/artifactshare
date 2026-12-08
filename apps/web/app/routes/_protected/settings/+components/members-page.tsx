@@ -166,7 +166,6 @@ function MemberSection({
   const filterKey = `${filters.query}|${filters.role}|${filters.activity}`
   return (
     <SettingsSection
-      title={t('team.members')}
       description={t('team.members.body')}
       guidanceId="members-guidance"
       readOnlyGuidance={
