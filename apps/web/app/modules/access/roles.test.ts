@@ -842,11 +842,7 @@ function revoked(actor: ActorCase) {
   return actor.kind === 'stopped bot' || actor.membership?.status === 'removed'
 }
 
-function roleFacts(
-  actor: ActorCase,
-  project: ProjectCase,
-  explicitBotRoles = false,
-) {
+function roleFacts(actor: ActorCase, project: ProjectCase) {
   return {
     isCreator: project.creator,
     inProjectWorkspace: actor.home === 'project workspace',
@@ -855,22 +851,13 @@ function roleFacts(
       actor.home === 'project workspace' && activeWorkspaceAdmin(actor),
     baseVisibility: project.base,
     workspaceDefaultRole: project.workspaceDefaultRole,
-    actorKind:
-      actor.kind === 'human'
-        ? ('human' as const)
-        : explicitBotRoles
-          ? ('scoped-bot' as const)
-          : ('bot' as const),
+    actorKind: actor.kind === 'human' ? ('human' as const) : ('bot' as const),
     verifiedAudienceRole: actor.verified ? project.audienceRole : null,
   }
 }
 
-function specRole(
-  actor: ActorCase,
-  project: ProjectCase,
-  explicitBotRoles = false,
-) {
-  return effectiveProjectRole(roleFacts(actor, project, explicitBotRoles))
+function specRole(actor: ActorCase, project: ProjectCase) {
+  return effectiveProjectRole(roleFacts(actor, project))
 }
 
 // Placement passes the creator and admin rungs only for a human holding an
@@ -889,10 +876,25 @@ function postingRole(
   })
 }
 
-// A revoked actor has no project role, so an old rule that let one in is the
-// one kind of row allowed to turn from allowed to refused.
+// A revoked actor has no project role, and neither does a bot that holds no
+// explicit role in a workspace project, so an old rule that let either in is
+// the kind of row allowed to turn from allowed to refused.
 function lostToRevocation(actor: ActorCase, before: unknown, after: unknown) {
   return revoked(actor) && Boolean(before) && !after
+}
+
+function lostToBotDefaultRole(
+  actor: ActorCase,
+  project: ProjectCase,
+  before: unknown,
+  after: unknown,
+) {
+  return (
+    actor.kind !== 'human' &&
+    project.base === 'workspace' &&
+    Boolean(before) &&
+    !after
+  )
 }
 
 // The old manage rule took an admin row in the project workspace without
@@ -1044,7 +1046,7 @@ describe('project roles decide project access as the old rules did', () => {
     ).toBe(true)
   }, 60_000)
 
-  test('on a workspace project whose members only view, a member without a Can post row views, while the audience, creator and admin keep their role and a bot keeps posting', () => {
+  test('on a workspace project whose members only view, a member without a Can post row views, while the audience, creator and admin keep their role', () => {
     const member = {
       isCreator: false,
       inProjectWorkspace: true,
@@ -1066,15 +1068,12 @@ describe('project roles decide project access as the old rules did', () => {
     expect(
       effectiveProjectRole({ ...member, isHomeWorkspaceAdmin: true }),
     ).toBe('manager')
-    expect(effectiveProjectRole({ ...member, actorKind: 'bot' })).toBe(
-      'contributor',
-    )
     expect(
       effectiveProjectRole({ ...member, baseVisibility: 'private' }),
     ).toBeNull()
   })
 
-  test('a bot whose reads are scoped to its projects holds only the roles it was given', () => {
+  test('a bot holds only the roles it was given, never the workspace default, on the facts and in SQL', async () => {
     const bot = {
       isCreator: false,
       inProjectWorkspace: true,
@@ -1082,7 +1081,7 @@ describe('project roles decide project access as the old rules did', () => {
       isHomeWorkspaceAdmin: false,
       baseVisibility: 'workspace',
       workspaceDefaultRole: 'contributor',
-      actorKind: 'scoped-bot',
+      actorKind: 'bot',
       verifiedAudienceRole: null,
     } as const
     expect(effectiveProjectRole(bot)).toBeNull()
@@ -1093,66 +1092,94 @@ describe('project roles decide project access as the old rules did', () => {
       effectiveProjectRole({ ...bot, verifiedAudienceRole: 'contributor' }),
     ).toBe('contributor')
     expect(effectiveProjectRole({ ...bot, isCreator: true })).toBe('manager')
-  })
 
-  test.each([
-    ['', false],
-    [' for bots that hold only explicit roles', true],
-  ])(
-    'every action allows exactly the roles the table names, from session values or from the users row, and the SQL rank matches effectiveProjectRole%s',
-    async (_label, explicitBotRoles) => {
-      const options = { explicitBotRoles }
-      const mismatches: string[] = []
-      for (const actorCase of matrix.actors) {
-        const { actor } = actorCase
-        const rows = await projectRows(actorCase, (query) =>
-          query
-            .select([
-              'c.id',
-              sql<number>`${projectRoleRankSql('c', actor, options)}`.as(
-                'rank',
-              ),
-              sql<number>`${projectRoleRankSql('c', { row: 'actor_row' }, options)}`.as(
-                'row_rank',
-              ),
-              ...ACTIONS.flatMap((action) => [
-                sql<number>`${projectActionAllowedSql('c', actor, action, options)}`.as(
-                  action,
-                ),
-                sql<number>`${projectActionAllowedSql('c', { row: 'actor_row' }, action, options)}`.as(
-                  `row ${action}`,
-                ),
-              ]),
-            ])
-            .execute(),
-        )
-        for (const project of matrix.projects.get(actorCase.index) ?? []) {
-          const label = describeCase(actorCase, project)
-          const row = rows.get(project.id)
-          if (!row) {
-            mismatches.push(`${label}: project row missing`)
-            continue
-          }
-          const role = specRole(actorCase, project, explicitBotRoles)
-          if (row.rank !== rankOf(role) || row.row_rank !== rankOf(role))
-            mismatches.push(
-              `${label}: SQL rank ${row.rank}, row rank ${row.row_rank}, effectiveProjectRole rank ${rankOf(role)}`,
+    const openToTheWorkspace = matrix.actors.flatMap((actorCase) =>
+      actorCase.kind === 'bot' &&
+      actorCase.home === 'project workspace' &&
+      actorCase.membership === null
+        ? (matrix.projects.get(actorCase.index) ?? [])
+            .filter(
+              (project) =>
+                project.base === 'workspace' &&
+                project.workspaceDefaultRole === 'contributor' &&
+                !project.archived &&
+                !project.creator &&
+                project.audienceRole === null,
             )
-          for (const action of ACTIONS) {
-            const expected = Number(projectRoleAllows(role, action))
-            if (row[action] !== expected || row[`row ${action}`] !== expected)
-              mismatches.push(
-                `${label}: ${action} ${row[action]}, from the row ${row[`row ${action}`]}, table ${expected}`,
-              )
-          }
+            .map((project) => ({ actorCase, project }))
+        : [],
+    )
+    expect(openToTheWorkspace.length).toBeGreaterThan(0)
+    const ranks: string[] = []
+    for (const { actorCase, project } of openToTheWorkspace) {
+      const rows = await projectRows(actorCase, (query) =>
+        query
+          .select([
+            'c.id',
+            sql<number>`${projectRoleRankSql('c', actorCase.actor)}`.as('rank'),
+            sql<number>`${projectRoleRankSql('c', { row: 'actor_row' })}`.as(
+              'row_rank',
+            ),
+          ])
+          .execute(),
+      )
+      const row = rows.get(project.id)
+      if (row?.rank !== 0 || row.row_rank !== 0)
+        ranks.push(
+          `${describeCase(actorCase, project)}: ${row?.rank}, from the row ${row?.row_rank}`,
+        )
+    }
+    expect(ranks).toEqual([])
+  }, 60_000)
+
+  test('every action allows exactly the roles the table names, from session values or from the users row, and the SQL rank matches effectiveProjectRole', async () => {
+    const mismatches: string[] = []
+    for (const actorCase of matrix.actors) {
+      const { actor } = actorCase
+      const rows = await projectRows(actorCase, (query) =>
+        query
+          .select([
+            'c.id',
+            sql<number>`${projectRoleRankSql('c', actor)}`.as('rank'),
+            sql<number>`${projectRoleRankSql('c', { row: 'actor_row' })}`.as(
+              'row_rank',
+            ),
+            ...ACTIONS.flatMap((action) => [
+              sql<number>`${projectActionAllowedSql('c', actor, action)}`.as(
+                action,
+              ),
+              sql<number>`${projectActionAllowedSql('c', { row: 'actor_row' }, action)}`.as(
+                `row ${action}`,
+              ),
+            ]),
+          ])
+          .execute(),
+      )
+      for (const project of matrix.projects.get(actorCase.index) ?? []) {
+        const label = describeCase(actorCase, project)
+        const row = rows.get(project.id)
+        if (!row) {
+          mismatches.push(`${label}: project row missing`)
+          continue
+        }
+        const role = specRole(actorCase, project)
+        if (row.rank !== rankOf(role) || row.row_rank !== rankOf(role))
+          mismatches.push(
+            `${label}: SQL rank ${row.rank}, row rank ${row.row_rank}, effectiveProjectRole rank ${rankOf(role)}`,
+          )
+        for (const action of ACTIONS) {
+          const expected = Number(projectRoleAllows(role, action))
+          if (row[action] !== expected || row[`row ${action}`] !== expected)
+            mismatches.push(
+              `${label}: ${action} ${row[action]}, from the row ${row[`row ${action}`]}, table ${expected}`,
+            )
         }
       }
-      expect(mismatches).toEqual([])
-    },
-    120_000,
-  )
+    }
+    expect(mismatches).toEqual([])
+  }, 120_000)
 
-  test('the projects where a bot holds an explicit role cover every project the role table lets it view with explicit roles only', async () => {
+  test('the projects where a bot holds an explicit role cover every project the role table lets it view', async () => {
     const missing: string[] = []
     for (const actorCase of matrix.actors) {
       if (actorCase.kind === 'human') continue
@@ -1160,7 +1187,7 @@ describe('project roles decide project access as the old rules did', () => {
         query
           .select([
             'c.id',
-            sql<number>`${projectActionAllowedSql('c', { row: 'actor_row' }, 'project.view', { explicitBotRoles: true })}`.as(
+            sql<number>`${projectActionAllowedSql('c', { row: 'actor_row' }, 'project.view')}`.as(
               'view',
             ),
             sql<number>`c.id IN ${explicitRoleProjectIdsSql(`ws-${actorCase.index}`, actorCase.actor.id)}`.as(
@@ -1366,9 +1393,10 @@ describe('project roles decide project access as the old rules did', () => {
     expect(outsideCreatorRows).toBeGreaterThan(0)
   }, 60_000)
 
-  test('the project list, join, joined-project menu and participant rules decide every row as before, except that a revoked actor no longer gets in', async () => {
+  test('the project list, join, joined-project menu and participant rules decide every row as before, except that a revoked actor and a bot without an explicit role no longer get in', async () => {
     const mismatches: string[] = []
     const revokedAudienceRules = new Set<string>()
+    const botDefaultRoleRules = new Set<string>()
     for (const actorCase of matrix.actors) {
       const { actor } = actorCase
       const session = { ...actor, workspaceId: homeWorkspace(actorCase) }
@@ -1420,6 +1448,10 @@ describe('project roles decide project access as the old rules did', () => {
               revokedAudienceRules.add(name)
             continue
           }
+          if (lostToBotDefaultRole(actorCase, project, before, after)) {
+            botDefaultRoleRules.add(name)
+            continue
+          }
           mismatches.push(`${label}: ${name} ${before} -> ${after}`)
         }
       }
@@ -1431,11 +1463,18 @@ describe('project roles decide project access as the old rules did', () => {
       'menu',
       'participant',
     ])
+    expect([...botDefaultRoleRules].sort()).toEqual([
+      'join',
+      'list',
+      'menu',
+      'participant',
+    ])
   }, 60_000)
-  test("placement matches the old rule from the holder's home workspace, and from the project workspace except for an active member row outside the holder's home, and a workspace project whose members only view takes a Can post role", async () => {
+  test("placement matches the old rule from the holder's home workspace, and from the project workspace except for an active member row outside the holder's home, a workspace project whose members only view takes a Can post role, and a bot takes an explicit one", async () => {
     const unexplained: string[] = []
     let outsideMemberRows = 0
     let viewOnlyMemberRows = 0
+    let botRows = 0
     for (const actorCase of matrix.actors) {
       const { actor } = actorCase
       for (const workspaceId of [
@@ -1482,16 +1521,20 @@ describe('project roles decide project access as the old rules did', () => {
               outsideMemberRows += 1
               continue
             }
+            const posts = Number(
+              projectRoleAllows(
+                postingRole(actorCase, project, restrictedAgent),
+                'project.post',
+              ),
+            )
+            if (actorCase.kind !== 'human' && before === 1 && after === posts) {
+              botRows += 1
+              continue
+            }
             if (
               project.workspaceDefaultRole === 'viewer' &&
               before === 1 &&
-              after ===
-                Number(
-                  projectRoleAllows(
-                    postingRole(actorCase, project, restrictedAgent),
-                    'project.post',
-                  ),
-                )
+              after === posts
             ) {
               viewOnlyMemberRows += 1
               continue
@@ -1506,6 +1549,7 @@ describe('project roles decide project access as the old rules did', () => {
     expect(unexplained).toEqual([])
     expect(outsideMemberRows).toBeGreaterThan(0)
     expect(viewOnlyMemberRows).toBeGreaterThan(0)
+    expect(botRows).toBeGreaterThan(0)
   }, 120_000)
 })
 
@@ -1516,7 +1560,7 @@ describe('project files open and list as before, except for a revoked viewer', (
     const changed: Array<{
       label: string
       sameWorkspace: boolean
-      revocation: 'grant' | 'project audience' | null
+      allowedLoss: 'grant' | 'project audience' | 'bot default role' | null
     }> = []
     for (const { id } of viewers) {
       const input = { viewerUserId: id, now: FILE_NOW }
@@ -1567,16 +1611,22 @@ describe('project files open and list as before, except for a revoked viewer', (
           CONTAINERS[Number(container)]!.audience &&
           viewer.verified &&
           row.revoked_in_project_workspace === 1
+        const botDefaultRole =
+          viewer.kind === 'bot' &&
+          visibility === 'project' &&
+          CONTAINERS[Number(container)]!.base === 'workspace'
         changed.push({
           label: `${describeFileCase(row.id)}: open ${String(row.old_open)} -> ${String(row.open)}, list ${String(row.old_list)} -> ${String(row.list)}`,
           sameWorkspace: row.same_workspace === 1,
-          revocation: !lostOnly
+          allowedLoss: !lostOnly
             ? null
             : revokedGrant
               ? 'grant'
               : revokedAudience
                 ? 'project audience'
-                : null,
+                : botDefaultRole
+                  ? 'bot default role'
+                  : null,
         })
       }
     }
@@ -1584,13 +1634,13 @@ describe('project files open and list as before, except for a revoked viewer', (
     return changed
   }
 
-  test('canOpenSql and canListSql match the old rules for every viewer and every file kept in its project workspace, except that a revoked viewer no longer gets in through a grant or the project audience', async () => {
+  test('canOpenSql and canListSql match the old rules for every viewer and every file kept in its project workspace, except that a revoked viewer no longer gets in through a grant or the project audience, and a bot no longer gets in through a workspace project', async () => {
     const changed = await changedOpenAndList(true)
     expect(
-      changed.filter((row) => !row.revocation).map((row) => row.label),
+      changed.filter((row) => !row.allowedLoss).map((row) => row.label),
     ).toEqual([])
-    expect(new Set(changed.map((row) => row.revocation))).toEqual(
-      new Set(['grant', 'project audience']),
+    expect(new Set(changed.map((row) => row.allowedLoss))).toEqual(
+      new Set(['grant', 'project audience', 'bot default role']),
     )
   }, 120_000)
 
@@ -1599,9 +1649,9 @@ describe('project files open and list as before, except for a revoked viewer', (
   // workspace, as the project page and project list always did.
   test('only a file outside its project workspace decides differently for a viewer whose access is not revoked', async () => {
     const changed = await changedOpenAndList(false)
-    const unrevoked = changed.filter((row) => !row.revocation)
-    expect(unrevoked.filter((row) => row.sameWorkspace)).toEqual([])
-    expect(unrevoked.length).toBeGreaterThan(0)
+    const unexplained = changed.filter((row) => !row.allowedLoss)
+    expect(unexplained.filter((row) => row.sameWorkspace)).toEqual([])
+    expect(unexplained.length).toBeGreaterThan(0)
   }, 120_000)
 })
 

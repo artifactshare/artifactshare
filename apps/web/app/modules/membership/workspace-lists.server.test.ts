@@ -386,9 +386,12 @@ test('every workspace and global list shows the files canListSql lists, plus the
       if (!result.data.next_cursor) break
       cursor = result.data.next_cursor
     }
+    // The agent rule's workspace branch is a person's agent credential. A bot
+    // holds an ordinary-bot one, which reads only its explicit-role projects.
     const agentReadable = (file: File) => {
       const container = CONTAINERS[containerIndex(file)]
       return (
+        user.kind === 'human' &&
         inWorkspace(file) &&
         file.kind === 'project' &&
         file.archived === 0 &&
