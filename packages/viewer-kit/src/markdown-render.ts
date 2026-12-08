@@ -1,4 +1,5 @@
 import {
+  CODE_COPY_LABELS,
   MARKDOWN_HIGHLIGHT_CSS,
   renderMarkdownBody,
 } from './markdown-renderer.js'
@@ -76,11 +77,13 @@ type OutlineLabels = (typeof OUTLINE_LABELS)['en']
 const PANEL_ID = 'md_outline_panel'
 
 function outlineDocument(markdown: SplitMarkdown) {
-  const body = renderMarkdownBody(markdown.body, { headingIds: 'unique' })
   const lang = documentLanguage(markdown.metadata, markdown.body)
-  const labels = /^ja(?:-|$)/i.test(lang)
-    ? OUTLINE_LABELS.ja
-    : OUTLINE_LABELS.en
+  const ja = /^ja(?:-|$)/i.test(lang)
+  const body = renderMarkdownBody(markdown.body, {
+    headingIds: 'unique',
+    codeCopy: ja ? CODE_COPY_LABELS.ja : CODE_COPY_LABELS.en,
+  })
+  const labels = ja ? OUTLINE_LABELS.ja : OUTLINE_LABELS.en
   const outline = renderOutline(extractHeadings(body), labels)
   return `<!doctype html>
 <html lang="${escapeHtml(lang)}">

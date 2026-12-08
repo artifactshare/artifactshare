@@ -1,4 +1,4 @@
-import { renderMarkdownBody as renderMarkdown } from '~/lib/markdown-renderer.server'
+import { renderPageMarkdown } from '~/lib/markdown-renderer.server'
 import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
 import type { Locale } from '~/i18n/messages'
 
@@ -24,5 +24,5 @@ export function getPrivateMobileDesignHandoffContent(
   const entry = Object.entries(modules).find(([path]) => path.endsWith(suffix))
   if (!entry) throw new Error(`Missing handoff guide for locale: ${locale}`)
   const source = entry[1]
-  return { locale, source, html: renderMarkdown(source) }
+  return { locale, source, html: renderPageMarkdown(source, locale) }
 }

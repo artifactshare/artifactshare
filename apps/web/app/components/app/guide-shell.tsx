@@ -79,10 +79,11 @@ export function GuideHomeLink({
   homeLabel: string
   label?: string
 }) {
+  const { locale } = useT()
   return (
     <Inline gap="2" align="center" asChild>
       <Link
-        to="/"
+        to={withLang('/', locale)}
         aria-label={homeLabel}
         className={cn(
           'text-foreground text-sm font-semibold no-underline hover:opacity-70',
@@ -175,12 +176,6 @@ export function GuideProse({
   useEffect(() => {
     const prose = proseRef.current
     if (!prose) return
-    for (const button of prose.querySelectorAll<HTMLButtonElement>(
-      '[data-code-copy]',
-    )) {
-      button.textContent = copyLabel
-      button.setAttribute('aria-label', copyAriaLabel)
-    }
     const timers = new Map<HTMLButtonElement, ReturnType<typeof setTimeout>>()
     let active = true
     const copyCode = async (event: Event) => {

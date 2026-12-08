@@ -230,7 +230,11 @@ function ScopedVisibilityDialog({
       if (body.visibility !== 'link') onOpenChange(false)
     } catch (err) {
       if (mountedRef.current) {
-        toast.error(err instanceof Error ? err.message : 'Failed to save')
+        toast.error(
+          err instanceof Error
+            ? err.message
+            : t('visibilityDialog.error.storageFailed'),
+        )
       }
     } finally {
       onSavingChange?.(false)
@@ -433,7 +437,8 @@ async function readSaveError(
         | string
     }
     if (typeof body.error === 'string') return body.error
-    const fallback = body.error?.message ?? 'Failed to save'
+    const fallback =
+      body.error?.message ?? t('visibilityDialog.error.storageFailed')
     const code = body.error?.code
     if (code === undefined) return fallback
     switch (code) {
@@ -461,7 +466,7 @@ async function readSaveError(
         return fallback
     }
   } catch {
-    return (await res.text()) || 'Failed to save'
+    return t('visibilityDialog.error.storageFailed')
   }
 }
 

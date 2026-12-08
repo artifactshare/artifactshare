@@ -18,7 +18,7 @@ describe('GuideTopbar and GuideHomeLink', () => {
         { locale, entries: [pathname] },
       )
 
-      expect(html).toContain('href="/"')
+      expect(html).toContain(`href="${locale === 'ja' ? '/ja' : '/'}"`)
       expect(html).toContain('aria-label="Artifact Share home"')
       expect(html).toContain('ml-auto')
       expect(html).toContain(

@@ -1,4 +1,4 @@
-import { renderMarkdownBody as renderMarkdown } from '~/lib/markdown-renderer.server'
+import { renderPageMarkdown } from '~/lib/markdown-renderer.server'
 import type { TrustedHtml } from '@artifactshare/viewer-kit/trusted-html'
 import { getPublicPagePath } from '~/lib/public-pages'
 import type {
@@ -259,13 +259,17 @@ export function splitUpdateBody(body: string): {
   }
 }
 
-function toLocalizedContent(title: string, body: string): LocalizedContent {
+function toLocalizedContent(
+  title: string,
+  body: string,
+  locale: UpdateLocale,
+): LocalizedContent {
   const { bodySource, summarySource, hasMore } = splitUpdateBody(body)
-  const bodyHtml = renderMarkdown(bodySource)
+  const bodyHtml = renderPageMarkdown(bodySource, locale)
   return {
     title,
     bodyHtml,
-    summaryHtml: hasMore ? renderMarkdown(summarySource) : bodyHtml,
+    summaryHtml: hasMore ? renderPageMarkdown(summarySource, locale) : bodyHtml,
     hasMore,
   }
 }
@@ -328,6 +332,7 @@ export function buildUpdateRecords(
     const enContent = toLocalizedContent(
       group.en.frontmatter.title,
       group.en.body,
+      'en',
     )
 
     let jaContent: LocalizedContent | undefined
@@ -337,7 +342,11 @@ export function buildUpdateRecords(
       if (enMeta !== jaMeta) {
         throw new Error(`Language pair metadata mismatch for slug: ${slug}`)
       }
-      jaContent = toLocalizedContent(group.ja.frontmatter.title, group.ja.body)
+      jaContent = toLocalizedContent(
+        group.ja.frontmatter.title,
+        group.ja.body,
+        'ja',
+      )
     }
 
     records.push({
