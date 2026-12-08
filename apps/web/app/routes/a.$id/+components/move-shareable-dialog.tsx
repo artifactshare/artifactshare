@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import {
   CheckIcon,
   FileTextIcon,
-  HouseIcon,
+  FolderDashedIcon,
   MagnifyingGlassIcon,
   StackIcon,
 } from '@phosphor-icons/react'
@@ -435,7 +435,7 @@ function MoveDestinationOptions({
         {destinations.inbox !== null ? (
           <DestinationRow
             {...rovingProps(INBOX_VALUE)}
-            icon={<HouseIcon className="size-4" aria-hidden="true" />}
+            icon={<FolderDashedIcon className="size-4" aria-hidden="true" />}
             name={homeLabel}
             hint={t('move.inboxHint')}
             isCurrent={destinations.inbox.isCurrent}

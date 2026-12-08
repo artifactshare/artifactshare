@@ -153,8 +153,8 @@ describe('projects structure', () => {
       'Projects are created in the Workspace workspace',
     )
     expect(host.querySelector('input[type="search"]')).toBeNull()
-    expect(host.textContent).toContain('Joined')
-    expect(host.textContent).toContain('Projects you can join')
+    expect(host.textContent).toContain('Following')
+    expect(host.textContent).toContain('Projects you can follow')
     expect(host.textContent).toContain('Shared projects')
     expect(host.textContent).toContain('Show archived (1)')
     const primaryCreateButtons = host
@@ -216,7 +216,7 @@ describe('projects structure', () => {
         }),
       ],
     })
-    const join = page.getByRole('button', { name: 'Join' })
+    const join = page.getByRole('button', { name: 'Follow' })
     expect(await join.all()).toHaveLength(1)
     await join.click()
     const projectLinks = host.querySelectorAll(
@@ -226,7 +226,7 @@ describe('projects structure', () => {
     const projectRow = projectLinks[0]!.parentElement
     expect(projectRow).not.toBeNull()
     // The row includes its name and metadata as well as the joined status.
-    expect(projectRow).toMatchTextContent('Joined')
+    expect(projectRow).toMatchTextContent('Following')
     expect(projectRow?.querySelector('button')).toBeNull()
     expect(submitMock).toHaveBeenCalledWith(
       { intent: 'join-project', projectId: 'joinable-1' },
@@ -271,7 +271,7 @@ describe('projects structure', () => {
     const joinableRow = host.querySelector<HTMLElement>(
       `a[aria-label="${joinableName}"]`,
     )!.parentElement!
-    expect(joinableRow.querySelector('button')).toHaveTextContent('Join')
+    expect(joinableRow.querySelector('button')).toHaveTextContent('Follow')
   })
 
   test('populated state reveals archived projects when checked', async () => {

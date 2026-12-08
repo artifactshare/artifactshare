@@ -477,8 +477,7 @@ function SearchRowHeader({
           </Link>
           <p className="max-nav:hidden text-muted-foreground text-sm">
             {item.ownerId === actor ? t('search.me') : item.ownerName} ·{' '}
-            {item.project?.name ??
-              t(item.ownerId === actor ? 'home.inboxLabel' : 'search.home')}
+            {item.project?.name ?? t('search.home')}
           </p>
         </div>
         <div className="max-nav:hidden ml-auto">
@@ -497,10 +496,7 @@ function SearchRowHeader({
       <div className="nav:hidden text-muted-foreground flex flex-wrap items-center gap-x-1 gap-y-1 text-xs">
         <span>{item.ownerId === actor ? t('search.me') : item.ownerName}</span>
         <span aria-hidden="true">·</span>
-        <span>
-          {item.project?.name ??
-            t(item.ownerId === actor ? 'home.inboxLabel' : 'search.home')}
-        </span>
+        <span>{item.project?.name ?? t('search.home')}</span>
         <span aria-hidden="true">·</span>
         <span>{t('search.updated', { date: date(item.updatedAt) })}</span>
         {item.lastViewedAt && (

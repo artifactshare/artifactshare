@@ -201,11 +201,16 @@ export function extractTypeScriptCopy(source, locale) {
     .join('\n')
 }
 
+export const PUBLIC_COPY_MODULES = [
+  'connect-content.ts',
+  'getting-started-content.ts',
+  'guides-hub-content.ts',
+  'pricing-content.ts',
+  'share-with-ai-content.ts',
+]
+
 export const COPY_GLOSSARY_ALLOW = {
   copy: {
-    非公開: ['公開'],
-    'This client can create private files and static sites in your home. It can read, download and update files and sites it created or you assigned to it, and permanently delete them or their older versions. Access continues after you share or move them within this workspace, while you remain the owner.':
-      ['artifacts'],
     'AI ツールと接続': ['ツール'],
     'AI ツールと CLI': ['ツール'],
     'AI ツールや CLI、自動化の処理からの接続を管理します。': ['ツール'],
@@ -228,10 +233,6 @@ export const COPY_GLOSSARY_ALLOW = {
     'そのファイルはすでに別のファイルとして登録されています。先に古いほうを削除してください。':
       ['登録'],
     差し替える: ['差し替える'],
-    'npx --yes @artifactshare/cli init でセットアップして': ['セットアップ'],
-    'HTML、Markdown、フォルダ、静的サイト': ['フォルダ'],
-    'Free、Plus、Team。投稿者・閲覧者・コメント参加者の人数による追加料金なし':
-      ['参加者'],
     'このメールアドレスは登録済みです。下の欄にメールアドレスを入れて、コードでログインしてください。':
       ['登録'],
   },
@@ -260,7 +261,7 @@ export function collectCopyGlossary(root = DEFAULT_ROOT) {
     ]),
   )
   const publicCopy = Object.fromEntries(
-    ['getting-started-content.ts', 'share-with-ai-content.ts'].flatMap((name) =>
+    PUBLIC_COPY_MODULES.flatMap((name) =>
       ['en', 'ja'].map((locale) => {
         const file = `apps/web/app/lib/${name}`
         return [

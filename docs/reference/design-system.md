@@ -483,19 +483,7 @@ UX Bar の「コピー」と、現行 UI の要件に整合させる。
 
 ### 12.3 用語集
 
-同じ概念は、どの画面でもこの表の語で書く。表にない言い換えを新しく作らない。
-
-| 概念 | 日本語 | English | 使わない語 |
-|---|---|---|---|
-| 誰がファイルやプロジェクトを開けるか | 共有範囲 | who can view / sharing | 閲覧できる人（見出し）、公開範囲 |
-| プロジェクトに個別に追加した人と bot | メンバー | member | 参加者 |
-| プロジェクトを一覧と通知に入れること（権限とは別） | 参加 | join | フォロー |
-| プロジェクトに入れていない、自分のファイルの置き場 | 自分のファイル | My files | ホーム（置き場の意味で） |
-| 他人のファイルや一覧で、プロジェクトに入っていないこと | プロジェクトなし | No project | ホーム |
-| `/share-with-ai` とそのページの呼び名 | AI と使う | Use with AI | AI から使う、AI での使い方 |
-| 共有できる形式（`app/lib/shareable-formats.ts` の `SHAREABLE_FORMATS`） | HTML、Markdown、PDF、MP4 動画、静的サイト | HTML, Markdown, PDF, MP4 video, and static sites | 一部だけを挙げる並び |
-
-「ホーム」はページ名（上部バーと下部タブのホーム、プロジェクトのホーム）にだけ使う。参加は一覧と通知の設定であり、閲覧や投稿の権限は変えない。権限はメンバーのロールで説明する。
+製品の用語は [glossary.md](./glossary.md) に 1 か所でまとめる。画面の文言は、そこに定めた表示語にそろえる。
 
 ### 12.4 ICU plural
 
@@ -554,7 +542,7 @@ visual 検出器の負の対照は `pnpm visual:fault-injection` で実行する
 |---|---|---|
 | Unreleased | v0.28 | 批評所見の処置を直す・見送るの二つとし、明確な利用者体験・UI の改善と証拠で判断する規則へ変更 |
 | Unreleased | v0.29 | アイコンを Tabler から Phosphor へ移し、Bold を既定にし、現在地とオンの状態を Fill にする規則を §11.15 に定義 |
-| Unreleased | v0.30 | §12.3 に用語集を追加し、共有範囲・メンバー・参加・自分のファイル・AI と使う・共有できる形式の呼び方を定めた |
+| Unreleased | v0.30 | §12.3 の用語集を glossary.md に一本化した |
 
 ### Grouped Settings navigation
 

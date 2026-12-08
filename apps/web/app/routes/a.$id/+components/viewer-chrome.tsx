@@ -6,7 +6,7 @@ import {
   CopyIcon,
   ArrowSquareOutIcon,
   DotsThreeIcon,
-  FilesIcon,
+  FolderDashedIcon,
   ChatTextIcon,
   StackIcon,
 } from '@phosphor-icons/react'
@@ -1175,13 +1175,12 @@ function ViewerFilingLocation({
   returnTo: string
 }) {
   const { t } = useT()
-  const locationLabel =
-    artifact.projectName ?? t(canMove ? 'home.inboxLabel' : 'search.home')
+  const locationLabel = artifact.projectName ?? t('search.home')
   const moveLabel = `${locationLabel} · ${t('vw.move')}`
   const locationIcon = artifact.projectName ? (
     <StackIcon size={13} aria-hidden="true" />
   ) : (
-    <FilesIcon size={13} aria-hidden="true" />
+    <FolderDashedIcon size={13} aria-hidden="true" />
   )
   const locationContent = (
     <>

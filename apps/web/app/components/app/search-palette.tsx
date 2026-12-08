@@ -839,7 +839,7 @@ function paletteOptions({
         key: file.id,
         kind: 'file',
         label: file.title,
-        detail: `${file.ownedByViewer ? t('search.me') : file.ownerName} · ${file.project?.name ?? t(file.ownedByViewer ? 'home.inboxLabel' : 'search.home')} · ${file.lastViewedAt ? t('search.viewed', { date: formatDate(file.lastViewedAt) }) : t(shortVisibilityLabelKey(file.visibility))}`,
+        detail: `${file.ownedByViewer ? t('search.me') : file.ownerName} · ${file.project?.name ?? t('search.home')} · ${file.lastViewedAt ? t('search.viewed', { date: formatDate(file.lastViewedAt) }) : t(shortVisibilityLabelKey(file.visibility))}`,
         excerpt: file.excerpt,
         path: file.path,
         artifactKind: file.artifactKind,

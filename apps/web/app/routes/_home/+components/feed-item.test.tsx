@@ -28,7 +28,7 @@ import {
   ChatTextIcon,
   EyeIcon,
   GitBranchIcon,
-  HouseIcon,
+  FolderDashedIcon,
   PlusIcon,
   StackIcon,
 } from '@phosphor-icons/react'
@@ -237,7 +237,7 @@ describe('FeedItem version copy', () => {
         />
       </LocaleProvider>,
     )
-    expect(html).not.toContain(iconGlyph(HouseIcon))
+    expect(html).not.toContain(iconGlyph(FolderDashedIcon))
     expect(html).not.toContain(t('ja', 'tb.home'))
   })
 })
@@ -376,7 +376,7 @@ describe('FeedItem location meta', () => {
     expect(html).toContain('Metrics')
   })
 
-  test('own inbox rows show home icon and label', () => {
+  test('own inbox rows show the no-project icon and label', () => {
     state.locale = 'ja'
     const html = renderToStaticMarkup(
       <LocaleProvider locale={state.locale}>
@@ -386,8 +386,8 @@ describe('FeedItem location meta', () => {
         />
       </LocaleProvider>,
     )
-    expect(html).toContain(iconGlyph(HouseIcon))
-    expect(html).toContain(t('ja', 'tb.home'))
+    expect(html).toContain(iconGlyph(FolderDashedIcon))
+    expect(html).toContain(t('ja', 'search.home'))
   })
 
   test("someone else's inbox rows show time only", () => {
@@ -404,7 +404,7 @@ describe('FeedItem location meta', () => {
         />
       </LocaleProvider>,
     )
-    expect(html).not.toContain(iconGlyph(HouseIcon))
+    expect(html).not.toContain(iconGlyph(FolderDashedIcon))
     expect(html).not.toContain(iconGlyph(StackIcon))
     expect(html).not.toContain('未整理')
   })

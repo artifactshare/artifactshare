@@ -24,6 +24,7 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 | 残すバージョン数 | 残すバージョン数 | Version retention | `retain_versions` | リテンション、プルーン、トゥームストーン |
 | 製品の自称 | サービス | service | — | ui:ツール、プラットフォーム |
 | 共有する対象物 | ファイル | file | `shareable`, `artifact` | 成果物、アーティファクト、ドキュメント、en:artifact、en:artifacts |
+| 共有できる形式の並び | HTML、Markdown、PDF、MP4 動画、静的サイト | HTML, Markdown, PDF, MP4 video, and static sites | `SHAREABLE_FORMATS` | — |
 | 対象物の更新単位 | バージョン | version | `versions` | — |
 | 共有のための URL | 共有リンク | share link | `shareUrl` | 共有 URL、公開リンク |
 | 共有リンクを開いた閲覧画面 | 共有ページ | shared page | viewer | ビューア、閲覧ページ |
@@ -39,13 +40,14 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 | ブラウザからファイルを送る操作 | アップロード | upload | `upload` | — |
 | 認証してアカウントに入る操作 | ログイン | sign in | `sign-in` | サインイン、ログオン |
 | 製品を使い始めること（ページ名・概念） | 始め方 | get started | `/start` | 導入、ui:利用開始、ui:セットアップ |
+| AI ツールとつないで使う方法のページ | AI 連携 | AI integrations | `/share-with-ai` | AI と使う、AI から使う、AI での使い方、en:Use with AI |
 | 使い始めを促す行動ボタン | 無料で始める | Start for free | — | 今すぐ登録 |
 | 内容の該当箇所への反応 | コメント | comment | `comments` | フィードバック、注釈 |
 | 前回の閲覧境界より後に他の投稿者が書いたコメント | 新着 | New | `comments.new` | — |
 | 閲覧された回数 | 閲覧数 | views | `viewCount` | ビュー数、表示回数 |
 
 「投稿」は CLI、MCP、ブラウザに共通する総称です。「アップロード」はブラウザからファイルを送る操作の名前としてだけ使い、投稿全体の総称にはしません。
-閲覧数には所有者本人の閲覧も含まれます。共有相手が開いたことを示す数としては扱いません。
+閲覧数には所有者本人の閲覧を含めません。所有者が自分のファイルを何度開いても、閲覧数は増えません。
 
 ### 共有範囲と所属
 
@@ -53,26 +55,30 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 |---|---|---|---|---|
 | ファイルやプロジェクトの見える範囲 | 共有範囲 | who can view | `visibility`, `shareScope` | 公開範囲、アクセス権、en:Sharing scope、en:Company-wide、en:Project audience、en:Add audience、en:Current audience |
 | 所有者と個別共有の相手だけへ見せる区分 | 個別共有 | specific people | `visibility = 'private'` | プライベート、限定共有 |
+| 個別共有で、共有の相手がまだ 1 人もいない状態 | 自分だけ | Only me | `table.visibilityOnlyMe` | ui:非公開 |
+| リンクを知っている人なら社外でも開ける区分 | リンクを知っている全員（社外を含む） | Anyone with the link | `visibility = 'link'` | 全体公開 |
 | ワークスペースのメンバー全員へ見せる区分 | 社内全員 | everyone at {domain} | `workspace` | 全社公開、社内公開 |
 | プロジェクトのメンバーだけへ見せる区分 | メンバーのみ | project members | `base_visibility = 'private'` | ui:関係者、メンバー限定 |
 | ファイルが所属プロジェクトの共有範囲に従う区分 | プロジェクトのメンバー | project members | `visibility = 'project'` | — |
-| 一覧でファイルの共有範囲を識別するチップ | 個別共有、プロジェクト、社内全員、リンク共有 | Specific, Project, Company, Link sharing | `shortVisibilityLabelKey` | — |
+| 一覧でファイルの共有範囲を識別するチップ | 自分だけ、個別共有、プロジェクト、社内全員、リンク共有 | Only me, Specific, Project, Company, Link sharing | `shortVisibilityLabelKey` | — |
 | 運営がリンク共有を一時停止したファイルの viewer チップ | リンク共有 · 一時停止中 | Link sharing · Paused | `vw.linkSharingPaused` | — |
 | 一覧でプロジェクト自体の共有範囲を識別するチップ | プロジェクト、社内全員 | Project, Company | `ProjectScopeChip` | — |
 | プロジェクトで継続的にファイルを見られる人と bot | プロジェクトのメンバー | project members | `projectShareDefaults` | ui:参加者 |
 | 人ではないメンバー（自動投稿・自動取得のアカウント） | bot | bot | `users.kind = 'bot'` | ボット |
 | プロジェクトのメンバーができること | 閲覧のみ、投稿可、管理可 | View only, Can post, Can manage | `project_share_defaults.role` | — |
-| プロジェクトの動きを購読する所属 | 参加 | join | `project_members` | フォロー、購読 |
-| 参加している状態・節 | 参加中 | Joined | `joined` | 参加済み |
-| 参加できるプロジェクトの節 | 参加できるプロジェクト | Projects you can join | — | 未参加プロジェクト |
-| 参加の操作 | 参加する / 参加をやめる | Join / Leave project | `join-project`, `leave-project` | 脱退、退出 |
-| 参加中プロジェクトの未読ファイル数 | 新着 {n} | {n} new | `newCount` (99 超は 99+) | 未読 {n} |
-| プロジェクトの参加者数表示 | {n} 人が参加 | {n} joined | `countProjectParticipants` | — |
+| プロジェクトを一覧と通知に入れること（閲覧や投稿の権限は変えない） | フォロー | follow | `project_members` | 参加する、参加中、参加をやめる、購読 |
+| フォローしている状態・節 | フォロー中 | Following | `joined` | フォロー済み |
+| フォローできるプロジェクトの節 | フォローできるプロジェクト | Projects you can follow | — | 未参加プロジェクト |
+| フォローの操作 | フォローする / フォローをやめる | Follow / Unfollow | `join-project`, `leave-project` | 脱退、退出 |
+| フォロー中プロジェクトの未読ファイル数 | 新着 {n} | {n} new | `newCount` (99 超は 99+) | 未読 {n} |
+| プロジェクトをフォローしている人数の表示 | {n} 人がフォロー | {n} following | `countProjectParticipants` | — |
 | ファイルごとに 1 件ずつ足す共有 | 個別共有 | specific people | `shareable_grants` | 個別招待 |
 | 同じワークスペースに属する人 | 社内 | internal | `internal` | 組織内、テナント内 |
 | 同じワークスペースに属さない人 | 社外 | external | `external` | ゲスト、部外者 |
 | 利用の単位となる組織 | ワークスペース | workspace | `workspace` | 組織 |
 | ファイルをまとめる単位 | プロジェクト | project | `artifact_containers` | ui:フォルダ、コレクション |
+| ファイルがどのプロジェクトにも入っていないこと（場所チップ、移動先、アップロード先、検索の絞り込み） | プロジェクトなし | No project | `inbox` | ホーム（置き場の意味で） |
+| 自分が所有するファイルを、プロジェクト内のものも含めて全部並べるページ | 自分のファイル | My files | `/files` | マイファイル |
 | メンバーをワークスペースの所属から外す操作 | 削除 | remove | `removeWorkspaceMember` | 除名、除外、ui:外す |
 | 閲覧した人（このファイルを開いたことのある社内 active member、または個別共有・共有プロジェクトのログイン済み human。外部受信者同士にも表示。社内 active member は共有範囲を狭めた後も残る） | 閲覧した人 | Who viewed | `viewerList` | — |
 | 閲覧した人における社外（対象 workspace の active member ではない行。owner header の domain 判定とは異なる） | 社外 | External | `isExternal` | ゲスト、部外者 |
@@ -94,7 +100,8 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 最近の動きに出す「◯ 人に閲覧されました」（`viewUniqueCount`: 日別に集計、直近 90 日のイベント、所有者を除く）と、「閲覧した人」の人数（全期間、所有者を含む）は数え方が異なるため、同じファイルでも数が一致しないことがあります。
 「閲覧した人」には未ログインの閲覧とリンクだけで開いた人を含めないため、閲覧数とも数える対象が異なります。
 英語版の `Everyone in this workspace` は、ドメインを取得できない画面での代わりの表記として使います。
-「メンバー」（閲覧できる人と bot）と「参加」（動きを受け取るための所属）は別の概念で、同じ画面に並びます。閲覧できるかどうかの話には「メンバー」、動きを受け取る所属の話には「参加」だけを使い、混ぜません。
+「メンバー」（閲覧できる人と bot）と「フォロー」（一覧に出して動きを受け取ること）は別の概念で、同じ画面に並びます。閲覧できるかどうかの話には「メンバー」、動きを受け取る話には「フォロー」だけを使い、混ぜません。フォローしても閲覧や投稿の権限は増えません。
+「ホーム」はページ名（上部バーと下部タブのホーム、プロジェクトのホーム）にだけ使い、ファイルの置き場の名前には使いません。
 bot はプロジェクトのメンバーの一種で、人と同じ一覧とロールのしくみに入ります。bot をこのプロジェクトのメンバーから外す操作は「プロジェクトから削除」、ワークスペース全体で資格情報を失効させる操作は「bot を停止」と呼び、2 つを言い換えません。
 
 ## 運用

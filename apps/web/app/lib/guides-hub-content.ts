@@ -52,7 +52,7 @@ const CONTENT: Record<Locale, GuidesHubContent> = {
           },
           {
             path: '/share-with-ai',
-            title: 'Use with AI',
+            title: 'AI integrations',
             body: 'Turn AI-made HTML into links, from the CLI or remote MCP.',
           },
           {
@@ -134,7 +134,7 @@ const CONTENT: Record<Locale, GuidesHubContent> = {
           },
           {
             path: '/share-with-ai',
-            title: 'AI と使う',
+            title: 'AI 連携',
             body: 'AI が作った HTML を、CLI やリモート MCP からリンクにする方法。',
           },
           {

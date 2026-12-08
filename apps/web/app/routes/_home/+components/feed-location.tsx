@@ -1,4 +1,4 @@
-import { HouseIcon, StackIcon } from '@phosphor-icons/react'
+import { FolderDashedIcon, StackIcon } from '@phosphor-icons/react'
 import type { FeedEventRow } from '~/services/events.server'
 import type { Translator } from '~/lib/i18n'
 
@@ -17,7 +17,7 @@ export function feedLocation(
       (row.containerKind === 'project' && row.containerName)) ? (
     row.isViewerInbox ? (
       <>
-        <HouseIcon size={13} aria-hidden="true" /> {t('tb.home')}
+        <FolderDashedIcon size={13} aria-hidden="true" /> {t('search.home')}
       </>
     ) : (
       <>

@@ -80,7 +80,7 @@ export function ProjectMembershipControls({
           aria-label={t('project.membershipMenu')}
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="w-max">
         <DropdownMenuItem
           onSelect={() =>
             fetcher.submit({ intent: 'leave-project' }, { method: 'post' })
