@@ -1943,7 +1943,7 @@ describe('project slice and ranking', () => {
           id: 'e-in',
           type: 'artifact_viewed',
           shareableId: 'p1',
-          actorUserId: 'u2',
+          actorUserId: 'u1',
           subjectId: null,
           createdAt: '2026-07-01T10:00:00Z',
         }),
@@ -1951,7 +1951,7 @@ describe('project slice and ranking', () => {
           id: 'e-priv',
           type: 'artifact_viewed',
           shareableId: 'p2',
-          actorUserId: 'u2',
+          actorUserId: 'u1',
           subjectId: null,
           createdAt: '2026-07-01T11:00:00Z',
         }),
@@ -1959,7 +1959,7 @@ describe('project slice and ranking', () => {
           id: 'e-out',
           type: 'artifact_viewed',
           shareableId: 's1',
-          actorUserId: 'u2',
+          actorUserId: 'u1',
           subjectId: null,
           createdAt: '2026-07-01T12:00:00Z',
         }),
@@ -2025,7 +2025,7 @@ describe('project slice and ranking', () => {
           id: 'va1',
           type: 'artifact_viewed',
           shareableId: 'p1',
-          actorUserId: 'u2',
+          actorUserId: 'u1',
           subjectId: null,
           createdAt: '2026-07-01T10:00:00Z',
         }),
@@ -2033,7 +2033,7 @@ describe('project slice and ranking', () => {
           id: 'va2',
           type: 'artifact_viewed',
           shareableId: 'p3',
-          actorUserId: 'u2',
+          actorUserId: 'u1',
           subjectId: null,
           createdAt: '2026-07-01T11:00:00Z',
         }),
@@ -2048,6 +2048,48 @@ describe('project slice and ranking', () => {
       maxRawEvents: 100,
     })
     expect(result.rows.map((r) => r.shareableId).sort()).toEqual(['p1', 'p3'])
+  })
+
+  test('project slice leaves out a file whose only views are its owner', async () => {
+    const { db } = await projectFixture()
+    await db
+      .insertInto('shareables')
+      .values({
+        id: 'p3',
+        workspace_id: 'w1',
+        owner_user_id: 'u2',
+        name: 'Artifact p3',
+        artifact_kind: 'markdown_page',
+        visibility: 'workspace',
+        container_id: 'proj1',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      })
+      .execute()
+    await db
+      .insertInto('activities')
+      .values(
+        projectEvent({
+          id: 'self1',
+          type: 'artifact_viewed',
+          shareableId: 'p3',
+          actorUserId: 'u2',
+          subjectId: null,
+          createdAt: '2026-07-01T11:00:00Z',
+        }),
+      )
+      .execute()
+    const result = await listFeedEvents(db, {
+      user: feedUser,
+      timeZone: 'UTC',
+      slice: 'project',
+      project: projectScope('proj1', feedUser.id),
+      targetRows: 10,
+      maxRawEvents: 100,
+    })
+    expect(result.rows.filter((row) => row.type === 'artifact_viewed')).toEqual(
+      [],
+    )
   })
 
   test('shared external viewer sees project-visibility rows only', async () => {
@@ -2101,7 +2143,7 @@ describe('project slice and ranking', () => {
           id: 'g1',
           type: 'artifact_viewed',
           shareableId: 'p1',
-          actorUserId: 'u2',
+          actorUserId: 'u1',
           subjectId: null,
           createdAt: '2026-07-01T10:00:00Z',
         }),
@@ -2109,7 +2151,7 @@ describe('project slice and ranking', () => {
           id: 'g2',
           type: 'artifact_viewed',
           shareableId: 'p2',
-          actorUserId: 'u2',
+          actorUserId: 'u1',
           subjectId: null,
           createdAt: '2026-07-01T11:00:00Z',
         }),

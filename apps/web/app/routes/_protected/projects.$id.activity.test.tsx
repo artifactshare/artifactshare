@@ -150,7 +150,7 @@ async function insertView(db: Db, id: string, shareableId: string, at: string) {
       workspace_id: 'w1',
       type: 'artifact_viewed',
       shareable_id: shareableId,
-      actor_user_id: 'u2',
+      actor_user_id: 'u1',
       subject_id: null,
       created_at: at,
     })
