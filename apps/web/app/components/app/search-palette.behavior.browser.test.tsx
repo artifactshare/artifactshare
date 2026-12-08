@@ -786,7 +786,7 @@ test('unresolved inherited IDs keep neutral labels without borrowing another sel
   await router.navigate('/search?project=home')
   await page.getByRole('button', { name: /^Search:/ }).click()
   await expect
-    .element(page.getByRole('button', { name: /Project: Home \(no project\)/ }))
+    .element(page.getByRole('button', { name: /Project: No project/ }))
     .toBeVisible()
 })
 
