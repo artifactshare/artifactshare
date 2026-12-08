@@ -49,6 +49,7 @@ export function PublicFooter({
     ['/about', t('footer.about')],
     ['/connect', t('footer.connect')],
     ['/share-with-ai', t('footer.shareWithAi')],
+    ['/guides', t('lp.nav.guides')],
     ['/pricing', t('lp.pricing')],
     ['/updates', t('updates.pageTitle')],
   ] as const
