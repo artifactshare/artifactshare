@@ -7,7 +7,7 @@ const GETTING_STARTED_COPY = {
     lead: 'Share with Web, CLI, or MCP. The Free plan requires no credit card.',
     web: {
       title: 'Upload from your browser',
-      body: 'Choose HTML, Markdown, or a folder in your browser. If you’re signed out, sign in and you’ll continue to the upload dialog.',
+      body: 'Choose an HTML, Markdown, PDF, or MP4 file, or a site folder, in your browser. If you’re signed out, sign in and you’ll continue to the upload dialog.',
       cta: 'Open upload',
     },
     cli: {
@@ -28,7 +28,7 @@ const GETTING_STARTED_COPY = {
     lead: 'Web、CLI、MCP のどれからでも投稿できます。Free プランはクレジットカード不要で始められます。',
     web: {
       title: 'ブラウザからアップロード',
-      body: 'ブラウザで HTML、Markdown、フォルダを選んでアップロードします。未ログインでも、ログイン後にそのままアップロード画面へ進みます。',
+      body: 'ブラウザで HTML、Markdown、PDF、MP4 のファイルか、サイトのフォルダを選んでアップロードします。未ログインでも、ログイン後にそのままアップロード画面へ進みます。',
       cta: 'アップロードを開く',
     },
     cli: {

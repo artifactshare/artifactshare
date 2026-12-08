@@ -1,3 +1,4 @@
+import { SHAREABLE_FORMATS } from './shareable-formats'
 import {
   BILLING_PRICES,
   formatPrice,
@@ -63,7 +64,7 @@ const commonFeatures = {
       'No additional fees based on the number of publishers, viewers, or commenters',
       LINK_SHARING_FEATURE.en,
       'Post directly from AI tools via CLI or MCP server',
-      'Share HTML, Markdown, and static sites',
+      `Share ${SHAREABLE_FORMATS.en}`,
       'Comments and version updates',
     ],
     plus: [
@@ -73,7 +74,7 @@ const commonFeatures = {
       LINK_SHARING_FEATURE.en,
       `Continue beyond ${PLAN_DISPLAY.plus.storage}`,
       'Post directly from AI tools via CLI or MCP server',
-      'Share HTML, Markdown, and static sites',
+      `Share ${SHAREABLE_FORMATS.en}`,
       'Comments and version updates',
     ],
     team: [
@@ -84,7 +85,7 @@ const commonFeatures = {
       'Contributor and storage management',
       `Continue beyond ${PLAN_DISPLAY.team.storage}`,
       'Post directly from AI tools via CLI or MCP server',
-      'Share HTML, Markdown, and static sites',
+      `Share ${SHAREABLE_FORMATS.en}`,
       'Comments and version updates',
     ],
   },
@@ -95,7 +96,7 @@ const commonFeatures = {
       '投稿・閲覧・コメントする人数による追加料金なし',
       LINK_SHARING_FEATURE.ja,
       'CLI・MCP サーバーから AI で直接投稿',
-      'HTML、Markdown、静的サイトの共有',
+      `${SHAREABLE_FORMATS.ja}の共有`,
       'コメントとバージョン更新',
     ],
     plus: [
@@ -105,7 +106,7 @@ const commonFeatures = {
       LINK_SHARING_FEATURE.ja,
       `${PLAN_DISPLAY.plus.storage} を超えても継続利用可能`,
       'CLI・MCP サーバーから AI で直接投稿',
-      'HTML、Markdown、静的サイトの共有',
+      `${SHAREABLE_FORMATS.ja}の共有`,
       'コメントとバージョン更新',
     ],
     team: [
@@ -116,7 +117,7 @@ const commonFeatures = {
       '投稿者と保存容量の運用管理',
       `${PLAN_DISPLAY.team.storage} を超えても継続利用可能`,
       'CLI・MCP サーバーから AI で直接投稿',
-      'HTML、Markdown、静的サイトの共有',
+      `${SHAREABLE_FORMATS.ja}の共有`,
       'コメントとバージョン更新',
     ],
   },
@@ -140,7 +141,7 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
           'Artifact Share の Free、Plus、Team を比較できます。月払い・年払い、JPY・USD、保存容量、容量超過料金を確認して、ワークスペースに合うプランを選べます。',
         eyebrow: '料金プラン',
         hero: 'AI が作ったファイルを、チームの仕事に。',
-        body: 'HTML、Markdown、静的サイトを共有し、コメントとバージョン更新をひとつの場所で続けられます。人数による追加料金はありません。',
+        body: `${SHAREABLE_FORMATS.ja}を共有し、コメントとバージョン更新をひとつの場所で続けられます。人数による追加料金はありません。`,
         billingInterval: '支払い周期',
         monthly: '月払い',
         yearly: '年払い',
@@ -265,7 +266,7 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
           'Compare Artifact Share Free, Plus, and Team plans, with monthly and yearly prices in JPY and USD, included storage, project limits, and storage overage rates.',
         eyebrow: 'Pricing',
         hero: 'Turn AI-generated work into team work.',
-        body: 'Share HTML, Markdown, and static sites in one place, then keep them current with comments and version updates. No per-person fees.',
+        body: `Share ${SHAREABLE_FORMATS.en} in one place, then keep them current with comments and version updates. No per-person fees.`,
         billingInterval: 'Billing interval',
         monthly: 'Monthly',
         yearly: 'Yearly',
