@@ -4,8 +4,13 @@ import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { compileScanConfig, scanValue } from './lib/scan-patterns.mjs'
 const root = process.cwd()
+const gitOutputLimit = 256 * 1024 * 1024
 const defaultGit = (args) =>
-  execFileSync('git', args, { cwd: process.cwd(), encoding: 'utf8' })
+  execFileSync('git', args, {
+    cwd: process.cwd(),
+    encoding: 'utf8',
+    maxBuffer: gitOutputLimit,
+  })
 const manifestFix = (change) =>
   `fix: ${change} in config/repository-boundary.json`
 const rewriteFix = (sha) =>
@@ -649,7 +654,11 @@ if (
       const headRepoFullName = values('--head-repo-full-name')[0] ?? ''
       const baseRepoFullName = values('--base-repo-full-name')[0] ?? ''
       const git = (gitArgs) =>
-        execFileSync('git', gitArgs, { cwd: repo, encoding: 'utf8' })
+        execFileSync('git', gitArgs, {
+          cwd: repo,
+          encoding: 'utf8',
+          maxBuffer: gitOutputLimit,
+        })
       inspectCommitRange({
         base,
         head,
