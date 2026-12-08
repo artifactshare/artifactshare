@@ -17,7 +17,7 @@ export const PUBLIC_GUIDE_VERIFIED_DATES = {
   [PUBLIC_GUIDE_KEYS.workspaceAdmin]: '2026-07-18',
   [PUBLIC_GUIDE_KEYS.linkSharing]: '2026-09-09',
   [PUBLIC_GUIDE_KEYS.search]: '2026-11-17',
-  [PUBLIC_GUIDE_KEYS.bots]: '2026-12-07',
+  [PUBLIC_GUIDE_KEYS.bots]: '2026-12-08',
   [PUBLIC_GUIDE_KEYS.privateMobileDesignHandoff]: '2026-07-21',
 } satisfies Record<PublicGuideKey, string>
 

@@ -19,7 +19,7 @@ test('serves each locale the screenshots and diagram taken in that locale', () =
     for (const asset of [
       'relationships',
       'settings-bots',
-      'project-bots-menu',
+      'members-bot-menu',
       'project-members-bot',
       'change-owner',
     ])

@@ -68,15 +68,13 @@ There are two places to create one, and the bot that comes out is the same eithe
 
 ![The Bots list in Settings. Each bot shows the projects it is in with its role there, its owner, and when it was last used.](/guides/bots/settings-bots.en.webp)
 
-**A project's Bots** is open from the project menu to people with Can manage there. It lists the bots holding a role in that project.
+**A project's Project members** is open to people with Can manage there. Create a bot from it with the **Create a bot** link under the add field.
 
-![A project's Bots dialog. A bot row's "…" menu offers Reissue token, Change owner, Remove, and Stop.](/guides/bots/project-bots-menu.en.webp)
-
-Either way you choose the first project the bot joins and its role there. **Whoever creates the bot becomes its owner.**
+Either way the bot joins one project as it is created. From Settings > Bots you pick that project; from a project's Project members it joins that project, and you pick View only or Can post. **Whoever creates the bot becomes its owner.**
 
 The token is shown once, right after the bot is created. It cannot be shown again, so feed it into the automation that will use it there and then. If you miss it, reissue the token later.
 
-When this workspace cannot use bots, the create button is not offered.
+When this workspace cannot use bots, no way to create one is offered.
 
 ## What the owner and workspace admins can do
 
@@ -86,15 +84,21 @@ A bot's owner and the workspace admins can each:
 - **Stop the bot.** Every role it held is removed and its credential is revoked. The files and comments it posted stay.
 - **Hand it over to somebody else.**
 
-![The Change owner confirmation. The new owner is picked by name or email address.](/guides/bots/change-owner.en.webp)
+All three are in **Settings > Bots** and in the "…" menu on the bot's row in a project's member list.
 
-Change owner is in **Settings > Bots** and in the "…" menu in a project's **Bots**.
+![The project members dialog. People and bots sit in one list, and a bot row's "…" menu offers Reissue token, Change owner, and Stop bot.](/guides/bots/members-bot-menu.en.webp)
 
-Somebody with Can manage in a project can remove a bot from that project. Only its role there goes; the bot keeps working in its other projects, and the files it posted stay.
+Changing the owner means picking another member who is still in the workspace.
+
+![The Change owner confirmation. The new owner is picked from the candidates.](/guides/bots/change-owner.en.webp)
+
+Open that menu without being the owner and it names the owner instead of offering the actions. Managing the project is not enough to drive somebody else's bot, so ask that owner or a workspace admin to reissue the token, stop the bot, or hand it over. For a bot with no owner, the menu points you at a workspace admin.
+
+Somebody with Can manage in a project can remove a bot from that project, either by clearing its row in the member list and saving or with **Remove from project** in Settings > Bots. Only its role there goes; the bot keeps working in its other projects, and the files it posted stay.
 
 ## When the owner leaves, and when nobody uses the bot
 
-When a bot's owner leaves the workspace, the workspace admins are told. Unless somebody takes the bot over within 30 days, it stops on its own. To take it over, change the owner from **Settings > Bots** or from the project's **Bots**.
+When a bot's owner leaves the workspace, the workspace admins are told. Unless somebody takes the bot over within 30 days, it stops on its own. To take it over, change the owner from **Settings > Bots** or from the "…" menu on the bot's row in the project's member list.
 
 A bot nobody has used for 90 days also gets the workspace admins told. If it is still unused 30 days after that notice, it stops on its own. One use after the notice is enough to keep it running.
 
