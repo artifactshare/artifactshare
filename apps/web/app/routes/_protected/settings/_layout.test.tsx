@@ -16,7 +16,7 @@ const LOADER_DATA = {
     id: 'workspace',
     name: 'Example workspace',
     hd: null,
-    plan: 'team',
+    plan: 'team' as const,
     storageUsedBytes: 0,
     storageQuotaBytes: 100,
   },
