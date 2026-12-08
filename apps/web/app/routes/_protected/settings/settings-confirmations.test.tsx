@@ -182,7 +182,7 @@ const operations = [
       linkSharingEnabled: 'true',
     },
   ],
-  ['stop', 'bots', 'Stop', { botUserId: 'target' }],
+  ['stop', 'bots', 'Stop bot', { botUserId: 'target' }],
   ['cancel', 'bots', 'Cancel creation', { botUserId: 'target' }],
   ['reissue', 'bots', 'Reissue token', { botUserId: 'target' }],
 ] as const

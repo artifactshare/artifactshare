@@ -385,7 +385,7 @@ export interface ArtifactContainersTable {
   created_by_id: string | null
   name: string
   description: string | null
-  // プロジェクトの公開範囲のベース。'workspace'=社内全員、'private'=関係者のみ。
+  // プロジェクトの公開範囲のベース。'workspace'=社内全員、'private'=メンバーのみ。
   // inbox では使わない。
   base_visibility: Generated<'workspace' | 'private'>
   workspace_default_role: Generated<'viewer' | 'contributor'>

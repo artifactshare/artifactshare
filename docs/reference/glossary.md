@@ -54,12 +54,14 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 | ファイルやプロジェクトの見える範囲 | 共有範囲 | who can view | `visibility`, `shareScope` | 公開範囲、アクセス権、en:Sharing scope、en:Company-wide、en:Project audience、en:Add audience、en:Current audience |
 | 所有者と個別共有の相手だけへ見せる区分 | 個別共有 | specific people | `visibility = 'private'` | プライベート、限定共有 |
 | ワークスペースのメンバー全員へ見せる区分 | 社内全員 | everyone at {domain} | `workspace` | 全社公開、社内公開 |
-| プロジェクトの関係者だけへ見せる区分 | 関係者のみ | project members | `base_visibility = 'private'` | メンバー限定 |
-| ファイルが所属プロジェクトの共有範囲に従う区分 | プロジェクトの関係者 | project members | `visibility = 'project'` | — |
+| プロジェクトのメンバーだけへ見せる区分 | メンバーのみ | project members | `base_visibility = 'private'` | ui:関係者、メンバー限定 |
+| ファイルが所属プロジェクトの共有範囲に従う区分 | プロジェクトのメンバー | project members | `visibility = 'project'` | — |
 | 一覧でファイルの共有範囲を識別するチップ | 個別共有、プロジェクト、社内全員、リンク共有 | Specific, Project, Company, Link sharing | `shortVisibilityLabelKey` | — |
 | 運営がリンク共有を一時停止したファイルの viewer チップ | リンク共有 · 一時停止中 | Link sharing · Paused | `vw.linkSharingPaused` | — |
 | 一覧でプロジェクト自体の共有範囲を識別するチップ | プロジェクト、社内全員 | Project, Company | `ProjectScopeChip` | — |
-| プロジェクトで継続的にファイルを見られる人 | プロジェクトの関係者 | project members | `projectShareDefaults` | ui:参加者 |
+| プロジェクトで継続的にファイルを見られる人と bot | プロジェクトのメンバー | project members | `projectShareDefaults` | ui:参加者 |
+| 人ではないメンバー（自動投稿・自動取得のアカウント） | bot | bot | `users.kind = 'bot'` | ボット |
+| プロジェクトのメンバーができること | 閲覧のみ、投稿可、管理可 | View only, Can post, Can manage | `project_share_defaults.role` | — |
 | プロジェクトの動きを購読する所属 | 参加 | join | `project_members` | フォロー、購読 |
 | 参加している状態・節 | 参加中 | Joined | `joined` | 参加済み |
 | 参加できるプロジェクトの節 | 参加できるプロジェクト | Projects you can join | — | 未参加プロジェクト |
@@ -92,7 +94,8 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 最近の動きに出す「◯ 人に閲覧されました」（`viewUniqueCount`: 日別に集計、直近 90 日のイベント、所有者を除く）と、「閲覧した人」の人数（全期間、所有者を含む）は数え方が異なるため、同じファイルでも数が一致しないことがあります。
 「閲覧した人」には未ログインの閲覧とリンクだけで開いた人を含めないため、閲覧数とも数える対象が異なります。
 英語版の `Everyone in this workspace` は、ドメインを取得できない画面での代わりの表記として使います。
-「関係者」（閲覧できる人）と「参加」（動きを受け取るための所属）は別の概念で、同じ画面に並びます。閲覧できるかどうかの話には「関係者」、動きを受け取る所属の話には「参加」だけを使い、混ぜません。
+「メンバー」（閲覧できる人と bot）と「参加」（動きを受け取るための所属）は別の概念で、同じ画面に並びます。閲覧できるかどうかの話には「メンバー」、動きを受け取る所属の話には「参加」だけを使い、混ぜません。
+bot はプロジェクトのメンバーの一種で、人と同じ一覧とロールのしくみに入ります。bot をこのプロジェクトのメンバーから外す操作は「プロジェクトから削除」、ワークスペース全体で資格情報を失効させる操作は「bot を停止」と呼び、2 つを言い換えません。
 
 ## 運用
 

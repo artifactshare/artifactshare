@@ -16,6 +16,8 @@ import {
   grantsListClassName,
   grantsRowBodyClassName,
   grantsRowClassName,
+  grantsRowControlsClassName,
+  grantsRowControlsWrapClassName,
   grantsRowMetaClassName,
   grantsRowStatusClassName,
   grantsRowSubClassName,
@@ -57,6 +59,7 @@ interface GrantEditorInputProps {
   suggestionContext: RecipientSuggestionContext
   excludedEmails: ReadonlyArray<string>
   ownerEmail?: string | null
+  note?: ReactNode
   children?: ReactNode
 }
 
@@ -69,6 +72,7 @@ export function GrantEditorInput({
   suggestionContext,
   excludedEmails,
   ownerEmail,
+  note,
   children,
 }: GrantEditorInputProps) {
   const { t } = useT()
@@ -126,6 +130,7 @@ export function GrantEditorInput({
           : t('visibilityDialog.grants.limitHelp', {
               limit: MAX_GRANT_EMAILS,
             })}
+        {note ? <> {note}</> : null}
       </p>
     </>
   )
@@ -156,6 +161,8 @@ interface GrantEditorRowProps {
   canEdit: boolean
   status?: GrantEditorRowStatus
   showRole?: boolean
+  badges?: ReactNode
+  subtitle?: ReactNode
   onRemove: (email: string) => void
   children?: ReactNode
 }
@@ -166,6 +173,8 @@ export function GrantEditorRow({
   canEdit,
   status,
   showRole,
+  badges,
+  subtitle,
   onRemove,
   children,
 }: GrantEditorRowProps) {
@@ -176,6 +185,7 @@ export function GrantEditorRow({
     <li
       className={cn(
         grantsRowClassName,
+        subtitle && 'flex-wrap',
         status === 'pending-add' && 'bg-link-soft',
       )}
     >
@@ -188,32 +198,41 @@ export function GrantEditorRow({
         entry={entry}
         identity={identity}
         pendingRemove={pendingRemove}
+        badges={badges}
+        subtitle={subtitle}
       />
-      {showRole ? (
-        <div className={grantsRowMetaClassName}>{children}</div>
-      ) : null}
-      {status ? (
-        <span
-          className={cn(
-            grantsRowStatusClassName,
-            pendingRemove ? 'text-muted-foreground' : 'text-link',
-          )}
-        >
-          {status === 'pending-add'
-            ? t('visibilityDialog.grants.status.pendingAdd')
-            : t('visibilityDialog.grants.status.pendingRemove')}
-        </span>
-      ) : null}
-      {canEdit ? (
-        <IconButton
-          type="button"
-          icon={XIcon}
-          size="sm"
-          aria-label={identity.removeLabel}
-          disabled={saving}
-          onClick={() => onRemove(entry.email)}
-        />
-      ) : null}
+      <div
+        className={cn(
+          grantsRowControlsClassName,
+          subtitle && grantsRowControlsWrapClassName,
+        )}
+      >
+        {showRole ? (
+          <div className={grantsRowMetaClassName}>{children}</div>
+        ) : null}
+        {status ? (
+          <span
+            className={cn(
+              grantsRowStatusClassName,
+              pendingRemove ? 'text-muted-foreground' : 'text-link',
+            )}
+          >
+            {status === 'pending-add'
+              ? t('visibilityDialog.grants.status.pendingAdd')
+              : t('visibilityDialog.grants.status.pendingRemove')}
+          </span>
+        ) : null}
+        {canEdit ? (
+          <IconButton
+            type="button"
+            icon={XIcon}
+            size="sm"
+            aria-label={identity.removeLabel}
+            disabled={saving}
+            onClick={() => onRemove(entry.email)}
+          />
+        ) : null}
+      </div>
     </li>
   )
 }
@@ -222,31 +241,41 @@ function GrantEditorRowText({
   entry,
   identity,
   pendingRemove,
+  badges,
+  subtitle,
 }: {
   entry: GrantEditorEntry
   identity: GrantIdentity
   pendingRemove: boolean
+  badges?: ReactNode
+  subtitle?: ReactNode
 }) {
+  const description = subtitle ?? identity.description
   return (
     <div className={grantsRowBodyClassName}>
-      <div
-        className={cn(
-          grantsRowTitleClassName,
-          entry.user?.name && 'font-medium',
-          pendingRemove && 'text-faint line-through',
-        )}
-      >
-        {identity.name}
+      <div className="flex min-w-0 items-center gap-[var(--spacing-1_5)]">
+        <span
+          className={cn(
+            grantsRowTitleClassName,
+            entry.user?.name && 'font-medium',
+            pendingRemove && 'text-faint line-through',
+          )}
+        >
+          {identity.name}
+        </span>
+        {badges}
       </div>
-      {identity.description === null ? null : (
+      {description === null ? null : (
         <div
           className={cn(
-            grantsRowSubClassName,
+            subtitle
+              ? 'text-xs [overflow-wrap:anywhere]'
+              : grantsRowSubClassName,
             entry.user ? 'text-muted-foreground' : 'text-faint',
             pendingRemove && 'text-faint line-through',
           )}
         >
-          {identity.description}
+          {description}
         </div>
       )}
     </div>

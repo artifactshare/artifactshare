@@ -3,7 +3,7 @@ import { act, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ProjectAudienceDialog } from './project-audience-dialog'
+import { ProjectMembersDialog } from './+components/project-members-dialog'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
@@ -19,7 +19,7 @@ function buttonNamed(name: string) {
 }
 
 type ShareDefault = ComponentProps<
-  typeof ProjectAudienceDialog
+  typeof ProjectMembersDialog
 >['defaults'][number]
 
 function stubShareDefaultsApi(lookupEntries: unknown[] = []) {
@@ -47,15 +47,22 @@ async function renderDialog(
     {
       path: '/',
       element: (
-        <ProjectAudienceDialog
+        <ProjectMembersDialog
           open
           onOpenChange={() => {}}
           projectId="p1"
+          projectName="Weekly report"
           canEdit
           viewerEmail="owner@example.com"
           workspaceHd="example.com"
           defaults={defaults}
           artifactCount={0}
+          currentUser={{
+            id: 'owner',
+            name: 'Owner',
+            email: 'owner@example.com',
+          }}
+          bots={null}
         />
       ),
     },

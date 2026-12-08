@@ -150,13 +150,15 @@ test('lists every project with its role and removes the bot from one of them', a
       .element(page.getByText('Projects:', { exact: true }))
       .toBeVisible()
     const rows = page.getByTestId('bot-project')
-    await expect.element(rows.nth(0)).toHaveTextContent('ReportsCan postRemove')
+    await expect
+      .element(rows.nth(0))
+      .toHaveTextContent('ReportsCan postRemove from project')
     await expect
       .element(rows.nth(1))
-      .toHaveTextContent('ManagementView onlyRemove')
+      .toHaveTextContent('ManagementView onlyRemove from project')
     await expect
       .element(rows.nth(2))
-      .toHaveTextContent('ArchivedCan post \u00b7 ArchivedRemove')
+      .toHaveTextContent('ArchivedCan post \u00b7 ArchivedRemove from project')
     expect(rows.nth(2).element().getAttribute('data-archived')).toBe('true')
     const remove = page.getByRole('button', {
       name: 'Remove Reporting bot from Management',
@@ -258,7 +260,9 @@ test('creation picks one project and recovers from candidate failure and empty c
         </LocaleProvider>,
       ),
     )
-    await page.getByRole('button', { name: 'Add bot', exact: true }).click()
+    await page
+      .getByRole('button', { name: 'Create a bot', exact: true })
+      .click()
     const dialog = page.getByRole('dialog')
     await expect.element(dialog).toBeVisible()
     expect(dialog.element().getBoundingClientRect().height).toBeLessThanOrEqual(
@@ -285,7 +289,7 @@ test('creation picks one project and recovers from candidate failure and empty c
       expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth)
       const hint = dialog
         .getByText(
-          "The bot joins this project as a contributor. Add it to more projects from each project's members.",
+          "The bot joins this project as Can post. Add it to more projects from each project's members.",
           { exact: true },
         )
         .element()
@@ -318,8 +322,8 @@ test('creation picks one project and recovers from candidate failure and empty c
 // Browser witness: Radix automatic dismissal and alert geometry cannot be
 // established by a service or static-markup test.
 test.each([
-  ['stop', 'Stop', 'Stop bot', 'en'],
-  ['stop', '停止', 'bot を停止', 'ja'],
+  ['stop', 'Stop bot', 'Stop bot', 'en'],
+  ['stop', 'bot を停止', 'bot を停止', 'ja'],
   ['cancel', 'Cancel creation', 'Cancel creation', 'en'],
   ['cancel', '作成を取り消す', '作成を取り消す', 'ja'],
   ['reissue', 'Reissue token', 'Reissue', 'en'],
@@ -718,7 +722,7 @@ test('stop returns focus to the Bots heading when revalidation removes the row',
         </LocaleProvider>,
       ),
     )
-    await chooseAction('Reporting bot', 'Stop')
+    await chooseAction('Reporting bot', 'Stop bot')
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Stop bot', exact: true })

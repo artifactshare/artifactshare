@@ -314,7 +314,7 @@ export const PREVIEW_MESSAGES = {
     'preview.shareDialog.visibilityPrivate': '個別共有',
     'preview.shareDialog.visibilityWorkspace': '社内全員',
     'preview.shareDialog.visibilityLink': 'リンクを知っている全員',
-    'preview.shareDialog.visibilityProject': '関係者のみ',
+    'preview.shareDialog.visibilityProject': 'メンバーのみ',
     'preview.shareDialog.shareFailed':
       '共有できませんでした。少し時間をおいてもう一度お試しください。',
     'preview.shareDialog.errorTokenInvalid':

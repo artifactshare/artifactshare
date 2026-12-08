@@ -19,6 +19,10 @@ export const grantsRowTitleClassName = 'truncate text-sm text-foreground'
 export const grantsRowSubClassName = 'truncate text-xs'
 export const grantsRowStatusClassName =
   'ml-[var(--spacing-2)] shrink-0 text-xs font-medium'
+export const grantsRowControlsClassName =
+  'flex items-center gap-[var(--spacing-2)] shrink-0 ml-auto'
+export const grantsRowControlsWrapClassName =
+  'max-sm:w-full max-sm:ml-0 max-sm:justify-end'
 export const grantsRowMetaClassName =
   'flex items-center gap-[var(--spacing-1_5)] shrink-0'
 export const grantsYouMarkClassName =

@@ -10,9 +10,21 @@ import type { Locale } from '~/i18n/messages'
 import {
   getPublicGuideVerifiedDate,
   PUBLIC_GUIDE_KEYS,
+  type PublicGuideKey,
 } from '~/lib/public-guide-freshness'
 import { PublicFooter } from '~/components/app/public-footer'
 import { GuideHtmlWithFreshness } from './guide-freshness'
+
+const FRESHNESS_KEYS = {
+  '/privacy': null,
+  '/terms': null,
+  '/tokushoho': null,
+  '/guides/workspace-owner': PUBLIC_GUIDE_KEYS.workspaceOwner,
+  '/guides/workspace-admin': PUBLIC_GUIDE_KEYS.workspaceAdmin,
+  '/guides/link-sharing': PUBLIC_GUIDE_KEYS.linkSharing,
+  '/guides/search': PUBLIC_GUIDE_KEYS.search,
+  '/guides/bots': PUBLIC_GUIDE_KEYS.bots,
+} as const satisfies Record<string, PublicGuideKey | null>
 
 export function GuideStaticPage({
   html,
@@ -21,26 +33,10 @@ export function GuideStaticPage({
 }: {
   html: TrustedHtml
   locale: Locale
-  path:
-    | '/privacy'
-    | '/terms'
-    | '/tokushoho'
-    | '/guides/workspace-owner'
-    | '/guides/workspace-admin'
-    | '/guides/link-sharing'
-    | '/guides/search'
+  path: keyof typeof FRESHNESS_KEYS
 }) {
   const { t } = useT()
-  const freshnessKey =
-    path === '/guides/workspace-owner'
-      ? PUBLIC_GUIDE_KEYS.workspaceOwner
-      : path === '/guides/workspace-admin'
-        ? PUBLIC_GUIDE_KEYS.workspaceAdmin
-        : path === '/guides/link-sharing'
-          ? PUBLIC_GUIDE_KEYS.linkSharing
-          : path === '/guides/search'
-            ? PUBLIC_GUIDE_KEYS.search
-            : null
+  const freshnessKey = FRESHNESS_KEYS[path]
   return (
     <>
       <GuideTopbar>

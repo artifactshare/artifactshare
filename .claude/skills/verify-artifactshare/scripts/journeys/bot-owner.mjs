@@ -2,13 +2,13 @@
 // Journey: every bot has one responsible person, and creating one from a
 // project page is a shortcut rather than a separate kind of bot. A Team owner
 // makes a project and gives a Team member Can manage in it. The member creates
-// a bot from the project's own Bot dialog; Settings lists it as an ordinary
+// a bot from the project's members dialog; Settings lists it as an ordinary
 // workspace bot owned by that member, beside a bot the admin created the usual
-// way, and the project's dialog lists both. The admin hands the bot over to
-// themselves, which takes the token and stop actions away from the member
-// while leaving them the remove-from-project one, and hands it back, after
-// which the member gives the bot a new token that really works and then hands
-// the bot on from the project's own dialog, never being an admin.
+// way, and the members list holds both beside the people. The admin hands the
+// bot over to themselves, which takes the token and stop actions away from the
+// member and leaves them the reason and the owner's name instead, and hands it
+// back, after which the member gives the bot a new token that really works and
+// then hands the bot on from the members dialog, never being an admin.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/bot-owner.mjs [--run <id>]
 //
@@ -57,26 +57,26 @@ writeFileSync(
 const t = (key, vars) => uiText('en', key, vars)
 const roleLabel = (role) => t(`projectShareDefaults.role.${role}`)
 
-// The project's own Bot dialog, which both the admin and the project's
-// managers reach from the project menu.
-const openBotDialog = async (page, projectId) => {
+// One list holds the project's people and its bots, and it is the only place
+// a project manager reaches either.
+const MEMBERS_BUTTON =
+  /^(?:Add project members|\d+ members(?: · \d+ bots)?)$/u
+
+const openMembersDialog = async (page, projectId) => {
   await page.goto(`${run.appOrigin}/projects/${projectId}`)
-  const dialog = page.getByRole('dialog', { name: t('project.bots.title') })
+  const dialog = page.getByRole('dialog', {
+    name: t('projectShareDefaults.title'),
+  })
   await actUntil(
     page,
-    async () => {
-      await page.getByRole('button', { name: t('project.menu') }).click()
-      await page
-        .getByRole('menuitem', { name: t('project.bots.title'), exact: true })
-        .click()
-    },
+    () => page.getByRole('button', { name: MEMBERS_BUTTON }).first().click(),
     dialog,
   )
   return dialog
 }
 
 const botRowIn = (dialog, name) =>
-  dialog.getByTestId('project-bot').filter({ hasText: name })
+  dialog.getByRole('listitem').filter({ hasText: name })
 
 // Row actions live behind the row's "…" menu, as they do on the members page.
 const openRowMenu = async (page, row, name) => {
@@ -94,9 +94,13 @@ const menuItemsFor = async (page, row, name) => {
   const items = (await menu.getByRole('menuitem').allInnerTexts()).map((text) =>
     text.trim(),
   )
+  const note = await menu.locator('[data-testid="bot-menu-note"]').count()
+  const noteText = note
+    ? (await menu.locator('[data-testid="bot-menu-note"]').innerText()).trim()
+    : ''
   await page.keyboard.press('Escape')
   await menu.waitFor({ state: 'detached' })
-  return items
+  return { items, noteText }
 }
 
 const chooseRowAction = (page, row, name, item, target) =>
@@ -165,11 +169,7 @@ try {
     page,
     () =>
       page
-        .getByRole('button', {
-          name: /^(?:Add project members|\d+ project members)$/u,
-        })
-        .first()
-        .click(),
+        .getByRole('button', { name: MEMBERS_BUTTON }).first().click(),
     members,
   )
   await members
@@ -196,20 +196,28 @@ try {
   step('the admin makes the member a manager of the project', { projectId })
 
   // The shortcut: a project manager who is not a workspace admin creates a
-  // bot from the project page.
-  let dialog = await openBotDialog(member.page, projectId)
-  await dialog
+  // bot from the members list, through the link under the add field.
+  let dialog = await openMembersDialog(member.page, projectId)
+  const createDialog = member.page.getByRole('dialog', {
+    name: t('team.bots.add.title'),
+  })
+  await actUntil(
+    member.page,
+    () => dialog.getByRole('button', { name: t('team.bots.add') }).click(),
+    createDialog,
+  )
+  await createDialog
     .getByRole('textbox', { name: t('team.bots.add.nameLabel') })
     .fill(memberBot)
-  await dialog
+  await createDialog
     .getByRole('radio', { name: roleLabel('contributor') })
     .click()
-  await capture(run, FEATURE, '02-manager-creates-bot', member.page, dialog)
-  await dialog
+  await capture(run, FEATURE, '02-manager-creates-bot', member.page, createDialog)
+  await createDialog
     .getByRole('button', { name: t('team.bots.add.submit'), exact: true })
     .click()
   const token = await takeToken(member.page)
-  step('a project manager who is not an admin creates a bot from the project')
+  step('a project manager who is not an admin creates a bot from the members list')
 
   // The admin creates one the ordinary way too, to compare the two in the
   // lists that follow.
@@ -272,40 +280,48 @@ try {
 
   // The project dialog lists both bots, however each was made, because both
   // hold a role here.
-  dialog = await openBotDialog(member.page, projectId)
-  const listedBots = await dialog.getByTestId('project-bot').allInnerTexts()
+  dialog = await openMembersDialog(member.page, projectId)
+  const listedBots = await dialog.getByRole('listitem').allInnerTexts()
   if (
     !listedBots.some((text) => text.includes(memberBot)) ||
     !listedBots.some((text) => text.includes(adminBot))
   )
     throw new Error(`the project lists ${JSON.stringify(listedBots)}`)
-  const ownedButtons = await menuItemsFor(
+  const ownedMenu = await menuItemsFor(
     member.page,
     botRowIn(dialog, memberBot),
     memberBot,
   )
   if (
-    ownedButtons.join('|') !==
+    ownedMenu.items.join('|') !==
     [
       t('team.bots.reissue'),
       t('team.bots.owner.change'),
-      t('team.bots.removeProject'),
       t('team.bots.stop'),
     ].join('|')
   )
-    throw new Error(`the owner's row offers ${JSON.stringify(ownedButtons)}`)
-  const otherButtons = await menuItemsFor(
+    throw new Error(`the owner's row offers ${JSON.stringify(ownedMenu.items)}`)
+  const otherMenu = await menuItemsFor(
     member.page,
     botRowIn(dialog, adminBot),
     adminBot,
   )
-  if (otherButtons.join('|') !== t('team.bots.removeProject'))
-    throw new Error(`the admin's bot offers ${JSON.stringify(otherButtons)}`)
+  if (otherMenu.items.length !== 0)
+    throw new Error(`the admin's bot offers ${JSON.stringify(otherMenu.items)}`)
+  if (!otherMenu.noteText.includes(ADMIN_NAME))
+    throw new Error(`the note reads ${JSON.stringify(otherMenu.noteText)}`)
+  // Taking a bot out of this project is the same control people get.
+  await botRowIn(dialog, memberBot)
+    .getByRole('button', {
+      name: t('visibilityDialog.grants.removeBotAria', { name: memberBot }),
+    })
+    .waitFor()
   await capture(run, FEATURE, '04-project-lists-both', member.page, dialog)
-  step('the project lists every bot with a role here, whoever made it', {
+  step('one list holds the people and every bot with a role here', {
     listedBots,
-    ownedButtons,
-    otherButtons,
+    ownedButtons: ownedMenu.items,
+    otherButtons: otherMenu.items,
+    otherNote: otherMenu.noteText,
   })
 
   // The admin hands the bot over to themselves.
@@ -344,19 +360,29 @@ try {
 
   // The former owner still manages the project, so they may take the bot out
   // of it and do nothing else to it.
-  dialog = await openBotDialog(member.page, projectId)
-  const strippedButtons = await menuItemsFor(
+  dialog = await openMembersDialog(member.page, projectId)
+  const stripped = await menuItemsFor(
     member.page,
     botRowIn(dialog, memberBot),
     memberBot,
   )
-  if (strippedButtons.join('|') !== t('team.bots.removeProject'))
+  if (stripped.items.length !== 0)
     throw new Error(
-      `a manager who no longer owns it offers ${JSON.stringify(strippedButtons)}`,
+      `a manager who no longer owns it offers ${JSON.stringify(stripped.items)}`,
     )
+  if (
+    stripped.noteText !==
+    t('projectShareDefaults.bot.askOwner', { owner: ADMIN_NAME })
+  )
+    throw new Error(`the note reads ${JSON.stringify(stripped.noteText)}`)
+  // The owner is readable on the row itself, without opening the menu.
+  const ownerLine = (await botRowIn(dialog, memberBot).innerText()).trim()
+  if (!ownerLine.includes(`${t('team.bots.owner')}: ${ADMIN_NAME}`))
+    throw new Error(`the bot row reads ${JSON.stringify(ownerLine)}`)
   await capture(run, FEATURE, '07-manager-without-ownership', member.page, dialog)
-  step('a manager who is neither owner nor admin gets no token and no stop', {
-    buttons: strippedButtons,
+  step('a manager who is neither owner nor admin is told who to ask', {
+    buttons: stripped.items,
+    note: stripped.noteText,
   })
 
   // Handing it back gives the member those actions again.
@@ -386,7 +412,7 @@ try {
   step('the admin hands it back to the manager')
 
   // The new owner, who is not an admin, gives the bot a new token.
-  dialog = await openBotDialog(member.page, projectId)
+  dialog = await openMembersDialog(member.page, projectId)
   const confirm = member.page.getByRole('alertdialog')
   await chooseRowAction(
     member.page,
@@ -465,7 +491,7 @@ try {
 
   // The owner, who is not a workspace admin, hands the bot on from the
   // project's own dialog instead of the admin-only Settings page.
-  dialog = await openBotDialog(member.page, projectId)
+  dialog = await openMembersDialog(member.page, projectId)
   const handover = member.page.getByRole('alertdialog')
   await chooseRowAction(
     member.page,
@@ -487,15 +513,15 @@ try {
     .getByRole('button', { name: t('team.bots.owner.changeConfirm.action') })
     .click()
   await handover.waitFor({ state: 'detached' })
-  dialog = await openBotDialog(member.page, projectId)
+  dialog = await openMembersDialog(member.page, projectId)
   const givenAway = await menuItemsFor(
     member.page,
     botRowIn(dialog, memberBot),
     memberBot,
   )
-  if (givenAway.join('|') !== t('team.bots.removeProject'))
+  if (givenAway.items.length !== 0)
     throw new Error(
-      `after handing it on the former owner offers ${JSON.stringify(givenAway)}`,
+      `after handing it on the former owner offers ${JSON.stringify(givenAway.items)}`,
     )
   await capture(run, FEATURE, '14-after-handover', member.page, dialog)
   await page.goto(`${run.appOrigin}/settings/bots`)
@@ -504,8 +530,8 @@ try {
   ).trim()
   if (!settingsOwner.includes(ADMIN_NAME))
     throw new Error(`Settings still reads ${JSON.stringify(settingsOwner)}`)
-  step('the owner hands the bot on from the project dialog without being an admin', {
-    givenAway,
+  step('the owner hands the bot on from the members dialog without being an admin', {
+    givenAway: givenAway.items,
     settingsOwner,
   })
 

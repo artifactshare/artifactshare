@@ -17,12 +17,11 @@ import type { Route } from './+types/projects.$id'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { IconButton } from '~/components/app/icon-button'
 import { ProjectScopeField } from '~/components/app/project-scope-field'
-import { ProjectAudienceDialog } from '~/components/app/project-audience-dialog'
-import { ProjectSlackDialog } from './+components/project-slack-dialog'
 import {
-  ProjectBotsDialog,
+  ProjectMembersDialog,
   type ProjectBots,
-} from './+components/project-bots-dialog'
+} from './+components/project-members-dialog'
+import { ProjectSlackDialog } from './+components/project-slack-dialog'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { listProjectBots } from '~/modules/membership'
 import { getContainerSlackChannel } from '~/services/slack/slack-notifications.server'
@@ -334,7 +333,7 @@ export async function loader({
     slackChannel,
     canEditProject,
     projectBots:
-      bots && (botsEnabled || bots.length > 0)
+      bots && !project.archivedAt && (botsEnabled || bots.length > 0)
         ? { list: bots, canCreate: botsEnabled }
         : null,
     projectArtifactCount,
@@ -545,7 +544,6 @@ type DialogKind =
   | 'archive'
   | 'delete'
   | 'slack'
-  | 'bots'
 
 function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
   const formatRelative = useRelativeTime()
@@ -566,10 +564,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
   )
   const showShareDefaultsAction =
     shareDefaults.length > 0 || loaderData.canEditProject
-  const shareDefaultsActionLabel = projectShareDefaultsLabel(
-    shareDefaults.length,
-    t,
-  )
+  const shareDefaultsActionLabel = projectShareDefaultsLabel(shareDefaults, t)
   const title = project.name
   const isTransitioning = useViewTransitionState(`/projects/${project.id}`)
   const fileUpdatedAt = files[0]?.modifiedTime ?? null
@@ -735,15 +730,18 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
         workspaceName={loaderData.workspaceName}
         errorKey={editErrorVisible ? editErrorKey : null}
       />
-      <ProjectAudienceDialog
+      <ProjectMembersDialog
         open={openDialog === 'shareDefaults'}
         onOpenChange={(v) => setOpenDialog(v ? 'shareDefaults' : null)}
         projectId={project.id}
+        projectName={project.name}
         canEdit={loaderData.canEditProject}
         viewerEmail={loaderData.user.email}
         workspaceHd={loaderData.workspaceHd}
         defaults={shareDefaults}
         artifactCount={loaderData.projectArtifactCount}
+        currentUser={loaderData.user}
+        bots={loaderData.projectBots}
       />
       <ArchiveProjectDialog
         open={openDialog === 'archive'}
@@ -764,14 +762,6 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
         open={openDialog === 'slack'}
         onOpenChange={(open) => setOpenDialog(open ? 'slack' : null)}
         projectId={project.id}
-      />
-      <ProjectBotsDialog
-        open={openDialog === 'bots'}
-        onOpenChange={(open) => setOpenDialog(open ? 'bots' : null)}
-        projectId={project.id}
-        projectName={project.name}
-        currentUser={loaderData.user}
-        bots={loaderData.projectBots}
       />
     </>
   )
@@ -1089,11 +1079,11 @@ function memberProjectAudienceSummary(
         ? t('project.audience.ownerOnly')
         : externalShareDefaultCount > 0
           ? t('project.audience.privateMembers', {
-              count: shareDefaults.length,
+              count: countMembers(shareDefaults).people,
               external: externalShareDefaultCount,
             })
           : t('project.audience.privateMembersInternal', {
-              count: shareDefaults.length,
+              count: countMembers(shareDefaults).people,
             })
   return audienceSummary
 }
@@ -1123,11 +1113,6 @@ function MemberProjectMenu({
         {!loaderData.project.archivedAt ? (
           <DropdownMenuItem onSelect={() => setOpenDialog('slack')}>
             {t('project.slack.title')}
-          </DropdownMenuItem>
-        ) : null}
-        {loaderData.projectBots && !loaderData.project.archivedAt ? (
-          <DropdownMenuItem onSelect={() => setOpenDialog('bots')}>
-            {t('project.bots.title')}
           </DropdownMenuItem>
         ) : null}
         {loaderData.canEditProject ? (
@@ -1169,10 +1154,20 @@ function MemberProjectMenu({
 }
 
 function projectShareDefaultsLabel(
-  count: number,
+  shareDefaults: MemberLoaderData['shareDefaults'],
   t: ReturnType<typeof useT>['t'],
 ) {
-  return count > 0
-    ? t('projectShareDefaults.actionWithCount', { count })
+  const { people, bots } = countMembers(shareDefaults)
+  if (bots > 0)
+    return t('projectShareDefaults.actionWithBots', { people, bots })
+  return people > 0
+    ? t('projectShareDefaults.actionWithCount', { count: people })
     : t('projectShareDefaults.actionEmpty')
+}
+
+function countMembers(shareDefaults: MemberLoaderData['shareDefaults']) {
+  const bots = shareDefaults.filter(
+    (entry) => entry.user?.kind === 'bot',
+  ).length
+  return { people: shareDefaults.length - bots, bots }
 }

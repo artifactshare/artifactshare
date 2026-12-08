@@ -74,6 +74,8 @@ const createProject = async (page, name) => {
 
 // The project members dialog is the project manager's own path for giving a
 // bot a role: the same editor and the same roles people get.
+const MEMBERS_BUTTON =
+  /^(?:Add project members|\d+ members(?: · \d+ bots)?)$/u
 const openMembers = async (page, projectId) => {
   await page.goto(`${run.appOrigin}/projects/${projectId}`)
   const dialog = page.getByRole('dialog', { name: t('projectShareDefaults.title') })
@@ -81,7 +83,7 @@ const openMembers = async (page, projectId) => {
     page,
     () =>
       page
-        .getByRole('button', { name: /^(?:Add project members|\d+ project members)$/u })
+        .getByRole('button', { name: MEMBERS_BUTTON })
         .first()
         .click(),
     dialog,
