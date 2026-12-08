@@ -18,7 +18,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '~/components/ui/dialog'
+import { UserKindBadge } from '~/components/app/user-kind-badge'
 import { useT } from '~/hooks/use-t'
+import {
+  countProjectMembers,
+  memberCountLabel,
+  peopleBeforeBots,
+} from '~/routes/_protected/+components/project-member-count'
 import {
   isUploadShareableErrorCode,
   UPLOAD_SHAREABLE_ERROR_I18N,
@@ -102,8 +108,11 @@ const uploadProjectDefaultsCopyClassName = 'text-muted-foreground m-0 text-xs'
 const uploadProjectDefaultsListClassName =
   'mt-2 flex max-h-30 list-none flex-col gap-[var(--spacing-1)] overflow-y-auto p-0'
 
-const uploadProjectDefaultsEmailClassName =
-  'overflow-hidden text-ellipsis whitespace-nowrap'
+const uploadProjectDefaultsRowClassName =
+  'flex min-w-0 items-center gap-[var(--spacing-2)]'
+
+const uploadProjectDefaultsNameClassName =
+  'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-xs'
 
 const uploadProjectDefaultsExternalClassName = 'text-xs font-semibold text-link'
 
@@ -177,6 +186,7 @@ type ProjectUploadShareDefault = {
   id: string
   email: string
   isExternal: boolean
+  user: { name: string | null; kind: 'human' | 'bot' } | null
 }
 
 function useSlackNotifyOptOut(open: boolean) {
@@ -628,7 +638,8 @@ function UploadProjectAudience({
   defaults: ReadonlyArray<ProjectUploadShareDefault>
   baseVisibility: ProjectBaseVisibility
 }) {
-  const { t } = useT()
+  const translator = useT()
+  const { t, tPlural } = translator
   const externalCount = defaults.filter((entry) => entry.isExternal).length
   const description =
     baseVisibility === 'workspace'
@@ -642,21 +653,28 @@ function UploadProjectAudience({
           {t('projectShareDefaults.uploadTitle')}
         </strong>
         <span className={uploadProjectDefaultsMetaClassName}>
-          {t('projectShareDefaults.uploadCount', { count: defaults.length })}
+          {memberCountLabel(
+            translator,
+            'projectShareDefaults.count',
+            countProjectMembers(defaults),
+          )}
         </span>
       </div>
       <p className={uploadProjectDefaultsCopyClassName}>{description}</p>
       {externalCount > 0 ? (
         <p className={uploadProjectDefaultsCopyClassName}>
-          {t('projectShareDefaults.uploadExternal', { count: externalCount })}
+          {tPlural('projectShareDefaults.externalNotice', externalCount)}
         </p>
       ) : null}
       <ul className={uploadProjectDefaultsListClassName}>
-        {defaults.map((entry) => (
-          <li key={entry.id}>
-            <span className={uploadProjectDefaultsEmailClassName}>
-              {entry.email}
+        {peopleBeforeBots(defaults).map((entry) => (
+          <li key={entry.id} className={uploadProjectDefaultsRowClassName}>
+            <span className={uploadProjectDefaultsNameClassName}>
+              {entry.user?.kind === 'bot'
+                ? (entry.user.name ?? entry.email)
+                : entry.email}
             </span>
+            <UserKindBadge kind={entry.user?.kind} />
             {entry.isExternal ? (
               <small className={uploadProjectDefaultsExternalClassName}>
                 {t('projectShareDefaults.external')}

@@ -109,6 +109,66 @@ describe('UploadArtifactDialog upload validation', () => {
   )
 
   test.each([
+    ['en', '1 person · 2 bots'],
+    ['ja', '1 人・bot 2'],
+  ] as const)(
+    'counts the project audience as people and bots (%s)',
+    (locale, countCopy) => {
+      const html = renderToStaticMarkup(
+        createElement(LocaleProvider, {
+          locale,
+          children: createElement(
+            UploadArtifactDialog,
+            projectAudienceProps([
+              botMember('bot-1', 'Nightly digest'),
+              personMember('p-1', 'writer@example.com'),
+              botMember('bot-2', 'Release notes'),
+            ]),
+          ),
+        }),
+      )
+
+      expect(html).toContain(countCopy)
+      expect(html).toContain('Nightly digest')
+      expect(html).toContain('Release notes')
+      expect(html).not.toContain(BOT_ADDRESS)
+    },
+  )
+
+  test('names a lone member once, without a bot tally', () => {
+    const html = renderToStaticMarkup(
+      createElement(LocaleProvider, {
+        locale: 'en',
+        children: createElement(
+          UploadArtifactDialog,
+          projectAudienceProps([personMember('p-1', 'writer@example.com')]),
+        ),
+      }),
+    )
+
+    expect(html).toContain('1 person')
+    expect(html).not.toContain('bots')
+    expect(html).not.toContain('1 people')
+  })
+
+  test('counts one outsider in the singular', () => {
+    const html = renderToStaticMarkup(
+      createElement(LocaleProvider, {
+        locale: 'en',
+        children: createElement(
+          UploadArtifactDialog,
+          projectAudienceProps([
+            { ...personMember('p-1', 'guest@other.example'), isExternal: true },
+            personMember('p-2', 'writer@example.com'),
+          ]),
+        ),
+      }),
+    )
+
+    expect(html).toContain('1 person is outside your company.')
+  })
+
+  test.each([
     [true, 'workspace', true],
     [false, 'workspace', false],
     [true, 'private', false],
@@ -534,6 +594,55 @@ describe('UploadArtifactDialog state', () => {
     expect(state.grantEmails.at(-1)).toBe('person-50@example.com')
   })
 })
+
+const BOT_ADDRESS = ['bot-9f3', 'bots.artifactshare.invalid'].join('@')
+
+type AudienceEntry = {
+  id: string
+  email: string
+  isExternal: boolean
+  user: { name: string | null; kind: 'human' | 'bot' }
+}
+
+function personMember(id: string, email: string): AudienceEntry {
+  return {
+    id,
+    email,
+    isExternal: false,
+    user: { name: null, kind: 'human' as const },
+  }
+}
+
+function botMember(id: string, name: string): AudienceEntry {
+  return {
+    id,
+    email: BOT_ADDRESS,
+    isExternal: false,
+    user: { name, kind: 'bot' as const },
+  }
+}
+
+function projectAudienceProps(shareDefaults: ReadonlyArray<AudienceEntry>) {
+  return {
+    open: true,
+    onOpenChange: () => {},
+    defaultVisibility: 'project' as const,
+    availableVisibilities: ['project' as const],
+    user: {
+      id: 'u-owner',
+      email: 'owner@example.com',
+      name: 'Owner',
+      image: null,
+      initial: 'O',
+    },
+    destination: {
+      containerId: 'c-1',
+      label: 'Launch',
+      baseVisibility: 'workspace' as const,
+      shareDefaults,
+    },
+  }
+}
 
 function fileWithRelativePath(name: string, webkitRelativePath: string): File {
   const file = new File(['x'], name)
