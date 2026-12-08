@@ -1,9 +1,5 @@
-import {
-  GuideHomeLink,
-  GuideProse,
-  GuideShell,
-  GuideTopbar,
-} from '~/components/app/guide-shell'
+import { PublicHeader } from '~/components/app/public-header'
+import { GuideProse, GuideShell } from '~/components/app/guide-shell'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
 import { FixtureFooter } from './fixture-footer'
 
@@ -11,9 +7,7 @@ export function PublicGuideFixture() {
   return (
     <>
       <div data-regression-region="header">
-        <GuideTopbar>
-          <GuideHomeLink homeLabel="Artifact Share home" />
-        </GuideTopbar>
+        <PublicHeader />
       </div>
       <div data-regression-region="main">
         <GuideShell prose>

@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
@@ -5,10 +6,6 @@ import { getPublicGuideVerifiedDate } from '~/lib/public-guide-freshness'
 import { GuideStaticPage } from './guide-static-page'
 
 vi.mock('~/components/app/guide-shell', () => ({
-  GuideTopbar: ({ children }: { children: ReactNode }) => (
-    <header>{children}</header>
-  ),
-  GuideHomeLink: () => <span />,
   GuideShell: ({ children }: { children: ReactNode }) => (
     <main>{children}</main>
   ),
@@ -29,11 +26,13 @@ import { trustedHtmlFixture } from '~/test/trusted-html'
 describe('GuideStaticPage', () => {
   test('renders the full public footer', () => {
     const html = renderToStaticMarkup(
-      <GuideStaticPage
-        html={trustedHtmlFixture('<p>Privacy</p>')}
-        locale="en"
-        path="/privacy"
-      />,
+      <MemoryRouter>
+        <GuideStaticPage
+          html={trustedHtmlFixture('<p>Privacy</p>')}
+          locale="en"
+          path="/privacy"
+        />
+      </MemoryRouter>,
     )
     expect(html).toContain('data-slot="public-footer" data-variant="full"')
   })
@@ -48,11 +47,13 @@ describe('GuideStaticPage', () => {
     'renders the %s verified date immediately after its heading',
     (path, guide) => {
       const html = renderToStaticMarkup(
-        <GuideStaticPage
-          html={trustedHtmlFixture('<h1>Guide</h1><p>Body</p>')}
-          locale="en"
-          path={path}
-        />,
+        <MemoryRouter>
+          <GuideStaticPage
+            html={trustedHtmlFixture('<h1>Guide</h1><p>Body</p>')}
+            locale="en"
+            path={path}
+          />
+        </MemoryRouter>,
       )
       const verified = html.indexOf(
         `Last verified: ${getPublicGuideVerifiedDate(guide)}`,
@@ -66,11 +67,13 @@ describe('GuideStaticPage', () => {
     'renders %s without a verified date',
     (path) => {
       const html = renderToStaticMarkup(
-        <GuideStaticPage
-          html={trustedHtmlFixture('<h1>Legal</h1><p>Body</p>')}
-          locale="en"
-          path={path}
-        />,
+        <MemoryRouter>
+          <GuideStaticPage
+            html={trustedHtmlFixture('<h1>Legal</h1><p>Body</p>')}
+            locale="en"
+            path={path}
+          />
+        </MemoryRouter>,
       )
       expect(html).toContain('<p>Body</p>')
       expect(html).not.toContain('Last verified')

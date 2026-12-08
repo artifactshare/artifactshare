@@ -1,3 +1,4 @@
+import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
 import { useState } from 'react'
 import {
   ArrowUpRightIcon,
@@ -7,7 +8,6 @@ import {
   XIcon,
 } from '@phosphor-icons/react'
 import { Link, useRouteLoaderData } from 'react-router'
-import { BrandMark } from '~/components/app/brand-mark'
 import { PublicFooter } from '~/components/app/public-footer'
 import { Button } from '~/components/ui/button'
 import {
@@ -371,64 +371,6 @@ type LandingRegression = {
   regions?: { main?: string; hero?: string; footer?: string }
   primary?: string
   instantHero?: boolean
-}
-
-function LandingHeader() {
-  const { t, locale } = useT()
-  const startTo = withLang('/start', locale)
-  const shareWithAiTo = withLang('/share-with-ai', locale)
-  const pricingTo = withLang('/pricing', locale)
-  return (
-    <header className="border-border bg-background/95 sticky top-0 z-40 border-b backdrop-blur-md">
-      <div className="max-w-guide-shell-max mx-auto flex h-14 items-center gap-2 px-4 sm:gap-4 sm:px-5 md:gap-7 md:px-8">
-        <Link
-          to={withLang('/', locale)}
-          className="flex items-center gap-2.5 text-base font-bold whitespace-nowrap no-underline"
-        >
-          <BrandMark size={24} aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">Artifact Share</span>
-        </Link>
-        <nav className="text-muted-foreground hidden gap-6 text-sm whitespace-nowrap md:flex">
-          <Link
-            className="hover:text-foreground"
-            to={withLang('/about', locale)}
-          >
-            {t('lp.nav.product')}
-          </Link>
-          <Link className="hover:text-foreground" to={pricingTo}>
-            {t('lp.nav.pricing')}
-          </Link>
-          <Link className="hover:text-foreground" to={shareWithAiTo}>
-            {t('lp.nav.useWithAi')}
-          </Link>
-          <Link
-            className="hover:text-foreground"
-            to={withLang('/updates', locale)}
-          >
-            {t('lp.nav.updates')}
-          </Link>
-        </nav>
-        <div className="flex-1" />
-        <Link
-          className="text-muted-foreground hover:text-foreground text-xs whitespace-nowrap sm:text-sm"
-          to={locale === 'ja' ? '/' : '/ja'}
-          aria-label={locale === 'ja' ? 'Switch to English' : '日本語で表示'}
-        >
-          {locale === 'ja' ? 'English' : '日本語'}
-        </Link>
-        <Button
-          asChild
-          variant="outline"
-          className="border-border-strong hover:bg-muted bg-transparent px-2.5 font-semibold sm:px-3.5"
-        >
-          <Link to="/sign-in">{t('lp.nav.login')}</Link>
-        </Button>
-        <Button asChild className="px-2.5 font-semibold sm:px-3.5">
-          <Link to={startTo}>{t('lp.nav.start')}</Link>
-        </Button>
-      </div>
-    </header>
-  )
 }
 
 function HeroSection({ regression }: { regression?: LandingRegression }) {
@@ -811,14 +753,17 @@ export function LandingPage({
 
   return (
     <div className="bg-background text-foreground font-landing-body font-sans text-[length:var(--lp-text-body)] leading-[var(--lh-landing-body)] [word-break:auto-phrase]">
-      <LandingHeader />
+      <PublicHeader />
       {maintenance ? (
         <p className="border-border bg-warning-soft text-foreground m-0 border-b px-5 py-2 text-center text-[length:var(--lp-text-caption)]">
           {t('lp.maintenanceAuth')}
         </p>
       ) : null}
 
-      <main data-regression-region={regression?.regions?.main}>
+      <main
+        id={PUBLIC_MAIN_ID}
+        data-regression-region={regression?.regions?.main}
+      >
         <HeroSection regression={regression} />
 
         <BeforeAfterSection />

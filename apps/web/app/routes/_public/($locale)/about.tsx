@@ -1,13 +1,8 @@
+import { PublicHeader } from '~/components/app/public-header'
 import { Fragment } from 'react'
 import { Link } from 'react-router'
 
-import {
-  GuideHomeLink,
-  GuideMain,
-  GuideProse,
-  GuideShell,
-  GuideTopbar,
-} from '~/components/app/guide-shell'
+import { GuideMain, GuideProse, GuideShell } from '~/components/app/guide-shell'
 import {
   guideOfficialInfoGridClassName,
   guideOfficialInfoSurfaceClassName,
@@ -94,9 +89,7 @@ export function AboutPage({
 
   return (
     <>
-      <GuideTopbar data-regression-region={regression?.regions?.header}>
-        <GuideHomeLink homeLabel={t('vw.homeLink')} />
-      </GuideTopbar>
+      <PublicHeader data-regression-region={regression?.regions?.header} />
       <div data-regression-region={regression?.regions?.main}>
         <GuideShell prose>
           <GuideMain>

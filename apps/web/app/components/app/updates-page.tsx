@@ -1,11 +1,7 @@
+import { PublicHeader } from '~/components/app/public-header'
 import { Link } from 'react-router'
 
-import {
-  GuideHomeLink,
-  GuideProse,
-  GuideShell,
-  GuideTopbar,
-} from '~/components/app/guide-shell'
+import { GuideProse, GuideShell } from '~/components/app/guide-shell'
 import { PublicFooter } from '~/components/app/public-footer'
 import {
   guideHeroClassName,
@@ -138,9 +134,7 @@ export function UpdatesListPage({
 
   return (
     <>
-      <GuideTopbar>
-        <GuideHomeLink homeLabel={t('vw.homeLink')} />
-      </GuideTopbar>
+      <PublicHeader />
       <GuideShell prose>
         <header className={guideHeroClassName}>
           <h1>{t('updates.pageTitle')}</h1>
@@ -238,9 +232,7 @@ export function UpdatesDetailPage({
 
   return (
     <>
-      <GuideTopbar>
-        <GuideHomeLink homeLabel={t('vw.homeLink')} />
-      </GuideTopbar>
+      <PublicHeader />
       <GuideShell prose>
         <header className="mb-8">
           <time className={entryMetaClassName} dateTime={entry.date}>

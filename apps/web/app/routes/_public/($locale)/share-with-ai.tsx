@@ -1,12 +1,7 @@
+import { PublicHeader } from '~/components/app/public-header'
 import { Link } from 'react-router'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
-import {
-  GuideHomeLink,
-  GuideMain,
-  GuideProse,
-  GuideShell,
-  GuideTopbar,
-} from '~/components/app/guide-shell'
+import { GuideMain, GuideProse, GuideShell } from '~/components/app/guide-shell'
 import { PublicFooter } from '~/components/app/public-footer'
 import {
   guideCalloutBodyClassName,
@@ -127,9 +122,7 @@ export function ShareWithAiPage({ locale }: { locale: Locale }) {
 
   return (
     <>
-      <GuideTopbar>
-        <GuideHomeLink homeLabel={t('vw.homeLink')} />
-      </GuideTopbar>
+      <PublicHeader />
       <GuideShell>
         <GuideMain>
           <header className={guideHeroClassName}>

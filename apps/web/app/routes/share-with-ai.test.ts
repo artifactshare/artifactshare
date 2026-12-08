@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement, type ReactNode } from 'react'
 import { describe, expect, test, vi } from 'vitest'
@@ -104,7 +105,11 @@ describe('/share-with-ai locale-aware loader', () => {
 describe('share-with-ai content', () => {
   test('server-renders the task section without Slot errors', () => {
     const html = renderToStaticMarkup(
-      createElement(ShareWithAiPage, { locale: 'en' }),
+      createElement(
+        MemoryRouter,
+        null,
+        createElement(ShareWithAiPage, { locale: 'en' }),
+      ),
     )
 
     expect(html).toContain('<section')

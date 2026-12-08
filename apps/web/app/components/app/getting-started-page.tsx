@@ -1,3 +1,4 @@
+import { PublicHeader } from '~/components/app/public-header'
 import {
   ChatCircleIcon,
   TerminalWindowIcon,
@@ -5,12 +6,7 @@ import {
 } from '@phosphor-icons/react'
 import { Link } from 'react-router'
 
-import {
-  GuideHomeLink,
-  GuideMain,
-  GuideShell,
-  GuideTopbar,
-} from '~/components/app/guide-shell'
+import { GuideMain, GuideShell } from '~/components/app/guide-shell'
 import {
   guideChoiceBodyClassName,
   guideChoiceItemSurfaceClassName,
@@ -68,9 +64,7 @@ export function GettingStartedPage({
 
   return (
     <>
-      <GuideTopbar>
-        <GuideHomeLink homeLabel={t('vw.homeLink')} />
-      </GuideTopbar>
+      <PublicHeader />
       <GuideShell prose className="max-w-guide-shell-max">
         <GuideMain className="max-w-none">
           <header className={guideHeroClassName}>

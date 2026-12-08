@@ -1,3 +1,4 @@
+import { PublicHeader } from '~/components/app/public-header'
 import type { ReactNode } from 'react'
 import {
   ArrowDownIcon,
@@ -11,12 +12,7 @@ import {
 } from '~/components/app/copyable-code-block'
 import { Link } from 'react-router'
 import { ConnectorUrlCopy } from '~/components/app/connector-url-copy'
-import {
-  GuideHomeLink,
-  GuideMain,
-  GuideShell,
-  GuideTopbar,
-} from '~/components/app/guide-shell'
+import { GuideMain, GuideShell } from '~/components/app/guide-shell'
 import { PublicFooter } from '~/components/app/public-footer'
 import {
   guideCalloutBodyClassName,
@@ -379,9 +375,7 @@ export function ConnectPage({ locale }: { locale: Locale }) {
 
   return (
     <>
-      <GuideTopbar>
-        <GuideHomeLink homeLabel={t('vw.homeLink')} />
-      </GuideTopbar>
+      <PublicHeader />
       <GuideShell>
         <GuideMain>
           <header className={guideHeroClassName}>

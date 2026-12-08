@@ -1,11 +1,7 @@
+import { PublicHeader } from '~/components/app/public-header'
 import { Link } from 'react-router'
 import { Button } from '~/components/ui/button'
-import {
-  GuideHomeLink,
-  GuideProse,
-  GuideShell,
-  GuideTopbar,
-} from './guide-shell'
+import { GuideProse, GuideShell } from './guide-shell'
 import { GuideLanguageSwitcher } from './guide-language-switcher'
 import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
@@ -63,9 +59,7 @@ export function PrivateMobileDesignHandoffPage({
         : content.copyLabels.copy
   return (
     <>
-      <GuideTopbar>
-        <GuideHomeLink homeLabel={t('vw.homeLink')} />
-      </GuideTopbar>
+      <PublicHeader />
       <GuideShell prose>
         <Stack gap="4">
           <div className="flex items-center justify-end gap-3">

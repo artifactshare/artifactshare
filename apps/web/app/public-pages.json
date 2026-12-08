@@ -5,6 +5,7 @@
   "getting-started": { "en": "/start", "ja": "/ja/start" },
   "connect": { "en": "/connect", "ja": "/ja/connect" },
   "share-with-ai": { "en": "/share-with-ai", "ja": "/ja/share-with-ai" },
+  "guides": { "en": "/guides", "ja": "/ja/guides" },
   "guides-cli": { "en": "/guides/cli", "ja": "/ja/guides/cli" },
   "guides-workspace-owner": {
     "en": "/guides/workspace-owner",

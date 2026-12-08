@@ -1,3 +1,4 @@
+import { PublicHeader } from '~/components/app/public-header'
 import { Fragment } from 'react'
 import { WrappableCodeText } from './wrappable-code-text'
 import { Link } from 'react-router'
@@ -5,13 +6,7 @@ import { CopyableCodeBlock } from './copyable-code-block'
 import { GuideLanguageSwitcher } from './guide-language-switcher'
 import { GuideFreshness } from './guide-freshness'
 import { GuideRail, GuideTocMobile } from './guide-toc'
-import {
-  GuideHomeLink,
-  GuideMain,
-  GuideProse,
-  GuideShell,
-  GuideTopbar,
-} from './guide-shell'
+import { GuideMain, GuideProse, GuideShell } from './guide-shell'
 import {
   guideHeroClassName,
   guideLeadClassName,
@@ -72,9 +67,7 @@ export function CliReferencePage({ locale }: { locale: Locale }) {
   }))
   return (
     <>
-      <GuideTopbar>
-        <GuideHomeLink homeLabel={t('vw.homeLink')} />
-      </GuideTopbar>
+      <PublicHeader />
       <GuideShell>
         <GuideMain>
           <header className={guideHeroClassName}>

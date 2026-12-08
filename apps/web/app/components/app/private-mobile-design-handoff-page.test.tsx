@@ -10,6 +10,7 @@ vi.mock('~/lib/clipboard', () => ({
   writeClipboardText: writeClipboardTextMock,
 }))
 vi.mock('react-router', () => ({
+  useLocation: () => ({ pathname: '/' }),
   Link: ({
     children,
     to,
@@ -21,17 +22,11 @@ vi.mock('react-router', () => ({
   ),
 }))
 vi.mock('./guide-shell', () => ({
-  GuideHomeLink: ({ homeLabel }: { homeLabel: string }) => (
-    <span>{homeLabel}</span>
-  ),
   GuideProse: ({ children, ...props }: React.ComponentProps<'div'>) => (
     <div {...props}>{children}</div>
   ),
   GuideShell: ({ children }: React.PropsWithChildren) => (
     <main>{children}</main>
-  ),
-  GuideTopbar: ({ children }: React.PropsWithChildren) => (
-    <header>{children}</header>
   ),
 }))
 vi.mock('./guide-language-switcher', () => ({
@@ -95,7 +90,7 @@ describe('PrivateMobileDesignHandoffPage', () => {
         )
       })
 
-      const button = container.querySelector('button')
+      const button = container.querySelector<HTMLButtonElement>('main button')
       expect(button?.textContent).toBe(label)
       expect(container.textContent).toContain('2026-07-21')
       expect(
