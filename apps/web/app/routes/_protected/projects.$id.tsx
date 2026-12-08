@@ -21,7 +21,10 @@ import {
   ProjectMembersDialog,
   type ProjectBots,
 } from './+components/project-members-dialog'
-import { memberCountLabel } from './+components/project-member-count'
+import {
+  countProjectMembers,
+  memberCountLabel,
+} from './+components/project-member-count'
 import { ProjectSlackDialog } from './+components/project-slack-dialog'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { listProjectBots } from '~/modules/membership'
@@ -1126,7 +1129,7 @@ function projectShareDefaultsLabel(
   shareDefaults: MemberLoaderData['shareDefaults'],
   translator: Translator,
 ) {
-  const counts = countMembers(shareDefaults)
+  const counts = countProjectMembers(shareDefaults)
   if (counts.people === 0 && counts.bots === 0)
     return translator.t('projectShareDefaults.actionEmpty')
   return memberCountLabel(
@@ -1134,11 +1137,4 @@ function projectShareDefaultsLabel(
     'projectShareDefaults.actionWithCount',
     counts,
   )
-}
-
-function countMembers(shareDefaults: MemberLoaderData['shareDefaults']) {
-  const bots = shareDefaults.filter(
-    (entry) => entry.user?.kind === 'bot',
-  ).length
-  return { people: shareDefaults.length - bots, bots }
 }

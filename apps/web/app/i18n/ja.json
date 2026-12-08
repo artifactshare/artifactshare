@@ -1387,8 +1387,6 @@
   "projectShareDefaults.uploadTitle": "プロジェクトのメンバー",
   "projectShareDefaults.uploadDescription": "このファイルはプロジェクトのメンバーに共有されます。",
   "projectShareDefaults.uploadDescriptionWorkspace": "社内の全員と、下のメンバーにこのファイルが共有されます。",
-  "projectShareDefaults.uploadCount": "{count} 人",
-  "projectShareDefaults.uploadExternal": "社外のメンバーが {count} 人含まれています。",
   "slack.open": "開く",
   "slack.connect.text": "Artifact Share を接続するとこのリンクをプレビューできます。",
   "slack.connect.button": "Artifact Share を接続",

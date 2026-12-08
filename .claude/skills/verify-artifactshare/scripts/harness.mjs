@@ -190,6 +190,45 @@ export async function actUntil(
 }
 
 /**
+ * Pick a project in a bot-destination or agent-approval project picker.
+ *
+ * The picker has two forms: a button group while the person has few enough
+ * projects (PROJECT_CANDIDATE_SEARCH_THRESHOLD in
+ * apps/web/app/lib/project-candidates.ts, 8 at the time of writing, and only
+ * while the first page is the whole list), and a search combobox above that.
+ * A journey must work on an empty stack and on a populated one, so drive both
+ * through the role and the accessible name rather than through the markup:
+ * the field is a `combobox` or a `group` named after its label, a candidate is
+ * an `option` or a `button` whose name element reads exactly the project name,
+ * and the choice is confirmed before returning, so a selection that did not
+ * take fails here instead of at a disabled submit button later.
+ *
+ * `scope` is the dialog (or other container) that holds the picker.
+ * Returns 'search' or 'compact', the form it drove.
+ */
+export async function chooseProjectCandidate(page, scope, name, fieldLabel) {
+  const named = () => page.getByText(name, { exact: true })
+  const search = scope.getByRole('combobox', { name: fieldLabel })
+  const group = scope.getByRole('group', { name: fieldLabel })
+  await search.or(group).first().waitFor()
+  if ((await search.count()) === 0) {
+    await scope.getByRole('button').filter({ has: named() }).first().click()
+    await scope
+      .getByRole('button', { pressed: true })
+      .filter({ has: named() })
+      .first()
+      .waitFor()
+    return 'compact'
+  }
+  await search.fill(name)
+  const listbox = scope.getByRole('listbox')
+  await scope.getByRole('option').filter({ has: named() }).first().click()
+  await listbox.waitFor({ state: 'detached' })
+  await named().first().waitFor()
+  return 'search'
+}
+
+/**
  * Create an API token from Settings > AI tools and CLI, the way a user does
  * for non-interactive CLI use. Returns the token value shown once on screen.
  */

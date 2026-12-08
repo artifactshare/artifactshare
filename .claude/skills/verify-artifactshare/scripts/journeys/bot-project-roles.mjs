@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import {
   actUntil,
   capture,
+  chooseProjectCandidate,
   evidenceDir,
   openRun,
   runCli,
@@ -144,17 +145,12 @@ try {
     createDialog,
   )
   await createDialog.getByRole('textbox', { name: t('team.bots.add.nameLabel') }).fill(botName)
-  // The picker shows a short workspace as a button group and a longer one as a
-  // search combobox, so wait for it to load and drive whichever this one has.
-  const picker = createDialog.locator('#bot-project')
-  await picker.waitFor()
-  const candidate = new RegExp(`^${homeProject}`, 'u')
-  if ((await picker.getAttribute('role')) === 'combobox') {
-    await picker.fill(homeProject)
-    await createDialog.getByRole('option', { name: candidate }).click()
-  } else {
-    await picker.getByRole('button', { name: candidate }).click()
-  }
+  const pickerForm = await chooseProjectCandidate(
+    page,
+    createDialog,
+    homeProject,
+    t('team.bots.add.projectLabel'),
+  )
   await capture(run, FEATURE, '02-create-bot', page, createDialog)
   const tokenDialog = page.getByRole('dialog', { name: t('team.bots.token.title') })
   await createDialog.getByRole('button', { name: t('team.bots.add.submit') }).click()
@@ -170,7 +166,7 @@ try {
     .first()
     .click()
   await tokenDialog.waitFor({ state: 'detached' })
-  step('a workspace admin creates the bot in its first project')
+  step('a workspace admin creates the bot in its first project', { pickerForm })
 
   const imported = runCli(
     run,

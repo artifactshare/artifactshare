@@ -1387,8 +1387,6 @@
   "projectShareDefaults.uploadTitle": "Project members",
   "projectShareDefaults.uploadDescription": "Project members can view this file.",
   "projectShareDefaults.uploadDescriptionWorkspace": "Everyone at your company and the project members below can view this file.",
-  "projectShareDefaults.uploadCount": "{count} people",
-  "projectShareDefaults.uploadExternal": "{count} are outside your company.",
   "slack.open": "Open",
   "slack.connect.text": "Connect Artifact Share to preview this link.",
   "slack.connect.button": "Connect Artifact Share",
