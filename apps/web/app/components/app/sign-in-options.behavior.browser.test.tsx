@@ -39,9 +39,10 @@ test('a chosen provider shows it is on its way and holds both buttons', async ()
   network.respond = () => new Promise(() => {})
   mount()
   await page.getByRole('button', { name: /Google/ }).click()
-  await expect
-    .element(page.getByRole('button', { name: /Google に移動しています/ }))
-    .toBeDisabled()
+  const google = page.getByRole('button', { name: /Google に移動しています/ })
+  await expect.element(google).toHaveAttribute('aria-busy', 'true')
+  await expect.element(google).toHaveAttribute('aria-disabled', 'true')
+  await expect.element(google).toHaveFocus()
   await expect
     .element(page.getByRole('button', { name: /Microsoft/ }))
     .toBeDisabled()
@@ -54,8 +55,14 @@ test('a provider that fails to start gives both buttons back', async () => {
   await page.getByRole('button', { name: /Microsoft/ }).click()
   await expect
     .element(page.getByRole('button', { name: /Microsoft に移動しています/ }))
+    .toHaveAttribute('aria-busy', 'true')
+  await expect
+    .element(page.getByRole('button', { name: /Google/ }))
     .toBeDisabled()
   fail(Response.json({ message: 'nope' }, { status: 500 }))
+  await expect
+    .element(page.getByRole('alert'))
+    .toHaveTextContent('ログインできませんでした。もう一度お試しください。')
   await expect
     .element(page.getByRole('button', { name: 'Microsoft でログイン' }))
     .toBeEnabled()

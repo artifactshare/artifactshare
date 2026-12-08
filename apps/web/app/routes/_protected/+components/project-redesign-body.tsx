@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { PublicationTime } from '~/components/app/publication-time'
 import { Link, useFetcher } from 'react-router'
-import { DotsThreeIcon, StackIcon } from '@phosphor-icons/react'
+import { DotsThreeIcon, PlusIcon, StackIcon } from '@phosphor-icons/react'
 import type { FeedEventRow } from '~/services/events.server'
 import type { listProjectPins } from '~/modules/organize'
 import type { listProjectViewRanking } from '~/services/events.server'
@@ -119,7 +119,13 @@ export function ProjectRedesignBody({
         }
         action={
           archived || !canUpload ? null : (
-            <Button type="button" size="sm" onClick={onUpload}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onUpload}
+            >
+              <PlusIcon size={14} aria-hidden="true" />
               {t('tb.addFile')}
             </Button>
           )

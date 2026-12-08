@@ -273,7 +273,7 @@ function FileRowView({
             'bg-accent max-wide:hidden absolute top-1/2 left-3 z-2 flex -translate-y-1/2 items-center justify-center rounded-[var(--r-sm)] p-1',
             selected
               ? 'opacity-100'
-              : 'group-hover:opacity-100 focus-within:opacity-100 [@media(hover:hover)]:opacity-0',
+              : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
           )}
         >
           <Checkbox

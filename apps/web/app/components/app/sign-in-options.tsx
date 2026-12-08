@@ -30,6 +30,7 @@ export function SignInOptions({
 }) {
   const { t } = useT()
   const [pending, setPending] = useState<'google' | 'microsoft' | null>(null)
+  const [failed, setFailed] = useState(false)
   useEventListener('window', 'pageshow', (event) => {
     if (event.persisted) setPending(null)
   })
@@ -44,6 +45,7 @@ export function SignInOptions({
       : '/')
 
   const startSignIn = (provider: 'google' | 'microsoft') => {
+    if (pending) return
     const callback = includeViewerHash
       ? viewerReturnPath(resolveCallback(), latestViewerHash())
       : resolveCallback()
@@ -56,6 +58,11 @@ export function SignInOptions({
       shouldLoadAnalytics: root?.analyticsConsent?.shouldLoadAnalytics ?? false,
     })
     setPending(provider)
+    setFailed(false)
+    const fail = () => {
+      setPending(null)
+      setFailed(true)
+    }
     void signIn
       .social({
         provider,
@@ -65,13 +72,14 @@ export function SignInOptions({
         errorCallbackURL:
           errorCallbackURL ?? `/sign-in?next=${encodeURIComponent(callback)}`,
       })
-      .then(
-        (result) => {
-          if (result?.error) setPending(null)
-        },
-        () => setPending(null),
-      )
+      .then((result) => {
+        if (result?.error) fail()
+      }, fail)
   }
+  const providerState = (provider: 'google' | 'microsoft') =>
+    pending === provider
+      ? { 'aria-disabled': true, 'aria-busy': true }
+      : { disabled: disabled || pending !== null }
   const spinner = (
     <CircleNotchIcon
       className="size-4 motion-safe:animate-spin motion-safe:[animation-duration:var(--anim-spin-duration)]"
@@ -86,7 +94,7 @@ export function SignInOptions({
         variant="outline"
         className={authProviderButtonClassName}
         onClick={() => startSignIn('google')}
-        disabled={disabled || pending !== null}
+        {...providerState('google')}
         data-regression-primary={regressionPrimary}
       >
         {pending === 'google' ? spinner : <GoogleMark />}
@@ -100,7 +108,7 @@ export function SignInOptions({
         variant="outline"
         className={authProviderButtonClassName}
         onClick={() => startSignIn('microsoft')}
-        disabled={disabled || pending !== null}
+        {...providerState('microsoft')}
       >
         {pending === 'microsoft' ? spinner : <MicrosoftMark />}
         <span>
@@ -112,6 +120,11 @@ export function SignInOptions({
         </span>
         <LastUsedBadge method="microsoft" />
       </Button>
+      {failed ? (
+        <p role="alert" className="text-destructive m-0 text-sm">
+          {t('signin.error.generic')}
+        </p>
+      ) : null}
     </Stack>
   )
 }
