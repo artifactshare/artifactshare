@@ -40,7 +40,8 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 | ブラウザからファイルを送る操作 | アップロード | upload | `upload` | — |
 | 認証してアカウントに入る操作 | ログイン | sign in | `sign-in` | サインイン、ログオン |
 | 製品を使い始めること（ページ名・概念） | 始め方 | get started | `/start` | 導入、ui:利用開始、ui:セットアップ |
-| AI ツールとつないで使う方法のページ | AI 連携 | AI integrations | `/share-with-ai` | AI と使う、AI から使う、AI での使い方、en:Use with AI |
+| AI ツールとつないだあとにできることのページ | AI 連携 | AI integrations | `/share-with-ai` | AI と使う、AI から使う、AI での使い方、en:Use with AI |
+| AI ツールに Artifact Share をつなぐ設定手順のページ | AI の接続手順 | Connect AI tools | `/connect` | AI ツールと接続 |
 | 使い始めを促す行動ボタン | 無料で始める | Start for free | — | 今すぐ登録 |
 | 内容の該当箇所への反応 | コメント | comment | `comments` | フィードバック、注釈 |
 | 前回の閲覧境界より後に他の投稿者が書いたコメント | 新着 | New | `comments.new` | — |
