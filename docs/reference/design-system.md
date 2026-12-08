@@ -558,10 +558,13 @@ visual 検出器の負の対照は `pnpm visual:fault-injection` で実行する
 
 ### Grouped Settings navigation
 
-Settings uses purpose groups in this order: Your settings, Workspace, Review,
-Plan, Workspace info. The desktop sidebar and mobile bottom sheet share the
-same role-filtered items; empty groups are omitted. On narrow screens the
-trigger names the current item followed by its group. Selecting a link closes
+Settings uses three purpose groups in this order: Your settings (AI tools and
+CLI, analytics), Workspace (general, members, bots, external access,
+integrations) and Administration (activity, inventory, plan and billing). The
+desktop sidebar and mobile bottom sheet share the same role-filtered items;
+empty groups are omitted. The current page's name is the page heading and the
+last breadcrumb item. On narrow screens the trigger names the current item
+followed by its group. Selecting a link closes
 the sheet. The dialog primitive owns Escape, focus containment and return.
 
 The storage meter belongs below the used amount. Its neutral track remains
