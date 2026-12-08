@@ -59,7 +59,7 @@ export interface ShareWithAiContent {
 const EN: ShareWithAiContent = {
   title: 'Use Artifact Share with AI',
   intro:
-    'Artifact Share turns HTML made by AI into browser links your team can open. Markdown, folders, and static sites work too. The same link can be updated, commented on, and organized into projects.',
+    'Artifact Share turns HTML made by AI into browser links your team can open. Markdown, PDF, MP4 video, folders, and static sites work too. The same link can be updated, commented on, and organized into projects.',
   connectLead: {
     before: 'Set up MCP or the CLI from the ',
     link: 'connect guide',
@@ -185,7 +185,7 @@ const EN: ShareWithAiContent = {
 const JA: ShareWithAiContent = {
   title: 'Artifact Share を AI と使う',
   intro:
-    'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにします。Markdown、フォルダ、静的サイトにも対応。同じ URL のまま更新し、コメントやプロジェクト整理も使えます。',
+    'Artifact Share は、AI が作った HTML をブラウザで開けるリンクにします。Markdown、PDF、MP4 動画、フォルダ、静的サイトにも対応。同じ URL のまま更新し、コメントやプロジェクト整理も使えます。',
   connectLead: {
     before: '始め方は',
     link: '接続ガイド',

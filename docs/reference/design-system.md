@@ -493,7 +493,7 @@ UX Bar の「コピー」と、現行 UI の要件に整合させる。
 | プロジェクトに入れていない、自分のファイルの置き場 | 自分のファイル | My files | ホーム（置き場の意味で） |
 | 他人のファイルや一覧で、プロジェクトに入っていないこと | プロジェクトなし | No project | ホーム |
 | `/share-with-ai` とそのページの呼び名 | AI と使う | Use with AI | AI から使う、AI での使い方 |
-| 共有できる形式 | HTML、Markdown、PDF、MP4 動画、静的サイト | HTML, Markdown, PDF, MP4 video, and static sites | 一部だけを挙げる並び |
+| 共有できる形式（`app/lib/shareable-formats.ts` の `SHAREABLE_FORMATS`） | HTML、Markdown、PDF、MP4 動画、静的サイト | HTML, Markdown, PDF, MP4 video, and static sites | 一部だけを挙げる並び |
 
 「ホーム」はページ名（上部バーと下部タブのホーム、プロジェクトのホーム）にだけ使う。参加は一覧と通知の設定であり、閲覧や投稿の権限は変えない。権限はメンバーのロールで説明する。
 

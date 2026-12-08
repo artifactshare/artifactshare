@@ -1,3 +1,4 @@
+import { SHAREABLE_FORMATS } from './shareable-formats'
 import { APEX_HOST } from './hosts'
 import {
   AUTH_BASE_PATH,
@@ -80,8 +81,7 @@ const AGENT_ROUTING_INTENTS = {
 
 export const agentSurface = {
   name: 'Artifact Share',
-  description:
-    'Artifact Share turns HTML, Markdown, folders, and static sites into stable share URLs with app-managed access control, versioned updates, sandboxed rendering, and creator-visible view history.',
+  description: `Artifact Share turns ${SHAREABLE_FORMATS.en} into stable share URLs with app-managed access control, versioned updates, sandboxed rendering, and creator-visible view history.`,
   homepage: apex,
   docs: apexUrl('/connect'),
   openapi: apexUrl('/openapi.json'),
@@ -203,7 +203,7 @@ export const openapiStub = openapiSurface
 export const llmsTxt = [
   '# Artifact Share',
   '',
-  'Artifact Share turns AI-built HTML, Markdown, folders, and static sites into stable share URLs.',
+  `Artifact Share turns AI-built ${SHAREABLE_FORMATS.en} into stable share URLs.`,
   'Updates, comments, and project organization are all available from AI.',
   '',
   '## When you receive an Artifact Share URL',
@@ -281,7 +281,7 @@ export const capabilitiesMd = [
   '',
   '## Overview',
   '',
-  'Artifact Share turns HTML, Markdown, folders, and static sites into stable share URLs.',
+  `Artifact Share turns ${SHAREABLE_FORMATS.en} into stable share URLs.`,
   'Every feature — sharing, updating, commenting, and project organization — is available from AI.',
   '',
   '## Routes',

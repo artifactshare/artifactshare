@@ -1,3 +1,4 @@
+import { SHAREABLE_FORMATS } from '~/lib/shareable-formats'
 import { PublicHeader } from '~/components/app/public-header'
 import { Fragment } from 'react'
 import { Link } from 'react-router'
@@ -147,7 +148,9 @@ export function AboutPage({
                         <dt className="text-muted-foreground text-xs font-medium">
                           {t(labelKey)}
                         </dt>
-                        <dd className="m-0 text-sm">{t(valueKey)}</dd>
+                        <dd className="m-0 text-sm">
+                          {t(valueKey, { formats: SHAREABLE_FORMATS[locale] })}
+                        </dd>
                       </Fragment>
                     ))}
                   </dl>

@@ -53,9 +53,12 @@ export async function recordView(
   const counted = existing.every((value) => value === null)
 
   if (counted) {
+    const viewerUserId = identifier.kind === 'user' ? identifier.id : null
     await sql`
       UPDATE shareables
-      SET view_count = view_count + 1, last_accessed_at = ${viewedAt}
+      SET view_count = view_count
+          + CASE WHEN owner_user_id = ${viewerUserId} THEN 0 ELSE 1 END,
+        last_accessed_at = ${viewedAt}
       WHERE id = ${shareableId}
     `.execute(db)
   }

@@ -1,3 +1,4 @@
+import { SHAREABLE_FORMATS } from '~/lib/shareable-formats'
 import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
 import { useState } from 'react'
 import {
@@ -526,7 +527,7 @@ function BeforeAfterSection() {
 }
 
 function LoopSection() {
-  const { t } = useT()
+  const { t, locale } = useT()
   return (
     <section className="py-18 md:py-22">
       <div className={CONTAINER}>
@@ -537,7 +538,7 @@ function LoopSection() {
             first
             index="1"
             title={t('lp.loop.s1.title')}
-            body={t('lp.loop.s1.body')}
+            body={t('lp.loop.s1.body', { formats: SHAREABLE_FORMATS[locale] })}
           />
           <StepColumn
             index="2"
