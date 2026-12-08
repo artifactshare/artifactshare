@@ -21,13 +21,15 @@ const LABELS = {
   SuspendOrResumeLink: 'an operator pauses or resumes the link',
   ChangeExpiry: 'the link expiry changes or passes',
   ToggleLinkSharing: 'an admin turns link sharing on or off',
-  ChangeBaseVisibility: 'the project switches between everyone and invited people',
+  ChangeBaseVisibility:
+    'the project switches between everyone and invited people',
   ArchiveOrRestoreProject: 'the project is archived or restored',
   ChangeAudience: 'the viewer is added to or removed from the project audience',
-  ChangeArtifactGrant: 'the artifact is shared with or unshared from the viewer',
+  ChangeArtifactGrant:
+    'the artifact is shared with or unshared from the viewer',
   ChangeMembership: 'the viewer is removed, restored, promoted, or demoted',
-  StopOrRestartBot: 'the bot is stopped or restarted',
-  ChangeEmailVerification: 'the viewer signs in with or without a verified email',
+  ChangeEmailVerification:
+    'the viewer signs in with or without a verified email',
   JoinProject: 'the viewer joins the project',
   LeaveProject: 'the viewer leaves the project',
   ViewArtifact: 'the viewer opens the artifact',
