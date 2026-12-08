@@ -155,6 +155,30 @@ test('backward mouse selection uses ordered Range endpoints', async () => {
   expect((await selection()).quotedText).toBe('item one List')
 })
 
+test('touch selection reports without a mouseup', async () => {
+  const doc = await fixture(html)
+  const win = doc.defaultView! as Window & typeof globalThis
+  const select = () => {
+    const range = doc.createRange()
+    range.selectNodeContents(doc.querySelector('#tt')!)
+    doc.getSelection()!.removeAllRanges()
+    doc.getSelection()!.addRange(range)
+  }
+  select()
+  // test-wait: elapsed-time — a mouse-only selection must stay silent past the 250ms touch debounce
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  expect(messages.some((m) => m.kind === 'text-selection')).toBe(false)
+  doc.getSelection()!.removeAllRanges()
+  doc.querySelector('#tt')!.dispatchEvent(
+    new win.PointerEvent('pointerdown', {
+      bubbles: true,
+      pointerType: 'touch',
+    }),
+  )
+  select()
+  expect((await selection()).quotedText).toBe('lowercase words shown upper')
+})
+
 test('mouse selection stays exact inside a scaled frame', async () => {
   const doc = await fixture(html)
   frame.style.transformOrigin = 'top left'
