@@ -52,6 +52,38 @@ describe('views.server', () => {
     ).resolves.toEqual({ view_count: 0 })
   })
 
+  test("leaves the owner's own views out of the view count", async () => {
+    const { db } = await setup()
+    const kv = memoryKv()
+
+    const own = await recordView(
+      db,
+      kv,
+      's1',
+      { kind: 'user', id: 'u1' },
+      { hmacSecret: 'test-secret', now: '2026-06-29T00:00:00.000Z' },
+    )
+    await recordView(
+      db,
+      kv,
+      's1',
+      { kind: 'user', id: 'u2' },
+      { hmacSecret: 'test-secret', now: '2026-06-29T00:01:00.000Z' },
+    )
+
+    expect(own).toEqual({ counted: true })
+    await expect(
+      db
+        .selectFrom('shareables')
+        .select(['view_count', 'last_accessed_at'])
+        .where('id', '=', 's1')
+        .executeTakeFirstOrThrow(),
+    ).resolves.toEqual({
+      view_count: 1,
+      last_accessed_at: '2026-06-29T00:01:00.000Z',
+    })
+  })
+
   test('counts signed-in views only once inside the KV dedup window while updating recency', async () => {
     const { db } = await setup()
     const kv = memoryKv()
