@@ -227,6 +227,8 @@ describe('/api/cli/artifacts/:id/download/*', () => {
         sql`INSERT INTO users (id, email, email_verified, name, kind, workspace_id, created_at, updated_at) VALUES ('bot1', 'bot1@example.test', 1, 'Test Bot', 'bot', 'ws1', '2026-01-01', '2026-01-01')`,
         sql`INSERT INTO artifact_containers (id, workspace_id, kind, name, base_visibility, created_by_id, created_at, updated_at) VALUES ('project-1', 'ws1', 'project', 'Approved project', 'workspace', 'bot1', '2026-01-01', '2026-01-01')`,
         sql`INSERT INTO shareables (id, workspace_id, owner_user_id, container_id, name, artifact_kind, visibility, created_at, updated_at) VALUES ('site123abc', 'ws1', 'bot1', 'project-1', 'Site', 'static_site', 'workspace', '2026-01-01', '2026-01-01')`,
+        sql`INSERT INTO agent_profiles (id, user_id, workspace_id, created_at) VALUES ('agent-1', 'bot1', 'ws1', '2026-01-01')`,
+        sql`INSERT INTO cli_family_authorities (family_id, user_id, preset, workspace_id, project_id, project_name_snapshot, agent_profile_id, status, created_at, updated_at) VALUES ('family-1', 'bot1', 'agent', 'ws1', 'project-1', 'Approved project', 'agent-1', 'active', '2026-01-01', '2026-01-01')`,
       ])
         await row.execute(audit.db)
       createDbMock.mockReturnValue(audit.db)
@@ -234,7 +236,7 @@ describe('/api/cli/artifacts/:id/download/*', () => {
       const response = await loader({
         context: routeContext({
           user: botSessionUser(),
-          cliAuthority: agentAuthority(),
+          cliAuthority: agentAuthority({ ordinaryBot: true }),
           ctx: audit.ctx,
         }),
         params: { id: 'site123abc', '*': 'assets/app.js' },
