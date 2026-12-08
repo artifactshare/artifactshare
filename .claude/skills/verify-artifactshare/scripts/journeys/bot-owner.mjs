@@ -18,6 +18,7 @@ import { join } from 'node:path'
 import {
   actUntil,
   capture,
+  chooseProjectCandidate,
   evidenceDir,
   openRun,
   runCli,
@@ -232,20 +233,17 @@ try {
   await addDialog
     .getByRole('textbox', { name: t('team.bots.add.nameLabel') })
     .fill(adminBot)
-  const picker = addDialog.locator('#bot-project')
-  await picker.waitFor()
-  const candidate = new RegExp(`^${project}`, 'u')
-  if ((await picker.getAttribute('role')) === 'combobox') {
-    await picker.fill(project)
-    await addDialog.getByRole('option', { name: candidate }).click()
-  } else {
-    await picker.getByRole('button', { name: candidate }).click()
-  }
+  const pickerForm = await chooseProjectCandidate(
+    page,
+    addDialog,
+    project,
+    t('team.bots.add.projectLabel'),
+  )
   await addDialog
     .getByRole('button', { name: t('team.bots.add.submit') })
     .click()
   await takeToken(page)
-  step('the admin creates a second bot the ordinary way')
+  step('the admin creates a second bot the ordinary way', { pickerForm })
 
   // Settings lists the project-made bot as an ordinary workspace bot, owned by
   // the member who made it.
