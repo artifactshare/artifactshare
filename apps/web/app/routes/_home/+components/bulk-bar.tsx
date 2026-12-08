@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useFetcher, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
-import { CheckIcon, HouseIcon, StackIcon } from '@phosphor-icons/react'
+import { CheckIcon, FolderDashedIcon, StackIcon } from '@phosphor-icons/react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -248,7 +248,7 @@ function BulkMoveDialog({
           >
             {destinations.inbox !== null ? (
               <BulkMoveOption
-                icon={<HouseIcon size={16} aria-hidden="true" />}
+                icon={<FolderDashedIcon size={16} aria-hidden="true" />}
                 label={homeLabel}
                 selected={selected === INBOX_VALUE}
                 disabled={uniformContainer && destinations.inbox.isCurrent}

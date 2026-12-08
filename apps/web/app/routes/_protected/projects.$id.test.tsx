@@ -1170,7 +1170,7 @@ describe('project action menu', () => {
 
   test('joined viewer without edit permission sees the leave action', () => {
     const html = renderJa(createElement(MemberDetailActions, props() as never))
-    expect(html).toContain('参加をやめる')
+    expect(html).toContain('フォローをやめる')
   })
 
   test('archived project does not show Slack notification menu item', () => {

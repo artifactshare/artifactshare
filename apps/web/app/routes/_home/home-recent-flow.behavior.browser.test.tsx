@@ -74,7 +74,7 @@ const cases = [
   },
   {
     relation: 'project',
-    label: 'Joined projects',
+    label: 'Followed projects',
     expected: { relation: 'project', unread: '1' },
   },
   {

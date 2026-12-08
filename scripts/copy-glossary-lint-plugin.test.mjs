@@ -10,6 +10,7 @@ import {
   extractTypeScriptCopy,
   findViolations,
   parseGlossary,
+  PUBLIC_COPY_MODULES,
 } from './copy-glossary-lint-plugin.mjs'
 
 test('extracts deny words and product sentences', () => {
@@ -245,10 +246,7 @@ test('lint rule reports deny words and summary drift', () => {
         bad: 'Artifact',
       }),
     )
-    for (const name of [
-      'getting-started-content.ts',
-      'share-with-ai-content.ts',
-    ])
+    for (const name of PUBLIC_COPY_MODULES)
       writeFixture(
         root,
         `apps/web/app/lib/${name}`,
