@@ -1,6 +1,7 @@
 import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { cn } from '~/lib/utils'
 import { BillingSelection } from '~/components/app/billing-toggle'
 import { PlanCard } from '~/components/app/plan-card'
 import { PublicFooter } from '~/components/app/public-footer'
@@ -45,6 +46,12 @@ export function PricingPage({
   const c = PRICING_COPY[locale]
   const [currency, setCurrency] = useState(initialCurrency)
   const [interval, setBillingInterval] = useState<PriceInterval>('month')
+  const [compareAll, setCompareAll] = useState(false)
+  const comparisonRows = c.comparison.map((row) => {
+    const values = comparisonValuesForCurrency(row.values, currency)
+    return { row, values, same: values.every((value) => value === values[0]) }
+  })
+  const hasSameRows = comparisonRows.some(({ same }) => same)
   const checkoutHref = (plan: BillingPlan) =>
     pricingCheckoutHref(plan, interval, currency, signedIn, locale)
   return (
@@ -124,10 +131,14 @@ export function PricingPage({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {c.comparison.map((row, rowIndex) => (
+                {comparisonRows.map(({ row, values, same }, rowIndex) => (
                   <TableRow
                     key={`comparison-row-${rowIndex}`}
-                    className="hover:bg-transparent"
+                    data-same-in-every-plan={same ? '' : undefined}
+                    className={cn(
+                      'hover:bg-transparent',
+                      same && !compareAll && 'max-sm:hidden',
+                    )}
                   >
                     <TableHead
                       className="py-3 whitespace-normal max-sm:px-1"
@@ -135,25 +146,34 @@ export function PricingPage({
                     >
                       {row.label}
                     </TableHead>
-                    {comparisonValuesForCurrency(row.values, currency).map(
-                      (value, planIndex) => {
-                        const plan = (['free', 'plus', 'team'] as const)[
-                          planIndex
-                        ]
-                        return (
-                          <TableCell
-                            className="py-3 text-center whitespace-normal max-sm:px-1"
-                            key={`comparison-${rowIndex}-${plan}`}
-                          >
-                            {value}
-                          </TableCell>
-                        )
-                      },
-                    )}
+                    {values.map((value, planIndex) => {
+                      const plan = (['free', 'plus', 'team'] as const)[
+                        planIndex
+                      ]
+                      return (
+                        <TableCell
+                          className="py-3 text-center whitespace-normal max-sm:px-1"
+                          key={`comparison-${rowIndex}-${plan}`}
+                        >
+                          {value}
+                        </TableCell>
+                      )
+                    })}
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
+            {hasSameRows ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-4 w-full sm:hidden"
+                aria-expanded={compareAll}
+                onClick={() => setCompareAll((value) => !value)}
+              >
+                {compareAll ? c.compareDifferences : c.compareAll}
+              </Button>
+            ) : null}
           </div>
           <div>
             <h2 className="m-0 mb-4 text-2xl font-semibold">{c.faq}</h2>

@@ -49,6 +49,8 @@ export type PricingCopy = {
   howTo: string
   signIn: string
   comparisonFeature: string
+  compareAll: string
+  compareDifferences: string
   choose: Record<BillingPlan, string>
   recommended: string
   plans: Record<BillingPlan, PlanCopy>
@@ -156,6 +158,8 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
         howTo: '使い方',
         signIn: 'ログイン',
         comparisonFeature: '機能',
+        compareAll: 'すべて比較',
+        compareDifferences: '違いだけ表示',
         choose: {
           free: '無料で始める',
           plus: 'Plus を選ぶ',
@@ -281,6 +285,8 @@ const makeCopy = (locale: 'en' | 'ja'): PricingCopy => {
         howTo: 'How it works',
         signIn: 'Sign in',
         comparisonFeature: 'Feature',
+        compareAll: 'Compare all',
+        compareDifferences: 'Show differences only',
         choose: {
           free: 'Start for free',
           plus: 'Choose Plus',
