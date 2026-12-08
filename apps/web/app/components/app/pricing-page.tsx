@@ -108,7 +108,7 @@ export function PricingPage({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead
-                    className="py-3 whitespace-normal max-sm:w-[31%] max-sm:px-1"
+                    className="py-3 whitespace-normal max-sm:w-1/3 max-sm:px-1"
                     scope="col"
                   >
                     {c.comparisonFeature}
