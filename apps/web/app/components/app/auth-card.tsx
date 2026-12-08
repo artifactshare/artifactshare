@@ -3,25 +3,39 @@ import { Alert, AlertDescription } from '~/components/ui/alert'
 import { FocusedFlowBrand } from '~/components/app/focused-flow-brand'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
+import { cn } from '~/lib/utils'
 
 export function AuthCard({
   mark = false,
+  wide = false,
   title,
   sub,
   children,
   footer,
+  'data-regression-region': regressionRegion,
+  contentRegion,
 }: {
   mark?: boolean
+  wide?: boolean
   title: ReactNode
   sub: ReactNode
   children: ReactNode
   footer?: ReactNode
+  'data-regression-region'?: string
+  contentRegion?: string
 }) {
   return (
     <Stack gap="0" align="center" justify="center" asChild>
-      <main className="bg-surface-warm flex min-h-screen flex-col">
+      <main
+        className="bg-surface-warm flex min-h-screen flex-col"
+        data-regression-region={regressionRegion}
+      >
         <div className="flex w-full flex-1 items-center justify-center px-6 py-12">
-          <Stack gap="0" className="w-full max-w-80 text-center">
+          <Stack
+            gap="0"
+            className={cn('w-full text-center', wide ? 'max-w-md' : 'max-w-80')}
+            data-regression-region={contentRegion}
+          >
             {mark ? <FocusedFlowBrand /> : null}
             <h1 className="text-foreground m-0 text-xl font-semibold">
               {title}

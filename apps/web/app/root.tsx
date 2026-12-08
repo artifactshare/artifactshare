@@ -17,7 +17,7 @@ import { useEffect } from 'react'
 import './app.css'
 import { useErrorDocument } from '~/lib/error-document'
 import { BrandMark } from '~/components/app/brand-mark'
-import { guideFocusRingRoundedClassName } from '~/components/app/guide-styles'
+import { Button } from '~/components/ui/button'
 import {
   Empty,
   EmptyHeader,
@@ -245,26 +245,31 @@ export function ErrorBoundary({
   return (
     <main
       data-screen-capture-error="route-error-boundary"
-      className="flex min-h-dvh flex-col p-4"
+      className="bg-surface-warm flex min-h-dvh flex-col items-center justify-center px-6 py-12 text-center"
     >
-      <a
-        href={appOrigin ? new URL('/', appOrigin).href : '/'}
-        aria-label={messages['vw.homeLink']}
-        className={`inline-flex items-center gap-2 self-start font-semibold ${guideFocusRingRoundedClassName}`}
-      >
-        <BrandMark size={16} aria-hidden="true" />
-        Artifact Share
-      </a>
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>
-            <h1>{messages[`root.error.${kind}.title`]}</h1>
-          </EmptyTitle>
-          <EmptyDescription>
-            {messages[`root.error.${kind}.description`]}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <div className="flex w-full max-w-80 flex-col items-center">
+        <p className="text-foreground m-0 mb-4 inline-flex items-center gap-2 text-sm font-semibold">
+          <BrandMark size={16} aria-hidden="true" />
+          Artifact Share
+        </p>
+        <Empty className="p-0">
+          <EmptyHeader>
+            <EmptyTitle>
+              <h1 className="text-foreground m-0 text-xl font-semibold">
+                {messages[`root.error.${kind}.title`]}
+              </h1>
+            </EmptyTitle>
+            <EmptyDescription>
+              {messages[`root.error.${kind}.description`]}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+        <Button asChild className="mt-6">
+          <a href={appOrigin ? new URL('/', appOrigin).href : '/'}>
+            {messages['unavailable.back']}
+          </a>
+        </Button>
+      </div>
     </main>
   )
 }

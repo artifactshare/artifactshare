@@ -412,8 +412,8 @@ test.each(SUPPORTED_LOCALES)(
         expect(linksOutsideConsent[0]?.getAttribute('href')).toBe(
           'https://artifactshare.com/',
         )
-        expect(linksOutsideConsent[0]?.getAttribute('aria-label')).toBe(
-          MESSAGES[locale]['vw.homeLink'],
+        expect(linksOutsideConsent[0]?.textContent).toBe(
+          MESSAGES[locale]['unavailable.back'],
         )
         expect(
           Boolean(
