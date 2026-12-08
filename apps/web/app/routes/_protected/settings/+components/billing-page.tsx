@@ -137,8 +137,6 @@ export default function BillingPage({
       ) : null}
 
       <SettingsSection
-        headingId="billing-heading"
-        title={t('billing.title')}
         description={
           !loaderData.canManage ? t('billing.readOnly.body') : t('billing.body')
         }
@@ -772,7 +770,7 @@ function ChangeContractOption({
         onOpenChange={setOpen}
         awaitResult
         returnFocusId={`billing-change-${plan}-${interval}`}
-        fallbackFocusId="billing-heading"
+        fallbackFocusId="settings-page-heading"
         title={t('billing.confirm.title')}
         description={t('billing.confirm.body', {
           plan: t(`billing.plan.${plan}`),

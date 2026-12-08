@@ -75,10 +75,7 @@ export default function ApiTokensPage({
   return (
     <SettingsPage>
       {successCount > 0 && <StatusBanner key={successCount} status="ok" />}
-      <SettingsSection
-        title={t('settings.connections')}
-        description={t('settings.connections.body')}
-      />
+      <SettingsSection description={t('settings.connections.body')} />
       <CliSessionsSection
         cliFamilies={loaderData.cliFamilies}
         onRevoked={onRevoked}

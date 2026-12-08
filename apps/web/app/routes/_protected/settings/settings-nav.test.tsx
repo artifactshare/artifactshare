@@ -51,6 +51,7 @@ test.each(['en', 'ja'] as const)(
       expect(paths).toEqual([
         '/settings/tokens',
         '/settings/analytics',
+        '/settings/general',
         '/settings',
         ...(admin ? ['/settings/bots'] : []),
         '/settings/external-access',
@@ -58,11 +59,16 @@ test.each(['en', 'ja'] as const)(
         ...(admin ? ['/settings/activity'] : []),
         ...(admin && kind === 'team' ? ['/settings/inventory'] : []),
         '/settings/billing',
-        '/settings/general',
       ])
-      expect(html.includes(bindI18n(locale).t('settings.group.review'))).toBe(
-        admin,
+      const { t } = bindI18n(locale)
+      const groupHeadings = [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map(
+        (m) => m[1],
       )
+      expect(groupHeadings).toEqual([
+        t('settings.group.your'),
+        t('settings.group.workspace'),
+        ...(admin ? [t('settings.group.admin')] : []),
+      ])
       if (admin && kind === 'team')
         expect(html).toMatch(
           /aria-current="page"[^>]*href="\/settings\/inventory"/,
@@ -73,12 +79,7 @@ test.each(['en', 'ja'] as const)(
 
 test.each([
   ['/settings/', '/settings', 'Members', 'Workspace'],
-  [
-    '/settings/general/details',
-    '/settings/general',
-    'General',
-    'Workspace info',
-  ],
+  ['/settings/general/details', '/settings/general', 'General', 'Workspace'],
   ['/settings/unknown', null, 'Settings', null],
 ])('marks only the matching item for %s', (path, activePath, label, group) => {
   language.locale = 'en'
@@ -109,11 +110,11 @@ test('links and marks items under the route that mounts the shell', () => {
   expect(paths).toEqual([
     '/dev/settings/team-member/tokens',
     '/dev/settings/team-member/analytics',
+    '/dev/settings/team-member/general',
     '/dev/settings/team-member',
     '/dev/settings/team-member/external-access',
     '/dev/settings/team-member/integrations',
     '/dev/settings/team-member/billing',
-    '/dev/settings/team-member/general',
   ])
   const active = [
     ...html.matchAll(/aria-current="page"[^>]*href="([^"]+)"/g),
