@@ -30,3 +30,13 @@ export function pageTitleMeta(key: TKey) {
   return ({ matches }: { matches: readonly TitleMatch[] }) =>
     catalogPageTitle(matches, key)
 }
+
+export function projectPageTitle(
+  matches: readonly TitleMatch[],
+  key: TKey,
+  projectName: string | undefined,
+) {
+  return projectName
+    ? pageTitle(`${t(rootLocale(matches), key)} · ${projectName}`)
+    : []
+}

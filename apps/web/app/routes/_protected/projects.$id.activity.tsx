@@ -2,7 +2,7 @@ import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { useMemo, useState } from 'react'
 import { Link, useFetcher } from 'react-router'
 import type { Route } from './+types/projects.$id.activity'
-import { pageTitle } from '~/lib/page-title'
+import { projectPageTitle } from '~/lib/page-title'
 import type { AppShellHandle } from './+components/app-shell'
 import { StackIcon } from '@phosphor-icons/react'
 import { ProjectPageBreadcrumb } from '~/components/app/project-page-breadcrumb'
@@ -198,7 +198,10 @@ export default function ProjectActivity({
   )
 }
 
-export function meta({ loaderData }: Route.MetaArgs) {
-  const name = loaderData?.ctx.projectName
-  return name ? pageTitle(name) : []
+export function meta({ matches, loaderData }: Route.MetaArgs) {
+  return projectPageTitle(
+    matches,
+    'project.activityHistory',
+    loaderData?.ctx.projectName,
+  )
 }

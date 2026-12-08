@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 import { matchRoutes, type RouteObject } from 'react-router'
 import { discoverRoutes } from '~/routes'
+import { meta as activityMeta } from './_protected/projects.$id.activity'
+import { meta as filesMeta } from './_protected/projects.$id.files'
+
+vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 type RouteEntry = ReturnType<typeof discoverRoutes>[number]
 
@@ -24,6 +28,7 @@ const routes = discoverRoutes(false).map(toRouteObject)
 
 /** Signed-in and sign-in pages whose tab, history entry and announcement need a name. */
 const TITLED_PAGES = [
+  '/',
   '/recent',
   '/files',
   '/projects',
@@ -60,5 +65,17 @@ describe('page titles', () => {
     const leaf = matches.at(-1)?.route.handle as { file: string } | undefined
 
     expect(leaf && exportsMeta(leaf.file)).toBe(true)
+  })
+})
+
+describe('project sub-page titles', () => {
+  const matches = [{ id: 'root', loaderData: { locale: 'ja' } }]
+  const loaderData = { ctx: { projectName: 'Launch' } }
+
+  test.each([
+    ['files', filesMeta, 'ファイル · Launch · Artifact Share'],
+    ['activity', activityMeta, '動きの履歴 · Launch · Artifact Share'],
+  ] as const)('the %s tab names itself and its project', (_, meta, title) => {
+    expect(meta({ matches, loaderData } as never)).toEqual([{ title }])
   })
 })

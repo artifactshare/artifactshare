@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useFetcher } from 'react-router'
 import { StackIcon } from '@phosphor-icons/react'
 import type { Route } from './+types/projects.$id.files'
-import { pageTitle } from '~/lib/page-title'
+import { projectPageTitle } from '~/lib/page-title'
 import type { AppShellHandle } from './+components/app-shell'
 import { ProjectPageBreadcrumb } from '~/components/app/project-page-breadcrumb'
 import { Button } from '~/components/ui/button'
@@ -301,7 +301,10 @@ function mergeProjectFilePages(pages: LoaderData[]) {
   return files
 }
 
-export function meta({ loaderData }: Route.MetaArgs) {
-  const name = loaderData?.ctx.projectName
-  return name ? pageTitle(name) : []
+export function meta({ matches, loaderData }: Route.MetaArgs) {
+  return projectPageTitle(
+    matches,
+    'project.filesPageTitle',
+    loaderData?.ctx.projectName,
+  )
 }
