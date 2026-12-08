@@ -51,7 +51,7 @@ export function PublicHeader({
     >
       <a
         href={`#${PUBLIC_MAIN_ID}`}
-        className="bg-background text-foreground focus-visible:outline-ring sr-only rounded-[var(--r-sm)] px-3 py-2 text-sm font-semibold focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus-visible:outline-2"
+        className="bg-background text-foreground focus-visible:outline-ring sr-only rounded-[var(--r-sm)] text-sm font-semibold focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-10 focus:px-3 focus:py-2 focus-visible:outline-2"
       >
         {t('lp.nav.skip')}
       </a>
