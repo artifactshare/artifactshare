@@ -19,7 +19,7 @@ import {
   type AuditEventEntry,
   type AuditEventsPageResult,
 } from '~/lib/team-management'
-import type { TKey } from '~/i18n/messages'
+import { MESSAGES, type TKey } from '~/i18n/messages'
 import { truncateCellClassName } from '~/components/form/settings-text-styles'
 
 function activityPageLink(page: number): string {
@@ -164,39 +164,12 @@ function ActivityRow({
   )
 }
 
-const ACTIONS = {
-  'member.remove': true,
-  'member.restore': true,
-  'admin.grant': true,
-  'admin.revoke': true,
-  'owner.transfer': true,
-  'assets.transfer': true,
-  'plan.change': true,
-  'artifact.delete': true,
-  'artifact.publisher_adopted': true,
-  'cli.refresh_credential.revoke': true,
-  'bot.create': true,
-  'bot.destinations.update': true,
-  'bot.owner.transfer': true,
-  'bot.project.remove': true,
-  'bot.stop': true,
-  'bot.credential.reissue': true,
-  'access_request.created': true,
-  'access_request.email.succeeded': true,
-  'access_request.email.failed': true,
-  'access_request.slack.succeeded': true,
-  'access_request.slack.failed': true,
-  'access_request.approved': true,
-  'access_request.rejected': true,
-} as const
-
 function actionText(
   event: AuditEventEntry,
   t: (key: TKey, vars?: Record<string, string | number>) => string,
 ): string {
-  const action = event.action
-  const actionKey = `team.activity.action.${action}` as TKey
-  return action in ACTIONS ? t(actionKey) : action
+  const actionKey = `team.activity.action.${event.action}`
+  return actionKey in MESSAGES.en ? t(actionKey as TKey) : event.action
 }
 
 function actorText(event: AuditEventEntry): string {
