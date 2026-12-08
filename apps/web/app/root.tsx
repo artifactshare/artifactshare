@@ -247,6 +247,7 @@ export function ErrorBoundary({
       data-screen-capture-error="route-error-boundary"
       className="bg-surface-warm flex min-h-dvh flex-col items-center justify-center px-6 py-12 text-center"
     >
+      <title>{`${messages[`root.error.${kind}.title`]} · Artifact Share`}</title>
       <div className="flex w-full max-w-80 flex-col items-center">
         <p className="text-foreground m-0 mb-4 inline-flex items-center gap-2 text-sm font-semibold">
           <BrandMark size={16} aria-hidden="true" />
@@ -264,7 +265,7 @@ export function ErrorBoundary({
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
-        <Button asChild className="mt-6">
+        <Button asChild className="mt-6 max-sm:min-h-11">
           <a href={appOrigin ? new URL('/', appOrigin).href : '/'}>
             {messages['unavailable.back']}
           </a>

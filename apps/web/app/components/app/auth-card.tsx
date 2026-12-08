@@ -37,10 +37,12 @@ export function AuthCard({
             data-regression-region={contentRegion}
           >
             {mark ? <FocusedFlowBrand /> : null}
-            <h1 className="text-foreground m-0 text-xl font-semibold">
+            <h1 className="text-foreground m-0 text-xl font-semibold text-balance">
               {title}
             </h1>
-            <p className="text-muted-foreground m-0 mt-2 text-sm">{sub}</p>
+            <p className="text-muted-foreground m-0 mt-2 text-sm text-pretty">
+              {sub}
+            </p>
             {children}
           </Stack>
         </div>

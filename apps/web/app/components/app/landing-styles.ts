@@ -4,7 +4,7 @@ export const landingTitleClassName =
   'm-0 text-balance text-xl font-semibold text-foreground'
 
 export const landingSubClassName =
-  'm-0 mt-2 mb-6 max-w-landing-sub-max text-sm text-muted-foreground'
+  'm-0 mt-2 mb-6 max-w-md text-pretty text-sm text-muted-foreground'
 
 export const landingDeviceCodeCardSurfaceClassName = cn(
   'border-border bg-muted mb-[var(--spacing-6)] rounded-[var(--r-md)] border',

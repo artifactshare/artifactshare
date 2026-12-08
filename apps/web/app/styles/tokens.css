@@ -50,7 +50,6 @@
   --popover-arrow-transform: rotate(45deg);
   --offset-badge-nudge: -3px;
   --consent-banner-height: 0px;
-  /* This layered gradient cannot be a named background-color utility. */
 
   /* ── radii ── */
   --r-sm: 3px;
