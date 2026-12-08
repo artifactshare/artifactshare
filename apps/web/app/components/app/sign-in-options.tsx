@@ -5,7 +5,10 @@ import { GoogleMark } from './google-mark'
 import { MicrosoftMark } from './microsoft-mark'
 import { LastUsedBadge } from './last-used-badge'
 import { Button } from '~/components/ui/button'
+import { CircleNotchIcon } from '@phosphor-icons/react'
+import { useState } from 'react'
 import { useRouteLoaderData } from 'react-router'
+import { useEventListener } from '~/hooks/use-event-listener'
 import { useT } from '~/hooks/use-t'
 import { signIn } from '~/lib/auth-client'
 import { ANALYTICS_EVENTS, ANALYTICS_PARAMS } from '~/lib/analytics/events'
@@ -26,6 +29,11 @@ export function SignInOptions({
   errorCallbackURL?: string
 }) {
   const { t } = useT()
+  const [pending, setPending] = useState<'google' | 'microsoft' | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEventListener('window', 'pageshow', (event) => {
+    if (event.persisted) setPending(null)
+  })
   const root = useRouteLoaderData<{
     analyticsConsent?: { shouldLoadAnalytics: boolean }
   }>('root')
@@ -37,6 +45,7 @@ export function SignInOptions({
       : '/')
 
   const startSignIn = (provider: 'google' | 'microsoft') => {
+    if (pending) return
     const callback = includeViewerHash
       ? viewerReturnPath(resolveCallback(), latestViewerHash())
       : resolveCallback()
@@ -48,15 +57,35 @@ export function SignInOptions({
       callbackURL: callback,
       shouldLoadAnalytics: root?.analyticsConsent?.shouldLoadAnalytics ?? false,
     })
-    signIn.social({
-      provider,
-      callbackURL: callback,
-      // On failure better-auth redirects here (else its own /api/auth/error,
-      // which in prod bounces to the landing page) and appends ?error= / &error=.
-      errorCallbackURL:
-        errorCallbackURL ?? `/sign-in?next=${encodeURIComponent(callback)}`,
-    })
+    setPending(provider)
+    setFailed(false)
+    const fail = () => {
+      setPending(null)
+      setFailed(true)
+    }
+    void signIn
+      .social({
+        provider,
+        callbackURL: callback,
+        // On failure better-auth redirects here (else its own /api/auth/error,
+        // which in prod bounces to the landing page) and appends ?error= / &error=.
+        errorCallbackURL:
+          errorCallbackURL ?? `/sign-in?next=${encodeURIComponent(callback)}`,
+      })
+      .then((result) => {
+        if (result?.error) fail()
+      }, fail)
   }
+  const providerState = (provider: 'google' | 'microsoft') =>
+    pending === provider
+      ? { 'aria-disabled': true, 'aria-busy': true }
+      : { disabled: disabled || pending !== null }
+  const spinner = (
+    <CircleNotchIcon
+      className="size-4 motion-safe:animate-spin motion-safe:[animation-duration:var(--anim-spin-duration)]"
+      aria-hidden="true"
+    />
+  )
 
   return (
     <Stack gap="2">
@@ -65,11 +94,13 @@ export function SignInOptions({
         variant="outline"
         className={authProviderButtonClassName}
         onClick={() => startSignIn('google')}
-        disabled={disabled}
+        {...providerState('google')}
         data-regression-primary={regressionPrimary}
       >
-        <GoogleMark />
-        <span>{t('lp.cta')}</span>
+        {pending === 'google' ? spinner : <GoogleMark />}
+        <span>
+          {t(pending === 'google' ? 'signin.redirecting.google' : 'lp.cta')}
+        </span>
         <LastUsedBadge method="google" />
       </Button>
       <Button
@@ -77,12 +108,23 @@ export function SignInOptions({
         variant="outline"
         className={authProviderButtonClassName}
         onClick={() => startSignIn('microsoft')}
-        disabled={disabled}
+        {...providerState('microsoft')}
       >
-        <MicrosoftMark />
-        <span>{t('signin.ms.cta')}</span>
+        {pending === 'microsoft' ? spinner : <MicrosoftMark />}
+        <span>
+          {t(
+            pending === 'microsoft'
+              ? 'signin.redirecting.microsoft'
+              : 'signin.ms.cta',
+          )}
+        </span>
         <LastUsedBadge method="microsoft" />
       </Button>
+      {failed ? (
+        <p role="alert" className="text-destructive m-0 text-sm">
+          {t('signin.error.generic')}
+        </p>
+      ) : null}
     </Stack>
   )
 }

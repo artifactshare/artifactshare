@@ -811,7 +811,7 @@ export function MemberDetailActions({
       {loaderData.canUpload ? (
         <Button
           type="button"
-          variant="outline"
+          variant="default"
           size="sm"
           onClick={() => setOpenDialog('upload')}
         >

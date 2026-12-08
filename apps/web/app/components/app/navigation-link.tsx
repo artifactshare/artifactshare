@@ -6,7 +6,7 @@ import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
 
 export const topbarClassName =
-  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[var(--r-sm)] px-2 text-sm text-muted-foreground no-underline hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground max-nav:w-8 max-nav:justify-center max-nav:gap-0 max-nav:p-0'
+  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[var(--r-sm)] px-2 text-sm text-muted-foreground no-underline hover:bg-accent hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-nav:size-11 max-nav:justify-center max-nav:gap-0 max-nav:p-0'
 
 const settingsDisabledClassName =
   'flex items-center gap-[var(--spacing-2)] min-h-8 px-[var(--spacing-3)] rounded-[var(--r-sm)] text-sm text-muted-foreground no-underline hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none max-stack:flex-none hover:text-muted-foreground cursor-not-allowed opacity-50 hover:bg-transparent'

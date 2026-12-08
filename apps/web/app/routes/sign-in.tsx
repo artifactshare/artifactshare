@@ -246,6 +246,7 @@ export default function SignIn() {
               ref={toggleRef}
               type="button"
               variant="link"
+              className="min-h-11 text-sm"
               onClick={() => {
                 if (emailOpen) {
                   setEmailOpen(false)
@@ -261,7 +262,7 @@ export default function SignIn() {
             >
               {emailOpen
                 ? t('signin.email.collapse')
-                : t('signin.email.expand')}
+                : t('signin.email.toggle')}
             </Button>
           </AuthFootnote>
         </>

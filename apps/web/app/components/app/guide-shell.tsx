@@ -172,6 +172,7 @@ export function GuideProse({
   const copiedLabel = t('guide.code.copied')
   const copyAriaLabel = t('guide.code.copyAriaLabel')
   const proseRef = useRef<HTMLDivElement>(null)
+  const statusRef = useRef<HTMLSpanElement>(null)
   // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
   useEffect(() => {
     const prose = proseRef.current
@@ -190,12 +191,15 @@ export function GuideProse({
       clearTimeout(timers.get(button))
       button.textContent = copiedLabel
       button.setAttribute('aria-label', copiedLabel)
+      if (statusRef.current) statusRef.current.textContent = copiedLabel
       timers.set(
         button,
         setTimeout(() => {
           button.textContent = copyLabel
           button.setAttribute('aria-label', copyAriaLabel)
           timers.delete(button)
+          if (timers.size === 0 && statusRef.current)
+            statusRef.current.textContent = ''
         }, 1600),
       )
     }
@@ -213,12 +217,20 @@ export function GuideProse({
     props.dangerouslySetInnerHTML,
   ])
   return (
-    <div
-      ref={proseRef}
-      className={cn(guideProseClassName, className)}
-      {...props}
-    >
-      {children}
-    </div>
+    <>
+      <div
+        ref={proseRef}
+        className={cn(guideProseClassName, className)}
+        {...props}
+      >
+        {children}
+      </div>
+      <span
+        ref={statusRef}
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+      />
+    </>
   )
 }

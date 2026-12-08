@@ -64,7 +64,9 @@ test.each([
     expect(buttons[0]!.textContent).toBe(copy)
     expect(buttons[1]!.textContent).toBe(copied)
     expect(buttons[1]!.getAttribute('aria-label')).toBe(copied)
+    expect(host.querySelector('[role="status"]')!.textContent).toBe(copied)
     await act(async () => vi.advanceTimersByTime(1600))
+    expect(host.querySelector('[role="status"]')!.textContent).toBe('')
     expect(buttons[1]!.textContent).toBe(copy)
     expect(buttons[1]!.getAttribute('aria-label')).toBe(ariaLabel)
   },
@@ -77,6 +79,7 @@ test.each(['en', 'ja'] as const)(
     writeClipboardText.mockResolvedValue(false)
     const button = host.querySelector<HTMLButtonElement>('[data-code-copy]')!
     await act(async () => button.click())
+    expect(host.querySelector('[role="status"]')!.textContent).toBe('')
     expect(button.textContent).toBe(locale === 'ja' ? 'コピー' : 'Copy')
     expect(button.getAttribute('aria-label')).toBe(
       locale === 'ja' ? 'コードをコピー' : 'Copy code',
