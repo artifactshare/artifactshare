@@ -108,9 +108,7 @@
   --spacing-guide-prose-max: 680px;
   --spacing-guide-shell-max: 1040px;
   --spacing-guide-shell-prose-max: 720px;
-  --spacing-landing-title-max: 720px;
   --spacing-landing-sub-max: 540px;
-  --spacing-landing-maintenance-max: 420px;
   --spacing-list-max: 1360px; /* 一覧ページ本文枠の最大幅 */
   --spacing-settings-max: 1320px; /* 設定画面 (管理画面) 本文枠の最大幅 */
   --spacing-bottom-tab-bar: 56px;

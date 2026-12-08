@@ -1,19 +1,13 @@
 import { Link, useRouteLoaderData, useSearchParams } from 'react-router'
 import { PublicFooter } from '~/components/app/public-footer'
-import { AuthBlock } from '~/components/app/auth-card'
-import { BrandMark } from '~/components/app/brand-mark'
+import {
+  AuthBlock,
+  AuthCard,
+  AuthMaintenanceNotice,
+  AuthProviders,
+} from '~/components/app/auth-card'
 import { authEmailLinkClassName } from '~/components/app/auth-styles'
 import { LastUsedBadge } from '~/components/app/last-used-badge'
-import { LandingHero, LandingShell } from '~/components/app/landing-shell'
-import {
-  landingBrandClassName,
-  landingCrumbMarkClassName,
-  landingMaintenanceClassName,
-  landingMarkSurfaceClassName,
-  landingSubClassName,
-  landingTitleClassName,
-} from '~/components/app/landing-styles'
-import { Stack } from '~/components/layout/stack'
 import { SignInOptions } from '~/components/app/sign-in-options'
 import { useT } from '~/hooks/use-t'
 import { safeInternalNext } from '~/lib/safe-next'
@@ -47,45 +41,35 @@ export function Landing({
   const signInHref = `/sign-in?method=email${next ? `&next=${encodeURIComponent(next)}` : ''}`
 
   return (
-    <LandingShell data-regression-region={regression?.regions?.main}>
-      <LandingHero data-regression-region={regression?.regions?.hero}>
-        <div className={landingMarkSurfaceClassName}>
-          <BrandMark
-            size={32}
-            className={landingCrumbMarkClassName}
-            aria-hidden="true"
+    <AuthCard
+      mark
+      title={inviteMode ? t('lp.invite.title') : t('signin.title')}
+      sub={inviteMode ? t('lp.invite.sub') : t('signin.sub')}
+      data-regression-region={regression?.regions?.main}
+      contentRegion={regression?.regions?.hero}
+      footer={
+        <PublicFooter
+          variant="minimal"
+          data-regression-region={regression?.regions?.footer}
+        />
+      }
+    >
+      <AuthProviders>
+        <AuthBlock>
+          <SignInOptions
+            callbackURL={callbackURL}
+            disabled={maintenance}
+            regressionPrimary={regression?.primary}
           />
-        </div>
-        <h1 className={landingBrandClassName}>Artifact Share</h1>
-        <p className={landingTitleClassName}>
-          {inviteMode ? t('lp.invite.title') : t('signin.title')}
-        </p>
-        <Stack gap="6">
-          <p className={landingSubClassName}>
-            {inviteMode ? t('lp.invite.sub') : t('signin.sub')}
-          </p>
-          <AuthBlock>
-            <SignInOptions
-              callbackURL={callbackURL}
-              disabled={maintenance}
-              regressionPrimary={regression?.primary}
-            />
-            <Link to={signInHref} className={authEmailLinkClassName}>
-              {t('signin.email.toggle')}
-              <LastUsedBadge method="email" />
-            </Link>
-          </AuthBlock>
-        </Stack>
-        {maintenance && (
-          <p className={landingMaintenanceClassName}>
-            {t('lp.maintenanceAuth')}
-          </p>
-        )}
-      </LandingHero>
-      <PublicFooter
-        variant="minimal"
-        data-regression-region={regression?.regions?.footer}
-      />
-    </LandingShell>
+          <Link to={signInHref} className={authEmailLinkClassName}>
+            {t('signin.email.toggle')}
+            <LastUsedBadge method="email" />
+          </Link>
+        </AuthBlock>
+      </AuthProviders>
+      {maintenance ? (
+        <AuthMaintenanceNotice>{t('lp.maintenanceAuth')}</AuthMaintenanceNotice>
+      ) : null}
+    </AuthCard>
   )
 }

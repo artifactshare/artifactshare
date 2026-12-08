@@ -5,6 +5,13 @@ import { createDb } from '~/services/db.server'
 import { getReceivedAccessRequestTarget } from '~/modules/sharing'
 import type { Route } from './+types/access-requests'
 import { pageTitleMeta } from '~/lib/page-title'
+import { useT } from '~/hooks/use-t'
+import { listMainClassName } from '~/components/app/page-shell-styles'
+import {
+  AppPageHeader,
+  AppPageHeaderMain,
+  AppPageHeaderTitle,
+} from '~/components/app/app-page-header'
 export async function loader({ url, context }: Route.LoaderArgs) {
   const requestId = url.searchParams.get('request')
   if (!requestId) return null
@@ -29,8 +36,14 @@ export default function AccessRequestsPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const requestId = searchParams.get('request')
+  const { t } = useT()
   return (
-    <main className="bg-background min-h-dvh">
+    <main className={listMainClassName}>
+      <AppPageHeader>
+        <AppPageHeaderMain>
+          <AppPageHeaderTitle>{t('accessRequests.title')}</AppPageHeaderTitle>
+        </AppPageHeaderMain>
+      </AppPageHeader>
       <AccessRequestsSheet
         key={requestId ?? 'list'}
         open

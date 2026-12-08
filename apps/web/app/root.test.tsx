@@ -396,6 +396,9 @@ test.each(SUPPORTED_LOCALES)(
         expect(doc.querySelector('main h1')?.textContent).toBe(
           MESSAGES[locale]['root.error.unexpected.title'],
         )
+        expect(doc.title).toBe(
+          `${MESSAGES[locale]['root.error.unexpected.title']} · Artifact Share`,
+        )
         expect(
           doc.querySelector('main [data-slot="empty-description"]')
             ?.textContent,
@@ -412,8 +415,8 @@ test.each(SUPPORTED_LOCALES)(
         expect(linksOutsideConsent[0]?.getAttribute('href')).toBe(
           'https://artifactshare.com/',
         )
-        expect(linksOutsideConsent[0]?.getAttribute('aria-label')).toBe(
-          MESSAGES[locale]['vw.homeLink'],
+        expect(linksOutsideConsent[0]?.textContent).toBe(
+          MESSAGES[locale]['unavailable.back'],
         )
         expect(
           Boolean(

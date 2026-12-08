@@ -86,6 +86,7 @@ const HOME_LISTS = 'routes/_home/_protected/_layout'
 /** The signed-in pages that share the header and the bottom tab bar. */
 const APP_SHELL_PAGES = [
   'routes/_protected/settings/_layout',
+  'routes/_protected/access-requests',
   'routes/_protected/projects.archived',
   'routes/_protected/projects.$id',
   'routes/_protected/projects.$id.activity',

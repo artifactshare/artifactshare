@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { matchRoutes } from 'react-router'
 import {
@@ -24,6 +25,7 @@ describe('route discovery', () => {
         ['about', 'about'],
         ['connect', 'connect'],
         ['connect.og-image', 'connect/og-image'],
+        ['guides._index', 'guides'],
         ['og-image', 'og-image'],
         ['pricing', 'pricing'],
         ['privacy', 'privacy'],
@@ -184,6 +186,7 @@ describe('app shell ancestry', () => {
     '/projects/p1',
     '/projects/p1/activity',
     '/projects/p1/files',
+    '/access-requests',
   ])('%s renders under the one signed-in shell', (url) => {
     const { layouts, resolved } = resolve(routes, url)
 
@@ -195,7 +198,6 @@ describe('app shell ancestry', () => {
   })
 
   test.each([
-    '/access-requests',
     '/connect/slack',
     '/integrations/slack/install',
     '/projects/p1/slack',
@@ -206,5 +208,27 @@ describe('app shell ancestry', () => {
     expect(resolved).toBe(url)
     expect(layouts).toContain('routes/_protected/_layout')
     expect(layouts).not.toContain('routes/_protected/_shell')
+  })
+})
+
+describe('signed-in documents', () => {
+  test('every page under document authentication renders inside the shell or draws nothing', () => {
+    const protectedLayout = flatten(discoverRoutes(false)).find(
+      (route) => route.id === 'routes/_protected/_layout',
+    )
+    const outsideShell = (protectedLayout?.children ?? []).filter(
+      (route) => route.id !== 'routes/_protected/_shell',
+    )
+    expect(outsideShell.length).toBeGreaterThan(0)
+    for (const route of flatten(outsideShell)) {
+      const source = readFileSync(
+        new URL(`./${route.file}`, import.meta.url),
+        'utf8',
+      )
+      const drawsPage =
+        /export default/.test(source) &&
+        !/export default function \w+\(\) \{\s*return null\s*\}/.test(source)
+      expect(drawsPage, route.file).toBe(false)
+    }
   })
 })

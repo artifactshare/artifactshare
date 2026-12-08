@@ -3,10 +3,8 @@ import type { ComponentProps } from 'react'
 import { Stack } from '~/components/layout/stack'
 import { cn } from '~/lib/utils'
 
-const landingShellClassName = cn(
-  'min-h-screen pt-16 text-center',
-  '[background:var(--landing-shell-bg)]',
-)
+const landingShellClassName =
+  'bg-surface-warm flex min-h-screen flex-col text-center'
 
 export function LandingShell({
   className,
@@ -32,7 +30,7 @@ export function LandingHero({
       gap="0"
       align="center"
       justify="center"
-      className={cn('w-full flex-1 px-6', className)}
+      className={cn('w-full flex-1 px-6 py-12', className)}
       {...props}
     >
       {children}

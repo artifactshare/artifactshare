@@ -1,20 +1,10 @@
 import { cn } from '~/lib/utils'
 
-export const landingMarkSurfaceClassName = 'mb-5'
-
-export const landingCrumbMarkClassName = 'inline-block rounded-[var(--r-lg)]'
-
-export const landingBrandClassName =
-  'm-0 mb-3 text-5xl font-bold tracking-tight text-foreground leading-[var(--lh-display)]'
-
 export const landingTitleClassName =
-  'm-0 mb-4 max-w-landing-title-max text-balance text-3xl font-medium tracking-tight text-muted-foreground leading-[var(--lh-landing-subtitle)]'
+  'm-0 text-balance text-xl font-semibold text-foreground'
 
 export const landingSubClassName =
-  'm-0 mb-9 max-w-landing-sub-max text-base leading-[var(--lh-snug)] text-muted-foreground'
-
-export const landingMaintenanceClassName =
-  'm-0 mt-4 max-w-landing-maintenance-max text-xs text-muted-foreground'
+  'm-0 mt-2 mb-6 max-w-md text-pretty text-sm text-muted-foreground'
 
 export const landingDeviceCodeCardSurfaceClassName = cn(
   'border-border bg-muted mb-[var(--spacing-6)] rounded-[var(--r-md)] border',
