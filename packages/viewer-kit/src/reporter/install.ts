@@ -115,6 +115,26 @@ export function installReporter(win: ReporterWindow) {
   }
   ctx.doc.addEventListener('mouseup', queueSelection)
   ctx.doc.addEventListener('keyup', queueSelection)
+  let selectingPointer = 'mouse'
+  let touchSelectionWithoutMouseupTimer = 0
+  ctx.doc.addEventListener(
+    'pointerdown',
+    (event) => {
+      selectingPointer = event.pointerType
+    },
+    true,
+  )
+  ctx.doc.addEventListener('selectionchange', () => {
+    if (selectingPointer === 'mouse') return
+    let selection = ctx.win.getSelection()
+    if (!selection || selection.isCollapsed) return
+    ctx.win.clearTimeout(touchSelectionWithoutMouseupTimer)
+    let generation = ctx.locationGeneration
+    // agent-allow(timer): handle drags on iOS and Android fire selectionchange with no end event, so the send waits for the selection to stop moving
+    touchSelectionWithoutMouseupTimer = ctx.win.setTimeout(() => {
+      if (generation === ctx.locationGeneration) sendSelection(ctx)
+    }, 250)
+  })
   installCodeCopy(ctx)
   installMarkdownOutline(ctx)
   ctx.primordials.addEventListener(

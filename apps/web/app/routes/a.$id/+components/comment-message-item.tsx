@@ -6,6 +6,7 @@ import {
   type MouseEvent,
 } from 'react'
 import { NewCommentBadge } from './new-comment-badge'
+import { submitOnModEnter } from './comment-thread-parts'
 import { AuthorAvatar } from '~/components/app/author-avatar'
 import { UserKindBadge } from '~/components/app/user-kind-badge'
 import { IconButton } from '~/components/app/icon-button'
@@ -219,6 +220,7 @@ export function CommentMessageItem({
             maxLength={MAX_COMMENT_BODY_LENGTH}
             aria-label={t('comments.editLabel')}
             onChange={(event) => setEditDraft(event.currentTarget.value)}
+            onKeyDown={submitOnModEnter}
           />
           <div className="mt-2 flex justify-end gap-2">
             <Button
@@ -231,6 +233,7 @@ export function CommentMessageItem({
             </Button>
             <Button
               type="submit"
+              aria-keyshortcuts="Meta+Enter Control+Enter"
               variant="default"
               size="sm"
               disabled={!editDraft.trim() || pending}

@@ -1,11 +1,11 @@
 import type { ChangeCommentThreads } from './comment-history'
-import { useEffect, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Button } from '~/components/ui/button'
 import { IconButton } from '~/components/app/icon-button'
 import { MAX_COMMENT_BODY_LENGTH } from '~/lib/comments'
 import { useT } from '~/hooks/use-t'
 import { useLatestRef } from '~/hooks/use-latest-ref'
-import { CommentQuote } from './comment-thread-parts'
+import { CommentQuote, submitOnModEnter } from './comment-thread-parts'
 import { useCommentMutations } from './use-comment-mutations'
 import { type PendingTextAnchor } from './viewer-comment-types'
 import {
@@ -52,7 +52,8 @@ export function TextSelectionCommentPopover({
     true,
   )
 
-  const submit = async () => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
     if (!body.trim() || pending) return
     const submittedBody = body
     const ok = await mutate(
@@ -95,7 +96,10 @@ export function TextSelectionCommentPopover({
           onClick={onClose}
         />
       </div>
-      <div className="bg-background grid gap-2 px-2.5 pt-2 pb-2.5">
+      <form
+        className="bg-background grid gap-2 px-2.5 pt-2 pb-2.5"
+        onSubmit={submit}
+      >
         <CommentQuote text={anchor.quotedText} />
         <Textarea
           ref={textareaRef}
@@ -105,25 +109,26 @@ export function TextSelectionCommentPopover({
           aria-label={t('comments.newLabel')}
           placeholder={t('comments.newTextPlaceholder')}
           onChange={(event) => setBody(event.currentTarget.value)}
+          onKeyDown={submitOnModEnter}
         />
         <span role="status" className="sr-only">
           {pending ? t('comments.sending') : ''}
         </span>
         <div className="flex justify-end">
           <Button
-            type="button"
+            type="submit"
+            aria-keyshortcuts="Meta+Enter Control+Enter"
             variant="default"
             size="sm"
             className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             disabled={!body.trim()}
             aria-disabled={pending || undefined}
             aria-busy={pending || undefined}
-            onClick={submit}
           >
             {t(pending ? 'comments.sending' : 'comments.comment')}
           </Button>
         </div>
-      </div>
+      </form>
     </aside>
   )
 }
