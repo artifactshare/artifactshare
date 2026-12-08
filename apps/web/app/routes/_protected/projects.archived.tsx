@@ -6,14 +6,14 @@ import {
   DeleteProjectDialog,
   UnarchiveProjectButton,
 } from '~/components/app/project-manage-dialogs'
+import { ProjectPageBreadcrumb } from '~/components/app/project-page-breadcrumb'
 import {
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '~/components/ui/breadcrumb'
-import { PageBreadcrumb } from '~/components/app/page-breadcrumb'
+  AppPageHeader,
+  AppPageHeaderActions,
+  AppPageHeaderDescription,
+  AppPageHeaderMain,
+  AppPageHeaderTitle,
+} from '~/components/app/app-page-header'
 import { Button } from '~/components/ui/button'
 import {
   Empty,
@@ -30,19 +30,11 @@ import {
   listArchivedWorkspaceProjects,
   type ProjectSummary,
 } from '~/modules/organize'
-import {
-  projectContextClassName,
-  projectDetailActionsClassName,
-  projectDetailDescClassName,
-  projectDetailHeadClassName,
-  projectDetailH1ClassName,
-} from '~/components/app/project-detail-styles'
 import { listMainClassName } from '~/components/app/page-shell-styles'
 import { pageTitleMeta } from '~/lib/page-title'
 type LoaderData = {
   projects: (ProjectSummary & { canManage: boolean })[]
   workspaceId: string
-  workspaceName: string
 }
 
 export async function loader({
@@ -50,28 +42,20 @@ export async function loader({
 }: Route.LoaderArgs): Promise<LoaderData> {
   const user = requireUser(context)
 
-  const db = createDb()
-  const [workspace, projects] = await Promise.all([
-    db
-      .selectFrom('workspaces')
-      .select(['name', 'hd'])
-      .where('id', '=', user.workspaceId)
-      .executeTakeFirst(),
-    listArchivedWorkspaceProjects(db, user.workspaceId, user),
-  ])
+  const projects = await listArchivedWorkspaceProjects(
+    createDb(),
+    user.workspaceId,
+    user,
+  )
 
-  return {
-    projects,
-    workspaceId: user.workspaceId,
-    workspaceName: workspace?.name ?? workspace?.hd ?? 'Files',
-  }
+  return { projects, workspaceId: user.workspaceId }
 }
 
 export default function ArchivedProjects({ loaderData }: Route.ComponentProps) {
   const formatRelative = useRelativeTime()
   const { tPlural, t, locale } = useT()
   const revalidator = useRevalidator()
-  const { projects, workspaceId, workspaceName } = loaderData
+  const { projects, workspaceId } = loaderData
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null)
 
   const refresh = () => revalidator.revalidate()
@@ -79,43 +63,23 @@ export default function ArchivedProjects({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <main className={listMainClassName}>
-        <PageBreadcrumb aria-label={t('project.location')}>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink asChild>
-                <Link to="/">{workspaceName}</Link>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbLink asChild>
-                <Link to="/projects">{t('project.projects')}</Link>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{t('projectArchive.breadcrumb')}</BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </PageBreadcrumb>
+        <ProjectPageBreadcrumb title={t('projectArchive.breadcrumb')} />
 
-        <section className={projectContextClassName}>
-          <div className={projectDetailHeadClassName}>
-            <div className="min-w-0">
-              <h1 className={projectDetailH1ClassName}>
-                {t('projectArchive.listTitle')}
-              </h1>
-              <p className={projectDetailDescClassName}>
-                {t('projectArchive.listDescription')}
-              </p>
-            </div>
-            <div className={projectDetailActionsClassName}>
-              <Button asChild variant="outline" size="sm">
-                <Link to="/projects">{t('projectArchive.backToProjects')}</Link>
-              </Button>
-            </div>
-          </div>
-        </section>
+        <AppPageHeader>
+          <AppPageHeaderMain>
+            <AppPageHeaderTitle>
+              {t('projectArchive.listTitle')}
+            </AppPageHeaderTitle>
+            <AppPageHeaderDescription>
+              {t('projectArchive.listDescription')}
+            </AppPageHeaderDescription>
+          </AppPageHeaderMain>
+          <AppPageHeaderActions>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/projects">{t('projectArchive.backToProjects')}</Link>
+            </Button>
+          </AppPageHeaderActions>
+        </AppPageHeader>
 
         {projects.length === 0 ? (
           <Empty>

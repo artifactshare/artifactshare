@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useFetcher } from 'react-router'
-import { StackIcon } from '@phosphor-icons/react'
+import { PlusIcon, StackIcon } from '@phosphor-icons/react'
 import type { Route } from './+types/projects.$id.files'
 import { projectPageTitle } from '~/lib/page-title'
 import type { AppShellHandle } from './+components/app-shell'
@@ -208,6 +208,7 @@ export default function ProjectFiles({
                 size="sm"
                 onClick={() => setUploadOpen(true)}
               >
+                <PlusIcon size={14} aria-hidden="true" />
                 {t('tb.addFile')}
               </Button>
             </AppPageHeaderActions>
