@@ -100,7 +100,7 @@ export async function publishSkill(
 
   const committed =
     begun.target === 'create'
-      ? await begun.session.commit('private')
+      ? await begun.session.commit('project')
       : await begun.session.commitVersion()
   if (committed.kind !== 'ok') return committed
 

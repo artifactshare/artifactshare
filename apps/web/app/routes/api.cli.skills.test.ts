@@ -183,6 +183,26 @@ test('publishes a folder as a skill with its declared and undeclared scripts', a
   ])
 })
 
+test('a skill published into a project is shared with the project', async () => {
+  sqliteRef.current!.exec(`
+    INSERT INTO artifact_containers (
+      id, workspace_id, kind, created_by_id, name, created_at, updated_at
+    ) VALUES ('prj-1', 'ws1', 'project', 'u1', 'Reports', '${AT}', '${AT}');
+    INSERT INTO project_members (container_id, user_id, joined_at, last_seen_at)
+      VALUES ('prj-1', 'u1', '${AT}', '${AT}');
+  `)
+
+  const body = await published(await publish(FOLDER, { container_id: 'prj-1' }))
+
+  expect(body.visibility).toBe('project')
+  expect(
+    rows(
+      'SELECT visibility, container_id FROM shareables WHERE id = ?',
+      body.id,
+    ),
+  ).toEqual([{ visibility: 'project', container_id: 'prj-1' }])
+})
+
 test('publishing the same skill name again adds a version at the same address', async () => {
   const first = await published(await publish(FOLDER))
   const edited = { ...FOLDER, 'references/format.md': '# Format\n\nShorter.\n' }
