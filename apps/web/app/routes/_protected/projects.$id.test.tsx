@@ -13,6 +13,7 @@ import type { DB } from '~/types/db'
 
 const dbHolder = vi.hoisted(() => ({ db: null as unknown }))
 const hydration = vi.hoisted(() => ({ value: false }))
+const flags = vi.hoisted(() => ({ on: new Set<string>() }))
 const projectViewer = () =>
   sessionUser({
     id: 'u1',
@@ -24,7 +25,9 @@ let viewer = projectViewer()
 
 vi.mock('~/services/db.server', () => ({ createDb: () => dbHolder.db }))
 vi.mock('cloudflare:workers', () => ({ env: {} }))
-vi.mock('~/lib/feature-flags.server', () => ({ isFlagOn: async () => false }))
+vi.mock('~/lib/feature-flags.server', () => ({
+  isFlagOn: async (flag: string) => flags.on.has(flag),
+}))
 vi.mock('~/modules/sharing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/modules/sharing')>()),
   isLinkSharingAllowedByPolicy: async () => false,
@@ -216,6 +219,7 @@ function actionArgs(intent: string, shareableId: string, projectId = 'proj1') {
 
 beforeEach(() => {
   hydration.value = false
+  flags.on.clear()
   viewer = projectViewer()
 })
 
@@ -1414,4 +1418,113 @@ test('the actual project route supplies its current id and name to header search
   } finally {
     await db.destroy()
   }
+})
+
+describe("the project's default skill", () => {
+  async function projectWithDefaultSkill() {
+    const { db } = await fixture()
+    await db
+      .insertInto('artifact_containers')
+      .values({
+        id: 'inbox-u1',
+        workspace_id: 'w1',
+        kind: 'inbox',
+        owner_user_id: 'u1',
+        created_by_id: 'u1',
+        name: 'Files',
+        created_at: NOW,
+        updated_at: NOW,
+      })
+      .execute()
+    await db
+      .insertInto('shareables')
+      .values({
+        id: 'skill1',
+        workspace_id: 'w1',
+        owner_user_id: 'u1',
+        name: 'weekly-report',
+        artifact_kind: 'skill',
+        visibility: 'workspace',
+        container_id: 'inbox-u1',
+        current_version_id: 'skill1-v1',
+        created_at: NOW,
+        updated_at: NOW,
+      })
+      .execute()
+    await db
+      .insertInto('versions')
+      .values({
+        id: 'skill1-v1',
+        number: 1,
+        shareable_id: 'skill1',
+        artifact_kind: 'static_site',
+        status: 'published',
+        entrypoint_path: '/SKILL.md',
+        r2_key: 'skills/skill1/v1',
+        size_bytes: 10,
+        sha256: 'sha',
+        created_by_id: 'u1',
+        created_at: NOW,
+        published_at: NOW,
+      })
+      .execute()
+    await db
+      .insertInto('skill_versions')
+      .values({
+        version_id: 'skill1-v1',
+        name: 'weekly-report',
+        description: 'Writes the weekly report.',
+        folder_sha256: 'folder-sha',
+      })
+      .execute()
+    await db
+      .insertInto('project_default_skills')
+      .values({
+        project_container_id: 'proj1',
+        skill_shareable_id: 'skill1',
+        set_by_id: 'u1',
+        set_at: NOW,
+      })
+      .execute()
+    return { db }
+  }
+
+  async function renderProject() {
+    const data = await loader(loaderArgs())
+    return renderUnderAppShell(<ProjectDetail loaderData={data} />, {
+      handle,
+      loaderData: data,
+    })
+  }
+
+  test('a manager sees it with a way to change it, and a member sees it read-only', async () => {
+    const { db } = await projectWithDefaultSkill()
+    flags.on.add('skills')
+    try {
+      const managerView = await renderProject()
+      viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
+      const memberView = await renderProject()
+
+      for (const html of [managerView, memberView]) {
+        expect(html).toContain('Default skill')
+        expect(html).toContain('href="/a/skill1"')
+      }
+      expect(managerView).toContain('>Change</button>')
+      expect(memberView).not.toContain('>Change</button>')
+    } finally {
+      await db.destroy()
+    }
+  })
+
+  test('nothing about skills shows while the skills flag is off', async () => {
+    const { db } = await projectWithDefaultSkill()
+    try {
+      const html = await renderProject()
+
+      expect(html).not.toContain('Default skill')
+      expect(html).not.toContain('href="/a/skill1"')
+    } finally {
+      await db.destroy()
+    }
+  })
 })

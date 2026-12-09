@@ -96,6 +96,7 @@ export async function setDefaultSkill(
 export async function projectDefaultSkills(
   db: Kysely<DB>,
   scope: ShareableScope,
+  projectId?: string,
 ): Promise<Map<string, DefaultSkill>> {
   const rows = await visibleShareables(db, scope, nowIso())
     .innerJoin(
@@ -114,6 +115,13 @@ export async function projectDefaultSkills(
       'skill_versions.name',
     ])
     .where('shareables.artifact_kind', '=', 'skill')
+    .$if(projectId !== undefined, (query) =>
+      query.where(
+        'project_default_skills.project_container_id',
+        '=',
+        projectId!,
+      ),
+    )
     .execute()
   return new Map(
     rows.map((row) => [
