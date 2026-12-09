@@ -1,5 +1,11 @@
-import { useLayoutEffect, useState, type CSSProperties } from 'react'
+import {
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react'
 import { useEventListener } from '~/hooks/use-event-listener'
+import { useMediaQuery } from '~/hooks/use-media-query'
 import { type TextSelectionMessage } from '~/lib/csp-reporter'
 import { type PendingTextAnchor } from './viewer-comment-types'
 
@@ -149,4 +155,86 @@ export function withoutRect(anchor: PendingTextAnchor) {
 
 export function pendingAnchorKey(anchor: PendingTextAnchor): string {
   return `${anchor.textStart}:${anchor.textEnd}:${anchor.quotedText}`
+}
+
+const INLINE_POPOVER_BASE_CLASS =
+  'bg-background border-border fixed z-(--z-modal) grid gap-0 border p-0 shadow-[var(--shadow-pop)]'
+const INLINE_POPOVER_SHEET_CLASS =
+  'inset-x-0 overflow-y-auto rounded-t-[var(--r-lg)] border-x-0 border-b-0'
+
+export function inlinePopoverClassName(
+  sheetAboveKeyboard: boolean,
+  floatingClassName: string,
+) {
+  return `${INLINE_POPOVER_BASE_CLASS} ${
+    sheetAboveKeyboard ? INLINE_POPOVER_SHEET_CLASS : floatingClassName
+  }`
+}
+
+export function useInlinePopoverLayout(
+  popoverRef: { current: HTMLElement | null },
+  rect: TextSelectionMessage['rect'] | null,
+  width: number,
+  enabled: boolean,
+): { sheetAboveKeyboard: boolean; style: CSSProperties } {
+  const sheetAboveKeyboard = useMediaQuery('(pointer: coarse)')
+  const position = useInlinePopoverPosition(
+    popoverRef,
+    rect,
+    width,
+    enabled && !sheetAboveKeyboard,
+  )
+  const tracking = enabled && sheetAboveKeyboard
+  const bottom = useSyncExternalStore(
+    tracking ? subscribeVisualViewport : subscribeNothing,
+    tracking ? visualViewportBottomInset : zero,
+    zero,
+  )
+  const maxHeight = useSyncExternalStore(
+    tracking ? subscribeVisualViewport : subscribeNothing,
+    tracking ? visualViewportHeight : zero,
+    zero,
+  )
+  if (!sheetAboveKeyboard) return { sheetAboveKeyboard, style: position }
+  return {
+    sheetAboveKeyboard,
+    style: {
+      bottom,
+      maxHeight: maxHeight || undefined,
+      paddingBottom: bottom === 0 ? 'env(safe-area-inset-bottom)' : undefined,
+    },
+  }
+}
+
+function subscribeVisualViewport(onChange: () => void) {
+  const viewport = window.visualViewport
+  viewport?.addEventListener('resize', onChange)
+  viewport?.addEventListener('scroll', onChange)
+  return () => {
+    viewport?.removeEventListener('resize', onChange)
+    viewport?.removeEventListener('scroll', onChange)
+  }
+}
+
+function visualViewportBottomInset() {
+  const viewport = window.visualViewport
+  if (!viewport) return 0
+  return Math.max(
+    0,
+    document.documentElement.clientHeight -
+      viewport.offsetTop -
+      viewport.height,
+  )
+}
+
+function visualViewportHeight() {
+  return window.visualViewport?.height ?? window.innerHeight
+}
+
+function subscribeNothing() {
+  return () => {}
+}
+
+function zero() {
+  return 0
 }

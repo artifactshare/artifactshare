@@ -10,7 +10,8 @@ import { useCommentMutations } from './use-comment-mutations'
 import { type PendingTextAnchor } from './viewer-comment-types'
 import {
   useInlinePopoverOutsideDismiss,
-  useInlinePopoverPosition,
+  inlinePopoverClassName,
+  useInlinePopoverLayout,
   withoutRect,
 } from './inline-comment-popover-utils'
 import { ChatTextIcon, XIcon } from '@phosphor-icons/react'
@@ -45,7 +46,7 @@ export function TextSelectionCommentPopover({
     textareaRef.current?.focus({ preventScroll: true })
   }, [])
   useInlinePopoverOutsideDismiss(popoverRef, true, onClose)
-  const popoverPosition = useInlinePopoverPosition(
+  const { sheetAboveKeyboard, style: popoverStyle } = useInlinePopoverLayout(
     popoverRef,
     anchor.rect,
     300,
@@ -70,8 +71,11 @@ export function TextSelectionCommentPopover({
   return (
     <aside
       ref={popoverRef}
-      className="bg-background before:bg-background border-border before:border-border fixed z-(--z-modal) grid w-[var(--width-text-selection-popover)] gap-0 rounded-[var(--r-lg)] border p-0 shadow-[var(--shadow-pop)] before:absolute before:top-[var(--as-popover-arrow-top,-7px)] before:bottom-[var(--as-popover-arrow-bottom,auto)] before:left-[var(--as-popover-arrow-left,52px)] before:size-3 before:[transform:var(--as-popover-arrow-transform,var(--popover-arrow-transform))] before:border-t before:border-l"
-      style={popoverPosition}
+      className={inlinePopoverClassName(
+        sheetAboveKeyboard,
+        'before:bg-background before:border-border w-[var(--width-text-selection-popover)] rounded-[var(--r-lg)] before:absolute before:top-[var(--as-popover-arrow-top,-7px)] before:bottom-[var(--as-popover-arrow-bottom,auto)] before:left-[var(--as-popover-arrow-left,52px)] before:size-3 before:[transform:var(--as-popover-arrow-transform,var(--popover-arrow-transform))] before:border-t before:border-l',
+      )}
+      style={popoverStyle}
       role="region"
       aria-label={t('comments.addInlineTitle')}
       onKeyDownCapture={(event) => {
