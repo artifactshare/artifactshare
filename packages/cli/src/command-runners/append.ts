@@ -158,6 +158,9 @@ export async function runAppend(
     },
     version: { id: responseBody?.versionId },
     result: { appended: true },
+    ...(responseBody?.skill_check
+      ? { skill_check: responseBody.skill_check }
+      : {}),
   }
   if (!updateSuccessFields(success))
     return writeFailure(

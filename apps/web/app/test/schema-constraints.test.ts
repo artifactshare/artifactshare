@@ -555,6 +555,50 @@ describe.each(currentSchemaSources)('constraints (%s)', (_name, create) => {
     )
   })
 
+  test('keeps one skill per file version, outlives the read, and goes with either version', () => {
+    insertShareable(sqlite, { id: 'skill', artifactKind: 'skill' })
+    insertVersion(sqlite, {
+      id: 'skill-v1',
+      shareableId: 'skill',
+      artifactKind: 'static_site',
+    })
+    insertShareable(sqlite, { id: 'doc' })
+    insertVersion(sqlite, { id: 'doc-v1', shareableId: 'doc' })
+    insertVersion(sqlite, { id: 'doc-v2', shareableId: 'doc' })
+    insert(sqlite, 'skill_reads', {
+      id: 'r1',
+      user_id: 'u1',
+      skill_shareable_id: 'skill',
+      version_id: 'skill-v1',
+      surface: 'cli',
+      read_at: AT,
+    })
+    const record = (versionId: string, source = 'read') =>
+      insert(sqlite, 'version_skills', {
+        version_id: versionId,
+        skill_shareable_id: 'skill',
+        skill_version_id: 'skill-v1',
+        source,
+        matched_read_id: 'r1',
+      })
+    expect(() => record('doc-v1', 'declared')).toThrow()
+    record('doc-v1')
+    expect(() => record('doc-v1')).toThrow()
+    record('doc-v2')
+
+    sqlite.exec("DELETE FROM skill_reads WHERE id = 'r1'")
+    expect(
+      count(
+        sqlite,
+        'SELECT COUNT(*) AS n FROM version_skills WHERE matched_read_id IS NULL',
+      ),
+    ).toBe(2)
+    sqlite.exec("DELETE FROM versions WHERE id = 'doc-v1'")
+    expect(count(sqlite, 'SELECT COUNT(*) AS n FROM version_skills')).toBe(1)
+    sqlite.exec("DELETE FROM versions WHERE id = 'skill-v1'")
+    expect(count(sqlite, 'SELECT COUNT(*) AS n FROM version_skills')).toBe(0)
+  })
+
   test('bounds version labels', () => {
     insertShareable(sqlite, { id: 's1' })
     insertVersion(sqlite, { id: 'v1' })

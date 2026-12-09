@@ -737,6 +737,13 @@ export interface SchemaColumns {
     version_id: 'notnull'
     version_number: 'notnull'
   }
+  version_skills: {
+    matched_read_id: 'nullable'
+    skill_shareable_id: 'notnull'
+    skill_version_id: 'notnull'
+    source: 'notnull'
+    version_id: 'notnull'
+  }
   versions: {
     artifact_kind: 'notnull'
     created_at: 'notnull'

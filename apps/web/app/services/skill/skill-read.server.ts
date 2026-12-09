@@ -98,18 +98,15 @@ export async function resolveDefaultSkill(
   | {
       kind: 'ok'
       source: 'project' | 'user'
-      skill: { id: string; name: string }
+      skill: { id: string; name: string; version: SkillRead['version'] }
     }
   | { kind: 'none' }
   | { kind: 'project-not-found' }
 > {
   const found = await openDefaultSkill(db, reader, projectId)
   if (found.kind !== 'ok') return found
-  return {
-    kind: 'ok',
-    source: found.source,
-    skill: { id: found.skill.id, name: found.skill.name },
-  }
+  const { id, name, version } = found.skill
+  return { kind: 'ok', source: found.source, skill: { id, name, version } }
 }
 
 async function openDefaultSkill(

@@ -27,6 +27,13 @@ import { openShareable, shareableVisibility } from '~/modules/access'
 import { createDb } from '~/services/db.server'
 import { publish } from '~/modules/publish'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
+import {
+  cliSkillWriter,
+  recordSkillCheck,
+} from '~/services/skill/skill-check.server'
+import type { SkillReader } from '~/services/skill/skill-read.server'
+import type { Kysely } from 'kysely'
+import type { DB } from '~/types/db'
 import type { Route } from './+types/api.shareables.$id.versions'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
@@ -166,6 +173,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const kindHint = parsedQuery.data.artifact_kind
   if (kindHint === 'static_site') {
     return contractVersionResponse(
+      { db, writer: cliSkillWriter(user, authority), artifactId: id },
       await runStaticSiteVersionUpload(db, request, user, id, {
         waitUntil,
         baseVersionId: parsedQuery.data.base_version,
@@ -232,6 +240,11 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   }
   if (result.kind === 'ok') {
     const visibility = publisher ? 'private' : await shareableVisibility(db, id)
+    const skillCheck = await recordSkillCheck(
+      db,
+      cliSkillWriter(user, authority),
+      { artifactId: id, versionId: result.versionId },
+    )
     return Response.json(
       ArtifactVersionUpdateResponseSchema.parse({
         id,
@@ -245,6 +258,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
           isProduction(env),
           devAppPort(env),
         ),
+        ...(skillCheck ? { skill_check: skillCheck } : {}),
       }),
     )
   }
@@ -261,6 +275,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
 }
 
 async function contractVersionResponse(
+  skill: { db: Kysely<DB>; writer: SkillReader | null; artifactId: string },
   response: Response,
   label: string | null,
 ): Promise<Response> {
@@ -268,9 +283,14 @@ async function contractVersionResponse(
   const parsed = ArtifactVersionUpdateResponseSchema.parse(
     await response.json(),
   )
+  const skillCheck = await recordSkillCheck(skill.db, skill.writer, {
+    artifactId: skill.artifactId,
+    versionId: parsed.versionId,
+  })
   const body = ArtifactVersionUpdateResponseSchema.parse({
     ...parsed,
     label,
+    ...(skillCheck ? { skill_check: skillCheck } : {}),
   })
   return new Response(JSON.stringify(body), {
     status: response.status,

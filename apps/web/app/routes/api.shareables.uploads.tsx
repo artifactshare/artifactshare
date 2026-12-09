@@ -72,6 +72,12 @@ import {
 import type { Route } from './+types/api.shareables.uploads'
 import { assertNever } from '~/lib/assert-never'
 import { actorFrom, isAgentPublishableDestination } from '~/modules/access'
+import type { SessionUser } from '~/lib/user'
+import {
+  cliSkillWriter,
+  recordSkillCheck,
+} from '~/services/skill/skill-check.server'
+import type { SkillReader } from '~/services/skill/skill-read.server'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 
@@ -244,6 +250,11 @@ export async function action({ request, context }: Route.ActionArgs) {
         }
         return createVersionFailureResponse(updated, keyKindMismatchResponse)
       }
+      const skillCheck = await recordSkillCheck(
+        db,
+        cliSkillWriter(user, authority),
+        { artifactId: resolution.shareableId, versionId: updated.versionId },
+      )
       return Response.json(
         ArtifactUploadResponseSchema.parse({
           id: resolution.shareableId,
@@ -260,6 +271,7 @@ export async function action({ request, context }: Route.ActionArgs) {
             devAppPort(env),
           ),
           created: false,
+          ...(skillCheck ? { skill_check: skillCheck } : {}),
         }),
       )
     }
@@ -307,6 +319,11 @@ export async function action({ request, context }: Route.ActionArgs) {
         sendToGa: firstPostShouldSend(request, channel),
         waitUntil,
       })
+      const skillCheck = await recordSkillCheck(
+        db,
+        cliSkillWriter(user, authority),
+        { artifactId: result.id, versionId: result.versionId },
+      )
       return Response.json(
         ArtifactUploadResponseSchema.parse({
           id: result.id,
@@ -323,6 +340,7 @@ export async function action({ request, context }: Route.ActionArgs) {
             devAppPort(env),
           ),
           ...(publishKey !== null ? { created: true } : {}),
+          ...(skillCheck ? { skill_check: skillCheck } : {}),
           ...(slackReauthorizationWarnings(
             result.slackNotificationSuppressed,
             user.locale,
@@ -507,15 +525,7 @@ function firstPostShouldSend(
 async function uploadStaticSiteWithSession(
   db: Kysely<DB>,
   request: Request,
-  user: {
-    id: string
-    email: string
-    emailVerified: boolean
-    workspaceId: string
-    hd: string | null
-    locale: string | null
-    kind: 'human' | 'bot'
-  },
+  user: SessionUser,
   publishKey: string | null,
   channel: 'web' | 'cli',
   waitUntil: (promise: Promise<unknown>) => void,
@@ -674,16 +684,24 @@ async function uploadStaticSiteWithSession(
       authorized.destination.workspaceId,
     )
   }
-  return contractUploadResponse(response)
+  return contractUploadResponse(db, cliSkillWriter(user, authority), response)
 }
 
-async function contractUploadResponse(response: Response): Promise<Response> {
+async function contractUploadResponse(
+  db: Kysely<DB>,
+  writer: SkillReader | null,
+  response: Response,
+): Promise<Response> {
   if (!response.ok) return response
   const body = ArtifactUploadResponseSchema.parse(await response.json())
-  return new Response(JSON.stringify(body), {
-    status: response.status,
-    headers: response.headers,
+  const skillCheck = await recordSkillCheck(db, writer, {
+    artifactId: body.id,
+    versionId: body.versionId,
   })
+  return new Response(
+    JSON.stringify(skillCheck ? { ...body, skill_check: skillCheck } : body),
+    { status: response.status, headers: response.headers },
+  )
 }
 
 async function hasErrorCode(response: Response, code: string) {

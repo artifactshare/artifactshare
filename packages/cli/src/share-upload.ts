@@ -1,5 +1,6 @@
 import type { FormData } from 'undici'
 import { ArtifactUploadResponseSchema } from '@artifactshare/contract'
+import type { SkillCheck } from '@artifactshare/contract'
 import type {
   ApiErrorOptions,
   CliError,
@@ -27,6 +28,7 @@ export interface ShareUploadBody {
   linkExpiresAt: string | null
   created: boolean
   warnings: ShareWarning[]
+  skillCheck: SkillCheck | null
 }
 
 export async function postShareUpload(
@@ -106,6 +108,7 @@ export async function postShareUpload(
         contractBody?.created ??
         (typeof recordBody?.created === 'boolean' ? recordBody.created : true),
       warnings,
+      skillCheck: contractBody?.skill_check ?? null,
     },
   }
 }

@@ -12,9 +12,19 @@ import {
 } from '~/lib/api-errors'
 import { createVersionFailureResponse } from '~/services/create-version-response.server'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
-import { ctxContext, getActor, requireUser } from '~/middleware/context'
+import {
+  ctxContext,
+  getActor,
+  getCliAuthority,
+  requireUser,
+} from '~/middleware/context'
 import { publish } from '~/modules/publish'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
+import { withDb } from '~/services/db.server'
+import {
+  cliSkillWriter,
+  recordSkillCheck,
+} from '~/services/skill/skill-check.server'
 import type { Route } from './+types/api.cli.artifacts.$id.append'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
@@ -56,6 +66,12 @@ export async function action({ request, context, params }: Route.ActionArgs) {
       400,
     )
   if (result.kind === 'ok') {
+    const skillCheck = await withDb((db) =>
+      recordSkillCheck(db, cliSkillWriter(user, getCliAuthority(context)), {
+        artifactId: id,
+        versionId: result.versionId,
+      }),
+    )
     return Response.json(
       ArtifactAppendResponseSchema.parse({
         id,
@@ -68,6 +84,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
           devAppPort(env),
         ),
         artifactKind: result.artifactKind,
+        ...(skillCheck ? { skill_check: skillCheck } : {}),
       }),
     )
   }

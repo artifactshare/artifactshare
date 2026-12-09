@@ -220,6 +220,7 @@ export async function runShare(
     linkExpiresAt,
     created,
     warnings,
+    skillCheck,
   } = uploaded.data
   const data: ShareData = {
     artifact: {
@@ -247,6 +248,7 @@ export async function runShare(
       link_expires_at: linkExpiresAt,
     },
     ...(warnings.length > 0 ? { warnings } : {}),
+    ...(skillCheck ? { skill_check: skillCheck } : {}),
   }
   return writeSuccess(command, data, mode)
 }
