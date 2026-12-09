@@ -189,7 +189,7 @@ test('production deployment keeps migration and Workers in one order', () => {
   )
 })
 
-test('the skill runner deploys in its own job after the app, so its failure cannot hold back the app', () => {
+test('the skill runner deploys in its own job after the app, so its failure cannot hold back the app once it exists', () => {
   const runner = workflow.jobs['skill-runner']
   assert.equal(runner.needs, 'deploy')
   assert.equal(runner.if, workflow.jobs.deploy.if)
@@ -203,8 +203,8 @@ test('the skill runner deploys in its own job after the app, so its failure cann
     'WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.skill-runner.jsonc --env production',
   )
   assert.equal(
-    app.services.find((service) => service.binding === 'SKILL_RUNNER'),
-    undefined,
+    app.services.find((service) => service.binding === 'SKILL_RUNNER')?.service,
+    skillRunner.name,
   )
 })
 

@@ -137,10 +137,9 @@ jobs:
 
   # The skill runner deploys in its own job after the app, so a failure to
   # build or deploy it (a token without Containers access, an image that
-  # does not build) fails this run without holding back the app. The
-  # production app has no SKILL_RUNNER binding yet, so run_skill_script
-  # answers runner-unavailable there until a later change binds the app to
-  # this Worker once it exists.
+  # does not build) fails this run without holding back the app. The app's
+  # SKILL_RUNNER binding needs only that this Worker exists, so a failed
+  # deploy here leaves the previous runner serving it.
   skill-runner:
     name: Deploy the skill runner
     needs: deploy
