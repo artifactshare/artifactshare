@@ -152,6 +152,7 @@ export const ApiErrorCodeSchema = z.enum([
   'skill-file-not-found',
   'skill-not-approved',
   'skill-not-in-workspace',
+  'skill-not-shared-with-project',
   'source-unavailable',
   'storage-failed',
   'suggestions-unavailable',

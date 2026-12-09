@@ -1,5 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
+import type { Visibility } from '~/lib/shareable-types'
 import type { SessionUser } from '~/lib/user'
 import {
   openShareable,
@@ -18,6 +19,7 @@ export type SetDefaultSkillResult =
   | { kind: 'forbidden' }
   | { kind: 'skill-not-found' }
   | { kind: 'skill-not-in-workspace' }
+  | { kind: 'skill-not-shared-with-project' }
 
 export async function setDefaultSkill(
   db: Kysely<DB>,
@@ -34,6 +36,12 @@ export async function setDefaultSkill(
   ])
   if (project && project.kind !== 'ok') return project
   if (skill && skill.kind !== 'ok') return skill
+  if (
+    skill &&
+    target.projectId !== null &&
+    !membersCanOpen(skill.placement, target.projectId)
+  )
+    return { kind: 'skill-not-shared-with-project' }
   const chosen = skill?.skill ?? null
   const at = nowIso()
 
@@ -141,6 +149,15 @@ async function projectEditAccess(
   return { kind: 'ok' }
 }
 
+type SkillPlacement = { visibility: Visibility; containerId: string | null }
+
+function membersCanOpen(placement: SkillPlacement, projectId: string): boolean {
+  return (
+    placement.visibility === 'workspace' ||
+    (placement.visibility === 'project' && placement.containerId === projectId)
+  )
+}
+
 async function openWorkspaceSkill(
   db: Kysely<DB>,
   user: SessionUser,
@@ -150,7 +167,7 @@ async function openWorkspaceSkill(
       SetDefaultSkillResult,
       { kind: 'skill-not-found' } | { kind: 'skill-not-in-workspace' }
     >
-  | { kind: 'ok'; skill: DefaultSkill }
+  | { kind: 'ok'; skill: DefaultSkill; placement: SkillPlacement }
 > {
   const opened = await openShareable(
     db,
@@ -165,6 +182,8 @@ async function openWorkspaceSkill(
         .select([
           'shareables.workspace_id',
           'shareables.artifact_kind',
+          'shareables.visibility',
+          'shareables.container_id',
           'skill_versions.name',
         ]),
   )
@@ -172,5 +191,12 @@ async function openWorkspaceSkill(
     return { kind: 'skill-not-found' }
   if (opened.shareable.workspace_id !== user.workspaceId)
     return { kind: 'skill-not-in-workspace' }
-  return { kind: 'ok', skill: { id: skillId, name: opened.shareable.name } }
+  return {
+    kind: 'ok',
+    skill: { id: skillId, name: opened.shareable.name },
+    placement: {
+      visibility: opened.shareable.visibility,
+      containerId: opened.shareable.container_id,
+    },
+  }
 }

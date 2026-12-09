@@ -165,11 +165,69 @@ test("a project's default wins over the user's own, which applies everywhere els
   expect(readCount()).toBe(0)
 })
 
+function makePrivate(skillId: string) {
+  sqliteRef
+    .current!.prepare(
+      "UPDATE shareables SET visibility = 'private' WHERE id = ?",
+    )
+    .run(skillId)
+}
+
+test("a project's default must be a skill the project's members can open", async () => {
+  const inMyFiles = await publishSkillFolder(owner)
+  const inProject = await publishSkillFolder(owner, SKILL_FOLDER, {
+    container_id: 'p1',
+  })
+
+  const refused = await setDefault(owner, {
+    project_id: 'p1',
+    skill_id: inMyFiles.id,
+  })
+  const ownDefault = await setDefault(owner, { skill_id: inMyFiles.id })
+  const accepted = await setDefault(owner, {
+    project_id: 'p1',
+    skill_id: inProject.id,
+  })
+
+  expect(refused.status).toBe(400)
+  expect(await errorCode(refused)).toBe('skill-not-shared-with-project')
+  expect(ownDefault.status).toBe(200)
+  expect(accepted.status).toBe(200)
+  expect(
+    SkillDefaultResponseSchema.parse((await resolveDefault(member, 'p1')).body),
+  ).toEqual({
+    source: 'project',
+    skill: { id: inProject.id, name: 'weekly-report' },
+  })
+})
+
+test("a skill shared with another project cannot be this project's default", async () => {
+  sqliteRef.current!.exec(`
+    INSERT INTO artifact_containers (
+      id, workspace_id, kind, owner_user_id, created_by_id, name, created_at,
+      updated_at
+    ) VALUES ('p2', 'ws1', 'project', NULL, 'u1', 'Other', '2026-01-01T00:00:00.000Z',
+      '2026-01-01T00:00:00.000Z');
+  `)
+  const inOtherProject = await publishSkillFolder(owner, SKILL_FOLDER, {
+    container_id: 'p2',
+  })
+
+  const response = await setDefault(owner, {
+    project_id: 'p1',
+    skill_id: inOtherProject.id,
+  })
+
+  expect(response.status).toBe(400)
+  expect(await errorCode(response)).toBe('skill-not-shared-with-project')
+})
+
 test("falls back to the user's default when the project's default is a skill they cannot open", async () => {
-  const hidden = await publishSkillFolder(owner)
+  const hidden = await workspaceSkill('project-style')
   const ownSkill = await workspaceSkill('own-style')
   await setDefault(owner, { project_id: 'p1', skill_id: hidden.id })
   await setDefault(member, { skill_id: ownSkill.id })
+  makePrivate(hidden.id)
 
   const resolved = SkillDefaultResponseSchema.parse(
     (await resolveDefault(member, 'p1')).body,
@@ -246,8 +304,9 @@ test('an agent credential cannot set a default', async () => {
 })
 
 test("projects lists each project's default skill the caller can open, only while skills are on", async () => {
-  const hidden = await publishSkillFolder(owner)
+  const hidden = await workspaceSkill('weekly-report')
   await setDefault(owner, { project_id: 'p1', skill_id: hidden.id })
+  makePrivate(hidden.id)
   const listProjects = async (user: SessionUser) => {
     const response = await projectsLoader(
       loaderArgs({

@@ -121,6 +121,7 @@ const CLI_ERROR_CODES_BY_API_CODE = {
   'skill-file-not-found': ['skill_file_not_found'],
   'skill-not-approved': ['skill_not_approved'],
   'skill-not-in-workspace': ['skill_not_in_workspace'],
+  'skill-not-shared-with-project': ['skill_not_shared_with_project'],
   'source-unavailable': [
     'service_error',
     'source_unavailable',

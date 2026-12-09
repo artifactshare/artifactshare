@@ -119,6 +119,12 @@ function setDefaultResponse(
         'A default skill must be a skill of this workspace.',
         400,
       )
+    case 'skill-not-shared-with-project':
+      return errorResponse(
+        'skill-not-shared-with-project',
+        "The project's members cannot open this skill, so it cannot be the project's default. Publish it into the project with skill publish --project, or share it with the workspace.",
+        400,
+      )
     default:
       return assertNever(result)
   }

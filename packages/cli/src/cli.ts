@@ -2155,12 +2155,16 @@ npx --yes @artifactshare/cli skill default set <skill-id> --json
 npx --yes @artifactshare/cli skill default clear --project <project-id> --json
 
 A project's default is set by its managers or a workspace admin. The skill must
-be one of this workspace that you can open.
+be one of this workspace that you can open. A project's default must also be
+one its members can open: published into that project, or shared with the
+workspace.
 
 Common failures:
-  forbidden              Ask a project manager or a workspace admin
-  skill_not_in_workspace Pick a skill published in this workspace
-  project_archived       Unarchive the project first`,
+  forbidden                     Ask a project manager or a workspace admin
+  skill_not_in_workspace        Pick a skill published in this workspace
+  skill_not_shared_with_project Publish the skill with skill publish --project,
+                                or share it with the workspace
+  project_archived              Unarchive the project first`,
 })
 
 const skillDefinition = define({

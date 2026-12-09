@@ -1216,6 +1216,18 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
       recovery: { kind: 'change_input' },
     },
   ],
+  [
+    'skill-not-shared-with-project',
+    {
+      code: 'skill_not_shared_with_project',
+      message: "The project's members cannot open this skill.",
+      why: "A project's default skill must be one its members can open, and this one is neither in the project nor shared with the workspace.",
+      hint: 'Publish the skill into the project with skill publish --project <project>, or share it with the workspace, then set the default again.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
 ])
 
 export function skillNotApprovedError(): CliError {
