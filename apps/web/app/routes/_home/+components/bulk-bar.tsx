@@ -27,8 +27,10 @@ import { dialogNoteWarnClassName } from '../../a.$id/+components/dialog-note-sty
 import {
   INBOX_VALUE,
   isMoveDestinations,
-  moveRequestDestination,
+  moveRequestBody,
 } from '../../a.$id/+components/move-shareable-dialog-state'
+import { ShareWithProjectField } from '../../a.$id/+components/move-shareable-dialog'
+import { projectAudienceBlocker } from '~/lib/move-audience'
 import {
   BULK_ACTION_LIMIT,
   type BulkResult,
@@ -196,6 +198,7 @@ function BulkMoveDialog({
   const load = destinationsFetcher.load
   const [selected, setSelected] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [shareWithProject, setShareWithProject] = useState(true)
   const firstId = bulk.selected[0]
   useEffect(() => {
     if (!firstId) return
@@ -216,6 +219,12 @@ function BulkMoveDialog({
     (project) => project.containerId === selected,
   )
   const externalCount = selectedProject?.externalCount ?? 0
+  const offersProjectShare =
+    selectedProject !== undefined &&
+    projectAudienceBlocker(selectedProject) === null &&
+    bulk.selected.some(
+      (id) => files.find((f) => f.id === id)?.visibility === 'private',
+    )
   const submit = async () => {
     if (!selected) return
     setSubmitting(true)
@@ -224,9 +233,12 @@ function BulkMoveDialog({
         fetch(`/api/shareables/${encodeURIComponent(id)}/move`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            destination: moveRequestDestination(selected),
-          }),
+          body: JSON.stringify(
+            moveRequestBody(
+              selected,
+              !(offersProjectShare && shareWithProject),
+            ),
+          ),
         }),
       )
       onDone(result)
@@ -272,6 +284,12 @@ function BulkMoveDialog({
               />
             ))}
           </div>
+        ) : null}
+        {offersProjectShare ? (
+          <ShareWithProjectField
+            checked={shareWithProject}
+            onCheckedChange={setShareWithProject}
+          />
         ) : null}
         {externalCount > 0 ? (
           <p className={dialogNoteWarnClassName}>

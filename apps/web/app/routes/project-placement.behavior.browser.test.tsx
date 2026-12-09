@@ -148,6 +148,107 @@ describe('authorized destination responses', () => {
     },
   )
 
+  test.each([
+    ['checked', true, {}],
+    ['unchecked', false, { keep_visibility: true }],
+  ] as const)(
+    'move offers to share a private file with a members-only project (%s)',
+    async (_name, share, extra) => {
+      const posted: unknown[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, init: RequestInit) => {
+          posted.push(JSON.parse(String(init.body)))
+          return Response.json({
+            kind: 'ok',
+            containerId: 'members',
+            containerName: 'Members only',
+            audience: share
+              ? { kind: 'adopted-project', from: 'private' }
+              : { kind: 'kept-private', reason: 'requested' },
+          })
+        }),
+      )
+      const moved = vi.fn()
+      router = createMemoryRouter([
+        {
+          path: '/',
+          element: (
+            <LocaleProvider locale="en">
+              <MoveShareableDialog
+                open
+                onOpenChange={() => {}}
+                shareableId="artifact"
+                shareableTitle="Example"
+                isProjectAudience={false}
+                onMoved={moved}
+              />
+            </LocaleProvider>
+          ),
+        },
+        {
+          path: '/api/shareables/artifact/move',
+          loader: () =>
+            Response.json({
+              kind: 'ok',
+              shareable: {
+                id: 'artifact',
+                title: 'Example',
+                adoptsProjectAudience: true,
+              },
+              inbox: { isCurrent: true },
+              projects: [
+                ['members', 'Members only', 'private'],
+                ['everyone', 'Everyone project', 'workspace'],
+              ].map(([containerId, name, baseVisibility]) => ({
+                containerId,
+                name,
+                fileCount: 0,
+                isCurrent: false,
+                baseVisibility,
+                externalCount: 0,
+              })),
+            }),
+        },
+      ])
+      await act(async () => root.render(<RouterProvider router={router} />))
+      const radio = async (name: string) => {
+        let option: HTMLButtonElement | undefined
+        await vi.waitFor(() => {
+          option = [
+            ...document.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+          ].find((node) => node.textContent?.includes(name))
+          expect(option).toBeDefined()
+        })
+        await act(async () => option!.click())
+      }
+      const checkbox = () =>
+        document.querySelector<HTMLButtonElement>('[role="checkbox"]')
+
+      await radio('Everyone project')
+      expect(checkbox()).toBeNull()
+      expect(document.body.textContent).toContain(
+        'The destination is an Everyone in this workspace project, so who can view this file stays the same.',
+      )
+
+      await radio('Members only')
+      expect(checkbox()?.getAttribute('aria-checked')).toBe('true')
+      expect(
+        document.querySelector('label[for="move-share-with-project"]')
+          ?.textContent,
+      ).toContain('Also share with project members')
+      if (!share) await act(async () => checkbox()!.click())
+      const move = [...document.querySelectorAll('button')].find(
+        (node) => node.textContent === 'Move',
+      )
+      await act(async () => move!.click())
+      await vi.waitFor(() => expect(moved).toHaveBeenCalled())
+      expect(posted).toEqual([
+        { destination: { project_id: 'members' }, ...extra },
+      ])
+    },
+  )
+
   test('candidate picker offers a workspace admin every workspace project, whoever created it', async () => {
     const candidates = await commands.projectPlacementCandidates(false)
     const selected = vi.fn()

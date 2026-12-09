@@ -15,7 +15,7 @@ export type ProjectAudienceFacts = {
   externalCount: number
 }
 
-function projectAudienceBlocker(
+export function projectAudienceBlocker(
   project: ProjectAudienceFacts,
 ): Exclude<KeptPrivateReason, 'requested'> | null {
   if (project.baseVisibility === 'workspace') return 'workspace-project'

@@ -1,4 +1,5 @@
 import type { MoveDestinationsResult } from '~/modules/organize'
+import { projectAudienceBlocker } from '~/lib/move-audience'
 
 export type MoveDestinations = Extract<MoveDestinationsResult, { kind: 'ok' }>
 
@@ -9,6 +10,7 @@ export interface MoveShareableDialogState {
   loading: boolean
   loadFailed: boolean
   submitting: boolean
+  shareWithProject: boolean
 }
 
 export type MoveShareableDialogAction =
@@ -18,13 +20,21 @@ export type MoveShareableDialogAction =
   | { type: 'select'; value: string }
   | { type: 'set-query'; value: string }
   | { type: 'set-submitting'; submitting: boolean }
+  | { type: 'set-share-with-project'; value: boolean }
 
 export const INBOX_VALUE = 'inbox'
 
-export function moveRequestDestination(
+function moveRequestDestination(
   selected: string,
 ): 'home' | { project_id: string } {
   return selected === INBOX_VALUE ? 'home' : { project_id: selected }
+}
+
+export function moveRequestBody(selected: string, keepVisibility: boolean) {
+  return {
+    destination: moveRequestDestination(selected),
+    ...(keepVisibility ? { keep_visibility: true } : {}),
+  }
 }
 
 export function createMoveShareableDialogState(): MoveShareableDialogState {
@@ -35,6 +45,7 @@ export function createMoveShareableDialogState(): MoveShareableDialogState {
     loading: false,
     loadFailed: false,
     submitting: false,
+    shareWithProject: true,
   }
 }
 
@@ -52,6 +63,7 @@ export function moveShareableDialogReducer(
         loading: true,
         loadFailed: false,
         submitting: false,
+        shareWithProject: true,
       }
     case 'loaded':
       return {
@@ -68,6 +80,8 @@ export function moveShareableDialogReducer(
       return { ...state, query: action.value }
     case 'set-submitting':
       return { ...state, submitting: action.submitting }
+    case 'set-share-with-project':
+      return { ...state, shareWithProject: action.value }
   }
 }
 
@@ -127,7 +141,9 @@ export function getEffectiveMoveSelection(
 
 export type MoveAudienceNote =
   | 'unchanged'
-  | 'unchangedProject'
+  | 'shareWithProject'
+  | 'keptWorkspaceProject'
+  | 'keptExternalMembers'
   | 'projectPrivateWarning'
   | 'projectWorkspaceWarning'
   | 'projectInboxWarning'
@@ -136,19 +152,28 @@ export function getMoveAudienceNote(
   effectiveSelected: string | null,
   filteredProjects: MoveDestinations['projects'],
   isProjectAudience: boolean,
+  adoptsProjectAudience: boolean,
 ): MoveAudienceNote | null {
   if (!effectiveSelected) return null
-
-  if (!isProjectAudience) {
-    return effectiveSelected === INBOX_VALUE ? 'unchanged' : 'unchangedProject'
-  }
-
-  if (effectiveSelected === INBOX_VALUE) return 'projectInboxWarning'
   const selectedProject = filteredProjects.find(
     (project) => project.containerId === effectiveSelected,
   )
+
+  if (!isProjectAudience) {
+    if (!selectedProject || !adoptsProjectAudience) return 'unchanged'
+    switch (projectAudienceBlocker(selectedProject)) {
+      case null:
+        return 'shareWithProject'
+      case 'workspace-project':
+        return 'keptWorkspaceProject'
+      case 'external-members':
+        return 'keptExternalMembers'
+    }
+  }
+
+  if (effectiveSelected === INBOX_VALUE) return 'projectInboxWarning'
   if (!selectedProject) return null
-  return selectedProject?.baseVisibility === 'workspace'
+  return selectedProject.baseVisibility === 'workspace'
     ? 'projectWorkspaceWarning'
     : 'projectPrivateWarning'
 }
