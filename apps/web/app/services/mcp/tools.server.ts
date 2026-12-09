@@ -402,10 +402,15 @@ export function registerArtifactTools(
           .enum(['html', 'markdown'])
           .optional()
           .describe('Content format. Inferred from the content when omitted.'),
-        visibility: VisibilitySchema.extract(['workspace', 'private', 'link'])
+        visibility: VisibilitySchema.extract([
+          'workspace',
+          'project',
+          'private',
+          'link',
+        ])
           .optional()
           .describe(
-            'Who can view it. "workspace" = everyone in the company; "private" = only the people listed in grant_emails; "link" = anyone with the URL. When omitted, a project uses its sharing scope; an unfiled artifact defaults to workspace for an organization account and private for a personal account.',
+            'Who can view it. "workspace" = everyone in the company; "project" = members of the project, following its sharing scope (requires project_id); "private" = only the people listed in grant_emails; "link" = anyone with the URL. When omitted, an artifact in a project uses "project"; an unfiled artifact defaults to workspace for an organization account and private for a personal account, or private when grant_emails is set.',
           ),
         link_expires_at: z
           .string()
@@ -418,13 +423,13 @@ export function registerArtifactTools(
           .array(z.string())
           .optional()
           .describe(
-            'Email addresses to share with when visibility is "private".',
+            'Email addresses to share with. In a project they are added on top of the project audience; set visibility to "private" to share with only these people.',
           ),
         project_id: z
           .string()
           .optional()
           .describe(
-            'File the artifact under this project (from list_projects). Omit to leave it in the unfiled inbox. It then follows the project sharing scope unless you set visibility or grant_emails (either makes it "private" to those people instead).',
+            'File the artifact under this project (from list_projects). Omit to leave it in the unfiled inbox. It then follows the project sharing scope unless you set visibility; grant_emails add people without narrowing the project audience.',
           ),
         slack_notify: z
           .boolean()
@@ -447,6 +452,9 @@ export function registerArtifactTools(
       const format = inferFormat(args.content, args.format)
       const grantEmails = args.grant_emails ?? []
       const containerId = args.project_id ?? null
+      if (args.visibility === 'project' && !containerId) {
+        return projectVisibilityWithoutProjectError()
+      }
       const visibility: Visibility = visibilityForNewArtifact({
         requested: args.visibility,
         grantedEmailCount: grantEmails.length,
@@ -1026,7 +1034,7 @@ export function registerArtifactTools(
     {
       title: 'Edit artifact settings',
       description: toolDescription(
-        'Change an artifact\'s settings in one call: rename it, change who can view it, set or clear a link expiry, add or remove specific viewers, and file it under a project or back to the unfiled inbox. Pass only the fields you want to change; omitted fields are left as-is. The share link and version history stay the same — use update_artifact instead to replace the content. visibility "workspace" = everyone in the company, "private" = only the people you share with, and "link" = anyone with the URL. For an existing link, omitted link_expires_at preserves its current expiry; null requests unlimited expiry when allowed. To change the location, set project_id to a project id (from list_projects), or to "" (empty string) to return it to the unfiled inbox; omit project_id to leave the location unchanged. Moving never widens who can view it.',
+        'Change an artifact\'s settings in one call: rename it, change who can view it, set or clear a link expiry, add or remove specific viewers, and file it under a project or back to the unfiled inbox. Pass only the fields you want to change; omitted fields are left as-is. The share link and version history stay the same — use update_artifact instead to replace the content. visibility "workspace" = everyone in the company, "project" = members of the artifact\'s project, "private" = only the people you share with, and "link" = anyone with the URL. For an existing link, omitted link_expires_at preserves its current expiry; null requests unlimited expiry when allowed. To change the location, set project_id to a project id (from list_projects), or to "" (empty string) to return it to the unfiled inbox; omit project_id to leave the location unchanged. Moving never widens who can view it.',
       ),
       outputSchema: EDIT_OUTPUT_SCHEMA,
       annotations: PUBLIC_IDEMPOTENT_DESTRUCTIVE_ANNOTATIONS,
@@ -1037,10 +1045,15 @@ export function registerArtifactTools(
         title: CliEditRequestSchema.shape.title.describe(
           'New display title. Pass an empty string to clear it and fall back to the title in the content.',
         ),
-        visibility: VisibilitySchema.extract(['workspace', 'private', 'link'])
+        visibility: VisibilitySchema.extract([
+          'workspace',
+          'project',
+          'private',
+          'link',
+        ])
           .optional()
           .describe(
-            'Who can view it. "workspace" = everyone in the company; "private" = only the people shared with; "link" = anyone with the URL.',
+            'Who can view it. "workspace" = everyone in the company; "project" = members of the project, following its sharing scope (the artifact must be in a project or moved into one with project_id); "private" = only the people shared with; "link" = anyone with the URL.',
           ),
         link_expires_at: CliEditRequestSchema.shape.link_expires_at.describe(
           'For link visibility, a future RFC3339 UTC timestamp sets a finite expiry, null means unlimited expiry. Omit to preserve an existing link expiry or use the workspace default when changing a non-link artifact to link.',
@@ -1138,6 +1151,15 @@ function artifactNotFoundError(): ToolTextResult {
     message: 'No artifact with that id is owned by you.',
     recoverable_by: 'agent',
     hint: 'Call list_artifacts to find the right id.',
+  })
+}
+
+function projectVisibilityWithoutProjectError(): ToolTextResult {
+  return toolError({
+    code: 'invalid-visibility',
+    message: 'Project visibility requires project_id.',
+    recoverable_by: 'agent',
+    hint: 'Pass a project_id from list_projects, or choose another visibility.',
   })
 }
 
@@ -1276,7 +1298,7 @@ async function uploadError(
         message:
           'This is a personal Google account, so it cannot share with a whole company.',
         recoverable_by: 'agent',
-        hint: 'Ask who should see it and pass their emails as grant_emails; visibility stays "private".',
+        hint: 'Ask who should see it and pass their emails as grant_emails instead of visibility "workspace".',
       })
     case 'bot-artifact-grant-unsupported':
       return toolError({
