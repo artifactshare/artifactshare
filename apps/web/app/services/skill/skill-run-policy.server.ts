@@ -75,7 +75,7 @@ export function billedLiteSeconds(size: SkillScriptSize, heldMs: number) {
   return Math.ceil(heldMs / SECOND_MS) * SCRIPT_SIZES[size].liteWeight
 }
 
-type SkillRunRefusalCode =
+export type SkillRunRefusalCode =
   | 'rate-limited'
   | 'quota-exceeded'
   | 'repeated'

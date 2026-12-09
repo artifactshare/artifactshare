@@ -166,6 +166,33 @@ export async function withheldSkillScripts(
   return new Set(scripts.map((script) => script.path))
 }
 
+export type OpenSkillScriptResult =
+  | {
+      kind: 'ok'
+      skill: Omit<SkillRead, 'skillMd'>
+      file: SkillFile & { script: NonNullable<SkillFile['script']> }
+    }
+  | { kind: 'not-found' }
+  | { kind: 'file-not-found' }
+  | { kind: 'not-a-script' }
+
+export async function openSkillScript(
+  db: Kysely<DB>,
+  reader: SkillReader,
+  skillId: string,
+  path: string,
+  versionNumber: number | null,
+): Promise<OpenSkillScriptResult> {
+  const skill = await loadSkill(db, reader, skillId, versionNumber)
+  if (!skill) return { kind: 'not-found' }
+  const wanted = normalizeBundlePath(path)
+  const file = skill.files.find((candidate) => candidate.path === wanted)
+  if (!file) return { kind: 'file-not-found' }
+  const { script } = file
+  if (!script) return { kind: 'not-a-script' }
+  return { kind: 'ok', skill, file: { ...file, script } }
+}
+
 async function loadSkill(
   db: Kysely<DB>,
   reader: SkillReader,

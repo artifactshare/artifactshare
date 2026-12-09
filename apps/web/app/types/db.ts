@@ -693,7 +693,7 @@ interface VersionSkillsTable {
   matched_read_id: string | null
 }
 
-type SkillRunStatus =
+export type SkillRunStatus =
   | 'completed'
   | 'timeout'
   | 'out-of-memory'

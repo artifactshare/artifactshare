@@ -2293,6 +2293,7 @@
             ],
             "mcp_input": [
               "content",
+              "output_ref",
               "title",
               "format",
               "visibility",
@@ -2833,7 +2834,7 @@
             "mcp_description": [
               "Replace an existing artifact with a new HTML or Markdown version while keeping the same share link"
             ],
-            "mcp_input": ["id", "content", "format"],
+            "mcp_input": ["id", "content", "output_ref", "format"],
             "mcp_output": [
               "id",
               "share_url",
@@ -3261,6 +3262,74 @@
           "--skill-version"
         ]
       }
+    },
+    {
+      "id": "cap:run_skill_script",
+      "mcp_tools": ["run_skill_script"],
+      "surfaces": {
+        "cli_help": {
+          "kind": "out_of_scope",
+          "reason": "cli_help はこの能力の掲載面ではない"
+        },
+        "cli_readme": {
+          "kind": "out_of_scope",
+          "reason": "cli_readme はこの能力の掲載面ではない"
+        },
+        "bundled_skill": {
+          "kind": "out_of_scope",
+          "reason": "bundled_skill はこの能力の掲載面ではない"
+        },
+        "generated_snapshot": {
+          "kind": "out_of_scope",
+          "reason": "generated_snapshot はこの能力の掲載面ではない"
+        },
+        "agent_surface": {
+          "kind": "out_of_scope",
+          "reason": "agent_surface はこの能力の掲載面ではない"
+        },
+        "mcp_tools": {
+          "kind": "reference",
+          "path": "apps/web/app/services/mcp/skill-tools.server.ts",
+          "identifier": "run_skill_script",
+          "recovery_identifier": "follow SKILL.md's fallback for that step",
+          "scope": {
+            "kind": "mcp_tool",
+            "name": "run_skill_script"
+          },
+          "contract_identifiers": {
+            "mcp_name": ["'run_skill_script'"],
+            "mcp_description": [
+              "Run one of a skill's scripts whose kind is pure on the server, in a sandbox with no network access"
+            ],
+            "mcp_input": ["skill_id", "script", "args", "inputs", "version"],
+            "mcp_output": [
+              "ok",
+              "code",
+              "message",
+              "retry_at",
+              "skill_id",
+              "version",
+              "script",
+              "exit_code",
+              "stdout",
+              "stderr",
+              "stdout_truncated",
+              "stderr_truncated",
+              "outputs",
+              "timing"
+            ],
+            "mcp_recovery": ["follow SKILL.md's fallback for that step"]
+          }
+        }
+      },
+      "owners": {
+        "mcp_name": ["mcp_tools"],
+        "mcp_description": ["mcp_tools"],
+        "mcp_input": ["mcp_tools"],
+        "mcp_output": ["mcp_tools"],
+        "mcp_recovery": ["mcp_tools"]
+      },
+      "contracts": []
     },
     {
       "id": "agent:share-html-page",
