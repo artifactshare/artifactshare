@@ -31,6 +31,56 @@ test('projects list --json fails with auth_required before network checks', () =
   expectFailure(result, { command: 'projects list', code: 'auth_required' })
 })
 
+test("projects list --json passes through each project's default skill when the server sends one", async () => {
+  await withServer(
+    (_request, response) => {
+      response.setHeader('content-type', 'application/json')
+      const project = {
+        description: null,
+        base_visibility: 'workspace',
+        file_count: 0,
+        updated_at: null,
+      }
+      response.end(
+        JSON.stringify({
+          projects: [
+            {
+              ...project,
+              id: 'prj1',
+              name: 'Reports',
+              default_skill: { id: 'skl1234567', name: 'weekly-report' },
+            },
+            { ...project, id: 'prj2', name: 'Notes', default_skill: null },
+            { ...project, id: 'prj3', name: 'Archive' },
+          ],
+        }),
+      )
+    },
+    async (baseUrl) => {
+      const result = await runAsync(
+        ['projects', 'list', '--base-url', baseUrl, '--json'],
+        { ARTIFACTSHARE_TOKEN: 'test-token' },
+        { cwd: workDir },
+      )
+
+      const payload = expectSuccess(result, 'projects list')
+      assert.deepEqual(
+        payload.data.projects.map(
+          (project: { id: string; default_skill?: unknown }) => [
+            project.id,
+            project.default_skill,
+          ],
+        ),
+        [
+          ['prj1', { id: 'skl1234567', name: 'weekly-report' }],
+          ['prj2', null],
+          ['prj3', undefined],
+        ],
+      )
+    },
+  )
+})
+
 test('projects list --json maps projects and marks the working-directory default', async () => {
   await mkdir(join(workDir, '.artifactshare'))
   await writeFile(

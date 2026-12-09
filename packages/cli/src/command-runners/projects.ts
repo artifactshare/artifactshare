@@ -1,4 +1,5 @@
 import {
+  ProjectListEntrySchema,
   ProjectsListResponseSchema,
   ProjectCreateResponseSchema,
   ProjectEditResponseSchema,
@@ -27,10 +28,18 @@ import {
   PROJECTS_EDIT_OPTIONS,
   parseCommandOptions,
 } from '../command-options.js'
-import { serviceError, validationError } from '../errors.js'
+import {
+  projectAmbiguousError,
+  projectNotFoundByNameError,
+  serviceError,
+  validationError,
+} from '../errors.js'
 import { writeFailure, writeSuccess, writeText } from '../output.js'
 import { isRecord } from '../validators.js'
-import { withAuthenticatedClient } from './authenticated-client.js'
+import {
+  withAuthenticatedClient,
+  type AuthenticatedCall,
+} from './authenticated-client.js'
 
 export type FetchedProject = {
   id: string
@@ -39,6 +48,7 @@ export type FetchedProject = {
   base_visibility: string | null
   file_count: number | null
   updated_at: string | null
+  default_skill?: { id: string; name: string } | null
 }
 
 export async function fetchProjects(
@@ -79,10 +89,54 @@ export async function fetchProjects(
           file_count:
             typeof project.file_count === 'number' ? project.file_count : null,
           updated_at: configString(project.updated_at),
+          ...defaultSkillOf(project.default_skill),
         },
       ]
     })
   return { projects }
+}
+
+function defaultSkillOf(value: unknown): Pick<FetchedProject, 'default_skill'> {
+  const parsed = ProjectListEntrySchema.shape.default_skill.safeParse(value)
+  return value === undefined || !parsed.success
+    ? {}
+    : { default_skill: parsed.data ?? null }
+}
+
+export async function resolveProjectTarget(
+  project: string,
+  options: CliOptions,
+  call: AuthenticatedCall,
+): Promise<{ data: string; error?: never } | { error: CliError }> {
+  const listed = await fetchProjects(
+    call.token,
+    options,
+    call.init,
+    call.errors,
+  )
+  if (listed.error) return { error: listed.error }
+  const byId = listed.projects.find((candidate) => candidate.id === project)
+  if (byId) return { data: byId.id }
+  const byName = listed.projects.filter(
+    (candidate) => candidate.name === project,
+  )
+  const hint = 'Retry with --project <id> from projects list --json.'
+  if (byName.length === 0)
+    return { error: { ...projectNotFoundByNameError(), hint } }
+  if (byName.length > 1)
+    return {
+      error: {
+        ...projectAmbiguousError(
+          byName.map((candidate) => ({
+            project_id: candidate.id,
+            name: candidate.name,
+            updated_at: candidate.updated_at,
+          })),
+        ),
+        hint,
+      },
+    }
+  return { data: byName[0]!.id }
 }
 
 export async function runProjectsList(

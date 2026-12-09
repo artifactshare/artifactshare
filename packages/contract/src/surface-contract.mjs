@@ -155,6 +155,22 @@ export const CLI_README_COMMANDS = [
     'Publish a skill folder whose `SKILL.md` frontmatter names and describes it; publishing the same name again adds a version at the same URL (`--project`, `--to`). Works only where the workspace has skills turned on',
   ],
   [
+    'skill get [skill]',
+    "Read the skill to follow before writing: with no skill, the default skill of `--project` (else the directory's default project), else your own; `data.skill` is null when there is none. Works only where the workspace has skills turned on",
+  ],
+  [
+    'skill file <path>',
+    'Read one file of a skill, such as a reference its `SKILL.md` points to (`--skill`, `--project`, `--skill-version`)',
+  ],
+  [
+    'skill path [skill]',
+    'Download a skill version into a local folder, check every file against its hash (downloading again when the folder changed), and print the folder so its scripts run on this machine',
+  ],
+  [
+    'skill default set <skill> / clear',
+    "Set or clear a project's default skill (`--project`; its managers or a workspace admin) or your own default skill",
+  ],
+  [
     'skills ensure / install / list / update / remove',
     'Install or update the bundled usage guide; shared directory aliases are handled once, unmanaged folders are skipped, protected links refused for mutations, and newer installed versions preserved unless forced; Claude user scope follows CLAUDE_CONFIG_DIR (blank values are unavailable)',
   ],

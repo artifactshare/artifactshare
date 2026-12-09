@@ -33,6 +33,7 @@ import {
   editProjectContainerSettings,
   type EditProjectContainerSettingsResult,
 } from '~/modules/organize'
+import { projectDefaultSkills } from '~/services/skill/skill-defaults.server'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { isSupportedLocale, DEFAULT_LOCALE } from '~/i18n/messages'
@@ -55,7 +56,15 @@ const PROJECT_OUTPUT_FIELDS = {
 }
 
 const LIST_PROJECTS_OUTPUT_SCHEMA = {
-  projects: z.array(z.object(PROJECT_OUTPUT_FIELDS)),
+  projects: z.array(
+    z.object({
+      ...PROJECT_OUTPUT_FIELDS,
+      default_skill: mcpOutputField(
+        z.object({ id: z.string(), name: z.string() }).nullable(),
+        ProjectListEntrySchema.shape.default_skill.unwrap(),
+      ).optional(),
+    }),
+  ),
 }
 
 const CREATE_PROJECT_OUTPUT_SCHEMA = PROJECT_OUTPUT_FIELDS
@@ -85,7 +94,7 @@ export function registerProjectTools(
     {
       title: 'List projects',
       description: toolDescription(
-        'List the active projects in your workspace that you can post into, each with its id, name, and sharing scope. Private destinations require creator access, active team-plan owner/admin access, or a verified contributor/manager grant. Free/plus admin status, viewer access and artifact-only grants do not authorize placement. Sharing scope is "workspace" (everyone in your workspace can view the project\'s artifacts) or "private" (only the project audience can). Projects group related artifacts; the unfiled inbox is not a project and is not listed.',
+        'List the active projects in your workspace that you can post into, each with its id, name, and sharing scope. Private destinations require creator access, active team-plan owner/admin access, or a verified contributor/manager grant. Free/plus admin status, viewer access and artifact-only grants do not authorize placement. Sharing scope is "workspace" (everyone in your workspace can view the project\'s artifacts) or "private" (only the project audience can). Projects group related artifacts; the unfiled inbox is not a project and is not listed. Where the workspace has skills on, each project also carries default_skill: the skill to read with get_skill before writing into it, or null.',
       ),
       outputSchema: LIST_PROJECTS_OUTPUT_SCHEMA,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -95,11 +104,16 @@ export function registerProjectTools(
       if (limited) return limited
       const user = await getUser()
       if (!user) return unresolvedUserError()
-      const projects = await listPlacementProjects(
-        ctx.db,
-        user.workspaceId,
-        user,
-      )
+      const [projects, skills] = await Promise.all([
+        listPlacementProjects(ctx.db, user.workspaceId, user),
+        ctx.skillsEnabled
+          ? projectDefaultSkills(ctx.db, {
+              kind: 'workspace',
+              viewerUserId: user.id,
+              workspaceId: user.workspaceId,
+            })
+          : null,
+      ])
       return jsonResult({
         projects: projects.map((project) => ({
           id: project.id,
@@ -111,6 +125,7 @@ export function registerProjectTools(
             user.locale,
           ),
           file_count: project.fileCount,
+          ...(skills && { default_skill: skills.get(project.id) ?? null }),
         })),
       })
     },

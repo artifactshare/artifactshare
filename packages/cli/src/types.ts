@@ -119,6 +119,10 @@ export type CliCommand =
   | 'projects edit'
   | 'skill'
   | 'skill publish'
+  | 'skill get'
+  | 'skill file'
+  | 'skill path'
+  | 'skill default'
   | 'move'
   | 'skills'
   | 'skills install'
@@ -370,6 +374,7 @@ export type ProjectsListEntry = {
   base_visibility: string | null
   file_count: number | null
   updated_at: string | null
+  default_skill?: { id: string; name: string } | null
   is_default: boolean
 }
 

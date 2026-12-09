@@ -52,6 +52,10 @@ import {
   skillsRemoveRunner,
   skillsUpdateRunner,
   skillPublishRunner,
+  skillGetRunner,
+  skillFileRunner,
+  skillPathRunner,
+  skillDefaultRunner,
   updateRunner,
   appendRunner,
   whoamiRunner,
@@ -2024,15 +2028,160 @@ Common failures:
   project_not_found      Run projects list --json, then retry with --project <id>`,
 })
 
+const skillReadArgs = {
+  project: {
+    type: 'string',
+    toKebab: true,
+    description:
+      "Read this project's default skill, by id or exact name (default: the directory's default project)",
+  },
+  skillVersion: {
+    type: 'string',
+    toKebab: true,
+    description: 'Read this version number of a named skill (default: current)',
+  },
+} as const
+
+const skillGetDefinition = define({
+  name: 'get',
+  description:
+    "Read a skill's SKILL.md and file list; with no skill, the destination project's default skill, else your own.",
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    skill: {
+      type: 'positional',
+      required: false,
+      description: 'Skill ID or URL (default: the default skill)',
+    },
+    ...skillReadArgs,
+  },
+  examples: `npx --yes @artifactshare/cli skill get --project <project-id> --json
+npx --yes @artifactshare/cli skill get --json
+npx --yes @artifactshare/cli skill get <skill-id> --skill-version 2 --json
+
+Without a skill, the skill is the default of --project, else of the directory's
+default project, else your own default. data.source says which (project, user,
+or requested); data.skill is null when there is none: write without one.
+data.skill.skill_md is the SKILL.md to follow; data.skill.files lists each file
+with its sha256, and a script's kind. Read a reference with skill file; run a
+script from the folder skill path gives. data.skill.scripts_approved is false
+for a skill from another workspace: continue without its scripts.
+
+Common failures:
+  feature_disabled       Skills are not on for this workspace; write without a skill
+  target_not_found       The skill or project is not one this account can open`,
+})
+
+const skillFileDefinition = define({
+  name: 'file',
+  description:
+    'Read one file of a skill, such as a reference SKILL.md points to.',
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    path: {
+      type: 'positional',
+      description: 'File path from skill get, such as references/format.md',
+    },
+    skill: {
+      type: 'string',
+      toKebab: true,
+      description: 'Skill ID or URL (default: the default skill)',
+    },
+    ...skillReadArgs,
+  },
+  examples: `npx --yes @artifactshare/cli skill file references/format.md --project <project-id> --json
+npx --yes @artifactshare/cli skill file references/format.md --skill <skill-id> --json
+
+data.content is the file as UTF-8 text, or base64 when data.encoding says so.
+
+Common failures:
+  skill_file_not_found   Pass a path from skill get --json data.skill.files
+  skill_not_approved     The skill's scripts run only in the workspace that published it; continue without the script
+  no_default_skill       There is no default skill here; pass --skill or write without one`,
+})
+
+const skillPathDefinition = define({
+  name: 'path',
+  description:
+    'Download a skill version into a local folder, verify every file, and print the folder so its scripts can run.',
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    skill: {
+      type: 'positional',
+      required: false,
+      description: 'Skill ID or URL (default: the default skill)',
+    },
+    ...skillReadArgs,
+  },
+  examples: `npx --yes @artifactshare/cli skill path --project <project-id> --json
+npx --yes @artifactshare/cli skill path <skill-id> --json
+
+data.path is a folder holding exactly the published files of data.version. The
+folder is reused while every file still matches its hash and is downloaded again
+otherwise; data.cache says hit, filled, or repaired. data.scripts lists the
+scripts with their kind, and each is executable: run them from data.path on this
+machine.
+
+Common failures:
+  skill_not_approved     The skill's scripts run only in the workspace that published it; continue without them
+  skill_hash_mismatch    A file does not match its published hash; do not use the skill and report it
+  no_default_skill       There is no default skill here; pass a skill or write without one`,
+})
+
+const skillDefaultDefinition = define({
+  name: 'default',
+  description:
+    "Set or clear a project's default skill, or your own default skill.",
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    action: { type: 'positional', description: 'set or clear' },
+    skill: {
+      type: 'positional',
+      required: false,
+      description: 'Skill ID or URL, for set',
+    },
+    project: {
+      type: 'string',
+      toKebab: true,
+      description:
+        "Set this project's default, by id or exact name (default: your own default)",
+    },
+  },
+  examples: `npx --yes @artifactshare/cli skill default set <skill-id> --project <project-id> --json
+npx --yes @artifactshare/cli skill default set <skill-id> --json
+npx --yes @artifactshare/cli skill default clear --project <project-id> --json
+
+A project's default is set by its managers or a workspace admin. The skill must
+be one of this workspace that you can open. A project's default must also be
+one its members can open: published into that project, or shared with the
+workspace.
+
+Common failures:
+  forbidden                     Ask a project manager or a workspace admin
+  skill_not_in_workspace        Pick a skill published in this workspace
+  skill_not_shared_with_project Publish the skill with skill publish --project,
+                                or share it with the workspace
+  project_archived              Unarchive the project first`,
+})
+
 const skillDefinition = define({
   name: 'skill',
-  description: 'Publish skills to Artifact Share.',
+  description: 'Publish and read skills on Artifact Share.',
   toKebab: true,
   args: commonArgs,
   subCommands: {
     publish: lazyCommand(skillPublishDefinition, skillPublishRunner),
+    get: lazyCommand(skillGetDefinition, skillGetRunner),
+    file: lazyCommand(skillFileDefinition, skillFileRunner),
+    path: lazyCommand(skillPathDefinition, skillPathRunner),
+    default: lazyCommand(skillDefaultDefinition, skillDefaultRunner),
   },
-  examples: `npx --yes @artifactshare/cli skill publish ./weekly-report --json`,
+  examples: `npx --yes @artifactshare/cli skill get --project <project-id> --json
+npx --yes @artifactshare/cli skill publish ./weekly-report --json`,
   run: parentCommandRunner('skill'),
 })
 

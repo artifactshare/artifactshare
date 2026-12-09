@@ -29,6 +29,25 @@ describe('agent operation declaration', () => {
     )
   })
 
+  test('allows reading skills and their files but not setting defaults', () => {
+    for (const path of [
+      '/api/cli/skills/default',
+      '/api/cli/skills/abc123def4',
+      '/api/cli/skills/abc123def4/files/references/style.md',
+    ]) {
+      expect(allowsCliOperation(agent, 'GET', path)).toBe(true)
+      expect(allowsCliOperation(cliAuthority.publisher(), 'GET', path)).toBe(
+        false,
+      )
+    }
+    expect(
+      allowsCliOperation(agent, 'GET', '/api/cli/skills/abc123def4/versions'),
+    ).toBe(false)
+    expect(allowsCliOperation(agent, 'PUT', '/api/cli/skills/default')).toBe(
+      false,
+    )
+  })
+
   test('denies edit, move, project management and unknown routes', () => {
     expect(
       allowsCliOperation(agent, 'POST', '/api/cli/shareables/a1/edit'),
@@ -158,6 +177,7 @@ test.each([
   ['POST', '/api/cli/projects'],
   ['POST', '/api/cli/projects/project-1'],
   ['POST', '/api/cli/skills'],
+  ['PUT', '/api/cli/skills/default'],
 ])('denies every scoped credential %s %s', (method, path) => {
   for (const authority of scoped)
     expect(allowsCliOperation(authority, method, path)).toBe(false)

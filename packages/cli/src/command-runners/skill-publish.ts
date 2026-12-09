@@ -3,21 +3,19 @@ import { apiUrl, baseUrlOf, cliFetch, readJson } from '../api.js'
 import {
   mapApiError,
   networkError,
-  projectAmbiguousError,
-  projectNotFoundByNameError,
   serviceError,
   validationError,
 } from '../errors.js'
 import { createUploadForm, prepareUploadPayload } from '../files.js'
 import { writeFailure, writeSuccess } from '../output.js'
 import { resolveArtifactId, targetResolutionError } from '../shared.js'
-import type { CliError, FetchInit, OutputMode, ParsedArgs } from '../types.js'
+import type { FetchInit, OutputMode, ParsedArgs } from '../types.js'
 import { isContract } from '../validators.js'
 import {
   withAuthenticatedClient,
   type AuthenticatedCall,
 } from './authenticated-client.js'
-import { fetchProjects } from './projects.js'
+import { resolveProjectTarget } from './projects.js'
 
 export async function runSkillPublish(
   parsed: ParsedArgs,
@@ -85,7 +83,11 @@ export async function runSkillPublish(
     for (const [name, value] of upload.payload.form) form.append(name, value)
     if (skillId) form.set('skill_id', skillId)
     if (project !== undefined) {
-      const projectId = await resolveProjectId(project, parsed, call)
+      const projectId = await resolveProjectTarget(
+        project,
+        parsed.options,
+        call,
+      )
       if (projectId.error) return { error: projectId.error }
       form.set('container_id', projectId.data)
     }
@@ -141,40 +143,4 @@ async function postSkill(
       error: serviceError('The server answered without the published skill.'),
     }
   return { data: body }
-}
-
-async function resolveProjectId(
-  project: string,
-  parsed: ParsedArgs,
-  call: AuthenticatedCall,
-): Promise<{ data: string; error?: never } | { error: CliError }> {
-  const listed = await fetchProjects(
-    call.token,
-    parsed.options,
-    call.init,
-    call.errors,
-  )
-  if (listed.error) return { error: listed.error }
-  const byId = listed.projects.find((candidate) => candidate.id === project)
-  if (byId) return { data: byId.id }
-  const byName = listed.projects.filter(
-    (candidate) => candidate.name === project,
-  )
-  const hint = 'Retry with --project <id> from projects list --json.'
-  if (byName.length === 0)
-    return { error: { ...projectNotFoundByNameError(), hint } }
-  if (byName.length > 1)
-    return {
-      error: {
-        ...projectAmbiguousError(
-          byName.map((candidate) => ({
-            project_id: candidate.id,
-            name: candidate.name,
-            updated_at: candidate.updated_at,
-          })),
-        ),
-        hint,
-      },
-    }
-  return { data: byName[0]!.id }
 }

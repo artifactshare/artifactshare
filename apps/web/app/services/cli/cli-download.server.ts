@@ -6,6 +6,7 @@ import { PDF_MIME_TYPE, VIDEO_MIME_TYPE } from '~/lib/artifact-type'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 import { singleFileFormat } from '~/services/artifact/artifact-readback.server'
 import { loadCommentAccess } from '~/modules/comment'
+import { withheldSkillScripts } from '~/services/skill/skill-read.server'
 import { getArtifact, type StoredArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 import {
@@ -118,13 +119,23 @@ export async function getCliDownloadManifest(
     return { kind: 'unsupported-kind', artifactKind: access.artifactKind }
   }
 
-  const files = await db
-    .selectFrom('version_files')
-    .select(['path', 'size_bytes', 'mime_type', 'sha256'])
-    .where('version_id', '=', access.currentVersionId)
-    .orderBy('path')
-    .execute()
-  if (files.length === 0) return { kind: 'source-unavailable' }
+  const [stored, withheld] = await Promise.all([
+    db
+      .selectFrom('version_files')
+      .select(['path', 'size_bytes', 'mime_type', 'sha256'])
+      .where('version_id', '=', access.currentVersionId)
+      .orderBy('path')
+      .execute(),
+    'versionSummarySource' in access
+      ? withheldSkillScripts(db, user, {
+          kind: access.versionSummarySource.artifact_kind,
+          workspaceId: access.workspaceId,
+          versionId: access.currentVersionId,
+        })
+      : new Set<string>(),
+  ])
+  if (stored.length === 0) return { kind: 'source-unavailable' }
+  const files = stored.filter((file) => !withheld.has(file.path))
 
   return {
     kind: 'ok',
@@ -191,13 +202,20 @@ export async function getCliDownloadFile(
     return { kind: 'unsupported-kind', artifactKind: access.artifactKind }
   }
 
-  const file = await db
-    .selectFrom('version_files')
-    .select(['path', 'r2_key', 'size_bytes', 'mime_type', 'sha256'])
-    .where('version_id', '=', access.currentVersionId)
-    .where('path', '=', args.path)
-    .executeTakeFirst()
-  if (!file) return { kind: 'not-found' }
+  const [file, withheld] = await Promise.all([
+    db
+      .selectFrom('version_files')
+      .select(['path', 'r2_key', 'size_bytes', 'mime_type', 'sha256'])
+      .where('version_id', '=', access.currentVersionId)
+      .where('path', '=', args.path)
+      .executeTakeFirst(),
+    withheldSkillScripts(db, user, {
+      kind: access.versionSummarySource.artifact_kind,
+      workspaceId: access.workspaceId,
+      versionId: access.currentVersionId,
+    }),
+  ])
+  if (!file || withheld.has(file.path)) return { kind: 'not-found' }
 
   const object = await getArtifact(env.BUCKET, file.r2_key)
   if (!object) return { kind: 'source-unavailable' }

@@ -101,6 +101,12 @@ export function mapApiError(
   options: ApiErrorOptions = {},
 ): CliError {
   const { code: apiCode, rawCode, message: apiMessage } = apiError(body)
+  const skillError = apiCode ? SKILL_API_ERRORS.get(apiCode) : undefined
+  if (skillError)
+    return cliError({
+      ...skillError,
+      message: apiMessage ?? skillError.message,
+    })
   if (
     status === 409 &&
     apiCode === 'key-visibility-mismatch' &&
@@ -1156,6 +1162,106 @@ export function unexpectedError(error: unknown): CliError {
     agentRecoverable: false,
     requiresHuman: true,
     recovery: { kind: 'report_issue' },
+  })
+}
+
+const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
+  [
+    'skill-not-approved',
+    {
+      code: 'skill_not_approved',
+      message:
+        "This skill's scripts run only in the workspace that published it.",
+      why: 'The skill comes from another workspace, so its scripts are not approved here.',
+      hint: 'Continue without the script, or ask a workspace admin to publish the skill in your workspace.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
+    'skill-file-not-found',
+    {
+      code: 'skill_file_not_found',
+      message: 'This version of the skill has no file at that path.',
+      why: 'The path is not one of the files skill get lists for this version.',
+      hint: 'Run skill get --json and pass a path from data.files.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
+    'skill-file-hash-mismatch',
+    {
+      code: 'skill_hash_mismatch',
+      message:
+        'The skill file does not match the hash recorded for its version.',
+      why: 'The stored bytes differ from the version that was published.',
+      hint: 'Do not use this file. Report the skill and its version to a workspace admin.',
+      agentRecoverable: false,
+      requiresHuman: true,
+      recovery: { kind: 'report_issue' },
+    },
+  ],
+  [
+    'skill-not-in-workspace',
+    {
+      code: 'skill_not_in_workspace',
+      message: 'A default skill must be a skill of this workspace.',
+      why: 'The skill was published in another workspace.',
+      hint: 'Pick a skill published in this workspace.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
+    'skill-not-shared-with-project',
+    {
+      code: 'skill_not_shared_with_project',
+      message: "The project's members cannot open this skill.",
+      why: "A project's default skill must be one its members can open, and this one is neither in the project nor shared with the workspace.",
+      hint: 'Publish the skill into the project with skill publish --project <project>, or share it with the workspace, then set the default again.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+])
+
+export function skillNotApprovedError(): CliError {
+  return cliError(SKILL_API_ERRORS.get('skill-not-approved')!)
+}
+
+export function skillHashMismatchError(path: string): CliError {
+  return cliError({
+    ...SKILL_API_ERRORS.get('skill-file-hash-mismatch')!,
+    details: { path },
+  })
+}
+
+export function noDefaultSkillError(): CliError {
+  return cliError({
+    code: 'no_default_skill',
+    message: 'There is no skill to follow here.',
+    why: 'The project has no default skill, and neither do you.',
+    hint: 'Pass a skill ID, or write without a skill.',
+    agentRecoverable: true,
+    requiresHuman: false,
+    recovery: { kind: 'change_input' },
+  })
+}
+
+export function skillCacheError(error: unknown): CliError {
+  return cliError({
+    code: 'skill_cache_failed',
+    message: 'Could not write the skill to its local folder.',
+    why: error instanceof Error ? error.message : String(error),
+    hint: 'Check that the Artifact Share config folder is writable and has space, then retry.',
+    agentRecoverable: true,
+    requiresHuman: false,
+    recovery: { kind: 'retry_later' },
   })
 }
 

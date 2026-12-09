@@ -752,6 +752,70 @@
       ]
     },
     {
+      "path": "skill default",
+      "usage": "artifactshare skill default <OPTIONS> <action> [<skill>]",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--project"
+      ]
+    },
+    {
+      "path": "skill file",
+      "usage": "artifactshare skill file <OPTIONS> <path>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--skill",
+        "--project",
+        "--skill-version"
+      ]
+    },
+    {
+      "path": "skill get",
+      "usage": "artifactshare skill get <OPTIONS> [<skill>]",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--project",
+        "--skill-version"
+      ]
+    },
+    {
+      "path": "skill path",
+      "usage": "artifactshare skill path <OPTIONS> [<skill>]",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--project",
+        "--skill-version"
+      ]
+    },
+    {
       "path": "skill publish",
       "usage": "artifactshare skill publish <OPTIONS> <folder>",
       "options": [

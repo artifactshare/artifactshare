@@ -48,6 +48,12 @@ import {
 } from './command-runners/projects.js'
 import { runShare } from './command-runners/share.js'
 import { runSkillPublish } from './command-runners/skill-publish.js'
+import {
+  runSkillDefault,
+  runSkillFile,
+  runSkillGet,
+  runSkillPath,
+} from './command-runners/skill-read.js'
 import { runResolve } from './command-runners/resolve.js'
 import {
   runSkillsInstall,
@@ -348,6 +354,42 @@ export async function skillPublishRunner(
   const parsed = parsedArgsFromContext('skill publish', ctx)
   return await runWithSkillAutoUpdate(parsed, () =>
     runSkillPublish(parsed, outputMode(parsed.options)),
+  )
+}
+
+export async function skillGetRunner(
+  ctx: Readonly<CommandContext>,
+): Promise<void> {
+  const parsed = parsedArgsFromContext('skill get', ctx)
+  return await runWithSkillAutoUpdate(parsed, () =>
+    runSkillGet(parsed, outputMode(parsed.options)),
+  )
+}
+
+export async function skillFileRunner(
+  ctx: Readonly<CommandContext>,
+): Promise<void> {
+  const parsed = parsedArgsFromContext('skill file', ctx)
+  return await runWithSkillAutoUpdate(parsed, () =>
+    runSkillFile(parsed, outputMode(parsed.options)),
+  )
+}
+
+export async function skillPathRunner(
+  ctx: Readonly<CommandContext>,
+): Promise<void> {
+  const parsed = parsedArgsFromContext('skill path', ctx)
+  return await runWithSkillAutoUpdate(parsed, () =>
+    runSkillPath(parsed, outputMode(parsed.options)),
+  )
+}
+
+export async function skillDefaultRunner(
+  ctx: Readonly<CommandContext>,
+): Promise<void> {
+  const parsed = parsedArgsFromContext('skill default', ctx)
+  return await runWithSkillAutoUpdate(parsed, () =>
+    runSkillDefault(parsed, outputMode(parsed.options)),
   )
 }
 

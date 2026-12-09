@@ -190,6 +190,7 @@ async function callMcp(
       scopes: ['openid'],
       mode: 'oauth',
     },
+    skillsEnabled: false,
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
     baseUrl: 'https://artifactshare.com',

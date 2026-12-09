@@ -153,6 +153,9 @@ export interface DB {
   version_files: VersionFilesTable
   skill_versions: SkillVersionsTable
   skill_scripts: SkillScriptsTable
+  project_default_skills: ProjectDefaultSkillsTable
+  user_default_skills: UserDefaultSkillsTable
+  skill_reads: SkillReadsTable
   comment_post_windows: CommentPostWindowsTable
   comment_threads: CommentThreadsTable
   comment_messages: CommentMessagesTable
@@ -654,6 +657,30 @@ interface SkillScriptsTable {
   path: string
   kind: SkillScriptKind
   size: SkillScriptSize
+}
+
+interface ProjectDefaultSkillsTable {
+  project_container_id: string
+  skill_shareable_id: string
+  set_by_id: string | null
+  set_at: string
+}
+
+interface UserDefaultSkillsTable {
+  user_id: string
+  workspace_id: string
+  skill_shareable_id: string
+  set_at: string
+}
+
+interface SkillReadsTable {
+  id: string
+  user_id: string
+  skill_shareable_id: string
+  version_id: string
+  surface: 'cli' | 'mcp'
+  agent_profile_id: string | null
+  read_at: string
 }
 
 interface CommentPostWindowsTable {
