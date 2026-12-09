@@ -147,6 +147,28 @@ export async function readSkillFile(
   return read.kind === 'ok' ? { kind: 'ok', file, bytes: read.bytes } : read
 }
 
+function scriptsApproved(skillWorkspaceId: string, user: SessionUser): boolean {
+  return skillWorkspaceId === user.workspaceId
+}
+
+export async function withheldSkillScripts(
+  db: Kysely<DB>,
+  user: SessionUser,
+  shareable: { kind: string; workspaceId: string; versionId: string },
+): Promise<ReadonlySet<string>> {
+  if (
+    shareable.kind !== 'skill' ||
+    scriptsApproved(shareable.workspaceId, user)
+  )
+    return new Set()
+  const scripts = await db
+    .selectFrom('skill_scripts')
+    .select('path')
+    .where('version_id', '=', shareable.versionId)
+    .execute()
+  return new Set(scripts.map((script) => script.path))
+}
+
 async function loadSkill(
   db: Kysely<DB>,
   reader: SkillReader,
@@ -214,7 +236,10 @@ async function loadSkill(
   if (!first || first.number === null) return null
   return {
     id: skillId,
-    scriptsApproved: opened.shareable.workspace_id === reader.user.workspaceId,
+    scriptsApproved: scriptsApproved(
+      opened.shareable.workspace_id,
+      reader.user,
+    ),
     visibility: opened.shareable.visibility,
     name: first.name,
     description: first.description,

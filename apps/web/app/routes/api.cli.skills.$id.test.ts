@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import {
   ApiErrorResponseSchema,
+  DownloadManifestResponseSchema,
   SkillGetResponseSchema,
   skillFolderSha256,
 } from '@artifactshare/contract'
@@ -37,6 +38,8 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
+import { loader as downloadLoader } from './api.cli.artifacts.$id.download'
+import { loader as downloadFileLoader } from './api.cli.artifacts.$id.download.$'
 import { loader as fileLoader } from './api.cli.skills.$id.files.$'
 import { loader as getLoader } from './api.cli.skills.$id'
 
@@ -234,6 +237,51 @@ test("serves a skill's scripts only to its own workspace", async () => {
   expect(refusal.error.message).toMatch(/Continue without the script/)
   expect(memberScript.status).toBe(200)
   expect(await memberScript.text()).toBe(SKILL_FOLDER['scripts/fetch_rates.py'])
+})
+
+test("a download leaves a skill's scripts out for another workspace", async () => {
+  const published = await publishSkillFolder(owner)
+  share(published.id, 'link')
+  const manifestPaths = async (user: SessionUser) => {
+    const response = await downloadLoader(
+      loaderArgs({
+        url: `https://artifactshare.test/api/cli/artifacts/${published.id}/download`,
+        params: { id: published.id },
+        user,
+        authSource: 'bearer',
+      }) as never,
+    )
+    return DownloadManifestResponseSchema.parse(
+      await response.json(),
+    ).files.map((file) => file.path)
+  }
+  const download = (user: SessionUser, path: string) =>
+    downloadFileLoader(
+      loaderArgs({
+        url: `https://artifactshare.test/api/cli/artifacts/${published.id}/download/${path}`,
+        params: { id: published.id, '*': path },
+        user,
+        authSource: 'bearer',
+      }) as never,
+    )
+
+  const outsiderPaths = await manifestPaths(outsider)
+  const memberPaths = await manifestPaths(member)
+  const outsiderScript = await download(outsider, 'scripts/count_words.py')
+  const outsiderReference = await download(outsider, 'references/format.md')
+  const memberScript = await download(member, 'scripts/count_words.py')
+
+  expect(outsiderPaths).toEqual(['/SKILL.md', '/references/format.md'])
+  expect(memberPaths).toEqual([
+    '/SKILL.md',
+    '/references/format.md',
+    '/scripts/count_words.py',
+    '/scripts/fetch_rates.py',
+  ])
+  expect(outsiderScript.status).toBe(404)
+  expect(outsiderReference.status).toBe(200)
+  expect(memberScript.status).toBe(200)
+  expect(await memberScript.text()).toBe(SKILL_FOLDER['scripts/count_words.py'])
 })
 
 test('tells a missing file apart from a stored file that no longer matches its hash', async () => {
