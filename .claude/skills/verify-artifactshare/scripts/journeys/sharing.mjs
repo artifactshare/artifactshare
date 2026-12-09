@@ -52,6 +52,11 @@ const startsWith = (text) =>
   new RegExp(`^${text.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')}`, 'u')
 const closeLabel = uiText('en', 'visibilityDialog.close')
 const cancelLabel = uiText('en', 'visibilityDialog.cancel')
+// The viewer's chip for a private file nobody else has been added to yet.
+const onlyMeButton = `${uiText('en', 'table.visibilityOnlyMe')} · ${uiText(
+  'en',
+  'vw.changeVisibility',
+)}`
 const onlyCloses = (labels) =>
   labels.length === 1 && labels[0].includes(closeLabel)
 
@@ -82,7 +87,7 @@ try {
   await owner.page.goto(url)
   await contentHeading(owner.page).waitFor({ timeout: 30_000 })
   await owner.page
-    .getByRole('button', { name: 'Private · Change who can view' })
+    .getByRole('button', { name: onlyMeButton })
     .click()
   const dialog = owner.page.getByRole('dialog', {
     name: 'Change who can view this file',
@@ -187,7 +192,7 @@ try {
     .getByRole('heading', { name: dialogTitle })
     .waitFor({ timeout: 30_000 })
   await owner.page
-    .getByRole('button', { name: 'Private · Change who can view' })
+    .getByRole('button', { name: onlyMeButton })
     .click()
   const shareDialog = owner.page.getByRole('dialog', {
     name: 'Change who can view this file',
