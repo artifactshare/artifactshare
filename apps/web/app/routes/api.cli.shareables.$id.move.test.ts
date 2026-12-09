@@ -49,6 +49,7 @@ describe('/api/cli/shareables/:id/move', () => {
       containerName: 'Launch',
       visibility: 'project',
       projectAudienceMayChange: true,
+      audience: { kind: 'unchanged' },
     })
   })
 
@@ -96,6 +97,75 @@ describe('/api/cli/shareables/:id/move', () => {
     }
   })
 
+  test.each([
+    [
+      'adopts a members-only project audience',
+      'private',
+      {},
+      {
+        visibility: 'project',
+        audience: { kind: 'adopted_project', from: 'private' },
+      },
+    ],
+    [
+      'keeps private with keep_visibility',
+      'private',
+      { keep_visibility: true },
+      {
+        visibility: 'private',
+        audience: { kind: 'kept_private', reason: 'requested' },
+      },
+    ],
+    [
+      'keeps private in an everyone project with a hint',
+      'workspace',
+      {},
+      {
+        visibility: 'private',
+        audience: {
+          kind: 'kept_private',
+          reason: 'workspace_project',
+          hint: 'The destination project is open to everyone in the workspace, so the artifact stayed private. To share it with the project members, run: artifactshare edit abc123def4 --visibility project',
+        },
+      },
+    ],
+  ])('real move %s', async (_name, base, extra, share) => {
+    const fixture = createMigratedInMemoryDb()
+    const actual =
+      await vi.importActual<typeof import('~/modules/organize')>(
+        '~/modules/organize',
+      )
+    moveShareableContainerMock.mockImplementation(actual.moveShareableContainer)
+    createDbMock.mockReturnValue(fixture.db)
+    fixture.sqlite.exec(`
+      INSERT INTO workspaces (id, name, created_at) VALUES ('ws1', 'Workspace', '2026-01-01');
+      INSERT INTO users (id, email, name, workspace_id, created_at, updated_at) VALUES ('u1', 'owner@example.com', 'Owner', 'ws1', '2026-01-01', '2026-01-01');
+      INSERT INTO artifact_containers (id, workspace_id, kind, owner_user_id, created_by_id, name, created_at, updated_at) VALUES ('home', 'ws1', 'inbox', 'u1', 'u1', 'Home', '2026-01-01', '2026-01-01');
+      INSERT INTO artifact_containers (id, workspace_id, kind, created_by_id, name, base_visibility, created_at, updated_at) VALUES ('prj1', 'ws1', 'project', 'u1', 'Launch', '${base}', '2026-01-01', '2026-01-01');
+      INSERT INTO shareables (id, workspace_id, owner_user_id, name, artifact_kind, visibility, container_id, created_at, updated_at) VALUES ('abc123def4', 'ws1', 'u1', 'Report', 'html_page', 'private', 'home', '2026-01-01', '2026-01-01');
+    `)
+    try {
+      const response = await action({
+        context: routeContext({ user: viewer, cliAuthority: authority }),
+        params: { id: 'abc123def4' },
+        request: new Request(
+          'https://artifactshare.test/api/cli/shareables/abc123def4/move',
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              destination: { project_id: 'prj1' },
+              ...extra,
+            }),
+          },
+        ),
+      } as never)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ share })
+    } finally {
+      await fixture.db.destroy()
+    }
+  })
+
   test('moves a shareable into a project for the authenticated user', async () => {
     const response = await action({
       context: routeContext({ user: viewer, cliAuthority: authority }),
@@ -120,11 +190,13 @@ describe('/api/cli/shareables/:id/move', () => {
       'abc123def4',
       { type: 'project', projectId: 'prj1' },
       null,
+      { keepVisibility: false },
     )
     expect(body.destination).toEqual({ type: 'project', project_id: 'prj1' })
     expect(body.share).toEqual({
       visibility: 'project',
       project_audience_may_change: true,
+      audience: { kind: 'unchanged' },
     })
   })
 
@@ -135,6 +207,7 @@ describe('/api/cli/shareables/:id/move', () => {
       containerName: 'Unsorted',
       visibility: 'private',
       projectAudienceMayChange: false,
+      audience: { kind: 'unchanged' },
     })
 
     const response = await action({
@@ -157,6 +230,7 @@ describe('/api/cli/shareables/:id/move', () => {
       'abc123def4',
       { type: 'inbox' },
       null,
+      { keepVisibility: false },
     )
     expect(body.destination).toEqual({ type: 'home', project_id: null })
     expect(body.share.visibility).toBe('private')

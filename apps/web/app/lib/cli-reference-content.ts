@@ -74,11 +74,11 @@ const roleByPath: Record<string, string> = {
   doctor:
     'Check token storage, authentication, configuration, and connectivity.',
   download: 'Download an artifact to a local path.',
-  edit: 'Edit artifact title, visibility, grants, or destination.',
+  edit: 'Edit artifact title, visibility, grants, or destination. A move with --project-id follows the same rule as move; pass --visibility private in the same call to keep a private artifact private.',
   init: 'Detect the agent, install its skill, and start setup.',
   login: 'Authorize the CLI with unrestricted or project-scoped agent access.',
   logout: 'Revoke and remove a saved credential.',
-  move: 'Move an artifact to a project or home.',
+  move: 'Move an artifact to a project or home. Moving a private file into a members-only project without outside members shares it with the project; --keep-visibility keeps it private. See data.share.audience.',
   preview: 'Preview a local file with the product viewer look and annotate it.',
   'preview start':
     'Serve a local .md or .html file for annotation. Invoked as preview <file>.',
@@ -189,12 +189,12 @@ const jaRoleByPath: Record<string, string> = {
   delete: 'ファイルを完全に削除します。',
   doctor: 'トークンの保存先、認証、設定、接続状態を診断します。',
   download: 'ファイルをローカルのパスへダウンロードします。',
-  edit: 'ファイルのタイトル、共有範囲（visibility）、共有先、投稿先を変更します。',
+  edit: 'ファイルのタイトル、共有範囲（visibility）、共有先、投稿先を変更します。--project-id で移すときは move と同じ規則に従います。共有範囲を変えずに移すには、同じコマンドで --visibility private を指定します。',
   init: '利用中のエージェントを検出し、スキルをインストールして初期設定を進めます。',
   login:
     '通常権限、または 1 つのプロジェクトに絞った agent 権限で CLI にログインします。',
   logout: '保存済みの認証情報を失効させて削除します。',
-  move: 'ファイルをプロジェクトまたは home へ移動します。',
+  move: 'ファイルをプロジェクトまたは home へ移動します。自分だけ、または個別共有のファイルを、メンバーだけが閲覧できて社外のメンバーがいないプロジェクトへ移すと、そのプロジェクトのメンバーも閲覧できるようになります。共有範囲を変えずに移すには --keep-visibility を付けます。結果は data.share.audience で確認できます。',
   preview:
     'ローカルのファイルを共有ページと同じ見た目で表示し、その場でコメントできます。',
   'preview start':

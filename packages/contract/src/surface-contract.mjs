@@ -439,9 +439,29 @@ export const REST_SCHEMAS = {
         type: { enum: ['home', 'project'] },
         project_id: nullableString,
       }),
-      share: objectSchema({ visibility, link_expires_at: nullableString }, [
-        'visibility',
-      ]),
+      share: objectSchema(
+        {
+          visibility,
+          link_expires_at: nullableString,
+          audience: {
+            oneOf: [
+              objectSchema({ kind: { const: 'unchanged' } }),
+              objectSchema({
+                kind: { const: 'adopted_project' },
+                from: { const: 'private' },
+              }),
+              objectSchema({
+                kind: { const: 'kept_private' },
+                reason: {
+                  enum: ['workspace_project', 'external_members', 'requested'],
+                },
+                hint: { type: 'string' },
+              }),
+            ],
+          },
+        },
+        ['visibility'],
+      ),
       retain_versions: retention,
       deleted_versions: { type: 'integer', minimum: 0 },
     },

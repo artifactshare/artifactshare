@@ -1269,7 +1269,8 @@
               "title",
               "visibility",
               "visibility_label",
-              "project_id"
+              "project_id",
+              "audience"
             ],
             "mcp_recovery": [
               "use update_artifact instead to replace the content"
@@ -1531,7 +1532,8 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--project-id",
-          "--home"
+          "--home",
+          "--keep-visibility"
         ]
       }
     },

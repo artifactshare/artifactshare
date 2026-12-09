@@ -704,4 +704,83 @@ describe('owner version retention API', () => {
       expect(editShareableSettingsMock).not.toHaveBeenCalled()
     },
   )
+  describe('moving a private artifact into a members-only project', () => {
+    const visibility = () =>
+      (
+        fixture.sqlite
+          .prepare('SELECT visibility, container_id FROM shareables')
+          .get() as { visibility: string; container_id: string }
+      ).visibility
+
+    beforeEach(async () => {
+      await useRealEdit()
+      fixture.sqlite.exec(
+        "UPDATE artifact_containers SET base_visibility = 'private' WHERE id = 'prj1'",
+      )
+    })
+
+    test.each([
+      ['a move alone', {}],
+      ['a move with a new title', { title: 'Renamed' }],
+      ['a move with a new viewer', { add_emails: ['new@example.com'] }],
+    ])('%s shares it with the project', async (_name, extra) => {
+      const response = await editRequest({
+        destination: { project_id: 'prj1' },
+        ...extra,
+      })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({
+        destination: { type: 'project', project_id: 'prj1' },
+        share: {
+          visibility: 'project',
+          audience: { kind: 'adopted_project', from: 'private' },
+        },
+      })
+      expect(visibility()).toBe('project')
+    })
+
+    test('an explicit private visibility keeps it private', async () => {
+      const response = await editRequest({
+        destination: { project_id: 'prj1' },
+        visibility: 'private',
+      })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({
+        share: {
+          visibility: 'private',
+          audience: {
+            kind: 'kept_private',
+            reason: 'requested',
+            hint: expect.stringContaining(
+              'artifactshare edit abc123def4 --visibility project',
+            ),
+          },
+        },
+      })
+      expect(visibility()).toBe('private')
+    })
+
+    test('an everyone-in-the-workspace project keeps it private with a hint', async () => {
+      fixture.sqlite.exec(
+        "UPDATE artifact_containers SET base_visibility = 'workspace' WHERE id = 'prj1'",
+      )
+      const response = await editRequest({
+        destination: { project_id: 'prj1' },
+        title: 'Renamed',
+      })
+      expect(await response.json()).toMatchObject({
+        share: {
+          visibility: 'private',
+          audience: { kind: 'kept_private', reason: 'workspace_project' },
+        },
+      })
+      expect(visibility()).toBe('private')
+    })
+
+    test('an edit that does not move reports no audience', async () => {
+      const response = await editRequest({ title: 'Renamed' })
+      const body = (await response.json()) as { share: object }
+      expect(body.share).not.toHaveProperty('audience')
+    })
+  })
 })

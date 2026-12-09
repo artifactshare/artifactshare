@@ -18,6 +18,10 @@ import {
   DialogTitle,
 } from '~/components/ui/dialog'
 import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
+import { Label } from '~/components/ui/label'
+import { Inline } from '~/components/layout/inline'
+import { Stack } from '~/components/layout/stack'
 import { useT } from '~/hooks/use-t'
 import {
   InputGroup,
@@ -34,13 +38,20 @@ import {
   getSelectableMoveValues,
   isMoveDestinations,
   type MoveDestinations,
-  moveRequestDestination,
+  moveRequestBody,
   moveShareableDialogReducer,
 } from './move-shareable-dialog-state'
 
 const moveAudienceNoteKeys = {
   unchanged: { key: 'move.reassure', warn: false },
-  unchangedProject: { key: 'move.audienceUnchangedProject', warn: false },
+  keptWorkspaceProject: {
+    key: 'move.audienceKeptWorkspaceProject',
+    warn: false,
+  },
+  keptExternalMembers: {
+    key: 'move.audienceKeptExternalMembers',
+    warn: false,
+  },
   projectPrivateWarning: {
     key: 'move.audienceWarnProjectPrivate',
     warn: true,
@@ -115,7 +126,14 @@ export function MoveShareableDialog({
     showLoadFailure()
   }, [open, state.loading, fetcherState, fetcherData])
 
-  const { destinations, query, selected, loadFailed, submitting } = state
+  const {
+    destinations,
+    query,
+    selected,
+    loadFailed,
+    submitting,
+    shareWithProject,
+  } = state
 
   const currentName = currentMoveName(destinations, homeLabel)
 
@@ -140,10 +158,13 @@ export function MoveShareableDialog({
     effectiveSelected,
     filteredProjects,
     isProjectAudience,
+    destinations?.shareable.adoptsProjectAudience ?? false,
   )
-  const audienceNoteDef = audienceNote
-    ? moveAudienceNoteKeys[audienceNote]
-    : null
+  const offersProjectShare = audienceNote === 'shareWithProject'
+  const audienceNoteDef =
+    audienceNote && audienceNote !== 'shareWithProject'
+      ? moveAudienceNoteKeys[audienceNote]
+      : null
   const audienceNoteText = audienceNoteDef ? t(audienceNoteDef.key) : null
   const audienceNoteWarn = audienceNoteDef?.warn ?? false
 
@@ -181,9 +202,12 @@ export function MoveShareableDialog({
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          destination: moveRequestDestination(effectiveSelected),
-        }),
+        body: JSON.stringify(
+          moveRequestBody(
+            effectiveSelected,
+            !(offersProjectShare && shareWithProject),
+          ),
+        ),
       })
       if (!res.ok) {
         toast.error(t('toast.moveFailed'))
@@ -201,7 +225,15 @@ export function MoveShareableDialog({
               },
             }
           : undefined
-      toast.success(t('toast.moved', { name }), reviewAction)
+      toast.success(
+        t(
+          body.audience.kind === 'adopted-project'
+            ? 'toast.movedShared'
+            : 'toast.moved',
+          { name },
+        ),
+        reviewAction,
+      )
       onOpenChange(false)
       if (onMoved) {
         onMoved()
@@ -253,6 +285,15 @@ export function MoveShareableDialog({
           onSelect={(value) => dispatch({ type: 'select', value })}
         />
 
+        {offersProjectShare ? (
+          <ShareWithProjectField
+            checked={shareWithProject}
+            onCheckedChange={(value) =>
+              dispatch({ type: 'set-share-with-project', value })
+            }
+          />
+        ) : null}
+
         {audienceNoteText ? (
           <p
             className={
@@ -286,6 +327,39 @@ export function MoveShareableDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+export function ShareWithProjectField({
+  checked,
+  onCheckedChange,
+}: {
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  const { t } = useT()
+  return (
+    <Label
+      htmlFor="move-share-with-project"
+      className="border-divider cursor-pointer rounded-[var(--r-md)] border p-[var(--spacing-2)] font-normal"
+    >
+      <Inline gap="2" align="start">
+        <Checkbox
+          id="move-share-with-project"
+          checked={checked}
+          onCheckedChange={(value) => onCheckedChange(value === true)}
+          className="mt-0.5"
+        />
+        <Stack gap="0.5">
+          <span className="text-foreground text-sm">
+            {t('move.shareWithProject')}
+          </span>
+          <small className="text-muted-foreground text-xs">
+            {t('move.shareWithProjectSub')}
+          </small>
+        </Stack>
+      </Inline>
+    </Label>
   )
 }
 

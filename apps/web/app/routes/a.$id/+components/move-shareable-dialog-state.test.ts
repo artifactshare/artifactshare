@@ -13,7 +13,7 @@ import {
 
 const destinations: MoveDestinations = {
   kind: 'ok',
-  shareable: { id: 's1', title: 'Long title' },
+  shareable: { id: 's1', title: 'Long title', adoptsProjectAudience: true },
   inbox: { isCurrent: false },
   projects: [
     {
@@ -136,25 +136,70 @@ describe('move destination view helpers', () => {
     expect(isMoveDestinations({ ...destinations, kind: 'error' })).toBe(false)
   })
 
-  test('explains project moves without changing non-project visibility', () => {
+  test('offers to share a private file only with a members-only project without outside members', () => {
+    const filtered = getFilteredMoveProjects(
+      {
+        ...destinations,
+        projects: [
+          ...destinations.projects,
+          {
+            containerId: 'project-external',
+            name: 'Partner review',
+            fileCount: 1,
+            isCurrent: false,
+            baseVisibility: 'private',
+            externalCount: 2,
+          },
+        ],
+      },
+      '',
+    )
+
+    expect(getMoveAudienceNote('project-a', filtered, false, true)).toBe(
+      'shareWithProject',
+    )
+    expect(getMoveAudienceNote('project-b', filtered, false, true)).toBe(
+      'keptWorkspaceProject',
+    )
+    expect(getMoveAudienceNote('project-external', filtered, false, true)).toBe(
+      'keptExternalMembers',
+    )
+    expect(getMoveAudienceNote(INBOX_VALUE, filtered, false, true)).toBe(
+      'unchanged',
+    )
+  })
+
+  test('a file the mover cannot share keeps the unchanged note', () => {
     const filtered = getFilteredMoveProjects(destinations, '')
 
-    expect(getMoveAudienceNote('project-a', filtered, false)).toBe(
-      'unchangedProject',
+    expect(getMoveAudienceNote('project-a', filtered, false, false)).toBe(
+      'unchanged',
     )
-    expect(getMoveAudienceNote(INBOX_VALUE, filtered, false)).toBe('unchanged')
+    expect(getMoveAudienceNote(INBOX_VALUE, filtered, false, false)).toBe(
+      'unchanged',
+    )
+  })
+
+  test('the share choice starts on and resets when the dialog opens again', () => {
+    let state = moveShareableDialogReducer(createMoveShareableDialogState(), {
+      type: 'set-share-with-project',
+      value: false,
+    })
+    expect(state.shareWithProject).toBe(false)
+    state = moveShareableDialogReducer(state, { type: 'opened' })
+    expect(state.shareWithProject).toBe(true)
   })
 
   test('warns when project audience changes with the selected destination', () => {
     const filtered = getFilteredMoveProjects(destinations, '')
 
-    expect(getMoveAudienceNote('project-a', filtered, true)).toBe(
+    expect(getMoveAudienceNote('project-a', filtered, true, false)).toBe(
       'projectPrivateWarning',
     )
-    expect(getMoveAudienceNote('project-b', filtered, true)).toBe(
+    expect(getMoveAudienceNote('project-b', filtered, true, false)).toBe(
       'projectWorkspaceWarning',
     )
-    expect(getMoveAudienceNote(INBOX_VALUE, filtered, true)).toBe(
+    expect(getMoveAudienceNote(INBOX_VALUE, filtered, true, false)).toBe(
       'projectInboxWarning',
     )
   })
@@ -162,7 +207,9 @@ describe('move destination view helpers', () => {
   test('does not explain missing or unresolved move selections', () => {
     const filtered = getFilteredMoveProjects(destinations, '')
 
-    expect(getMoveAudienceNote(null, filtered, false)).toBeNull()
-    expect(getMoveAudienceNote('missing-project', filtered, true)).toBeNull()
+    expect(getMoveAudienceNote(null, filtered, false, true)).toBeNull()
+    expect(
+      getMoveAudienceNote('missing-project', filtered, true, false),
+    ).toBeNull()
   })
 })

@@ -13,6 +13,7 @@ import {
   listMoveDestinations,
   moveShareableContainer,
 } from './shareable-move.server'
+import { openShareable } from '~/modules/access'
 
 const TS = '2026-06-03T00:00:00.000Z'
 const OWNER = {
@@ -329,6 +330,199 @@ describe('moveShareableContainer', () => {
   })
 })
 
+describe('moving a private file into a project', () => {
+  let db: Kysely<DB>
+
+  beforeEach(async () => {
+    ;({ db } = createMigratedInMemoryDb())
+    await seed(db)
+    await db
+      .updateTable('artifact_containers')
+      .set({ base_visibility: 'private' })
+      .where('id', 'in', ['project-a', 'project-c'])
+      .execute()
+  })
+
+  afterEach(async () => {
+    await db.destroy()
+  })
+
+  const intoProjectA = { type: 'project', projectId: 'project-a' } as const
+
+  test('an owner move into a members-only project shares it with the project', async () => {
+    const result = await moveShareableContainer(db, OWNER, 's1', intoProjectA)
+    expect(result).toMatchObject({
+      kind: 'ok',
+      visibility: 'project',
+      audience: { kind: 'adopted-project', from: 'private' },
+    })
+    expect(await visibilityOf(db, 's1')).toBe('project')
+    expect(await visibilityEvents(db)).toEqual([
+      { actor_user_id: OWNER.id, payload: { from: 'private', to: 'project' } },
+    ])
+  })
+
+  test('a grantee keeps access and a project member gains it', async () => {
+    await db
+      .insertInto('shareable_grants')
+      .values({
+        shareable_id: 's1',
+        granted_email: OTHER.email,
+        granted_at: TS,
+        granted_by: OWNER.id,
+      })
+      .execute()
+    await db
+      .insertInto('project_share_defaults')
+      .values(projectMember('project-a', ADMIN.email))
+      .execute()
+    expect(await opens(db, OTHER.id)).toBe('open')
+    expect(await opens(db, ADMIN.id)).toBe('denied')
+
+    await moveShareableContainer(db, OWNER, 's1', intoProjectA)
+
+    expect(await opens(db, OTHER.id)).toBe('open')
+    expect(await opens(db, ADMIN.id)).toBe('open')
+  })
+
+  test('a workspace admin move adopts the project audience too', async () => {
+    const result = await moveShareableContainer(db, ADMIN, 's1', intoProjectA)
+    expect(result).toMatchObject({
+      visibility: 'project',
+      audience: { kind: 'adopted-project', from: 'private' },
+    })
+  })
+
+  test('keep_visibility leaves it private', async () => {
+    const result = await moveShareableContainer(
+      db,
+      OWNER,
+      's1',
+      intoProjectA,
+      null,
+      { keepVisibility: true },
+    )
+    expect(result).toMatchObject({
+      kind: 'ok',
+      containerId: 'project-a',
+      visibility: 'private',
+      audience: { kind: 'kept-private', reason: 'requested' },
+    })
+    expect(await visibilityEvents(db)).toEqual([])
+  })
+
+  test('an everyone-in-the-workspace project leaves it private with a reason', async () => {
+    await db
+      .updateTable('artifact_containers')
+      .set({ base_visibility: 'workspace' })
+      .where('id', '=', 'project-a')
+      .execute()
+    const result = await moveShareableContainer(db, OWNER, 's1', intoProjectA)
+    expect(result).toMatchObject({
+      visibility: 'private',
+      audience: { kind: 'kept-private', reason: 'workspace-project' },
+    })
+    expect(await visibilityEvents(db)).toEqual([])
+  })
+
+  test('a project with an outside member leaves it private with a reason', async () => {
+    await db
+      .insertInto('project_share_defaults')
+      .values(projectMember('project-a', 'reviewer@partner.example'))
+      .execute()
+    const result = await moveShareableContainer(db, OWNER, 's1', intoProjectA)
+    expect(result).toMatchObject({
+      visibility: 'private',
+      audience: { kind: 'kept-private', reason: 'external-members' },
+    })
+    expect(await opens(db, ADMIN.id)).toBe('denied')
+  })
+
+  async function makeOtherAContributor() {
+    await db
+      .insertInto('workspace_members')
+      .values({
+        workspace_id: 'ws-a',
+        user_id: OTHER.id,
+        role: 'member',
+        status: 'active',
+        created_at: TS,
+        updated_at: TS,
+      })
+      .execute()
+    await db
+      .insertInto('project_share_defaults')
+      .values(
+        ['project-a', 'project-c'].map((projectId) => ({
+          ...projectMember(projectId, OTHER.email),
+          role: 'contributor' as const,
+        })),
+      )
+      .execute()
+  }
+
+  test('a collaborator cannot move a private file, so it never adopts', async () => {
+    await makeOtherAContributor()
+    await db
+      .updateTable('shareables')
+      .set({ container_id: 'project-c' })
+      .where('id', '=', 's1')
+      .execute()
+    expect(await moveShareableContainer(db, OTHER, 's1', intoProjectA)).toEqual(
+      { kind: 'not-found' },
+    )
+    expect(await visibilityOf(db, 's1')).toBe('private')
+    expect(await containerOf(db, 's1')).toBe('project-c')
+  })
+
+  test('a collaborator move of a project file keeps today’s behavior', async () => {
+    await makeOtherAContributor()
+    await db
+      .updateTable('shareables')
+      .set({ container_id: 'project-c', visibility: 'project' })
+      .where('id', '=', 's1')
+      .execute()
+    const result = await moveShareableContainer(db, OTHER, 's1', intoProjectA)
+    expect(result).toMatchObject({
+      kind: 'ok',
+      visibility: 'project',
+      projectAudienceMayChange: true,
+      audience: { kind: 'unchanged' },
+    })
+  })
+
+  test.each(['workspace', 'link'] as const)(
+    'a %s file keeps its visibility',
+    async (visibility) => {
+      await db
+        .updateTable('shareables')
+        .set({ visibility })
+        .where('id', '=', 's1')
+        .execute()
+      const result = await moveShareableContainer(db, OWNER, 's1', intoProjectA)
+      expect(result).toMatchObject({
+        visibility,
+        audience: { kind: 'unchanged' },
+      })
+    },
+  )
+
+  test('the destinations list tells the dialog whether a move can adopt', async () => {
+    const owner = await listMoveDestinations(db, OWNER, 's1')
+    expect(owner).toMatchObject({
+      shareable: { adoptsProjectAudience: true },
+    })
+    await db
+      .updateTable('shareables')
+      .set({ visibility: 'workspace' })
+      .where('id', '=', 's1')
+      .execute()
+    expect(await listMoveDestinations(db, OWNER, 's1')).toMatchObject({
+      shareable: { adoptsProjectAudience: false },
+    })
+  })
+})
+
 describe('listMoveDestinations', () => {
   let db: Kysely<DB>
 
@@ -370,6 +564,45 @@ describe('listMoveDestinations', () => {
     expect(result).toEqual({ kind: 'not-found' })
   })
 })
+
+async function visibilityOf(db: Kysely<DB>, shareableId: string) {
+  const row = await db
+    .selectFrom('shareables')
+    .select('visibility')
+    .where('id', '=', shareableId)
+    .executeTakeFirstOrThrow()
+  return row.visibility
+}
+
+async function visibilityEvents(db: Kysely<DB>) {
+  const rows = await db
+    .selectFrom('activities')
+    .select(['actor_user_id', 'payload'])
+    .where('type', '=', 'visibility_changed')
+    .execute()
+  return rows.map((row) => ({
+    actor_user_id: row.actor_user_id,
+    payload: JSON.parse(String(row.payload)),
+  }))
+}
+
+async function opens(db: Kysely<DB>, viewerUserId: string) {
+  return (await openShareable(db, { shareableId: 's1', viewerUserId, now: TS }))
+    .kind
+}
+
+function projectMember(projectId: string, email: string) {
+  return {
+    id: `psd-${projectId}-${email}`,
+    project_container_id: projectId,
+    email,
+    role: 'viewer' as const,
+    display_name: null,
+    created_by_id: 'u-owner',
+    created_at: TS,
+    updated_at: TS,
+  }
+}
 
 async function containerOf(db: Kysely<DB>, shareableId: string) {
   const row = await db

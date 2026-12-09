@@ -1433,6 +1433,50 @@
               },
               "link_expires_at": {
                 "type": ["string", "null"]
+              },
+              "audience": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "unchanged"
+                      }
+                    },
+                    "required": ["kind"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "adopted_project"
+                      },
+                      "from": {
+                        "const": "private"
+                      }
+                    },
+                    "required": ["kind", "from"]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "kept_private"
+                      },
+                      "reason": {
+                        "enum": [
+                          "workspace_project",
+                          "external_members",
+                          "requested"
+                        ]
+                      },
+                      "hint": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["kind", "reason", "hint"]
+                  }
+                ]
               }
             },
             "required": ["visibility"]

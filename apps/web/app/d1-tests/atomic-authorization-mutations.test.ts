@@ -1121,3 +1121,124 @@ describe(
     )
   },
 )
+
+describe('moving a private file into a members-only project on D1', () => {
+  async function seedMove(prefix: string) {
+    await seedProject(prefix)
+    await database.batch([
+      database
+        .prepare(
+          `INSERT INTO workspace_members (workspace_id, user_id, role, status, created_at, updated_at)
+          VALUES (?, ?, 'member', 'active', ?, ?)`,
+        )
+        .bind(`${prefix}-ws`, `${prefix}-owner`, at, at),
+      database
+        .prepare(
+          `INSERT INTO artifact_containers (
+            id, workspace_id, kind, created_by_id, name, base_visibility, created_at, updated_at
+          ) VALUES (?, ?, 'project', ?, 'Members only', 'private', ?, ?)`,
+        )
+        .bind(`${prefix}-dest`, `${prefix}-ws`, `${prefix}-owner`, at, at),
+      database
+        .prepare(
+          `INSERT INTO shareables (
+            id, workspace_id, owner_user_id, name, artifact_kind, visibility,
+            created_at, updated_at, container_id
+          ) VALUES (?, ?, ?, 'move.html', 'html_page', 'private', ?, ?, ?)`,
+        )
+        .bind(
+          `${prefix}-share`,
+          `${prefix}-ws`,
+          `${prefix}-owner`,
+          at,
+          at,
+          `${prefix}-project`,
+        ),
+    ])
+    return { id: `${prefix}-owner`, workspaceId: `${prefix}-ws` }
+  }
+
+  const stored = (prefix: string) =>
+    database
+      .prepare(
+        `SELECT s.container_id, s.visibility,
+          (SELECT COUNT(*) FROM activities a
+            WHERE a.shareable_id = s.id AND a.type = 'visibility_changed') AS events
+        FROM shareables s WHERE s.id = ?`,
+      )
+      .bind(`${prefix}-share`)
+      .first()
+
+  it('adopts the project audience in the move batch', async () => {
+    const prefix = 'move-adopt'
+    const user = await seedMove(prefix)
+    const db = createDb(database)
+    try {
+      expect(
+        await moveShareableContainer(db, user, `${prefix}-share`, {
+          type: 'project',
+          projectId: `${prefix}-dest`,
+        }),
+      ).toMatchObject({
+        visibility: 'project',
+        audience: { kind: 'adopted-project', from: 'private' },
+      })
+      expect(await stored(prefix)).toEqual({
+        container_id: `${prefix}-dest`,
+        visibility: 'project',
+        events: 1,
+      })
+    } finally {
+      await db.destroy()
+    }
+  })
+
+  it.each([
+    [
+      'the project opens to everyone',
+      'workspace-project',
+      "UPDATE artifact_containers SET base_visibility = 'workspace' WHERE id = ?",
+    ],
+    [
+      'an outside member joins',
+      'external-members',
+      `INSERT INTO project_share_defaults (id, project_container_id, email, role, created_by_id, created_at, updated_at)
+        SELECT 'outside', ?, 'guest@partner.example', 'viewer', created_by_id, created_at, updated_at
+        FROM artifact_containers LIMIT 1`,
+    ],
+  ])(
+    'keeps it private when %s before the batch',
+    async (_name, reason, change) => {
+      const prefix = `move-race-${reason}`
+      const user = await seedMove(prefix)
+      if (reason === 'external-members')
+        await database
+          .prepare("UPDATE workspaces SET hd = 'example.com' WHERE id = ?")
+          .bind(`${prefix}-ws`)
+          .run()
+      const db = createDb(
+        beforeFirstBatch(database, () =>
+          database.prepare(change).bind(`${prefix}-dest`).run(),
+        ),
+      )
+      try {
+        expect(
+          await moveShareableContainer(db, user, `${prefix}-share`, {
+            type: 'project',
+            projectId: `${prefix}-dest`,
+          }),
+        ).toMatchObject({
+          visibility: 'private',
+          audience: { kind: 'kept-private', reason },
+        })
+        expect(await stored(prefix)).toEqual({
+          container_id: `${prefix}-dest`,
+          visibility: 'private',
+          events: 0,
+        })
+      } finally {
+        await db.destroy()
+      }
+    },
+  )
+})

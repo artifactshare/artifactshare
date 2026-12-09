@@ -84,6 +84,11 @@ npx --yes @artifactshare/cli delete <artifact-id-or-url> --json
   the link publication later instead of retrying immediately with unchanged
   input.
 - edit accepts --visibility private|workspace|project|link. Project visibility requires the artifact to be in a project after the edit; use --project-id <id> in the same request if needed. An explicit --visibility project at home (including --home) is refused without changes. Moving a project-visible artifact home makes it private only when project visibility is not explicitly requested.
+- A private artifact that moves into a members-only project, where every
+  member is inside the organization, becomes project-visible. Pass `--visibility private` with `edit`, or
+  `--keep-visibility` with `move`, to keep it private. `data.share.audience`
+  reports the outcome; when it is `kept_private`, its `hint` says how to share
+  with the project.
 - The `move` command is available for placement-only automation, but
   prefer `edit` for new flows.
 - `artifacts delete <artifact-id-or-url>` is an alias of `delete`; both return JSON `command: "delete"`. Keep using top-level `delete` in deletion workflows.

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "package_version": "0.24.7",
+  "package_version": "0.24.8",
   "commands": [
     {
       "path": "",
@@ -431,7 +431,8 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--project-id",
-        "--home"
+        "--home",
+        "--keep-visibility"
       ]
     },
     {
@@ -874,5 +875,5 @@
       ]
     }
   ],
-  "generated_date": "2026-12-02"
+  "generated_date": "2026-12-09"
 }
