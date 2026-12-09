@@ -106,15 +106,15 @@ const EN: ShareWithAiContent = {
       title: 'Organize into projects',
       routes: ['mcp', 'cli'],
       ask: 'Move this to the Q3 Report project on as.',
-      output: 'Moved to project "Q3 Report".',
+      output: 'Moved to project "Q3 Report" and shared with its members.',
       detail: 'Groups related files into a project so they are easier to find.',
     },
     {
       id: 'visibility',
       title: 'Change who can view',
       routes: ['mcp', 'cli'],
-      ask: 'Make this file private. https://artifactshare.com/a/abc123',
-      output: '✓ Changed to private (project members only).',
+      ask: 'Limit this file to project members. https://artifactshare.com/a/abc123',
+      output: '✓ Changed to project members only.',
       detail:
         'Switches who can see the page — the whole workspace or project members only.',
     },
@@ -232,7 +232,8 @@ const JA: ShareWithAiContent = {
       title: 'プロジェクトに整理する',
       routes: ['mcp', 'cli'],
       ask: 'これを as の Q3 レポートプロジェクトに入れて。',
-      output: 'Q3 レポートプロジェクトに移動しました。',
+      output:
+        'Q3 レポートプロジェクトに移動し、プロジェクトのメンバーに共有しました。',
       detail:
         '関連するファイルをプロジェクト単位でまとめると探しやすくなります。',
     },
