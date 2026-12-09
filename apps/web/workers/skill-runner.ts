@@ -38,6 +38,7 @@ const LimitsOverrideSchema = z
     queueWaitMs: z.number().int().nonnegative(),
     runTimeoutMs: z.number().int().positive(),
     outputMaxBytes: z.number().int().positive(),
+    outputMaxFiles: z.number().int().positive(),
   } satisfies Record<keyof SkillRunLimits, z.ZodType>)
   .partial()
 

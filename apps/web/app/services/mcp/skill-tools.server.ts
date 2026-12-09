@@ -109,7 +109,7 @@ const RUN_MESSAGES = {
   'runner-unavailable': `The script runner is not available right now. Try again shortly, or ${lowerFirst(SKIP_STEP)}`,
   timeout: `The script ran past its 60-second limit and was stopped; stdout and stderr hold what it printed before then. ${SKIP_STEP} ${RUN_ON_CLI}`,
   'out-of-memory': `The script ran out of memory (256 MB, or 1 GB for a script declared basic). ${SKIP_STEP} ${RUN_ON_CLI}`,
-  'output-too-large': `The script wrote more than 10 MB of output, so its files were not kept. ${SKIP_STEP} ${RUN_ON_CLI}`,
+  'output-too-large': `The script wrote more than 10 MB of output or more than 100 files, so its files were not kept. ${SKIP_STEP} ${RUN_ON_CLI}`,
 } as const satisfies Record<
   SkillRunRefusedCode | Exclude<ScriptRunStatus, 'completed'>,
   string
@@ -294,7 +294,7 @@ export function registerSkillTools(
     {
       title: 'Run skill script',
       description: toolDescription(
-        "Run one of a skill's scripts whose kind is pure on the server, in a sandbox with no network access, and return its exit code, stdout, stderr, and the files it wrote. inputs maps file names to their text, written into the working directory before the script starts; args are its command-line arguments. Each output file has an output_ref: to share one, pass output_ref to share_artifact or update_artifact instead of copying its content. ok is true when the script ran to the end; check exit_code. When it could not run or was stopped, ok is false with a code and a message that says what to do instead: follow SKILL.md's fallback for that step and tell the user the step was skipped. Limits per run: 60 seconds, 256 MB of memory (1 GB for a script declared basic), 10 MB of output.",
+        "Run one of a skill's scripts whose kind is pure on the server, in a sandbox with no network access, and return its exit code, stdout, stderr, and the files it wrote. inputs maps file names to their text, written into the working directory before the script starts; args are its command-line arguments. Each output file has an output_ref: to share one, pass output_ref to share_artifact or update_artifact instead of copying its content. ok is true when the script ran to the end; check exit_code. When it could not run or was stopped, ok is false with a code and a message that says what to do instead: follow SKILL.md's fallback for that step and tell the user the step was skipped. The sandbox has Node.js built-ins and Python's standard library with PyYAML, Jinja2, and Markdown; a script that fails to import anything else needs the CLI. Limits per run: 60 seconds, 256 MB of memory (1 GB for a script declared basic), 10 MB of output in up to 100 files.",
       ),
       outputSchema: RUN_SKILL_SCRIPT_OUTPUT_SCHEMA,
       annotations: READ_ONLY_ANNOTATIONS,

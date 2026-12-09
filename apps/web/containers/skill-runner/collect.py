@@ -1,13 +1,13 @@
 """Print what one script run left behind, as one stream on stdout.
 
 The first line is JSON: the full sizes of stdout and stderr, the bytes of
-each that follow (capped), the files under files/ that are newer than the
-.started marker, their total size, and whether that total is over the limit.
-Then come the capped stdout bytes, the capped stderr bytes, and, unless the
-total is over the limit, each file's bytes in the order listed. Symlinks and
-other non-regular files are skipped.
+each that follow (capped), how many files under files/ are newer than the
+.started marker, their total size, whether the files are over either limit,
+and, when they are not, each file's name and size. Then come the capped
+stdout bytes, the capped stderr bytes, and the bytes of each listed file in
+order. Symlinks and other non-regular files are skipped.
 
-usage: collect.py RUN_DIR STDOUT_CAP STDERR_CAP MAX_TOTAL
+usage: collect.py RUN_DIR STDOUT_CAP STDERR_CAP MAX_TOTAL MAX_FILES
 """
 
 import json
@@ -26,7 +26,9 @@ def head(path, cap):
 
 
 def main():
-    run_dir, stdout_cap, stderr_cap, max_total = sys.argv[1], *map(int, sys.argv[2:5])
+    run_dir, stdout_cap, stderr_cap, max_total, max_files = sys.argv[1], *map(
+        int, sys.argv[2:6]
+    )
     started = os.lstat(os.path.join(run_dir, ".started")).st_mtime_ns
     files_dir = os.path.join(run_dir, "files")
 
@@ -39,7 +41,7 @@ def main():
                 files.append((os.path.relpath(path, files_dir), path, info.st_size))
     files.sort()
     total = sum(size for _, _, size in files)
-    too_large = total > max_total
+    too_large = total > max_total or len(files) > max_files
 
     stdout_size, stdout = head(os.path.join(run_dir, "stdout"), stdout_cap)
     stderr_size, stderr = head(os.path.join(run_dir, "stderr"), stderr_cap)
@@ -48,7 +50,10 @@ def main():
         "stdout_bytes": len(stdout),
         "stderr_size": stderr_size,
         "stderr_bytes": len(stderr),
-        "files": [{"name": name, "size": size} for name, _, size in files],
+        "files": []
+        if too_large
+        else [{"name": name, "size": size} for name, _, size in files],
+        "count": len(files),
         "total": total,
         "too_large": too_large,
     }

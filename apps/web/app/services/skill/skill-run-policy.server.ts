@@ -17,6 +17,7 @@ export type SkillRunLimits = {
   queueWaitMs: number
   runTimeoutMs: number
   outputMaxBytes: number
+  outputMaxFiles: number
 }
 
 const PLAN_LIMITS = {
@@ -39,6 +40,7 @@ const SHARED_LIMITS = {
   queueWaitMs: 30 * SECOND_MS,
   runTimeoutMs: 60 * SECOND_MS,
   outputMaxBytes: 10 * MIB,
+  outputMaxFiles: 100,
 } as const satisfies Omit<SkillRunLimits, keyof (typeof PLAN_LIMITS)['free']>
 
 export function skillRunLimits(
@@ -171,6 +173,7 @@ export function classifyScriptExit(
     elapsedMs: number
     stderrTail: string
     outputBytes: number
+    outputFiles: number
   },
   limits: SkillRunLimits,
 ): ScriptRunStatus {
@@ -178,7 +181,8 @@ export function classifyScriptExit(
     return 'timeout'
   if (
     exit.exitCode === SIGXFSZ_EXIT ||
-    exit.outputBytes > limits.outputMaxBytes
+    exit.outputBytes > limits.outputMaxBytes ||
+    exit.outputFiles > limits.outputMaxFiles
   )
     return 'output-too-large'
   if (

@@ -42,6 +42,7 @@ type Collected = {
   stderrTruncated: boolean
   files: Array<{ name: string; bytes: Uint8Array }>
   largestBytes: number
+  fileCount: number
 }
 
 export type ScriptJob = {
@@ -95,6 +96,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
           elapsedMs: runMs,
           stderrTail: stderr.slice(-2048),
           outputBytes: collected.largestBytes,
+          outputFiles: collected.fileCount,
         },
         job.limits,
       )
@@ -267,6 +269,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
         String(STDOUT_CAP_BYTES),
         String(STDERR_CAP_BYTES),
         String(limits.outputMaxBytes),
+        String(limits.outputMaxFiles),
       ],
       { user: RUNNER_USER },
     )
@@ -280,6 +283,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
       stderr_size: number
       stderr_bytes: number
       files: Array<{ name: string; size: number }>
+      count: number
       total: number
       too_large: boolean
     }
@@ -307,6 +311,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
         header.stdout_size,
         header.stderr_size,
       ),
+      fileCount: header.count,
     }
   }
 
@@ -316,24 +321,29 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
   ): Promise<SkillRunOutput[]> {
     const now = Date.now()
     let inlineBudget = 4 * INLINE_TEXT_MAX_BYTES
-    const outputs: SkillRunOutput[] = []
-    for (const [index, file] of files.entries()) {
-      const ref = await putSkillRunOutput(this.env.BUCKET, {
-        runId: job.runId,
-        index,
-        userId: job.request.userId,
-        name: file.name,
-        bytes: file.bytes,
-        now,
-      })
+    const texts = files.map(({ bytes }) => {
       const text =
-        file.bytes.byteLength <= Math.min(INLINE_TEXT_MAX_BYTES, inlineBudget)
-          ? strictText(file.bytes)
+        bytes.byteLength <= Math.min(INLINE_TEXT_MAX_BYTES, inlineBudget)
+          ? strictText(bytes)
           : null
-      if (text !== null) inlineBudget -= file.bytes.byteLength
-      outputs.push({ name: file.name, size: file.bytes.byteLength, ref, text })
-    }
-    return outputs
+      if (text !== null) inlineBudget -= bytes.byteLength
+      return text
+    })
+    return await Promise.all(
+      files.map(async (file, index) => ({
+        name: file.name,
+        size: file.bytes.byteLength,
+        ref: await putSkillRunOutput(this.env.BUCKET, {
+          runId: job.runId,
+          index,
+          userId: job.request.userId,
+          name: file.name,
+          bytes: file.bytes,
+          now,
+        }),
+        text: texts[index] ?? null,
+      })),
+    )
   }
 
   async #clean(container: Container, runDir: string) {

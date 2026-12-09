@@ -44,6 +44,7 @@ describe('limits by plan', () => {
         queueWaitMs: 30 * SECOND,
         runTimeoutMs: 60 * SECOND,
         outputMaxBytes: 10 * 1024 * 1024,
+        outputMaxFiles: 100,
       })
     },
   )
@@ -176,6 +177,7 @@ describe('classifying how a script ended', () => {
         elapsedMs: 300,
         stderrTail: '',
         outputBytes: 0,
+        outputFiles: 0,
         ...overrides,
       },
       free,
@@ -207,6 +209,7 @@ describe('classifying how a script ended', () => {
       'output-too-large',
       { outputBytes: 10 * 1024 * 1024 + 1 },
     ],
+    ['it wrote more than 100 files', 'output-too-large', { outputFiles: 101 }],
   ] as const)('%s → %s', (_name, status, overrides) => {
     expect(exit(overrides)).toBe(status)
   })
