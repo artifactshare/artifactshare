@@ -108,9 +108,11 @@ export async function runSkillScript(
   if (!pureScriptRuntime(file.path))
     return await refuse('unsupported-runtime', null)
 
+  const runner = env.SKILL_RUNNER as unknown as SkillRunnerBinding | undefined
+  if (!runner) return await refuse('runner-unavailable', null)
   let result: SkillRunResult
   try {
-    result = await skillRunner().run({
+    result = await runner.run({
       workspaceId: reader.user.workspaceId,
       userId: reader.user.id,
       tier: planTier(plan),
@@ -149,8 +151,4 @@ export async function runSkillScript(
     billed: result.billedLiteSeconds,
   })
   return { kind: 'ran', target, result }
-}
-
-function skillRunner() {
-  return env.SKILL_RUNNER as unknown as SkillRunnerBinding
 }

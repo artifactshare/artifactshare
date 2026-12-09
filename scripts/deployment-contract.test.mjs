@@ -140,10 +140,7 @@ test('production app and sandbox share D1 and artifact storage', () => {
 })
 
 test('production skill runner reads skill files from the app bucket in containers', () => {
-  const binding = app.services.find(
-    (service) => service.binding === 'SKILL_RUNNER',
-  )
-  assert.equal(binding?.service, skillRunner.name)
+  assert.equal(skillRunner.name, 'artifactshare-skill-runner')
   assert.equal(skillRunner.r2_buckets[0].binding, 'BUCKET')
   assert.equal(
     skillRunner.r2_buckets[0].bucket_name,
@@ -174,12 +171,10 @@ test('production deployment keeps migration and Workers in one order', () => {
     'build:production',
     'build:alerts:production',
     'build:og-image:production',
-    'build:skill-runner:production',
     'build:sandbox:production',
     'db:apply:remote:production',
     'wrangler.alerts.jsonc --env production',
     'wrangler.og-image.jsonc --env production',
-    'wrangler.skill-runner.jsonc --env production',
     'node ../../scripts/deploy-content-cutover.mjs',
   ]
   let cursor = -1
@@ -191,6 +186,25 @@ test('production deployment keeps migration and Workers in one order', () => {
   assert.doesNotMatch(
     command,
     /wrangler deploy -c wrangler\.production\.jsonc/u,
+  )
+})
+
+test('the skill runner deploys in its own job after the app, so its failure cannot hold back the app', () => {
+  const runner = workflow.jobs['skill-runner']
+  assert.equal(runner.needs, 'deploy')
+  assert.equal(runner.if, workflow.jobs.deploy.if)
+  assert.equal(runner.environment.name, 'production')
+  assert.equal(workflow.jobs.deploy.needs, undefined)
+  assert.doesNotMatch(JSON.stringify(workflow.jobs.deploy), /skill-runner/u)
+  for (const script of ['build:production:topology', 'deploy:production:built'])
+    assert.doesNotMatch(webPackage.scripts[script], /skill-runner/u)
+  assert.equal(
+    webPackage.scripts['deploy:production:skill-runner'],
+    'WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.skill-runner.jsonc --env production',
+  )
+  assert.equal(
+    app.services.find((service) => service.binding === 'SKILL_RUNNER'),
+    undefined,
   )
 })
 
@@ -213,12 +227,25 @@ test('production writes require the protected environment and never a pull reque
   assert.equal(workflow.concurrency['cancel-in-progress'], false)
 })
 
-test('both modes verify SHA before one token-free prebuild and only the production write step gets credentials', () => {
-  const buildCommand =
-    'pnpm --filter @artifactshare/web build:production:topology'
-  const writeCommand =
-    'pnpm --filter @artifactshare/web deploy:production:built'
-  for (const name of ['shadow', 'deploy']) {
+test('every job verifies SHA before one token-free prebuild and only its production write step gets credentials', () => {
+  const topology = 'pnpm --filter @artifactshare/web build:production:topology'
+  for (const [name, buildCommand, writeCommand] of [
+    [
+      'shadow',
+      topology,
+      'pnpm --filter @artifactshare/web deploy:production:built',
+    ],
+    [
+      'deploy',
+      topology,
+      'pnpm --filter @artifactshare/web deploy:production:built',
+    ],
+    [
+      'skill-runner',
+      'pnpm --filter @artifactshare/web build:skill-runner:production',
+      'pnpm --filter @artifactshare/web deploy:production:skill-runner',
+    ],
+  ]) {
     const job = workflow.jobs[name]
     const steps = job.steps
     const buildIndex = steps.findIndex((step) => step.run === buildCommand)
@@ -276,7 +303,6 @@ test('a failure of any prebuild prevents the following write command', () => {
     'build:production',
     'build:alerts:production',
     'build:og-image:production',
-    'build:skill-runner:production',
     'build:sandbox:production',
   ]
   try {

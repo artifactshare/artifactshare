@@ -33,7 +33,11 @@ const productionCommands = new Map([
   ],
   [
     'apps/web/package.json#deploy:production:built',
-    'pnpm db:apply:remote:production && WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.alerts.jsonc --env production && WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.og-image.jsonc --env production && WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.skill-runner.jsonc --env production && node ../../scripts/deploy-content-cutover.mjs',
+    'pnpm db:apply:remote:production && WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.alerts.jsonc --env production && WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.og-image.jsonc --env production && node ../../scripts/deploy-content-cutover.mjs',
+  ],
+  [
+    'apps/web/package.json#deploy:production:skill-runner',
+    'WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.skill-runner.jsonc --env production',
   ],
 ])
 

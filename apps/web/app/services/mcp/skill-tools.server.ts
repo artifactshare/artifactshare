@@ -118,7 +118,7 @@ const RUN_MESSAGES = {
   repeated: `This script already ran ${RUN_LIMITS.sameInputRuns} times with the same input in the last ${RUN_LIMITS.sameInputWindowMs / 60_000} minutes. Reuse an earlier result instead of running it again.`,
   busy: `Every script slot for this workspace stayed in use for ${RUN_LIMITS.queueWaitMs / 1000} seconds. Try again after retry_at, or ${lowerFirst(SKIP_STEP)}`,
   'quota-exceeded': `This workspace has used this month's script time, so scripts run here again from retry_at. Sharing still works. ${SKIP_STEP} ${RUN_ON_CLI}`,
-  'runner-unavailable': `The script runner is not available right now. Try again shortly, or ${lowerFirst(SKIP_STEP)}`,
+  'runner-unavailable': `The script runner is not available here, so the script did not run. ${SKIP_STEP} ${RUN_ON_CLI}`,
   timeout: `The script ran past its ${RUN_SECONDS}-second limit and was stopped; stdout and stderr hold what it printed before then. ${SKIP_STEP} ${RUN_ON_CLI}`,
   'out-of-memory': `The script ran out of memory (${LITE_MB} MB, or ${BASIC_GB} GB for a script declared basic). ${SKIP_STEP} ${RUN_ON_CLI}`,
   'output-too-large': `The script wrote more than ${OUTPUT_MB} MB of output or more than ${OUTPUT_FILES} files, so its files were not kept. ${SKIP_STEP} ${RUN_ON_CLI}`,

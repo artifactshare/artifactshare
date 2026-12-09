@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import type { Kysely } from 'kysely'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { sessionUser } from '~/test/auth-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
 import {
@@ -495,6 +495,33 @@ test('answers runner-unavailable when the runner cannot be reached', async () =>
     code: 'runner-unavailable',
   })
   expect(runs()).toMatchObject([{ status: 'runner-unavailable' }])
+})
+
+test('answers runner-unavailable, without retrying or logging an error, where the app has no runner binding', async () => {
+  const skill = await sharedSkill()
+  state.runner = null
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => errors.mockRestore())
+
+  const result = await callTool('u2', 'run_skill_script', {
+    skill_id: skill.id,
+    script: 'scripts/count_words.py',
+  })
+
+  expect(result.isError).toBeUndefined()
+  expect(result.structuredContent).toEqual({
+    ok: false,
+    code: 'runner-unavailable',
+    message:
+      "The script runner is not available here, so the script did not run. Follow SKILL.md's fallback for this step and tell the user the step was skipped. The user's own agent can run it on their machine with the Artifact Share CLI.",
+    skill_id: skill.id,
+    version: 1,
+    script: '/scripts/count_words.py',
+  })
+  expect(errors).not.toHaveBeenCalled()
+  expect(runs()).toMatchObject([
+    { status: 'runner-unavailable', billed_lite_seconds: 0 },
+  ])
 })
 
 test('rejects a missing file, a file that is not a script, and an input name that leaves the working directory', async () => {

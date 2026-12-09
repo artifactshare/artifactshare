@@ -77,7 +77,6 @@
   ],
   "services": [
     { "binding": "OG_IMAGE_WORKER", "service": "artifactshare-og-image" },
-    { "binding": "SKILL_RUNNER", "service": "artifactshare-skill-runner" },
   ],
   "flagship": [
     { "binding": "FLAGS", "app_id": "b3bce395-ac9b-48d9-9f53-8a30e76dd505" },
