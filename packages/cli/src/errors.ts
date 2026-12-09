@@ -548,6 +548,12 @@ export function mapApiError(
       ...(raw && isRecord(raw.details) ? { details: raw.details } : {}),
     })
   }
+  const skillError = apiCode ? SKILL_API_ERRORS.get(apiCode) : undefined
+  if (skillError)
+    return cliError({
+      ...skillError,
+      message: apiMessage ?? skillError.message,
+    })
   if (apiCode === 'forbidden' || status === 403) {
     return cliError({
       code: 'forbidden',
@@ -1158,6 +1164,59 @@ export function unexpectedError(error: unknown): CliError {
     recovery: { kind: 'report_issue' },
   })
 }
+
+const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
+  [
+    'skill-not-approved',
+    {
+      code: 'skill_not_approved',
+      message:
+        "This skill's scripts run only in the workspace that published it.",
+      why: 'The skill comes from another workspace, so its scripts are not approved here.',
+      hint: 'Continue without the script, or ask a workspace admin to publish the skill in your workspace.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
+    'skill-file-not-found',
+    {
+      code: 'skill_file_not_found',
+      message: 'This version of the skill has no file at that path.',
+      why: 'The path is not one of the files skill get lists for this version.',
+      hint: 'Run skill get --json and pass a path from data.files.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
+    'skill-file-hash-mismatch',
+    {
+      code: 'skill_hash_mismatch',
+      message:
+        'The skill file does not match the hash recorded for its version.',
+      why: 'The stored bytes differ from the version that was published.',
+      hint: 'Do not use this file. Report the skill and its version to a workspace admin.',
+      agentRecoverable: false,
+      requiresHuman: true,
+      recovery: { kind: 'report_issue' },
+    },
+  ],
+  [
+    'skill-not-in-workspace',
+    {
+      code: 'skill_not_in_workspace',
+      message: 'A default skill must be a skill of this workspace.',
+      why: 'The skill was published in another workspace.',
+      hint: 'Pick a skill published in this workspace.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+])
 
 export function cliError(args: CliErrorArgs): CliError {
   return {

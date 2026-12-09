@@ -1,0 +1,90 @@
+import type { SkillGetResponse } from '@artifactshare/contract'
+import { env } from 'cloudflare:workers'
+import { errorResponse } from '~/lib/api-errors'
+import { isFlagOn } from '~/lib/feature-flags.server'
+import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
+import { assertNever } from '~/lib/assert-never'
+import type {
+  GetSkillResult,
+  ReadSkillFileResult,
+  SkillRead,
+} from './skill-read.server'
+
+export async function skillsDisabledResponse(
+  workspaceId: string,
+): Promise<Response | null> {
+  if (await isFlagOn('skills', { workspaceId })) return null
+  return errorResponse(
+    'feature-disabled',
+    'Skills are not enabled for this workspace.',
+    403,
+  )
+}
+
+export function skillGetBody(
+  skill: SkillRead,
+  baseUrl: string,
+): SkillGetResponse {
+  return {
+    id: skill.id,
+    name: skill.name,
+    description: skill.description,
+    url: shareableUrl(
+      new URL(baseUrl).origin,
+      skill.id,
+      skill.visibility,
+      isProduction(env),
+      devAppPort(env),
+    ),
+    version: {
+      id: skill.version.id,
+      number: skill.version.number,
+      folder_sha256: skill.version.folderSha256,
+    },
+    skill_md: skill.skillMd,
+    files: skill.files.map((file) => ({
+      path: file.path,
+      sha256: file.sha256,
+      size: file.size,
+      ...(file.script ? { script: file.script } : {}),
+    })),
+  }
+}
+
+const SKILL_NOT_APPROVED_MESSAGE =
+  "This skill's scripts run only in the workspace that published it. Continue without the script, or ask a workspace admin to publish the skill in your workspace."
+
+export function skillReadErrorResponse(
+  result: Exclude<GetSkillResult | ReadSkillFileResult, { kind: 'ok' }>,
+): Response {
+  switch (result.kind) {
+    case 'not-found':
+      return errorResponse('not-found', 'Skill not found.', 404)
+    case 'file-not-found':
+      return errorResponse(
+        'skill-file-not-found',
+        'This version of the skill has no file at that path.',
+        404,
+      )
+    case 'not-approved':
+      return errorResponse(
+        'skill-not-approved',
+        SKILL_NOT_APPROVED_MESSAGE,
+        403,
+      )
+    case 'hash-mismatch':
+      return errorResponse(
+        'skill-file-hash-mismatch',
+        'The stored file does not match the hash recorded for this version.',
+        409,
+      )
+    case 'source-unavailable':
+      return errorResponse(
+        'source-unavailable',
+        'Skill source is unavailable.',
+        409,
+      )
+    default:
+      return assertNever(result)
+  }
+}

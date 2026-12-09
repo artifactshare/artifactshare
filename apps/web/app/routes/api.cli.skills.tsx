@@ -12,7 +12,6 @@ import {
 } from '~/lib/api-errors'
 import { assertNever } from '~/lib/assert-never'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
-import { isFlagOn } from '~/lib/feature-flags.server'
 import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
@@ -21,6 +20,7 @@ import {
   publishSkill,
   type PublishSkillResult,
 } from '~/services/skill/skill-publish.server'
+import { skillsDisabledResponse } from '~/services/skill/skill-responses.server'
 import {
   STATIC_SITE_MULTIPART_LIMITS,
   staticSiteBundleResponse,
@@ -32,12 +32,8 @@ export const middleware = [requireUserApiWithBearerMiddleware]
 
 export async function action({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
-  if (!(await isFlagOn('skills', { workspaceId: user.workspaceId })))
-    return errorResponse(
-      'feature-disabled',
-      'Skills are not enabled for this workspace.',
-      403,
-    )
+  const disabled = await skillsDisabledResponse(user.workspaceId)
+  if (disabled) return disabled
   const authority = getCliAuthority(context)
   if (authority !== null && authority.kind !== 'unrestricted')
     return cliScopeDeniedResponse()

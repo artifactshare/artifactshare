@@ -148,6 +148,10 @@ export const ApiErrorCodeSchema = z.enum([
   'self-upload-disabled',
   'service-error',
   'service-unavailable',
+  'skill-file-hash-mismatch',
+  'skill-file-not-found',
+  'skill-not-approved',
+  'skill-not-in-workspace',
   'source-unavailable',
   'storage-failed',
   'suggestions-unavailable',
@@ -1221,6 +1225,10 @@ export const ProjectListEntrySchema = z.object({
   base_visibility: z.string().min(1),
   file_count: z.number().int().nonnegative().nullable(),
   updated_at: timestamp.nullable(),
+  default_skill: z
+    .object({ id: ArtifactIdSchema, name: stringId })
+    .nullable()
+    .optional(),
 })
 export type ProjectListEntry = z.infer<typeof ProjectListEntrySchema>
 
@@ -1612,6 +1620,34 @@ export const CLI_API_ENDPOINTS = {
     successStatus: 200,
     errorStatuses: [400, 401, 403, 404, 409, 413, 500, 502] as const,
   },
+  skillGet: {
+    path: '/api/cli/skills/:id',
+    method: 'GET',
+    auth: 'bearer_or_session' as const,
+    successStatus: 200,
+    errorStatuses: [400, 401, 403, 404, 409] as const,
+  },
+  skillFile: {
+    path: '/api/cli/skills/:id/files/*',
+    method: 'GET',
+    auth: 'bearer_or_session' as const,
+    successStatus: 200,
+    errorStatuses: [400, 401, 403, 404, 409] as const,
+  },
+  skillDefaultGet: {
+    path: '/api/cli/skills/default',
+    method: 'GET',
+    auth: 'bearer_or_session' as const,
+    successStatus: 200,
+    errorStatuses: [400, 401, 403, 404, 409] as const,
+  },
+  skillDefaultSet: {
+    path: '/api/cli/skills/default',
+    method: 'PUT',
+    auth: 'bearer_or_session' as const,
+    successStatus: 200,
+    errorStatuses: [400, 401, 403, 404] as const,
+  },
   whoami: {
     path: '/api/cli/whoami',
     method: 'GET',
@@ -1838,3 +1874,64 @@ export const SkillPublishResponseSchema = z.object({
   created: z.boolean(),
 })
 export type SkillPublishResponse = z.infer<typeof SkillPublishResponseSchema>
+
+const SkillVersionNumberSchema = z.coerce.number().int().positive()
+
+export const SkillGetQuerySchema = z.object({
+  version: SkillVersionNumberSchema.optional(),
+})
+
+export const SkillDefaultQuerySchema = z.object({
+  project_id: stringId.optional(),
+})
+
+export const SkillFileParamsSchema = z.object({
+  id: ArtifactIdSchema,
+  '*': stringId,
+})
+
+const SkillFileEntrySchema = z.object({
+  path: stringId,
+  sha256: stringId,
+  size: z.number().int().nonnegative(),
+  script: z
+    .object({ kind: SkillScriptKindSchema, size: SkillScriptSizeSchema })
+    .optional(),
+})
+
+export const SkillGetResponseSchema = z.object({
+  id: ArtifactIdSchema,
+  name: stringId,
+  description: stringId,
+  url,
+  version: z.object({
+    id: stringId,
+    number: z.number().int().positive(),
+    folder_sha256: stringId,
+  }),
+  skill_md: z.string(),
+  files: z.array(SkillFileEntrySchema),
+})
+export type SkillGetResponse = z.infer<typeof SkillGetResponseSchema>
+
+export const SkillDefaultResponseSchema = z.object({
+  source: z.enum(['project', 'user']).nullable(),
+  skill: SkillGetResponseSchema.nullable(),
+})
+export type SkillDefaultResponse = z.infer<typeof SkillDefaultResponseSchema>
+
+export const SkillDefaultSetRequestSchema = z.object({
+  project_id: stringId.optional(),
+  skill_id: ArtifactIdSchema.nullable(),
+})
+export type SkillDefaultSetRequest = z.infer<
+  typeof SkillDefaultSetRequestSchema
+>
+
+export const SkillDefaultSetResponseSchema = z.object({
+  project_id: stringId.nullable(),
+  skill: z.object({ id: ArtifactIdSchema, name: stringId }).nullable(),
+})
+export type SkillDefaultSetResponse = z.infer<
+  typeof SkillDefaultSetResponseSchema
+>

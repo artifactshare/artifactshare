@@ -1,0 +1,243 @@
+import type { DatabaseSync } from 'node:sqlite'
+import {
+  ApiErrorResponseSchema,
+  SkillDefaultResponseSchema,
+  SkillDefaultSetResponseSchema,
+} from '@artifactshare/contract'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
+import type { SessionUser } from '~/lib/user'
+import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
+import { r2OnMemory } from '~/test/r2-on-memory'
+import { actionArgs, loaderArgs } from '~/test/route-args'
+import {
+  SKILL_FOLDER,
+  publishSkillFolder,
+  seedSkillWorkspaces,
+} from '~/test/skill-fixtures'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
+
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
+const state = vi.hoisted(() => ({
+  devFlags: 'skills',
+  bucket: null as R2Bucket | null,
+}))
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  return {
+    env: {
+      APP_ENV: 'development',
+      DB: createD1MockFromSqliteRef(sqliteRef),
+      get DEV_FLAGS() {
+        return state.devFlags
+      },
+      get BUCKET() {
+        return state.bucket
+      },
+    },
+  }
+})
+import { action, loader } from './api.cli.skills.default'
+
+const owner = sessionUser({ hd: 'example.com', selfUploadEnabled: true })
+const member = sessionUser({ id: 'u2', email: 'u2@example.test' })
+const admin = sessionUser({ id: 'u3', email: 'u3@example.test' })
+const outsider = sessionUser({
+  id: 'x1',
+  email: 'x1@example.test',
+  workspaceId: 'ws2',
+  hd: 'example.org',
+  selfUploadEnabled: true,
+})
+
+beforeEach(() => {
+  const { sqlite } = createMigratedInMemoryDb()
+  sqliteRef.current = sqlite
+  state.devFlags = 'skills'
+  state.bucket = r2OnMemory()
+  seedSkillWorkspaces(sqlite)
+})
+
+afterEach(() => {
+  sqliteRef.current?.close()
+  sqliteRef.current = null
+})
+
+async function resolveDefault(user: SessionUser, projectId?: string) {
+  const response = await loader(
+    loaderArgs({
+      url: `https://artifactshare.test/api/cli/skills/default${projectId ? `?project_id=${projectId}` : ''}`,
+      user,
+      authSource: 'bearer',
+    }) as never,
+  )
+  return { status: response.status, body: await response.json() }
+}
+
+function setDefault(
+  user: SessionUser,
+  body: { skill_id: string | null; project_id?: string },
+  cliAuthority: CliAuthority | null = null,
+) {
+  return action(
+    actionArgs({
+      request: new Request(
+        'https://artifactshare.test/api/cli/skills/default',
+        {
+          method: 'PUT',
+          body: JSON.stringify(body),
+        },
+      ),
+      user,
+      authSource: 'bearer',
+      cliAuthority,
+    }) as never,
+  )
+}
+
+async function errorCode(response: Response) {
+  return ApiErrorResponseSchema.parse(await response.json()).error.code
+}
+
+function readCount() {
+  return (
+    sqliteRef
+      .current!.prepare('SELECT COUNT(*) AS n FROM skill_reads')
+      .get() as {
+      n: number
+    }
+  ).n
+}
+
+async function workspaceSkill(name: string) {
+  const published = await publishSkillFolder(owner, {
+    ...SKILL_FOLDER,
+    'SKILL.md': SKILL_FOLDER['SKILL.md'].replace('weekly-report', name),
+  })
+  sqliteRef
+    .current!.prepare(
+      "UPDATE shareables SET visibility = 'workspace' WHERE id = ?",
+    )
+    .run(published.id)
+  return published
+}
+
+test('answers no skill, and records no read, before any default is set', async () => {
+  expect(await resolveDefault(owner, 'p1')).toEqual({
+    status: 200,
+    body: { source: null, skill: null },
+  })
+  expect(readCount()).toBe(0)
+})
+
+test("a project's default wins over the user's own, which applies everywhere else", async () => {
+  const projectSkill = await workspaceSkill('project-style')
+  const ownSkill = await workspaceSkill('own-style')
+
+  const setProject = await setDefault(owner, {
+    project_id: 'p1',
+    skill_id: projectSkill.id,
+  })
+  const setOwn = await setDefault(member, { skill_id: ownSkill.id })
+
+  expect(SkillDefaultSetResponseSchema.parse(await setProject.json())).toEqual({
+    project_id: 'p1',
+    skill: { id: projectSkill.id, name: 'project-style' },
+  })
+  expect(SkillDefaultSetResponseSchema.parse(await setOwn.json())).toEqual({
+    project_id: null,
+    skill: { id: ownSkill.id, name: 'own-style' },
+  })
+  const inProject = SkillDefaultResponseSchema.parse(
+    (await resolveDefault(member, 'p1')).body,
+  )
+  const elsewhere = SkillDefaultResponseSchema.parse(
+    (await resolveDefault(member)).body,
+  )
+  expect([inProject.source, inProject.skill?.name]).toEqual([
+    'project',
+    'project-style',
+  ])
+  expect([elsewhere.source, elsewhere.skill?.name]).toEqual([
+    'user',
+    'own-style',
+  ])
+  expect(readCount()).toBe(2)
+})
+
+test("falls back to the user's default when the project's default is a skill they cannot open", async () => {
+  const hidden = await publishSkillFolder(owner)
+  const ownSkill = await workspaceSkill('own-style')
+  await setDefault(owner, { project_id: 'p1', skill_id: hidden.id })
+  await setDefault(member, { skill_id: ownSkill.id })
+
+  const resolved = SkillDefaultResponseSchema.parse(
+    (await resolveDefault(member, 'p1')).body,
+  )
+
+  expect([resolved.source, resolved.skill?.id]).toEqual(['user', ownSkill.id])
+})
+
+test("only the project's managers or a workspace admin set its default", async () => {
+  const skill = await workspaceSkill('project-style')
+
+  const byMember = await setDefault(member, {
+    project_id: 'p1',
+    skill_id: skill.id,
+  })
+  const byAdmin = await setDefault(admin, {
+    project_id: 'p1',
+    skill_id: skill.id,
+  })
+
+  expect(byMember.status).toBe(403)
+  expect(await errorCode(byMember)).toBe('forbidden')
+  expect(byAdmin.status).toBe(200)
+})
+
+test('clears a default with a null skill', async () => {
+  const skill = await workspaceSkill('project-style')
+  await setDefault(owner, { project_id: 'p1', skill_id: skill.id })
+  await setDefault(owner, { skill_id: skill.id })
+
+  await setDefault(owner, { project_id: 'p1', skill_id: null })
+  const cleared = await setDefault(owner, { skill_id: null })
+
+  expect(SkillDefaultSetResponseSchema.parse(await cleared.json())).toEqual({
+    project_id: null,
+    skill: null,
+  })
+  expect(await resolveDefault(owner, 'p1')).toEqual({
+    status: 200,
+    body: { source: null, skill: null },
+  })
+})
+
+test('refuses a skill from another workspace, an unknown skill, and an unknown project', async () => {
+  const foreign = await publishSkillFolder(outsider)
+  sqliteRef
+    .current!.prepare("UPDATE shareables SET visibility = 'link' WHERE id = ?")
+    .run(foreign.id)
+  const skill = await workspaceSkill('project-style')
+
+  const otherWorkspace = await setDefault(owner, { skill_id: foreign.id })
+  const unknownProject = await setDefault(owner, {
+    project_id: 'nope',
+    skill_id: skill.id,
+  })
+  const unknownSkill = await setDefault(owner, { skill_id: 'zzzzzzzzzz' })
+  const resolveUnknown = await resolveDefault(owner, 'nope')
+
+  expect(otherWorkspace.status).toBe(400)
+  expect(await errorCode(otherWorkspace)).toBe('skill-not-in-workspace')
+  expect(unknownProject.status).toBe(404)
+  expect(unknownSkill.status).toBe(404)
+  expect(resolveUnknown.status).toBe(404)
+})
+
+test('an agent credential cannot set a default', async () => {
+  const response = await setDefault(owner, { skill_id: null }, agentAuthority())
+
+  expect(response.status).toBe(403)
+  expect(await errorCode(response)).toBe('scope-denied')
+})
