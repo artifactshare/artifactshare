@@ -2625,6 +2625,113 @@
       }
     },
     {
+      "id": "cap:skill default",
+      "cli_commands": ["skill default"],
+      "surfaces": {
+        "cli_help": {
+          "kind": "generated",
+          "path": "packages/cli/dist/cli.js",
+          "identifier": "skill default"
+        },
+        "cli_readme": {
+          "kind": "reference",
+          "path": "packages/cli/README.md",
+          "identifier": "`skill default`"
+        },
+        "bundled_skill": {
+          "kind": "out_of_scope",
+          "reason": "skills フラグを有効にしたワークスペースだけで使えるため、同梱スキルにはまだ載せない"
+        },
+        "generated_snapshot": {
+          "kind": "generated",
+          "path": "apps/web/app/lib/cli-reference-surface.generated.json",
+          "identifier": "skill default"
+        },
+        "agent_surface": {
+          "kind": "out_of_scope",
+          "reason": "agent_surface はこの能力の掲載面ではない"
+        },
+        "mcp_tools": {
+          "kind": "out_of_scope",
+          "reason": "mcp_tools はこの能力の掲載面ではない"
+        }
+      },
+      "owners": {
+        "cli_command": ["cli_help"],
+        "cli_option": ["cli_help"],
+        "cli_json": ["cli_help"],
+        "cli_auth": ["cli_help"]
+      },
+      "contracts": [],
+      "cli_options": {
+        "skill default": [
+          "--help",
+          "--version",
+          "--json",
+          "--base-url",
+          "--token",
+          "--profile",
+          "--allow-plaintext-token-store",
+          "--insecure-localhost",
+          "--project"
+        ]
+      }
+    },
+    {
+      "id": "cap:skill path",
+      "cli_commands": ["skill path"],
+      "surfaces": {
+        "cli_help": {
+          "kind": "generated",
+          "path": "packages/cli/dist/cli.js",
+          "identifier": "skill path"
+        },
+        "cli_readme": {
+          "kind": "reference",
+          "path": "packages/cli/README.md",
+          "identifier": "`skill path`"
+        },
+        "bundled_skill": {
+          "kind": "out_of_scope",
+          "reason": "skills フラグを有効にしたワークスペースだけで使えるため、同梱スキルにはまだ載せない"
+        },
+        "generated_snapshot": {
+          "kind": "generated",
+          "path": "apps/web/app/lib/cli-reference-surface.generated.json",
+          "identifier": "skill path"
+        },
+        "agent_surface": {
+          "kind": "out_of_scope",
+          "reason": "agent_surface はこの能力の掲載面ではない"
+        },
+        "mcp_tools": {
+          "kind": "out_of_scope",
+          "reason": "mcp_tools はこの能力の掲載面ではない"
+        }
+      },
+      "owners": {
+        "cli_command": ["cli_help"],
+        "cli_option": ["cli_help"],
+        "cli_json": ["cli_help"],
+        "cli_auth": ["cli_help"]
+      },
+      "contracts": [],
+      "cli_options": {
+        "skill path": [
+          "--help",
+          "--version",
+          "--json",
+          "--base-url",
+          "--token",
+          "--profile",
+          "--allow-plaintext-token-store",
+          "--insecure-localhost",
+          "--project",
+          "--skill-version"
+        ]
+      }
+    },
+    {
       "id": "cap:skills update",
       "cli_commands": ["skills update"],
       "surfaces": {
@@ -2994,24 +3101,28 @@
       "contracts": []
     },
     {
-      "id": "cap:get_skill",
+      "id": "cap:skill get",
+      "cli_commands": ["skill get"],
       "mcp_tools": ["get_skill"],
       "surfaces": {
         "cli_help": {
-          "kind": "out_of_scope",
-          "reason": "cli_help はこの能力の掲載面ではない"
+          "kind": "generated",
+          "path": "packages/cli/dist/cli.js",
+          "identifier": "skill get"
         },
         "cli_readme": {
-          "kind": "out_of_scope",
-          "reason": "cli_readme はこの能力の掲載面ではない"
+          "kind": "reference",
+          "path": "packages/cli/README.md",
+          "identifier": "`skill get`"
         },
         "bundled_skill": {
           "kind": "out_of_scope",
-          "reason": "bundled_skill はこの能力の掲載面ではない"
+          "reason": "skills フラグを有効にしたワークスペースだけで使えるため、同梱スキルにはまだ載せない"
         },
         "generated_snapshot": {
-          "kind": "out_of_scope",
-          "reason": "generated_snapshot はこの能力の掲載面ではない"
+          "kind": "generated",
+          "path": "apps/web/app/lib/cli-reference-surface.generated.json",
+          "identifier": "skill get"
         },
         "agent_surface": {
           "kind": "out_of_scope",
@@ -3038,33 +3149,55 @@
         }
       },
       "owners": {
+        "cli_command": ["cli_help"],
         "mcp_name": ["mcp_tools"],
         "mcp_description": ["mcp_tools"],
         "mcp_input": ["mcp_tools"],
         "mcp_output": ["mcp_tools"],
-        "mcp_recovery": ["mcp_tools"]
+        "mcp_recovery": ["mcp_tools"],
+        "cli_option": ["cli_help"],
+        "cli_json": ["cli_help"],
+        "cli_auth": ["cli_help"]
       },
-      "contracts": []
+      "contracts": [],
+      "cli_options": {
+        "skill get": [
+          "--help",
+          "--version",
+          "--json",
+          "--base-url",
+          "--token",
+          "--profile",
+          "--allow-plaintext-token-store",
+          "--insecure-localhost",
+          "--project",
+          "--skill-version"
+        ]
+      }
     },
     {
-      "id": "cap:read_skill_file",
+      "id": "cap:skill file",
+      "cli_commands": ["skill file"],
       "mcp_tools": ["read_skill_file"],
       "surfaces": {
         "cli_help": {
-          "kind": "out_of_scope",
-          "reason": "cli_help はこの能力の掲載面ではない"
+          "kind": "generated",
+          "path": "packages/cli/dist/cli.js",
+          "identifier": "skill file"
         },
         "cli_readme": {
-          "kind": "out_of_scope",
-          "reason": "cli_readme はこの能力の掲載面ではない"
+          "kind": "reference",
+          "path": "packages/cli/README.md",
+          "identifier": "`skill file`"
         },
         "bundled_skill": {
           "kind": "out_of_scope",
-          "reason": "bundled_skill はこの能力の掲載面ではない"
+          "reason": "skills フラグを有効にしたワークスペースだけで使えるため、同梱スキルにはまだ載せない"
         },
         "generated_snapshot": {
-          "kind": "out_of_scope",
-          "reason": "generated_snapshot はこの能力の掲載面ではない"
+          "kind": "generated",
+          "path": "apps/web/app/lib/cli-reference-surface.generated.json",
+          "identifier": "skill file"
         },
         "agent_surface": {
           "kind": "out_of_scope",
@@ -3096,13 +3229,32 @@
         }
       },
       "owners": {
+        "cli_command": ["cli_help"],
         "mcp_name": ["mcp_tools"],
         "mcp_description": ["mcp_tools"],
         "mcp_input": ["mcp_tools"],
         "mcp_output": ["mcp_tools"],
-        "mcp_recovery": ["mcp_tools"]
+        "mcp_recovery": ["mcp_tools"],
+        "cli_option": ["cli_help"],
+        "cli_json": ["cli_help"],
+        "cli_auth": ["cli_help"]
       },
-      "contracts": []
+      "contracts": [],
+      "cli_options": {
+        "skill file": [
+          "--help",
+          "--version",
+          "--json",
+          "--base-url",
+          "--token",
+          "--profile",
+          "--allow-plaintext-token-store",
+          "--insecure-localhost",
+          "--skill",
+          "--project",
+          "--skill-version"
+        ]
+      }
     },
     {
       "id": "agent:share-html-page",

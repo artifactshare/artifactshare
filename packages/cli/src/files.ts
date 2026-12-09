@@ -192,7 +192,7 @@ export async function prepareDownloadPlan(
   }
 }
 
-function downloadRelativePath(path: string): string {
+export function downloadRelativePath(path: string): string {
   if (!path.startsWith('/') || path.includes('\0') || path.includes('\\')) {
     throw new DownloadManifestError(
       `Download manifest contains invalid file path ${JSON.stringify(path)}.`,

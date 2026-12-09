@@ -101,6 +101,12 @@ export function mapApiError(
   options: ApiErrorOptions = {},
 ): CliError {
   const { code: apiCode, rawCode, message: apiMessage } = apiError(body)
+  const skillError = apiCode ? SKILL_API_ERRORS.get(apiCode) : undefined
+  if (skillError)
+    return cliError({
+      ...skillError,
+      message: apiMessage ?? skillError.message,
+    })
   if (
     status === 409 &&
     apiCode === 'key-visibility-mismatch' &&
@@ -548,12 +554,6 @@ export function mapApiError(
       ...(raw && isRecord(raw.details) ? { details: raw.details } : {}),
     })
   }
-  const skillError = apiCode ? SKILL_API_ERRORS.get(apiCode) : undefined
-  if (skillError)
-    return cliError({
-      ...skillError,
-      message: apiMessage ?? skillError.message,
-    })
   if (apiCode === 'forbidden' || status === 403) {
     return cliError({
       code: 'forbidden',
@@ -1217,6 +1217,37 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
     },
   ],
 ])
+
+export function skillHashMismatchError(path: string): CliError {
+  return cliError({
+    ...SKILL_API_ERRORS.get('skill-file-hash-mismatch')!,
+    details: { path },
+  })
+}
+
+export function noDefaultSkillError(): CliError {
+  return cliError({
+    code: 'no_default_skill',
+    message: 'There is no skill to follow here.',
+    why: 'The project has no default skill, and neither do you.',
+    hint: 'Pass a skill ID, or write without a skill.',
+    agentRecoverable: true,
+    requiresHuman: false,
+    recovery: { kind: 'change_input' },
+  })
+}
+
+export function skillCacheError(error: unknown): CliError {
+  return cliError({
+    code: 'skill_cache_failed',
+    message: 'Could not write the skill to its local folder.',
+    why: error instanceof Error ? error.message : String(error),
+    hint: 'Check that the Artifact Share config folder is writable and has space, then retry.',
+    agentRecoverable: true,
+    requiresHuman: false,
+    recovery: { kind: 'retry_later' },
+  })
+}
 
 export function cliError(args: CliErrorArgs): CliError {
   return {

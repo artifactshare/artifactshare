@@ -75,6 +75,10 @@ const TARGET_COMMAND_LABELS = {
   edit: 'Edit',
   delete: 'Delete',
   'skill publish': 'Skill publish',
+  'skill get': 'Skill get',
+  'skill file': 'Skill file',
+  'skill path': 'Skill path',
+  'skill default': 'Skill default',
 } as const
 
 export function targetResolutionError(

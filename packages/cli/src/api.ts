@@ -169,11 +169,46 @@ export async function apiPost(
 ): Promise<
   { body: unknown | null; error?: never } | { error: CliError; body?: never }
 > {
+  return await apiSend(
+    'POST',
+    path,
+    token,
+    payload,
+    options,
+    init,
+    errorOptions,
+  )
+}
+
+export async function apiPut(
+  path: string,
+  token: string,
+  payload: Record<string, unknown>,
+  options: CliOptions,
+  init: FetchInit,
+  errorOptions: ApiErrorOptions = {},
+): Promise<
+  { body: unknown | null; error?: never } | { error: CliError; body?: never }
+> {
+  return await apiSend('PUT', path, token, payload, options, init, errorOptions)
+}
+
+async function apiSend(
+  method: 'POST' | 'PUT',
+  path: string,
+  token: string,
+  payload: Record<string, unknown>,
+  options: CliOptions,
+  init: FetchInit,
+  errorOptions: ApiErrorOptions,
+): Promise<
+  { body: unknown | null; error?: never } | { error: CliError; body?: never }
+> {
   return await apiRequest(
     path,
     options,
     {
-      method: 'POST',
+      method,
       headers: {
         Authorization: `Bearer ${token}`,
         'content-type': 'application/json',
