@@ -1,5 +1,7 @@
 import { dirname, resolve } from 'node:path'
 
+const CONTAINER_SERVICE_BINDINGS = new Set<unknown>(['SKILL_RUNNER'])
+
 // Keep the compiled modules and assets, but use the harness's resource identity.
 // Production and preview builds can both precede local integration tests.
 export function integrationWorkerConfig(
@@ -40,6 +42,11 @@ export function integrationWorkerConfig(
   // These bindings have no local simulator and start a remote proxy.
   delete config.ai
   delete config.flagship
+  if (Array.isArray(config.services))
+    config.services = config.services.filter(
+      (service: { binding?: unknown }) =>
+        !CONTAINER_SERVICE_BINDINGS.has(service.binding),
+    )
   return localBindings(config) as Record<string, unknown>
 }
 
