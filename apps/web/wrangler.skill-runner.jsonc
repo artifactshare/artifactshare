@@ -27,8 +27,19 @@
       "new_sqlite_classes": ["SkillRunGate", "SkillScriptContainer"],
     },
   ],
-  // One container per workspace slot. The gate Durable Object caps how many
-  // run at once; each starts as lite or basic from the script's declared size.
+  // One container per workspace slot, named "<workspace id>:<slot>"; each
+  // starts as lite or basic from the script's declared size.
+  //
+  // Capacity: the gate Durable Object gives a workspace at most 2 (free),
+  // 5 (individual) or 20 (team) slots, and a container stops after 2 idle
+  // minutes. So the containers up at once are at most the slots of the
+  // workspaces that ran a script in the last 2 minutes: 20 while the skills
+  // flag is on for one Team workspace, 20 GiB of memory if every one runs
+  // basic. Durable Object-managed containers take no max_instances (Wrangler
+  // refuses the field), so there is no per-application cap to set; the
+  // account's Containers limits are the ceiling. Compare the sum of slots
+  // with them before the flag reaches more workspaces. When the platform
+  // refuses to start a container, the run answers runner-unavailable.
   "containers": [
     {
       "class_name": "SkillScriptContainer",
