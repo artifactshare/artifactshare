@@ -2571,6 +2571,60 @@
       }
     },
     {
+      "id": "cap:skill publish",
+      "cli_commands": ["skill publish"],
+      "surfaces": {
+        "cli_help": {
+          "kind": "generated",
+          "path": "packages/cli/dist/cli.js",
+          "identifier": "skill publish"
+        },
+        "cli_readme": {
+          "kind": "reference",
+          "path": "packages/cli/README.md",
+          "identifier": "`skill publish`"
+        },
+        "bundled_skill": {
+          "kind": "out_of_scope",
+          "reason": "skills フラグを有効にしたワークスペースだけで使えるため、同梱スキルにはまだ載せない"
+        },
+        "generated_snapshot": {
+          "kind": "generated",
+          "path": "apps/web/app/lib/cli-reference-surface.generated.json",
+          "identifier": "skill publish"
+        },
+        "agent_surface": {
+          "kind": "out_of_scope",
+          "reason": "agent_surface はこの能力の掲載面ではない"
+        },
+        "mcp_tools": {
+          "kind": "out_of_scope",
+          "reason": "mcp_tools はこの能力の掲載面ではない"
+        }
+      },
+      "owners": {
+        "cli_command": ["cli_help"],
+        "cli_option": ["cli_help"],
+        "cli_json": ["cli_help"],
+        "cli_auth": ["cli_help"]
+      },
+      "contracts": [],
+      "cli_options": {
+        "skill publish": [
+          "--help",
+          "--version",
+          "--json",
+          "--base-url",
+          "--token",
+          "--profile",
+          "--allow-plaintext-token-store",
+          "--insecure-localhost",
+          "--project",
+          "--to"
+        ]
+      }
+    },
+    {
       "id": "cap:skills update",
       "cli_commands": ["skills update"],
       "surfaces": {

@@ -51,6 +51,7 @@ import {
   skillsListRunner,
   skillsRemoveRunner,
   skillsUpdateRunner,
+  skillPublishRunner,
   updateRunner,
   appendRunner,
   whoamiRunner,
@@ -224,6 +225,7 @@ function commandDefinitions() {
     projects: projectsDefinition,
     config: configDefinition,
     skills: skillsDefinition,
+    skill: skillDefinition,
     init: lazyCommand(initDefinition, initRunner),
   }
 }
@@ -1982,6 +1984,56 @@ const skillsDefinition = define({
 npx --yes @artifactshare/cli skills ensure --tool auto --json
 npx --yes @artifactshare/cli skills list --json`,
   run: parentCommandRunner('skills'),
+})
+
+const skillPublishDefinition = define({
+  name: 'publish',
+  description:
+    'Publish a skill folder (SKILL.md and its files); publishing the same skill name again adds a version at the same URL.',
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    folder: {
+      type: 'positional',
+      description: 'Folder that holds SKILL.md',
+    },
+    project: {
+      type: 'string',
+      toKebab: true,
+      description: 'Publish a new skill into a project, by id or exact name',
+    },
+    to: {
+      type: 'string',
+      toKebab: true,
+      description: 'Add the version to this skill (ID or URL)',
+    },
+  },
+  examples: `npx --yes @artifactshare/cli skill publish ./weekly-report --json
+  npx --yes @artifactshare/cli skill publish ./weekly-report --project "Team skills" --json
+  npx --yes @artifactshare/cli skill publish ./weekly-report --to <skill-id-or-url> --json
+
+The response includes artifact.id, artifact.url, version.number, and
+version.folder_sha256. Skill publishing is available only where the
+workspace has turned it on.
+
+Common failures:
+  feature_disabled       Skills are not on for this workspace; ask a workspace admin
+  invalid_skill          Fix SKILL.md as details.path and details.problem say
+  key_kind_mismatch      Another artifact you shared uses the skill name as its --key
+  target_not_found       Pass a skill ID or URL to --to
+  project_not_found      Run projects list --json, then retry with --project <id>`,
+})
+
+const skillDefinition = define({
+  name: 'skill',
+  description: 'Publish skills to Artifact Share.',
+  toKebab: true,
+  args: commonArgs,
+  subCommands: {
+    publish: lazyCommand(skillPublishDefinition, skillPublishRunner),
+  },
+  examples: `npx --yes @artifactshare/cli skill publish ./weekly-report --json`,
+  run: parentCommandRunner('skill'),
 })
 
 const initDefinition = define({

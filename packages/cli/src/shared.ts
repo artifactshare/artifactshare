@@ -74,6 +74,7 @@ const TARGET_COMMAND_LABELS = {
   move: 'Move',
   edit: 'Edit',
   delete: 'Delete',
+  'skill publish': 'Skill publish',
 } as const
 
 export function targetResolutionError(
