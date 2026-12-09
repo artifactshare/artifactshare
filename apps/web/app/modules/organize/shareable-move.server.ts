@@ -83,6 +83,7 @@ export function adoptsProjectAudienceSql(
   projectId: string,
 ): RawBuilder<boolean> {
   return sql<boolean>`(shareables.visibility = 'private'
+    AND shareables.container_id IS NOT ${projectId}
     AND (shareables.owner_user_id = ${user.id} OR ${activeWorkspaceAdminSql({
       workspaceId: sql.ref('shareables.workspace_id'),
       userId: user.id,
