@@ -4,7 +4,7 @@ description: Share, publish, upload, host, update, open, or read back existing f
 ---
 
 <!-- artifactshare-skill
-version: 76
+version: 77
 managed: true
 -->
 
@@ -71,6 +71,21 @@ follow `auth_required` recovery.
 
 Read [authentication, profiles and skills](references/authentication-profiles-skills.md)
 when choosing credentials, importing tokens, changing profiles, or managing installations.
+
+## Skills to follow before writing
+
+Where a workspace has skills turned on, a project, or the user, can have a
+default skill: instructions for writing documents there. Before writing a
+document you will share, run `skill get --project <destination> --json` and
+follow `data.skill.skill_md`. Without `--project`, it reads the directory's
+default project's skill, else the user's own. When `data.skill` is null or the
+command fails with `feature_disabled`, write as usual.
+
+- Read only the reference files SKILL.md asks for:
+  `skill file <path> --skill <data.skill.id> --json`.
+- To run a script the skill names, run `skill path <data.skill.id> --json` and
+  run it from `data.path` on this machine. `skill_not_approved` means the skill
+  comes from another workspace: continue without the script.
 
 ## Share
 

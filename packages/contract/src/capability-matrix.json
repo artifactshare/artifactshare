@@ -2640,7 +2640,7 @@
         },
         "bundled_skill": {
           "kind": "out_of_scope",
-          "reason": "skills フラグを有効にしたワークスペースだけで使えるため、同梱スキルにはまだ載せない"
+          "reason": "既定スキルを選ぶのは人なので、同梱スキルでは教えない"
         },
         "generated_snapshot": {
           "kind": "generated",
@@ -2692,8 +2692,9 @@
           "identifier": "`skill path`"
         },
         "bundled_skill": {
-          "kind": "out_of_scope",
-          "reason": "skills フラグを有効にしたワークスペースだけで使えるため、同梱スキルにはまだ載せない"
+          "kind": "reference",
+          "path": "packages/cli/skills/artifactshare/SKILL.md",
+          "identifier": "skill path"
         },
         "generated_snapshot": {
           "kind": "generated",
@@ -3116,8 +3117,9 @@
           "identifier": "`skill get`"
         },
         "bundled_skill": {
-          "kind": "out_of_scope",
-          "reason": "skills フラグを有効にしたワークスペースだけで使えるため、同梱スキルにはまだ載せない"
+          "kind": "reference",
+          "path": "packages/cli/skills/artifactshare/SKILL.md",
+          "identifier": "skill get"
         },
         "generated_snapshot": {
           "kind": "generated",
@@ -3191,8 +3193,9 @@
           "identifier": "`skill file`"
         },
         "bundled_skill": {
-          "kind": "out_of_scope",
-          "reason": "skills フラグを有効にしたワークスペースだけで使えるため、同梱スキルにはまだ載せない"
+          "kind": "reference",
+          "path": "packages/cli/skills/artifactshare/SKILL.md",
+          "identifier": "skill file"
         },
         "generated_snapshot": {
           "kind": "generated",
