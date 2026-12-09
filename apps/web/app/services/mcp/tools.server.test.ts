@@ -2468,6 +2468,43 @@ describe('headless publish wiring', () => {
     expect(result.structuredContent).toMatchObject({ visibility, audience })
   })
 
+  test.each([
+    ['title', { title: 'Renamed' }],
+    ['add_emails', { add_emails: ['someone@example.com'] }],
+  ])(
+    'edit_artifact naming the current project with %s keeps a private artifact private',
+    async (_name, extra) => {
+      const projectId = await createTestProject(db, 'ws-a', 'owner-1', {
+        name: 'Members only',
+        description: null,
+        baseVisibility: 'private',
+      })
+      const user = await loadMcpUser(db, 'owner-1')
+      if (!user) throw new Error('seed failed')
+      const published = await uploadShareable(db, user, {
+        file: buildArtifactFile('# Secret', 'markdown'),
+        visibility: 'private',
+        grantEmails: [],
+        containerId: projectId,
+      })
+      if (published.kind !== 'ok') throw new Error('publish failed')
+      const body = await callTool(db, 'edit_artifact', {
+        id: published.id,
+        project_id: projectId,
+        ...extra,
+      })
+      const result = body.result as {
+        isError?: boolean
+        structuredContent?: { visibility?: string; audience?: unknown }
+      }
+      expect(result.isError).toBeFalsy()
+      expect(result.structuredContent).toMatchObject({
+        visibility: 'private',
+        audience: { kind: 'unchanged' },
+      })
+    },
+  )
+
   test('edit_artifact sets project visibility for an artifact in a project', async () => {
     const projectId = await createTestProject(db, 'ws-a', 'owner-1', {
       name: 'Everyone',
