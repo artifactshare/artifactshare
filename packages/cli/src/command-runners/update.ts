@@ -171,6 +171,9 @@ export async function runUpdate(
           : (label.data ?? null),
     },
     result: { updated: true },
+    ...(responseBody?.skill_check
+      ? { skill_check: responseBody.skill_check }
+      : {}),
   }
   if (!updateSuccessFields(result)) {
     return writeFailure(

@@ -4,7 +4,7 @@ description: Share, publish, upload, host, update, open, or read back existing f
 ---
 
 <!-- artifactshare-skill
-version: 77
+version: 78
 managed: true
 -->
 
@@ -111,6 +111,11 @@ npx --yes @artifactshare/cli share ./site-dir --project-id <id> --json
   If a successful result contains `data.warnings`, tell the user each warning
   explicitly. `slack_reauthorization_required` means project Slack
   notifications are not being delivered until the channel is reauthorized.
+  `share`, `update`, and `append` results can contain `data.skill_check`,
+  comparing the skill you read with the destination's default skill. The
+  share is saved either way. When its `status` is `different_skill`,
+  `older_version`, or `not_read`, tell the user its `message`, and only if
+  they agree, read that skill and `update` the same artifact as it says.
   In JSON output, give the user `data.artifact.url`; the artifact ID is
   `data.artifact.id`.
   Do not rerun `share` just to inspect the JSON shape: without `--key`, each

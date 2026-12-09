@@ -105,6 +105,24 @@ function emitSuccess(
     return
   }
   process.stdout.write(humanSuccess(command, data))
+  const notice = skillCheckNotice(data)
+  if (notice) process.stderr.write(`Skill check: ${notice}\n`)
+}
+
+const SKILL_CHECK_NOTICES = new Set([
+  'different_skill',
+  'older_version',
+  'not_read',
+])
+
+function skillCheckNotice(data: unknown): string | null {
+  if (!isRecord(data) || !isRecord(data.skill_check)) return null
+  const { status, message } = data.skill_check
+  return typeof status === 'string' &&
+    SKILL_CHECK_NOTICES.has(status) &&
+    typeof message === 'string'
+    ? message
+    : null
 }
 
 export function writeSuccessLine(

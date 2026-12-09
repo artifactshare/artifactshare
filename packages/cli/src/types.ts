@@ -2,6 +2,7 @@ import type { FormData, RequestInit } from 'undici'
 import type {
   ArtifactReadResponse,
   DoctorAuthority,
+  SkillCheck,
   UploadArtifactKind,
 } from '@artifactshare/contract'
 
@@ -738,18 +739,21 @@ export type ShareData = {
     link_expires_at: string | null
   }
   warnings?: ShareWarning[]
+  skill_check?: SkillCheck
 }
 
 export type UpdateData = {
   artifact: { id: string; url: string | null; kind: UploadArtifactKind }
   version: { number?: number; id: string | null; label: string | null }
   result: { updated: true }
+  skill_check?: SkillCheck
 }
 
 export type AppendData = {
   artifact: { id: string; url: string; kind: UploadArtifactKind | undefined }
   version: { id: string | undefined }
   result: { appended: true }
+  skill_check?: SkillCheck
 }
 
 export type WhoamiRenewal =

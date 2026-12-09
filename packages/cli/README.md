@@ -106,6 +106,13 @@ Successful `share --json` output may include `data.warnings`. Surface each
 warning to the user. `slack_reauthorization_required` means the destination
 project's Slack channel must be reauthorized.
 
+Where the workspace has skills turned on, `share`, `update`, and `append`
+output may include `data.skill_check`, which compares the skill the agent read
+in the two hours before with the destination's default skill. The share is
+saved either way. For `different_skill`, `older_version`, or `not_read`, its
+`message` says how to re-read the default skill and update the same URL; human
+output prints it on stderr.
+
 ## Commands
 
 | Command                                                                                | What it does                                                                                                                                                                                                                                                                                             |
