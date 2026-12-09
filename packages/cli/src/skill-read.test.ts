@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -369,6 +377,32 @@ test('skill path fills a verified folder, reuses it, and repairs it after tamper
       FILES['/scripts/count_words.py'],
     )
     assert.equal(await pathExists(join(folder, 'extra.txt')), false)
+  })
+})
+
+test('skill path leaves scripts executable, and a mode change is not tampering', async () => {
+  const folder = join(configHome, 'skill-cache/skl1234567/ver_2')
+  const executable = async (path: string) =>
+    ((await stat(join(folder, path))).mode & 0o111) !== 0
+  await withServer(skillServer([]), async (baseUrl) => {
+    const args = [
+      'skill',
+      'path',
+      'skl1234567',
+      '--base-url',
+      baseUrl,
+      '--json',
+    ]
+    expectSuccess(await runAsync(args, env()), 'skill path')
+    assert.equal(await executable('scripts/count_words.py'), true)
+    assert.equal(await executable('scripts/fetch_rates.py'), true)
+    assert.equal(await executable('references/format.md'), false)
+    assert.equal(await executable('SKILL.md'), false)
+
+    await chmod(join(folder, 'scripts/count_words.py'), 0o644)
+    const hit = expectSuccess(await runAsync(args, env()), 'skill path')
+    assert.equal(hit.data.cache, 'hit')
+    assert.equal(await executable('scripts/count_words.py'), true)
   })
 })
 

@@ -2122,7 +2122,8 @@ npx --yes @artifactshare/cli skill path <skill-id> --json
 data.path is a folder holding exactly the published files of data.version. The
 folder is reused while every file still matches its hash and is downloaded again
 otherwise; data.cache says hit, filled, or repaired. data.scripts lists the
-scripts with their kind: run them from data.path on this machine.
+scripts with their kind, and each is executable: run them from data.path on this
+machine.
 
 Common failures:
   skill_not_approved     The skill's scripts run only in the workspace that published it; continue without them

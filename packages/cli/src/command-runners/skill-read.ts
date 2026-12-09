@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import {
+  chmod,
   mkdir,
   readFile,
   readdir,
@@ -495,7 +496,10 @@ async function materializeSkill(
   const expected = skill.version.folder_sha256
   try {
     const before = await folderSha256(folder)
-    if (before === expected) return { data: { path: folder, cache: 'hit' } }
+    if (before === expected) {
+      await makeScriptsExecutable(folder, files)
+      return { data: { path: folder, cache: 'hit' } }
+    }
 
     const temp = `${folder}.${randomUUID()}.tmp`
     try {
@@ -513,6 +517,7 @@ async function materializeSkill(
       }
       if ((await folderSha256(temp)) !== expected)
         return { error: skillHashMismatchError('/') }
+      await makeScriptsExecutable(temp, files)
       await replaceFolder(temp, folder, expected)
     } finally {
       await rm(temp, { recursive: true, force: true })
@@ -526,6 +531,14 @@ async function materializeSkill(
   } catch (error) {
     return { error: skillCacheError(error) }
   }
+}
+
+async function makeScriptsExecutable(
+  folder: string,
+  files: Array<{ relative: string; script?: unknown }>,
+): Promise<void> {
+  for (const file of files)
+    if (file.script) await chmod(join(folder, file.relative), 0o755)
 }
 
 async function folderSha256(folder: string): Promise<string> {
