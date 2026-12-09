@@ -3,6 +3,7 @@ import {
   availableVisibilitiesFor,
   defaultVisibilityFor,
   EDITABLE_VISIBILITIES,
+  visibilityForNewArtifact,
 } from './shareable-types'
 
 // Which visibilities are offered is the policy; the order they are listed in
@@ -39,5 +40,48 @@ describe('shareable visibility policy', () => {
     )
     expect(defaultVisibilityFor(true, 'project')).toBe('project')
     expect(defaultVisibilityFor(false, 'project')).toBe('project')
+  })
+
+  test('a new artifact in a project keeps the project audience when people are named', () => {
+    for (const isOrg of [true, false]) {
+      expect(
+        visibilityForNewArtifact({
+          requested: undefined,
+          grantedEmailCount: 2,
+          isOrg,
+          containerKind: 'project',
+        }),
+      ).toBe('project')
+    }
+  })
+
+  test('a new unfiled artifact with named people is private to them', () => {
+    expect(
+      visibilityForNewArtifact({
+        requested: undefined,
+        grantedEmailCount: 1,
+        isOrg: true,
+        containerKind: 'inbox',
+      }),
+    ).toBe('private')
+    expect(
+      visibilityForNewArtifact({
+        requested: null,
+        grantedEmailCount: 0,
+        isOrg: true,
+        containerKind: 'inbox',
+      }),
+    ).toBe('workspace')
+  })
+
+  test('an explicit visibility wins over grants and the container', () => {
+    expect(
+      visibilityForNewArtifact({
+        requested: 'private',
+        grantedEmailCount: 1,
+        isOrg: true,
+        containerKind: 'project',
+      }),
+    ).toBe('private')
   })
 })

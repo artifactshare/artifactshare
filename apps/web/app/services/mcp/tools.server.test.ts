@@ -15,6 +15,7 @@ import {
 } from 'vitest'
 import type { BillingPlan } from '~/lib/billing-prices'
 import { createD1BatchFixture } from '~/test/d1-batch-mock'
+import { openShareable } from '~/modules/access'
 import type { DB } from '~/types/db'
 
 const searchIndexMock = vi.hoisted(() => ({
@@ -822,9 +823,11 @@ describe('headless publish wiring', () => {
           minLength: 1,
         })
     }
-    expect(
-      byName.get('edit_artifact')!.inputSchema.properties.visibility!.enum,
-    ).toEqual(['workspace', 'private', 'link'])
+    for (const name of ['share_artifact', 'edit_artifact']) {
+      expect(byName.get(name)!.inputSchema.properties.visibility!.enum).toEqual(
+        ['workspace', 'project', 'private', 'link'],
+      )
+    }
 
     // These constraints belong to output validation, not the MCP advertisement.
     // Check nested fields too (version metadata, project counts and comments).
@@ -2144,6 +2147,126 @@ describe('headless publish wiring', () => {
       .where('id', '=', result.structuredContent?.id ?? '')
       .executeTakeFirst()
     expect(row?.container_id).toBe(projectId)
+    expect(row?.visibility).toBe('private')
+  })
+
+  test('share_artifact into a project adds grant_emails on top of the project audience', async () => {
+    const projectId = await createTestProject(db, 'ws-a', 'owner-1', {
+      name: 'Closed',
+      description: null,
+      baseVisibility: 'private',
+    })
+    await seedUser(db, { id: 'grantee-1', workspaceId: 'ws-a' })
+    await seedUser(db, { id: 'bystander-1', workspaceId: 'ws-a' })
+    const body = await callTool(db, 'share_artifact', {
+      content: '# Project doc with a guest',
+      project_id: projectId,
+      grant_emails: ['grantee-1@example.com'],
+    })
+    const result = body.result as {
+      isError?: boolean
+      structuredContent?: { id?: string; visibility?: string }
+    }
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent?.visibility).toBe('project')
+    const id = result.structuredContent?.id ?? ''
+    const opens = async (viewerUserId: string) =>
+      (await openShareable(db, { shareableId: id, viewerUserId, now: NOW }))
+        .kind
+    await expect(opens('grantee-1')).resolves.toBe('open')
+    await expect(opens('bystander-1')).resolves.toBe('denied')
+  })
+
+  test('share_artifact into a project keeps an explicit private with grant_emails', async () => {
+    const projectId = await createTestProject(db, 'ws-a', 'owner-1', {
+      name: 'Open',
+      description: null,
+      baseVisibility: 'workspace',
+    })
+    await seedUser(db, { id: 'grantee-2', workspaceId: 'ws-a' })
+    await seedUser(db, { id: 'bystander-2', workspaceId: 'ws-a' })
+    const body = await callTool(db, 'share_artifact', {
+      content: '# Only for one person',
+      project_id: projectId,
+      visibility: 'private',
+      grant_emails: ['grantee-2@example.com'],
+    })
+    const result = body.result as {
+      isError?: boolean
+      structuredContent?: { id?: string; visibility?: string }
+    }
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent?.visibility).toBe('private')
+    const id = result.structuredContent?.id ?? ''
+    const opens = async (viewerUserId: string) =>
+      (await openShareable(db, { shareableId: id, viewerUserId, now: NOW }))
+        .kind
+    await expect(opens('grantee-2')).resolves.toBe('open')
+    await expect(opens('bystander-2')).resolves.toBe('denied')
+  })
+
+  test('share_artifact rejects project visibility without a project_id', async () => {
+    const body = await callTool(db, 'share_artifact', {
+      content: '# No project',
+      visibility: 'project',
+    })
+    const payload = errorPayload(body)
+    expect(payload.code).toBe('invalid-visibility')
+    expect(payload.recoverable_by).toBe('agent')
+    const written = await db.selectFrom('shareables').select('id').execute()
+    expect(written).toEqual([])
+  })
+
+  test('edit_artifact sets project visibility on an artifact in a project', async () => {
+    const projectId = await createTestProject(db, 'ws-a', 'owner-1', {
+      name: 'Launch',
+      description: null,
+      baseVisibility: 'workspace',
+    })
+    const user = await loadMcpUser(db, 'owner-1')
+    if (!user) throw new Error('seed failed')
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Filed doc', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: projectId,
+    })
+    if (published.kind !== 'ok') throw new Error('publish failed')
+
+    const body = await callTool(db, 'edit_artifact', {
+      id: published.id,
+      visibility: 'project',
+    })
+    const result = body.result as {
+      isError?: boolean
+      structuredContent?: { project_id?: string | null; visibility?: string }
+    }
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent?.visibility).toBe('project')
+    expect(result.structuredContent?.project_id).toBe(projectId)
+  })
+
+  test('edit_artifact rejects project visibility for an unfiled artifact', async () => {
+    const user = await loadMcpUser(db, 'owner-1')
+    if (!user) throw new Error('seed failed')
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Loose doc', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
+    if (published.kind !== 'ok') throw new Error('publish failed')
+
+    const body = await callTool(db, 'edit_artifact', {
+      id: published.id,
+      visibility: 'project',
+    })
+    expect(errorPayload(body).code).toBe('invalid-visibility')
+    const row = await db
+      .selectFrom('shareables')
+      .select('visibility')
+      .where('id', '=', published.id)
+      .executeTakeFirst()
     expect(row?.visibility).toBe('private')
   })
 

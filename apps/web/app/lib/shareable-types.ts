@@ -75,9 +75,8 @@ export function defaultVisibilityFor(
 }
 
 /**
- * The visibility a newly published artifact gets. Naming people to share with
- * is itself a visibility choice: a grant list makes the artifact private to
- * that list, instead of taking the account's or the project's default.
+ * The visibility a newly published artifact gets. Named people add to a
+ * project audience, but outside a project they make the artifact private.
  */
 export function visibilityForNewArtifact(input: {
   requested: EditableVisibility | null | undefined
@@ -85,12 +84,11 @@ export function visibilityForNewArtifact(input: {
   isOrg: boolean
   containerKind: ContainerKind
 }): EditableVisibility {
-  return (
-    input.requested ??
-    (input.grantedEmailCount > 0
-      ? 'private'
-      : defaultVisibilityFor(input.isOrg, input.containerKind))
-  )
+  if (input.requested) return input.requested
+  if (input.containerKind === 'project') return 'project'
+  return input.grantedEmailCount > 0
+    ? 'private'
+    : defaultVisibilityFor(input.isOrg)
 }
 
 /**

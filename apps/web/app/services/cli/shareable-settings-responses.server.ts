@@ -16,7 +16,7 @@ import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
 export function payloadFromMcpEditArgs(args: {
   project_id?: string
   title?: string
-  visibility?: 'workspace' | 'private' | 'link'
+  visibility?: 'workspace' | 'private' | 'project' | 'link'
   link_expires_at?: string | null
   add_emails?: string[]
   remove_emails?: string[]
