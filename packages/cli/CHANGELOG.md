@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.24.8 - 2026-12-09
+
+- Share a private artifact with the project it moves into. `move --project-id` and `edit --project-id` now make a private artifact visible to the project's members when the project is members-only and has no members outside your organization, the same as moving it in the web app. Existing grants stay. `move --keep-visibility`, or `edit --visibility private` in the same call, keeps it private. `data.share.audience` reports `unchanged`, `adopted_project`, or `kept_private` with a reason and a `hint` that names the command to share it with the project. The bundled skill describes the rule. Update the bundled skill to version 76.
+
 ## 0.24.7 - 2026-12-02
 
 - Say that people outside an artifact's workspace can view an artifact shared with their email but cannot update it. External posting has been removed, so `update --help`, the README, and the bundled skill no longer describe an external viewer updating a shared artifact. Update the bundled skill to version 75.

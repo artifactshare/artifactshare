@@ -826,13 +826,21 @@ const moveDefinition = define({
       toKebab: true,
       description: 'Move back to the owner home area',
     },
+    keepVisibility: {
+      type: 'boolean',
+      toKebab: true,
+      description: 'Keep a private artifact private when moving into a project',
+    },
   },
   examples: `npx --yes @artifactshare/cli move abc123def4 --project-id prj123 --json
+  npx --yes @artifactshare/cli move abc123def4 --project-id prj123 --keep-visibility --json
   npx --yes @artifactshare/cli move https://artifactshare.com/a/abc123def4 --home --json
 
-Move changes the artifact destination. It does not add grants. Project visibility
-artifacts may change audience when moved between projects; the JSON response
-reports project_audience_may_change.
+Move changes the artifact destination. It does not add grants. A private artifact
+moved into a members-only project whose members all belong to your organization
+becomes visible to those members; pass --keep-visibility to keep it private.
+data.share.audience reports the outcome, with a hint when it stayed private. Project visibility artifacts may change audience when moved
+between projects; the JSON response reports project_audience_may_change.
 
 Common failures:
   auth_required          Set ARTIFACTSHARE_TOKEN before move

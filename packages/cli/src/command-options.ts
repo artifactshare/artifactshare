@@ -131,9 +131,14 @@ export const ARTIFACT_READ_OPTIONS = ruled(
 }))
 
 export const MOVE_OPTIONS = ruled(
-  z.object({ projectId: text, home: flag }),
+  z.object({ projectId: text, home: flag, keepVisibility: flag }),
   (options) => {
     const conflict = options.projectId !== undefined && Boolean(options.home)
+    if (!conflict && options.home && options.keepVisibility)
+      return {
+        message: '--keep-visibility applies only to --project-id.',
+        hint: 'Remove --keep-visibility, or move with --project-id <id>.',
+      }
     if (!conflict && (options.projectId?.trim() || options.home)) return null
     return {
       message: 'Move destination is required.',
@@ -141,10 +146,11 @@ export const MOVE_OPTIONS = ruled(
       code: conflict ? 'destination_conflict' : 'invalid_destination',
     }
   },
-).transform((options): { destination: CliMoveRequest['destination'] } => ({
+).transform((options): CliMoveRequest => ({
   destination: options.home
     ? 'home'
     : { project_id: options.projectId!.trim() },
+  ...(options.keepVisibility ? { keep_visibility: true } : {}),
 }))
 
 const projectVisibility = demand<ArtifactVisibility>(

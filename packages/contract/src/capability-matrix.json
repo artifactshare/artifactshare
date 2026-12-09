@@ -1532,7 +1532,8 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--project-id",
-          "--home"
+          "--home",
+          "--keep-visibility"
         ]
       }
     },

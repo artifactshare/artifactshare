@@ -192,3 +192,61 @@ test('move maps invalid destinations to invalid_destination', async () => {
     },
   )
 })
+
+test('move --keep-visibility posts keep_visibility and prints the audience outcome', async () => {
+  const requests: unknown[] = []
+  const audience = {
+    kind: 'kept_private',
+    reason: 'requested',
+    hint: 'The artifact kept its private visibility as requested. To share it with the project members, run: artifactshare edit abc123def4 --visibility project',
+  }
+
+  await withServer(
+    async (request, response) => {
+      requests.push(JSON.parse(await collectBody(request)))
+      response.setHeader('content-type', 'application/json')
+      response.end(
+        JSON.stringify({
+          artifact: { id: 'abc123def4', url: null },
+          destination: { type: 'project', project_id: 'prj1' },
+          share: {
+            visibility: 'private',
+            project_audience_may_change: false,
+            audience,
+          },
+        }),
+      )
+    },
+    async (baseUrl) => {
+      const result = await runAsync(
+        [
+          'move',
+          'abc123def4',
+          '--project-id',
+          'prj1',
+          '--keep-visibility',
+          '--base-url',
+          baseUrl,
+          '--json',
+        ],
+        { ARTIFACTSHARE_TOKEN: 'test-token' },
+      )
+
+      const payload = expectSuccess(result, 'move')
+      assert.deepEqual(payload.data.share.audience, audience)
+    },
+  )
+
+  assert.deepEqual(requests, [
+    { destination: { project_id: 'prj1' }, keep_visibility: true },
+  ])
+})
+
+test('move refuses --keep-visibility with --home before auth', () => {
+  const result = run(
+    ['move', 'abc123def4', '--home', '--keep-visibility', '--json'],
+    { ARTIFACTSHARE_TOKEN: '' },
+  )
+
+  expectFailure(result, { command: 'move', code: 'validation_failed' })
+})
