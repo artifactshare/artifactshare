@@ -2308,7 +2308,8 @@
               "visibility",
               "link_expires_at",
               "visibility_label",
-              "warnings"
+              "warnings",
+              "skill_check"
             ],
             "mcp_recovery": ["MCP cannot read the user’s filesystem"]
           }
@@ -2840,7 +2841,8 @@
               "visibility",
               "link_expires_at",
               "visibility_label",
-              "version_id"
+              "version_id",
+              "skill_check"
             ],
             "mcp_recovery": [
               "Use an artifact id returned by share_artifact or list_artifacts"
@@ -2925,7 +2927,8 @@
               "visibility",
               "link_expires_at",
               "visibility_label",
-              "version_id"
+              "version_id",
+              "skill_check"
             ],
             "mcp_recovery": ["Retry the same append_artifact call"]
           }

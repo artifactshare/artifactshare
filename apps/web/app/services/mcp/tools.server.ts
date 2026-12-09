@@ -34,6 +34,7 @@ import {
   ArtifactsListResponseSchema,
   ArtifactUploadResponseSchema,
   ArtifactVersionUpdateResponseSchema,
+  SkillCheckSchema,
   CliEditRequestSchema,
   CliEditResponseSchema,
   ArtifactIdParamsSchema,
@@ -97,6 +98,8 @@ import {
 import { slackReauthorizationWarnings } from '~/services/slack/slack-notifications.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { assertNever } from '~/lib/assert-never'
+import { recordSkillCheck } from '~/services/skill/skill-check.server'
+import type { SkillReader } from '~/services/skill/skill-read.server'
 
 export {
   capSource,
@@ -119,6 +122,22 @@ const titleOverrideInput = z
 const IDEMPOTENCY_WINDOW_MS = 10 * 60_000
 const CONNECT_AI_AGENTS_URL = `https://${APEX_HOST}/connect#${CONNECT_AI_AGENTS_ANCHOR}`
 
+const SKILL_CHECK_SKILL_OUTPUT = z.object({
+  skill_id: z.string(),
+  name: z.string(),
+  version: z.number(),
+})
+
+const SKILL_CHECK_OUTPUT = mcpOutputField(
+  z.object({
+    status: SkillCheckSchema.shape.status,
+    used: SKILL_CHECK_SKILL_OUTPUT.optional(),
+    expected: SKILL_CHECK_SKILL_OUTPUT.optional(),
+    message: z.string(),
+  }),
+  SkillCheckSchema,
+).optional()
+
 const ARTIFACT_OUTPUT_SCHEMA = {
   id: mcpOutputField(z.string(), ArtifactUploadResponseSchema.shape.id),
   share_url: mcpOutputField(
@@ -133,6 +152,7 @@ const ARTIFACT_OUTPUT_SCHEMA = {
   ),
   visibility_label: z.string(),
   warnings: ArtifactUploadResponseSchema.shape.warnings,
+  skill_check: SKILL_CHECK_OUTPUT,
 }
 
 const UPDATE_OUTPUT_SCHEMA = {
@@ -152,6 +172,7 @@ const UPDATE_OUTPUT_SCHEMA = {
     z.string(),
     ArtifactVersionUpdateResponseSchema.shape.versionId,
   ),
+  skill_check: SKILL_CHECK_OUTPUT,
 }
 
 const LIST_OUTPUT_SCHEMA = {
@@ -556,6 +577,10 @@ export function registerArtifactTools(
           shareable_id: result.id,
         })
       }
+      const skillCheck = await recordSkillCheck(ctx.db, skillWriter(user), {
+        artifactId: result.id,
+        versionId: result.versionId,
+      })
       return jsonResult({
         id: result.id,
         share_url: shareUrl(ctx.baseUrl, result.id, visibility),
@@ -574,6 +599,7 @@ export function registerArtifactTools(
               ),
             }
           : {}),
+        ...(skillCheck ? { skill_check: skillCheck } : {}),
       })
     },
   )
@@ -658,6 +684,10 @@ export function registerArtifactTools(
           shareable_id: args.id,
         })
       }
+      const skillCheck = await recordSkillCheck(ctx.db, skillWriter(user), {
+        artifactId: args.id,
+        versionId: result.versionId,
+      })
       return jsonResult({
         id: args.id,
         share_url: shareUrl(
@@ -672,6 +702,7 @@ export function registerArtifactTools(
           ? scopeLabel(summary.visibility, user.locale)
           : null,
         version_id: result.versionId,
+        ...(skillCheck ? { skill_check: skillCheck } : {}),
       })
     },
   )
@@ -752,6 +783,10 @@ export function registerArtifactTools(
           shareable_id: args.id,
         })
       }
+      const skillCheck = await recordSkillCheck(ctx.db, skillWriter(user), {
+        artifactId: args.id,
+        versionId: result.versionId,
+      })
       return jsonResult({
         id: args.id,
         share_url: shareUrl(
@@ -766,6 +801,7 @@ export function registerArtifactTools(
           ? scopeLabel(summary.visibility, user.locale)
           : null,
         version_id: result.versionId,
+        ...(skillCheck ? { skill_check: skillCheck } : {}),
       })
     },
   )
@@ -1519,6 +1555,10 @@ export function publishContentHash(args: {
         : args.linkExpiresAt,
   ])
   return computeTextSha256(canonical)
+}
+
+function skillWriter(user: McpUser): SkillReader {
+  return { user: mcpUserAsSessionUser(user), surface: 'mcp', agent: null }
 }
 
 function mcpActor(ctx: McpRequestContext, user: McpUser): Actor {
