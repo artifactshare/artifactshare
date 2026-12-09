@@ -23,13 +23,29 @@ import {
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import type { Route } from './+types/api.cli.projects'
-import { isAgentPublishableDestination } from '~/modules/access'
+import {
+  isAgentPublishableDestination,
+  type ShareableScope,
+} from '~/modules/access'
+import { isFlagOn } from '~/lib/feature-flags.server'
+import { projectDefaultSkills } from '~/services/skill/skill-defaults.server'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
 
 export async function loader({ context }: Route.LoaderArgs) {
   const user = requireUser(context)
   const authority = cliAgentAuthority(getCliAuthority(context))
+  const scope: ShareableScope =
+    authority !== null
+      ? { kind: 'agent', viewerUserId: user.id, authority }
+      : {
+          kind: 'workspace',
+          viewerUserId: user.id,
+          workspaceId: user.workspaceId,
+        }
+  const skills = (await isFlagOn('skills', { workspaceId: user.workspaceId }))
+    ? await withDb((db) => projectDefaultSkills(db, scope))
+    : null
   if (authority !== null) {
     const candidates = authority.ordinaryBot
       ? [...(authority.approvedProjects ?? [])].sort((a, b) =>
@@ -51,6 +67,9 @@ export async function loader({ context }: Route.LoaderArgs) {
                 base_visibility: 'restricted',
                 file_count: null,
                 updated_at: null,
+                ...(skills && {
+                  default_skill: skills.get(project.id) ?? null,
+                }),
               }
             : null,
         ),
@@ -72,6 +91,7 @@ export async function loader({ context }: Route.LoaderArgs) {
         base_visibility: project.baseVisibility,
         file_count: project.fileCount,
         updated_at: project.updatedAt,
+        ...(skills && { default_skill: skills.get(project.id) ?? null }),
       })),
     }),
   )

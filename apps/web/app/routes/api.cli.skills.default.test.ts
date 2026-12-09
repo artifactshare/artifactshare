@@ -37,6 +37,7 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
+import { loader as projectsLoader } from './api.cli.projects'
 import { action, loader } from './api.cli.skills.default'
 
 const owner = sessionUser({ hd: 'example.com', selfUploadEnabled: true })
@@ -240,4 +241,35 @@ test('an agent credential cannot set a default', async () => {
 
   expect(response.status).toBe(403)
   expect(await errorCode(response)).toBe('scope-denied')
+})
+
+test("projects lists each project's default skill the caller can open, only while skills are on", async () => {
+  const hidden = await publishSkillFolder(owner)
+  await setDefault(owner, { project_id: 'p1', skill_id: hidden.id })
+  const listProjects = async (user: SessionUser) => {
+    const response = await projectsLoader(
+      loaderArgs({
+        url: 'https://artifactshare.test/api/cli/projects',
+        user,
+        authSource: 'bearer',
+      }) as never,
+    )
+    return ((await response.json()) as { projects: unknown[] }).projects
+  }
+
+  const asOwner = await listProjects(owner)
+  const asMember = await listProjects(member)
+  state.devFlags = ''
+  const flagOff = await listProjects(owner)
+
+  expect(asOwner).toEqual([
+    expect.objectContaining({
+      id: 'p1',
+      default_skill: { id: hidden.id, name: 'weekly-report' },
+    }),
+  ])
+  expect(asMember).toEqual([
+    expect.objectContaining({ id: 'p1', default_skill: null }),
+  ])
+  expect(flagOff[0]).not.toHaveProperty('default_skill')
 })

@@ -1,7 +1,12 @@
 import { sql, type Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import type { SessionUser } from '~/lib/user'
-import { openShareable, projectActionAllowedSql } from '~/modules/access'
+import {
+  openShareable,
+  projectActionAllowedSql,
+  visibleShareables,
+  type ShareableScope,
+} from '~/modules/access'
 import type { DB } from '~/types/db'
 
 type DefaultSkill = { id: string; name: string }
@@ -78,6 +83,36 @@ export async function setDefaultSkill(
           .execute())
   }
   return { kind: 'ok', skill: chosen }
+}
+
+export async function projectDefaultSkills(
+  db: Kysely<DB>,
+  scope: ShareableScope,
+): Promise<Map<string, DefaultSkill>> {
+  const rows = await visibleShareables(db, scope, nowIso())
+    .innerJoin(
+      'project_default_skills',
+      'project_default_skills.skill_shareable_id',
+      'shareables.id',
+    )
+    .innerJoin(
+      'skill_versions',
+      'skill_versions.version_id',
+      'shareables.current_version_id',
+    )
+    .select([
+      'project_default_skills.project_container_id',
+      'shareables.id',
+      'skill_versions.name',
+    ])
+    .where('shareables.artifact_kind', '=', 'skill')
+    .execute()
+  return new Map(
+    rows.map((row) => [
+      row.project_container_id,
+      { id: row.id, name: row.name },
+    ]),
+  )
 }
 
 async function projectEditAccess(

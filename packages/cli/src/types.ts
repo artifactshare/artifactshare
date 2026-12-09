@@ -370,6 +370,7 @@ export type ProjectsListEntry = {
   base_visibility: string | null
   file_count: number | null
   updated_at: string | null
+  default_skill?: { id: string; name: string } | null
   is_default: boolean
 }
 

@@ -1,4 +1,5 @@
 import {
+  ProjectListEntrySchema,
   ProjectsListResponseSchema,
   ProjectCreateResponseSchema,
   ProjectEditResponseSchema,
@@ -39,6 +40,7 @@ export type FetchedProject = {
   base_visibility: string | null
   file_count: number | null
   updated_at: string | null
+  default_skill?: { id: string; name: string } | null
 }
 
 export async function fetchProjects(
@@ -79,10 +81,18 @@ export async function fetchProjects(
           file_count:
             typeof project.file_count === 'number' ? project.file_count : null,
           updated_at: configString(project.updated_at),
+          ...defaultSkillOf(project.default_skill),
         },
       ]
     })
   return { projects }
+}
+
+function defaultSkillOf(value: unknown): Pick<FetchedProject, 'default_skill'> {
+  const parsed = ProjectListEntrySchema.shape.default_skill.safeParse(value)
+  return value === undefined || !parsed.success
+    ? {}
+    : { default_skill: parsed.data ?? null }
 }
 
 export async function runProjectsList(

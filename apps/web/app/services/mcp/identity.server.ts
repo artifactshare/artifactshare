@@ -1,5 +1,6 @@
 import { workspaceStorageQuotaSql } from '~/lib/billing-plan.server'
 import type { BillingPlan } from '~/lib/billing-prices'
+import { isFlagOn } from '~/lib/feature-flags.server'
 import { type Kysely, sql } from 'kysely'
 import type { SessionUser } from '~/lib/user'
 import type { DB } from '~/types/db'
@@ -17,6 +18,7 @@ export interface RateLimiter {
 
 export interface McpRequestContext {
   identity: McpIdentity
+  skillsEnabled: boolean
   db: Kysely<DB>
   executionContext: ExecutionContext
   baseUrl: string
@@ -94,6 +96,20 @@ export async function loadMcpUser(
     storageQuotaBytes: row.storage_quota_bytes,
     selfUploadEnabled: row.self_upload_enabled === 1,
   }
+}
+
+export async function mcpSkillsEnabled(
+  db: Kysely<DB>,
+  userId: string,
+): Promise<boolean> {
+  const user = await db
+    .selectFrom('users')
+    .select('workspace_id')
+    .where('id', '=', userId)
+    .executeTakeFirst()
+  return user
+    ? await isFlagOn('skills', { workspaceId: user.workspace_id })
+    : false
 }
 
 export function mcpUserAsSessionUser(user: McpUser): SessionUser {
