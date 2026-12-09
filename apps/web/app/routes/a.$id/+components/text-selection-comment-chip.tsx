@@ -1,5 +1,7 @@
 import { useRef } from 'react'
+import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
+import { cn } from '~/lib/utils'
 import { type PendingTextAnchor } from './viewer-comment-types'
 import {
   useInlinePopoverOutsideDismiss,
@@ -18,27 +20,46 @@ export function TextSelectionCommentChip({
 }) {
   const { t } = useT()
   const chipRef = useRef<HTMLDivElement | null>(null)
+  const dockedClearOfNativeSelectionMenu = useMediaQuery(COARSE_POINTER_QUERY)
   useInlinePopoverOutsideDismiss(chipRef, true, onDismiss)
   const position = useInlinePopoverPosition(
     chipRef,
     anchor.rect,
     SELECTION_CHIP_WIDTH,
-    true,
+    !dockedClearOfNativeSelectionMenu,
   )
 
   return (
-    <div ref={chipRef} className="fixed z-(--z-modal)" style={position}>
+    <div
+      ref={chipRef}
+      className={
+        dockedClearOfNativeSelectionMenu
+          ? 'pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-(--z-modal) flex justify-center'
+          : 'fixed z-(--z-modal)'
+      }
+      style={dockedClearOfNativeSelectionMenu ? undefined : position}
+    >
       <button
         type="button"
-        className="bg-background text-foreground hover:bg-muted [&_svg]:size-icon-comment border-border [&_svg]:text-link inline-flex cursor-pointer items-center gap-1.5 rounded-full border py-1.5 pr-3 pl-2.5 text-sm leading-(--lh-tight) font-bold shadow-[var(--shadow-pop)] transition-[background] duration-[var(--duration-fast)]"
+        className={cn(
+          'bg-background text-foreground hover:bg-muted [&_svg]:size-icon-comment border-border [&_svg]:text-link pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border py-1.5 pr-3 pl-2.5 text-sm leading-(--lh-tight) font-bold shadow-[var(--shadow-pop)] transition-[background] duration-[var(--duration-fast)]',
+          dockedClearOfNativeSelectionMenu && 'min-h-11 pr-4 pl-3.5',
+        )}
         aria-label={t('comments.addInlineTitle')}
         onClick={onStart}
       >
         <ChatTextIcon aria-hidden="true" />
-        <span>{t('comments.comment')}</span>
+        <span>
+          {t(
+            dockedClearOfNativeSelectionMenu
+              ? 'comments.addInlineTitle'
+              : 'comments.comment',
+          )}
+        </span>
       </button>
     </div>
   )
 }
 
 const SELECTION_CHIP_WIDTH = 132
+const COARSE_POINTER_QUERY = '(pointer: coarse)'
