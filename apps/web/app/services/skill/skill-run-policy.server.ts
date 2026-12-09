@@ -1,0 +1,174 @@
+import type { SkillScriptSize } from '@artifactshare/contract'
+import type { PlanTier } from '~/lib/plan-tier'
+
+const SECOND_MS = 1000
+const MINUTE_MS = 60 * SECOND_MS
+const HOUR_SECONDS = 60 * 60
+const MIB = 1024 * 1024
+
+export type SkillRunLimits = {
+  workspaceConcurrency: number
+  userConcurrency: number
+  callsPerMinute: number
+  sameInputRuns: number
+  sameInputWindowMs: number
+  monthlyLiteSeconds: number
+  queueWaitMs: number
+  runTimeoutMs: number
+  outputMaxBytes: number
+}
+
+const PLAN_LIMITS = {
+  free: { workspaceConcurrency: 2, monthlyLiteSeconds: 3 * HOUR_SECONDS },
+  individual: {
+    workspaceConcurrency: 5,
+    monthlyLiteSeconds: 30 * HOUR_SECONDS,
+  },
+  team: { workspaceConcurrency: 20, monthlyLiteSeconds: 300 * HOUR_SECONDS },
+} as const satisfies Record<
+  PlanTier,
+  Pick<SkillRunLimits, 'workspaceConcurrency' | 'monthlyLiteSeconds'>
+>
+
+const SHARED_LIMITS = {
+  userConcurrency: 2,
+  callsPerMinute: 20,
+  sameInputRuns: 5,
+  sameInputWindowMs: 10 * MINUTE_MS,
+  queueWaitMs: 30 * SECOND_MS,
+  runTimeoutMs: 60 * SECOND_MS,
+  outputMaxBytes: 10 * MIB,
+} as const satisfies Omit<SkillRunLimits, keyof (typeof PLAN_LIMITS)['free']>
+
+export function skillRunLimits(
+  tier: PlanTier,
+  override: Partial<SkillRunLimits> = {},
+): SkillRunLimits {
+  return { ...SHARED_LIMITS, ...PLAN_LIMITS[tier], ...override }
+}
+
+const SCRIPT_SIZES = {
+  lite: { memoryMiB: 256, liteWeight: 1 },
+  basic: { memoryMiB: 1024, liteWeight: 4 },
+} as const satisfies Record<
+  SkillScriptSize,
+  { memoryMiB: number; liteWeight: number }
+>
+
+export function billedLiteSeconds(size: SkillScriptSize, heldMs: number) {
+  return Math.ceil(heldMs / SECOND_MS) * SCRIPT_SIZES[size].liteWeight
+}
+
+type SkillRunRefusalCode =
+  | 'rate-limited'
+  | 'quota-exceeded'
+  | 'repeated'
+  | 'busy'
+
+export type SkillRunRefusal = { code: SkillRunRefusalCode; retryAt: number }
+
+type GateLease = { slot: number; userId: string }
+
+export type GateView = {
+  sameInputRunTimes: readonly number[]
+  leases: readonly GateLease[]
+  monthLiteSeconds: number
+}
+
+export type GatePlacement =
+  | { kind: 'admitted'; slot: number }
+  | { kind: 'wait' }
+  | { kind: 'refused'; refusal: SkillRunRefusal }
+
+export function screenCall(
+  userCallTimes: readonly number[],
+  limits: SkillRunLimits,
+  now: number,
+): SkillRunRefusal | null {
+  const recent = userCallTimes.filter((at) => at > now - MINUTE_MS)
+  if (recent.length < limits.callsPerMinute) return null
+  const oldestCounted = recent.toSorted((a, b) => a - b)[
+    recent.length - limits.callsPerMinute
+  ]!
+  return { code: 'rate-limited', retryAt: oldestCounted + MINUTE_MS }
+}
+
+export function placeRun(
+  view: GateView,
+  userId: string,
+  limits: SkillRunLimits,
+  now: number,
+): GatePlacement {
+  if (view.monthLiteSeconds >= limits.monthlyLiteSeconds)
+    return refused('quota-exceeded', nextMonthStart(now))
+  const sameInput = view.sameInputRunTimes
+    .filter((at) => at > now - limits.sameInputWindowMs)
+    .toSorted((a, b) => a - b)
+  if (sameInput.length >= limits.sameInputRuns)
+    return refused(
+      'repeated',
+      sameInput[sameInput.length - limits.sameInputRuns]! +
+        limits.sameInputWindowMs,
+    )
+  const userHeld = view.leases.filter((lease) => lease.userId === userId)
+  if (userHeld.length >= limits.userConcurrency) return { kind: 'wait' }
+  const taken = new Set(view.leases.map((lease) => lease.slot))
+  for (let slot = 0; slot < limits.workspaceConcurrency; slot += 1)
+    if (!taken.has(slot)) return { kind: 'admitted', slot }
+  return { kind: 'wait' }
+}
+
+export function busyRefusal(
+  limits: SkillRunLimits,
+  now: number,
+): SkillRunRefusal {
+  return { code: 'busy', retryAt: now + limits.queueWaitMs }
+}
+
+function refused(code: SkillRunRefusalCode, retryAt: number): GatePlacement {
+  return { kind: 'refused', refusal: { code, retryAt } }
+}
+
+export function monthOf(now: number): string {
+  return new Date(now).toISOString().slice(0, 7)
+}
+
+function nextMonthStart(now: number): number {
+  const date = new Date(now)
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)
+}
+
+export type ScriptRunStatus =
+  | 'completed'
+  | 'timeout'
+  | 'out-of-memory'
+  | 'output-too-large'
+
+const SIGKILL_EXIT = 137
+const SIGXFSZ_EXIT = 153
+const TIMEOUT_EXIT = 124
+const OUT_OF_MEMORY_MESSAGES = /JavaScript heap out of memory|\bMemoryError\b/u
+
+export function classifyScriptExit(
+  exit: {
+    exitCode: number
+    elapsedMs: number
+    stderrTail: string
+    outputBytes: number
+  },
+  limits: SkillRunLimits,
+): ScriptRunStatus {
+  if (exit.exitCode === TIMEOUT_EXIT || exit.elapsedMs >= limits.runTimeoutMs)
+    return 'timeout'
+  if (
+    exit.exitCode === SIGXFSZ_EXIT ||
+    exit.outputBytes > limits.outputMaxBytes
+  )
+    return 'output-too-large'
+  if (
+    exit.exitCode === SIGKILL_EXIT ||
+    (exit.exitCode !== 0 && OUT_OF_MEMORY_MESSAGES.test(exit.stderrTail))
+  )
+    return 'out-of-memory'
+  return 'completed'
+}
