@@ -50,6 +50,14 @@ describe('validateBundlePath', () => {
     }
   })
 
+  test('accepts executable file extensions only when the caller allows them', () => {
+    const allow = { allowRefusedExtensions: true }
+    expect(validateBundlePath('/scripts/run.py', allow)).toEqual({ kind: 'ok' })
+    expect(validateBundlePath('/scripts/../run.py', allow)).toMatchObject({
+      kind: 'blocked',
+    })
+  })
+
   test('blocks Windows absolute paths', () => {
     for (const path of [
       'C:\\Windows\\system32\\config',

@@ -14,7 +14,10 @@ function hasC0ControlCharacter(path: string): boolean {
   return false
 }
 
-export function validateBundlePath(path: string): PathValidationResult {
+export function validateBundlePath(
+  path: string,
+  options: { allowRefusedExtensions?: boolean } = {},
+): PathValidationResult {
   if (hasC0ControlCharacter(path)) {
     return {
       kind: 'blocked',
@@ -31,7 +34,7 @@ export function validateBundlePath(path: string): PathValidationResult {
     return { kind: 'blocked', reason: `Blocked Windows absolute path: ${path}` }
   }
 
-  if (hasRefusedExtension(path)) {
+  if (!options.allowRefusedExtensions && hasRefusedExtension(path)) {
     return {
       kind: 'blocked',
       reason: `Blocked executable file extension: ${path}`,

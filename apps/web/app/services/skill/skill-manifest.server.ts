@@ -14,7 +14,7 @@ const DESCRIPTION_MAX_CHARS = 1024
 const SCRIPT_EXTENSIONS = /\.(?:py|mjs|js|cjs|ts|sh)$/iu
 const FRONTMATTER = /^﻿?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/u
 
-export type SkillScript = {
+type SkillScript = {
   path: string
   kind: SkillScriptKind
   size: SkillScriptSize
@@ -117,4 +117,13 @@ export function parseSkillManifest(
 
 function isMapping(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function skillFileMimeType(body: ArrayBuffer): string {
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(body)
+    return 'text/plain; charset=utf-8'
+  } catch {
+    return 'application/octet-stream'
+  }
 }

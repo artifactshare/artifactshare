@@ -1,3 +1,8 @@
+import {
+  skillFolderSha256,
+  type SkillScriptKind,
+  type SkillScriptSize,
+} from '@artifactshare/contract'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import {
@@ -77,6 +82,11 @@ import {
   workspaceStorageQuotaSql,
   type BillingPlan,
 } from '~/lib/billing-plan.server'
+import {
+  SKILL_ENTRYPOINT,
+  skillFileMimeType,
+  type SkillManifest,
+} from '../skill/skill-manifest.server'
 
 const MAX_STATIC_SITE_FILES = STATIC_SITE_UPLOAD_LIMITS.files
 
@@ -90,6 +100,7 @@ const CONTRIBUTOR_GUARDRAIL_LIMIT = 10_000
 
 type UploadOptions = {
   authority?: CliAuthority | null
+  skill?: SkillManifest
   agentProfileId?: string | null
   contributorGuardrailLimit?: number
   linkExpiresAt?: string | null
@@ -108,6 +119,7 @@ type NewUploadAccounting = {
 
 type BackgroundTaskOptions = {
   baseVersionId?: string
+  skill?: SkillManifest
   deletePaths?: string[]
   label?: string
   waitUntil?: (promise: Promise<unknown>) => void
@@ -382,6 +394,7 @@ export async function beginStaticSiteBundleUploadSession(
         destination,
         stableKey,
         agentProfileId: options?.agentProfileId ?? null,
+        ...(options?.skill ? { skill: options.skill } : {}),
       },
       accounting,
       options?.slackNotify ?? true,
@@ -422,7 +435,7 @@ export async function beginStaticSiteBundleVersionUploadSession(
     ? null
     : cliWriteAuthority(options?.authority)
   if (agentAuthority === 'denied') return { kind: 'not-found' }
-  if (shareable.artifact_kind !== 'static_site') {
+  if (shareable.artifact_kind !== (options?.skill ? 'skill' : 'static_site')) {
     return {
       kind:
         options?.baseVersionId !== undefined ||
@@ -541,6 +554,7 @@ export async function beginStaticSiteBundleVersionUploadSession(
         preserveArtifactIdentity: publisher !== null,
         authority: options?.authority ?? null,
         agentProfileId: options?.agentProfileId ?? null,
+        ...(options?.skill ? { skill: options.skill } : {}),
       },
       accounting,
       true,
@@ -579,6 +593,7 @@ type CreateTarget = {
   destination: UploadDestination
   stableKey: string | null
   agentProfileId: string | null
+  skill?: SkillManifest
 }
 
 type VersionTarget = {
@@ -592,6 +607,7 @@ type VersionTarget = {
   preserveArtifactIdentity: boolean
   authority: CliAuthority | null
   agentProfileId: string | null
+  skill?: SkillManifest
 }
 
 type StaticSiteBundleUploadTarget = CreateTarget | VersionTarget
@@ -612,6 +628,7 @@ export class StaticSiteBundleUploadSession<
   #seenPathsLower = new Set<string>()
   #totalSizeBytes = 0
   #closed = false
+  #skillFolderSha256: string | null = null
 
   constructor(
     private readonly db: Kysely<DB>,
@@ -641,6 +658,14 @@ export class StaticSiteBundleUploadSession<
     return this.files.length
   }
 
+  get skillFolderSha256(): string | null {
+    return this.#skillFolderSha256
+  }
+
+  get #shareableKind(): 'static_site' | 'skill' {
+    return this.target.skill ? 'skill' : 'static_site'
+  }
+
   setSlackNotify(value: boolean): void {
     this.slackNotify = value
   }
@@ -655,7 +680,9 @@ export class StaticSiteBundleUploadSession<
       return { kind: 'too-many-files', limit: MAX_STATIC_SITE_FILES }
     }
 
-    const pathValidation = validateBundlePath(rawPath)
+    const pathValidation = validateBundlePath(rawPath, {
+      allowRefusedExtensions: this.target.skill !== undefined,
+    })
     if (pathValidation.kind === 'blocked') {
       return {
         kind: 'invalid-path',
@@ -673,8 +700,9 @@ export class StaticSiteBundleUploadSession<
     )
     if (pathProblem) return pathProblem
 
-    const mimeType = staticSiteMimeType(path)
-    if (!mimeType) return { kind: 'unsupported-type', path }
+    const knownMimeType = staticSiteMimeType(path)
+    if (!knownMimeType && !this.target.skill)
+      return { kind: 'unsupported-type', path }
     if (file.size > MAX_STATIC_SITE_FILE_BYTES) {
       return {
         kind: 'file-too-large',
@@ -691,6 +719,7 @@ export class StaticSiteBundleUploadSession<
     }
 
     const body = await file.arrayBuffer()
+    const mimeType = knownMimeType ?? skillFileMimeType(body)
     const entrypointKind = staticSiteEntrypointKind(path)
     const uploaded: UploadedStaticSiteFile = {
       id: nanoid(16),
@@ -838,11 +867,11 @@ export class StaticSiteBundleUploadSession<
       workspace_id: this.accounting.workspaceId,
       owner_user_id: this.user.id,
       slug: null,
-      name: entrypointFile.derivedTitle ?? entrypointFile.path.slice(1),
+      name: this.#artifactName(entrypointFile),
       derived_title: entrypointFile.derivedTitle,
       title_override: null,
       description: null,
-      artifact_kind: 'static_site' as const,
+      artifact_kind: this.#shareableKind,
       visibility: effectiveVisibility,
       link_expires_at: linkWrite.linkExpiresAt,
       current_version_id: this.versionId,
@@ -951,6 +980,7 @@ export class StaticSiteBundleUploadSession<
       ...chunkArray(versionFileRows, VERSION_FILE_INSERT_CHUNK_SIZE).map(
         (rows) => this.db.insertInto('version_files').values(rows),
       ),
+      ...(await this.#skillQueries(this.files)),
     )
     if (grantEmails.length > 0) {
       queries.push(
@@ -1219,7 +1249,7 @@ export class StaticSiteBundleUploadSession<
             ])
             .where('id', '=', this.shareableId)
             .where('workspace_id', '=', this.accounting.workspaceId)
-            .where('artifact_kind', '=', 'static_site')
+            .where('artifact_kind', '=', this.#shareableKind)
             .where(
               sql<boolean>`${inheritedCount} + ${this.files.length} <= ${MAX_STATIC_SITE_FILES}`,
             )
@@ -1296,7 +1326,7 @@ export class StaticSiteBundleUploadSession<
                   .select('id')
                   .where('id', '=', this.shareableId)
                   .where('workspace_id', '=', this.accounting.workspaceId)
-                  .where('artifact_kind', '=', 'static_site')
+                  .where('artifact_kind', '=', this.#shareableKind)
                   .where(
                     'current_version_id',
                     '=',
@@ -1359,6 +1389,7 @@ export class StaticSiteBundleUploadSession<
                 ),
             ),
       ),
+      ...(await this.#skillQueries(manifest)),
       this.db
         .updateTable('shareables')
         .set({
@@ -1366,11 +1397,8 @@ export class StaticSiteBundleUploadSession<
           versionTarget.preserveArtifactIdentity ||
           !this.files.includes(entrypointFile)
             ? {}
-            : {
-                name:
-                  entrypointFile.derivedTitle ?? entrypointFile.path.slice(1),
-              }),
-          artifact_kind: 'static_site',
+            : { name: this.#artifactName(entrypointFile) }),
+          artifact_kind: this.#shareableKind,
           ...(versionTarget.preserveArtifactIdentity ||
           !this.files.includes(entrypointFile)
             ? {}
@@ -1383,7 +1411,7 @@ export class StaticSiteBundleUploadSession<
         )
         .where('id', '=', this.shareableId)
         .where('workspace_id', '=', this.accounting.workspaceId)
-        .where('artifact_kind', '=', 'static_site')
+        .where('artifact_kind', '=', this.#shareableKind)
         .where(
           writableShareableSql(this.user, versionTarget.authority, 'version'),
         )
@@ -1583,11 +1611,68 @@ export class StaticSiteBundleUploadSession<
   }
 
   private entrypointFile(files = this.files) {
+    if (this.target.skill)
+      return files.find((file) => file.path === SKILL_ENTRYPOINT) ?? null
     return (
       files.find((file) => file.path.toLowerCase() === '/index.html') ??
       files.find((file) => file.path.toLowerCase() === '/index.md') ??
       null
     )
+  }
+
+  #artifactName(entrypointFile: UploadedStaticSiteFile): string {
+    return (
+      this.target.skill?.name ??
+      entrypointFile.derivedTitle ??
+      entrypointFile.path.slice(1)
+    )
+  }
+
+  async #skillQueries(
+    files: ReadonlyArray<UploadedStaticSiteFile>,
+  ): Promise<Compilable<unknown>[]> {
+    const skill = this.target.skill
+    if (!skill) return []
+    const folderSha256 = await skillFolderSha256(files)
+    this.#skillFolderSha256 = folderSha256
+    return [
+      this.db
+        .insertInto('skill_versions')
+        .columns(['version_id', 'name', 'description', 'folder_sha256'])
+        .expression((eb) =>
+          eb
+            .selectFrom('versions')
+            .select([
+              'versions.id',
+              sql<string>`${skill.name}`.as('name'),
+              sql<string>`${skill.description}`.as('description'),
+              sql<string>`${folderSha256}`.as('folder_sha256'),
+            ])
+            .where('versions.id', '=', this.versionId),
+        ),
+      this.db
+        .insertInto('skill_scripts')
+        .columns(['version_id', 'path', 'kind', 'size'])
+        .expression((eb) =>
+          eb
+            .selectFrom(
+              sql`json_each(${JSON.stringify(skill.scripts)})`.as('script'),
+            )
+            .innerJoin('skill_versions', (join) =>
+              join.on('skill_versions.version_id', '=', this.versionId),
+            )
+            .select([
+              'skill_versions.version_id',
+              sql<string>`json_extract(script.value, '$.path')`.as('path'),
+              sql<SkillScriptKind>`json_extract(script.value, '$.kind')`.as(
+                'kind',
+              ),
+              sql<SkillScriptSize>`json_extract(script.value, '$.size')`.as(
+                'size',
+              ),
+            ]),
+        ),
+    ]
   }
 
   private async computeBundleSha256(files = this.files): Promise<string> {

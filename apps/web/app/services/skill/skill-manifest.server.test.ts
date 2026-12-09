@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parseSkillManifest } from './skill-manifest.server'
+import { parseSkillManifest, skillFileMimeType } from './skill-manifest.server'
 
 const FOLDER = new Set([
   '/SKILL.md',
@@ -153,5 +153,14 @@ describe('parseSkillManifest', () => {
       expect(result).toMatchObject({ kind: 'invalid', path: 'SKILL.md' })
       expect(result.kind === 'invalid' && result.problem).toContain(problem)
     },
+  )
+})
+
+test('stores a file of unknown type as text when it decodes as UTF-8', () => {
+  expect(skillFileMimeType(new TextEncoder().encode('echo ok\n').buffer)).toBe(
+    'text/plain; charset=utf-8',
+  )
+  expect(skillFileMimeType(new Uint8Array([0xff, 0xfe, 0x00]).buffer)).toBe(
+    'application/octet-stream',
   )
 })

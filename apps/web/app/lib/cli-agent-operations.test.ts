@@ -157,6 +157,7 @@ test.each([
   ['GET', '/api/cli/resolve'],
   ['POST', '/api/cli/projects'],
   ['POST', '/api/cli/projects/project-1'],
+  ['POST', '/api/cli/skills'],
 ])('denies every scoped credential %s %s', (method, path) => {
   for (const authority of scoped)
     expect(allowsCliOperation(authority, method, path)).toBe(false)
