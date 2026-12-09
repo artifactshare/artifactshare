@@ -3,6 +3,11 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.25.0 - 2026-12-10
+
+- Publish and read skills. A skill is a folder whose `SKILL.md` frontmatter gives its `name`, `description`, and, under `metadata.artifactshare.scripts`, each script with its kind (`pure`, `network`, or `local`). `skill publish <folder>` publishes it, and publishing the same name again adds a version at the same URL (`--project`, `--to`). `skill get`, `skill file`, and `skill path` read a skill, and `skill path` downloads it to a local folder with its scripts executable. `skill default` sets your own default skill or a project's. These commands work only where the workspace has skills turned on; elsewhere they stop with `feature_disabled`.
+- Say when a document did not follow the destination's default skill. Where skills are turned on, `share`, `update`, and `append` compare the skill you read in the two hours before with the destination's default skill. The share is saved either way; for `different_skill`, `older_version`, or `not_read`, human output prints how to re-read the skill and update the same URL on stderr, and `--json` returns it under `data.skill_check`. Update the bundled skill to version 78, which reads the destination's skill before writing.
+
 ## 0.24.8 - 2026-12-09
 
 - Share a private artifact with the project it moves into. `move --project-id` and `edit --project-id` now make a private artifact visible to the project's members when the project is members-only and has no members outside your organization, the same as moving it in the web app. Existing grants stay. `move --keep-visibility`, or `edit --visibility private` in the same call, keeps it private. `data.share.audience` reports `unchanged`, `adopted_project`, or `kept_private` with a reason and a `hint` that names the command to share it with the project. The bundled skill describes the rule. Update the bundled skill to version 76.
