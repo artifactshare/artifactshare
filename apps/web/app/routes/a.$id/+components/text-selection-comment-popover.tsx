@@ -10,13 +10,12 @@ import { useCommentMutations } from './use-comment-mutations'
 import { type PendingTextAnchor } from './viewer-comment-types'
 import {
   useInlinePopoverOutsideDismiss,
-  INLINE_POPOVER_SHEET_CLASS,
+  inlinePopoverClassName,
   useInlinePopoverLayout,
   withoutRect,
 } from './inline-comment-popover-utils'
 import { ChatTextIcon, XIcon } from '@phosphor-icons/react'
 import { Textarea } from '~/components/ui/textarea'
-import { cn } from '~/lib/utils'
 
 export function TextSelectionCommentPopover({
   shareableId,
@@ -72,11 +71,9 @@ export function TextSelectionCommentPopover({
   return (
     <aside
       ref={popoverRef}
-      className={cn(
-        'bg-background border-border fixed z-(--z-modal) grid gap-0 border p-0 shadow-[var(--shadow-pop)]',
-        sheetAboveKeyboard
-          ? INLINE_POPOVER_SHEET_CLASS
-          : 'before:bg-background before:border-border w-[var(--width-text-selection-popover)] rounded-[var(--r-lg)] before:absolute before:top-[var(--as-popover-arrow-top,-7px)] before:bottom-[var(--as-popover-arrow-bottom,auto)] before:left-[var(--as-popover-arrow-left,52px)] before:size-3 before:[transform:var(--as-popover-arrow-transform,var(--popover-arrow-transform))] before:border-t before:border-l',
+      className={inlinePopoverClassName(
+        sheetAboveKeyboard,
+        'before:bg-background before:border-border w-[var(--width-text-selection-popover)] rounded-[var(--r-lg)] before:absolute before:top-[var(--as-popover-arrow-top,-7px)] before:bottom-[var(--as-popover-arrow-bottom,auto)] before:left-[var(--as-popover-arrow-left,52px)] before:size-3 before:[transform:var(--as-popover-arrow-transform,var(--popover-arrow-transform))] before:border-t before:border-l',
       )}
       style={popoverStyle}
       role="region"
