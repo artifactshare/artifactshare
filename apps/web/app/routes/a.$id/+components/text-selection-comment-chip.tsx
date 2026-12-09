@@ -34,10 +34,10 @@ export function TextSelectionCommentChip({
       ref={chipRef}
       className={
         dockedClearOfNativeSelectionMenu
-          ? 'pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-(--z-modal) flex justify-center'
+          ? 'pointer-events-none fixed inset-x-0 z-(--z-modal) flex justify-center'
           : 'fixed z-(--z-modal)'
       }
-      style={dockedClearOfNativeSelectionMenu ? undefined : position}
+      style={dockedClearOfNativeSelectionMenu ? DOCKED_CHIP_POSITION : position}
     >
       <button
         type="button"
@@ -63,4 +63,7 @@ export function TextSelectionCommentChip({
 }
 
 const SELECTION_CHIP_WIDTH = 132
+const DOCKED_CHIP_POSITION = {
+  bottom: 'max(var(--spacing-4), env(safe-area-inset-bottom))',
+}
 const COARSE_POINTER_QUERY = '(pointer: coarse)'
