@@ -63,7 +63,10 @@ import {
   deleteShareable,
 } from '~/modules/organize'
 import { deleteArtifactSuccessBody } from '~/services/cli/project-responses.server'
-import { payloadFromMcpEditArgs } from '~/services/cli/shareable-settings-responses.server'
+import {
+  payloadFromMcpEditArgs,
+  wireMoveAudience,
+} from '~/services/cli/shareable-settings-responses.server'
 import {
   getOwnedShareableSummary,
   type OwnedShareableSummary,
@@ -276,6 +279,7 @@ const EDIT_OUTPUT_SCHEMA = {
   visibility: CLI_EDIT_SHARE_FIELDS.visibility,
   visibility_label: z.string(),
   project_id: z.string().nullable(),
+  audience: CLI_EDIT_SHARE_FIELDS.audience,
 }
 
 const DELETE_OUTPUT_SCHEMA = {
@@ -1034,7 +1038,7 @@ export function registerArtifactTools(
     {
       title: 'Edit artifact settings',
       description: toolDescription(
-        'Change an artifact\'s settings in one call: rename it, change who can view it, set or clear a link expiry, add or remove specific viewers, and file it under a project or back to the unfiled inbox. Pass only the fields you want to change; omitted fields are left as-is. The share link and version history stay the same — use update_artifact instead to replace the content. visibility "workspace" = everyone in the company, "project" = members of the artifact\'s project, "private" = only the people you share with, and "link" = anyone with the URL. For an existing link, omitted link_expires_at preserves its current expiry; null requests unlimited expiry when allowed. To change the location, set project_id to a project id (from list_projects), or to "" (empty string) to return it to the unfiled inbox; omit project_id to leave the location unchanged. Moving never widens who can view it.',
+        'Change an artifact\'s settings in one call: rename it, change who can view it, set or clear a link expiry, add or remove specific viewers, and file it under a project or back to the unfiled inbox. Pass only the fields you want to change; omitted fields are left as-is. The share link and version history stay the same — use update_artifact instead to replace the content. visibility "workspace" = everyone in the company, "project" = members of the artifact\'s project, "private" = only the people you share with, and "link" = anyone with the URL. For an existing link, omitted link_expires_at preserves its current expiry; null requests unlimited expiry when allowed. To change the location, set project_id to a project id (from list_projects), or to "" (empty string) to return it to the unfiled inbox; omit project_id to leave the location unchanged. Moving a "private" artifact into a project that only its members can view, with no members outside your organization, also shares it with those members (visibility becomes "project"); pass visibility "private" in the same call to keep it private. Any other move never widens who can view it. After a move into a project, audience reports whether the visibility changed and, when it stayed private, how to share it with the project.',
       ),
       outputSchema: EDIT_OUTPUT_SCHEMA,
       annotations: PUBLIC_IDEMPOTENT_DESTRUCTIVE_ANNOTATIONS,
@@ -1098,6 +1102,14 @@ export function registerArtifactTools(
         link_expires_at: state.linkExpiresAt,
         visibility_label: scopeLabel(state.visibility, user.locale),
         project_id: state.projectId,
+        ...(edited.audience
+          ? {
+              audience: wireMoveAudience(
+                edited.audience,
+                'call edit_artifact with visibility "project".',
+              ),
+            }
+          : {}),
       })
     },
   )

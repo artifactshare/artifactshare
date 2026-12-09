@@ -14,6 +14,7 @@ import {
   moveDestinationFromWire,
   moveShareableContainer,
 } from '~/modules/organize'
+import type { MoveAudienceOutcome } from '~/lib/move-audience'
 import type { Route } from './+types/api.shareables.$id.move'
 
 export const middleware = [requireUserApiMiddleware]
@@ -22,9 +23,13 @@ export type MoveResponse = {
   kind: 'ok'
   containerId: string
   containerName: string
+  audience: MoveAudienceOutcome
 }
 
-const MoveRequestSchema = z.object({ destination: CliDestinationSchema })
+const MoveRequestSchema = z.object({
+  destination: CliDestinationSchema,
+  keep_visibility: z.boolean().optional(),
+})
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const user = requireUser(context)
@@ -51,6 +56,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     user,
     params.id,
     destination,
+    null,
+    { keepVisibility: body.keep_visibility === true },
   )
   if (result.kind === 'not-found') {
     return refusalResponse('artifact-not-found')
@@ -69,5 +76,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     kind: 'ok',
     containerId: result.containerId,
     containerName: result.containerName,
+    audience: result.audience,
   } satisfies MoveResponse)
 }

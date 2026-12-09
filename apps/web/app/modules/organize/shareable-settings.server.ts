@@ -22,8 +22,14 @@ import {
 } from '~/lib/shareable-types'
 import {
   type MoveDestination,
+  adoptsProjectAudienceSql,
   moveShareableContainer,
+  projectAudienceFacts,
 } from './shareable-move.server'
+import {
+  type MoveAudienceOutcome,
+  moveAudienceOutcome,
+} from '~/lib/move-audience'
 import { batchMutationCount } from '~/services/shareable/shareables.server'
 import {
   type OwnedShareableSummary,
@@ -76,6 +82,7 @@ export type EditShareableSettingsResult =
   | {
       kind: 'ok'
       shareable: OwnedShareableSummary
+      audience?: MoveAudienceOutcome
     }
   | { kind: 'not-found' }
   | { kind: 'invalid-destination' }
@@ -295,6 +302,26 @@ export async function editShareableSettings(
 
   const hasExplicitLinkSettings =
     payload.visibility !== undefined || payload.linkExpiresAt !== undefined
+  const ownerMoveAudience = async (
+    after: OwnedShareableSummary | null,
+  ): Promise<MoveAudienceOutcome | undefined> => {
+    if (payload.destination?.type !== 'project') return undefined
+    if (
+      isCollaborativeEdit ||
+      before.visibility !== 'private' ||
+      before.projectId === payload.destination.projectId
+    )
+      return { kind: 'unchanged' }
+    return moveAudienceOutcome({
+      eligible: true,
+      callerSetVisibility: hasExplicitLinkSettings,
+      after: (after ?? before).visibility,
+      destination: await projectAudienceFacts(
+        db,
+        payload.destination.projectId,
+      ),
+    })
+  }
   if (hasExplicitLinkSettings) {
     const current = await db
       .selectFrom('shareables')
@@ -542,7 +569,11 @@ export async function editShareableSettings(
       scheduleWorkspaceSearch(current.workspace_id)
       try {
         const after = await getOwnedShareableSummary(db, user, shareableId)
-        return { kind: 'ok', shareable: after ?? before }
+        return {
+          kind: 'ok',
+          shareable: after ?? before,
+          audience: await ownerMoveAudience(after),
+        }
       } catch (err) {
         logErrorDiagnostic('shareable_edit_summary_failed', err, {
           shareableId,
@@ -572,6 +603,9 @@ export async function editShareableSettings(
         kind: 'ok',
         shareable:
           (await getOwnedShareableSummary(db, user, shareableId)) ?? before,
+        ...(payload.destination.type === 'project'
+          ? { audience: moved.audience }
+          : {}),
       }
     }
     let containerId: string
@@ -602,14 +636,28 @@ export async function editShareableSettings(
         addEmails: payload.addEmails,
         removeEmails: payload.removeEmails,
       },
-      { projectId: containerId, inbox, title: payload.title },
+      {
+        projectId: containerId,
+        inbox,
+        title: payload.title,
+        ...(inbox || before.visibility !== 'private'
+          ? {}
+          : {
+              adoptProjectAudience: adoptsProjectAudienceSql(user, containerId),
+            }),
+      },
     )
     if (result.kind !== 'ok') return result
     const after = await getOwnedShareableSummary(db, user, shareableId)
-    return { kind: 'ok', shareable: after ?? before }
+    return {
+      kind: 'ok',
+      shareable: after ?? before,
+      audience: await ownerMoveAudience(after),
+    }
   }
 
   const projectEdit = payload.visibility === 'project'
+  let collaborativeAudience: MoveAudienceOutcome | undefined
   if (!projectEdit && payload.destination !== undefined) {
     const moved = await moveShareableContainer(
       db,
@@ -619,6 +667,8 @@ export async function editShareableSettings(
       authority,
     )
     if (moved.kind !== 'ok') return moved
+    if (payload.destination.type === 'project')
+      collaborativeAudience = moved.audience
   }
 
   if (!projectEdit && payload.title !== undefined) {
@@ -670,5 +720,9 @@ export async function editShareableSettings(
     logErrorDiagnostic('shareable_edit_summary_failed', err, { shareableId })
   }
 
-  return { kind: 'ok', shareable: after ?? before }
+  return {
+    kind: 'ok',
+    shareable: after ?? before,
+    ...(collaborativeAudience ? { audience: collaborativeAudience } : {}),
+  }
 }

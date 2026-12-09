@@ -150,7 +150,7 @@ export async function action({
     )
   return Response.json(
     CliEditResponseSchema.parse({
-      ...cliEditSuccessBody(url.href, result.shareable),
+      ...cliEditSuccessBody(url.href, result.shareable, result.audience),
       ...metadata,
     }),
   )

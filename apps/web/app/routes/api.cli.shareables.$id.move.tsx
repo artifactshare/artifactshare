@@ -43,6 +43,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         parsedParams.data.id,
         destination,
         getCliAuthority(context),
+        { keepVisibility: parsedBody.data.keep_visibility === true },
       ),
   )
   if (result.kind !== 'ok') {

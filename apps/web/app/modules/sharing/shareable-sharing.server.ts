@@ -1,4 +1,4 @@
-import { type Kysely, sql, type Compilable } from 'kysely'
+import { type Kysely, sql, type Compilable, type RawBuilder } from 'kysely'
 import type { DB } from '~/types/db'
 import {
   type Visibility,
@@ -170,7 +170,12 @@ export async function commitSharingChanges(
   user: Parameters<typeof commitDialogChanges>[1],
   shareableId: string,
   payload: CommitDialogChangesPayload,
-  projectEdit?: { title?: string; projectId?: string; inbox?: boolean },
+  projectEdit?: {
+    title?: string
+    projectId?: string
+    inbox?: boolean
+    adoptProjectAudience?: RawBuilder<boolean>
+  },
 ): Promise<
   | CommitDialogChangesResult
   | { kind: 'invalid-visibility' }
@@ -332,6 +337,10 @@ export async function commitSharingChanges(
     const visibilityPredicate =
       projectMutationPredicate ??
       visibilityChangePredicate(sql<boolean>`id = ${shareableId}`)
+    const adoption =
+      preserveVisibility && !projectEdit?.inbox
+        ? projectEdit?.adoptProjectAudience
+        : undefined
     const visibilityEvent = visibilityChangedEvent(db, {
       actorUserId: user.id,
       to: preserveVisibility && projectEdit?.inbox ? 'private' : newVisibility,
@@ -345,13 +354,25 @@ export async function commitSharingChanges(
       ...(!preserveVisibility || projectEdit?.inbox
         ? [visibilityEvent.query]
         : []),
+      ...(adoption
+        ? [
+            visibilityChangedEvent(db, {
+              actorUserId: user.id,
+              to: 'project',
+              changedAt: now,
+              predicate: sql<boolean>`${visibilityPredicate} AND ${adoption}`,
+            }).query,
+          ]
+        : []),
       db
         .updateTable('shareables')
         .set({
           visibility: preserveVisibility
             ? projectEdit?.inbox
               ? sql<Visibility>`CASE WHEN visibility = 'project' THEN 'private' ELSE visibility END`
-              : sql<Visibility>`visibility`
+              : adoption
+                ? sql<Visibility>`CASE WHEN ${adoption} THEN 'project' ELSE visibility END`
+                : sql<Visibility>`visibility`
             : newVisibility,
           link_expires_at: preserveVisibility
             ? projectEdit?.inbox

@@ -55,7 +55,11 @@ describe('authorized destination responses', () => {
         respond(
           Response.json({
             kind: 'ok',
-            shareable: { id: 'artifact', title: 'Example' },
+            shareable: {
+              id: 'artifact',
+              title: 'Example',
+              adoptsProjectAudience: false,
+            },
             inbox: { isCurrent: true },
             projects: [0, 1, 2].map((fileCount) => ({
               containerId: `project-${fileCount}`,

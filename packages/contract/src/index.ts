@@ -1320,6 +1320,17 @@ export type CliArtifactDestination = z.infer<
   typeof CliArtifactDestinationSchema
 >
 
+export const CliMoveAudienceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('unchanged') }),
+  z.object({ kind: z.literal('adopted_project'), from: z.literal('private') }),
+  z.object({
+    kind: z.literal('kept_private'),
+    reason: z.enum(['workspace_project', 'external_members', 'requested']),
+    hint: z.string(),
+  }),
+])
+export type CliMoveAudience = z.infer<typeof CliMoveAudienceSchema>
+
 export const CliEditResponseSchema = z.object({
   retain_versions: z.number().int().min(1).nullable().optional(),
   deleted_versions: z.number().int().min(0).optional(),
@@ -1329,12 +1340,14 @@ export const CliEditResponseSchema = z.object({
   share: z.object({
     visibility: VisibilitySchema,
     link_expires_at: nullableTimestamp.optional(),
+    audience: CliMoveAudienceSchema.optional(),
   }),
 })
 export type CliEditResponse = z.infer<typeof CliEditResponseSchema>
 
 export const CliMoveRequestSchema = z.object({
   destination: CliDestinationSchema,
+  keep_visibility: z.boolean().optional(),
 })
 export type CliMoveRequest = z.infer<typeof CliMoveRequestSchema>
 
@@ -1344,6 +1357,7 @@ export const CliMoveResponseSchema = z.object({
   share: z.object({
     visibility: VisibilitySchema,
     project_audience_may_change: z.boolean(),
+    audience: CliMoveAudienceSchema.optional(),
   }),
 })
 export type CliMoveResponse = z.infer<typeof CliMoveResponseSchema>

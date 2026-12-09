@@ -13,7 +13,7 @@ import {
 
 const destinations: MoveDestinations = {
   kind: 'ok',
-  shareable: { id: 's1', title: 'Long title' },
+  shareable: { id: 's1', title: 'Long title', adoptsProjectAudience: true },
   inbox: { isCurrent: false },
   projects: [
     {

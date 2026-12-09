@@ -2403,18 +2403,98 @@ describe('headless publish wiring', () => {
     })
     const result = body.result as {
       isError?: boolean
-      structuredContent?: { visibility?: string }
+      structuredContent?: { visibility?: string; audience?: unknown }
     }
     expect(result.isError).toBeFalsy()
-    // The core guarantee: filing a private artifact into a workspace-wide project
-    // must not widen it to 'workspace'. A move never expands who can view it.
+    // Filing a private artifact into a workspace-wide project must not widen
+    // it to 'workspace' or to the project; the agent gets a way to share it.
     expect(result.structuredContent?.visibility).toBe('private')
+    expect(result.structuredContent).toMatchObject({
+      audience: {
+        kind: 'kept_private',
+        reason: 'workspace_project',
+        hint: expect.stringContaining(
+          'call edit_artifact with visibility "project"',
+        ),
+      },
+    })
     const row = await db
       .selectFrom('shareables')
       .select('visibility')
       .where('id', '=', published.id)
       .executeTakeFirst()
     expect(row?.visibility).toBe('private')
+  })
+
+  test.each([
+    [
+      'shares a private artifact with a members-only project',
+      {},
+      'project',
+      { kind: 'adopted_project', from: 'private' },
+    ],
+    [
+      'keeps it private when visibility private is passed',
+      { visibility: 'private' },
+      'private',
+      { kind: 'kept_private', reason: 'requested' },
+    ],
+  ])('edit_artifact %s', async (_name, extra, visibility, audience) => {
+    const projectId = await createTestProject(db, 'ws-a', 'owner-1', {
+      name: 'Members only',
+      description: null,
+      baseVisibility: 'private',
+    })
+    const user = await loadMcpUser(db, 'owner-1')
+    if (!user) throw new Error('seed failed')
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Members', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: null,
+    })
+    if (published.kind !== 'ok') throw new Error('publish failed')
+
+    const body = await callTool(db, 'edit_artifact', {
+      id: published.id,
+      project_id: projectId,
+      ...extra,
+    })
+    const result = body.result as {
+      isError?: boolean
+      structuredContent?: { visibility?: string; audience?: unknown }
+    }
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({ visibility, audience })
+  })
+
+  test('edit_artifact sets project visibility for an artifact in a project', async () => {
+    const projectId = await createTestProject(db, 'ws-a', 'owner-1', {
+      name: 'Everyone',
+      description: null,
+      baseVisibility: 'workspace',
+    })
+    const user = await loadMcpUser(db, 'owner-1')
+    if (!user) throw new Error('seed failed')
+    const published = await uploadShareable(db, user, {
+      file: buildArtifactFile('# Opt in', 'markdown'),
+      visibility: 'private',
+      grantEmails: [],
+      containerId: projectId,
+    })
+    if (published.kind !== 'ok') throw new Error('publish failed')
+
+    const body = await callTool(db, 'edit_artifact', {
+      id: published.id,
+      visibility: 'project',
+    })
+    const result = body.result as {
+      isError?: boolean
+      structuredContent?: { visibility?: string }
+    }
+    expect(result.isError).toBeFalsy()
+    expect(result.structuredContent?.visibility).toBe('project')
+    expect(result.structuredContent).not.toHaveProperty('audience')
   })
 
   test('edit_artifact moves an artifact between projects and keeps the project scope', async () => {

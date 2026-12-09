@@ -34,6 +34,7 @@ describe('web move route', () => {
       kind: 'ok',
       containerId: 'c1',
       containerName: 'Plans',
+      audience: { kind: 'adopted-project', from: 'private' },
     })
   })
 
@@ -48,7 +49,30 @@ describe('web move route', () => {
       viewer,
       's1',
       expected,
+      null,
+      { keepVisibility: false },
     )
+  })
+
+  test('passes keep_visibility and returns the audience outcome', async () => {
+    const response = await move({
+      destination: { project_id: 'p1' },
+      keep_visibility: true,
+    })
+    expect(moveShareableContainer).toHaveBeenCalledWith(
+      {},
+      viewer,
+      's1',
+      { type: 'project', projectId: 'p1' },
+      null,
+      { keepVisibility: true },
+    )
+    expect(await response.json()).toEqual({
+      kind: 'ok',
+      containerId: 'c1',
+      containerName: 'Plans',
+      audience: { kind: 'adopted-project', from: 'private' },
+    })
   })
 
   test.each([

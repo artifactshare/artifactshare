@@ -12,6 +12,46 @@ import type {
   MoveShareableResult,
 } from '~/modules/organize'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
+import type { CliMoveAudience } from '@artifactshare/contract'
+import type {
+  KeptPrivateReason,
+  MoveAudienceOutcome,
+} from '~/lib/move-audience'
+
+const KEPT_PRIVATE_WHY: Record<KeptPrivateReason, string> = {
+  'workspace-project':
+    'The destination project is open to everyone in the workspace, so the artifact stayed private.',
+  'external-members':
+    'The destination project has members outside your organization, so the artifact stayed private.',
+  requested: 'The artifact kept its private visibility as requested.',
+}
+
+export function wireMoveAudience(
+  outcome: MoveAudienceOutcome,
+  shareWithProject: string,
+): CliMoveAudience {
+  switch (outcome.kind) {
+    case 'unchanged':
+      return { kind: 'unchanged' }
+    case 'adopted-project':
+      return { kind: 'adopted_project', from: outcome.from }
+    case 'kept-private':
+      return {
+        kind: 'kept_private',
+        reason:
+          outcome.reason === 'workspace-project'
+            ? 'workspace_project'
+            : outcome.reason === 'external-members'
+              ? 'external_members'
+              : 'requested',
+        hint: `${KEPT_PRIVATE_WHY[outcome.reason]} To share it with the project members, ${shareWithProject}`,
+      }
+  }
+}
+
+function cliShareWithProject(shareableId: string) {
+  return `run: artifactshare edit ${shareableId} --visibility project`
+}
 
 export function payloadFromMcpEditArgs(args: {
   project_id?: string
@@ -43,6 +83,7 @@ export function payloadFromMcpEditArgs(args: {
 export function cliEditSuccessBody(
   requestUrl: string,
   shareable: OwnedShareableSummary,
+  audience?: MoveAudienceOutcome,
 ) {
   return {
     artifact: {
@@ -62,6 +103,14 @@ export function cliEditSuccessBody(
     share: {
       visibility: shareable.visibility,
       link_expires_at: shareable.linkExpiresAt,
+      ...(audience
+        ? {
+            audience: wireMoveAudience(
+              audience,
+              cliShareWithProject(shareable.id),
+            ),
+          }
+        : {}),
     },
   }
 }
@@ -90,6 +139,10 @@ export function cliMoveSuccessBody(args: {
     share: {
       visibility: args.result.visibility,
       project_audience_may_change: args.result.projectAudienceMayChange,
+      audience: wireMoveAudience(
+        args.result.audience,
+        cliShareWithProject(args.shareableId),
+      ),
     },
   }
 }
