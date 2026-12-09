@@ -18,7 +18,11 @@ import {
   SKILL_NOT_APPROVED_MESSAGE,
   skillGetBody,
 } from '~/services/skill/skill-responses.server'
-import type { ScriptRunStatus } from '~/services/skill/skill-run-policy.server'
+import {
+  SCRIPT_SIZES,
+  skillRunLimits,
+  type ScriptRunStatus,
+} from '~/services/skill/skill-run-policy.server'
 import {
   runSkillScript,
   type RunSkillScriptOutcome,
@@ -93,6 +97,13 @@ const MAX_INPUT_BYTES = 10 * 1024 * 1024
 const MAX_ARGS = 64
 const MAX_ARG_CHARS = 4096
 
+const RUN_LIMITS = skillRunLimits('free')
+const RUN_SECONDS = RUN_LIMITS.runTimeoutMs / 1000
+const LITE_MB = SCRIPT_SIZES.lite.memoryMiB
+const BASIC_GB = SCRIPT_SIZES.basic.memoryMiB / 1024
+const OUTPUT_MB = RUN_LIMITS.outputMaxBytes / (1024 * 1024)
+const OUTPUT_FILES = RUN_LIMITS.outputMaxFiles
+
 const SKIP_STEP =
   "Follow SKILL.md's fallback for this step and tell the user the step was skipped."
 const RUN_ON_CLI =
@@ -102,14 +113,13 @@ const RUN_MESSAGES = {
   'cli-only': `This script needs the user's machine or the network, so it does not run here. ${SKIP_STEP} ${RUN_ON_CLI}`,
   'skill-not-approved': `${SKILL_NOT_APPROVED_MESSAGE} ${SKIP_STEP}`,
   'rate-limited': `Too many script runs in the last minute. Try again after retry_at, or ${lowerFirst(SKIP_STEP)}`,
-  repeated:
-    'This script already ran 5 times with the same input in the last 10 minutes. Reuse an earlier result instead of running it again.',
-  busy: `Every script slot for this workspace stayed in use for 30 seconds. Try again after retry_at, or ${lowerFirst(SKIP_STEP)}`,
+  repeated: `This script already ran ${RUN_LIMITS.sameInputRuns} times with the same input in the last ${RUN_LIMITS.sameInputWindowMs / 60_000} minutes. Reuse an earlier result instead of running it again.`,
+  busy: `Every script slot for this workspace stayed in use for ${RUN_LIMITS.queueWaitMs / 1000} seconds. Try again after retry_at, or ${lowerFirst(SKIP_STEP)}`,
   'quota-exceeded': `This workspace has used this month's script time, so scripts run here again from retry_at. Sharing still works. ${SKIP_STEP} ${RUN_ON_CLI}`,
   'runner-unavailable': `The script runner is not available right now. Try again shortly, or ${lowerFirst(SKIP_STEP)}`,
-  timeout: `The script ran past its 60-second limit and was stopped; stdout and stderr hold what it printed before then. ${SKIP_STEP} ${RUN_ON_CLI}`,
-  'out-of-memory': `The script ran out of memory (256 MB, or 1 GB for a script declared basic). ${SKIP_STEP} ${RUN_ON_CLI}`,
-  'output-too-large': `The script wrote more than 10 MB of output or more than 100 files, so its files were not kept. ${SKIP_STEP} ${RUN_ON_CLI}`,
+  timeout: `The script ran past its ${RUN_SECONDS}-second limit and was stopped; stdout and stderr hold what it printed before then. ${SKIP_STEP} ${RUN_ON_CLI}`,
+  'out-of-memory': `The script ran out of memory (${LITE_MB} MB, or ${BASIC_GB} GB for a script declared basic). ${SKIP_STEP} ${RUN_ON_CLI}`,
+  'output-too-large': `The script wrote more than ${OUTPUT_MB} MB of output or more than ${OUTPUT_FILES} files, so its files were not kept. ${SKIP_STEP} ${RUN_ON_CLI}`,
 } as const satisfies Record<
   SkillRunRefusedCode | Exclude<ScriptRunStatus, 'completed'>,
   string
@@ -294,7 +304,7 @@ export function registerSkillTools(
     {
       title: 'Run skill script',
       description: toolDescription(
-        "Run one of a skill's scripts whose kind is pure on the server, in a sandbox with no network access, and return its exit code, stdout, stderr, and the files it wrote. inputs maps file names to their text, written into the working directory before the script starts; args are its command-line arguments. Each output file has an output_ref: to share one, pass output_ref to share_artifact or update_artifact instead of copying its content. ok is true when the script ran to the end; check exit_code. When it could not run or was stopped, ok is false with a code and a message that says what to do instead: follow SKILL.md's fallback for that step and tell the user the step was skipped. The sandbox has Node.js built-ins and Python's standard library with PyYAML, Jinja2, and Markdown; a script that fails to import anything else needs the CLI. Limits per run: 60 seconds, 256 MB of memory (1 GB for a script declared basic), 10 MB of output in up to 100 files.",
+        `Run one of a skill's scripts whose kind is pure on the server, in a sandbox with no network access, and return its exit code, stdout, stderr, and the files it wrote. inputs maps file names to their text, written into the working directory before the script starts; args are its command-line arguments. Each output file has an output_ref: to share one, pass output_ref to share_artifact or update_artifact instead of copying its content. ok is true when the script ran to the end; check exit_code. When it could not run or was stopped, ok is false with a code and a message that says what to do instead: follow SKILL.md's fallback for that step and tell the user the step was skipped. The sandbox has Node.js built-ins and Python's standard library with PyYAML, Jinja2, and Markdown; a script that fails to import anything else needs the CLI. Limits per run: ${RUN_SECONDS} seconds, ${LITE_MB} MB of memory (${BASIC_GB} GB for a script declared basic), ${OUTPUT_MB} MB of output in up to ${OUTPUT_FILES} files.`,
       ),
       outputSchema: RUN_SKILL_SCRIPT_OUTPUT_SCHEMA,
       annotations: READ_ONLY_ANNOTATIONS,

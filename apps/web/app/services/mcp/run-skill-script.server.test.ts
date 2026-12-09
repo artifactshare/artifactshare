@@ -188,14 +188,15 @@ test('offers run_skill_script and points the agent at it only while skills are o
     capabilities: {},
     clientInfo: { name: 'test', version: '1' },
   }
-  const names = async () =>
-    (
-      (await callMcp('u2', 'tools/list')).result!.tools as Array<{
-        name: string
-      }>
-    ).map((tool) => tool.name)
+  const tools = async () =>
+    (await callMcp('u2', 'tools/list')).result!.tools as Array<{
+      name: string
+      description: string
+    }>
+  const names = async () => (await tools()).map((tool) => tool.name)
 
   const on = await names()
+  const run = (await tools()).find((tool) => tool.name === 'run_skill_script')
   const onInit = await callMcp('u2', 'initialize', initialize)
   state.devFlags = ''
   const off = await names()
@@ -203,6 +204,9 @@ test('offers run_skill_script and points the agent at it only while skills are o
   expect(on).toContain('run_skill_script')
   expect(onInit.result?.instructions).toMatch(
     /run a script whose kind is pure with run_skill_script/i,
+  )
+  expect(run?.description).toContain(
+    'Limits per run: 60 seconds, 256 MB of memory (1 GB for a script declared basic), 10 MB of output in up to 100 files.',
   )
   expect(off).not.toContain('run_skill_script')
 })
