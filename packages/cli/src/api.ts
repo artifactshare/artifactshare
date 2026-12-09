@@ -65,7 +65,7 @@ export async function cliFetch(
       : given && typeof given.entries === 'function'
         ? Object.fromEntries(given.entries())
         : (given as Record<string, string> | undefined)),
-    [CLI_ARTIFACT_KINDS_HEADER]: 'pdf, video',
+    [CLI_ARTIFACT_KINDS_HEADER]: 'pdf, video, skill',
   }
   const fetchInit = { ...requested, headers }
   // undici's fetch ignores the proxy environment variables unless it is given

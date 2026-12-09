@@ -1410,6 +1410,7 @@
   "slack.kind.workspace_app": "アプリ",
   "slack.kind.pdf": "PDF",
   "slack.kind.video": "動画",
+  "slack.kind.skill": "スキル",
   "vw.sandboxBlocked.title": "内容を読み込めていません",
   "vw.sandboxBlocked.body": "現在のネットワーク環境で、ファイルの読み込みが遮断されている可能性があります。",
   "vw.sandboxBlocked.reassurance": "ファイルは削除されていません",

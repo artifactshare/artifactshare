@@ -72,7 +72,7 @@ test('append sends Markdown whose text starts with the PDF header', async () => 
       // Every CLI request names the newer artifact kinds it can parse.
       assert.equal(
         request.headers['x-artifactshare-artifact-kinds'],
-        'pdf, video',
+        'pdf, video, skill',
       )
       response.setHeader('content-type', 'application/json')
       response.end(

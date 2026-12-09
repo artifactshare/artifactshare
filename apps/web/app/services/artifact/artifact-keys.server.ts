@@ -11,7 +11,7 @@ export function normalizeArtifactKey(raw: string): string | null {
   return key
 }
 
-export type ArtifactKeyKindGroup = 'single_file' | 'static_site'
+export type ArtifactKeyKindGroup = 'single_file' | 'static_site' | 'skill'
 
 export type ResolveArtifactKeyResult =
   | { kind: 'create'; containerId: string }
@@ -75,7 +75,9 @@ export async function resolveArtifactKey(
     return { kind: 'key-target-moved' }
   }
   const group: ArtifactKeyKindGroup =
-    row.artifact_kind === 'static_site' ? 'static_site' : 'single_file'
+    row.artifact_kind === 'static_site' || row.artifact_kind === 'skill'
+      ? row.artifact_kind
+      : 'single_file'
   if (group !== expected) return { kind: 'key-kind-mismatch' }
 
   return {

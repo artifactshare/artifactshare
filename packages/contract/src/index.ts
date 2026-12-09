@@ -30,6 +30,7 @@ export const ArtifactKindSchema = z.enum([
   'workspace_app',
   'pdf',
   'video',
+  'skill',
 ])
 export type ArtifactKind = z.infer<typeof ArtifactKindSchema>
 

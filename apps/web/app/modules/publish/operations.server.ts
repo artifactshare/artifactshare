@@ -197,6 +197,7 @@ export async function appendShareable(
   }
   if (
     shareable.artifact_kind === 'static_site' ||
+    shareable.artifact_kind === 'skill' ||
     shareable.artifact_kind === 'pdf' ||
     shareable.artifact_kind === 'video'
   )
@@ -342,7 +343,10 @@ export async function createVersion(
     (agentAuthority !== null || shareable.owner_user_id !== user.id
       ? (shareable.current_version_id ?? undefined)
       : undefined)
-  if (shareable.artifact_kind === 'static_site') {
+  if (
+    shareable.artifact_kind === 'static_site' ||
+    shareable.artifact_kind === 'skill'
+  ) {
     return { kind: 'copy-forbidden' }
   }
   if (shareable.workspace_id !== user.workspaceId) {
