@@ -156,6 +156,7 @@ export interface DB {
   project_default_skills: ProjectDefaultSkillsTable
   user_default_skills: UserDefaultSkillsTable
   skill_reads: SkillReadsTable
+  version_skills: VersionSkillsTable
   comment_post_windows: CommentPostWindowsTable
   comment_threads: CommentThreadsTable
   comment_messages: CommentMessagesTable
@@ -681,6 +682,14 @@ interface SkillReadsTable {
   surface: 'cli' | 'mcp'
   agent_profile_id: string | null
   read_at: string
+}
+
+interface VersionSkillsTable {
+  version_id: string
+  skill_shareable_id: string
+  skill_version_id: string
+  source: 'read'
+  matched_read_id: string | null
 }
 
 interface CommentPostWindowsTable {
