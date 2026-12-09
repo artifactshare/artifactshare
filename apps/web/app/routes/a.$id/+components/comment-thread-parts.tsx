@@ -1,4 +1,4 @@
-import type { FormEvent, Ref } from 'react'
+import type { FormEvent, KeyboardEvent, Ref } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -186,6 +186,19 @@ export function CommentThreadDeleteDialog({
   )
 }
 
+export function submitOnModEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+  if (
+    event.key !== 'Enter' ||
+    !(event.metaKey || event.ctrlKey) ||
+    event.nativeEvent.isComposing
+  )
+    return
+  event.preventDefault()
+  const form = event.currentTarget.form
+  const submit = form?.querySelector<HTMLButtonElement>('button[type="submit"]')
+  if (form && submit && !submit.disabled) form.requestSubmit(submit)
+}
+
 export function CommentQuote({ text }: { text: string }) {
   return (
     <blockquote className="py-comment-block text-link m-0 rounded-[var(--r-lg)] border border-[color-mix(in_srgb,var(--link)_34%,var(--divider))] bg-transparent px-2.5 text-xs [overflow-wrap:anywhere]">
@@ -236,6 +249,7 @@ export function CommentReplyComposer({
         aria-label={t('comments.replyLabel')}
         placeholder={t('comments.replyPlaceholder')}
         onChange={(event) => onChange(event.currentTarget.value)}
+        onKeyDown={submitOnModEnter}
       />
       <span role="status" className="sr-only">
         {pending ? t('comments.sending') : ''}
@@ -254,6 +268,7 @@ export function CommentReplyComposer({
         ) : null}
         <Button
           type="submit"
+          aria-keyshortcuts="Meta+Enter Control+Enter"
           variant="default"
           size="sm"
           className="aria-disabled:pointer-events-none aria-disabled:opacity-50"

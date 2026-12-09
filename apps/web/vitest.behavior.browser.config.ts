@@ -162,6 +162,7 @@ export default defineConfig({
             'app/routes/sandbox-frame-recovery.behavior.browser.test.tsx',
             'app/routes/a.$id/viewer-revisit.behavior.browser.test.tsx',
             'app/routes/a.$id/hash-sync.behavior.browser.test.tsx',
+            'app/routes/a.$id/+components/comment-submit-shortcut.behavior.browser.test.tsx',
           ],
         },
         {
@@ -181,6 +182,7 @@ export default defineConfig({
             'app/routes/sandbox-frame-recovery.behavior.browser.test.tsx',
             'app/routes/a.$id/viewer-revisit.behavior.browser.test.tsx',
             'app/routes/a.$id/hash-sync.behavior.browser.test.tsx',
+            'app/routes/a.$id/+components/comment-submit-shortcut.behavior.browser.test.tsx',
           ],
         },
       ],

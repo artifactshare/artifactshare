@@ -45,6 +45,7 @@ import {
   CommentStatusBadge,
   CommentThreadActionsMenu,
   CommentThreadDeleteDialog,
+  submitOnModEnter,
 } from './comment-thread-parts'
 import { useCommentMutations } from './use-comment-mutations'
 import {
@@ -543,6 +544,7 @@ function NewThreadComposer({
               : 'comments.newArtifactPlaceholder',
         )}
         onChange={(event) => setBody(event.currentTarget.value)}
+        onKeyDown={submitOnModEnter}
       />
       <span role="status" className="sr-only">
         {pending ? t('comments.sending') : ''}
@@ -550,6 +552,7 @@ function NewThreadComposer({
       <div className="mt-2 flex justify-end gap-2">
         <Button
           type="submit"
+          aria-keyshortcuts="Meta+Enter Control+Enter"
           variant="default"
           size="sm"
           className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
