@@ -19,6 +19,8 @@ import { ViewerChrome } from './viewer-chrome'
 import { CommentLocationsContext } from './comment-locations-context'
 import { CommentPanel } from './comment-panel'
 import { ViewerListPanel } from './viewer-list-panel'
+import { SkillPanel } from './skill-panel'
+import type { SkillPageDetails } from '~/services/skill/skill-page.server'
 import {
   createViewerShellState,
   viewerShellReducer,
@@ -118,6 +120,7 @@ type ViewerShellProps = {
   appOrigin?: string
   analyticsMode?: 'enabled' | 'disabled'
   linkSafety?: { lowTrust: boolean } | null
+  skill?: SkillPageDetails | null
 }
 export function ViewerShell(props: ViewerShellProps) {
   const controller = useViewerShellController(props)
@@ -141,6 +144,7 @@ function useViewerShellController({
   appOrigin,
   analyticsMode = 'disabled',
   linkSafety,
+  skill = null,
 }: ViewerShellProps) {
   const { t } = useT()
   const routerLocation = useLocation()
@@ -338,6 +342,22 @@ function useViewerShellController({
       openViewerPanel('viewers')
     },
     [openViewerPanel, viewerList.openFetch, viewerListOpen],
+  )
+  const skillReturnFocusRef = useRef<HTMLElement | null>(null)
+  const setSkillPanelOpen = useCallback(
+    (open: boolean) => {
+      if (open) openViewerPanel('skill')
+      else dispatch({ type: 'panel-closed', panel: 'skill' })
+    },
+    [openViewerPanel],
+  )
+  const toggleSkillPanel = useCallback(
+    (returnFocusTo: HTMLElement | null) => {
+      if (state.openPanel !== 'skill')
+        skillReturnFocusRef.current = returnFocusTo ?? getActiveElement()
+      setSkillPanelOpen(state.openPanel !== 'skill')
+    },
+    [setSkillPanelOpen, state.openPanel],
   )
   const initialExportPath = useMemo(
     () => defaultExportPath(artifact.entrypointPath, renderType),
@@ -588,6 +608,10 @@ function useViewerShellController({
     handleDrop,
     setFrameExportPath,
     handleCommentLocationChange,
+    skill,
+    skillReturnFocusRef,
+    setSkillPanelOpen,
+    onSkillToggle: skill === null ? undefined : toggleSkillPanel,
   }
 }
 
@@ -651,6 +675,10 @@ function ViewerShellView(controller: ViewerShellController) {
     appOrigin,
     analyticsMode,
     linkSafety,
+    skill,
+    skillReturnFocusRef,
+    setSkillPanelOpen,
+    onSkillToggle,
   } = controller
 
   const { t } = useT()
@@ -688,6 +716,8 @@ function ViewerShellView(controller: ViewerShellController) {
         onViewerListEntrySelect={
           viewerListAvailable ? handleViewerListEntrySelect : undefined
         }
+        skillOpen={state.openPanel === 'skill'}
+        onSkillToggle={onSkillToggle}
         accessRequestsOpen={state.openPanel === 'access-requests'}
         onAccessRequestsOpenChange={(open) => {
           if (open) openViewerPanel('access-requests')
@@ -777,6 +807,15 @@ function ViewerShellView(controller: ViewerShellController) {
           topbarCollapsed={state.chromeCollapsed}
         />
       ) : null}
+      <SkillPanel
+        skillId={artifact.id}
+        skill={skill}
+        open={state.openPanel === 'skill'}
+        onOpenChange={setSkillPanelOpen}
+        returnFocusRef={skillReturnFocusRef}
+        collapsedFallbackRef={collapseToggleRef}
+        topbarCollapsed={state.chromeCollapsed}
+      />
     </div>
   )
 }

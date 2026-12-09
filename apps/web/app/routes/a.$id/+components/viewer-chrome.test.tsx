@@ -649,6 +649,49 @@ describe('ViewerChrome', () => {
   })
 })
 
+describe('skill entry', () => {
+  const signedInUser = {
+    id: 'u1',
+    email: 'coji@example.com',
+    name: 'Coji',
+    image: null,
+    initial: 'C',
+  }
+  const skillButton = (html: string) =>
+    html.match(/<button[^>]*aria-label="Skill"[^>]*>/)?.[0]
+
+  test('a skill page offers its details from the top bar and the menu', () => {
+    const closed = renderChrome({
+      artifact,
+      user: signedInUser,
+      renderType: 'static_site',
+      onSkillToggle: () => {},
+    })
+    const open = renderChrome({
+      artifact,
+      user: signedInUser,
+      renderType: 'static_site',
+      skillOpen: true,
+      onSkillToggle: () => {},
+    })
+
+    expect(skillButton(closed)).toContain('aria-expanded="false"')
+    expect(skillButton(open)).toContain('aria-expanded="true"')
+    expect(closed).toContain('Skill details')
+  })
+
+  test('other files have no skill entry', () => {
+    const html = renderChrome({
+      artifact,
+      user: signedInUser,
+      renderType: 'static_site',
+    })
+
+    expect(skillButton(html)).toBeUndefined()
+    expect(html).not.toContain('Skill details')
+  })
+})
+
 describe('viewer list entry', () => {
   const signedInUser = {
     id: 'u1',

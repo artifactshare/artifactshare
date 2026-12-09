@@ -67,6 +67,11 @@ import {
 } from '~/services/viewer/views.server'
 import { loadViewerRevisitContext } from '~/services/viewer/viewer-revisit.server'
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
+import { isFlagOn } from '~/lib/feature-flags.server'
+import {
+  skillPageDetails,
+  type SkillPageDetails,
+} from '~/services/skill/skill-page.server'
 import type { Route } from './+types/index'
 
 export type ViewerArtifactText = ArtifactText & { truncated: boolean }
@@ -160,6 +165,7 @@ export type LoaderData =
       canonicalUrl: string
       appOrigin?: string
       linkSafety: { lowTrust: boolean } | null
+      skill?: SkillPageDetails | null
     }
   | {
       kind: 'denied-internal'
@@ -486,6 +492,7 @@ export async function loader({
     latestCommentCreatedAt,
     viewerListStats,
     bundleFiles,
+    skill,
   ] = await Promise.all([
     loadHistoryVersions(
       db,
@@ -527,6 +534,10 @@ export async function loader({
         })
       : null,
     isStaticSite ? loadBundlePaths(db, displayedVersion.id) : null,
+    shareable.artifact_kind === 'skill' &&
+    shareable.workspace_id === user.workspaceId
+      ? loadSkillPage(db, user, shareable.id, displayedVersion.id)
+      : null,
   ])
   const { canReplaceFile, grants, hasDirectGrants, retentionMetadata } =
     management
@@ -682,6 +693,7 @@ export async function loader({
       fallbackToIndex: Number(displayedVersion.fallback_to_index) === 1,
       canonicalUrl: canonicalUrlString,
       linkSafety: null,
+      skill,
     }
   }
 
@@ -887,6 +899,17 @@ async function loadBundlePaths(
     .where('version_id', '=', versionId)
     .execute()
   return files.map((file) => file.path)
+}
+
+async function loadSkillPage(
+  db: Db,
+  user: SessionUser,
+  skillId: string,
+  versionId: string,
+): Promise<SkillPageDetails | null> {
+  if (!(await isFlagOn('skills', { workspaceId: user.workspaceId })))
+    return null
+  return skillPageDetails(db, user, { id: skillId, versionId })
 }
 
 async function buildLinkAnonymousResponse(
