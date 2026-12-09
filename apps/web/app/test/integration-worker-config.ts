@@ -42,12 +42,23 @@ export function integrationWorkerConfig(
   // These bindings have no local simulator and start a remote proxy.
   delete config.ai
   delete config.flagship
-  if (Array.isArray(config.services))
-    config.services = config.services.filter(
+  return localBindings(withoutContainerServiceBindings(config)) as Record<
+    string,
+    unknown
+  >
+}
+
+export function withoutContainerServiceBindings(
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!Array.isArray(config.services)) return config
+  return {
+    ...config,
+    services: config.services.filter(
       (service: { binding?: unknown }) =>
         !CONTAINER_SERVICE_BINDINGS.has(service.binding),
-    )
-  return localBindings(config) as Record<string, unknown>
+    ),
+  }
 }
 
 function localBindings(value: unknown): unknown {

@@ -33,6 +33,7 @@ import {
   SANDBOX_PROBE_MARKER,
   SANDBOX_PROBE_PATH,
 } from '../lib/sandbox-block-report.js'
+import { withoutContainerServiceBindings } from './integration-worker-config'
 
 const run = promisify(execFile)
 const webRoot = fileURLToPath(new URL('../..', import.meta.url))
@@ -106,7 +107,12 @@ async function delivery(page: Page, buildDirectory: string, blockAll = false) {
     sourceConfig.base_dir = join(buildDirectory, 'build/server')
     sourceConfig.assets.directory = join(buildDirectory, 'build/client')
     const configFile = join(directory, 'wrangler.usercontent-browser.json')
-    await writeFile(configFile, JSON.stringify(localBindings(sourceConfig)))
+    await writeFile(
+      configFile,
+      JSON.stringify(
+        localBindings(withoutContainerServiceBindings(sourceConfig)),
+      ),
+    )
     const harness = createTestHarness({
       root: webRoot,
       workers: [
