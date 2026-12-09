@@ -509,6 +509,52 @@ describe.each(currentSchemaSources)('constraints (%s)', (_name, create) => {
     expect(count(sqlite, 'SELECT COUNT(*) AS n FROM skill_scripts')).toBe(0)
   })
 
+  test('keeps one default skill per project and per user, and drops defaults and reads with the skill', () => {
+    insertContainer(sqlite, { id: 'p1', kind: 'project', name: 'Project' })
+    insertShareable(sqlite, { id: 's1', artifactKind: 'skill' })
+    insertVersion(sqlite, { id: 'v1', artifactKind: 'static_site' })
+    const projectDefault = () =>
+      insert(sqlite, 'project_default_skills', {
+        project_container_id: 'p1',
+        skill_shareable_id: 's1',
+        set_by_id: 'u1',
+        set_at: AT,
+      })
+    const userDefault = () =>
+      insert(sqlite, 'user_default_skills', {
+        user_id: 'u1',
+        workspace_id: 'ws1',
+        skill_shareable_id: 's1',
+        set_at: AT,
+      })
+    const read = (id: string, surface: string) =>
+      insert(sqlite, 'skill_reads', {
+        id,
+        user_id: 'u1',
+        skill_shareable_id: 's1',
+        version_id: 'v1',
+        surface,
+        read_at: AT,
+      })
+    projectDefault()
+    expect(projectDefault).toThrow()
+    userDefault()
+    expect(userDefault).toThrow()
+    expect(() => read('r0', 'web')).toThrow()
+    read('r1', 'cli')
+    read('r2', 'mcp')
+
+    sqlite.exec("DELETE FROM versions WHERE id = 'v1'")
+    expect(count(sqlite, 'SELECT COUNT(*) AS n FROM skill_reads')).toBe(0)
+    sqlite.exec("DELETE FROM shareables WHERE id = 's1'")
+    expect(
+      count(sqlite, 'SELECT COUNT(*) AS n FROM project_default_skills'),
+    ).toBe(0)
+    expect(count(sqlite, 'SELECT COUNT(*) AS n FROM user_default_skills')).toBe(
+      0,
+    )
+  })
+
   test('bounds version labels', () => {
     insertShareable(sqlite, { id: 's1' })
     insertVersion(sqlite, { id: 'v1' })

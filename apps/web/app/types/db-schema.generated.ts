@@ -447,6 +447,12 @@ export interface SchemaColumns {
     user_id: 'notnull'
     workspace_created: 'notnull'
   }
+  project_default_skills: {
+    project_container_id: 'notnull'
+    set_at: 'notnull'
+    set_by_id: 'nullable'
+    skill_shareable_id: 'notnull'
+  }
   project_members: {
     container_id: 'notnull'
     joined_at: 'notnull'
@@ -635,6 +641,15 @@ export interface SchemaColumns {
     visibility: 'notnull'
     workspace_id: 'notnull'
   }
+  skill_reads: {
+    agent_profile_id: 'nullable'
+    id: 'notnull'
+    read_at: 'notnull'
+    skill_shareable_id: 'notnull'
+    surface: 'notnull'
+    user_id: 'notnull'
+    version_id: 'notnull'
+  }
   skill_scripts: {
     kind: 'notnull'
     path: 'notnull'
@@ -676,6 +691,12 @@ export interface SchemaColumns {
     team_id: 'notnull'
     team_name: 'notnull'
     workspace_id: 'nullable'
+  }
+  user_default_skills: {
+    set_at: 'notnull'
+    skill_shareable_id: 'notnull'
+    user_id: 'notnull'
+    workspace_id: 'notnull'
   }
   users: {
     bot_stopped_at: 'nullable'
