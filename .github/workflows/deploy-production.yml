@@ -79,7 +79,7 @@ jobs:
             echo
             echo "- Revision: \`$GITHUB_SHA\`"
             echo '- Merge-queue validation: confirmed'
-            echo '- Topology built without production writes: app, alerts, OG image, sandbox'
+            echo '- Topology built without production writes: app, alerts, OG image, skill runner, sandbox'
           } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
@@ -131,6 +131,6 @@ jobs:
             echo "- Revision: \`$GITHUB_SHA\`"
             echo '- Environment: [production](https://artifactshare.com)'
             echo '- Content cutover: app refusal verified, sandbox readiness verified, usercontent delivery enabled'
-            echo '- Topology deployed: app, alerts, OG image, sandbox'
+            echo '- Topology deployed: app, alerts, OG image, skill runner, sandbox'
             echo '- Production origin smoke test: passed'
           } >> "$GITHUB_STEP_SUMMARY"

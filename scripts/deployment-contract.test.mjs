@@ -27,6 +27,7 @@ function config(file, env) {
 const app = config('wrangler.production.jsonc')
 const alerts = config('wrangler.alerts.jsonc', 'production')
 const ogImage = config('wrangler.og-image.jsonc', 'production')
+const skillRunner = config('wrangler.skill-runner.jsonc', 'production')
 const sandbox = config('wrangler.sandbox.jsonc', 'production')
 const previewApp = config('wrangler.jsonc')
 const previewSandbox = config('wrangler.sandbox.jsonc')
@@ -105,12 +106,13 @@ test('default deployment runner invokes only the ordered Wrangler commands and p
   }
 })
 
-test('production configs preserve the four public Worker entrypoints', () => {
+test('production configs preserve the five public Worker entrypoints', () => {
   assert.match(app.main, /\/workers\/app\.ts$/u)
   assert.match(alerts.main, /\/workers\/alerts\.ts$/u)
   assert.match(ogImage.main, /\/workers\/og-image\.ts$/u)
+  assert.match(skillRunner.main, /\/workers\/skill-runner\.ts$/u)
   assert.match(sandbox.main, /\/workers\/sandbox\.ts$/u)
-  for (const worker of [app, alerts, ogImage, sandbox]) {
+  for (const worker of [app, alerts, ogImage, skillRunner, sandbox]) {
     assert.equal(worker.vars.APP_ENV, 'production')
     assert.ok(worker.name)
   }
@@ -137,6 +139,22 @@ test('production app and sandbox share D1 and artifact storage', () => {
   assert.equal(app.tail_consumers[0].service, alerts.name)
 })
 
+test('production skill runner reads skill files from the app bucket in containers', () => {
+  const binding = app.services.find(
+    (service) => service.binding === 'SKILL_RUNNER',
+  )
+  assert.equal(binding?.service, skillRunner.name)
+  assert.equal(skillRunner.r2_buckets[0].binding, 'BUCKET')
+  assert.equal(
+    skillRunner.r2_buckets[0].bucket_name,
+    app.r2_buckets[0].bucket_name,
+  )
+  assert.deepEqual(
+    skillRunner.containers.map((container) => container.class_name),
+    ['SkillScriptContainer'],
+  )
+})
+
 test('app and sandbox logs redact credential query strings in every environment', () => {
   for (const worker of [app, sandbox, previewApp, previewSandbox]) {
     assert.equal(worker.observability.redact_query_string, true)
@@ -156,10 +174,12 @@ test('production deployment keeps migration and Workers in one order', () => {
     'build:production',
     'build:alerts:production',
     'build:og-image:production',
+    'build:skill-runner:production',
     'build:sandbox:production',
     'db:apply:remote:production',
     'wrangler.alerts.jsonc --env production',
     'wrangler.og-image.jsonc --env production',
+    'wrangler.skill-runner.jsonc --env production',
     'node ../../scripts/deploy-content-cutover.mjs',
   ]
   let cursor = -1
@@ -256,6 +276,7 @@ test('a failure of any prebuild prevents the following write command', () => {
     'build:production',
     'build:alerts:production',
     'build:og-image:production',
+    'build:skill-runner:production',
     'build:sandbox:production',
   ]
   try {

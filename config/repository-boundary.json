@@ -161,6 +161,7 @@
     ".claude/skills/impeccable/",
     ".claude/agents/",
     "apps/web/app/",
+    "apps/web/containers/",
     "apps/web/db/",
     "apps/web/fixtures/",
     "apps/web/integration/",
@@ -196,6 +197,7 @@
       "apps/web/wrangler.jsonc",
       "apps/web/wrangler.alerts.jsonc",
       "apps/web/wrangler.og-image.jsonc",
+      "apps/web/wrangler.skill-runner.jsonc",
       "apps/web/wrangler.sandbox.jsonc"
     ],
     "public-only": [
