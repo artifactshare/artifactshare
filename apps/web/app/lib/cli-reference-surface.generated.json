@@ -738,6 +738,36 @@
       ]
     },
     {
+      "path": "skill",
+      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost"
+      ]
+    },
+    {
+      "path": "skill publish",
+      "usage": "artifactshare skill publish <OPTIONS> <folder>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--project",
+        "--to"
+      ]
+    },
+    {
       "path": "skills",
       "usage": "artifactshare [COMMANDS] <OPTIONS>",
       "options": [

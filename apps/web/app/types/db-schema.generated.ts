@@ -635,6 +635,18 @@ export interface SchemaColumns {
     visibility: 'notnull'
     workspace_id: 'notnull'
   }
+  skill_scripts: {
+    kind: 'notnull'
+    path: 'notnull'
+    size: 'notnull'
+    version_id: 'notnull'
+  }
+  skill_versions: {
+    description: 'notnull'
+    folder_sha256: 'notnull'
+    name: 'notnull'
+    version_id: 'notnull'
+  }
   slack_notification_outbox: {
     claim_token: 'nullable'
     claimed_at: 'nullable'

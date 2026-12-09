@@ -6,6 +6,7 @@ const ARTIFACT_KINDS = [
   'workspace_app',
   'pdf',
   'video',
+  'skill',
 ] as const
 
 export type ArtifactKind = (typeof ARTIFACT_KINDS)[number]

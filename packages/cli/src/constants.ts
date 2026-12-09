@@ -39,6 +39,7 @@ export const COMMAND_NAMES = new Set<CliCommand>([
   'profiles',
   'projects',
   'skills',
+  'skill',
   'init',
   'changelog',
   'config',
@@ -56,6 +57,7 @@ export const SUBCOMMANDS: Record<string, readonly string[]> = {
   profiles: ['list', 'use', 'import-token', 'delete'],
   projects: ['list', 'create', 'edit'],
   skills: ['install', 'list', 'update', 'remove', 'ensure'],
+  skill: ['publish'],
   config: ['get', 'set', 'unset'],
   preview: ['start', 'next', 'done', 'reply', 'history', 'stop'],
 }

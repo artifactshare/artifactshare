@@ -2,6 +2,7 @@
 // SQLite stores: TEXT for ISO 8601 datetimes, INTEGER 0/1 for booleans.
 
 import type { Generated } from 'kysely'
+import type { SkillScriptKind, SkillScriptSize } from '@artifactshare/contract'
 import type { BillingPlan } from '~/lib/billing-prices'
 import type {
   ArtifactKind,
@@ -150,6 +151,8 @@ export interface DB {
   }
   versions: VersionsTable
   version_files: VersionFilesTable
+  skill_versions: SkillVersionsTable
+  skill_scripts: SkillScriptsTable
   comment_post_windows: CommentPostWindowsTable
   comment_threads: CommentThreadsTable
   comment_messages: CommentMessagesTable
@@ -637,6 +640,20 @@ interface VersionFilesTable {
   sha256: string
   scan_flags: string | null
   created_at: string
+}
+
+interface SkillVersionsTable {
+  version_id: string
+  name: string
+  description: string
+  folder_sha256: string
+}
+
+interface SkillScriptsTable {
+  version_id: string
+  path: string
+  kind: SkillScriptKind
+  size: SkillScriptSize
 }
 
 interface CommentPostWindowsTable {

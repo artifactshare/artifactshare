@@ -117,6 +117,8 @@ export type CliCommand =
   | 'projects list'
   | 'projects create'
   | 'projects edit'
+  | 'skill'
+  | 'skill publish'
   | 'move'
   | 'skills'
   | 'skills install'

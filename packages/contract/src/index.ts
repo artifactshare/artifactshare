@@ -30,6 +30,7 @@ export const ArtifactKindSchema = z.enum([
   'workspace_app',
   'pdf',
   'video',
+  'skill',
 ])
 export type ArtifactKind = z.infer<typeof ArtifactKindSchema>
 
@@ -78,6 +79,7 @@ export const ApiErrorCodeSchema = z.enum([
   'duplicate-path',
   'email-unverified',
   'expected-version-required',
+  'feature-disabled',
   'file-too-large',
   'forbidden',
   'grant-target-invalid',
@@ -104,6 +106,7 @@ export const ApiErrorCodeSchema = z.enum([
   'invalid-query',
   'invalid-request',
   'invalid-save-body',
+  'invalid-skill',
   'invalid-suggestion-body',
   'invalid-title-override',
   'invalid-user-code',
@@ -1602,6 +1605,13 @@ export const CLI_API_ENDPOINTS = {
     successStatus: 200,
     errorStatuses: [400, 401, 403] as const,
   },
+  skillPublish: {
+    path: '/api/cli/skills',
+    method: 'POST',
+    auth: 'bearer_or_session' as const,
+    successStatus: 200,
+    errorStatuses: [400, 401, 403, 404, 409, 413, 500, 502] as const,
+  },
   whoami: {
     path: '/api/cli/whoami',
     method: 'GET',
@@ -1791,3 +1801,40 @@ export const SkillAutoUpdateContainerSchema = z.object({
     .object({ auto_update: SkillAutoUpdateDataSchema.optional() })
     .optional(),
 })
+
+export const SkillScriptKindSchema = z.enum(['pure', 'network', 'local'])
+export type SkillScriptKind = z.infer<typeof SkillScriptKindSchema>
+export const SkillScriptSizeSchema = z.enum(['lite', 'basic'])
+export type SkillScriptSize = z.infer<typeof SkillScriptSizeSchema>
+
+export async function skillFolderSha256(
+  files: ReadonlyArray<{ path: string; sha256: string }>,
+): Promise<string> {
+  const lines = files.map((file) => `${file.path}\0${file.sha256}\n`).sort()
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(lines.join('')),
+  )
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/u, '')
+}
+
+export const SkillPublishFormSchema = z.object({
+  container_id: stringId.optional(),
+  skill_id: stringId.optional(),
+})
+export type SkillPublishForm = z.infer<typeof SkillPublishFormSchema>
+
+export const SkillPublishResponseSchema = z.object({
+  id: stringId,
+  name: stringId,
+  url,
+  version_id: stringId,
+  version_number: z.number().int().positive(),
+  folder_sha256: stringId,
+  visibility: VisibilitySchema,
+  created: z.boolean(),
+})
+export type SkillPublishResponse = z.infer<typeof SkillPublishResponseSchema>

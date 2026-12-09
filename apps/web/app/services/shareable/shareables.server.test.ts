@@ -547,6 +547,7 @@ async function seedShareableWithVersions(
       | 'static_site'
       | 'pdf'
       | 'video'
+      | 'skill'
     name?: string
     derivedTitle?: string | null
     versions: Array<{ id: string; r2Key: string; sizeBytes: number }>
@@ -581,7 +582,10 @@ async function seedShareableWithVersions(
       .values({
         id: v.id,
         shareable_id: args.shareableId,
-        artifact_kind: args.artifactKind ?? 'html_page',
+        artifact_kind:
+          args.artifactKind === 'skill'
+            ? 'static_site'
+            : (args.artifactKind ?? 'html_page'),
         status: 'published',
         entrypoint_path: '/doc.html',
         r2_key: v.r2Key,
@@ -5837,6 +5841,31 @@ describe('createVersion', () => {
     expect(storageMock.putArtifact).not.toHaveBeenCalled()
   })
 
+  test('refuses single-file, append, and static-site writes to a skill', async () => {
+    await seedShareableWithVersions(db, {
+      shareableId: 'skill1',
+      artifactKind: 'skill',
+      name: 'release-notes',
+      versions: [
+        { id: 'sv1', r2Key: 'ws-a/skill1/sv1/SKILL.md', sizeBytes: 20 },
+      ],
+    })
+    storageMock.getArtifact.mockClear()
+    const file = htmlFile('replacement.html', '<p>replacement</p>')
+
+    expect(
+      await createVersion({ db, user: OWNER, shareableId: 'skill1', file }),
+    ).toEqual({ kind: 'copy-forbidden' })
+    expect(await appendAs(db, OWNER, 'skill1', '\nmore')).toEqual({
+      kind: 'copy-forbidden',
+    })
+    expect(
+      await beginStaticSiteBundleVersionUploadSession(db, OWNER, 'skill1'),
+    ).toEqual({ kind: 'copy-forbidden' })
+    expect(storageMock.getArtifact).not.toHaveBeenCalled()
+    expect(storageMock.putArtifact).not.toHaveBeenCalled()
+  })
+
   test('refuses to append text to a video artifact', async () => {
     await seedShareableWithVersions(db, {
       shareableId: 'vid2',
@@ -8770,6 +8799,23 @@ describe('stable keys (publish --key)', () => {
       'static_site',
     )
     expect(mismatch).toEqual({ kind: 'key-kind-mismatch' })
+    expect(
+      await resolveArtifactKey(db, OWNER, 'project-a', 'pr-482', 'skill'),
+    ).toEqual({ kind: 'key-kind-mismatch' })
+
+    await db
+      .updateTable('shareables')
+      .set({ artifact_kind: 'skill' })
+      .where('id', '=', uploaded.kind === 'ok' ? uploaded.id : '')
+      .execute()
+    for (const group of ['single_file', 'static_site'] as const)
+      expect(
+        await resolveArtifactKey(db, OWNER, 'project-a', 'pr-482', group),
+      ).toEqual({ kind: 'key-kind-mismatch' })
+    expect(
+      (await resolveArtifactKey(db, OWNER, 'project-a', 'pr-482', 'skill'))
+        .kind,
+    ).toBe('update')
 
     const inboxId = await seedInboxContainer(db)
     await db

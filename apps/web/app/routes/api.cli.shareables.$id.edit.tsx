@@ -90,7 +90,8 @@ export async function action({
               | 'markdown_page'
               | 'static_site'
               | 'pdf'
-              | 'video',
+              | 'video'
+              | 'skill',
           }),
           ...metadata,
         }),

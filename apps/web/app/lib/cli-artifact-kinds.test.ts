@@ -12,7 +12,7 @@ const request = (header?: string) =>
       header !== undefined ? { [CLI_ARTIFACT_KINDS_HEADER]: header } : {},
   })
 
-type Kind = 'pdf' | 'video' | 'html_page'
+type Kind = 'pdf' | 'video' | 'skill' | 'html_page'
 
 const entry = (id: string, artifact_kind: Kind) => ({
   id,
@@ -28,6 +28,7 @@ const listData = {
   artifacts: [
     entry('aaaa1111bb', 'pdf'),
     entry('bbbb1111cc', 'video'),
+    entry('dddd3333ee', 'skill'),
     entry('cccc2222dd', 'html_page'),
   ],
   limit: 50,
@@ -52,6 +53,7 @@ const resolveData = {
   candidates: [
     candidate('aaaa1111bb', 'pdf'),
     candidate('bbbb1111cc', 'video'),
+    candidate('dddd3333ee', 'skill'),
     candidate('cccc2222dd', 'html_page'),
   ],
   has_more: false,
@@ -73,12 +75,14 @@ const cases: Array<[string | undefined, Kind[]]> = [
   ['', ['html_page']],
   ['pdf', ['pdf', 'html_page']],
   ['video', ['video', 'html_page']],
+  ['skill', ['skill', 'html_page']],
   ['pdf, video', ['pdf', 'video', 'html_page']],
   ['  video ,pdf  ', ['pdf', 'video', 'html_page']],
-  ['spa, mp4, Video', ['html_page']],
+  ['pdf, video, skill', ['pdf', 'video', 'skill', 'html_page']],
+  ['spa, mp4, Video, Skill', ['html_page']],
 ]
 
-describe('responses for clients that predate the PDF or video kind', () => {
+describe('responses for clients that predate the PDF, video or skill kind', () => {
   test('a client names the kinds it understands in the header', () => {
     expect([...clientArtifactKinds(request(' pdf ,video,,'))]).toEqual([
       'pdf',
@@ -125,18 +129,18 @@ describe('responses for clients that predate the PDF or video kind', () => {
           'artifact_kind' in item ? item.artifact_kind : null,
         ),
       ).toEqual(
-        ['pdf', 'video', 'html_page'].filter((kind) =>
+        ['pdf', 'video', 'skill', 'html_page'].filter((kind) =>
           kept.includes(kind as Kind),
         ),
       )
     },
   )
 
-  test('a client naming both kinds gets the response unchanged', () => {
-    expect(artifactsListForClient(listData, request('pdf, video'))).toEqual(
-      listData,
-    )
-    expect(resolveForClient(resolveData, request('pdf, video'))).toEqual(
+  test('a client naming every gated kind gets the response unchanged', () => {
+    expect(
+      artifactsListForClient(listData, request('pdf, video, skill')),
+    ).toEqual(listData)
+    expect(resolveForClient(resolveData, request('pdf, video, skill'))).toEqual(
       resolveData,
     )
   })

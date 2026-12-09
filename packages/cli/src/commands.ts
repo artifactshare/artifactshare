@@ -47,6 +47,7 @@ import {
   runProjectsList,
 } from './command-runners/projects.js'
 import { runShare } from './command-runners/share.js'
+import { runSkillPublish } from './command-runners/skill-publish.js'
 import { runResolve } from './command-runners/resolve.js'
 import {
   runSkillsInstall,
@@ -338,6 +339,15 @@ export async function projectsEditRunner(
   const parsed = parsedArgsFromContext('projects edit', ctx)
   return await runWithSkillAutoUpdate(parsed, () =>
     runProjectsEdit(parsed, outputMode(parsed.options)),
+  )
+}
+
+export async function skillPublishRunner(
+  ctx: Readonly<CommandContext>,
+): Promise<void> {
+  const parsed = parsedArgsFromContext('skill publish', ctx)
+  return await runWithSkillAutoUpdate(parsed, () =>
+    runSkillPublish(parsed, outputMode(parsed.options)),
   )
 }
 

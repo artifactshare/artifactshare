@@ -524,6 +524,30 @@ export function mapApiError(
           : { kind: 'ask_human' },
     })
   }
+  if (apiCode === 'feature-disabled') {
+    return cliError({
+      code: 'feature_disabled',
+      message: apiMessage ?? 'This feature is not enabled for the workspace.',
+      why: 'The workspace has not turned on the feature this command uses.',
+      hint: 'Ask a workspace admin to turn the feature on, then retry.',
+      agentRecoverable: false,
+      requiresHuman: true,
+      recovery: { kind: 'ask_human' },
+    })
+  }
+  if (apiCode === 'invalid-skill') {
+    const raw = isRecord(body) && isRecord(body.error) ? body.error : undefined
+    return cliError({
+      code: 'invalid_skill',
+      message: apiMessage ?? 'The skill folder is not valid.',
+      why: 'SKILL.md frontmatter needs a name and a description, and every script it declares must be a file in the folder with a known kind and size.',
+      hint: 'Fix the problem in details.path and publish again.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+      ...(raw && isRecord(raw.details) ? { details: raw.details } : {}),
+    })
+  }
   if (apiCode === 'forbidden' || status === 403) {
     return cliError({
       code: 'forbidden',

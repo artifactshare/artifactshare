@@ -286,6 +286,7 @@ export function unopenedOwnedPredicate(userId: string) {
       'static_site',
       'pdf',
       'video',
+      'skill',
     ]),
     eb.not(
       eb.exists(

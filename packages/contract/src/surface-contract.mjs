@@ -151,6 +151,10 @@ export const CLI_README_COMMANDS = [
     'Set up this directory: detect Claude Code, Codex, or Cursor and install the full skill folder in user scope (migrating managed legacy Cursor project rules), then show next steps; or save defaults with `--profile` / `--project-id`',
   ],
   [
+    'skill publish <folder>',
+    'Publish a skill folder whose `SKILL.md` frontmatter names and describes it; publishing the same name again adds a version at the same URL (`--project`, `--to`). Works only where the workspace has skills turned on',
+  ],
+  [
     'skills ensure / install / list / update / remove',
     'Install or update the bundled usage guide; shared directory aliases are handled once, unmanaged folders are skipped, protected links refused for mutations, and newer installed versions preserved unless forced; Claude user scope follows CLAUDE_CONFIG_DIR (blank values are unavailable)',
   ],

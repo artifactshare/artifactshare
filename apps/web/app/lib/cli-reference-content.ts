@@ -104,6 +104,9 @@ const roleByPath: Record<string, string> = {
   resolve: 'Resolve a URL, ID, or other Artifact Share value.',
   share:
     'Share a local file (HTML, Markdown, PDF, or MP4 video up to 25 MiB; a .pdf must start with %PDF-, a .mp4 needs an ftyp box), folder, or static site. A share --key resend preserves visibility. If --visibility differs after normalization (at home, project compares as private), the command fails with key_visibility_mismatch before creating a version. Use edit <id> --visibility <value> --json to change it, and artifacts get <id> --json to check it for HTML and Markdown artifacts. Profiles logged in with login --preset agent must also pass --expected-version when republishing with --key (see Failures and recovery).',
+  skill: 'Publish skills.',
+  'skill publish':
+    'Publish a folder that holds a SKILL.md as a skill. Publishing the same skill name again adds a version at the same URL. Works only where the workspace has skills turned on.',
   skills: 'Manage the installed Artifact Share agent skill.',
   'skills ensure': 'Ensure the skill is installed for a detected tool.',
   'skills install': 'Install the skill for a selected tool.',
@@ -222,6 +225,9 @@ const jaRoleByPath: Record<string, string> = {
   resolve: 'URL や ID などから対象の Artifact Share 情報を解決します。',
   share:
     'ローカルのファイル（HTML、Markdown、25 MiB までの PDF・MP4 動画。.pdf は先頭が %PDF-、.mp4 は ftyp box を持つ必要があります）、フォルダ、静的サイトを共有します。share --key は既存の共有範囲を変更せず、home の project 指定は private として比較します。正規化後の --visibility が現在の値と違う場合は新しいバージョンを作らず key_visibility_mismatch で失敗するため、変更には edit <id> --visibility <value> --json、HTML・Markdown の共有範囲確認には artifacts get <id> --json を使います。login --preset agent のプロファイルで --key を使って再公開するときは、--expected-version の指定も必要です（「失敗と復旧」を参照）。',
+  skill: 'スキルを公開します。',
+  'skill publish':
+    'SKILL.md を含むフォルダをスキルとして公開します。同じ名前で再度公開すると、同じ URL に新しいバージョンを追加します。スキルを有効にしたワークスペースだけで使えます。',
   skills: 'インストール済みの Artifact Share エージェントスキルを管理します。',
   'skills ensure':
     '検出したツールにスキルが入っていることを確認し、必要なら導入・更新します。',

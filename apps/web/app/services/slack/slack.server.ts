@@ -764,6 +764,7 @@ const TYPE_ICON: Record<ArtifactKind, 'html' | 'md' | 'site'> = {
   workspace_app: 'site',
   pdf: 'md',
   video: 'md',
+  skill: 'md',
 }
 
 const SLACK_KIND_KEY: Record<ArtifactKind, TKey> = {
@@ -774,6 +775,7 @@ const SLACK_KIND_KEY: Record<ArtifactKind, TKey> = {
   workspace_app: 'slack.kind.workspace_app',
   pdf: 'slack.kind.pdf',
   video: 'slack.kind.video',
+  skill: 'slack.kind.skill',
 }
 
 function slackKindLabel(locale: Locale, kind: ArtifactKind): string {

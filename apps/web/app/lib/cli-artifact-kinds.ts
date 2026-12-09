@@ -9,7 +9,7 @@ import {
 // artifact_kind against the kinds they were built with and reject the whole
 // list or resolve response when one entry has a newer kind. Only clients that
 // name a kind in this header receive it; each kind is checked on its own.
-const GATED_ARTIFACT_KINDS = ['pdf', 'video'] as const
+const GATED_ARTIFACT_KINDS = ['pdf', 'video', 'skill'] as const
 type GatedArtifactKind = (typeof GATED_ARTIFACT_KINDS)[number]
 
 export function clientArtifactKinds(request: Request): Set<string> {
@@ -33,7 +33,7 @@ function understoodBy(
 }
 
 // artifact_kind is optional in list entries, so older clients still see a
-// PDF or video and simply get no kind for it.
+// PDF, video or skill and simply get no kind for it.
 export function artifactsListForClient(
   data: ArtifactsListResponse,
   request: Request,
