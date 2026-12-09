@@ -145,6 +145,13 @@ output prints it on stderr.
 | `skill default set <skill> / clear`                                                    | Set or clear a project's default skill (`--project`; its managers or a workspace admin) or your own default skill                                                                                                                                                                                        |
 | `skills ensure / install / list / update / remove`                                     | Install or update the bundled usage guide; shared directory aliases are handled once, unmanaged folders are skipped, protected links refused for mutations, and newer installed versions preserved unless forced; Claude user scope follows CLAUDE_CONFIG_DIR (blank values are unavailable)             |
 
+In a skill's `SKILL.md`, `metadata.artifactshare.scripts` declares each script's
+`kind` (`pure`, `network`, or `local`) and `size` (`lite` or `basic`). Declare
+`pure` only for a script that needs no network and imports only Node.js
+built-ins, or Python's standard library with PyYAML, Jinja2, and Markdown: AIs
+without a shell run pure scripts on the server, where nothing else is
+installed. Undeclared scripts count as `local`.
+
 Public command paths covered by this reference:
 
 `append`, `artifacts`, `artifacts delete`, `artifacts get`, `artifacts list`, `changelog`, `comments`, `comments delete`, `comments edit`, `comments list`, `comments post`, `comments reopen`, `comments resolve`, `config`, `config get`, `config set`, `config unset`, `delete`, `doctor`, `download`, `edit`, `init`, `login`, `logout`, `move`, `open`, `preview`, `preview done`, `preview next`, `preview reply`, `preview start`, `preview stop`, `profiles`, `profiles delete`, `profiles import-token`, `profiles list`, `profiles use`, `projects`, `projects create`, `projects edit`, `projects list`, `resolve`, `share`, `skill`, `skill default`, `skill file`, `skill get`, `skill path`, `skill publish`, `skills`, `skills ensure`, `skills install`, `skills list`, `skills remove`, `skills update`, `update`, `whoami`.
