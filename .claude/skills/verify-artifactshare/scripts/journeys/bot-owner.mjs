@@ -104,19 +104,13 @@ const menuItemsFor = async (page, row, name) => {
   return { items, noteText }
 }
 
-const chooseRowAction = (page, row, name, item, target) =>
-  actUntil(
-    page,
-    async () => {
-      await row
-        .getByRole('button', { name: t('team.bots.menu', { name }) })
-        .click()
-      await page
-        .getByRole('menuitem', { name: item, exact: true })
-        .click()
-    },
-    target,
-  )
+// Open the menu first, so a lost click on "…" is retried before the item is
+// awaited, then wait for what the item opens.
+const chooseRowAction = async (page, row, name, item, target) => {
+  const menu = await openRowMenu(page, row, name)
+  await menu.getByRole('menuitem', { name: item, exact: true }).click()
+  await target.waitFor()
+}
 
 // Reads the token the one time the app shows it, and closes the dialog the way
 // a user has to: tick the "I stored it" box first.
@@ -348,11 +342,9 @@ try {
       hasText: t('team.bots.owner.change.success', { name: memberBot }),
     })
     .waitFor()
-  const handedOver = (
-    await settingsRow(page, memberBot).getByTestId('bot-owner').innerText()
-  ).trim()
-  if (!handedOver.includes('Team owner'))
-    throw new Error(`after the handover the owner reads ${handedOver}`)
+  const ownerCell = settingsRow(page, memberBot).getByTestId('bot-owner')
+  await ownerCell.filter({ hasText: 'Team owner' }).waitFor()
+  const handedOver = (await ownerCell.innerText()).trim()
   await capture(run, FEATURE, '06-owner-changed', page)
   step('an admin hands the bot over to another member', { handedOver })
 
