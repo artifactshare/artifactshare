@@ -215,6 +215,48 @@ test('offers run_skill_script and points the agent at it only while skills are o
   expect(off).not.toContain('run_skill_script')
 })
 
+test('advertises output_ref on share_artifact and update_artifact only while skills are on', async () => {
+  type ListedTool = {
+    name: string
+    description: string
+    inputSchema: { properties: Record<string, unknown>; required?: string[] }
+  }
+  const listed = async () => {
+    const { result } = await callMcp('u2', 'tools/list')
+    const tools = result!.tools as ListedTool[]
+    return ['share_artifact', 'update_artifact'].map((name) =>
+      tools.find((tool) => tool.name === name)!,
+    )
+  }
+
+  const on = await listed()
+  state.devFlags = ''
+  const off = await listed()
+  const sharedWithRef = await callTool('u2', 'share_artifact', {
+    output_ref: 'out_x_0',
+  })
+
+  for (const tool of on) {
+    expect(Object.keys(tool.inputSchema.properties)).toContain('output_ref')
+    expect(tool.inputSchema.required ?? []).not.toContain('content')
+    expect(tool.description).toContain('output_ref')
+  }
+  for (const tool of off) {
+    expect(Object.keys(tool.inputSchema.properties)).not.toContain('output_ref')
+    expect(tool.inputSchema.required).toContain('content')
+    expect(tool.description).not.toMatch(/output_ref|run_skill_script/)
+  }
+  expect(off.map((tool) => tool.description)).toEqual([
+    'Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs. The visibility input controls who can view the artifact, and project_id files it under an existing project.',
+    'Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source. Use an artifact id returned by share_artifact or list_artifacts.',
+  ])
+  expect(sharedWithRef.isError).toBe(true)
+  expect(sharedWithRef.content[0]!.text).toMatch(/content/)
+  expect(
+    sqliteRef.current!.prepare('SELECT COUNT(*) AS n FROM shareables').get(),
+  ).toEqual({ n: 0 })
+})
+
 test("runs a pure script of the workspace's skill on the runner and returns its output by reference", async () => {
   const skill = await sharedSkill()
 

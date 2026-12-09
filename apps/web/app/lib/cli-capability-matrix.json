@@ -2293,7 +2293,6 @@
             ],
             "mcp_input": [
               "content",
-              "output_ref",
               "title",
               "format",
               "visibility",
@@ -2834,7 +2833,7 @@
             "mcp_description": [
               "Replace an existing artifact with a new HTML or Markdown version while keeping the same share link"
             ],
-            "mcp_input": ["id", "content", "output_ref", "format"],
+            "mcp_input": ["id", "content", "format"],
             "mcp_output": [
               "id",
               "share_url",

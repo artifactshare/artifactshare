@@ -121,13 +121,24 @@ const titleOverrideInput = z
   .optional()
   .transform((value) => value?.trim().slice(0, MAX_TITLE_OVERRIDE_LENGTH))
 
-const outputRefInput = z
+const OUTPUT_REF_INPUT = z
   .string()
   .min(1)
   .optional()
   .describe(
     'An output_ref from run_skill_script, in place of content: the file the script wrote becomes the source. It works for 24 hours, for the user who ran the script.',
   )
+
+function contentInput(ctx: McpRequestContext, description: string) {
+  const content = z.string().min(1).describe(description)
+  return ctx.skillsEnabled ? content.optional() : content
+}
+
+function outputRefInput(ctx: McpRequestContext): {
+  output_ref?: typeof OUTPUT_REF_INPUT
+} {
+  return ctx.skillsEnabled ? { output_ref: OUTPUT_REF_INPUT } : {}
+}
 
 const IDEMPOTENCY_WINDOW_MS = 10 * 60_000
 const CONNECT_AI_AGENTS_URL = `https://${APEX_HOST}/connect#${CONNECT_AI_AGENTS_ANCHOR}`
@@ -420,19 +431,16 @@ export function registerArtifactTools(
     {
       title: 'Share artifact',
       description: toolDescription(
-        'Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs. To share a file run_skill_script wrote, pass its output_ref instead of content. The visibility input controls who can view the artifact, and project_id files it under an existing project.',
+        `Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs.${ctx.skillsEnabled ? ' To share a file run_skill_script wrote, pass its output_ref instead of content.' : ''} The visibility input controls who can view the artifact, and project_id files it under an existing project.`,
       ),
       outputSchema: ARTIFACT_OUTPUT_SCHEMA,
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
-        content: z
-          .string()
-          .min(1)
-          .optional()
-          .describe(
-            'The full HTML or Markdown source to share. Do not pass a local file path; MCP cannot read the user’s filesystem.',
-          ),
-        output_ref: outputRefInput,
+        content: contentInput(
+          ctx,
+          'The full HTML or Markdown source to share. Do not pass a local file path; MCP cannot read the user’s filesystem.',
+        ),
+        ...outputRefInput(ctx),
         title: titleOverrideInput.describe(
           'Display title. Defaults to the title found in the content.',
         ),
@@ -624,7 +632,7 @@ export function registerArtifactTools(
     {
       title: 'Update artifact',
       description: toolDescription(
-        'Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source; to use a file run_skill_script wrote, pass its output_ref instead. Use an artifact id returned by share_artifact or list_artifacts.',
+        `Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source${ctx.skillsEnabled ? '; to use a file run_skill_script wrote, pass its output_ref instead' : ''}. Use an artifact id returned by share_artifact or list_artifacts.`,
       ),
       outputSchema: UPDATE_OUTPUT_SCHEMA,
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
@@ -632,14 +640,11 @@ export function registerArtifactTools(
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from share_artifact or list_artifacts.',
         ),
-        content: z
-          .string()
-          .min(1)
-          .optional()
-          .describe(
-            'The new HTML or Markdown source for this artifact. Do not pass a local file path; MCP cannot read the user’s filesystem.',
-          ),
-        output_ref: outputRefInput,
+        content: contentInput(
+          ctx,
+          'The new HTML or Markdown source for this artifact. Do not pass a local file path; MCP cannot read the user’s filesystem.',
+        ),
+        ...outputRefInput(ctx),
         format: z
           .enum(['html', 'markdown'])
           .optional()
