@@ -699,6 +699,7 @@ export type SkillRunStatus =
   | 'out-of-memory'
   | 'output-too-large'
   | 'cli-only'
+  | 'unsupported-runtime'
   | 'skill-not-approved'
   | 'rate-limited'
   | 'repeated'

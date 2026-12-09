@@ -24,14 +24,6 @@ const EXEC_MARGIN_MS = 30_000
 const MIB = 1024 * 1024
 const HELPERS = '/opt/skill-runner'
 const RUNNER_USER = 'runner'
-const RUNTIMES: Record<string, readonly string[]> = {
-  '.py': ['python3'],
-  '.js': ['node'],
-  '.mjs': ['node'],
-  '.cjs': ['node'],
-  '.ts': ['node'],
-  '.sh': ['bash'],
-}
 
 type ContainerState = { size: SkillScriptSize; startedAt: number }
 
@@ -49,6 +41,7 @@ export type ScriptJob = {
   runId: string
   request: SkillRunRequest
   limits: SkillRunLimits
+  runtime: readonly string[]
 }
 
 export type ScriptExecution = {
@@ -205,8 +198,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
     job: ScriptJob,
   ): Promise<number> {
     const { script, args } = job.request
-    const runtime = RUNTIMES[script.path.slice(script.path.lastIndexOf('.'))]
-    if (!runtime) throw new Error(`No runtime runs ${script.path}.`)
+    const { runtime } = job
     const size = SCRIPT_SIZES[script.size]
     const limits = [
       'prlimit',

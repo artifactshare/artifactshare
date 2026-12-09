@@ -7,15 +7,17 @@ import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { planTier } from '~/lib/plan-tier'
 import type { DB, SkillRunStatus } from '~/types/db'
 import { openSkillScript, type SkillReader } from './skill-read.server'
-import type {
-  ScriptRunStatus,
-  SkillRunRefusalCode,
-  SkillRunResult,
-  SkillRunnerBinding,
+import {
+  pureScriptRuntime,
+  type ScriptRunStatus,
+  type SkillRunRefusalCode,
+  type SkillRunResult,
+  type SkillRunnerBinding,
 } from './skill-run-policy.server'
 
 export type SkillRunRefusedCode =
   | 'cli-only'
+  | 'unsupported-runtime'
   | 'skill-not-approved'
   | 'runner-unavailable'
   | SkillRunRefusalCode
@@ -103,6 +105,8 @@ export async function runSkillScript(
 
   if (!skill.scriptsApproved) return await refuse('skill-not-approved', null)
   if (file.script.kind !== 'pure') return await refuse('cli-only', null)
+  if (!pureScriptRuntime(file.path))
+    return await refuse('unsupported-runtime', null)
 
   let result: SkillRunResult
   try {

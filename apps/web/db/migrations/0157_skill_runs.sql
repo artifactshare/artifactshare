@@ -15,8 +15,9 @@ CREATE TABLE skill_runs (
   script_path         TEXT NOT NULL,
   status              TEXT NOT NULL CHECK (status IN (
                         'completed', 'timeout', 'out-of-memory', 'output-too-large',
-                        'cli-only', 'skill-not-approved', 'rate-limited', 'repeated',
-                        'quota-exceeded', 'busy', 'runner-unavailable'
+                        'cli-only', 'unsupported-runtime', 'skill-not-approved',
+                        'rate-limited', 'repeated', 'quota-exceeded', 'busy',
+                        'runner-unavailable'
                       )),
   exit_code           INTEGER,
   wall_ms             INTEGER NOT NULL CHECK (wall_ms >= 0),

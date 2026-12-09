@@ -19,6 +19,7 @@ import {
   skillGetBody,
 } from '~/services/skill/skill-responses.server'
 import {
+  PURE_SCRIPT_EXTENSIONS,
   SCRIPT_SIZES,
   skillRunLimits,
   type ScriptRunStatus,
@@ -111,6 +112,7 @@ const RUN_ON_CLI =
 
 const RUN_MESSAGES = {
   'cli-only': `This script needs the user's machine or the network, so it does not run here. ${SKIP_STEP} ${RUN_ON_CLI}`,
+  'unsupported-runtime': `This script is declared pure, but the server runs only scripts whose name ends in ${PURE_SCRIPT_EXTENSIONS}, so it does not run here. ${SKIP_STEP} ${RUN_ON_CLI}`,
   'skill-not-approved': `${SKILL_NOT_APPROVED_MESSAGE} ${SKIP_STEP}`,
   'rate-limited': `Too many script runs in the last minute. Try again after retry_at, or ${lowerFirst(SKIP_STEP)}`,
   repeated: `This script already ran ${RUN_LIMITS.sameInputRuns} times with the same input in the last ${RUN_LIMITS.sameInputWindowMs / 60_000} minutes. Reuse an earlier result instead of running it again.`,

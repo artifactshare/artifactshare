@@ -4,7 +4,11 @@ import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { sessionUser } from '~/test/auth-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
-import { publishSkillFolder, seedSkillWorkspaces } from '~/test/skill-fixtures'
+import {
+  SKILL_FOLDER,
+  publishSkillFolder,
+  seedSkillWorkspaces,
+} from '~/test/skill-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { putSkillRunOutput } from '~/services/skill/skill-run-outputs.server'
@@ -331,6 +335,42 @@ test('refuses a network script with cli-only and a script of another workspace w
   expect(runs()).toMatchObject([
     { user_id: 'u2', status: 'cli-only', billed_lite_seconds: 0 },
     { workspace_id: 'ws2', user_id: 'x1', status: 'skill-not-approved' },
+  ])
+})
+
+test('refuses a pure script published before the server checked its runtime, without taking a slot', async () => {
+  const skill = await publishSkillFolder(owner, {
+    ...SKILL_FOLDER,
+    'scripts/hello.rb': 'puts "hello"\n',
+  })
+  sqliteRef
+    .current!.prepare("UPDATE shareables SET visibility = 'link' WHERE id = ?")
+    .run(skill.id)
+  sqliteRef
+    .current!.prepare(
+      "UPDATE skill_scripts SET kind = 'pure' WHERE path = '/scripts/hello.rb'",
+    )
+    .run()
+
+  const result = await callTool('u2', 'run_skill_script', {
+    skill_id: skill.id,
+    script: 'scripts/hello.rb',
+  })
+
+  expect(result.isError).toBeUndefined()
+  expect(result.structuredContent).toEqual({
+    ok: false,
+    code: 'unsupported-runtime',
+    message: expect.stringMatching(
+      /ends in \.py, \.js, \.mjs, \.cjs, \.ts, or \.sh, so it does not run here\. Follow SKILL\.md's fallback.*Artifact Share CLI/,
+    ),
+    skill_id: skill.id,
+    version: 1,
+    script: '/scripts/hello.rb',
+  })
+  expect(requests).toEqual([])
+  expect(runs()).toMatchObject([
+    { status: 'unsupported-runtime', billed_lite_seconds: 0 },
   ])
 })
 

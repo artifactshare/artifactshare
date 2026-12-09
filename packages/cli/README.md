@@ -153,10 +153,12 @@ Public command paths covered by this reference:
 
 In a skill's `SKILL.md`, `metadata.artifactshare.scripts` declares each script's
 `kind` (`pure`, `network`, or `local`) and `size` (`lite` or `basic`). Declare
-`pure` only for a script that needs no network and imports only Node.js
-built-ins, or Python's standard library with PyYAML, Jinja2, and Markdown: AIs
-without a shell run pure scripts on the server, where nothing else is
-installed. Undeclared scripts count as `local`.
+`pure` only for a script that needs no network, imports only Node.js
+built-ins, or Python's standard library with PyYAML, Jinja2, and Markdown, and
+whose name ends in `.py`, `.js`, `.mjs`, `.cjs`, `.ts`, or `.sh`: AIs without a
+shell run pure scripts on the server, where nothing else is installed, and
+`skill publish` refuses any other name declared pure. Undeclared scripts count
+as `local`.
 
 Saved credentials use macOS Keychain, Linux Secret Service, or Windows
 Credential Manager. If no native store is available, the explicit

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { isProduction } from '../app/lib/hosts'
 import { sweepExpiredSkillRunOutputs } from '../app/services/skill/skill-run-outputs.server'
 import {
+  pureScriptRuntime,
   skillRunInputKey,
   skillRunLimits,
   type SkillRunLimits,
@@ -48,6 +49,8 @@ export default class SkillRunner
 {
   async run(request: SkillRunRequest): Promise<SkillRunResult> {
     const arrivedAt = Date.now()
+    const runtime = pureScriptRuntime(request.script.path)
+    if (!runtime) throw new Error(`No runtime runs ${request.script.path}.`)
     const runId = crypto.randomUUID()
     const limits = skillRunLimits(request.tier, limitsOverride(this.env))
     const gate = this.env.SKILL_RUN_GATE.getByName(request.workspaceId)
@@ -66,7 +69,7 @@ export default class SkillRunner
     try {
       execution = await this.env.SKILL_SCRIPT_CONTAINER.getByName(
         `${request.workspaceId}:${admission.slot}`,
-      ).execute({ runId, request, limits })
+      ).execute({ runId, request, limits, runtime })
     } finally {
       billedLiteSeconds = await gate.release({
         slot: admission.slot,

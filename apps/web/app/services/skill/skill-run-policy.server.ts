@@ -73,6 +73,25 @@ export const SCRIPT_SIZES = {
   }
 >
 
+const PURE_SCRIPT_RUNTIMES = new Map<string, readonly string[]>([
+  ['.py', ['python3']],
+  ['.js', ['node']],
+  ['.mjs', ['node']],
+  ['.cjs', ['node']],
+  ['.ts', ['node']],
+  ['.sh', ['bash']],
+])
+
+export const PURE_SCRIPT_EXTENSIONS = new Intl.ListFormat('en', {
+  type: 'disjunction',
+}).format(PURE_SCRIPT_RUNTIMES.keys())
+
+export function pureScriptRuntime(path: string): readonly string[] | null {
+  const name = path.slice(path.lastIndexOf('/') + 1)
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? (PURE_SCRIPT_RUNTIMES.get(name.slice(dot)) ?? null) : null
+}
+
 export function billedLiteSeconds(size: SkillScriptSize, heldMs: number) {
   return Math.ceil(heldMs / SECOND_MS) * SCRIPT_SIZES[size].liteWeight
 }
