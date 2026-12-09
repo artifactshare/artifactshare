@@ -807,6 +807,32 @@ CREATE INDEX idx_version_files_r2_key ON version_files(r2_key);
 CREATE INDEX version_files_version_id ON version_files(version_id);
 
 -- ────────────────────────────────────────────────
+-- skill_versions / skill_scripts
+-- A skill is a shareable with artifact_kind 'skill'. Each version is a
+-- static_site bundle whose entrypoint is /SKILL.md, plus one skill_versions
+-- row with what its SKILL.md frontmatter declared. folder_sha256 hashes
+-- every file of the version (skillFolderSha256 in @artifactshare/contract).
+-- skill_scripts lists the version's scripts: kind is pure | network | local,
+-- size is lite | basic. Each script is a file of the same version.
+-- ────────────────────────────────────────────────
+
+CREATE TABLE skill_versions (
+  version_id    TEXT PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE,
+  name          TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
+  description   TEXT NOT NULL CHECK (length(description) BETWEEN 1 AND 1024),
+  folder_sha256 TEXT NOT NULL
+);
+
+CREATE TABLE skill_scripts (
+  version_id TEXT NOT NULL REFERENCES skill_versions(version_id) ON DELETE CASCADE,
+  path       TEXT NOT NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('pure', 'network', 'local')),
+  size       TEXT NOT NULL CHECK (size IN ('lite', 'basic')),
+  PRIMARY KEY (version_id, path),
+  FOREIGN KEY (version_id, path) REFERENCES version_files(version_id, path) ON DELETE CASCADE
+);
+
+-- ────────────────────────────────────────────────
 -- comments
 -- ────────────────────────────────────────────────
 -- comment_threads は成果物上の 1 会話。本文範囲に紐づく情報は

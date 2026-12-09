@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { createHash } from 'node:crypto'
 import { File as NodeFile } from 'node:buffer'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -11,6 +12,7 @@ import {
   ArtifactReadResponseSchema,
   ArtifactUploadResponseSchema,
   CLI_API_ENDPOINTS,
+  skillFolderSha256,
   CLI_DEVICE_CLIENT_ID,
   CliDoctorResponseSchema,
   CliAuthRefreshRequestSchema,
@@ -1712,4 +1714,36 @@ it('artifact search filters normalize owners and reject conflicting modes and pe
     search_hint: undefined,
   }
   expect(ArtifactsListResponseSchema.parse(populated)).toEqual(populated)
+})
+
+describe('skill folder hash', () => {
+  const skillMd = { path: '/SKILL.md', sha256: 'a'.repeat(43) }
+  const script = { path: '/scripts/run.py', sha256: 'b'.repeat(43) }
+
+  it('hashes the sorted path NUL sha256 newline lines as base64url SHA-256', async () => {
+    const manifest = '/SKILL.md\0' + 'a'.repeat(43) + '\n'
+    const scriptLine = '/scripts/run.py\0' + 'b'.repeat(43) + '\n'
+    const expected = createHash('sha256')
+      .update(manifest + scriptLine)
+      .digest('base64url')
+    expect(await skillFolderSha256([script, skillMd])).toBe(expected)
+    expect(expected).toBe('Ms5OiCRjTdYZj3vncQxT81dHFZO9nghWhoEphXvBBc8')
+  })
+
+  it('names the folder, not the order its files were listed in', async () => {
+    expect(await skillFolderSha256([skillMd, script])).toBe(
+      await skillFolderSha256([script, skillMd]),
+    )
+  })
+
+  it('changes when one file changes, moves, or is added', async () => {
+    const base = await skillFolderSha256([skillMd, script])
+    const variants = [
+      [skillMd, { ...script, sha256: 'c'.repeat(43) }],
+      [skillMd, { ...script, path: '/scripts/main.py' }],
+      [skillMd, script, { path: '/references/a.md', sha256: 'd'.repeat(43) }],
+    ]
+    for (const files of variants)
+      expect(await skillFolderSha256(files)).not.toBe(base)
+  })
 })

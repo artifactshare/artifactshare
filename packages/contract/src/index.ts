@@ -1792,3 +1792,22 @@ export const SkillAutoUpdateContainerSchema = z.object({
     .object({ auto_update: SkillAutoUpdateDataSchema.optional() })
     .optional(),
 })
+
+export const SkillScriptKindSchema = z.enum(['pure', 'network', 'local'])
+export type SkillScriptKind = z.infer<typeof SkillScriptKindSchema>
+export const SkillScriptSizeSchema = z.enum(['lite', 'basic'])
+export type SkillScriptSize = z.infer<typeof SkillScriptSizeSchema>
+
+export async function skillFolderSha256(
+  files: ReadonlyArray<{ path: string; sha256: string }>,
+): Promise<string> {
+  const lines = files.map((file) => `${file.path}\0${file.sha256}\n`).sort()
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(lines.join('')),
+  )
+  return btoa(String.fromCharCode(...new Uint8Array(digest)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/u, '')
+}
