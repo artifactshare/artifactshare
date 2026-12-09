@@ -1,9 +1,4 @@
-import {
-  useLayoutEffect,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-} from 'react'
+import { useLayoutEffect, useState, type CSSProperties } from 'react'
 import { useEventListener } from '~/hooks/use-event-listener'
 import { type TextSelectionMessage } from '~/lib/csp-reporter'
 import { type PendingTextAnchor } from './viewer-comment-types'
@@ -154,36 +149,4 @@ export function withoutRect(anchor: PendingTextAnchor) {
 
 export function pendingAnchorKey(anchor: PendingTextAnchor): string {
   return `${anchor.textStart}:${anchor.textEnd}:${anchor.quotedText}`
-}
-
-export function useVisualViewportBottomInset(enabled: boolean) {
-  return useSyncExternalStore(
-    enabled ? subscribeVisualViewport : subscribeNothing,
-    enabled ? visualViewportBottomInset : noInset,
-    noInset,
-  )
-}
-
-function subscribeVisualViewport(onChange: () => void) {
-  const viewport = window.visualViewport
-  viewport?.addEventListener('resize', onChange)
-  viewport?.addEventListener('scroll', onChange)
-  return () => {
-    viewport?.removeEventListener('resize', onChange)
-    viewport?.removeEventListener('scroll', onChange)
-  }
-}
-
-function visualViewportBottomInset() {
-  const viewport = window.visualViewport
-  if (!viewport) return 0
-  return Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)
-}
-
-function subscribeNothing() {
-  return () => {}
-}
-
-function noInset() {
-  return 0
 }
