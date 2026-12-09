@@ -1,6 +1,7 @@
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { LINK_SHARING_DISABLED } from '~/lib/api-errors'
 import { registerProjectTools } from './project-tools.server'
+import { registerSkillTools } from './skill-tools.server'
 import {
   registerCommentTools,
   type CommentMutationOptions,
@@ -1032,6 +1033,7 @@ export function registerArtifactTools(
   registerCommentTools(server, ctx, getUser, commentMutationOptions)
 
   registerProjectTools(server, ctx, getUser)
+  if (ctx.skillsEnabled) registerSkillTools(server, ctx, getUser)
 
   server.registerTool(
     'edit_artifact',

@@ -5,6 +5,7 @@ import { mcpResourceUrl } from '~/lib/mcp-metadata'
 import type { McpRequestContext } from './identity.server'
 import { registerArtifactResource } from './artifact-resource.server'
 import { registerArtifactPreviewResource } from './preview-widget.server'
+import { SKILL_INSTRUCTIONS } from './skill-tools.server'
 import { registerArtifactTools } from './tools.server'
 
 const MCP_SERVER_INFO = {
@@ -26,6 +27,7 @@ export function createMcpServer(ctx: McpRequestContext): McpServer {
   const server = new McpServer(MCP_SERVER_INFO, {
     capabilities: { tools: {}, resources: {} },
     jsonSchemaValidator: new CfWorkerJsonSchemaValidator(),
+    ...(ctx.skillsEnabled ? { instructions: SKILL_INSTRUCTIONS } : {}),
   })
   registerArtifactTools(server, ctx)
   const artifactResource = registerArtifactResource(server, ctx)

@@ -1,10 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { SkillGetResponseSchema } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { sessionUser } from '~/test/auth-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
-import { publishSkillFolder, seedSkillWorkspaces } from '~/test/skill-fixtures'
+import {
+  SKILL_FOLDER,
+  publishSkillFolder,
+  seedSkillWorkspaces,
+} from '~/test/skill-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 
@@ -125,4 +130,126 @@ test("list_projects carries each project's default skill only while skills are o
     projects: [expect.not.objectContaining({ default_skill: null })],
   })
   expect(JSON.stringify(off.structuredContent)).not.toContain('default_skill')
+})
+
+function rows(query: string) {
+  return sqliteRef.current!.prepare(query).all()
+}
+
+async function linkSkill() {
+  const skill = await publishSkillFolder(owner)
+  sqliteRef
+    .current!.prepare("UPDATE shareables SET visibility = 'link' WHERE id = ?")
+    .run(skill.id)
+  return skill
+}
+
+test('offers get_skill and read_skill_file, and tells the agent to read the skill first, only while skills are on', async () => {
+  const initialize = {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'test', version: '1' },
+  }
+  const listTools = async () =>
+    (await callMcp('u1', 'tools/list')).result!.tools as Array<{
+      name: string
+      outputSchema: unknown
+    }>
+
+  const onList = await listTools()
+  const onInit = await callMcp('u1', 'initialize', initialize)
+  state.devFlags = ''
+  const offTools = (await listTools()).map((tool) => tool.name)
+  const offInit = await callMcp('u1', 'initialize', initialize)
+
+  expect(onList.map((tool) => tool.name)).toEqual(
+    expect.arrayContaining(['get_skill', 'read_skill_file']),
+  )
+  expect(onInit.result?.instructions).toMatch(/call get_skill/)
+  for (const tool of onList.filter((entry) => entry.name.includes('skill'))) {
+    const json = JSON.stringify(tool.outputSchema)
+    for (const keyword of ['minLength', 'minimum', 'maximum', 'pattern'])
+      expect(json, `${tool.name}: ${keyword}`).not.toContain(`"${keyword}":`)
+  }
+  expect(offTools).not.toContain('get_skill')
+  expect(offTools).not.toContain('read_skill_file')
+  expect(offInit.result).not.toHaveProperty('instructions')
+})
+
+test("get_skill returns the destination project's default as text and structured content, and records the read", async () => {
+  const skill = await linkSkill()
+  setProjectDefault(skill.id)
+
+  const result = await callTool('u2', 'get_skill', { project_id: 'p1' })
+
+  expect(result.isError).toBeUndefined()
+  expect(result.structuredContent?.source).toBe('project')
+  const body = SkillGetResponseSchema.parse(result.structuredContent?.skill)
+  expect(body).toMatchObject({
+    id: skill.id,
+    name: 'weekly-report',
+    skill_md: SKILL_FOLDER['SKILL.md'],
+    version: { number: 1, folder_sha256: skill.folder_sha256 },
+  })
+  const text = result.content[0]!.text
+  expect(text).toContain(SKILL_FOLDER['SKILL.md'])
+  expect(text).toContain(
+    '- scripts/fetch_rates.py (script, network: run it through the CLI)',
+  )
+  expect(() => JSON.parse(text)).toThrow()
+  expect(rows('SELECT user_id, surface FROM skill_reads')).toEqual([
+    { user_id: 'u2', surface: 'mcp' },
+  ])
+})
+
+test('get_skill without a project answers your own default, or no skill', async () => {
+  const skill = await linkSkill()
+
+  const none = await callTool('u2', 'get_skill')
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO user_default_skills (user_id, workspace_id, skill_shareable_id, set_at)
+     VALUES ('u2', 'ws1', ?, '2026-01-01T00:00:00.000Z')`,
+    )
+    .run(skill.id)
+  const own = await callTool('u2', 'get_skill')
+  const versionAlone = await callTool('u2', 'get_skill', { version: 1 })
+
+  expect(none.structuredContent).toEqual({ source: null, skill: null })
+  expect(none.content[0]!.text).toMatch(/Write without one/)
+  expect(own.structuredContent?.source).toBe('user')
+  expect(versionAlone.isError).toBe(true)
+})
+
+test("read_skill_file reads a reference, and refuses another workspace's script with skill-not-approved", async () => {
+  const skill = await linkSkill()
+
+  const reference = await callTool('x1', 'read_skill_file', {
+    skill_id: skill.id,
+    path: 'references/format.md',
+  })
+  const script = await callTool('x1', 'read_skill_file', {
+    skill_id: skill.id,
+    path: 'scripts/count_words.py',
+  })
+  const ownScript = await callTool('u1', 'read_skill_file', {
+    skill_id: skill.id,
+    path: 'scripts/count_words.py',
+  })
+
+  expect(reference.structuredContent).toMatchObject({
+    path: '/references/format.md',
+    encoding: 'utf-8',
+    content: SKILL_FOLDER['references/format.md'],
+  })
+  expect(reference.content[0]!.text).toBe(SKILL_FOLDER['references/format.md'])
+  expect(script.isError).toBe(true)
+  expect(JSON.parse(script.content[0]!.text).error).toMatchObject({
+    code: 'skill-not-approved',
+    message: expect.stringMatching(/Continue without the script/),
+  })
+  expect(ownScript.structuredContent).toMatchObject({
+    content: SKILL_FOLDER['scripts/count_words.py'],
+    script: { kind: 'pure', size: 'lite' },
+  })
 })

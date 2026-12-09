@@ -51,7 +51,7 @@ export function skillGetBody(
   }
 }
 
-const SKILL_NOT_APPROVED_MESSAGE =
+export const SKILL_NOT_APPROVED_MESSAGE =
   "This skill's scripts run only in the workspace that published it. Continue without the script, or ask a workspace admin to publish the skill in your workspace."
 
 export function skillReadErrorResponse(
