@@ -934,23 +934,42 @@ function MemberSummaryStrip({
               <span>{t('project.defaultSkill.none')}</span>
             )}
             {defaultSkill.choices ? (
-              <Button
-                type="button"
-                variant="link"
-                className="h-auto p-0 text-xs"
+              <DefaultSkillAction
+                hasDefault={defaultSkill.current !== null}
                 onClick={onDefaultSkillChange}
-              >
-                {t(
-                  defaultSkill.current
-                    ? 'project.defaultSkill.change'
-                    : 'project.defaultSkill.set',
-                )}
-              </Button>
+              />
             ) : null}
           </span>
         ) : null}
       </>
     </div>
+  )
+}
+
+function DefaultSkillAction({
+  hasDefault,
+  onClick,
+}: {
+  hasDefault: boolean
+  onClick: () => void
+}) {
+  const { t } = useT()
+  return (
+    <Button
+      type="button"
+      variant="link"
+      className="h-auto p-0 text-xs"
+      aria-label={t(
+        hasDefault
+          ? 'project.defaultSkill.changeLabel'
+          : 'project.defaultSkill.setLabel',
+      )}
+      onClick={onClick}
+    >
+      {t(
+        hasDefault ? 'project.defaultSkill.change' : 'project.defaultSkill.set',
+      )}
+    </Button>
   )
 }
 

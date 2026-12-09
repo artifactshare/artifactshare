@@ -1509,7 +1509,9 @@ describe("the project's default skill", () => {
         expect(html).toContain('Default skill')
         expect(html).toContain('href="/a/skill1"')
       }
-      expect(managerView).toContain('>Change</button>')
+      expect(managerView).toMatch(
+        /<button[^>]*aria-label="Change default skill"[^>]*>Change<\/button>/,
+      )
       expect(memberView).not.toContain('>Change</button>')
     } finally {
       await db.destroy()

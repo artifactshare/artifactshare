@@ -1305,6 +1305,8 @@
   "project.defaultSkill.none": "None",
   "project.defaultSkill.set": "Set",
   "project.defaultSkill.change": "Change",
+  "project.defaultSkill.setLabel": "Set default skill",
+  "project.defaultSkill.changeLabel": "Change default skill",
   "project.defaultSkill.description": "Agents read this skill before they post to this project. Choose one the project's members can open.",
   "project.defaultSkill.noneDetail": "Agents read each person's own default skill.",
   "project.defaultSkill.unavailable": "Project members can't open this skill",

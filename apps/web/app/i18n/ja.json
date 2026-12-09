@@ -1305,6 +1305,8 @@
   "project.defaultSkill.none": "なし",
   "project.defaultSkill.set": "設定",
   "project.defaultSkill.change": "変更",
+  "project.defaultSkill.setLabel": "既定のスキルを設定",
+  "project.defaultSkill.changeLabel": "既定のスキルを変更",
   "project.defaultSkill.description": "エージェントは、このプロジェクトに投稿する前にこのスキルを読みます。プロジェクトのメンバーが開けるスキルから選んでください。",
   "project.defaultSkill.noneDetail": "エージェントは各自の既定のスキルを読みます。",
   "project.defaultSkill.unavailable": "プロジェクトのメンバーが開けないため選べません",
