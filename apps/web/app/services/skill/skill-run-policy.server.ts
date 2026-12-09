@@ -1,5 +1,6 @@
 import type { SkillScriptSize } from '@artifactshare/contract'
 import type { PlanTier } from '~/lib/plan-tier'
+import { computeTextSha256 } from '~/lib/sha256'
 
 const SECOND_MS = 1000
 const MINUTE_MS = 60 * SECOND_MS
@@ -47,12 +48,27 @@ export function skillRunLimits(
   return { ...SHARED_LIMITS, ...PLAN_LIMITS[tier], ...override }
 }
 
-const SCRIPT_SIZES = {
-  lite: { memoryMiB: 256, liteWeight: 1 },
-  basic: { memoryMiB: 1024, liteWeight: 4 },
+export const SCRIPT_SIZES = {
+  lite: {
+    memoryMiB: 256,
+    liteWeight: 1,
+    nodeHeapMiB: 160,
+    pythonMemoryMiB: 224,
+  },
+  basic: {
+    memoryMiB: 1024,
+    liteWeight: 4,
+    nodeHeapMiB: 768,
+    pythonMemoryMiB: 960,
+  },
 } as const satisfies Record<
   SkillScriptSize,
-  { memoryMiB: number; liteWeight: number }
+  {
+    memoryMiB: number
+    liteWeight: number
+    nodeHeapMiB: number
+    pythonMemoryMiB: number
+  }
 >
 
 export function billedLiteSeconds(size: SkillScriptSize, heldMs: number) {
@@ -171,4 +187,62 @@ export function classifyScriptExit(
   )
     return 'out-of-memory'
   return 'completed'
+}
+
+export type SkillRunRequest = {
+  workspaceId: string
+  userId: string
+  tier: PlanTier
+  versionId: string
+  files: Array<{ path: string; r2Key: string; sha256: string }>
+  script: { path: string; size: SkillScriptSize }
+  args: string[]
+  inputs: Record<string, string>
+}
+
+export function skillRunInputKey(request: SkillRunRequest): Promise<string> {
+  return computeTextSha256(
+    JSON.stringify([
+      request.versionId,
+      request.script.path,
+      request.args,
+      Object.entries(request.inputs).toSorted(([a], [b]) =>
+        a < b ? -1 : a > b ? 1 : 0,
+      ),
+    ]),
+  )
+}
+
+export type SkillRunOutput = {
+  name: string
+  size: number
+  ref: string
+  text: string | null
+}
+
+type SkillRunTiming = {
+  queuedMs: number
+  setupMs: number
+  runMs: number
+  totalMs: number
+  coldStart: boolean
+}
+
+export type SkillRunResult =
+  | {
+      status: ScriptRunStatus
+      runId: string
+      exitCode: number
+      stdout: string
+      stderr: string
+      stdoutTruncated: boolean
+      stderrTruncated: boolean
+      outputs: SkillRunOutput[]
+      timing: SkillRunTiming
+      billedLiteSeconds: number
+    }
+  | { status: 'refused'; runId: string; refusal: SkillRunRefusal }
+
+export type SkillRunnerBinding = {
+  run(request: SkillRunRequest): Promise<SkillRunResult>
 }

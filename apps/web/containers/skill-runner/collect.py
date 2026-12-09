@@ -1,0 +1,67 @@
+"""Print what one script run left behind, as one stream on stdout.
+
+The first line is JSON: the full sizes of stdout and stderr, the bytes of
+each that follow (capped), the files under files/ that are newer than the
+.started marker, their total size, and whether that total is over the limit.
+Then come the capped stdout bytes, the capped stderr bytes, and, unless the
+total is over the limit, each file's bytes in the order listed. Symlinks and
+other non-regular files are skipped.
+
+usage: collect.py RUN_DIR STDOUT_CAP STDERR_CAP MAX_TOTAL
+"""
+
+import json
+import os
+import stat
+import sys
+
+
+def head(path, cap):
+    try:
+        size = os.lstat(path).st_size
+        with open(path, "rb") as source:
+            return size, source.read(cap)
+    except FileNotFoundError:
+        return 0, b""
+
+
+def main():
+    run_dir, stdout_cap, stderr_cap, max_total = sys.argv[1], *map(int, sys.argv[2:5])
+    started = os.lstat(os.path.join(run_dir, ".started")).st_mtime_ns
+    files_dir = os.path.join(run_dir, "files")
+
+    files = []
+    for directory, _, names in os.walk(files_dir):
+        for name in names:
+            path = os.path.join(directory, name)
+            info = os.lstat(path)
+            if stat.S_ISREG(info.st_mode) and info.st_mtime_ns > started:
+                files.append((os.path.relpath(path, files_dir), path, info.st_size))
+    files.sort()
+    total = sum(size for _, _, size in files)
+    too_large = total > max_total
+
+    stdout_size, stdout = head(os.path.join(run_dir, "stdout"), stdout_cap)
+    stderr_size, stderr = head(os.path.join(run_dir, "stderr"), stderr_cap)
+    header = {
+        "stdout_size": stdout_size,
+        "stdout_bytes": len(stdout),
+        "stderr_size": stderr_size,
+        "stderr_bytes": len(stderr),
+        "files": [{"name": name, "size": size} for name, _, size in files],
+        "total": total,
+        "too_large": too_large,
+    }
+    out = sys.stdout.buffer
+    out.write(json.dumps(header).encode() + b"\n")
+    out.write(stdout)
+    out.write(stderr)
+    if not too_large:
+        for _, path, size in files:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+            with os.fdopen(fd, "rb") as source:
+                out.write(source.read(size).ljust(size, b"\0"))
+    out.flush()
+
+
+main()
