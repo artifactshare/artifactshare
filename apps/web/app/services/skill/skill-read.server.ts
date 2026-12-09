@@ -84,13 +84,48 @@ export async function getDefaultSkill(
   reader: SkillReader,
   projectId: string | null,
 ): Promise<GetDefaultSkillResult> {
+  const found = await openDefaultSkill(db, reader, projectId)
+  if (found.kind !== 'ok') return found
+  const read = await recordSkillRead(db, reader, found.skill)
+  return read.kind === 'ok' ? { ...read, source: found.source } : read
+}
+
+export async function resolveDefaultSkill(
+  db: Kysely<DB>,
+  reader: SkillReader,
+  projectId: string | null,
+): Promise<
+  | {
+      kind: 'ok'
+      source: 'project' | 'user'
+      skill: { id: string; name: string }
+    }
+  | { kind: 'none' }
+  | { kind: 'project-not-found' }
+> {
+  const found = await openDefaultSkill(db, reader, projectId)
+  if (found.kind !== 'ok') return found
+  return {
+    kind: 'ok',
+    source: found.source,
+    skill: { id: found.skill.id, name: found.skill.name },
+  }
+}
+
+async function openDefaultSkill(
+  db: Kysely<DB>,
+  reader: SkillReader,
+  projectId: string | null,
+): Promise<
+  | { kind: 'ok'; source: 'project' | 'user'; skill: LoadedSkill }
+  | { kind: 'none' }
+  | { kind: 'project-not-found' }
+> {
   const candidates = await defaultSkillCandidates(db, reader.user, projectId)
   if (candidates === null) return { kind: 'project-not-found' }
   for (const candidate of candidates) {
     const skill = await loadSkill(db, reader, candidate.skillId, null)
-    if (!skill) continue
-    const read = await recordSkillRead(db, reader, skill)
-    return read.kind === 'ok' ? { ...read, source: candidate.source } : read
+    if (skill) return { kind: 'ok', source: candidate.source, skill }
   }
   return { kind: 'none' }
 }

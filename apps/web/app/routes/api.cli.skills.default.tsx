@@ -19,9 +19,8 @@ import {
   setDefaultSkill,
   type SetDefaultSkillResult,
 } from '~/services/skill/skill-defaults.server'
-import { getDefaultSkill } from '~/services/skill/skill-read.server'
+import { resolveDefaultSkill } from '~/services/skill/skill-read.server'
 import {
-  skillGetBody,
   skillReadErrorResponse,
   skillsDisabledResponse,
 } from '~/services/skill/skill-responses.server'
@@ -40,7 +39,7 @@ export async function loader({ context, url }: Route.LoaderArgs) {
     return errorResponse('invalid-query', 'Invalid project_id.', 400)
 
   const result = await withDb((db) =>
-    getDefaultSkill(
+    resolveDefaultSkill(
       db,
       {
         user,
@@ -50,18 +49,14 @@ export async function loader({ context, url }: Route.LoaderArgs) {
       query.data.project_id ?? null,
     ),
   )
-  if (result.kind === 'none')
-    return Response.json(
-      SkillDefaultResponseSchema.parse({ source: null, skill: null }),
-    )
   if (result.kind === 'project-not-found')
     return refusalResponse('project-not-found')
-  if (result.kind !== 'ok') return skillReadErrorResponse(result)
   return Response.json(
-    SkillDefaultResponseSchema.parse({
-      source: result.source,
-      skill: skillGetBody(result.skill, url.origin),
-    }),
+    SkillDefaultResponseSchema.parse(
+      result.kind === 'ok'
+        ? { source: result.source, skill: result.skill }
+        : { source: null, skill: null },
+    ),
   )
 }
 

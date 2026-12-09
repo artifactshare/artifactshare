@@ -1916,7 +1916,7 @@ export type SkillGetResponse = z.infer<typeof SkillGetResponseSchema>
 
 export const SkillDefaultResponseSchema = z.object({
   source: z.enum(['project', 'user']).nullable(),
-  skill: SkillGetResponseSchema.nullable(),
+  skill: z.object({ id: ArtifactIdSchema, name: stringId }).nullable(),
 })
 export type SkillDefaultResponse = z.infer<typeof SkillDefaultResponseSchema>
 

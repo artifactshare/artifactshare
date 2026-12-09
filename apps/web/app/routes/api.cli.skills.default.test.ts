@@ -123,15 +123,14 @@ async function workspaceSkill(name: string) {
   return published
 }
 
-test('answers no skill, and records no read, before any default is set', async () => {
+test('answers no skill before any default is set', async () => {
   expect(await resolveDefault(owner, 'p1')).toEqual({
     status: 200,
     body: { source: null, skill: null },
   })
-  expect(readCount()).toBe(0)
 })
 
-test("a project's default wins over the user's own, which applies everywhere else", async () => {
+test("a project's default wins over the user's own, which applies everywhere else; resolving records no read", async () => {
   const projectSkill = await workspaceSkill('project-style')
   const ownSkill = await workspaceSkill('own-style')
 
@@ -155,15 +154,15 @@ test("a project's default wins over the user's own, which applies everywhere els
   const elsewhere = SkillDefaultResponseSchema.parse(
     (await resolveDefault(member)).body,
   )
-  expect([inProject.source, inProject.skill?.name]).toEqual([
-    'project',
-    'project-style',
-  ])
-  expect([elsewhere.source, elsewhere.skill?.name]).toEqual([
-    'user',
-    'own-style',
-  ])
-  expect(readCount()).toBe(2)
+  expect(inProject).toEqual({
+    source: 'project',
+    skill: { id: projectSkill.id, name: 'project-style' },
+  })
+  expect(elsewhere).toEqual({
+    source: 'user',
+    skill: { id: ownSkill.id, name: 'own-style' },
+  })
+  expect(readCount()).toBe(0)
 })
 
 test("falls back to the user's default when the project's default is a skill they cannot open", async () => {
@@ -176,7 +175,10 @@ test("falls back to the user's default when the project's default is a skill the
     (await resolveDefault(member, 'p1')).body,
   )
 
-  expect([resolved.source, resolved.skill?.id]).toEqual(['user', ownSkill.id])
+  expect(resolved).toEqual({
+    source: 'user',
+    skill: { id: ownSkill.id, name: 'own-style' },
+  })
 })
 
 test("only the project's managers or a workspace admin set its default", async () => {
