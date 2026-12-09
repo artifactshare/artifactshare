@@ -8,6 +8,7 @@ import {
   DotsThreeIcon,
   FolderDashedIcon,
   ChatTextIcon,
+  PuzzlePieceIcon,
   StackIcon,
 } from '@phosphor-icons/react'
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
@@ -121,6 +122,12 @@ const actionsClassName =
   'ml-auto inline-flex min-w-0 shrink-0 items-center justify-end gap-1.5 max-phone:col-start-3 max-phone:row-span-2 max-phone:self-stretch max-phone:gap-1'
 const compactActionClassName =
   'max-phone:h-touch-target max-phone:w-compact-action-width max-phone:p-0'
+const panelEntryClassName = cn(
+  'text-muted-foreground hover:bg-accent hover:text-foreground px-comment-actions-inline [&_svg]:size-icon-comment h-7 gap-1.5 rounded-[var(--r-sm)] text-sm',
+  'max-viewer:w-auto max-viewer:min-w-8 max-viewer:justify-center max-viewer:px-1.5 max-viewer:[&>span:first-of-type]:hidden',
+  'max-phone:relative',
+  compactActionClassName,
+)
 
 interface ViewerChromeProps {
   bodyHref?: string
@@ -175,6 +182,8 @@ interface ViewerChromeProps {
   commentCount?: number
   presence?: ReadonlyArray<ViewerPresence>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
+  skillOpen?: boolean
+  onSkillToggle?: (returnFocusTo: HTMLElement | null) => void
   viewerListOpen?: boolean
   onViewerListEntrySelect?: (
     from: 'meta' | 'menu',
@@ -261,6 +270,8 @@ export function ViewerChrome({
   commentCount = 0,
   presence = emptyPresence,
   onCommentsOpen,
+  skillOpen = false,
+  onSkillToggle,
   viewerListOpen = false,
   onViewerListEntrySelect,
   onCopyMarkdown,
@@ -394,6 +405,8 @@ export function ViewerChrome({
           presence={presence}
           canMove={canMove}
           onCommentsOpen={onCommentsOpen}
+          skillOpen={skillOpen}
+          onSkillToggle={onSkillToggle}
           showViewerListMenuItem={showViewerListEntry}
           onViewerListEntrySelect={onViewerListEntrySelect}
           onHistoryOpenChange={onHistoryOpenChange}
@@ -825,6 +838,8 @@ interface ViewerActionsProps {
   historyLabel: string
   moreButtonRef: RefObject<HTMLButtonElement | null>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
+  skillOpen: boolean
+  onSkillToggle?: (returnFocusTo: HTMLElement | null) => void
   showViewerListMenuItem: boolean
   onViewerListEntrySelect?: (
     from: 'meta' | 'menu',
@@ -865,6 +880,8 @@ function ViewerActions(props: ViewerActionsProps) {
     historyLabel,
     moreButtonRef,
     onCommentsOpen,
+    skillOpen,
+    onSkillToggle,
     showViewerListMenuItem,
     onViewerListEntrySelect,
     onHistoryOpenChange,
@@ -937,6 +954,12 @@ function ViewerActions(props: ViewerActionsProps) {
           onClick={canChangeVisibility ? onVisibilityOpen : undefined}
         />
       ) : null}
+      <SkillEntryButton
+        user={user}
+        open={skillOpen}
+        onToggle={onSkillToggle}
+        translator={translator}
+      />
       {user && commentsAvailable ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -945,12 +968,7 @@ function ViewerActions(props: ViewerActionsProps) {
               type="button"
               variant="ghost"
               size="sm"
-              className={cn(
-                'text-muted-foreground hover:bg-accent hover:text-foreground px-comment-actions-inline [&_svg]:size-icon-comment h-7 gap-1.5 rounded-[var(--r-sm)] text-sm',
-                'max-viewer:w-auto max-viewer:min-w-8 max-viewer:justify-center max-viewer:px-1.5 max-viewer:[&>span:first-of-type]:hidden',
-                'max-phone:relative',
-                compactActionClassName,
-              )}
+              className={panelEntryClassName}
               aria-label={t('comments.entry')}
               onClick={() => onCommentsOpen?.(commentsButtonRef.current)}
             >
@@ -1239,6 +1257,40 @@ function ViewerFilingLocation({
   )
 }
 
+function SkillEntryButton({
+  user,
+  open,
+  onToggle,
+  translator: { t },
+}: {
+  user: UserInfo | null
+  open: boolean
+  onToggle?: (returnFocusTo: HTMLElement | null) => void
+  translator: ReturnType<typeof useT>
+}) {
+  if (!user || !onToggle) return null
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={cn(panelEntryClassName, 'max-phone:hidden')}
+          aria-label={t('skill.panel.entry')}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          onClick={(event) => onToggle(event.currentTarget)}
+        >
+          <PuzzlePieceIcon aria-hidden="true" />
+          <span>{t('skill.panel.entry')}</span>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{t('skill.panel.title')}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 function ViewerOverflowMenu({
   user,
   bodyHref,
@@ -1250,6 +1302,8 @@ function ViewerOverflowMenu({
   onVisibilityOpen,
   historyLabel,
   onHistoryOpenChange,
+  skillOpen,
+  onSkillToggle,
   showViewerListMenuItem,
   onViewerListEntrySelect,
   canMove,
@@ -1258,7 +1312,7 @@ function ViewerOverflowMenu({
   translator,
 }: ViewerActionsProps) {
   const { t } = translator
-  const historyOpeningRef = useRef(false)
+  const panelOpeningRef = useRef(false)
   if (!user && !bodyHref) return null
   return (
     <DropdownMenu>
@@ -1282,8 +1336,8 @@ function ViewerOverflowMenu({
         align="end"
         className="w-60"
         onCloseAutoFocus={(event) => {
-          if (!historyOpeningRef.current) return
-          historyOpeningRef.current = false
+          if (!panelOpeningRef.current) return
+          panelOpeningRef.current = false
           event.preventDefault()
         }}
       >
@@ -1311,7 +1365,7 @@ function ViewerOverflowMenu({
             <DropdownMenuItem
               data-viewer-history-menu-item
               onSelect={() => {
-                historyOpeningRef.current = true
+                panelOpeningRef.current = true
                 onHistoryOpenChange?.(true, {
                   returnFocusTo: moreButtonRef.current,
                 })
@@ -1319,6 +1373,18 @@ function ViewerOverflowMenu({
             >
               {historyLabel}
             </DropdownMenuItem>
+            {onSkillToggle ? (
+              <DropdownMenuItem
+                className="phone:hidden"
+                onSelect={() => {
+                  if (skillOpen) return
+                  panelOpeningRef.current = true
+                  onSkillToggle(moreButtonRef.current)
+                }}
+              >
+                {t('skill.panel.title')}
+              </DropdownMenuItem>
+            ) : null}
             {showViewerListMenuItem ? (
               <DropdownMenuItem
                 data-viewer-list-menu-item
