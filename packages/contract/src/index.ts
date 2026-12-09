@@ -670,6 +670,37 @@ export const UploadWarningSchema = z.object({
 })
 export type UploadWarning = z.infer<typeof UploadWarningSchema>
 
+const SkillCheckSkillSchema = z.object({
+  skill_id: ArtifactIdSchema,
+  name: stringId,
+  version: z.number().int().positive(),
+})
+
+export const SkillCheckSchema = z
+  .object({
+    status: z.enum([
+      'match',
+      'different_skill',
+      'older_version',
+      'not_read',
+      'no_default',
+    ]),
+    used: SkillCheckSkillSchema.optional().describe(
+      'The skill version the sharer read in the 2 hours before the share.',
+    ),
+    expected: SkillCheckSkillSchema.optional().describe(
+      "The current version of the destination's default skill.",
+    ),
+    message: z
+      .string()
+      .min(1)
+      .describe('What this means and, when they differ, what to do next.'),
+  })
+  .describe(
+    "How the share compares with the destination's default skill. Present only where the workspace has skills turned on and there is a default skill or a skill read to compare. The share is saved either way.",
+  )
+export type SkillCheck = z.infer<typeof SkillCheckSchema>
+
 export const ArtifactUploadResponseSchema = z.object({
   id: stringId,
   versionId: stringId,
@@ -686,6 +717,7 @@ export const ArtifactUploadResponseSchema = z.object({
   /** Present only for publish-key requests. */
   created: z.boolean().optional(),
   warnings: z.array(UploadWarningSchema).optional(),
+  skill_check: SkillCheckSchema.optional(),
 })
 export type ArtifactUploadResponse = z.infer<
   typeof ArtifactUploadResponseSchema
@@ -703,6 +735,7 @@ export const ArtifactVersionUpdateResponseSchema = z.object({
     .optional(),
   /** Static-site replacement responses include this field. */
   artifactKind: UploadArtifactKindSchema.optional(),
+  skill_check: SkillCheckSchema.optional(),
 })
 export type ArtifactVersionUpdateResponse = z.infer<
   typeof ArtifactVersionUpdateResponseSchema
@@ -959,6 +992,7 @@ export const ArtifactAppendResponseSchema = z.object({
   versionId: stringId,
   shareUrl: url.optional(),
   artifactKind: UploadArtifactKindSchema.optional(),
+  skill_check: SkillCheckSchema.optional(),
 })
 export type ArtifactAppendResponse = z.infer<
   typeof ArtifactAppendResponseSchema
