@@ -650,6 +650,19 @@ export interface SchemaColumns {
     user_id: 'notnull'
     version_id: 'notnull'
   }
+  skill_runs: {
+    billed_lite_seconds: 'notnull'
+    exit_code: 'nullable'
+    id: 'notnull'
+    script_path: 'notnull'
+    skill_shareable_id: 'notnull'
+    started_at: 'notnull'
+    status: 'notnull'
+    user_id: 'nullable'
+    version_id: 'notnull'
+    wall_ms: 'notnull'
+    workspace_id: 'notnull'
+  }
   skill_scripts: {
     kind: 'notnull'
     path: 'notnull'
