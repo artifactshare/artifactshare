@@ -123,6 +123,56 @@ export async function projectDefaultSkills(
   )
 }
 
+export type ProjectSkillChoice = {
+  id: string
+  name: string
+  description: string
+  membersCanOpen: boolean
+}
+
+export async function projectSkillChoices(
+  db: Kysely<DB>,
+  user: SessionUser,
+  projectId: string,
+): Promise<ProjectSkillChoice[]> {
+  const rows = await visibleShareables(
+    db,
+    {
+      kind: 'workspace',
+      viewerUserId: user.id,
+      workspaceId: user.workspaceId,
+    },
+    nowIso(),
+  )
+    .innerJoin(
+      'skill_versions',
+      'skill_versions.version_id',
+      'shareables.current_version_id',
+    )
+    .select([
+      'shareables.id',
+      'shareables.visibility',
+      'shareables.container_id',
+      'skill_versions.name',
+      'skill_versions.description',
+    ])
+    .where('shareables.artifact_kind', '=', 'skill')
+    .orderBy('skill_versions.name')
+    .orderBy('shareables.id')
+    .execute()
+  return rows
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      membersCanOpen: membersCanOpen(
+        { visibility: row.visibility, containerId: row.container_id },
+        projectId,
+      ),
+    }))
+    .sort((a, b) => Number(b.membersCanOpen) - Number(a.membersCanOpen))
+}
+
 async function projectEditAccess(
   db: Kysely<DB>,
   user: SessionUser,
