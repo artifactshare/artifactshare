@@ -27,6 +27,7 @@ function config(file, env) {
 const app = config('wrangler.production.jsonc')
 const alerts = config('wrangler.alerts.jsonc', 'production')
 const ogImage = config('wrangler.og-image.jsonc', 'production')
+const skillRunner = config('wrangler.skill-runner.jsonc', 'production')
 const sandbox = config('wrangler.sandbox.jsonc', 'production')
 const previewApp = config('wrangler.jsonc')
 const previewSandbox = config('wrangler.sandbox.jsonc')
@@ -105,12 +106,13 @@ test('default deployment runner invokes only the ordered Wrangler commands and p
   }
 })
 
-test('production configs preserve the four public Worker entrypoints', () => {
+test('production configs preserve the five public Worker entrypoints', () => {
   assert.match(app.main, /\/workers\/app\.ts$/u)
   assert.match(alerts.main, /\/workers\/alerts\.ts$/u)
   assert.match(ogImage.main, /\/workers\/og-image\.ts$/u)
+  assert.match(skillRunner.main, /\/workers\/skill-runner\.ts$/u)
   assert.match(sandbox.main, /\/workers\/sandbox\.ts$/u)
-  for (const worker of [app, alerts, ogImage, sandbox]) {
+  for (const worker of [app, alerts, ogImage, skillRunner, sandbox]) {
     assert.equal(worker.vars.APP_ENV, 'production')
     assert.ok(worker.name)
   }
@@ -135,6 +137,19 @@ test('production app and sandbox share D1 and artifact storage', () => {
   assert.equal(app.r2_buckets[0].bucket_name, sandbox.r2_buckets[0].bucket_name)
   assert.equal(app.services[0].service, ogImage.name)
   assert.equal(app.tail_consumers[0].service, alerts.name)
+})
+
+test('production skill runner reads skill files from the app bucket in containers', () => {
+  assert.equal(skillRunner.name, 'artifactshare-skill-runner')
+  assert.equal(skillRunner.r2_buckets[0].binding, 'BUCKET')
+  assert.equal(
+    skillRunner.r2_buckets[0].bucket_name,
+    app.r2_buckets[0].bucket_name,
+  )
+  assert.deepEqual(
+    skillRunner.containers.map((container) => container.class_name),
+    ['SkillScriptContainer'],
+  )
 })
 
 test('app and sandbox logs redact credential query strings in every environment', () => {
@@ -174,6 +189,25 @@ test('production deployment keeps migration and Workers in one order', () => {
   )
 })
 
+test('the skill runner deploys in its own job after the app, so its failure cannot hold back the app', () => {
+  const runner = workflow.jobs['skill-runner']
+  assert.equal(runner.needs, 'deploy')
+  assert.equal(runner.if, workflow.jobs.deploy.if)
+  assert.equal(runner.environment.name, 'production')
+  assert.equal(workflow.jobs.deploy.needs, undefined)
+  assert.doesNotMatch(JSON.stringify(workflow.jobs.deploy), /skill-runner/u)
+  for (const script of ['build:production:topology', 'deploy:production:built'])
+    assert.doesNotMatch(webPackage.scripts[script], /skill-runner/u)
+  assert.equal(
+    webPackage.scripts['deploy:production:skill-runner'],
+    'WRANGLER_LOG_PATH=../../.wrangler/logs pnpm exec wrangler deploy -c wrangler.skill-runner.jsonc --env production',
+  )
+  assert.equal(
+    app.services.find((service) => service.binding === 'SKILL_RUNNER'),
+    undefined,
+  )
+})
+
 test('production writes require the protected environment and never a pull request', () => {
   assert.equal(workflow.on.pull_request, undefined)
   assert.deepEqual(workflow.on.push.branches, ['main'])
@@ -193,12 +227,25 @@ test('production writes require the protected environment and never a pull reque
   assert.equal(workflow.concurrency['cancel-in-progress'], false)
 })
 
-test('both modes verify SHA before one token-free prebuild and only the production write step gets credentials', () => {
-  const buildCommand =
-    'pnpm --filter @artifactshare/web build:production:topology'
-  const writeCommand =
-    'pnpm --filter @artifactshare/web deploy:production:built'
-  for (const name of ['shadow', 'deploy']) {
+test('every job verifies SHA before one token-free prebuild and only its production write step gets credentials', () => {
+  const topology = 'pnpm --filter @artifactshare/web build:production:topology'
+  for (const [name, buildCommand, writeCommand] of [
+    [
+      'shadow',
+      topology,
+      'pnpm --filter @artifactshare/web deploy:production:built',
+    ],
+    [
+      'deploy',
+      topology,
+      'pnpm --filter @artifactshare/web deploy:production:built',
+    ],
+    [
+      'skill-runner',
+      'pnpm --filter @artifactshare/web build:skill-runner:production',
+      'pnpm --filter @artifactshare/web deploy:production:skill-runner',
+    ],
+  ]) {
     const job = workflow.jobs[name]
     const steps = job.steps
     const buildIndex = steps.findIndex((step) => step.run === buildCommand)

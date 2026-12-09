@@ -48,6 +48,24 @@ describe('parseSkillManifest', () => {
     ])
   })
 
+  test.each(['scripts/hello.rb', 'scripts/report', 'scripts/format.PY'])(
+    'refuses %s as pure because the server has no runtime for it, and accepts it as local',
+    (script) => {
+      const folder = new Set(['/SKILL.md', `/${script}`])
+      const declared = (kind: string) =>
+        skillMd(
+          `name: notes\ndescription: Notes.\nmetadata:\n  artifactshare:\n    scripts:\n      ${script}: { kind: ${kind} }`,
+        )
+
+      expect(parseSkillManifest(declared('pure'), folder)).toEqual({
+        kind: 'invalid',
+        path: 'SKILL.md',
+        problem: `${script} is declared pure, but the server runs a pure script only if its name ends in .py, .js, .mjs, .cjs, .ts, or .sh; rename it, or declare it local or network`,
+      })
+      expect(parseSkillManifest(declared('local'), folder).kind).toBe('ok')
+    },
+  )
+
   test('accepts CRLF line endings and a byte order mark', () => {
     const crlf = `﻿${VALID.replaceAll('\n', '\r\n')}`
     expect(parseSkillManifest(crlf, FOLDER).kind).toBe('ok')

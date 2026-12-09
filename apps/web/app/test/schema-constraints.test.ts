@@ -599,6 +599,43 @@ describe.each(currentSchemaSources)('constraints (%s)', (_name, create) => {
     expect(count(sqlite, 'SELECT COUNT(*) AS n FROM version_skills')).toBe(0)
   })
 
+  test('keeps skill run usage after the skill and its user are deleted', () => {
+    insertUser(sqlite, { id: 'u2' })
+    insertShareable(sqlite, { id: 's1', artifactKind: 'skill' })
+    insertVersion(sqlite, { id: 'v1', artifactKind: 'static_site' })
+    const run = (id: string, status: string, billed = 0) =>
+      insert(sqlite, 'skill_runs', {
+        id,
+        workspace_id: 'ws1',
+        user_id: 'u2',
+        skill_shareable_id: 's1',
+        version_id: 'v1',
+        script_path: '/scripts/count.py',
+        status,
+        exit_code: null,
+        wall_ms: 10,
+        billed_lite_seconds: billed,
+        started_at: AT,
+      })
+    run('r1', 'completed', 4)
+    run('r2', 'quota-exceeded')
+    expect(() => run('r3', 'killed')).toThrow()
+    expect(() => run('r4', 'completed', -1)).toThrow()
+
+    sqlite.exec("DELETE FROM shareables WHERE id = 's1'")
+    sqlite.exec("DELETE FROM users WHERE id = 'u2'")
+    expect(
+      sqlite
+        .prepare(
+          'SELECT id, user_id, billed_lite_seconds FROM skill_runs ORDER BY id',
+        )
+        .all(),
+    ).toEqual([
+      { id: 'r1', user_id: null, billed_lite_seconds: 4 },
+      { id: 'r2', user_id: null, billed_lite_seconds: 0 },
+    ])
+  })
+
   test('bounds version labels', () => {
     insertShareable(sqlite, { id: 's1' })
     insertVersion(sqlite, { id: 'v1' })

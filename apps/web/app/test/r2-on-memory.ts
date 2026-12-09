@@ -1,12 +1,13 @@
 // An R2Bucket-shaped binding over a Map, so worker and service tests run the
 // real storage module instead of a fake `getArtifact`. It covers what the
-// product calls: put() with httpMetadata, and get() with and without a Range
-// header. A ranged get returns the requested slice as the body and keeps `size`
-// at the whole object's length, as R2 does, so the product derives
-// Content-Range from the object rather than from the request.
+// product calls: put() with httpMetadata and customMetadata, get() with and
+// without a Range header, prefix list(), and delete(). A ranged get returns the
+// requested slice as the body and keeps `size` at the whole object's length, as
+// R2 does, so the product derives Content-Range from the object.
 type StoredObject = {
   bytes: Uint8Array
   contentType: string | undefined
+  customMetadata: Record<string, string> | undefined
   uploaded: Date
 }
 
@@ -59,6 +60,7 @@ function storedResponse(
     httpMetadata: stored.contentType
       ? { contentType: stored.contentType }
       : undefined,
+    customMetadata: stored.customMetadata,
     range: range ?? undefined,
     get body(): ReadableStream<Uint8Array> {
       return new Response(copy() as BodyInit).body!
@@ -79,6 +81,9 @@ export function r2OnMemory(): R2Bucket {
         contentType: options?.httpMetadata
           ? (options.httpMetadata as R2HTTPMetadata).contentType
           : undefined,
+        customMetadata: options?.customMetadata
+          ? { ...options.customMetadata }
+          : undefined,
         uploaded: UPLOADED_AT,
       }
       objects.set(key, stored)
@@ -95,9 +100,20 @@ export function r2OnMemory(): R2Bucket {
         ),
       )
     },
-    delete: unsupported,
+    delete: (keys: string | string[]) => {
+      for (const key of [keys].flat()) objects.delete(key)
+      return Promise.resolve()
+    },
     head: unsupported,
-    list: unsupported,
+    list: (options?: R2ListOptions) =>
+      Promise.resolve({
+        objects: [...objects]
+          .filter(([key]) => key.startsWith(options?.prefix ?? ''))
+          .toSorted(([a], [b]) => (a < b ? -1 : 1))
+          .map(([key, stored]) => storedResponse(key, stored, null)),
+        truncated: false,
+        delimitedPrefixes: [],
+      }),
     createMultipartUpload: unsupported,
     resumeMultipartUpload: unsupported,
   } as unknown as R2Bucket

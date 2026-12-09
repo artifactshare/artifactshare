@@ -53,6 +53,10 @@
       "binding": "OG_IMAGE_WORKER",
       "service": "artifactshare-og-image-public-preview",
     },
+    {
+      "binding": "SKILL_RUNNER",
+      "service": "artifactshare-skill-runner-public-preview",
+    },
   ],
   "triggers": { "crons": ["*/5 * * * *"] },
   "migrations": [

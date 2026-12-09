@@ -6,6 +6,10 @@ import {
 } from '@artifactshare/contract'
 import { parse } from 'yaml'
 import { normalizeBundlePath } from '~/lib/static-site-bundle-paths'
+import {
+  PURE_SCRIPT_EXTENSIONS,
+  pureScriptRuntime,
+} from './skill-run-policy.server'
 
 export const SKILL_ENTRYPOINT = '/SKILL.md'
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
@@ -94,6 +98,10 @@ export function parseSkillManifest(
     if (!size.success)
       return invalid(
         `${rawPath} has unknown size ${JSON.stringify(entry.size)}; use lite or basic`,
+      )
+    if (kind.data === 'pure' && !pureScriptRuntime(path))
+      return invalid(
+        `${rawPath} is declared pure, but the server runs a pure script only if its name ends in ${PURE_SCRIPT_EXTENSIONS}; rename it, or declare it local or network`,
       )
     scripts.set(path, { path, kind: kind.data, size: size.data })
   }

@@ -889,6 +889,35 @@ CREATE INDEX version_skills_skill_version_id ON version_skills(skill_version_id)
 CREATE INDEX version_skills_matched_read_id ON version_skills(matched_read_id);
 
 -- ────────────────────────────────────────────────
+-- skill_runs
+-- One row per run_skill_script call on a script the caller can open, run or
+-- refused, for usage reporting. The skill runner Worker's per-workspace gate
+-- keeps its own counters. Skill, version and script are log values without
+-- foreign keys; billed_lite_seconds counts a basic script four times.
+-- ────────────────────────────────────────────────
+
+CREATE TABLE skill_runs (
+  id                  TEXT PRIMARY KEY,
+  workspace_id        TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id             TEXT REFERENCES users(id) ON DELETE SET NULL,
+  skill_shareable_id  TEXT NOT NULL,
+  version_id          TEXT NOT NULL,
+  script_path         TEXT NOT NULL,
+  status              TEXT NOT NULL CHECK (status IN (
+                        'completed', 'timeout', 'out-of-memory', 'output-too-large',
+                        'cli-only', 'unsupported-runtime', 'skill-not-approved',
+                        'rate-limited', 'repeated', 'quota-exceeded', 'busy',
+                        'runner-unavailable'
+                      )),
+  exit_code           INTEGER,
+  wall_ms             INTEGER NOT NULL CHECK (wall_ms >= 0),
+  billed_lite_seconds INTEGER NOT NULL CHECK (billed_lite_seconds >= 0),
+  started_at          TEXT NOT NULL
+);
+CREATE INDEX skill_runs_workspace_id_started_at ON skill_runs(workspace_id, started_at);
+CREATE INDEX skill_runs_user_id ON skill_runs(user_id);
+
+-- ────────────────────────────────────────────────
 -- comments
 -- ────────────────────────────────────────────────
 -- comment_threads は成果物上の 1 会話。本文範囲に紐づく情報は

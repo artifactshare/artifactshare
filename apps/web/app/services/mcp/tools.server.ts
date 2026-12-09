@@ -100,6 +100,8 @@ import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import { assertNever } from '~/lib/assert-never'
 import { recordSkillCheck } from '~/services/skill/skill-check.server'
 import type { SkillReader } from '~/services/skill/skill-read.server'
+import { readSkillRunOutput } from '~/services/skill/skill-run-outputs.server'
+import { env } from 'cloudflare:workers'
 
 export {
   capSource,
@@ -118,6 +120,25 @@ const titleOverrideInput = z
   .string()
   .optional()
   .transform((value) => value?.trim().slice(0, MAX_TITLE_OVERRIDE_LENGTH))
+
+const OUTPUT_REF_INPUT = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    'An output_ref from run_skill_script, in place of content: the file the script wrote becomes the source. It works for 24 hours, for the user who ran the script.',
+  )
+
+function contentInput(ctx: McpRequestContext, description: string) {
+  const content = z.string().min(1).describe(description)
+  return ctx.skillsEnabled ? content.optional() : content
+}
+
+function outputRefInput(ctx: McpRequestContext): {
+  output_ref?: typeof OUTPUT_REF_INPUT
+} {
+  return ctx.skillsEnabled ? { output_ref: OUTPUT_REF_INPUT } : {}
+}
 
 const IDEMPOTENCY_WINDOW_MS = 10 * 60_000
 const CONNECT_AI_AGENTS_URL = `https://${APEX_HOST}/connect#${CONNECT_AI_AGENTS_ANCHOR}`
@@ -410,17 +431,16 @@ export function registerArtifactTools(
     {
       title: 'Share artifact',
       description: toolDescription(
-        'Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs. The visibility input controls who can view the artifact, and project_id files it under an existing project.',
+        `Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs.${ctx.skillsEnabled ? ' To share a file run_skill_script wrote, pass its output_ref instead of content.' : ''} The visibility input controls who can view the artifact, and project_id files it under an existing project.`,
       ),
       outputSchema: ARTIFACT_OUTPUT_SCHEMA,
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
       inputSchema: {
-        content: z
-          .string()
-          .min(1)
-          .describe(
-            'The full HTML or Markdown source to share. Do not pass a local file path; MCP cannot read the user’s filesystem.',
-          ),
+        content: contentInput(
+          ctx,
+          'The full HTML or Markdown source to share. Do not pass a local file path; MCP cannot read the user’s filesystem.',
+        ),
+        ...outputRefInput(ctx),
         title: titleOverrideInput.describe(
           'Display title. Defaults to the title found in the content.',
         ),
@@ -474,8 +494,11 @@ export function registerArtifactTools(
       if (permission.kind !== 'allowed') return permissionError(permission)
       const wsLimited = await perWorkspaceLimit(ctx, user.workspaceId)
       if (wsLimited) return wsLimited
+      const source = await artifactSource(user, args)
+      if (source.kind === 'error') return source.error
+      const { content } = source
 
-      const format = inferFormat(args.content, args.format)
+      const format = inferFormat(content, args.format ?? source.format)
       const grantEmails = args.grant_emails ?? []
       const containerId = args.project_id ?? null
       if (args.visibility === 'project' && !containerId) {
@@ -494,7 +517,7 @@ export function registerArtifactTools(
         visibility,
         grantEmails,
         title,
-        content: args.content,
+        content,
         containerId,
         linkExpiresAt: args.link_expires_at,
       })
@@ -510,7 +533,7 @@ export function registerArtifactTools(
         return existingArtifactResult(ctx, user, twin.shareableId, visibility)
       }
 
-      const file = buildArtifactFile(args.content, format)
+      const file = buildArtifactFile(content, format)
       const result = await publish({
         actor: mcpActor(ctx, user),
         db: ctx.db,
@@ -609,7 +632,7 @@ export function registerArtifactTools(
     {
       title: 'Update artifact',
       description: toolDescription(
-        'Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source. Use an artifact id returned by share_artifact or list_artifacts.',
+        `Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source${ctx.skillsEnabled ? '; to use a file run_skill_script wrote, pass its output_ref instead' : ''}. Use an artifact id returned by share_artifact or list_artifacts.`,
       ),
       outputSchema: UPDATE_OUTPUT_SCHEMA,
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
@@ -617,12 +640,11 @@ export function registerArtifactTools(
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from share_artifact or list_artifacts.',
         ),
-        content: z
-          .string()
-          .min(1)
-          .describe(
-            'The new HTML or Markdown source for this artifact. Do not pass a local file path; MCP cannot read the user’s filesystem.',
-          ),
+        content: contentInput(
+          ctx,
+          'The new HTML or Markdown source for this artifact. Do not pass a local file path; MCP cannot read the user’s filesystem.',
+        ),
+        ...outputRefInput(ctx),
         format: z
           .enum(['html', 'markdown'])
           .optional()
@@ -638,9 +660,12 @@ export function registerArtifactTools(
       if (permission.kind !== 'allowed') return permissionError(permission)
       const wsLimited = await perWorkspaceLimit(ctx, user.workspaceId)
       if (wsLimited) return wsLimited
+      const source = await artifactSource(user, args)
+      if (source.kind === 'error') return source.error
+      const { content } = source
 
-      const format = inferFormat(args.content, args.format)
-      const file = buildArtifactFile(args.content, format)
+      const format = inferFormat(content, args.format ?? source.format)
+      const file = buildArtifactFile(content, format)
       const result = await publish({
         actor: mcpActor(ctx, user),
         db: ctx.db,
@@ -668,7 +693,7 @@ export function registerArtifactTools(
           workspaceId: user.workspaceId,
           clientId: ctx.identity.clientId,
           action: 'update',
-          contentHash: await computeTextSha256(`${format}\n${args.content}`),
+          contentHash: await computeTextSha256(`${format}\n${content}`),
         })
       } catch (err) {
         logErrorDiagnostic('mcp_update_record_failed', err, {
@@ -1598,6 +1623,81 @@ async function existingArtifactResult(
     link_expires_at: summary?.linkExpiresAt ?? null,
     visibility_label: scopeLabel(visibility, user.locale),
   })
+}
+
+async function artifactSource(
+  user: McpUser,
+  args: { content?: string | undefined; output_ref?: string | undefined },
+): Promise<
+  | { kind: 'ok'; content: string; format: Format | undefined }
+  | { kind: 'error'; error: ToolTextResult }
+> {
+  const invalid = (message: string, hint: string) =>
+    ({
+      kind: 'error',
+      error: toolError({
+        code: 'invalid-input',
+        message,
+        recoverable_by: 'agent',
+        hint,
+      }),
+    }) as const
+  if (args.output_ref === undefined) {
+    if (args.content === undefined)
+      return invalid(
+        'Pass the document as content, or an output_ref from run_skill_script.',
+        'Pass content with the full source.',
+      )
+    return { kind: 'ok', content: args.content, format: undefined }
+  }
+  if (args.content !== undefined)
+    return invalid(
+      'Pass content or output_ref, not both.',
+      'Drop content to share the run output, or drop output_ref.',
+    )
+  const read = await readSkillRunOutput(
+    env.BUCKET,
+    args.output_ref,
+    user.id,
+    Date.now(),
+  )
+  if (read.kind !== 'ok')
+    return {
+      kind: 'error',
+      error: toolError({
+        code:
+          read.kind === 'expired'
+            ? 'output-ref-expired'
+            : 'output-ref-not-found',
+        message:
+          read.kind === 'expired'
+            ? 'That run output is more than 24 hours old and is gone.'
+            : 'No run output with that output_ref is available to you. An output_ref works only for the user who ran the script.',
+        recoverable_by: 'agent',
+        hint: 'Run the script again with run_skill_script and pass the new output_ref.',
+      }),
+    }
+  let content: string
+  try {
+    content = new TextDecoder('utf-8', { fatal: true }).decode(read.bytes)
+  } catch {
+    return invalid(
+      `${read.name} is not text, so it cannot be shared as HTML or Markdown.`,
+      'Share an HTML or Markdown output instead.',
+    )
+  }
+  if (content.length === 0)
+    return invalid(
+      `${read.name} is empty.`,
+      'Share an output that has content.',
+    )
+  return { kind: 'ok', content, format: formatOfName(read.name) }
+}
+
+function formatOfName(name: string): Format | undefined {
+  if (/\.html?$/iu.test(name)) return 'html'
+  if (/\.(?:md|markdown)$/iu.test(name)) return 'markdown'
+  return undefined
 }
 
 export function buildArtifactFile(content: string, format: Format): File {

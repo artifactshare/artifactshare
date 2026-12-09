@@ -19,12 +19,24 @@ import {
   skillGetBody,
 } from '~/services/skill/skill-responses.server'
 import {
+  PURE_SCRIPT_EXTENSIONS,
+  SCRIPT_SIZES,
+  skillRunLimits,
+  type ScriptRunStatus,
+} from '~/services/skill/skill-run-policy.server'
+import {
+  runSkillScript,
+  type RunSkillScriptOutcome,
+  type SkillRunRefusedCode,
+} from '~/services/skill/skill-run.server'
+import {
   mcpUserAsSessionUser,
   type McpRequestContext,
   type McpUser,
 } from './identity.server'
 import {
   READ_ONLY_ANNOTATIONS,
+  jsonResult,
   mcpOutputField,
   perUserLimit,
   toolDescription,
@@ -34,7 +46,7 @@ import {
 } from './tool-support.server'
 
 export const SKILL_INSTRUCTIONS =
-  "Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill) and follow the SKILL.md it returns. Read only the reference files it needs with read_skill_file. A script whose kind is not pure needs the user's machine: run it through the Artifact Share CLI (`npx --yes @artifactshare/cli skill path <skill-id>`), never here."
+  "Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill) and follow the SKILL.md it returns. Read only the reference files it needs with read_skill_file. Run a script whose kind is pure with run_skill_script, and share a file it wrote by passing its output_ref to share_artifact instead of copying the content. A script whose kind is not pure needs the user's machine: run it through the Artifact Share CLI (`npx --yes @artifactshare/cli skill path <skill-id>`), never here. When a script cannot run, follow SKILL.md's fallback for that step and tell the user the step was skipped."
 
 const SCRIPT_FIELDS = z.object({
   kind: SkillScriptKindSchema,
@@ -78,6 +90,80 @@ const READ_SKILL_FILE_OUTPUT_SCHEMA = {
   encoding: z.enum(['utf-8', 'base64']),
   content: z.string(),
   script: SCRIPT_FIELDS.optional(),
+}
+
+const INPUT_NAME = /^(?:(?!\.\.?\/)[\w.-]+\/)*(?!\.\.?$)[\w.-]+$/u
+const MAX_INPUT_FILES = 32
+const MAX_INPUT_BYTES = 10 * 1024 * 1024
+const MAX_ARGS = 64
+const MAX_ARG_CHARS = 4096
+
+const RUN_LIMITS = skillRunLimits('free')
+const RUN_SECONDS = RUN_LIMITS.runTimeoutMs / 1000
+const LITE_MB = SCRIPT_SIZES.lite.memoryMiB
+const BASIC_GB = SCRIPT_SIZES.basic.memoryMiB / 1024
+const OUTPUT_MB = RUN_LIMITS.outputMaxBytes / (1024 * 1024)
+const OUTPUT_FILES = RUN_LIMITS.outputMaxFiles
+
+const SKIP_STEP =
+  "Follow SKILL.md's fallback for this step and tell the user the step was skipped."
+const RUN_ON_CLI =
+  "The user's own agent can run it on their machine with the Artifact Share CLI."
+
+const RUN_MESSAGES = {
+  'cli-only': `This script needs the user's machine or the network, so it does not run here. ${SKIP_STEP} ${RUN_ON_CLI}`,
+  'unsupported-runtime': `This script is declared pure, but the server runs only scripts whose name ends in ${PURE_SCRIPT_EXTENSIONS}, so it does not run here. ${SKIP_STEP} ${RUN_ON_CLI}`,
+  'skill-not-approved': `${SKILL_NOT_APPROVED_MESSAGE} ${SKIP_STEP}`,
+  'rate-limited': `Too many script runs in the last minute. Try again after retry_at, or ${lowerFirst(SKIP_STEP)}`,
+  repeated: `This script already ran ${RUN_LIMITS.sameInputRuns} times with the same input in the last ${RUN_LIMITS.sameInputWindowMs / 60_000} minutes. Reuse an earlier result instead of running it again.`,
+  busy: `Every script slot for this workspace stayed in use for ${RUN_LIMITS.queueWaitMs / 1000} seconds. Try again after retry_at, or ${lowerFirst(SKIP_STEP)}`,
+  'quota-exceeded': `This workspace has used this month's script time, so scripts run here again from retry_at. Sharing still works. ${SKIP_STEP} ${RUN_ON_CLI}`,
+  'runner-unavailable': `The script runner is not available here, so the script did not run. ${SKIP_STEP} ${RUN_ON_CLI}`,
+  timeout: `The script ran past its ${RUN_SECONDS}-second limit and was stopped; stdout and stderr hold what it printed before then. ${SKIP_STEP} ${RUN_ON_CLI}`,
+  'out-of-memory': `The script ran out of memory (${LITE_MB} MB, or ${BASIC_GB} GB for a script declared basic). ${SKIP_STEP} ${RUN_ON_CLI}`,
+  'output-too-large': `The script wrote more than ${OUTPUT_MB} MB of output or more than ${OUTPUT_FILES} files, so its files were not kept. ${SKIP_STEP} ${RUN_ON_CLI}`,
+} as const satisfies Record<
+  SkillRunRefusedCode | Exclude<ScriptRunStatus, 'completed'>,
+  string
+>
+
+const RUN_CODES = Object.keys(RUN_MESSAGES) as [
+  keyof typeof RUN_MESSAGES,
+  ...(keyof typeof RUN_MESSAGES)[],
+]
+
+const RUN_SKILL_SCRIPT_OUTPUT_SCHEMA = {
+  ok: z.boolean(),
+  code: z.enum(RUN_CODES).optional(),
+  message: z.string().optional(),
+  retry_at: z.string().optional(),
+  skill_id: z.string(),
+  version: z.number(),
+  script: z.string(),
+  exit_code: z.number().optional(),
+  stdout: z.string().optional(),
+  stderr: z.string().optional(),
+  stdout_truncated: z.boolean().optional(),
+  stderr_truncated: z.boolean().optional(),
+  outputs: z
+    .array(
+      z.object({
+        name: z.string(),
+        size: z.number(),
+        output_ref: z.string(),
+        text: z.string().optional(),
+      }),
+    )
+    .optional(),
+  timing: z
+    .object({
+      queued_ms: z.number(),
+      setup_ms: z.number(),
+      run_ms: z.number(),
+      total_ms: z.number(),
+      cold_start: z.boolean(),
+    })
+    .optional(),
 }
 
 const versionInput = z
@@ -214,6 +300,86 @@ export function registerSkillTools(
       }
     },
   )
+
+  server.registerTool(
+    'run_skill_script',
+    {
+      title: 'Run skill script',
+      description: toolDescription(
+        `Run one of a skill's scripts whose kind is pure on the server, in a sandbox with no network access, and return its exit code, stdout, stderr, and the files it wrote. inputs maps file names to their text, written into the working directory before the script starts; args are its command-line arguments. Each output file has an output_ref: to share one, pass output_ref to share_artifact or update_artifact instead of copying its content. ok is true when the script ran to the end; check exit_code. When it could not run or was stopped, ok is false with a code and a message that says what to do instead: follow SKILL.md's fallback for that step and tell the user the step was skipped. The sandbox has Node.js built-ins and Python's standard library with PyYAML, Jinja2, and Markdown; a script that fails to import anything else needs the CLI. Limits per run: ${RUN_SECONDS} seconds, ${LITE_MB} MB of memory (${BASIC_GB} GB for a script declared basic), ${OUTPUT_MB} MB of output in up to ${OUTPUT_FILES} files.`,
+      ),
+      outputSchema: RUN_SKILL_SCRIPT_OUTPUT_SCHEMA,
+      annotations: READ_ONLY_ANNOTATIONS,
+      inputSchema: {
+        skill_id: ArtifactIdSchema.describe('The skill id from get_skill.'),
+        script: z
+          .string()
+          .min(1)
+          .describe(
+            "The script's path from get_skill's files, such as scripts/count.py.",
+          ),
+        args: z
+          .array(z.string().max(MAX_ARG_CHARS))
+          .max(MAX_ARGS)
+          .optional()
+          .describe('Command-line arguments for the script.'),
+        inputs: z
+          .record(z.string().max(200).regex(INPUT_NAME), z.string())
+          .optional()
+          .describe(
+            'Files to place in the working directory before the script starts, as name to text, such as {"draft.md": "..."}.',
+          ),
+        version: versionInput,
+      },
+    },
+    async (args) => {
+      const limited = await perUserLimit(ctx)
+      if (limited) return limited
+      const user = await getUser()
+      if (!user) return unresolvedUserError()
+      const inputs = args.inputs ?? {}
+      const names = Object.keys(inputs)
+      const inputBytes = Object.values(inputs).reduce(
+        (total, text) => total + new TextEncoder().encode(text).byteLength,
+        0,
+      )
+      if (names.length > MAX_INPUT_FILES || inputBytes > MAX_INPUT_BYTES)
+        return toolError({
+          code: 'invalid-input',
+          message: `inputs can hold at most ${MAX_INPUT_FILES} files and 10 MB in all.`,
+          recoverable_by: 'agent',
+        })
+      const outcome = await runSkillScript(
+        ctx.db,
+        { user: mcpUserAsSessionUser(user), surface: 'mcp', agent: null },
+        user.plan,
+        {
+          skillId: args.skill_id,
+          script: args.script,
+          version: args.version ?? null,
+          args: args.args ?? [],
+          inputs,
+        },
+      )
+      switch (outcome.kind) {
+        case 'not-found':
+        case 'file-not-found':
+          return skillReadError(outcome)
+        case 'not-a-script':
+          return toolError({
+            code: 'not-a-script',
+            message: 'That file of the skill is not a script.',
+            recoverable_by: 'agent',
+            hint: 'Pass the path of a file get_skill lists with a script kind.',
+          })
+        case 'refused':
+        case 'ran':
+          return jsonResult(runPayload(outcome))
+        default:
+          return assertNever(outcome)
+      }
+    },
+  )
 }
 
 function skillResult(
@@ -246,7 +412,7 @@ function skillText(
         : !skill.scripts_approved
           ? ' (script, not approved here)'
           : file.script.kind === 'pure'
-            ? ' (script, pure)'
+            ? ' (script, pure: run it with run_skill_script)'
             : ` (script, ${file.script.kind}: run it through the CLI)`
       return `- ${file.path.slice(1)}${script}`
     })
@@ -320,4 +486,54 @@ function utf8(bytes: ArrayBuffer): string | null {
   } catch {
     return null
   }
+}
+
+function runPayload(
+  outcome: Extract<RunSkillScriptOutcome, { kind: 'refused' | 'ran' }>,
+): Record<string, unknown> {
+  const target = {
+    skill_id: outcome.target.skillId,
+    version: outcome.target.versionNumber,
+    script: outcome.target.scriptPath,
+  }
+  if (outcome.kind === 'refused')
+    return {
+      ok: false,
+      code: outcome.code,
+      message: RUN_MESSAGES[outcome.code],
+      ...(outcome.retryAt === null
+        ? {}
+        : { retry_at: new Date(outcome.retryAt).toISOString() }),
+      ...target,
+    }
+  const { result } = outcome
+  return {
+    ok: result.status === 'completed',
+    ...(result.status === 'completed'
+      ? {}
+      : { code: result.status, message: RUN_MESSAGES[result.status] }),
+    ...target,
+    exit_code: result.exitCode,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    stdout_truncated: result.stdoutTruncated,
+    stderr_truncated: result.stderrTruncated,
+    outputs: result.outputs.map((output) => ({
+      name: output.name,
+      size: output.size,
+      output_ref: output.ref,
+      ...(output.text === null ? {} : { text: output.text }),
+    })),
+    timing: {
+      queued_ms: result.timing.queuedMs,
+      setup_ms: result.timing.setupMs,
+      run_ms: result.timing.runMs,
+      total_ms: result.timing.totalMs,
+      cold_start: result.timing.coldStart,
+    },
+  }
+}
+
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1)
 }

@@ -1,0 +1,81 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "artifactshare-skill-runner-public-preview",
+  "compatibility_date": "2026-06-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "./workers/skill-runner.ts",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // Deletes run outputs past their 24-hour expiry.
+  "triggers": { "crons": ["17 * * * *"] },
+  "r2_buckets": [
+    { "binding": "BUCKET", "bucket_name": "artifactshare-local-artifacts" },
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "SKILL_RUN_GATE", "class_name": "SkillRunGate" },
+      {
+        "name": "SKILL_SCRIPT_CONTAINER",
+        "class_name": "SkillScriptContainer",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["SkillRunGate", "SkillScriptContainer"],
+    },
+  ],
+  // One container per workspace slot, named "<workspace id>:<slot>"; each
+  // starts as lite or basic from the script's declared size.
+  //
+  // Capacity: the gate Durable Object gives a workspace at most 2 (free),
+  // 5 (individual) or 20 (team) slots, and a container stops after 2 idle
+  // minutes. So the containers up at once are at most the slots of the
+  // workspaces that ran a script in the last 2 minutes: 20 while the skills
+  // flag is on for one Team workspace, 20 GiB of memory if every one runs
+  // basic. Durable Object-managed containers take no max_instances (Wrangler
+  // refuses the field), so there is no per-application cap to set; the
+  // account's Containers limits are the ceiling. Compare the sum of slots
+  // with them before the flag reaches more workspaces. When the platform
+  // refuses to start a container, the run answers runner-unavailable.
+  "containers": [
+    {
+      "class_name": "SkillScriptContainer",
+      "scheduling_policy": "durable_object",
+      "images": {
+        "runner": { "dockerfile": "./containers/skill-runner/Dockerfile" },
+      },
+    },
+  ],
+  "vars": { "APP_ENV": "development" },
+  "env": {
+    "production": {
+      "name": "artifactshare-skill-runner",
+      "preview_urls": false,
+      "r2_buckets": [
+        { "binding": "BUCKET", "bucket_name": "artifactshare-artifacts" },
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "SKILL_RUN_GATE", "class_name": "SkillRunGate" },
+          {
+            "name": "SKILL_SCRIPT_CONTAINER",
+            "class_name": "SkillScriptContainer",
+          },
+        ],
+      },
+      "containers": [
+        {
+          "class_name": "SkillScriptContainer",
+          "scheduling_policy": "durable_object",
+          "images": {
+            "runner": { "dockerfile": "./containers/skill-runner/Dockerfile" },
+          },
+        },
+      ],
+      "vars": { "APP_ENV": "production" },
+    },
+  },
+}

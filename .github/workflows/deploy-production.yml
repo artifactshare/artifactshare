@@ -134,3 +134,58 @@ jobs:
             echo '- Topology deployed: app, alerts, OG image, sandbox'
             echo '- Production origin smoke test: passed'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The skill runner deploys in its own job after the app, so a failure to
+  # build or deploy it (a token without Containers access, an image that
+  # does not build) fails this run without holding back the app. The
+  # production app has no SKILL_RUNNER binding yet, so run_skill_script
+  # answers runner-unavailable there until a later change binds the app to
+  # this Worker once it exists.
+  skill-runner:
+    name: Deploy the skill runner
+    needs: deploy
+    if: github.event_name == 'push' || inputs.mode == 'deploy'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://artifactshare.com
+    steps:
+      - name: Check out validated source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+      - name: Bind a manual run to the explicitly approved SHA
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: test "$EXPECTED_SHA" = "$GITHUB_SHA"
+      - name: Verify the exact merge-queue validated SHA
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/verify-validated-sha.mjs "${{ github.sha }}"
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build the skill runner without writing to Cloudflare
+        run: pnpm --filter @artifactshare/web build:skill-runner:production
+      - name: Deploy the skill runner
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: pnpm --filter @artifactshare/web deploy:production:skill-runner
+      - name: Summarize deployment
+        run: |
+          {
+            echo '### Skill runner deployed'
+            echo
+            echo "- Revision: \`$GITHUB_SHA\`"
+            echo '- Worker: artifactshare-skill-runner'
+          } >> "$GITHUB_STEP_SUMMARY"

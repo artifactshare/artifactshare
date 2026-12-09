@@ -157,6 +157,7 @@ export interface DB {
   user_default_skills: UserDefaultSkillsTable
   skill_reads: SkillReadsTable
   version_skills: VersionSkillsTable
+  skill_runs: SkillRunsTable
   comment_post_windows: CommentPostWindowsTable
   comment_threads: CommentThreadsTable
   comment_messages: CommentMessagesTable
@@ -690,6 +691,34 @@ interface VersionSkillsTable {
   skill_version_id: string
   source: 'read'
   matched_read_id: string | null
+}
+
+export type SkillRunStatus =
+  | 'completed'
+  | 'timeout'
+  | 'out-of-memory'
+  | 'output-too-large'
+  | 'cli-only'
+  | 'unsupported-runtime'
+  | 'skill-not-approved'
+  | 'rate-limited'
+  | 'repeated'
+  | 'quota-exceeded'
+  | 'busy'
+  | 'runner-unavailable'
+
+interface SkillRunsTable {
+  id: string
+  workspace_id: string
+  user_id: string | null
+  skill_shareable_id: string
+  version_id: string
+  script_path: string
+  status: SkillRunStatus
+  exit_code: number | null
+  wall_ms: number
+  billed_lite_seconds: number
+  started_at: string
 }
 
 interface CommentPostWindowsTable {
