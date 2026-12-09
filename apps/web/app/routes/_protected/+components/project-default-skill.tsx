@@ -73,6 +73,8 @@ function ProjectDefaultSkillDialogContent({
   const [saving, setSaving] = useState(false)
   const [errorKey, setErrorKey] = useState<TKey | null>(null)
   const someUnavailable = choices.some((choice) => !choice.membersCanOpen)
+  const selectedUnavailable =
+    choices.find((choice) => choice.id === selected)?.membersCanOpen === false
 
   async function save() {
     const skill =
@@ -88,6 +90,7 @@ function ProjectDefaultSkillDialogContent({
     if (!result.ok) {
       setErrorKey(result.errorKey)
       setSaving(false)
+      void revalidator.revalidate()
       return
     }
     await revalidator.revalidate()
@@ -165,7 +168,7 @@ function ProjectDefaultSkillDialogContent({
           </Button>
           <Button
             type="button"
-            disabled={saving || selected === saved}
+            disabled={saving || selected === saved || selectedUnavailable}
             onClick={() => void save()}
           >
             {t('project.save')}

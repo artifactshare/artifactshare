@@ -41,7 +41,7 @@ const SCRIPT_PLACE_TEXT: Record<
   },
 }
 
-const bodyTextClassName = 'text-muted-foreground text-sm'
+const bodyTextClassName = 'text-muted-foreground text-sm text-pretty'
 const linkClassName =
   'text-link text-sm underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
@@ -156,9 +156,9 @@ export function SkillPanelBody({
           {skill.files.map((file) => (
             <li
               key={file.path}
-              className="border-divider flex min-w-0 items-center justify-between gap-2 border-b px-2.5 py-1.5 last:border-b-0"
+              className="border-divider flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-2.5 py-1.5 last:border-b-0"
             >
-              <span className="text-foreground min-w-0 truncate font-mono text-xs">
+              <span className="text-foreground min-w-0 font-mono text-xs wrap-break-word">
                 {file.path.replace(/^\//u, '')}
               </span>
               {file.script ? (
