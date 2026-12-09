@@ -76,6 +76,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
     const { container, coldStart } = await this.#awake(job.request.script.size)
     const runDir = `/work/${job.runId}`
     try {
+      await this.#clean(container)
       const skillDir = await this.#install(container, job.request)
       await this.#prepare(container, runDir, job.request.inputs)
       const runStarted = Date.now()
@@ -110,7 +111,9 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
       await container.destroy().catch(() => undefined)
       throw error
     } finally {
-      await this.#clean(container, runDir).catch(() => undefined)
+      await this.#clean(container).catch(() =>
+        container.destroy().catch(() => undefined),
+      )
     }
   }
 
@@ -338,15 +341,14 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
     )
   }
 
-  async #clean(container: Container, runDir: string) {
-    await run(container, [
+  async #clean(container: Container) {
+    const result = await run(container, [
       'sh',
-      '-c',
-      'pkill -KILL -u "$1"; rm -rf "$2"; find /tmp /var/tmp /dev/shm -user "$1" -delete 2>/dev/null; true',
-      'sh',
+      `${HELPERS}/clean.sh`,
       RUNNER_USER,
-      runDir,
     ])
+    if (result.exitCode !== 0)
+      throw new Error(`Cleaning the container failed: ${decode(result.stderr)}`)
   }
 }
 
