@@ -59,40 +59,47 @@ export class SkillRunGate extends DurableObject<SkillRunnerEnv> {
       arrivedAt,
     ])
 
-    const deadline = arrivedAt + limits.queueWaitMs
-    for (;;) {
-      const now = Date.now()
-      const placement = placeRun(
-        this.#view(request.inputKey, now),
-        request.userId,
-        limits,
-        now,
+    return await this.#place(request, arrivedAt)
+  }
+
+  async #place(
+    request: Parameters<SkillRunGate['admit']>[0],
+    arrivedAt: number,
+  ): Promise<GateAdmission> {
+    const { limits } = request
+    const now = Date.now()
+    const placement = placeRun(
+      this.#view(request.inputKey, now),
+      request.userId,
+      limits,
+      now,
+    )
+    if (placement.kind === 'refused') return placement
+    if (placement.kind === 'admitted') {
+      this.#sql(
+        'INSERT OR REPLACE INTO leases (slot, run_id, user_id, expires_at) VALUES (?, ?, ?, ?)',
+        [
+          placement.slot,
+          request.runId,
+          request.userId,
+          now + limits.runTimeoutMs + LEASE_MARGIN_MS,
+        ],
       )
-      if (placement.kind === 'refused') return placement
-      if (placement.kind === 'admitted') {
-        this.#sql(
-          'INSERT OR REPLACE INTO leases (slot, run_id, user_id, expires_at) VALUES (?, ?, ?, ?)',
-          [
-            placement.slot,
-            request.runId,
-            request.userId,
-            now + limits.runTimeoutMs + LEASE_MARGIN_MS,
-          ],
-        )
-        this.#sql('INSERT INTO runs (input_key, at) VALUES (?, ?)', [
-          request.inputKey,
-          now,
-        ])
-        return {
-          kind: 'admitted',
-          slot: placement.slot,
-          queuedMs: now - arrivedAt,
-        }
+      this.#sql('INSERT INTO runs (input_key, at) VALUES (?, ?)', [
+        request.inputKey,
+        now,
+      ])
+      return {
+        kind: 'admitted',
+        slot: placement.slot,
+        queuedMs: now - arrivedAt,
       }
-      if (now >= deadline)
-        return { kind: 'refused', refusal: busyRefusal(limits, now) }
-      await this.#nextRelease(deadline - now)
     }
+    const deadline = arrivedAt + limits.queueWaitMs
+    if (now >= deadline)
+      return { kind: 'refused', refusal: busyRefusal(limits, now) }
+    await this.#nextRelease(deadline - now)
+    return await this.#place(request, arrivedAt)
   }
 
   release(lease: {
