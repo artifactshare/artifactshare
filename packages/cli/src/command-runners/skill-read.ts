@@ -32,6 +32,7 @@ import {
   serviceError,
   skillCacheError,
   skillHashMismatchError,
+  skillNotApprovedError,
   validationError,
 } from '../errors.js'
 import { DownloadManifestError, downloadRelativePath } from '../files.js'
@@ -174,6 +175,11 @@ export async function runSkillPath(
         request.data.version,
       )
       if (skill.error) return skill
+      if (
+        !skill.data.scripts_approved &&
+        skill.data.files.some((file) => file.script)
+      )
+        return { error: skillNotApprovedError() }
       const cached = await materializeSkill(
         join(home, 'skill-cache'),
         skill.data,

@@ -34,7 +34,7 @@ type SkillFile = {
 
 export type SkillRead = {
   id: string
-  workspaceId: string
+  scriptsApproved: boolean
   visibility: Visibility
   name: string
   description: string
@@ -142,8 +142,7 @@ export async function readSkillFile(
   const wanted = normalizeBundlePath(path)
   const file = skill.files.find((candidate) => candidate.path === wanted)
   if (!file) return { kind: 'file-not-found' }
-  if (file.script && skill.workspaceId !== reader.user.workspaceId)
-    return { kind: 'not-approved' }
+  if (file.script && !skill.scriptsApproved) return { kind: 'not-approved' }
   const read = await readFileBytes(file)
   return read.kind === 'ok' ? { kind: 'ok', file, bytes: read.bytes } : read
 }
@@ -215,7 +214,7 @@ async function loadSkill(
   if (!first || first.number === null) return null
   return {
     id: skillId,
-    workspaceId: opened.shareable.workspace_id,
+    scriptsApproved: opened.shareable.workspace_id === reader.user.workspaceId,
     visibility: opened.shareable.visibility,
     name: first.name,
     description: first.description,

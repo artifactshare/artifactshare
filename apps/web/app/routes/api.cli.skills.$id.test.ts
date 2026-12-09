@@ -117,6 +117,7 @@ test('gets the current version with SKILL.md and every file, and records one rea
     name: 'weekly-report',
     description: "Writes the weekly report from the team's notes.",
     skill_md: SKILL_FOLDER['SKILL.md'],
+    scripts_approved: true,
     version: {
       id: published.version_id,
       number: 1,
@@ -222,9 +223,10 @@ test("serves a skill's scripts only to its own workspace", async () => {
   )
 
   expect(outsiderGet.status).toBe(200)
-  expect(SkillGetResponseSchema.parse(await outsiderGet.json()).skill_md).toBe(
-    SKILL_FOLDER['SKILL.md'],
-  )
+  expect(SkillGetResponseSchema.parse(await outsiderGet.json())).toMatchObject({
+    skill_md: SKILL_FOLDER['SKILL.md'],
+    scripts_approved: false,
+  })
   expect(outsiderReference.status).toBe(200)
   expect(outsiderScript.status).toBe(403)
   const refusal = ApiErrorResponseSchema.parse(await outsiderScript.json())

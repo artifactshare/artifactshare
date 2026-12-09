@@ -42,6 +42,7 @@ export function skillGetBody(
       folder_sha256: skill.version.folderSha256,
     },
     skill_md: skill.skillMd,
+    scripts_approved: skill.scriptsApproved,
     files: skill.files.map((file) => ({
       path: file.path,
       sha256: file.sha256,

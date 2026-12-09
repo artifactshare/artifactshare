@@ -55,16 +55,19 @@ async function skillBody() {
       folder_sha256: await skillFolderSha256(files),
     },
     skill_md: FILES['/SKILL.md']!,
+    scripts_approved: true,
     files,
   }
 }
 
 type Served = { method: string; url: string; body: string }
+type SkillBody = Awaited<ReturnType<typeof skillBody>>
 
 function skillServer(
   served: Served[],
   overrides: {
     defaultSkill?: { source: string; skill: { id: string; name: string } }
+    skill?: (body: SkillBody) => SkillBody
     file?: (path: string) => { status: number; body: string } | undefined
   } = {},
 ) {
@@ -126,8 +129,10 @@ function skillServer(
       response.setHeader('content-type', 'text/plain')
       return response.end(content)
     }
-    if (url.pathname === '/api/cli/skills/skl1234567')
-      return json(200, await skillBody())
+    if (url.pathname === '/api/cli/skills/skl1234567') {
+      const body = await skillBody()
+      return json(200, overrides.skill?.(body) ?? body)
+    }
     return json(404, { error: { code: 'not-found', message: 'Not found.' } })
   }
 }
@@ -434,4 +439,38 @@ test('skill default set and clear send the project found by name', async () => {
       .map((request) => JSON.parse(request.body) as unknown),
     [{ project_id: 'prj1', skill_id: 'skl1234567' }, { skill_id: null }],
   )
+})
+
+test('skill path refuses a skill whose scripts are not approved here, even when its folder is cached', async () => {
+  const served: Served[] = []
+  const folder = join(configHome, 'skill-cache/skl1234567/ver_2')
+  await withServer(skillServer([]), async (baseUrl) => {
+    expectSuccess(
+      await runAsync(
+        ['skill', 'path', 'skl1234567', '--base-url', baseUrl, '--json'],
+        env(),
+      ),
+      'skill path',
+    )
+  })
+  await withServer(
+    skillServer(served, {
+      skill: (body) => ({ ...body, scripts_approved: false }),
+    }),
+    async (baseUrl) => {
+      const result = await runAsync(
+        ['skill', 'path', 'skl1234567', '--base-url', baseUrl, '--json'],
+        env(),
+      )
+      expectFailure(result, {
+        command: 'skill path',
+        code: 'skill_not_approved',
+      })
+    },
+  )
+  assert.deepEqual(
+    served.map((request) => request.url),
+    ['/api/cli/skills/skl1234567'],
+  )
+  assert.equal(await pathExists(folder), true)
 })

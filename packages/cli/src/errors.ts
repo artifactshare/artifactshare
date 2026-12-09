@@ -1218,6 +1218,10 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
   ],
 ])
 
+export function skillNotApprovedError(): CliError {
+  return cliError(SKILL_API_ERRORS.get('skill-not-approved')!)
+}
+
 export function skillHashMismatchError(path: string): CliError {
   return cliError({
     ...SKILL_API_ERRORS.get('skill-file-hash-mismatch')!,

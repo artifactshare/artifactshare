@@ -1910,6 +1910,7 @@ export const SkillGetResponseSchema = z.object({
     folder_sha256: stringId,
   }),
   skill_md: z.string(),
+  scripts_approved: z.boolean(),
   files: z.array(SkillFileEntrySchema),
 })
 export type SkillGetResponse = z.infer<typeof SkillGetResponseSchema>

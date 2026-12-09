@@ -2065,7 +2065,8 @@ default project, else your own default. data.source says which (project, user,
 or requested); data.skill is null when there is none: write without one.
 data.skill.skill_md is the SKILL.md to follow; data.skill.files lists each file
 with its sha256, and a script's kind. Read a reference with skill file; run a
-script from the folder skill path gives.
+script from the folder skill path gives. data.skill.scripts_approved is false
+for a skill from another workspace: continue without its scripts.
 
 Common failures:
   feature_disabled       Skills are not on for this workspace; write without a skill

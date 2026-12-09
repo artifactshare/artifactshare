@@ -189,6 +189,7 @@ test("get_skill returns the destination project's default as text and structured
     id: skill.id,
     name: 'weekly-report',
     skill_md: SKILL_FOLDER['SKILL.md'],
+    scripts_approved: true,
     version: { number: 1, folder_sha256: skill.folder_sha256 },
   })
   const text = result.content[0]!.text
@@ -221,9 +222,10 @@ test('get_skill without a project answers your own default, or no skill', async 
   expect(versionAlone.isError).toBe(true)
 })
 
-test("read_skill_file reads a reference, and refuses another workspace's script with skill-not-approved", async () => {
+test("another workspace reads a skill's SKILL.md and references, and its scripts are refused with skill-not-approved", async () => {
   const skill = await linkSkill()
 
+  const outsiderGet = await callTool('x1', 'get_skill', { skill_id: skill.id })
   const reference = await callTool('x1', 'read_skill_file', {
     skill_id: skill.id,
     path: 'references/format.md',
@@ -237,6 +239,13 @@ test("read_skill_file reads a reference, and refuses another workspace's script 
     path: 'scripts/count_words.py',
   })
 
+  expect(outsiderGet.structuredContent?.skill).toMatchObject({
+    skill_md: SKILL_FOLDER['SKILL.md'],
+    scripts_approved: false,
+  })
+  expect(outsiderGet.content[0]!.text).toContain(
+    '- scripts/fetch_rates.py (script, not approved here)',
+  )
   expect(reference.structuredContent).toMatchObject({
     path: '/references/format.md',
     encoding: 'utf-8',

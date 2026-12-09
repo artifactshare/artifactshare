@@ -52,6 +52,7 @@ const SKILL_OUTPUT = z.object({
     folder_sha256: z.string(),
   }),
   skill_md: z.string(),
+  scripts_approved: z.boolean(),
   files: z.array(
     z.object({
       path: z.string(),
@@ -240,11 +241,13 @@ function skillText(
   const files = skill.files
     .filter((file) => file.path !== '/SKILL.md')
     .map((file) => {
-      const script = file.script
-        ? file.script.kind === 'pure'
-          ? ' (script, pure)'
-          : ` (script, ${file.script.kind}: run it through the CLI)`
-        : ''
+      const script = !file.script
+        ? ''
+        : !skill.scripts_approved
+          ? ' (script, not approved here)'
+          : file.script.kind === 'pure'
+            ? ' (script, pure)'
+            : ` (script, ${file.script.kind}: run it through the CLI)`
       return `- ${file.path.slice(1)}${script}`
     })
   return [
@@ -254,6 +257,12 @@ function skillText(
     ...(files.length > 0
       ? ['', 'Files you can read with read_skill_file:', ...files]
       : []),
+    ...(skill.scripts_approved || !skill.files.some((file) => file.script)
+      ? []
+      : [
+          '',
+          'This skill comes from another workspace, so its scripts are not approved here: continue without them.',
+        ]),
   ].join('\n')
 }
 
