@@ -1,4 +1,3 @@
-import type { SkillScriptSize } from '@artifactshare/contract'
 import type { PlanTier } from '~/lib/plan-tier'
 import { computeTextSha256 } from '~/lib/sha256'
 
@@ -64,7 +63,7 @@ export const SCRIPT_SIZES = {
     pythonMemoryMiB: 960,
   },
 } as const satisfies Record<
-  SkillScriptSize,
+  'lite' | 'basic',
   {
     memoryMiB: number
     liteWeight: number
@@ -73,7 +72,7 @@ export const SCRIPT_SIZES = {
   }
 >
 
-const PURE_SCRIPT_RUNTIMES = new Map<string, readonly string[]>([
+const SCRIPT_RUNTIMES = new Map<string, readonly string[]>([
   ['.py', ['python3']],
   ['.js', ['node']],
   ['.mjs', ['node']],
@@ -82,17 +81,28 @@ const PURE_SCRIPT_RUNTIMES = new Map<string, readonly string[]>([
   ['.sh', ['bash']],
 ])
 
-export const PURE_SCRIPT_EXTENSIONS = new Intl.ListFormat('en', {
+export const SCRIPT_EXTENSIONS = new Intl.ListFormat('en', {
   type: 'disjunction',
-}).format(PURE_SCRIPT_RUNTIMES.keys())
+}).format(SCRIPT_RUNTIMES.keys())
 
-export function pureScriptRuntime(path: string): readonly string[] | null {
+function extensionOf(path: string): string | null {
   const name = path.slice(path.lastIndexOf('/') + 1)
   const dot = name.lastIndexOf('.')
-  return dot > 0 ? (PURE_SCRIPT_RUNTIMES.get(name.slice(dot)) ?? null) : null
+  return dot > 0 ? name.slice(dot).toLowerCase() : null
 }
 
-export function billedLiteSeconds(size: SkillScriptSize, heldMs: number) {
+export function scriptRuntime(path: string): readonly string[] | null {
+  const extension = extensionOf(path)
+  return extension === null ? null : (SCRIPT_RUNTIMES.get(extension) ?? null)
+}
+
+export function isSkillScript(path: string): boolean {
+  return path.startsWith('/scripts/') || scriptRuntime(path) !== null
+}
+
+export type ScriptSize = keyof typeof SCRIPT_SIZES
+
+export function billedLiteSeconds(size: ScriptSize, heldMs: number) {
   return Math.ceil(heldMs / SECOND_MS) * SCRIPT_SIZES[size].liteWeight
 }
 
@@ -175,41 +185,82 @@ function nextMonthStart(now: number): number {
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1)
 }
 
-export type ScriptRunStatus =
-  | 'completed'
-  | 'timeout'
-  | 'out-of-memory'
-  | 'output-too-large'
+export type ScriptRunVerdict =
+  | { status: 'completed' }
+  | { status: 'timeout' | 'out-of-memory' | 'output-too-large' }
+  | { status: 'needs-network'; hosts: string[] }
+  | { status: 'needs-package'; name: string }
+  | { status: 'needs-command'; name: string }
+  | { status: 'missing-file'; path: string }
+
+export type ScriptRunStatus = ScriptRunVerdict['status']
 
 const SIGKILL_EXIT = 137
 const SIGXFSZ_EXIT = 153
 const TIMEOUT_EXIT = 124
 const OUT_OF_MEMORY_MESSAGES = /JavaScript heap out of memory|\bMemoryError\b/u
+const MISSING_PACKAGE_MESSAGES = [
+  /ModuleNotFoundError: No module named '([^'.]+)/u,
+  /Cannot find (?:package|module) '((?:@[^'/]+\/)?[^'./][^'/]*)/u,
+] as const
+const MISSING_COMMAND_MESSAGES = [
+  /: ([^\s:/]+): (?:command )?not found$/mu,
+  /Error: spawn (\S+) ENOENT/u,
+] as const
+const MISSING_FILE_MESSAGES = [
+  /FileNotFoundError: \[Errno 2\] No such file or directory: '([^']+)'/gu,
+  /ENOENT: no such file or directory, \w+ '([^']+)'/gu,
+] as const
+
+export type ScriptExit = {
+  exitCode: number
+  elapsedMs: number
+  stderrTail: string
+  outputBytes: number
+  outputFiles: number
+  network: readonly string[]
+}
 
 export function classifyScriptExit(
-  exit: {
-    exitCode: number
-    elapsedMs: number
-    stderrTail: string
-    outputBytes: number
-    outputFiles: number
-  },
+  exit: ScriptExit,
   limits: SkillRunLimits,
-): ScriptRunStatus {
+): ScriptRunVerdict {
+  if (exit.network.length > 0)
+    return { status: 'needs-network', hosts: [...exit.network] }
   if (exit.exitCode === TIMEOUT_EXIT || exit.elapsedMs >= limits.runTimeoutMs)
-    return 'timeout'
+    return { status: 'timeout' }
   if (
     exit.exitCode === SIGXFSZ_EXIT ||
     exit.outputBytes > limits.outputMaxBytes ||
     exit.outputFiles > limits.outputMaxFiles
   )
-    return 'output-too-large'
+    return { status: 'output-too-large' }
   if (
     exit.exitCode === SIGKILL_EXIT ||
     (exit.exitCode !== 0 && OUT_OF_MEMORY_MESSAGES.test(exit.stderrTail))
   )
-    return 'out-of-memory'
-  return 'completed'
+    return { status: 'out-of-memory' }
+  if (exit.exitCode === 0) return { status: 'completed' }
+  const missingPackage = firstMatch(MISSING_PACKAGE_MESSAGES, exit.stderrTail)
+  if (missingPackage) return { status: 'needs-package', name: missingPackage }
+  const missingCommand = firstMatch(MISSING_COMMAND_MESSAGES, exit.stderrTail)
+  if (missingCommand) return { status: 'needs-command', name: missingCommand }
+  const missingFile = MISSING_FILE_MESSAGES.flatMap((pattern) => [
+    ...exit.stderrTail.matchAll(pattern),
+  ]).at(-1)?.[1]
+  if (missingFile) return { status: 'missing-file', path: missingFile }
+  return { status: 'completed' }
+}
+
+function firstMatch(
+  patterns: readonly RegExp[],
+  text: string,
+): string | undefined {
+  for (const pattern of patterns) {
+    const found = pattern.exec(text)?.[1]
+    if (found) return found
+  }
+  return undefined
 }
 
 export type SkillRunRequest = {
@@ -218,7 +269,7 @@ export type SkillRunRequest = {
   tier: PlanTier
   versionId: string
   files: Array<{ path: string; r2Key: string; sha256: string }>
-  script: { path: string; size: SkillScriptSize }
+  script: { path: string }
   args: string[]
   inputs: Record<string, string>
 }
@@ -253,7 +304,9 @@ type SkillRunTiming = {
 
 export type SkillRunResult =
   | {
-      status: ScriptRunStatus
+      status: 'ran'
+      verdict: ScriptRunVerdict
+      size: ScriptSize
       runId: string
       exitCode: number
       stdout: string

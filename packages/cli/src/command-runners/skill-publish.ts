@@ -17,6 +17,8 @@ import {
 } from './authenticated-client.js'
 import { resolveProjectTarget } from './projects.js'
 
+const GITHUB_SOURCE = /^(?:github:|https:\/\/github\.com\/)/u
+
 export async function runSkillPublish(
   parsed: ParsedArgs,
   mode: OutputMode,
@@ -54,8 +56,13 @@ export async function runSkillPublish(
       mode,
     )
 
-  const upload = prepared ?? (await prepareUploadPayload(folder))
-  if (upload.error) return writeFailure(command, upload.error, mode)
+  const source = GITHUB_SOURCE.test(folder) ? folder : null
+  const upload =
+    source !== null
+      ? { payload: { kind: 'static_site' as const, form: [] } }
+      : (prepared ?? (await prepareUploadPayload(folder)))
+  if ('error' in upload && upload.error)
+    return writeFailure(command, upload.error, mode)
   if (upload.payload.kind !== 'static_site') {
     return writeFailure(
       command,
@@ -72,7 +79,13 @@ export async function runSkillPublish(
     options: parsed.options,
     mode,
     recovery: {
-      rerun: () => runSkillPublish(parsed, mode, true, upload),
+      rerun: () =>
+      runSkillPublish(
+        parsed,
+        mode,
+        true,
+        source === null ? (upload as typeof prepared) : undefined,
+      ),
       isRetry,
     },
   })
@@ -81,6 +94,7 @@ export async function runSkillPublish(
   const published = await client.run(async (call) => {
     const form = await createUploadForm()
     for (const [name, value] of upload.payload.form) form.append(name, value)
+    if (source !== null) form.set('source', source)
     if (skillId) form.set('skill_id', skillId)
     if (project !== undefined) {
       const projectId = await resolveProjectTarget(
@@ -115,7 +129,12 @@ export async function runSkillPublish(
         number: body.version_number,
         folder_sha256: body.folder_sha256,
       },
-      result: { created: body.created },
+      result: {
+        created: body.created,
+        changed: body.changed,
+        stopped_following: body.stopped_following,
+      },
+      source: body.source,
       share: { visibility: body.visibility },
     },
     mode,

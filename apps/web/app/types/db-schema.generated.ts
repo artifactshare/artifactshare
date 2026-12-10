@@ -663,16 +663,21 @@ export interface SchemaColumns {
     wall_ms: 'notnull'
     workspace_id: 'notnull'
   }
-  skill_scripts: {
-    kind: 'notnull'
+  skill_sources: {
+    checked_at: 'notnull'
+    commit_sha: 'notnull'
+    follower_id: 'nullable'
     path: 'notnull'
-    size: 'notnull'
-    version_id: 'notnull'
+    problem: 'nullable'
+    ref: 'nullable'
+    repository: 'notnull'
+    shareable_id: 'notnull'
   }
   skill_versions: {
     description: 'notnull'
     folder_sha256: 'notnull'
     name: 'notnull'
+    source_url: 'nullable'
     version_id: 'notnull'
   }
   slack_notification_outbox: {

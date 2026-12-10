@@ -1,11 +1,11 @@
-import type { SkillScriptSize } from '@artifactshare/contract'
 import { DurableObject } from 'cloudflare:workers'
 import { computeFileSha256 } from '../app/lib/sha256'
 import { putSkillRunOutput } from '../app/services/skill/skill-run-outputs.server'
 import {
   SCRIPT_SIZES,
   classifyScriptExit,
-  type ScriptRunStatus,
+  type ScriptRunVerdict,
+  type ScriptSize,
   type SkillRunLimits,
   type SkillRunOutput,
   type SkillRunRequest,
@@ -25,7 +25,7 @@ const MIB = 1024 * 1024
 const HELPERS = '/opt/skill-runner'
 const RUNNER_USER = 'runner'
 
-type ContainerState = { size: SkillScriptSize; startedAt: number }
+type ContainerState = { size: ScriptSize; startedAt: number }
 
 type Collected = {
   stdout: Uint8Array
@@ -35,6 +35,7 @@ type Collected = {
   files: Array<{ name: string; bytes: Uint8Array }>
   largestBytes: number
   fileCount: number
+  network: string[]
 }
 
 export type ScriptJob = {
@@ -42,10 +43,11 @@ export type ScriptJob = {
   request: SkillRunRequest
   limits: SkillRunLimits
   runtime: readonly string[]
+  size: ScriptSize
 }
 
 export type ScriptExecution = {
-  status: ScriptRunStatus
+  verdict: ScriptRunVerdict
   exitCode: number
   stdout: string
   stderr: string
@@ -73,7 +75,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
 
   async #execute(job: ScriptJob): Promise<ScriptExecution> {
     const setupStarted = Date.now()
-    const { container, coldStart } = await this.#awake(job.request.script.size)
+    const { container, coldStart } = await this.#awake(job.size)
     const runDir = `/work/${job.runId}`
     try {
       await this.#clean(container)
@@ -84,25 +86,28 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
       const runMs = Date.now() - runStarted
       const collected = await this.#collect(container, runDir, job.limits)
       const stderr = decode(collected.stderr)
-      const status = classifyScriptExit(
+      const verdict = classifyScriptExit(
         {
           exitCode,
           elapsedMs: runMs,
           stderrTail: stderr.slice(-2048),
           outputBytes: collected.largestBytes,
           outputFiles: collected.fileCount,
+          network: collected.network,
         },
         job.limits,
       )
       return {
-        status,
+        verdict,
         exitCode,
         stdout: decode(collected.stdout),
         stderr,
         stdoutTruncated: collected.stdoutTruncated,
         stderrTruncated: collected.stderrTruncated,
         outputs:
-          status === 'completed' ? await this.#store(job, collected.files) : [],
+          verdict.status === 'completed'
+            ? await this.#store(job, collected.files)
+            : [],
         setupMs: runStarted - setupStarted,
         runMs,
         coldStart,
@@ -124,7 +129,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
   }
 
   async #awake(
-    size: SkillScriptSize,
+    size: ScriptSize,
   ): Promise<{ container: Container; coldStart: boolean }> {
     const container = this.ctx.container
     const image = container?.images.runner
@@ -202,7 +207,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
   ): Promise<number> {
     const { script, args } = job.request
     const { runtime } = job
-    const size = SCRIPT_SIZES[script.size]
+    const size = SCRIPT_SIZES[job.size]
     const limits = [
       'prlimit',
       `--fsize=${job.limits.outputMaxBytes + 1}`,
@@ -241,6 +246,8 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
           PYTHONIOENCODING: 'utf-8',
           NODE_OPTIONS: `--max-old-space-size=${size.nodeHeapMiB}`,
           SKILL_DIR: skillDir,
+          LD_PRELOAD: `${HELPERS}/network.so`,
+          SKILL_NETWORK_LOG: `${runDir}/network`,
         },
         signal: AbortSignal.timeout(
           job.limits.runTimeoutMs + KILL_GRACE_SECONDS * 1000 + EXEC_MARGIN_MS,
@@ -281,6 +288,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
       count: number
       total: number
       too_large: boolean
+      network: string[]
     }
     let offset = newline + 1
     const take = (length: number) => {
@@ -307,6 +315,7 @@ export class SkillScriptContainer extends DurableObject<SkillRunnerEnv> {
         header.stderr_size,
       ),
       fileCount: header.count,
+      network: header.network,
     }
   }
 

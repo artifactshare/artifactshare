@@ -1993,13 +1993,14 @@ npx --yes @artifactshare/cli skills list --json`,
 const skillPublishDefinition = define({
   name: 'publish',
   description:
-    'Publish a skill folder (SKILL.md and its files); publishing the same skill name again adds a version at the same URL.',
+    'Publish a skill folder (SKILL.md and its files), from this machine or from a public GitHub repository; publishing the same skill name again adds a version at the same URL.',
   toKebab: true,
   args: {
     ...commonArgs,
     folder: {
       type: 'positional',
-      description: 'Folder that holds SKILL.md',
+      description:
+        'Folder that holds SKILL.md, or a GitHub folder (github:owner/repo/path[@ref] or its https://github.com URL)',
     },
     project: {
       type: 'string',
@@ -2015,14 +2016,24 @@ const skillPublishDefinition = define({
   examples: `npx --yes @artifactshare/cli skill publish ./weekly-report --json
   npx --yes @artifactshare/cli skill publish ./weekly-report --project "Team skills" --json
   npx --yes @artifactshare/cli skill publish ./weekly-report --to <skill-id-or-url> --json
+  npx --yes @artifactshare/cli skill publish github:artifactshare/skills/skills/dads --json
+  npx --yes @artifactshare/cli skill publish https://github.com/owner/repo/tree/main/skills/notes --to <skill-id-or-url> --json
 
 The response includes artifact.id, artifact.url, version.number, and
-version.folder_sha256. Skill publishing is available only where the
-workspace has turned it on.
+version.folder_sha256. result.changed is false when the folder matches the
+skill's current version, which then gets no new version. A skill published
+from a GitHub folder follows it: Artifact Share checks the folder every hour
+and publishes each new commit that changes it as a new version at the same
+URL, and source says which folder and commit. Pin a tag or commit with @ref to
+stop at it. Publishing a changed folder from this machine to a skill that
+follows GitHub stops the following (result.stopped_following). Skill
+publishing is available only where the workspace has turned it on.
 
 Common failures:
   feature_disabled       Skills are not on for this workspace; ask a workspace admin
   invalid_skill          Fix SKILL.md as details.path and details.problem say
+  skill_source_invalid   Fix the GitHub folder as the message says
+  skill_source_unavailable The repository is private or missing; publish the folder from this machine
   key_kind_mismatch      Another artifact you shared uses the skill name as its --key
   target_not_found       Pass a skill ID or URL to --to
   project_not_found      Run projects list --json, then retry with --project <id>`,
@@ -2064,8 +2075,8 @@ Without a skill, the skill is the default of --project, else of the directory's
 default project, else your own default. data.source says which (project, user,
 or requested); data.skill is null when there is none: write without one.
 data.skill.skill_md is the SKILL.md to follow; data.skill.files lists each file
-with its sha256, and a script's kind. Read a reference with skill file; run a
-script from the folder skill path gives. data.skill.scripts_approved is false
+with its sha256, and script: true on each script. Read a reference with skill
+file; run a script from the folder skill path gives. data.skill.scripts_approved is false
 for a skill from another workspace: continue without its scripts.
 
 Common failures:
@@ -2122,8 +2133,9 @@ npx --yes @artifactshare/cli skill path <skill-id> --json
 data.path is a folder holding exactly the published files of data.version. The
 folder is reused while every file still matches its hash and is downloaded again
 otherwise; data.cache says hit, filled, or repaired. data.scripts lists the
-scripts with their kind, and each is executable: run them from data.path on this
-machine.
+scripts, and each is executable: run them from data.path on this machine, for
+example when run_skill_script answered that a script needs the network, a
+package, a command, or a file the server does not have.
 
 Common failures:
   skill_not_approved     The skill's scripts run only in the workspace that published it; continue without them

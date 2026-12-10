@@ -153,6 +153,8 @@ export const ApiErrorCodeSchema = z.enum([
   'skill-not-approved',
   'skill-not-in-workspace',
   'skill-not-shared-with-project',
+  'skill-source-invalid',
+  'skill-source-unavailable',
   'source-unavailable',
   'storage-failed',
   'suggestions-unavailable',
@@ -1873,11 +1875,6 @@ export const SkillAutoUpdateContainerSchema = z.object({
     .optional(),
 })
 
-export const SkillScriptKindSchema = z.enum(['pure', 'network', 'local'])
-export type SkillScriptKind = z.infer<typeof SkillScriptKindSchema>
-export const SkillScriptSizeSchema = z.enum(['lite', 'basic'])
-export type SkillScriptSize = z.infer<typeof SkillScriptSizeSchema>
-
 export async function skillFolderSha256(
   files: ReadonlyArray<{ path: string; sha256: string }>,
 ): Promise<string> {
@@ -1895,7 +1892,17 @@ export async function skillFolderSha256(
 export const SkillPublishFormSchema = z.object({
   container_id: stringId.optional(),
   skill_id: stringId.optional(),
+  source: z.string().min(1).max(2048).optional(),
 })
+
+export const SkillSourceSchema = z.object({
+  repository: stringId,
+  path: z.string(),
+  ref: z.string().nullable(),
+  commit: stringId,
+  url,
+})
+export type SkillSource = z.infer<typeof SkillSourceSchema>
 export type SkillPublishForm = z.infer<typeof SkillPublishFormSchema>
 
 export const SkillPublishResponseSchema = z.object({
@@ -1907,6 +1914,9 @@ export const SkillPublishResponseSchema = z.object({
   folder_sha256: stringId,
   visibility: VisibilitySchema,
   created: z.boolean(),
+  changed: z.boolean(),
+  source: SkillSourceSchema.nullable(),
+  stopped_following: z.boolean(),
 })
 export type SkillPublishResponse = z.infer<typeof SkillPublishResponseSchema>
 
@@ -1929,9 +1939,7 @@ const SkillFileEntrySchema = z.object({
   path: stringId,
   sha256: stringId,
   size: z.number().int().nonnegative(),
-  script: z
-    .object({ kind: SkillScriptKindSchema, size: SkillScriptSizeSchema })
-    .optional(),
+  script: z.literal(true).optional(),
 })
 
 export const SkillGetResponseSchema = z.object({
@@ -1943,6 +1951,7 @@ export const SkillGetResponseSchema = z.object({
     id: stringId,
     number: z.number().int().positive(),
     folder_sha256: stringId,
+    source_url: url.nullable(),
   }),
   skill_md: z.string(),
   scripts_approved: z.boolean(),

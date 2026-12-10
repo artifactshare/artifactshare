@@ -30,10 +30,7 @@ const FILES: Record<string, string> = {
   '/scripts/count_words.py': 'print(1)\n',
   '/scripts/fetch_rates.py': 'print(2)\n',
 }
-const SCRIPTS: Record<string, { kind: string; size: string }> = {
-  '/scripts/count_words.py': { kind: 'pure', size: 'lite' },
-  '/scripts/fetch_rates.py': { kind: 'network', size: 'lite' },
-}
+const SCRIPTS = new Set(['/scripts/count_words.py', '/scripts/fetch_rates.py'])
 
 let configHome: string
 
@@ -50,7 +47,7 @@ async function skillBody() {
     path,
     sha256: sha256Base64Url(content),
     size: Buffer.byteLength(content),
-    ...(SCRIPTS[path] ? { script: SCRIPTS[path] } : {}),
+    ...(SCRIPTS.has(path) ? { script: true as const } : {}),
   }))
   return {
     id: 'skl1234567',
@@ -61,6 +58,7 @@ async function skillBody() {
       id: 'ver_2',
       number: 2,
       folder_sha256: await skillFolderSha256(files),
+      source_url: null,
     },
     skill_md: FILES['/SKILL.md']!,
     scripts_approved: true,
@@ -352,8 +350,8 @@ test('skill path fills a verified folder, reuses it, and repairs it after tamper
       path: folder,
       cache: 'filled',
       scripts: [
-        { path: '/scripts/count_words.py', kind: 'pure', size: 'lite' },
-        { path: '/scripts/fetch_rates.py', kind: 'network', size: 'lite' },
+        { path: '/scripts/count_words.py' },
+        { path: '/scripts/fetch_rates.py' },
       ],
     })
     for (const [path, content] of Object.entries(FILES))

@@ -76,7 +76,11 @@ test("a user's third run waits for one of their slots and takes the slot release
   })
   expect(third).toBeNull()
 
-  target.release({ slot: 0, runId: 'run-1', size: 'lite', heldMs: 300 })
+  target.release({
+    slot: 0,
+    runId: 'run-1',
+    held: [{ size: 'lite', ms: 300 }],
+  })
   await waiting
   expect(third).toMatchObject({ kind: 'admitted', slot: 0 })
 })
@@ -95,9 +99,9 @@ test('a full workspace answers busy once the queue wait runs out', async () => {
   expect(retryAt).toBeGreaterThanOrEqual(before + 100)
 })
 
-test('bills held time to the month and refuses runs once the quota is used', async () => {
+test('bills each attempt of a run to the month and refuses runs once the quota is used', async () => {
   const target = gate()
-  const limits = skillRunLimits('free', { monthlyLiteSeconds: 4 })
+  const limits = skillRunLimits('free', { monthlyLiteSeconds: 6 })
   const admitted = await admit(target, 'u1', limits)
   expect(admitted).toMatchObject({ kind: 'admitted', slot: 0 })
 
@@ -105,10 +109,12 @@ test('bills held time to the month and refuses runs once the quota is used', asy
     target.release({
       slot: 0,
       runId: `run-${runs}`,
-      size: 'basic',
-      heldMs: 900,
+      held: [
+        { size: 'lite', ms: 1500 },
+        { size: 'basic', ms: 900 },
+      ],
     }),
-  ).toBe(4)
+  ).toBe(6)
 
   await expect(admit(target, 'u1', limits)).resolves.toMatchObject({
     kind: 'refused',

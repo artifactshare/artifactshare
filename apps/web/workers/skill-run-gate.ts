@@ -1,4 +1,3 @@
-import type { SkillScriptSize } from '@artifactshare/contract'
 import { DurableObject } from 'cloudflare:workers'
 import {
   billedLiteSeconds,
@@ -7,6 +6,7 @@ import {
   placeRun,
   screenCall,
   type GateView,
+  type ScriptSize,
   type SkillRunLimits,
   type SkillRunRefusal,
 } from '../app/services/skill/skill-run-policy.server'
@@ -105,10 +105,12 @@ export class SkillRunGate extends DurableObject<SkillRunnerEnv> {
   release(lease: {
     slot: number
     runId: string
-    size: SkillScriptSize
-    heldMs: number
+    held: ReadonlyArray<{ size: ScriptSize; ms: number }>
   }): number {
-    const billed = billedLiteSeconds(lease.size, lease.heldMs)
+    const billed = lease.held.reduce(
+      (total, attempt) => total + billedLiteSeconds(attempt.size, attempt.ms),
+      0,
+    )
     this.#sql('DELETE FROM leases WHERE slot = ? AND run_id = ?', [
       lease.slot,
       lease.runId,

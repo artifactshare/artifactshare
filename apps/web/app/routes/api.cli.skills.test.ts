@@ -40,12 +40,6 @@ const owner = sessionUser({ selfUploadEnabled: true, hd: 'example.com' })
 const SKILL_MD = `---
 name: weekly-report
 description: Writes the weekly report from the team's notes.
-metadata:
-  artifactshare:
-    scripts:
-      scripts/count_words.py:
-        kind: pure
-        size: basic
 ---
 
 # Weekly report
@@ -131,7 +125,7 @@ async function folderHash(folder: Record<string, string>) {
   )
 }
 
-test('publishes a folder as a skill with its declared and undeclared scripts', async () => {
+test('publishes a folder as a skill', async () => {
   const response = await publish(FOLDER)
 
   expect(response.status).toBe(200)
@@ -173,13 +167,8 @@ test('publishes a folder as a skill with its declared and undeclared scripts', a
       name: 'weekly-report',
       description: "Writes the weekly report from the team's notes.",
       folder_sha256: body.folder_sha256,
+      source_url: null,
     },
-  ])
-  expect(
-    rows('SELECT path, kind, size FROM skill_scripts ORDER BY path'),
-  ).toEqual([
-    { path: '/scripts/count_words.py', kind: 'pure', size: 'basic' },
-    { path: '/scripts/open_notes.sh', kind: 'local', size: 'lite' },
   ])
 })
 
@@ -247,7 +236,7 @@ test('rejects invalid frontmatter with the file and the problem and writes nothi
 
   const response = await publish({
     ...FOLDER,
-    'SKILL.md': SKILL_MD.replace('kind: pure', 'kind: sandboxed'),
+    'SKILL.md': SKILL_MD.replace('name: weekly-report', 'name: Weekly Report'),
   })
 
   expect(response.status).toBe(400)
@@ -255,11 +244,11 @@ test('rejects invalid frontmatter with the file and the problem and writes nothi
     error: {
       code: 'invalid-skill',
       message:
-        'SKILL.md: scripts/count_words.py has unknown kind "sandboxed"; use pure, network, or local',
+        'SKILL.md: name "Weekly Report" must be at most 64 lowercase letters, digits, and single hyphens',
       details: {
         path: 'SKILL.md',
         problem:
-          'scripts/count_words.py has unknown kind "sandboxed"; use pure, network, or local',
+          'name "Weekly Report" must be at most 64 lowercase letters, digits, and single hyphens',
       },
     },
   })

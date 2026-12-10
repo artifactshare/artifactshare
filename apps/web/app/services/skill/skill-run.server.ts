@@ -1,4 +1,3 @@
-import type { SkillScriptKind } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
 import type { Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
@@ -8,15 +7,13 @@ import { planTier } from '~/lib/plan-tier'
 import type { DB, SkillRunStatus } from '~/types/db'
 import { openSkillScript, type SkillReader } from './skill-read.server'
 import {
-  pureScriptRuntime,
-  type ScriptRunStatus,
+  scriptRuntime,
   type SkillRunRefusalCode,
   type SkillRunResult,
   type SkillRunnerBinding,
 } from './skill-run-policy.server'
 
 export type SkillRunRefusedCode =
-  | 'cli-only'
   | 'unsupported-runtime'
   | 'skill-not-approved'
   | 'runner-unavailable'
@@ -26,7 +23,6 @@ type RunTarget = {
   skillId: string
   versionNumber: number
   scriptPath: string
-  scriptKind: SkillScriptKind
 }
 
 export type RunSkillScriptOutcome =
@@ -42,7 +38,7 @@ export type RunSkillScriptOutcome =
   | {
       kind: 'ran'
       target: RunTarget
-      result: Extract<SkillRunResult, { status: ScriptRunStatus }>
+      result: Extract<SkillRunResult, { status: 'ran' }>
     }
 
 export async function runSkillScript(
@@ -71,7 +67,6 @@ export async function runSkillScript(
     skillId: skill.id,
     versionNumber: skill.version.number,
     scriptPath: file.path,
-    scriptKind: file.script.kind,
   }
   const record = (
     status: SkillRunStatus,
@@ -104,8 +99,7 @@ export async function runSkillScript(
   }
 
   if (!skill.scriptsApproved) return await refuse('skill-not-approved', null)
-  if (file.script.kind !== 'pure') return await refuse('cli-only', null)
-  if (!pureScriptRuntime(file.path))
+  if (!scriptRuntime(file.path))
     return await refuse('unsupported-runtime', null)
 
   const runner = env.SKILL_RUNNER as unknown as SkillRunnerBinding | undefined
@@ -122,7 +116,7 @@ export async function runSkillScript(
         r2Key,
         sha256,
       })),
-      script: { path: file.path, size: file.script.size },
+      script: { path: file.path },
       args: request.args,
       inputs: request.inputs,
     })
@@ -145,7 +139,7 @@ export async function runSkillScript(
       retryAt: result.refusal.retryAt,
     }
   }
-  await record(result.status, {
+  await record(result.verdict.status, {
     id: result.runId,
     exitCode: result.exitCode,
     billed: result.billedLiteSeconds,

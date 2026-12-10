@@ -26,6 +26,7 @@ const EMPTY_RUN = `${JSON.stringify({
   count: 0,
   total: 0,
   too_large: false,
+  network: [],
 })}\n`
 
 function containerWithFiles(options: { cleanFails?: number[] } = {}) {
@@ -92,13 +93,14 @@ function job(userId: string, runId: string): ScriptJob {
     runId,
     limits: skillRunLimits('team'),
     runtime: ['python3'],
+    size: 'lite',
     request: {
       workspaceId: 'ws1',
       userId,
       tier: 'team',
       versionId: 'v1',
       files: [],
-      script: { path: '/scripts/report.py', size: 'lite' },
+      script: { path: '/scripts/report.py' },
       args: [],
       inputs: {},
     },

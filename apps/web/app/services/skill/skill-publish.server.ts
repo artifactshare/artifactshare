@@ -1,5 +1,7 @@
+import { skillFolderSha256 } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
-import { shareableVisibility } from '~/modules/access'
+import { nowIso } from '~/lib/datetime'
+import { openShareable, shareableVisibility } from '~/modules/access'
 import type { Visibility } from '~/lib/shareable-types'
 import {
   isIgnoredStaticSiteUploadPath,
@@ -21,7 +23,7 @@ import type { DB } from '~/types/db'
 import {
   SKILL_ENTRYPOINT,
   parseSkillManifest,
-  type SkillManifest,
+  type SkillVersionManifest,
 } from './skill-manifest.server'
 
 type SkillPublisher = {
@@ -43,6 +45,7 @@ export type PublishSkillResult =
       folderSha256: string
       visibility: Visibility
       created: boolean
+      changed: boolean
     }
   | { kind: 'invalid-skill'; path: string; problem: string }
   | { kind: 'self-upload-disabled' }
@@ -65,6 +68,7 @@ export async function publishSkill(
     files: ReadonlyArray<File>
     containerId: string | null
     skillId: string | null
+    sourceUrl?: string | null
     waitUntil?: (promise: Promise<unknown>) => void
   },
 ): Promise<PublishSkillResult> {
@@ -80,12 +84,9 @@ export async function publishSkill(
   const skillMd = files.find(
     (file) => normalizeBundlePath(file.name) === SKILL_ENTRYPOINT,
   )
-  const parsed = parseSkillManifest(
-    await skillMd?.text(),
-    new Set(files.map((file) => normalizeBundlePath(file.name))),
-  )
+  const parsed = parseSkillManifest(await skillMd?.text())
   if (parsed.kind === 'invalid') return { ...parsed, kind: 'invalid-skill' }
-  const manifest = parsed.manifest
+  const manifest = { ...parsed.manifest, sourceUrl: input.sourceUrl ?? null }
 
   const begun = await beginSkillSession(db, user, manifest, input)
   if (begun.kind !== 'ok') return begun
@@ -95,6 +96,14 @@ export async function publishSkill(
     if (added.kind !== 'ok') {
       await begun.session.abort()
       return added
+    }
+  }
+
+  if (begun.target === 'version') {
+    const unchanged = await unchangedSkill(db, user, begun.session)
+    if (unchanged) {
+      await begun.session.abort()
+      return unchanged
     }
   }
 
@@ -128,13 +137,62 @@ export async function publishSkill(
         ? committed.visibility
         : await shareableVisibility(db, committed.id),
     created: begun.target === 'create',
+    changed: true,
+  }
+}
+
+async function unchangedSkill(
+  db: Kysely<DB>,
+  user: SkillPublisher,
+  session: StaticSiteBundleVersionSession,
+): Promise<Extract<PublishSkillResult, { kind: 'ok' }> | null> {
+  const opened = await openShareable(
+    db,
+    { shareableId: session.shareableId, viewerUserId: user.id, now: nowIso() },
+    (shareable) =>
+      shareable.select([
+        'shareables.current_version_id',
+        'shareables.visibility',
+      ]),
+  )
+  const currentVersionId =
+    opened.kind === 'open' ? opened.shareable.current_version_id : null
+  if (currentVersionId === null) return null
+  const current = await db
+    .selectFrom('skill_versions')
+    .innerJoin('versions', 'versions.id', 'skill_versions.version_id')
+    .select([
+      'versions.number',
+      'skill_versions.name',
+      'skill_versions.folder_sha256',
+    ])
+    .where('skill_versions.version_id', '=', currentVersionId)
+    .where('versions.number', 'is not', null)
+    .$narrowType<{ number: number }>()
+    .executeTakeFirst()
+  if (
+    !current ||
+    opened.kind !== 'open' ||
+    current.folder_sha256 !== (await skillFolderSha256(session.files))
+  )
+    return null
+  return {
+    kind: 'ok',
+    id: session.shareableId,
+    versionId: currentVersionId,
+    number: current.number,
+    name: current.name,
+    folderSha256: current.folder_sha256,
+    visibility: opened.shareable.visibility,
+    created: false,
+    changed: false,
   }
 }
 
 async function beginSkillSession(
   db: Kysely<DB>,
   user: SkillPublisher,
-  skill: SkillManifest,
+  skill: SkillVersionManifest,
   input: {
     containerId: string | null
     skillId: string | null

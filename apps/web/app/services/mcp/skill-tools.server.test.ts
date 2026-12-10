@@ -195,7 +195,7 @@ test("get_skill returns the destination project's default as text and structured
   const text = result.content[0]!.text
   expect(text).toContain(SKILL_FOLDER['SKILL.md'])
   expect(text).toContain(
-    '- scripts/fetch_rates.py (script, network: run it through the CLI)',
+    '- scripts/fetch_rates.py (script: run it with run_skill_script)',
   )
   expect(() => JSON.parse(text)).toThrow()
   expect(rows('SELECT user_id, surface FROM skill_reads')).toEqual([
@@ -259,6 +259,6 @@ test("another workspace reads a skill's SKILL.md and references, and its scripts
   })
   expect(ownScript.structuredContent).toMatchObject({
     content: SKILL_FOLDER['scripts/count_words.py'],
-    script: { kind: 'pure', size: 'lite' },
+    script: true,
   })
 })

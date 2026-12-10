@@ -2,7 +2,6 @@
 // SQLite stores: TEXT for ISO 8601 datetimes, INTEGER 0/1 for booleans.
 
 import type { Generated } from 'kysely'
-import type { SkillScriptKind, SkillScriptSize } from '@artifactshare/contract'
 import type { BillingPlan } from '~/lib/billing-prices'
 import type {
   ArtifactKind,
@@ -152,7 +151,7 @@ export interface DB {
   versions: VersionsTable
   version_files: VersionFilesTable
   skill_versions: SkillVersionsTable
-  skill_scripts: SkillScriptsTable
+  skill_sources: SkillSourcesTable
   project_default_skills: ProjectDefaultSkillsTable
   user_default_skills: UserDefaultSkillsTable
   skill_reads: SkillReadsTable
@@ -652,13 +651,18 @@ interface SkillVersionsTable {
   name: string
   description: string
   folder_sha256: string
+  source_url: string | null
 }
 
-interface SkillScriptsTable {
-  version_id: string
+interface SkillSourcesTable {
+  shareable_id: string
+  repository: string
   path: string
-  kind: SkillScriptKind
-  size: SkillScriptSize
+  ref: string | null
+  commit_sha: string
+  follower_id: string | null
+  checked_at: string
+  problem: string | null
 }
 
 interface ProjectDefaultSkillsTable {
@@ -698,6 +702,10 @@ export type SkillRunStatus =
   | 'timeout'
   | 'out-of-memory'
   | 'output-too-large'
+  | 'needs-network'
+  | 'needs-package'
+  | 'needs-command'
+  | 'missing-file'
   | 'cli-only'
   | 'unsupported-runtime'
   | 'skill-not-approved'

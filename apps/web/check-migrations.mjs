@@ -207,6 +207,7 @@ const allowedLegacyDrops = new Map([
       '_migration_0087_guard',
     ],
   ],
+  ['0158_skill_scripts_run_first.sql', ['skill_scripts', 'skill_runs']],
 ])
 
 const identifierPattern =

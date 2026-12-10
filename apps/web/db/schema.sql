@@ -807,30 +807,46 @@ CREATE INDEX idx_version_files_r2_key ON version_files(r2_key);
 CREATE INDEX version_files_version_id ON version_files(version_id);
 
 -- ────────────────────────────────────────────────
--- skill_versions / skill_scripts
+-- skill_versions
 -- A skill is a shareable with artifact_kind 'skill'. Each version is a
 -- static_site bundle whose entrypoint is /SKILL.md, plus one skill_versions
 -- row with what its SKILL.md frontmatter declared. folder_sha256 hashes
 -- every file of the version (skillFolderSha256 in @artifactshare/contract).
--- skill_scripts lists the version's scripts: kind is pure | network | local,
--- size is lite | basic. Each script is a file of the same version.
+-- source_url is the GitHub folder, at its commit, the version was published
+-- from, NULL for a version published from the user's machine.
 -- ────────────────────────────────────────────────
 
 CREATE TABLE skill_versions (
   version_id    TEXT PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE,
   name          TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
   description   TEXT NOT NULL CHECK (length(description) BETWEEN 1 AND 1024),
-  folder_sha256 TEXT NOT NULL
+  folder_sha256 TEXT NOT NULL,
+  source_url    TEXT
 );
 
-CREATE TABLE skill_scripts (
-  version_id TEXT NOT NULL REFERENCES skill_versions(version_id) ON DELETE CASCADE,
-  path       TEXT NOT NULL,
-  kind       TEXT NOT NULL CHECK (kind IN ('pure', 'network', 'local')),
-  size       TEXT NOT NULL CHECK (size IN ('lite', 'basic')),
-  PRIMARY KEY (version_id, path),
-  FOREIGN KEY (version_id, path) REFERENCES version_files(version_id, path) ON DELETE CASCADE
+-- ────────────────────────────────────────────────
+-- skill_sources
+-- The public GitHub folder a skill follows: repository is owner/name, path
+-- the folder inside it ('' for the top), ref the branch, tag or commit it
+-- follows (NULL for the default branch), commit_sha the commit its current
+-- version came from. New versions are published under follower_id's right
+-- to publish the skill. checked_at is the last check of the folder; problem
+-- says why that check could not update the skill, NULL when it could.
+-- Publishing a folder from the user's machine to the skill deletes the row.
+-- ────────────────────────────────────────────────
+
+CREATE TABLE skill_sources (
+  shareable_id TEXT PRIMARY KEY REFERENCES shareables(id) ON DELETE CASCADE,
+  repository   TEXT NOT NULL CHECK (length(repository) BETWEEN 3 AND 200),
+  path         TEXT NOT NULL CHECK (length(path) <= 1024),
+  ref          TEXT CHECK (ref IS NULL OR length(ref) BETWEEN 1 AND 255),
+  commit_sha   TEXT NOT NULL CHECK (length(commit_sha) = 40),
+  follower_id  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  checked_at   TEXT NOT NULL,
+  problem      TEXT
 );
+CREATE INDEX skill_sources_checked_at ON skill_sources(checked_at);
+CREATE INDEX skill_sources_follower_id ON skill_sources(follower_id);
 
 -- ────────────────────────────────────────────────
 -- project_default_skills / user_default_skills / skill_reads
@@ -894,6 +910,7 @@ CREATE INDEX version_skills_matched_read_id ON version_skills(matched_read_id);
 -- refused, for usage reporting. The skill runner Worker's per-workspace gate
 -- keeps its own counters. Skill, version and script are log values without
 -- foreign keys; billed_lite_seconds counts a basic script four times.
+-- 'cli-only' is only on runs refused before every script ran here first.
 -- ────────────────────────────────────────────────
 
 CREATE TABLE skill_runs (
@@ -905,6 +922,7 @@ CREATE TABLE skill_runs (
   script_path         TEXT NOT NULL,
   status              TEXT NOT NULL CHECK (status IN (
                         'completed', 'timeout', 'out-of-memory', 'output-too-large',
+                        'needs-network', 'needs-package', 'needs-command', 'missing-file',
                         'cli-only', 'unsupported-runtime', 'skill-not-approved',
                         'rate-limited', 'repeated', 'quota-exceeded', 'busy',
                         'runner-unavailable'

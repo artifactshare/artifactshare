@@ -1,4 +1,3 @@
-import type { SkillScriptKind, SkillScriptSize } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
 import type { Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
@@ -16,6 +15,7 @@ import {
 import { getArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 import { SKILL_ENTRYPOINT } from './skill-manifest.server'
+import { isSkillScript } from './skill-run-policy.server'
 
 export type SkillReader = {
   user: SessionUser
@@ -29,7 +29,7 @@ type SkillFile = {
   size: number
   mimeType: string
   r2Key: string
-  script: { kind: SkillScriptKind; size: SkillScriptSize } | null
+  script: boolean
 }
 
 export type SkillRead = {
@@ -38,7 +38,12 @@ export type SkillRead = {
   visibility: Visibility
   name: string
   description: string
-  version: { id: string; number: number; folderSha256: string }
+  version: {
+    id: string
+    number: number
+    folderSha256: string
+    sourceUrl: string | null
+  }
   files: SkillFile[]
   skillMd: string
 }
@@ -148,29 +153,23 @@ function scriptsApproved(skillWorkspaceId: string, user: SessionUser): boolean {
   return skillWorkspaceId === user.workspaceId
 }
 
-export async function withheldSkillScripts(
-  db: Kysely<DB>,
+export function skillScriptWithheld(
   user: SessionUser,
-  shareable: { kind: string; workspaceId: string; versionId: string },
-): Promise<ReadonlySet<string>> {
+  shareable: { kind: string; workspaceId: string },
+): (path: string) => boolean {
   if (
     shareable.kind !== 'skill' ||
     scriptsApproved(shareable.workspaceId, user)
   )
-    return new Set()
-  const scripts = await db
-    .selectFrom('skill_scripts')
-    .select('path')
-    .where('version_id', '=', shareable.versionId)
-    .execute()
-  return new Set(scripts.map((script) => script.path))
+    return () => false
+  return isSkillScript
 }
 
 export type OpenSkillScriptResult =
   | {
       kind: 'ok'
       skill: Omit<SkillRead, 'skillMd'>
-      file: SkillFile & { script: NonNullable<SkillFile['script']> }
+      file: SkillFile
     }
   | { kind: 'not-found' }
   | { kind: 'file-not-found' }
@@ -188,9 +187,8 @@ export async function openSkillScript(
   const wanted = normalizeBundlePath(path)
   const file = skill.files.find((candidate) => candidate.path === wanted)
   if (!file) return { kind: 'file-not-found' }
-  const { script } = file
-  if (!script) return { kind: 'not-a-script' }
-  return { kind: 'ok', skill, file: { ...file, script } }
+  if (!file.script) return { kind: 'not-a-script' }
+  return { kind: 'ok', skill, file }
 }
 
 async function loadSkill(
@@ -228,24 +226,18 @@ async function loadSkill(
     .selectFrom('versions')
     .innerJoin('skill_versions', 'skill_versions.version_id', 'versions.id')
     .innerJoin('version_files', 'version_files.version_id', 'versions.id')
-    .leftJoin('skill_scripts', (join) =>
-      join
-        .onRef('skill_scripts.version_id', '=', 'version_files.version_id')
-        .onRef('skill_scripts.path', '=', 'version_files.path'),
-    )
     .select([
       'versions.id as version_id',
       'versions.number',
       'skill_versions.name',
       'skill_versions.description',
       'skill_versions.folder_sha256',
+      'skill_versions.source_url',
       'version_files.path',
       'version_files.sha256',
       'version_files.size_bytes',
       'version_files.mime_type',
       'version_files.r2_key',
-      'skill_scripts.kind as script_kind',
-      'skill_scripts.size as script_size',
     ])
     .where('versions.shareable_id', '=', skillId)
     .where('versions.status', '=', 'published')
@@ -271,6 +263,7 @@ async function loadSkill(
       id: first.version_id,
       number: first.number,
       folderSha256: first.folder_sha256,
+      sourceUrl: first.source_url,
     },
     files: rows.map((row) => ({
       path: row.path,
@@ -278,10 +271,7 @@ async function loadSkill(
       size: row.size_bytes,
       mimeType: row.mime_type,
       r2Key: row.r2_key,
-      script:
-        row.script_kind && row.script_size
-          ? { kind: row.script_kind, size: row.script_size }
-          : null,
+      script: isSkillScript(row.path),
     })),
   }
 }

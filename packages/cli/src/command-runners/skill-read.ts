@@ -206,7 +206,7 @@ export async function runSkillPath(
           path: cached.data.path,
           cache: cached.data.cache,
           scripts: skill.data.files.flatMap((file) =>
-            file.script ? [{ path: file.path, ...file.script }] : [],
+            file.script ? [{ path: file.path }] : [],
           ),
         },
       }
