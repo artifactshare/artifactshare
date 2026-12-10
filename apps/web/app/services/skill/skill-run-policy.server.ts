@@ -195,6 +195,47 @@ export type ScriptRunVerdict =
 
 export type ScriptRunStatus = ScriptRunVerdict['status']
 
+export const SCRIPT_RUN_STATUSES = [
+  'completed',
+  'timeout',
+  'out-of-memory',
+  'output-too-large',
+  'needs-network',
+  'needs-package',
+  'needs-command',
+  'missing-file',
+] as const satisfies readonly ScriptRunStatus[]
+
+const NEEDS_THE_USERS_MACHINE = new Set<ScriptRunStatus>([
+  'needs-network',
+  'needs-package',
+  'needs-command',
+])
+
+export function needsTheUsersMachine(
+  verdict: ScriptRunVerdict,
+): verdict is Extract<
+  ScriptRunVerdict,
+  { status: 'needs-network' | 'needs-package' | 'needs-command' }
+> {
+  return NEEDS_THE_USERS_MACHINE.has(verdict.status)
+}
+
+export function verdictDetail(verdict: ScriptRunVerdict): string | null {
+  const { status: _status, ...detail } = verdict
+  return Object.keys(detail).length === 0 ? null : JSON.stringify(detail)
+}
+
+export function verdictFromRun(run: {
+  status: ScriptRunStatus
+  detail: string | null
+}): ScriptRunVerdict {
+  return {
+    ...(run.detail === null ? {} : (JSON.parse(run.detail) as object)),
+    status: run.status,
+  } as ScriptRunVerdict
+}
+
 const SIGKILL_EXIT = 137
 const SIGXFSZ_EXIT = 153
 const TIMEOUT_EXIT = 124
@@ -272,6 +313,7 @@ export type SkillRunRequest = {
   script: { path: string }
   args: string[]
   inputs: Record<string, string>
+  startSize?: ScriptSize
 }
 
 export function skillRunInputKey(request: SkillRunRequest): Promise<string> {

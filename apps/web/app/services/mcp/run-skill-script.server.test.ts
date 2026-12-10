@@ -313,6 +313,7 @@ test("runs a script of the workspace's skill on the runner and returns its outpu
       script: { path: '/scripts/count_words.py' },
       args: ['draft.md'],
       inputs: { 'draft.md': 'one two three four' },
+      startSize: 'lite',
     },
   ])
   expect(requests[0]!.files.map((file) => file.path).sort()).toEqual([
@@ -385,6 +386,69 @@ test('runs every script of the skill first, and tells the agent which hosts a sc
   ])
   expect(runs()).toMatchObject([
     { status: 'needs-network', billed_lite_seconds: 7 },
+  ])
+})
+
+test('answers a script that needed the network from memory the next time it runs with the same args, and runs it again with other args', async () => {
+  const skill = await sharedSkill()
+  runnerAnswering(() =>
+    Promise.resolve(
+      completed({
+        verdict: { status: 'needs-network', hosts: ['api.example.com'] },
+        exitCode: 1,
+        runId: crypto.randomUUID(),
+      }),
+    ),
+  )
+  const call = (args: string[]) =>
+    callTool('u2', 'run_skill_script', {
+      skill_id: skill.id,
+      script: 'scripts/fetch_rates.py',
+      args,
+    })
+
+  await call(['--day', 'today'])
+  const again = await call(['--day', 'today'])
+  await call(['--offline'])
+
+  expect(again.structuredContent).toMatchObject({
+    ok: false,
+    code: 'needs-network',
+    message: expect.stringMatching(
+      /^An earlier run of this version of the script with the same args ended this way, so it did not run again\. The script tried to reach api\.example\.com/,
+    ),
+    local_command: `npx --yes @artifactshare/cli skill path ${skill.id}`,
+    network_hosts: ['api.example.com'],
+  })
+  expect(again.structuredContent).not.toHaveProperty('exit_code')
+  expect(requests.map((request) => request.args)).toEqual([
+    ['--day', 'today'],
+    ['--offline'],
+  ])
+  expect(runs()).toMatchObject([
+    { status: 'needs-network', billed_lite_seconds: 7 },
+    { status: 'needs-network', billed_lite_seconds: 0 },
+    { status: 'needs-network', billed_lite_seconds: 7 },
+  ])
+})
+
+test('starts a script at the large size once it has needed it for this version', async () => {
+  const skill = await sharedSkill()
+  runnerAnswering(() =>
+    Promise.resolve(completed({ size: 'basic', runId: crypto.randomUUID() })),
+  )
+  const call = () =>
+    callTool('u2', 'run_skill_script', {
+      skill_id: skill.id,
+      script: 'scripts/count_words.py',
+    })
+
+  await call()
+  await call()
+
+  expect(requests.map((request) => request.startSize)).toEqual([
+    'lite',
+    'basic',
   ])
 })
 

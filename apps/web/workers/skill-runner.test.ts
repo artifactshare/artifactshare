@@ -54,8 +54,9 @@ function runnerWhoseScriptEnds(verdicts: Record<ScriptJob['size'], string>) {
     },
   } as unknown as SkillRunnerEnv
   const runner = new SkillRunner({} as ExecutionContext, env)
-  const run = () =>
+  const run = (startSize?: ScriptJob['size']) =>
     runner.run({
+      ...(startSize ? { startSize } : {}),
       workspaceId: 'ws1',
       userId: 'u1',
       tier: 'free',
@@ -115,4 +116,16 @@ test('a script that runs out of memory at the large size too ends there', async 
     verdict: { status: 'out-of-memory' },
   })
   expect(jobs.map((job) => job.size)).toEqual(['lite', 'basic'])
+})
+
+test('a script known to need the large size starts there and runs once', async () => {
+  const { run, jobs } = runnerWhoseScriptEnds({
+    lite: 'out-of-memory',
+    basic: 'completed',
+  })
+
+  const result = await run('basic')
+
+  expect(result).toMatchObject({ status: 'ran', size: 'basic' })
+  expect(jobs.map((job) => job.size)).toEqual(['basic'])
 })

@@ -74,7 +74,9 @@ export default class SkillRunner
     let execution: ScriptExecution | undefined
     let billedLiteSeconds: number
     try {
-      for (const size of SIZES_TO_TRY) {
+      for (const size of SIZES_TO_TRY.slice(
+        SIZES_TO_TRY.indexOf(request.startSize ?? 'lite'),
+      )) {
         execution = await this.#attempt(container, held, {
           runId,
           request,
