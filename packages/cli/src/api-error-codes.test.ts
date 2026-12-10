@@ -93,6 +93,7 @@ const CLI_ERROR_CODES_BY_API_CODE = {
   'non-html-source': NO_DEDICATED_HANDLING,
   'not-empty': NO_DEDICATED_HANDLING,
   'not-found': ['service_error', 'target_not_found', 'validation_failed'],
+  'nothing-waiting': NO_DEDICATED_HANDLING,
   'not-suspended': NO_DEDICATED_HANDLING,
   'path-too-deep': NO_DEDICATED_HANDLING,
   'path-too-long': NO_DEDICATED_HANDLING,

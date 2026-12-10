@@ -47,7 +47,7 @@ async function skillBody() {
     path,
     sha256: sha256Base64Url(content),
     size: Buffer.byteLength(content),
-    ...(SCRIPTS.has(path) ? { script: true as const } : {}),
+    ...(SCRIPTS.has(path) ? { executable: true as const } : {}),
   }))
   return {
     id: 'skl1234567',

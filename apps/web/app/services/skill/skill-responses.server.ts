@@ -48,8 +48,13 @@ export function skillGetBody(
       path: file.path,
       sha256: file.sha256,
       size: file.size,
-      ...(file.script ? { script: true as const } : {}),
+      ...(file.script ? { executable: true as const } : {}),
     })),
+    following: skill.following && {
+      waiting_commit: skill.following.waitingCommit,
+      waiting_scripts: skill.following.waitingScripts,
+      rolled_back_commit: skill.following.rolledBackCommit,
+    },
   }
 }
 

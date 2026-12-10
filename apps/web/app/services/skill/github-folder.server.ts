@@ -1,9 +1,11 @@
+import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
+
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 const COMMIT = /^[0-9a-f]{40}$/u
 const BLOCK = 512
 const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
-const MAX_FOLDER_BYTES = 64 * 1024 * 1024
-const MAX_FOLDER_FILES = 1000
+const MAX_FOLDER_BYTES = SKILL_UPLOAD_LIMITS.totalBytes
+const MAX_FOLDER_FILES = SKILL_UPLOAD_LIMITS.files
 
 export type GitHubFolder = {
   repository: string
@@ -73,6 +75,18 @@ export function gitHubTreeUrl(folder: GitHubFolder, commit: string): string {
     ? `/${folder.path.split('/').map(encodeURIComponent).join('/')}`
     : ''
   return `https://github.com/${folder.repository}/tree/${commit}${path}`
+}
+
+export function gitHubCompareUrl(
+  folder: GitHubFolder,
+  from: string,
+  to: string,
+): string {
+  return `https://github.com/${folder.repository}/compare/${from}...${to}`
+}
+
+export function gitHubCommitUrl(folder: GitHubFolder, commit: string): string {
+  return `https://github.com/${folder.repository}/commit/${commit}`
 }
 
 export type GitRefs = { head: string | null; refs: ReadonlyMap<string, string> }

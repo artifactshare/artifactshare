@@ -1,6 +1,9 @@
 import { skillFolderSha256 } from '@artifactshare/contract'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
-import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
+import {
+  SKILL_UPLOAD_LIMITS,
+  STATIC_SITE_UPLOAD_LIMITS,
+} from '~/lib/product-contracts'
 import {
   type CliAuthority,
   cliWriteAuthority,
@@ -662,6 +665,10 @@ export class StaticSiteBundleUploadSession<
     return this.target.skill ? 'skill' : 'static_site'
   }
 
+  get #maxFiles(): number {
+    return this.target.skill ? SKILL_UPLOAD_LIMITS.files : MAX_STATIC_SITE_FILES
+  }
+
   setSlackNotify(value: boolean): void {
     this.slackNotify = value
   }
@@ -672,8 +679,8 @@ export class StaticSiteBundleUploadSession<
     const rawPath = file.name
     if (isIgnoredStaticSiteUploadPath(rawPath)) return { kind: 'ok' }
 
-    if (this.files.length >= MAX_STATIC_SITE_FILES) {
-      return { kind: 'too-many-files', limit: MAX_STATIC_SITE_FILES }
+    if (this.files.length >= this.#maxFiles) {
+      return { kind: 'too-many-files', limit: this.#maxFiles }
     }
 
     const pathValidation = validateBundlePath(rawPath, {
@@ -1155,12 +1162,12 @@ export class StaticSiteBundleUploadSession<
       return { kind: 'duplicate-path', path: duplicate.path }
     }
     if (
-      manifest.length > MAX_STATIC_SITE_FILES ||
+      manifest.length > this.#maxFiles ||
       logicalBytes > MAX_STATIC_SITE_TOTAL_BYTES
     ) {
       await this.abortUploadedFiles()
-      return manifest.length > MAX_STATIC_SITE_FILES
-        ? { kind: 'too-many-files', limit: MAX_STATIC_SITE_FILES }
+      return manifest.length > this.#maxFiles
+        ? { kind: 'too-many-files', limit: this.#maxFiles }
         : { kind: 'too-large', limitBytes: MAX_STATIC_SITE_TOTAL_BYTES }
     }
     // These expressions are evaluated again by D1, inside the publish batch.
@@ -1247,7 +1254,7 @@ export class StaticSiteBundleUploadSession<
             .where('workspace_id', '=', this.accounting.workspaceId)
             .where('artifact_kind', '=', this.#shareableKind)
             .where(
-              sql<boolean>`${inheritedCount} + ${this.files.length} <= ${MAX_STATIC_SITE_FILES}`,
+              sql<boolean>`${inheritedCount} + ${this.files.length} <= ${this.#maxFiles}`,
             )
             .where(
               sql<boolean>`${inheritedBytes} + ${this.#totalSizeBytes} <= ${MAX_STATIC_SITE_TOTAL_BYTES}`,
@@ -1558,8 +1565,8 @@ export class StaticSiteBundleUploadSession<
       const limits = await this.db
         .selectNoFrom([inheritedCount.as('count'), inheritedBytes.as('bytes')])
         .executeTakeFirstOrThrow()
-      if (Number(limits.count) + this.files.length > MAX_STATIC_SITE_FILES)
-        return { kind: 'too-many-files', limit: MAX_STATIC_SITE_FILES }
+      if (Number(limits.count) + this.files.length > this.#maxFiles)
+        return { kind: 'too-many-files', limit: this.#maxFiles }
       if (
         Number(limits.bytes) + this.#totalSizeBytes >
         MAX_STATIC_SITE_TOTAL_BYTES
