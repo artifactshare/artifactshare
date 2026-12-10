@@ -3,6 +3,11 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.26.0 - 2026-12-10
+
+- Stop asking skill authors to declare where scripts run. `metadata.artifactshare.scripts` is no longer read: any script in a skill runs on the server first, and when it needs the network, a package, a command, or a file the sandbox does not have, the server names it and the AI runs it on the user's machine from the folder `skill path` gives. `skill get` marks scripts with `script: true` instead of a kind, and `skill path` lists each script's `path`.
+- Publish a skill from a GitHub folder and keep it up to date. `skill publish github:owner/repo/path[@ref]` (or a `https://github.com/owner/repo/tree/<ref>/<path>` URL) publishes the folder at its current commit without reading local files, and the server then checks the folder about once an hour and adds a version for each new commit. Publishing the same content again adds no version (`result.changed: false`). Publishing the skill from a local folder stops following (`result.stopped_following: true`). `--json` returns `data.source` (`repository` / `path` / `ref` / `commit` / `url`). A source that cannot be read stops with `skill_source_invalid` or `skill_source_unavailable`.
+
 ## 0.25.0 - 2026-12-10
 
 - Publish and read skills. A skill is a folder whose `SKILL.md` frontmatter gives its `name`, `description`, and, under `metadata.artifactshare.scripts`, each script with its kind (`pure`, `network`, or `local`). `skill publish <folder>` publishes it, and publishing the same name again adds a version at the same URL (`--project`, `--to`). `skill get`, `skill file`, and `skill path` read a skill, and `skill path` downloads it to a local folder with its scripts executable. `skill default` sets your own default skill or a project's. These commands work only where the workspace has skills turned on; elsewhere they stop with `feature_disabled`.
