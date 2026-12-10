@@ -76,6 +76,8 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
     commitUrl: `https://github.com/artifactshare/skills/tree/${COMMIT}/skills/dads`,
     checkedAt: '2026-01-01T00:00:00.000Z',
     problem: null,
+    waiting: null,
+    rolledBack: null,
   }
   const following = render({ ...SKILL, source })
 
@@ -100,6 +102,66 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
   expect(stuck).toContain('The last check could not bring in the new commit.')
   expect(stuck).toContain('The repository has no files in that folder.')
   expect(stuck).toContain('New commits here on GitHub')
+})
+
+const NEXT = 'abcdef0123456789abcdef0123456789abcdef01'
+const SOURCE = {
+  label: 'github:artifactshare/skills/skills/dads@main',
+  folderUrl: 'https://github.com/artifactshare/skills/tree/main/skills/dads',
+  commit: COMMIT,
+  commitUrl: `https://github.com/artifactshare/skills/tree/${COMMIT}/skills/dads`,
+  checkedAt: '2026-01-01T00:00:00.000Z',
+  problem: null,
+  waiting: null,
+  rolledBack: null,
+}
+
+test('a commit that changes scripts shows what it changes, and offers to bring it in only to someone who can update the skill', () => {
+  const waiting = {
+    commit: NEXT,
+    changesUrl: `https://github.com/artifactshare/skills/compare/${COMMIT}...${NEXT}`,
+    scripts: ['/scripts/bundle.mjs'],
+    canBringIn: true,
+  }
+  const owner = render({ ...SKILL, source: { ...SOURCE, waiting } })
+  const reader = render({
+    ...SKILL,
+    source: { ...SOURCE, waiting: { ...waiting, canBringIn: false } },
+  })
+
+  expect(owner).toContain(
+    'Commit abcdef0 changes scripts and waits to be brought in',
+  )
+  expect(owner).toContain(`href="${waiting.changesUrl}"`)
+  expect(owner).toContain('>scripts/bundle.mjs</li>')
+  expect(owner).toContain('>Bring in this commit</button>')
+  expect(reader).toContain('>scripts/bundle.mjs</li>')
+  expect(reader).not.toContain('Bring in this commit')
+  expect(reader).toContain(
+    'The skill stays on its current version until someone who can update it brings the commit in.',
+  )
+})
+
+test('says when the skill went back to the version before a commit whose scripts failed', () => {
+  const html = render({
+    ...SKILL,
+    source: {
+      ...SOURCE,
+      rolledBack: {
+        commit: NEXT,
+        commitUrl: `https://github.com/artifactshare/skills/commit/${NEXT}`,
+      },
+    },
+  })
+
+  expect(html).toContain('Went back to the previous version')
+  expect(html).toContain(
+    'Scripts failed far more often in the version from commit abcdef0 than in the one before it.',
+  )
+  expect(html).toContain(
+    `href="https://github.com/artifactshare/skills/commit/${NEXT}"`,
+  )
+  expect(html).not.toContain('The last check could not bring in')
 })
 
 test('links the projects that use the skill as default, or says none do', () => {

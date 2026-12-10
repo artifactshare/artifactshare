@@ -420,6 +420,7 @@ export function registerSkillTools(
           })
         case 'refused':
         case 'ran':
+        case 'remembered':
           return jsonResult(runPayload(outcome))
         default:
           return assertNever(outcome)
@@ -453,7 +454,7 @@ function skillText(
   const files = skill.files
     .filter((file) => file.path !== '/SKILL.md')
     .map((file) => {
-      const script = !file.script
+      const script = !file.executable
         ? ''
         : skill.scripts_approved
           ? ' (script: run it with run_skill_script)'
@@ -461,19 +462,33 @@ function skillText(
       return `- ${file.path.slice(1)}${script}`
     })
   return [
-    `Skill ${skill.name}, version ${skill.version.number} (skill_id ${skill.id}). ${origin}${skill.version.source_url ? ` This version was published from ${skill.version.source_url}.` : ''}`,
+    `Skill ${skill.name}, version ${skill.version.number} (skill_id ${skill.id}). ${origin}${skill.version.source_url ? ` This version was published from ${skill.version.source_url}.` : ''}${followingText(skill.following)}`,
     '',
     skill.skill_md,
     ...(files.length > 0
       ? ['', 'Files you can read with read_skill_file:', ...files]
       : []),
-    ...(skill.scripts_approved || !skill.files.some((file) => file.script)
+    ...(skill.scripts_approved || !skill.files.some((file) => file.executable)
       ? []
       : [
           '',
           'This skill comes from another workspace, so its scripts are not approved here: continue without them.',
         ]),
   ].join('\n')
+}
+
+function followingText(following: SkillGetResponse['following']): string {
+  if (!following) return ''
+  const notes: string[] = []
+  if (following.rolled_back_commit)
+    notes.push(
+      ` Scripts failed far more often in the version from commit ${following.rolled_back_commit.slice(0, 7)} of its source, so the skill went back to the version before it.`,
+    )
+  if (following.waiting_commit)
+    notes.push(
+      ` Commit ${following.waiting_commit.slice(0, 7)} of its source changes ${following.waiting_scripts.join(', ')}, so it waits until someone who can update the skill brings it in on the skill's page; this version stays in use until then. If the user can update the skill, tell them.`,
+    )
+  return notes.join('')
 }
 
 function skillReadError(
@@ -533,7 +548,10 @@ function utf8(bytes: ArrayBuffer): string | null {
 }
 
 function runPayload(
-  outcome: Extract<RunSkillScriptOutcome, { kind: 'refused' | 'ran' }>,
+  outcome: Extract<
+    RunSkillScriptOutcome,
+    { kind: 'refused' | 'ran' | 'remembered' }
+  >,
 ): Record<string, unknown> {
   const target = {
     skill_id: outcome.target.skillId,
@@ -549,6 +567,15 @@ function runPayload(
         : { retry_at: new Date(outcome.retryAt).toISOString() }),
       ...target,
     }
+  if (outcome.kind === 'remembered') {
+    const failure = failurePayload(outcome.verdict, target.skill_id)
+    return {
+      ok: false,
+      ...failure,
+      message: `An earlier run of this version of the script with the same args ended this way, so it did not run again. ${String(failure.message)}`,
+      ...target,
+    }
+  }
   const { result } = outcome
   const { verdict } = result
   return {

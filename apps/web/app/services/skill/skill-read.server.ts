@@ -46,6 +46,11 @@ export type SkillRead = {
   }
   files: SkillFile[]
   skillMd: string
+  following: {
+    waitingCommit: string | null
+    waitingScripts: string[]
+    rolledBackCommit: string | null
+  } | null
 }
 
 type LoadedSkill = Omit<SkillRead, 'skillMd'>
@@ -250,8 +255,22 @@ async function loadSkill(
     .execute()
   const first = rows[0]
   if (!first || first.number === null) return null
+  const following = await db
+    .selectFrom('skill_sources')
+    .select(['waiting_commit', 'waiting_scripts', 'rolled_back_commit'])
+    .where('shareable_id', '=', skillId)
+    .executeTakeFirst()
   return {
     id: skillId,
+    following: following
+      ? {
+          waitingCommit: following.waiting_commit,
+          waitingScripts: JSON.parse(
+            following.waiting_scripts ?? '[]',
+          ) as string[],
+          rolledBackCommit: following.rolled_back_commit,
+        }
+      : null,
     scriptsApproved: scriptsApproved(
       opened.shareable.workspace_id,
       reader.user,
