@@ -843,10 +843,19 @@ CREATE TABLE skill_sources (
   commit_sha   TEXT NOT NULL CHECK (length(commit_sha) = 40),
   follower_id  TEXT REFERENCES users(id) ON DELETE SET NULL,
   checked_at   TEXT NOT NULL,
-  problem      TEXT
+  problem      TEXT,
+  failures     INTEGER NOT NULL DEFAULT 0 CHECK (failures >= 0),
+  next_check_at TEXT NOT NULL DEFAULT '',
+  waiting_commit TEXT CHECK (waiting_commit IS NULL OR length(waiting_commit) = 40),
+  waiting_scripts TEXT,
+  followed_version_id TEXT,
+  previous_version_id TEXT,
+  followed_at  TEXT,
+  rolled_back_commit TEXT CHECK (rolled_back_commit IS NULL OR length(rolled_back_commit) = 40)
 );
-CREATE INDEX skill_sources_checked_at ON skill_sources(checked_at);
 CREATE INDEX skill_sources_follower_id ON skill_sources(follower_id);
+CREATE INDEX skill_sources_next_check_at ON skill_sources(next_check_at);
+CREATE INDEX skill_sources_followed_at ON skill_sources(followed_at) WHERE followed_at IS NOT NULL;
 
 -- ────────────────────────────────────────────────
 -- project_default_skills / user_default_skills / skill_reads
@@ -930,10 +939,14 @@ CREATE TABLE skill_runs (
   exit_code           INTEGER,
   wall_ms             INTEGER NOT NULL CHECK (wall_ms >= 0),
   billed_lite_seconds INTEGER NOT NULL CHECK (billed_lite_seconds >= 0),
-  started_at          TEXT NOT NULL
+  started_at          TEXT NOT NULL,
+  size                TEXT CHECK (size IS NULL OR size IN ('lite', 'basic')),
+  args_sha256         TEXT,
+  detail              TEXT
 );
 CREATE INDEX skill_runs_workspace_id_started_at ON skill_runs(workspace_id, started_at);
 CREATE INDEX skill_runs_user_id ON skill_runs(user_id);
+CREATE INDEX skill_runs_version_id_script_path ON skill_runs(version_id, script_path, started_at);
 
 -- ────────────────────────────────────────────────
 -- comments
