@@ -244,10 +244,8 @@ const MISSING_PACKAGE_MESSAGES = [
   /ModuleNotFoundError: No module named '([^'.]+)/u,
   /Cannot find (?:package|module) '((?:@[^'/]+\/)?[^'./][^'/]*)/u,
 ] as const
-const MISSING_COMMAND_MESSAGES = [
-  /: ([^\s:/]+): (?:command )?not found$/mu,
-  /Error: spawn (\S+) ENOENT/u,
-] as const
+const SHELL_MISSING_COMMAND = /: ([^\s:/]+): (?:command )?not found$/mu
+const SPAWN_MISSING_COMMAND = /Error: spawn (\S+) ENOENT/u
 const MISSING_FILE_MESSAGES = [
   /FileNotFoundError: \[Errno 2\] No such file or directory: '([^']+)'/gu,
   /ENOENT: no such file or directory, \w+ '([^']+)'/gu,
@@ -281,11 +279,13 @@ export function classifyScriptExit(
     (exit.exitCode !== 0 && OUT_OF_MEMORY_MESSAGES.test(exit.stderrTail))
   )
     return { status: 'out-of-memory' }
+  const shellMissing = SHELL_MISSING_COMMAND.exec(exit.stderrTail)?.[1]
+  if (shellMissing) return { status: 'needs-command', name: shellMissing }
   if (exit.exitCode === 0) return { status: 'completed' }
   const missingPackage = firstMatch(MISSING_PACKAGE_MESSAGES, exit.stderrTail)
   if (missingPackage) return { status: 'needs-package', name: missingPackage }
-  const missingCommand = firstMatch(MISSING_COMMAND_MESSAGES, exit.stderrTail)
-  if (missingCommand) return { status: 'needs-command', name: missingCommand }
+  const spawnMissing = SPAWN_MISSING_COMMAND.exec(exit.stderrTail)?.[1]
+  if (spawnMissing) return { status: 'needs-command', name: spawnMissing }
   const missingFile = MISSING_FILE_MESSAGES.flatMap((pattern) => [
     ...exit.stderrTail.matchAll(pattern),
   ]).at(-1)?.[1]
