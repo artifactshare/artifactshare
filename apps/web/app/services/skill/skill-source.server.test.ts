@@ -6,10 +6,7 @@ import {
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { sessionUser } from '~/test/auth-fixtures'
-import {
-  fakeGitHub,
-  type FakeGitHubRepository,
-} from '~/test/github-fixtures'
+import { fakeGitHub, type FakeGitHubRepository } from '~/test/github-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
 import { routeContext } from '~/test/route-args'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'

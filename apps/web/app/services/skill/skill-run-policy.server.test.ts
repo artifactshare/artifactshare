@@ -282,7 +282,8 @@ describe('classifying how a script ended', () => {
       { status: 'needs-command', name: 'pandoc' },
       {
         exitCode: 127,
-        stderrTail: '/skills/v1/scripts/build.sh: line 3: pandoc: command not found\n',
+        stderrTail:
+          '/skills/v1/scripts/build.sh: line 3: pandoc: command not found\n',
       },
     ],
     [

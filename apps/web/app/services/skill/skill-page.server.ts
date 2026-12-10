@@ -72,7 +72,14 @@ export async function skillPageDetails(
       .executeTakeFirst(),
     db
       .selectFrom('skill_sources')
-      .select(['repository', 'path', 'ref', 'commit_sha', 'checked_at', 'problem'])
+      .select([
+        'repository',
+        'path',
+        'ref',
+        'commit_sha',
+        'checked_at',
+        'problem',
+      ])
       .where('shareable_id', '=', skill.id)
       .executeTakeFirst(),
   ])

@@ -41,7 +41,8 @@ export function parseGitHubFolder(text: string): GitHubFolderSpec | null {
     .map(decodeURIComponent)
   const repository = `${owner}/${rawRepo.replace(/\.git$/u, '')}`
   if (!REPOSITORY.test(repository)) return null
-  if (kind === undefined) return { repository, choices: [{ repository, path: '', ref: null }] }
+  if (kind === undefined)
+    return { repository, choices: [{ repository, path: '', ref: null }] }
   if (kind !== 'tree' || rest.length === 0 || !validPath(rest)) return null
   return {
     repository,
@@ -189,7 +190,9 @@ export async function downloadGitHubFolder(
     if (error instanceof ArchiveTooLargeError) return { kind: 'too-large' }
     throw error
   }
-  return files.length === 0 ? { kind: 'folder-not-found' } : { kind: 'ok', files }
+  return files.length === 0
+    ? { kind: 'folder-not-found' }
+    : { kind: 'ok', files }
 }
 
 class ArchiveTooLargeError extends Error {}
@@ -227,7 +230,10 @@ async function* readTar(
     while (written < length) {
       if (!(await fill(Math.min(BLOCK * 128, length - written))))
         if (buffered.length === 0) throw new Error('The archive ended early.')
-      const chunk = buffered.subarray(0, Math.min(buffered.length, length - written))
+      const chunk = buffered.subarray(
+        0,
+        Math.min(buffered.length, length - written),
+      )
       out.set(chunk, written)
       written += chunk.length
       buffered = buffered.subarray(chunk.length)
@@ -254,7 +260,9 @@ async function* readTar(
       const padded = Math.ceil(size / BLOCK) * BLOCK
       const flag = String.fromCharCode(header[156]!)
       if (flag === 'x' || flag === 'L') {
-        const body = new TextDecoder().decode((await take(padded)).subarray(0, size))
+        const body = new TextDecoder().decode(
+          (await take(padded)).subarray(0, size),
+        )
         longName = flag === 'L' ? body.replace(/\0+$/u, '') : paxPath(body)
         continue
       }

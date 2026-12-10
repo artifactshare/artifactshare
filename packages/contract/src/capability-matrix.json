@@ -3322,7 +3322,9 @@
               "outputs",
               "timing"
             ],
-            "mcp_recovery": ["gives local_command to run the script on the user's machine"]
+            "mcp_recovery": [
+              "gives local_command to run the script on the user's machine"
+            ]
           }
         }
       },

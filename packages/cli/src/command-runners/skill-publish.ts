@@ -80,12 +80,12 @@ export async function runSkillPublish(
     mode,
     recovery: {
       rerun: () =>
-      runSkillPublish(
-        parsed,
-        mode,
-        true,
-        source === null ? (upload as typeof prepared) : undefined,
-      ),
+        runSkillPublish(
+          parsed,
+          mode,
+          true,
+          source === null ? (upload as typeof prepared) : undefined,
+        ),
       isRetry,
     },
   })

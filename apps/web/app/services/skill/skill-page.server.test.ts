@@ -133,7 +133,8 @@ test('shows the GitHub folder the skill follows, the commit it is on, and the la
 
   expect(details?.source).toEqual({
     label: 'github:acme/skills/skills/weekly report@main',
-    folderUrl: 'https://github.com/acme/skills/tree/main/skills/weekly%20report',
+    folderUrl:
+      'https://github.com/acme/skills/tree/main/skills/weekly%20report',
     commit,
     commitUrl: `https://github.com/acme/skills/tree/${commit}/skills/weekly%20report`,
     checkedAt: AT,

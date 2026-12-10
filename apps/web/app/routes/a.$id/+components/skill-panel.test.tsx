@@ -82,7 +82,9 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
   expect(following).toContain(
     `href="${source.folderUrl}" target="_blank" rel="noreferrer" class="text-link`,
   )
-  expect(following).toContain('github:artifactshare/skills/skills/dads@main</a>')
+  expect(following).toContain(
+    'github:artifactshare/skills/skills/dads@main</a>',
+  )
   expect(following).toContain(`href="${source.commitUrl}"`)
   expect(following).toContain('Using commit 0769e3e')
   expect(following).toContain('New commits here on GitHub become new versions')
@@ -90,7 +92,10 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
 
   const stuck = render({
     ...SKILL,
-    source: { ...source, problem: 'The repository has no files in that folder.' },
+    source: {
+      ...source,
+      problem: 'The repository has no files in that folder.',
+    },
   })
   expect(stuck).toContain('The last check could not bring in the new commit.')
   expect(stuck).toContain('The repository has no files in that folder.')

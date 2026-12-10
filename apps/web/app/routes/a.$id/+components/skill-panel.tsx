@@ -205,9 +205,11 @@ function SourceSection({ source }: { source: SkillPageSource }) {
             href={source.commitUrl}
             target="_blank"
             rel="noreferrer"
-            className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="focus-visible:outline-ring underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            {t('skill.panel.sourceCommit', { commit: source.commit.slice(0, 7) })}
+            {t('skill.panel.sourceCommit', {
+              commit: source.commit.slice(0, 7),
+            })}
           </a>
           {' · '}
           <time dateTime={source.checkedAt}>
@@ -227,7 +229,10 @@ function SourceSection({ source }: { source: SkillPageSource }) {
               {t('skill.panel.sourceProblem')}
             </p>
           </Inline>
-          <p lang="en" className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
+          <p
+            lang="en"
+            className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
+          >
             {source.problem}
           </p>
         </Stack>

@@ -448,7 +448,7 @@ test('refuses a script of another workspace with skill-not-approved, without run
   ])
 })
 
-test('sends a script in a language the server does not run to the user\'s machine, without taking a slot', async () => {
+test("sends a script in a language the server does not run to the user's machine, without taking a slot", async () => {
   const skill = await publishSkillFolder(owner, {
     ...SKILL_FOLDER,
     'scripts/hello.rb': 'puts "hello"\n',

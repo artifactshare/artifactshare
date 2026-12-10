@@ -39,10 +39,7 @@ const github = fakeGitHub({
 
 describe('reading a GitHub folder from what a person pastes', () => {
   test.each([
-    [
-      'github:acme/skills/skills/notes',
-      [{ path: 'skills/notes', ref: null }],
-    ],
+    ['github:acme/skills/skills/notes', [{ path: 'skills/notes', ref: null }]],
     ['github:acme/skills@v1', [{ path: '', ref: 'v1' }]],
     [
       'github:acme/skills/skills/notes@feature/fast',
@@ -82,7 +79,11 @@ describe('reading a GitHub folder from what a person pastes', () => {
   })
 
   test('labels a folder the way a person types it and links its commit', () => {
-    const folder = { repository: 'acme/skills', path: 'skills/notes', ref: 'v1' }
+    const folder = {
+      repository: 'acme/skills',
+      path: 'skills/notes',
+      ref: 'v1',
+    }
     expect(gitHubFolderLabel(folder)).toBe('github:acme/skills/skills/notes@v1')
     expect(gitHubTreeUrl(folder, MAIN)).toBe(
       `https://github.com/acme/skills/tree/${MAIN}/skills/notes`,
@@ -137,7 +138,10 @@ describe('downloading a folder at a commit', () => {
     const files =
       downloaded.kind === 'ok'
         ? await Promise.all(
-            downloaded.files.map(async (file) => [file.name, await file.text()]),
+            downloaded.files.map(async (file) => [
+              file.name,
+              await file.text(),
+            ]),
           )
         : []
     expect(files).toEqual([

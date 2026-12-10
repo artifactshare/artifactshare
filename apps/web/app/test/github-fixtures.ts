@@ -42,7 +42,10 @@ export async function gitHubTarball(
   const root = `${repository.split('/')[1]}-${commit}`
   const parts: Uint8Array[] = []
   const comment = pax({ comment: commit })
-  parts.push(header('pax_global_header', comment.length, 'g'), ...padded(comment))
+  parts.push(
+    header('pax_global_header', comment.length, 'g'),
+    ...padded(comment),
+  )
   parts.push(header(`${root}/`, 0, '5'))
   for (const entry of entries) {
     const path = `${root}/${entry.path}`
@@ -57,7 +60,9 @@ export async function gitHubTarball(
   parts.push(new Uint8Array(BLOCK * 2))
   const tar = new Blob(parts as BlobPart[]).stream()
   return new Uint8Array(
-    await new Response(tar.pipeThrough(new CompressionStream('gzip'))).arrayBuffer(),
+    await new Response(
+      tar.pipeThrough(new CompressionStream('gzip')),
+    ).arrayBuffer(),
   )
 }
 

@@ -208,8 +208,7 @@ const SOURCE_PROBLEMS: Record<SkillSourceProblem['kind'], string> = {
     'Give a folder of a GitHub repository as github:owner/repo/path[@ref] or as its https://github.com/owner/repo/tree/ref/path URL.',
   'repository-unavailable':
     'GitHub did not answer for the repository. It may be private, renamed, or deleted; Artifact Share follows public repositories only.',
-  'ref-not-found':
-    'The repository has no branch, tag, or commit by that name.',
+  'ref-not-found': 'The repository has no branch, tag, or commit by that name.',
   'folder-not-found': 'The repository has no files in that folder.',
   'folder-too-large':
     'The folder is too large to publish as a skill, or the repository is too large to download.',

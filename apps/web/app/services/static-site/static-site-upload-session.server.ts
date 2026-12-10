@@ -1,6 +1,4 @@
-import {
-  skillFolderSha256,
-} from '@artifactshare/contract'
+import { skillFolderSha256 } from '@artifactshare/contract'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import {
