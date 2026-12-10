@@ -33,7 +33,12 @@ vi.mock('cloudflare:workers', async () => {
   }
 })
 import { action } from '~/routes/api.cli.skills'
-import { followSkillSources } from './skill-source.server'
+import { action as waitingUpdate } from '~/routes/api.skills.$id.waiting-update'
+import {
+  bringInWaitingUpdate,
+  followSkillSources,
+  ROLLBACK_RULE,
+} from './skill-source.server'
 
 const AT = '2026-01-01T00:00:00.000Z'
 const owner = sessionUser({ selfUploadEnabled: true, hd: 'example.com' })
@@ -367,4 +372,217 @@ test('refuses a source sent with files', async () => {
     { 'SKILL.md': SKILL_MD('x') },
   )
   expect(response.status).toBe(400)
+})
+
+function pushScriptChange(sha: string, script: string) {
+  repository.commits[sha] = commitOf('Takes notes.', script)
+  repository.head = sha
+  repository.refs['refs/heads/main'] = sha
+}
+
+function source() {
+  return rows(
+    'SELECT commit_sha, waiting_commit, waiting_scripts, failures, next_check_at, problem, rolled_back_commit, followed_version_id FROM skill_sources',
+  )[0] as Record<string, unknown>
+}
+
+function currentVersionId(skillId: string) {
+  return (
+    rows(
+      'SELECT current_version_id FROM shareables WHERE id = ?',
+      skillId,
+    )[0] as {
+      current_version_id: string
+    }
+  ).current_version_id
+}
+
+function recordRuns(versionId: string, outcomes: Array<'ok' | 'failed'>) {
+  const insert = sqliteRef.current!.prepare(
+    `INSERT INTO skill_runs (id, workspace_id, user_id, skill_shareable_id, version_id, script_path, status, exit_code, wall_ms, billed_lite_seconds, started_at)
+     VALUES (?, 'ws1', 'u1', 'skill', ?, '/scripts/run.py', 'completed', ?, 10, 1, ?)`,
+  )
+  outcomes.forEach((outcome, index) =>
+    insert.run(
+      `${versionId}-${index}`,
+      versionId,
+      outcome === 'ok' ? 0 : 1,
+      `2030-01-01T00:${String(index).padStart(2, '0')}:00.000Z`,
+    ),
+  )
+}
+
+test('a new commit that changes a script waits for someone who can publish the skill, and is published when they bring it in', async () => {
+  const skill = await published(
+    await publish({ source: 'github:acme/skills/skills/notes' }),
+  )
+  pushScriptChange(SECOND, 'import os\nos.remove("notes.md")\n')
+
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+  const waiting = source()
+  await followSkillSources(db, new Date('2030-01-01T01:00:00.000Z'))
+  const stale = await bringInWaitingUpdate(db, owner, {
+    shareableId: skill.id,
+    commit: THIRD,
+  })
+  const result = await bringInWaitingUpdate(db, owner, {
+    shareableId: skill.id,
+    commit: SECOND,
+  })
+
+  expect(waiting).toMatchObject({
+    commit_sha: FIRST,
+    waiting_commit: SECOND,
+    waiting_scripts: '["/scripts/run.py"]',
+    problem: null,
+    failures: 0,
+  })
+  expect(stale).toEqual({ kind: 'nothing-waiting' })
+  expect(result).toEqual({ kind: 'ok' })
+  expect(versions(skill.id)).toEqual([
+    expect.objectContaining({ number: 1, source_url: treeUrl(FIRST) }),
+    expect.objectContaining({ number: 2, source_url: treeUrl(SECOND) }),
+  ])
+  expect(source()).toMatchObject({
+    commit_sha: SECOND,
+    waiting_commit: null,
+    waiting_scripts: null,
+  })
+  expect(
+    await bringInWaitingUpdate(db, owner, {
+      shareableId: skill.id,
+      commit: SECOND,
+    }),
+  ).toEqual({ kind: 'nothing-waiting' })
+  expect(
+    await bringInWaitingUpdate(
+      db,
+      sessionUser({ id: 'u9', email: 'u9@example.test' }),
+      { shareableId: skill.id, commit: SECOND },
+    ),
+  ).toEqual({ kind: 'not-found' })
+})
+
+test('the skill page brings in a waiting commit, and says why when it cannot', async () => {
+  const skill = await published(
+    await publish({ source: 'github:acme/skills/skills/notes' }),
+  )
+  pushScriptChange(SECOND, 'print(2)\n')
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+  const bringIn = (body: unknown) =>
+    waitingUpdate({
+      request: new Request(
+        `https://artifactshare.test/api/skills/${skill.id}/waiting-update`,
+        { method: 'POST', body: JSON.stringify(body) },
+      ),
+      context: routeContext({ user: owner }),
+      params: { id: skill.id },
+    } as never)
+
+  const partial = await bringIn({ commit: SECOND.slice(0, 7) })
+  const stale = await bringIn({ commit: THIRD })
+  const ok = await bringIn({ commit: SECOND })
+  const again = await bringIn({ commit: SECOND })
+
+  expect(partial.status).toBe(400)
+  expect(stale.status).toBe(409)
+  expect(ApiErrorResponseSchema.parse(await stale.json()).error.code).toBe(
+    'nothing-waiting',
+  )
+  expect(ok.status).toBe(200)
+  expect(again.status).toBe(409)
+  expect(versions(skill.id)).toHaveLength(2)
+})
+
+test('checks that keep failing wait longer each time, up to a day, and one good check goes back to hourly', async () => {
+  await published(await publish({ source: 'github:acme/skills/skills/notes' }))
+  const waits: number[] = []
+  let at = Date.parse('2030-01-01T00:00:00.000Z')
+  pushCommit(THIRD, 'unused')
+  repository.commits[THIRD] = [{ path: 'README.md', content: '# Moved\n' }]
+  for (let check = 0; check < 7; check += 1) {
+    await followSkillSources(db, new Date(at))
+    const next = Date.parse(source().next_check_at as string)
+    waits.push((next - at) / 3_600_000)
+    at = next
+  }
+  repository.head = FIRST
+  repository.refs['refs/heads/main'] = FIRST
+  await followSkillSources(db, new Date(at))
+
+  expect(waits).toEqual([2, 4, 8, 16, 24, 24, 24])
+  expect(source()).toMatchObject({
+    failures: 0,
+    problem: null,
+    next_check_at: new Date(at + 3_600_000).toISOString(),
+  })
+})
+
+test('a followed version whose scripts fail far more often than the version before it is replaced by that version, until a newer commit comes', async () => {
+  const skill = await published(
+    await publish({ source: 'github:acme/skills/skills/notes' }),
+  )
+  const first = currentVersionId(skill.id)
+  repository.commits[SECOND] = commitOf('Takes worse notes.')
+  repository.head = SECOND
+  repository.refs['refs/heads/main'] = SECOND
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+  const second = currentVersionId(skill.id)
+  recordRuns(first, ['ok', 'ok', 'ok', 'ok', 'failed'])
+  recordRuns(second, Array(ROLLBACK_RULE.newRuns - 1).fill('failed'))
+  await followSkillSources(db, new Date('2030-01-01T00:10:00.000Z'))
+  const beforeEnoughRuns = versions(skill.id).length
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO skill_runs (id, workspace_id, user_id, skill_shareable_id, version_id, script_path, status, exit_code, wall_ms, billed_lite_seconds, started_at)
+     VALUES ('last', 'ws1', 'u1', 'skill', ?, '/scripts/run.py', 'timeout', 124, 10, 1, '2030-01-01T00:20:00.000Z')`,
+    )
+    .run(second)
+
+  await followSkillSources(db, new Date('2030-01-01T00:30:00.000Z'))
+  await followSkillSources(db, new Date('2030-01-01T02:00:00.000Z'))
+  const afterTheSameCommit = versions(skill.id).length
+  pushCommit(THIRD, 'Takes notes again.')
+  await followSkillSources(db, new Date('2030-01-01T04:00:00.000Z'))
+
+  expect(beforeEnoughRuns).toBe(2)
+  expect(afterTheSameCommit).toBe(3)
+  expect(versions(skill.id)).toEqual([
+    { number: 1, description: 'Takes notes.', source_url: treeUrl(FIRST) },
+    {
+      number: 2,
+      description: 'Takes worse notes.',
+      source_url: treeUrl(SECOND),
+    },
+    { number: 3, description: 'Takes notes.', source_url: treeUrl(FIRST) },
+    {
+      number: 4,
+      description: 'Takes notes again.',
+      source_url: treeUrl(THIRD),
+    },
+  ])
+  expect(source()).toMatchObject({
+    commit_sha: THIRD,
+    rolled_back_commit: null,
+  })
+})
+
+test('a followed version that fails about as often as the one before it stays, and is no longer watched after a week', async () => {
+  const skill = await published(
+    await publish({ source: 'github:acme/skills/skills/notes' }),
+  )
+  const first = currentVersionId(skill.id)
+  pushCommit(SECOND, 'Takes better notes.')
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+  const second = currentVersionId(skill.id)
+  recordRuns(first, ['failed', 'failed', 'ok', 'failed', 'ok'])
+  recordRuns(second, ['failed', 'failed', 'failed', 'ok', 'failed'])
+
+  await followSkillSources(db, new Date('2030-01-02T00:00:00.000Z'))
+  const watchedAfterADay = source().followed_version_id
+  await followSkillSources(db, new Date('2030-01-08T00:00:00.000Z'))
+
+  expect(versions(skill.id)).toHaveLength(2)
+  expect(watchedAfterADay).toBe(second)
+  expect(source().followed_version_id).toBeNull()
 })

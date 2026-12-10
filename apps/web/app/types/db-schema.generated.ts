@@ -651,10 +651,13 @@ export interface SchemaColumns {
     version_id: 'notnull'
   }
   skill_runs: {
+    args_sha256: 'nullable'
     billed_lite_seconds: 'notnull'
+    detail: 'nullable'
     exit_code: 'nullable'
     id: 'notnull'
     script_path: 'notnull'
+    size: 'nullable'
     skill_shareable_id: 'notnull'
     started_at: 'notnull'
     status: 'notnull'
@@ -666,12 +669,20 @@ export interface SchemaColumns {
   skill_sources: {
     checked_at: 'notnull'
     commit_sha: 'notnull'
+    failures: 'notnull'
+    followed_at: 'nullable'
+    followed_version_id: 'nullable'
     follower_id: 'nullable'
+    next_check_at: 'notnull'
     path: 'notnull'
+    previous_version_id: 'nullable'
     problem: 'nullable'
     ref: 'nullable'
     repository: 'notnull'
+    rolled_back_commit: 'nullable'
     shareable_id: 'notnull'
+    waiting_commit: 'nullable'
+    waiting_scripts: 'nullable'
   }
   skill_versions: {
     description: 'notnull'

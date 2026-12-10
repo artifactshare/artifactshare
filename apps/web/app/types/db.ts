@@ -663,6 +663,14 @@ interface SkillSourcesTable {
   follower_id: string | null
   checked_at: string
   problem: string | null
+  failures: Generated<number>
+  next_check_at: Generated<string>
+  waiting_commit: string | null
+  waiting_scripts: string | null
+  followed_version_id: string | null
+  previous_version_id: string | null
+  followed_at: string | null
+  rolled_back_commit: string | null
 }
 
 interface ProjectDefaultSkillsTable {
@@ -727,6 +735,9 @@ interface SkillRunsTable {
   wall_ms: number
   billed_lite_seconds: number
   started_at: string
+  size: 'lite' | 'basic' | null
+  args_sha256: string | null
+  detail: string | null
 }
 
 interface CommentPostWindowsTable {

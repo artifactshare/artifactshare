@@ -21,6 +21,11 @@ export const STATIC_SITE_UPLOAD_LIMITS = {
   folderDepth: 10,
 } as const
 
+export const SKILL_UPLOAD_LIMITS = {
+  files: 1000,
+  totalBytes: ARTIFACT_UPLOAD_LIMITS.totalBytes,
+} as const
+
 export { ARTIFACT_KEY_MAX_LENGTH }
 
 export const REFRESH_CREDENTIAL_TTL_MS =

@@ -2,7 +2,14 @@ import {
   SkillPublishFormSchema,
   SkillPublishResponseSchema,
 } from '@artifactshare/contract'
-import { parseFormData } from '@remix-run/form-data-parser'
+import {
+  MaxFilesExceededError,
+  parseFormData,
+} from '@remix-run/form-data-parser'
+import {
+  MaxFileSizeExceededError,
+  MaxTotalSizeExceededError,
+} from '@remix-run/multipart-parser'
 import { env } from 'cloudflare:workers'
 import {
   errorResponse,
@@ -13,6 +20,7 @@ import {
 import { assertNever } from '~/lib/assert-never'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
+import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -25,13 +33,36 @@ import {
 } from '~/services/skill/skill-source.server'
 import { skillsDisabledResponse } from '~/services/skill/skill-responses.server'
 import {
-  STATIC_SITE_MULTIPART_LIMITS,
   staticSiteBundleResponse,
   staticSiteParseErrorResponse,
 } from '~/services/static-site/static-site-upload-response.server'
 import type { Route } from './+types/api.cli.skills'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
+
+const SKILL_MULTIPART_LIMITS = {
+  maxFiles: SKILL_UPLOAD_LIMITS.files,
+  maxFileSize: SKILL_UPLOAD_LIMITS.totalBytes,
+  maxParts: SKILL_UPLOAD_LIMITS.files + 4,
+  maxTotalSize: SKILL_UPLOAD_LIMITS.totalBytes,
+}
+const SKILL_MB = SKILL_UPLOAD_LIMITS.totalBytes / (1024 * 1024)
+
+function tooManySkillFiles() {
+  return errorResponse(
+    'too-many-files',
+    `A skill can include at most ${SKILL_UPLOAD_LIMITS.files} files.`,
+    400,
+  )
+}
+
+function skillTooLarge() {
+  return errorResponse(
+    'too-large',
+    `A skill can be at most ${SKILL_MB} MB in all.`,
+    413,
+  )
+}
 
 export async function action({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
@@ -43,8 +74,14 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   let form: FormData
   try {
-    form = await parseFormData(request, STATIC_SITE_MULTIPART_LIMITS)
+    form = await parseFormData(request, SKILL_MULTIPART_LIMITS)
   } catch (error) {
+    if (error instanceof MaxFilesExceededError) return tooManySkillFiles()
+    if (
+      error instanceof MaxFileSizeExceededError ||
+      error instanceof MaxTotalSizeExceededError
+    )
+      return skillTooLarge()
     const response = staticSiteParseErrorResponse(error)
     if (response) return response
     throw error
@@ -168,9 +205,11 @@ function skillPublishResponse(
       )
     case 'key-conflict':
       return keyConflictResponse()
-    case 'validation-failed':
     case 'too-many-files':
+      return tooManySkillFiles()
     case 'too-large':
+      return skillTooLarge()
+    case 'validation-failed':
     case 'file-too-large':
     case 'missing-entrypoint':
     case 'invalid-path':

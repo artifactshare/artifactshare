@@ -4,10 +4,17 @@ import { nanoid } from 'nanoid'
 import type { BillingPlan } from '~/lib/billing-prices'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { planTier } from '~/lib/plan-tier'
+import { computeTextSha256Hex } from '~/lib/sha256'
 import type { DB, SkillRunStatus } from '~/types/db'
 import { openSkillScript, type SkillReader } from './skill-read.server'
 import {
+  needsTheUsersMachine,
+  SCRIPT_RUN_STATUSES,
   scriptRuntime,
+  verdictDetail,
+  verdictFromRun,
+  type ScriptRunVerdict,
+  type ScriptSize,
   type SkillRunRefusalCode,
   type SkillRunResult,
   type SkillRunnerBinding,
@@ -40,6 +47,14 @@ export type RunSkillScriptOutcome =
       target: RunTarget
       result: Extract<SkillRunResult, { status: 'ran' }>
     }
+  | {
+      kind: 'remembered'
+      target: RunTarget
+      verdict: Extract<
+        ScriptRunVerdict,
+        { status: 'needs-network' | 'needs-package' | 'needs-command' }
+      >
+    }
 
 export async function runSkillScript(
   db: Kysely<DB>,
@@ -68,9 +83,16 @@ export async function runSkillScript(
     versionNumber: skill.version.number,
     scriptPath: file.path,
   }
+  const argsSha256 = await computeTextSha256Hex(JSON.stringify(request.args))
   const record = (
     status: SkillRunStatus,
-    run: { id: string; exitCode: number | null; billed: number },
+    run: {
+      id: string
+      exitCode: number | null
+      billed: number
+      size?: ScriptSize
+      detail?: string | null
+    },
   ) =>
     db
       .insertInto('skill_runs')
@@ -86,6 +108,9 @@ export async function runSkillScript(
         wall_ms: Date.now() - startedAt,
         billed_lite_seconds: run.billed,
         started_at: new Date(startedAt).toISOString(),
+        size: run.size ?? null,
+        args_sha256: argsSha256,
+        detail: run.detail ?? null,
       })
       .execute()
       .catch((error: unknown) =>
@@ -101,6 +126,21 @@ export async function runSkillScript(
   if (!skill.scriptsApproved) return await refuse('skill-not-approved', null)
   if (!scriptRuntime(file.path))
     return await refuse('unsupported-runtime', null)
+
+  const earlier = await earlierRuns(db, skill.version.id, file.path)
+  const lastWithTheseArgs = earlier.find(
+    (run) => run.args_sha256 === argsSha256,
+  )
+  const remembered = lastWithTheseArgs && verdictFromRun(lastWithTheseArgs)
+  if (remembered && needsTheUsersMachine(remembered)) {
+    await record(remembered.status, {
+      id: nanoid(),
+      exitCode: null,
+      billed: 0,
+      detail: lastWithTheseArgs.detail,
+    })
+    return { kind: 'remembered', target, verdict: remembered }
+  }
 
   const runner = env.SKILL_RUNNER as unknown as SkillRunnerBinding | undefined
   if (!runner) return await refuse('runner-unavailable', null)
@@ -119,6 +159,7 @@ export async function runSkillScript(
       script: { path: file.path },
       args: request.args,
       inputs: request.inputs,
+      startSize: earlier.some((run) => run.size === 'basic') ? 'basic' : 'lite',
     })
   } catch (error) {
     logErrorDiagnostic('skill_run_failed', error, {
@@ -143,6 +184,32 @@ export async function runSkillScript(
     id: result.runId,
     exitCode: result.exitCode,
     billed: result.billedLiteSeconds,
+    size: result.size,
+    detail: verdictDetail(result.verdict),
   })
   return { kind: 'ran', target, result }
+}
+
+const REMEMBERED_RUNS = 20
+
+async function earlierRuns(
+  db: Kysely<DB>,
+  versionId: string,
+  scriptPath: string,
+) {
+  return await db
+    .selectFrom('skill_runs')
+    .select(['status', 'detail', 'size', 'args_sha256'])
+    .where('version_id', '=', versionId)
+    .where('script_path', '=', scriptPath)
+    .where('status', 'in', SCRIPT_RUN_STATUSES)
+    .orderBy('started_at', 'desc')
+    .limit(REMEMBERED_RUNS)
+    .execute()
+    .then((runs) =>
+      runs.map((run) => ({
+        ...run,
+        status: run.status as (typeof SCRIPT_RUN_STATUSES)[number],
+      })),
+    )
 }

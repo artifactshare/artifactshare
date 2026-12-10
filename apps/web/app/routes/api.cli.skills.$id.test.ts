@@ -6,6 +6,7 @@ import {
   skillFolderSha256,
 } from '@artifactshare/contract'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { z } from 'zod'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import type { SessionUser } from '~/lib/user'
 import { agentAuthority, sessionUser } from '~/test/auth-fixtures'
@@ -108,6 +109,14 @@ function share(id: string, visibility: string, containerId?: string) {
     .run(visibility, containerId ?? null, id)
 }
 
+const FILES_AS_CLI_0_25_AND_0_26_READ_THEM = z.array(
+  z
+    .object({
+      script: z.object({ kind: z.string(), size: z.string() }).optional(),
+    })
+    .and(z.object({ script: z.literal(true).optional() })),
+)
+
 test('gets the current version with SKILL.md and every file, and records one read', async () => {
   const published = await publishSkillFolder(owner)
 
@@ -128,7 +137,7 @@ test('gets the current version with SKILL.md and every file, and records one rea
     },
   })
   expect(
-    body.files.map((file) => [file.path, file.size, file.script ?? null]),
+    body.files.map((file) => [file.path, file.size, file.executable ?? null]),
   ).toEqual([
     ['/SKILL.md', SKILL_FOLDER['SKILL.md'].length, null],
     [
@@ -148,6 +157,7 @@ test('gets the current version with SKILL.md and every file, and records one rea
     ],
   ])
   expect(await skillFolderSha256(body.files)).toBe(body.version.folder_sha256)
+  expect(FILES_AS_CLI_0_25_AND_0_26_READ_THEM.parse(body.files)).toHaveLength(4)
   expect(
     rows(
       'SELECT user_id, skill_shareable_id, version_id, surface, agent_profile_id FROM skill_reads',

@@ -172,6 +172,31 @@ test('publishes a folder as a skill', async () => {
   ])
 })
 
+test('a skill is limited by its size, not by the 50 files a static site can hold', async () => {
+  const assets = Object.fromEntries(
+    Array.from({ length: 120 }, (_, index) => [
+      `assets/part-${index}.css`,
+      `.part-${index} { color: red; }\n`,
+    ]),
+  )
+  const tooMany = Object.fromEntries(
+    Array.from({ length: 1001 }, (_, index) => [`assets/${index}.css`, 'a{}']),
+  )
+
+  const response = await publish({ ...FOLDER, ...assets })
+  const refused = await publish({ ...FOLDER, ...tooMany })
+
+  expect(response.status).toBe(200)
+  expect((await published(response)).version_number).toBe(1)
+  expect(refused.status).toBe(400)
+  expect(await refused.json()).toMatchObject({
+    error: {
+      code: 'too-many-files',
+      message: 'A skill can include at most 1000 files.',
+    },
+  })
+})
+
 test('a skill published into a project is shared with the project', async () => {
   sqliteRef.current!.exec(`
     INSERT INTO artifact_containers (

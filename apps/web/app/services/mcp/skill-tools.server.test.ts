@@ -203,6 +203,31 @@ test("get_skill returns the destination project's default as text and structured
   ])
 })
 
+test('get_skill tells the agent when a commit of the source waits because it changes scripts, and when the skill went back to an earlier version', async () => {
+  const skill = await linkSkill()
+  const waiting = 'b'.repeat(40)
+  const rolledBack = 'c'.repeat(40)
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at, waiting_commit, waiting_scripts, rolled_back_commit)
+       VALUES (?, 'acme/skills', 'notes', NULL, ?, 'u1', '2026-01-01T00:00:00.000Z', ?, '["/scripts/count_words.py"]', ?)`,
+    )
+    .run(skill.id, 'a'.repeat(40), waiting, rolledBack)
+
+  const result = await callTool('u2', 'get_skill', { skill_id: skill.id })
+
+  expect(result.structuredContent?.skill).toMatchObject({
+    following: {
+      waiting_commit: waiting,
+      waiting_scripts: ['/scripts/count_words.py'],
+      rolled_back_commit: rolledBack,
+    },
+  })
+  expect(result.content[0]!.text).toContain(
+    'Scripts failed far more often in the version from commit ccccccc of its source, so the skill went back to the version before it. Commit bbbbbbb of its source changes /scripts/count_words.py, so it waits until someone who can update the skill brings it in',
+  )
+})
+
 test('get_skill without a project answers your own default, or no skill', async () => {
   const skill = await linkSkill()
 

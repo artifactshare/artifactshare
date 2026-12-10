@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.26.1 - 2026-12-11
+
+- Read skills from servers that mark scripts with `executable: true`. `skill get --json` lists a script with `executable: true` in `data.skill.files[]` instead of `script: true`, so CLI 0.25.0 and 0.26.0 can keep reading skills. When the skill follows a GitHub folder, `data.skill.following` says which commit waits because it changes scripts (`waiting_commit` / `waiting_scripts`) and which commit was rolled back because its scripts failed far more often (`rolled_back_commit`). A skill can now hold up to 1000 files and 25 MB in all.
+
 ## 0.26.0 - 2026-12-10
 
 - Stop asking skill authors to declare where scripts run. `metadata.artifactshare.scripts` is no longer read: any script in a skill runs on the server first, and when it needs the network, a package, a command, or a file the sandbox does not have, the server names it and the AI runs it on the user's machine from the folder `skill path` gives. `skill get` marks scripts with `script: true` instead of a kind, and `skill path` lists each script's `path`.

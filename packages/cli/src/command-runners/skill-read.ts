@@ -178,7 +178,7 @@ export async function runSkillPath(
       if (skill.error) return skill
       if (
         !skill.data.scripts_approved &&
-        skill.data.files.some((file) => file.script)
+        skill.data.files.some((file) => file.executable)
       )
         return { error: skillNotApprovedError() }
       const cached = await materializeSkill(
@@ -206,7 +206,7 @@ export async function runSkillPath(
           path: cached.data.path,
           cache: cached.data.cache,
           scripts: skill.data.files.flatMap((file) =>
-            file.script ? [{ path: file.path }] : [],
+            file.executable ? [{ path: file.path }] : [],
           ),
         },
       }
@@ -535,10 +535,10 @@ async function materializeSkill(
 
 async function makeScriptsExecutable(
   folder: string,
-  files: Array<{ relative: string; script?: unknown }>,
+  files: Array<{ relative: string; executable?: true | undefined }>,
 ): Promise<void> {
   for (const file of files)
-    if (file.script) await chmod(join(folder, file.relative), 0o755)
+    if (file.executable) await chmod(join(folder, file.relative), 0o755)
 }
 
 async function folderSha256(folder: string): Promise<string> {

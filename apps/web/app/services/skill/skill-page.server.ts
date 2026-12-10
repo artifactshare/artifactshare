@@ -2,7 +2,13 @@ import type { Kysely } from 'kysely'
 import type { SessionUser } from '~/lib/user'
 import { projectActionAllowedSql } from '~/modules/access'
 import type { DB } from '~/types/db'
-import { gitHubFolderLabel, gitHubTreeUrl } from './github-folder.server'
+import { canUpdateShareableVersion } from '~/services/owned-shareables.server'
+import {
+  gitHubCommitUrl,
+  gitHubCompareUrl,
+  gitHubFolderLabel,
+  gitHubTreeUrl,
+} from './github-folder.server'
 import { isSkillScript } from './skill-run-policy.server'
 
 export type SkillPageSource = {
@@ -12,6 +18,13 @@ export type SkillPageSource = {
   commitUrl: string
   checkedAt: string
   problem: string | null
+  waiting: {
+    commit: string
+    changesUrl: string
+    scripts: string[]
+    canBringIn: boolean
+  } | null
+  rolledBack: { commit: string; commitUrl: string } | null
 }
 
 export type SkillPageDetails = {
@@ -79,10 +92,16 @@ export async function skillPageDetails(
         'commit_sha',
         'checked_at',
         'problem',
+        'waiting_commit',
+        'waiting_scripts',
+        'rolled_back_commit',
       ])
       .where('shareable_id', '=', skill.id)
       .executeTakeFirst(),
   ])
+  const canBringIn =
+    source?.waiting_commit != null &&
+    (await canUpdateShareableVersion(db, user, skill.id))
   const first = files[0]
   if (!first || first.number === null) return null
   return {
@@ -102,7 +121,25 @@ export async function skillPageDetails(
           commit: source.commit_sha,
           commitUrl: gitHubTreeUrl(source, source.commit_sha),
           checkedAt: source.checked_at,
-          problem: source.problem,
+          problem: source.rolled_back_commit ? null : source.problem,
+          rolledBack: source.rolled_back_commit
+            ? {
+                commit: source.rolled_back_commit,
+                commitUrl: gitHubCommitUrl(source, source.rolled_back_commit),
+              }
+            : null,
+          waiting: source.waiting_commit
+            ? {
+                commit: source.waiting_commit,
+                changesUrl: gitHubCompareUrl(
+                  source,
+                  source.commit_sha,
+                  source.waiting_commit,
+                ),
+                scripts: JSON.parse(source.waiting_scripts ?? '[]') as string[],
+                canBringIn,
+              }
+            : null,
         }
       : null,
   }

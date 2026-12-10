@@ -128,6 +128,7 @@ export const ApiErrorCodeSchema = z.enum([
   'non-html-source',
   'not-empty',
   'not-found',
+  'nothing-waiting',
   'not-suspended',
   'path-too-deep',
   'path-too-long',
@@ -1939,7 +1940,7 @@ const SkillFileEntrySchema = z.object({
   path: stringId,
   sha256: stringId,
   size: z.number().int().nonnegative(),
-  script: z.literal(true).optional(),
+  executable: z.literal(true).optional(),
 })
 
 export const SkillGetResponseSchema = z.object({
@@ -1956,6 +1957,14 @@ export const SkillGetResponseSchema = z.object({
   skill_md: z.string(),
   scripts_approved: z.boolean(),
   files: z.array(SkillFileEntrySchema),
+  following: z
+    .object({
+      waiting_commit: stringId.nullable(),
+      waiting_scripts: z.array(stringId),
+      rolled_back_commit: stringId.nullable(),
+    })
+    .nullable()
+    .optional(),
 })
 export type SkillGetResponse = z.infer<typeof SkillGetResponseSchema>
 
