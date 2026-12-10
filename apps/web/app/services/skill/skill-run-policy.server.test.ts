@@ -9,6 +9,7 @@ import {
   screenCall,
   skillRunLimits,
   type GateView,
+  type ScriptExit,
 } from './skill-run-policy.server'
 
 const NOW = Date.parse('2026-12-09T10:00:00.000Z')
@@ -170,7 +171,7 @@ test('keys usage by UTC month', () => {
 })
 
 describe('classifying how a script ended', () => {
-  const exit = (overrides: Partial<Parameters<typeof classifyScriptExit>[0]>) =>
+  const exit = (overrides: Partial<ScriptExit>) =>
     classifyScriptExit(
       {
         exitCode: 0,
@@ -178,20 +179,43 @@ describe('classifying how a script ended', () => {
         stderrTail: '',
         outputBytes: 0,
         outputFiles: 0,
+        network: [],
         ...overrides,
       },
       free,
     )
 
   test.each([
-    ['exit 0', 'completed', {}],
-    ['a failing exit code', 'completed', { exitCode: 2, stderrTail: 'boom' }],
-    ['timeout stopped it', 'timeout', { exitCode: 124, elapsedMs: 60_000 }],
-    ['timeout had to kill it', 'timeout', { exitCode: 137, elapsedMs: 65_000 }],
-    ['the kernel killed it', 'out-of-memory', { exitCode: 137 }],
+    ['exit 0', { status: 'completed' }, {}],
+    [
+      'a failing exit code with nothing it lacked',
+      { status: 'completed' },
+      { exitCode: 2, stderrTail: 'boom' },
+    ],
+    [
+      'it reached for the network, even if it carried on',
+      { status: 'needs-network', hosts: ['pypi.org', '8.8.8.8:53'] },
+      { network: ['pypi.org', '8.8.8.8:53'] },
+    ],
+    [
+      'it timed out after reaching for the network',
+      { status: 'needs-network', hosts: ['api.github.com'] },
+      { exitCode: 124, elapsedMs: 60_000, network: ['api.github.com'] },
+    ],
+    [
+      'timeout stopped it',
+      { status: 'timeout' },
+      { exitCode: 124, elapsedMs: 60_000 },
+    ],
+    [
+      'timeout had to kill it',
+      { status: 'timeout' },
+      { exitCode: 137, elapsedMs: 65_000 },
+    ],
+    ['the kernel killed it', { status: 'out-of-memory' }, { exitCode: 137 }],
     [
       'Node ran out of heap',
-      'out-of-memory',
+      { status: 'out-of-memory' },
       {
         exitCode: 134,
         stderrTail:
@@ -200,17 +224,97 @@ describe('classifying how a script ended', () => {
     ],
     [
       'Python raised MemoryError',
-      'out-of-memory',
+      { status: 'out-of-memory' },
       { exitCode: 1, stderrTail: 'Traceback\nMemoryError\n' },
     ],
-    ['it hit the file size limit', 'output-too-large', { exitCode: 153 }],
+    [
+      'it hit the file size limit',
+      { status: 'output-too-large' },
+      { exitCode: 153 },
+    ],
     [
       'its files passed 10 MB',
-      'output-too-large',
+      { status: 'output-too-large' },
       { outputBytes: 10 * 1024 * 1024 + 1 },
     ],
-    ['it wrote more than 100 files', 'output-too-large', { outputFiles: 101 }],
-  ] as const)('%s → %s', (_name, status, overrides) => {
-    expect(exit(overrides)).toBe(status)
+    [
+      'it wrote more than 100 files',
+      { status: 'output-too-large' },
+      { outputFiles: 101 },
+    ],
+    [
+      'Python could not import a package',
+      { status: 'needs-package', name: 'pandas' },
+      {
+        exitCode: 1,
+        stderrTail:
+          "Traceback (most recent call last):\nModuleNotFoundError: No module named 'pandas.core'\n",
+      },
+    ],
+    [
+      'Node could not import a package',
+      { status: 'needs-package', name: '@scope/kit' },
+      {
+        exitCode: 1,
+        stderrTail:
+          "Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@scope/kit' imported from /skills/v1/scripts/a.mjs\n",
+      },
+    ],
+    [
+      'Node could not require a package',
+      { status: 'needs-package', name: 'lodash' },
+      {
+        exitCode: 1,
+        stderrTail: "Error: Cannot find module 'lodash/fp'\nRequire stack:\n",
+      },
+    ],
+    [
+      'Node could not find a file of the skill itself',
+      { status: 'completed' },
+      {
+        exitCode: 1,
+        stderrTail:
+          "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/skills/v1/scripts/lib.mjs' imported from /skills/v1/scripts/a.mjs\n",
+      },
+    ],
+    [
+      'bash could not find a command',
+      { status: 'needs-command', name: 'pandoc' },
+      {
+        exitCode: 127,
+        stderrTail:
+          '/skills/v1/scripts/build.sh: line 3: pandoc: command not found\n',
+      },
+    ],
+    [
+      'sh could not find a command',
+      { status: 'needs-command', name: 'jq' },
+      { exitCode: 127, stderrTail: 'sh: 1: jq: not found\n' },
+    ],
+    [
+      'Node could not spawn a command',
+      { status: 'needs-command', name: 'git' },
+      { exitCode: 1, stderrTail: 'Error: spawn git ENOENT\n' },
+    ],
+    [
+      'Python could not open a file',
+      { status: 'missing-file', path: 'draft.md' },
+      {
+        exitCode: 1,
+        stderrTail:
+          "FileNotFoundError: [Errno 2] No such file or directory: 'draft.md'\n",
+      },
+    ],
+    [
+      'Node could not open a file, the last one it tried',
+      { status: 'missing-file', path: '/Users/me/notes.md' },
+      {
+        exitCode: 1,
+        stderrTail:
+          "Error: ENOENT: no such file or directory, stat 'a.md'\nError: ENOENT: no such file or directory, open '/Users/me/notes.md'\n",
+      },
+    ],
+  ] as const)('%s', (_name, verdict, overrides) => {
+    expect(exit(overrides)).toEqual(verdict)
   })
 })

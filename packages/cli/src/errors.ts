@@ -1167,6 +1167,30 @@ export function unexpectedError(error: unknown): CliError {
 
 const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
   [
+    'skill-source-invalid',
+    {
+      code: 'skill_source_invalid',
+      message: 'Artifact Share cannot publish a skill from that GitHub folder.',
+      why: 'The source is not a folder of a GitHub repository, or the repository has no such branch, tag, commit, or folder, or the folder is too large.',
+      hint: 'Pass github:owner/repo/path[@ref] or the folder’s https://github.com/owner/repo/tree/ref/path URL; the error message says which part is wrong.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
+    'skill-source-unavailable',
+    {
+      code: 'skill_source_unavailable',
+      message: 'GitHub did not answer for that repository.',
+      why: 'Artifact Share follows public GitHub repositories only; the repository may be private, renamed, or deleted.',
+      hint: 'Check the repository name, or publish the folder from this machine with skill publish <folder>.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
     'skill-not-approved',
     {
       code: 'skill_not_approved',

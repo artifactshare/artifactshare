@@ -1,8 +1,4 @@
-import {
-  skillFolderSha256,
-  type SkillScriptKind,
-  type SkillScriptSize,
-} from '@artifactshare/contract'
+import { skillFolderSha256 } from '@artifactshare/contract'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import {
@@ -85,7 +81,7 @@ import {
 import {
   SKILL_ENTRYPOINT,
   skillFileMimeType,
-  type SkillManifest,
+  type SkillVersionManifest,
 } from '../skill/skill-manifest.server'
 
 const MAX_STATIC_SITE_FILES = STATIC_SITE_UPLOAD_LIMITS.files
@@ -100,7 +96,7 @@ const CONTRIBUTOR_GUARDRAIL_LIMIT = 10_000
 
 type UploadOptions = {
   authority?: CliAuthority | null
-  skill?: SkillManifest
+  skill?: SkillVersionManifest
   agentProfileId?: string | null
   contributorGuardrailLimit?: number
   linkExpiresAt?: string | null
@@ -119,7 +115,7 @@ type NewUploadAccounting = {
 
 type BackgroundTaskOptions = {
   baseVersionId?: string
-  skill?: SkillManifest
+  skill?: SkillVersionManifest
   deletePaths?: string[]
   label?: string
   waitUntil?: (promise: Promise<unknown>) => void
@@ -593,7 +589,7 @@ type CreateTarget = {
   destination: UploadDestination
   stableKey: string | null
   agentProfileId: string | null
-  skill?: SkillManifest
+  skill?: SkillVersionManifest
 }
 
 type VersionTarget = {
@@ -607,7 +603,7 @@ type VersionTarget = {
   preserveArtifactIdentity: boolean
   authority: CliAuthority | null
   agentProfileId: string | null
-  skill?: SkillManifest
+  skill?: SkillVersionManifest
 }
 
 type StaticSiteBundleUploadTarget = CreateTarget | VersionTarget
@@ -1638,7 +1634,13 @@ export class StaticSiteBundleUploadSession<
     return [
       this.db
         .insertInto('skill_versions')
-        .columns(['version_id', 'name', 'description', 'folder_sha256'])
+        .columns([
+          'version_id',
+          'name',
+          'description',
+          'folder_sha256',
+          'source_url',
+        ])
         .expression((eb) =>
           eb
             .selectFrom('versions')
@@ -1647,30 +1649,9 @@ export class StaticSiteBundleUploadSession<
               sql<string>`${skill.name}`.as('name'),
               sql<string>`${skill.description}`.as('description'),
               sql<string>`${folderSha256}`.as('folder_sha256'),
+              sql<string | null>`${skill.sourceUrl}`.as('source_url'),
             ])
             .where('versions.id', '=', this.versionId),
-        ),
-      this.db
-        .insertInto('skill_scripts')
-        .columns(['version_id', 'path', 'kind', 'size'])
-        .expression((eb) =>
-          eb
-            .selectFrom(
-              sql`json_each(${JSON.stringify(skill.scripts)})`.as('script'),
-            )
-            .innerJoin('skill_versions', (join) =>
-              join.on('skill_versions.version_id', '=', this.versionId),
-            )
-            .select([
-              'skill_versions.version_id',
-              sql<string>`json_extract(script.value, '$.path')`.as('path'),
-              sql<SkillScriptKind>`json_extract(script.value, '$.kind')`.as(
-                'kind',
-              ),
-              sql<SkillScriptSize>`json_extract(script.value, '$.size')`.as(
-                'size',
-              ),
-            ]),
         ),
     ]
   }

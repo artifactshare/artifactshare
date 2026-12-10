@@ -1,16 +1,27 @@
-import type { SkillScriptKind } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
 import type { SessionUser } from '~/lib/user'
 import { projectActionAllowedSql } from '~/modules/access'
 import type { DB } from '~/types/db'
+import { gitHubFolderLabel, gitHubTreeUrl } from './github-folder.server'
+import { isSkillScript } from './skill-run-policy.server'
+
+export type SkillPageSource = {
+  label: string
+  folderUrl: string
+  commit: string
+  commitUrl: string
+  checkedAt: string
+  problem: string | null
+}
 
 export type SkillPageDetails = {
   name: string
   description: string
   version: number
-  files: Array<{ path: string; script: SkillScriptKind | null }>
+  files: Array<{ path: string; script: boolean }>
   defaultFor: Array<{ id: string; name: string }>
   myDefault: boolean
+  source: SkillPageSource | null
 }
 
 export async function skillPageDetails(
@@ -18,22 +29,16 @@ export async function skillPageDetails(
   user: SessionUser,
   skill: { id: string; versionId: string },
 ): Promise<SkillPageDetails | null> {
-  const [files, defaultFor, mine] = await Promise.all([
+  const [files, defaultFor, mine, source] = await Promise.all([
     db
       .selectFrom('versions')
       .innerJoin('skill_versions', 'skill_versions.version_id', 'versions.id')
       .innerJoin('version_files', 'version_files.version_id', 'versions.id')
-      .leftJoin('skill_scripts', (join) =>
-        join
-          .onRef('skill_scripts.version_id', '=', 'version_files.version_id')
-          .onRef('skill_scripts.path', '=', 'version_files.path'),
-      )
       .select([
         'versions.number',
         'skill_versions.name',
         'skill_versions.description',
         'version_files.path',
-        'skill_scripts.kind as script',
       ])
       .where('versions.id', '=', skill.versionId)
       .where('versions.shareable_id', '=', skill.id)
@@ -65,6 +70,18 @@ export async function skillPageDetails(
       .where('workspace_id', '=', user.workspaceId)
       .where('skill_shareable_id', '=', skill.id)
       .executeTakeFirst(),
+    db
+      .selectFrom('skill_sources')
+      .select([
+        'repository',
+        'path',
+        'ref',
+        'commit_sha',
+        'checked_at',
+        'problem',
+      ])
+      .where('shareable_id', '=', skill.id)
+      .executeTakeFirst(),
   ])
   const first = files[0]
   if (!first || first.number === null) return null
@@ -72,8 +89,21 @@ export async function skillPageDetails(
     name: first.name,
     description: first.description,
     version: first.number,
-    files: files.map((file) => ({ path: file.path, script: file.script })),
+    files: files.map((file) => ({
+      path: file.path,
+      script: isSkillScript(file.path),
+    })),
     defaultFor,
     myDefault: mine !== undefined,
+    source: source
+      ? {
+          label: gitHubFolderLabel(source),
+          folderUrl: gitHubTreeUrl(source, source.ref ?? 'HEAD'),
+          commit: source.commit_sha,
+          commitUrl: gitHubTreeUrl(source, source.commit_sha),
+          checkedAt: source.checked_at,
+          problem: source.problem,
+        }
+      : null,
   }
 }

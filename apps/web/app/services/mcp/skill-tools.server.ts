@@ -1,8 +1,6 @@
 import {
   ArtifactIdSchema,
   SkillGetResponseSchema,
-  SkillScriptKindSchema,
-  SkillScriptSizeSchema,
   type SkillGetResponse,
 } from '@artifactshare/contract'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -19,10 +17,11 @@ import {
   skillGetBody,
 } from '~/services/skill/skill-responses.server'
 import {
-  PURE_SCRIPT_EXTENSIONS,
+  SCRIPT_EXTENSIONS,
   SCRIPT_SIZES,
   skillRunLimits,
   type ScriptRunStatus,
+  type ScriptRunVerdict,
 } from '~/services/skill/skill-run-policy.server'
 import {
   runSkillScript,
@@ -46,12 +45,7 @@ import {
 } from './tool-support.server'
 
 export const SKILL_INSTRUCTIONS =
-  "Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill) and follow the SKILL.md it returns. Read only the reference files it needs with read_skill_file. Run a script whose kind is pure with run_skill_script, and share a file it wrote by passing its output_ref to share_artifact instead of copying the content. A script whose kind is not pure needs the user's machine: run it through the Artifact Share CLI (`npx --yes @artifactshare/cli skill path <skill-id>`), never here. When a script cannot run, follow SKILL.md's fallback for that step and tell the user the step was skipped."
-
-const SCRIPT_FIELDS = z.object({
-  kind: SkillScriptKindSchema,
-  size: SkillScriptSizeSchema,
-})
+  "Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill) and follow the SKILL.md it returns. Read only the reference files it needs with read_skill_file. Run the skill's scripts with run_skill_script, and share a file a script wrote by passing its output_ref to share_artifact instead of copying the content. When a script cannot run here, the result names what it needed and gives local_command to run it on the user's machine; if you cannot run commands there, follow SKILL.md's fallback for that step and tell the user the step was skipped."
 
 const SKILL_OUTPUT = z.object({
   id: z.string(),
@@ -62,6 +56,7 @@ const SKILL_OUTPUT = z.object({
     id: z.string(),
     number: z.number(),
     folder_sha256: z.string(),
+    source_url: z.string().nullable(),
   }),
   skill_md: z.string(),
   scripts_approved: z.boolean(),
@@ -70,7 +65,7 @@ const SKILL_OUTPUT = z.object({
       path: z.string(),
       sha256: z.string(),
       size: z.number(),
-      script: SCRIPT_FIELDS.optional(),
+      script: z.literal(true).optional(),
     }),
   ),
 })
@@ -89,7 +84,7 @@ const READ_SKILL_FILE_OUTPUT_SCHEMA = {
   size: z.number(),
   encoding: z.enum(['utf-8', 'base64']),
   content: z.string(),
-  script: SCRIPT_FIELDS.optional(),
+  script: z.literal(true).optional(),
 }
 
 const INPUT_NAME = /^(?:(?!\.\.?\/)[\w.-]+\/)*(?!\.\.?$)[\w.-]+$/u
@@ -100,43 +95,94 @@ const MAX_ARG_CHARS = 4096
 
 const RUN_LIMITS = skillRunLimits('free')
 const RUN_SECONDS = RUN_LIMITS.runTimeoutMs / 1000
-const LITE_MB = SCRIPT_SIZES.lite.memoryMiB
 const BASIC_GB = SCRIPT_SIZES.basic.memoryMiB / 1024
 const OUTPUT_MB = RUN_LIMITS.outputMaxBytes / (1024 * 1024)
 const OUTPUT_FILES = RUN_LIMITS.outputMaxFiles
+const SANDBOX =
+  "Node.js built-ins and Python's standard library with PyYAML, Jinja2, and Markdown"
 
 const SKIP_STEP =
-  "Follow SKILL.md's fallback for this step and tell the user the step was skipped."
-const RUN_ON_CLI =
-  "The user's own agent can run it on their machine with the Artifact Share CLI."
+  "follow SKILL.md's fallback for this step and tell the user the step was skipped."
+const RUN_LOCALLY = `Run it on the user's machine with local_command instead, from the folder it prints and with the same args; if you cannot run commands there, ${SKIP_STEP}`
 
-const RUN_MESSAGES = {
-  'cli-only': `This script needs the user's machine or the network, so it does not run here. ${SKIP_STEP} ${RUN_ON_CLI}`,
-  'unsupported-runtime': `This script is declared pure, but the server runs only scripts whose name ends in ${PURE_SCRIPT_EXTENSIONS}, so it does not run here. ${SKIP_STEP} ${RUN_ON_CLI}`,
-  'skill-not-approved': `${SKILL_NOT_APPROVED_MESSAGE} ${SKIP_STEP}`,
-  'rate-limited': `Too many script runs in the last minute. Try again after retry_at, or ${lowerFirst(SKIP_STEP)}`,
-  repeated: `This script already ran ${RUN_LIMITS.sameInputRuns} times with the same input in the last ${RUN_LIMITS.sameInputWindowMs / 60_000} minutes. Reuse an earlier result instead of running it again.`,
-  busy: `Every script slot for this workspace stayed in use for ${RUN_LIMITS.queueWaitMs / 1000} seconds. Try again after retry_at, or ${lowerFirst(SKIP_STEP)}`,
-  'quota-exceeded': `This workspace has used this month's script time, so scripts run here again from retry_at. Sharing still works. ${SKIP_STEP} ${RUN_ON_CLI}`,
-  'runner-unavailable': `The script runner is not available here, so the script did not run. ${SKIP_STEP} ${RUN_ON_CLI}`,
-  timeout: `The script ran past its ${RUN_SECONDS}-second limit and was stopped; stdout and stderr hold what it printed before then. ${SKIP_STEP} ${RUN_ON_CLI}`,
-  'out-of-memory': `The script ran out of memory (${LITE_MB} MB, or ${BASIC_GB} GB for a script declared basic). ${SKIP_STEP} ${RUN_ON_CLI}`,
-  'output-too-large': `The script wrote more than ${OUTPUT_MB} MB of output or more than ${OUTPUT_FILES} files, so its files were not kept. ${SKIP_STEP} ${RUN_ON_CLI}`,
-} as const satisfies Record<
-  SkillRunRefusedCode | Exclude<ScriptRunStatus, 'completed'>,
-  string
->
+type RunCode = SkillRunRefusedCode | Exclude<ScriptRunStatus, 'completed'>
+type RunFailure = Extract<ScriptRunVerdict, { status: RunCode }>
 
-const RUN_CODES = Object.keys(RUN_MESSAGES) as [
-  keyof typeof RUN_MESSAGES,
-  ...(keyof typeof RUN_MESSAGES)[],
-]
+const RUN_MESSAGES: {
+  [Code in RunCode]: (
+    failure: Extract<RunFailure, { status: Code }> | { status: Code },
+  ) => { message: string; local: boolean }
+} = {
+  'needs-network': (failure) => ({
+    message: `The script tried to reach ${'hosts' in failure ? failure.hosts.join(', ') : 'the network'}, and scripts here have no network, so its result is not usable. ${RUN_LOCALLY}`,
+    local: true,
+  }),
+  'needs-package': (failure) => ({
+    message: `The script needs ${'name' in failure ? failure.name : 'a package'}, which is not installed here; there are only ${SANDBOX}. ${RUN_LOCALLY}`,
+    local: true,
+  }),
+  'needs-command': (failure) => ({
+    message: `The script runs ${'name' in failure ? failure.name : 'a command'}, which is not installed here. ${RUN_LOCALLY}`,
+    local: true,
+  }),
+  'missing-file': (failure) => ({
+    message: `The script looked for ${'path' in failure ? failure.path : 'a file'}, which it was not given. If you have that file's text, pass it in inputs under that path and run the script again. If the file is on the user's machine, ${lowerFirst(RUN_LOCALLY)}`,
+    local: true,
+  }),
+  timeout: () => ({
+    message: `The script ran past its ${RUN_SECONDS}-second limit here and was stopped; stdout and stderr hold what it printed before then. ${RUN_LOCALLY}`,
+    local: true,
+  }),
+  'out-of-memory': () => ({
+    message: `The script ran out of memory, even with ${BASIC_GB} GB. ${RUN_LOCALLY}`,
+    local: true,
+  }),
+  'output-too-large': () => ({
+    message: `The script wrote more than ${OUTPUT_MB} MB of output or more than ${OUTPUT_FILES} files, so its files were not kept. ${RUN_LOCALLY}`,
+    local: true,
+  }),
+  'unsupported-runtime': () => ({
+    message: `The server runs only scripts whose name ends in ${SCRIPT_EXTENSIONS}. ${RUN_LOCALLY}`,
+    local: true,
+  }),
+  'skill-not-approved': () => ({
+    message: `${SKILL_NOT_APPROVED_MESSAGE} ${upperFirst(SKIP_STEP)}`,
+    local: false,
+  }),
+  'rate-limited': () => ({
+    message: `Too many script runs in the last minute. Try again after retry_at, or ${SKIP_STEP}`,
+    local: false,
+  }),
+  repeated: () => ({
+    message: `This script already ran ${RUN_LIMITS.sameInputRuns} times with the same input in the last ${RUN_LIMITS.sameInputWindowMs / 60_000} minutes. Reuse an earlier result instead of running it again.`,
+    local: false,
+  }),
+  busy: () => ({
+    message: `Every script slot for this workspace stayed in use for ${RUN_LIMITS.queueWaitMs / 1000} seconds. Try again after retry_at, or ${SKIP_STEP}`,
+    local: false,
+  }),
+  'quota-exceeded': () => ({
+    message: `This workspace has used this month's script time, so scripts run here again from retry_at. Sharing still works. ${RUN_LOCALLY}`,
+    local: true,
+  }),
+  'runner-unavailable': () => ({
+    message: `The script runner is not available right now, so the script did not run. Try again shortly. ${RUN_LOCALLY}`,
+    local: true,
+  }),
+}
+
+const RUN_CODES = Object.keys(RUN_MESSAGES) as [RunCode, ...RunCode[]]
 
 const RUN_SKILL_SCRIPT_OUTPUT_SCHEMA = {
   ok: z.boolean(),
   code: z.enum(RUN_CODES).optional(),
   message: z.string().optional(),
   retry_at: z.string().optional(),
+  local_command: z.string().optional(),
+  network_hosts: z.array(z.string()).optional(),
+  missing_package: z.string().optional(),
+  missing_command: z.string().optional(),
+  missing_file: z.string().optional(),
   skill_id: z.string(),
   version: z.number(),
   script: z.string(),
@@ -306,7 +352,7 @@ export function registerSkillTools(
     {
       title: 'Run skill script',
       description: toolDescription(
-        `Run one of a skill's scripts whose kind is pure on the server, in a sandbox with no network access, and return its exit code, stdout, stderr, and the files it wrote. inputs maps file names to their text, written into the working directory before the script starts; args are its command-line arguments. Each output file has an output_ref: to share one, pass output_ref to share_artifact or update_artifact instead of copying its content. ok is true when the script ran to the end; check exit_code. When it could not run or was stopped, ok is false with a code and a message that says what to do instead: follow SKILL.md's fallback for that step and tell the user the step was skipped. The sandbox has Node.js built-ins and Python's standard library with PyYAML, Jinja2, and Markdown; a script that fails to import anything else needs the CLI. Limits per run: ${RUN_SECONDS} seconds, ${LITE_MB} MB of memory (${BASIC_GB} GB for a script declared basic), ${OUTPUT_MB} MB of output in up to ${OUTPUT_FILES} files.`,
+        `Run one of a skill's scripts on the server, in a sandbox with no network access, and return its exit code, stdout, stderr, and the files it wrote. Any script of the skill can run here first. inputs maps file names to their text, written into the working directory before the script starts; args are its command-line arguments. Each output file has an output_ref: to share one, pass output_ref to share_artifact or update_artifact instead of copying its content. ok is true when the script ran to the end; check exit_code. When it could not run here, ok is false with a code and a message that says what to do: when the script needed the network, a package, a command, or a file the sandbox does not have, the result names it (network_hosts, missing_package, missing_command, missing_file) and gives local_command to run the script on the user's machine. The sandbox has ${SANDBOX}. Limits per run: ${RUN_SECONDS} seconds, ${BASIC_GB} GB of memory, ${OUTPUT_MB} MB of output in up to ${OUTPUT_FILES} files.`,
       ),
       outputSchema: RUN_SKILL_SCRIPT_OUTPUT_SCHEMA,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -370,7 +416,7 @@ export function registerSkillTools(
             code: 'not-a-script',
             message: 'That file of the skill is not a script.',
             recoverable_by: 'agent',
-            hint: 'Pass the path of a file get_skill lists with a script kind.',
+            hint: 'Pass the path of a file get_skill lists as a script.',
           })
         case 'refused':
         case 'ran':
@@ -409,15 +455,13 @@ function skillText(
     .map((file) => {
       const script = !file.script
         ? ''
-        : !skill.scripts_approved
-          ? ' (script, not approved here)'
-          : file.script.kind === 'pure'
-            ? ' (script, pure: run it with run_skill_script)'
-            : ` (script, ${file.script.kind}: run it through the CLI)`
+        : skill.scripts_approved
+          ? ' (script: run it with run_skill_script)'
+          : ' (script, not approved here)'
       return `- ${file.path.slice(1)}${script}`
     })
   return [
-    `Skill ${skill.name}, version ${skill.version.number} (skill_id ${skill.id}). ${origin}`,
+    `Skill ${skill.name}, version ${skill.version.number} (skill_id ${skill.id}). ${origin}${skill.version.source_url ? ` This version was published from ${skill.version.source_url}.` : ''}`,
     '',
     skill.skill_md,
     ...(files.length > 0
@@ -499,19 +543,19 @@ function runPayload(
   if (outcome.kind === 'refused')
     return {
       ok: false,
-      code: outcome.code,
-      message: RUN_MESSAGES[outcome.code],
+      ...failurePayload({ status: outcome.code }, target.skill_id),
       ...(outcome.retryAt === null
         ? {}
         : { retry_at: new Date(outcome.retryAt).toISOString() }),
       ...target,
     }
   const { result } = outcome
+  const { verdict } = result
   return {
-    ok: result.status === 'completed',
-    ...(result.status === 'completed'
+    ok: verdict.status === 'completed',
+    ...(verdict.status === 'completed'
       ? {}
-      : { code: result.status, message: RUN_MESSAGES[result.status] }),
+      : failurePayload(verdict, target.skill_id)),
     ...target,
     exit_code: result.exitCode,
     stdout: result.stdout,
@@ -534,6 +578,36 @@ function runPayload(
   }
 }
 
+function failurePayload(
+  failure: RunFailure | { status: RunCode },
+  skillId: string,
+): Record<string, unknown> {
+  const { message, local } = (
+    RUN_MESSAGES[failure.status] as (
+      value: typeof failure,
+    ) => ReturnType<(typeof RUN_MESSAGES)[RunCode]>
+  )(failure)
+  return {
+    code: failure.status,
+    message,
+    ...(local
+      ? { local_command: `npx --yes @artifactshare/cli skill path ${skillId}` }
+      : {}),
+    ...('hosts' in failure ? { network_hosts: failure.hosts } : {}),
+    ...(failure.status === 'needs-package' && 'name' in failure
+      ? { missing_package: failure.name }
+      : {}),
+    ...(failure.status === 'needs-command' && 'name' in failure
+      ? { missing_command: failure.name }
+      : {}),
+    ...('path' in failure ? { missing_file: failure.path } : {}),
+  }
+}
+
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1)
+}
+
+function upperFirst(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }

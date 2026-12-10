@@ -40,6 +40,7 @@ export function skillGetBody(
       id: skill.version.id,
       number: skill.version.number,
       folder_sha256: skill.version.folderSha256,
+      source_url: skill.version.sourceUrl,
     },
     skill_md: skill.skillMd,
     scripts_approved: skill.scriptsApproved,
@@ -47,7 +48,7 @@ export function skillGetBody(
       path: file.path,
       sha256: file.sha256,
       size: file.size,
-      ...(file.script ? { script: file.script } : {}),
+      ...(file.script ? { script: true as const } : {}),
     })),
   }
 }

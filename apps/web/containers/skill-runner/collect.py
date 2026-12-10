@@ -5,7 +5,9 @@ each that follow (capped), how many files under files/ are newer than the
 .started marker, their total size, whether the files are over either limit,
 and, when they are not, each file's name and size. Then come the capped
 stdout bytes, the capped stderr bytes, and the bytes of each listed file in
-order. Symlinks and other non-regular files are skipped.
+order. Symlinks and other non-regular files are skipped. The header also
+lists, in first-seen order and at most MAX_HOSTS of them, the hosts the
+script tried to reach, from the log network.so writes to RUN_DIR/network.
 
 usage: collect.py RUN_DIR STDOUT_CAP STDERR_CAP MAX_TOTAL MAX_FILES
 """
@@ -15,6 +17,8 @@ import os
 import stat
 import sys
 
+MAX_HOSTS = 20
+
 
 def head(path, cap):
     try:
@@ -23,6 +27,22 @@ def head(path, cap):
             return size, source.read(cap)
     except FileNotFoundError:
         return 0, b""
+
+
+def network_hosts(path):
+    try:
+        with open(path, "rb") as log:
+            lines = log.read(64 * 1024).decode("utf-8", "replace").splitlines()
+    except FileNotFoundError:
+        return []
+    hosts = []
+    for line in lines:
+        _, _, host = line.partition(" ")
+        if host and host not in hosts:
+            hosts.append(host)
+        if len(hosts) == MAX_HOSTS:
+            break
+    return hosts
 
 
 def main():
@@ -56,6 +76,7 @@ def main():
         "count": len(files),
         "total": total,
         "too_large": too_large,
+        "network": network_hosts(os.path.join(run_dir, "network")),
     }
     out = sys.stdout.buffer
     out.write(json.dumps(header).encode() + b"\n")

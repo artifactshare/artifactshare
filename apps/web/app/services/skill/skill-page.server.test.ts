@@ -65,7 +65,7 @@ async function workspaceSkill() {
   return published
 }
 
-test('shows the version, every file with its script kind, and the projects that use the skill as default', async () => {
+test('shows the version, every file marked as a script or not, and the projects that use the skill as default', async () => {
   const skill = await workspaceSkill()
   for (const projectId of ['p1', 'p-secret', 'p-old'])
     await setDefaultSkill(db, owner, { projectId, skillId: skill.id })
@@ -85,13 +85,14 @@ test('shows the version, every file with its script kind, and the projects that 
     description: "Writes the weekly report from the team's notes.",
     version: 1,
     files: [
-      { path: '/SKILL.md', script: null },
-      { path: '/references/format.md', script: null },
-      { path: '/scripts/count_words.py', script: 'pure' },
-      { path: '/scripts/fetch_rates.py', script: 'network' },
+      { path: '/SKILL.md', script: false },
+      { path: '/references/format.md', script: false },
+      { path: '/scripts/count_words.py', script: true },
+      { path: '/scripts/fetch_rates.py', script: true },
     ],
     defaultFor: [{ id: 'p1', name: 'Reports' }],
     myDefault: false,
+    source: null,
   })
   expect(
     (
@@ -113,4 +114,30 @@ test('tells each person whether the skill is their own default', async () => {
 
   expect((await skillPageDetails(db, member, page))?.myDefault).toBe(true)
   expect((await skillPageDetails(db, owner, page))?.myDefault).toBe(false)
+})
+
+test('shows the GitHub folder the skill follows, the commit it is on, and the last check', async () => {
+  const skill = await workspaceSkill()
+  const commit = 'a'.repeat(40)
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at, problem)
+       VALUES (?, 'acme/skills', 'skills/weekly report', 'main', ?, 'u1', ?, 'The repository has no files in that folder.')`,
+    )
+    .run(skill.id, commit, AT)
+
+  const details = await skillPageDetails(db, member, {
+    id: skill.id,
+    versionId: skill.version_id,
+  })
+
+  expect(details?.source).toEqual({
+    label: 'github:acme/skills/skills/weekly report@main',
+    folderUrl:
+      'https://github.com/acme/skills/tree/main/skills/weekly%20report',
+    commit,
+    commitUrl: `https://github.com/acme/skills/tree/${commit}/skills/weekly%20report`,
+    checkedAt: AT,
+    problem: 'The repository has no files in that folder.',
+  })
 })

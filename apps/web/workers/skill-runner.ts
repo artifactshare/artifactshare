@@ -3,9 +3,10 @@ import { z } from 'zod'
 import { isProduction } from '../app/lib/hosts'
 import { sweepExpiredSkillRunOutputs } from '../app/services/skill/skill-run-outputs.server'
 import {
-  pureScriptRuntime,
+  scriptRuntime,
   skillRunInputKey,
   skillRunLimits,
+  type ScriptSize,
   type SkillRunLimits,
   type SkillRunnerBinding,
   type SkillRunRequest,
@@ -14,6 +15,7 @@ import {
 import type { SkillRunGate } from './skill-run-gate'
 import type {
   ScriptExecution,
+  ScriptJob,
   SkillScriptContainer,
 } from './skill-script-container'
 
@@ -27,6 +29,8 @@ export type SkillRunnerEnv = {
   SKILL_SCRIPT_CONTAINER: DurableObjectNamespace<SkillScriptContainer>
   SKILL_RUN_LIMITS?: string
 }
+
+const SIZES_TO_TRY = ['lite', 'basic'] as const satisfies ScriptSize[]
 
 const LimitsOverrideSchema = z
   .object({
@@ -49,7 +53,7 @@ export default class SkillRunner
 {
   async run(request: SkillRunRequest): Promise<SkillRunResult> {
     const arrivedAt = Date.now()
-    const runtime = pureScriptRuntime(request.script.path)
+    const runtime = scriptRuntime(request.script.path)
     if (!runtime) throw new Error(`No runtime runs ${request.script.path}.`)
     const runId = crypto.randomUUID()
     const limits = skillRunLimits(request.tier, limitsOverride(this.env))
@@ -63,24 +67,35 @@ export default class SkillRunner
     if (admission.kind === 'refused')
       return { status: 'refused', runId, refusal: admission.refusal }
 
-    const heldFrom = Date.now()
-    let execution: ScriptExecution
+    const container = this.env.SKILL_SCRIPT_CONTAINER.getByName(
+      `${request.workspaceId}:${admission.slot}`,
+    )
+    const held: Array<{ size: ScriptSize; ms: number }> = []
+    let execution: ScriptExecution | undefined
     let billedLiteSeconds: number
     try {
-      execution = await this.env.SKILL_SCRIPT_CONTAINER.getByName(
-        `${request.workspaceId}:${admission.slot}`,
-      ).execute({ runId, request, limits, runtime })
+      for (const size of SIZES_TO_TRY) {
+        execution = await this.#attempt(container, held, {
+          runId,
+          request,
+          limits,
+          runtime,
+          size,
+        })
+        if (execution.verdict.status !== 'out-of-memory') break
+      }
     } finally {
       billedLiteSeconds = await gate.release({
         slot: admission.slot,
         runId,
-        size: request.script.size,
-        heldMs: Date.now() - heldFrom,
+        held,
       })
     }
-    const { setupMs, runMs, coldStart, ...result } = execution
+    const { setupMs, runMs, coldStart, ...result } = execution!
     return {
       ...result,
+      status: 'ran',
+      size: held.at(-1)!.size,
       runId,
       timing: {
         queuedMs: admission.queuedMs,
@@ -90,6 +105,19 @@ export default class SkillRunner
         coldStart,
       },
       billedLiteSeconds,
+    }
+  }
+
+  async #attempt(
+    container: DurableObjectStub<SkillScriptContainer>,
+    held: Array<{ size: ScriptSize; ms: number }>,
+    job: ScriptJob,
+  ): Promise<ScriptExecution> {
+    const startedAt = Date.now()
+    try {
+      return await container.execute(job)
+    } finally {
+      held.push({ size: job.size, ms: Date.now() - startedAt })
     }
   }
 

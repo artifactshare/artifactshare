@@ -3290,7 +3290,7 @@
           "kind": "reference",
           "path": "apps/web/app/services/mcp/skill-tools.server.ts",
           "identifier": "run_skill_script",
-          "recovery_identifier": "follow SKILL.md's fallback for that step",
+          "recovery_identifier": "gives local_command to run the script on the user's machine",
           "scope": {
             "kind": "mcp_tool",
             "name": "run_skill_script"
@@ -3298,7 +3298,7 @@
           "contract_identifiers": {
             "mcp_name": ["'run_skill_script'"],
             "mcp_description": [
-              "Run one of a skill's scripts whose kind is pure on the server, in a sandbox with no network access"
+              "Run one of a skill's scripts on the server, in a sandbox with no network access"
             ],
             "mcp_input": ["skill_id", "script", "args", "inputs", "version"],
             "mcp_output": [
@@ -3306,6 +3306,11 @@
               "code",
               "message",
               "retry_at",
+              "local_command",
+              "network_hosts",
+              "missing_package",
+              "missing_command",
+              "missing_file",
               "skill_id",
               "version",
               "script",
@@ -3317,7 +3322,9 @@
               "outputs",
               "timing"
             ],
-            "mcp_recovery": ["follow SKILL.md's fallback for that step"]
+            "mcp_recovery": [
+              "gives local_command to run the script on the user's machine"
+            ]
           }
         }
       },

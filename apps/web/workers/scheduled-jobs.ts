@@ -23,6 +23,7 @@ import {
   type SearchEnvironment,
 } from '../app/services/search-index/schedule.server'
 import { drainDeceptionSignals } from '../app/services/security/security-deception.server'
+import { followSkillSources } from '../app/services/skill/skill-source.server'
 import { processSlackNotificationOutbox } from '../app/services/slack/slack-notifications.server'
 
 export type ScheduledWorkerEnv = Pick<
@@ -100,7 +101,8 @@ export async function runScheduled(
   await SCHEDULED_JOBS[job ?? 'reconciliation'](run)
 }
 
-async function runFrequentJobs({ db, env, at }: ScheduledRun): Promise<void> {
+async function runFrequentJobs(run: ScheduledRun): Promise<void> {
+  const { db, env, at } = run
   const [search, outbox, deception] = await Promise.allSettled([
     Promise.resolve().then(() => dispatchWorkspaceSearch(db, env)),
     Promise.resolve().then(() =>
@@ -112,6 +114,13 @@ async function runFrequentJobs({ db, env, at }: ScheduledRun): Promise<void> {
     ),
     Promise.resolve().then(() =>
       drainDeceptionSignals(db, env.SLACK_ALERT_WEBHOOK_URL),
+    ),
+    logFailure(
+      {
+        failure: 'skill_source_follow_failed',
+        run: () => followSkillSources(db, at),
+      },
+      run,
     ),
   ])
   if (deception.status === 'rejected')

@@ -16,10 +16,13 @@ import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
+import { publishSkill } from '~/services/skill/skill-publish.server'
 import {
-  publishSkill,
-  type PublishSkillResult,
-} from '~/services/skill/skill-publish.server'
+  publishSkillFromSource,
+  sourceProblemText,
+  stopFollowingSource,
+  type PublishFromSourceResult,
+} from '~/services/skill/skill-source.server'
 import { skillsDisabledResponse } from '~/services/skill/skill-responses.server'
 import {
   STATIC_SITE_MULTIPART_LIMITS,
@@ -49,25 +52,67 @@ export async function action({ request, context }: Route.ActionArgs) {
   const fields = SkillPublishFormSchema.safeParse({
     container_id: form.get('container_id') ?? undefined,
     skill_id: form.get('skill_id') ?? undefined,
+    source: form.get('source') ?? undefined,
   })
   if (!fields.success)
     return errorResponse('invalid-form-data', 'Invalid upload form data.', 400)
+  const files = form.getAll('file').filter((value) => value instanceof File)
+  if (fields.data.source !== undefined && files.length > 0)
+    return errorResponse(
+      'invalid-form-data',
+      'Send a source or files, not both.',
+      400,
+    )
 
+  const db = createDb()
   const ctx = context.get(ctxContext)
-  const result = await publishSkill(createDb(), user, {
-    files: form.getAll('file').filter((value) => value instanceof File),
+  const target = {
     containerId: fields.data.container_id ?? null,
     skillId: fields.data.skill_id ?? null,
-    waitUntil: (promise) => ctx.waitUntil(promise),
-  })
-  return skillPublishResponse(request, result)
+    waitUntil: (promise: Promise<unknown>) => ctx.waitUntil(promise),
+  }
+  if (fields.data.source !== undefined)
+    return skillPublishResponse(
+      request,
+      await publishSkillFromSource(db, user, {
+        ...target,
+        source: fields.data.source,
+      }),
+      false,
+    )
+  const result = await publishSkill(db, user, { ...target, files })
+  const stoppedFollowing =
+    result.kind === 'ok' && result.changed
+      ? await stopFollowingSource(db, result.id)
+      : false
+  return skillPublishResponse(
+    request,
+    result.kind === 'ok' ? { ...result, source: null } : result,
+    stoppedFollowing,
+  )
 }
 
 function skillPublishResponse(
   request: Request,
-  result: PublishSkillResult,
+  result: PublishFromSourceResult,
+  stoppedFollowing: boolean,
 ): Response {
   switch (result.kind) {
+    case 'invalid-source':
+    case 'ref-not-found':
+    case 'folder-not-found':
+    case 'folder-too-large':
+      return errorResponse(
+        'skill-source-invalid',
+        sourceProblemText(result),
+        400,
+      )
+    case 'repository-unavailable':
+      return errorResponse(
+        'skill-source-unavailable',
+        sourceProblemText(result),
+        422,
+      )
     case 'ok':
       return Response.json(
         SkillPublishResponseSchema.parse({
@@ -85,6 +130,9 @@ function skillPublishResponse(
           folder_sha256: result.folderSha256,
           visibility: result.visibility,
           created: result.created,
+          changed: result.changed,
+          source: result.source,
+          stopped_following: stoppedFollowing,
         }),
       )
     case 'invalid-skill':

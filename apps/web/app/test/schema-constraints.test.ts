@@ -463,20 +463,9 @@ describe.each(currentSchemaSources)('constraints (%s)', (_name, create) => {
     ])
   })
 
-  test('keeps skill metadata to its version and scripts to its files', () => {
+  test('keeps skill metadata to its version', () => {
     insertShareable(sqlite, { id: 's1', artifactKind: 'skill' })
     insertVersion(sqlite, { id: 'v1', artifactKind: 'static_site' })
-    for (const path of ['/SKILL.md', '/scripts/run.py'])
-      insert(sqlite, 'version_files', {
-        id: `f${path}`,
-        version_id: 'v1',
-        path,
-        r2_key: `ws1/s1/v1${path}`,
-        mime_type: 'text/plain',
-        size_bytes: 1,
-        sha256: 'x',
-        created_at: AT,
-      })
     const skill = (overrides: Partial<Record<string, SqlValue>> = {}) =>
       insert(sqlite, 'skill_versions', {
         version_id: 'v1',
@@ -490,23 +479,9 @@ describe.each(currentSchemaSources)('constraints (%s)', (_name, create) => {
     expect(() => skill({ description: 'd'.repeat(1025) })).toThrow()
     expect(() => skill({ version_id: 'missing' })).toThrow()
     skill()
-    const script = (overrides: Partial<Record<string, SqlValue>> = {}) =>
-      insert(sqlite, 'skill_scripts', {
-        version_id: 'v1',
-        path: '/scripts/run.py',
-        kind: 'pure',
-        size: 'lite',
-        ...overrides,
-      })
-    expect(() => script({ kind: 'remote' })).toThrow()
-    expect(() => script({ size: 'large' })).toThrow()
-    expect(() => script({ path: '/scripts/missing.py' })).toThrow()
-    script()
-    expect(() => script()).toThrow()
 
     sqlite.exec("DELETE FROM versions WHERE id = 'v1'")
     expect(count(sqlite, 'SELECT COUNT(*) AS n FROM skill_versions')).toBe(0)
-    expect(count(sqlite, 'SELECT COUNT(*) AS n FROM skill_scripts')).toBe(0)
   })
 
   test('keeps one default skill per project and per user, and drops defaults and reads with the skill', () => {

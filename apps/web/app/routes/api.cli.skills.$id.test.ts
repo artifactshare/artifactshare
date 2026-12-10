@@ -139,12 +139,12 @@ test('gets the current version with SKILL.md and every file, and records one rea
     [
       '/scripts/count_words.py',
       SKILL_FOLDER['scripts/count_words.py'].length,
-      { kind: 'pure', size: 'lite' },
+      true,
     ],
     [
       '/scripts/fetch_rates.py',
       SKILL_FOLDER['scripts/fetch_rates.py'].length,
-      { kind: 'network', size: 'lite' },
+      true,
     ],
   ])
   expect(await skillFolderSha256(body.files)).toBe(body.version.folder_sha256)
@@ -185,6 +185,7 @@ test('gets an earlier version by number, and refuses a number the skill does not
     id: first.version_id,
     number: 1,
     folder_sha256: first.folder_sha256,
+    source_url: null,
   })
   expect(await file.text()).toBe(SKILL_FOLDER['references/format.md'])
   expect(missing.status).toBe(404)

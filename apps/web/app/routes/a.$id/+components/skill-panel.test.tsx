@@ -10,14 +10,16 @@ const SKILL: SkillPageDetails = {
   description: "Writes the weekly report from the team's notes.",
   version: 3,
   files: [
-    { path: '/SKILL.md', script: null },
-    { path: '/scripts/count_words.py', script: 'pure' },
-    { path: '/scripts/fetch_rates.py', script: 'network' },
-    { path: '/scripts/read_notes.sh', script: 'local' },
+    { path: '/SKILL.md', script: false },
+    { path: '/scripts/count_words.py', script: true },
+    { path: '/scripts/fetch_rates.py', script: true },
   ],
   defaultFor: [{ id: 'p1', name: 'Reports' }],
   myDefault: false,
+  source: null,
 }
+
+const COMMIT = '0769e3eb068db5f4f9460b4f60bf03f25bb68d39'
 
 function render(skill: SkillPageDetails) {
   const router = createMemoryRouter([
@@ -42,7 +44,7 @@ function fileRows(html: string) {
   }))
 }
 
-test('lists each file with where its script can run, and explains each place once', () => {
+test('marks the scripts and says once where agents run them', () => {
   const html = render(SKILL)
 
   expect(html).toContain('weekly-report')
@@ -50,28 +52,54 @@ test('lists each file with where its script can run, and explains each place onc
   expect(html).toContain('Writes the weekly report from the team&#x27;s notes.')
   expect(fileRows(html)).toEqual([
     { path: 'SKILL.md', badge: undefined },
-    { path: 'scripts/count_words.py', badge: 'Runs on the server' },
-    { path: 'scripts/fetch_rates.py', badge: 'CLI only' },
-    { path: 'scripts/read_notes.sh', badge: 'CLI only' },
+    { path: 'scripts/count_words.py', badge: 'Script' },
+    { path: 'scripts/fetch_rates.py', badge: 'Script' },
   ])
-  expect(html.split('Agents can run it on the server.')).toHaveLength(2)
-  expect(
-    html.split('It uses the network or local files, so it runs from the CLI.'),
-  ).toHaveLength(2)
+  expect(html.split('Agents run scripts on the server first.')).toHaveLength(2)
 })
 
-test('explains only the script places the skill uses', () => {
+test('says nothing about scripts when the skill has none', () => {
   const html = render({
     ...SKILL,
-    files: [
-      { path: '/SKILL.md', script: null },
-      { path: '/scripts/count_words.py', script: 'pure' },
-    ],
+    files: [{ path: '/SKILL.md', script: false }],
   })
 
-  expect(html).toContain('Agents can run it on the server.')
-  expect(html).not.toContain('CLI only')
-  expect(html).not.toContain('so it runs from the CLI')
+  expect(html).not.toContain('Script')
+  expect(html).not.toContain('Agents run scripts')
+})
+
+test('shows the GitHub folder the skill follows and the commit it is on', () => {
+  const source = {
+    label: 'github:artifactshare/skills/skills/dads@main',
+    folderUrl: 'https://github.com/artifactshare/skills/tree/main/skills/dads',
+    commit: COMMIT,
+    commitUrl: `https://github.com/artifactshare/skills/tree/${COMMIT}/skills/dads`,
+    checkedAt: '2026-01-01T00:00:00.000Z',
+    problem: null,
+  }
+  const following = render({ ...SKILL, source })
+
+  expect(following).toContain(
+    `href="${source.folderUrl}" target="_blank" rel="noreferrer" class="text-link`,
+  )
+  expect(following).toContain(
+    'github:artifactshare/skills/skills/dads@main</a>',
+  )
+  expect(following).toContain(`href="${source.commitUrl}"`)
+  expect(following).toContain('Using commit 0769e3e')
+  expect(following).toContain('New commits here on GitHub become new versions')
+  expect(render(SKILL)).not.toContain('New commits here on GitHub')
+
+  const stuck = render({
+    ...SKILL,
+    source: {
+      ...source,
+      problem: 'The repository has no files in that folder.',
+    },
+  })
+  expect(stuck).toContain('The last check could not bring in the new commit.')
+  expect(stuck).toContain('The repository has no files in that folder.')
+  expect(stuck).toContain('New commits here on GitHub')
 })
 
 test('links the projects that use the skill as default, or says none do', () => {

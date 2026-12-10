@@ -56,7 +56,9 @@ type ScriptRun = Exclude<SkillRunResult, { status: 'refused' }>
 
 function completed(overrides: Partial<ScriptRun> = {}): ScriptRun {
   return {
-    status: 'completed',
+    status: 'ran',
+    verdict: { status: 'completed' },
+    size: 'lite',
     runId: RUN_ID,
     exitCode: 0,
     stdout: '4\n',
@@ -207,10 +209,10 @@ test('offers run_skill_script and points the agent at it only while skills are o
 
   expect(on).toContain('run_skill_script')
   expect(onInit.result?.instructions).toMatch(
-    /run a script whose kind is pure with run_skill_script/i,
+    /Run the skill's scripts with run_skill_script/,
   )
   expect(run?.description).toContain(
-    'Limits per run: 60 seconds, 256 MB of memory (1 GB for a script declared basic), 10 MB of output in up to 100 files.',
+    'Limits per run: 60 seconds, 1 GB of memory, 10 MB of output in up to 100 files.',
   )
   expect(off).not.toContain('run_skill_script')
 })
@@ -257,7 +259,7 @@ test('advertises output_ref on share_artifact and update_artifact only while ski
   ).toEqual({ n: 0 })
 })
 
-test("runs a pure script of the workspace's skill on the runner and returns its output by reference", async () => {
+test("runs a script of the workspace's skill on the runner and returns its output by reference", async () => {
   const skill = await sharedSkill()
 
   const result = await callTool('u2', 'run_skill_script', {
@@ -308,7 +310,7 @@ test("runs a pure script of the workspace's skill on the runner and returns its 
           sha256: expect.any(String),
         },
       ]),
-      script: { path: '/scripts/count_words.py', size: 'lite' },
+      script: { path: '/scripts/count_words.py' },
       args: ['draft.md'],
       inputs: { 'draft.md': 'one two three four' },
     },
@@ -345,42 +347,108 @@ test("sends the workspace's plan tier to the runner", async () => {
   expect(requests[0]?.tier).toBe('individual')
 })
 
-test('refuses a network script with cli-only and a script of another workspace with skill-not-approved, without running either', async () => {
+test('runs every script of the skill first, and tells the agent which hosts a script that reached for the network needed and how to run it locally', async () => {
   const skill = await sharedSkill()
+  runnerAnswering(() =>
+    Promise.resolve(
+      completed({
+        verdict: {
+          status: 'needs-network',
+          hosts: ['api.example.com', '93.184.216.34:443'],
+        },
+        exitCode: 1,
+        stderr: 'urllib.error.URLError\n',
+      }),
+    ),
+  )
 
   const network = await callTool('u2', 'run_skill_script', {
     skill_id: skill.id,
     script: 'scripts/fetch_rates.py',
   })
+
+  expect(network.isError).toBeUndefined()
+  expect(network.structuredContent).toMatchObject({
+    ok: false,
+    code: 'needs-network',
+    message: expect.stringMatching(
+      /tried to reach api\.example\.com, 93\.184\.216\.34:443.*Run it on the user's machine with local_command/,
+    ),
+    local_command: `npx --yes @artifactshare/cli skill path ${skill.id}`,
+    network_hosts: ['api.example.com', '93.184.216.34:443'],
+    script: '/scripts/fetch_rates.py',
+    exit_code: 1,
+    outputs: [],
+  })
+  expect(requests.map((request) => request.script.path)).toEqual([
+    '/scripts/fetch_rates.py',
+  ])
+  expect(runs()).toMatchObject([
+    { status: 'needs-network', billed_lite_seconds: 7 },
+  ])
+})
+
+test.each([
+  [
+    { status: 'needs-package', name: 'pandas' },
+    { missing_package: 'pandas' },
+    /needs pandas, which is not installed here/,
+  ],
+  [
+    { status: 'needs-command', name: 'pandoc' },
+    { missing_command: 'pandoc' },
+    /runs pandoc, which is not installed here/,
+  ],
+  [
+    { status: 'missing-file', path: 'notes/week.md' },
+    { missing_file: 'notes/week.md' },
+    /looked for notes\/week\.md, which it was not given\. If you have that file's text, pass it in inputs/,
+  ],
+] as const)(
+  'names what a failed run needed: %o',
+  async (verdict, fields, message) => {
+    const skill = await sharedSkill()
+    runnerAnswering(() =>
+      Promise.resolve(completed({ verdict: { ...verdict }, exitCode: 1 })),
+    )
+
+    const result = await callTool('u2', 'run_skill_script', {
+      skill_id: skill.id,
+      script: 'scripts/count_words.py',
+    })
+
+    expect(result.structuredContent).toMatchObject({
+      ok: false,
+      code: verdict.status,
+      message: expect.stringMatching(message),
+      local_command: `npx --yes @artifactshare/cli skill path ${skill.id}`,
+      ...fields,
+    })
+    expect(runs()).toMatchObject([{ status: verdict.status }])
+  },
+)
+
+test('refuses a script of another workspace with skill-not-approved, without running it', async () => {
+  const skill = await sharedSkill()
+
   const outsider = await callTool('x1', 'run_skill_script', {
     skill_id: skill.id,
     script: 'scripts/count_words.py',
   })
 
-  expect(network.isError).toBeUndefined()
-  expect(network.structuredContent).toEqual({
-    ok: false,
-    code: 'cli-only',
-    message: expect.stringMatching(
-      /does not run here\. Follow SKILL\.md's fallback for this step and tell the user the step was skipped\. .*Artifact Share CLI/,
-    ),
-    skill_id: skill.id,
-    version: 1,
-    script: '/scripts/fetch_rates.py',
-  })
   expect(outsider.structuredContent).toMatchObject({
     ok: false,
     code: 'skill-not-approved',
     message: expect.stringMatching(/Continue without the script/),
   })
+  expect(outsider.structuredContent).not.toHaveProperty('local_command')
   expect(requests).toEqual([])
   expect(runs()).toMatchObject([
-    { user_id: 'u2', status: 'cli-only', billed_lite_seconds: 0 },
     { workspace_id: 'ws2', user_id: 'x1', status: 'skill-not-approved' },
   ])
 })
 
-test('refuses a pure script published before the server checked its runtime, without taking a slot', async () => {
+test("sends a script in a language the server does not run to the user's machine, without taking a slot", async () => {
   const skill = await publishSkillFolder(owner, {
     ...SKILL_FOLDER,
     'scripts/hello.rb': 'puts "hello"\n',
@@ -388,11 +456,6 @@ test('refuses a pure script published before the server checked its runtime, wit
   sqliteRef
     .current!.prepare("UPDATE shareables SET visibility = 'link' WHERE id = ?")
     .run(skill.id)
-  sqliteRef
-    .current!.prepare(
-      "UPDATE skill_scripts SET kind = 'pure' WHERE path = '/scripts/hello.rb'",
-    )
-    .run()
 
   const result = await callTool('u2', 'run_skill_script', {
     skill_id: skill.id,
@@ -404,8 +467,9 @@ test('refuses a pure script published before the server checked its runtime, wit
     ok: false,
     code: 'unsupported-runtime',
     message: expect.stringMatching(
-      /ends in \.py, \.js, \.mjs, \.cjs, \.ts, or \.sh, so it does not run here\. Follow SKILL\.md's fallback.*Artifact Share CLI/,
+      /ends in \.py, \.js, \.mjs, \.cjs, \.ts, or \.sh\. Run it on the user's machine with local_command/,
     ),
+    local_command: `npx --yes @artifactshare/cli skill path ${skill.id}`,
     skill_id: skill.id,
     version: 1,
     script: '/scripts/hello.rb',
@@ -452,7 +516,7 @@ test.each([
 
 test.each([
   ['timeout', /60-second limit/],
-  ['out-of-memory', /ran out of memory/],
+  ['out-of-memory', /ran out of memory, even with 1 GB/],
   ['output-too-large', /more than 10 MB/],
 ] as const)(
   'reports a run stopped by %s with what it printed',
@@ -460,7 +524,11 @@ test.each([
     const skill = await sharedSkill()
     runnerAnswering(() =>
       Promise.resolve(
-        completed({ status, exitCode: 124, stdout: 'started\n' }),
+        completed({
+          verdict: { status },
+          exitCode: 124,
+          stdout: 'started\n',
+        }),
       ),
     )
 
@@ -473,6 +541,7 @@ test.each([
       ok: false,
       code: status,
       message: expect.stringMatching(message),
+      local_command: `npx --yes @artifactshare/cli skill path ${skill.id}`,
       exit_code: 124,
       stdout: 'started\n',
       outputs: [],
@@ -513,7 +582,8 @@ test('answers runner-unavailable, without retrying or logging an error, where th
     ok: false,
     code: 'runner-unavailable',
     message:
-      "The script runner is not available here, so the script did not run. Follow SKILL.md's fallback for this step and tell the user the step was skipped. The user's own agent can run it on their machine with the Artifact Share CLI.",
+      "The script runner is not available right now, so the script did not run. Try again shortly. Run it on the user's machine with local_command instead, from the folder it prints and with the same args; if you cannot run commands there, follow SKILL.md's fallback for this step and tell the user the step was skipped.",
+    local_command: `npx --yes @artifactshare/cli skill path ${skill.id}`,
     skill_id: skill.id,
     version: 1,
     script: '/scripts/count_words.py',

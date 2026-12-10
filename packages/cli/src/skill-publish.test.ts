@@ -24,6 +24,9 @@ const PUBLISHED = {
   folder_sha256: 'Ms5OiCRjTdYZj3vncQxT81dHFZO9nghWhoEphXvBBc8',
   visibility: 'private',
   created: false,
+  changed: true,
+  source: null,
+  stopped_following: false,
 }
 
 beforeEach(async () => {
@@ -74,7 +77,8 @@ test('skill publish uploads the folder and reports the version and folder hash',
           number: 2,
           folder_sha256: 'Ms5OiCRjTdYZj3vncQxT81dHFZO9nghWhoEphXvBBc8',
         },
-        result: { created: false },
+        result: { created: false, changed: true, stopped_following: false },
+        source: null,
         share: { visibility: 'private' },
       })
     },
@@ -87,6 +91,52 @@ test('skill publish uploads the folder and reports the version and folder hash',
     ['file', 'SKILL.md'],
     ['file', 'scripts/count.py'],
   ])
+})
+
+test('skill publish sends a GitHub folder as the source, without reading the disk, and reports what the skill follows', async () => {
+  const source = {
+    repository: 'artifactshare/skills',
+    path: 'skills/dads',
+    ref: 'main',
+    commit: '0769e3eb068db5f4f9460b4f60bf03f25bb68d39',
+    url: 'https://github.com/artifactshare/skills/tree/0769e3eb068db5f4f9460b4f60bf03f25bb68d39/skills/dads',
+  }
+  let posted = ''
+  await withServer(
+    async (request, response) => {
+      posted = await collectBody(request)
+      response.setHeader('content-type', 'application/json')
+      response.end(JSON.stringify({ ...PUBLISHED, source }))
+    },
+    async (baseUrl) => {
+      const result = await runAsync(
+        [
+          'skill',
+          'publish',
+          'https://github.com/artifactshare/skills/tree/main/skills/dads',
+          '--to',
+          'https://artifactshare.test/a/skl1234567',
+          '--base-url',
+          baseUrl,
+          '--json',
+        ],
+        { ARTIFACTSHARE_TOKEN: 'test-token' },
+      )
+      const payload = expectSuccess(result, 'skill publish')
+      assert.deepEqual(payload.data.source, source)
+    },
+  )
+  const parts = formParts(posted)
+  assert.deepEqual(
+    parts.map((part) => [part.name, part.value ?? part.filename]).sort(),
+    [
+      ['skill_id', 'skl1234567'],
+      [
+        'source',
+        'https://github.com/artifactshare/skills/tree/main/skills/dads',
+      ],
+    ],
+  )
 })
 
 test('skill publish --project sends the project id found by name', async () => {

@@ -10,13 +10,6 @@ export const SKILL_FOLDER = {
   'SKILL.md': `---
 name: weekly-report
 description: Writes the weekly report from the team's notes.
-metadata:
-  artifactshare:
-    scripts:
-      scripts/count_words.py:
-        kind: pure
-      scripts/fetch_rates.py:
-        kind: network
 ---
 
 # Weekly report
