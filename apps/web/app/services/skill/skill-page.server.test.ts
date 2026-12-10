@@ -163,3 +163,24 @@ test('shows a commit that waits because it changes scripts, and whether this per
     canBringIn: true,
   })
 })
+
+test('a rolled-back commit links to that commit and hides the follow problem', async () => {
+  const skill = await workspaceSkill()
+  const commit = 'a'.repeat(40)
+  const rolledBack = 'c'.repeat(40)
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at, problem, rolled_back_commit)
+       VALUES (?, 'acme/skills', 'notes', NULL, ?, 'u1', ?, 'Scripts failed far more often.', ?)`,
+    )
+    .run(skill.id, commit, AT, rolledBack)
+  const page = { id: skill.id, versionId: skill.version_id }
+
+  expect((await skillPageDetails(db, owner, page))?.source).toMatchObject({
+    problem: null,
+    rolledBack: {
+      commit: rolledBack,
+      commitUrl: `https://github.com/acme/skills/commit/${rolledBack}`,
+    },
+  })
+})
