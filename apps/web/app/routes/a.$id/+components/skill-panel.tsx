@@ -1,4 +1,4 @@
-import { PuzzlePieceIcon, XIcon } from '@phosphor-icons/react'
+import { PuzzlePieceIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode, type RefObject } from 'react'
 import { Link, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
@@ -10,36 +10,15 @@ import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { SheetClose, SheetHeader, SheetTitle } from '~/components/ui/sheet'
 import { useT } from '~/hooks/use-t'
+import { useRelativeTime } from '~/components/app/render-clock'
+import { useHydrated } from '~/hooks/use-hydrated'
 import type { TKey } from '~/i18n/messages'
 import { saveDefaultSkill } from '~/lib/skill-default'
-import type { SkillPageDetails } from '~/services/skill/skill-page.server'
+import type {
+  SkillPageDetails,
+  SkillPageSource,
+} from '~/services/skill/skill-page.server'
 import { restoreViewerPanelFocus } from './viewer-dom'
-
-type ScriptKind = NonNullable<SkillPageDetails['files'][number]['script']>
-const SCRIPT_PLACES = ['server', 'cli'] as const
-type ScriptPlace = (typeof SCRIPT_PLACES)[number]
-
-const SCRIPT_PLACE: Record<ScriptKind, ScriptPlace> = {
-  pure: 'server',
-  network: 'cli',
-  local: 'cli',
-}
-
-const SCRIPT_PLACE_TEXT: Record<
-  ScriptPlace,
-  { label: TKey; help: TKey; variant: 'info' | 'muted' }
-> = {
-  server: {
-    label: 'skill.panel.script.pure',
-    help: 'skill.panel.script.pureHelp',
-    variant: 'info',
-  },
-  cli: {
-    label: 'skill.panel.script.cli',
-    help: 'skill.panel.script.cliHelp',
-    variant: 'muted',
-  },
-}
 
 const bodyTextClassName = 'text-muted-foreground text-sm text-pretty'
 const linkClassName =
@@ -105,12 +84,8 @@ export function SkillPanelBody({
   skillId: string
   skill: SkillPageDetails
 }) {
-  const { t, tPlural } = useT()
-  const places = SCRIPT_PLACES.filter((place) =>
-    skill.files.some(
-      (file) => file.script !== null && SCRIPT_PLACE[file.script] === place,
-    ),
-  )
+  const { t } = useT()
+  const hasScripts = skill.files.some((file) => file.script)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3.5">
       <Stack gap="1">
@@ -122,6 +97,8 @@ export function SkillPanelBody({
         </Inline>
         <p className={bodyTextClassName}>{skill.description}</p>
       </Stack>
+
+      {skill.source ? <SourceSection source={skill.source} /> : null}
 
       <PanelSection
         id="skill-panel-projects"
@@ -150,38 +127,27 @@ export function SkillPanelBody({
       <PanelSection
         id="skill-panel-files"
         title={t('skill.panel.files')}
-        aside={tPlural('project.fileCount', skill.files.length)}
+        aside={String(skill.files.length)}
       >
         <ul className="border-divider m-0 flex list-none flex-col rounded-[var(--r-md)] border p-0">
           {skill.files.map((file) => (
             <li
               key={file.path}
-              className="border-divider flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-2.5 py-1.5 last:border-b-0"
+              className="border-divider flex min-h-8 min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b px-2.5 py-1 last:border-b-0"
             >
               <span className="text-foreground min-w-0 font-mono text-xs wrap-break-word">
                 {file.path.replace(/^\//u, '')}
               </span>
               {file.script ? (
-                <ScriptBadge place={SCRIPT_PLACE[file.script]} />
+                <Badge variant="muted">{t('skill.panel.script')}</Badge>
               ) : null}
             </li>
           ))}
         </ul>
-        {places.length > 0 ? (
-          <Stack gap="1" asChild>
-            <dl className="m-0">
-              {places.map((place) => (
-                <Inline key={place} gap="2" align="start">
-                  <dt className="shrink-0">
-                    <ScriptBadge place={place} />
-                  </dt>
-                  <dd className="text-muted-foreground m-0 min-w-0 flex-1 text-xs">
-                    {t(SCRIPT_PLACE_TEXT[place].help)}
-                  </dd>
-                </Inline>
-              ))}
-            </dl>
-          </Stack>
+        {hasScripts ? (
+          <p className="text-muted-foreground text-xs leading-5 text-pretty">
+            {t('skill.panel.scriptHelp')}
+          </p>
         ) : null}
       </PanelSection>
     </div>
@@ -216,10 +182,59 @@ function PanelSection({
   )
 }
 
-function ScriptBadge({ place }: { place: ScriptPlace }) {
-  const { t } = useT()
-  const text = SCRIPT_PLACE_TEXT[place]
-  return <Badge variant={text.variant}>{t(text.label)}</Badge>
+function SourceSection({ source }: { source: SkillPageSource }) {
+  const { t, locale } = useT()
+  const formatRelative = useRelativeTime()
+  const hydrated = useHydrated()
+  const checkedAt = hydrated
+    ? formatRelative(source.checkedAt, locale)
+    : `${source.checkedAt.slice(0, 16).replace('T', ' ')} UTC`
+  return (
+    <PanelSection id="skill-panel-source" title={t('skill.panel.source')}>
+      <Stack gap="1">
+        <a
+          href={source.folderUrl}
+          target="_blank"
+          rel="noreferrer"
+          className={`${linkClassName} font-mono text-xs wrap-break-word`}
+        >
+          {source.label}
+        </a>
+        <p className="text-muted-foreground m-0 text-xs">
+          <a
+            href={source.commitUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t('skill.panel.sourceCommit', { commit: source.commit.slice(0, 7) })}
+          </a>
+          {' · '}
+          <time dateTime={source.checkedAt}>
+            {t('skill.panel.sourceChecked', { when: checkedAt })}
+          </time>
+        </p>
+      </Stack>
+      {source.problem ? (
+        <Stack gap="1">
+          <Inline gap="1" align="start">
+            <WarningIcon
+              size={16}
+              aria-hidden="true"
+              className="text-warning mt-0.5 shrink-0"
+            />
+            <p className="text-warning m-0 text-sm font-medium">
+              {t('skill.panel.sourceProblem')}
+            </p>
+          </Inline>
+          <p lang="en" className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
+            {source.problem}
+          </p>
+        </Stack>
+      ) : null}
+      <p className={bodyTextClassName}>{t('skill.panel.sourceHelp')}</p>
+    </PanelSection>
+  )
 }
 
 function MyDefaultControl({
