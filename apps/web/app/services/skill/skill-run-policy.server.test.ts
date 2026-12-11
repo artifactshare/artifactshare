@@ -292,6 +292,15 @@ describe('classifying how a script ended', () => {
       { exitCode: 127, stderrTail: 'sh: 1: jq: not found\n' },
     ],
     [
+      'a pipeline hid that the shell could not find a command',
+      { status: 'needs-command', name: 'pandoc' },
+      {
+        exitCode: 0,
+        stderrTail:
+          '/skills/v1/scripts/version.sh: line 2: pandoc: command not found\n',
+      },
+    ],
+    [
       'Node could not spawn a command',
       { status: 'needs-command', name: 'git' },
       { exitCode: 1, stderrTail: 'Error: spawn git ENOENT\n' },
