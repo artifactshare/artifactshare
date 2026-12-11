@@ -13,7 +13,7 @@ The owner changes who can view a file: only specific people (the default for a F
 
 ## How to get to it (user POV)
 
-- Viewer top bar › the visibility button (`Private · Change who can view` for a private file nobody else has been added to, `Specific · Change who can view` once a person is added).
+- Viewer top bar › the visibility button (`Only me · Change who can view` for a private file nobody else has been added to, `Specific · Change who can view` once a person is added).
 - In the dialog, the audience button (`Specific people …`) opens a menu with `Specific people` and `Anyone with the link`.
 - Viewer top bar › `More` › `Change who can view` opens the same dialog.
 - `My files` (`/files`, in the Home rail; Home's own link reads `See all my files` or `All my files (+N unopened)`) › a file row's `More` › `Who can view` opens the same dialog, with the people already saved.
@@ -29,7 +29,7 @@ Preconditions:
 
 - **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/sharing.mjs`. It prints one `ok` line per step and ends with `PASS sharing`. The evidence is in `evidence/sharing/`.
 - **Refused member.** `signIn(run, { persona: 'Plus owner', next: '/a/<id>' })`. `Plus owner` is in another workspace, so a grant lets it view and never edit. The page shows the heading `You can't view this file`, the signed-in email, and the `Request access` (only for a verified email, which the personas have) and `Switch account` buttons. No viewer frame.
-- **Open dialog.** As the owner, click `Private · Change who can view`. A dialog named `Change who can view this file` shows `Specific people` with `People including you: 1` and the owner row (`Free owner(you)`, `· Owner`).
+- **Open dialog.** As the owner, click `Only me · Change who can view`. A dialog named `Change who can view this file` shows `Specific people` with `People including you: 1` and the owner row (`Free owner(you)`, `· Owner`).
 - **Add a person.** Fill the `Enter a name or email address` combobox with the `Plus owner` persona email (`dev-plus-owner` at the `artifactshare.local` domain), then click `Add` (exact). The count becomes 2, and the new row reads `Plus owner … · Viewer Unsaved` with a `Remove …` button. `Cancel` and `Save` buttons appear. Click `Save`, and `Unsaved` disappears.
 - **Allowed member.** Reload the member's page. The file content renders in the iframe.
 - **Grant via CLI.** `runCli(..., ['edit', url, '--grant-email', email, '--json'], { token })` on a private file exits `0`, and that persona then sees the content in the iframe. `--revoke-email` with the same address exits `0`, and after a reload that persona sees `You can't view this file` again.

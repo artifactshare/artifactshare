@@ -73,9 +73,10 @@ node .claude/skills/verify-artifactshare/scripts/journeys/viewer-notices.mjs [--
 node .claude/skills/verify-artifactshare/scripts/journeys/settings-billing.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/bot-project-roles.mjs [--run <id>]
 node .claude/skills/verify-artifactshare/scripts/journeys/bot-owner.mjs [--run <id>]
+node .claude/skills/verify-artifactshare/scripts/journeys/move-project-audience.mjs [--run <id>]
 ```
 
-Each journey uses unique names, so they can run one after another on the same stack. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all nine that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
+Each journey uses unique names, so they can run one after another on the same stack. The `Nightly journeys` workflow (`.github/workflows/nightly-journeys.yml`) drives all ten that way every night and on demand, and keeps the evidence of a failed run as a build artifact for 7 days.
 
 Write new journeys as `scripts/journeys/<feature>.mjs` that import `harness.mjs`, following that file. The feature map in `features/` lists the handles for each feature.
 
@@ -120,6 +121,7 @@ Check that the ports are free afterwards: `lsof -nP -iTCP:<app port>,<sandbox po
 | `scripts/journeys/settings-billing.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/settings-billing.mjs [--run <id>]` |
 | `scripts/journeys/bot-project-roles.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/bot-project-roles.mjs [--run <id>]` |
 | `scripts/journeys/bot-owner.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/bot-owner.mjs [--run <id>]` |
+| `scripts/journeys/move-project-audience.mjs` | `node .claude/skills/verify-artifactshare/scripts/journeys/move-project-audience.mjs [--run <id>] [--captures-only]` |
 
 ## Feature map
 
