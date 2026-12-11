@@ -478,17 +478,8 @@ function skillText(
 }
 
 function followingText(following: SkillGetResponse['following']): string {
-  if (!following) return ''
-  const notes: string[] = []
-  if (following.rolled_back_commit)
-    notes.push(
-      ` Scripts failed far more often in the version from commit ${following.rolled_back_commit.slice(0, 7)} of its source, so the skill went back to the version before it.`,
-    )
-  if (following.waiting_commit)
-    notes.push(
-      ` Commit ${following.waiting_commit.slice(0, 7)} of its source changes ${following.waiting_scripts.join(', ')}, so it waits until someone who can update the skill brings it in on the skill's page; this version stays in use until then. If the user can update the skill, tell them.`,
-    )
-  return notes.join('')
+  if (!following?.rolled_back_commit) return ''
+  return ` Scripts failed far more often in the version from commit ${following.rolled_back_commit.slice(0, 7)} of its source, so the skill went back to the version before it.`
 }
 
 function skillReadError(

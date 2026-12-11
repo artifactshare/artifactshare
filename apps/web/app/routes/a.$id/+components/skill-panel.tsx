@@ -1,10 +1,5 @@
-import {
-  GitCommitIcon,
-  PuzzlePieceIcon,
-  WarningIcon,
-  XIcon,
-} from '@phosphor-icons/react'
-import { useRef, useState, type ReactNode, type RefObject } from 'react'
+import { PuzzlePieceIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
+import { useState, type ReactNode, type RefObject } from 'react'
 import { Link, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
 import { AppSidePanel } from '~/components/app/app-side-panel'
@@ -19,10 +14,6 @@ import { useRelativeTime } from '~/components/app/render-clock'
 import { useHydrated } from '~/hooks/use-hydrated'
 import type { TKey } from '~/i18n/messages'
 import { saveDefaultSkill } from '~/lib/skill-default'
-import {
-  bringInWaitingCommit,
-  type BringInResult,
-} from '~/lib/skill-waiting-update'
 import type {
   SkillPageDetails,
   SkillPageSource,
@@ -107,9 +98,7 @@ export function SkillPanelBody({
         <p className={bodyTextClassName}>{skill.description}</p>
       </Stack>
 
-      {skill.source ? (
-        <SourceSection skillId={skillId} source={skill.source} />
-      ) : null}
+      {skill.source ? <SourceSection source={skill.source} /> : null}
 
       <PanelSection
         id="skill-panel-projects"
@@ -193,17 +182,10 @@ function PanelSection({
   )
 }
 
-function SourceSection({
-  skillId,
-  source,
-}: {
-  skillId: string
-  source: SkillPageSource
-}) {
+function SourceSection({ source }: { source: SkillPageSource }) {
   const { t, locale } = useT()
   const formatRelative = useRelativeTime()
   const hydrated = useHydrated()
-  const commitLinkRef = useRef<HTMLAnchorElement>(null)
   const checkedAt = hydrated
     ? formatRelative(source.checkedAt, locale)
     : `${source.checkedAt.slice(0, 16).replace('T', ' ')} UTC`
@@ -220,7 +202,6 @@ function SourceSection({
         </a>
         <p className="text-muted-foreground m-0 text-xs">
           <a
-            ref={commitLinkRef}
             href={source.commitUrl}
             target="_blank"
             rel="noreferrer"
@@ -238,7 +219,6 @@ function SourceSection({
       </Stack>
       {source.rolledBack ? (
         <Notice
-          tone="warning"
           title={t('skill.panel.rolledBack')}
           link={{
             href: source.rolledBack.commitUrl,
@@ -251,13 +231,6 @@ function SourceSection({
             })}
           </p>
         </Notice>
-      ) : null}
-      {source.waiting ? (
-        <WaitingUpdate
-          skillId={skillId}
-          waiting={source.waiting}
-          onBroughtIn={() => commitLinkRef.current?.focus()}
-        />
       ) : null}
       {source.problem ? (
         <Stack gap="1">
@@ -288,28 +261,23 @@ const noticeDetailClassName =
   'text-muted-foreground m-0 text-xs leading-5 text-pretty'
 
 function Notice({
-  tone,
   title,
   link,
   children,
 }: {
-  tone: 'warning' | 'info'
   title: string
   link: { href: string; label: string }
   children: ReactNode
 }) {
-  const Icon = tone === 'warning' ? WarningIcon : GitCommitIcon
   return (
     <Stack gap="1">
       <Inline gap="1" align="start">
-        <Icon
+        <WarningIcon
           size={16}
           aria-hidden="true"
-          className={`${tone === 'warning' ? 'text-warning' : 'text-muted-foreground'} mt-0.5 shrink-0`}
+          className="text-warning mt-0.5 shrink-0"
         />
-        <p
-          className={`${tone === 'warning' ? 'text-warning' : 'text-foreground'} m-0 text-sm font-medium text-pretty`}
-        >
+        <p className="text-warning m-0 text-sm font-medium text-pretty">
           {title}{' '}
           <a
             href={link.href}
@@ -325,107 +293,6 @@ function Notice({
         {children}
       </Stack>
     </Stack>
-  )
-}
-
-const BRING_IN_MESSAGES = {
-  'no-longer-waiting': 'skill.panel.bringInGone',
-  'source-problem': 'skill.panel.bringInProblem',
-  failed: 'skill.panel.bringInFailed',
-} as const satisfies Record<Exclude<BringInResult['kind'], 'ok'>, TKey>
-
-function WaitingUpdate({
-  skillId,
-  waiting,
-  onBroughtIn,
-}: {
-  skillId: string
-  waiting: NonNullable<SkillPageSource['waiting']>
-  onBroughtIn: () => void
-}) {
-  const { t } = useT()
-  const revalidator = useRevalidator()
-  const [saving, setSaving] = useState(false)
-  const [outcome, setOutcome] = useState<Exclude<
-    BringInResult,
-    { kind: 'ok' }
-  > | null>(null)
-
-  async function bringIn() {
-    setSaving(true)
-    setOutcome(null)
-    try {
-      const result = await bringInWaitingCommit({
-        skillId,
-        commit: waiting.commit,
-      })
-      if (result.kind === 'failed' || result.kind === 'source-problem') {
-        setOutcome(result)
-        return
-      }
-      await revalidator.revalidate()
-      if (result.kind === 'no-longer-waiting') {
-        toast.info(t(BRING_IN_MESSAGES[result.kind]))
-      } else {
-        toast.success(t('skill.panel.broughtIn'))
-      }
-      onBroughtIn()
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Notice
-      tone="info"
-      title={t('skill.panel.waiting', { commit: waiting.commit.slice(0, 7) })}
-      link={{ href: waiting.changesUrl, label: t('skill.panel.viewChanges') }}
-    >
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-        {waiting.scripts.map((path) => (
-          <li
-            key={path}
-            className="text-foreground font-mono text-xs wrap-break-word"
-          >
-            {path.replace(/^\//u, '')}
-          </li>
-        ))}
-      </ul>
-      {waiting.canBringIn ? (
-        <>
-          <p className={noticeDetailClassName}>
-            {t('skill.panel.waitingHelp')}
-          </p>
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={saving}
-              onClick={() => void bringIn()}
-            >
-              {t(saving ? 'skill.panel.bringingIn' : 'skill.panel.bringIn')}
-            </Button>
-          </div>
-          {outcome ? (
-            <div role="alert">
-              <p className="text-destructive m-0 text-xs">
-                {t(BRING_IN_MESSAGES[outcome.kind])}
-              </p>
-              {outcome.kind === 'source-problem' ? (
-                <p lang="en" className={noticeDetailClassName}>
-                  {outcome.problem}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </>
-      ) : (
-        <p className={noticeDetailClassName}>
-          {t('skill.panel.waitingForOwner')}
-        </p>
-      )}
-    </Notice>
   )
 }
 

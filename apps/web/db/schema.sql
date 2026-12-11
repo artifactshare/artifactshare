@@ -846,8 +846,6 @@ CREATE TABLE skill_sources (
   problem      TEXT,
   failures     INTEGER NOT NULL DEFAULT 0 CHECK (failures >= 0),
   next_check_at TEXT NOT NULL DEFAULT '',
-  waiting_commit TEXT CHECK (waiting_commit IS NULL OR length(waiting_commit) = 40),
-  waiting_scripts TEXT,
   followed_version_id TEXT,
   previous_version_id TEXT,
   followed_at  TEXT,

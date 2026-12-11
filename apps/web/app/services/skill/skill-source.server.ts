@@ -3,11 +3,8 @@ import type { Kysely, Selectable } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
-import { computeFileSha256 } from '~/lib/sha256'
-import { normalizeBundlePath } from '~/lib/static-site-bundle-paths'
 import { openShareable } from '~/modules/access'
 import { loadMcpUser } from '~/services/mcp/identity.server'
-import { canUpdateShareableVersion } from '~/services/owned-shareables.server'
 import { getArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 import {
@@ -20,7 +17,7 @@ import {
   type GitHubFolder,
 } from './github-folder.server'
 import { publishSkill, type PublishSkillResult } from './skill-publish.server'
-import { isSkillScript, SCRIPT_RUN_STATUSES } from './skill-run-policy.server'
+import { SCRIPT_RUN_STATUSES } from './skill-run-policy.server'
 
 const CHECK_EVERY_MS = 60 * 60 * 1000
 const CHECKS_PER_RUN = 10
@@ -73,8 +70,6 @@ export async function publishSkillFromSource(
     problem: null,
     failures: 0,
     next_check_at: nextCheckAt(now, 0),
-    waiting_commit: null,
-    waiting_scripts: null,
     followed_version_id: null,
     previous_version_id: null,
     followed_at: null,
@@ -197,8 +192,7 @@ async function followOne(
   const commit = commitOf(refs, source.ref)
   if (!commit)
     return { problem: SOURCE_PROBLEMS['ref-not-found'], failed: true }
-  if (commit === source.commit_sha || commit === source.waiting_commit)
-    return { problem: null, failed: false }
+  if (commit === source.commit_sha) return { problem: null, failed: false }
   if (commit === source.rolled_back_commit)
     return { problem: source.problem, failed: false }
   const folder = folderOf(source)
@@ -212,23 +206,6 @@ async function followOne(
       ),
       failed: true,
     }
-  const changedScripts = await scriptsChangedFrom(
-    db,
-    follower,
-    source.shareable_id,
-    downloaded.files,
-  )
-  if (changedScripts.length > 0) {
-    await db
-      .updateTable('skill_sources')
-      .set({
-        waiting_commit: commit,
-        waiting_scripts: JSON.stringify(changedScripts),
-      })
-      .where('shareable_id', '=', source.shareable_id)
-      .execute()
-    return { problem: null, failed: false }
-  }
   const problem = await publishFollowedCommit(
     db,
     follower,
@@ -276,8 +253,6 @@ async function publishFollowedCommit(
     .updateTable('skill_sources')
     .set({
       commit_sha: commit,
-      waiting_commit: null,
-      waiting_scripts: null,
       rolled_back_commit: null,
       ...(published.changed && previous
         ? {
@@ -305,88 +280,6 @@ async function currentVersionOf(
   return opened.kind === 'open' && opened.shareable.current_version_id
     ? { versionId: opened.shareable.current_version_id }
     : null
-}
-
-async function scriptsChangedFrom(
-  db: Kysely<DB>,
-  viewer: { id: string },
-  shareableId: string,
-  files: ReadonlyArray<File>,
-): Promise<string[]> {
-  const current = await currentVersionOf(db, viewer, shareableId)
-  const known = new Map(
-    current
-      ? (
-          await db
-            .selectFrom('version_files')
-            .select(['path', 'sha256'])
-            .where('version_id', '=', current.versionId)
-            .execute()
-        ).map((file) => [file.path, file.sha256])
-      : [],
-  )
-  const scripts = files
-    .map((file) => ({ file, path: normalizeBundlePath(file.name) }))
-    .filter(({ path }) => isSkillScript(path))
-  const hashes = await Promise.all(
-    scripts.map(({ file }) => computeFileSha256(file)),
-  )
-  return scripts
-    .filter(({ path }, index) => known.get(path) !== hashes[index])
-    .map(({ path }) => path)
-    .sort()
-}
-
-export async function bringInWaitingUpdate(
-  db: Kysely<DB>,
-  user: Publisher & { workspaceId: string },
-  input: { shareableId: string; commit: string },
-  fetcher: typeof fetch = fetch,
-): Promise<
-  | { kind: 'ok' }
-  | { kind: 'not-found' }
-  | { kind: 'nothing-waiting' }
-  | { kind: 'failed'; problem: string }
-> {
-  const { shareableId } = input
-  if (!(await canUpdateShareableVersion(db, user, shareableId)))
-    return { kind: 'not-found' }
-  const source = await db
-    .selectFrom('skill_sources')
-    .selectAll()
-    .where('shareable_id', '=', shareableId)
-    .executeTakeFirst()
-  if (!source?.waiting_commit || source.waiting_commit !== input.commit)
-    return { kind: 'nothing-waiting' }
-  const downloaded = await downloadGitHubFolder(
-    folderOf(source),
-    source.waiting_commit,
-    fetcher,
-  )
-  if (downloaded.kind !== 'ok')
-    return {
-      kind: 'failed',
-      problem: sourceProblemText(
-        downloaded.kind === 'too-large'
-          ? { kind: 'folder-too-large' }
-          : downloaded,
-      ),
-    }
-  const problem = await publishFollowedCommit(
-    db,
-    user,
-    source,
-    source.waiting_commit,
-    downloaded.files,
-    new Date(),
-  )
-  if (problem) return { kind: 'failed', problem }
-  await db
-    .updateTable('skill_sources')
-    .set({ problem: null, failures: 0 })
-    .where('shareable_id', '=', shareableId)
-    .execute()
-  return { kind: 'ok' }
 }
 
 async function watchFollowedVersions(db: Kysely<DB>, now: Date) {

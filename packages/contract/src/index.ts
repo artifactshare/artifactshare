@@ -128,7 +128,6 @@ export const ApiErrorCodeSchema = z.enum([
   'non-html-source',
   'not-empty',
   'not-found',
-  'nothing-waiting',
   'not-suspended',
   'path-too-deep',
   'path-too-long',
@@ -1959,8 +1958,8 @@ export const SkillGetResponseSchema = z.object({
   files: z.array(SkillFileEntrySchema),
   following: z
     .object({
-      waiting_commit: stringId.nullable(),
-      waiting_scripts: z.array(stringId),
+      waiting_commit: stringId.nullable().optional(),
+      waiting_scripts: z.array(stringId).optional(),
       rolled_back_commit: stringId.nullable(),
     })
     .nullable()

@@ -77,14 +77,6 @@ export function gitHubTreeUrl(folder: GitHubFolder, commit: string): string {
   return `https://github.com/${folder.repository}/tree/${commit}${path}`
 }
 
-export function gitHubCompareUrl(
-  folder: GitHubFolder,
-  from: string,
-  to: string,
-): string {
-  return `https://github.com/${folder.repository}/compare/${from}...${to}`
-}
-
 export function gitHubCommitUrl(folder: GitHubFolder, commit: string): string {
   return `https://github.com/${folder.repository}/commit/${commit}`
 }

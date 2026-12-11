@@ -665,8 +665,6 @@ interface SkillSourcesTable {
   problem: string | null
   failures: Generated<number>
   next_check_at: Generated<string>
-  waiting_commit: string | null
-  waiting_scripts: string | null
   followed_version_id: string | null
   previous_version_id: string | null
   followed_at: string | null
