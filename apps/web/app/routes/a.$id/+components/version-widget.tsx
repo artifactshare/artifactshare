@@ -264,14 +264,6 @@ export function VersionWidget({
         }}
       />
       <div className="bg-background border-border pointer-events-auto inline-flex max-w-full min-w-0 items-stretch rounded-[var(--r-md)] border">
-        <VersionChip
-          ref={triggerRef}
-          label={currentLabel}
-          open={popoverOpen}
-          popoverId={popoverId}
-          hasNewerVersion={hasNewerVersion}
-          onToggle={() => togglePopover('version')}
-        />
         {displayedSkill ? (
           <SkillChip
             ref={skillTriggerRef}
@@ -281,9 +273,21 @@ export function VersionWidget({
             onToggle={() => togglePopover('skill')}
           />
         ) : null}
+        <VersionChip
+          ref={triggerRef}
+          label={currentLabel}
+          open={popoverOpen}
+          popoverId={popoverId}
+          hasNewerVersion={hasNewerVersion}
+          onToggle={() => togglePopover('version')}
+        />
       </div>
     </aside>
   )
+}
+
+function skillLabelVars(skill: NonNullable<VersionRow['skill']>) {
+  return { name: skill.title, version: skill.version }
 }
 
 const versionChipSegmentClass =
@@ -349,14 +353,14 @@ function SkillChip({
   onToggle: () => void
 }) {
   const { t } = useT()
-  const label = t('vw.skillChip', skill)
+  const label = t('vw.skillChip', skillLabelVars(skill))
   return (
     <button
       ref={ref}
       type="button"
       className={cn(
         versionChipSegmentClass,
-        'border-border min-w-0 border-l px-2 font-normal',
+        'border-border min-w-0 border-r px-2 font-normal',
         open && 'text-foreground',
       )}
       title={label}
@@ -366,7 +370,7 @@ function SkillChip({
       onClick={onToggle}
     >
       <PuzzlePieceIcon aria-hidden="true" className="shrink-0" />
-      <span className="max-w-skill-chip-name truncate">{skill.name}</span>
+      <span className="max-w-skill-chip-name truncate">{skill.title}</span>
     </button>
   )
 }
@@ -403,7 +407,9 @@ function SkillPopover({
           onClick={onClose}
         />
       </div>
-      <p className="m-0 px-2 text-sm">{t('vw.skillFollowed', skill)}</p>
+      <p className="m-0 px-2 text-sm">
+        {t('vw.skillFollowed', skillLabelVars(skill))}
+      </p>
       <p className="text-muted-foreground m-0 px-2 text-xs">
         {t('vw.skillRedoHint')}
       </p>

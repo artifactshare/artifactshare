@@ -20,7 +20,12 @@ const followed: VersionRow = {
   sizeBytes: 12000,
   isCurrent: true,
   isDisplayed: true,
-  skill: { id: 'skill-1', name: 'dads', version: 2 },
+  skill: {
+    id: 'skill-1',
+    name: 'jtcc-design',
+    title: 'JTCC標準デザイン',
+    version: 2,
+  },
 }
 const plain: VersionRow = {
   id: 'v1',
@@ -44,14 +49,19 @@ function render(versions: VersionRow[]) {
   )
 }
 
-test('the version chip names the skill the displayed version followed and links to it', async () => {
+test('the version chip names the skill title the displayed version followed and links to it', async () => {
   render([followed, plain])
-  const chip = page.getByRole('button', { name: 'Skill: dads v2' })
-  await expect.element(chip).toHaveTextContent('dads')
+  const chip = page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' })
+  await expect.element(chip).toHaveTextContent('JTCC標準デザイン')
+  // The version stays at the right edge, where it sits on every page.
+  const version = page.getByRole('button', { name: 'Version status: v2' })
+  expect(chip.element().getBoundingClientRect().right).toBeLessThanOrEqual(
+    version.element().getBoundingClientRect().left,
+  )
 
   await userEvent.click(chip)
   await expect
-    .element(page.getByText('This version followed dads v2.'))
+    .element(page.getByText('This version followed JTCC標準デザイン v2.'))
     .toBeVisible()
   await expect
     .element(page.getByRole('link', { name: 'Open skill' }))
@@ -63,7 +73,7 @@ test('the version chip names the skill the displayed version followed and links 
   await userEvent.keyboard('{Escape}')
   await expect.element(chip).toHaveFocus()
   await expect
-    .element(page.getByText('This version followed dads v2.'))
+    .element(page.getByText('This version followed JTCC標準デザイン v2.'))
     .not.toBeInTheDocument()
 })
 
