@@ -173,7 +173,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const kindHint = parsedQuery.data.artifact_kind
   if (kindHint === 'static_site') {
     return contractVersionResponse(
-      { db, writer: cliSkillWriter(user, authority), artifactId: id },
+      { db, writer: cliSkillWriter(user, authority, request), artifactId: id },
       await runStaticSiteVersionUpload(db, request, user, id, {
         waitUntil,
         baseVersionId: parsedQuery.data.base_version,
@@ -242,7 +242,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     const visibility = publisher ? 'private' : await shareableVisibility(db, id)
     const skillCheck = await recordSkillCheck(
       db,
-      cliSkillWriter(user, authority),
+      cliSkillWriter(user, authority, request),
       { artifactId: id, versionId: result.versionId },
     )
     return Response.json(

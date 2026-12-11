@@ -9,7 +9,11 @@ import { assertNever } from '~/lib/assert-never'
 import {
   getDefaultSkill,
   getSkill,
+  getSkillByName,
   readSkillFile,
+  skillCandidates,
+  type DefaultSkillSource,
+  type SkillCandidate,
   type SkillReader,
 } from '~/services/skill/skill-read.server'
 import {
@@ -24,6 +28,10 @@ import {
   type ScriptRunVerdict,
 } from '~/services/skill/skill-run-policy.server'
 import {
+  sourceProblemText,
+  updateSkillToNewerCommit,
+} from '~/services/skill/skill-source.server'
+import {
   runSkillScript,
   type RunSkillScriptOutcome,
   type SkillRunRefusedCode,
@@ -35,6 +43,7 @@ import {
 } from './identity.server'
 import {
   READ_ONLY_ANNOTATIONS,
+  WRITE_ANNOTATIONS,
   jsonResult,
   mcpOutputField,
   perUserLimit,
@@ -70,12 +79,25 @@ const SKILL_OUTPUT = z.object({
   ),
 })
 
+const SKILL_CANDIDATE_OUTPUT = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+})
+
 const GET_SKILL_OUTPUT_SCHEMA = {
-  source: z.enum(['requested', 'project', 'user']).nullable(),
+  source: z.enum(['requested', 'project', 'user', 'workspace']).nullable(),
   skill: mcpOutputField(
     SKILL_OUTPUT.nullable(),
     SkillGetResponseSchema.nullable(),
   ),
+  candidates: z.array(SKILL_CANDIDATE_OUTPUT).optional(),
+  more_candidates: z.boolean().optional(),
+}
+
+const UPDATE_SKILL_OUTPUT_SCHEMA = {
+  version_number: z.number(),
+  commit: z.string(),
 }
 
 const READ_SKILL_FILE_OUTPUT_SCHEMA = {
@@ -236,7 +258,7 @@ export function registerSkillTools(
     {
       title: 'Get skill',
       description: toolDescription(
-        `Read the skill to follow before writing a document. Pass project_id for the destination project: it returns the project's default skill, else your own. Omit project_id for your own default skill, or pass skill_id (and optionally version) for a specific skill. The result has SKILL.md and the list of the skill's files; skill is null when there is none to follow. ${SKILL_INSTRUCTIONS}`,
+        `Read the skill to follow before writing a document. Pass project_id for the destination project: it returns the project's default skill, else your own, else the workspace's. Omit project_id for your own default skill, else the workspace's. Pass skill_id (and optionally version) or name for a specific skill. The result has SKILL.md and the list of the skill's files; skill is null when there is none to follow, and then candidates lists skills of the workspace you can open, by name and description: when one fits the document, read it by skill_id. ${SKILL_INSTRUCTIONS}`,
       ),
       outputSchema: GET_SKILL_OUTPUT_SCHEMA,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -249,6 +271,14 @@ export function registerSkillTools(
         skill_id: ArtifactIdSchema.optional().describe(
           'A specific skill to read instead of the default.',
         ),
+        name: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe(
+            "A specific skill to read by its name, such as the name of one of candidates. Case doesn't matter.",
+          ),
         version: versionInput,
       },
     },
@@ -257,6 +287,24 @@ export function registerSkillTools(
       if (limited) return limited
       const skillReader = await reader()
       if (!skillReader) return unresolvedUserError()
+      if (args.name !== undefined) {
+        if (args.skill_id !== undefined || args.version !== undefined)
+          return toolError({
+            code: 'invalid-input',
+            message: 'Pass name alone, without skill_id or version.',
+            recoverable_by: 'agent',
+          })
+        const result = await getSkillByName(ctx.db, skillReader, args.name)
+        if (result.kind === 'ambiguous')
+          return toolError({
+            code: 'ambiguous-skill-name',
+            message: `${result.matches.length} skills have that name: ${result.matches.map((match) => `${match.name} (skill_id ${match.id})`).join(', ')}.`,
+            recoverable_by: 'agent',
+            hint: 'Pass the skill_id of the one you mean.',
+          })
+        if (result.kind !== 'ok') return skillReadError(result)
+        return skillResult('requested', skillGetBody(result.skill, ctx.baseUrl))
+      }
       if (args.skill_id === undefined) {
         if (args.version !== undefined)
           return toolError({
@@ -270,7 +318,8 @@ export function registerSkillTools(
           skillReader,
           args.project_id ?? null,
         )
-        if (result.kind === 'none') return skillResult(null, null)
+        if (result.kind === 'none')
+          return noSkillResult(await skillCandidates(ctx.db, skillReader))
         if (result.kind === 'project-not-found')
           return toolError({
             code: 'not-found',
@@ -292,6 +341,66 @@ export function registerSkillTools(
       )
       if (result.kind !== 'ok') return skillReadError(result)
       return skillResult('requested', skillGetBody(result.skill, ctx.baseUrl))
+    },
+  )
+
+  server.registerTool(
+    'update_skill',
+    {
+      title: 'Update skill',
+      description: toolDescription(
+        "Update a skill pinned to its GitHub source to the source's newer commit, which get_skill names. Call it only after the user agrees. The skill stays pinned: later commits wait for the user again.",
+      ),
+      outputSchema: UPDATE_SKILL_OUTPUT_SCHEMA,
+      annotations: WRITE_ANNOTATIONS,
+      inputSchema: {
+        skill_id: ArtifactIdSchema.describe('The skill id from get_skill.'),
+      },
+    },
+    async (args) => {
+      const limited = await perUserLimit(ctx)
+      if (limited) return limited
+      const user = await getUser()
+      if (!user) return unresolvedUserError()
+      const result = await updateSkillToNewerCommit(
+        ctx.db,
+        mcpUserAsSessionUser(user),
+        args.skill_id,
+      )
+      if (result.kind === 'ok')
+        return {
+          content: [
+            {
+              type: 'text',
+              text: `The skill is now version ${result.versionNumber}, from commit ${result.commit.slice(0, 7)}. Call get_skill again to read it.`,
+            },
+          ],
+          structuredContent: {
+            version_number: result.versionNumber,
+            commit: result.commit,
+          },
+        }
+      if (result.kind === 'no-source')
+        return toolError({
+          code: 'skill-has-no-source',
+          message: 'This skill was not published from a GitHub source.',
+          recoverable_by: 'agent',
+        })
+      if (result.kind === 'up-to-date')
+        return toolError({
+          code: 'skill-up-to-date',
+          message: 'The skill already has the newest commit of its source.',
+          recoverable_by: 'agent',
+          hint: 'Call get_skill and follow it as it is.',
+        })
+      if (result.kind === 'not-found' || result.kind === 'not-a-skill')
+        return skillReadError({ kind: 'not-found' })
+      return toolError({
+        code: 'skill-update-failed',
+        message: sourceProblemText(result),
+        recoverable_by: 'human',
+        hint: 'Tell the user the skill could not be updated and follow the current version.',
+      })
     },
   )
 
@@ -430,8 +539,8 @@ export function registerSkillTools(
 }
 
 function skillResult(
-  source: 'requested' | 'project' | 'user' | null,
-  skill: SkillGetResponse | null,
+  source: 'requested' | DefaultSkillSource,
+  skill: SkillGetResponse,
 ): ToolTextResult {
   return {
     content: [{ type: 'text', text: skillText(source, skill) }],
@@ -439,18 +548,51 @@ function skillResult(
   }
 }
 
+function noSkillResult(candidates: {
+  skills: SkillCandidate[]
+  more: boolean
+}): ToolTextResult {
+  const listed = candidates.skills.map(
+    (candidate) =>
+      `- ${candidate.name} (skill_id ${candidate.id}): ${candidate.description}`,
+  )
+  const text =
+    listed.length === 0
+      ? 'No skill to follow here: no default skill is set for the project, for you, or for the workspace, and the workspace has no skills you can open. Write without one.'
+      : [
+          'No default skill is set for the project, for you, or for the workspace. These skills of the workspace may fit. If one matches the document, read it with get_skill skill_id; if none does, write without one.',
+          '',
+          ...listed,
+          ...(candidates.more
+            ? [
+                '',
+                'More skills exist; pass name to read one that is not listed.',
+              ]
+            : []),
+        ].join('\n')
+  return {
+    content: [{ type: 'text', text }],
+    structuredContent: {
+      source: null,
+      skill: null,
+      candidates: candidates.skills,
+      more_candidates: candidates.more,
+    },
+  }
+}
+
 function skillText(
-  source: 'requested' | 'project' | 'user' | null,
-  skill: SkillGetResponse | null,
+  source: 'requested' | DefaultSkillSource,
+  skill: SkillGetResponse,
 ): string {
-  if (!skill)
-    return 'No skill to follow here: the project has no default skill and you have none of your own. Write without one.'
   const origin =
     source === 'project'
       ? "This is the destination project's default skill."
       : source === 'user'
         ? 'This is your own default skill.'
-        : 'This is the skill you asked for.'
+        : source === 'workspace'
+          ? "This is the workspace's default skill."
+          : 'This is the skill you asked for.'
   const files = skill.files
     .filter((file) => file.path !== '/SKILL.md')
     .map((file) => {
@@ -478,6 +620,8 @@ function skillText(
 }
 
 function followingText(following: SkillGetResponse['following']): string {
+  if (following?.newer_commit)
+    return ` This skill is pinned to the version published from its source, and the source has a newer commit, ${following.newer_commit.slice(0, 7)}. Before you write, ask the user whether to update the skill to that commit; if they agree, call update_skill with this skill_id, then call get_skill again.`
   if (!following?.rolled_back_commit) return ''
   return ` Scripts failed far more often in the version from commit ${following.rolled_back_commit.slice(0, 7)} of its source, so the skill went back to the version before it.`
 }

@@ -849,7 +849,9 @@ CREATE TABLE skill_sources (
   followed_version_id TEXT,
   previous_version_id TEXT,
   followed_at  TEXT,
-  rolled_back_commit TEXT CHECK (rolled_back_commit IS NULL OR length(rolled_back_commit) = 40)
+  rolled_back_commit TEXT CHECK (rolled_back_commit IS NULL OR length(rolled_back_commit) = 40),
+  follows      INTEGER NOT NULL DEFAULT 1 CHECK (follows IN (0, 1)),
+  newer_commit TEXT CHECK (newer_commit IS NULL OR length(newer_commit) = 40)
 );
 CREATE INDEX skill_sources_follower_id ON skill_sources(follower_id);
 CREATE INDEX skill_sources_next_check_at ON skill_sources(next_check_at);
@@ -859,7 +861,8 @@ CREATE INDEX skill_sources_followed_at ON skill_sources(followed_at) WHERE follo
 -- project_default_skills / user_default_skills / skill_reads
 -- The skill an agent reads before writing: the destination project's
 -- default (set by its managers), else the user's own default for the
--- workspace. skill_reads logs each time an agent gets a skill; surface is
+-- workspace, else the workspace's default in workspace_skill_settings (set by
+-- its admins, who also choose there whether GitHub skills follow by default). skill_reads logs each time an agent gets a skill; surface is
 -- cli | mcp, and agent_profile_id is a log value without a foreign key.
 -- ────────────────────────────────────────────────
 
@@ -879,6 +882,15 @@ CREATE TABLE user_default_skills (
   PRIMARY KEY (user_id, workspace_id)
 );
 CREATE INDEX user_default_skills_skill_shareable_id ON user_default_skills(skill_shareable_id);
+
+CREATE TABLE workspace_skill_settings (
+  workspace_id               TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE,
+  default_skill_shareable_id TEXT REFERENCES shareables(id) ON DELETE SET NULL,
+  follow_sources             INTEGER NOT NULL DEFAULT 1 CHECK (follow_sources IN (0, 1)),
+  updated_by_id              TEXT REFERENCES users(id) ON DELETE SET NULL,
+  updated_at                 TEXT NOT NULL
+);
+CREATE INDEX workspace_skill_settings_default_skill_shareable_id ON workspace_skill_settings(default_skill_shareable_id);
 
 CREATE TABLE skill_reads (
   id                 TEXT PRIMARY KEY,

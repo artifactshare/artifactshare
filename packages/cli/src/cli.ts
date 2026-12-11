@@ -448,6 +448,12 @@ const shareDefinition = define({
       description:
         'Require this current version id when --key updates an existing artifact; use data.version.id, not a number (artifacts get returns data.version_id)',
     },
+    withoutSkill: {
+      type: 'boolean',
+      toKebab: true,
+      description:
+        'The user asked for this version without any skill: do not tie it to a skill read earlier',
+    },
   },
   examples: `npx --yes @artifactshare/cli share report.html --project-id <id> --json
 npx --yes @artifactshare/cli share report.html --project-id <id> --key nightly-report --json
@@ -530,6 +536,12 @@ const updateDefinition = define({
       description:
         'Only update this current version id; use data.version.id, not a number (artifacts get returns data.version_id); required for agent-preset logins',
     },
+    withoutSkill: {
+      type: 'boolean',
+      toKebab: true,
+      description:
+        'The user asked for this version without any skill: do not tie it to a skill read earlier',
+    },
   },
   examples: `Target:
   Accepts an artifact ID, /a/<id> share URL, artifactshare.link viewer URL, artifactshareusercontent.com execution URL, or legacy sandbox URL.
@@ -576,6 +588,12 @@ const appendDefinition = define({
       description: 'Artifact ID or share URL',
     },
     path: { type: 'positional', description: 'Non-empty UTF-8 file to append' },
+    withoutSkill: {
+      type: 'boolean',
+      toKebab: true,
+      description:
+        'The user asked for this version without any skill: do not tie it to a skill read earlier',
+    },
   },
   examples: `Append <path> without a separator and create a new version at the existing share URL.\n\nFor Markdown, the file is added at the end of the current source. For HTML, it is inserted immediately before an ASCII case-insensitive </body> closing tag; when the tag is absent, it is added at the end.\n\nStatic sites, PDFs and videos are not supported, and a PDF or MP4 file cannot be appended. Use update to replace the full source, PDF or video instead.
 
@@ -2012,11 +2030,22 @@ const skillPublishDefinition = define({
       toKebab: true,
       description: 'Add the version to this skill (ID or URL)',
     },
+    follow: {
+      type: 'boolean',
+      description:
+        'For a GitHub folder: publish each new commit as a new version (default: the workspace setting)',
+    },
+    pin: {
+      type: 'boolean',
+      description:
+        'For a GitHub folder: stay on this commit; agents ask the user before updating to a newer one',
+    },
   },
   examples: `npx --yes @artifactshare/cli skill publish ./weekly-report --json
   npx --yes @artifactshare/cli skill publish ./weekly-report --project "Team skills" --json
   npx --yes @artifactshare/cli skill publish ./weekly-report --to <skill-id-or-url> --json
   npx --yes @artifactshare/cli skill publish github:artifactshare/skills/skills/dads --json
+  npx --yes @artifactshare/cli skill publish github:artifactshare/skills/skills/dads --pin --json
   npx --yes @artifactshare/cli skill publish https://github.com/owner/repo/tree/main/skills/notes --to <skill-id-or-url> --json
 
 The response includes artifact.id, artifact.url, version.number, and
@@ -2024,8 +2053,11 @@ version.folder_sha256. result.changed is false when the folder matches the
 skill's current version, which then gets no new version. A skill published
 from a GitHub folder follows it: Artifact Share checks the folder every hour
 and publishes each new commit that changes it as a new version at the same
-URL, and source says which folder and commit. Pin a tag or commit with @ref to
-stop at it. Publishing a changed folder from this machine to a skill that
+URL, and source says which folder and commit. Whether it follows by default
+is a workspace setting; --follow or --pin overrides it, and source.follows
+says which applies. A pinned skill stays on its version: agents see the newer
+commit in skill get and ask the user, and publishing the same GitHub folder
+again updates it. Pin a tag or commit with @ref to stop at it. Publishing a changed folder from this machine to a skill that
 follows GitHub stops the following (result.stopped_following). Skill
 publishing is available only where the workspace has turned it on.
 
@@ -2146,7 +2178,7 @@ Common failures:
 const skillDefaultDefinition = define({
   name: 'default',
   description:
-    "Set or clear a project's default skill, or your own default skill.",
+    "Set or clear a project's default skill, your own, or the workspace's.",
   toKebab: true,
   args: {
     ...commonArgs,
@@ -2162,12 +2194,21 @@ const skillDefaultDefinition = define({
       description:
         "Set this project's default, by id or exact name (default: your own default)",
     },
+    workspace: {
+      type: 'boolean',
+      description:
+        "Set the workspace's default skill (workspace admins only); agents read it when neither the project nor the member has one",
+    },
   },
   examples: `npx --yes @artifactshare/cli skill default set <skill-id> --project <project-id> --json
 npx --yes @artifactshare/cli skill default set <skill-id> --json
 npx --yes @artifactshare/cli skill default clear --project <project-id> --json
+npx --yes @artifactshare/cli skill default set <skill-id> --workspace --json
 
-A project's default is set by its managers or a workspace admin. The skill must
+Agents read the project's default first, then the member's own, then the
+workspace's. A project's default is set by its managers or a workspace admin,
+and the workspace's by a workspace admin; it must be shared with the whole
+workspace. The skill must
 be one of this workspace that you can open. A project's default must also be
 one its members can open: published into that project, or shared with the
 workspace.
@@ -2177,6 +2218,7 @@ Common failures:
   skill_not_in_workspace        Pick a skill published in this workspace
   skill_not_shared_with_project Publish the skill with skill publish --project,
                                 or share it with the workspace
+  skill_not_shared_with_workspace Share the skill with the whole workspace first
   project_archived              Unarchive the project first`,
 })
 

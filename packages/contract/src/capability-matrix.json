@@ -2346,7 +2346,8 @@
           "--no-slack-notify",
           "--grant-email",
           "--key",
-          "--expected-version"
+          "--expected-version",
+          "--without-skill"
         ]
       }
     },
@@ -2621,7 +2622,9 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--project",
-          "--to"
+          "--to",
+          "--follow",
+          "--pin"
         ]
       }
     },
@@ -2674,7 +2677,8 @@
           "--profile",
           "--allow-plaintext-token-store",
           "--insecure-localhost",
-          "--project"
+          "--project",
+          "--workspace"
         ]
       }
     },
@@ -2873,7 +2877,8 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--label",
-          "--expected-version"
+          "--expected-version",
+          "--without-skill"
         ]
       }
     },
@@ -2955,7 +2960,8 @@
           "--token",
           "--profile",
           "--allow-plaintext-token-store",
-          "--insecure-localhost"
+          "--insecure-localhost",
+          "--without-skill"
         ]
       }
     },
@@ -3147,8 +3153,8 @@
             "mcp_description": [
               "Read the skill to follow before writing a document"
             ],
-            "mcp_input": ["project_id", "skill_id", "version"],
-            "mcp_output": ["source", "skill"],
+            "mcp_input": ["project_id", "skill_id", "name", "version"],
+            "mcp_output": ["source", "skill", "candidates", "more_candidates"],
             "mcp_recovery": ["skill is null when there is none to follow"]
           }
         }
@@ -3325,6 +3331,59 @@
             "mcp_recovery": [
               "gives local_command to run the script on the user's machine"
             ]
+          }
+        }
+      },
+      "owners": {
+        "mcp_name": ["mcp_tools"],
+        "mcp_description": ["mcp_tools"],
+        "mcp_input": ["mcp_tools"],
+        "mcp_output": ["mcp_tools"],
+        "mcp_recovery": ["mcp_tools"]
+      },
+      "contracts": []
+    },
+    {
+      "id": "cap:update_skill",
+      "mcp_tools": ["update_skill"],
+      "surfaces": {
+        "cli_help": {
+          "kind": "out_of_scope",
+          "reason": "cli_help はこの能力の掲載面ではない"
+        },
+        "cli_readme": {
+          "kind": "out_of_scope",
+          "reason": "cli_readme はこの能力の掲載面ではない"
+        },
+        "bundled_skill": {
+          "kind": "out_of_scope",
+          "reason": "bundled_skill はこの能力の掲載面ではない"
+        },
+        "generated_snapshot": {
+          "kind": "out_of_scope",
+          "reason": "generated_snapshot はこの能力の掲載面ではない"
+        },
+        "agent_surface": {
+          "kind": "out_of_scope",
+          "reason": "agent_surface はこの能力の掲載面ではない"
+        },
+        "mcp_tools": {
+          "kind": "reference",
+          "path": "apps/web/app/services/mcp/skill-tools.server.ts",
+          "identifier": "update_skill",
+          "recovery_identifier": "Call it only after the user agrees",
+          "scope": {
+            "kind": "mcp_tool",
+            "name": "update_skill"
+          },
+          "contract_identifiers": {
+            "mcp_name": ["'update_skill'"],
+            "mcp_description": [
+              "Update a skill pinned to its GitHub source to the source's newer commit"
+            ],
+            "mcp_input": ["skill_id"],
+            "mcp_output": ["version_number", "commit"],
+            "mcp_recovery": ["Call it only after the user agrees"]
           }
         }
       },

@@ -1,4 +1,7 @@
-import type { SkillCheck } from '@artifactshare/contract'
+import {
+  CLI_WITHOUT_SKILL_HEADER,
+  type SkillCheck,
+} from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
 import {
   cliAgentAuthority,
@@ -20,8 +23,10 @@ import { resolveDefaultSkill, type SkillReader } from './skill-read.server'
 export function cliSkillWriter(
   user: SessionUser,
   authority: CliAuthority | null,
+  request: Request,
 ): SkillReader | null {
-  return authority === null
+  return authority === null ||
+    request.headers.get(CLI_WITHOUT_SKILL_HEADER) === '1'
     ? null
     : { user, surface: 'cli', agent: cliAgentAuthority(authority) }
 }
@@ -29,9 +34,9 @@ export function cliSkillWriter(
 export async function recordSkillCheck(
   db: Kysely<DB>,
   writer: SkillReader | null,
-  shared: { artifactId: string; versionId: string },
+  shared: { artifactId: string; versionId: string; withoutSkill?: boolean },
 ): Promise<SkillCheck | null> {
-  if (writer === null) return null
+  if (writer === null || shared.withoutSkill) return null
   try {
     if (!(await isFlagOn('skills', { workspaceId: writer.user.workspaceId })))
       return null
@@ -54,7 +59,11 @@ export async function recordSkillCheck(
               version: destination.skill.version.number,
             }
           : null,
-      shared: { surface: writer.surface, ...shared },
+      shared: {
+        surface: writer.surface,
+        artifactId: shared.artifactId,
+        versionId: shared.versionId,
+      },
     })
     if (read)
       await db

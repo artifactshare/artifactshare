@@ -92,6 +92,8 @@ test('shows the version, every file marked as a script or not, and the projects 
     ],
     defaultFor: [{ id: 'p1', name: 'Reports' }],
     myDefault: false,
+    workspaceDefault: { canChange: false, isDefault: false },
+    canChangeSource: true,
     source: null,
   })
   expect(
@@ -140,6 +142,8 @@ test('shows the GitHub folder the skill follows, the commit it is on, and the la
     checkedAt: AT,
     problem: 'The repository has no files in that folder.',
     rolledBack: null,
+    follows: true,
+    newer: null,
   })
 })
 

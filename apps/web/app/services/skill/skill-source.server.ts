@@ -3,7 +3,7 @@ import type { Kysely, Selectable } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
-import { openShareable } from '~/modules/access'
+import { findWritableShareable, openShareable } from '~/modules/access'
 import { loadMcpUser } from '~/services/mcp/identity.server'
 import { getArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
@@ -17,6 +17,7 @@ import {
   type GitHubFolder,
 } from './github-folder.server'
 import { publishSkill, type PublishSkillResult } from './skill-publish.server'
+import { followsSourcesByDefault } from './workspace-skill-settings.server'
 import { SCRIPT_RUN_STATUSES } from './skill-run-policy.server'
 
 const CHECK_EVERY_MS = 60 * 60 * 1000
@@ -31,7 +32,11 @@ type SkillSourceProblem =
   | { kind: 'folder-not-found' }
   | { kind: 'folder-too-large' }
 
-type SkillSourceView = GitHubFolder & { commit: string; url: string }
+type SkillSourceView = GitHubFolder & {
+  commit: string
+  url: string
+  follows: boolean
+}
 
 export type PublishFromSourceResult =
   | (Extract<PublishSkillResult, { kind: 'ok' }> & {
@@ -47,6 +52,7 @@ export async function publishSkillFromSource(
     source: string
     containerId: string | null
     skillId: string | null
+    follow: boolean | null
     waitUntil?: (promise: Promise<unknown>) => void
   },
   fetcher: typeof fetch = fetch,
@@ -64,6 +70,8 @@ export async function publishSkillFromSource(
     fetcher,
   )
   if (published.kind !== 'ok') return published
+  const follows =
+    input.follow ?? (await followsByDefault(db, user, published.id))
   const now = new Date()
   const settled = {
     checked_at: now.toISOString(),
@@ -74,6 +82,8 @@ export async function publishSkillFromSource(
     previous_version_id: null,
     followed_at: null,
     rolled_back_commit: null,
+    follows: follows ? 1 : 0,
+    newer_commit: null,
   }
   await db
     .insertInto('skill_sources')
@@ -103,8 +113,98 @@ export async function publishSkillFromSource(
       ...resolved.folder,
       commit: resolved.commit,
       url: gitHubTreeUrl(resolved.folder, resolved.commit),
+      follows,
     },
   }
+}
+
+async function followsByDefault(
+  db: Kysely<DB>,
+  user: Publisher,
+  skillId: string,
+): Promise<boolean> {
+  const [current, workspaceDefault] = await Promise.all([
+    db
+      .selectFrom('skill_sources')
+      .select('follows')
+      .where('shareable_id', '=', skillId)
+      .executeTakeFirst(),
+    followsSourcesByDefault(db, user.workspaceId),
+  ])
+  return current ? current.follows === 1 : workspaceDefault
+}
+
+export type UpdateToNewerCommitResult =
+  | { kind: 'ok'; versionNumber: number; commit: string }
+  | { kind: 'no-source' }
+  | { kind: 'up-to-date' }
+  | Exclude<PublishFromSourceResult, { kind: 'ok' }>
+
+export async function updateSkillToNewerCommit(
+  db: Kysely<DB>,
+  user: Publisher,
+  skillId: string,
+  fetcher: typeof fetch = fetch,
+): Promise<UpdateToNewerCommitResult> {
+  const source = await db
+    .selectFrom('skill_sources')
+    .selectAll()
+    .where('shareable_id', '=', skillId)
+    .executeTakeFirst()
+  if (!source) return { kind: 'no-source' }
+  if (source.newer_commit === null) return { kind: 'up-to-date' }
+  const folder = folderOf(source)
+  const commit = source.newer_commit
+  const published = await publishCommit(
+    db,
+    user,
+    folder,
+    commit,
+    {
+      containerId: null,
+      skillId,
+      sourceUrl: gitHubTreeUrl(folder, commit),
+    },
+    fetcher,
+  )
+  if (published.kind !== 'ok') return published
+  await db
+    .updateTable('skill_sources')
+    .set({
+      commit_sha: commit,
+      newer_commit: null,
+      rolled_back_commit: null,
+      problem: null,
+      follower_id: user.id,
+    })
+    .where('shareable_id', '=', skillId)
+    .execute()
+  return { kind: 'ok', versionNumber: published.number, commit }
+}
+
+export async function setSourceFollows(
+  db: Kysely<DB>,
+  user: Publisher,
+  skillId: string,
+  follows: boolean,
+): Promise<'ok' | 'not-found' | 'no-source'> {
+  const writable = await findWritableShareable(
+    db,
+    user,
+    skillId,
+    null,
+    'version',
+  )
+  if (!writable || writable.artifact_kind !== 'skill') return 'not-found'
+  const updated = await db
+    .updateTable('skill_sources')
+    .set({
+      follows: follows ? 1 : 0,
+      ...(follows ? { newer_commit: null, next_check_at: nowIso() } : {}),
+    })
+    .where('shareable_id', '=', skillId)
+    .executeTakeFirst()
+  return updated.numUpdatedRows > 0n ? 'ok' : 'no-source'
 }
 
 export async function stopFollowingSource(
@@ -195,6 +295,14 @@ async function followOne(
   if (commit === source.commit_sha) return { problem: null, failed: false }
   if (commit === source.rolled_back_commit)
     return { problem: source.problem, failed: false }
+  if (source.follows === 0) {
+    await db
+      .updateTable('skill_sources')
+      .set({ newer_commit: commit })
+      .where('shareable_id', '=', source.shareable_id)
+      .execute()
+    return { problem: null, failed: false }
+  }
   const folder = folderOf(source)
   const downloaded = await downloadGitHubFolder(folder, commit, fetcher)
   if (downloaded.kind !== 'ok')

@@ -168,6 +168,7 @@ export async function loadPublishedViewer({
       )
     if (table === 'workspaces' || table === 'workspace_members')
       return query(undefined)
+    if (table === 'version_skills') return query(undefined, [])
     throw new Error(`Unexpected published viewer query: ${table}`)
   })
   const context = new Map()

@@ -1,4 +1,9 @@
-import { PuzzlePieceIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
+import {
+  InfoIcon,
+  PuzzlePieceIcon,
+  WarningIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import { useState, type ReactNode, type RefObject } from 'react'
 import { Link, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
@@ -13,7 +18,11 @@ import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useHydrated } from '~/hooks/use-hydrated'
 import type { TKey } from '~/i18n/messages'
-import { saveDefaultSkill } from '~/lib/skill-default'
+import {
+  saveDefaultSkill,
+  saveSkillSource,
+  type SaveDefaultSkillResult,
+} from '~/lib/skill-default'
 import type {
   SkillPageDetails,
   SkillPageSource,
@@ -98,30 +107,81 @@ export function SkillPanelBody({
         <p className={bodyTextClassName}>{skill.description}</p>
       </Stack>
 
-      {skill.source ? <SourceSection source={skill.source} /> : null}
+      {skill.source ? (
+        <SourceSection
+          skillId={skillId}
+          source={skill.source}
+          canChange={skill.canChangeSource}
+        />
+      ) : null}
 
-      <PanelSection
-        id="skill-panel-projects"
-        title={t('skill.panel.defaultFor')}
-      >
-        {skill.defaultFor.length > 0 ? (
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {skill.defaultFor.map((project) => (
-              <li key={project.id} className="min-w-0 truncate">
-                <Link to={`/projects/${project.id}`} className={linkClassName}>
-                  {project.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className={bodyTextClassName}>{t('skill.panel.defaultForNone')}</p>
-        )}
-      </PanelSection>
-
-      <PanelSection id="skill-panel-mine" title={t('skill.panel.mine')}>
-        <p className={bodyTextClassName}>{t('skill.panel.mineHelp')}</p>
-        <MyDefaultControl skillId={skillId} myDefault={skill.myDefault} />
+      <PanelSection id="skill-panel-defaults" title={t('skill.panel.defaults')}>
+        <p className={bodyTextClassName}>{t('skill.panel.defaultsHelp')}</p>
+        <dl className="m-0 flex flex-col gap-3">
+          <DefaultRow label={t('skill.panel.defaultFor')}>
+            {skill.defaultFor.length > 0 ? (
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {skill.defaultFor.map((project) => (
+                  <li key={project.id} className="min-w-0 truncate">
+                    <Link
+                      to={`/projects/${project.id}`}
+                      className={linkClassName}
+                    >
+                      {project.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className={bodyTextClassName}>
+                {t('skill.panel.defaultForNone')}
+              </p>
+            )}
+          </DefaultRow>
+          <DefaultRow label={t('skill.panel.mine')}>
+            <DefaultControl
+              isDefault={skill.myDefault}
+              canChange
+              save={(on) =>
+                saveDefaultSkill({
+                  projectId: null,
+                  skillId: on ? skillId : null,
+                })
+              }
+              labels={{
+                status: 'skill.panel.myDefault',
+                notDefault: 'skill.panel.notMyDefault',
+                set: 'skill.panel.useAsMine',
+                clear: 'skill.panel.clearMine',
+                setDone: 'skill.panel.mineSet',
+                clearDone: 'skill.panel.mineCleared',
+              }}
+            />
+          </DefaultRow>
+          {skill.workspaceDefault ? (
+            <DefaultRow label={t('skill.panel.workspace')}>
+              <DefaultControl
+                isDefault={skill.workspaceDefault.isDefault}
+                canChange={skill.workspaceDefault.canChange}
+                save={(on) =>
+                  saveDefaultSkill({
+                    projectId: null,
+                    workspace: true,
+                    skillId: on ? skillId : null,
+                  })
+                }
+                labels={{
+                  status: 'skill.panel.workspaceDefault',
+                  notDefault: 'skill.panel.notWorkspaceDefault',
+                  set: 'skill.panel.useForWorkspace',
+                  clear: 'skill.panel.clearWorkspace',
+                  setDone: 'skill.panel.workspaceSet',
+                  clearDone: 'skill.panel.workspaceCleared',
+                }}
+              />
+            </DefaultRow>
+          ) : null}
+        </dl>
       </PanelSection>
 
       <PanelSection
@@ -182,7 +242,15 @@ function PanelSection({
   )
 }
 
-function SourceSection({ source }: { source: SkillPageSource }) {
+function SourceSection({
+  skillId,
+  source,
+  canChange,
+}: {
+  skillId: string
+  source: SkillPageSource
+  canChange: boolean
+}) {
   const { t, locale } = useT()
   const formatRelative = useRelativeTime()
   const hydrated = useHydrated()
@@ -252,7 +320,7 @@ function SourceSection({ source }: { source: SkillPageSource }) {
           </p>
         </Stack>
       ) : null}
-      <p className={bodyTextClassName}>{t('skill.panel.sourceHelp')}</p>
+      <SourceMode skillId={skillId} source={source} canChange={canChange} />
     </PanelSection>
   )
 }
@@ -263,21 +331,25 @@ const noticeDetailClassName =
 function Notice({
   title,
   link,
+  tone = 'warning',
   children,
 }: {
   title: string
   link: { href: string; label: string }
+  tone?: 'warning' | 'info'
   children: ReactNode
 }) {
+  const Icon = tone === 'warning' ? WarningIcon : InfoIcon
+  const toneClassName = tone === 'warning' ? 'text-warning' : 'text-foreground'
   return (
     <Stack gap="1">
       <Inline gap="1" align="start">
-        <WarningIcon
+        <Icon
           size={16}
           aria-hidden="true"
-          className="text-warning mt-0.5 shrink-0"
+          className={`${tone === 'warning' ? 'text-warning' : 'text-link'} mt-0.5 shrink-0`}
         />
-        <p className="text-warning m-0 text-sm font-medium text-pretty">
+        <p className={`${toneClassName} m-0 text-sm font-medium text-pretty`}>
           {title}{' '}
           <a
             href={link.href}
@@ -296,12 +368,40 @@ function Notice({
   )
 }
 
-function MyDefaultControl({
-  skillId,
-  myDefault,
+type DefaultLabels = {
+  status: TKey
+  notDefault: TKey
+  set: TKey
+  clear: TKey
+  setDone: TKey
+  clearDone: TKey
+}
+
+function DefaultRow({
+  label,
+  children,
 }: {
-  skillId: string
-  myDefault: boolean
+  label: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-foreground text-sm font-medium">{label}</dt>
+      <dd className="m-0 flex flex-col gap-1">{children}</dd>
+    </div>
+  )
+}
+
+function DefaultControl({
+  isDefault,
+  canChange,
+  save,
+  labels,
+}: {
+  isDefault: boolean
+  canChange: boolean
+  save: (on: boolean) => Promise<SaveDefaultSkillResult>
+  labels: DefaultLabels
 }) {
   const { t } = useT()
   const revalidator = useRevalidator()
@@ -312,43 +412,145 @@ function MyDefaultControl({
     setSaving(true)
     setErrorKey(null)
     try {
-      const result = await saveDefaultSkill({
-        projectId: null,
-        skillId: myDefault ? null : skillId,
-      })
+      const result = await save(!isDefault)
       if (!result.ok) {
         setErrorKey(result.errorKey)
         return
       }
       await revalidator.revalidate()
-      toast.success(
-        t(myDefault ? 'skill.panel.mineCleared' : 'skill.panel.mineSet'),
-      )
+      toast.success(t(isDefault ? labels.clearDone : labels.setDone))
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <Stack gap="1">
+    <>
       <Inline gap="2" align="center" justify="between" wrap>
-        {myDefault ? (
-          <span className="text-foreground text-sm font-medium">
-            {t('skill.panel.myDefault')}
+        {isDefault || !canChange ? (
+          <span className="text-foreground text-sm">
+            {t(isDefault ? labels.status : labels.notDefault)}
           </span>
         ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={saving}
-          onClick={() => void toggle()}
-        >
-          {t(myDefault ? 'skill.panel.clearMine' : 'skill.panel.useAsMine')}
-        </Button>
+        {canChange ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={saving}
+            onClick={() => void toggle()}
+          >
+            {t(isDefault ? labels.clear : labels.set)}
+          </Button>
+        ) : null}
       </Inline>
       {errorKey ? (
-        <p role="alert" className="text-destructive text-xs">
+        <p role="alert" className="text-destructive m-0 text-xs">
+          {t(errorKey)}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+function SourceMode({
+  skillId,
+  source,
+  canChange,
+}: {
+  skillId: string
+  source: SkillPageSource
+  canChange: boolean
+}) {
+  const { t } = useT()
+  const revalidator = useRevalidator()
+  const [saving, setSaving] = useState(false)
+  const [errorKey, setErrorKey] = useState<TKey | null>(null)
+
+  async function change(
+    request: { follows: boolean } | { update: 'newer-commit' },
+    done: TKey,
+  ) {
+    setSaving(true)
+    setErrorKey(null)
+    try {
+      const result = await saveSkillSource(skillId, request)
+      if (!result.ok) {
+        setErrorKey(result.errorKey)
+        return
+      }
+      await revalidator.revalidate()
+      toast.success(t(done))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Stack gap="2">
+      <Inline gap="2" align="center" justify="between" wrap>
+        <Badge variant={source.follows ? 'muted' : 'outline'}>
+          {t(source.follows ? 'skill.panel.following' : 'skill.panel.pinned')}
+        </Badge>
+        {canChange ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={saving}
+            onClick={() =>
+              void change(
+                { follows: !source.follows },
+                source.follows
+                  ? 'skill.panel.pinnedDone'
+                  : 'skill.panel.followingDone',
+              )
+            }
+          >
+            {t(source.follows ? 'skill.panel.pin' : 'skill.panel.follow')}
+          </Button>
+        ) : null}
+      </Inline>
+      <p className={bodyTextClassName}>
+        {t(
+          source.follows
+            ? 'skill.panel.followingHelp'
+            : 'skill.panel.pinnedHelp',
+        )}
+      </p>
+      {source.newer ? (
+        <Notice
+          tone="info"
+          title={t('skill.panel.newer', {
+            commit: source.newer.commit.slice(0, 7),
+          })}
+          link={{
+            href: source.newer.compareUrl,
+            label: t('skill.panel.viewChanges'),
+          }}
+        >
+          {canChange ? (
+            <Inline gap="2" align="center">
+              <Button
+                type="button"
+                size="sm"
+                disabled={saving}
+                onClick={() =>
+                  void change({ update: 'newer-commit' }, 'skill.panel.updated')
+                }
+              >
+                {t('skill.panel.update')}
+              </Button>
+            </Inline>
+          ) : (
+            <p className={noticeDetailClassName}>
+              {t('skill.panel.newerReader')}
+            </p>
+          )}
+        </Notice>
+      ) : null}
+      {errorKey ? (
+        <p role="alert" className="text-destructive m-0 text-xs">
           {t(errorKey)}
         </p>
       ) : null}

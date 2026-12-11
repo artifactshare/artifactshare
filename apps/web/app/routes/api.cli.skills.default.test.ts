@@ -123,10 +123,10 @@ async function workspaceSkill(name: string) {
   return published
 }
 
-test('answers no skill before any default is set', async () => {
+test('answers no skill and no candidates before any skill exists', async () => {
   expect(await resolveDefault(owner, 'p1')).toEqual({
     status: 200,
-    body: { source: null, skill: null },
+    body: { source: null, skill: null, candidates: [], more_candidates: false },
   })
 })
 
@@ -268,7 +268,7 @@ test('clears a default with a null skill', async () => {
     project_id: null,
     skill: null,
   })
-  expect(await resolveDefault(owner, 'p1')).toEqual({
+  expect(await resolveDefault(owner, 'p1')).toMatchObject({
     status: 200,
     body: { source: null, skill: null },
   })
@@ -333,4 +333,91 @@ test("projects lists each project's default skill the caller can open, only whil
     expect.objectContaining({ id: 'p1', default_skill: null }),
   ])
   expect(flagOff[0]).not.toHaveProperty('default_skill')
+})
+
+async function resolveWithWorkspace(user: SessionUser) {
+  const response = await loader(
+    loaderArgs({
+      url: 'https://artifactshare.test/api/cli/skills/default?workspace_default=1',
+      user,
+      authSource: 'bearer',
+    }) as never,
+  )
+  return { status: response.status, body: await response.json() }
+}
+
+function setWorkspaceDefault(user: SessionUser, skillId: string | null) {
+  return action(
+    actionArgs({
+      request: new Request(
+        'https://artifactshare.test/api/cli/skills/default',
+        {
+          method: 'PUT',
+          body: JSON.stringify({ workspace: true, skill_id: skillId }),
+        },
+      ),
+      user,
+      authSource: 'bearer',
+    }) as never,
+  )
+}
+
+test("a workspace admin sets the workspace's default, which applies after the project's and the member's own", async () => {
+  const shared = await workspaceSkill('house-style')
+  const own = await workspaceSkill('own-style')
+
+  const byMember = await setWorkspaceDefault(member, shared.id)
+  const byAdmin = await setWorkspaceDefault(admin, shared.id)
+  const memberDefault = await resolveWithWorkspace(member)
+  await setDefault(member, { skill_id: own.id })
+  const afterOwn = await resolveWithWorkspace(member)
+
+  expect(byMember.status).toBe(403)
+  expect(SkillDefaultSetResponseSchema.parse(await byAdmin.json())).toEqual({
+    project_id: null,
+    workspace: true,
+    skill: { id: shared.id, name: 'house-style' },
+  })
+  expect(memberDefault.body).toMatchObject({
+    source: 'workspace',
+    skill: { id: shared.id, name: 'house-style' },
+  })
+  expect(afterOwn.body).toMatchObject({
+    source: 'user',
+    skill: { id: own.id },
+  })
+})
+
+test('a CLI that does not ask for the workspace default gets the candidates instead', async () => {
+  const shared = await workspaceSkill('house-style')
+  await setWorkspaceDefault(admin, shared.id)
+
+  const old = await resolveDefault(member)
+
+  expect(SkillDefaultResponseSchema.parse(old.body)).toEqual({
+    source: null,
+    skill: null,
+    candidates: [
+      {
+        id: shared.id,
+        name: 'house-style',
+        description: "Writes the weekly report from the team's notes.",
+      },
+    ],
+    more_candidates: false,
+  })
+})
+
+test("only a skill shared with the whole workspace can be the workspace's default", async () => {
+  const published = await publishSkillFolder(owner, SKILL_FOLDER)
+  sqliteRef
+    .current!.prepare(
+      "UPDATE workspace_members SET role = 'admin' WHERE user_id = 'u1'",
+    )
+    .run()
+
+  const response = await setWorkspaceDefault(owner, published.id)
+
+  expect(response.status).toBe(400)
+  expect(await errorCode(response)).toBe('skill-not-shared-with-workspace')
 })

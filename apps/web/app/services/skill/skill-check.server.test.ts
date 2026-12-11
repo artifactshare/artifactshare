@@ -4,6 +4,7 @@ import {
   ArtifactAppendResponseSchema,
   ArtifactUploadResponseSchema,
   ArtifactVersionUpdateResponseSchema,
+  CLI_WITHOUT_SKILL_HEADER,
 } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
 import {
@@ -54,6 +55,7 @@ import { action as uploadAction } from '~/routes/api.shareables.uploads'
 import { loader as skillGetLoader } from '~/routes/api.cli.skills.$id'
 import { mcpSkillsEnabled } from '~/services/mcp/identity.server'
 import { createMcpServer } from '~/services/mcp/server.server'
+import { versionSkillLabels } from './skill-read.server'
 
 const owner = sessionUser({ hd: 'example.com', selfUploadEnabled: true })
 const CLI: CliAuthority = { kind: 'unrestricted' }
@@ -124,6 +126,7 @@ async function cliShare(
     projectId?: string
     user?: SessionUser
     authority?: CliAuthority | null
+    withoutSkill?: boolean
   } = {},
 ) {
   const form = new FormData()
@@ -145,6 +148,9 @@ async function cliShare(
         {
           method: 'POST',
           body: form,
+          headers: options.withoutSkill
+            ? { [CLI_WITHOUT_SKILL_HEADER]: '1' }
+            : {},
         },
       ),
       user: options.user ?? owner,
@@ -398,6 +404,32 @@ describe('CLI shares', () => {
     )
   })
 
+  test('the version history names the skill a version followed to whoever can open it', async () => {
+    const report = await publishSkillFolder(owner)
+    setProjectDefault(report.id)
+    await cliRead(report.id)
+    const shared = await cliShare({ projectId: 'p1' })
+
+    const forOwner = await versionSkillLabels(db, owner.id, [shared.versionId])
+    const forOther = await versionSkillLabels(db, 'u2', [shared.versionId])
+
+    expect([...forOwner]).toEqual([
+      [shared.versionId, { name: 'weekly-report', version: 1 }],
+    ])
+    expect([...forOther]).toEqual([])
+  })
+
+  test('leave a share the user asked for without any skill unrecorded', async () => {
+    const report = await publishSkillFolder(owner)
+    setProjectDefault(report.id)
+    await cliRead(report.id)
+
+    const shared = await cliShare({ projectId: 'p1', withoutSkill: true })
+
+    expect(shared).not.toHaveProperty('skill_check')
+    expect(versionSkills()).toEqual([])
+  })
+
   test('say nothing to a browser upload', async () => {
     const report = await publishSkillFolder(owner)
     setProjectDefault(report.id)
@@ -437,6 +469,21 @@ describe('MCP shares', () => {
     })
     expect(updated.skill_check).toMatchObject({ status: 'match' })
     expect(versionSkills()).toHaveLength(2)
+  })
+
+  test('a version the user asked for without any skill is not tied to the skill read before it', async () => {
+    const report = await publishSkillFolder(owner)
+    setProjectDefault(report.id)
+    await callTool('get_skill', { project_id: 'p1' })
+
+    const shared = await callTool('share_artifact', {
+      content: '# Weekly\n\nAll done.\n',
+      project_id: 'p1',
+      without_skill: true,
+    })
+
+    expect(shared).not.toHaveProperty('skill_check')
+    expect(versionSkills()).toEqual([])
   })
 
   test('tell the agent to call get_skill when it did not read the default', async () => {

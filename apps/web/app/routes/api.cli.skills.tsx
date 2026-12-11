@@ -90,6 +90,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     container_id: form.get('container_id') ?? undefined,
     skill_id: form.get('skill_id') ?? undefined,
     source: form.get('source') ?? undefined,
+    follow: form.get('follow') ?? undefined,
   })
   if (!fields.success)
     return errorResponse('invalid-form-data', 'Invalid upload form data.', 400)
@@ -98,6 +99,12 @@ export async function action({ request, context }: Route.ActionArgs) {
     return errorResponse(
       'invalid-form-data',
       'Send a source or files, not both.',
+      400,
+    )
+  if (fields.data.follow !== undefined && fields.data.source === undefined)
+    return errorResponse(
+      'invalid-form-data',
+      'follow applies only to a skill published from a source.',
       400,
     )
 
@@ -114,6 +121,10 @@ export async function action({ request, context }: Route.ActionArgs) {
       await publishSkillFromSource(db, user, {
         ...target,
         source: fields.data.source,
+        follow:
+          fields.data.follow === undefined
+            ? null
+            : fields.data.follow === 'follow',
       }),
       false,
     )

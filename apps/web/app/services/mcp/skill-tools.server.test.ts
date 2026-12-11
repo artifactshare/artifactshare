@@ -236,8 +236,12 @@ test('get_skill without a project answers your own default, or no skill', async 
   const own = await callTool('u2', 'get_skill')
   const versionAlone = await callTool('u2', 'get_skill', { version: 1 })
 
-  expect(none.structuredContent).toEqual({ source: null, skill: null })
-  expect(none.content[0]!.text).toMatch(/Write without one/)
+  expect(none.structuredContent).toMatchObject({
+    source: null,
+    skill: null,
+    more_candidates: false,
+  })
+  expect(none.content[0]!.text).toMatch(/without one/)
   expect(own.structuredContent?.source).toBe('user')
   expect(versionAlone.isError).toBe(true)
 })
@@ -281,4 +285,81 @@ test("another workspace reads a skill's SKILL.md and references, and its scripts
     content: SKILL_FOLDER['scripts/count_words.py'],
     script: true,
   })
+})
+
+async function workspaceSkill() {
+  const skill = await publishSkillFolder(owner)
+  sqliteRef
+    .current!.prepare(
+      "UPDATE shareables SET visibility = 'workspace' WHERE id = ?",
+    )
+    .run(skill.id)
+  return skill
+}
+
+test('get_skill with no default lists the workspace skills to choose from, and reads one by name', async () => {
+  const skill = await workspaceSkill()
+
+  const none = await callTool('u2', 'get_skill')
+  const byName = await callTool('u2', 'get_skill', { name: 'WEEKLY-REPORT' })
+  const unknown = await callTool('u2', 'get_skill', { name: 'nothing' })
+
+  expect(none.structuredContent).toEqual({
+    source: null,
+    skill: null,
+    candidates: [
+      {
+        id: skill.id,
+        name: 'weekly-report',
+        description: "Writes the weekly report from the team's notes.",
+      },
+    ],
+    more_candidates: false,
+  })
+  expect(none.content[0]!.text).toContain(
+    `weekly-report (skill_id ${skill.id})`,
+  )
+  expect(byName.structuredContent?.source).toBe('requested')
+  expect(byName.structuredContent?.skill).toMatchObject({ id: skill.id })
+  expect(unknown.isError).toBe(true)
+})
+
+test("get_skill falls back to the workspace's default skill", async () => {
+  const skill = await workspaceSkill()
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO workspace_skill_settings (workspace_id, default_skill_shareable_id, follow_sources, updated_at)
+       VALUES ('ws1', ?, 1, '2026-01-01T00:00:00.000Z')`,
+    )
+    .run(skill.id)
+
+  const result = await callTool('u2', 'get_skill')
+
+  expect(result.structuredContent?.source).toBe('workspace')
+  expect(result.content[0]!.text).toContain(
+    "This is the workspace's default skill.",
+  )
+})
+
+test('get_skill tells the agent to ask the user about a newer commit of a pinned skill', async () => {
+  const skill = await workspaceSkill()
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at, follows, newer_commit)
+       VALUES (?, 'acme/skills', 'notes', NULL, ?, 'u1', '2026-01-01T00:00:00.000Z', 0, ?)`,
+    )
+    .run(skill.id, 'a'.repeat(40), 'b'.repeat(40))
+
+  const result = await callTool('u2', 'get_skill', { skill_id: skill.id })
+  const nothingNewer = await callTool('u2', 'update_skill', {
+    skill_id: 'missing0000',
+  })
+
+  expect(result.structuredContent?.skill).toMatchObject({
+    following: { follows: false, newer_commit: 'b'.repeat(40) },
+  })
+  expect(result.content[0]!.text).toContain(
+    'ask the user whether to update the skill to that commit',
+  )
+  expect(nothingNewer.isError).toBe(true)
 })

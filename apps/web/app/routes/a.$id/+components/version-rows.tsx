@@ -1,3 +1,4 @@
+import { PuzzlePieceIcon } from '@phosphor-icons/react'
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import type { Locale } from '~/i18n/messages'
@@ -81,6 +82,27 @@ export function VersionRows({
                 <span className="shrink-0 whitespace-nowrap">
                   {formatBytes(version.sizeBytes)}
                 </span>
+                {version.skill ? (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      className="inline-flex min-w-0 items-center gap-0.5"
+                      title={t('history.skill', version.skill)}
+                    >
+                      <PuzzlePieceIcon
+                        size={12}
+                        aria-hidden="true"
+                        className="shrink-0"
+                      />
+                      <span className="sr-only">
+                        {t('history.skill', version.skill)}
+                      </span>
+                      <span aria-hidden="true" className="min-w-0 truncate">
+                        {version.skill.name}
+                      </span>
+                    </span>
+                  </>
+                ) : null}
               </div>
             </a>
           </li>

@@ -183,7 +183,7 @@ test('skill get --project reads the default skill of a project found by name', a
     served.map((request) => `${request.method} ${request.url}`),
     [
       'GET /api/cli/projects',
-      'GET /api/cli/skills/default?project_id=prj1',
+      'GET /api/cli/skills/default?workspace_default=1&project_id=prj1',
       'GET /api/cli/skills/skl1234567',
     ],
   )
@@ -216,7 +216,7 @@ test('skill get answers skill null when there is no default, and follows the dir
   }
   assert.deepEqual(
     served.map((request) => request.url),
-    ['/api/cli/skills/default?project_id=prj9'],
+    ['/api/cli/skills/default?workspace_default=1&project_id=prj9'],
   )
 })
 
@@ -505,4 +505,76 @@ test('skill path refuses a skill whose scripts are not approved here, even when 
     ['/api/cli/skills/skl1234567'],
   )
   assert.equal(await pathExists(folder), true)
+})
+
+test('skill default set --workspace sends the workspace default, and refuses it with --project', async () => {
+  const served: Served[] = []
+  await withServer(skillServer(served), async (baseUrl) => {
+    const set = await runAsync(
+      [
+        'skill',
+        'default',
+        'set',
+        'skl1234567',
+        '--workspace',
+        '--base-url',
+        baseUrl,
+        '--json',
+      ],
+      env(),
+    )
+    expectSuccess(set, 'skill default')
+    const both = await runAsync(
+      [
+        'skill',
+        'default',
+        'clear',
+        '--workspace',
+        '--project',
+        'Reports',
+        '--base-url',
+        baseUrl,
+        '--json',
+      ],
+      env(),
+    )
+    assert.notEqual(both.status, 0)
+  })
+  assert.deepEqual(
+    served
+      .filter((request) => request.method === 'PUT')
+      .map((request) => JSON.parse(request.body) as unknown),
+    [{ workspace: true, skill_id: 'skl1234567' }],
+  )
+})
+
+test('skill get lists the candidates the server offers when no default is set', async () => {
+  const served: Served[] = []
+  const candidates = [
+    { id: 'skl1234567', name: 'weekly-report', description: 'Reports.' },
+  ]
+  await withServer(
+    skillServer(served, {
+      defaultSkill: {
+        source: null,
+        skill: null,
+        candidates,
+        more_candidates: false,
+      } as never,
+    }),
+    async (baseUrl) => {
+      const result = await runAsync(
+        ['skill', 'get', '--base-url', baseUrl, '--json'],
+        env(),
+      )
+      assert.deepEqual(expectSuccess(result, 'skill get').data, {
+        source: null,
+        project_id: null,
+        skill_id: null,
+        candidates,
+        more_candidates: false,
+        skill: null,
+      })
+    },
+  )
 })

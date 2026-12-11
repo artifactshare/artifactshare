@@ -252,7 +252,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       }
       const skillCheck = await recordSkillCheck(
         db,
-        cliSkillWriter(user, authority),
+        cliSkillWriter(user, authority, request),
         { artifactId: resolution.shareableId, versionId: updated.versionId },
       )
       return Response.json(
@@ -321,7 +321,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       })
       const skillCheck = await recordSkillCheck(
         db,
-        cliSkillWriter(user, authority),
+        cliSkillWriter(user, authority, request),
         { artifactId: result.id, versionId: result.versionId },
       )
       return Response.json(
@@ -684,7 +684,11 @@ async function uploadStaticSiteWithSession(
       authorized.destination.workspaceId,
     )
   }
-  return contractUploadResponse(db, cliSkillWriter(user, authority), response)
+  return contractUploadResponse(
+    db,
+    cliSkillWriter(user, authority, request),
+    response,
+  )
 }
 
 async function contractUploadResponse(

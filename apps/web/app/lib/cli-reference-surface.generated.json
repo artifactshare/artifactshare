@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "package_version": "0.26.1",
+  "package_version": "0.27.0",
   "commands": [
     {
       "path": "",
@@ -27,7 +27,8 @@
         "--token",
         "--profile",
         "--allow-plaintext-token-store",
-        "--insecure-localhost"
+        "--insecure-localhost",
+        "--without-skill"
       ]
     },
     {
@@ -730,7 +731,8 @@
         "--no-slack-notify",
         "--grant-email",
         "--key",
-        "--expected-version"
+        "--expected-version",
+        "--without-skill"
       ],
       "option_help": [
         "--expected-version <expected-version> Require this current version id when --key updates an existing artifact; use data.version.id, not a number (artifacts get returns data.version_id)",
@@ -763,7 +765,8 @@
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost",
-        "--project"
+        "--project",
+        "--workspace"
       ]
     },
     {
@@ -828,7 +831,9 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--project",
-        "--to"
+        "--to",
+        "--follow",
+        "--pin"
       ]
     },
     {
@@ -948,7 +953,8 @@
         "--allow-plaintext-token-store",
         "--insecure-localhost",
         "--label",
-        "--expected-version"
+        "--expected-version",
+        "--without-skill"
       ],
       "option_help": [
         "--expected-version <expected-version> Only update this current version id; use data.version.id, not a number (artifacts get returns data.version_id); required for agent-preset logins"
@@ -969,5 +975,5 @@
       ]
     }
   ],
-  "generated_date": "2026-12-10"
+  "generated_date": "2026-12-11"
 }
