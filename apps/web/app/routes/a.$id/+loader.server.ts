@@ -36,6 +36,7 @@ import { signSandboxUrl } from '~/lib/sandbox-token'
 import { normalizeWorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import {
   availableVisibilitiesFor,
+  type ArtifactKind,
   type EditableVisibility,
   type Visibility,
 } from '~/lib/shareable-types'
@@ -77,6 +78,7 @@ import type { Route } from './+types/index'
 export type ViewerArtifactText = ArtifactText & { truncated: boolean }
 
 interface ArtifactSummary {
+  artifactKind: ArtifactKind
   entrypointPath?: string | null
   text?: ViewerArtifactText | null
   id: string
@@ -201,6 +203,7 @@ export type LoaderData =
       user: UserInfo | null
       artifact: {
         id: string
+        artifactKind: ArtifactKind
         storageKey: string
         name: string
         derivedTitle: string | null
@@ -589,6 +592,7 @@ export async function loader({
   const ownerInitial = getOwnerInitial(ownerName, shareable.owner_email)
   const baseArtifact = {
     id: shareable.id,
+    artifactKind: shareable.artifact_kind,
     storageKey,
     name: fileName,
     derivedTitle: shareable.derived_title,
@@ -934,7 +938,7 @@ async function buildLinkAnonymousResponse(
     current_version_id: string | null
     current_published_at: string | null
     version_artifact_kind: string | null
-    artifact_kind: string
+    artifact_kind: ArtifactKind
     visibility: string
     view_count: number | null
     updated_at: string
@@ -994,6 +998,7 @@ async function buildLinkAnonymousResponse(
   const ownerInitial = getOwnerInitial(ownerName, shareable.owner_email ?? '')
   const baseArtifact = {
     id: shareable.id,
+    artifactKind: shareable.artifact_kind,
     storageKey,
     entrypointPath: shareable.entrypoint_path,
     text: lowTrust ? null : text,

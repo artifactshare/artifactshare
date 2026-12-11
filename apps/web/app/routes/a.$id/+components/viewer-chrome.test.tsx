@@ -21,7 +21,12 @@ import {
   historicalViewerShareUrl,
   ViewerChrome,
 } from './viewer-chrome'
-import { FilePdfIcon, FileVideoIcon, LinkIcon } from '@phosphor-icons/react'
+import {
+  FilePdfIcon,
+  FileVideoIcon,
+  LinkIcon,
+  PuzzlePieceIcon,
+} from '@phosphor-icons/react'
 import { iconGlyph } from '~/test/icon-glyph'
 
 vi.mock('~/lib/clipboard', () => ({ copyShareUrl: vi.fn() }))
@@ -239,13 +244,14 @@ describe('ViewerChrome', () => {
   })
 
   test.each([
-    ['pdf', FilePdfIcon],
-    ['video', FileVideoIcon],
+    ['pdf', 'pdf', FilePdfIcon],
+    ['video', 'video', FileVideoIcon],
+    ['skill', 'static_site', PuzzlePieceIcon],
   ] as const)(
     'marks a %s artifact with its file-type icon in the unchanged header',
-    (renderType, icon) => {
+    (artifactKind, renderType, icon) => {
       const html = renderChrome({
-        artifact,
+        artifact: { ...artifact, artifactKind },
         user: null,
         renderType,
         collapsible: false,
@@ -805,6 +811,7 @@ describe('viewer list entry', () => {
 
 const artifact = {
   id: 's1',
+  artifactKind: 'html_page' as const,
   storageKey: 's1/index.html',
   name: 'demo.html',
   derivedTitle: 'Demo',

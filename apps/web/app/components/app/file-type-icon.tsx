@@ -5,26 +5,30 @@ import {
   FilePdfIcon,
   FileVideoIcon,
   GlobeIcon,
+  PuzzlePieceIcon,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
-import type { ArtifactType } from '~/lib/artifact-type'
+import type { ArtifactKind } from '~/lib/shareable-types'
 import { cn } from '~/lib/utils'
 
-const ICON: Record<ArtifactType, PhosphorIcon> = {
-  html: FileHtmlIcon,
-  md: FileMdIcon,
+const ICON: Record<ArtifactKind, PhosphorIcon> = {
+  html_page: FileHtmlIcon,
+  markdown_page: FileMdIcon,
   pdf: FilePdfIcon,
   video: FileVideoIcon,
   static_site: GlobeIcon,
+  skill: PuzzlePieceIcon,
+  spa: FileIcon,
+  workspace_app: FileIcon,
 }
 
 interface FileTypeIconProps {
-  renderType: ArtifactType | null
+  kind: ArtifactKind | null
   size?: 'md' | 'sm'
 }
 
-export function FileTypeIcon({ renderType, size = 'md' }: FileTypeIconProps) {
-  const Icon = renderType ? ICON[renderType] : FileIcon
+export function FileTypeIcon({ kind, size = 'md' }: FileTypeIconProps) {
+  const Icon = kind ? ICON[kind] : FileIcon
   const isSm = size === 'sm'
   return (
     <span

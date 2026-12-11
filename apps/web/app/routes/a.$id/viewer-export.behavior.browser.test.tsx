@@ -38,6 +38,7 @@ afterEach(() => {
 
 const artifact = {
   id: 'artifact-1',
+  artifactKind: 'html_page' as const,
   storageKey: 'artifact-1/index.html',
   name: 'demo.html',
   derivedTitle: 'Demo',

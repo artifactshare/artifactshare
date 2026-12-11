@@ -16,7 +16,7 @@ const file: FileRowData = {
   fileName: 'report.html',
   derivedTitle: '確認するレポート',
   titleOverride: null,
-  renderType: 'html',
+  artifactKind: 'html_page',
   ownerEmail: 'owner@example.com',
   ownerId: 'owner',
   ownerName: 'Owner',

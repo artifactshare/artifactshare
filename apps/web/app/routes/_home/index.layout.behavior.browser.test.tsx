@@ -92,7 +92,7 @@ const recentFile: FileRowData = {
   fileName: 'recent.html',
   derivedTitle: 'Recent file',
   titleOverride: null,
-  renderType: 'html',
+  artifactKind: 'html_page',
   ownerEmail: 'owner@example.com',
   ownerId: 'u-owner',
   ownerName: 'Owner',

@@ -60,6 +60,7 @@ vi.mock('./a.$id/+components/visibility-dialog', () => ({
 
 const artifact = {
   id: 'abc123def4',
+  artifactKind: 'html_page' as const,
   storageKey: 'abc123def4/index.html',
   name: 'demo.html',
   derivedTitle: 'Demo',

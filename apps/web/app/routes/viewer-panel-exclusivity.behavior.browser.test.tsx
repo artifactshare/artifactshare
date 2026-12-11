@@ -46,6 +46,7 @@ const thread: CommentThreadView = {
 }
 const artifact: ViewerShellArtifact = {
   id: 's1',
+  artifactKind: 'html_page' as const,
   storageKey: 's1/index.html',
   name: 'demo.html',
   derivedTitle: 'Demo document',

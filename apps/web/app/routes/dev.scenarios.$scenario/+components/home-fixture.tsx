@@ -20,7 +20,7 @@ function createRecentFixtureFile(
     fileName: 'fixture.md',
     derivedTitle: null,
     titleOverride: null,
-    renderType: 'md',
+    artifactKind: 'markdown_page',
     ownerEmail: 'author@example.test',
     ownerId: 'fixture-author',
     ownerName: 'Fixture Author',

@@ -28,7 +28,7 @@ const file = (id: string, title: string): FileRowData =>
     fileName: `${id}.md`,
     derivedTitle: title,
     titleOverride: null,
-    renderType: 'md',
+    artifactKind: 'markdown_page',
     visibility: 'workspace',
     ownerId: 'owner',
     ownerImage: null,

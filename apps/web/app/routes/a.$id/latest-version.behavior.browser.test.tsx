@@ -24,6 +24,7 @@ const artifact: ViewerShellArtifact = {
   name: 'Report',
   derivedTitle: null,
   titleOverride: null,
+  artifactKind: 'html_page' as const,
   storageKey: 'test/index.html',
   ownerId: 'u1',
   ownerName: 'Owner',

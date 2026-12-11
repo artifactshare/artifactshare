@@ -87,7 +87,7 @@ const data = {
   fileName: 'photo.png',
   derivedTitle: null,
   titleOverride: null,
-  renderType: 'md',
+  artifactKind: 'markdown_page',
   visibility: 'link',
   ownerId: 'user',
   ownerImage: null,

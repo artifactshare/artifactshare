@@ -24,7 +24,7 @@ const file: FileRowData = {
   derivedTitle:
     'A deliberately long home title that must wrap only twice in a compact row',
   titleOverride: null,
-  renderType: 'html',
+  artifactKind: 'html_page',
   ownerEmail: 'owner@example.com',
   ownerId: 'owner',
   ownerName: 'A deliberately long owner name for compact layout',

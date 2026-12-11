@@ -1,5 +1,3 @@
-import type { ArtifactType } from '~/lib/artifact-type'
-import { renderTypeFromKind } from '~/lib/artifact-type'
 import { isExternalAuthorEmail } from '~/lib/grant-emails'
 import type { ArtifactKind, Visibility } from '~/lib/shareable-types'
 import { getOwnerInitial } from '~/lib/user'
@@ -9,7 +7,7 @@ export interface FileRowData {
   fileName: string
   derivedTitle: string | null
   titleOverride: string | null
-  renderType: ArtifactType | null
+  artifactKind: ArtifactKind
   ownerEmail: string | null
   ownerId: string
   ownerName: string | null
@@ -138,7 +136,7 @@ export function toFileRowData(
     fileName: row.name,
     derivedTitle: row.derived_title,
     titleOverride: row.title_override,
-    renderType: renderTypeFromKind(row.artifact_kind),
+    artifactKind: row.artifact_kind,
     ownerEmail: row.owner_email,
     ownerId: row.owner_user_id,
     ownerName: row.owner_name,
