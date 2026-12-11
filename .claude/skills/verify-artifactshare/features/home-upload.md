@@ -4,7 +4,7 @@ A signed-in user chooses `Add a file` on Home, picks a single HTML, Markdown, PD
 
 ## Sub-features
 
-- `upload-open` opens the `Turn AI-generated files into shareable links` dialog with the destination `Save to <persona>'s home`.
+- `upload-open` opens the `Turn AI-generated files into shareable links` dialog with the destination `Save to` › `No project`.
 - `upload-file` uploads one file from the file chooser.
 - `upload-folder` uploads a built static-site folder via `Upload site folder`.
 - `upload-audience` sets who can view before uploading (`Who can view`, a menu button; default `Specific people` for the dev personas, `Everyone in this workspace` for a Google or Microsoft company account).
@@ -22,10 +22,10 @@ Preconditions:
 
 - Signed in with `signIn(run, { next: '/' })`, and the `Home` heading is visible.
 
-- **Open dialog.** Click `getByRole('button', { name: 'Add a file' })`. A dialog named `Turn AI-generated files into shareable links` shows `Save to` › `Free owner's home`.
+- **Open dialog.** Click `getByRole('button', { name: 'Add a file' })`. A dialog named `Turn AI-generated files into shareable links` shows `Save to` › `No project`.
 - **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/home-upload.mjs`. It prints one `ok` line per step and ends with `PASS home-upload`. The evidence is in `evidence/home-upload/`.
 - **Choose a file.** Start `page.waitForEvent('filechooser')`, click the button whose name starts with `Drop an HTML / Markdown / PDF / MP4 file` (a single-file chooser), then call `chooser.setFiles(path)` with a file containing a unique marker heading.
-- **Result.** Without another click, the page navigates to the new file's viewer (`/a/<id>`). A toast `Uploaded` appears in `Notifications`, the title button reads `Edit title: <marker>`, the visibility button reads `Private · Change who can view`, and the iframe heading matches the marker.
+- **Result.** Without another click, the page navigates to the new file's viewer (`/a/<id>`). A toast `Uploaded` appears in `Notifications`, the title button reads `Edit title: <marker>`, the visibility button reads `Only me · Change who can view`, and the iframe heading matches the marker.
 - **Second view.** `page.goto(run.appOrigin)`. A link named with the marker title appears on Home.
 - **Choose a folder.** Same as a file, but with `getByRole('button', { name: 'Upload site folder' })`. The chooser accepts a directory (`setFiles(dir)`), and `index.html` or `index.md` must be at its root. The page moves to `/a/<id>`, the title comes from the site's `<title>`, and the iframe renders the site. The journey's folder writes its heading from `assets/app.js`, which proves the folder's other files load.
 

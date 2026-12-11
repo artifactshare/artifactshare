@@ -44,4 +44,5 @@ Each feature has a shipped journey in `scripts/journeys/` that proves it end to 
 - [Viewer notices](./viewer-notices.md) covers the sandbox security banner and where toasts sit when the comment sheet is open on a phone.
 - [Settings and billing](./settings-billing.md) covers the owner and member views of Settings, renaming the workspace, revoking an API token, storage usage, and every Plan and billing state, the Stripe ones through dev fixtures.
 - [Bot project roles](./bot-project-roles.md) covers creating a workspace bot, importing its token, and posting, reading and being refused by its role in each project.
+- [Move into a project](./move-project-audience.md) covers moving a private file into a project from the viewer's Move dialog and the CLI `move`, sharing it with a members-only project's members or keeping it private, and a member opening it.
 - [Bot owner](./bot-owner.md) covers the one responsible person every bot has: creating a bot from the project members dialog as its manager, who owns it, handing it over, and which of the token, stop and change-owner actions each person is offered.

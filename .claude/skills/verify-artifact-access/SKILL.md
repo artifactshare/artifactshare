@@ -62,11 +62,12 @@ Run the check when a change touches any of these. The model describes them as of
 | `visibleShareables` with scope `discoverable` (`canListSql`, or scope `viewed`): `services/search/search-discovery.server.ts` `discoveryQuery` with its `includeArchived` filter, `services/search/search.server.ts` `metadata` and `searchGroup`, `services/search/search-logs.server.ts`, and the grants of `services/search/search-visibility.server.ts` `searchVisibilitySources`. The index prefilter `services/search-index/visibility.ts` `visibilityPredicate`, whose project clause is `projectActionReaches` with `project.view`, is checked against it by the search-lists unit test, not by the model | `Search` |
 | `services/home/home.server.ts` `recentShareableAccessPredicate` and `recentShownSql`, the home recents through `viewedShareables`, and the recents of `services/search/search-palette.server.ts` `searchPalette`: scope `viewed` (`modules/access/visible-shareables.ts`) | `Recent` |
 | `services/viewer/views.server.ts` `recordViewerRecency` (a row when the viewer opens the page) | `ViewArtifact` |
+| Skills (`skills` flag): `services/skill/skill-defaults.server.ts` `projectDefaultSkills` and `projectSkillChoices`, which start from `visibleShareables` with scope `workspace` (the project page's `loadProjectDefaultSkill`, `routes/api.cli.projects.tsx`, `services/mcp/project-tools.server.ts`); `openWorkspaceSkill` and `services/skill/skill-read.server.ts` `loadSkill` (behind `getSkill`, `readSkillFile`, `openSkillScript` and the default-skill reads), which call `openShareable`; the project lookups of `skill-read.server.ts` `defaultSkillCandidates`, `services/skill/skill-page.server.ts` `skillPageDetails` (`defaultFor`, unarchived only) and `skill-defaults.server.ts` `projectEditAccess`, which read `projectActionAllowedSql` with `project.view` | `WorkspaceList`, `Open`, `ProjectView` |
 
-**Sync commit: `3116e221616de7f5b8f8f1beda41e4a8d2f27bf4`.** Every operator in the table was re-read against the code at this commit. To see whether covered code moved since then:
+**Sync commit: `508f1e25d2c891b0c3476f4bce5d08a3ed3b5759`.** Every operator in the table was re-read against the code at this commit. To see whether covered code moved since then:
 
 ```sh
-git diff --stat 3116e221616de7f5b8f8f1beda41e4a8d2f27bf4 -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
+git diff --stat 508f1e25d2c891b0c3476f4bce5d08a3ed3b5759 -- $(node -e "import('./.claude/skills/verify-artifact-access/check.mjs').then((m) => console.log(m.COVERS.join(' ')))")
 ```
 
 These files are large, so a diff there does not always touch a covered function. Read the diff of each covered function against its operator before you trust a pass. A pass on a model that no longer matches the code proves nothing.
@@ -128,7 +129,7 @@ Left out:
 - Manager actions in any archive state: restoring or deleting an archived project (`loadProjectForManagement`) and `project.bots.manage` (`modules/membership/bot-project-roles.server.ts` `projectBotManagerSql`). `ProjectManage` covers unarchived projects only.
 - The activity feed's relation filter (the `artifact_created`, owner, and recency branches of slice `mine`). Leaving it out makes the model list more than the code, so it cannot hide a breach of `ActivityFeedOpens`.
 - The search palette's own filters and `listRailProjects`. Search index freshness: the model checks the eligibility SQL, not the index.
-- Who may write: the authority checks on visibility, audience, and archive changes. Every write is allowed in the model.
+- Who may write: the authority checks on visibility, audience, and archive changes. Every write is allowed in the model. That includes the move of a private file into a members-only project, which sets `visibility = 'project'` (`modules/organize/shareable-settings.server.ts` `adoptsProjectAudienceSql`, `modules/sharing/shareable-sharing.server.ts` `commitSharingChanges`): it is one `ChangeVisibility` step.
 - Time windows other than link expiry, and the `unread` and `relation` filters on recents.
 - The workspace plan. No decision in the coverage table reads it: an owner or admin has the same access on every plan, and plans only switch features on or off.
 
