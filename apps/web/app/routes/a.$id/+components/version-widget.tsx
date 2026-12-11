@@ -6,6 +6,7 @@ import type {
 import {
   CaretRightIcon,
   ClockCounterClockwiseIcon,
+  PuzzlePieceIcon,
   XIcon,
 } from '@phosphor-icons/react'
 import {
@@ -16,6 +17,7 @@ import {
   useState,
   type RefObject,
 } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '~/components/ui/button'
 import { IconButton } from '~/components/app/icon-button'
@@ -56,13 +58,13 @@ function usePopoverDismiss({
   hidden,
   rootRef,
   closePopover,
-  setOpen,
+  dismissPopover,
 }: {
   open: boolean
   hidden: boolean
   rootRef: RefObject<HTMLElement | null>
   closePopover: () => void
-  setOpen: (open: boolean) => void
+  dismissPopover: () => void
 }) {
   const enabled = open && !hidden
   const target = enabled ? 'document' : null
@@ -87,7 +89,7 @@ function usePopoverDismiss({
   // 移ったこと (= プレビューを触った合図) で閉じる。focus はプレビューに
   // 残したいので trigger へは戻さない。
   useEventListener(enabled ? 'window' : null, 'blur', () => {
-    if (document.activeElement instanceof HTMLIFrameElement) setOpen(false)
+    if (document.activeElement instanceof HTMLIFrameElement) dismissPopover()
   })
 }
 
@@ -109,11 +111,19 @@ export function VersionWidget({
   const { locale, t } = useT()
   const popoverId = useId()
   const popoverTitleId = useId()
+  const skillPopoverId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const skillTriggerRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
+  const [openPopover, setOpenPopover] = useState<'version' | 'skill' | null>(
+    null,
+  )
+  const open = openPopover !== null
+  const togglePopover = (which: 'version' | 'skill') =>
+    setOpenPopover((current) => (current === which ? null : which))
+  const dismissPopover = useCallback(() => setOpenPopover(null), [])
   const [localDropActive, setLocalDropActive] = useState(false)
   const [dismissedVersionFor, setDismissedVersionFor] = useState<string | null>(
     null,
@@ -125,6 +135,7 @@ export function VersionWidget({
   const displayedVersion =
     versions.find((version) => version.isDisplayed) ?? currentVersion
   const currentLabel = displayedVersion ? `v${displayedVersion.ordinal}` : 'v-'
+  const displayedSkill = displayedVersion?.skill ?? null
   const { showVersionClue, showCommentClue } = versionRevisitClues(
     revisitContext,
     dismissedVersionFor,
@@ -133,7 +144,9 @@ export function VersionWidget({
     currentVersion?.id,
     Boolean(onCommentsOpen),
   )
-  const popoverOpen = open && !hidden
+  const popoverOpen = openPopover === 'version' && !hidden
+  const skillPopoverOpen =
+    openPopover === 'skill' && !hidden && displayedSkill !== null
 
   const submitFiles = (files: FileList | File[] | null) => {
     const list = Array.from(files ?? [])
@@ -145,15 +158,16 @@ export function VersionWidget({
   }
 
   const closePopover = useCallback(() => {
-    setOpen(false)
-    triggerRef.current?.focus()
-  }, [])
+    const trigger = openPopover === 'skill' ? skillTriggerRef : triggerRef
+    setOpenPopover(null)
+    trigger.current?.focus()
+  }, [openPopover])
 
   useLayoutEffect(() => {
-    if (open) closeButtonRef.current?.focus()
-  }, [open])
+    if (openPopover) closeButtonRef.current?.focus()
+  }, [openPopover])
 
-  usePopoverDismiss({ open, hidden, rootRef, closePopover, setOpen })
+  usePopoverDismiss({ open, hidden, rootRef, closePopover, dismissPopover })
 
   if (!canViewHistory)
     return (
@@ -196,7 +210,7 @@ export function VersionWidget({
             variant="ghost"
             className="text-foreground h-touch-target justify-between gap-2 px-2 text-left font-normal"
             onClick={() => {
-              setOpen(false)
+              setOpenPopover(null)
               onOpenHistory(triggerRef.current)
             }}
           >
@@ -224,13 +238,21 @@ export function VersionWidget({
           ) : null}
         </div>
       ) : null}
+      {skillPopoverOpen ? (
+        <SkillPopover
+          id={skillPopoverId}
+          skill={displayedSkill}
+          closeButtonRef={closeButtonRef}
+          onClose={closePopover}
+        />
+      ) : null}
       <VersionRevisitClues
         showVersionClue={showVersionClue}
         showCommentClue={showCommentClue}
         revisitContext={revisitContext}
         onVersion={() => {
           setDismissedVersionFor(revisitContext!.entryCurrentVersionId)
-          setOpen(true)
+          setOpenPopover('version')
         }}
         onComments={() => {
           setDismissedCommentsFor(revisitContext!.entryCurrentVersionId)
@@ -241,32 +263,161 @@ export function VersionWidget({
           )
         }}
       />
-      <button
-        ref={triggerRef}
-        type="button"
-        className={cn(
-          'bg-background text-muted-foreground hover:text-foreground pr-version-toggle-pad-end border-border pointer-events-auto inline-flex min-h-7 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--r-md)] border py-0 pl-2 text-sm leading-(--lh-tight) font-semibold shadow-none transition-[background,color,translate,opacity] duration-[var(--duration-fast)] ease-[ease,ease,ease,ease] active:translate-y-px [&_svg]:size-3.5',
-          popoverOpen && 'text-foreground',
-        )}
-        aria-controls={popoverOpen ? popoverId : undefined}
-        aria-expanded={popoverOpen}
-        aria-label={t(
-          hasNewerVersion
-            ? 'vw.versionStatusWithUpdate'
-            : 'vw.versionStatusWithVersion',
-          { version: currentLabel },
-        )}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <ClockCounterClockwiseIcon aria-hidden="true" />
-        <span>{currentLabel}</span>
-        {hasNewerVersion ? (
-          <strong className="text-link text-xs font-semibold">
-            {t('history.updateShort')}
-          </strong>
+      <div className="bg-background border-border pointer-events-auto inline-flex max-w-full min-w-0 items-stretch rounded-[var(--r-md)] border">
+        <VersionChip
+          ref={triggerRef}
+          label={currentLabel}
+          open={popoverOpen}
+          popoverId={popoverId}
+          hasNewerVersion={hasNewerVersion}
+          onToggle={() => togglePopover('version')}
+        />
+        {displayedSkill ? (
+          <SkillChip
+            ref={skillTriggerRef}
+            skill={displayedSkill}
+            open={skillPopoverOpen}
+            popoverId={skillPopoverId}
+            onToggle={() => togglePopover('skill')}
+          />
         ) : null}
-      </button>
+      </div>
     </aside>
+  )
+}
+
+const versionChipSegmentClass =
+  'text-muted-foreground hover:text-foreground inline-flex min-h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--r-md)] py-0 text-sm leading-(--lh-tight) shadow-none transition-[background,color,translate,opacity] duration-[var(--duration-fast)] ease-[ease,ease,ease,ease] active:translate-y-px [&_svg]:size-3.5'
+
+function VersionChip({
+  ref,
+  label,
+  open,
+  popoverId,
+  hasNewerVersion,
+  onToggle,
+}: {
+  ref: RefObject<HTMLButtonElement | null>
+  label: string
+  open: boolean
+  popoverId: string
+  hasNewerVersion: boolean
+  onToggle: () => void
+}) {
+  const { t } = useT()
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={cn(
+        versionChipSegmentClass,
+        'pr-version-toggle-pad-end shrink-0 pl-2 font-semibold',
+        open && 'text-foreground',
+      )}
+      aria-controls={open ? popoverId : undefined}
+      aria-expanded={open}
+      aria-label={t(
+        hasNewerVersion
+          ? 'vw.versionStatusWithUpdate'
+          : 'vw.versionStatusWithVersion',
+        { version: label },
+      )}
+      onClick={onToggle}
+    >
+      <ClockCounterClockwiseIcon aria-hidden="true" />
+      <span>{label}</span>
+      {hasNewerVersion ? (
+        <strong className="text-link text-xs font-semibold">
+          {t('history.updateShort')}
+        </strong>
+      ) : null}
+    </button>
+  )
+}
+
+function SkillChip({
+  ref,
+  skill,
+  open,
+  popoverId,
+  onToggle,
+}: {
+  ref: RefObject<HTMLButtonElement | null>
+  skill: NonNullable<VersionRow['skill']>
+  open: boolean
+  popoverId: string
+  onToggle: () => void
+}) {
+  const { t } = useT()
+  const label = t('vw.skillChip', skill)
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={cn(
+        versionChipSegmentClass,
+        'border-border min-w-0 border-l px-2 font-normal',
+        open && 'text-foreground',
+      )}
+      title={label}
+      aria-label={label}
+      aria-controls={open ? popoverId : undefined}
+      aria-expanded={open}
+      onClick={onToggle}
+    >
+      <PuzzlePieceIcon aria-hidden="true" className="shrink-0" />
+      <span className="max-w-skill-chip-name truncate">{skill.name}</span>
+    </button>
+  )
+}
+
+function SkillPopover({
+  id,
+  skill,
+  closeButtonRef,
+  onClose,
+}: {
+  id: string
+  skill: NonNullable<VersionRow['skill']>
+  closeButtonRef: RefObject<HTMLButtonElement | null>
+  onClose: () => void
+}) {
+  const { t } = useT()
+  const titleId = useId()
+  return (
+    <div
+      className="bg-background border-border pointer-events-auto flex w-[var(--width-version-panel)] origin-bottom-right flex-col gap-2 rounded-[var(--r-md)] border p-2 shadow-[var(--shadow-lg)]"
+      id={id}
+      aria-labelledby={titleId}
+    >
+      <div className="flex items-center justify-between gap-2 px-0.5 pt-0 pl-2">
+        <h2 id={titleId} className="m-0 text-sm font-semibold">
+          {t('vw.skillTitle')}
+        </h2>
+        <IconButton
+          ref={closeButtonRef}
+          type="button"
+          icon={XIcon}
+          size="md"
+          aria-label={t('common.close')}
+          onClick={onClose}
+        />
+      </div>
+      <p className="m-0 px-2 text-sm">{t('vw.skillFollowed', skill)}</p>
+      <p className="text-muted-foreground m-0 px-2 text-xs">
+        {t('vw.skillRedoHint')}
+      </p>
+      <Button
+        asChild
+        variant="ghost"
+        className="text-foreground h-touch-target justify-between gap-2 px-2 text-left font-normal"
+      >
+        <Link to={`/a/${skill.id}`}>
+          {t('vw.skillOpen')}
+          <CaretRightIcon size={16} aria-hidden="true" />
+        </Link>
+      </Button>
+    </div>
   )
 }
 
