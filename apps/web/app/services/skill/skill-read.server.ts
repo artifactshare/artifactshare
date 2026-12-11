@@ -461,7 +461,7 @@ export async function versionSkillLabels(
   db: Kysely<DB>,
   viewerUserId: string,
   versionIds: ReadonlyArray<string>,
-): Promise<Map<string, { name: string; version: number }>> {
+): Promise<Map<string, { id: string; name: string; version: number }>> {
   if (versionIds.length === 0) return new Map()
   const rows = await db
     .selectFrom('version_skills')
@@ -498,7 +498,16 @@ export async function versionSkillLabels(
   return new Map(
     rows.flatMap((row) =>
       row.number !== null && openable.has(row.skill_shareable_id)
-        ? [[row.version_id, { name: row.name, version: row.number }] as const]
+        ? [
+            [
+              row.version_id,
+              {
+                id: row.skill_shareable_id,
+                name: row.name,
+                version: row.number,
+              },
+            ] as const,
+          ]
         : [],
     ),
   )

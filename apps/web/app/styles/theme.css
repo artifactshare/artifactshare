@@ -51,6 +51,7 @@
 
   --container-recent-rail-collapse: 15rem;
   --container-recent-rail-wide: 48.75rem;
+  --container-skill-chip-name: 10rem; /* バージョンチップ横のスキル名。長い名前は省略 */
 
   /* ── 用途名 spacing ── */
   --spacing-section: 32px;

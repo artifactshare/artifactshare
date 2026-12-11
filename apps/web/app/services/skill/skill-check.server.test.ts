@@ -414,7 +414,7 @@ describe('CLI shares', () => {
     const forOther = await versionSkillLabels(db, 'u2', [shared.versionId])
 
     expect([...forOwner]).toEqual([
-      [shared.versionId, { name: 'weekly-report', version: 1 }],
+      [shared.versionId, { id: report.id, name: 'weekly-report', version: 1 }],
     ])
     expect([...forOther]).toEqual([])
   })
