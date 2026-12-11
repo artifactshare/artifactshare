@@ -46,7 +46,7 @@ function thread(id: string): CommentThreadView {
 const threads = Array.from({ length: 50 }, (_, i) => thread(`initial-${i}`))
 const artifact: ViewerShellArtifact = {
   id: 'abc123def4',
-  artifactKind: 'html_page' as const,
+  artifactKind: 'static_site' as const,
   storageKey: 'abc123def4/index.html',
   name: 'Example',
   derivedTitle: null,

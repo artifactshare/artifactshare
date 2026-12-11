@@ -7,7 +7,7 @@ import {
 
 const VIEWER_ARTIFACT = {
   id: 'fixture-viewer',
-  artifactKind: 'html_page' as const,
+  artifactKind: 'markdown_page' as const,
   storageKey: 'fixture-viewer.md',
   name: '日本語でとても長い成果物タイトルの省略表示を確認する回帰テスト用ドキュメント.md',
   derivedTitle: null,
