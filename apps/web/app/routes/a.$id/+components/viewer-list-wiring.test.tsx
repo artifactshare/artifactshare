@@ -250,6 +250,7 @@ class FakeWebSocket {
 function artifactFixture(id = 's1'): ViewerShellArtifact {
   return {
     id,
+    artifactKind: 'html_page' as const,
     storageKey: `${id}/index.html`,
     name: 'demo.html',
     derivedTitle: 'Demo',

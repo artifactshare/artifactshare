@@ -12,7 +12,7 @@ const file = (overrides: Partial<FileRowData> = {}): FileRowData => ({
   fileName: 'Quarterly report.html',
   derivedTitle: 'Quarterly report',
   titleOverride: null,
-  renderType: 'html',
+  artifactKind: 'html_page',
   ownerEmail: 'owner@example.com',
   ownerId: 'owner',
   ownerName: 'Owner',

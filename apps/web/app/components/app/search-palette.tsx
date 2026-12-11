@@ -29,7 +29,6 @@ import { Command } from '~/components/ui/command'
 import { Avatar, AvatarFallback } from '~/components/ui/avatar'
 import { FileTypeIcon } from './file-type-icon'
 import { Highlight, type SearchResponse } from './search-results'
-import { renderTypeFromKind } from '~/lib/artifact-type'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
 import { Input } from '~/components/ui/input'
@@ -725,13 +724,7 @@ function PaletteCandidates({
                 ) : option.kind === 'project' ? (
                   <FolderIcon className="text-muted-foreground size-5 shrink-0" />
                 ) : option.kind === 'file' ? (
-                  <FileTypeIcon
-                    renderType={
-                      option.artifactKind
-                        ? renderTypeFromKind(option.artifactKind)
-                        : null
-                    }
-                  />
+                  <FileTypeIcon kind={option.artifactKind ?? null} />
                 ) : option.key === 'all' ? (
                   <MagnifyingGlassIcon className="size-4 shrink-0" />
                 ) : (

@@ -16,7 +16,6 @@ import { useBulkActions } from '../../_home/+hooks/use-bulk-actions'
 import { FeedItem } from '../../_home/+components/feed-item'
 import { fileTableListClassName } from '../../_home/+components/file-list-styles'
 import { FileTypeIcon } from '~/components/app/file-type-icon'
-import { renderTypeFromKind } from '~/lib/artifact-type'
 import { AuthorAvatar } from '~/components/app/author-avatar'
 import { IconButton } from '~/components/app/icon-button'
 import { Button } from '~/components/ui/button'
@@ -308,28 +307,25 @@ export function ProjectRedesignBody({
                 title={t('project.mostViewed')}
                 meta={t('project.last30Days')}
               />
-              {ranking.map((row) => {
-                const renderType = renderTypeFromKind(row.artifactKind)
-                return (
-                  <Link
-                    key={row.shareableId}
-                    className={redesignRankRowClassName}
-                    to={`/a/${row.shareableId}`}
-                  >
-                    <FileTypeIcon renderType={renderType} size="sm" />
-                    <span className="min-w-0 flex-1 truncate">
-                      {displayTitle({
-                        name: row.name,
-                        derivedTitle: row.derivedTitle,
-                        titleOverride: row.titleOverride,
-                      })}
-                    </span>
-                    <span className="text-muted-foreground shrink-0 text-xs">
-                      {t('project.viewCountTimes', { count: row.viewCount })}
-                    </span>
-                  </Link>
-                )
-              })}
+              {ranking.map((row) => (
+                <Link
+                  key={row.shareableId}
+                  className={redesignRankRowClassName}
+                  to={`/a/${row.shareableId}`}
+                >
+                  <FileTypeIcon kind={row.artifactKind} size="sm" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {displayTitle({
+                      name: row.name,
+                      derivedTitle: row.derivedTitle,
+                      titleOverride: row.titleOverride,
+                    })}
+                  </span>
+                  <span className="text-muted-foreground shrink-0 text-xs">
+                    {t('project.viewCountTimes', { count: row.viewCount })}
+                  </span>
+                </Link>
+              ))}
             </section>
           ) : null}
         </aside>

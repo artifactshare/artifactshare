@@ -22,7 +22,7 @@ const file = {
   fileName: 'Report.html',
   derivedTitle: 'Report',
   titleOverride: null,
-  renderType: 'html',
+  artifactKind: 'html_page',
   ownerEmail: 'owner@example.com',
   ownerId: 'owner',
   ownerName: 'Owner',

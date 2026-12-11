@@ -106,7 +106,7 @@ export function HomeRail({
                 key={f.id}
                 className="flex min-w-0 items-center gap-2 py-2 text-sm"
               >
-                <FileTypeIcon renderType={f.renderType} size="sm" />
+                <FileTypeIcon kind={f.artifactKind} size="sm" />
                 <span className="min-w-0 flex-1">
                   <Link
                     className="block truncate font-medium hover:underline"
@@ -233,7 +233,7 @@ export function HomeRail({
                         aria-hidden="true"
                       />
                     ) : null}
-                    <FileTypeIcon renderType={f.renderType} size="sm" />
+                    <FileTypeIcon kind={f.artifactKind} size="sm" />
                     <span className="min-w-0 flex-1">
                       <Link
                         className="block truncate font-medium hover:underline"

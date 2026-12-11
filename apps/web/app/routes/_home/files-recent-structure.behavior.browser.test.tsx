@@ -36,7 +36,7 @@ const data: FileRowData = {
   fileName: 'long-file.html',
   derivedTitle: longTitle,
   titleOverride: null,
-  renderType: 'html',
+  artifactKind: 'html_page',
   ownerEmail: 'owner@example.com',
   ownerId: 'owner',
   ownerName: 'Owner',

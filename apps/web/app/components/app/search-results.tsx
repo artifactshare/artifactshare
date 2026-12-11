@@ -24,7 +24,6 @@ import {
 } from '~/components/ui/empty'
 import { CaretRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
 import { FileTypeIcon } from './file-type-icon'
-import { renderTypeFromKind } from '~/lib/artifact-type'
 import { openSearchField } from './search-field'
 import { SearchFilterBar } from './search-filters'
 import { VisibilityChip } from './visibility-chip'
@@ -321,11 +320,7 @@ function SearchResultRow({
   return (
     <li id={`search-file-${item.id}`} className="relative space-y-2 py-4 pl-9">
       <div className="absolute top-4 left-0">
-        <FileTypeIcon
-          renderType={
-            item.artifactKind ? renderTypeFromKind(item.artifactKind) : null
-          }
-        />
+        <FileTypeIcon kind={item.artifactKind ?? null} />
       </div>
       <SearchRowHeader
         item={item}

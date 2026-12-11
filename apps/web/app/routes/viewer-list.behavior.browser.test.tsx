@@ -60,6 +60,7 @@ vi.mock('~/components/app/analytics-consent-provider', () => ({
 
 const artifact = {
   id: 's1',
+  artifactKind: 'html_page' as const,
   storageKey: 's1/index.html',
   name: 'demo.html',
   derivedTitle: 'Demo document with a fairly long title',

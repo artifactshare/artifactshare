@@ -134,6 +134,7 @@ async function mount() {
   )
   const artifact: ViewerShellArtifact = {
     id: 'abc123def4',
+    artifactKind: 'pdf' as const,
     storageKey: 'abc123def4/Deck.pdf',
     name: 'Deck',
     derivedTitle: null,

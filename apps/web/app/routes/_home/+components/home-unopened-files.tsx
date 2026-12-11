@@ -83,7 +83,7 @@ export function HomeUnopenedFiles({
                   state={{ galleryReturnTo: currentGalleryReturnTo(location) }}
                   viewTransition
                 >
-                  <FileTypeIcon renderType={file.renderType} size="sm" />
+                  <FileTypeIcon kind={file.artifactKind} size="sm" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium group-hover:underline">
                       {title}

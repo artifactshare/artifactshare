@@ -71,6 +71,7 @@ const posted = {
 }
 const shell: ViewerShellArtifact = {
   id: 'a',
+  artifactKind: 'html_page' as const,
   storageKey: 'a/index.html',
   name: 'Comment synchronization fixture',
   derivedTitle: null,

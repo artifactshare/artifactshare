@@ -29,7 +29,7 @@ const file = (over: Partial<FileRowData> = {}): FileRowData =>
     fileName: 'doc.md',
     derivedTitle: null,
     titleOverride: null,
-    renderType: 'md',
+    artifactKind: 'markdown_page',
     visibility: 'workspace',
     ownerId: 'u1',
     ownerImage: null,

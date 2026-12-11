@@ -334,7 +334,7 @@ const ProjectFileRowSurface = memo(function ProjectFileRowSurface({
   return (
     <>
       <span className={fileCellClassName}>
-        <FileTypeIcon renderType={data.renderType} size="sm" />
+        <FileTypeIcon kind={data.artifactKind} size="sm" />
         <span className={titleCellClassName}>
           <span className="inline-flex min-w-0 items-center gap-1.5">
             <span className={cn(nameClassName, 'truncate')} title={title}>
@@ -444,7 +444,7 @@ const FileRowSurface = memo(function FileRowSurface({
               aria-hidden="true"
             />
           ) : null}
-          <FileTypeIcon renderType={data.renderType} size="sm" />
+          <FileTypeIcon kind={data.artifactKind} size="sm" />
           <span className={titleCellClassName}>
             <span
               className={cn(

@@ -57,6 +57,7 @@ import { displayTitle, editableTitle } from '~/lib/display-title'
 import {
   availableVisibilitiesFor,
   isVisibility,
+  type ArtifactKind,
   type EditableVisibility,
   type ProjectBaseVisibility,
   type Visibility,
@@ -133,6 +134,7 @@ interface ViewerChromeProps {
   bodyHref?: string
   artifact: {
     id: string
+    artifactKind: ArtifactKind
     storageKey: string
     name: string
     derivedTitle: string | null
@@ -356,7 +358,7 @@ export function ViewerChrome({
         />
         <div data-gap-audit-exempt className={titleClassName}>
           <div className={titleRowClassName}>
-            <FileTypeIcon renderType={renderType} size="sm" />
+            <FileTypeIcon kind={artifact.artifactKind} size="sm" />
             <ViewerTitle
               canEditTitle={canEditTitle}
               editTitle={editTitle}

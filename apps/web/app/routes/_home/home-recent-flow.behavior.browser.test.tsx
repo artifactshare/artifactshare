@@ -39,7 +39,7 @@ const file = {
   fileName: 'cross-flow.html',
   derivedTitle: 'Cross-flow file',
   titleOverride: null,
-  renderType: 'html' as const,
+  artifactKind: 'html_page' as const,
   ownerEmail: 'owner@example.com',
   ownerId: 'owner',
   ownerName: 'Owner',
