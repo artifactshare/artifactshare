@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers'
-import type { Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { nowIso } from '~/lib/datetime'
@@ -11,11 +11,14 @@ import {
   authorizeAgentArtifactRead,
   openShareable,
   projectActionAllowedSql,
+  visibleShareables,
 } from '~/modules/access'
 import { getArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 import { SKILL_ENTRYPOINT } from './skill-manifest.server'
 import { isSkillScript } from './skill-run-policy.server'
+
+export type DefaultSkillSource = 'project' | 'user' | 'workspace'
 
 export type SkillReader = {
   user: SessionUser
@@ -48,6 +51,8 @@ export type SkillRead = {
   skillMd: string
   following: {
     rolledBackCommit: string | null
+    follows: boolean
+    newerCommit: string | null
   } | null
 }
 
@@ -64,7 +69,7 @@ export type GetSkillResult =
   | Exclude<FileBytesResult, { kind: 'ok' }>
 
 export type GetDefaultSkillResult =
-  | { kind: 'ok'; source: 'project' | 'user'; skill: SkillRead }
+  | { kind: 'ok'; source: DefaultSkillSource; skill: SkillRead }
   | { kind: 'none' }
   | { kind: 'project-not-found' }
   | Exclude<GetSkillResult, { kind: 'ok' }>
@@ -87,6 +92,71 @@ export async function getSkill(
   return await recordSkillRead(db, reader, skill)
 }
 
+export type SkillCandidate = { id: string; name: string; description: string }
+
+const SKILL_CANDIDATE_LIMIT = 20
+
+export type GetSkillByNameResult =
+  | GetSkillResult
+  | { kind: 'ambiguous'; matches: SkillCandidate[] }
+
+export async function getSkillByName(
+  db: Kysely<DB>,
+  reader: SkillReader,
+  name: string,
+): Promise<GetSkillByNameResult> {
+  const matches = await visibleSkills(db, reader)
+    .where(sql<string>`lower(skill_versions.name)`, '=', name.toLowerCase())
+    .limit(SKILL_CANDIDATE_LIMIT)
+    .execute()
+  const [only, ...others] = matches
+  if (!only) return { kind: 'not-found' }
+  if (others.length > 0) return { kind: 'ambiguous', matches }
+  return await getSkill(db, reader, only.id, null)
+}
+
+export async function skillCandidates(
+  db: Kysely<DB>,
+  reader: SkillReader,
+): Promise<{ skills: SkillCandidate[]; more: boolean }> {
+  if (reader.agent) return { skills: [], more: false }
+  const rows = await visibleSkills(db, reader)
+    .orderBy(
+      sql`case when shareables.visibility = 'workspace' then 0 else 1 end`,
+    )
+    .orderBy('skill_versions.name')
+    .orderBy('shareables.id')
+    .limit(SKILL_CANDIDATE_LIMIT + 1)
+    .execute()
+  return {
+    skills: rows.slice(0, SKILL_CANDIDATE_LIMIT),
+    more: rows.length > SKILL_CANDIDATE_LIMIT,
+  }
+}
+
+function visibleSkills(db: Kysely<DB>, reader: SkillReader) {
+  return visibleShareables(
+    db,
+    {
+      kind: 'workspace',
+      viewerUserId: reader.user.id,
+      workspaceId: reader.user.workspaceId,
+    },
+    nowIso(),
+  )
+    .innerJoin(
+      'skill_versions',
+      'skill_versions.version_id',
+      'shareables.current_version_id',
+    )
+    .select([
+      'shareables.id',
+      'skill_versions.name',
+      'skill_versions.description',
+    ])
+    .where('shareables.artifact_kind', '=', 'skill')
+}
+
 export async function getDefaultSkill(
   db: Kysely<DB>,
   reader: SkillReader,
@@ -105,7 +175,7 @@ export async function resolveDefaultSkill(
 ): Promise<
   | {
       kind: 'ok'
-      source: 'project' | 'user'
+      source: DefaultSkillSource
       skill: { id: string; name: string; version: SkillRead['version'] }
     }
   | { kind: 'none' }
@@ -122,7 +192,7 @@ async function openDefaultSkill(
   reader: SkillReader,
   projectId: string | null,
 ): Promise<
-  | { kind: 'ok'; source: 'project' | 'user'; skill: LoadedSkill }
+  | { kind: 'ok'; source: DefaultSkillSource; skill: LoadedSkill }
   | { kind: 'none' }
   | { kind: 'project-not-found' }
 > {
@@ -255,7 +325,7 @@ async function loadSkill(
   if (!first || first.number === null) return null
   const following = await db
     .selectFrom('skill_sources')
-    .select(['rolled_back_commit'])
+    .select(['rolled_back_commit', 'follows', 'newer_commit'])
     .where('shareable_id', '=', skillId)
     .executeTakeFirst()
   return {
@@ -263,6 +333,8 @@ async function loadSkill(
     following: following
       ? {
           rolledBackCommit: following.rolled_back_commit,
+          follows: following.follows === 1,
+          newerCommit: following.newer_commit,
         }
       : null,
     scriptsApproved: scriptsApproved(
@@ -293,8 +365,8 @@ async function defaultSkillCandidates(
   db: Kysely<DB>,
   user: SessionUser,
   projectId: string | null,
-): Promise<Array<{ source: 'project' | 'user'; skillId: string }> | null> {
-  const [project, mine] = await Promise.all([
+): Promise<Array<{ source: DefaultSkillSource; skillId: string }> | null> {
+  const [project, mine, workspace] = await Promise.all([
     projectId === null
       ? null
       : db
@@ -324,6 +396,11 @@ async function defaultSkillCandidates(
       .where('user_id', '=', user.id)
       .where('workspace_id', '=', user.workspaceId)
       .executeTakeFirst(),
+    db
+      .selectFrom('workspace_skill_settings')
+      .select('default_skill_shareable_id')
+      .where('workspace_id', '=', user.workspaceId)
+      .executeTakeFirst(),
   ])
   if (project === undefined) return null
   return [
@@ -332,6 +409,14 @@ async function defaultSkillCandidates(
       : []),
     ...(mine
       ? [{ source: 'user' as const, skillId: mine.skill_shareable_id }]
+      : []),
+    ...(workspace?.default_skill_shareable_id
+      ? [
+          {
+            source: 'workspace' as const,
+            skillId: workspace.default_skill_shareable_id,
+          },
+        ]
       : []),
   ]
 }
@@ -370,4 +455,51 @@ async function readFileBytes(file: SkillFile): Promise<FileBytesResult> {
   if ((await computeFileSha256(bytes)) !== file.sha256)
     return { kind: 'hash-mismatch' }
   return { kind: 'ok', bytes }
+}
+
+export async function versionSkillLabels(
+  db: Kysely<DB>,
+  viewerUserId: string,
+  versionIds: ReadonlyArray<string>,
+): Promise<Map<string, { name: string; version: number }>> {
+  if (versionIds.length === 0) return new Map()
+  const rows = await db
+    .selectFrom('version_skills')
+    .innerJoin(
+      'skill_versions',
+      'skill_versions.version_id',
+      'version_skills.skill_version_id',
+    )
+    .innerJoin('versions', 'versions.id', 'version_skills.skill_version_id')
+    .select([
+      'version_skills.version_id',
+      'version_skills.skill_shareable_id',
+      'skill_versions.name',
+      'versions.number',
+    ])
+    .where('version_skills.version_id', 'in', [...versionIds])
+    .execute()
+  const skillIds = [...new Set(rows.map((row) => row.skill_shareable_id))]
+  const now = nowIso()
+  const openable = new Set(
+    (
+      await Promise.all(
+        skillIds.map(async (skillId) => {
+          const opened = await openShareable(
+            db,
+            { shareableId: skillId, viewerUserId, now },
+            (shareable) => shareable.select('shareables.id'),
+          )
+          return opened.kind === 'open' ? [skillId] : []
+        }),
+      )
+    ).flat(),
+  )
+  return new Map(
+    rows.flatMap((row) =>
+      row.number !== null && openable.has(row.skill_shareable_id)
+        ? [[row.version_id, { name: row.name, version: row.number }] as const]
+        : [],
+    ),
+  )
 }

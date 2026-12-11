@@ -98,9 +98,9 @@ function wire(skill: SkillVersionRef) {
 function message(comparison: Comparison, shared: SharedVersion): string {
   switch (comparison.status) {
     case 'match':
-      return `This version followed ${label(comparison.used)}, the destination's default skill.`
+      return `This version followed ${label(comparison.used)}, the destination's default skill. ${otherSkill(shared)}`
     case 'no_default':
-      return `This version followed ${label(comparison.used)}. The destination has no default skill to compare with.`
+      return `This version followed ${label(comparison.used)}. The destination has no default skill to compare with. ${otherSkill(shared)}`
     case 'different_skill':
       return `This version followed ${label(comparison.used)}, not the destination's default skill ${label(comparison.expected)}. Ask the user whether to rewrite it with ${comparison.expected.name}. ${redo(comparison.expected, shared)}`
     case 'older_version':
@@ -118,4 +118,10 @@ function redo(expected: SkillVersionRef, shared: SharedVersion): string {
   return shared.surface === 'cli'
     ? `If so, read it with \`npx --yes @artifactshare/cli skill get ${expected.skillId} --json\`, then replace this version at the same URL with \`npx --yes @artifactshare/cli update ${shared.artifactId} <path> --expected-version ${shared.versionId} --json\`.`
     : `If so, read it with get_skill (skill_id "${expected.skillId}"), then replace this version at the same URL with update_artifact (id "${shared.artifactId}").`
+}
+
+function otherSkill(shared: SharedVersion): string {
+  return shared.surface === 'cli'
+    ? `If the user wants it rewritten with another skill, read that skill with \`skill get\` and update this file at the same URL; to rewrite it without any skill, update it with \`--without-skill\`.`
+    : `If the user wants it rewritten with another skill, read that skill with get_skill and call update_artifact (id "${shared.artifactId}"); to rewrite it without any skill, call update_artifact with without_skill true.`
 }

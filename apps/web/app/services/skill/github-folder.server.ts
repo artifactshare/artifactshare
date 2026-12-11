@@ -81,6 +81,14 @@ export function gitHubCommitUrl(folder: GitHubFolder, commit: string): string {
   return `https://github.com/${folder.repository}/commit/${commit}`
 }
 
+export function gitHubCompareUrl(
+  folder: GitHubFolder,
+  from: string,
+  to: string,
+): string {
+  return `https://github.com/${folder.repository}/compare/${from}...${to}`
+}
+
 export type GitRefs = { head: string | null; refs: ReadonlyMap<string, string> }
 
 export type ResolvedFolder =

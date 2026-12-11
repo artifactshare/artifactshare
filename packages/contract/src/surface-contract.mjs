@@ -152,11 +152,11 @@ export const CLI_README_COMMANDS = [
   ],
   [
     'skill publish <folder>',
-    'Publish a skill folder whose `SKILL.md` frontmatter names and describes it; publishing the same name again adds a version at the same URL (`--project`, `--to`). Works only where the workspace has skills turned on',
+    'Publish a skill folder whose `SKILL.md` frontmatter names and describes it; publishing the same name again adds a version at the same URL (`--project`, `--to`; `--follow` or `--pin` for a GitHub folder). Works only where the workspace has skills turned on',
   ],
   [
     'skill get [skill]',
-    "Read the skill to follow before writing: with no skill, the default skill of `--project` (else the directory's default project), else your own; `data.skill` is null when there is none. Works only where the workspace has skills turned on",
+    "Read the skill to follow before writing: with no skill, the default skill of `--project` (else the directory's default project), else your own, else the workspace's; `data.skill` is null when there is none, and `data.candidates` lists skills you can open. Works only where the workspace has skills turned on",
   ],
   [
     'skill file <path>',
@@ -168,7 +168,7 @@ export const CLI_README_COMMANDS = [
   ],
   [
     'skill default set <skill> / clear',
-    "Set or clear a project's default skill (`--project`; its managers or a workspace admin) or your own default skill",
+    "Set or clear a project's default skill (`--project`; its managers or a workspace admin) or your own, or the workspace's (`--workspace`; workspace admins)",
   ],
   [
     'skills ensure / install / list / update / remove',

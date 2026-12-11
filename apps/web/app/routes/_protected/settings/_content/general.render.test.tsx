@@ -5,9 +5,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
 
 const language = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ja' }))
-vi.mock('~/modules/membership', () => ({}))
-vi.mock('~/services/db.server', () => ({}))
-import GeneralPage from './general'
+import GeneralPage from '../+components/general-page'
 
 test.each(['en', 'ja'] as const)(
   'workspace name explains read-only access in %s',

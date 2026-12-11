@@ -67,10 +67,14 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     )
   if (result.kind === 'ok') {
     const skillCheck = await withDb((db) =>
-      recordSkillCheck(db, cliSkillWriter(user, getCliAuthority(context)), {
-        artifactId: id,
-        versionId: result.versionId,
-      }),
+      recordSkillCheck(
+        db,
+        cliSkillWriter(user, getCliAuthority(context), request),
+        {
+          artifactId: id,
+          versionId: result.versionId,
+        },
+      ),
     )
     return Response.json(
       ArtifactAppendResponseSchema.parse({

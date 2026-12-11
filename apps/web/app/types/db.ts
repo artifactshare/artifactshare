@@ -154,6 +154,7 @@ export interface DB {
   skill_sources: SkillSourcesTable
   project_default_skills: ProjectDefaultSkillsTable
   user_default_skills: UserDefaultSkillsTable
+  workspace_skill_settings: WorkspaceSkillSettingsTable
   skill_reads: SkillReadsTable
   version_skills: VersionSkillsTable
   skill_runs: SkillRunsTable
@@ -669,6 +670,8 @@ interface SkillSourcesTable {
   previous_version_id: string | null
   followed_at: string | null
   rolled_back_commit: string | null
+  follows: Generated<number>
+  newer_commit: string | null
 }
 
 interface ProjectDefaultSkillsTable {
@@ -683,6 +686,14 @@ interface UserDefaultSkillsTable {
   workspace_id: string
   skill_shareable_id: string
   set_at: string
+}
+
+interface WorkspaceSkillSettingsTable {
+  workspace_id: string
+  default_skill_shareable_id: string | null
+  follow_sources: Generated<number>
+  updated_by_id: string | null
+  updated_at: string
 }
 
 interface SkillReadsTable {

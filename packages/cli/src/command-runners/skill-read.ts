@@ -14,6 +14,7 @@ import {
   SkillDefaultSetResponseSchema,
   SkillGetResponseSchema,
   skillFolderSha256,
+  type SkillCandidate,
   type SkillGetResponse,
 } from '@artifactshare/contract'
 import {
@@ -64,9 +65,11 @@ type SkillRequest = {
 }
 
 type ChosenSkill = {
-  source: 'requested' | 'project' | 'user' | null
+  source: 'requested' | 'project' | 'user' | 'workspace' | null
   project_id: string | null
   skill_id: string | null
+  candidates?: SkillCandidate[]
+  more_candidates?: boolean
 }
 
 const CACHE_ID = /^[A-Za-z0-9_-]+$/u
@@ -222,7 +225,7 @@ export async function runSkillDefault(
   const command = 'skill default'
   const [action, skill] = parsed.positionals
   const usage =
-    'Run skill default set <skill> [--project <project>], or skill default clear [--project <project>].'
+    'Run skill default set <skill> [--project <project> | --workspace], or skill default clear [--project <project> | --workspace].'
   if (action !== 'set' && action !== 'clear')
     return writeFailure(
       command,
@@ -247,6 +250,13 @@ export async function runSkillDefault(
     typeof parsed.options.project === 'string'
       ? parsed.options.project
       : undefined
+  const workspace = parsed.options.workspace === true
+  if (workspace && project !== undefined)
+    return writeFailure(
+      command,
+      validationError('Pass --project or --workspace, not both.', usage),
+      mode,
+    )
 
   const client = await withAuthenticatedClient({
     command,
@@ -269,6 +279,7 @@ export async function runSkillDefault(
       call.token,
       {
         ...(projectId ? { project_id: projectId.data } : {}),
+        ...(workspace ? { workspace: true } : {}),
         skill_id: skillId,
       },
       parsed.options,
@@ -392,8 +403,8 @@ async function chooseSkill(
   }
   const resolved = await apiGet(
     projectId
-      ? `/api/cli/skills/default?project_id=${encodeURIComponent(projectId)}`
-      : '/api/cli/skills/default',
+      ? `/api/cli/skills/default?workspace_default=1&project_id=${encodeURIComponent(projectId)}`
+      : '/api/cli/skills/default?workspace_default=1',
     call.token,
     options,
     call.init,
@@ -409,6 +420,12 @@ async function chooseSkill(
       source: resolved.body.source,
       project_id: projectId,
       skill_id: resolved.body.skill?.id ?? null,
+      ...(resolved.body.candidates
+        ? {
+            candidates: resolved.body.candidates,
+            more_candidates: resolved.body.more_candidates ?? false,
+          }
+        : {}),
     },
   }
 }

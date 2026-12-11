@@ -3,6 +3,14 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.27.0 - 2026-12-11
+
+- Read the workspace's default skill. `skill get`, `skill file`, and `skill path` without a skill follow the project's default, then your own, then the workspace's (`source: "workspace"`). When none is set, `skill get --json` lists skills of the workspace you can open in `data.candidates` (`id` / `name` / `description`, up to 20; `more_candidates` says whether more exist).
+- `skill default set <skill> --workspace` and `skill default clear --workspace` set and clear the workspace's default skill. Only workspace admins can, and the skill must be shared with the whole workspace.
+- `skill publish github:...` takes `--follow` or `--pin`. Without either, the workspace setting decides, and `source.follows` says which applies. A pinned skill stays on its version: `skill get --json` names a newer commit in `data.skill.following.newer_commit`, and publishing the same GitHub folder again updates it.
+- `share`, `update`, and `append` take `--without-skill` when the user asked for the version to be written without any skill, so it is not tied to a skill read earlier.
+- A skill can hold up to 500 files and 25 MB in all.
+
 ## 0.26.1 - 2026-12-11
 
 - Read skills from servers that mark scripts with `executable: true`. `skill get --json` lists a script with `executable: true` in `data.skill.files[]` instead of `script: true`, so CLI 0.25.0 and 0.26.0 can keep reading skills. When the skill follows a GitHub folder, `data.skill.following` says which commit waits because it changes scripts (`waiting_commit` / `waiting_scripts`) and which commit was rolled back because its scripts failed far more often (`rolled_back_commit`). A skill can now hold up to 1000 files and 25 MB in all.

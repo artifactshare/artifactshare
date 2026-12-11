@@ -673,6 +673,8 @@ export interface SchemaColumns {
     followed_at: 'nullable'
     followed_version_id: 'nullable'
     follower_id: 'nullable'
+    follows: 'notnull'
+    newer_commit: 'nullable'
     next_check_at: 'notnull'
     path: 'notnull'
     previous_version_id: 'nullable'
@@ -825,6 +827,13 @@ export interface SchemaColumns {
     source_workspace_id: 'notnull'
     target_workspace_id: 'notnull'
     user_id: 'notnull'
+  }
+  workspace_skill_settings: {
+    default_skill_shareable_id: 'nullable'
+    follow_sources: 'notnull'
+    updated_at: 'notnull'
+    updated_by_id: 'nullable'
+    workspace_id: 'notnull'
   }
   workspace_storage_daily_usage: {
     billable_overage_gb: 'notnull'

@@ -33,6 +33,7 @@ vi.mock('cloudflare:workers', async () => {
   }
 })
 import { action } from '~/routes/api.cli.skills'
+import { action as changeSource } from '~/routes/api.cli.skills.$id'
 import { followSkillSources, ROLLBACK_RULE } from './skill-source.server'
 
 const AT = '2026-01-01T00:00:00.000Z'
@@ -513,4 +514,79 @@ test('a followed version that fails about as often as the one before it stays, a
   expect(versions(skill.id)).toHaveLength(2)
   expect(watchedAfterADay).toBe(second)
   expect(source().followed_version_id).toBeNull()
+})
+
+function postChange(skillId: string, body: unknown) {
+  return changeSource({
+    request: new Request(
+      `https://artifactshare.test/api/cli/skills/${skillId}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    ),
+    context: routeContext({ user: owner, authSource: 'bearer' }),
+    params: { id: skillId },
+  } as never)
+}
+
+test('a pinned skill records a newer commit instead of publishing it, and updating publishes it and stays pinned', async () => {
+  const skill = await published(
+    await publish({ source: 'github:acme/skills/skills/notes', follow: 'pin' }),
+  )
+
+  pushCommit(SECOND, 'Takes better notes.')
+  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
+  const waiting = rows(
+    'SELECT follows, commit_sha, newer_commit FROM skill_sources',
+  )
+  const updated = await postChange(skill.id, { update: 'newer-commit' })
+
+  expect(skill.source?.follows).toBe(false)
+  expect(waiting).toEqual([
+    { follows: 0, commit_sha: FIRST, newer_commit: SECOND },
+  ])
+  expect(await updated.json()).toEqual({ version_number: 2, commit: SECOND })
+  expect(
+    versions(skill.id).map((row) => (row as { number: number }).number),
+  ).toEqual([1, 2])
+  expect(
+    rows('SELECT follows, commit_sha, newer_commit FROM skill_sources'),
+  ).toEqual([{ follows: 0, commit_sha: SECOND, newer_commit: null }])
+})
+
+test('the workspace setting decides whether a new GitHub skill follows, publishing again keeps the choice, and the skill page switches it', async () => {
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO workspace_skill_settings (workspace_id, follow_sources, updated_at) VALUES ('ws1', 0, ?)`,
+    )
+    .run(AT)
+  const pinned = await published(
+    await publish({ source: 'github:acme/skills/skills/notes' }),
+  )
+  const followed = await published(
+    await publish({
+      source: 'github:acme/skills/skills/notes',
+      follow: 'follow',
+    }),
+  )
+  const again = await published(
+    await publish({ source: 'github:acme/skills/skills/notes' }),
+  )
+  const switched = await postChange(pinned.id, { follows: false })
+
+  expect(pinned.source?.follows).toBe(false)
+  expect(followed.source?.follows).toBe(true)
+  expect(again.source?.follows).toBe(true)
+  expect(await switched.json()).toEqual({ follows: false })
+  expect(rows('SELECT follows FROM skill_sources')).toEqual([{ follows: 0 }])
+})
+
+test('follow is refused for a skill published from files', async () => {
+  const response = await publish(
+    { follow: 'pin' },
+    { 'SKILL.md': SKILL_MD('Takes notes.') },
+  )
+
+  expect(response.status).toBe(400)
 })

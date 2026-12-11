@@ -57,6 +57,30 @@ export async function runSkillPublish(
     )
 
   const source = GITHUB_SOURCE.test(folder) ? folder : null
+  const follow =
+    parsed.options.follow === true
+      ? 'follow'
+      : parsed.options.pin === true
+        ? 'pin'
+        : null
+  if (parsed.options.follow === true && parsed.options.pin === true)
+    return writeFailure(
+      command,
+      validationError(
+        'Pass --follow or --pin, not both.',
+        '--follow publishes each new commit; --pin stays on this one.',
+      ),
+      mode,
+    )
+  if (follow !== null && source === null)
+    return writeFailure(
+      command,
+      validationError(
+        '--follow and --pin apply only to a GitHub folder.',
+        'Pass github:owner/repo/path, or drop the flag for a folder on this machine.',
+      ),
+      mode,
+    )
   const upload =
     source !== null
       ? { payload: { kind: 'static_site' as const, form: [] } }
@@ -95,6 +119,7 @@ export async function runSkillPublish(
     const form = await createUploadForm()
     for (const [name, value] of upload.payload.form) form.append(name, value)
     if (source !== null) form.set('source', source)
+    if (follow !== null) form.set('follow', follow)
     if (skillId) form.set('skill_id', skillId)
     if (project !== undefined) {
       const projectId = await resolveProjectTarget(

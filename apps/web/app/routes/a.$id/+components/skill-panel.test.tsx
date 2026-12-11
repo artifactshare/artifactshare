@@ -16,6 +16,8 @@ const SKILL: SkillPageDetails = {
   ],
   defaultFor: [{ id: 'p1', name: 'Reports' }],
   myDefault: false,
+  workspaceDefault: null,
+  canChangeSource: false,
   source: null,
 }
 
@@ -77,6 +79,8 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
     checkedAt: '2026-01-01T00:00:00.000Z',
     problem: null,
     rolledBack: null,
+    follows: true,
+    newer: null,
   }
   const following = render({ ...SKILL, source })
 
@@ -88,8 +92,8 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
   )
   expect(following).toContain(`href="${source.commitUrl}"`)
   expect(following).toContain('Using commit 0769e3e')
-  expect(following).toContain('New commits here on GitHub become new versions')
-  expect(render(SKILL)).not.toContain('New commits here on GitHub')
+  expect(following).toContain('New commits become new versions automatically')
+  expect(render(SKILL)).not.toContain('New commits become new versions')
 
   const stuck = render({
     ...SKILL,
@@ -100,7 +104,7 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
   })
   expect(stuck).toContain('The last check could not bring in the new commit.')
   expect(stuck).toContain('The repository has no files in that folder.')
-  expect(stuck).toContain('New commits here on GitHub')
+  expect(stuck).toContain('New commits become new versions')
 })
 
 const NEXT = 'abcdef0123456789abcdef0123456789abcdef01'
@@ -112,6 +116,8 @@ const SOURCE = {
   checkedAt: '2026-01-01T00:00:00.000Z',
   problem: null,
   rolledBack: null,
+  follows: true,
+  newer: null,
 }
 
 test('says when the skill went back to the version before a commit whose scripts failed', () => {
@@ -152,4 +158,40 @@ test('offers to make the skill my default, or to clear it when it already is', (
   expect(notMine).not.toContain('This is your default skill.')
   expect(mine).toContain('This is your default skill.')
   expect(mine).toContain('>Clear my default</button>')
+})
+
+test('a pinned skill with a newer commit offers the update to those who can change it, and tells others who can', () => {
+  const pinned = {
+    ...SOURCE,
+    follows: false,
+    newer: {
+      commit: NEXT,
+      compareUrl: `https://github.com/artifactshare/skills/compare/${COMMIT}...${NEXT}`,
+    },
+  }
+  const editor = render({ ...SKILL, canChangeSource: true, source: pinned })
+  const reader = render({ ...SKILL, source: pinned })
+
+  expect(editor).toContain('Pinned to the current version')
+  expect(editor).toContain('Newer commit abcdef0 is available')
+  expect(editor).toContain('Update to this commit')
+  expect(editor).toContain('Follow new commits')
+  expect(reader).toContain('Members who can edit this skill can update it.')
+  expect(reader).not.toContain('Update to this commit')
+})
+
+test('shows the workspace default only for a skill shared with the workspace, and its button only to admins', () => {
+  const admin = render({
+    ...SKILL,
+    workspaceDefault: { canChange: true, isDefault: false },
+  })
+  const member = render({
+    ...SKILL,
+    workspaceDefault: { canChange: false, isDefault: true },
+  })
+
+  expect(render(SKILL)).not.toContain('Workspace default')
+  expect(admin).toContain('Use for the workspace')
+  expect(member).toMatch(/This is the workspace(?:'|&#x27;)s default skill\./)
+  expect(member).not.toContain('Clear workspace default')
 })

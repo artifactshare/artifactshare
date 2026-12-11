@@ -153,6 +153,8 @@ export const ApiErrorCodeSchema = z.enum([
   'skill-not-approved',
   'skill-not-in-workspace',
   'skill-not-shared-with-project',
+  'skill-not-shared-with-workspace',
+  'skill-has-no-source',
   'skill-source-invalid',
   'skill-source-unavailable',
   'source-unavailable',
@@ -863,6 +865,7 @@ export const CLI_STATIC_METADATA_HEADER = 'X-ArtifactShare-Static-Metadata'
 // they do not know, so the server only reports newer kinds to clients that
 // name them here.
 export const CLI_ARTIFACT_KINDS_HEADER = 'X-ArtifactShare-Artifact-Kinds'
+export const CLI_WITHOUT_SKILL_HEADER = 'X-ArtifactShare-Without-Skill'
 
 export const ArtifactVersionSummarySchema = z.object({
   retain_versions: z.number().int().positive().nullable(),
@@ -1893,6 +1896,7 @@ export const SkillPublishFormSchema = z.object({
   container_id: stringId.optional(),
   skill_id: stringId.optional(),
   source: z.string().min(1).max(2048).optional(),
+  follow: z.enum(['follow', 'pin']).optional(),
 })
 
 export const SkillSourceSchema = z.object({
@@ -1901,6 +1905,7 @@ export const SkillSourceSchema = z.object({
   ref: z.string().nullable(),
   commit: stringId,
   url,
+  follows: z.boolean().optional(),
 })
 export type SkillSource = z.infer<typeof SkillSourceSchema>
 export type SkillPublishForm = z.infer<typeof SkillPublishFormSchema>
@@ -1928,6 +1933,7 @@ export const SkillGetQuerySchema = z.object({
 
 export const SkillDefaultQuerySchema = z.object({
   project_id: stringId.optional(),
+  workspace_default: z.literal('1').optional(),
 })
 
 export const SkillFileParamsSchema = z.object({
@@ -1961,20 +1967,49 @@ export const SkillGetResponseSchema = z.object({
       waiting_commit: stringId.nullable().optional(),
       waiting_scripts: z.array(stringId).optional(),
       rolled_back_commit: stringId.nullable(),
+      follows: z.boolean().optional(),
+      newer_commit: stringId.nullable().optional(),
     })
     .nullable()
     .optional(),
 })
 export type SkillGetResponse = z.infer<typeof SkillGetResponseSchema>
 
+export const SkillCandidateSchema = z.object({
+  id: ArtifactIdSchema,
+  name: stringId,
+  description: z.string(),
+})
+export type SkillCandidate = z.infer<typeof SkillCandidateSchema>
+
+export const SkillSourceChangeRequestSchema = z.union([
+  z.object({ follows: z.boolean() }),
+  z.object({ update: z.literal('newer-commit') }),
+])
+export type SkillSourceChangeRequest = z.infer<
+  typeof SkillSourceChangeRequestSchema
+>
+
+export const SkillSourceChangeResponseSchema = z.object({
+  follows: z.boolean().optional(),
+  version_number: z.number().int().positive().optional(),
+  commit: stringId.optional(),
+})
+export type SkillSourceChangeResponse = z.infer<
+  typeof SkillSourceChangeResponseSchema
+>
+
 export const SkillDefaultResponseSchema = z.object({
-  source: z.enum(['project', 'user']).nullable(),
+  source: z.enum(['project', 'user', 'workspace']).nullable(),
   skill: z.object({ id: ArtifactIdSchema, name: stringId }).nullable(),
+  candidates: z.array(SkillCandidateSchema).optional(),
+  more_candidates: z.boolean().optional(),
 })
 export type SkillDefaultResponse = z.infer<typeof SkillDefaultResponseSchema>
 
 export const SkillDefaultSetRequestSchema = z.object({
   project_id: stringId.optional(),
+  workspace: z.literal(true).optional(),
   skill_id: ArtifactIdSchema.nullable(),
 })
 export type SkillDefaultSetRequest = z.infer<
@@ -1983,6 +2018,7 @@ export type SkillDefaultSetRequest = z.infer<
 
 export const SkillDefaultSetResponseSchema = z.object({
   project_id: stringId.nullable(),
+  workspace: z.boolean().optional(),
   skill: z.object({ id: ArtifactIdSchema, name: stringId }).nullable(),
 })
 export type SkillDefaultSetResponse = z.infer<

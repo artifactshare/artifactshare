@@ -1252,6 +1252,19 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
       recovery: { kind: 'change_input' },
     },
   ],
+  [
+    'skill-not-shared-with-workspace',
+    {
+      code: 'skill_not_shared_with_workspace',
+      message:
+        'Everyone in the workspace must be able to open its default skill.',
+      why: "The workspace's default skill is read by every member's agents, and this one is not shared with the whole workspace.",
+      hint: 'Share the skill with the workspace, then set the default again.',
+      agentRecoverable: false,
+      requiresHuman: true,
+      recovery: { kind: 'ask_human' },
+    },
+  ],
 ])
 
 export function skillNotApprovedError(): CliError {

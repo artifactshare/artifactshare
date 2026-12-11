@@ -19,11 +19,18 @@ import {
   setDefaultSkill,
   type SetDefaultSkillResult,
 } from '~/services/skill/skill-defaults.server'
-import { resolveDefaultSkill } from '~/services/skill/skill-read.server'
+import {
+  resolveDefaultSkill,
+  skillCandidates,
+} from '~/services/skill/skill-read.server'
 import {
   skillReadErrorResponse,
   skillsDisabledResponse,
 } from '~/services/skill/skill-responses.server'
+import {
+  updateWorkspaceSkillSettings,
+  type UpdateWorkspaceSkillSettingsResult,
+} from '~/services/skill/workspace-skill-settings.server'
 import type { Route } from './+types/api.cli.skills.default'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
@@ -34,30 +41,39 @@ export async function loader({ context, url }: Route.LoaderArgs) {
   if (disabled) return disabled
   const query = SkillDefaultQuerySchema.safeParse({
     project_id: url.searchParams.get('project_id') ?? undefined,
+    workspace_default: url.searchParams.get('workspace_default') ?? undefined,
   })
   if (!query.success)
     return errorResponse('invalid-query', 'Invalid project_id.', 400)
 
-  const result = await withDb((db) =>
-    resolveDefaultSkill(
+  const reader = {
+    user,
+    surface: 'cli' as const,
+    agent: cliAgentAuthority(getCliAuthority(context)),
+  }
+  const body = await withDb(async (db) => {
+    const result = await resolveDefaultSkill(
       db,
-      {
-        user,
-        surface: 'cli',
-        agent: cliAgentAuthority(getCliAuthority(context)),
-      },
+      reader,
       query.data.project_id ?? null,
-    ),
-  )
-  if (result.kind === 'project-not-found')
-    return refusalResponse('project-not-found')
-  return Response.json(
-    SkillDefaultResponseSchema.parse(
-      result.kind === 'ok'
-        ? { source: result.source, skill: result.skill }
-        : { source: null, skill: null },
-    ),
-  )
+    )
+    if (result.kind === 'project-not-found') return null
+    // compat: CLI 0.26.1 and older reject a workspace source, so they get none.
+    if (
+      result.kind === 'ok' &&
+      (result.source !== 'workspace' || query.data.workspace_default)
+    )
+      return { source: result.source, skill: result.skill }
+    const candidates = await skillCandidates(db, reader)
+    return {
+      source: null,
+      skill: null,
+      candidates: candidates.skills,
+      more_candidates: candidates.more,
+    }
+  })
+  if (body === null) return refusalResponse('project-not-found')
+  return Response.json(SkillDefaultResponseSchema.parse(body))
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -78,11 +94,57 @@ export async function action({ request, context }: Route.ActionArgs) {
       400,
     )
 
+  if (body.data.workspace) {
+    if (body.data.project_id !== undefined)
+      return errorResponse(
+        'invalid-request',
+        'Send project_id or workspace, not both.',
+        400,
+      )
+    const skillId = body.data.skill_id
+    const updated = await withDb((db) =>
+      updateWorkspaceSkillSettings(db, user, { defaultSkillId: skillId }),
+    )
+    return workspaceDefaultResponse(updated)
+  }
   const projectId = body.data.project_id ?? null
   const result = await withDb((db) =>
     setDefaultSkill(db, user, { projectId, skillId: body.data.skill_id }),
   )
   return setDefaultResponse(projectId, result)
+}
+
+function workspaceDefaultResponse(
+  result: UpdateWorkspaceSkillSettingsResult,
+): Response {
+  switch (result.kind) {
+    case 'ok': {
+      const chosen = result.settings.defaultSkill
+      return Response.json(
+        SkillDefaultSetResponseSchema.parse({
+          project_id: null,
+          workspace: true,
+          skill: chosen && { id: chosen.id, name: chosen.name },
+        }),
+      )
+    }
+    case 'forbidden':
+      return errorResponse(
+        'forbidden',
+        "Only a workspace admin can set the workspace's default skill.",
+        403,
+      )
+    case 'skill-not-found':
+      return skillReadErrorResponse({ kind: 'not-found' })
+    case 'skill-not-shared-with-workspace':
+      return errorResponse(
+        'skill-not-shared-with-workspace',
+        "Everyone in the workspace must be able to open the workspace's default skill. Share the skill with the workspace first.",
+        400,
+      )
+    default:
+      return assertNever(result)
+  }
 }
 
 function setDefaultResponse(

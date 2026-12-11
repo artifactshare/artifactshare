@@ -8,4 +8,5 @@ export interface VersionRow {
   isCurrent: boolean
   isDisplayed?: boolean
   createdByLabel?: string | null
+  skill?: { name: string; version: number } | null
 }

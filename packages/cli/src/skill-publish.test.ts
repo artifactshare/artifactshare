@@ -356,3 +356,60 @@ test('skill publish refuses a single file', () => {
   })
   assert.equal(payload.error.message, 'A skill is published from a folder.')
 })
+
+test('skill publish --pin sends the choice with a GitHub folder', async () => {
+  let posted = ''
+  await withServer(
+    async (request, response) => {
+      posted = await collectBody(request)
+      response.setHeader('content-type', 'application/json')
+      response.end(JSON.stringify({ ...PUBLISHED, source: null }))
+    },
+    async (baseUrl) => {
+      const result = await runAsync(
+        [
+          'skill',
+          'publish',
+          'github:artifactshare/skills/skills/dads',
+          '--pin',
+          '--base-url',
+          baseUrl,
+          '--json',
+        ],
+        { ARTIFACTSHARE_TOKEN: 'test-token' },
+      )
+      expectSuccess(result, 'skill publish')
+    },
+  )
+  assert.deepEqual(
+    formParts(posted)
+      .map((part) => [part.name, part.value])
+      .sort(),
+    [
+      ['follow', 'pin'],
+      ['source', 'github:artifactshare/skills/skills/dads'],
+    ],
+  )
+})
+
+test('skill publish refuses --pin for a folder on this machine, and --follow with --pin', () => {
+  for (const flags of [['--pin'], ['--follow', '--pin']]) {
+    const target = flags.length === 1 ? folder : 'github:acme/skills/notes'
+    const result = run(
+      [
+        'skill',
+        'publish',
+        target,
+        ...flags,
+        '--base-url',
+        'http://127.0.0.1:9',
+        '--json',
+      ],
+      { ARTIFACTSHARE_TOKEN: 'test-token' },
+    )
+    expectFailure(result, {
+      command: 'skill publish',
+      code: 'validation_failed',
+    })
+  }
+})

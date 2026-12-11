@@ -53,6 +53,8 @@ export function skillGetBody(
     following: skill.following && {
       ...NOTHING_WAITS_AS_CLI_0_26_1_EXPECTS,
       rolled_back_commit: skill.following.rolledBackCommit,
+      follows: skill.following.follows,
+      newer_commit: skill.following.newerCommit,
     },
   }
 }

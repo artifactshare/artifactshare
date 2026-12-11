@@ -283,3 +283,44 @@ test('append directory has single-file recovery before authentication', async (t
   assert.equal(payload.error.details.path, dir)
   assert.equal(payload.error.details.reason, 'invalid_type')
 })
+
+test('append --without-skill tells the server the version used no skill', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'artifactshare-append-no-skill-'))
+  const path = join(dir, 'section.md')
+  await writeFile(path, '\n## Added')
+  const seen: Array<string | string[] | undefined> = []
+
+  await withServer(
+    async (request, response) => {
+      for await (const chunk of request) void chunk
+      seen.push(request.headers['x-artifactshare-without-skill'])
+      response.setHeader('content-type', 'application/json')
+      response.end(
+        JSON.stringify({
+          id: 'abc123def4',
+          shareUrl: 'https://artifactshare.test/a/abc123def4',
+          versionId: 'version2',
+          artifactKind: 'markdown_page',
+        }),
+      )
+    },
+    async (baseUrl) => {
+      for (const extra of [['--without-skill'], []])
+        expectSuccess(
+          await runAsync([
+            'append',
+            'abc123def4',
+            path,
+            ...extra,
+            '--base-url',
+            baseUrl,
+            '--token',
+            'token',
+            '--json',
+          ]),
+          'append',
+        )
+    },
+  )
+  assert.deepEqual(seen, ['1', undefined])
+})

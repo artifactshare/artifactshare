@@ -69,6 +69,7 @@ import {
 import { loadViewerRevisitContext } from '~/services/viewer/viewer-revisit.server'
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
 import { isFlagOn } from '~/lib/feature-flags.server'
+import { versionSkillLabels } from '~/services/skill/skill-read.server'
 import {
   skillPageDetails,
   type SkillPageDetails,
@@ -503,6 +504,7 @@ export async function loader({
       shareable.current_version_id,
       displayedVersion.id,
       shareable.workspace_id === user.workspaceId,
+      user.id,
     ),
     loadManagementCapabilities(db, {
       user,
@@ -1259,6 +1261,32 @@ function viewFollowUps({
 }
 
 async function loadHistoryVersions(
+  db: ReturnType<typeof createDb>,
+  shareableId: string,
+  currentVersionId: string | null,
+  displayedVersionId: string,
+  mayShowCreatorEmail: boolean,
+  viewerUserId: string,
+): Promise<ReadonlyArray<VersionRow>> {
+  const versions = await loadHistoryVersionRows(
+    db,
+    shareableId,
+    currentVersionId,
+    displayedVersionId,
+    mayShowCreatorEmail,
+  )
+  const skills = await versionSkillLabels(
+    db,
+    viewerUserId,
+    versions.map((version) => version.id),
+  )
+  return versions.map((version) => ({
+    ...version,
+    skill: skills.get(version.id) ?? null,
+  }))
+}
+
+async function loadHistoryVersionRows(
   db: ReturnType<typeof createDb>,
   shareableId: string,
   currentVersionId: string | null,

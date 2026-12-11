@@ -22,7 +22,7 @@ export const STATIC_SITE_UPLOAD_LIMITS = {
 } as const
 
 export const SKILL_UPLOAD_LIMITS = {
-  files: 1000,
+  files: 500,
   totalBytes: ARTIFACT_UPLOAD_LIMITS.totalBytes,
 } as const
 

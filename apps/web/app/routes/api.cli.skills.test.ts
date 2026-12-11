@@ -192,7 +192,7 @@ test('a skill is limited by its size, not by the 50 files a static site can hold
   expect(await refused.json()).toMatchObject({
     error: {
       code: 'too-many-files',
-      message: 'A skill can include at most 1000 files.',
+      message: 'A skill can include at most 500 files.',
     },
   })
 })

@@ -140,6 +140,19 @@ function outputRefInput(ctx: McpRequestContext): {
   return ctx.skillsEnabled ? { output_ref: OUTPUT_REF_INPUT } : {}
 }
 
+const WITHOUT_SKILL_INPUT = z
+  .boolean()
+  .optional()
+  .describe(
+    'true when the user asked for this version to be written without any skill. The version is then not tied to a skill read earlier.',
+  )
+
+function withoutSkillInput(ctx: McpRequestContext): {
+  without_skill?: typeof WITHOUT_SKILL_INPUT
+} {
+  return ctx.skillsEnabled ? { without_skill: WITHOUT_SKILL_INPUT } : {}
+}
+
 const IDEMPOTENCY_WINDOW_MS = 10 * 60_000
 const CONNECT_AI_AGENTS_URL = `https://${APEX_HOST}/connect#${CONNECT_AI_AGENTS_ANCHOR}`
 
@@ -441,6 +454,7 @@ export function registerArtifactTools(
           'The full HTML or Markdown source to share. Do not pass a local file path; MCP cannot read the user’s filesystem.',
         ),
         ...outputRefInput(ctx),
+        ...withoutSkillInput(ctx),
         title: titleOverrideInput.describe(
           'Display title. Defaults to the title found in the content.',
         ),
@@ -603,6 +617,7 @@ export function registerArtifactTools(
       const skillCheck = await recordSkillCheck(ctx.db, skillWriter(user), {
         artifactId: result.id,
         versionId: result.versionId,
+        withoutSkill: args.without_skill === true,
       })
       return jsonResult({
         id: result.id,
@@ -645,6 +660,7 @@ export function registerArtifactTools(
           'The new HTML or Markdown source for this artifact. Do not pass a local file path; MCP cannot read the user’s filesystem.',
         ),
         ...outputRefInput(ctx),
+        ...withoutSkillInput(ctx),
         format: z
           .enum(['html', 'markdown'])
           .optional()
@@ -712,6 +728,7 @@ export function registerArtifactTools(
       const skillCheck = await recordSkillCheck(ctx.db, skillWriter(user), {
         artifactId: args.id,
         versionId: result.versionId,
+        withoutSkill: args.without_skill === true,
       })
       return jsonResult({
         id: args.id,
