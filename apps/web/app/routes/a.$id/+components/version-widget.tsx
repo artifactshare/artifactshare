@@ -286,6 +286,10 @@ export function VersionWidget({
   )
 }
 
+function skillLabelVars(skill: NonNullable<VersionRow['skill']>) {
+  return { name: skill.title, version: skill.version }
+}
+
 const versionChipSegmentClass =
   'text-muted-foreground hover:text-foreground inline-flex min-h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--r-md)] py-0 text-sm leading-(--lh-tight) shadow-none transition-[background,color,translate,opacity] duration-[var(--duration-fast)] ease-[ease,ease,ease,ease] active:translate-y-px [&_svg]:size-3.5'
 
@@ -349,7 +353,7 @@ function SkillChip({
   onToggle: () => void
 }) {
   const { t } = useT()
-  const label = t('vw.skillChip', skill)
+  const label = t('vw.skillChip', skillLabelVars(skill))
   return (
     <button
       ref={ref}
@@ -366,7 +370,7 @@ function SkillChip({
       onClick={onToggle}
     >
       <PuzzlePieceIcon aria-hidden="true" className="shrink-0" />
-      <span className="max-w-skill-chip-name truncate">{skill.name}</span>
+      <span className="max-w-skill-chip-name truncate">{skill.title}</span>
     </button>
   )
 }
@@ -403,7 +407,9 @@ function SkillPopover({
           onClick={onClose}
         />
       </div>
-      <p className="m-0 px-2 text-sm">{t('vw.skillFollowed', skill)}</p>
+      <p className="m-0 px-2 text-sm">
+        {t('vw.skillFollowed', skillLabelVars(skill))}
+      </p>
       <p className="text-muted-foreground m-0 px-2 text-xs">
         {t('vw.skillRedoHint')}
       </p>

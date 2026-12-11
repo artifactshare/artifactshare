@@ -87,7 +87,10 @@ export function VersionRows({
                     <span aria-hidden="true">·</span>
                     <span
                       className="inline-flex min-w-0 items-center gap-0.5"
-                      title={t('history.skill', version.skill)}
+                      title={t('history.skill', {
+                        name: version.skill.title,
+                        version: version.skill.version,
+                      })}
                     >
                       <PuzzlePieceIcon
                         size={12}
@@ -95,10 +98,13 @@ export function VersionRows({
                         className="shrink-0"
                       />
                       <span className="sr-only">
-                        {t('history.skill', version.skill)}
+                        {t('history.skill', {
+                          name: version.skill.title,
+                          version: version.skill.version,
+                        })}
                       </span>
                       <span aria-hidden="true" className="min-w-0 truncate">
-                        {version.skill.name}
+                        {version.skill.title}
                       </span>
                     </span>
                   </>

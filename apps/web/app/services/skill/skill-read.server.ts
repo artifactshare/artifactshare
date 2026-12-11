@@ -3,6 +3,7 @@ import { sql, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { nowIso } from '~/lib/datetime'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 import { computeFileSha256 } from '~/lib/sha256'
 import type { Visibility } from '~/lib/shareable-types'
 import { normalizeBundlePath } from '~/lib/static-site-bundle-paths'
@@ -461,7 +462,9 @@ export async function versionSkillLabels(
   db: Kysely<DB>,
   viewerUserId: string,
   versionIds: ReadonlyArray<string>,
-): Promise<Map<string, { id: string; name: string; version: number }>> {
+): Promise<
+  Map<string, { id: string; name: string; title: string; version: number }>
+> {
   if (versionIds.length === 0) return new Map()
   const rows = await db
     .selectFrom('version_skills')
@@ -481,29 +484,33 @@ export async function versionSkillLabels(
     .execute()
   const skillIds = [...new Set(rows.map((row) => row.skill_shareable_id))]
   const now = nowIso()
-  const openable = new Set(
+  const titles = new Map(
     (
       await Promise.all(
         skillIds.map(async (skillId) => {
           const opened = await openShareable(
             db,
             { shareableId: skillId, viewerUserId, now },
-            (shareable) => shareable.select('shareables.id'),
+            (shareable) =>
+              shareable.select(displayTitleSql('shareables').as('title')),
           )
-          return opened.kind === 'open' ? [skillId] : []
+          return opened.kind === 'open'
+            ? [[skillId, opened.shareable.title] as const]
+            : []
         }),
       )
     ).flat(),
   )
   return new Map(
     rows.flatMap((row) =>
-      row.number !== null && openable.has(row.skill_shareable_id)
+      row.number !== null && titles.has(row.skill_shareable_id)
         ? [
             [
               row.version_id,
               {
                 id: row.skill_shareable_id,
                 name: row.name,
+                title: titles.get(row.skill_shareable_id)!,
                 version: row.number,
               },
             ] as const,
