@@ -264,14 +264,6 @@ export function VersionWidget({
         }}
       />
       <div className="bg-background border-border pointer-events-auto inline-flex max-w-full min-w-0 items-stretch rounded-[var(--r-md)] border">
-        <VersionChip
-          ref={triggerRef}
-          label={currentLabel}
-          open={popoverOpen}
-          popoverId={popoverId}
-          hasNewerVersion={hasNewerVersion}
-          onToggle={() => togglePopover('version')}
-        />
         {displayedSkill ? (
           <SkillChip
             ref={skillTriggerRef}
@@ -281,6 +273,14 @@ export function VersionWidget({
             onToggle={() => togglePopover('skill')}
           />
         ) : null}
+        <VersionChip
+          ref={triggerRef}
+          label={currentLabel}
+          open={popoverOpen}
+          popoverId={popoverId}
+          hasNewerVersion={hasNewerVersion}
+          onToggle={() => togglePopover('version')}
+        />
       </div>
     </aside>
   )
@@ -360,7 +360,7 @@ function SkillChip({
       type="button"
       className={cn(
         versionChipSegmentClass,
-        'border-border min-w-0 border-l px-2 font-normal',
+        'border-border min-w-0 border-r px-2 font-normal',
         open && 'text-foreground',
       )}
       title={label}

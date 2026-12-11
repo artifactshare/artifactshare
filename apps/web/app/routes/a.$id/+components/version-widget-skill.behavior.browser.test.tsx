@@ -53,6 +53,11 @@ test('the version chip names the skill title the displayed version followed and 
   render([followed, plain])
   const chip = page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' })
   await expect.element(chip).toHaveTextContent('JTCC標準デザイン')
+  // The version stays at the right edge, where it sits on every page.
+  const version = page.getByRole('button', { name: 'Version status: v2' })
+  expect(chip.element().getBoundingClientRect().right).toBeLessThanOrEqual(
+    version.element().getBoundingClientRect().left,
+  )
 
   await userEvent.click(chip)
   await expect
