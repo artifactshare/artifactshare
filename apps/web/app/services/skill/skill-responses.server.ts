@@ -51,11 +51,15 @@ export function skillGetBody(
       ...(file.script ? { executable: true as const } : {}),
     })),
     following: skill.following && {
-      waiting_commit: skill.following.waitingCommit,
-      waiting_scripts: skill.following.waitingScripts,
+      ...NOTHING_WAITS_AS_CLI_0_26_1_EXPECTS,
       rolled_back_commit: skill.following.rolledBackCommit,
     },
   }
+}
+
+const NOTHING_WAITS_AS_CLI_0_26_1_EXPECTS = {
+  waiting_commit: null,
+  waiting_scripts: [],
 }
 
 export const SKILL_NOT_APPROVED_MESSAGE =

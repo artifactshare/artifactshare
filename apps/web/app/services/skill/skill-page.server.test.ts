@@ -139,28 +139,7 @@ test('shows the GitHub folder the skill follows, the commit it is on, and the la
     commitUrl: `https://github.com/acme/skills/tree/${commit}/skills/weekly%20report`,
     checkedAt: AT,
     problem: 'The repository has no files in that folder.',
-    waiting: null,
     rolledBack: null,
-  })
-})
-
-test('shows a commit that waits because it changes scripts, and whether this person can bring it in', async () => {
-  const skill = await workspaceSkill()
-  const commit = 'a'.repeat(40)
-  const waiting = 'b'.repeat(40)
-  sqliteRef
-    .current!.prepare(
-      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at, waiting_commit, waiting_scripts)
-       VALUES (?, 'acme/skills', 'notes', NULL, ?, 'u1', ?, ?, '["/scripts/count_words.py"]')`,
-    )
-    .run(skill.id, commit, AT, waiting)
-  const page = { id: skill.id, versionId: skill.version_id }
-
-  expect((await skillPageDetails(db, owner, page))?.source?.waiting).toEqual({
-    commit: waiting,
-    changesUrl: `https://github.com/acme/skills/compare/${commit}...${waiting}`,
-    scripts: ['/scripts/count_words.py'],
-    canBringIn: true,
   })
 })
 

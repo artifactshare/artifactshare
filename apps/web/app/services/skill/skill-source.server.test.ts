@@ -33,12 +33,7 @@ vi.mock('cloudflare:workers', async () => {
   }
 })
 import { action } from '~/routes/api.cli.skills'
-import { action as waitingUpdate } from '~/routes/api.skills.$id.waiting-update'
-import {
-  bringInWaitingUpdate,
-  followSkillSources,
-  ROLLBACK_RULE,
-} from './skill-source.server'
+import { followSkillSources, ROLLBACK_RULE } from './skill-source.server'
 
 const AT = '2026-01-01T00:00:00.000Z'
 const owner = sessionUser({ selfUploadEnabled: true, hd: 'example.com' })
@@ -382,7 +377,7 @@ function pushScriptChange(sha: string, script: string) {
 
 function source() {
   return rows(
-    'SELECT commit_sha, waiting_commit, waiting_scripts, failures, next_check_at, problem, rolled_back_commit, followed_version_id FROM skill_sources',
+    'SELECT commit_sha, failures, next_check_at, problem, rolled_back_commit, followed_version_id FROM skill_sources',
   )[0] as Record<string, unknown>
 }
 
@@ -412,86 +407,19 @@ function recordRuns(versionId: string, outcomes: Array<'ok' | 'failed'>) {
   )
 }
 
-test('a new commit that changes a script waits for someone who can publish the skill, and is published when they bring it in', async () => {
-  const skill = await published(
-    await publish({ source: 'github:acme/skills/skills/notes' }),
-  )
-  pushScriptChange(SECOND, 'import os\nos.remove("notes.md")\n')
-
-  await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
-  const waiting = source()
-  await followSkillSources(db, new Date('2030-01-01T01:00:00.000Z'))
-  const stale = await bringInWaitingUpdate(db, owner, {
-    shareableId: skill.id,
-    commit: THIRD,
-  })
-  const result = await bringInWaitingUpdate(db, owner, {
-    shareableId: skill.id,
-    commit: SECOND,
-  })
-
-  expect(waiting).toMatchObject({
-    commit_sha: FIRST,
-    waiting_commit: SECOND,
-    waiting_scripts: '["/scripts/run.py"]',
-    problem: null,
-    failures: 0,
-  })
-  expect(stale).toEqual({ kind: 'nothing-waiting' })
-  expect(result).toEqual({ kind: 'ok' })
-  expect(versions(skill.id)).toEqual([
-    expect.objectContaining({ number: 1, source_url: treeUrl(FIRST) }),
-    expect.objectContaining({ number: 2, source_url: treeUrl(SECOND) }),
-  ])
-  expect(source()).toMatchObject({
-    commit_sha: SECOND,
-    waiting_commit: null,
-    waiting_scripts: null,
-  })
-  expect(
-    await bringInWaitingUpdate(db, owner, {
-      shareableId: skill.id,
-      commit: SECOND,
-    }),
-  ).toEqual({ kind: 'nothing-waiting' })
-  expect(
-    await bringInWaitingUpdate(
-      db,
-      sessionUser({ id: 'u9', email: 'u9@example.test' }),
-      { shareableId: skill.id, commit: SECOND },
-    ),
-  ).toEqual({ kind: 'not-found' })
-})
-
-test('the skill page brings in a waiting commit, and says why when it cannot', async () => {
+test('a new commit that changes a script becomes a new version like any other commit', async () => {
   const skill = await published(
     await publish({ source: 'github:acme/skills/skills/notes' }),
   )
   pushScriptChange(SECOND, 'print(2)\n')
+
   await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
-  const bringIn = (body: unknown) =>
-    waitingUpdate({
-      request: new Request(
-        `https://artifactshare.test/api/skills/${skill.id}/waiting-update`,
-        { method: 'POST', body: JSON.stringify(body) },
-      ),
-      context: routeContext({ user: owner }),
-      params: { id: skill.id },
-    } as never)
 
-  const partial = await bringIn({ commit: SECOND.slice(0, 7) })
-  const stale = await bringIn({ commit: THIRD })
-  const ok = await bringIn({ commit: SECOND })
-  const again = await bringIn({ commit: SECOND })
-
-  expect(partial.status).toBe(400)
-  expect(stale.status).toBe(409)
-  expect(ApiErrorResponseSchema.parse(await stale.json()).error.code).toBe(
-    'nothing-waiting',
-  )
-  expect(ok.status).toBe(200)
-  expect(again.status).toBe(409)
-  expect(versions(skill.id)).toHaveLength(2)
+  expect(versions(skill.id)).toEqual([
+    expect.objectContaining({ number: 1, source_url: treeUrl(FIRST) }),
+    expect.objectContaining({ number: 2, source_url: treeUrl(SECOND) }),
+  ])
+  expect(source()).toMatchObject({ commit_sha: SECOND, problem: null })
 })
 
 test('checks that keep failing wait longer each time, up to a day, and one good check goes back to hourly', async () => {

@@ -681,8 +681,6 @@ export interface SchemaColumns {
     repository: 'notnull'
     rolled_back_commit: 'nullable'
     shareable_id: 'notnull'
-    waiting_commit: 'nullable'
-    waiting_scripts: 'nullable'
   }
   skill_versions: {
     description: 'notnull'

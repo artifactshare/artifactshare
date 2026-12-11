@@ -173,6 +173,32 @@ test('gets the current version with SKILL.md and every file, and records one rea
   ])
 })
 
+const FOLLOWING_AS_CLI_0_26_1_READS_IT = z.object({
+  waiting_commit: z.string().nullable(),
+  waiting_scripts: z.array(z.string()),
+  rolled_back_commit: z.string().nullable(),
+})
+
+test('a skill that follows GitHub answers in the shape CLI 0.26.1 reads', async () => {
+  const published = await publishSkillFolder(owner)
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO skill_sources (shareable_id, repository, path, ref, commit_sha, follower_id, checked_at)
+       VALUES (?, 'acme/skills', 'notes', NULL, ?, 'u1', '2026-01-01T00:00:00.000Z')`,
+    )
+    .run(published.id, 'a'.repeat(40))
+
+  const body = (await (await getSkill(owner, published.id)).json()) as {
+    following: unknown
+  }
+
+  expect(FOLLOWING_AS_CLI_0_26_1_READS_IT.parse(body.following)).toEqual({
+    waiting_commit: null,
+    waiting_scripts: [],
+    rolled_back_commit: null,
+  })
+})
+
 test('gets an earlier version by number, and refuses a number the skill does not have', async () => {
   const first = await publishSkillFolder(owner)
   await publishSkillFolder(owner, {
