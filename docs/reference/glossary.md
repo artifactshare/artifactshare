@@ -42,11 +42,13 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 | 製品を使い始めること（ページ名・概念） | 始め方 | get started | `/start` | 導入、ui:利用開始、ui:セットアップ |
 | AI ツールとつないだあとにできることのページ | AI 連携 | AI integrations | `/share-with-ai` | AI と使う、AI から使う、AI での使い方、en:Use with AI |
 | AI ツールに Artifact Share をつなぐ設定手順のページ | AI の接続手順 | Connect AI tools | `/connect` | AI ツールと接続 |
+| AI に作業をさせる言葉 | 指示 | instructions | — | AI に頼む、AI に頼んで、AI にお願い、en:ask your AI、en:ask the AI |
 | 使い始めを促す行動ボタン | 無料で始める | Start for free | — | 今すぐ登録 |
 | 内容の該当箇所への反応 | コメント | comment | `comments` | フィードバック、注釈 |
 | 前回の閲覧境界より後に他の投稿者が書いたコメント | 新着 | New | `comments.new` | — |
 | 閲覧された回数 | 閲覧数 | views | `viewCount` | ビュー数、表示回数 |
 
+AI は道具として書き、人のように扱いません。AI にさせる作業は「指示」と書き、「頼む」「お願いする」とは書きません。
 「投稿」は CLI、MCP、ブラウザに共通する総称です。「アップロード」はブラウザからファイルを送る操作の名前としてだけ使い、投稿全体の総称にはしません。
 閲覧数には所有者本人の閲覧を含めません。所有者が自分のファイルを何度開いても、閲覧数は増えません。
 
