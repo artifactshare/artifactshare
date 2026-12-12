@@ -99,7 +99,7 @@ export function SkillPublishDialog({
       <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('skills.publish.title')}</DialogTitle>
-          <DialogDescription className="text-pretty">
+          <DialogDescription>
             {t('skills.publish.lead')}{' '}
             <Link to="/skills/about">{t('skills.publish.howTo')}</Link>
           </DialogDescription>
