@@ -376,6 +376,18 @@ export async function readSkillFile(
   return read.kind === 'ok' ? { kind: 'ok', file, bytes: read.bytes } : read
 }
 
+export async function skillEntrypointText(
+  db: Kysely<DB>,
+  reader: Pick<SkillReader, 'user' | 'agent'>,
+  skillId: string,
+): Promise<string | null> {
+  const skill = await loadSkill(db, reader, skillId, null)
+  const entrypoint = skill?.files.find((file) => file.path === SKILL_ENTRYPOINT)
+  if (!entrypoint) return null
+  const read = await readFileBytes(entrypoint)
+  return read.kind === 'ok' ? new TextDecoder().decode(read.bytes) : null
+}
+
 function scriptsApproved(skillWorkspaceId: string, user: SessionUser): boolean {
   return skillWorkspaceId === user.workspaceId
 }
@@ -420,7 +432,7 @@ export async function openSkillScript(
 
 async function loadSkill(
   db: Kysely<DB>,
-  reader: SkillReader,
+  reader: Pick<SkillReader, 'user' | 'agent'>,
   skillId: string,
   versionNumber: number | null,
 ): Promise<LoadedSkill | null> {
