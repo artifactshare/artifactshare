@@ -152,7 +152,8 @@ function changedFrom(baseline: FormValues) {
 
 function useResumeSubmission() {
   const fetcher = useFetcher<typeof action>()
-  const latest = fetcher.data ?? resultOf(useActionData<typeof action>(), true)
+  const nativeResult = useActionData<typeof action>()
+  const latest = fetcher.data ?? resultOf(nativeResult, true)
   const pending = fetcher.state !== 'idle'
   const submitLock = useSubmitLock(pending, fetcher.data)
   const outcome = !pending && latest && 'ok' in latest ? latest : undefined
@@ -167,28 +168,63 @@ function useResumeSubmission() {
 
 type ResumeSubmission = ReturnType<typeof useResumeSubmission>
 
+function isSubmitting(fetcher: { state: string; data?: PolicyResult }) {
+  return (
+    fetcher.state === 'submitting' ||
+    (fetcher.state === 'loading' && !isPreview(fetcher.data))
+  )
+}
+
+function savedResult(outcome: PolicyResult | undefined) {
+  return outcome &&
+    'ok' in outcome &&
+    outcome.ok &&
+    outcome.code === 'ok' &&
+    'shortenedLinkCount' in outcome
+    ? outcome
+    : undefined
+}
+
+// The dialog keeps showing the last preview and failure while it closes.
+function useConfirmation(
+  data: PolicyResult | undefined,
+  nativePreview: PolicyPreview | null,
+) {
+  const [confirming, setConfirming] = useState(nativePreview)
+  const [shown, setShown] = useState(nativePreview)
+  const [closingFailure, setClosingFailure] = useState<string | null>(null)
+  useAdjustOnChange(data, (next) => {
+    if (isPreview(next)) {
+      setConfirming(next)
+      setShown(next)
+      setClosingFailure(null)
+    } else if (next && !('ok' in next && !next.ok)) setConfirming(null)
+  })
+  return {
+    confirming,
+    shown,
+    closingFailure,
+    close(failure: string | null) {
+      setClosingFailure(failure)
+      setConfirming(null)
+    },
+  }
+}
+
 function useExternalAccessSubmission() {
   const fetcher = useFetcher<typeof action>()
   const nativeResult = resultOf(useActionData<typeof action>(), false)
-  const latest = fetcher.data ?? nativeResult
-  const pending =
-    fetcher.state === 'submitting' ||
-    (fetcher.state === 'loading' && !isPreview(fetcher.data))
-  const [confirming, setConfirming] = useState(() =>
+  const pending = isSubmitting(fetcher)
+  const dialog = useConfirmation(
+    fetcher.data,
     isPreview(nativeResult) ? nativeResult : null,
   )
+  const { confirming } = dialog
   const [settled, setSettled] = useState<PolicyResult>()
-  useAdjustOnChange(fetcher.data, (data) => {
-    if (isPreview(data)) setConfirming(data)
-    else if (data && !('ok' in data && !data.ok)) setConfirming(null)
-  })
-  const result = useSettingsFormResult(latest, pending)
+  const result = useSettingsFormResult(fetcher.data ?? nativeResult, pending)
   const outcome = result.outcome === settled ? undefined : result.outcome
   const failure = outcome && !outcome.ok ? outcome.code : null
-  const saved =
-    outcome?.ok && outcome.code === 'ok' && 'shortenedLinkCount' in outcome
-      ? outcome
-      : undefined
+  const dialogFailure = confirming && !pending ? failure : null
   return {
     fetcher,
     pending,
@@ -196,15 +232,16 @@ function useExternalAccessSubmission() {
     lastResult: result.lastResult,
     formProps: result.formProps,
     nativeDraft: fetcher.data ? undefined : draftOf(nativeResult),
-    saved,
+    saved: savedResult(outcome),
     formFailure: confirming ? null : failure,
-    dialogFailure: confirming && !pending ? failure : null,
+    shown: dialog.shown,
+    dialogFailure: confirming ? dialogFailure : dialog.closingFailure,
     confirm() {
       if (confirming)
         void fetcher.submit(confirmationForm(confirming), { method: 'post' })
     },
     settle() {
-      setConfirming(null)
+      dialog.close(dialogFailure)
       setSettled(result.outcome)
     },
   }
@@ -331,16 +368,7 @@ function ExpiryConfirmation({
   submission: ReturnType<typeof useExternalAccessSubmission>
 }) {
   const { t, tPlural } = useT()
-  const [shown, setShown] = useState(submission.confirming)
-  const [failure, setFailure] = useState(submission.dialogFailure)
-  useAdjustOnChange(submission.confirming, (next) => {
-    if (!next) return
-    setShown(next)
-    setFailure(submission.dialogFailure)
-  })
-  useAdjustOnChange(submission.dialogFailure, (next) => {
-    if (submission.confirming) setFailure(next)
-  })
+  const { shown, dialogFailure: failure } = submission
   const count = shown?.shortenedLinkCount ?? 0
   const days = shown?.maximumDays ?? ''
   return (
