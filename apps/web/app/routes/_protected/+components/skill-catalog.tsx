@@ -290,7 +290,13 @@ const EXAMPLES = [
   ['skills.about.example.glossary.title', 'skills.about.example.glossary.body'],
 ] as const
 
-export function SkillExplainer({ headingLevel }: { headingLevel: 2 | 3 }) {
+export function SkillExplainer({
+  headingLevel,
+  examples = true,
+}: {
+  headingLevel: 2 | 3
+  examples?: boolean
+}) {
   const { t } = useT()
   const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const sectionTitle = 'text-foreground m-0 text-base font-semibold'
@@ -370,29 +376,33 @@ export function SkillExplainer({ headingLevel }: { headingLevel: 2 | 3 }) {
           </section>
         </Stack>
       </div>
-      <Stack gap="3" asChild>
-        <section aria-labelledby="skills-examples-title">
-          <Heading id="skills-examples-title" className={sectionTitle}>
-            {t('skills.about.examples.title')}
-          </Heading>
-          <p className="text-muted-foreground m-0 text-sm text-pretty">
-            {t('skills.about.examples.body')}
-          </p>
-          <ul className="border-divider m-0 list-none border-t p-0">
-            {EXAMPLES.map(([title, body]) => (
-              <li
-                key={title}
-                className="border-divider flex flex-col gap-0.5 border-b px-1 py-3"
-              >
-                <strong className="text-foreground text-sm font-semibold">
-                  {t(title)}
-                </strong>
-                <span className="text-muted-foreground text-sm">{t(body)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </Stack>
+      {examples ? (
+        <Stack gap="3" asChild>
+          <section aria-labelledby="skills-examples-title">
+            <Heading id="skills-examples-title" className={sectionTitle}>
+              {t('skills.about.examples.title')}
+            </Heading>
+            <p className="text-muted-foreground m-0 text-sm text-pretty">
+              {t('skills.about.examples.body')}
+            </p>
+            <ul className="border-divider m-0 list-none border-t p-0">
+              {EXAMPLES.map(([title, body]) => (
+                <li
+                  key={title}
+                  className="border-divider flex flex-col gap-0.5 border-b px-1 py-3"
+                >
+                  <strong className="text-foreground text-sm font-semibold">
+                    {t(title)}
+                  </strong>
+                  <span className="text-muted-foreground text-sm">
+                    {t(body)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </Stack>
+      ) : null}
     </Stack>
   )
 }

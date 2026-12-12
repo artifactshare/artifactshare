@@ -3,6 +3,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { describe, expect, test, vi } from 'vitest'
 import type { SkillCatalogEntry } from '~/services/skill/skill-catalog.server'
+import en from '~/i18n/en.json'
+import { SKILL_STARTERS } from './+lib/skill-starters'
 import type { SkillsPageData } from './+lib/skills.server'
 import type { Route } from './+types/skills'
 import SkillsPage from './skills'
@@ -83,6 +85,13 @@ const withSkills: SkillsPageData = {
   },
 }
 
+const empty: SkillsPageData = {
+  catalog: {
+    skills: [],
+    chain: { project: null, user: null, workspace: null, effective: null },
+  },
+}
+
 describe('/skills', () => {
   test('answers which skill the AI uses and marks that default in the order', () => {
     const html = render('/skills', withSkills)
@@ -128,18 +137,27 @@ describe('/skills', () => {
     )
   })
 
-  test('with no skills, explains them and points to the guide and the publish command', () => {
-    const html = render('/skills', {
-      catalog: {
-        skills: [],
-        chain: { project: null, user: null, workspace: null, effective: null },
-      },
-    })
+  test('with no skills, offers the starters, explains skills and points to the guide and the publish command', () => {
+    const html = render('/skills', empty)
     expect(html).toContain('This workspace has no skills yet')
     expect(html).toContain('href="/skills/about"')
-    expect(html).toContain('Read the guide')
     expect(html).toContain('artifactshare skill publish &lt;folder&gt;')
     expect(html).toContain('How it differs from a design system')
     expect(html).not.toContain('Workspace default')
+    for (const starter of SKILL_STARTERS)
+      expect(html).toContain(`aria-label="Copy and post ${en[starter.title]}"`)
+    expect(html.match(/>Copy and post</g)).toHaveLength(SKILL_STARTERS.length)
+    expect(html).not.toContain(en['skills.about.examples.title'])
+  })
+
+  test('offers to post a skill from the header, with or without skills', () => {
+    for (const data of [empty, withSkills]) {
+      const html = render('/skills', data)
+      expect(html).toMatch(
+        /<button[^>]*>(?:(?!<\/button>).)*Post a skill<\/button>/s,
+      )
+      expect(html).not.toContain('role="dialog"')
+    }
+    expect(render('/skills', withSkills)).not.toContain('Copy and post')
   })
 })
