@@ -135,11 +135,20 @@ function CreateTokenForm({
             form.props.onSubmit(event)
           },
         })}
+        className="flex flex-col gap-2"
       >
         <input type="hidden" name="intent" value="create" />
-        <Field data-invalid={error ? true : undefined}>
-          <FieldLabel htmlFor="token-name">{t('team.tokens.name')}</FieldLabel>
-          <InlineFields>
+        <FieldLabel
+          htmlFor="token-name"
+          className={error ? 'text-destructive' : undefined}
+        >
+          {t('team.tokens.name')}
+        </FieldLabel>
+        <InlineFields>
+          <Field
+            className="min-w-0 flex-1"
+            data-invalid={error ? true : undefined}
+          >
             <Input
               id="token-name"
               name={field.name}
@@ -151,23 +160,22 @@ function CreateTokenForm({
               required
               aria-invalid={field.ariaInvalid}
               aria-describedby={field.ariaDescribedBy}
-              className="flex-1"
             />
-            <SubmitButton
-              variant="outline"
-              size="sm"
-              label={t('team.tokens.create')}
-              pendingLabel={t('team.tokens.creating')}
-              pending={pending}
-              className="max-sm:min-h-11"
-            />
-          </InlineFields>
-          {error ? (
-            <FieldError id={field.errorId} announce={false}>
-              {t(error)}
-            </FieldError>
-          ) : null}
-        </Field>
+            {error ? (
+              <FieldError id={field.errorId} announce={false}>
+                {t(error)}
+              </FieldError>
+            ) : null}
+          </Field>
+          <SubmitButton
+            variant="outline"
+            size="sm"
+            label={t('team.tokens.create')}
+            pendingLabel={t('team.tokens.creating')}
+            pending={pending}
+            className="max-sm:min-h-11"
+          />
+        </InlineFields>
       </fetcher.Form>
       {revealed ? (
         <CreatedTokenPanel

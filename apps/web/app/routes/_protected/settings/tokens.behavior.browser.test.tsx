@@ -7,6 +7,11 @@ import { page, userEvent } from 'vitest/browser'
 import { TooltipProvider } from '~/components/ui/tooltip'
 import { LocaleProvider } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import {
+  expectCentredBeside,
+  expectReadAndStackedInOrder,
+  waitForBrowserLayout,
+} from '~/test/browser-layout'
 import ApiTokensPage from './+components/ai-tools-page'
 import '~/app.css'
 
@@ -110,6 +115,42 @@ test('a blank name is checked on the page and focus goes to the name with its me
   await userEvent.keyboard('Deploy')
   await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
   await expect.element(page.getByText(REQUIRED)).not.toBeInTheDocument()
+})
+
+test('on a phone, the message sits between the name and Create, in reading order and on screen', async () => {
+  await page.viewport(390, 844)
+  await mount(async (form) => created(form))
+  await createButton().click()
+  await expect.element(page.getByText(REQUIRED)).toBeVisible()
+  await waitForBrowserLayout()
+  expectReadAndStackedInOrder(
+    nameInput().element(),
+    page.getByText(REQUIRED).element(),
+    createButton().element(),
+  )
+})
+
+test('on a wide screen, Create stays centred beside the name and keeps its colour while the message appears under the name', async () => {
+  await page.viewport(1280, 800)
+  await mount(async (form) => created(form))
+  await waitForBrowserLayout()
+  const before = createButton().element().getBoundingClientRect()
+  const colour = getComputedStyle(createButton().element()).color
+  await createButton().click()
+  await expect.element(page.getByText(REQUIRED)).toBeVisible()
+  await userEvent.unhover(createButton())
+  await waitForBrowserLayout()
+  const create = createButton().element().getBoundingClientRect()
+  expect(create.top).toBe(before.top)
+  expectCentredBeside(nameInput().element(), createButton().element())
+  expectReadAndStackedInOrder(
+    nameInput().element(),
+    page.getByText(REQUIRED).element(),
+  )
+  expect(
+    page.getByText(REQUIRED).element().getBoundingClientRect().right,
+  ).toBeLessThanOrEqual(create.left)
+  expect(getComputedStyle(createButton().element()).color).toBe(colour)
 })
 
 test('a name the server refuses is marked on the name field, and changing it clears the mark', async () => {
