@@ -20,6 +20,7 @@ import {
   actUntil,
   capture,
   createApiToken,
+  evidenceDir,
   openRun,
   runCli,
   signIn,
@@ -169,7 +170,7 @@ try {
   })
 } finally {
   writeFileSync(
-    join(run.runDir, 'evidence', FEATURE, 'steps.json'),
+    join(evidenceDir(run, FEATURE), 'steps.json'),
     `${JSON.stringify(steps, null, 2)}\n`,
   )
 }

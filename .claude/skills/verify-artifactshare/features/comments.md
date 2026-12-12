@@ -37,8 +37,9 @@ Preconditions:
 ## Gotchas
 
 - `getByRole('button', { name: 'Comments' })` without `exact: true` also matches the title button when the file title contains "comments". The `Comment` button in the composer needs `exact: true` too.
-- `Meta+Enter` in the reply box does not submit. Use the box's own `Reply` button.
+- `Meta+Enter` and `Control+Enter` in the reply box submit the reply, the same as the last `Reply` button.
 - While the reply draft has text, `Resolve` is disabled. Submit or cancel the draft first. An open but empty draft does not block it.
+- [unobserved] The chip reads `Comment` only with a fine pointer. On a touch (coarse pointer) context it docks and reads `Add comment`; its accessible name is `Add comment` either way.
 - The selection happens inside the sandbox iframe, on another origin. The `Add comment` button and the composer appear in the parent page, not in the frame.
 - Assert on unique body text, not on counts. Other journeys on the same run may have added threads.
 - There is no `comments add`. The command is `comments post`.

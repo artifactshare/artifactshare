@@ -1,0 +1,47 @@
+# Skills
+
+Workspace members post skills (a folder with a SKILL.md) from a public GitHub folder, a starter, or the CLI, find them on the Skills page and each skill's own page, and choose which skill an AI follows by default. The lookup order is the project's default, then the member's own, then the workspace's. The CLI lists, shows, publishes, and sets defaults for the same skills.
+
+## Sub-features
+
+- `skills-catalog`: `/skills` lists the workspace's skills. A workspace with none shows an empty state with three starters and `Post a skill`.
+- `skill-page`: `/skills/<id>` shows the skill, who can see it, and whether it is pinned to a version. `/skills/about` is the guide.
+- `skill-post`: the `Post a skill` dialog reads a GitHub folder without publishing it, then posts it for the poster alone. Its other tabs give the CLI commands and a prompt for an AI. The CLI posts with `skill init` and `skill publish`.
+- `skill-defaults`: Settings › My default skill (`/settings/skills`), Settings › Workspace skills (`/settings/workspace-skills`), the project header popover, and `skill default show|set|clear`.
+- `skill-cli-read`: `skill list`, `skill show`, and `skill get`.
+
+## How to get to it (user POV)
+
+- Top bar › `Skills` (`/skills`) › `Post a skill`, or a starter's `Copy and post <title>`.
+- Settings › `My default skill` or `Workspace skills`.
+- A project page › the header button whose name contains `Default skill`.
+- Terminal: `skill init <name>`, `skill publish <folder> [--project <id>]`, `skill list`, `skill show <id>`, `skill get <id>`, `skill default show [--project <id>]`, `skill default set <id> --workspace | --project <id>`.
+
+## Driving it with Playwright and the CLI
+
+Preconditions:
+
+- `stack.mjs doctor` is all `ok`, and the run's `dev.vars` has `skills` in `DEV_FLAGS` (the `.dev.vars.example` default).
+- Run `skills-discovery.mjs` before `skills-settings.mjs`: it seeds the skills, the defaults, and `<run>/skills-work/seed.json`, which `skills-settings.mjs` reads. The nightly order is `skills-discovery`, `skills-settings`, `skills-create`.
+- `skills-create.mjs` needs the local Worker to reach `github.com` and `codeload.github.com`.
+
+The journeys run in a `ja-JP` context, so they assert the Japanese strings. The bullets give the English string with the Japanese the journey matches in brackets; both come from `apps/web/app/i18n/{en,ja}.json`.
+
+- **Whole journeys.** `skills-discovery.mjs`, `skills-settings.mjs`, `skills-create.mjs`. They print one `ok` line per step and no `PASS` line; exit code `0` is the pass, and each writes `evidence/<journey>/steps.json`. `skills-discovery` and `skills-settings` take `--phase before|after` (default `after`); `before` only captures the surfaces that existed before the Skills page.
+- **Seed (CLI).** As `Team owner`: `projects create`; `skill publish <folder> --json` returns `data.artifact.id` (`--project <id>` publishes into the project); `edit <id> --visibility workspace`; `skill default set <id> --workspace` and `--project <id>`; `skill get <id>`, then `share <file> --project-id <id>`.
+- **Skills page.** As `Team member`, the top bar `Skills` [スキル] reaches `/skills`, with a level 1 heading `Skills` [スキル]. `/skills/<id>` has the skill's title as its level 1 heading, and `/skills/about` has a level 1 heading.
+- **Empty workspace.** As `Free owner` or `Plus owner`, `/skills` shows `This workspace has no skills yet` [このワークスペースにはまだスキルがありません] and three buttons named `Copy and post <title>` [「<title>」をコピーして投稿].
+- **Post from GitHub.** A starter's button opens the dialog on its GitHub tab with the starter's URL filled in. After a pasted public folder URL is read, the dialog shows `Found the skill at this URL` [この URL のスキルを読み込みました] (allow up to 60 s), or an `alert` when the folder has no files. Choose the radio `Stay on this version` [今の版のまま使う], then the button `Post` [投稿] (exact). The page moves to `/skills/<id>` with the skill name as its level 1 heading, `Only me` [自分だけ], and `Pinned to the current version` [今の版に固定中].
+- **Other tabs.** The tab `From your computer` [パソコンから] shows `npx --yes @artifactshare/cli skill init <name>`. The tab `Have AI write it` [AI に作ってもらう] shows a prompt starting 添付の資料を手本に.
+- **CLI post.** `skill init <name> --json` returns `data.path`, whose SKILL.md starts with `name: <name>`. `skill publish <path> --json` returns `data.artifact.id`, and `skill list --json` lists both skills under `data.skills[].name`.
+- **My default.** On `/settings/skills`, the combobox `My default skill` [自分の既定のスキル] › an option › `Save` [保存] shows `Saved` [保存しました]. The heading `Skill used for each destination` [投稿先ごとに使われるスキル] is on the page.
+- **Workspace default.** `/settings/workspace-skills` shows `Workspace default skill` [ワークスペースの既定のスキル] to the owner and the member, and `/settings/general` no longer shows it.
+- **Project popover.** The header button matching `Default skill` [既定のスキル] opens `Skill used when posting to this project` [このプロジェクトに投稿するときのスキル]. A manager also gets `Change default skill` [既定のスキルを変更], which opens a dialog.
+- **CLI reads.** `skill list --json` returns `skills` and `default_chain.effective`. `skill show <id> --json` returns `asks`. As the member, `skill default show --project <id> --json` reports `effective` `project`, and without `--project` it reports `user`.
+
+## Gotchas
+
+- With `skills` missing from `DEV_FLAGS`, every skills API answers 403 `feature-disabled`.
+- Only a skill shared with the workspace can be the workspace default. The dev personas have no Google domain, so `skills-discovery` writes `workspaces.hd` into the run's D1 sqlite (it uses `node:sqlite`, so Node 22 or later).
+- The project popover's `Change default skill` button is matched as `変更` in the journey; match it by substring.
+- If the starter folders are missing from the public skills repository, the GitHub tab shows an `alert` and `skills-create` records it instead of failing.
