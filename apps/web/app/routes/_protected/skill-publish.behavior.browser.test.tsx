@@ -145,6 +145,12 @@ const cancelButton = () =>
 const found = () =>
   page.getByRole('heading', { name: copy('skills.publish.github.found') })
 
+function announced(key: Parameters<typeof copy>[0]) {
+  return dialog()
+    .getByRole('status')
+    .filter({ hasText: copy(key) })
+}
+
 function clickWithoutFocus(button: ReturnType<typeof page.getByRole>) {
   button.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
 }
@@ -224,6 +230,10 @@ test('a SKILL.md page URL is read as its folder, and GitHub is read when the fie
   expect(checked).toEqual([])
   await userEvent.tab()
   await expect.element(found()).toBeVisible()
+  await expect
+    .element(announced('skills.publish.github.found'))
+    .not.toHaveTextContent('meeting-minutes')
+  expect(found().element().closest('[aria-live], [role="status"]')).toBeNull()
   expect(checked).toEqual([FOLDER])
 
   await userEvent.clear(urlField())
@@ -249,6 +259,9 @@ test('a problem GitHub reports lands on the field in Japanese, is read again on 
   await urlField().fill(FOLDER)
   await userEvent.tab()
   await expectFieldError('skills.publish.problem.skillMdMissing')
+  await expect
+    .element(announced('skills.publish.problem.skillMdMissing'))
+    .toBeInTheDocument()
   expect(checked).toEqual([FOLDER])
 
   await postButton().click()
@@ -312,8 +325,8 @@ test('Enter while GitHub is being read waits on the same read, then shows the re
   await urlField().fill(FOLDER)
   await userEvent.tab()
   await expect
-    .element(page.getByText(copy('skills.publish.github.loading')))
-    .toBeVisible()
+    .element(announced('skills.publish.github.loading'))
+    .toBeInTheDocument()
   await urlField().click()
   await userEvent.keyboard('{Enter}')
   await expect.element(checkingButton()).toBeVisible()
@@ -391,8 +404,11 @@ test('a check that could not run leaves the URL unmarked, says why, and Try agai
   await urlField().fill(FOLDER)
   await userEvent.tab()
   await expect
-    .element(page.getByText(copy('settings.submissionInterrupted')))
+    .element(page.getByText(copy('settings.submissionInterrupted')).first())
     .toBeVisible()
+  await expect
+    .element(announced('settings.submissionInterrupted'))
+    .toBeInTheDocument()
   await expect.element(urlField()).not.toHaveAttribute('aria-invalid')
 
   reply = async () => new Response('Internal error', { status: 500 })
@@ -408,8 +424,8 @@ test('a check that could not run leaves the URL unmarked, says why, and Try agai
   await retryButton().click()
   await expect.element(urlField()).toHaveFocus()
   await expect
-    .element(page.getByText(copy('skills.publish.check.unavailable')))
-    .toBeVisible()
+    .element(announced('skills.publish.check.unavailable'))
+    .toBeInTheDocument()
 
   reply = async () => FOUND
   await retryButton().click()

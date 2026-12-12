@@ -124,6 +124,15 @@ function checkError(answer: SkillSourceCheck) {
     : sourceError(SKILL_SOURCE_PROBLEM_KEYS[answer.problem])
 }
 
+function checkSummary(shown: ShownCheck): TKey | null {
+  if (shown === null) return null
+  if (shown === 'checking') return 'skills.publish.github.loading'
+  if (typeof shown === 'string') return CHECK_FAILURE_KEYS[shown]
+  return shown.ok
+    ? 'skills.publish.github.found'
+    : SKILL_SOURCE_PROBLEM_KEYS[shown.problem]
+}
+
 function checkFocus(shown: ShownCheck): CheckFocus | null {
   if (shown === null || shown === 'checking') return null
   if (typeof shown === 'string') return 'failure'
@@ -286,7 +295,8 @@ function GitHubSourceForm({
     { fallback: initialSource },
   )
   const current = skillSourceFormSchema.shape.source.safeParse(typed).data
-  const { shown, found, waiting, focus } = sourceCheck.view(current)
+  const { shown, found, waiting, focus, announcement } =
+    sourceCheck.view(current)
 
   return (
     <publish.Form
@@ -302,6 +312,7 @@ function GitHubSourceForm({
         readOnly={pending || waiting}
         focusRef={focus === 'field' ? focusNode : undefined}
       />
+      <CheckAnnouncement summary={announcement} />
       {typed.trim() === '' ? (
         <StarterPicker
           onPick={(url) => {
@@ -383,6 +394,7 @@ function useSourceCheck() {
         found: typeof shown === 'object' && shown?.ok ? shown : null,
         waiting: fromPost && shown === 'checking',
         focus: fromPost ? checkFocus(shown) : null,
+        announcement: fromPost ? null : checkSummary(shown),
       }
     },
   }
@@ -449,7 +461,7 @@ function SourceStatus({
   onRetry: () => void
 }) {
   return (
-    <div aria-live="polite">
+    <>
       {shown === 'checking' ? <CheckingStatus /> : null}
       {typeof shown === 'object' && shown?.ok ? (
         <FoundSkill
@@ -466,7 +478,16 @@ function SourceStatus({
           onRetry={onRetry}
         />
       ) : null}
-    </div>
+    </>
+  )
+}
+
+function CheckAnnouncement({ summary }: { summary: TKey | null }) {
+  const { t } = useT()
+  return (
+    <p role="status" className="sr-only">
+      {summary ? t(summary) : null}
+    </p>
   )
 }
 
