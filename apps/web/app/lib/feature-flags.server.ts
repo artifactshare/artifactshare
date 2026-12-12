@@ -1,5 +1,11 @@
 import { logErrorDiagnostic } from './error-diagnostics.server'
 import { env } from 'cloudflare:workers'
+import { Kysely } from 'kysely'
+import type { DB } from '~/types/db'
+import {
+  ConcurrentD1Dialect,
+  d1CompatibilityPlugin,
+} from './d1-compatibility.server'
 import { isProduction } from './hosts'
 
 type FlagshipFlagsBinding = {
@@ -14,6 +20,7 @@ export type FlagSource = {
   APP_ENV?: string
   DEV_FLAGS?: string
   FLAGS?: Partial<FlagshipFlagsBinding>
+  DB?: D1Database
 }
 
 const FEATURE_FLAGS = {
@@ -69,14 +76,41 @@ export async function isFlagKeyOn(
   }
 }
 
-export function isFlagOn<F extends FeatureFlag>(
+async function hasWorkspaceGrant(
+  database: D1Database | undefined,
+  flag: FeatureFlag,
+  workspaceId: string,
+): Promise<boolean> {
+  if (!database) return false
+  try {
+    const db = new Kysely<DB>({
+      dialect: new ConcurrentD1Dialect({ database }),
+      plugins: [d1CompatibilityPlugin],
+    })
+    const row = await db
+      .selectFrom('workspace_feature_grants')
+      .select('flag')
+      .where('workspace_id', '=', workspaceId)
+      .where('flag', '=', flag)
+      .executeTakeFirst()
+    return row !== undefined
+  } catch (error) {
+    logErrorDiagnostic('feature_flag_grant_lookup_failed', error, {
+      flagKey: flag,
+    })
+    return false
+  }
+}
+
+export async function isFlagOn<F extends FeatureFlag>(
   flag: F,
   context: FlagTargetContext[TargetOf<F>],
   source: FlagSource = env,
 ): Promise<boolean> {
-  return isFlagKeyOn(
-    source,
-    flag,
-    flagshipContext(FEATURE_FLAGS[flag].target, context),
-  )
+  const target = FEATURE_FLAGS[flag].target
+  if (await isFlagKeyOn(source, flag, flagshipContext(target, context)))
+    return true
+  if (target !== 'workspace') return false
+  const { workspaceId } = context as FlagTargetContext['workspace']
+  return hasWorkspaceGrant(source.DB, flag, workspaceId)
 }
