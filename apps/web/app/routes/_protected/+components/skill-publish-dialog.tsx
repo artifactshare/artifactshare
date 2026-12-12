@@ -95,7 +95,7 @@ export function SkillPublishDialog({
   const [tab, setTab] = useState<PublishTab>(initialTab)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('skills.publish.title')}</DialogTitle>
           <DialogDescription className="text-pretty">
