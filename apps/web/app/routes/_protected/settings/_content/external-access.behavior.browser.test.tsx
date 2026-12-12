@@ -30,6 +30,11 @@ function Page() {
   return <ExternalAccessPage loaderData={{ policy }} />
 }
 
+const unsavedIndicators = () =>
+  page.getByText('Unsaved changes', { exact: true }).elements()
+
+const savedStatus = () => page.getByText('Saved', { exact: true })
+
 // These tests exercise native form submission/validation and Radix confirmation.
 test('dirty toggles are discarded on navigation, retained on failure, and saved together on success', async () => {
   let policy: WorkspaceLinkPolicy = {
@@ -107,7 +112,7 @@ test('dirty toggles are discarded on navigation, retained on failure, and saved 
       )
       .toBeVisible()
     await toggle.click()
-    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1)
+    expect(unsavedIndicators()).toHaveLength(1)
     await act(async () => {
       await router.navigate('/away')
     })
@@ -133,19 +138,13 @@ test('dirty toggles are discarded on navigation, retained on failure, and saved 
         }),
       )
       .toHaveValue(7)
-    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1)
+    expect(unsavedIndicators()).toHaveLength(1)
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
       .click()
-    await vi.waitFor(() =>
-      expect(
-        container.querySelector('[data-settings-status="ok"]'),
-      ).not.toBeNull(),
-    )
+    await expect.element(savedStatus()).toBeVisible()
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
-    await vi.waitFor(() =>
-      expect(container.querySelectorAll('[role="status"]')).toHaveLength(1),
-    )
+    expect(unsavedIndicators()).toHaveLength(0)
     expect(policy).toMatchObject({
       linkSharingEnabled: false,
       linkExpiryDefaultDays: 7,
@@ -219,11 +218,7 @@ test.each([
               path: '/settings/external-access',
               Component: Page,
               loader: async () => {
-                if (
-                  submissions.length === 1 &&
-                  submissions[0]!.get('intent') === 'preview-external-access'
-                )
-                  await previewReload
+                if (submissions.length === 1) await previewReload
                 return policy
               },
               action: async ({ request, params }) => {
@@ -278,10 +273,13 @@ test.each([
           ),
         )
       expect(submissions.map((form) => form.get('intent'))).toEqual([
-        proposed === 120 ? 'update-external-access' : 'preview-external-access',
+        'update-external-access',
       ])
       const confirm = dialog.getByRole('button', {
-        name: 'Save changes',
+        name:
+          count === 0
+            ? 'Save changes'
+            : `Shorten ${count} link${count === 1 ? '' : 's'}`,
         exact: true,
       })
       await expect.element(confirm).toBeEnabled()
@@ -330,13 +328,12 @@ test.each([
       expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1)
       await confirm.click()
       await expect.element(dialog).not.toBeInTheDocument()
-      expect(submissions.map((form) => form.get('intent'))).toEqual([
-        proposed === 120 ? 'update-external-access' : 'preview-external-access',
-        'preview-external-access',
-        'preview-external-access',
-        'update-external-access',
-        'update-external-access',
-      ])
+      expect(submissions.map((form) => form.get('intent'))).toEqual(
+        Array(5).fill('update-external-access'),
+      )
+      expect(
+        submissions.slice(0, 3).map((form) => form.has('confirmedMaximum')),
+      ).toEqual([false, false, false])
       expect(submissions[3]!.get('maxDays')).toBe(String(proposed + 10))
       expect(submissions[3]!.get('confirmedMaximum')).toBe(
         String(proposed + 10),
@@ -352,7 +349,8 @@ test.each([
         .click()
       await expect.element(page.getByRole('alert')).toBeVisible()
       await expect.element(dialog).not.toBeInTheDocument()
-      expect(submissions.at(-1)?.get('intent')).toBe('preview-external-access')
+      expect(submissions.at(-1)?.get('intent')).toBe('update-external-access')
+      expect(submissions.at(-1)?.has('confirmedMaximum')).toBe(false)
     } finally {
       releasePreviewReload()
       await act(async () => root.unmount())
@@ -421,20 +419,35 @@ test('invalid or refused preview cannot save and a later non-reduction bypasses 
     const save = page.getByRole('button', { name: 'Save changes', exact: true })
     await maxInput.fill('0')
     await save.click()
+    await expect
+      .element(maxInput)
+      .toHaveAccessibleDescription(/Enter a whole number from 1 to 365\./)
     expect(submissions).toEqual([])
     await maxInput.fill('30')
     await save.click()
     await expect.element(page.getByRole('alert')).toBeVisible()
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
-    expect(submissions).toEqual(['preview-external-access'])
+    expect(submissions).toEqual(['update-external-access'])
+    expect(services.updateWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
+    services.previewWorkspaceExternalAccessPolicy.mockResolvedValue({
+      kind: 'preview',
+      previousMaximumDays: 90,
+      maximumDays: 120,
+      shortenedLinkCount: 0,
+    })
+    services.updateWorkspaceExternalAccessPolicy.mockResolvedValue({
+      kind: 'ok',
+      policy,
+      shortenedLinkCount: 0,
+    })
     await maxInput.fill('120')
     await save.click()
-    await vi.waitFor(() =>
-      expect(submissions).toEqual([
-        'preview-external-access',
-        'update-external-access',
-      ]),
-    )
+    await expect.element(savedStatus()).toBeVisible()
+    expect(submissions).toEqual([
+      'update-external-access',
+      'update-external-access',
+    ])
+    expect(services.updateWorkspaceExternalAccessPolicy).toHaveBeenCalledOnce()
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument()
   } finally {
     await act(async () => root.unmount())
@@ -455,7 +468,7 @@ test('successful recovery with unchanged persisted values clears the previous sa
   const submissions: FormData[] = []
   services.previewWorkspaceExternalAccessPolicy.mockImplementation(
     (_db, _user, patch) =>
-      patch.linkExpiryDefaultDays > 90
+      patch.linkExpiryDefaultDays > 50
         ? { kind: 'invalid-policy' }
         : {
             kind: 'preview',
@@ -515,27 +528,23 @@ test('successful recovery with unchanged persisted values clears the previous sa
       exact: true,
     })
     const save = page.getByRole('button', { name: 'Save changes', exact: true })
-    await defaultDays.fill('100')
+    await defaultDays.fill('60')
     await save.click()
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(bindI18n('en').t('team.status.invalidPolicy'))
     await defaultDays.fill('30')
     await save.click()
-    await vi.waitFor(() =>
-      expect(
-        container.querySelector('[data-settings-status="ok"]'),
-      ).not.toBeNull(),
-    )
-    await expect.element(save).toBeEnabled()
+    await expect.element(savedStatus()).toBeVisible()
+    await expect.element(save).not.toHaveAttribute('aria-disabled')
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument()
     await expect.element(defaultDays).toHaveValue(30)
     expect(submissions.map((form) => form.get('defaultDays'))).toEqual([
-      '100',
+      '60',
       '30',
     ])
     // A new failure with the same kind must still be shown after recovery.
-    await defaultDays.fill('100')
+    await defaultDays.fill('60')
     await save.click()
     await expect
       .element(page.getByRole('alert'))
@@ -654,13 +663,9 @@ test.each(['preview', 'forbidden'] as const)(
         .toMatchTextContent(/2 existing links will be shortened to 30 days/)
       await expect.element(dialog.getByRole('alert')).not.toBeInTheDocument()
       await dialog
-        .getByRole('button', { name: 'Save changes', exact: true })
+        .getByRole('button', { name: 'Shorten 2 links', exact: true })
         .click()
-      await vi.waitFor(() =>
-        expect(
-          container.querySelector('[data-settings-status="ok"]'),
-        ).not.toBeNull(),
-      )
+      await expect.element(savedStatus()).toBeVisible()
       await expect.element(dialog).not.toBeInTheDocument()
       const saved = submissions.at(-1)
       expect(saved?.get('intent')).toBe('update-external-access')
@@ -690,7 +695,7 @@ test.each([30, 90])(
       linkExpiryMaxDays: 90,
     }
     const submissions: string[] = []
-    const disabledDuringHandoff: boolean[] = []
+    const readOnlyWhileSaving: boolean[] = []
     services.previewWorkspaceExternalAccessPolicy.mockResolvedValue({
       kind: 'preview',
       previousMaximumDays: storedMaximum,
@@ -740,18 +745,19 @@ test.each([30, 90])(
             <Profiler
               id="external-access"
               onRender={() => {
-                // Observe every committed frame, including the one before the
-                // effect starts saving a preview that is no longer a reduction.
+                // Observe every committed frame of the save, which the server
+                // completes in one request once the change is not a reduction.
                 if (
                   storedMaximum === 30 &&
-                  submissions.length > 0 &&
-                  !container.querySelector('[role="alert"]')
+                  container.querySelector(
+                    '#save-external-access[aria-disabled="true"]',
+                  )
                 ) {
                   const maximum = container.querySelector<HTMLInputElement>(
                     'input[name="maxDays"]',
                   )
                   if (!maximum) throw new Error('Maximum expiration is missing')
-                  disabledDuringHandoff.push(maximum.disabled)
+                  readOnlyWhileSaving.push(maximum.readOnly)
                 }
               }}
             >
@@ -769,7 +775,7 @@ test.each([30, 90])(
       const dialog = page.getByRole('alertdialog')
       if (storedMaximum === 90) {
         await expect.element(dialog).toBeVisible()
-        expect(submissions).toEqual(['preview-external-access'])
+        expect(submissions).toEqual(['update-external-access'])
         await dialog
           .getByRole('button', { name: 'Save changes', exact: true })
           .click()
@@ -805,14 +811,13 @@ test.each([30, 90])(
         await expect.element(page.getByRole('alert')).toBeVisible()
       else expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
       if (storedMaximum === 30) {
-        expect(disabledDuringHandoff.length).toBeGreaterThan(0)
-        expect(disabledDuringHandoff.every(Boolean)).toBe(true)
+        expect(readOnlyWhileSaving.length).toBeGreaterThan(0)
+        expect(readOnlyWhileSaving.every(Boolean)).toBe(true)
       }
       await expect.element(dialog).not.toBeInTheDocument()
-      expect(submissions).toEqual([
-        'preview-external-access',
-        'update-external-access',
-      ])
+      expect(submissions).toEqual(
+        Array(storedMaximum === 30 ? 1 : 2).fill('update-external-access'),
+      )
       await expect
         .element(
           page.getByRole('spinbutton', {
@@ -880,7 +885,11 @@ test('product checkboxes preserve checked, unchecked, disabled and coupled expir
     expect(values().has('defaultDays')).toBe(false)
     await maximum.click()
     await expect.element(maximum).not.toBeChecked()
-    await expect.element(defaultUnlimited).not.toBeInTheDocument()
+    await expect.element(defaultUnlimited).not.toBeChecked()
+    await expect.element(defaultUnlimited).toBeDisabled()
+    await expect
+      .element(defaultUnlimited)
+      .toHaveAccessibleDescription('Available when the maximum is No limit.')
     expect(values().has('maxUnlimited')).toBe(false)
     expect(values().has('defaultUnlimited')).toBe(false)
     expect(values().get('defaultDays')).toBe('30')

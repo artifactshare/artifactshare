@@ -8,8 +8,7 @@ import {
   type LinkExpiryPolicyInput,
 } from './link-sharing-policy'
 
-export const EXPIRY_DAYS_INVALID =
-  'externalAccess.expiry.daysInvalid' satisfies TKey
+const EXPIRY_DAYS_INVALID = 'externalAccess.expiry.daysInvalid' satisfies TKey
 
 export const EXPIRY_DAYS_BOUNDS = {
   min: LINK_EXPIRY_MIN_DAYS,
@@ -75,14 +74,25 @@ export function linkExpiryFieldError(
 
 export const externalAccessFormSchema = z
   .intersection(defaultExpiry, maxExpiry)
-  .transform((value, ctx): LinkExpiryPolicyInput => {
-    const policy = {
-      linkExpiryDefaultDays: 'defaultDays' in value ? value.defaultDays : null,
-      linkExpiryMaxDays: 'maxDays' in value ? value.maxDays : null,
-    }
+  .check((ctx) => {
+    if (ctx.issues.length > 0) return
+    const policy = expiryPolicy(ctx.value)
     const validation = validateLinkExpiryPolicy(policy)
-    if (validation.kind === 'ok') return policy
+    if (validation.kind === 'ok') return
     const { name, message } = linkExpiryFieldError(validation.field, policy)
-    ctx.issues.push({ code: 'custom', input: value, message, path: [name] })
-    return z.NEVER
+    ctx.issues.push({
+      code: 'custom',
+      input: ctx.value,
+      message,
+      path: [name],
+    })
   })
+
+export function expiryPolicy(
+  value: z.output<typeof defaultExpiry> & z.output<typeof maxExpiry>,
+): LinkExpiryPolicyInput {
+  return {
+    linkExpiryDefaultDays: 'defaultDays' in value ? value.defaultDays : null,
+    linkExpiryMaxDays: 'maxDays' in value ? value.maxDays : null,
+  }
+}

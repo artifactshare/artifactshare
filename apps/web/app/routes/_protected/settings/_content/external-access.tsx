@@ -1,10 +1,25 @@
+import {
+  parseSubmission,
+  report,
+  type Submission,
+} from '@conform-to/react/future'
 import { data } from 'react-router'
 import type { Route } from './+types/external-access'
 import {
   confirmationResult,
   runConfirmedMutation,
 } from '~/lib/settings-confirmation'
+import {
+  expiryPolicy,
+  externalAccessFormSchema,
+  linkExpiryFieldError,
+} from '~/lib/external-access-form'
 import { stringValue } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
+import type {
+  LinkExpiryPolicyField,
+  LinkExpiryPolicyInput,
+} from '~/lib/link-sharing-policy'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import {
@@ -18,7 +33,6 @@ import {
   settingsWorkspace,
 } from '../+lib/settings-request.server'
 import ExternalAccessPage, {
-  parseDays,
   type ExternalAccessLoaderData,
 } from '../+components/external-access-page'
 import { pageTitleMeta } from '~/lib/page-title'
@@ -85,20 +99,25 @@ async function submitPolicy(
     return failure('invalid')
   }
 
-  const defaultUnlimited = form.get('defaultUnlimited') === 'true'
-  const maxUnlimited = form.get('maxUnlimited') === 'true'
-  const defaultDays = defaultUnlimited
-    ? null
-    : parseDays(form.get('defaultDays'))
-  const maxDays = maxUnlimited ? null : parseDays(form.get('maxDays'))
-  if (defaultDays === undefined || maxDays === undefined) {
-    return failure('invalid-policy')
-  }
+  const submission = parseSubmission(form)
+  const { error, value: expiryValue } = validateForm(
+    externalAccessFormSchema,
+    submission.payload,
+  )
+  if (!expiryValue)
+    return data(
+      { intent, result: report(submission, { error }) },
+      { status: 400 },
+    )
+  const expiry = expiryPolicy(expiryValue)
+  const refused = (outcome: { kind: string; field?: LinkExpiryPolicyField }) =>
+    outcome.kind === 'invalid-policy' && outcome.field
+      ? expiryFieldFailure(intent, submission, outcome.field, expiry)
+      : failure(outcome.kind)
 
   const resume = stringValue(form.get('resume'))
   const patch = {
-    linkExpiryDefaultDays: defaultDays,
-    linkExpiryMaxDays: maxDays,
+    ...expiry,
     ...(hasFormField(form, 'linkSharingEnabled') && {
       linkSharingEnabled: form
         .getAll('linkSharingEnabled')
@@ -111,7 +130,7 @@ async function submitPolicy(
     user,
     patch,
   )
-  if (preview.kind !== 'preview') return failure(preview.kind)
+  if (preview.kind !== 'preview') return refused(preview)
   if (
     intent === 'preview-external-access' ||
     (preview.maximumDays !== null &&
@@ -132,9 +151,7 @@ async function submitPolicy(
     user,
     patch,
   )
-  if (result.kind !== 'ok') {
-    return failure(result.kind)
-  }
+  if (result.kind !== 'ok') return refused(result)
   return data(
     {
       ok: true as const,
@@ -144,6 +161,24 @@ async function submitPolicy(
       policy: result.policy,
     },
     { status: 200 },
+  )
+}
+
+function expiryFieldFailure(
+  intent: string,
+  submission: Submission,
+  field: LinkExpiryPolicyField,
+  expiry: LinkExpiryPolicyInput,
+) {
+  const { name, message } = linkExpiryFieldError(field, expiry)
+  return data(
+    {
+      intent,
+      result: report(submission, {
+        error: { fieldErrors: { [name]: [message] } },
+      }),
+    },
+    { status: 400 },
   )
 }
 

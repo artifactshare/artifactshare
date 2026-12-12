@@ -109,25 +109,86 @@ test.each(['forbidden', 'invalid-policy'])(
   },
 )
 
-test('invalid preview input never invokes preview or mutation', async () => {
-  const result = await action({
+function postAction(fields: Record<string, string>) {
+  return action({
     request: new Request('https://example.test/settings/external-access', {
       method: 'POST',
-      body: new URLSearchParams({
-        intent: 'preview-external-access',
-        defaultDays: '7',
-        maxDays: 'abc',
-      }),
+      body: new URLSearchParams(fields),
     }),
     context: routeContext({ user: viewer }),
     params: {},
     url: new URL('https://example.test/settings/external-access'),
     pattern: '/settings/external-access',
   })
-  expect(result.data).toMatchObject({ ok: false, code: 'invalid-policy' })
-  expect(services.previewWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
-  expect(services.updateWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
-})
+}
+
+test.each([
+  [
+    'preview-external-access',
+    { defaultDays: '7', maxDays: 'abc' },
+    { maxDays: ['externalAccess.expiry.daysInvalid'] },
+  ],
+  [
+    'update-external-access',
+    { defaultDays: '', maxDays: '400' },
+    {
+      defaultDays: ['externalAccess.expiry.daysInvalid'],
+      maxDays: ['externalAccess.expiry.daysInvalid'],
+    },
+  ],
+  [
+    'update-external-access',
+    { defaultDays: '60', maxDays: '30' },
+    { defaultDays: ['externalAccess.expiry.defaultOverMax'] },
+  ],
+  [
+    'update-external-access',
+    { defaultUnlimited: 'true', maxDays: '30' },
+    {
+      defaultUnlimited: ['externalAccess.expiry.defaultUnlimitedNeedsNoLimit'],
+    },
+  ],
+] as const)(
+  '%s with invalid days returns field errors without invoking a service',
+  async (intent, fields, fieldErrors) => {
+    const result = await postAction({ intent, ...fields })
+    expect(result.init?.status).toBe(400)
+    expect(result.data).toMatchObject({
+      intent,
+      result: { error: { fieldErrors } },
+    })
+    expect(services.previewWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
+    expect(services.updateWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
+  },
+)
+
+test.each([
+  ['preview', 'max', { maxDays: ['externalAccess.expiry.daysInvalid'] }],
+  ['update', 'default', { defaultDays: ['externalAccess.expiry.daysInvalid'] }],
+  [
+    'update',
+    'relationship',
+    { defaultDays: ['externalAccess.expiry.defaultOverMax'] },
+  ],
+] as const)(
+  'a %s refused for the %s expiry returns the error on that field',
+  async (stage, field, fieldErrors) => {
+    const refused = { kind: 'invalid-policy', field }
+    if (stage === 'preview')
+      services.previewWorkspaceExternalAccessPolicy.mockResolvedValue(refused)
+    else services.updateWorkspaceExternalAccessPolicy.mockResolvedValue(refused)
+    const result = await postAction({
+      intent: 'update-external-access',
+      defaultDays: '7',
+      maxDays: '30',
+    })
+    expect(result.init?.status).toBe(400)
+    expect(result.data).toMatchObject({
+      intent: 'update-external-access',
+      result: { error: { fieldErrors } },
+    })
+  },
+)
 
 test('successful save returns the authoritative shortened count', async () => {
   services.updateWorkspaceExternalAccessPolicy.mockResolvedValue({
@@ -464,19 +525,26 @@ test.each(['en', 'ja'] as const)(
           )
           expect(ids.slice(1)).toEqual(restricted ? [guidance!.id] : [])
         }
-        const unlimitedControls =
-          linkExpiryMaxDays === null
-            ? ['defaultUnlimited', 'maxUnlimited']
-            : ['maxUnlimited']
-        for (const name of unlimitedControls) {
-          const checkbox = section.querySelector(
-            `[data-policy-control="${name}"]`,
-          )!
-          expect(checkbox.hasAttribute('disabled')).toBe(restricted)
-          expect(checkbox.getAttribute('aria-describedby')).toBe(
-            restricted ? guidance!.id : null,
-          )
-        }
+        const noLimit = section.querySelector(
+          '[data-policy-control="maxUnlimited"]',
+        )!
+        expect(noLimit.hasAttribute('disabled')).toBe(restricted)
+        expect(noLimit.getAttribute('aria-describedby')).toBe(
+          restricted ? guidance!.id : null,
+        )
+        const noExpiration = section.querySelector(
+          '[data-policy-control="defaultUnlimited"]',
+        )!
+        expect(noExpiration.hasAttribute('disabled')).toBe(
+          restricted || linkExpiryMaxDays !== null,
+        )
+        const [hintId, ...rest] = noExpiration
+          .getAttribute('aria-describedby')!
+          .split(' ')
+        expect(doc.getElementById(hintId!)?.textContent).toBe(
+          t('externalAccess.expiry.defaultUnlimitedHint'),
+        )
+        expect(rest).toEqual(restricted ? [guidance!.id] : [])
         expect(doc.querySelector('#save-external-access') !== null).toBe(
           !restricted,
         )

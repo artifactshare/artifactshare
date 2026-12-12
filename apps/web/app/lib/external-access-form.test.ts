@@ -1,6 +1,7 @@
 import { parseSubmission } from '@conform-to/react/future'
 import { describe, expect, test } from 'vitest'
 import {
+  expiryPolicy,
   externalAccessFormSchema,
   linkExpiryFieldError,
 } from './external-access-form'
@@ -19,6 +20,11 @@ function validate(entries: Entries) {
   return validateForm(externalAccessFormSchema, parseSubmission(form).payload)
 }
 
+function policyOf(entries: Entries) {
+  const { value } = validate(entries)
+  return value && expiryPolicy(value)
+}
+
 const INVALID = 'externalAccess.expiry.daysInvalid'
 
 describe('externalAccessFormSchema', () => {
@@ -32,29 +38,35 @@ describe('externalAccessFormSchema', () => {
       ]),
     ).toEqual({
       error: null,
-      value: { linkExpiryDefaultDays: 7, linkExpiryMaxDays: 30 },
+      value: { defaultDays: 7, maxDays: 30 },
     })
     expect(
-      validate([
+      policyOf([
+        ['defaultDays', '7'],
+        ['maxDays', '30'],
+      ]),
+    ).toEqual({ linkExpiryDefaultDays: 7, linkExpiryMaxDays: 30 })
+    expect(
+      policyOf([
         ['defaultUnlimited', 'true'],
         ['maxUnlimited', 'true'],
-      ]).value,
+      ]),
     ).toEqual({ linkExpiryDefaultDays: null, linkExpiryMaxDays: null })
     expect(
-      validate([
+      policyOf([
         ['defaultDays', '30'],
         ['maxUnlimited', 'true'],
         ['maxDays', '9'],
-      ]).value,
+      ]),
     ).toEqual({ linkExpiryDefaultDays: 30, linkExpiryMaxDays: null })
   })
 
   test('the bounds are the policy bounds, inclusive', () => {
     expect(
-      validate([
+      policyOf([
         ['defaultDays', String(LINK_EXPIRY_MIN_DAYS)],
         ['maxDays', String(LINK_EXPIRY_MAX_DAYS)],
-      ]).value,
+      ]),
     ).toEqual({
       linkExpiryDefaultDays: LINK_EXPIRY_MIN_DAYS,
       linkExpiryMaxDays: LINK_EXPIRY_MAX_DAYS,

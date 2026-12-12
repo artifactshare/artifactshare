@@ -477,11 +477,14 @@ async function mount(
         ?.includes('application/json')
         ? await request.clone().json()
         : Object.fromEntries(await request.clone().formData())
+      // The first external save only asks the server whether to confirm.
       if (
         body &&
         typeof body === 'object' &&
         'intent' in body &&
-        body.intent === 'preview-external-access'
+        (body.intent === 'preview-external-access' ||
+          (body.intent === 'update-external-access' &&
+            !('confirmedMaximum' in body)))
       )
         return handler(request)
       posts.push(body)
@@ -558,7 +561,9 @@ async function openConfirmation(
       '30',
     )
     await dom.press(
-      await dom.find(() => dom.byRole(container, 'button', 'Save changes')),
+      await dom.find(() =>
+        container.querySelector<HTMLElement>('#save-external-access'),
+      ),
     )
   } else {
     const triggers: Record<string, string> = {
