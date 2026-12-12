@@ -204,7 +204,7 @@ describe('skills early access page', () => {
       statuses: [{ kind: 'pending', workspaceName: 'Sample Inc' }],
     })
     const html = render(pending)
-    expect(html).toContain('確認待ちです')
+    expect(html).toContain('「Sample Inc」の申し込みを確認しています')
     expect(html).not.toContain(
       'スキルは、AI が資料を作るときに従う社内の決まりです。',
     )
