@@ -182,9 +182,9 @@ test('while saving the dialog cannot be closed; after the save it closes and foc
     .element(dialog().getByRole('button', { name: 'Close' }))
     .toHaveAttribute('aria-disabled', 'true')
   await expect.element(nameInput()).toHaveAttribute('readonly')
-  await expect.element(dialog().getByRole('textbox').nth(1)).toHaveAttribute(
-    'readonly',
-  )
+  await expect
+    .element(dialog().getByRole('textbox').nth(1))
+    .toHaveAttribute('readonly')
 
   await userEvent.keyboard('{Enter}')
   await userEvent.keyboard('{Escape}')
