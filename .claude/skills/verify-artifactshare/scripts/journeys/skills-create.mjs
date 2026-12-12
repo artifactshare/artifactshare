@@ -93,18 +93,18 @@ try {
   const url = dialog.getByLabel('GitHub のスキルの URL')
   if (!(await url.inputValue()).endsWith('/skills/meeting-minutes'))
     throw new Error('the starter did not fill in its URL')
+  const problem = dialog.locator('[data-slot="field-error"]')
   const starterOutcome = dialog
     .getByText('この URL のスキルを読み込みました')
-    .or(dialog.getByRole('alert'))
+    .or(problem)
   await starterOutcome.waitFor({ timeout: 60_000 })
   await capture(run, FEATURE, '02-starter-prefilled', page, dialog)
   step('a starter opens the GitHub tab with its URL and reads it', {
-    result: (await dialog.getByRole('alert').count())
-      ? await dialog.getByRole('alert').innerText()
-      : 'found',
+    result: (await problem.count()) ? await problem.innerText() : 'found',
   })
 
   await url.fill(SOURCE)
+  await url.press('Tab')
   await dialog
     .getByText('この URL のスキルを読み込みました')
     .waitFor({ timeout: 60_000 })
