@@ -7,7 +7,7 @@ import {
   useActionData,
 } from 'react-router'
 import { afterEach, expect, test } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
 import {
   EarlyAccessPage,
@@ -45,9 +45,9 @@ const model: EarlyAccessPageModel = {
   },
 }
 
-function Page() {
+function Page({ shown }: { shown: EarlyAccessPageModel }) {
   const result = useActionData<EarlyAccessActionResult>()
-  return <EarlyAccessPage model={model} notice={null} result={result ?? null} />
+  return <EarlyAccessPage model={shown} notice={null} result={result ?? null} />
 }
 
 let root: Root | undefined
@@ -56,13 +56,16 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-async function mount(respond: (form: FormData) => Promise<unknown>) {
+async function mount(
+  respond: (form: FormData) => Promise<unknown>,
+  shown: EarlyAccessPageModel = model,
+) {
   const posted: FormData[] = []
   const router = createMemoryRouter(
     [
       {
         path: PATH,
-        element: <Page />,
+        element: <Page shown={shown} />,
         action: async ({ request }) => {
           const form = await request.formData()
           posted.push(form)
@@ -111,6 +114,37 @@ test('an empty application is checked in the page and focus goes to the first mi
   await expect
     .element(aiTools().getByRole('checkbox').first())
     .toHaveAccessibleDescription(REQUIRED)
+})
+
+test('moving through the form without answering shows no errors until a group is changed', async () => {
+  await mount(async () => null, {
+    ...model,
+    form: model.form && { ...model.form, selectedWorkspaceId: null },
+  })
+  const workspace = page.getByRole('combobox', { name: /ワークスペース/ })
+  await workspace.click()
+  await expect.element(page.getByRole('listbox')).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(page.getByRole('listbox')).not.toBeInTheDocument()
+  await expect.element(workspace).toHaveFocus()
+  const note = page.getByRole('textbox', { name: /作りたいスキル/ })
+  for (let i = 0; i < 20 && document.activeElement !== note.element(); i++)
+    await userEvent.tab()
+  await expect.element(note).toHaveFocus()
+  expect(document.querySelectorAll('[aria-invalid]')).toHaveLength(0)
+  await expect
+    .element(page.getByText('ワークスペースを選んでください。'))
+    .not.toBeInTheDocument()
+  await expect.element(page.getByText(REQUIRED)).not.toBeInTheDocument()
+
+  const last = useCases().getByRole('checkbox').last()
+  await last.click()
+  await last.click()
+  await userEvent.tab()
+  await expect.element(last).toHaveAccessibleDescription(REQUIRED)
+  await expect
+    .element(aiTools().getByRole('checkbox').first())
+    .not.toHaveAttribute('aria-invalid')
 })
 
 test('the chosen workspace names the button and goes out with the answers', async () => {

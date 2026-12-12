@@ -840,13 +840,7 @@ function WorkspaceSelect({
         defaultValue={defaultValue}
         ref={control.register}
       />
-      <Select
-        value={control.value}
-        onValueChange={control.change}
-        onOpenChange={(open) => {
-          if (!open) control.blur()
-        }}
-      >
+      <Select value={control.value} onValueChange={control.change}>
         <SelectTrigger
           ref={triggerRef}
           id="early-access-workspace"
@@ -943,6 +937,7 @@ function ChoiceSet<T extends string>({
 }) {
   const { t } = useT()
   const firstRef = useRef<HTMLButtonElement>(null)
+  const changed = useRef(false)
   const control = useControl({
     defaultValue: defaultOptions,
     onFocus: () => firstRef.current?.focus(),
@@ -965,7 +960,11 @@ function ChoiceSet<T extends string>({
       <div
         className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3"
         onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) control.blur()
+          if (
+            changed.current &&
+            !event.currentTarget.contains(event.relatedTarget)
+          )
+            control.blur()
         }}
       >
         {values.map((value, index) => {
@@ -978,13 +977,14 @@ function ChoiceSet<T extends string>({
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? errorId : undefined}
                 checked={chosen.has(value)}
-                onCheckedChange={(checked) =>
+                onCheckedChange={(checked) => {
+                  changed.current = true
                   control.change(
                     values.filter((option) =>
                       option === value ? checked === true : chosen.has(option),
                     ),
                   )
-                }
+                }}
               />
               <FieldLabel
                 htmlFor={id}
