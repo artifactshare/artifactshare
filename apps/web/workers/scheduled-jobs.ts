@@ -24,6 +24,7 @@ import {
 } from '../app/services/search-index/schedule.server'
 import { drainDeceptionSignals } from '../app/services/security/security-deception.server'
 import { followSkillSources } from '../app/services/skill/skill-source.server'
+import { purgeDecidedNotes } from '../app/services/skill-early-access/requests.server'
 import { processSlackNotificationOutbox } from '../app/services/slack/slack-notifications.server'
 
 export type ScheduledWorkerEnv = Pick<
@@ -133,6 +134,13 @@ async function runFrequentJobs(run: ScheduledRun): Promise<void> {
 }
 
 async function runDailyReconciliation(run: ScheduledRun): Promise<void> {
+  await logFailure(
+    {
+      failure: 'skill_early_access_note_purge_failed',
+      run: ({ db, at }) => purgeDecidedNotes(db, at),
+    },
+    run,
+  )
   await logFailure(
     {
       failure: 'link_abuse_signal_cleanup_failed',
