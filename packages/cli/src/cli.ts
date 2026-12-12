@@ -58,6 +58,7 @@ import {
   skillDefaultRunner,
   skillListRunner,
   skillShowRunner,
+  skillInitRunner,
   updateRunner,
   appendRunner,
   whoamiRunner,
@@ -2305,6 +2306,38 @@ Common failures:
   target_not_found       The skill is not one this account can open; run skill list`,
 })
 
+const skillInitDefinition = define({
+  name: 'init',
+  description:
+    'Create a skill folder to fill in: SKILL.md with its name and description, and references/ for examples.',
+  toKebab: true,
+  args: {
+    json: commonArgs.json,
+    name: {
+      type: 'positional',
+      description:
+        'Skill name: lowercase letters, digits, and single hyphens, such as weekly-report',
+    },
+    dir: {
+      type: 'string',
+      description:
+        'Create the folder inside this folder (default: the current folder)',
+    },
+  },
+  examples: `npx --yes @artifactshare/cli skill init weekly-report
+npx --yes @artifactshare/cli skill init weekly-report --dir ./skills --json
+
+Creates <name>/SKILL.md, with frontmatter name and description and sections for
+steps, rules, and what to change, and <name>/references/example.md. It works
+offline and needs no sign-in. data.path is the folder, data.files lists the
+files it wrote, and data.next_command publishes the folder once you have
+edited it.
+
+Common failures:
+  validation_failed   Pass a name of lowercase letters, digits, and single hyphens
+  output_exists       The folder exists and is not empty; pick another name or --dir`,
+})
+
 const skillDefinition = define({
   name: 'skill',
   description:
@@ -2319,9 +2352,11 @@ const skillDefinition = define({
     default: lazyCommand(skillDefaultDefinition, skillDefaultRunner),
     list: lazyCommand(skillListDefinition, skillListRunner),
     show: lazyCommand(skillShowDefinition, skillShowRunner),
+    init: lazyCommand(skillInitDefinition, skillInitRunner),
   },
   examples: `npx --yes @artifactshare/cli skill list
 npx --yes @artifactshare/cli skill get --project <project-id> --json
+npx --yes @artifactshare/cli skill init weekly-report
 npx --yes @artifactshare/cli skill publish ./weekly-report --json`,
   run: parentCommandRunner('skill'),
 })

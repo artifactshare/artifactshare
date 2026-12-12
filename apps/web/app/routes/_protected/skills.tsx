@@ -1,12 +1,16 @@
+import { PlusIcon, PuzzlePieceIcon, TerminalIcon } from '@phosphor-icons/react'
+import { useState } from 'react'
 import {
-  BookOpenIcon,
-  PuzzlePieceIcon,
-  TerminalIcon,
-} from '@phosphor-icons/react'
-import { Form, Link, useSearchParams } from 'react-router'
+  Form,
+  Link,
+  useFetcher,
+  useSearchParams,
+  type ShouldRevalidateFunctionArgs,
+} from 'react-router'
 import type { Route } from './+types/skills'
 import {
   AppPageHeader,
+  AppPageHeaderActions,
   AppPageHeaderMain,
   AppPageHeaderTitle,
 } from '~/components/app/app-page-header'
@@ -34,7 +38,20 @@ import {
   SkillExplainer,
   SkillsAboutLink,
 } from './+components/skill-catalog'
-import { loadSkillsPage } from './+lib/skills.server'
+import {
+  SkillPublishDialog,
+  submitSkillSourcePreview,
+} from './+components/skill-publish-dialog'
+import {
+  SKILL_SOURCE_INTENTS,
+  SKILL_SOURCE_PREVIEW_FETCHER,
+} from './+lib/skill-source-form'
+import { SKILL_STARTERS } from './+lib/skill-starters'
+import {
+  loadSkillsPage,
+  skillSourceAction,
+  type SkillSourceActionData,
+} from './+lib/skills.server'
 import {
   filterSkills,
   readSkillFilter,
@@ -47,7 +64,26 @@ export function loader({ context }: Route.LoaderArgs) {
   return loadSkillsPage(context)
 }
 
+export async function action({ request, context }: Route.ActionArgs) {
+  return skillSourceAction(context, await request.formData())
+}
+
+export function shouldRevalidate({
+  formData,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return formData?.get('intent') === SKILL_SOURCE_INTENTS.preview
+    ? false
+    : defaultShouldRevalidate
+}
+
 export const meta = pageTitleMeta('skills.title')
+
+type PublishDialogState = {
+  open: boolean
+  source: string
+  opened: number
+}
 
 const FILTER_LABELS = {
   all: 'skills.filter.all',
@@ -63,6 +99,22 @@ export default function SkillsPage({ loaderData }: Route.ComponentProps) {
   const query = params.get('q') ?? ''
   const counts = skillFilterCounts(skills)
   const shown = filterSkills(skills, filter, query)
+  const preview = useFetcher<SkillSourceActionData>({
+    key: SKILL_SOURCE_PREVIEW_FETCHER,
+  })
+  const [dialog, setDialog] = useState<PublishDialogState>({
+    open: false,
+    source: '',
+    opened: 0,
+  })
+  const openDialog = (source = '') => {
+    setDialog((current) => ({
+      open: true,
+      source,
+      opened: current.opened + 1,
+    }))
+    submitSkillSourcePreview(preview, source)
+  }
 
   return (
     <main className={listMainClassName}>
@@ -70,19 +122,28 @@ export default function SkillsPage({ loaderData }: Route.ComponentProps) {
         <AppPageHeaderMain>
           <AppPageHeaderTitle>{t('skills.title')}</AppPageHeaderTitle>
           <p className="text-muted-foreground mt-1 max-w-(--spacing-guide-shell-prose-max) text-sm text-pretty">
-            {skills.length === 0 ? (
-              t('skills.empty.body')
-            ) : (
-              <>
-                {t('skills.definition')} <SkillsAboutLink />
-              </>
-            )}
+            {t(skills.length === 0 ? 'skills.empty.body' : 'skills.definition')}{' '}
+            <SkillsAboutLink />
           </p>
         </AppPageHeaderMain>
+        <AppPageHeaderActions>
+          <Button size="sm" onClick={() => openDialog()}>
+            <PlusIcon weight="bold" aria-hidden="true" />
+            {t('skills.publish.open')}
+          </Button>
+        </AppPageHeaderActions>
       </AppPageHeader>
 
+      <SkillPublishDialog
+        key={dialog.opened}
+        open={dialog.open}
+        onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
+        initialSource={dialog.source}
+        initialTab="github"
+      />
+
       {skills.length === 0 ? (
-        <SkillsEmpty />
+        <SkillsEmpty onStart={openDialog} />
       ) : (
         <>
           <SkillDefaultChainBand chain={chain} />
@@ -263,22 +324,62 @@ function SkillBlocks({ skills }: { skills: SkillCatalogEntry[] }) {
   )
 }
 
-function SkillsEmpty() {
+function SkillsEmpty({ onStart }: { onStart: (source: string) => void }) {
   const { t } = useT()
   return (
-    <Stack gap="8">
-      <Stack gap="3" align="start">
-        <h2 className="text-foreground m-0 text-base font-semibold">
-          {t('skills.empty.title')}
-        </h2>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/skills/about">
-            <BookOpenIcon weight="bold" aria-hidden="true" />
-            {t('skills.empty.guide')}
-          </Link>
-        </Button>
+    <Stack gap="10">
+      <Stack gap="4" asChild>
+        <section aria-labelledby="skills-starters-title">
+          <Stack gap="1">
+            <h2
+              id="skills-starters-title"
+              className="text-foreground m-0 text-base font-semibold"
+            >
+              {t('skills.empty.title')}
+            </h2>
+            <p className="text-muted-foreground m-0 text-sm text-pretty">
+              {t('skills.starter.body')}
+            </p>
+          </Stack>
+          <ul className="border-divider m-0 list-none border-t p-0">
+            {SKILL_STARTERS.map((starter) => (
+              <li
+                key={starter.id}
+                className="border-divider max-phone:flex-col max-phone:items-start flex items-center justify-between gap-3 border-b py-3"
+              >
+                <span className="flex min-w-0 items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-[var(--r-md)]"
+                  >
+                    <PuzzlePieceIcon size={16} weight="bold" />
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <strong className="text-foreground text-sm font-semibold">
+                      {t(starter.title)}
+                    </strong>
+                    <span className="text-muted-foreground text-sm text-pretty">
+                      {t(starter.description)}
+                    </span>
+                  </span>
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="max-phone:ml-11 shrink-0"
+                  aria-label={t('skills.starter.copyNamed', {
+                    title: t(starter.title),
+                  })}
+                  onClick={() => onStart(starter.url)}
+                >
+                  {t('skills.starter.copy')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
       </Stack>
-      <SkillExplainer headingLevel={3} />
+      <SkillExplainer headingLevel={2} examples={false} />
     </Stack>
   )
 }

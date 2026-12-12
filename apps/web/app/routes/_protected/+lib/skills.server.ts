@@ -1,6 +1,9 @@
-import type { RouterContextProvider } from 'react-router'
+import { redirect, type RouterContextProvider } from 'react-router'
+import { z } from 'zod'
 import { isFlagOn } from '~/lib/feature-flags.server'
-import { requireUser } from '~/middleware/context'
+import { parseForm } from '~/lib/form'
+import { ctxContext, requireUser } from '~/middleware/context'
+import { listPlacementProjects } from '~/modules/organize'
 import { createDb } from '~/services/db.server'
 import {
   skillCatalog,
@@ -15,6 +18,13 @@ import {
   skillPageDetails,
   type SkillPageDetails,
 } from '~/services/skill/skill-page.server'
+import {
+  previewSkillSource,
+  publishSkillFromSource,
+  sourceProblemText,
+} from '~/services/skill/skill-source.server'
+import { followsSourcesByDefault } from '~/services/skill/workspace-skill-settings.server'
+import { SKILL_SOURCE_INTENTS } from './skill-source-form'
 
 export type SkillsPageData = { catalog: SkillCatalog }
 
@@ -70,4 +80,125 @@ export async function loadSkillsAboutPage(
 ): Promise<null> {
   await requireSkills(context)
   return null
+}
+
+const SKILL_SOURCE_PROBLEMS = [
+  'invalid-source',
+  'repository-unavailable',
+  'ref-not-found',
+  'folder-not-found',
+  'folder-too-large',
+  'invalid-skill',
+  'self-upload-disabled',
+  'invalid-container',
+  'key-kind-mismatch',
+  'failed',
+] as const
+
+type SkillSourceProblemKind = (typeof SKILL_SOURCE_PROBLEMS)[number]
+
+export type SkillSourceActionData =
+  | {
+      intent: 'preview'
+      ok: true
+      source: string
+      skill: {
+        name: string
+        description: string
+        fileCount: number
+        scriptCount: number
+      }
+      followsByDefault: boolean
+      projects: { id: string; name: string }[]
+    }
+  | {
+      intent: 'preview' | 'publish'
+      ok: false
+      source: string
+      problem: SkillSourceProblemKind
+      detail: string
+    }
+
+const SkillSourceFormSchema = z.discriminatedUnion('intent', [
+  z.object({
+    intent: z.literal(SKILL_SOURCE_INTENTS.preview),
+    source: z.string().trim().min(1).max(2048),
+  }),
+  z.object({
+    intent: z.literal(SKILL_SOURCE_INTENTS.publish),
+    source: z.string().trim().min(1).max(2048),
+    follow: z.enum(['follow', 'pin']),
+    projectId: z.string().default(''),
+  }),
+])
+
+function problemOf(kind: string): SkillSourceProblemKind {
+  return (SKILL_SOURCE_PROBLEMS as readonly string[]).includes(kind)
+    ? (kind as SkillSourceProblemKind)
+    : 'failed'
+}
+
+function problemDetail(
+  result: Parameters<typeof sourceProblemText>[0],
+): string {
+  return result.kind === 'invalid-skill'
+    ? `${result.path}: ${result.problem}`
+    : sourceProblemText(result)
+}
+
+export async function skillSourceAction(
+  context: Readonly<RouterContextProvider>,
+  form: FormData,
+): Promise<SkillSourceActionData> {
+  const user = await requireSkills(context)
+  const fields = parseForm(form, SkillSourceFormSchema)
+  if (!fields) throw new Response('Bad request', { status: 400 })
+  const db = createDb()
+  if (fields.intent === SKILL_SOURCE_INTENTS.preview) {
+    const preview = await previewSkillSource(fields.source)
+    if (preview.kind !== 'ok')
+      return {
+        intent: 'preview',
+        ok: false,
+        source: fields.source,
+        problem: problemOf(preview.kind),
+        detail: problemDetail(preview),
+      }
+    const [followsByDefault, projects] = await Promise.all([
+      followsSourcesByDefault(db, user.workspaceId),
+      listPlacementProjects(db, user.workspaceId, user),
+    ])
+    return {
+      intent: 'preview',
+      ok: true,
+      source: fields.source,
+      skill: {
+        name: preview.name,
+        description: preview.description,
+        fileCount: preview.fileCount,
+        scriptCount: preview.scriptCount,
+      },
+      followsByDefault,
+      projects: projects.map((project) => ({
+        id: project.id,
+        name: project.name,
+      })),
+    }
+  }
+  const ctx = context.get(ctxContext)
+  const published = await publishSkillFromSource(db, user, {
+    source: fields.source,
+    containerId: fields.projectId === '' ? null : fields.projectId,
+    skillId: null,
+    follow: fields.follow === 'follow',
+    waitUntil: (promise) => ctx.waitUntil(promise),
+  })
+  if (published.kind === 'ok') throw redirect(`/skills/${published.id}`)
+  return {
+    intent: 'publish',
+    ok: false,
+    source: fields.source,
+    problem: problemOf(published.kind),
+    detail: problemDetail(published),
+  }
 }

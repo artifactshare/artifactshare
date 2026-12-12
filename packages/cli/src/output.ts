@@ -212,6 +212,7 @@ const HUMAN_RENDERERS: Record<string, (data: unknown) => string> = {
   'skill list': skillListHumanOutput,
   'skill show': skillShowHumanOutput,
   'skill default': skillDefaultHumanOutput,
+  'skill init': skillInitHumanOutput,
 }
 
 function humanSuccess(command: string, data: unknown): string {
@@ -397,6 +398,24 @@ function skillDefaultHumanOutput(data: unknown): string {
     columns(rows),
     '',
     'To use another skill once, name it in your instruction.',
+    '',
+  ].join('\n')
+}
+
+function skillInitHumanOutput(data: unknown): string {
+  if (
+    !isRecord(data) ||
+    typeof data.path !== 'string' ||
+    typeof data.next_command !== 'string' ||
+    !Array.isArray(data.files)
+  )
+    return jsonHumanOutput(data)
+  return [
+    `Created ${data.path}`,
+    ...data.files.map((file) => `  ${String(file)}`),
+    '',
+    'Fill in SKILL.md and references/, then publish the folder:',
+    `  ${data.next_command}`,
     '',
   ].join('\n')
 }

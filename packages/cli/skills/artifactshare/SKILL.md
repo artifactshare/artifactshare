@@ -93,6 +93,8 @@ usual.
 - When the user asks which skills there are or which one their AI uses, run
   `skill list --json`; `data.default_chain` names the skill used when the
   project has no default. `skill show <skill> --json` describes one skill.
+- When the user wants to make a new skill, run `skill init <name>` to create a
+  folder with a `SKILL.md` to fill in, then `skill publish <folder> --json`.
 
 - Read only the reference files SKILL.md asks for:
   `skill file <path> --skill <data.skill.id> --json`.
