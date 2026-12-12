@@ -1,7 +1,15 @@
 import axe from 'axe-core'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest'
 import { page } from 'vitest/browser'
 import '~/app.css'
 import { waitForBrowserLayout } from '~/test/browser-layout'
@@ -211,7 +219,17 @@ afterEach(() => {
   })
 })
 
+const FIXTURE_CLOCK = new Date('2026-12-11T12:00:00Z')
+
 describe('scenario visual regression', () => {
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(FIXTURE_CLOCK)
+  })
+  afterAll(() => {
+    vi.useRealTimers()
+  })
+
   test.each(SCENARIO_CONDITIONS)(
     '$scenario-$viewport-$theme',
     async ({ scenario, viewport, theme }) => {
