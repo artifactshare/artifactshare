@@ -1,8 +1,8 @@
 import type { BillingPlan } from './billing-prices'
 import { normalizePlan } from './plan-tier'
 
-const LINK_EXPIRY_MIN_DAYS = 1
-const LINK_EXPIRY_MAX_DAYS = 365
+export const LINK_EXPIRY_MIN_DAYS = 1
+export const LINK_EXPIRY_MAX_DAYS = 365
 
 export type WorkspaceLinkPolicy = {
   plan: BillingPlan
@@ -16,9 +16,11 @@ export type LinkExpiryPolicyInput = {
   linkExpiryMaxDays: number | null
 }
 
+export type LinkExpiryPolicyField = 'default' | 'max' | 'relationship'
+
 export type LinkExpiryPolicyValidation =
   | { kind: 'ok' }
-  | { kind: 'invalid'; field: 'default' | 'max' | 'relationship' }
+  | { kind: 'invalid'; field: LinkExpiryPolicyField }
 
 const LINK_EXPIRY_STARTING_POLICY = {
   linkExpiryDefaultDays: 30,
