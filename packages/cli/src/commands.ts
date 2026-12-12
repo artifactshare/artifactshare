@@ -49,6 +49,7 @@ import {
 import { runShare } from './command-runners/share.js'
 import { runSkillPublish } from './command-runners/skill-publish.js'
 import { runSkillList, runSkillShow } from './command-runners/skill-catalog.js'
+import { runSkillInit } from './command-runners/skill-init.js'
 import {
   runSkillDefault,
   runSkillFile,
@@ -410,6 +411,13 @@ export async function skillShowRunner(
   return await runWithSkillAutoUpdate(parsed, () =>
     runSkillShow(parsed, outputMode(parsed.options)),
   )
+}
+
+export async function skillInitRunner(
+  ctx: Readonly<CommandContext>,
+): Promise<void> {
+  const parsed = parsedArgsFromContext('skill init', ctx)
+  return await runSkillInit(parsed, outputMode(parsed.options))
 }
 
 export async function initRunner(ctx: Readonly<CommandContext>): Promise<void> {

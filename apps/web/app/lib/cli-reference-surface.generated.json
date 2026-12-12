@@ -912,6 +912,11 @@
       ]
     },
     {
+      "path": "skill init",
+      "usage": "artifactshare skill init <OPTIONS> <name>",
+      "options": ["--help", "--version", "--json", "--dir"]
+    },
+    {
       "path": "skill list",
       "usage": "artifactshare skill list <OPTIONS>",
       "options": [

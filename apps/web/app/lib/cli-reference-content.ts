@@ -112,6 +112,8 @@ const roleByPath: Record<string, string> = {
     'Read one file of a skill, such as a reference its SKILL.md points to.',
   'skill get':
     "Read the skill to follow before writing. With no skill, it reads the default skill of --project, else of the directory's default project, else your own; data.skill is null when there is none.",
+  'skill init':
+    'Create a skill folder to fill in: SKILL.md with its name and description, sections for steps and rules, and references/example.md. It works offline and refuses a folder that already has files. Publish the folder with skill publish.',
   'skill list':
     'List the skills you can open, with who can use each, where it is a default, and how many files were made with it. It ends with the skill your AI uses when the project you post to has no default.',
   'skill path':
@@ -247,6 +249,8 @@ const jaRoleByPath: Record<string, string> = {
     'SKILL.md が参照するファイルなど、スキルのファイルを 1 つ読みます。',
   'skill get':
     '書く前に従うスキルを読みます。スキルを指定しないと、--project、なければ作業ディレクトリの既定プロジェクトの既定スキルを読み、それもなければ自分の既定スキルを読みます。従うスキルがないときは data.skill が null です。',
+  'skill init':
+    '書き込んで使うスキルのフォルダを作ります。名前と説明を持つ SKILL.md、手順と決まりごとの節、references/example.md を書きます。通信せず、中身のあるフォルダは上書きしません。できたフォルダは skill publish で公開します。',
   'skill list':
     '開けるスキルを一覧表示します。使える人、既定になっている場所、そのスキルで作られたファイルの数を示し、投稿先のプロジェクトに既定がないときに AI が使うスキルで締めくくります。',
   'skill path':

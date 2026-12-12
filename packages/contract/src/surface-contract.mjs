@@ -151,6 +151,10 @@ export const CLI_README_COMMANDS = [
     'Set up this directory: detect Claude Code, Codex, or Cursor and install the full skill folder in user scope (migrating managed legacy Cursor project rules), then show next steps; or save defaults with `--profile` / `--project-id`',
   ],
   [
+    'skill init <name>',
+    'Create a skill folder to fill in: `SKILL.md` with frontmatter `name` and `description`, sections for steps, rules, and what to change, and `references/example.md` (`--dir`). Works offline without signing in, and refuses a folder that already has files',
+  ],
+  [
     'skill publish <folder>',
     'Publish a skill folder whose `SKILL.md` frontmatter names and describes it; publishing the same name again adds a version at the same URL (`--project`, `--to`; `--follow` or `--pin` for a GitHub folder). Works only where the workspace has skills turned on',
   ],
