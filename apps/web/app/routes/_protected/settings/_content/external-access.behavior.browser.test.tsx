@@ -897,10 +897,7 @@ test('product checkboxes preserve checked, unchecked, disabled and coupled expir
     expect(values().get('defaultDays')).toBe('30')
     const sharing = page.getByRole('checkbox', { name: /^Link sharing/ })
     expect(values().getAll('linkSharingEnabled')).toEqual(['false', 'true'])
-    const label = sharing.element().closest('label')!
-    await page
-      .getByText(label.querySelector('strong')!.textContent!, { exact: true })
-      .click()
+    await page.getByText('Link sharing', { exact: true }).click()
     await expect.element(sharing).not.toBeChecked()
     expect(values().getAll('linkSharingEnabled')).toEqual(['false'])
     await sharing.click()
@@ -1523,6 +1520,116 @@ test.each([
     await expect.element(field).toHaveAccessibleDescription('days')
   },
 )
+
+test('a failed save is announced in one status region that stays mounted, and editing is not announced', async () => {
+  const screen = await mountTeamPage({ refuse: 'relationship' })
+  const region = screen.form().querySelector('p[role="status"].sr-only')!
+  expect(region.textContent).toBe('')
+  await screen.maxDays.fill('0')
+  expect(unsavedIndicators()).toHaveLength(1)
+  expect(
+    [...document.querySelectorAll('[role="status"], [aria-live]')].some(
+      (node) => node.textContent?.includes('Unsaved changes'),
+    ),
+  ).toBe(false)
+  await userEvent.keyboard('{Enter}')
+  await expect.element(screen.maxDays).toHaveAttribute('aria-invalid', 'true')
+  const first = `Maximum expiration: ${DAYS_INVALID}`
+  expect(region.textContent).toBe(first)
+  await userEvent.keyboard('{Enter}')
+  await vi.waitFor(() => expect(region.textContent).toBe(`${first}\u00a0`))
+  await screen.maxDays.fill('3')
+  expect(region.textContent).toBe('')
+  await screen.defaultDays.fill('')
+  await screen.maxDays.fill('400')
+  await userEvent.keyboard('{Enter}')
+  await vi.waitFor(() =>
+    expect(region.textContent).toBe('2 fields need attention.'),
+  )
+  await screen.defaultDays.fill('7')
+  await screen.maxDays.fill('40')
+  expect(region.textContent).toBe('')
+  await screen.save.click()
+  await expect
+    .element(screen.defaultDays)
+    .toHaveAttribute('aria-invalid', 'true')
+  await vi.waitFor(() =>
+    expect(region.textContent).toBe(
+      "Default expiration: Enter 40 or fewer. The default can't be longer than the maximum expiration.",
+    ),
+  )
+  expect(screen.form().querySelector('p[role="status"].sr-only')).toBe(region)
+  expect(screen.submissions).toHaveLength(1)
+})
+
+test('the days fields are named by their headings and Link sharing by its title alone', async () => {
+  const screen = await mountTeamPage()
+  for (const [field, name] of [
+    [screen.defaultDays, 'Default expiration'],
+    [screen.maxDays, 'Maximum expiration'],
+  ] as const) {
+    const input = field.element()
+    expect(input.hasAttribute('aria-label')).toBe(false)
+    const heading = document.getElementById(
+      input.getAttribute('aria-labelledby')!,
+    )
+    expect(heading?.tagName).toBe('H3')
+    expect(heading?.textContent).toBe(name)
+  }
+  await expect.element(screen.linkSharing).toHaveAccessibleName('Link sharing')
+  await expect
+    .element(screen.linkSharing)
+    .toHaveAccessibleDescription(
+      'Team plan workspace admins can enable or disable link sharing for the whole workspace.',
+    )
+})
+
+test.each([1280, 390])(
+  'at %ipx the No expiration hint shows only while it is unavailable, and hiding it moves nothing',
+  async (width) => {
+    await page.viewport(width, 900)
+    onTestFinished(() => page.viewport(414, 896))
+    const screen = await mountTeamPage()
+    const hint = page.getByText('Available when the maximum is No limit.', {
+      exact: true,
+    })
+    await expect.element(hint).toBeVisible()
+    await expect
+      .element(screen.noExpiration)
+      .toHaveAccessibleDescription('Available when the maximum is No limit.')
+    await waitForBrowserLayout()
+    const tops = () =>
+      [screen.maxDays, screen.noLimit, screen.save].map(
+        (locator) => locator.element().getBoundingClientRect().top,
+      )
+    const before = tops()
+    await screen.noLimit.click()
+    await expect.element(screen.noExpiration).toBeEnabled()
+    await expect.element(hint).not.toBeVisible()
+    await expect.element(screen.noExpiration).toHaveAccessibleDescription('')
+    await waitForBrowserLayout()
+    tops().forEach((top, index) =>
+      expect(Math.abs(top - before[index]!)).toBeLessThanOrEqual(1),
+    )
+    await screen.noLimit.click()
+    await expect.element(hint).toBeVisible()
+  },
+)
+
+test('a save failure is shown below the Save row, as on General', async () => {
+  const screen = await mountTeamPage()
+  services.previewWorkspaceExternalAccessPolicy.mockResolvedValue({
+    kind: 'forbidden',
+  })
+  await screen.maxDays.fill('45')
+  await screen.save.click()
+  const alert = page.getByRole('alert')
+  await expect.element(alert).toBeVisible()
+  await waitForBrowserLayout()
+  expect(alert.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    screen.save.element().getBoundingClientRect().bottom,
+  )
+})
 
 test('on a short phone, an invalid field focused above the bottom tab bar keeps room for its message', async () => {
   await page.viewport(390, 667)

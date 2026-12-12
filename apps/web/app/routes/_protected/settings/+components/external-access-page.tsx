@@ -6,7 +6,7 @@ import {
   type FieldMetadata,
   type Fieldset,
 } from '@conform-to/react/future'
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- a No limit box enables its days field before Conform reads the form on the box's input event
 import { flushSync } from 'react-dom'
 import type { z } from 'zod'
@@ -274,6 +274,7 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
     maxDays: nativeDraft?.maxDays || stored.maxDays,
   }))
   const storedValues = shownValues(stored, typed)
+  const [attempt, setAttempt] = useState(0)
   const { form, fields, intent } = useForm(externalAccessFormSchema, {
     id: FORM_ID,
     lastResult: submission.lastResult,
@@ -282,6 +283,7 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
     shouldRevalidate: 'onInput',
     onInput(event) {
       const { name, value } = event.target as HTMLInputElement
+      setAttempt(0)
       if ((name === 'defaultDays' || name === 'maxDays') && value !== '')
         setTyped((current) => ({ ...current, [name]: value }))
     },
@@ -304,7 +306,14 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
       <submission.fetcher.Form
         method="post"
         className="gap-section flex flex-col"
-        {...submission.formProps(form.props)}
+        {...submission.formProps({
+          ...form.props,
+          onSubmit(event) {
+            if (!isConformIntent(event, form.intentName))
+              setAttempt((count) => count + 1)
+            form.props.onSubmit(event)
+          },
+        })}
       >
         <input type="hidden" name="intent" value={UPDATE_INTENT} />
         <ExternalAccessPolicySection
@@ -324,40 +333,18 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
             canEditExpiry ? undefined : t('externalAccess.expiry.managerOnly')
           }
           shortened={saved?.shortenedLinkCount ?? 0}
+          attempt={attempt}
         />
+        {canEdit ? (
+          <SaveRow
+            pending={pending}
+            saved={saved !== undefined}
+            dirty={dirty}
+            onDiscard={discard}
+          />
+        ) : null}
         {submission.formFailure ? (
           <StatusBanner status={submission.formFailure} />
-        ) : null}
-        {canEdit ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <SubmitButton
-              id={SAVE_ID}
-              size="sm"
-              label={t('externalAccess.save')}
-              pendingLabel={t('externalAccess.saving')}
-              pending={pending}
-              className="max-sm:min-h-11"
-            />
-            {saved ? (
-              <SavedStatus />
-            ) : dirty ? (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-disabled={pending || undefined}
-                  className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
-                  onClick={discard}
-                >
-                  {t('externalAccess.discard')}
-                </Button>
-                <p role="status" className="m-0 text-sm font-medium">
-                  {t('externalAccess.unsaved')}
-                </p>
-              </>
-            ) : null}
-          </div>
         ) : null}
       </submission.fetcher.Form>
       {isPlanInTier(policy.plan, 'team') ? null : (
@@ -371,6 +358,51 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
       )}
       <ExpiryConfirmation submission={submission} />
     </SettingsPage>
+  )
+}
+
+function SaveRow({
+  pending,
+  saved,
+  dirty,
+  onDiscard,
+}: {
+  pending: boolean
+  saved: boolean
+  dirty: boolean
+  onDiscard: () => void
+}) {
+  const { t } = useT()
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <SubmitButton
+        id={SAVE_ID}
+        size="sm"
+        label={t('externalAccess.save')}
+        pendingLabel={t('externalAccess.saving')}
+        pending={pending}
+        className="max-sm:min-h-11"
+      />
+      {saved ? (
+        <SavedStatus />
+      ) : dirty ? (
+        <>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-disabled={pending || undefined}
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+            onClick={onDiscard}
+          >
+            {t('externalAccess.discard')}
+          </Button>
+          <p className="m-0 text-sm font-medium">
+            {t('externalAccess.unsaved')}
+          </p>
+        </>
+      ) : null}
+    </div>
   )
 }
 
@@ -528,6 +560,7 @@ type PolicyBox = ReturnType<typeof useCheckbox>
 
 function PolicyCheckbox({
   box,
+  id,
   name,
   disabled,
   pending,
@@ -537,6 +570,7 @@ function PolicyCheckbox({
   className,
 }: {
   box: PolicyBox
+  id?: string
   name: string
   disabled: boolean
   pending: boolean
@@ -548,6 +582,7 @@ function PolicyCheckbox({
   return (
     <Checkbox
       ref={box.buttonRef}
+      id={id}
       data-policy-control={name}
       checked={box.checked}
       disabled={disabled}
@@ -608,9 +643,53 @@ function ExpiryFieldError({
   ) : null
 }
 
+type ShownError = { errors?: TKey[] } | undefined
+
+function isConformIntent(
+  event: FormEvent<HTMLFormElement>,
+  intentName: string,
+) {
+  const { submitter } = event.nativeEvent as SubmitEvent
+  return submitter?.getAttribute('name') === intentName
+}
+
+function ExpiryAnnouncement({
+  attempt,
+  shown,
+  vars,
+}: {
+  attempt: number
+  shown: Array<[label: string, field: ShownError]>
+  vars: Record<string, string | number>
+}) {
+  const { t, tPlural } = useT()
+  const messages = shown.flatMap(([label, field]) => {
+    const error = field?.errors?.[0]
+    return error
+      ? [
+          t('externalAccess.fieldError', {
+            field: label,
+            message: t(error, vars),
+          }),
+        ]
+      : []
+  })
+  const summary =
+    messages.length > 1
+      ? tPlural('externalAccess.fieldsNeedAttention', messages.length)
+      : messages[0]
+  return (
+    <p role="status" className="sr-only">
+      {attempt > 0 && summary
+        ? `${summary}${attempt % 2 === 0 ? '\u00a0' : ''}`
+        : null}
+    </p>
+  )
+}
+
 function DaysInput({
   field,
-  label,
+  labelledBy,
   unitId,
   guidanceId,
   disabled,
@@ -618,7 +697,7 @@ function DaysInput({
   required,
 }: {
   field: FieldMetadata<unknown, TKey[]>
-  label: string
+  labelledBy: string
   unitId: string
   guidanceId?: string
   disabled: boolean
@@ -642,7 +721,7 @@ function DaysInput({
         disabled={disabled}
         readOnly={pending}
         required={required}
-        aria-label={label}
+        aria-labelledby={labelledBy}
         aria-invalid={field.ariaInvalid}
         aria-describedby={idList(
           unitId,
@@ -663,15 +742,19 @@ function ExternalAccessExpiryFields({
   pending,
   guidance,
   shortened,
+  attempt,
 }: {
   fields: ExpiryFieldset
   disabled: boolean
   pending: boolean
   guidance?: string
   shortened: number
+  attempt: number
 }) {
   const { t, tPlural } = useT()
   const guidanceId = guidance ? 'expiry-guidance' : undefined
+  const defaultHeadingId = useId()
+  const maxHeadingId = useId()
   const defaultUnitId = useId()
   const maxUnitId = useId()
   const hintId = useId()
@@ -697,6 +780,9 @@ function ExternalAccessExpiryFields({
     : fields.defaultUnlimited.errors
       ? fields.defaultUnlimited
       : undefined
+  const maxError = fields.maxDays.errors ? fields.maxDays : undefined
+  const defaultLabel = t('externalAccess.expiry.default')
+  const maxLabel = t('externalAccess.expiry.max')
   return (
     <SettingsSection
       title={t('externalAccess.expiry.title')}
@@ -705,12 +791,12 @@ function ExternalAccessExpiryFields({
       readOnlyGuidance={guidance}
     >
       <div className="gap-field flex flex-col">
-        <SettingsSubsection title={t('externalAccess.expiry.default')}>
+        <SettingsSubsection title={defaultLabel} headingId={defaultHeadingId}>
           <ExpiryRow
             days={
               <DaysInput
                 field={fields.defaultDays}
-                label={t('externalAccess.expiry.default')}
+                labelledBy={defaultHeadingId}
                 unitId={defaultUnitId}
                 guidanceId={guidanceId}
                 disabled={disabled || defaultUnlimited.checked}
@@ -724,6 +810,7 @@ function ExternalAccessExpiryFields({
                 label={t('externalAccess.expiry.defaultUnlimited')}
                 hint={t('externalAccess.expiry.defaultUnlimitedHint')}
                 hintId={hintId}
+                hintShown={!noExpirationAllowed}
               >
                 <PolicyCheckbox
                   box={defaultUnlimited}
@@ -736,7 +823,7 @@ function ExternalAccessExpiryFields({
                   }}
                   invalid={fields.defaultUnlimited.ariaInvalid}
                   describedBy={idList(
-                    hintId,
+                    !noExpirationAllowed && hintId,
                     fields.defaultUnlimited.errors &&
                       fields.defaultUnlimited.errorId,
                     guidanceId,
@@ -751,12 +838,12 @@ function ExternalAccessExpiryFields({
             disabled={disabled || !noExpirationAllowed}
           />
         </SettingsSubsection>
-        <SettingsSubsection title={t('externalAccess.expiry.max')}>
+        <SettingsSubsection title={maxLabel} headingId={maxHeadingId}>
           <ExpiryRow
             days={
               <DaysInput
                 field={fields.maxDays}
-                label={t('externalAccess.expiry.max')}
+                labelledBy={maxHeadingId}
                 unitId={maxUnitId}
                 guidanceId={guidanceId}
                 disabled={disabled || maxUnlimited.checked}
@@ -764,12 +851,7 @@ function ExternalAccessExpiryFields({
                 required={!maxUnlimited.checked}
               />
             }
-            error={
-              <ExpiryFieldError
-                field={fields.maxDays.errors ? fields.maxDays : undefined}
-                vars={vars}
-              />
-            }
+            error={<ExpiryFieldError field={maxError} vars={vars} />}
             unlimited={
               <ExpiryCheckbox label={t('externalAccess.expiry.unlimited')}>
                 <PolicyCheckbox
@@ -803,6 +885,14 @@ function ExternalAccessExpiryFields({
             {tPlural('externalAccess.expiry.shortened', shortened)}
           </TeamMutedParagraph>
         ) : null}
+        <ExpiryAnnouncement
+          attempt={attempt}
+          shown={[
+            [defaultLabel, defaultError],
+            [maxLabel, maxError],
+          ]}
+          vars={vars}
+        />
       </div>
     </SettingsSection>
   )
@@ -833,11 +923,13 @@ function ExpiryCheckbox({
   label,
   hint,
   hintId,
+  hintShown = false,
   children,
 }: {
   label: string
   hint?: string
   hintId?: string
+  hintShown?: boolean
   children: ReactNode
 }) {
   return (
@@ -847,7 +939,13 @@ function ExpiryCheckbox({
         {label}
       </label>
       {hint ? (
-        <p id={hintId} className="text-muted-foreground m-0 pl-6 text-xs">
+        <p
+          id={hintId}
+          className={cn(
+            'text-muted-foreground m-0 pl-6 text-xs',
+            !hintShown && 'invisible',
+          )}
+        >
           {hint}
         </p>
       ) : null}
@@ -935,25 +1033,33 @@ function PolicyToggle({
   description: string
 }) {
   const box = useCheckbox(defaultChecked)
+  const id = useId()
+  const descriptionId = useId()
   return (
     <div className="border-divider border-b pb-3 last:border-b-0 last:pb-0">
       {disabled ? null : (
         <input type="hidden" name={field.name} value="false" />
       )}
       <BoxInput box={box} name={field.name} disabled={disabled} />
-      <label className="flex items-start gap-3">
+      <div className="flex items-start gap-3">
         <PolicyCheckbox
           box={box}
+          id={id}
           name={field.name}
           disabled={disabled}
           pending={pending}
+          describedBy={descriptionId}
           className="size-4 self-start"
         />
         <span className="flex min-w-0 flex-col gap-1">
-          <strong className="text-sm">{title}</strong>
-          <span className="text-muted-foreground text-sm">{description}</span>
+          <label htmlFor={id} className="text-sm font-bold">
+            {title}
+          </label>
+          <span id={descriptionId} className="text-muted-foreground text-sm">
+            {description}
+          </span>
         </span>
-      </label>
+      </div>
     </div>
   )
 }

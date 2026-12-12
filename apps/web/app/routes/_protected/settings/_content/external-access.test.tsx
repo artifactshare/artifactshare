@@ -630,13 +630,16 @@ test.each(['en', 'ja'] as const)(
         expect(noExpiration.hasAttribute('disabled')).toBe(
           restricted || linkExpiryMaxDays !== null,
         )
-        const [hintId, ...rest] = noExpiration
-          .getAttribute('aria-describedby')!
+        const described = (noExpiration.getAttribute('aria-describedby') ?? '')
           .split(' ')
-        expect(doc.getElementById(hintId!)?.textContent).toBe(
-          t('externalAccess.expiry.defaultUnlimitedHint'),
-        )
-        expect(rest).toEqual(restricted ? [guidance!.id] : [])
+          .filter(Boolean)
+          .map((id) => doc.getElementById(id)?.textContent)
+        expect(described).toEqual([
+          ...(linkExpiryMaxDays === null
+            ? []
+            : [t('externalAccess.expiry.defaultUnlimitedHint')]),
+          ...(restricted ? [guidance!.textContent] : []),
+        ])
         expect(doc.querySelector('#save-external-access') !== null).toBe(
           !restricted,
         )
