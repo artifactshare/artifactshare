@@ -1,5 +1,6 @@
 import { sql, type Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 import type { Visibility } from '~/lib/shareable-types'
 import type { SessionUser } from '~/lib/user'
 import {
@@ -134,6 +135,7 @@ export async function projectDefaultSkills(
 export type ProjectSkillChoice = {
   id: string
   name: string
+  title: string
   description: string
   membersCanOpen: boolean
 }
@@ -162,6 +164,7 @@ export async function projectSkillChoices(
       'shareables.visibility',
       'shareables.container_id',
       'skill_versions.name',
+      displayTitleSql('shareables').as('title'),
       'skill_versions.description',
     ])
     .where('shareables.artifact_kind', '=', 'skill')
@@ -172,6 +175,7 @@ export async function projectSkillChoices(
     .map((row) => ({
       id: row.id,
       name: row.name,
+      title: row.title,
       description: row.description,
       membersCanOpen: membersCanOpen(
         { visibility: row.visibility, containerId: row.container_id },

@@ -171,6 +171,8 @@ test('offers get_skill and read_skill_file, and tells the agent to read the skil
     for (const keyword of ['minLength', 'minimum', 'maximum', 'pattern'])
       expect(json, `${tool.name}: ${keyword}`).not.toContain(`"${keyword}":`)
   }
+  expect(onList.map((tool) => tool.name)).toContain('set_default_skill')
+  expect(offTools).not.toContain('set_default_skill')
   expect(offTools).not.toContain('get_skill')
   expect(offTools).not.toContain('read_skill_file')
   expect(offInit.result).not.toHaveProperty('instructions')
@@ -316,6 +318,7 @@ test('get_skill with no default lists the workspace skills to choose from, and r
       },
     ],
     more_candidates: false,
+    resolution: { project: null, user: null, workspace: null, used: null },
   })
   expect(none.content[0]!.text).toContain(
     `weekly-report (name weekly-report, skill_id ${skill.id})`,
@@ -328,6 +331,124 @@ test('get_skill with no default lists the workspace skills to choose from, and r
     candidates: [{ id: skill.id }],
   })
   expect(unknown.content[0]!.text).toContain('Ask the user which skill')
+})
+
+test('get_skill says which default applies and why the others do not', async () => {
+  const projectSkill = await workspaceSkill()
+  const ownSkill = await publishSkillFolder(owner, {
+    ...SKILL_FOLDER,
+    'SKILL.md': SKILL_FOLDER['SKILL.md'].replace('weekly-report', 'own-style'),
+  })
+  setProjectDefault(projectSkill.id)
+  sqliteRef
+    .current!.prepare(
+      `INSERT INTO user_default_skills (user_id, workspace_id, skill_shareable_id, set_at)
+     VALUES ('u1', 'ws1', ?, '2026-01-01T00:00:00.000Z')`,
+    )
+    .run(ownSkill.id)
+
+  const inProject = await callTool('u1', 'get_skill', { project_id: 'p1' })
+  const outside = await callTool('u1', 'get_skill')
+  const requested = await callTool('u1', 'get_skill', {
+    skill_id: ownSkill.id,
+  })
+
+  expect(inProject.structuredContent?.resolution).toEqual({
+    project: {
+      id: projectSkill.id,
+      name: 'weekly-report',
+      title: 'weekly-report',
+    },
+    user: { id: ownSkill.id, name: 'own-style', title: 'own-style' },
+    workspace: null,
+    used: 'project',
+  })
+  expect(inProject.content[0]!.text).toContain(
+    `Defaults checked in order: the project's default "weekly-report" (used), your own default "own-style" (not used), the workspace's default (not set).`,
+  )
+  expect(outside.structuredContent?.resolution).toMatchObject({
+    project: null,
+    used: 'user',
+  })
+  expect(requested.structuredContent).not.toHaveProperty('resolution')
+})
+
+test('set_default_skill changes a default only where web and CLI allow it, and says what changed', async () => {
+  const skill = await workspaceSkill()
+
+  const mine = await callTool('u2', 'set_default_skill', {
+    target: 'mine',
+    skill_id: skill.id,
+  })
+  const memberProject = await callTool('u2', 'set_default_skill', {
+    target: 'project',
+    project_id: 'p1',
+    skill_id: skill.id,
+  })
+  const memberWorkspace = await callTool('u2', 'set_default_skill', {
+    target: 'workspace',
+    skill_id: skill.id,
+  })
+  const managerProject = await callTool('u1', 'set_default_skill', {
+    target: 'project',
+    project_id: 'p1',
+    skill_id: skill.id,
+  })
+  const adminWorkspace = await callTool('u3', 'set_default_skill', {
+    target: 'workspace',
+    skill_id: skill.id,
+  })
+  const outsiderProject = await callTool('x1', 'set_default_skill', {
+    target: 'project',
+    project_id: 'p1',
+    skill_id: null,
+  })
+  const missingProject = await callTool('u1', 'set_default_skill', {
+    target: 'project',
+    skill_id: null,
+  })
+
+  expect(mine.structuredContent).toEqual({
+    target: 'mine',
+    project: null,
+    skill: { id: skill.id, name: 'weekly-report' },
+  })
+  expect(mine.content[0]!.text).toContain(
+    'Saved. Your own default skill is now "weekly-report".',
+  )
+  expect(memberProject.isError).toBe(true)
+  expect(memberProject.content[0]!.text).toContain('"code": "forbidden"')
+  expect(memberWorkspace.isError).toBe(true)
+  expect(memberWorkspace.content[0]!.text).toContain('"code": "forbidden"')
+  expect(managerProject.structuredContent).toEqual({
+    target: 'project',
+    project: { id: 'p1', name: 'Reports' },
+    skill: { id: skill.id, name: 'weekly-report' },
+  })
+  expect(managerProject.content[0]!.text).toContain(
+    'Saved. Files posted to "Reports" now follow "weekly-report"',
+  )
+  expect(adminWorkspace.structuredContent).toMatchObject({
+    target: 'workspace',
+    members_using: 2,
+  })
+  expect(adminWorkspace.content[0]!.text).toContain(
+    '2 members have no default of their own',
+  )
+  expect(outsiderProject.content[0]!.text).toContain('"code": "not-found"')
+  expect(missingProject.content[0]!.text).toContain('"code": "invalid-input"')
+  expect(
+    rows(
+      'SELECT project_container_id, skill_shareable_id FROM project_default_skills',
+    ),
+  ).toEqual([{ project_container_id: 'p1', skill_shareable_id: skill.id }])
+
+  const cleared = await callTool('u2', 'set_default_skill', {
+    target: 'mine',
+    skill_id: null,
+  })
+  expect(cleared.structuredContent?.skill).toBeNull()
+  expect(rows('SELECT user_id FROM user_default_skills')).toEqual([])
 })
 
 test("get_skill falls back to the workspace's default skill", async () => {
@@ -387,7 +508,12 @@ test('list_skills lists the skills the user can open with the default their AI f
         made_count: 0,
       }),
     ],
-    default_chain: { user: null, workspace: null, effective: null },
+    default_chain: {
+      project: null,
+      user: null,
+      workspace: null,
+      effective: null,
+    },
   })
   expect(
     (await callTool('u2', 'list_skills')).structuredContent?.skills,

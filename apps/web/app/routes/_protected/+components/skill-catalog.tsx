@@ -26,9 +26,9 @@ import type { TKey } from '~/i18n/messages'
 import { cn } from '~/lib/utils'
 import type {
   SkillAudience,
-  SkillDefaultChain,
   SkillDefaultPlace,
 } from '~/services/skill/skill-catalog.server'
+import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
 
 const SKILL_PUBLISH_COMMAND = 'artifactshare skill publish <folder>'
 
@@ -246,7 +246,10 @@ export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
           })}
         </ol>
         <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
-          {t('skills.chain.help')} {t('skills.chain.change')}
+          {t('skills.chain.help')}{' '}
+          <Link to="/settings/skills" className={skillLinkClassName}>
+            {t('skills.chain.change')}
+          </Link>
         </p>
       </Stack>
     </section>

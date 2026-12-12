@@ -1,4 +1,5 @@
 import type { Route } from './+types/_layout'
+import { isFlagOn } from '~/lib/feature-flags.server'
 import { requireUser } from '~/middleware/context'
 import { loadSettingsShell } from './+lib/settings-request.server'
 import { settingsShellShouldRevalidate } from './+lib/shell-revalidation'
@@ -13,6 +14,7 @@ export default SettingsLayout
 
 export type SettingsLoaderData = SettingsShellData & {
   user: UserInfo
+  skillsEnabled: boolean
 }
 
 export type SettingsLayoutContext = SettingsLoaderData & {
@@ -23,10 +25,11 @@ export async function loader({
   context,
 }: Route.LoaderArgs): Promise<SettingsLoaderData> {
   const user = requireUser(context)
-  return {
-    ...(await loadSettingsShell(context)),
-    user: toUserInfo(user),
-  }
+  const [shell, skillsEnabled] = await Promise.all([
+    loadSettingsShell(context),
+    isFlagOn('skills', { workspaceId: user.workspaceId }),
+  ])
+  return { ...shell, user: toUserInfo(user), skillsEnabled }
 }
 
 export const shouldRevalidate = settingsShellShouldRevalidate

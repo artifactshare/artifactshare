@@ -55,6 +55,7 @@ import {
   type AuthenticatedCall,
 } from './authenticated-client.js'
 import { resolveProjectTarget } from './projects.js'
+import { runSkillDefaultShow } from './skill-catalog.js'
 
 type ReadCommand = 'skill get' | 'skill file' | 'skill path'
 type Outcome<T> = { data: T; error?: never } | { error: CliError; data?: never }
@@ -232,11 +233,12 @@ export async function runSkillDefault(
   const command = 'skill default'
   const [action, skill] = parsed.positionals
   const usage =
-    'Run skill default set <skill> [--project <project> | --workspace], or skill default clear [--project <project> | --workspace].'
+    'Run skill default show [--project <project>], skill default set <skill> [--project <project> | --workspace], or skill default clear [--project <project> | --workspace].'
+  if (action === 'show') return await runSkillDefaultShow(parsed, mode)
   if (action !== 'set' && action !== 'clear')
     return writeFailure(
       command,
-      validationError('Say set or clear.', usage),
+      validationError('Say show, set, or clear.', usage),
       mode,
     )
   if ((action === 'set') !== (skill !== undefined))

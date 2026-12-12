@@ -13,12 +13,16 @@ import type { SessionUser } from '~/lib/user'
 import {
   authorizeAgentArtifactRead,
   openShareable,
-  projectActionAllowedSql,
   visibleShareables,
 } from '~/modules/access'
 import { getArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 import type { SkillChoice } from './skill-check'
+import {
+  SKILL_DEFAULT_LEVELS,
+  skillDefaultChain,
+  type SkillDefaultChain,
+} from './skill-default-chain.server'
 import { SKILL_ENTRYPOINT } from './skill-manifest.server'
 import { isSkillScript } from './skill-run-policy.server'
 
@@ -106,13 +110,19 @@ export type SkillRequest =
   | { kind: 'none' }
 
 export type ChooseSkillResult =
-  | { kind: 'ok'; source: SkillChoiceSource; skill: LoadedSkill }
+  | {
+      kind: 'ok'
+      source: SkillChoiceSource
+      skill: LoadedSkill
+      chain: SkillDefaultChain | null
+    }
   | { kind: 'declined' }
   | {
       kind: 'no-skill'
       nameMatch: 'none' | 'many' | null
       candidates: SkillCandidate[]
       more: boolean
+      chain: SkillDefaultChain | null
     }
   | { kind: 'project-not-found' }
   | { kind: 'artifact-not-found' }
@@ -145,6 +155,7 @@ export async function chooseSkill(
       return {
         kind: 'no-skill',
         nameMatch: null,
+        chain: found.chain,
         ...(await skillCandidates(db, reader)),
       }
     }
@@ -189,18 +200,20 @@ async function skillByName(
   const [only, ...others] = matches
   if (only && others.length === 0) {
     const skill = await loadSkill(db, reader, only.id, null)
-    if (skill) return { kind: 'ok', source: 'requested', skill }
+    if (skill) return { kind: 'ok', source: 'requested', skill, chain: null }
   }
   if (others.length > 0)
     return {
       kind: 'no-skill',
       nameMatch: 'many',
+      chain: null,
       candidates: matches.slice(0, SKILL_CANDIDATE_LIMIT),
       more: matches.length > SKILL_CANDIDATE_LIMIT,
     }
   return {
     kind: 'no-skill',
     nameMatch: 'none',
+    chain: null,
     ...(await skillCandidates(db, reader)),
   }
 }
@@ -257,8 +270,9 @@ export type SkillToFollow =
       kind: 'ok'
       source: Exclude<SkillChoiceSource, 'requested'>
       skill: LoadedSkill
+      chain: SkillDefaultChain
     }
-  | { kind: 'none' }
+  | { kind: 'none'; chain: SkillDefaultChain }
   | { kind: 'project-not-found' }
   | { kind: 'artifact-not-found' }
 
@@ -280,16 +294,19 @@ export async function skillToFollow(
     projectId = file.projectId
     previous = file.previousSkillId
   } else projectId = target.projectId
-  const candidates = await defaultSkillCandidates(db, reader.user, projectId)
-  if (candidates === null) return { kind: 'project-not-found' }
+  const chain = await skillDefaultChain(db, reader, projectId)
+  if (chain === null) return { kind: 'project-not-found' }
   for (const candidate of [
     ...(previous ? [{ source: 'artifact' as const, skillId: previous }] : []),
-    ...candidates,
+    ...SKILL_DEFAULT_LEVELS.flatMap((level) => {
+      const skill = chain[level]
+      return skill ? [{ source: level, skillId: skill.id }] : []
+    }),
   ]) {
     const skill = await loadSkill(db, reader, candidate.skillId, null)
-    if (skill) return { kind: 'ok', source: candidate.source, skill }
+    if (skill) return { kind: 'ok', source: candidate.source, skill, chain }
   }
-  return { kind: 'none' }
+  return { kind: 'none', chain }
 }
 
 async function artifactSkillContext(
@@ -525,69 +542,6 @@ async function loadSkill(
       script: isSkillScript(row.path),
     })),
   }
-}
-
-async function defaultSkillCandidates(
-  db: Kysely<DB>,
-  user: SessionUser,
-  projectId: string | null,
-): Promise<Array<{
-  source: 'project' | 'user' | 'workspace'
-  skillId: string
-}> | null> {
-  const [project, mine, workspace] = await Promise.all([
-    projectId === null
-      ? null
-      : db
-          .selectFrom('artifact_containers as project')
-          .innerJoin('users as viewer', (join) =>
-            join.on('viewer.id', '=', user.id),
-          )
-          .leftJoin(
-            'project_default_skills',
-            'project_default_skills.project_container_id',
-            'project.id',
-          )
-          .select('project_default_skills.skill_shareable_id')
-          .where('project.id', '=', projectId)
-          .where('project.kind', '=', 'project')
-          .where(
-            projectActionAllowedSql(
-              'project',
-              { row: 'viewer' },
-              'project.view',
-            ),
-          )
-          .executeTakeFirst(),
-    db
-      .selectFrom('user_default_skills')
-      .select('skill_shareable_id')
-      .where('user_id', '=', user.id)
-      .where('workspace_id', '=', user.workspaceId)
-      .executeTakeFirst(),
-    db
-      .selectFrom('workspace_skill_settings')
-      .select('default_skill_shareable_id')
-      .where('workspace_id', '=', user.workspaceId)
-      .executeTakeFirst(),
-  ])
-  if (project === undefined) return null
-  return [
-    ...(project?.skill_shareable_id
-      ? [{ source: 'project' as const, skillId: project.skill_shareable_id }]
-      : []),
-    ...(mine
-      ? [{ source: 'user' as const, skillId: mine.skill_shareable_id }]
-      : []),
-    ...(workspace?.default_skill_shareable_id
-      ? [
-          {
-            source: 'workspace' as const,
-            skillId: workspace.default_skill_shareable_id,
-          },
-        ]
-      : []),
-  ]
 }
 
 async function recordSkillRead(

@@ -354,6 +354,7 @@ test('lists the skills with who can use them, where they are defaults, and the d
     },
   ])
   expect(body.default_chain).toEqual({
+    project: null,
     user: { id: skill.id, name: 'weekly-report', title: 'weekly-report' },
     workspace: null,
     effective: 'user',

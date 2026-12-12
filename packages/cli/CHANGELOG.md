@@ -7,6 +7,7 @@ For user-facing announcements, see https://artifactshare.com/updates?product=cli
 
 - See which skills there are. `skill list` lists the skills of the workspace you can open, with who can use each (`audience`), where it is a default (`defaults`: the workspace, your own, and the projects you can see), how many files you can open were made with it (`made_count`), and whether it has scripts. It ends with the skill your AI uses when the project you post to has no default (`data.default_chain`).
 - `skill show <skill>` describes one skill: the instructions to give your AI (`data.asks`), who can use it, where it is a default, and the latest files made with it that you can open (`data.made`). Update the bundled skill to version 80.
+- See which default skill applies. `skill default show --project <project>` prints the defaults your AI looks through when you post to that project, in order (the project's, your own, the workspace's), and which one applies; without `--project` it does the same for a post outside a project. `--json` returns `data.project`, `data.user`, and `data.workspace` (each the skill set there that you can open, or null), `data.effective`, and `data.destination`. `data.default_chain` in `skill list` and `skill show` now also has `project`, always null there.
 
 ## 0.29.0 - 2026-12-12
 

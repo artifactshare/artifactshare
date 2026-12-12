@@ -88,7 +88,7 @@ export function decisionEmail(
   const locale = applicantLocale(notice.applicantLocale)
   const name = notice.applicantName?.trim() || notice.applicantEmail
   const workspace = notice.workspaceName.replace(/[\r\n]+/g, ' ')
-  const skillsUrl = new URL('/settings/general#skills', origin).toString()
+  const skillsUrl = new URL('/settings/workspace-skills', origin).toString()
   const pageUrl = new URL(
     `${locale === 'ja' ? '/ja' : ''}${EARLY_ACCESS_PATH}`,
     origin,

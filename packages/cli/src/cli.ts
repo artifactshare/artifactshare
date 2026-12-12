@@ -2208,11 +2208,11 @@ Common failures:
 const skillDefaultDefinition = define({
   name: 'default',
   description:
-    "Set or clear a project's default skill, your own, or the workspace's.",
+    "Show which default skill applies, or set or clear a project's default skill, your own, or the workspace's.",
   toKebab: true,
   args: {
     ...commonArgs,
-    action: { type: 'positional', description: 'set or clear' },
+    action: { type: 'positional', description: 'show, set, or clear' },
     skill: {
       type: 'positional',
       required: false,
@@ -2222,7 +2222,7 @@ const skillDefaultDefinition = define({
       type: 'string',
       toKebab: true,
       description:
-        "Set this project's default, by id or exact name (default: your own default)",
+        'The project, by id or exact name: show the defaults for posting to it, or set its default (default: your own default)',
     },
     workspace: {
       type: 'boolean',
@@ -2230,13 +2230,19 @@ const skillDefaultDefinition = define({
         "Set the workspace's default skill (workspace admins only); agents read it when neither the project nor the member has one",
     },
   },
-  examples: `npx --yes @artifactshare/cli skill default set <skill-id> --project <project-id> --json
+  examples: `npx --yes @artifactshare/cli skill default show --project <project-id>
+npx --yes @artifactshare/cli skill default show --json
+npx --yes @artifactshare/cli skill default set <skill-id> --project <project-id> --json
 npx --yes @artifactshare/cli skill default set <skill-id> --json
 npx --yes @artifactshare/cli skill default clear --project <project-id> --json
 npx --yes @artifactshare/cli skill default set <skill-id> --workspace --json
 
 Agents read the project's default first, then the member's own, then the
-workspace's. A project's default is set by its managers or a workspace admin,
+workspace's. skill default show prints that order for a project, or for a post
+outside a project, and which one applies: data.project, data.user and
+data.workspace are the skills set there that you can open (null when none),
+data.effective names the one that applies, and data.destination the project.
+A project's default is set by its managers or a workspace admin,
 and the workspace's by a workspace admin; it must be shared with the whole
 workspace. The skill must
 be one of this workspace that you can open. A project's default must also be

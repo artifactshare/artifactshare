@@ -1,0 +1,223 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { sessionUser } from '~/test/auth-fixtures'
+import { r2OnMemory } from '~/test/r2-on-memory'
+import { actionArgs, loaderArgs } from '~/test/route-args'
+import { publishSkillFolder, seedSkillWorkspaces } from '~/test/skill-fixtures'
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
+import type { DB } from '~/types/db'
+import type { Kysely } from 'kysely'
+
+const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
+const state = vi.hoisted(() => ({
+  bucket: null as R2Bucket | null,
+  devFlags: 'skills',
+}))
+vi.mock('cloudflare:workers', async () => {
+  const { createD1MockFromSqliteRef } = await import('~/test/sqlite-fixture')
+  return {
+    env: {
+      APP_ENV: 'development',
+      DB: createD1MockFromSqliteRef(sqliteRef),
+      get DEV_FLAGS() {
+        return state.devFlags
+      },
+      get BUCKET() {
+        return state.bucket
+      },
+    },
+  }
+})
+import { setDefaultSkill } from '~/services/skill/skill-defaults.server'
+import { updateWorkspaceSkillSettings } from '~/services/skill/workspace-skill-settings.server'
+import { action, loader } from './skills'
+import {
+  action as workspaceAction,
+  loader as workspaceLoader,
+} from './workspace-skills'
+
+const AT = '2026-01-01T00:00:00.000Z'
+const owner = sessionUser({ hd: 'example.com', selfUploadEnabled: true })
+const member = sessionUser({
+  id: 'u2',
+  email: 'u2@example.test',
+  hd: 'example.com',
+  selfUploadEnabled: true,
+})
+const admin = sessionUser({ id: 'u3', email: 'u3@example.test' })
+let db: Kysely<DB>
+
+beforeEach(() => {
+  const fixture = createMigratedInMemoryDb()
+  sqliteRef.current = fixture.sqlite
+  db = fixture.db as Kysely<DB>
+  state.bucket = r2OnMemory()
+  state.devFlags = 'skills'
+  seedSkillWorkspaces(fixture.sqlite)
+  fixture.sqlite.exec(`
+    INSERT INTO artifact_containers (
+      id, workspace_id, kind, owner_user_id, created_by_id, name, created_at,
+      updated_at, base_visibility, workspace_default_role
+    ) VALUES ('p2', 'ws1', 'project', NULL, 'u1', 'Plain', '${AT}', '${AT}', 'workspace', 'contributor');
+    UPDATE artifact_containers SET workspace_default_role = 'contributor' WHERE id = 'p1';
+  `)
+})
+
+afterEach(() => {
+  sqliteRef.current?.close()
+  sqliteRef.current = null
+})
+
+async function workspaceSkill(name: string, title = name) {
+  const skill = await publishSkillFolder(owner, {
+    'SKILL.md': `---\nname: ${name}\ndescription: Writes ${name}.\n---\n\n# ${name}\n`,
+  })
+  sqliteRef
+    .current!.prepare(
+      "UPDATE shareables SET visibility = 'workspace', title_override = ? WHERE id = ?",
+    )
+    .run(title, skill.id)
+  return skill
+}
+
+function post(path: string, user = member, fields: Record<string, string>) {
+  return actionArgs({
+    user,
+    request: new Request(`https://artifactshare.test/settings/${path}`, {
+      method: 'POST',
+      body: new URLSearchParams(fields),
+    }),
+  })
+}
+
+async function myPage(user = member) {
+  return await loader(
+    loaderArgs({ user, url: 'https://artifactshare.test/settings/skills' }),
+  )
+}
+
+test('shows, for each destination, the skill that applies and the level that decides it', async () => {
+  const house = await workspaceSkill('house', '社内標準')
+  const minutes = await workspaceSkill('minutes', '議事録')
+  const proposal = await workspaceSkill('proposal', '提案書')
+  await updateWorkspaceSkillSettings(db, admin, { defaultSkillId: house.id })
+  await setDefaultSkill(db, owner, { projectId: 'p1', skillId: proposal.id })
+
+  const before = await myPage()
+  expect(before.mine).toBeNull()
+  expect(before.workspace?.title).toBe('社内標準')
+  expect(before.choices.map((choice) => choice.title).sort()).toEqual(
+    ['提案書', '社内標準', '議事録'].sort(),
+  )
+  const rows = (page: Awaited<ReturnType<typeof myPage>>) =>
+    page.destinations.map((row) => [
+      row.project?.name ?? null,
+      row.skill?.title ?? null,
+      row.level,
+    ])
+  expect(rows(before)).toEqual(
+    expect.arrayContaining([
+      ['Reports', '提案書', 'project'],
+      ['Plain', '社内標準', 'workspace'],
+      [null, '社内標準', 'workspace'],
+    ]),
+  )
+  expect(before.destinations.at(-1)?.project).toBeNull()
+
+  const saved = await action(
+    post('skills', member, {
+      intent: 'set-my-default-skill',
+      skillId: minutes.id,
+    }),
+  )
+  expect(saved).toMatchObject({ data: { ok: true, code: 'saved' } })
+  const after = await myPage()
+  expect(after.mine?.id).toBe(minutes.id)
+  expect(rows(after)).toEqual(
+    expect.arrayContaining([
+      ['Reports', '提案書', 'project'],
+      ['Plain', '議事録', 'user'],
+      [null, '議事録', 'user'],
+    ]),
+  )
+
+  await action(
+    post('skills', member, { intent: 'set-my-default-skill', skillId: 'none' }),
+  )
+  expect((await myPage()).mine).toBeNull()
+})
+
+test('refuses a skill the member cannot open as their default', async () => {
+  const secret = await publishSkillFolder(owner, {
+    'SKILL.md': '---\nname: secret\ndescription: Hidden.\n---\n\n# secret\n',
+  })
+  const result = await action(
+    post('skills', member, {
+      intent: 'set-my-default-skill',
+      skillId: secret.id,
+    }),
+  )
+  expect(result).toMatchObject({
+    data: { ok: false, code: 'skill-not-found' },
+    init: { status: 400 },
+  })
+  expect((await myPage()).mine).toBeNull()
+})
+
+test('both pages are not found while skills are off for the workspace', async () => {
+  state.devFlags = ''
+  await expect(myPage()).rejects.toMatchObject({ status: 404 })
+  await expect(
+    workspaceLoader(
+      loaderArgs({
+        user: admin,
+        url: 'https://artifactshare.test/settings/workspace-skills',
+      }),
+    ),
+  ).rejects.toMatchObject({ status: 404 })
+  await expect(
+    action(
+      post('skills', member, {
+        intent: 'set-my-default-skill',
+        skillId: 'none',
+      }),
+    ),
+  ).rejects.toMatchObject({ status: 404 })
+  state.devFlags = 'skills'
+  await expect(myPage()).resolves.toMatchObject({ mine: null })
+})
+
+test('only owners and admins change the workspace default, and the page says how many members it reaches', async () => {
+  const house = await workspaceSkill('house')
+  const minutes = await workspaceSkill('minutes')
+  await setDefaultSkill(db, owner, { projectId: null, skillId: minutes.id })
+
+  const fields = {
+    intent: 'update-skill-settings',
+    defaultSkillId: house.id,
+    followSources: 'off',
+  }
+  expect(
+    await workspaceAction(post('workspace-skills', member, fields)),
+  ).toMatchObject({
+    data: { ok: false, code: 'forbidden' },
+    init: { status: 403 },
+  })
+  expect(
+    await workspaceAction(post('workspace-skills', admin, fields)),
+  ).toMatchObject({
+    data: { ok: true, code: 'skills-saved' },
+  })
+
+  const page = await workspaceLoader(
+    loaderArgs({
+      user: member,
+      url: 'https://artifactshare.test/settings/workspace-skills',
+    }),
+  )
+  expect(page).toMatchObject({
+    defaultSkillId: house.id,
+    followSources: false,
+    fallbackCount: 2,
+  })
+})

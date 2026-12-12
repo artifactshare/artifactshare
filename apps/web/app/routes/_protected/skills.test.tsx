@@ -75,6 +75,7 @@ const withSkills: SkillsPageData = {
   catalog: {
     skills: SKILLS,
     chain: {
+      project: null,
       user: null,
       workspace: { id: 'house', name: 'house', title: 'House HTML' },
       effective: 'workspace',
@@ -93,6 +94,7 @@ describe('/skills', () => {
     )
     expect(html.match(/aria-current="true"/g)).toHaveLength(1)
     expect(html).toContain('href="/skills/about"')
+    expect(html).toMatch(/href="\/settings\/skills"[^>]*>Change your default</)
   })
 
   test('lists each skill with who can use it, where it is the default and the files made', () => {
@@ -130,7 +132,7 @@ describe('/skills', () => {
     const html = render('/skills', {
       catalog: {
         skills: [],
-        chain: { user: null, workspace: null, effective: null },
+        chain: { project: null, user: null, workspace: null, effective: null },
       },
     })
     expect(html).toContain('This workspace has no skills yet')

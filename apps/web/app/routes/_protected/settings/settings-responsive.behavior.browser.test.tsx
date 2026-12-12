@@ -278,6 +278,7 @@ const shell: SettingsLoaderData = {
   },
   currentUserIsAdmin: true,
   currentUserRole: 'owner',
+  skillsEnabled: false,
   user: {
     id: 'owner',
     name: 'Owner',

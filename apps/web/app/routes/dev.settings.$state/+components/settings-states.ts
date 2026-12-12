@@ -112,6 +112,7 @@ function shell(
     },
     currentUserIsAdmin: role !== 'member',
     currentUserRole: role,
+    skillsEnabled: false,
     user: { ...user, image: null, initial: user.name.charAt(0) },
   }
 }

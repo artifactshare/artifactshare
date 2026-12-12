@@ -1,5 +1,6 @@
+import { CaretDownIcon, PuzzlePieceIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
-import { useRevalidator } from 'react-router'
+import { Link, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
@@ -14,17 +15,36 @@ import {
   DialogTitle,
 } from '~/components/ui/dialog'
 import { Label } from '~/components/ui/label'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '~/components/ui/popover'
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '~/components/ui/sheet'
+import { useMediaQuery } from '~/hooks/use-media-query'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { saveDefaultSkill } from '~/lib/skill-default'
 import { cn } from '~/lib/utils'
+import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
 import type { ProjectSkillChoice } from '~/services/skill/skill-defaults.server'
 
 export type ProjectDefaultSkill = {
-  current: { id: string; name: string } | null
+  chain: SkillDefaultChain
   choices: ProjectSkillChoice[] | null
+  canChangeWorkspace: boolean
 }
+
+type CurrentSkill = { id: string; title: string } | null
 
 const NO_SKILL = 'none'
 
@@ -41,7 +61,7 @@ export function ProjectDefaultSkillDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
   projectId: string
-  current: ProjectDefaultSkill['current']
+  current: CurrentSkill
   choices: ProjectSkillChoice[]
 }) {
   if (!open) return null
@@ -63,7 +83,7 @@ function ProjectDefaultSkillDialogContent({
 }: {
   onOpenChange: (open: boolean) => void
   projectId: string
-  current: ProjectDefaultSkill['current']
+  current: CurrentSkill
   choices: ProjectSkillChoice[]
 }) {
   const { t } = useT()
@@ -97,7 +117,7 @@ function ProjectDefaultSkillDialogContent({
     onOpenChange(false)
     toast.success(
       skill
-        ? t('project.defaultSkill.saved', { name: skill.name })
+        ? t('project.defaultSkill.saved', { name: skill.title })
         : t('project.defaultSkill.cleared'),
     )
   }
@@ -131,7 +151,7 @@ function ProjectDefaultSkillDialogContent({
               <SkillOption
                 key={choice.id}
                 value={choice.id}
-                title={choice.name}
+                title={choice.title}
                 detail={choice.description}
                 unavailable={
                   choice.membersCanOpen
@@ -224,3 +244,239 @@ function SkillOption({
     </Label>
   )
 }
+
+const PHONE_QUERY = '(max-width: 519.98px)'
+
+type ChainLevel = 'project' | 'user' | 'workspace'
+
+const LEVELS: ChainLevel[] = ['project', 'user', 'workspace']
+
+const LEVEL_TITLE: Record<ChainLevel, TKey> = {
+  project: 'project.skillChain.project',
+  user: 'project.skillChain.user',
+  workspace: 'project.skillChain.workspace',
+}
+
+const APPLIES_AS: Record<ChainLevel, TKey> = {
+  project: 'project.skillChain.appliesProject',
+  user: 'project.skillChain.appliesUser',
+  workspace: 'project.skillChain.appliesWorkspace',
+}
+
+const SHADOWED_BY: Record<ChainLevel, TKey> = {
+  project: 'project.skillChain.shadowedByProject',
+  user: 'project.skillChain.shadowedByUser',
+  workspace: 'project.skillChain.shadowedByUser',
+}
+
+export function ProjectSkillChain({
+  skill,
+  onChangeProject,
+}: {
+  skill: ProjectDefaultSkill
+  onChangeProject: () => void
+}) {
+  const { t } = useT()
+  const isPhone = useMediaQuery(PHONE_QUERY)
+  const [open, setOpen] = useState(false)
+  const { chain } = skill
+  const applied = chain.effective ? chain[chain.effective] : null
+  const summary =
+    chain.effective && applied
+      ? t(APPLIES_AS[chain.effective], { title: applied.title })
+      : t('project.skillChain.noneApplies')
+  const changeProject = () => {
+    setOpen(false)
+    onChangeProject()
+  }
+  const trigger = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-auto min-h-7 max-w-full gap-1.5 py-0.5 text-xs whitespace-normal"
+      aria-label={t('project.skillChain.open', { summary })}
+    >
+      <PuzzlePieceIcon size={14} aria-hidden="true" className="shrink-0" />
+      <span className="min-w-0 text-left [overflow-wrap:anywhere]">
+        {summary}
+      </span>
+      <CaretDownIcon size={12} aria-hidden="true" className="shrink-0" />
+    </Button>
+  )
+  const body = (
+    <ChainSteps
+      skill={skill}
+      onChangeProject={skill.choices ? changeProject : null}
+    />
+  )
+  if (isPhone)
+    return (
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger asChild>{trigger}</SheetTrigger>
+        <SheetContent side="bottom" className="gap-0 rounded-t-xl">
+          <SheetHeader>
+            <SheetTitle>{t('project.skillChain.title')}</SheetTitle>
+            <SheetClose asChild>
+              <Button variant="ghost" size="sm">
+                {t('project.skillChain.close')}
+              </Button>
+            </SheetClose>
+          </SheetHeader>
+          <SheetDescription className="px-4 pt-3 text-xs">
+            {t('project.skillChain.body')}
+          </SheetDescription>
+          <div className="overflow-y-auto px-4 pb-6">{body}</div>
+        </SheetContent>
+      </Sheet>
+    )
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={8}
+        aria-labelledby="project-skill-chain-title"
+        className="w-96 max-w-(--radix-popover-content-available-width) p-4"
+      >
+        <Stack gap="1">
+          <h2
+            id="project-skill-chain-title"
+            className="text-foreground m-0 text-sm font-semibold"
+          >
+            {t('project.skillChain.title')}
+          </h2>
+          <p className="text-muted-foreground m-0 text-xs leading-5">
+            {t('project.skillChain.body')}
+          </p>
+        </Stack>
+        {body}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function ChainSteps({
+  skill,
+  onChangeProject,
+}: {
+  skill: ProjectDefaultSkill
+  onChangeProject: (() => void) | null
+}) {
+  const { t } = useT()
+  const { chain } = skill
+  const usedIndex = chain.effective ? LEVELS.indexOf(chain.effective) : -1
+  const note = (index: number): string => {
+    if (index === usedIndex) return t('project.skillChain.used')
+    return t(SHADOWED_BY[LEVELS[usedIndex] ?? 'project'])
+  }
+  const action = (level: ChainLevel) => {
+    if (level === 'project')
+      return onChangeProject ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={t('project.defaultSkill.changeLabel')}
+          onClick={onChangeProject}
+        >
+          {t('project.defaultSkill.change')}
+        </Button>
+      ) : (
+        <span className="text-muted-foreground text-xs">
+          {t('project.skillChain.adminsChange')}
+        </span>
+      )
+    if (level === 'user')
+      return (
+        <Link
+          to="/settings/skills"
+          className={chainLinkClassName}
+          aria-label={t('project.skillChain.changeMine')}
+        >
+          {t('project.defaultSkill.change')}
+        </Link>
+      )
+    return skill.canChangeWorkspace ? (
+      <Link
+        to="/settings/workspace-skills"
+        className={chainLinkClassName}
+        aria-label={t('project.skillChain.changeWorkspace')}
+      >
+        {t('project.defaultSkill.change')}
+      </Link>
+    ) : (
+      <span className="text-muted-foreground text-xs">
+        {t('project.skillChain.adminsChange')}
+      </span>
+    )
+  }
+  return (
+    <div className="mt-3">
+      <Stack gap="3">
+        <ol className="border-divider m-0 flex list-none flex-col border-t p-0">
+          {LEVELS.map((level, index) => {
+            const used = index === usedIndex
+            const ref = chain[level]
+            return (
+              <li
+                key={level}
+                aria-current={used ? 'step' : undefined}
+                className="border-divider flex items-start gap-3 border-b py-3"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
+                    used
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-divider text-muted-foreground',
+                  )}
+                >
+                  {index + 1}
+                </span>
+                <Stack gap="0.5" className="min-w-0 flex-1">
+                  <span className="text-muted-foreground text-xs">
+                    {t(LEVEL_TITLE[level])}
+                  </span>
+                  <span
+                    className={cn(
+                      'text-sm [overflow-wrap:anywhere]',
+                      used
+                        ? 'text-foreground font-semibold'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {ref?.title ?? t('project.skillChain.unset')}
+                  </span>
+                  {ref ? (
+                    <span
+                      className={cn(
+                        'text-xs',
+                        used
+                          ? 'text-link font-medium'
+                          : 'text-muted-foreground',
+                      )}
+                    >
+                      {note(index)}
+                    </span>
+                  ) : null}
+                </Stack>
+                <div className="shrink-0">{action(level)}</div>
+              </li>
+            )
+          })}
+        </ol>
+        <p className="text-muted-foreground m-0 text-xs leading-5">
+          {t('project.skillChain.byName')}{' '}
+          <Link to="/skills" className={chainLinkClassName}>
+            {t('project.skillChain.catalog')}
+          </Link>
+        </p>
+      </Stack>
+    </div>
+  )
+}
+
+const chainLinkClassName =
+  'text-link text-xs font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'

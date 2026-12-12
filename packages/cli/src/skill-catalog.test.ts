@@ -31,11 +31,19 @@ const ENTRY = {
   mine: false,
 }
 const CHAIN = {
+  project: null,
   user: { id: 'skl1234567', name: 'weekly-report', title: 'Weekly report' },
   workspace: null,
   effective: 'user',
 }
 const LIST = { skills: [ENTRY], default_chain: CHAIN }
+const PROJECT_CHAIN = {
+  destination: { id: 'prj1', name: 'Reports' },
+  project: { id: 'skl7654321', name: 'proposal', title: 'Proposal' },
+  user: CHAIN.user,
+  workspace: { id: 'skl1111111', name: 'house', title: 'House HTML' },
+  effective: 'project',
+}
 const SHOW = {
   skill: ENTRY,
   default_chain: CHAIN,
@@ -83,6 +91,23 @@ function catalogServer(served: string[]) {
       response.end(JSON.stringify(body))
     }
     if (request.url === '/api/cli/skills') return json(200, LIST)
+    if (request.url === '/api/cli/projects')
+      return json(200, {
+        projects: [
+          {
+            id: 'prj1',
+            name: 'Reports',
+            description: null,
+            base_visibility: 'workspace',
+            file_count: 0,
+            updated_at: null,
+          },
+        ],
+      })
+    if (request.url === '/api/cli/skills/default/chain?project_id=prj1')
+      return json(200, PROJECT_CHAIN)
+    if (request.url === '/api/cli/skills/default/chain')
+      return json(200, { ...CHAIN, destination: null })
     if (request.url === '/api/cli/skills/skl1234567/details')
       return json(200, SHOW)
     return json(404, { error: { code: 'not-found', message: 'Not found.' } })
@@ -150,7 +175,12 @@ test('skill list for people prints a table and ends with the skill the AI uses w
     'skill list',
     {
       skills: [],
-      default_chain: { user: null, workspace: null, effective: null },
+      default_chain: {
+        project: null,
+        user: null,
+        workspace: null,
+        effective: null,
+      },
     },
     { json: false },
   )
@@ -170,4 +200,89 @@ test('skill show for people prints what to tell the AI and the files made with i
   expect(output).toContain(
     'Week 48 (v2, Sato, 2026-12-02) https://artifactshare.test/a/art1234567',
   )
+})
+
+test('skill default show prints the chain for a project by name, or for a post outside a project', async () => {
+  const served: string[] = []
+  await withServer(catalogServer(served), async (baseUrl) => {
+    const forProject = await runAsync(
+      [
+        'skill',
+        'default',
+        'show',
+        '--project',
+        'Reports',
+        '--base-url',
+        baseUrl,
+        '--json',
+      ],
+      env(),
+    )
+    assert.deepEqual(
+      expectSuccess(forProject, 'skill default').data,
+      PROJECT_CHAIN,
+    )
+    const outside = await runAsync(
+      ['skill', 'default', 'show', '--base-url', baseUrl, '--json'],
+      env(),
+    )
+    assert.deepEqual(expectSuccess(outside, 'skill default').data, {
+      ...CHAIN,
+      destination: null,
+    })
+    expectFailure(
+      await runAsync(
+        [
+          'skill',
+          'default',
+          'show',
+          '--workspace',
+          '--base-url',
+          baseUrl,
+          '--json',
+        ],
+        env(),
+      ),
+      { command: 'skill default', code: 'validation_failed' },
+    )
+  })
+  assert.deepEqual(served, [
+    'GET /api/cli/projects',
+    'GET /api/cli/skills/default/chain?project_id=prj1',
+    'GET /api/cli/skills/default/chain',
+  ])
+})
+
+test('skill default show for people numbers the defaults and says which one applies', () => {
+  const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+  writeSuccess('skill default', PROJECT_CHAIN, { json: false })
+  const output = String(write.mock.calls[0]![0])
+  expect(output).toContain(
+    'When you post to "Reports", your AI reads "Proposal".',
+  )
+  expect(output).toMatch(
+    /1\. Project default\s+Proposal \(skl7654321\)\s+used/u,
+  )
+  expect(output).toMatch(
+    /2\. Your default\s+Weekly report \(skl1234567\)\s+not used: an earlier default applies/u,
+  )
+  expect(output).toMatch(/3\. Workspace default\s+House HTML/u)
+
+  writeSuccess(
+    'skill default',
+    {
+      project: null,
+      user: null,
+      workspace: null,
+      effective: null,
+      destination: null,
+    },
+    { json: false },
+  )
+  const none = String(write.mock.calls[1]![0])
+  expect(none).toContain(
+    'When you post outside a project, your AI uses no skill.',
+  )
+  expect(none).not.toContain('Project default')
+  expect(none).toMatch(/1\. Your default\s+None\s+not set/u)
 })

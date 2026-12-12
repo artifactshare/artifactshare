@@ -2080,16 +2080,33 @@ export const SkillListEntrySchema = SkillListRefSchema.extend({
 })
 export type SkillListEntry = z.infer<typeof SkillListEntrySchema>
 
+export const SkillDefaultLevelSchema = z.enum(['project', 'user', 'workspace'])
+export type SkillDefaultLevel = z.infer<typeof SkillDefaultLevelSchema>
+
 export const SkillDefaultChainSchema = z
   .object({
+    project: SkillListRefSchema.nullable(),
     user: SkillListRefSchema.nullable(),
     workspace: SkillListRefSchema.nullable(),
-    effective: z.enum(['user', 'workspace']).nullable(),
+    effective: SkillDefaultLevelSchema.nullable(),
   })
   .describe(
-    "The skill your AI reads when the destination project has no default: your own default, else the workspace's. effective names the one that applies, null when there is none.",
+    "The defaults your AI looks through, in order: the destination project's, your own, then the workspace's. Only skills you can open count. effective names the level that applies, null when there is none. Without a destination project, project is null.",
   )
 export type SkillDefaultChain = z.infer<typeof SkillDefaultChainSchema>
+
+export const SkillDefaultChainQuerySchema = z.object({
+  project_id: stringId.optional(),
+})
+
+export const SkillDefaultChainResponseSchema = SkillDefaultChainSchema.extend({
+  destination: SkillListProjectSchema.nullable().describe(
+    'The project the chain is for, null for a post outside a project.',
+  ),
+})
+export type SkillDefaultChainResponse = z.infer<
+  typeof SkillDefaultChainResponseSchema
+>
 
 export const SkillListResponseSchema = z.object({
   skills: z.array(SkillListEntrySchema),

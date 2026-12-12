@@ -26,6 +26,7 @@ const DATA: SkillDetailPageData = {
     madeCount: 2,
   },
   chain: {
+    project: null,
     user: { id: 's1', name: 'proposal', title: 'Proposal' },
     workspace: null,
     effective: 'user',
@@ -133,5 +134,12 @@ test('with no openable files made, says so', () => {
   const html = render({ ...DATA, made: [], skillMd: null })
   expect(html).toContain(
     'None of the files you can open were made with this skill yet.',
+  )
+})
+
+test('points to the settings page for your own default and each destination', () => {
+  const html = render(DATA)
+  expect(html).toMatch(
+    /href="\/settings\/skills"[^>]*>See your default and the skill used for each destination</,
   )
 })

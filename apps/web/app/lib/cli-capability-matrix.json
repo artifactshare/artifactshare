@@ -2631,6 +2631,7 @@
     {
       "id": "cap:skill default",
       "cli_commands": ["skill default"],
+      "mcp_tools": ["set_default_skill"],
       "surfaces": {
         "cli_help": {
           "kind": "generated",
@@ -2656,12 +2657,32 @@
           "reason": "agent_surface はこの能力の掲載面ではない"
         },
         "mcp_tools": {
-          "kind": "out_of_scope",
-          "reason": "mcp_tools はこの能力の掲載面ではない"
+          "kind": "reference",
+          "path": "apps/web/app/services/mcp/skill-default-tools.server.ts",
+          "identifier": "set_default_skill",
+          "recovery_identifier": "Call it only when the user asks to change a default",
+          "scope": {
+            "kind": "mcp_tool",
+            "name": "set_default_skill"
+          },
+          "contract_identifiers": {
+            "mcp_name": ["'set_default_skill'"],
+            "mcp_description": ["Change a default skill"],
+            "mcp_input": ["target", "project_id", "skill_id"],
+            "mcp_output": ["target", "project", "skill", "members_using"],
+            "mcp_recovery": [
+              "Call it only when the user asks to change a default"
+            ]
+          }
         }
       },
       "owners": {
         "cli_command": ["cli_help"],
+        "mcp_name": ["mcp_tools"],
+        "mcp_description": ["mcp_tools"],
+        "mcp_input": ["mcp_tools"],
+        "mcp_output": ["mcp_tools"],
+        "mcp_recovery": ["mcp_tools"],
         "cli_option": ["cli_help"],
         "cli_json": ["cli_help"],
         "cli_auth": ["cli_help"]
@@ -2680,6 +2701,13 @@
           "--project",
           "--workspace"
         ]
+      },
+      "input_parity": {
+        "mcp_to_cli": {
+          "target": "--workspace",
+          "project_id": "--project",
+          "skill_id": "<positional>"
+        }
       }
     },
     {
@@ -3259,7 +3287,8 @@
               "skill",
               "candidates",
               "more_candidates",
-              "name_match"
+              "name_match",
+              "resolution"
             ],
             "mcp_recovery": ["skill is null when there is none to follow"]
           }

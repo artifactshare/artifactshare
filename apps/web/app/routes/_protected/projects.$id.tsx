@@ -3,7 +3,6 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { cn } from '~/lib/utils'
 import {
   Form,
-  Link,
   redirect,
   useActionData,
   useFetcher,
@@ -29,12 +28,12 @@ import {
 } from './+components/project-member-count'
 import { ProjectSlackDialog } from './+components/project-slack-dialog'
 import { isFlagOn } from '~/lib/feature-flags.server'
-import {
-  projectDefaultSkills,
-  projectSkillChoices,
-} from '~/services/skill/skill-defaults.server'
+import { isHomeWorkspaceAdmin } from '~/modules/access'
+import { skillDefaultChain } from '~/services/skill/skill-default-chain.server'
+import { projectSkillChoices } from '~/services/skill/skill-defaults.server'
 import {
   ProjectDefaultSkillDialog,
+  ProjectSkillChain,
   type ProjectDefaultSkill,
 } from './+components/project-default-skill'
 import { listProjectBots } from '~/modules/membership'
@@ -159,9 +158,6 @@ const projectSummaryItemClassName =
 const projectSummaryLabelClassName = 'text-faint font-medium'
 
 const projectAudienceSummaryClassName = 'text-foreground font-medium'
-
-const projectSummaryLinkClassName =
-  'text-foreground min-w-0 truncate font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
 const projectVisibilityClassName = 'text-xs py-1 px-2 leading-tight'
 
@@ -369,19 +365,12 @@ async function loadProjectDefaultSkill(
 ): Promise<ProjectDefaultSkill | null> {
   if (!(await isFlagOn('skills', { workspaceId: user.workspaceId })))
     return null
-  const [current, choices] = await Promise.all([
-    projectDefaultSkills(
-      db,
-      {
-        kind: 'workspace',
-        viewerUserId: user.id,
-        workspaceId: user.workspaceId,
-      },
-      projectId,
-    ),
+  const [chain, choices, canChangeWorkspace] = await Promise.all([
+    skillDefaultChain(db, { user, agent: null }, projectId),
     canEditProject ? projectSkillChoices(db, user, projectId) : null,
+    isHomeWorkspaceAdmin(db, user, user.workspaceId),
   ])
-  return { current: current.get(projectId) ?? null, choices }
+  return chain ? { chain, choices, canChangeWorkspace } : null
 }
 
 async function loadSharedProject(
@@ -811,7 +800,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
           open={openDialog === 'defaultSkill'}
           onOpenChange={(open) => setOpenDialog(open ? 'defaultSkill' : null)}
           projectId={project.id}
-          current={loaderData.defaultSkill.current}
+          current={loaderData.defaultSkill.chain.project}
           choices={loaderData.defaultSkill.choices}
         />
       ) : null}
@@ -923,53 +912,14 @@ function MemberSummaryStrip({
             <span className={projectSummaryLabelClassName}>
               {t('project.defaultSkill.label')}
             </span>
-            {defaultSkill.current ? (
-              <Link
-                to={`/a/${defaultSkill.current.id}`}
-                className={projectSummaryLinkClassName}
-              >
-                {defaultSkill.current.name}
-              </Link>
-            ) : (
-              <span>{t('project.defaultSkill.none')}</span>
-            )}
-            {defaultSkill.choices ? (
-              <DefaultSkillAction
-                hasDefault={defaultSkill.current !== null}
-                onClick={onDefaultSkillChange}
-              />
-            ) : null}
+            <ProjectSkillChain
+              skill={defaultSkill}
+              onChangeProject={onDefaultSkillChange}
+            />
           </span>
         ) : null}
       </>
     </div>
-  )
-}
-
-function DefaultSkillAction({
-  hasDefault,
-  onClick,
-}: {
-  hasDefault: boolean
-  onClick: () => void
-}) {
-  const { t } = useT()
-  return (
-    <Button
-      type="button"
-      variant="link"
-      className="h-auto p-0 text-xs"
-      aria-label={t(
-        hasDefault
-          ? 'project.defaultSkill.changeLabel'
-          : 'project.defaultSkill.setLabel',
-      )}
-      onClick={onClick}
-    >
-      {t(
-        hasDefault ? 'project.defaultSkill.change' : 'project.defaultSkill.set',
-      )}
-    </Button>
   )
 }
 

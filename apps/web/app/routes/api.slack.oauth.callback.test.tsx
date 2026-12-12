@@ -97,6 +97,7 @@ describe('/api/slack/oauth/callback', () => {
                   kind: 'team',
                   currentUserIsAdmin: true,
                   currentUserRole: 'owner',
+                  skillsEnabled: false,
                   workspace: {
                     id: 'workspace-a',
                     name: 'Reports',

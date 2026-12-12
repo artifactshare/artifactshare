@@ -121,3 +121,33 @@ test('links and marks items under the route that mounts the shell', () => {
   ].map((match) => match[1])
   expect(active).toEqual(['/dev/settings/team-member/tokens'])
 })
+
+test('lists the skill pages only where the workspace has skills on', () => {
+  language.locale = 'ja'
+  const paths = (skillsEnabled: boolean) =>
+    [
+      ...renderShell(
+        '/settings/skills',
+        <SettingsNav
+          currentUserIsAdmin={false}
+          workspaceKind="team"
+          skillsEnabled={skillsEnabled}
+        >
+          Content
+        </SettingsNav>,
+      ).matchAll(/href="([^"]+)"/g),
+    ].map((m) => m[1])
+  expect(paths(true)).toEqual([
+    '/settings/tokens',
+    '/settings/skills',
+    '/settings/analytics',
+    '/settings/general',
+    '/settings',
+    '/settings/workspace-skills',
+    '/settings/external-access',
+    '/settings/integrations',
+    '/settings/billing',
+  ])
+  expect(paths(false)).not.toContain('/settings/skills')
+  expect(paths(false)).not.toContain('/settings/workspace-skills')
+})

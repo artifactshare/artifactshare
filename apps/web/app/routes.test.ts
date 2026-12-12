@@ -126,6 +126,8 @@ describe('settings route ancestry', () => {
     ['analytics', false],
     ['billing', false],
     ['general', false],
+    ['skills', false],
+    ['workspace-skills', false],
     ['integrations', false],
     ['external-access', false],
     ['tokens', false],

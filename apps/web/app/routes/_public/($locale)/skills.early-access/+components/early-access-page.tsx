@@ -413,7 +413,7 @@ function StatusView({ status, email }: { status: StatusCard; email: string }) {
           </StatusHeader>
           <div>
             <Button asChild>
-              <Link to="/settings/general#skills">
+              <Link to="/settings/workspace-skills">
                 {t('skillsEarlyAccess.approved.cta')}
               </Link>
             </Button>

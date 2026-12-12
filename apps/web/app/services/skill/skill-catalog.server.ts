@@ -1,20 +1,20 @@
 import { sql, type Kysely } from 'kysely'
-import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 import type { Visibility } from '~/lib/shareable-types'
-import type { SessionUser } from '~/lib/user'
-import {
-  projectActionAllowedSql,
-  visibleShareableSql,
-  visibleShareables,
-  type ShareableScope,
-} from '~/modules/access'
+import { projectActionAllowedSql } from '~/modules/access'
 import type { DB } from '~/types/db'
+import {
+  chainOf,
+  skillDefaultsByProject,
+  visibleSkills,
+  visibleTo,
+  type SkillCatalogViewer,
+  type SkillDefaultChain,
+  type SkillRef,
+} from './skill-default-chain.server'
 import { isSkillScript } from './skill-run-policy.server'
 import { skillEntrypointText } from './skill-read.server'
-
-type SkillRef = { id: string; name: string; title: string }
 
 type SkillProject = { id: string; name: string }
 
@@ -40,12 +40,6 @@ export type SkillCatalogEntry = SkillRef & {
   audience: SkillAudience
   defaults: SkillDefaultPlace[]
   madeCount: number
-}
-
-export type SkillDefaultChain = {
-  user: SkillRef | null
-  workspace: SkillRef | null
-  effective: 'user' | 'workspace' | null
 }
 
 export type SkillCatalog = {
@@ -76,58 +70,10 @@ export type SkillCatalogDetail = {
   skillMd: { text: string; truncated: boolean } | null
 }
 
-export type SkillCatalogViewer = {
-  user: SessionUser
-  agent: Extract<CliAuthority, { kind: 'agent' }> | null
-}
-
 const MADE_SHOWN = 6
 const MADE_SCAN = 60
 const PREVIEW_LINES = 24
 const PREVIEW_CHARS = 2400
-
-function skillScope(viewer: SkillCatalogViewer): ShareableScope {
-  return {
-    kind: 'workspace',
-    viewerUserId: viewer.user.id,
-    workspaceId: viewer.user.workspaceId,
-  }
-}
-
-function visibleTo(
-  db: Kysely<DB>,
-  viewer: SkillCatalogViewer,
-  scope: ShareableScope,
-  now: string,
-) {
-  const query = visibleShareables(db, scope, now)
-  return viewer.agent
-    ? query.where(
-        visibleShareableSql(
-          {
-            kind: 'agent',
-            viewerUserId: viewer.user.id,
-            authority: viewer.agent,
-          },
-          now,
-        ),
-      )
-    : query
-}
-
-function visibleSkills(
-  db: Kysely<DB>,
-  viewer: SkillCatalogViewer,
-  now: string,
-) {
-  return visibleTo(db, viewer, skillScope(viewer), now)
-    .innerJoin(
-      'skill_versions',
-      'skill_versions.version_id',
-      'shareables.current_version_id',
-    )
-    .where('shareables.artifact_kind', '=', 'skill')
-}
 
 export async function skillCatalog(
   db: Kysely<DB>,
@@ -188,115 +134,67 @@ async function loadCatalog(
   onlySkillId: string | null,
 ): Promise<SkillCatalog> {
   const now = nowIso()
-  const [rows, files, projectDefaults, own, workspace, made] =
-    await Promise.all([
-      visibleSkills(db, viewer, now)
-        .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
-        .innerJoin('users as viewer', (join) =>
-          join.on('viewer.id', '=', viewer.user.id),
-        )
-        .leftJoin('artifact_containers as project', (join) =>
-          join
-            .onRef('project.id', '=', 'shareables.container_id')
-            .on('project.kind', '=', 'project'),
-        )
-        .select([
-          'shareables.id',
-          'skill_versions.name',
-          displayTitleSql('shareables').as('title'),
-          'skill_versions.description',
-          'shareables.visibility',
-          'shareables.owner_user_id',
-          'shareables.updated_at',
-          'versions.number',
-          'versions.published_at',
-          'project.id as project_id',
-          'project.name as project_name',
-          sql<number>`CASE WHEN project.id IS NOT NULL AND ${projectActionAllowedSql('project', { row: 'viewer' }, 'project.view')} THEN 1 ELSE 0 END`.as(
-            'project_visible',
-          ),
-          sql<number>`EXISTS (SELECT 1 FROM shareable_grants WHERE shareable_grants.shareable_id = shareables.id)`.as(
-            'has_grants',
-          ),
-        ])
-        .$if(onlySkillId !== null, (query) =>
-          query.where('shareables.id', '=', onlySkillId!),
-        )
-        .orderBy('skill_versions.name')
-        .orderBy('shareables.id')
-        .execute(),
-      visibleSkills(db, viewer, now)
-        .innerJoin(
-          'version_files',
-          'version_files.version_id',
-          'shareables.current_version_id',
-        )
-        .select(['shareables.id', 'version_files.path'])
-        .$if(onlySkillId !== null, (query) =>
-          query.where('shareables.id', '=', onlySkillId!),
-        )
-        .execute(),
-      visibleSkills(db, viewer, now)
-        .innerJoin(
-          'project_default_skills',
-          'project_default_skills.skill_shareable_id',
-          'shareables.id',
-        )
-        .innerJoin(
-          'artifact_containers as project',
-          'project.id',
-          'project_default_skills.project_container_id',
-        )
-        .innerJoin('users as viewer', (join) =>
-          join.on('viewer.id', '=', viewer.user.id),
-        )
-        .select(['shareables.id', 'project.id as project_id', 'project.name'])
-        .where('project.kind', '=', 'project')
-        .where('project.archived_at', 'is', null)
-        .where(
-          projectActionAllowedSql('project', { row: 'viewer' }, 'project.view'),
-        )
-        .$if(onlySkillId !== null, (query) =>
-          query.where('shareables.id', '=', onlySkillId!),
-        )
-        .orderBy('project.name')
-        .orderBy('project.id')
-        .execute(),
-      defaultSkillRef(
-        db,
-        viewer,
-        now,
-        db
-          .selectFrom('user_default_skills')
-          .select('skill_shareable_id')
-          .where('user_id', '=', viewer.user.id)
-          .where('workspace_id', '=', viewer.user.workspaceId)
-          .executeTakeFirst()
-          .then((row) => row?.skill_shareable_id ?? null),
-      ),
-      defaultSkillRef(
-        db,
-        viewer,
-        now,
-        db
-          .selectFrom('workspace_skill_settings')
-          .select('default_skill_shareable_id')
-          .where('workspace_id', '=', viewer.user.workspaceId)
-          .executeTakeFirst()
-          .then((row) => row?.default_skill_shareable_id ?? null),
-      ),
-      madeCounts(db, viewer, now, onlySkillId),
-    ])
+  const [rows, files, defaultsByProject, made] = await Promise.all([
+    visibleSkills(db, viewer, now)
+      .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
+      .innerJoin('users as viewer', (join) =>
+        join.on('viewer.id', '=', viewer.user.id),
+      )
+      .leftJoin('artifact_containers as project', (join) =>
+        join
+          .onRef('project.id', '=', 'shareables.container_id')
+          .on('project.kind', '=', 'project'),
+      )
+      .select([
+        'shareables.id',
+        'skill_versions.name',
+        displayTitleSql('shareables').as('title'),
+        'skill_versions.description',
+        'shareables.visibility',
+        'shareables.owner_user_id',
+        'shareables.updated_at',
+        'versions.number',
+        'versions.published_at',
+        'project.id as project_id',
+        'project.name as project_name',
+        sql<number>`CASE WHEN project.id IS NOT NULL AND ${projectActionAllowedSql('project', { row: 'viewer' }, 'project.view')} THEN 1 ELSE 0 END`.as(
+          'project_visible',
+        ),
+        sql<number>`EXISTS (SELECT 1 FROM shareable_grants WHERE shareable_grants.shareable_id = shareables.id)`.as(
+          'has_grants',
+        ),
+      ])
+      .$if(onlySkillId !== null, (query) =>
+        query.where('shareables.id', '=', onlySkillId!),
+      )
+      .orderBy('skill_versions.name')
+      .orderBy('shareables.id')
+      .execute(),
+    visibleSkills(db, viewer, now)
+      .innerJoin(
+        'version_files',
+        'version_files.version_id',
+        'shareables.current_version_id',
+      )
+      .select(['shareables.id', 'version_files.path'])
+      .$if(onlySkillId !== null, (query) =>
+        query.where('shareables.id', '=', onlySkillId!),
+      )
+      .execute(),
+    skillDefaultsByProject(db, viewer),
+    madeCounts(db, viewer, now, onlySkillId),
+  ])
 
   const scripts = new Set(
     files.filter((file) => isSkillScript(file.path)).map((file) => file.id),
   )
   const projectsBySkill = new Map<string, SkillProject[]>()
-  for (const row of projectDefaults) {
-    const list = projectsBySkill.get(row.id) ?? []
-    list.push({ id: row.project_id, name: row.name })
-    projectsBySkill.set(row.id, list)
+  for (const { id, project } of defaultsByProject.projects.values()) {
+    const list = projectsBySkill.get(id) ?? []
+    list.push(project)
+    projectsBySkill.set(id, list)
   }
+  const { user: own, workspace } = defaultsByProject.base
 
   const skills = rows.flatMap((row): SkillCatalogEntry[] => {
     if (row.number === null) return []
@@ -328,11 +226,7 @@ async function loadCatalog(
 
   return {
     skills,
-    chain: {
-      user: own,
-      workspace,
-      effective: own ? 'user' : workspace ? 'workspace' : null,
-    },
+    chain: chainOf(null, defaultsByProject.base),
   }
 }
 
@@ -365,25 +259,6 @@ function audienceOf(
         ? { kind: 'people' }
         : { kind: 'only_owner', mine: row.owner_user_id === viewerUserId }
   }
-}
-
-async function defaultSkillRef(
-  db: Kysely<DB>,
-  viewer: SkillCatalogViewer,
-  now: string,
-  pending: Promise<string | null>,
-): Promise<SkillRef | null> {
-  const skillId = await pending
-  if (skillId === null) return null
-  const row = await visibleSkills(db, viewer, now)
-    .select([
-      'shareables.id',
-      'skill_versions.name',
-      displayTitleSql('shareables').as('title'),
-    ])
-    .where('shareables.id', '=', skillId)
-    .executeTakeFirst()
-  return row ?? null
 }
 
 function madeVersions(db: Kysely<DB>, viewer: SkillCatalogViewer, now: string) {

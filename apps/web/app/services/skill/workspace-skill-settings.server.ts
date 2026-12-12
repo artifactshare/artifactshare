@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely'
 import { nowIso } from '~/lib/datetime'
+import { displayTitleSql } from '~/lib/display-title-sql.server'
 import type { SessionUser } from '~/lib/user'
 import { isHomeWorkspaceAdmin, visibleShareables } from '~/modules/access'
 import type { DB } from '~/types/db'
@@ -7,6 +8,7 @@ import type { DB } from '~/types/db'
 export type WorkspaceSkillChoice = {
   id: string
   name: string
+  title: string
   description: string
 }
 
@@ -74,6 +76,7 @@ export async function workspaceSkillChoices(
     .select([
       'shareables.id',
       'skill_versions.name',
+      displayTitleSql('shareables').as('title'),
       'skill_versions.description',
     ])
     .where('shareables.artifact_kind', '=', 'skill')
@@ -146,6 +149,7 @@ async function workspaceSkill(
       'shareables.id',
       'shareables.visibility',
       'skill_versions.name',
+      displayTitleSql('shareables').as('title'),
       'skill_versions.description',
     ])
     .where('shareables.artifact_kind', '=', 'skill')
@@ -156,6 +160,36 @@ async function workspaceSkill(
     return { kind: 'skill-not-shared-with-workspace' }
   return {
     kind: 'ok',
-    skill: { id: row.id, name: row.name, description: row.description },
+    skill: {
+      id: row.id,
+      name: row.name,
+      title: row.title,
+      description: row.description,
+    },
   }
+}
+
+export async function membersWithoutOwnDefault(
+  db: Kysely<DB>,
+  workspaceId: string,
+): Promise<number> {
+  const row = await db
+    .selectFrom('workspace_members')
+    .innerJoin('users', 'users.id', 'workspace_members.user_id')
+    .select((eb) => eb.fn.countAll<number>().as('count'))
+    .where('workspace_members.workspace_id', '=', workspaceId)
+    .where('workspace_members.status', '=', 'active')
+    .where('users.kind', '=', 'human')
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom('user_default_skills')
+            .select('user_default_skills.user_id')
+            .whereRef('user_default_skills.user_id', '=', 'users.id')
+            .where('user_default_skills.workspace_id', '=', workspaceId),
+        ),
+      ),
+    )
+    .executeTakeFirst()
+  return Number(row?.count ?? 0)
 }

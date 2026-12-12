@@ -16,6 +16,7 @@ import {
   ArtifactsListResponseSchema,
   DownloadManifestResponseSchema,
   ResolveResponseSchema,
+  SkillDefaultChainResponseSchema,
   SkillListResponseSchema,
   SkillShowResponseSchema,
   type ArtifactDeleteResponse,
@@ -210,6 +211,7 @@ const HUMAN_RENDERERS: Record<string, (data: unknown) => string> = {
   whoami: credentialLifetimeHumanOutput,
   'skill list': skillListHumanOutput,
   'skill show': skillShowHumanOutput,
+  'skill default': skillDefaultHumanOutput,
 }
 
 function humanSuccess(command: string, data: unknown): string {
@@ -355,6 +357,48 @@ function skillListHumanOutput(data: unknown): string {
           ]),
         ])
   return `${table}\n\n${fallbackLine(data.default_chain)}\n`
+}
+
+const CHAIN_LEVELS = [
+  ['project', 'Project default'],
+  ['user', 'Your default'],
+  ['workspace', 'Workspace default'],
+] as const
+
+function skillDefaultHumanOutput(data: unknown): string {
+  if (!isContract(SkillDefaultChainResponseSchema, data))
+    return jsonHumanOutput(data)
+  const where = data.destination
+    ? `When you post to "${data.destination.name}"`
+    : 'When you post outside a project'
+  const used = data.effective === null ? null : data[data.effective]
+  const levels = CHAIN_LEVELS.filter(
+    ([level]) => level !== 'project' || data.destination,
+  )
+  const rows = levels.map(([level, label], index) => {
+    const skill = data[level]
+    const status =
+      level === data.effective
+        ? 'used'
+        : skill === null
+          ? 'not set'
+          : 'not used: an earlier default applies'
+    return [
+      `${index + 1}. ${label}`,
+      skill ? `${skill.title} (${skill.id})` : 'None',
+      status,
+    ]
+  })
+  return [
+    used
+      ? `${where}, your AI reads "${used.title}".`
+      : `${where}, your AI uses no skill.`,
+    '',
+    columns(rows),
+    '',
+    'To use another skill once, name it in your instruction.',
+    '',
+  ].join('\n')
 }
 
 function skillShowHumanOutput(data: unknown): string {

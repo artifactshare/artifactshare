@@ -6,6 +6,7 @@ import { expect, test, vi } from 'vitest'
 import { bindI18n } from '~/lib/i18n'
 import SettingsLayout from './_layout'
 
+vi.mock('cloudflare:workers', () => ({ env: {} }))
 vi.mock('./+lib/settings-request.server', () => ({
   loadSettingsShell: () => ({}),
 }))
@@ -22,6 +23,7 @@ const LOADER_DATA = {
   },
   currentUserIsAdmin: true,
   currentUserRole: 'owner' as const,
+  skillsEnabled: false,
   user: {
     id: 'owner',
     name: 'Owner',
@@ -91,6 +93,7 @@ test.each(['checkout-success', 'forbidden', 'ok', 'unknown'])(
               },
               currentUserIsAdmin: true,
               currentUserRole: 'owner',
+              skillsEnabled: false,
               user: {
                 id: 'owner',
                 name: 'Owner',
