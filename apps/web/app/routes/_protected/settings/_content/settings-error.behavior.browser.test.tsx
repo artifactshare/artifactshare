@@ -107,6 +107,7 @@ test.each(['loader', 'action', 'preview'])(
                   },
                   currentUserIsAdmin: true,
                   currentUserRole: 'owner',
+                  skillsEnabled: false,
                   user: {
                     id: 'owner',
                     email: 'owner@example.test',
@@ -423,6 +424,7 @@ async function settingsFor(role: 'member' | 'admin') {
                 },
                 currentUserIsAdmin: role === 'admin',
                 currentUserRole: role,
+                skillsEnabled: false,
                 user: {
                   id: role,
                   email: `${role}@example.test`,

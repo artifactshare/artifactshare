@@ -8,6 +8,7 @@ import {
   RobotIcon,
   ExportIcon,
   GearIcon,
+  PuzzlePieceIcon,
   UsersIcon,
   CaretDownIcon,
 } from '@phosphor-icons/react'
@@ -42,6 +43,7 @@ const GROUPS: {
     label: TKey
     icon: typeof UsersIcon
     adminPage?: SettingsAdminPage
+    skills?: true
   }[]
 }[] = [
   {
@@ -51,6 +53,12 @@ const GROUPS: {
         to: 'tokens',
         label: 'settings.connections',
         icon: TerminalWindowIcon,
+      },
+      {
+        to: 'skills',
+        label: 'settings.mySkill',
+        icon: PuzzlePieceIcon,
+        skills: true,
       },
       {
         to: 'analytics',
@@ -64,6 +72,12 @@ const GROUPS: {
     items: [
       { to: 'general', label: 'team.general', icon: GearIcon },
       { to: '.', label: 'team.members', icon: UsersIcon },
+      {
+        to: 'workspace-skills',
+        label: 'settings.workspaceSkills',
+        icon: PuzzlePieceIcon,
+        skills: true,
+      },
       {
         to: 'bots',
         label: 'team.bots',
@@ -106,24 +120,32 @@ type SettingsNavProps = {
   children: ReactNode
   currentUserIsAdmin: boolean
   workspaceKind: 'upgrade' | 'team'
+  skillsEnabled?: boolean
 }
 export function SettingsNav(props: SettingsNavProps) {
   const { pathname } = useLocation()
   return <SettingsNavigation {...props} pathname={pathname} />
 }
+type NavPlaceProps = Pick<
+  SettingsNavProps,
+  'currentUserIsAdmin' | 'workspaceKind' | 'skillsEnabled'
+>
+
 export function settingsNavGroups({
   currentUserIsAdmin,
   workspaceKind,
-}: Pick<SettingsNavProps, 'currentUserIsAdmin' | 'workspaceKind'>) {
+  skillsEnabled = false,
+}: NavPlaceProps) {
   const groups = GROUPS.map((group) => ({
     ...group,
     items: group.items.filter(
-      ({ adminPage }) =>
-        !adminPage ||
-        settingsAdminPageAccess(adminPage, {
-          isAdmin: currentUserIsAdmin,
-          team: workspaceKind === 'team',
-        }) === 'allowed',
+      ({ adminPage, skills }) =>
+        (!skills || skillsEnabled) &&
+        (!adminPage ||
+          settingsAdminPageAccess(adminPage, {
+            isAdmin: currentUserIsAdmin,
+            team: workspaceKind === 'team',
+          }) === 'allowed'),
     ),
   })).filter((group) => group.items.length)
   return groups.reduce<typeof groups>((kept, group) => {
@@ -141,19 +163,22 @@ export function useSettingsNavPlace({
   pathname,
   currentUserIsAdmin,
   workspaceKind,
-}: Pick<SettingsNavProps, 'currentUserIsAdmin' | 'workspaceKind'> & {
+  skillsEnabled,
+}: NavPlaceProps & {
   pathname: string
 }) {
   const shellPath = useResolvedPath('.').pathname
-  const groups = settingsNavGroups({ currentUserIsAdmin, workspaceKind }).map(
-    (group) => ({
-      ...group,
-      items: group.items.map((item) => ({
-        ...item,
-        to: resolvePath(item.to, shellPath).pathname,
-      })),
-    }),
-  )
+  const groups = settingsNavGroups({
+    currentUserIsAdmin,
+    workspaceKind,
+    skillsEnabled,
+  }).map((group) => ({
+    ...group,
+    items: group.items.map((item) => ({
+      ...item,
+      to: resolvePath(item.to, shellPath).pathname,
+    })),
+  }))
   const matchesItem = (item: { to: string }) =>
     matchPath({ path: item.to, end: item.to === shellPath }, pathname)
   const currentGroup = groups.find((group) => group.items.some(matchesItem))
@@ -166,6 +191,7 @@ export function SettingsNavigation({
   children,
   currentUserIsAdmin,
   workspaceKind,
+  skillsEnabled,
 }: SettingsNavProps & { pathname: string }) {
   const { t } = useT()
   const [openPath, setOpenPath] = useState<string | null>(null)
@@ -173,6 +199,7 @@ export function SettingsNavigation({
     pathname,
     currentUserIsAdmin,
     workspaceKind,
+    skillsEnabled,
   })
   const menu = (
     <nav aria-label={t('team.nav.label')} className="flex flex-col gap-4">

@@ -29,6 +29,7 @@ export default function SettingsLayout({
     pathname,
     currentUserIsAdmin: loaderData.currentUserIsAdmin,
     workspaceKind: loaderData.kind,
+    skillsEnabled: loaderData.skillsEnabled,
   })
   const pageTitle = t(current?.label ?? 'team.settings')
 
@@ -61,6 +62,7 @@ export default function SettingsLayout({
         <SettingsNav
           currentUserIsAdmin={loaderData.currentUserIsAdmin}
           workspaceKind={loaderData.kind}
+          skillsEnabled={loaderData.skillsEnabled}
         >
           <Stack gap="4">
             <SettingsOutlet key={pathname} shell={loaderData} />

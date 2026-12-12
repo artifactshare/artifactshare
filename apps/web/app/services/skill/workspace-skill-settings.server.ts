@@ -159,3 +159,28 @@ async function workspaceSkill(
     skill: { id: row.id, name: row.name, description: row.description },
   }
 }
+
+export async function membersWithoutOwnDefault(
+  db: Kysely<DB>,
+  workspaceId: string,
+): Promise<number> {
+  const row = await db
+    .selectFrom('workspace_members')
+    .innerJoin('users', 'users.id', 'workspace_members.user_id')
+    .select((eb) => eb.fn.countAll<number>().as('count'))
+    .where('workspace_members.workspace_id', '=', workspaceId)
+    .where('workspace_members.status', '=', 'active')
+    .where('users.kind', '=', 'human')
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom('user_default_skills')
+            .select('user_default_skills.user_id')
+            .whereRef('user_default_skills.user_id', '=', 'users.id')
+            .where('user_default_skills.workspace_id', '=', workspaceId),
+        ),
+      ),
+    )
+    .executeTakeFirst()
+  return Number(row?.count ?? 0)
+}

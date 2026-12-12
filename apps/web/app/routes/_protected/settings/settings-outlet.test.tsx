@@ -18,6 +18,7 @@ const shell: SettingsLoaderData = {
   },
   currentUserIsAdmin: true,
   currentUserRole: 'owner',
+  skillsEnabled: false,
   workspace: {
     id: 'workspace',
     name: 'Example workspace',
