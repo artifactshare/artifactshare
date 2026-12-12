@@ -20,6 +20,7 @@ import {
   type SkillReader,
   type SkillRequest,
 } from '~/services/skill/skill-read.server'
+import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
 import {
   skillCatalog,
   skillCatalogDetail,
@@ -53,6 +54,7 @@ import {
   type McpRequestContext,
   type McpUser,
 } from './identity.server'
+import { registerSkillDefaultTool } from './skill-default-tools.server'
 import {
   READ_ONLY_ANNOTATIONS,
   WRITE_ANNOTATIONS,
@@ -66,7 +68,7 @@ import {
 } from './tool-support.server'
 
 export const SKILL_INSTRUCTIONS =
-  "A skill is the instructions an AI follows when it makes a document: a SKILL.md with the workspace's rules for look, structure, and wording, plus reference files, templates, and scripts. Skills live on Artifact Share, so every AI reads the same one. Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill; when updating a file, with its artifact_id) and follow the SKILL.md it returns. When the user names a skill, pass that name; when the user says to write without a skill, pass none true. Read only the reference files it needs with read_skill_file. Run the skill's scripts with run_skill_script, and share a file a script wrote by passing its output_ref to share_artifact instead of copying the content. When a script cannot run here, the result names what it needed and gives local_command to run it on the user's machine; if you cannot run commands there, follow SKILL.md's fallback for that step and tell the user the step was skipped. When the user asks which skills there are or which skill their AI uses, call list_skills."
+  "A skill is the instructions an AI follows when it makes a document: a SKILL.md with the workspace's rules for look, structure, and wording, plus reference files, templates, and scripts. Skills live on Artifact Share, so every AI reads the same one. Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill; when updating a file, with its artifact_id) and follow the SKILL.md it returns. When the user names a skill, pass that name; when the user says to write without a skill, pass none true. Read only the reference files it needs with read_skill_file. Run the skill's scripts with run_skill_script, and share a file a script wrote by passing its output_ref to share_artifact instead of copying the content. When a script cannot run here, the result names what it needed and gives local_command to run it on the user's machine; if you cannot run commands there, follow SKILL.md's fallback for that step and tell the user the step was skipped. When the user asks which skills there are or which skill their AI uses, call list_skills. When the user asks to change a default skill, call set_default_skill."
 
 const SKILL_OUTPUT = z.object({
   id: z.string(),
@@ -98,6 +100,19 @@ const SKILL_CANDIDATE_OUTPUT = z.object({
   description: z.string(),
 })
 
+const SKILL_REF_OUTPUT = z.object({
+  id: z.string(),
+  name: z.string(),
+  title: z.string(),
+})
+
+const SKILL_RESOLUTION_OUTPUT = z.object({
+  project: SKILL_REF_OUTPUT.nullable(),
+  user: SKILL_REF_OUTPUT.nullable(),
+  workspace: SKILL_REF_OUTPUT.nullable(),
+  used: z.enum(['artifact', 'project', 'user', 'workspace']).nullable(),
+})
+
 const GET_SKILL_OUTPUT_SCHEMA = {
   source: SkillChoiceSourceSchema.nullable(),
   skill: mcpOutputField(
@@ -107,14 +122,10 @@ const GET_SKILL_OUTPUT_SCHEMA = {
   candidates: z.array(SKILL_CANDIDATE_OUTPUT).optional(),
   more_candidates: z.boolean().optional(),
   name_match: z.enum(['none', 'many']).optional(),
+  resolution: SKILL_RESOLUTION_OUTPUT.optional(),
 }
 
 const SKILL_PROJECT_OUTPUT = z.object({ id: z.string(), name: z.string() })
-const SKILL_REF_OUTPUT = z.object({
-  id: z.string(),
-  name: z.string(),
-  title: z.string(),
-})
 const SKILL_CHAIN_OUTPUT = z.object({
   project: SKILL_REF_OUTPUT.nullable(),
   user: SKILL_REF_OUTPUT.nullable(),
@@ -500,6 +511,8 @@ export function registerSkillTools(
     },
   )
 
+  registerSkillDefaultTool(server, ctx, getUser)
+
   server.registerTool(
     'read_skill_file',
     {
@@ -656,7 +669,11 @@ async function chosenSkillResult(
     case 'ok': {
       const read = await readChosenSkill(ctx.db, skillReader, chosen)
       if (read.kind !== 'ok') return skillReadError(read)
-      return skillResult(chosen.source, skillGetBody(read.skill, ctx.baseUrl))
+      return skillResult(
+        chosen.source,
+        skillGetBody(read.skill, ctx.baseUrl),
+        chosen.chain,
+      )
     }
     case 'declined':
       return {
@@ -692,11 +709,51 @@ async function chosenSkillResult(
 function skillResult(
   source: SkillChoiceSource,
   skill: SkillGetResponse,
+  chain: SkillDefaultChain | null = null,
 ): ToolTextResult {
+  const used = source === 'requested' ? null : source
   return {
-    content: [{ type: 'text', text: skillText(source, skill) }],
-    structuredContent: { source, skill },
+    content: [
+      {
+        type: 'text',
+        text: [
+          skillText(source, skill),
+          ...(chain ? ['', resolutionText(chain, used)] : []),
+        ].join('\n'),
+      },
+    ],
+    structuredContent: {
+      source,
+      skill,
+      ...(chain ? { resolution: resolutionOf(chain, used) } : {}),
+    },
   }
+}
+
+type ResolutionUse = Exclude<SkillChoiceSource, 'requested'> | null
+
+function resolutionOf(chain: SkillDefaultChain, used: ResolutionUse) {
+  return {
+    project: chain.project,
+    user: chain.user,
+    workspace: chain.workspace,
+    used,
+  }
+}
+
+const RESOLUTION_LEVELS = [
+  ['project', "the project's default"],
+  ['user', 'your own default'],
+  ['workspace', "the workspace's default"],
+] as const
+
+function resolutionText(chain: SkillDefaultChain, used: ResolutionUse): string {
+  const levels = RESOLUTION_LEVELS.map(([level, label]) => {
+    const skill = chain[level]
+    const state = !skill ? 'not set' : level === used ? 'used' : 'not used'
+    return `${label} ${skill ? `"${skill.title}" ` : ''}(${state})`
+  })
+  return `Defaults checked in order: ${levels.join(', ')}.${used === 'artifact' ? " The file's latest version came first." : ''} To use another skill once, pass its name. Change a default only when the user asks, with set_default_skill.`
 }
 
 function noSkillResult(
@@ -740,6 +797,7 @@ function noSkillResult(
       candidates: found.candidates,
       more_candidates: found.more,
       ...(found.nameMatch ? { name_match: found.nameMatch } : {}),
+      ...(found.chain ? { resolution: resolutionOf(found.chain, null) } : {}),
     },
   }
 }
