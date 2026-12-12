@@ -9,10 +9,12 @@ import {
   RouterProvider,
   useLoaderData,
 } from 'react-router'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { bindI18n } from '~/lib/i18n'
+import { waitForBrowserLayout } from '~/test/browser-layout'
 import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
+import { BottomTabBar } from '~/routes/_home/+components/bottom-tab-bar'
 import ExternalAccessPage, { action as policyAction } from './external-access'
 import '~/app.css'
 
@@ -1075,4 +1077,291 @@ test('resuming link sharing posts only the resume and keeps unsaved expiry edits
     router.dispose()
     container.remove()
   }
+})
+
+const TEAM_POLICY: WorkspaceLinkPolicy = {
+  plan: 'team',
+  linkSharingEnabled: true,
+  linkExpiryDefaultDays: 7,
+  linkExpiryMaxDays: 30,
+}
+const DAYS_INVALID = 'Enter a whole number from 1 to 365.'
+
+async function mountTeamPage({
+  hold,
+  refuse,
+  tabBar = false,
+}: {
+  hold?: Promise<void>
+  refuse?: 'default' | 'max' | 'relationship'
+  tabBar?: boolean
+} = {}) {
+  let policy = TEAM_POLICY
+  const submissions: FormData[] = []
+  services.previewWorkspaceExternalAccessPolicy.mockImplementation(
+    (_db, _user, patch) =>
+      refuse
+        ? { kind: 'invalid-policy', field: refuse }
+        : {
+            kind: 'preview',
+            previousMaximumDays: policy.linkExpiryMaxDays,
+            maximumDays: patch.linkExpiryMaxDays,
+            shortenedLinkCount: 0,
+          },
+  )
+  services.updateWorkspaceExternalAccessPolicy.mockImplementation(
+    (_db, _user, patch) => {
+      policy = { ...policy, ...patch }
+      return { kind: 'ok', policy, shortenedLinkCount: 0 }
+    },
+  )
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <>
+            <Outlet
+              context={{ currentUserIsAdmin: true, currentUserRole: 'owner' }}
+            />
+            {tabBar ? <BottomTabBar /> : null}
+          </>
+        ),
+        children: [
+          {
+            path: '/settings/external-access',
+            Component: Page,
+            loader: () => policy,
+            action: async ({ request, params }) => {
+              submissions.push(await request.clone().formData())
+              await hold
+              return policyAction({
+                request,
+                params,
+                context: routeContext({ user: viewer }),
+                url: new URL(request.url),
+                pattern: '/settings/external-access',
+              })
+            },
+          },
+        ],
+      },
+    ],
+    { initialEntries: ['/settings/external-access'] },
+  )
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  onTestFinished(async () => {
+    await act(async () => root.unmount())
+    router.dispose()
+    container.remove()
+  })
+  await act(async () =>
+    root.render(
+      <LocaleProvider locale="en">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    ),
+  )
+  return {
+    submissions,
+    stored: () => policy,
+    form: () => container.querySelector<HTMLFormElement>('#external-access')!,
+    defaultDays: page.getByRole('spinbutton', {
+      name: 'Default expiration',
+      exact: true,
+    }),
+    maxDays: page.getByRole('spinbutton', {
+      name: 'Maximum expiration',
+      exact: true,
+    }),
+    noLimit: page.getByRole('checkbox', { name: 'No limit', exact: true }),
+    noExpiration: page.getByRole('checkbox', {
+      name: 'No expiration',
+      exact: true,
+    }),
+    linkSharing: page.getByRole('checkbox', { name: /^Link sharing/ }),
+    save: page.getByRole('button', { name: 'Save changes', exact: true }),
+    discard: page.getByRole('button', { name: 'Discard changes', exact: true }),
+  }
+}
+
+test.each([
+  ['maxDays', '0', DAYS_INVALID],
+  ['maxDays', '400', DAYS_INVALID],
+  ['defaultDays', '', DAYS_INVALID],
+  ['defaultDays', '1.5', DAYS_INVALID],
+  [
+    'defaultDays',
+    '60',
+    "Enter 30 or fewer. The default can't be longer than the maximum expiration.",
+  ],
+] as const)(
+  '%s %j is marked under its field, focused, and never posted',
+  async (name, value, message) => {
+    const screen = await mountTeamPage()
+    const field = name === 'maxDays' ? screen.maxDays : screen.defaultDays
+    await field.fill(value)
+    await screen.save.click()
+    await expect.element(field).toHaveFocus()
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(field).toHaveAccessibleDescription(`days ${message}`)
+    const [unit] = field.element().getAttribute('aria-describedby')!.split(' ')
+    expect(document.getElementById(unit!)?.textContent).toBe('days')
+    expect(screen.submissions).toHaveLength(0)
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    await field.fill(name === 'maxDays' ? '30' : '7')
+    await expect.element(field).not.toHaveAttribute('aria-invalid')
+    await expect.element(field).toHaveAccessibleDescription('days')
+  },
+)
+
+test('No expiration can be chosen only while the maximum is No limit', async () => {
+  const screen = await mountTeamPage()
+  await expect.element(screen.noExpiration).toBeDisabled()
+  await expect
+    .element(screen.noExpiration)
+    .toHaveAccessibleDescription('Available when the maximum is No limit.')
+  await screen.noLimit.click()
+  await expect.element(screen.noExpiration).toBeEnabled()
+  await screen.noExpiration.click()
+  await expect.element(screen.defaultDays).toBeDisabled()
+  expect(new FormData(screen.form()).get('defaultUnlimited')).toBe('true')
+  await screen.noLimit.click()
+  await expect.element(screen.noExpiration).not.toBeChecked()
+  await expect.element(screen.noExpiration).toBeDisabled()
+  await expect.element(screen.defaultDays).toBeEnabled()
+  const values = new FormData(screen.form())
+  expect(values.has('defaultUnlimited')).toBe(false)
+  expect(values.get('defaultDays')).toBe('7')
+  expect(values.get('maxDays')).toBe('30')
+})
+
+test.each([
+  ['max', 'maxDays', DAYS_INVALID],
+  [
+    'relationship',
+    'defaultDays',
+    "Enter 40 or fewer. The default can't be longer than the maximum expiration.",
+  ],
+] as const)(
+  'a %s expiry the server refuses is marked on %s, not in a banner',
+  async (refuse, name, message) => {
+    const screen = await mountTeamPage({ refuse })
+    await screen.maxDays.fill('40')
+    await screen.save.click()
+    const field = name === 'maxDays' ? screen.maxDays : screen.defaultDays
+    await expect.element(field).toHaveFocus()
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(field).toHaveAccessibleDescription(`days ${message}`)
+    expect(screen.submissions).toHaveLength(1)
+    expect(document.querySelector('[data-settings-status]')).toBeNull()
+    expect(document.querySelector('[role="alert"]')).toBeNull()
+    expect(unsavedIndicators()).toHaveLength(1)
+  },
+)
+
+test('one unsaved indicator follows the values, a save keeps focus on Save, and Discard restores the stored values', async () => {
+  const screen = await mountTeamPage()
+  expect(unsavedIndicators()).toHaveLength(0)
+  await expect.element(screen.discard).not.toBeInTheDocument()
+  await screen.defaultDays.fill('8')
+  expect(unsavedIndicators()).toHaveLength(1)
+  await screen.defaultDays.fill('7')
+  expect(unsavedIndicators()).toHaveLength(0)
+  await screen.defaultDays.fill('10')
+  await screen.save.click()
+  await expect.element(savedStatus()).toBeVisible()
+  await expect.element(screen.save).toHaveFocus()
+  expect(unsavedIndicators()).toHaveLength(0)
+  expect(screen.stored().linkExpiryDefaultDays).toBe(10)
+  await screen.linkSharing.click()
+  await expect.element(savedStatus()).not.toBeInTheDocument()
+  await screen.maxDays.fill('60')
+  await screen.noLimit.click()
+  expect(unsavedIndicators()).toHaveLength(1)
+  await screen.discard.click()
+  await expect.element(screen.save).toHaveFocus()
+  await expect.element(screen.linkSharing).toBeChecked()
+  await expect.element(screen.noLimit).not.toBeChecked()
+  await expect.element(screen.maxDays).toBeEnabled()
+  await expect.element(screen.maxDays).toHaveValue(30)
+  await expect.element(screen.defaultDays).toHaveValue(10)
+  expect(unsavedIndicators()).toHaveLength(0)
+  await expect.element(screen.discard).not.toBeInTheDocument()
+  expect(screen.submissions).toHaveLength(1)
+})
+
+test('while a save is in flight the fields are read-only and a second Enter posts nothing', async () => {
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const screen = await mountTeamPage({ hold })
+  await screen.defaultDays.fill('12')
+  await userEvent.keyboard('{Enter}{Enter}')
+  await expect
+    .element(page.getByRole('button', { name: 'Saving…', exact: true }))
+    .toHaveAttribute('aria-disabled', 'true')
+  await expect.element(screen.defaultDays).toHaveAttribute('readonly')
+  await expect.element(screen.defaultDays).toBeEnabled()
+  await expect
+    .element(screen.linkSharing)
+    .toHaveAttribute('aria-disabled', 'true')
+  screen.linkSharing.element().focus()
+  await userEvent.keyboard(' ')
+  await expect.element(screen.linkSharing).toBeChecked()
+  await screen.defaultDays.click()
+  await userEvent.keyboard('{Enter}')
+  expect(screen.submissions).toHaveLength(1)
+  release()
+  await expect.element(savedStatus()).toBeVisible()
+  await expect.element(screen.defaultDays).not.toHaveAttribute('readonly')
+  expect(screen.submissions).toHaveLength(1)
+  expect(screen.stored().linkExpiryDefaultDays).toBe(12)
+})
+
+test('unchecking No limit brings back the last maximum typed, after a save and after Discard', async () => {
+  const screen = await mountTeamPage()
+  await screen.maxDays.fill('45')
+  await screen.noLimit.click()
+  await expect.element(screen.maxDays).toBeDisabled()
+  await screen.noLimit.click()
+  await expect.element(screen.maxDays).toBeEnabled()
+  await expect.element(screen.maxDays).toHaveValue(45)
+  await screen.noLimit.click()
+  await screen.save.click()
+  await expect.element(savedStatus()).toBeVisible()
+  expect(screen.stored().linkExpiryMaxDays).toBeNull()
+  expect(screen.submissions.at(-1)?.has('maxDays')).toBe(false)
+  await screen.noLimit.click()
+  await expect.element(screen.maxDays).toHaveValue(45)
+  await screen.discard.click()
+  await expect.element(screen.noLimit).toBeChecked()
+  await expect.element(screen.maxDays).toBeDisabled()
+  await expect.element(screen.maxDays).toHaveValue(45)
+  await screen.noLimit.click()
+  await expect.element(screen.maxDays).toHaveValue(45)
+})
+
+test('on a short phone, an invalid field focused above the bottom tab bar keeps room for its message', async () => {
+  await page.viewport(390, 667)
+  onTestFinished(() => page.viewport(414, 896))
+  const screen = await mountTeamPage({ tabBar: true })
+  await screen.maxDays.fill('0')
+  const bar = page.getByRole('navigation').element().getBoundingClientRect()
+  window.scrollBy(
+    0,
+    screen.maxDays.element().getBoundingClientRect().bottom - bar.top,
+  )
+  screen.save.element().focus({ preventScroll: true })
+  await userEvent.keyboard('{Enter}')
+  await expect.element(screen.maxDays).toHaveFocus()
+  const message = page.getByText(DAYS_INVALID, { exact: true })
+  await expect.element(message).toBeVisible()
+  await waitForBrowserLayout()
+  expect(message.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    bar.top,
+  )
+  expect(screen.submissions).toHaveLength(0)
 })
