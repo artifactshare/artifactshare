@@ -1,0 +1,164 @@
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import {
+  createMemoryRouter,
+  data,
+  RouterProvider,
+  useActionData,
+} from 'react-router'
+import { afterEach, expect, test } from 'vitest'
+import { page } from 'vitest/browser'
+import { LocaleProvider } from '~/hooks/use-t'
+import {
+  EarlyAccessPage,
+  type EarlyAccessActionResult,
+} from './+components/early-access-page'
+import type { EarlyAccessPageModel } from './+page-model.server'
+import '~/app.css'
+
+const PATH = '/ja/skills/early-access'
+
+const model: EarlyAccessPageModel = {
+  kind: 'applicant',
+  email: 'owner@example.com',
+  statuses: [],
+  switchAccountHref: '/sign-in',
+  form: {
+    options: [
+      {
+        id: 'ws1',
+        name: 'Sample Inc',
+        plan: 'Team',
+        memberCount: 3,
+        blocked: null,
+      },
+      {
+        id: 'ws2',
+        name: 'Design Studio',
+        plan: 'Plus',
+        memberCount: 1,
+        blocked: null,
+      },
+    ],
+    selectedWorkspaceId: 'ws1',
+    editing: null,
+  },
+}
+
+function Page() {
+  const result = useActionData<EarlyAccessActionResult>()
+  return <EarlyAccessPage model={model} notice={null} result={result ?? null} />
+}
+
+let root: Root | undefined
+afterEach(() => {
+  root?.unmount()
+  document.body.replaceChildren()
+})
+
+async function mount(respond: (form: FormData) => Promise<unknown>) {
+  const posted: FormData[] = []
+  const router = createMemoryRouter(
+    [
+      {
+        path: PATH,
+        element: <Page />,
+        action: async ({ request }) => {
+          const form = await request.formData()
+          posted.push(form)
+          return respond(form)
+        },
+      },
+    ],
+    { initialEntries: [PATH] },
+  )
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await act(async () =>
+    root?.render(
+      <LocaleProvider locale="ja">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    ),
+  )
+  return posted
+}
+
+const submitButton = () => page.getByRole('button', { name: /で申し込む$/ })
+
+test('an empty application is checked in the page and focus goes to the first missing answer', async () => {
+  const posted = await mount(async () => null)
+  await submitButton().click()
+  await expect
+    .element(page.getByRole('checkbox', { name: '技術文書・振り返り' }))
+    .toHaveFocus()
+  await expect
+    .element(page.getByRole('group', { name: /どんな資料に使いますか/ }))
+    .toHaveAccessibleDescription('1 つ以上選んでください。')
+  await expect
+    .element(page.getByRole('group', { name: /資料を作る AI/ }))
+    .toHaveAccessibleDescription('1 つ以上選んでください。')
+  expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
+  expect(posted).toHaveLength(0)
+
+  await page.getByRole('checkbox', { name: '議事録' }).click()
+  await expect
+    .element(page.getByRole('group', { name: /どんな資料に使いますか/ }))
+    .not.toHaveAccessibleDescription('1 つ以上選んでください。')
+  await expect
+    .element(page.getByRole('group', { name: /資料を作る AI/ }))
+    .toHaveAccessibleDescription('1 つ以上選んでください。')
+})
+
+test('the chosen workspace names the button and goes out with the answers', async () => {
+  const posted = await mount(async () => new Promise(() => {}))
+  await page.getByRole('combobox', { name: /ワークスペース/ }).click()
+  await page.getByRole('option', { name: /Design Studio/ }).click()
+  await expect
+    .element(page.getByRole('button', { name: 'Design Studioで申し込む' }))
+    .toBeVisible()
+  await page.getByRole('checkbox', { name: '提案書・営業資料' }).click()
+  await page.getByRole('checkbox', { name: '技術文書・振り返り' }).click()
+  await page.getByRole('checkbox', { name: 'Cursor' }).click()
+  await page.getByRole('textbox', { name: /作りたいスキル/ }).fill('😀 ok')
+  await expect.element(page.getByText('4 / 500')).toBeVisible()
+  await submitButton().click()
+  await expect
+    .element(page.getByRole('button', { name: '申し込んでいます…' }))
+    .toBeDisabled()
+  expect(posted).toHaveLength(1)
+  const [form] = posted
+  expect(form?.get('workspaceId')).toBe('ws2')
+  expect(form?.getAll('useCases').toSorted()).toEqual([
+    'proposals',
+    'tech-docs',
+  ])
+  expect(form?.getAll('aiTools')).toEqual(['cursor'])
+  expect(form?.get('note')).toBe('😀 ok')
+})
+
+test('a refused application keeps its message while the person tries again', async () => {
+  let release: () => void = () => {}
+  const posted = await mount(async () => {
+    if (posted.length > 1)
+      await new Promise<void>((resolve) => (release = resolve))
+    return data({ error: 'rate-limited', at: '12/14 11:00' }, { status: 429 })
+  })
+  await page.getByRole('checkbox', { name: '議事録' }).click()
+  await page.getByRole('checkbox', { name: 'Claude', exact: true }).click()
+  await submitButton().click()
+  const alert = page.getByRole('alert')
+  await expect.element(alert).toMatchTextContent(/12\/14 11:00/)
+  await expect.element(alert).toHaveFocus()
+  const idleWidth = submitButton().element().getBoundingClientRect().width
+
+  await submitButton().click()
+  const pending = page.getByRole('button', { name: '申し込んでいます…' })
+  await expect.element(pending).toBeDisabled()
+  await expect.element(alert).toBeVisible()
+  expect(pending.element().getBoundingClientRect().width).toBe(idleWidth)
+  release()
+  await expect.element(submitButton()).toBeEnabled()
+  await expect.element(alert).toHaveFocus()
+})
