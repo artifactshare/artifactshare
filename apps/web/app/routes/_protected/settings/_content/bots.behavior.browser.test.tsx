@@ -891,6 +891,66 @@ test('two clicks on Create bot in the same moment create one bot and show its to
   }
 })
 
+test('while the bot is being created, the projects read as unavailable, keep keyboard focus, and the chosen one stays', async () => {
+  const held: Array<() => void> = []
+  services.createWorkspaceBot.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        held.push(() =>
+          resolve({
+            kind: 'ok',
+            token: 'synthetic-test-token',
+            email: bot.email,
+            botUserId: bot.id,
+          }),
+        )
+      }),
+  )
+  const view = await renderCreate({ preferred: false })
+  try {
+    const { t, dialog, name, submit } = view
+    await view.open()
+    const reports = dialog.getByRole('button', { name: /Reports/ })
+    const other = dialog.getByRole('button', { name: /Other/ })
+    await other.click()
+    await name.fill('Reports')
+    await submit.click()
+    await expect
+      .element(
+        dialog.getByRole('button', {
+          name: t('team.bots.add.creating'),
+          exact: true,
+        }),
+      )
+      .toHaveAttribute('aria-disabled', 'true')
+    await expect.element(reports).toHaveAttribute('aria-disabled', 'true')
+    await expect.element(other).toHaveAttribute('aria-disabled', 'true')
+
+    other.element().focus()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.element(reports).toHaveFocus()
+    await userEvent.keyboard(' ')
+    await expect.element(reports).toHaveAttribute('aria-pressed', 'false')
+    await expect.element(other).toHaveAttribute('aria-pressed', 'true')
+
+    held.forEach((resolve) => resolve())
+    await expect
+      .element(
+        page
+          .getByRole('dialog', { name: t('team.bots.token.title') })
+          .getByText('synthetic-test-token', { exact: true }),
+      )
+      .toBeVisible()
+    expect(services.createWorkspaceBot).toHaveBeenLastCalledWith(
+      {},
+      { id: viewer.id, workspaceId: viewer.workspaceId },
+      { name: 'Reports', projectId: 'other' },
+    )
+  } finally {
+    await view.cleanup()
+  }
+})
+
 test('closing returns focus to the opener, and opening again shows a clean form', async () => {
   services.createWorkspaceBot.mockResolvedValue({ kind: 'bot-limit-reached' })
   const view = await renderCreate()

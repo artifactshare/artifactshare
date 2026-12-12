@@ -44,6 +44,7 @@ export function ProjectCandidatePicker({
   ariaLabelledBy,
   ariaDescribedBy,
   invalid,
+  disabled,
   purpose,
   userCode,
   value,
@@ -54,6 +55,7 @@ export function ProjectCandidatePicker({
   ariaLabelledBy?: string
   ariaDescribedBy?: string
   invalid?: boolean
+  disabled?: boolean
   purpose: 'bot-destination' | 'agent-approval'
   userCode?: string
   excludedProjectIds?: readonly string[]
@@ -148,6 +150,7 @@ export function ProjectCandidatePicker({
   }
 
   const choose = (project: ProjectCandidateOption) => {
+    if (disabled) return
     onChange(project)
     if (mode === 'search') close()
   }
@@ -184,7 +187,8 @@ export function ProjectCandidatePicker({
         projects={projects}
         value={value}
         preferredProjectId={preferredProjectId}
-        onChange={onChange}
+        disabled={disabled}
+        onChange={choose}
       />
     )
   }
@@ -201,6 +205,8 @@ export function ProjectCandidatePicker({
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         aria-invalid={invalid}
+        aria-disabled={disabled}
+        readOnly={disabled}
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}
@@ -212,7 +218,7 @@ export function ProjectCandidatePicker({
         aria-autocomplete="list"
         placeholder={t('projectPicker.placeholder')}
         value={query}
-        onFocus={() => setOpen(true)}
+        onFocus={() => setOpen(!disabled)}
         onChange={(event) => {
           generation.current += 1
           setQuery(event.target.value)
@@ -222,7 +228,7 @@ export function ProjectCandidatePicker({
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown') {
             event.preventDefault()
-            setOpen(true)
+            setOpen(!disabled)
             if (status === 'ready' && projects.length > 0) {
               setSearch((state) => ({
                 ...state,
@@ -385,6 +391,7 @@ function CompactProjectList({
   projects,
   value,
   preferredProjectId,
+  disabled,
   onChange,
 }: {
   id: string
@@ -393,6 +400,7 @@ function CompactProjectList({
   projects: ProjectCandidateOption[]
   value: ProjectCandidateOption | null
   preferredProjectId: string | null
+  disabled?: boolean
   onChange: (project: ProjectCandidateOption) => void
 }) {
   const { t, locale } = useT()
@@ -425,9 +433,11 @@ function CompactProjectList({
               }}
               type="button"
               aria-pressed={selected}
+              aria-disabled={disabled || undefined}
               className={cn(
                 'border-border bg-background min-h-11 w-full rounded-lg border px-3 py-2 text-left outline-none',
                 'hover:bg-muted focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 active:translate-y-px',
+                'aria-disabled:pointer-events-none aria-disabled:opacity-50',
                 selected && 'border-ring bg-muted',
               )}
               onClick={() => onChange(project)}

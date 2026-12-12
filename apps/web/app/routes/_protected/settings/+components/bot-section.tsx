@@ -991,10 +991,10 @@ function BotProjectField({
         ariaLabelledBy="bot-project-label"
         ariaDescribedBy={field.ariaDescribedBy}
         invalid={Boolean(error)}
+        disabled={pending}
         purpose="bot-destination"
         value={project}
         onChange={(next) => {
-          if (pending) return
           setProject(next)
           control.change(next?.id ?? '')
         }}
