@@ -40,7 +40,7 @@ beforeEach(() => {
   Object.assign(runtime.env, {
     DB: d1OnSqlite(sqlite),
     BETTER_AUTH_URL: ORIGIN,
-    SLACK_WAITLIST_WEBHOOK_URL: 'https://hooks.example/waitlist',
+    SLACK_ALERT_WEBHOOK_URL: 'https://hooks.example/waitlist',
   })
   fetchMock.mockReset().mockResolvedValue(new Response('ok'))
   vi.stubGlobal('fetch', fetchMock)

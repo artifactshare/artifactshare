@@ -155,7 +155,7 @@ export async function action({
       ])
       if (detail)
         await postSubmissionToSlack(
-          env.SLACK_WAITLIST_WEBHOOK_URL,
+          env.SLACK_ALERT_WEBHOOK_URL,
           {
             requestId: detail.id,
             workspaceName: detail.workspaceName,

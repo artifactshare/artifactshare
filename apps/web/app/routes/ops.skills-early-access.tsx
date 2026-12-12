@@ -47,16 +47,28 @@ function notFound() {
   return new Response('Not found', { status: 404, headers: NO_STORE })
 }
 
-function opsUserId(
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(text),
+  )
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+}
+
+async function opsUserId(
   context: Route.LoaderArgs['context'] | Route.ActionArgs['context'],
-): string | null {
+): Promise<string | null> {
   const user = context.get(userContext)
-  if (!user) return null
-  const allowed = (env.OPS_USER_IDS ?? '')
+  if (!user || user.kind !== 'human' || !user.emailVerified) return null
+  const allowed = (env.OPS_EMAIL_SHA256S ?? '')
     .split(',')
-    .map((id) => id.trim())
-    .filter((id) => id !== '')
-  return allowed.includes(user.id) ? user.id : null
+    .map((hash) => hash.trim().toLowerCase())
+    .filter((hash) => hash !== '')
+  if (allowed.length === 0) return null
+  const hash = await sha256Hex(user.email.trim().toLowerCase())
+  return allowed.includes(hash) ? user.id : null
 }
 
 const dayKey = new Intl.DateTimeFormat('en-CA', {
@@ -88,7 +100,7 @@ const dateTime = new Intl.DateTimeFormat('ja-JP', {
 })
 
 export async function loader({ url, context }: Route.LoaderArgs) {
-  if (!opsUserId(context)) throw notFound()
+  if (!(await opsUserId(context))) throw notFound()
   const tab =
     TABS.find((x) => x === url.searchParams.get('status')) ?? 'pending'
   const confirm =
@@ -206,7 +218,7 @@ function doneText(done: string | null): string | null {
 
 export async function action({ request, url, context }: Route.ActionArgs) {
   if (request.method !== 'POST') return methodNotAllowed()
-  const userId = opsUserId(context)
+  const userId = await opsUserId(context)
   if (!userId) throw notFound()
   const form = await request.formData()
   const id = String(form.get('id') ?? '')

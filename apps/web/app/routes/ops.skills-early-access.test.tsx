@@ -40,7 +40,8 @@ beforeEach(() => {
   for (const key of Object.keys(runtime.env)) delete runtime.env[key]
   Object.assign(runtime.env, {
     DB: d1OnSqlite(sqlite),
-    OPS_USER_IDS: ' other , ops ',
+    OPS_EMAIL_SHA256S:
+      ' 0000 , AF3C82544F648B38DC7D403473BB4B957CD04353AFD9096FA871C1E469656C8C ',
     EMAIL: { send },
     BETTER_AUTH_URL: 'https://artifactshare.example',
     APP_ENV: 'development',
@@ -95,7 +96,7 @@ const skillsOn = () =>
   )
 
 describe('skills early access ops page', () => {
-  test('answers 404 to anyone outside OPS_USER_IDS', async () => {
+  test('answers 404 to anyone whose verified email is not listed', async () => {
     for (const who of [null, 'owner'])
       await expect(load('', who)).rejects.toMatchObject({ status: 404 })
     await expect(
@@ -103,7 +104,18 @@ describe('skills early access ops page', () => {
     ).rejects.toMatchObject({
       status: 404,
     })
-    runtime.env.OPS_USER_IDS = undefined
+    const unverified = new Request(BASE)
+    await expect(
+      loader({
+        request: unverified,
+        url: new URL(unverified.url),
+        params: {},
+        context: routeContext({
+          user: { ...user('ops'), emailVerified: false },
+        }),
+      } as never),
+    ).rejects.toMatchObject({ status: 404 })
+    runtime.env.OPS_EMAIL_SHA256S = undefined
     await expect(load('')).rejects.toMatchObject({ status: 404 })
   })
 
