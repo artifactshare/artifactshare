@@ -72,6 +72,8 @@ function WorkspaceNameSection({
   const { form, fields } = useForm(workspaceNameFormSchema, {
     key: name,
     lastResult,
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
     defaultValue: { workspaceName: name },
   })
   const field = fields.workspaceName
@@ -92,11 +94,14 @@ function WorkspaceNameSection({
         className="flex flex-col gap-[var(--spacing-2)]"
       >
         <input type="hidden" name="intent" value="update-workspace-name" />
-        <Field data-invalid={error ? true : undefined}>
-          <FieldLabel htmlFor="workspace-name" className="sr-only">
-            {t('team.workspace.name.label')}
-          </FieldLabel>
-          <InlineFields>
+        <InlineFields>
+          <Field
+            className="min-w-0 flex-1"
+            data-invalid={error ? true : undefined}
+          >
+            <FieldLabel htmlFor="workspace-name" className="sr-only">
+              {t('team.workspace.name.label')}
+            </FieldLabel>
             <Input
               id="workspace-name"
               name={field.name}
@@ -108,24 +113,23 @@ function WorkspaceNameSection({
               required
               aria-invalid={field.ariaInvalid}
               aria-describedby={field.ariaDescribedBy ?? guidanceId}
-              className="flex-1"
             />
-            <SubmitButton
-              size="sm"
-              label={t('team.workspace.name.save')}
-              pendingLabel={t('settings.saving')}
-              pending={pending}
-              disabled={!canManage}
-              aria-describedby={guidanceId}
-              className="max-sm:min-h-11"
-            />
-          </InlineFields>
-          {error ? (
-            <FieldError id={field.errorId} announce={false}>
-              {t(error)}
-            </FieldError>
-          ) : null}
-        </Field>
+            {error ? (
+              <FieldError id={field.errorId} announce={false}>
+                {t(error)}
+              </FieldError>
+            ) : null}
+          </Field>
+          <SubmitButton
+            size="sm"
+            label={t('team.workspace.name.save')}
+            pendingLabel={t('settings.saving')}
+            pending={pending}
+            disabled={!canManage}
+            aria-describedby={guidanceId}
+            className="max-sm:min-h-11"
+          />
+        </InlineFields>
         {outcome?.ok ? <SavedStatus /> : null}
         {outcome && !outcome.ok ? <StatusBanner status={outcome.code} /> : null}
       </fetcher.Form>

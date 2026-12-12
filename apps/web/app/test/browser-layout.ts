@@ -1,3 +1,5 @@
+import { expect } from 'vitest'
+
 export async function waitForBrowserLayout() {
   await document.fonts.ready
   // Yield to already scheduled ordinary, non-suspending React commits before
@@ -18,4 +20,17 @@ export async function waitForBrowserLayout() {
 // Allow one CSS pixel for fractional layout and glyph rounding.
 export function fits(size: number, available: number) {
   return size <= available + 1
+}
+
+export function expectReadAndStackedInOrder(...elements: Element[]) {
+  for (const [index, element] of elements.slice(1).entries()) {
+    const previous = elements[index]!
+    expect(
+      previous.compareDocumentPosition(element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(previous.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      element.getBoundingClientRect().top,
+    )
+  }
 }

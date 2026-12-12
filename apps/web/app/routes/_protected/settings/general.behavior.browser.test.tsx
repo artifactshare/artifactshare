@@ -6,6 +6,10 @@ import { afterEach, expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import {
+  expectReadAndStackedInOrder,
+  waitForBrowserLayout,
+} from '~/test/browser-layout'
 import GeneralPage from './+components/general-page'
 import '~/app.css'
 
@@ -14,9 +18,10 @@ const TOO_LONG = '表示名は 100 文字以内にしてください。'
 const SAVED = '保存しました'
 
 let root: Root | undefined
-afterEach(() => {
+afterEach(async () => {
   root?.unmount()
   document.body.replaceChildren()
+  await page.viewport(414, 896)
 })
 
 async function mount(respond: (form: FormData) => Promise<unknown>) {
@@ -76,6 +81,38 @@ test('a blank name is checked on the page and focus goes to the name with its me
   await userEvent.keyboard('Sample')
   await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
   await expect.element(page.getByText(REQUIRED)).not.toBeInTheDocument()
+})
+
+test('on a phone, the message sits between the name and Save, in reading order and on screen', async () => {
+  await page.viewport(390, 844)
+  await mount(async () => saved())
+  await nameInput().fill('')
+  await saveButton().click()
+  await expect.element(page.getByText(REQUIRED)).toBeVisible()
+  await waitForBrowserLayout()
+  expectReadAndStackedInOrder(
+    nameInput().element(),
+    page.getByText(REQUIRED).element(),
+    saveButton().element(),
+  )
+})
+
+test('on a wide screen, Save stays beside the name while the message appears under the name', async () => {
+  await page.viewport(1280, 800)
+  await mount(async () => saved())
+  await nameInput().fill('')
+  await waitForBrowserLayout()
+  const before = saveButton().element().getBoundingClientRect()
+  await saveButton().click()
+  await expect.element(page.getByText(REQUIRED)).toBeVisible()
+  await waitForBrowserLayout()
+  const save = saveButton().element().getBoundingClientRect()
+  const name = nameInput().element().getBoundingClientRect()
+  const message = page.getByText(REQUIRED).element().getBoundingClientRect()
+  expect(save.top).toBe(before.top)
+  expect(save.top).toBe(name.top)
+  expect(message.top).toBeGreaterThanOrEqual(name.bottom)
+  expect(message.right).toBeLessThanOrEqual(save.left)
 })
 
 test('a name the server refuses is marked on the name field, and changing it clears the mark', async () => {
