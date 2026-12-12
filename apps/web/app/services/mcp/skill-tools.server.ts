@@ -156,9 +156,7 @@ const LIST_SKILLS_OUTPUT_SCHEMA = {
     SkillDefaultChainSchema,
   ),
   skill: SKILL_ENTRY_OUTPUT.optional(),
-  asks: z
-    .array(z.object({ prompt: z.string(), when: z.string() }))
-    .optional(),
+  asks: z.array(z.object({ prompt: z.string(), when: z.string() })).optional(),
   made: mcpOutputField(
     z.array(
       z.object({

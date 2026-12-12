@@ -348,11 +348,7 @@ async function defaultSkillRef(
   return row ?? null
 }
 
-function madeVersions(
-  db: Kysely<DB>,
-  viewer: SkillCatalogViewer,
-  now: string,
-) {
+function madeVersions(db: Kysely<DB>, viewer: SkillCatalogViewer, now: string) {
   return visibleTo(
     db,
     viewer,

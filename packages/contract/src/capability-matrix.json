@@ -2683,6 +2683,97 @@
       }
     },
     {
+      "id": "cap:skill list",
+      "cli_commands": ["skill list", "skill show"],
+      "mcp_tools": ["list_skills"],
+      "surfaces": {
+        "cli_help": {
+          "kind": "generated",
+          "path": "packages/cli/dist/cli.js",
+          "identifier": "skill list"
+        },
+        "cli_readme": {
+          "kind": "reference",
+          "path": "packages/cli/README.md",
+          "identifier": "`skill list`"
+        },
+        "bundled_skill": {
+          "kind": "reference",
+          "path": "packages/cli/skills/artifactshare/SKILL.md",
+          "identifier": "skill list"
+        },
+        "generated_snapshot": {
+          "kind": "generated",
+          "path": "apps/web/app/lib/cli-reference-surface.generated.json",
+          "identifier": "skill list"
+        },
+        "agent_surface": {
+          "kind": "out_of_scope",
+          "reason": "agent_surface はこの能力の掲載面ではない"
+        },
+        "mcp_tools": {
+          "kind": "reference",
+          "path": "apps/web/app/services/mcp/skill-tools.server.ts",
+          "identifier": "list_skills",
+          "recovery_identifier": "Listing does not read a skill: call get_skill before writing",
+          "scope": {
+            "kind": "mcp_tool",
+            "name": "list_skills"
+          },
+          "contract_identifiers": {
+            "mcp_name": ["'list_skills'"],
+            "mcp_description": [
+              "List the skills of the workspace you can open"
+            ],
+            "mcp_input": ["skill_id"],
+            "mcp_output": ["skills", "default_chain", "skill", "asks", "made"],
+            "mcp_recovery": [
+              "Listing does not read a skill: call get_skill before writing"
+            ]
+          }
+        }
+      },
+      "owners": {
+        "cli_command": ["cli_help"],
+        "mcp_name": ["mcp_tools"],
+        "mcp_description": ["mcp_tools"],
+        "mcp_input": ["mcp_tools"],
+        "mcp_output": ["mcp_tools"],
+        "mcp_recovery": ["mcp_tools"],
+        "cli_option": ["cli_help"],
+        "cli_json": ["cli_help"],
+        "cli_auth": ["cli_help"]
+      },
+      "contracts": [],
+      "cli_options": {
+        "skill list": [
+          "--help",
+          "--version",
+          "--json",
+          "--base-url",
+          "--token",
+          "--profile",
+          "--allow-plaintext-token-store",
+          "--insecure-localhost"
+        ],
+        "skill show": [
+          "--help",
+          "--version",
+          "--json",
+          "--base-url",
+          "--token",
+          "--profile",
+          "--allow-plaintext-token-store",
+          "--insecure-localhost"
+        ]
+      },
+      "input_parity": {
+        "mcp_to_cli": {
+          "skill_id": "<positional>"
+        }
+      }
+    },
+    {
       "id": "cap:skill path",
       "cli_commands": ["skill path"],
       "surfaces": {

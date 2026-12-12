@@ -16,11 +16,16 @@ import {
   ArtifactsListResponseSchema,
   DownloadManifestResponseSchema,
   ResolveResponseSchema,
+  SkillListResponseSchema,
+  SkillShowResponseSchema,
   type ArtifactDeleteResponse,
   type ArtifactReadResponse,
   type ArtifactsListResponse,
   type DownloadManifestResponse,
   type ResolveResponse,
+  type SkillAudience,
+  type SkillDefaultChain,
+  type SkillDefaultPlace,
 } from '@artifactshare/contract'
 import { serviceError } from './errors.js'
 import { isContract, isRecord } from './validators.js'
@@ -203,6 +208,8 @@ const HUMAN_RENDERERS: Record<string, (data: unknown) => string> = {
   changelog: changelogHumanOutput,
   login: credentialLifetimeHumanOutput,
   whoami: credentialLifetimeHumanOutput,
+  'skill list': skillListHumanOutput,
+  'skill show': skillShowHumanOutput,
 }
 
 function humanSuccess(command: string, data: unknown): string {
@@ -272,6 +279,106 @@ function credentialLifetimeHumanOutput(data: unknown): string {
       'Renewal: normal CLI use automatically renews an unauthorized session while the refresh credential remains valid.',
     )
   }
+  return `${lines.join('\n')}\n`
+}
+
+function audienceText(audience: SkillAudience): string {
+  switch (audience.kind) {
+    case 'workspace':
+      return 'Everyone in the workspace'
+    case 'project':
+      return audience.project
+        ? `Members of "${audience.project.name}"`
+        : 'Members of a project'
+    case 'people':
+      return 'Specific people'
+    case 'only_owner':
+      return audience.mine ? 'Only me' : 'Only the person who published it'
+    case 'link':
+      return 'Anyone with the link'
+  }
+}
+
+function defaultText(place: SkillDefaultPlace): string {
+  switch (place.kind) {
+    case 'workspace':
+      return 'Workspace default'
+    case 'user':
+      return 'Your default'
+    case 'project':
+      return `Default of "${place.project.name}"`
+  }
+}
+
+function defaultsText(places: SkillDefaultPlace[]): string {
+  return places.length === 0 ? 'None' : places.map(defaultText).join(', ')
+}
+
+function fallbackLine(chain: SkillDefaultChain): string {
+  const skill = chain.effective === null ? null : chain[chain.effective]
+  if (!skill)
+    return 'If the project you post to has no default, your AI uses no skill.'
+  const which =
+    chain.effective === 'user' ? 'your default' : "the workspace's default"
+  return `If the project you post to has no default, your AI uses "${skill.title}" (${which}).`
+}
+
+function columns(rows: string[][]): string {
+  const widths = rows[0]!.map((_, index) =>
+    Math.max(...rows.map((row) => row[index]!.length)),
+  )
+  return rows
+    .map((row) =>
+      row
+        .map((cell, index) =>
+          index === row.length - 1 ? cell : cell.padEnd(widths[index]!),
+        )
+        .join('  ')
+        .trimEnd(),
+    )
+    .join('\n')
+}
+
+function skillListHumanOutput(data: unknown): string {
+  if (!isContract(SkillListResponseSchema, data)) return jsonHumanOutput(data)
+  const table =
+    data.skills.length === 0
+      ? 'No skills yet. Publish one with skill publish <folder>.'
+      : columns([
+          ['Skill', 'Who can use it', 'Default', 'Made', 'ID'],
+          ...data.skills.map((skill) => [
+            `${skill.title}${skill.has_scripts ? ' (scripts)' : ''}`,
+            audienceText(skill.audience),
+            defaultsText(skill.defaults),
+            String(skill.made_count),
+            skill.id,
+          ]),
+        ])
+  return `${table}\n\n${fallbackLine(data.default_chain)}\n`
+}
+
+function skillShowHumanOutput(data: unknown): string {
+  if (!isContract(SkillShowResponseSchema, data)) return jsonHumanOutput(data)
+  const { skill } = data
+  const lines = [
+    `${skill.title}${skill.title === skill.name ? '' : ` (${skill.name})`} · v${skill.version}${skill.has_scripts ? ' · has scripts' : ''}`,
+    skill.description,
+    skill.url,
+    '',
+    `Who can use it: ${audienceText(skill.audience)}`,
+    `Default: ${defaultsText(skill.defaults)}`,
+    '',
+    'Tell your AI:',
+    ...data.asks.map((ask) => `  "${ask.prompt}"\n    ${ask.when}`),
+    '',
+    `Files made with this skill that you can open: ${skill.made_count}`,
+    ...data.made.map(
+      (made) =>
+        `  ${made.title} (v${made.skill_version}${made.made_by ? `, ${made.made_by}` : ''}, ${made.made_at.slice(0, 10)}) ${made.url}`,
+    ),
+    '',
+    fallbackLine(data.default_chain),
+  ]
   return `${lines.join('\n')}\n`
 }
 

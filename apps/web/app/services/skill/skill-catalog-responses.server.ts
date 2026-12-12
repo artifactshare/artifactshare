@@ -13,7 +13,13 @@ import type {
 } from './skill-catalog.server'
 
 function urlOf(origin: string, id: string, visibility: string): string {
-  return shareableUrl(origin, id, visibility, isProduction(env), devAppPort(env))
+  return shareableUrl(
+    origin,
+    id,
+    visibility,
+    isProduction(env),
+    devAppPort(env),
+  )
 }
 
 function entryBody(entry: SkillCatalogEntry, origin: string): SkillListEntry {
@@ -46,7 +52,7 @@ export function skillListBody(
 export function skillAsks(detail: SkillCatalogDetail): SkillAsk[] {
   const { skill, chain } = detail
   const fallback =
-    chain.effective === null ? null : chain[chain.effective]?.id ?? null
+    chain.effective === null ? null : (chain[chain.effective]?.id ?? null)
   return [
     {
       prompt: `Use the ${skill.title} skill to make <what you need> as HTML`,

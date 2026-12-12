@@ -112,10 +112,14 @@ const roleByPath: Record<string, string> = {
     'Read one file of a skill, such as a reference its SKILL.md points to.',
   'skill get':
     "Read the skill to follow before writing. With no skill, it reads the default skill of --project, else of the directory's default project, else your own; data.skill is null when there is none.",
+  'skill list':
+    'List the skills you can open, with who can use each, where it is a default, and how many files were made with it. It ends with the skill your AI uses when the project you post to has no default.',
   'skill path':
     'Download a skill version into a local folder, check every file against its hash, and print the folder so its scripts run on this machine. A folder that changed is downloaded again.',
   'skill publish':
     'Publish a folder that holds a SKILL.md as a skill. Publishing the same skill name again adds a version at the same URL. Works only where the workspace has skills turned on.',
+  'skill show':
+    'Describe one skill: the instructions to give your AI, who can use it, where it is a default, and the latest files made with it that you can open.',
   'ai-tools':
     "Install the Artifact Share skill into AI tools (Codex, Claude Code, Cursor). For your workspace's skills, use skill. The old name skills still works.",
   'ai-tools ensure': 'Ensure the skill is installed for a detected tool.',
@@ -243,10 +247,14 @@ const jaRoleByPath: Record<string, string> = {
     'SKILL.md が参照するファイルなど、スキルのファイルを 1 つ読みます。',
   'skill get':
     '書く前に従うスキルを読みます。スキルを指定しないと、--project、なければ作業ディレクトリの既定プロジェクトの既定スキルを読み、それもなければ自分の既定スキルを読みます。従うスキルがないときは data.skill が null です。',
+  'skill list':
+    '開けるスキルを一覧表示します。使える人、既定になっている場所、そのスキルで作られたファイルの数を示し、投稿先のプロジェクトに既定がないときに AI が使うスキルで締めくくります。',
   'skill path':
     'スキルの版をローカルのフォルダに取り出し、すべてのファイルをハッシュで確かめてから、そのフォルダを返します。スクリプトはこのフォルダから手元で実行します。中身が変わったフォルダは取り直します。',
   'skill publish':
     'SKILL.md を含むフォルダをスキルとして公開します。同じ名前で再度公開すると、同じ URL に新しいバージョンを追加します。スキルを有効にしたワークスペースだけで使えます。',
+  'skill show':
+    'スキルを 1 つ説明します。AI への指示の例、使える人、既定になっている場所、そのスキルで作られた開けるファイルの最新数件を示します。',
   'ai-tools':
     'Codex、Claude Code、Cursor に Artifact Share のスキルを入れます。ワークスペースのスキルは skill で扱います。旧名の skills も使えます。',
   'ai-tools ensure':

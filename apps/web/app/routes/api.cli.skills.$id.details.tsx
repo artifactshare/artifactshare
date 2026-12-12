@@ -1,4 +1,7 @@
-import { ArtifactIdSchema, SkillShowResponseSchema } from '@artifactshare/contract'
+import {
+  ArtifactIdSchema,
+  SkillShowResponseSchema,
+} from '@artifactshare/contract'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { getCliAuthority, requireUser } from '~/middleware/context'

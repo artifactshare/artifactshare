@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "package_version": "0.29.0",
+  "package_version": "0.30.0",
   "commands": [
     {
       "path": "",
@@ -227,7 +227,11 @@
     {
       "path": "changelog",
       "usage": "artifactshare changelog <OPTIONS>",
-      "options": ["--help", "--version", "--json"]
+      "options": [
+        "--help",
+        "--version",
+        "--json"
+      ]
     },
     {
       "path": "comments",
@@ -912,6 +916,20 @@
       ]
     },
     {
+      "path": "skill list",
+      "usage": "artifactshare skill list <OPTIONS>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost"
+      ]
+    },
+    {
       "path": "skill path",
       "usage": "artifactshare skill path <OPTIONS> [<skill>]",
       "options": [
@@ -945,6 +963,20 @@
         "--to",
         "--follow",
         "--pin"
+      ]
+    },
+    {
+      "path": "skill show",
+      "usage": "artifactshare skill show <OPTIONS> [<skill>]",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost"
       ]
     },
     {
