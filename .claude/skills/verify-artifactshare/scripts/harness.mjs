@@ -235,8 +235,8 @@ export async function chooseProjectCandidate(page, scope, name, fieldLabel) {
 export async function createApiToken(page, run, name) {
   await page.goto(`${run.appOrigin}/settings/tokens`)
   const created = page
-    .getByRole('status')
-    .filter({ has: page.getByRole('heading', { name: `Token created: ${name}` }) })
+    .getByRole('heading', { name: `Token created: ${name}` })
+    .locator('xpath=..')
   await actUntil(
     page,
     async () => {

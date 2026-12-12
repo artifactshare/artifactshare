@@ -27,7 +27,7 @@ Preconditions:
 - The persona (`Free owner` by default) has no token named `verify-<run id>` yet.
 
 - **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/cli-share-view.mjs`. It prints one `ok` line per step and ends with `PASS cli-share`. The evidence is in `evidence/cli-share/`.
-- **Create token.** `signIn(run, { next: '/settings/tokens' })`, fill `getByRole('textbox', { name: 'Name' })`, click `getByRole('button', { name: 'Create token' })`. A `status` region with heading `Token created: <name>` shows the token in a `code` element (`ast_…`), and a row `<name> now — Revoke <name>` appears in the API tokens table.
+- **Create token.** `signIn(run, { next: '/settings/tokens' })`, fill `getByRole('textbox', { name: 'Name' })`, click `getByRole('button', { name: 'Create token' })`. Focus moves to the heading `Token created: <name>`, and the panel under it shows the token in a `code` element (`ast_…`), and a row `<name> now — Revoke <name>` appears in the API tokens table.
 - **Whoami.** `runCli(..., ['whoami', '--json'], { token })` exits `0`, and stdout reports the `dev-free-owner` persona (email domain `artifactshare.local`).
 - **Without the flag.** The same call with `{ insecureLocalhost: false }` exits non-zero and prints `{ ok: false, error: { code: 'network_failed', why: 'fetch failed' } }` on stderr: the run's development certificate is not one the CLI trusts, so the app never answers. With the flag and a bad token the app answers `token_invalid` instead, which is the difference between "not reached" and "rejected".
 - **Share.** `runCli(..., ['share', file, '--visibility', 'private', '--json'], { token })` exits `0`. `data.artifact.url` starts with the run's `appOrigin`, and `data.result.created` is `true`.
