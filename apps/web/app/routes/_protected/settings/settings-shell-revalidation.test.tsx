@@ -165,7 +165,7 @@ const SUBMISSIONS = [
   ['/settings/tokens', 'revoke-cli-family', false, false],
   ['/settings/tokens', 'revoke-all-cli-families', false, false],
   ['/settings/bots', 'destinations', true, false],
-  ['/settings/bots', 'create', true, false],
+  ['/settings/bots', 'create', false, false],
   ['/settings/bots', 'stop', true, false],
   ['/settings/bots', 'cancel', true, false],
   ['/settings/bots', 'reissue', true, false],

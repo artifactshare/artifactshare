@@ -280,16 +280,13 @@ test('creation picks one project and recovers from candidate failure and empty c
         dialog.getByRole('group', { name: 'First project', exact: true }),
       )
       .toBeVisible()
-    await expect
-      .element(dialog.getByRole('button', { name: 'Create bot', exact: true }))
-      .toBeDisabled()
     for (const width of [390, 1280]) {
       await page.viewport(width, 800)
       const element = dialog.element() as HTMLElement
       expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth)
       const hint = dialog
         .getByText(
-          "The bot joins this project as Can post. Add it to more projects from each project's members.",
+          "The bot joins the project you choose below as Can post. Add it to more projects from each project's members.",
           { exact: true },
         )
         .element()
@@ -625,68 +622,301 @@ test.each([
   },
 )
 
-test.each(['en', 'ja'] as const)(
-  'the preferred project is preselected and creation needs only a name (%s)',
-  async (locale) => {
-    language.locale = locale
-    const { t } = bindI18n(locale)
-    const preferred = {
-      id: 'reports',
-      name: 'Reports',
-      baseVisibility: 'private',
-      updatedAt: '2026-01-01',
-    }
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      Response.json({
-        projects: [preferred],
-        preferredProject: preferred,
-        nextCursor: null,
-      }),
-    )
-    const router = createMemoryRouter([
+const reportsProject = {
+  id: 'reports',
+  name: 'Reports',
+  baseVisibility: 'private',
+  updatedAt: '2026-01-01',
+}
+
+async function renderCreate({
+  locale = 'en',
+  preferred = true,
+}: { locale?: 'en' | 'ja'; preferred?: boolean } = {}) {
+  language.locale = locale
+  services.createWorkspaceBot.mockClear()
+  const projects = preferred
+    ? [reportsProject]
+    : [reportsProject, { ...reportsProject, id: 'other', name: 'Other' }]
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json({
+      projects,
+      preferredProject: preferred ? reportsProject : null,
+      nextCursor: null,
+    }),
+  )
+  const router = createMemoryRouter(
+    [
       {
-        path: '/',
+        path: '/settings/bots',
         element: <BotSection bots={[]} canCreate currentUser={VIEWER} />,
+        action: submitBot,
       },
-    ])
-    const container = document.createElement('div')
-    document.body.appendChild(container)
-    const root = createRoot(container)
-    try {
-      await act(async () =>
-        root.render(
-          <LocaleProvider locale={language.locale}>
-            <RouterProvider router={router} />
-          </LocaleProvider>,
-        ),
-      )
-      await page
-        .getByRole('button', { name: t('team.bots.add'), exact: true })
-        .click()
-      const dialog = page.getByRole('dialog')
+    ],
+    { initialEntries: ['/settings/bots'] },
+  )
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  await act(async () =>
+    root.render(
+      <LocaleProvider locale={locale}>
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    ),
+  )
+  const { t } = bindI18n(locale)
+  const opener = page.getByRole('button', {
+    name: t('team.bots.add'),
+    exact: true,
+  })
+  const dialog = page.getByRole('dialog', { name: t('team.bots.add.title') })
+  const name = dialog.getByRole('textbox', {
+    name: t('team.bots.add.nameLabel'),
+  })
+  const submit = dialog.getByRole('button', {
+    name: t('team.bots.add.submit'),
+    exact: true,
+  })
+  const open = async () => {
+    await opener.click()
+    await expect.element(name).toBeVisible()
+    if (preferred)
       await expect
         .element(dialog.getByRole('button', { name: /Reports/ }))
         .toHaveAttribute('aria-pressed', 'true')
-      const create = dialog.getByRole('button', {
-        name: t('team.bots.add.submit'),
-        exact: true,
-      })
-      await expect.element(create).toBeDisabled()
-      const reason = create.element().previousElementSibling!
-      await expect.element(page.elementLocator(reason)).toBeVisible()
-      expect(reason.textContent).toBe(t('team.bots.add.nameRequired'))
-      await dialog
-        .getByRole('textbox', { name: t('team.bots.add.nameLabel') })
-        .fill('Weekly reports')
-      await expect.element(create).toBeEnabled()
-    } finally {
+  }
+  return {
+    t,
+    container,
+    opener,
+    dialog,
+    name,
+    submit,
+    open,
+    cleanup: async () => {
       await act(async () => root.unmount())
       router.dispose()
       container.remove()
       language.locale = 'en'
+    },
+  }
+}
+
+test.each(['en', 'ja'] as const)(
+  'a blank name is caught in the dialog: no request, focus on the name, and the message in the reader language (%s)',
+  async (locale) => {
+    const view = await renderCreate({ locale })
+    try {
+      const { t, dialog, name, submit } = view
+      await view.open()
+      const required = `${t('team.bots.add.nameRequired')} ${t('team.bots.add.nameHint')}`
+      await submit.click()
+      await expect.element(name).toHaveFocus()
+      await expect.element(name).toHaveAttribute('aria-invalid', 'true')
+      await expect.element(name).toHaveAccessibleDescription(required)
+
+      await name.fill('   ')
+      await submit.click()
+      await expect.element(name).toHaveFocus()
+      await expect.element(name).toHaveAccessibleDescription(required)
+      expect(dialog.element().querySelectorAll('[role="alert"]')).toHaveLength(
+        0,
+      )
+      expect(services.createWorkspaceBot).not.toHaveBeenCalled()
+
+      await name.fill('Weekly reports')
+      await expect.element(name).not.toHaveAttribute('aria-invalid')
+      await expect
+        .element(name)
+        .toHaveAccessibleDescription(t('team.bots.add.nameHint'))
+    } finally {
+      await view.cleanup()
     }
   },
 )
+
+test('Enter sends the name, and a name an active bot already uses is marked on the name until it changes', async () => {
+  services.createWorkspaceBot.mockResolvedValue({ kind: 'bot-name-taken' })
+  const view = await renderCreate()
+  try {
+    const { t, dialog, name } = view
+    await view.open()
+    await name.fill('Reports')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(name).toHaveFocus()
+    await expect.element(name).toHaveAttribute('aria-invalid', 'true')
+    await expect
+      .element(name)
+      .toHaveAccessibleDescription(
+        `${t('team.bots.error.bot-name-taken')} ${t('team.bots.add.nameHint')}`,
+      )
+    expect(dialog.element().querySelectorAll('[role="alert"]')).toHaveLength(0)
+    expect(services.createWorkspaceBot).toHaveBeenCalledTimes(1)
+    expect(services.createWorkspaceBot).toHaveBeenLastCalledWith(
+      {},
+      { id: viewer.id, workspaceId: viewer.workspaceId },
+      { name: 'Reports', projectId: 'reports' },
+    )
+
+    await userEvent.keyboard(' 2')
+    await expect.element(name).not.toHaveAttribute('aria-invalid')
+    await expect
+      .element(dialog.getByText(t('team.bots.error.bot-name-taken')))
+      .not.toBeInTheDocument()
+  } finally {
+    await view.cleanup()
+  }
+})
+
+test('while the bot is being created the dialog holds, then the token shows once and focus returns to the opener', async () => {
+  let release: () => void = () => {}
+  services.createWorkspaceBot.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        release = () =>
+          resolve({
+            kind: 'ok',
+            token: 'synthetic-test-token',
+            email: bot.email,
+            botUserId: bot.id,
+          })
+      }),
+  )
+  const view = await renderCreate()
+  try {
+    const { t, container, dialog, name, opener } = view
+    await view.open()
+    await name.fill('  Reports ')
+    await view.submit.click()
+    const pending = dialog.getByRole('button', {
+      name: t('team.bots.add.creating'),
+      exact: true,
+    })
+    await expect.element(pending).toHaveAttribute('aria-disabled', 'true')
+    await expect.element(pending).toHaveFocus()
+    expect(pending.element().closest('form')?.getAttribute('aria-busy')).toBe(
+      'true',
+    )
+    await expect.element(name).toHaveAttribute('readonly')
+    const cancel = dialog.getByRole('button', {
+      name: t('confirm.cancel'),
+      exact: true,
+    })
+    await expect.element(cancel).toHaveAttribute('aria-disabled', 'true')
+    await expect
+      .element(dialog.getByRole('button', { name: 'Close', exact: true }))
+      .toHaveAttribute('aria-disabled', 'true')
+
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard('{Escape}')
+    cancel.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await expect.element(dialog).toBeVisible()
+    expect(services.createWorkspaceBot).toHaveBeenCalledTimes(1)
+
+    release()
+    const tokenDialog = page.getByRole('dialog', {
+      name: t('team.bots.token.title'),
+    })
+    await expect
+      .element(tokenDialog.getByText('synthetic-test-token', { exact: true }))
+      .toBeVisible()
+    await expect.element(dialog).not.toBeInTheDocument()
+    expect(services.createWorkspaceBot).toHaveBeenCalledTimes(1)
+    await tokenDialog
+      .getByRole('checkbox', { name: t('team.bots.token.confirm') })
+      .click()
+    await tokenDialog
+      .getByRole('button', { name: t('team.bots.token.close') })
+      .first()
+      .click()
+    await expect.element(tokenDialog).not.toBeInTheDocument()
+    await expect.element(opener).toHaveFocus()
+    const created = t('team.bots.add.success', { name: 'Reports' })
+    await expect.element(page.getByText(created, { exact: true })).toBeVisible()
+    expect(
+      container.querySelector('[data-bot-result="create"]')?.textContent,
+    ).toBe(created)
+  } finally {
+    await view.cleanup()
+  }
+})
+
+test('closing returns focus to the opener, and opening again shows a clean form', async () => {
+  services.createWorkspaceBot.mockResolvedValue({ kind: 'bot-limit-reached' })
+  const view = await renderCreate()
+  try {
+    const { t, dialog, name, opener, submit } = view
+    await view.open()
+    await name.fill('Reports')
+    await submit.click()
+    const refusal = dialog.getByRole('alert')
+    await expect
+      .element(refusal)
+      .toHaveTextContent(t('team.bots.error.bot-limit-reached'))
+    await expect.element(submit).toHaveFocus()
+    await name.fill('Reports 2')
+    await expect.element(refusal).not.toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(opener).toHaveFocus()
+
+    await view.open()
+    await expect.element(name).toHaveValue('')
+    await expect.element(name).not.toHaveAttribute('aria-invalid')
+    expect(dialog.element().querySelectorAll('[role="alert"]')).toHaveLength(0)
+
+    await dialog
+      .getByRole('button', { name: t('confirm.cancel'), exact: true })
+      .click()
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(opener).toHaveFocus()
+  } finally {
+    await view.cleanup()
+  }
+})
+
+test('with no project chosen, or one the server refuses, the project picker carries the error and takes focus', async () => {
+  services.createWorkspaceBot.mockResolvedValue({
+    kind: 'bot-destination-invalid',
+  })
+  const view = await renderCreate({ preferred: false })
+  try {
+    const { t, dialog, name, submit } = view
+    await view.open()
+    const picker = dialog.getByRole('group', {
+      name: t('team.bots.add.projectLabel'),
+    })
+    await expect.element(picker).toBeVisible()
+    await name.fill('Reports')
+    await submit.click()
+    await vi.waitFor(() =>
+      expect(picker.element().contains(document.activeElement)).toBe(true),
+    )
+    await expect
+      .element(picker)
+      .toHaveAccessibleDescription(t('team.bots.add.projectRequired'))
+    expect(services.createWorkspaceBot).not.toHaveBeenCalled()
+
+    await picker.getByRole('button', { name: /Other/ }).click()
+    await expect.element(picker).not.toHaveAccessibleDescription()
+    await submit.click()
+    await expect
+      .element(picker)
+      .toHaveAccessibleDescription(t('team.bots.error.bot-destination-invalid'))
+    await vi.waitFor(() =>
+      expect(picker.element().contains(document.activeElement)).toBe(true),
+    )
+    expect(services.createWorkspaceBot).toHaveBeenLastCalledWith(
+      {},
+      { id: viewer.id, workspaceId: viewer.workspaceId },
+      { name: 'Reports', projectId: 'other' },
+    )
+  } finally {
+    await view.cleanup()
+  }
+})
 
 test('stop returns focus to the Bots heading when revalidation removes the row', async () => {
   let bots = [bot]

@@ -42,6 +42,8 @@ const initialSearchState: SearchState = {
 export function ProjectCandidatePicker({
   id,
   ariaLabelledBy,
+  ariaDescribedBy,
+  invalid,
   purpose,
   userCode,
   value,
@@ -50,6 +52,8 @@ export function ProjectCandidatePicker({
 }: {
   id: string
   ariaLabelledBy?: string
+  ariaDescribedBy?: string
+  invalid?: boolean
   purpose: 'bot-destination' | 'agent-approval'
   userCode?: string
   excludedProjectIds?: readonly string[]
@@ -176,6 +180,7 @@ export function ProjectCandidatePicker({
       <CompactProjectList
         id={id}
         ariaLabelledBy={ariaLabelledBy}
+        ariaDescribedBy={ariaDescribedBy}
         projects={projects}
         value={value}
         preferredProjectId={preferredProjectId}
@@ -194,6 +199,8 @@ export function ProjectCandidatePicker({
       <Input
         id={id}
         aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={invalid}
         role="combobox"
         aria-expanded={open}
         aria-controls={listId}
@@ -374,6 +381,7 @@ function SearchResults({
 function CompactProjectList({
   id,
   ariaLabelledBy,
+  ariaDescribedBy,
   projects,
   value,
   preferredProjectId,
@@ -381,6 +389,7 @@ function CompactProjectList({
 }: {
   id: string
   ariaLabelledBy?: string
+  ariaDescribedBy?: string
   projects: ProjectCandidateOption[]
   value: ProjectCandidateOption | null
   preferredProjectId: string | null
@@ -397,6 +406,7 @@ function CompactProjectList({
         className="grid gap-[var(--spacing-2)]"
         aria-label={ariaLabelledBy ? undefined : t('projectPicker.listLabel')}
         aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
         onFocus={(event) => {
           if (event.target !== event.currentTarget) return
           const selected = projects.findIndex(

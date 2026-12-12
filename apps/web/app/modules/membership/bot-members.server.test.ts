@@ -48,7 +48,10 @@ import { createRequestContext } from '~/lib/error-diagnostics.server'
 import { userContext } from '~/middleware/context'
 import * as serverEntry from '~/entry.server'
 import { action as botsAction } from '~/routes/_protected/settings/_content/bots'
-import { settingsAdminMiddleware } from '~/routes/_protected/settings/+lib/settings-admin.server'
+import {
+  settingsAdminGate,
+  settingsAdminMiddleware,
+} from '~/routes/_protected/settings/+lib/settings-admin.server'
 import { action as projectBotsAction } from '~/routes/_protected/projects.$id.bots'
 
 const ADMIN = {
@@ -956,6 +959,100 @@ test('the real settings route removes a bot from a project', async () => {
       (project) => project.id,
     ),
   ).toEqual(['a'])
+})
+
+describe('creating a bot from the Settings form', () => {
+  async function submit(fields: Record<string, string>, flags = 'bot-members') {
+    const { env } = await import('cloudflare:workers')
+    Object.assign(env, { DEV_FLAGS: flags })
+    const form = new FormData()
+    form.set('intent', 'create')
+    for (const [key, value] of Object.entries(fields)) form.set(key, value)
+    const request = new Request('https://example.test/settings/bots', {
+      method: 'POST',
+      body: form,
+    })
+    const context = createRequestContext(request)
+    context.set(userContext, {
+      ...ADMIN,
+      kind: 'human',
+      hd: null,
+      msTenantId: null,
+      name: null,
+      image: null,
+      locale: null,
+    })
+    context.set(settingsAdminGate, 'allowed')
+    const result = (await botsAction({
+      request,
+      context,
+      params: {},
+      pattern: '/settings/bots',
+      url: new URL(request.url),
+    } as Parameters<typeof botsAction>[0])) as unknown as {
+      data: Record<string, unknown>
+      init: { status?: number } | null
+    }
+    return { status: result.init?.status, body: result.data }
+  }
+
+  const fieldError = (field: string, message: string) => ({
+    intent: 'create',
+    result: expect.objectContaining({
+      error: expect.objectContaining({ fieldErrors: { [field]: [message] } }),
+    }),
+  })
+
+  beforeEach(() => seedProject('proj1'))
+
+  test('a blank name is refused on the name field and creates nothing', async () => {
+    expect(await submit({ name: '   ', projectId: 'proj1' })).toEqual({
+      status: 400,
+      body: fieldError('name', 'team.bots.add.nameRequired'),
+    })
+    expect(await listWorkspaceBots(db, ADMIN)).toEqual([])
+  })
+
+  test('the stored name comes back with the one-time token', async () => {
+    const created = await submit({ name: '  Reports ', projectId: 'proj1' })
+    expect(created).toMatchObject({
+      status: 200,
+      body: { ok: true, code: 'ok', intent: 'create', name: 'Reports' },
+    })
+    expect(String(created.body.token).startsWith(BOT_TOKEN_PREFIX)).toBe(true)
+    expect((await listWorkspaceBots(db, ADMIN)).map((bot) => bot.name)).toEqual(
+      ['Reports'],
+    )
+  })
+
+  test('a name an active bot already uses is refused on the name field', async () => {
+    sqlite.prepare(`UPDATE workspaces SET plan = 'team' WHERE id = 'ws1'`).run()
+    await submit({ name: 'Reports', projectId: 'proj1' })
+    expect(await submit({ name: 'Reports', projectId: 'proj1' })).toEqual({
+      status: 409,
+      body: fieldError('name', 'team.bots.error.bot-name-taken'),
+    })
+  })
+
+  test('a project that cannot take the bot is refused on the project field', async () => {
+    seedProject('old', { archived: true })
+    expect(await submit({ name: 'Reports', projectId: 'old' })).toEqual({
+      status: 400,
+      body: fieldError('projectId', 'team.bots.error.bot-destination-invalid'),
+    })
+  })
+
+  test('the bot limit and a closed feature are refusals for the whole form', async () => {
+    await submit({ name: 'Reports', projectId: 'proj1' })
+    expect(await submit({ name: 'Digest', projectId: 'proj1' })).toEqual({
+      status: 409,
+      body: { ok: false, code: 'bot-limit-reached', intent: 'create' },
+    })
+    expect(await submit({ name: 'Digest', projectId: 'proj1' }, '')).toEqual({
+      status: 403,
+      body: { ok: false, code: 'feature-not-available', intent: 'create' },
+    })
+  })
 })
 
 describe('bots a project manager issues', () => {

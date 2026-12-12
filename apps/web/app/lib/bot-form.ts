@@ -1,3 +1,4 @@
+import type { SubmissionResult } from '@conform-to/react/future'
 import { z } from 'zod'
 import type { TKey } from '~/i18n/messages'
 import { parseBotDisplayName, type BotNameIssue } from './bot-account'
@@ -34,3 +35,16 @@ export const projectBotCreateFormSchema = z.object({
     error: 'project.bots.error.bot-role-invalid' satisfies TKey,
   }),
 })
+
+export type BotCreateReply =
+  | { intent: 'create'; result: SubmissionResult<TKey[]> }
+  | { ok: false; code: string; intent: string }
+  | {
+      ok: true
+      code: 'ok'
+      intent: 'create'
+      name: string
+      token: string
+      botUserId: string
+      email: string
+    }

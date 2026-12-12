@@ -77,6 +77,7 @@ test.each([
   { intent: 'remove-project', botUserId: 'bot', projectId: '' },
   { intent: 'stop', botUserId: '' },
   { intent: 'rename', botUserId: 'bot' },
+  { intent: 'create', name: 'Reports', projectId: 'b' },
   'not an object',
 ])('rejects a malformed bot request as invalid-body: %j', async (input) => {
   services.removeBotProjectRole.mockClear()
