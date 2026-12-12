@@ -556,7 +556,7 @@ function ExpiryFieldError({
   const { t } = useT()
   const error = field?.errors?.[0]
   return error ? (
-    <FieldError id={field.errorId} announce={false}>
+    <FieldError id={field.errorId} announce={false} className="col-span-full">
       {t(error, vars)}
     </FieldError>
   ) : null
@@ -655,19 +655,17 @@ function ExternalAccessExpiryFields({
         <SettingsSubsection title={t('externalAccess.expiry.default')}>
           <ExpiryRow
             days={
-              <>
-                <DaysInput
-                  field={fields.defaultDays}
-                  label={t('externalAccess.expiry.default')}
-                  unitId={defaultUnitId}
-                  guidanceId={guidanceId}
-                  disabled={disabled || defaultUnlimited.checked}
-                  pending={pending}
-                  required={!defaultUnlimited.checked}
-                />
-                <ExpiryFieldError field={defaultError} vars={vars} />
-              </>
+              <DaysInput
+                field={fields.defaultDays}
+                label={t('externalAccess.expiry.default')}
+                unitId={defaultUnitId}
+                guidanceId={guidanceId}
+                disabled={disabled || defaultUnlimited.checked}
+                pending={pending}
+                required={!defaultUnlimited.checked}
+              />
             }
+            error={<ExpiryFieldError field={defaultError} vars={vars} />}
             unlimited={
               <ExpiryCheckbox
                 label={t('externalAccess.expiry.defaultUnlimited')}
@@ -699,21 +697,21 @@ function ExternalAccessExpiryFields({
         <SettingsSubsection title={t('externalAccess.expiry.max')}>
           <ExpiryRow
             days={
-              <>
-                <DaysInput
-                  field={fields.maxDays}
-                  label={t('externalAccess.expiry.max')}
-                  unitId={maxUnitId}
-                  guidanceId={guidanceId}
-                  disabled={disabled || maxUnlimited.checked}
-                  pending={pending}
-                  required={!maxUnlimited.checked}
-                />
-                <ExpiryFieldError
-                  field={fields.maxDays.errors ? fields.maxDays : undefined}
-                  vars={vars}
-                />
-              </>
+              <DaysInput
+                field={fields.maxDays}
+                label={t('externalAccess.expiry.max')}
+                unitId={maxUnitId}
+                guidanceId={guidanceId}
+                disabled={disabled || maxUnlimited.checked}
+                pending={pending}
+                required={!maxUnlimited.checked}
+              />
+            }
+            error={
+              <ExpiryFieldError
+                field={fields.maxDays.errors ? fields.maxDays : undefined}
+                vars={vars}
+              />
             }
             unlimited={
               <ExpiryCheckbox label={t('externalAccess.expiry.unlimited')}>
@@ -749,17 +747,20 @@ function ExternalAccessExpiryFields({
 
 function ExpiryRow({
   days,
+  error,
   unlimited,
 }: {
   days: ReactNode
+  error: ReactNode
   unlimited: ReactNode
 }) {
   return (
     <div
       data-expiry-row
-      className="max-stack:flex-col gap-inline flex items-start"
+      className="max-stack:grid-cols-1 gap-x-inline grid grid-cols-[auto_1fr] items-start gap-y-1.5"
     >
-      <div className="flex flex-col gap-1.5">{days}</div>
+      {days}
+      {error}
       {unlimited}
     </div>
   )
@@ -777,7 +778,7 @@ function ExpiryCheckbox({
   children: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-0.5 pt-1.5">
+    <div className="max-stack:col-start-1 max-stack:row-start-auto col-start-2 row-start-1 flex flex-col gap-0.5 pt-1.5">
       <label className="flex items-center gap-2 text-sm whitespace-nowrap">
         {children}
         {label}

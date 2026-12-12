@@ -1365,3 +1365,38 @@ test('on a short phone, an invalid field focused above the bottom tab bar keeps 
   )
   expect(screen.submissions).toHaveLength(0)
 })
+
+test.each([1280, 390])(
+  'at %ipx an expiry error appears below the row without moving No expiration',
+  async (width) => {
+    await page.viewport(width, 900)
+    onTestFinished(() => page.viewport(414, 896))
+    const screen = await mountTeamPage()
+    const box = () => {
+      const checkbox = screen.noExpiration.element().getBoundingClientRect()
+      const input = screen.defaultDays.element().getBoundingClientRect()
+      return { left: checkbox.left - input.left, top: checkbox.top - input.top }
+    }
+    const before = box()
+    // A scrollbar that appears with the error can move pixel snapping by 0.5px.
+    const moved = (axis: 'left' | 'top') => Math.abs(box()[axis] - before[axis])
+    await screen.defaultDays.fill('60')
+    await screen.save.click()
+    const message = page.getByText(
+      "Enter 30 or fewer. The default can't be longer than the maximum expiration.",
+      { exact: true },
+    )
+    await expect.element(message).toBeVisible()
+    await waitForBrowserLayout()
+    const error = message.element().getBoundingClientRect()
+    const input = screen.defaultDays.element().getBoundingClientRect()
+    expect(error.top).toBeGreaterThanOrEqual(input.bottom)
+    expect(moved('left')).toBeLessThanOrEqual(1)
+    if (width === 1280) expect(moved('top')).toBeLessThanOrEqual(1)
+    else {
+      expect(
+        screen.noExpiration.element().getBoundingClientRect().top,
+      ).toBeGreaterThanOrEqual(error.bottom)
+    }
+  },
+)
