@@ -664,3 +664,71 @@ test.each(['en', 'ja'] as const)(
     }
   },
 )
+
+test.each(['free', 'plus', 'team'] as const)(
+  'the %s page has one heading per section and says each thing once',
+  (plan) => {
+    const router = createMemoryRouter([
+      {
+        element: (
+          <Outlet
+            context={{ currentUserRole: 'owner', currentUserIsAdmin: true }}
+          />
+        ),
+        children: [
+          {
+            path: '/',
+            element: (
+              <ExternalAccessPage
+                loaderData={{
+                  policy: {
+                    plan,
+                    linkSharingEnabled: true,
+                    linkExpiryDefaultDays: 30,
+                    linkExpiryMaxDays: null,
+                  },
+                }}
+              />
+            ),
+          },
+        ],
+      },
+    ])
+    const doc = new Window().document
+    doc.body.innerHTML = renderToStaticMarkup(
+      <LocaleProvider locale="en">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    )
+    router.dispose()
+    expect(
+      [...doc.querySelectorAll('h2, h3')].map(
+        (heading) => `${heading.tagName} ${heading.textContent}`,
+      ),
+    ).toEqual([
+      'H2 Link expiry',
+      'H3 Default expiration',
+      'H3 Maximum expiration',
+    ])
+    const text = doc.body.textContent
+    expect(text).not.toMatch(/The (Free|Plus|Team) plan|switches/)
+    expect(text.split('Link sharing').length - 1).toBe(1)
+    if (plan !== 'team')
+      expect(text).toContain('You can turn it on for each file.')
+  },
+)
+
+test.each([
+  ['en', 1, '1 existing link will be shortened to 30 days.'],
+  ['en', 2, '2 existing links will be shortened to 30 days.'],
+  ['ja', 2, '既存リンク 2 件の有効期限を 30 日に短縮します。'],
+] as const)(
+  'the %s confirmation for %s links states only what the save does',
+  (locale, count, body) => {
+    expect(
+      bindI18n(locale).tPlural('externalAccess.expiry.confirmBody', count, {
+        days: 30,
+      }),
+    ).toBe(body)
+  },
+)

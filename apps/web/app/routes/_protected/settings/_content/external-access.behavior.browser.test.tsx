@@ -1045,10 +1045,9 @@ test('resuming link sharing posts only the resume and keeps unsaved expiry edits
     await userEvent.keyboard('{Enter}')
     expect(submissions).toHaveLength(1)
     releaseResume()
-    const enabled = page.getByText(
-      'The Plus plan lets you choose link sharing for each file.',
-      { exact: true },
-    )
+    const enabled = page.getByText('You can turn it on for each file.', {
+      exact: true,
+    })
     await expect.element(enabled).toHaveFocus()
     expect(container.querySelector('#resume-linkSharing')).toBeNull()
     expect(submissions.map((form) => [...form.keys()])).toEqual([['intent']])
@@ -1579,9 +1578,7 @@ test('the days fields are named by their headings and Link sharing by its title 
   await expect.element(screen.linkSharing).toHaveAccessibleName('Link sharing')
   await expect
     .element(screen.linkSharing)
-    .toHaveAccessibleDescription(
-      'Team plan workspace admins can enable or disable link sharing for the whole workspace.',
-    )
+    .toHaveAccessibleDescription('Applies to the whole workspace.')
 })
 
 test.each([1280, 390])(

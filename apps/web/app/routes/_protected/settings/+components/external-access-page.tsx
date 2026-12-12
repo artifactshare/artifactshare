@@ -482,7 +482,6 @@ function ExternalAccessPolicySection({
   const resumeGuidance = resumeGuidanceKey(policy, isAdmin)
   return (
     <SettingsSection
-      title={t('externalAccess.title')}
       description={t('externalAccess.body')}
       readOnlyGuidance={resumeGuidance && t(resumeGuidance)}
     >
@@ -492,15 +491,10 @@ function ExternalAccessPolicySection({
         </TeamMutedParagraph>
       ) : null}
       <div className="gap-field flex flex-col">
-        <div className="border-divider flex items-start justify-between gap-4 border-b pb-3">
-          <div className="min-w-0">
-            <h3 className="m-0 text-sm font-semibold">
-              {t('externalAccess.plan')}
-            </h3>
-            <TeamMutedParagraph className="m-0">
-              {t(`externalAccess.plan.${policy.plan}`)}
-            </TeamMutedParagraph>
-          </div>
+        <div className="border-divider flex items-center justify-between gap-4 border-b pb-3">
+          <span className="min-w-0 text-sm font-semibold">
+            {t('externalAccess.plan')}
+          </span>
           <span className="bg-muted shrink-0 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap">
             {t(`externalAccess.planLabel.${policy.plan}`)}
           </span>
