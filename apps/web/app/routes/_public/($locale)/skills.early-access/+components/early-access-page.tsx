@@ -647,11 +647,9 @@ function ApplicationForm({
   const chosen = model.options.find((option) => option.id === workspaceId)
   const errorText = (errors: TKey[] | undefined) =>
     errors?.[0] ? t(errors[0], { max: EARLY_ACCESS_NOTE_MAX }) : null
-  const submitLabel = submitting
-    ? t('skillsEarlyAccess.submitting')
-    : model.editing
-      ? t('skillsEarlyAccess.update')
-      : t('skillsEarlyAccess.submit', { workspace: chosen?.name ?? '' })
+  const submitLabel = model.editing
+    ? t('skillsEarlyAccess.update')
+    : t('skillsEarlyAccess.submit', { workspace: chosen?.name ?? '' })
   return (
     <Stack gap="6" asChild>
       <Form method="post" {...form.props}>
@@ -701,8 +699,30 @@ function ApplicationForm({
           </FieldDescription>
         </Field>
         <Inline gap="3" align="center" wrap>
-          <Button type="submit" size="lg" disabled={submitting}>
-            {submitLabel}
+          <Button
+            type="submit"
+            size="lg"
+            disabled={submitting}
+            className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal"
+          >
+            <span className="grid">
+              <span
+                className={cn(
+                  'col-start-1 row-start-1',
+                  submitting && 'invisible',
+                )}
+              >
+                {submitLabel}
+              </span>
+              <span
+                className={cn(
+                  'col-start-1 row-start-1',
+                  !submitting && 'invisible',
+                )}
+              >
+                {t('skillsEarlyAccess.submitting')}
+              </span>
+            </span>
           </Button>
           {model.editing ? (
             <Button asChild variant="ghost" size="lg">
