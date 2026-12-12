@@ -767,6 +767,7 @@
   "vw.skillFollowed": "This version followed {name} v{version}.",
   "vw.skillRedoHint": "To redo it with another skill or none, name that skill or \"no skill\" in your instructions to the AI.",
   "vw.skillOpen": "Open skill",
+  "vw.skillOpenFile": "Open skill file",
   "vw.versionStatusWithUpdate": "Version status: {version}, new version available",
   "vw.editTitleLabel": "Edit title: {title}",
   "vw.editTitleInputLabel": "File title",

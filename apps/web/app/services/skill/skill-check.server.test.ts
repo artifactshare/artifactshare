@@ -374,7 +374,10 @@ describe('CLI shares', () => {
       `INSERT INTO agent_profiles (id, user_id, workspace_id, created_at)
        VALUES ('agent-a', 'u1', 'ws1', '2026-01-01T00:00:00.000Z')`,
     )
-    const agent = agentAuthority({ projectId: 'p1', agentProfileId: 'agent-a' })
+    const agent = agentAuthority({
+      projectId: 'p1',
+      agentProfileId: 'agent-a',
+    })
     await cliRead(report.id, { authority: agent })
     await cliRead(memo.id)
 
@@ -418,8 +421,10 @@ describe('CLI shares', () => {
     await cliRead(report.id)
     const shared = await cliShare({ projectId: 'p1' })
 
-    const forOwner = await versionSkillLabels(db, owner.id, [shared.versionId])
-    const forOther = await versionSkillLabels(db, 'u2', [shared.versionId])
+    const forOwner = await versionSkillLabels(db, owner, [shared.versionId])
+    const forOther = await versionSkillLabels(db, sessionUser({ id: 'u2' }), [
+      shared.versionId,
+    ])
 
     expect([...forOwner]).toEqual([
       [
@@ -429,10 +434,36 @@ describe('CLI shares', () => {
           name: 'weekly-report',
           title: 'weekly-report',
           version: 1,
+          opens: 'catalog',
         },
       ],
     ])
     expect([...forOther]).toEqual([])
+  })
+
+  test('the skill a version followed opens its catalog page only for whoever can use the skill', async () => {
+    const report = await publishSkillFolder(owner)
+    setProjectDefault(report.id)
+    await cliRead(report.id)
+    const shared = await cliShare({ projectId: 'p1' })
+    const opens = async (viewer: SessionUser) =>
+      (await versionSkillLabels(db, viewer, [shared.versionId])).get(
+        shared.versionId,
+      )?.opens
+
+    expect(await opens(owner)).toBe('catalog')
+
+    sqliteRef
+      .current!.prepare(
+        `UPDATE shareables SET visibility = 'link' WHERE id = ?`,
+      )
+      .run(report.id)
+    expect(await opens(sessionUser({ id: 'x1', workspaceId: 'ws2' }))).toBe(
+      'file',
+    )
+
+    state.devFlags = ''
+    expect(await opens(owner)).toBe('file')
   })
 
   test('leave a share the user asked for without any skill unrecorded', async () => {

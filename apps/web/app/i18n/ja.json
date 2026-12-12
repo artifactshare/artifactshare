@@ -767,6 +767,7 @@
   "vw.skillFollowed": "このバージョンは {name} v{version} に沿って作成されています。",
   "vw.skillRedoHint": "別のスキルやスキルなしで作り直すときは、AI への指示でスキル名か「スキルなし」を指定してください。",
   "vw.skillOpen": "スキルを開く",
+  "vw.skillOpenFile": "スキルのファイルを開く",
   "vw.versionStatusWithUpdate": "バージョンの状態: {version}（新しいバージョンあり）",
   "vw.editTitleLabel": "タイトルを編集: {title}",
   "vw.editTitleInputLabel": "ファイルのタイトル",
