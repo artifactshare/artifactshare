@@ -26,7 +26,7 @@ describe('submission Slack message', () => {
   test('posts the escaped workspace, plan, count, use cases and ops link', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('ok'))
     vi.stubGlobal('fetch', fetchMock)
-    await postSubmissionToSlack('https://hooks.example/x', summary, ORIGIN)
+    await postSubmissionToSlack('https://hooks.example/x', summary)
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe('https://hooks.example/x')
     const { text } = JSON.parse(String(init.body)) as { text: string }
@@ -34,7 +34,7 @@ describe('submission Slack message', () => {
     expect(text).toContain('確認待ち 4 件')
     expect(text).toContain('使い道: 技術文書・振り返り、社内レポート')
     expect(text).toContain(
-      `<${ORIGIN}/ops/skills-early-access?id=req1|運営画面で確認する>`,
+      '<https://ops.artifactshare.com/skills-early-access?id=req1|運営画面で確認する>',
     )
     expect(text).not.toContain('@')
   })
@@ -43,10 +43,10 @@ describe('submission Slack message', () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error('down'))
     vi.stubGlobal('fetch', fetchMock)
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await postSubmissionToSlack(undefined, summary, ORIGIN)
+    await postSubmissionToSlack(undefined, summary)
     expect(fetchMock).not.toHaveBeenCalled()
     await expect(
-      postSubmissionToSlack('https://hooks.example/x', summary, ORIGIN),
+      postSubmissionToSlack('https://hooks.example/x', summary),
     ).resolves.toBeUndefined()
     error.mockRestore()
   })

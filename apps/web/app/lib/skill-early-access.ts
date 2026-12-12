@@ -24,7 +24,8 @@ export const EARLY_ACCESS_NOTE_MAX = 500
 
 export const EARLY_ACCESS_PATH = '/skills/early-access'
 
-export const EARLY_ACCESS_OPS_PATH = '/ops/skills-early-access'
+export const EARLY_ACCESS_OPS_URL =
+  'https://ops.artifactshare.com/skills-early-access'
 
 type EarlyAccessField = 'workspaceId' | 'useCases' | 'aiTools' | 'note'
 
