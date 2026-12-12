@@ -667,6 +667,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
                           type="button"
                           variant="link"
                           className="h-auto p-0 text-left text-sm"
+                          data-opens="project-description"
                           onClick={() => setOpenDialog('edit')}
                         >
                           {t('project.addDescription')}
@@ -1071,8 +1072,21 @@ function EditProjectDialog({
     >
       <DialogContent
         className="sm:max-w-md"
-        onOpenAutoFocus={() => {
-          openerRef.current = document.activeElement
+        closeDisabled={saving}
+        onOpenAutoFocus={(event) => {
+          const opener = document.activeElement
+          openerRef.current = opener
+          const description =
+            opener instanceof HTMLElement &&
+            opener.dataset.opens === 'project-description'
+              ? event.currentTarget instanceof HTMLElement
+                ? event.currentTarget.querySelector('textarea')
+                : null
+              : null
+          if (description) {
+            event.preventDefault()
+            description.focus()
+          }
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()

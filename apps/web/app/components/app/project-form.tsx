@@ -96,22 +96,25 @@ export function ProjectForm({
     >
       <input type="hidden" name="intent" value={mode.intent} />
       <FieldGroup>
-        <NameField field={fields.name} />
+        <NameField field={fields.name} readOnly={saving} />
         {project ? (
           <DescriptionField
             id={fields.description.id}
             name={fields.description.name}
             defaultValue={fields.description.defaultValue}
+            readOnly={saving}
           />
         ) : (
           <AddableDescriptionField
             id={fields.description.id}
             name={fields.description.name}
+            readOnly={saving}
           />
         )}
         <ProjectScopeField
           defaultValue={project?.baseVisibility}
           workspaceDefaultRole={project?.workspaceDefaultRole}
+          disabled={saving}
         />
         {latest && 'errorKey' in latest ? (
           <ProjectRefusalNotice refusal={latest} />
@@ -122,7 +125,13 @@ export function ProjectForm({
   )
 }
 
-function NameField({ field }: { field: FieldMetadata<string, TKey[]> }) {
+function NameField({
+  field,
+  readOnly,
+}: {
+  field: FieldMetadata<string, TKey[]>
+  readOnly: boolean
+}) {
   const { t } = useT()
   const error = field.errors?.[0]
   return (
@@ -133,6 +142,7 @@ function NameField({ field }: { field: FieldMetadata<string, TKey[]> }) {
         name={field.name}
         defaultValue={field.defaultValue}
         required
+        readOnly={readOnly}
         maxLength={PROJECT_NAME_MAX}
         aria-invalid={field.ariaInvalid}
         aria-describedby={field.ariaDescribedBy}
@@ -183,11 +193,13 @@ function DescriptionField({
   id,
   name,
   defaultValue,
+  readOnly,
   textareaRef,
 }: {
   id: string
   name: string
   defaultValue: string
+  readOnly: boolean
   textareaRef?: Ref<HTMLTextAreaElement>
 }) {
   const { t } = useT()
@@ -200,13 +212,22 @@ function DescriptionField({
         name={name}
         rows={4}
         maxLength={PROJECT_DESCRIPTION_MAX}
+        readOnly={readOnly}
         defaultValue={defaultValue}
       />
     </Field>
   )
 }
 
-function AddableDescriptionField({ id, name }: { id: string; name: string }) {
+function AddableDescriptionField({
+  id,
+  name,
+  readOnly,
+}: {
+  id: string
+  name: string
+  readOnly: boolean
+}) {
   const { t } = useT()
   const [added, setAdded] = useState(false)
   const focusWhenAdded = useCallback(
@@ -219,6 +240,7 @@ function AddableDescriptionField({ id, name }: { id: string; name: string }) {
         id={id}
         name={name}
         defaultValue=""
+        readOnly={readOnly}
         textareaRef={focusWhenAdded}
       />
     )

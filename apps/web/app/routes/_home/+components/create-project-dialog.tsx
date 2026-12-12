@@ -40,7 +40,7 @@ export function CreateProjectDialog({
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" closeDisabled={saving}>
         <DialogHeader>
           <DialogTitle>{t('project.createTitle')}</DialogTitle>
           <DialogDescription>

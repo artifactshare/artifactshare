@@ -170,6 +170,12 @@ test('while the project is being created, the dialog stays open, the button keep
   )
   const cancel = dialog().getByRole('button', { name: 'キャンセル' })
   await expect.element(cancel).toHaveAttribute('aria-disabled', 'true')
+  await expect
+    .element(dialog().getByRole('button', { name: 'Close' }))
+    .toHaveAttribute('aria-disabled', 'true')
+  await expect.element(nameInput()).toHaveAttribute('readonly')
+  for (const radio of dialog().getByRole('radio').elements())
+    expect(radio).toBeDisabled()
 
   await userEvent.keyboard('{Enter}')
   await userEvent.keyboard('{Escape}')
@@ -182,5 +188,6 @@ test('while the project is being created, the dialog stays open, the button keep
   await expect.element(nameInput()).toHaveAccessibleDescription(CONFLICT)
   await expect.element(createButton()).not.toHaveAttribute('aria-disabled')
   await expect.element(cancel).not.toHaveAttribute('aria-disabled')
+  await expect.element(nameInput()).not.toHaveAttribute('readonly')
   expect(posted).toHaveLength(1)
 })

@@ -178,6 +178,13 @@ test('while saving the dialog cannot be closed; after the save it closes and foc
     .toHaveTextContent('保存しています…')
   const cancel = dialog().getByRole('button', { name: 'キャンセル' })
   await expect.element(cancel).toHaveAttribute('aria-disabled', 'true')
+  await expect
+    .element(dialog().getByRole('button', { name: 'Close' }))
+    .toHaveAttribute('aria-disabled', 'true')
+  await expect.element(nameInput()).toHaveAttribute('readonly')
+  await expect.element(dialog().getByRole('textbox').nth(1)).toHaveAttribute(
+    'readonly',
+  )
 
   await userEvent.keyboard('{Enter}')
   await userEvent.keyboard('{Escape}')
@@ -191,11 +198,14 @@ test('while saving the dialog cannot be closed; after the save it closes and foc
   expect(saves).toHaveLength(1)
 })
 
-test('opened from "add a description", closing returns focus there', async () => {
+test('opened from "add a description", the description gets focus, and closing returns focus there', async () => {
   await mount(async () => null, null)
   const addDescription = page.getByRole('button', { name: '説明を追加' })
   await addDescription.click()
   await expect.element(nameInput()).toBeVisible()
+  await expect
+    .element(dialog().getByRole('textbox', { name: '説明' }))
+    .toHaveFocus()
   await dialog().getByRole('button', { name: 'キャンセル' }).click()
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(addDescription).toHaveFocus()
