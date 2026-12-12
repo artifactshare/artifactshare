@@ -520,7 +520,10 @@ function CheckFailure({
           ref={ref}
           to={signInReturnHref(location)}
           aria-describedby={CHECK_FAILURE_ID}
-          className={cn(skillLinkClassName, 'text-sm')}
+          className={cn(
+            skillLinkClassName,
+            'text-sm max-sm:inline-flex max-sm:min-h-11 max-sm:items-center',
+          )}
         >
           {t('reauth.cta')}
         </Link>
@@ -530,6 +533,7 @@ function CheckFailure({
           type="button"
           variant="outline"
           size="sm"
+          className="max-sm:min-h-11"
           aria-describedby={CHECK_FAILURE_ID}
           onClick={onRetry}
         >
