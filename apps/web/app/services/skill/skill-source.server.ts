@@ -3,6 +3,10 @@ import type { Kysely, Selectable } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
+import {
+  isIgnoredStaticSiteUploadPath,
+  normalizeBundlePath,
+} from '~/lib/static-site-bundle-paths'
 import { findWritableShareable, openShareable } from '~/modules/access'
 import { loadMcpUser } from '~/services/mcp/identity.server'
 import { getArtifact } from '~/services/storage.server'
@@ -16,9 +20,10 @@ import {
   resolveGitHubFolder,
   type GitHubFolder,
 } from './github-folder.server'
+import { SKILL_ENTRYPOINT, parseSkillManifest } from './skill-manifest.server'
 import { publishSkill, type PublishSkillResult } from './skill-publish.server'
 import { followsSourcesByDefault } from './workspace-skill-settings.server'
-import { SCRIPT_RUN_STATUSES } from './skill-run-policy.server'
+import { isSkillScript, SCRIPT_RUN_STATUSES } from './skill-run-policy.server'
 
 const CHECK_EVERY_MS = 60 * 60 * 1000
 const CHECKS_PER_RUN = 10
@@ -115,6 +120,53 @@ export async function publishSkillFromSource(
       url: gitHubTreeUrl(resolved.folder, resolved.commit),
       follows,
     },
+  }
+}
+
+export type SkillSourcePreview =
+  | {
+      kind: 'ok'
+      name: string
+      description: string
+      fileCount: number
+      scriptCount: number
+      url: string
+    }
+  | SkillSourceProblem
+  | { kind: 'invalid-skill'; path: string; problem: string }
+
+export async function previewSkillSource(
+  source: string,
+  fetcher: typeof fetch = fetch,
+): Promise<SkillSourcePreview> {
+  const spec = parseGitHubFolder(source)
+  if (!spec) return { kind: 'invalid-source' }
+  const resolved = await resolveGitHubFolder(spec, fetcher)
+  if (resolved.kind !== 'ok') return resolved
+  const downloaded = await downloadGitHubFolder(
+    resolved.folder,
+    resolved.commit,
+    fetcher,
+  )
+  if (downloaded.kind === 'too-large') return { kind: 'folder-too-large' }
+  if (downloaded.kind !== 'ok') return downloaded
+  const files = downloaded.files.filter(
+    (file) => !isIgnoredStaticSiteUploadPath(file.name),
+  )
+  const skillMd = files.find(
+    (file) => normalizeBundlePath(file.name) === SKILL_ENTRYPOINT,
+  )
+  const parsed = parseSkillManifest(await skillMd?.text())
+  if (parsed.kind === 'invalid') return { ...parsed, kind: 'invalid-skill' }
+  return {
+    kind: 'ok',
+    name: parsed.manifest.name,
+    description: parsed.manifest.description,
+    fileCount: files.length,
+    scriptCount: files.filter((file) =>
+      isSkillScript(normalizeBundlePath(file.name)),
+    ).length,
+    url: gitHubTreeUrl(resolved.folder, resolved.commit),
   }
 }
 

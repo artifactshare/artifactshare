@@ -3,7 +3,12 @@ import {
   PuzzlePieceIcon,
   TerminalIcon,
 } from '@phosphor-icons/react'
-import { Form, Link, useSearchParams } from 'react-router'
+import {
+  Form,
+  Link,
+  useSearchParams,
+  type ShouldRevalidateFunctionArgs,
+} from 'react-router'
 import type { Route } from './+types/skills'
 import {
   AppPageHeader,
@@ -34,7 +39,8 @@ import {
   SkillExplainer,
   SkillsAboutLink,
 } from './+components/skill-catalog'
-import { loadSkillsPage } from './+lib/skills.server'
+import { SKILL_SOURCE_INTENTS } from './+lib/skill-source-form'
+import { loadSkillsPage, skillSourceAction } from './+lib/skills.server'
 import {
   filterSkills,
   readSkillFilter,
@@ -45,6 +51,19 @@ import {
 
 export function loader({ context }: Route.LoaderArgs) {
   return loadSkillsPage(context)
+}
+
+export async function action({ request, context }: Route.ActionArgs) {
+  return skillSourceAction(context, await request.formData())
+}
+
+export function shouldRevalidate({
+  formData,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return formData?.get('intent') === SKILL_SOURCE_INTENTS.preview
+    ? false
+    : defaultShouldRevalidate
 }
 
 export const meta = pageTitleMeta('skills.title')
