@@ -11,7 +11,7 @@ import {
   useFormData,
   type SubmissionResult,
 } from '@conform-to/react/future'
-import { useCallback, useRef, type ComponentProps, type ReactNode } from 'react'
+import { useCallback, useRef, type ReactNode } from 'react'
 import { Form, Link, useNavigation } from 'react-router'
 import { PublicFooter } from '~/components/app/public-footer'
 import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
@@ -30,6 +30,7 @@ import {
 } from '~/components/ui/alert-dialog'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
+import { SubmitButton } from '~/components/form/submit-button'
 import {
   Field,
   FieldDescription,
@@ -711,7 +712,9 @@ function ApplicationForm({
           <SubmitButton
             label={submitLabel}
             pendingLabel={pendingLabel}
-            submitting={submitting}
+            pending={submitting}
+            size="lg"
+            className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal max-sm:min-h-11 max-sm:w-full"
           />
           {model.editing ? (
             <Button asChild variant="ghost" size="lg">
@@ -748,50 +751,6 @@ function submitLabels(
       : t('skillsEarlyAccess.submitNoWorkspace'),
     pendingLabel: t('skillsEarlyAccess.submitting'),
   }
-}
-
-function SubmitButton({
-  label,
-  pendingLabel,
-  submitting,
-}: {
-  label: string
-  pendingLabel: string
-  submitting: boolean
-}) {
-  return (
-    <>
-      <Button
-        type="submit"
-        size="lg"
-        aria-disabled={submitting || undefined}
-        className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11 max-sm:w-full"
-      >
-        <span className="grid">
-          <span
-            className={cn('col-start-1 row-start-1', submitting && 'invisible')}
-          >
-            {label}
-          </span>
-          <span
-            className={cn(
-              'col-start-1 row-start-1',
-              !submitting && 'invisible',
-            )}
-          >
-            {pendingLabel}
-          </span>
-        </span>
-      </Button>
-      <p role="status" className="sr-only">
-        {submitting ? pendingLabel : null}
-      </p>
-    </>
-  )
-}
-
-function DescribedError(props: ComponentProps<typeof FieldError>) {
-  return <FieldError {...props} role={undefined} />
 }
 
 function WorkspaceField({
@@ -853,9 +812,9 @@ function WorkspaceField({
         <SwitchAccount href={switchAccountHref} />
       </FieldDescription>
       {error ? (
-        <DescribedError id="early-access-workspace-error">
+        <FieldError id="early-access-workspace-error" announce={false}>
           {error}
-        </DescribedError>
+        </FieldError>
       ) : null}
     </Field>
   )
@@ -961,7 +920,9 @@ function NoteField({
         })}
       </p>
       {error ? (
-        <DescribedError id="early-access-note-error">{error}</DescribedError>
+        <FieldError id="early-access-note-error" announce={false}>
+          {error}
+        </FieldError>
       ) : null}
     </Field>
   )
@@ -1044,9 +1005,9 @@ function ChoiceSet<T extends string>({
         })}
       </div>
       {error ? (
-        <DescribedError id={errorId} className="-mt-2">
+        <FieldError id={errorId} className="-mt-2" announce={false}>
           {error}
-        </DescribedError>
+        </FieldError>
       ) : null}
     </FieldSet>
   )
