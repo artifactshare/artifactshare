@@ -337,7 +337,7 @@ export function ProjectSkillChain({
         align="start"
         collisionPadding={8}
         aria-labelledby="project-skill-chain-title"
-        className="w-96 max-w-[calc(100vw-var(--spacing-6))] p-4"
+        className="w-96 max-w-(--radix-popover-content-available-width) p-4"
       >
         <Stack gap="1">
           <h2
@@ -412,65 +412,69 @@ function ChainSteps({
     )
   }
   return (
-    <Stack gap="3" className="mt-3">
-      <ol className="border-divider m-0 flex list-none flex-col border-t p-0">
-        {LEVELS.map((level, index) => {
-          const used = index === usedIndex
-          const ref = chain[level]
-          return (
-            <li
-              key={level}
-              aria-current={used ? 'step' : undefined}
-              className="border-divider flex items-start gap-3 border-b py-3"
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
-                  used
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-divider text-muted-foreground',
-                )}
+    <div className="mt-3">
+      <Stack gap="3">
+        <ol className="border-divider m-0 flex list-none flex-col border-t p-0">
+          {LEVELS.map((level, index) => {
+            const used = index === usedIndex
+            const ref = chain[level]
+            return (
+              <li
+                key={level}
+                aria-current={used ? 'step' : undefined}
+                className="border-divider flex items-start gap-3 border-b py-3"
               >
-                {index + 1}
-              </span>
-              <Stack gap="0.5" className="min-w-0 flex-1">
-                <span className="text-muted-foreground text-xs">
-                  {t(LEVEL_TITLE[level])}
-                </span>
                 <span
+                  aria-hidden="true"
                   className={cn(
-                    'text-sm [overflow-wrap:anywhere]',
+                    'mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
                     used
-                      ? 'text-foreground font-semibold'
-                      : 'text-muted-foreground',
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-divider text-muted-foreground',
                   )}
                 >
-                  {ref?.title ?? t('project.skillChain.unset')}
+                  {index + 1}
                 </span>
-                {ref ? (
+                <Stack gap="0.5" className="min-w-0 flex-1">
+                  <span className="text-muted-foreground text-xs">
+                    {t(LEVEL_TITLE[level])}
+                  </span>
                   <span
                     className={cn(
-                      'text-xs',
-                      used ? 'text-link font-medium' : 'text-muted-foreground',
+                      'text-sm [overflow-wrap:anywhere]',
+                      used
+                        ? 'text-foreground font-semibold'
+                        : 'text-muted-foreground',
                     )}
                   >
-                    {note(index)}
+                    {ref?.title ?? t('project.skillChain.unset')}
                   </span>
-                ) : null}
-              </Stack>
-              <div className="shrink-0">{action(level)}</div>
-            </li>
-          )
-        })}
-      </ol>
-      <p className="text-muted-foreground m-0 text-xs leading-5">
-        {t('project.skillChain.byName')}{' '}
-        <Link to="/skills" className={chainLinkClassName}>
-          {t('project.skillChain.catalog')}
-        </Link>
-      </p>
-    </Stack>
+                  {ref ? (
+                    <span
+                      className={cn(
+                        'text-xs',
+                        used
+                          ? 'text-link font-medium'
+                          : 'text-muted-foreground',
+                      )}
+                    >
+                      {note(index)}
+                    </span>
+                  ) : null}
+                </Stack>
+                <div className="shrink-0">{action(level)}</div>
+              </li>
+            )
+          })}
+        </ol>
+        <p className="text-muted-foreground m-0 text-xs leading-5">
+          {t('project.skillChain.byName')}{' '}
+          <Link to="/skills" className={chainLinkClassName}>
+            {t('project.skillChain.catalog')}
+          </Link>
+        </p>
+      </Stack>
+    </div>
   )
 }
 
