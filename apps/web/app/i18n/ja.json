@@ -2068,6 +2068,7 @@
   "externalAccess.expiry.confirmShortenOne": "1 件のリンクを短縮",
   "externalAccess.expiry.confirmShortenOther": "{n} 件のリンクを短縮",
   "externalAccess.discard": "変更を破棄",
+  "externalAccess.linkSharing.resuming": "再開中…",
   "team.bots.owner": "責任者",
   "team.bots.owner.none": "なし",
   "team.bots.owner.left": "この人はワークスペースを離れています。責任者を引き継いでください。",

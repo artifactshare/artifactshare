@@ -159,6 +159,7 @@ const SUBMISSIONS = [
   ['/settings?index', 'transfer-removed-assets', false, true],
   // Turning link sharing back on counts shared files as unread again.
   ['/settings/external-access', 'update-external-access', false, true],
+  ['/settings/external-access', 'resume-link-sharing', false, true],
   ['/settings?index', 'revoke-cli-sessions', false, false],
   ['/settings/tokens', 'create', false, false],
   ['/settings/tokens', 'revoke', false, false],

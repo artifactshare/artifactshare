@@ -24,6 +24,7 @@ import {
   StatusBanner,
   settingsNotice,
 } from './settings-banner'
+import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { SettingsSubsection } from '~/components/form/settings-subsection'
@@ -34,6 +35,7 @@ import { Checkbox } from '~/components/ui/checkbox'
 import { FieldError } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
+import { useSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import type { BillingPlan } from '~/lib/billing-prices'
@@ -54,6 +56,8 @@ const FORM_ID = 'external-access'
 const SAVE_ID = 'save-external-access'
 const CHECKED = 'true'
 const UPDATE_INTENT = 'update-external-access'
+const RESUME_INTENT = 'resume-link-sharing'
+const RESUME_FORM_ID = 'resume-link-sharing-form'
 
 type PolicyResult = NonNullable<
   ReturnType<typeof useFetcher<typeof action>>['data']
@@ -70,6 +74,16 @@ export default function ExternalAccessPage({
 }) {
   const location = useLocation()
   return <ExternalAccessForm key={location.key} policy={loaderData.policy} />
+}
+
+function resultOf(result: PolicyResult | undefined, resume: boolean) {
+  return result && (result.intent === RESUME_INTENT) === resume
+    ? result
+    : undefined
+}
+
+function focusNode(node: HTMLElement | null) {
+  node?.focus()
 }
 
 function isPreview(result: PolicyResult | undefined): result is PolicyPreview {
@@ -136,9 +150,26 @@ function changedFrom(baseline: FormValues) {
     }) ?? false
 }
 
+function useResumeSubmission() {
+  const fetcher = useFetcher<typeof action>()
+  const latest = fetcher.data ?? resultOf(useActionData<typeof action>(), true)
+  const pending = fetcher.state !== 'idle'
+  const submitLock = useSubmitLock(pending, fetcher.data)
+  const outcome = !pending && latest && 'ok' in latest ? latest : undefined
+  return {
+    fetcher,
+    pending,
+    resumed: outcome?.ok === true,
+    failure: outcome && !outcome.ok ? outcome.code : null,
+    formProps: submitLock(() => {}),
+  }
+}
+
+type ResumeSubmission = ReturnType<typeof useResumeSubmission>
+
 function useExternalAccessSubmission() {
   const fetcher = useFetcher<typeof action>()
-  const nativeResult = useActionData<typeof action>()
+  const nativeResult = resultOf(useActionData<typeof action>(), false)
   const latest = fetcher.data ?? nativeResult
   const pending =
     fetcher.state === 'submitting' ||
@@ -187,6 +218,7 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
   const canEditExpiry = shell.currentUserIsAdmin
   const canEdit = canEditSwitches || canEditExpiry
   const submission = useExternalAccessSubmission()
+  const resume = useResumeSubmission()
   const { pending, nativeDraft } = submission
   const stored = policyDraft(policy, canEditSwitches)
   const [typed, setTyped] = useState<TypedDays>(() => ({
@@ -232,6 +264,7 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
           canEdit={canEdit}
           canEditSwitches={canEditSwitches}
           pending={pending}
+          resume={resume}
           isAdmin={shell.currentUserIsAdmin}
         />
         <ExternalAccessExpiryFields
@@ -278,6 +311,15 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
           </div>
         ) : null}
       </submission.fetcher.Form>
+      {isPlanInTier(policy.plan, 'team') ? null : (
+        <resume.fetcher.Form
+          id={RESUME_FORM_ID}
+          method="post"
+          {...resume.formProps}
+        >
+          <input type="hidden" name="intent" value={RESUME_INTENT} />
+        </resume.fetcher.Form>
+      )}
       <ExpiryConfirmation submission={submission} />
     </SettingsPage>
   )
@@ -353,6 +395,7 @@ function ExternalAccessPolicySection({
   canEdit,
   canEditSwitches,
   pending,
+  resume,
   isAdmin,
 }: {
   policy: WorkspaceLinkPolicy
@@ -360,6 +403,7 @@ function ExternalAccessPolicySection({
   canEdit: boolean
   canEditSwitches: boolean
   pending: boolean
+  resume: ResumeSubmission
   isAdmin: boolean
 }) {
   const { t } = useT()
@@ -395,7 +439,7 @@ function ExternalAccessPolicySection({
             plan={policy.plan}
             enabled={policy.linkSharingEnabled}
             canResume={isAdmin}
-            pending={pending}
+            resume={resume}
             t={t}
           />
         ) : (
@@ -751,41 +795,50 @@ function PlusPolicyStatus({
   plan,
   enabled,
   canResume,
-  pending,
+  resume,
   t,
 }: {
   plan: 'free' | 'plus'
   enabled: boolean
   canResume: boolean
-  pending: boolean
+  resume: ResumeSubmission
   t: ReturnType<typeof useT>['t']
 }) {
+  const resumed = resume.resumed && enabled
   return (
-    <div className="border-divider flex items-start justify-between gap-3 border-b pb-3 last:border-b-0 last:pb-0">
-      <span className="flex min-w-0 flex-col gap-1">
-        <strong className="text-sm">{t('externalAccess.linkSharing')}</strong>
-        <span className="text-muted-foreground text-sm">
-          {t(
-            enabled
-              ? `externalAccess.linkSharing.${plan}`
-              : `externalAccess.linkSharing.${plan}Disabled`,
-          )}
+    <>
+      <div className="border-divider flex items-start justify-between gap-3 border-b pb-3 last:border-b-0 last:pb-0">
+        <span className="flex min-w-0 flex-col gap-1">
+          <strong className="text-sm">{t('externalAccess.linkSharing')}</strong>
+          <span
+            ref={resumed ? focusNode : undefined}
+            tabIndex={resumed ? -1 : undefined}
+            className={cn(
+              'text-muted-foreground text-sm',
+              focusReturnTargetClassName,
+            )}
+          >
+            {t(
+              enabled
+                ? `externalAccess.linkSharing.${plan}`
+                : `externalAccess.linkSharing.${plan}Disabled`,
+            )}
+          </span>
         </span>
-      </span>
-      {!enabled && canResume ? (
-        <Button
-          type="submit"
-          name="resume"
-          id="resume-linkSharing"
-          value="linkSharing"
-          size="sm"
-          variant="outline"
-          disabled={pending}
-        >
-          {t('externalAccess.linkSharing.resume')}
-        </Button>
-      ) : null}
-    </div>
+        {!enabled && canResume ? (
+          <SubmitButton
+            form={RESUME_FORM_ID}
+            id="resume-linkSharing"
+            size="sm"
+            variant="outline"
+            label={t('externalAccess.linkSharing.resume')}
+            pendingLabel={t('externalAccess.linkSharing.resuming')}
+            pending={resume.pending}
+          />
+        ) : null}
+      </div>
+      {resume.failure ? <StatusBanner status={resume.failure} /> : null}
+    </>
   )
 }
 

@@ -92,6 +92,7 @@ async function submitPolicy(
       },
     )
   }
+  if (intent === 'resume-link-sharing') return resumeLinkSharing(user)
   if (
     intent !== 'update-external-access' &&
     intent !== 'preview-external-access'
@@ -152,6 +153,35 @@ async function submitPolicy(
     patch,
   )
   if (result.kind !== 'ok') return refused(result)
+  return data(
+    {
+      ok: true as const,
+      code: 'ok' as const,
+      intent,
+      shortenedLinkCount: result.shortenedLinkCount,
+      policy: result.policy,
+    },
+    { status: 200 },
+  )
+}
+
+async function resumeLinkSharing(user: ReturnType<typeof requireUser>) {
+  const intent = 'resume-link-sharing'
+  const result = await updateWorkspaceExternalAccessPolicy(createDb(), user, {
+    linkSharingEnabled: true,
+  })
+  if (result.kind !== 'ok')
+    return data(
+      { ok: false as const, code: result.kind, intent },
+      {
+        status:
+          result.kind === 'forbidden'
+            ? 403
+            : result.kind === 'not-found'
+              ? 404
+              : 400,
+      },
+    )
   return data(
     {
       ok: true as const,

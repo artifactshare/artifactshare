@@ -38,6 +38,7 @@ export const SETTINGS_SUBMISSION_SHELL_CHANGES: Record<
   '/settings/external-access': {
     'preview-external-access': [],
     'update-external-access': ['unread-counts'],
+    'resume-link-sharing': ['unread-counts'],
   },
   '/set-analytics-consent': { '*': [] },
   '/set-theme': { '*': [] },

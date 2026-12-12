@@ -959,3 +959,120 @@ test('permission-disabled product checkboxes retain their state and submit no va
     container.remove()
   }
 })
+
+test('resuming link sharing posts only the resume and keeps unsaved expiry edits', async () => {
+  let policy: WorkspaceLinkPolicy = {
+    plan: 'plus',
+    linkSharingEnabled: false,
+    linkExpiryDefaultDays: 7,
+    linkExpiryMaxDays: 30,
+  }
+  const submissions: FormData[] = []
+  let releaseResume!: () => void
+  const resumeHeld = new Promise<void>((resolve) => {
+    releaseResume = resolve
+  })
+  services.previewWorkspaceExternalAccessPolicy.mockResolvedValue({
+    kind: 'preview',
+    previousMaximumDays: 30,
+    maximumDays: 30,
+    shortenedLinkCount: 0,
+  })
+  services.updateWorkspaceExternalAccessPolicy.mockImplementation(
+    (_db, _user, patch) => {
+      policy = { ...policy, ...patch }
+      return { kind: 'ok', policy, shortenedLinkCount: 0 }
+    },
+  )
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <Outlet
+            context={{ currentUserIsAdmin: true, currentUserRole: 'owner' }}
+          />
+        ),
+        children: [
+          {
+            path: '/settings/external-access',
+            Component: Page,
+            loader: () => policy,
+            action: async ({ request, params }) => {
+              const form = await request.clone().formData()
+              submissions.push(form)
+              if (form.get('intent') === 'resume-link-sharing') await resumeHeld
+              return policyAction({
+                request,
+                params,
+                context: routeContext({ user: viewer }),
+                url: new URL(request.url),
+                pattern: '/settings/external-access',
+              })
+            },
+          },
+        ],
+      },
+    ],
+    { initialEntries: ['/settings/external-access'] },
+  )
+  const container = document.createElement('div')
+  document.body.appendChild(container)
+  const root = createRoot(container)
+  try {
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
+    const maxInput = page.getByRole('spinbutton', {
+      name: 'Maximum expiration',
+      exact: true,
+    })
+    await maxInput.fill('20')
+    expect(unsavedIndicators()).toHaveLength(1)
+    const resume = page.getByRole('button', {
+      name: 'Resume link sharing',
+      exact: true,
+    })
+    await resume.click()
+    await expect
+      .element(page.getByRole('button', { name: 'Resuming…', exact: true }))
+      .toHaveAttribute('aria-disabled', 'true')
+    await expect
+      .element(page.getByRole('status').filter({ hasText: 'Resuming…' }))
+      .toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    expect(submissions).toHaveLength(1)
+    releaseResume()
+    const enabled = page.getByText(
+      'The Plus plan lets you choose link sharing for each file.',
+      { exact: true },
+    )
+    await expect.element(enabled).toHaveFocus()
+    expect(container.querySelector('#resume-linkSharing')).toBeNull()
+    expect(submissions.map((form) => [...form.keys()])).toEqual([['intent']])
+    expect(submissions[0]!.get('intent')).toBe('resume-link-sharing')
+    expect(services.updateWorkspaceExternalAccessPolicy).toHaveBeenCalledWith(
+      {},
+      viewer,
+      { linkSharingEnabled: true },
+    )
+    expect(policy.linkExpiryMaxDays).toBe(30)
+    await expect.element(maxInput).toHaveValue(20)
+    expect(unsavedIndicators()).toHaveLength(1)
+    expect(savedStatus().elements()).toHaveLength(0)
+    await maxInput.click()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(savedStatus()).toBeVisible()
+    expect(submissions).toHaveLength(2)
+    expect(submissions.at(-1)?.get('intent')).toBe('update-external-access')
+    expect(submissions.at(-1)?.get('maxDays')).toBe('20')
+  } finally {
+    releaseResume()
+    await act(async () => root.unmount())
+    router.dispose()
+    container.remove()
+  }
+})

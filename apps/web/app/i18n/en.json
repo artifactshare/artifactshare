@@ -2068,6 +2068,7 @@
   "externalAccess.expiry.confirmShortenOne": "Shorten 1 link",
   "externalAccess.expiry.confirmShortenOther": "Shorten {n} links",
   "externalAccess.discard": "Discard changes",
+  "externalAccess.linkSharing.resuming": "Resuming…",
   "team.bots.owner": "Owner",
   "team.bots.owner.none": "Nobody",
   "team.bots.owner.left": "This person has left the workspace. Hand the bot over.",

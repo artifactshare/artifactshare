@@ -190,6 +190,47 @@ test.each([
   },
 )
 
+test.each([
+  ['ok', 200],
+  ['forbidden', 403],
+] as const)(
+  'resume link sharing turns on sharing alone and reports %s',
+  async (kind, status) => {
+    const policy = {
+      plan: 'plus',
+      linkSharingEnabled: true,
+      linkExpiryDefaultDays: 7,
+      linkExpiryMaxDays: 30,
+    }
+    services.updateWorkspaceExternalAccessPolicy.mockResolvedValue(
+      kind === 'ok' ? { kind, policy, shortenedLinkCount: 0 } : { kind },
+    )
+    const result = await postAction({
+      intent: 'resume-link-sharing',
+      defaultDays: '0',
+      maxDays: '9',
+    })
+    expect(result.init?.status).toBe(status)
+    expect(result.data).toEqual(
+      kind === 'ok'
+        ? {
+            ok: true,
+            code: 'ok',
+            intent: 'resume-link-sharing',
+            shortenedLinkCount: 0,
+            policy,
+          }
+        : { ok: false, code: kind, intent: 'resume-link-sharing' },
+    )
+    expect(services.updateWorkspaceExternalAccessPolicy).toHaveBeenCalledWith(
+      {},
+      viewer,
+      { linkSharingEnabled: true },
+    )
+    expect(services.previewWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
+  },
+)
+
 test('successful save returns the authoritative shortened count', async () => {
   services.updateWorkspaceExternalAccessPolicy.mockResolvedValue({
     kind: 'ok',
