@@ -104,7 +104,8 @@ const roleByPath: Record<string, string> = {
   resolve: 'Resolve a URL, ID, or other Artifact Share value.',
   share:
     'Share a local file (HTML, Markdown, PDF, or MP4 video up to 25 MiB; a .pdf must start with %PDF-, a .mp4 needs an ftyp box), folder, or static site. A share --key resend preserves visibility. If --visibility differs after normalization (at home, project compares as private), the command fails with key_visibility_mismatch before creating a version. Use edit <id> --visibility <value> --json to change it, and artifacts get <id> --json to check it for HTML and Markdown artifacts. Profiles logged in with login --preset agent must also pass --expected-version when republishing with --key (see Failures and recovery).',
-  skill: 'Publish and read skills.',
+  skill:
+    "Read, publish, and set defaults for your workspace's skills: instructions any AI follows when it makes a document.",
   'skill default':
     "Set or clear a project's default skill (its managers or a workspace admin), or your own default skill.",
   'skill file':
@@ -115,12 +116,13 @@ const roleByPath: Record<string, string> = {
     'Download a skill version into a local folder, check every file against its hash, and print the folder so its scripts run on this machine. A folder that changed is downloaded again.',
   'skill publish':
     'Publish a folder that holds a SKILL.md as a skill. Publishing the same skill name again adds a version at the same URL. Works only where the workspace has skills turned on.',
-  skills: 'Manage the installed Artifact Share agent skill.',
-  'skills ensure': 'Ensure the skill is installed for a detected tool.',
-  'skills install': 'Install the skill for a selected tool.',
-  'skills list': 'List installed skill targets.',
-  'skills remove': 'Remove an installed skill.',
-  'skills update': 'Update an installed skill.',
+  'ai-tools':
+    "Install the Artifact Share skill into AI tools (Codex, Claude Code, Cursor). For your workspace's skills, use skill. The old name skills still works.",
+  'ai-tools ensure': 'Ensure the skill is installed for a detected tool.',
+  'ai-tools install': 'Install the skill for a selected tool.',
+  'ai-tools list': 'List installed skill targets.',
+  'ai-tools remove': 'Remove an installed skill.',
+  'ai-tools update': 'Update an installed skill.',
   update:
     'Upload a new version behind an existing share URL. Profiles logged in with login --preset agent must also pass --expected-version (see Failures and recovery). Optional --label adds an immutable 1–80-code-point note, normalized to NFC with outer Unicode spaces trimmed; internal spacing and case stay unchanged. Letters, marks, numbers, punctuation, symbols, spaces, and joined emoji are allowed. Omission creates an unlabeled version. Successful JSON includes the stored label at data.version.label, or null when omitted. data.version.number matches the Viewer version number (v{number}); older servers may omit it. Read version history with artifacts get --include versions. Empty labels, control characters, and invalid, invisible-only, or repeated --label values fail locally with validation_failed before authentication.',
   whoami: 'Show the active account and workspace.',
@@ -233,7 +235,8 @@ const jaRoleByPath: Record<string, string> = {
   resolve: 'URL や ID などから対象の Artifact Share 情報を解決します。',
   share:
     'ローカルのファイル（HTML、Markdown、25 MiB までの PDF・MP4 動画。.pdf は先頭が %PDF-、.mp4 は ftyp box を持つ必要があります）、フォルダ、静的サイトを共有します。share --key は既存の共有範囲を変更せず、home の project 指定は private として比較します。正規化後の --visibility が現在の値と違う場合は新しいバージョンを作らず key_visibility_mismatch で失敗するため、変更には edit <id> --visibility <value> --json、HTML・Markdown の共有範囲確認には artifacts get <id> --json を使います。login --preset agent のプロファイルで --key を使って再公開するときは、--expected-version の指定も必要です（「失敗と復旧」を参照）。',
-  skill: 'スキルを公開し、読みます。',
+  skill:
+    'ワークスペースのスキルを読み、公開し、既定を決めます。スキルは、AI が文書を作るときに従う指示です。',
   'skill default':
     'プロジェクトの既定スキル（プロジェクトの管理者かワークスペース管理者が設定）か、自分の既定スキルを設定・解除します。',
   'skill file':
@@ -244,13 +247,14 @@ const jaRoleByPath: Record<string, string> = {
     'スキルの版をローカルのフォルダに取り出し、すべてのファイルをハッシュで確かめてから、そのフォルダを返します。スクリプトはこのフォルダから手元で実行します。中身が変わったフォルダは取り直します。',
   'skill publish':
     'SKILL.md を含むフォルダをスキルとして公開します。同じ名前で再度公開すると、同じ URL に新しいバージョンを追加します。スキルを有効にしたワークスペースだけで使えます。',
-  skills: 'インストール済みの Artifact Share エージェントスキルを管理します。',
-  'skills ensure':
+  'ai-tools':
+    'Codex、Claude Code、Cursor に Artifact Share のスキルを入れます。ワークスペースのスキルは skill で扱います。旧名の skills も使えます。',
+  'ai-tools ensure':
     '検出したツールにスキルが入っていることを確認し、必要なら導入・更新します。',
-  'skills install': '指定したツールにスキルをインストールします。',
-  'skills list': 'スキルが入っているツールを一覧表示します。',
-  'skills remove': '指定したツールからインストール済みのスキルを削除します。',
-  'skills update': 'インストール済みのスキルを更新します。',
+  'ai-tools install': '指定したツールにスキルをインストールします。',
+  'ai-tools list': 'スキルが入っているツールを一覧表示します。',
+  'ai-tools remove': '指定したツールからインストール済みのスキルを削除します。',
+  'ai-tools update': 'インストール済みのスキルを更新します。',
   update:
     '同じ共有リンクのまま新しいバージョンをアップロードします。login --preset agent でログインしたプロファイルでは --expected-version の指定が必要です（「失敗と復旧」を参照）。任意の --label で変更内容のメモを付けられます（NFC 正規化と前後の Unicode 空白除去のあと 1〜80 コードポイント。内部の空白と大文字小文字は保持し、文字・結合文字・数字・句読点・記号・空白・結合絵文字を許可）。省略するとラベルなしで作成され、あとから変更はできません。成功時の JSON では data.version.label に保存されたラベル（省略時は null）、data.version.number に共有ページのバージョン番号（v{number}）が返ります（古いサーバーでは省略される場合があります）。履歴は artifacts get --include versions で取得できます。--label が空・制御文字を含む・不正・不可視文字のみ・重複指定のいずれかだと、認証前にローカルで validation_failed になります。',
   whoami: '現在使っているアカウントとワークスペースを表示します。',
@@ -273,7 +277,7 @@ const EN: CliReferenceContent = {
       title: 'Introduction and authentication',
       body: [
         `Node.js 22.19 or newer is required. Start with ${CLI_REFERENCE_EXAMPLES.init}, complete browser sign-in, or import a token for CI with profiles import-token.`,
-        `Claude Code user skills go to CLAUDE_CONFIG_DIR/skills when set, otherwise ~/.claude/skills. Relative paths resolve against the CLI working directory without tilde expansion. Blank values skip automatic writes; set a non-empty path or unset CLAUDE_CONFIG_DIR. Run skills list or doctor to see unavailable targets. Shared skill directory links are resolved and reported once with aliases and resolved_folder_path. User links outside bundled, owned, pending and reserved CLI paths are ignored and reported in user_links. Unmanaged folders without ownership records or a managed legacy rule remain skipped_unmanaged on update and remove, even when SKILL.md or references is a link; list/doctor report them as unmanaged without reading link referents. For managed folders and forced installs, protected-path links are refused even with --force; replace the named link with a regular file or directory or remove it. Updates preserve edits unless you use skills update --force. Newer installed versions have update_available: false and a newer-CLI hint, with no update recommendation; skills install and skills update leave them untouched unless --force requests an explicit downgrade. Updates without --dry-run remove temporary files left by an interrupted CLI update; --dry-run leaves them untouched.`,
+        `Claude Code user skills go to CLAUDE_CONFIG_DIR/skills when set, otherwise ~/.claude/skills. Relative paths resolve against the CLI working directory without tilde expansion. Blank values skip automatic writes; set a non-empty path or unset CLAUDE_CONFIG_DIR. Run ai-tools list or doctor to see unavailable targets. Shared skill directory links are resolved and reported once with aliases and resolved_folder_path. User links outside bundled, owned, pending and reserved CLI paths are ignored and reported in user_links. Unmanaged folders without ownership records or a managed legacy rule remain skipped_unmanaged on update and remove, even when SKILL.md or references is a link; list/doctor report them as unmanaged without reading link referents. For managed folders and forced installs, protected-path links are refused even with --force; replace the named link with a regular file or directory or remove it. Updates preserve edits unless you use ai-tools update --force. Newer installed versions have update_available: false and a newer-CLI hint, with no update recommendation; ai-tools install and ai-tools update leave them untouched unless --force requests an explicit downgrade. Updates without --dry-run remove temporary files left by an interrupted CLI update; --dry-run leaves them untouched.`,
         `Use login --preset agent to restrict an agent to one selected project. A new profile defaults to unrestricted access; an existing profile keeps its previous preset. Use --profile to keep credentials separate, logout to revoke a browser-authenticated CLI session, and Settings → Tokens to revoke an API token.`,
         `Publisher version appends return a stable app /a/:id shareUrl for HTML, Markdown and static sites, independent of current visibility. Opening it uses normal viewer authorization and host routing; human update URLs retain their existing visibility behavior. API-only publisher credentials require a normalized device_name and explicit browser choice to create or continue a client. Duplicate names require continuation or another device_name; names cannot be edited during approval. Publisher versions refresh content and live viewers without changing human activity order, feeds or unread signals. Version history marks scheduled updates. API updated_at remains the actual mutation time. Publisher credentials create private HTML/Markdown files or static sites in home and manage artifacts created by or assigned to their client, even after sharing or moving within the workspace. With a publisher credential, single-file updates require expected_version; static-site deltas use base_version and delete_path. With a publisher credential, the exact download endpoint returns source bytes for single files and a manifest for static sites; individual asset downloads are denied. With a publisher credential, readback includes visibility and is metadata-only for static sites. Publisher credentials can delete these artifacts; with a publisher credential, POST/PATCH edit accepts only retain_versions (positive integer or null); pruning deletes eligible old versions permanently. On artifacts created by or assigned to a publisher client, retention counts only published versions added with publisher credentials, including earlier clients, and keeps every other version. This also applies to unrestricted owner edits. The newest N publisher versions and every current version are kept; drafts do not count. Unmanaged artifacts continue to count all published versions. Owner unrestricted credentials or a browser session can POST /api/cli/artifacts/:id/adopt with publisher_client_id from whoami/doctor. Audited assignment replaces the previous client's access. With a publisher credential, list, resolve, comments, audience edits, move, projects, append and upsert remain denied. CLI publisher login/resume and publishing/download workflows are unsupported; doctor reports the client scope.`,
       ],
@@ -288,7 +292,7 @@ const EN: CliReferenceContent = {
     },
     'json-exit': {
       title: 'JSON output and exit codes',
-      body: 'With --json, piping, or another non-interactive invocation, successful results go to stdout as a common envelope with schema_version: 2, ok: true, command, and data. Failures go to stderr with schema_version: 2, ok: false, command, and error. Unfiltered skills update/remove partial failures keep ok: true on stdout with failed action rows, code: skill_update_conflict and hint in data.targets, and exit with status 1. Exit code 0 means success, 1 means a command failure, and 130 means cancellation. An auth_required response includes the verification URL and user code; approve it, then rerun the same command.',
+      body: 'With --json, piping, or another non-interactive invocation, successful results go to stdout as a common envelope with schema_version: 2, ok: true, command, and data. Failures go to stderr with schema_version: 2, ok: false, command, and error. Unfiltered ai-tools update/remove partial failures keep ok: true on stdout with failed action rows, code: skill_update_conflict and hint in data.targets, and exit with status 1. Exit code 0 means success, 1 means a command failure, and 130 means cancellation. An auth_required response includes the verification URL and user code; approve it, then rerun the same command.',
     },
     destinations: {
       title: 'Projects, home, audience, and settings',
@@ -378,7 +382,7 @@ const JA: CliReferenceContent = {
       title: '導入と認証',
       body: [
         `Node.js 22.19 以降が必要です。まず ${CLI_REFERENCE_EXAMPLES.init} を実行してブラウザでログインします。CI 環境では、代わりに profiles import-token でトークンを取り込んで使います。`,
-        `Claude Code のユーザー向けスキルは、CLAUDE_CONFIG_DIR が設定されていればその配下の skills、未設定なら ~/.claude/skills に配置されます。相対パスは CLI の作業ディレクトリを基準に解決され、~ は展開しません。空文字や空白だけのときは自動書き込みを行わないため、空でないパスを設定するか環境変数を解除してください（利用できない理由は skills list や doctor で確認できます）。スキルフォルダを共有するディレクトリリンクはリンク先ごとに一度だけ処理し、aliases と resolved_folder_path を表示します。同梱パス・所有権記録・更新途中の記録・CLI の予約パスに含まれないユーザー追加リンクはたどらずに無視し、user_links に表示します。所有権記録や管理対象の旧ルールがない未管理フォルダは、SKILL.md や references がリンクであっても update / remove の双方で skipped_unmanaged として残し、list / doctor でもリンク先を読まずに未管理と表示します。管理対象のフォルダや強制インストールでは、保護対象パスのリンクは --force を付けても拒否されるため、リンクを通常のファイルやディレクトリへ置き換えるか削除してください。手元で編集したファイルを上書きするには skills update --force を使います。--dry-run 以外の更新では途中で止まった更新の一時ファイルを削除しますが、--dry-run では削除しません。新しい CLI が入れたバージョンには update_available: false と理由を hint に表示して更新を勧めず、skills install / skills update は --force を明示したときだけダウングレードします。`,
+        `Claude Code のユーザー向けスキルは、CLAUDE_CONFIG_DIR が設定されていればその配下の skills、未設定なら ~/.claude/skills に配置されます。相対パスは CLI の作業ディレクトリを基準に解決され、~ は展開しません。空文字や空白だけのときは自動書き込みを行わないため、空でないパスを設定するか環境変数を解除してください（利用できない理由は ai-tools list や doctor で確認できます）。スキルフォルダを共有するディレクトリリンクはリンク先ごとに一度だけ処理し、aliases と resolved_folder_path を表示します。同梱パス・所有権記録・更新途中の記録・CLI の予約パスに含まれないユーザー追加リンクはたどらずに無視し、user_links に表示します。所有権記録や管理対象の旧ルールがない未管理フォルダは、SKILL.md や references がリンクであっても update / remove の双方で skipped_unmanaged として残し、list / doctor でもリンク先を読まずに未管理と表示します。管理対象のフォルダや強制インストールでは、保護対象パスのリンクは --force を付けても拒否されるため、リンクを通常のファイルやディレクトリへ置き換えるか削除してください。手元で編集したファイルを上書きするには ai-tools update --force を使います。--dry-run 以外の更新では途中で止まった更新の一時ファイルを削除しますが、--dry-run では削除しません。新しい CLI が入れたバージョンには update_available: false と理由を hint に表示して更新を勧めず、ai-tools install / ai-tools update は --force を明示したときだけダウングレードします。`,
         `login --preset agent を使うと、AI エージェントの権限を、選んだ 1 つのプロジェクトだけに絞れます。新しいプロファイルの既定は unrestricted で、既存プロファイルは前回の preset を引き継ぎます。資格情報は --profile で分けられ、ブラウザでログインした CLI セッションは logout、API トークンは「設定」→「トークン」から失効できます。`,
         `publisher は API 専用の資格情報です。バージョンの追加で返る shareUrl は HTML・Markdown・静的サイトのいずれも共有範囲によらず /a/:id 形式になり、開くときは通常のアクセス確認とホスト振り分けが動きます（人による更新の URL は従来どおりです）。publisher が追加したバージョンは定期更新として扱われ、一覧の並び順・フィード・未読表示は変わりません。履歴には定期更新の印が付き、API の updated_at には実際の更新時刻が入ります。認証時は device_name を指定し、ブラウザで新規クライアントを作るか既存クライアントを使い続けるかを選びます（同名での新規作成はできないため、別の名前でやり直してください）。この資格情報で扱えるのは、自分のファイル（home）に自分だけの共有範囲で作ったファイル・静的サイトと、作成または割り当て済みの対象に限られます。単一ファイルの更新には expected_version、静的サイトの差分更新には base_version と delete_path を使い、download は単一ファイルなら元データ、静的サイトならパスとハッシュのマニフェストを返します（個別アセットの取得はできません）。内容の取得時は共有範囲も返り、静的サイトではメタデータのみ返ります。また、削除と POST/PATCH による retain_versions（正の整数または null）の変更が可能で、上限を超えた古いバージョンの削除は取り消せません。publisher で作成・割り当てされたファイルでは、以前のクライアント分を含め publisher が追加したバージョンだけを数え、最新 N バージョンと現在のバージョン、さらに人が追加したすべてのバージョンを残します（下書きは数えません。所有者が unrestricted 資格情報で設定するときも同じ規則で、それ以外のファイルは従来どおり全公開版を数えます）。所有者は unrestricted 資格情報かブラウザセッションから POST /api/cli/artifacts/:id/adopt に whoami/doctor で確認した publisher_client_id を送り、既存ファイルを割り当てられます（以前のクライアントのアクセスは置き換わり、監査ログに記録されます）。なお、publisher の資格情報では一覧・解決・コメント・共有範囲変更・移動・プロジェクト操作・追記・上書き投稿は利用できず、CLI での publisher ログインや投稿・ダウンロードにも対応していません。クライアントの権限範囲は doctor で確認できます。`,
       ],
@@ -393,7 +397,7 @@ const JA: CliReferenceContent = {
     },
     'json-exit': {
       title: 'JSON と終了コード',
-      body: '--json、パイプ、その他の非対話実行では、成功時に schema_version: 2、ok: true、command、data を含む共通形式で stdout へ出力し、失敗時は schema_version: 2、ok: false、command、error を stderr へ出力します。ツールを絞らずに実行した skills update / remove で一部だけ失敗した場合は、stdout の ok: true と data.targets を保ったまま失敗行に action: failed、code: skill_update_conflict、hint を返し、終了コード 1 で終わります。終了コードは 0 が成功、1 がコマンドの失敗、130 がキャンセルです。auth_required が返った場合は含まれている verification URL と user code で承認し、同じコマンドを再実行してください。',
+      body: '--json、パイプ、その他の非対話実行では、成功時に schema_version: 2、ok: true、command、data を含む共通形式で stdout へ出力し、失敗時は schema_version: 2、ok: false、command、error を stderr へ出力します。ツールを絞らずに実行した ai-tools update / remove で一部だけ失敗した場合は、stdout の ok: true と data.targets を保ったまま失敗行に action: failed、code: skill_update_conflict、hint を返し、終了コード 1 で終わります。終了コードは 0 が成功、1 がコマンドの失敗、130 がキャンセルです。auth_required が返った場合は含まれている verification URL と user code で承認し、同じコマンドを再実行してください。',
     },
     destinations: {
       title: 'project、home、共有範囲、設定',

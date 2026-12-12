@@ -689,7 +689,7 @@ async function applyAction(item: PlannedAction): Promise<PlannedAction> {
           legacy: {
             path: item.legacy.path,
             action: 'remove_failed',
-            hint: `Retry skills ${item.removeLegacy ? 'remove' : 'update'} --tool cursor --scope project --json to remove the legacy rule.`,
+            hint: `Retry ai-tools ${item.removeLegacy ? 'remove' : 'update'} --tool cursor --scope project --json to remove the legacy rule.`,
           },
         }
       }
@@ -701,7 +701,7 @@ async function applyAction(item: PlannedAction): Promise<PlannedAction> {
 }
 
 function skillUpdateCommand(target: SkillTarget): string {
-  return `${CLI_INVOCATION} skills update --tool ${target.tool} --scope ${target.scope} --json`
+  return `${CLI_INVOCATION} ai-tools update --tool ${target.tool} --scope ${target.scope} --json`
 }
 
 async function recoveryRecommendation(
@@ -741,7 +741,7 @@ async function recoveryRecommendation(
       ' --json',
       ' --force --json',
     ),
-    force: `${CLI_INVOCATION} skills install --tool ${target.tool} --scope ${target.scope} --force --json`,
+    force: `${CLI_INVOCATION} ai-tools install --tool ${target.tool} --scope ${target.scope} --force --json`,
   }[verdict.mode]
   const collision =
     verdict.mode === 'force' && folder.unowned ? verdict.conflict : undefined
@@ -770,10 +770,10 @@ async function skipAutomaticTarget(target: SkillTarget, state: ManagedState) {
 
 async function finishActions(
   command:
-    | 'skills install'
-    | 'skills update'
-    | 'skills remove'
-    | 'skills ensure'
+    | 'ai-tools install'
+    | 'ai-tools update'
+    | 'ai-tools remove'
+    | 'ai-tools ensure'
     | 'open'
     | 'init',
   planned: PlannedAction[],
@@ -849,10 +849,10 @@ async function finishActions(
 
 async function runActions(
   command:
-    | 'skills install'
-    | 'skills update'
-    | 'skills remove'
-    | 'skills ensure',
+    | 'ai-tools install'
+    | 'ai-tools update'
+    | 'ai-tools remove'
+    | 'ai-tools ensure',
   planned: PlannedAction[],
   dryRun: boolean,
   mode: OutputMode,
@@ -880,10 +880,10 @@ async function runActions(
 
 async function bundledOrFailure(
   command:
-    | 'skills install'
-    | 'skills list'
-    | 'skills update'
-    | 'skills ensure'
+    | 'ai-tools install'
+    | 'ai-tools list'
+    | 'ai-tools update'
+    | 'ai-tools ensure'
     | 'open'
     | 'init',
   mode: OutputMode,
@@ -900,7 +900,7 @@ export async function runSkillsInstall(
   parsed: ParsedArgs,
   mode: OutputMode,
 ): Promise<void> {
-  const command = 'skills install'
+  const command = 'ai-tools install'
   const filters = parseFilters(parsed)
   if (filters.error) return writeFailure(command, filters.error, mode)
   const { tools } = filters
@@ -970,12 +970,12 @@ export async function ensureSkills(
   parsed: ParsedArgs,
   mode: OutputMode,
   options: {
-    command?: 'skills ensure' | 'open' | 'init'
+    command?: 'ai-tools ensure' | 'open' | 'init'
     autoUpdateUserManaged?: boolean
     skipBrokenUserSkills?: boolean
   } = {},
 ): Promise<SkillsActionData | undefined> {
-  const command = options.command ?? 'skills ensure'
+  const command = options.command ?? 'ai-tools ensure'
   const filters = parseFilters(parsed, { allowAuto: true })
   if (filters.error) {
     writeFailure(command, filters.error, mode)
@@ -1017,7 +1017,7 @@ export async function ensureSkills(
       linkedEntry: folder.linkedEntry,
       unowned: folder.unowned,
       auto: filters.auto,
-      ensureCommand: command === 'skills ensure',
+      ensureCommand: command === 'ai-tools ensure',
       skipBrokenUserSkills: options.skipBrokenUserSkills === true,
       automaticUpdate,
       newerVersion: await newerInstalledVersion(target, bundled),
@@ -1330,7 +1330,7 @@ export async function runSkillsEnsure(
 ): Promise<void> {
   const data = await ensureSkills(parsed, mode)
   if (data) {
-    writeSuccess('skills ensure', data, mode)
+    writeSuccess('ai-tools ensure', data, mode)
     if (data.targets.some((target) => target.action === 'failed'))
       process.exitCode = 1
   }
@@ -1340,7 +1340,7 @@ export async function runSkillsList(
   parsed: ParsedArgs,
   mode: OutputMode,
 ): Promise<void> {
-  const bundled = await bundledOrFailure('skills list', mode)
+  const bundled = await bundledOrFailure('ai-tools list', mode)
   if (!bundled) return
   const targets = []
   for (const target of await groupTargets(allTargets())) {
@@ -1370,7 +1370,7 @@ export async function runSkillsList(
     })
   }
   const data: SkillsListData = { bundled_version: bundled.version, targets }
-  return writeSuccess('skills list', data, mode)
+  return writeSuccess('ai-tools list', data, mode)
 }
 
 export async function skillDiagnostics(): Promise<DoctorSkillsData> {
@@ -1425,7 +1425,7 @@ export async function skillDiagnostics(): Promise<DoctorSkillsData> {
     '',
   )
   const canUpdateTogether =
-    commonCommand?.includes(' skills update ') &&
+    commonCommand?.includes(' ai-tools update ') &&
     updateTargets.every(
       (target) =>
         target.update_command?.replace(/ --tool \S+ --scope \S+/, '') ===
@@ -1457,7 +1457,7 @@ export async function runSkillsUpdate(
   parsed: ParsedArgs,
   mode: OutputMode,
 ): Promise<void> {
-  const command = 'skills update'
+  const command = 'ai-tools update'
   const filters = parseFilters(parsed)
   if (filters.error) return writeFailure(command, filters.error, mode)
   const unavailable = unavailableSelection(filters.tools, filters.scope)
@@ -1543,7 +1543,7 @@ export async function runSkillsRemove(
   parsed: ParsedArgs,
   mode: OutputMode,
 ): Promise<void> {
-  const command = 'skills remove'
+  const command = 'ai-tools remove'
   const filters = parseFilters(parsed)
   if (filters.error) return writeFailure(command, filters.error, mode)
   const unavailable = unavailableSelection(filters.tools, filters.scope)

@@ -34,8 +34,10 @@ const isolation = () => ({
   ARTIFACTSHARE_DISABLE_NATIVE_TOKEN_STORE: '1',
 })
 
+const cli = (args: string[]) => run(args, isolation(), { cwd: workDir })
+
 const runSkills = (args: string[]) =>
-  run(['skills', ...args, '--json'], isolation(), { cwd: workDir })
+  run(['ai-tools', ...args, '--json'], isolation(), { cwd: workDir })
 
 const userCodexSkillPath = () =>
   join(homeDir, '.agents', 'skills', 'artifactshare', 'SKILL.md')
@@ -61,7 +63,53 @@ afterEach(async () => {
   await rm(homeDir, { recursive: true, force: true })
 })
 
-test('skills install writes managed skill files for each tool', async () => {
+test('the old skills name still runs ai-tools commands', async () => {
+  expectSuccess(
+    cli(['skills', 'install', '--tool', 'codex', '--json']),
+    'ai-tools install',
+  )
+  assert.equal(
+    await readFile(codexSkillPath(), 'utf8'),
+    await bundled('SKILL.md'),
+  )
+  const viaAlias = expectSuccess(
+    cli(['--profile', 'default', 'skills', 'list', '--json']),
+    'ai-tools list',
+  )
+  const canonical = expectSuccess(
+    cli(['--profile', 'default', 'ai-tools', 'list', '--json']),
+    'ai-tools list',
+  )
+  assert.deepEqual(viaAlias.data, canonical.data)
+  assert.equal(
+    cli(['skills', 'ensure', '--help']).stdout,
+    cli(['ai-tools', 'ensure', '--help']).stdout,
+  )
+  assert.equal(
+    cli(['skills', '--help']).stdout,
+    cli(['ai-tools', '--help']).stdout,
+  )
+})
+
+test('help lists ai-tools apart from skill and hides the old skills name', () => {
+  const help = cli(['--help']).stdout
+  const commands = [...help.matchAll(/^ {2}([a-z-]+) <OPTIONS>/gm)].map(
+    (match) => match[1],
+  )
+  assert.ok(commands.includes('ai-tools'))
+  assert.ok(commands.includes('skill'))
+  assert.ok(!commands.includes('skills'))
+  assert.match(
+    help,
+    /ai-tools <OPTIONS> +Install the Artifact Share skill into AI tools/,
+  )
+  assert.match(
+    help,
+    /skill <OPTIONS> +Read, publish, and set defaults for your workspace's skills/,
+  )
+})
+
+test('ai-tools install writes managed skill files for each tool', async () => {
   const payload = expectSuccess(
     runSkills([
       'install',
@@ -72,7 +120,7 @@ test('skills install writes managed skill files for each tool', async () => {
       '--tool',
       'cursor',
     ]),
-    'skills install',
+    'ai-tools install',
   )
   assert.equal(payload.data.dry_run, false)
   assert.deepEqual(
@@ -123,17 +171,17 @@ test('skills install writes managed skill files for each tool', async () => {
   assert.ok(skillContent.includes('--include versions'))
   assert.ok(skillContent.includes('data.content'))
   assert.ok(skillContent.includes('data.version_id'))
-  assert.ok(skillContent.includes('skills ensure'))
+  assert.ok(skillContent.includes('ai-tools ensure'))
   assert.ok(!skillContent.includes('@artifactshare/cli@'))
   assert.equal(await readFile(claudeSkillPath(), 'utf8'), codexSkill)
   const cursorRule = await readFile(cursorRulePath(), 'utf8')
   assert.equal(cursorRule, await bundled('SKILL.md'))
 })
 
-test('skills install --scope user writes under the home directory', async () => {
+test('ai-tools install --scope user writes under the home directory', async () => {
   const payload = expectSuccess(
     runSkills(['install', '--tool', 'codex', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const target = payload.data.targets[0]
   assert.equal(target.scope, 'user')
@@ -142,10 +190,10 @@ test('skills install --scope user writes under the home directory', async () => 
   assert.ok(await pathExists(path))
 })
 
-test('skills install --tool cursor --scope project writes the skill folder and keeps .cursor on remove', async () => {
+test('ai-tools install --tool cursor --scope project writes the skill folder and keeps .cursor on remove', async () => {
   const payload = expectSuccess(
     runSkills(['install', '--tool', 'cursor', '--scope', 'project']),
-    'skills install',
+    'ai-tools install',
   )
   assert.deepEqual(
     payload.data.targets.map((t: any) => [t.tool, t.scope, t.action]),
@@ -157,17 +205,17 @@ test('skills install --tool cursor --scope project writes the skill folder and k
 
   const removed = expectSuccess(
     runSkills(['remove', '--tool', 'cursor', '--scope', 'project']),
-    'skills remove',
+    'ai-tools remove',
   )
   assert.equal(removed.data.targets[0].action, 'removed')
   assert.ok(!(await pathExists(cursorRulePath())))
   assert.ok(await pathExists(join(workDir, '.cursor')))
 })
 
-test('skills install --tool cursor --scope user writes SKILL.md under home', async () => {
+test('ai-tools install --tool cursor --scope user writes SKILL.md under home', async () => {
   const payload = expectSuccess(
     runSkills(['install', '--tool', 'cursor', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   assert.deepEqual(
     payload.data.targets.map((t: any) => [t.tool, t.scope, t.action]),
@@ -178,42 +226,42 @@ test('skills install --tool cursor --scope user writes SKILL.md under home', asy
   assert.ok(!(await pathExists(cursorRulePath())))
 })
 
-test('skills install --dry-run reports the plan without writing', async () => {
+test('ai-tools install --dry-run reports the plan without writing', async () => {
   const payload = expectSuccess(
     runSkills(['install', '--tool', 'codex', '--dry-run']),
-    'skills install',
+    'ai-tools install',
   )
   assert.equal(payload.data.dry_run, true)
   assert.equal(payload.data.targets[0].action, 'installed')
   assert.ok(!(await pathExists(join(workDir, '.agents'))))
 })
 
-test('skills install rejects missing or unknown --tool and bad --scope', async () => {
+test('ai-tools install rejects missing or unknown --tool and bad --scope', async () => {
   expectFailure(runSkills(['install']), {
-    command: 'skills install',
+    command: 'ai-tools install',
     code: 'validation_failed',
   })
   expectFailure(runSkills(['install', '--tool', 'emacs']), {
-    command: 'skills install',
+    command: 'ai-tools install',
     code: 'validation_failed',
   })
   expectFailure(
     runSkills(['install', '--tool', 'codex', '--scope', 'global']),
     {
-      command: 'skills install',
+      command: 'ai-tools install',
       code: 'validation_failed',
     },
   )
 })
 
-test('skills update and remove reject blank filters instead of widening', async () => {
+test('ai-tools update and remove reject blank filters instead of widening', async () => {
   expectFailure(runSkills(['remove', '--tool', ' ']), {
-    command: 'skills remove',
+    command: 'ai-tools remove',
     code: 'validation_failed',
   })
 })
 
-test('skills install never overwrites an unmanaged file without --force', async () => {
+test('ai-tools install never overwrites an unmanaged file without --force', async () => {
   await mkdir(join(workDir, '.cursor', 'skills', 'artifactshare'), {
     recursive: true,
   })
@@ -221,7 +269,7 @@ test('skills install never overwrites an unmanaged file without --force', async 
 
   const payload = expectFailure(
     runSkills(['install', '--tool', 'codex', '--tool', 'cursor']),
-    { command: 'skills install', code: 'skill_update_conflict' },
+    { command: 'ai-tools install', code: 'skill_update_conflict' },
   )
   assert.equal(
     payload.error.details.path,
@@ -235,7 +283,7 @@ test('skills install never overwrites an unmanaged file without --force', async 
 
   const forced = expectSuccess(
     runSkills(['install', '--tool', 'cursor', '--force']),
-    'skills install',
+    'ai-tools install',
   )
   assert.equal(forced.data.targets[0].action, 'updated')
   assert.ok(
@@ -243,19 +291,19 @@ test('skills install never overwrites an unmanaged file without --force', async 
   )
 })
 
-test('skills install is unchanged when the same version is already installed', async () => {
-  expectSuccess(runSkills(['install', '--tool', 'codex']), 'skills install')
+test('ai-tools install is unchanged when the same version is already installed', async () => {
+  expectSuccess(runSkills(['install', '--tool', 'codex']), 'ai-tools install')
   const payload = expectSuccess(
     runSkills(['install', '--tool', 'codex']),
-    'skills install',
+    'ai-tools install',
   )
   assert.equal(payload.data.targets[0].action, 'unchanged')
 })
 
-test('skills ensure installs missing and updates outdated managed skills', async () => {
+test('ai-tools ensure installs missing and updates outdated managed skills', async () => {
   const installed = expectSuccess(
     runSkills(['ensure', '--tool', 'codex']),
-    'skills ensure',
+    'ai-tools ensure',
   )
   assert.equal(installed.data.targets[0].action, 'installed')
   const original = await readFile(codexSkillPath(), 'utf8')
@@ -266,24 +314,24 @@ test('skills ensure installs missing and updates outdated managed skills', async
 
   const updated = expectSuccess(
     runSkills(['ensure', '--tool', 'codex']),
-    'skills ensure',
+    'ai-tools ensure',
   )
   assert.equal(updated.data.targets[0].action, 'updated')
   assert.equal(await readFile(codexSkillPath(), 'utf8'), original)
 
   const unchanged = expectSuccess(
     runSkills(['ensure', '--tool', 'codex']),
-    'skills ensure',
+    'ai-tools ensure',
   )
   assert.equal(unchanged.data.targets[0].action, 'unchanged')
 })
 
-test('skills ensure --tool auto detects Claude Code projects', async () => {
+test('ai-tools ensure --tool auto detects Claude Code projects', async () => {
   await mkdir(join(workDir, '.claude'))
 
   const payload = expectSuccess(
     runSkills(['ensure', '--tool', 'auto']),
-    'skills ensure',
+    'ai-tools ensure',
   )
   assert.deepEqual(
     payload.data.targets.map((t: any) => [t.tool, t.scope, t.action]),
@@ -294,12 +342,12 @@ test('skills ensure --tool auto detects Claude Code projects', async () => {
   assert.ok(!(await pathExists(codexSkillPath())))
 })
 
-test('skills ensure --tool auto detects Cursor projects', async () => {
+test('ai-tools ensure --tool auto detects Cursor projects', async () => {
   await mkdir(join(workDir, '.cursor'))
 
   const payload = expectSuccess(
     runSkills(['ensure', '--tool', 'auto']),
-    'skills ensure',
+    'ai-tools ensure',
   )
   assert.deepEqual(
     payload.data.targets.map((t: any) => [t.tool, t.scope, t.action]),
@@ -309,11 +357,11 @@ test('skills ensure --tool auto detects Cursor projects', async () => {
   assert.ok(!(await pathExists(cursorRulePath())))
 })
 
-test('skills ensure --tool auto updates outdated user skills explicitly', async () => {
+test('ai-tools ensure --tool auto updates outdated user skills explicitly', async () => {
   await mkdir(join(workDir, '.claude'))
   const installed = expectSuccess(
     runSkills(['ensure', '--tool', 'auto']),
-    'skills ensure',
+    'ai-tools ensure',
   )
   assert.equal(installed.data.targets[0].action, 'installed')
   const original = await readFile(userClaudeSkillPath(), 'utf8')
@@ -324,19 +372,19 @@ test('skills ensure --tool auto updates outdated user skills explicitly', async 
 
   const updated = expectSuccess(
     runSkills(['ensure', '--tool', 'auto']),
-    'skills ensure',
+    'ai-tools ensure',
   )
   assert.equal(updated.data.targets[0].action, 'updated')
   assert.equal(await readFile(userClaudeSkillPath(), 'utf8'), original)
 })
 
-test('skills ensure --tool auto detects Codex and installs Cursor user skill when .cursor exists', async () => {
+test('ai-tools ensure --tool auto detects Codex and installs Cursor user skill when .cursor exists', async () => {
   await mkdir(join(workDir, '.codex'))
   await mkdir(join(workDir, '.cursor'))
 
   const payload = expectSuccess(
     runSkills(['ensure', '--tool', 'auto']),
-    'skills ensure',
+    'ai-tools ensure',
   )
   assert.deepEqual(
     payload.data.targets.map((t: any) => [t.tool, t.scope, t.action]),
@@ -352,10 +400,10 @@ test('skills ensure --tool auto detects Codex and installs Cursor user skill whe
   assert.ok(!(await pathExists(claudeSkillPath())))
 })
 
-test('skills ensure --tool auto falls back to Codex, Claude, and Cursor user skills', async () => {
+test('ai-tools ensure --tool auto falls back to Codex, Claude, and Cursor user skills', async () => {
   const payload = expectSuccess(
     runSkills(['ensure', '--tool', 'auto']),
-    'skills ensure',
+    'ai-tools ensure',
   )
   assert.deepEqual(
     payload.data.targets.map((t: any) => [t.tool, t.scope, t.action]),
@@ -367,14 +415,14 @@ test('skills ensure --tool auto falls back to Codex, Claude, and Cursor user ski
   )
 })
 
-test('skills ensure rejects unmanaged or broken files without overwriting', async () => {
+test('ai-tools ensure rejects unmanaged or broken files without overwriting', async () => {
   await mkdir(join(workDir, '.claude', 'skills', 'artifactshare'), {
     recursive: true,
   })
   await writeFile(claudeSkillPath(), 'hand-written skill\n')
 
   const payload = expectFailure(runSkills(['ensure', '--tool', 'claude']), {
-    command: 'skills ensure',
+    command: 'ai-tools ensure',
     code: 'skill_update_conflict',
   })
   assert.equal(
@@ -387,58 +435,58 @@ test('skills ensure rejects unmanaged or broken files without overwriting', asyn
   )
 })
 
-test('only skills ensure accepts --tool auto', async () => {
+test('only ai-tools ensure accepts --tool auto', async () => {
   expectFailure(runSkills(['install', '--tool', 'auto']), {
-    command: 'skills install',
+    command: 'ai-tools install',
     code: 'validation_failed',
   })
   expectFailure(runSkills(['update', '--tool', 'auto']), {
-    command: 'skills update',
+    command: 'ai-tools update',
     code: 'validation_failed',
   })
   expectFailure(runSkills(['remove', '--tool', 'auto']), {
-    command: 'skills remove',
+    command: 'ai-tools remove',
     code: 'validation_failed',
   })
   expectFailure(runSkills(['ensure', '--tool', 'auto', '--scope', 'project']), {
-    command: 'skills ensure',
+    command: 'ai-tools ensure',
     code: 'validation_failed',
   })
   expectSuccess(
     runSkills(['ensure', '--tool', 'auto', '--scope', 'user']),
-    'skills ensure',
+    'ai-tools ensure',
   )
 })
 
-test('skills ensure --tool auto fails on a broken managed user skill', async () => {
+test('ai-tools ensure --tool auto fails on a broken managed user skill', async () => {
   await mkdir(join(workDir, '.claude'))
   expectSuccess(
     runSkills(['install', '--tool', 'claude', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userClaudeSkillPath(), 'utf8')
   const broken = installed.replace(/version: \d+/, 'version: x')
   await writeFile(userClaudeSkillPath(), broken)
 
   expectFailure(runSkills(['ensure', '--tool', 'auto']), {
-    command: 'skills ensure',
+    command: 'ai-tools ensure',
     code: 'skill_update_conflict',
   })
   assert.equal(await readFile(userClaudeSkillPath(), 'utf8'), broken)
 })
 
-test('skills list reports detection, install state, and update availability', async () => {
-  expectSuccess(runSkills(['install', '--tool', 'codex']), 'skills install')
+test('ai-tools list reports detection, install state, and update availability', async () => {
+  expectSuccess(runSkills(['install', '--tool', 'codex']), 'ai-tools install')
   expectSuccess(
     runSkills(['install', '--tool', 'cursor', '--scope', 'project']),
-    'skills install',
+    'ai-tools install',
   )
   expectSuccess(
     runSkills(['install', '--tool', 'cursor', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
 
-  const payload = expectSuccess(runSkills(['list']), 'skills list')
+  const payload = expectSuccess(runSkills(['list']), 'ai-tools list')
   assert.equal(typeof payload.data.bundled_version, 'number')
   assert.equal(payload.data.targets.length, 6)
 
@@ -499,10 +547,10 @@ test('skills list reports detection, install state, and update availability', as
   assert.equal(cursorProject.managed, true)
 })
 
-test('skills update rewrites outdated managed files and skips unmanaged ones', async () => {
+test('ai-tools update rewrites outdated managed files and skips unmanaged ones', async () => {
   expectSuccess(
     runSkills(['install', '--tool', 'codex', '--tool', 'claude']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(codexSkillPath(), 'utf8')
   await writeLegacySkill(
@@ -514,7 +562,7 @@ test('skills update rewrites outdated managed files and skips unmanaged ones', a
   })
   await writeFile(cursorRulePath(), 'my own rule\n')
 
-  const payload = expectSuccess(runSkills(['update']), 'skills update')
+  const payload = expectSuccess(runSkills(['update']), 'ai-tools update')
   const actions = Object.fromEntries(
     payload.data.targets.map((t: any) => [`${t.tool}:${t.scope}`, t.action]),
   )
@@ -526,8 +574,8 @@ test('skills update rewrites outdated managed files and skips unmanaged ones', a
   assert.equal(await readFile(cursorRulePath(), 'utf8'), 'my own rule\n')
 })
 
-test('skills update fails on a broken managed marker', async () => {
-  expectSuccess(runSkills(['install', '--tool', 'codex']), 'skills install')
+test('ai-tools update fails on a broken managed marker', async () => {
+  expectSuccess(runSkills(['install', '--tool', 'codex']), 'ai-tools install')
   const installed = await readFile(codexSkillPath(), 'utf8')
   await writeFile(
     codexSkillPath(),
@@ -535,22 +583,22 @@ test('skills update fails on a broken managed marker', async () => {
   )
 
   expectFailure(runSkills(['update']), {
-    command: 'skills update',
+    command: 'ai-tools update',
     code: 'skill_update_conflict',
   })
 })
 
-test('skills remove deletes only managed files and cleans up skill directories', async () => {
+test('ai-tools remove deletes only managed files and cleans up skill directories', async () => {
   expectSuccess(
     runSkills(['install', '--tool', 'codex', '--tool', 'cursor']),
-    'skills install',
+    'ai-tools install',
   )
   await mkdir(join(workDir, '.claude', 'skills', 'artifactshare'), {
     recursive: true,
   })
   await writeFile(claudeSkillPath(), 'hand-written skill\n')
 
-  const payload = expectSuccess(runSkills(['remove']), 'skills remove')
+  const payload = expectSuccess(runSkills(['remove']), 'ai-tools remove')
   const actions = Object.fromEntries(
     payload.data.targets.map((t: any) => [`${t.tool}:${t.scope}`, t.action]),
   )
@@ -565,21 +613,21 @@ test('skills remove deletes only managed files and cleans up skill directories',
   )
 })
 
-test('skills remove --dry-run keeps files in place', async () => {
-  expectSuccess(runSkills(['install', '--tool', 'codex']), 'skills install')
+test('ai-tools remove --dry-run keeps files in place', async () => {
+  expectSuccess(runSkills(['install', '--tool', 'codex']), 'ai-tools install')
   const payload = expectSuccess(
     runSkills(['remove', '--tool', 'codex', '--dry-run']),
-    'skills remove',
+    'ai-tools remove',
   )
   assert.equal(payload.data.dry_run, true)
   assert.equal(payload.data.targets[0].action, 'removed')
   assert.ok(await pathExists(codexSkillPath()))
 })
 
-test('skills update and remove handle cursor user scope targets', async () => {
+test('ai-tools update and remove handle cursor user scope targets', async () => {
   expectSuccess(
     runSkills(['install', '--tool', 'cursor', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userCursorSkillPath(), 'utf8')
   await writeLegacySkill(
@@ -589,14 +637,14 @@ test('skills update and remove handle cursor user scope targets', async () => {
 
   const updated = expectSuccess(
     runSkills(['update', '--tool', 'cursor', '--scope', 'user']),
-    'skills update',
+    'ai-tools update',
   )
   assert.equal(updated.data.targets[0].action, 'updated')
   assert.equal(await readFile(userCursorSkillPath(), 'utf8'), installed)
 
   const removed = expectSuccess(
     runSkills(['remove', '--tool', 'cursor', '--scope', 'user']),
-    'skills remove',
+    'ai-tools remove',
   )
   assert.equal(removed.data.targets[0].action, 'removed')
   assert.ok(!(await pathExists(userCursorSkillPath())))
@@ -607,7 +655,7 @@ test('skills update and remove handle cursor user scope targets', async () => {
   assert.ok(await pathExists(join(homeDir, '.cursor')))
 })
 
-test('skills ensure rejects unmanaged or broken cursor user skills', async () => {
+test('ai-tools ensure rejects unmanaged or broken cursor user skills', async () => {
   await mkdir(join(homeDir, '.cursor', 'skills', 'artifactshare'), {
     recursive: true,
   })
@@ -615,7 +663,7 @@ test('skills ensure rejects unmanaged or broken cursor user skills', async () =>
 
   const unmanaged = expectFailure(
     runSkills(['ensure', '--tool', 'cursor', '--scope', 'user']),
-    { command: 'skills ensure', code: 'skill_update_conflict' },
+    { command: 'ai-tools ensure', code: 'skill_update_conflict' },
   )
   assert.equal(
     unmanaged.error.details.path,
@@ -624,22 +672,22 @@ test('skills ensure rejects unmanaged or broken cursor user skills', async () =>
 
   expectSuccess(
     runSkills(['install', '--tool', 'cursor', '--scope', 'user', '--force']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userCursorSkillPath(), 'utf8')
   const broken = installed.replace(/version: \d+/, 'version: x')
   await writeFile(userCursorSkillPath(), broken)
 
   expectFailure(runSkills(['ensure', '--tool', 'cursor', '--scope', 'user']), {
-    command: 'skills ensure',
+    command: 'ai-tools ensure',
     code: 'skill_update_conflict',
   })
   assert.equal(await readFile(userCursorSkillPath(), 'utf8'), broken)
 })
 
-test('skills without a subcommand fails with guidance', async () => {
+test('ai-tools without a subcommand fails with guidance', async () => {
   expectFailure(runSkills([]), {
-    command: 'skills',
+    command: 'ai-tools',
     code: 'validation_failed',
   })
 })
@@ -665,7 +713,7 @@ for (const value of [
         : { CLAUDE_CONFIG_DIR: value === 'absolute' ? root : value }),
     }
     const invoke = (args: string[]) =>
-      run(['skills', ...args, '--json'], env, { cwd: workDir })
+      run(['ai-tools', ...args, '--json'], env, { cwd: workDir })
     const args = ['--tool', 'claude', '--scope', 'user']
     const path = join(root, 'skills', 'artifactshare', 'SKILL.md')
     const content = await bundled('SKILL.md')
@@ -718,7 +766,7 @@ for (const value of ['', ' \t ']) {
   test(`blank Claude root ${JSON.stringify(value)} is diagnostic only`, async () => {
     const env = { ...isolation(), CLAUDE_CONFIG_DIR: value }
     const invoke = (args: string[]) =>
-      run(['skills', ...args, '--json'], env, { cwd: workDir })
+      run(['ai-tools', ...args, '--json'], env, { cwd: workDir })
     for (const action of ['install', 'ensure', 'update', 'remove']) {
       const failure = expectFailure(
         invoke([action, '--tool', 'codex,claude', '--scope', 'user']),
@@ -815,7 +863,7 @@ test('custom Claude root leaves legacy files and other tool paths unchanged', as
     expectSuccess(
       run(
         [
-          'skills',
+          'ai-tools',
           'install',
           '--tool',
           'codex,claude,cursor',
@@ -842,7 +890,7 @@ test('custom Claude root leaves legacy files and other tool paths unchanged', as
   )
   expectSuccess(
     run(
-      ['skills', 'remove', '--tool', 'claude', '--scope', 'user', '--json'],
+      ['ai-tools', 'remove', '--tool', 'claude', '--scope', 'user', '--json'],
       env,
       { cwd: workDir },
     ),
@@ -855,7 +903,7 @@ test('existing custom Claude root preserves all-tool fallback in an empty projec
   await mkdir(root)
   const result = expectSuccess(
     run(
-      ['skills', 'ensure', '--tool', 'auto', '--json'],
+      ['ai-tools', 'ensure', '--tool', 'auto', '--json'],
       {
         ...isolation(),
         CLAUDE_CONFIG_DIR: root,
@@ -883,7 +931,7 @@ for (const value of ['', ' \t ']) {
     test(`Claude ${action} without scope processes project with blank root ${JSON.stringify(value)}`, async () => {
       const env = { ...isolation(), CLAUDE_CONFIG_DIR: value }
       const invoke = (args: string[]) =>
-        run(['skills', ...args, '--json'], env, { cwd: workDir })
+        run(['ai-tools', ...args, '--json'], env, { cwd: workDir })
       expectSuccess(
         invoke(['install', '--tool', 'claude', '--scope', 'project']),
       )

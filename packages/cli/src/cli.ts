@@ -89,8 +89,11 @@ async function main(rawArgv: string[]): Promise<void> {
     normalizeArgvForGunshi,
     validateRawArgs,
     insertDefaultSubcommand,
+    resolveCommandAlias,
   } = createArgumentParser(commandOptionCatalog())
-  const argv = insertDefaultSubcommand(joinLeadingDashValues(rawArgv))
+  const argv = insertDefaultSubcommand(
+    resolveCommandAlias(joinLeadingDashValues(rawArgv)),
+  )
   const command = commandNameFromArgv(argv)
   const commandCandidate = firstCommandCandidate(argv)
   const rawError =
@@ -228,7 +231,7 @@ function commandDefinitions() {
     profiles: profilesDefinition,
     projects: projectsDefinition,
     config: configDefinition,
-    skills: skillsDefinition,
+    'ai-tools': aiToolsDefinition,
     skill: skillDefinition,
     init: lazyCommand(initDefinition, initRunner),
   }
@@ -312,8 +315,8 @@ npx --yes @artifactshare/cli profiles list --json
 npx --yes @artifactshare/cli profiles use <name> --json
 npx --yes @artifactshare/cli projects list --json
 npx --yes @artifactshare/cli config get home_audience --json
-npx --yes @artifactshare/cli skills install --tool codex --json
-npx --yes @artifactshare/cli skills list --json
+npx --yes @artifactshare/cli ai-tools install --tool codex --json
+npx --yes @artifactshare/cli ai-tools list --json
 npx --yes @artifactshare/cli init --profile <name> --project-id <id> --json
 npx --yes @artifactshare/cli share <path> --home --json
 npx --yes @artifactshare/cli whoami --json
@@ -812,7 +815,7 @@ Use this as the first command when an agent receives an Artifact Share URL.
 It installs or updates the bundled Artifact Share skill in user scope (Claude Code,
 Codex, or Cursor detected from the working directory; all three if none are
 detected), then reads single-file artifacts. Cursor project scope is not
-auto-installed; use skills install --tool cursor --scope project. Existing
+auto-installed; use ai-tools install --tool cursor --scope project. Existing
 project-scope skills are not modified. For static sites, multi-file artifacts,
 PDFs or videos, the JSON includes a download next_command.
 
@@ -823,7 +826,7 @@ skip automatic writes. Set a non-empty path or unset CLAUDE_CONFIG_DIR.
 
 Common failures:
   auth_required           Set ARTIFACTSHARE_TOKEN before open
-  skill_update_conflict   Inspect the file or run skills install --tool <tool> --force
+  skill_update_conflict   Inspect the file or run ai-tools install --tool <tool> --force
   target_not_found        Retry with an artifact ID, share URL, or sandbox URL
   validation_failed       Pass a non-empty artifact ID or URL`,
 })
@@ -1875,8 +1878,8 @@ const skillsInstallDefinition = define({
         'Take over bundled paths or intentionally downgrade; preserve user additions',
     },
   },
-  examples: `npx --yes @artifactshare/cli skills install --tool codex --scope project --json
-npx --yes @artifactshare/cli skills install --tool claude --tool cursor --dry-run --json
+  examples: `npx --yes @artifactshare/cli ai-tools install --tool codex --scope project --json
+npx --yes @artifactshare/cli ai-tools install --tool claude --tool cursor --dry-run --json
 
 Writes SKILL.md and bundled references into skills/artifactshare/ for every tool and scope.
 Project Cursor uses .cursor/skills/artifactshare/. A manifest tracks owned files.
@@ -1899,7 +1902,7 @@ const skillsListDefinition = define({
   description: 'Show skill install status for each supported agent tool.',
   toKebab: true,
   args: commonArgs,
-  examples: `npx --yes @artifactshare/cli skills list --json
+  examples: `npx --yes @artifactshare/cli ai-tools list --json
 
 Reports each tool and scope with detection, version, completeness, missing/differing files,
 ownership metadata, and legacy Cursor rule coexistence. Shared folders appear once with aliases
@@ -1921,8 +1924,8 @@ const skillsUpdateDefinition = define({
         'Rewrite managed folder files, allowing an explicit downgrade; never take over an unmanaged entry',
     },
   },
-  examples: `npx --yes @artifactshare/cli skills update --json
-npx --yes @artifactshare/cli skills update --tool codex --scope user --json
+  examples: `npx --yes @artifactshare/cli ai-tools update --json
+npx --yes @artifactshare/cli ai-tools update --tool codex --scope user --json
 
 Updates managed folders and repairs missing files. Edited owned files require --force; user additions are preserved.
 Folder and ancestor directory symlinks are resolved. User links outside bundled, owned, pending and reserved CLI paths are ignored and listed in user_links; protected links in managed folders are refused even with --force.
@@ -1951,26 +1954,26 @@ const skillsEnsureDefinition = define({
       description: 'Show planned file changes without writing',
     },
   },
-  examples: `npx --yes @artifactshare/cli skills ensure --tool auto --json
-npx --yes @artifactshare/cli skills ensure --tool auto --scope user --json
-npx --yes @artifactshare/cli skills ensure --tool claude --json
+  examples: `npx --yes @artifactshare/cli ai-tools ensure --tool auto --json
+npx --yes @artifactshare/cli ai-tools ensure --tool auto --scope user --json
+npx --yes @artifactshare/cli ai-tools ensure --tool claude --json
 
 Use --tool auto from an agent workspace. It detects .claude, .codex/.agents, or
 .cursor in the current directory, or the Claude user root when CLAUDE_CONFIG_DIR
 is nonblank, and installs
 or updates the matching user-scope skills. If none are present, it prepares user-scope Codex, Claude Code, and Cursor
-skills. Cursor project scope needs skills install --tool cursor --scope project,
+skills. Cursor project scope needs ai-tools install --tool cursor --scope project,
 except existing managed legacy Cursor rules migrate automatically.
 
 Claude user skills use CLAUDE_CONFIG_DIR when set, otherwise ~/.claude.
 Relative paths resolve against cwd; tilde is literal. Blank values skip automatic
 writes. Set CLAUDE_CONFIG_DIR to a non-empty path or unset it. Selecting both --tool claude
 and --scope user makes mutations fail with validation_failed. Omit --scope from
-skills update/remove --tool claude to process project scope and get a skipped
+ai-tools update/remove --tool claude to process project scope and get a skipped
 user entry. List and doctor show the unavailable user target.
 
 Common failures:
-  validation_failed       Pass --tool auto|codex|claude|cursor; --tool auto supports --scope user only (omit --scope or pass --scope user). Project scope needs skills install --tool <tool> --scope project
+  validation_failed       Pass --tool auto|codex|claude|cursor; --tool auto supports --scope user only (omit --scope or pass --scope user). Project scope needs ai-tools install --tool <tool> --scope project
   skill_update_conflict   An unmanaged or broken skill file exists; inspect it before overwriting`,
 })
 
@@ -1982,17 +1985,18 @@ const skillsRemoveDefinition = define({
     ...commonArgs,
     ...skillsToolArgs,
   },
-  examples: `npx --yes @artifactshare/cli skills remove --json
-npx --yes @artifactshare/cli skills remove --tool cursor --json
+  examples: `npx --yes @artifactshare/cli ai-tools remove --json
+npx --yes @artifactshare/cli ai-tools remove --tool cursor --json
 
 Only manifest-owned files (or a legacy managed SKILL.md) are deleted; user files are preserved.
 Unmanaged folders are skipped_unmanaged, including protected-path links when no ownership records or managed legacy rule exist.
 Project Cursor removal also cleans managed legacy rules.`,
 })
 
-const skillsDefinition = define({
-  name: 'skills',
-  description: 'Install agent skills for Codex, Claude Code, and Cursor.',
+const aiToolsDefinition = define({
+  name: 'ai-tools',
+  description:
+    "Install the Artifact Share skill into AI tools (Codex, Claude Code, Cursor). For your workspace's skills, use skill.",
   toKebab: true,
   args: commonArgs,
   subCommands: {
@@ -2002,10 +2006,10 @@ const skillsDefinition = define({
     ensure: lazyCommand(skillsEnsureDefinition, skillsEnsureRunner),
     remove: lazyCommand(skillsRemoveDefinition, skillsRemoveRunner),
   },
-  examples: `npx --yes @artifactshare/cli skills install --tool codex --json
-npx --yes @artifactshare/cli skills ensure --tool auto --json
-npx --yes @artifactshare/cli skills list --json`,
-  run: parentCommandRunner('skills'),
+  examples: `npx --yes @artifactshare/cli ai-tools install --tool codex --json
+npx --yes @artifactshare/cli ai-tools ensure --tool auto --json
+npx --yes @artifactshare/cli ai-tools list --json`,
+  run: parentCommandRunner('ai-tools'),
 })
 
 const skillPublishDefinition = define({
@@ -2248,7 +2252,8 @@ Common failures:
 
 const skillDefinition = define({
   name: 'skill',
-  description: 'Publish and read skills on Artifact Share.',
+  description:
+    "Read, publish, and set defaults for your workspace's skills: instructions any AI follows when it makes a document.",
   toKebab: true,
   args: commonArgs,
   subCommands: {
@@ -2289,7 +2294,7 @@ npx --yes @artifactshare/cli init --profile client-a --project-id <id> --json
 Without flags, init detects Claude Code, Codex, or Cursor in the working directory,
 installs or updates the bundled skill in user scope, and shows the next steps (sign
 in, then share). With no agent detected, it prepares user-scope Codex, Claude Code,
-and Cursor skills. Cursor project scope is not auto-installed; use skills install
+and Cursor skills. Cursor project scope is not auto-installed; use ai-tools install
 --tool cursor --scope project. Existing project-scope skills are not modified, except managed legacy Cursor rules migrate to .cursor/skills/artifactshare/.
 data.mode is "onboarding".
 

@@ -373,6 +373,16 @@ export function createArgumentParser(catalog: Map<string, CommandSpec>) {
     ]
   }
 
+  // compat: ai-tools was named skills until 0.29.0; remove on 2027-06-12.
+  const COMMAND_ALIASES: Record<string, string> = { skills: 'ai-tools' }
+
+  function resolveCommandAlias(argv: string[]): string[] {
+    const found = findCommandCandidate(argv)
+    const canonical = found && COMMAND_ALIASES[found.command]
+    if (!found || canonical === undefined) return argv
+    return argv.with(found.index, canonical)
+  }
+
   function normalizeOptionSpellings(argv: string[]): string[] {
     const options = optionsFor(commandNameFromArgv(argv))
     const result: string[] = []
@@ -444,5 +454,6 @@ export function createArgumentParser(catalog: Map<string, CommandSpec>) {
     firstCommandCandidate,
     insertDefaultSubcommand,
     normalizeArgvForGunshi,
+    resolveCommandAlias,
   }
 }

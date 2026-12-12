@@ -84,7 +84,7 @@ function run(args: string[], preload?: string, env: NodeJS.ProcessEnv = {}) {
     },
   )
 }
-const skills = (...args: string[]) => run(['skills', ...args])
+const skills = (...args: string[]) => run(['ai-tools', ...args])
 /** One CLI install serves the whole file: the tests vary the bundle beside
  * dist, never dist itself, and one path lets Node reuse the bytecode it
  * compiled for the hundreds of launches below. Copying the build was a
@@ -161,7 +161,7 @@ test('list and doctor distinguish same-version drift and update repairs it', asy
   expectSuccess(skills('install', '--tool', 'cursor'))
   await rm(join(target(), 'references/nested/detail.txt'))
   await put(join(target(), 'references/usage.md'), 'changed')
-  for (const command of [['skills', 'list'], ['doctor']]) {
+  for (const command of [['ai-tools', 'list'], ['doctor']]) {
     const result = expectSuccess(run(command)).data
     const data = command[0] === 'doctor' ? result.skills : result
     const item = data.targets.find(
@@ -178,7 +178,7 @@ test('list and doctor distinguish same-version drift and update repairs it', asy
       'references/usage.md',
     ])
     if (command[0] === 'doctor')
-      assert.match(item.update_command, /skills update.*--force/)
+      assert.match(item.update_command, /ai-tools update.*--force/)
   }
   expectFailure(skills('update', '--tool', 'cursor'), {
     code: 'skill_update_conflict',
@@ -221,7 +221,7 @@ test('managed legacy-only Cursor migrates after folder writes; dry run only plan
 
 for (const command of [
   ['init'],
-  ['skills', 'ensure', '--tool', 'auto'],
+  ['ai-tools', 'ensure', '--tool', 'auto'],
   ['profiles', 'list'],
 ]) {
   test(`${command.join(' ')} migrates only managed project legacy rules and preserves primary results on conflict`, async () => {
@@ -231,7 +231,7 @@ for (const command of [
     await put(legacy(), marker(1))
     const success = expectSuccess(run(command)).data
     const actions =
-      command[0] === 'skills'
+      command[0] === 'ai-tools'
         ? success.targets
         : command[0] === 'init'
           ? success.skills.targets
@@ -244,7 +244,7 @@ for (const command of [
     await put(join(target(), 'SKILL.md'), 'user skill')
     const failure = expectSuccess(run(command)).data
     const failed =
-      command[0] === 'skills'
+      command[0] === 'ai-tools'
         ? failure.targets
         : command[0] === 'init'
           ? failure.skills.targets
@@ -265,7 +265,7 @@ test('unmanaged legacy coexistence is diagnosed and never removed', async () => 
   await put(legacy(), 'user rule')
   const installed = expectSuccess(skills('install', '--tool', 'cursor')).data
   assert.equal(installed.targets[0].legacy_rule.action, 'kept_unmanaged')
-  for (const command of [['skills', 'list'], ['doctor']]) {
+  for (const command of [['ai-tools', 'list'], ['doctor']]) {
     const result = expectSuccess(run(command)).data
     const item = (result.skills ?? result).targets.find(
       (candidate: any) =>
@@ -334,7 +334,7 @@ syncBuiltinESMExports();
 `,
     )
     const result = run(
-      ['skills', 'update', '--tool', 'cursor', '--scope', 'project'],
+      ['ai-tools', 'update', '--tool', 'cursor', '--scope', 'project'],
       preload,
     )
     assert.equal(await readFile(legacy(), 'utf8'), marker(1))
@@ -345,7 +345,7 @@ syncBuiltinESMExports();
       const data = expectSuccess(result).data
       assert.equal(data.targets[0].legacy_rule.action, 'remove_failed')
       const advice = data.targets[0].legacy_rule.hint.match(
-        /^Retry (skills update .* --json) to remove the legacy rule\.$/,
+        /^Retry (ai-tools update .* --json) to remove the legacy rule\.$/,
       )
       assert.ok(advice)
       assert.equal(
@@ -383,7 +383,7 @@ syncBuiltinESMExports();
     const data = SkillsActionDataSchema.parse(
       expectSuccess(
         run(
-          ['skills', 'remove', '--tool', 'cursor', '--scope', 'project'],
+          ['ai-tools', 'remove', '--tool', 'cursor', '--scope', 'project'],
           preload,
         ),
       ).data,
@@ -394,7 +394,7 @@ syncBuiltinESMExports();
     assert.equal(await readFile(legacy(), 'utf8'), marker(1))
     if (folder !== 'unmanaged') await assert.rejects(lstat(target()), /ENOENT/)
     const advice = row.legacy_rule?.hint?.match(
-      /^Retry (skills .* --json) to remove the legacy rule\.$/,
+      /^Retry (ai-tools .* --json) to remove the legacy rule\.$/,
     )
     assert.ok(advice?.[1])
     // Execute the actual advice without the fault, through the isolated CLI.
@@ -433,7 +433,7 @@ for (const version of [10, 11])
       await setBundle({ ...initial, 'SKILL.md': marker(version) })
       for (const args of [
         ['profiles', 'list'],
-        ['skills', 'ensure', '--tool', 'auto'],
+        ['ai-tools', 'ensure', '--tool', 'auto'],
         ['init'],
       ]) {
         const data = expectSuccess(run(args)).data
@@ -497,7 +497,7 @@ for (const conflict of ['invalid manifest', 'unowned reference'])
     )
     assert.match(
       item.update_command,
-      /skills install --tool cursor --scope project --force --json/,
+      /ai-tools install --tool cursor --scope project --force --json/,
     )
   })
 
@@ -510,8 +510,8 @@ for (const manifest of ['absent', 'invalid'])
     await put(legacy(), marker(1))
     for (const args of [
       ['profiles', 'list'],
-      ['skills', 'ensure', '--tool', 'auto', '--dry-run'],
-      ['skills', 'ensure', '--tool', 'auto'],
+      ['ai-tools', 'ensure', '--tool', 'auto', '--dry-run'],
+      ['ai-tools', 'ensure', '--tool', 'auto'],
       ['init'],
     ]) {
       const data = expectSuccess(run(args)).data
@@ -526,7 +526,7 @@ for (const manifest of ['absent', 'invalid'])
       assert.equal(migration.legacy_rule, undefined)
       assert.match(
         migration.update_command,
-        /skills install --tool cursor --scope project --force/,
+        /ai-tools install --tool cursor --scope project --force/,
       )
       assert.equal(await readFile(legacy(), 'utf8'), marker(1))
       assert.equal(
@@ -550,7 +550,7 @@ test('automatic paths skip edited newer folders without downgrade recommendation
   await setBundle(initial)
   for (const args of [
     ['profiles', 'list'],
-    ['skills', 'ensure', '--tool', 'auto'],
+    ['ai-tools', 'ensure', '--tool', 'auto'],
     ['init'],
   ]) {
     const data = expectSuccess(run(args)).data
@@ -579,7 +579,7 @@ test('automatic paths skip edited newer folders without downgrade recommendation
       )
     }
     assert.equal(await readFile(legacy(), 'utf8'), marker(1))
-    if (args[0] === 'skills') await mkdir(join(work, '.agents'))
+    if (args[0] === 'ai-tools') await mkdir(join(work, '.agents'))
   }
 })
 
@@ -633,7 +633,7 @@ const rename = fs.rename; fs.rename = async (...args) => { if (String(args[1]).e
   }
   const installed = expectSuccess(
     run(
-      ['skills', 'install', '--tool', 'claude,codex', '--scope', 'user'],
+      ['ai-tools', 'install', '--tool', 'claude,codex', '--scope', 'user'],
       preload,
     ),
   ).data
@@ -646,7 +646,7 @@ const rename = fs.rename; fs.rename = async (...args) => { if (String(args[1]).e
   check(expectSuccess(skills('ensure', '--tool', 'auto')).data.targets)
   await setBundle({ ...initial, 'SKILL.md': marker(11) })
   check(
-    expectSuccess(run(['skills', 'update', '--scope', 'user'], preload)).data
+    expectSuccess(run(['ai-tools', 'update', '--scope', 'user'], preload)).data
       .targets,
   )
   assert.equal((await readFile(log, 'utf8')).trim().split('\n').length, 2)
@@ -669,9 +669,9 @@ const rename = fs.rename; fs.rename = async (...args) => { if (String(args[1]).e
 })
 
 for (const command of [
-  ['skills', 'install', '--tool', 'codex', '--scope', 'user'],
-  ['skills', 'update', '--scope', 'user'],
-  ['skills', 'ensure', '--tool', 'auto'],
+  ['ai-tools', 'install', '--tool', 'codex', '--scope', 'user'],
+  ['ai-tools', 'update', '--scope', 'user'],
+  ['ai-tools', 'ensure', '--tool', 'auto'],
   ['profiles', 'list'],
 ])
   test(`${command.join(' ')} cleans reserved debris even without an update`, async () => {
@@ -699,9 +699,9 @@ for (const command of [
   })
 
 for (const command of [
-  ['skills', 'install', '--tool', 'claude', '--scope', 'user'],
-  ['skills', 'update', '--tool', 'claude', '--scope', 'user'],
-  ['skills', 'ensure', '--tool', 'auto'],
+  ['ai-tools', 'install', '--tool', 'claude', '--scope', 'user'],
+  ['ai-tools', 'update', '--tool', 'claude', '--scope', 'user'],
+  ['ai-tools', 'ensure', '--tool', 'auto'],
   ['profiles', 'list'],
 ])
   test(`${command.join(' ')} cleans legacy debris before replacing an owned directory through a link`, async () => {
@@ -759,7 +759,7 @@ for (const kind of ['file', 'entry'])
         )
       }
     }
-    for (const args of [['skills', 'list'], ['doctor']]) {
+    for (const args of [['ai-tools', 'list'], ['doctor']]) {
       const data = expectSuccess(run(args)).data
       const row = (data.skills ?? data).targets.find(
         (item: any) => item.tool === 'claude' && item.scope === 'user',
@@ -833,7 +833,7 @@ for (const managed of [false, true])
     await sharedCursorFolder('project')
     expectSuccess(skills('install', '--tool', 'codex', '--scope', 'project'))
     await put(legacy(), managed ? marker(1) : 'personal rule')
-    for (const command of [['skills', 'list'], ['doctor']]) {
+    for (const command of [['ai-tools', 'list'], ['doctor']]) {
       const data = expectSuccess(run(command)).data
       const row = sharedCursorRow((data.skills ?? data).targets)
       assert.equal(row.legacy_rule.path, '.cursor/rules/artifactshare.mdc')
@@ -894,7 +894,7 @@ fs.unlink = async (...args) => { if (String(args[0]).endsWith('rules/artifactsha
 
 for (const command of [
   ['init'],
-  ['skills', 'ensure', '--tool', 'auto'],
+  ['ai-tools', 'ensure', '--tool', 'auto'],
   ['profiles', 'list'],
 ])
   for (const installed of [false, true])
@@ -943,7 +943,7 @@ test('shared Cursor migration respects selected aliases and retains unmanaged ru
 
 for (const command of [
   ['init'],
-  ['skills', 'ensure', '--tool', 'auto'],
+  ['ai-tools', 'ensure', '--tool', 'auto'],
   ['profiles', 'list'],
 ])
   for (const selected of [true, false])
@@ -1007,7 +1007,7 @@ async function pendingIntent(
 }
 
 for (const command of [
-  ['skills', 'update', '--tool', 'codex', '--scope', 'user'],
+  ['ai-tools', 'update', '--tool', 'codex', '--scope', 'user'],
   ['profiles', 'list'],
 ])
   test(`${command.join(' ')} resumes a reference committed before the manifest`, async () => {
@@ -1062,7 +1062,7 @@ for (const command of ['update', 'remove'])
     })
 
 for (const command of [
-  ['skills', 'update', '--tool', 'codex', '--scope', 'user'],
+  ['ai-tools', 'update', '--tool', 'codex', '--scope', 'user'],
   ['profiles', 'list'],
 ])
   for (const replacement of [false, true])
@@ -1104,7 +1104,7 @@ for (const command of [
         (item: any) => item.tool === 'codex' && item.scope === 'user',
       )
       assert.equal(diagnosed.interrupted_update, true)
-      assert.match(diagnosed.update_command, /skills update/)
+      assert.match(diagnosed.update_command, /ai-tools update/)
       expectSuccess(run(command))
       await assert.rejects(
         readFile(join(folder, '.artifactshare-pending.json')),
@@ -1190,7 +1190,7 @@ for (const manifestCommitted of [false, true])
         (item: any) => item.tool === 'codex' && item.scope === 'user',
       )
       assert.equal(diagnosed.interrupted_update, true)
-      assert.match(diagnosed.update_command, /skills update/)
+      assert.match(diagnosed.update_command, /ai-tools update/)
       expectSuccess(
         command === 'automatic'
           ? run(['profiles', 'list'])
@@ -1206,7 +1206,7 @@ for (const manifestCommitted of [false, true])
 
 for (const args of [
   ['profiles', 'list'],
-  ['skills', 'ensure', '--tool', 'auto'],
+  ['ai-tools', 'ensure', '--tool', 'auto'],
   ['init'],
   ['doctor'],
 ])
@@ -1226,11 +1226,11 @@ for (const args of [
     assert.deepEqual(row.modified_files, ['references/usage.md'])
     assert.match(
       row.update_command,
-      /skills update --tool codex --scope user --force --json$/,
+      /ai-tools update --tool codex --scope user --force --json$/,
     )
     assert.equal(await readFile(path, 'utf8'), 'personal edits')
     const command = row.update_command
-      .slice(row.update_command.indexOf('skills update'))
+      .slice(row.update_command.indexOf('ai-tools update'))
       .split(' ')
     expectSuccess(run(command.filter((part: string) => part !== '--json')))
     assert.equal(await readFile(path, 'utf8'), initial['references/usage.md'])
@@ -1263,7 +1263,7 @@ for (const danglingPart of ['.cursor', '.cursor/skills/artifactshare'])
       await mkdir(dirname(dangling), { recursive: true })
       await symlink(join(root, 'missing-cursor'), dangling)
       await setBundle({ ...initial, 'SKILL.md': marker(11) })
-      for (const args of [['skills', 'list'], ['doctor']]) {
+      for (const args of [['ai-tools', 'list'], ['doctor']]) {
         const data = expectSuccess(run(args)).data
         const row = (data.skills ?? data).targets.find(
           (item: any) => item.tool === 'cursor' && item.scope === 'user',
@@ -1275,7 +1275,7 @@ for (const danglingPart of ['.cursor', '.cursor/skills/artifactshare'])
       for (const args of [
         ['profiles', 'list'],
         ['init'],
-        ['skills', 'ensure', '--tool', 'auto'],
+        ['ai-tools', 'ensure', '--tool', 'auto'],
       ]) {
         const data = expectSuccess(run(args)).data
         const rows =
@@ -1320,7 +1320,7 @@ for (const kind of ['internal link', 'directory replacement'])
     await setBundle({ ...initial, 'SKILL.md': marker(11) })
     for (const args of [
       ['profiles', 'list'],
-      ['skills', 'ensure', '--tool', 'auto'],
+      ['ai-tools', 'ensure', '--tool', 'auto'],
       ['init'],
       ['doctor'],
     ]) {
@@ -1364,10 +1364,10 @@ test('doctor scopes a working update recommendation when another folder has an u
   assert.equal(unsafe.update_command, null)
   assert.match(
     data.update_command,
-    /skills update --tool claude --scope user --json$/,
+    /ai-tools update --tool claude --scope user --json$/,
   )
   const command = data.update_command
-    .slice(data.update_command.indexOf('skills update'))
+    .slice(data.update_command.indexOf('ai-tools update'))
     .split(' ')
   expectSuccess(run(command.filter((part: string) => part !== '--json')))
   assert.equal(
@@ -1391,10 +1391,10 @@ for (const force of [false, true])
     ).data.skills
     assert.match(
       data.update_command,
-      force ? /skills update --force --json$/ : /skills update --json$/,
+      force ? /ai-tools update --force --json$/ : /ai-tools update --json$/,
     )
     const args = data.update_command
-      .slice(data.update_command.indexOf('skills update'))
+      .slice(data.update_command.indexOf('ai-tools update'))
       .split(' ')
     expectSuccess(run(args))
     for (const tool of ['.agents', '.cursor'])
@@ -1814,7 +1814,7 @@ for (const name of ['readFile', 'open', 'readdir']) {
 }
 syncBuiltinESMExports();`,
         )
-        for (const args of [['skills', 'list'], ['doctor']]) {
+        for (const args of [['ai-tools', 'list'], ['doctor']]) {
           const data = expectSuccess(run(args, preload)).data
           const parsed =
             args[0] === 'doctor'
@@ -2068,7 +2068,7 @@ test('list and doctor preserve newer legacy-only advice alongside an outdated ta
   expectSuccess(skills('install', '--tool', 'claude'))
   await setBundle({ ...initial, 'SKILL.md': marker(11) })
   await put(legacy(), marker(12))
-  for (const command of [['skills', 'list'], ['doctor']]) {
+  for (const command of [['ai-tools', 'list'], ['doctor']]) {
     const result = expectSuccess(run(command)).data
     const data = command[0] === 'doctor' ? result.skills : result
     const row = data.targets.find(
@@ -2119,7 +2119,7 @@ setGlobalDispatcher(agent);
     assert.equal(row.action, 'update_recommended')
     assert.equal(
       row.update_command,
-      'npx --yes @artifactshare/cli skills install --tool codex --scope user --force --json',
+      'npx --yes @artifactshare/cli ai-tools install --tool codex --scope user --force --json',
     )
     assert.equal(await readFile(path, 'utf8'), 'personal reference')
   })
@@ -2142,7 +2142,7 @@ test('doctor exposes regular directory collisions and scopes other updates', asy
   assert.equal(row.update_command, null)
   assert.match(
     data.update_command!,
-    /skills update --tool claude --scope project --json/,
+    /ai-tools update --tool claude --scope project --json/,
   )
 })
 
@@ -2187,7 +2187,7 @@ for (const installed of [false, true])
     if (installed)
       assert.match(
         data.update_command!,
-        /skills update --tool claude --scope project --json/,
+        /ai-tools update --tool claude --scope project --json/,
       )
     assert.equal(
       await readFile(join(folder, 'references'), 'utf8'),
@@ -2296,7 +2296,7 @@ test('doctor names a regular user reference collision beside a personal SKILL.md
   )!
   assert.match(
     row.hint!,
-    /Skill ownership conflict: .*SKILL.md.*skills install --force/,
+    /Skill ownership conflict: .*SKILL.md.*ai-tools install --force/,
   )
   assert.equal(row.update_command, null)
   assert.equal(

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "package_version": "0.28.0",
+  "package_version": "0.29.0",
   "commands": [
     {
       "path": "",
@@ -14,6 +14,110 @@
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost"
+      ]
+    },
+    {
+      "path": "ai-tools",
+      "usage": "artifactshare [COMMANDS] <OPTIONS>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost"
+      ]
+    },
+    {
+      "path": "ai-tools ensure",
+      "usage": "artifactshare ai-tools ensure <OPTIONS>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--tool",
+        "--scope",
+        "--dry-run"
+      ]
+    },
+    {
+      "path": "ai-tools install",
+      "usage": "artifactshare ai-tools install <OPTIONS>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--tool",
+        "--scope",
+        "--dry-run",
+        "--force"
+      ],
+      "option_help": [
+        "--force Take over bundled paths or intentionally downgrade; preserve user additions"
+      ]
+    },
+    {
+      "path": "ai-tools list",
+      "usage": "artifactshare ai-tools list <OPTIONS>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost"
+      ]
+    },
+    {
+      "path": "ai-tools remove",
+      "usage": "artifactshare ai-tools remove <OPTIONS>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--tool",
+        "--scope",
+        "--dry-run"
+      ]
+    },
+    {
+      "path": "ai-tools update",
+      "usage": "artifactshare ai-tools update <OPTIONS>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--tool",
+        "--scope",
+        "--dry-run",
+        "--force"
+      ],
+      "option_help": [
+        "--force Rewrite managed folder files, allowing an explicit downgrade; never take over an unmanaged entry"
       ]
     },
     {
@@ -841,110 +945,6 @@
         "--to",
         "--follow",
         "--pin"
-      ]
-    },
-    {
-      "path": "skills",
-      "usage": "artifactshare [COMMANDS] <OPTIONS>",
-      "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost"
-      ]
-    },
-    {
-      "path": "skills ensure",
-      "usage": "artifactshare skills ensure <OPTIONS>",
-      "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost",
-        "--tool",
-        "--scope",
-        "--dry-run"
-      ]
-    },
-    {
-      "path": "skills install",
-      "usage": "artifactshare skills install <OPTIONS>",
-      "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost",
-        "--tool",
-        "--scope",
-        "--dry-run",
-        "--force"
-      ],
-      "option_help": [
-        "--force Take over bundled paths or intentionally downgrade; preserve user additions"
-      ]
-    },
-    {
-      "path": "skills list",
-      "usage": "artifactshare skills list <OPTIONS>",
-      "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost"
-      ]
-    },
-    {
-      "path": "skills remove",
-      "usage": "artifactshare skills remove <OPTIONS>",
-      "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost",
-        "--tool",
-        "--scope",
-        "--dry-run"
-      ]
-    },
-    {
-      "path": "skills update",
-      "usage": "artifactshare skills update <OPTIONS>",
-      "options": [
-        "--help",
-        "--version",
-        "--json",
-        "--base-url",
-        "--token",
-        "--profile",
-        "--allow-plaintext-token-store",
-        "--insecure-localhost",
-        "--tool",
-        "--scope",
-        "--dry-run",
-        "--force"
-      ],
-      "option_help": [
-        "--force Rewrite managed folder files, allowing an explicit downgrade; never take over an unmanaged entry"
       ]
     },
     {

@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.29.0 - 2026-12-12
+
+- Rename `skills` to `ai-tools`, so it no longer reads like `skill`. `ai-tools ensure`, `install`, `list`, `update`, and `remove` install the Artifact Share skill into Codex, Claude Code, and Cursor; `skill` reads, publishes, and sets defaults for your workspace's skills. `skills` still runs the same commands and is no longer listed in help. `--json` output, hints, and `update_command` now name `ai-tools`, so the envelope's `command` is `ai-tools <subcommand>` even when you type `skills`. Update the bundled skill to version 80.
+
 ## 0.28.0 - 2026-12-12
 
 - Read the skill the user names. `skill get --name <name>` (also `skill file` and `skill path`) finds a skill by its name or its title, ignoring case and full-width letters. A skill read this way is used as it is: the check after `share`, `update`, and `append` reports `chosen` and no longer asks to rewrite it with the destination's default. When no skill or several match, `data.skill` is null, `data.name_match` is `none` or `many`, and `data.candidates` lists the skills to ask the user about, now with each skill's `title`.

@@ -31,11 +31,11 @@ export const CLI_AGENT_COMMANDS = {
   'profiles use': 'profiles use <name> --json',
   'profiles import-token': 'profiles import-token --profile <name> --json',
   'profiles delete': 'profiles delete <name> --json',
-  'skills ensure': 'skills ensure --tool auto --json',
-  'skills install': 'skills install --tool <name> --json',
-  'skills list': 'skills list --json',
-  'skills update': 'skills update --json',
-  'skills remove': 'skills remove --tool <name> --json',
+  'ai-tools ensure': 'ai-tools ensure --tool auto --json',
+  'ai-tools install': 'ai-tools install --tool <name> --json',
+  'ai-tools list': 'ai-tools list --json',
+  'ai-tools update': 'ai-tools update --json',
+  'ai-tools remove': 'ai-tools remove --tool <name> --json',
 }
 
 export const CLI_QUICK_REFERENCE = [
@@ -171,7 +171,7 @@ export const CLI_README_COMMANDS = [
     "Set or clear a project's default skill (`--project`; its managers or a workspace admin) or your own, or the workspace's (`--workspace`; workspace admins)",
   ],
   [
-    'skills ensure / install / list / update / remove',
+    'ai-tools ensure / install / list / update / remove',
     'Install or update the bundled usage guide; shared directory aliases are handled once, unmanaged folders are skipped, protected links refused for mutations, and newer installed versions preserved unless forced; Claude user scope follows CLAUDE_CONFIG_DIR (blank values are unavailable)',
   ],
 ]
@@ -213,8 +213,8 @@ export const CLI_REFERENCE_OPTION_HELP = {
   share: ['--expected-version', '--visibility'],
   update: ['--expected-version'],
   download: ['--force'],
-  'skills install': ['--force'],
-  'skills update': ['--force'],
+  'ai-tools install': ['--force'],
+  'ai-tools update': ['--force'],
   edit: ['--visibility', '--retain-versions'],
 }
 
