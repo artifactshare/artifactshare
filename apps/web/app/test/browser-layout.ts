@@ -34,3 +34,12 @@ export function expectReadAndStackedInOrder(...elements: Element[]) {
     )
   }
 }
+
+export function expectCentredBeside(control: Element, button: Element) {
+  const left = control.getBoundingClientRect()
+  const right = button.getBoundingClientRect()
+  expect(right.left).toBeGreaterThanOrEqual(left.right)
+  expect(
+    fits(Math.abs(left.top + left.bottom - right.top - right.bottom) / 2, 0),
+  ).toBe(true)
+}

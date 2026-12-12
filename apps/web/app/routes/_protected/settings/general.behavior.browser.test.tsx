@@ -7,6 +7,7 @@ import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import {
+  expectCentredBeside,
   expectReadAndStackedInOrder,
   waitForBrowserLayout,
 } from '~/test/browser-layout'
@@ -97,7 +98,7 @@ test('on a phone, the message sits between the name and Save, in reading order a
   )
 })
 
-test('on a wide screen, Save stays beside the name while the message appears under the name', async () => {
+test('on a wide screen, Save stays centred beside the name while the message appears under the name', async () => {
   await page.viewport(1280, 800)
   await mount(async () => saved())
   await nameInput().fill('')
@@ -107,12 +108,15 @@ test('on a wide screen, Save stays beside the name while the message appears und
   await expect.element(page.getByText(REQUIRED)).toBeVisible()
   await waitForBrowserLayout()
   const save = saveButton().element().getBoundingClientRect()
-  const name = nameInput().element().getBoundingClientRect()
-  const message = page.getByText(REQUIRED).element().getBoundingClientRect()
   expect(save.top).toBe(before.top)
-  expect(save.top).toBe(name.top)
-  expect(message.top).toBeGreaterThanOrEqual(name.bottom)
-  expect(message.right).toBeLessThanOrEqual(save.left)
+  expectCentredBeside(nameInput().element(), saveButton().element())
+  expectReadAndStackedInOrder(
+    nameInput().element(),
+    page.getByText(REQUIRED).element(),
+  )
+  expect(
+    page.getByText(REQUIRED).element().getBoundingClientRect().right,
+  ).toBeLessThanOrEqual(save.left)
 })
 
 test('a name the server refuses is marked on the name field, and changing it clears the mark', async () => {
