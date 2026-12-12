@@ -13,42 +13,67 @@ type SkillManifest = {
 
 export type SkillVersionManifest = SkillManifest & { sourceUrl: string | null }
 
+export type SkillManifestReason =
+  | 'missing'
+  | 'frontmatter'
+  | 'name'
+  | 'description'
+
 export type SkillManifestResult =
   | { kind: 'ok'; manifest: SkillManifest }
-  | { kind: 'invalid'; path: string; problem: string }
+  | {
+      kind: 'invalid'
+      path: string
+      reason: SkillManifestReason
+      problem: string
+    }
 
 export function parseSkillManifest(
   skillMd: string | undefined,
 ): SkillManifestResult {
-  const invalid = (problem: string) =>
-    ({ kind: 'invalid', path: SKILL_ENTRYPOINT.slice(1), problem }) as const
+  const invalid = (reason: SkillManifestReason, problem: string) =>
+    ({
+      kind: 'invalid',
+      path: SKILL_ENTRYPOINT.slice(1),
+      reason,
+      problem,
+    }) as const
   if (skillMd === undefined)
-    return invalid('the folder has no SKILL.md at its top level')
+    return invalid('missing', 'the folder has no SKILL.md at its top level')
   const block = FRONTMATTER.exec(skillMd)?.[1]
   if (block === undefined)
-    return invalid('it must start with YAML frontmatter between --- lines')
+    return invalid(
+      'frontmatter',
+      'it must start with YAML frontmatter between --- lines',
+    )
   let frontmatter: unknown
   try {
     frontmatter = parse(block)
   } catch (error) {
     return invalid(
+      'frontmatter',
       `its frontmatter is not valid YAML: ${(error as Error).message.split('\n')[0]}`,
     )
   }
   if (!isMapping(frontmatter))
-    return invalid('its frontmatter must be a mapping of keys to values')
+    return invalid(
+      'frontmatter',
+      'its frontmatter must be a mapping of keys to values',
+    )
 
   const { name, description } = frontmatter
   if (typeof name !== 'string' || name.trim() === '')
-    return invalid('name is missing')
+    return invalid('name', 'name is missing')
   if (name.length > NAME_MAX_CHARS || !NAME_PATTERN.test(name))
     return invalid(
+      'name',
       `name "${name}" must be at most ${NAME_MAX_CHARS} lowercase letters, digits, and single hyphens`,
     )
   if (typeof description !== 'string' || description.trim() === '')
-    return invalid('description is missing')
+    return invalid('description', 'description is missing')
   if (description.length > DESCRIPTION_MAX_CHARS)
     return invalid(
+      'description',
       `description is longer than ${DESCRIPTION_MAX_CHARS} characters`,
     )
 

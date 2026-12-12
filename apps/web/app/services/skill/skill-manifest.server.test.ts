@@ -36,54 +36,76 @@ metadata:
   })
 
   test.each([
-    ['no SKILL.md', undefined, 'the folder has no SKILL.md at its top level'],
+    [
+      'no SKILL.md',
+      undefined,
+      'missing',
+      'the folder has no SKILL.md at its top level',
+    ],
     [
       'no frontmatter',
       '# Release notes\n',
+      'frontmatter',
       'it must start with YAML frontmatter between --- lines',
     ],
     [
       'unclosed frontmatter',
       '---\nname: notes\n',
+      'frontmatter',
       'it must start with YAML frontmatter between --- lines',
     ],
     [
       'invalid YAML',
       skillMd('name: [notes'),
+      'frontmatter',
       'its frontmatter is not valid YAML',
     ],
     [
       'a list as frontmatter',
       skillMd('- name'),
+      'frontmatter',
       'its frontmatter must be a mapping of keys to values',
     ],
-    ['no name', skillMd('description: Notes.'), 'name is missing'],
+    ['no name', skillMd('description: Notes.'), 'name', 'name is missing'],
     [
       'a name with spaces',
       skillMd('name: Release Notes\ndescription: Notes.'),
+      'name',
       'name "Release Notes" must be at most 64 lowercase letters, digits, and single hyphens',
     ],
     [
       'a name over 64 characters',
       skillMd(`name: ${'a'.repeat(65)}\ndescription: Notes.`),
+      'name',
       'must be at most 64 lowercase letters',
     ],
-    ['no description', skillMd('name: notes'), 'description is missing'],
+    [
+      'no description',
+      skillMd('name: notes'),
+      'description',
+      'description is missing',
+    ],
     [
       'a blank description',
       skillMd('name: notes\ndescription: "  "'),
+      'description',
       'description is missing',
     ],
     [
       'a description over 1024 characters',
       skillMd(`name: notes\ndescription: ${'d'.repeat(1025)}`),
+      'description',
       'description is longer than 1024 characters',
     ],
   ])(
-    'rejects %s, naming SKILL.md and the problem',
-    (_case, source, problem) => {
+    'rejects %s, naming SKILL.md, the part to fix and the problem',
+    (_case, source, reason, problem) => {
       const result = parseSkillManifest(source)
-      expect(result).toMatchObject({ kind: 'invalid', path: 'SKILL.md' })
+      expect(result).toMatchObject({
+        kind: 'invalid',
+        path: 'SKILL.md',
+        reason,
+      })
       expect(result.kind === 'invalid' && result.problem).toContain(problem)
     },
   )
