@@ -22,7 +22,7 @@ import type { TKey } from '~/i18n/messages'
 export const NO_DEFAULT_SKILL = 'none'
 
 export interface WorkspaceSkillsLoaderData {
-  choices: Array<{ id: string; name: string; description: string }>
+  choices: Array<{ id: string; title: string; description: string }>
   defaultSkillId: string | null
   followSources: boolean
   fallbackCount: number
@@ -91,7 +91,7 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
     skills.defaultSkillId ?? NO_DEFAULT_SKILL,
   )
   const selectedName =
-    skills.choices.find((choice) => choice.id === selected)?.name ??
+    skills.choices.find((choice) => choice.id === selected)?.title ??
     t('settings.skills.none')
   return (
     <fetcher.Form method="post" className="flex flex-col gap-4">
@@ -124,18 +124,20 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
             </SelectItem>
             {skills.choices.map((choice) => (
               <SelectItem key={choice.id} value={choice.id}>
-                {choice.name}
+                {choice.title}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <p
+        <div
           id="workspace-default-skill-help"
-          className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
+          className="text-muted-foreground flex flex-col gap-1 text-xs leading-5"
         >
-          {t('settings.skills.defaultHelp')}{' '}
-          {tPlural('settings.skills.fallbackCount', skills.fallbackCount)}
-        </p>
+          <p className="m-0">{t('settings.skills.defaultHelp')}</p>
+          <p className="m-0">
+            {tPlural('settings.skills.fallbackCount', skills.fallbackCount)}
+          </p>
+        </div>
       </Field>
       <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
         <legend className="text-foreground mb-2 p-0 text-sm font-medium">
@@ -195,7 +197,7 @@ function SkillSettingsSummary({
           {t('settings.skills.default')}
         </dt>
         <dd className="text-foreground m-0">
-          {current?.name ?? t('settings.skills.none')}
+          {current?.title ?? t('settings.skills.none')}
         </dd>
       </div>
       <div className="flex flex-col gap-0.5">

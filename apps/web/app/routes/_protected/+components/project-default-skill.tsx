@@ -366,9 +366,8 @@ function ChainSteps({
   const { t } = useT()
   const { chain } = skill
   const usedIndex = chain.effective ? LEVELS.indexOf(chain.effective) : -1
-  const note = (level: ChainLevel, index: number): string => {
+  const note = (index: number): string => {
     if (index === usedIndex) return t('project.skillChain.used')
-    if (chain[level] === null) return t('project.skillChain.unset')
     return t(SHADOWED_BY[LEVELS[usedIndex] ?? 'project'])
   }
   const action = (level: ChainLevel) => {
@@ -447,23 +446,25 @@ function ChainSteps({
                       : 'text-muted-foreground',
                   )}
                 >
-                  {ref?.title ?? t('project.defaultSkill.none')}
+                  {ref?.title ?? t('project.skillChain.unset')}
                 </span>
-                <span
-                  className={cn(
-                    'text-xs',
-                    used ? 'text-link font-medium' : 'text-muted-foreground',
-                  )}
-                >
-                  {note(level, index)}
-                </span>
+                {ref ? (
+                  <span
+                    className={cn(
+                      'text-xs',
+                      used ? 'text-link font-medium' : 'text-muted-foreground',
+                    )}
+                  >
+                    {note(index)}
+                  </span>
+                ) : null}
               </Stack>
               <div className="shrink-0">{action(level)}</div>
             </li>
           )
         })}
       </ol>
-      <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
+      <p className="text-muted-foreground m-0 text-xs leading-5">
         {t('project.skillChain.byName')}{' '}
         <Link to="/skills" className={chainLinkClassName}>
           {t('project.skillChain.catalog')}
