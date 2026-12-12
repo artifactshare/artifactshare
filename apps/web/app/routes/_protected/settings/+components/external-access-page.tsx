@@ -97,6 +97,13 @@ function draftOf(result: PolicyResult | undefined) {
   return result && 'draft' in result ? result.draft : undefined
 }
 
+function nativeValuesOf(result: PolicyResult | undefined) {
+  if (result && 'result' in result)
+    return result.result.submission.payload as FormValues
+  const draft = draftOf(result)
+  return draft && submittedValues(draft)
+}
+
 function submittedValues(draft: PolicyDraft): FormValues {
   return {
     ...(draft.linkSharingEnabled !== undefined && {
@@ -235,6 +242,7 @@ function useExternalAccessSubmission() {
     lastResult: result.lastResult,
     formProps: result.formProps,
     nativeDraft: fetcher.data ? undefined : draftOf(nativeResult),
+    nativeValues: fetcher.data ? undefined : nativeValuesOf(nativeResult),
     saved: savedResult(outcome),
     formFailure: confirming ? null : failure,
     shown: dialog.shown,
@@ -279,8 +287,9 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
     },
   })
   const dirtyFrom = changedFrom(submittedValues(stored))
+  const { nativeValues } = submission
   const dirty = useFormData(FORM_ID, dirtyFrom, {
-    fallback: nativeDraft ? dirtyFrom(submittedValues(nativeDraft)) : false,
+    fallback: nativeValues ? dirtyFrom(nativeValues) : false,
   })
   const saved = submission.saved
   const discard = () => {

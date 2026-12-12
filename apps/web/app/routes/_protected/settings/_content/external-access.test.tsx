@@ -343,6 +343,57 @@ test('stale-page extension requires the current reduction preview before any mut
   expect(services.updateWorkspaceExternalAccessPolicy).toHaveBeenCalledTimes(1)
 })
 
+test('a field error from a submit made before hydration renders the draft as unsaved', async () => {
+  const returned = await postAction({
+    intent: 'update-external-access',
+    defaultDays: '7',
+    maxDays: '0',
+    linkSharingEnabled: 'false',
+  })
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <Outlet
+            context={{ currentUserRole: 'owner', currentUserIsAdmin: true }}
+          />
+        ),
+        children: [
+          {
+            id: 'settings',
+            path: '/',
+            element: (
+              <ExternalAccessPage
+                loaderData={{
+                  policy: {
+                    plan: 'team',
+                    linkSharingEnabled: true,
+                    linkExpiryDefaultDays: 30,
+                    linkExpiryMaxDays: 90,
+                  },
+                }}
+              />
+            ),
+          },
+        ],
+      },
+    ],
+    { hydrationData: { actionData: { settings: returned.data } } },
+  )
+  try {
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale={language.locale}>
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    )
+    expect(html).toContain('value="0"')
+    expect(html).toContain('aria-invalid="true"')
+    expect(html).toContain('Unsaved changes')
+  } finally {
+    router.dispose()
+  }
+})
+
 test.each([false, true])(
   'native action failure presentation (%s) retains the submitted draft',
   (failed) => {

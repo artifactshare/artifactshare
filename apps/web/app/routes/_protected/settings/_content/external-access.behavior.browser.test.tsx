@@ -1451,6 +1451,79 @@ test.each([
   },
 )
 
+test.each([
+  ['maxDays', { maxDays: '0' }, '30'],
+  ['defaultDays', { defaultDays: '60' }, '20'],
+] as const)(
+  'a %s error from a submit made before hydration clears as soon as the field is fixed',
+  async (name, invalid, fixed) => {
+    const returned = await policyAction({
+      request: new Request('https://example.test/settings/external-access', {
+        method: 'POST',
+        body: new URLSearchParams({
+          intent: 'update-external-access',
+          defaultDays: '7',
+          maxDays: '30',
+          linkSharingEnabled: 'false',
+          ...invalid,
+        }),
+      }),
+      params: {},
+      context: routeContext({ user: viewer }),
+      url: new URL('https://example.test/settings/external-access'),
+      pattern: '/settings/external-access',
+    })
+    const router = createMemoryRouter(
+      [
+        {
+          element: (
+            <Outlet
+              context={{ currentUserIsAdmin: true, currentUserRole: 'owner' }}
+            />
+          ),
+          children: [
+            {
+              id: 'settings',
+              path: '/settings/external-access',
+              element: (
+                <ExternalAccessPage loaderData={{ policy: TEAM_POLICY }} />
+              ),
+            },
+          ],
+        },
+      ],
+      {
+        initialEntries: ['/settings/external-access'],
+        hydrationData: { actionData: { settings: returned.data } },
+      },
+    )
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    onTestFinished(async () => {
+      await act(async () => root.unmount())
+      router.dispose()
+      container.remove()
+    })
+    await act(async () =>
+      root.render(
+        <LocaleProvider locale="en">
+          <RouterProvider router={router} />
+        </LocaleProvider>,
+      ),
+    )
+    const field = page.getByRole('spinbutton', {
+      name: name === 'maxDays' ? 'Maximum expiration' : 'Default expiration',
+      exact: true,
+    })
+    await expect.element(field).toHaveAttribute('aria-invalid', 'true')
+    expect(unsavedIndicators()).toHaveLength(1)
+    await field.fill(fixed)
+    await expect.element(field).not.toHaveAttribute('aria-invalid')
+    await expect.element(field).toHaveAccessibleDescription('days')
+  },
+)
+
 test('on a short phone, an invalid field focused above the bottom tab bar keeps room for its message', async () => {
   await page.viewport(390, 667)
   onTestFinished(() => page.viewport(414, 896))
