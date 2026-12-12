@@ -1,8 +1,8 @@
 import { CLI_INVOCATION } from '@artifactshare/contract'
 import {
-  ArrowSquareOutIcon,
   CheckIcon,
   CopyIcon,
+  FileTextIcon,
   TerminalIcon,
 } from '@phosphor-icons/react'
 import type { ReactNode } from 'react'
@@ -41,7 +41,7 @@ import {
   DefaultControl,
   DefaultRow,
   SourceSection,
-} from '~/routes/a.$id/+components/skill-panel'
+} from './+components/skill-settings'
 import {
   SkillAudienceLabel,
   skillLinkClassName,
@@ -112,7 +112,7 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
         <AppPageHeaderActions>
           <Button asChild variant="outline" size="sm">
             <Link to={fullSkillUrl}>
-              <ArrowSquareOutIcon weight="bold" aria-hidden="true" />
+              <FileTextIcon weight="bold" aria-hidden="true" />
               {t('skills.detail.openFull')}
             </Link>
           </Button>
@@ -442,7 +442,7 @@ function InstructionsSection({
         title={t('skills.detail.skillMd.title')}
         actions={
           <Link to={fullSkillUrl} className={`${skillLinkClassName} text-sm`}>
-            {t('skills.detail.openFull')}
+            {t('skills.detail.openSkillMd')}
           </Link>
         }
         className="mb-0"

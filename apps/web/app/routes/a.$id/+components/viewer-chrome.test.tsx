@@ -663,27 +663,19 @@ describe('skill entry', () => {
     image: null,
     initial: 'C',
   }
-  const skillButton = (html: string) =>
-    html.match(/<button[^>]*aria-label="Skill"[^>]*>/)?.[0]
+  const skillLinks = (html: string) =>
+    html.match(/<a[^>]*href="\/skills\/s1"[^>]*>/g) ?? []
 
-  test('a skill page offers its details from the top bar and the menu', () => {
-    const closed = renderChrome({
+  test('a skill the viewer can use links to its detail page from the top bar', () => {
+    const html = renderChrome({
       artifact,
       user: signedInUser,
       renderType: 'static_site',
-      onSkillToggle: () => {},
-    })
-    const open = renderChrome({
-      artifact,
-      user: signedInUser,
-      renderType: 'static_site',
-      skillOpen: true,
-      onSkillToggle: () => {},
+      skillDetailsHref: '/skills/s1',
     })
 
-    expect(skillButton(closed)).toContain('aria-expanded="false"')
-    expect(skillButton(open)).toContain('aria-expanded="true"')
-    expect(closed).toContain('Skill details')
+    expect(skillLinks(html).length).toBeGreaterThan(0)
+    expect(html).toContain('Go to skill details')
   })
 
   test('other files have no skill entry', () => {
@@ -693,8 +685,8 @@ describe('skill entry', () => {
       renderType: 'static_site',
     })
 
-    expect(skillButton(html)).toBeUndefined()
-    expect(html).not.toContain('Skill details')
+    expect(skillLinks(html)).toEqual([])
+    expect(html).not.toContain('Go to skill details')
   })
 })
 
