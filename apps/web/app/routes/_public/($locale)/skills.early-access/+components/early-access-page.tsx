@@ -11,7 +11,7 @@ import {
   useFormData,
   type SubmissionResult,
 } from '@conform-to/react/future'
-import { useRef, type ComponentProps, type ReactNode } from 'react'
+import { useCallback, useRef, type ComponentProps, type ReactNode } from 'react'
 import { Form, Link, useNavigation } from 'react-router'
 import { PublicFooter } from '~/components/app/public-footer'
 import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
@@ -318,10 +318,6 @@ function MemberCard({
   )
 }
 
-function focusOnMount(node: HTMLElement | null) {
-  node?.focus()
-}
-
 function Applicant({
   model,
   result,
@@ -330,12 +326,17 @@ function Applicant({
   result: EarlyAccessActionResult | null
 }) {
   const { t } = useT()
-  const navigation = useNavigation()
   const several = model.statuses.length > 0 && model.form !== null
+  const focusNewResult = useCallback(
+    (node: HTMLElement | null) => {
+      if (result) node?.focus()
+    },
+    [result],
+  )
   return (
     <Stack gap="10">
-      {result && navigation.state === 'idle' ? (
-        <Alert variant="destructive" tabIndex={-1} ref={focusOnMount}>
+      {result ? (
+        <Alert variant="destructive" tabIndex={-1} ref={focusNewResult}>
           <AlertDescription>{resultAlert(t, result)}</AlertDescription>
         </Alert>
       ) : null}
