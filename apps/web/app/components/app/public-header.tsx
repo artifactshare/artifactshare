@@ -1,5 +1,5 @@
 import { ListIcon } from '@phosphor-icons/react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useRouteLoaderData } from 'react-router'
 import { BrandMark } from '~/components/app/brand-mark'
 import { Button } from '~/components/ui/button'
 import {
@@ -35,6 +35,7 @@ export function PublicHeader({
 }) {
   const { t, locale } = useT()
   const { pathname } = useLocation()
+  const signedIn = Boolean(useRouteLoaderData<{ user?: unknown }>('root')?.user)
   const barePath =
     pathname.replace(/^\/ja(?=\/|$)/, '').replace(/\/+$/, '') || '/'
   const items = PUBLIC_HEADER_ITEMS.map(([path, key, sections]) => ({
@@ -86,19 +87,31 @@ export function PublicHeader({
         >
           {locale === 'ja' ? 'English' : '日本語'}
         </Link>
-        <Button
-          asChild
-          variant="outline"
-          className="border-border-strong hover:bg-muted bg-transparent px-2.5 font-semibold max-md:min-h-11 sm:px-3.5"
-        >
-          <Link to="/sign-in">{t('lp.nav.login')}</Link>
-        </Button>
-        <Button
-          asChild
-          className="px-2.5 font-semibold max-md:min-h-11 sm:px-3.5"
-        >
-          <Link to={withLang('/start', locale)}>{t('lp.nav.start')}</Link>
-        </Button>
+        {signedIn ? (
+          <Button
+            asChild
+            variant="outline"
+            className="border-border-strong hover:bg-muted bg-transparent px-2.5 font-semibold max-md:min-h-11 sm:px-3.5"
+          >
+            <Link to="/">{t('lp.nav.home')}</Link>
+          </Button>
+        ) : (
+          <>
+            <Button
+              asChild
+              variant="outline"
+              className="border-border-strong hover:bg-muted bg-transparent px-2.5 font-semibold max-md:min-h-11 sm:px-3.5"
+            >
+              <Link to="/sign-in">{t('lp.nav.login')}</Link>
+            </Button>
+            <Button
+              asChild
+              className="px-2.5 font-semibold max-md:min-h-11 sm:px-3.5"
+            >
+              <Link to={withLang('/start', locale)}>{t('lp.nav.start')}</Link>
+            </Button>
+          </>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

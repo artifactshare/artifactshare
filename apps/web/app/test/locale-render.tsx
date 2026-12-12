@@ -11,6 +11,7 @@ import type { Locale } from '~/i18n/messages'
 export type LocaleRenderOptions = {
   locale: Locale
   entries?: InitialEntry[]
+  rootData?: Record<string, unknown>
 }
 
 /**
@@ -19,10 +20,11 @@ export type LocaleRenderOptions = {
  */
 export function renderLocaleMarkup(
   element: ReactElement,
-  { locale, entries }: LocaleRenderOptions,
+  { locale, entries, rootData }: LocaleRenderOptions,
 ) {
-  const router = createMemoryRouter([{ path: '*', element }], {
+  const router = createMemoryRouter([{ id: 'root', path: '*', element }], {
     initialEntries: entries ?? ['/'],
+    hydrationData: rootData ? { loaderData: { root: rootData } } : undefined,
   })
   try {
     return renderToStaticMarkup(

@@ -82,4 +82,15 @@ describe('PublicHeader', () => {
     })
     expect(html).toContain('aria-label="メニュー"')
   })
+
+  test('sends a signed-in visitor home instead of offering sign-in', () => {
+    const html = renderLocaleMarkup(<PublicHeader />, {
+      locale: 'ja',
+      entries: ['/ja/skills/early-access'],
+      rootData: { user: { id: 'u1' } },
+    })
+    expect(html).toContain('>ホームへ<')
+    expect(html).not.toContain('href="/sign-in"')
+    expect(html).not.toContain('href="/ja/start"')
+  })
 })
