@@ -37,47 +37,7 @@ const github = fakeGitHub({
   },
 })
 
-describe('reading a GitHub folder from what a person pastes', () => {
-  test.each([
-    ['github:acme/skills/skills/notes', [{ path: 'skills/notes', ref: null }]],
-    ['github:acme/skills@v1', [{ path: '', ref: 'v1' }]],
-    [
-      'github:acme/skills/skills/notes@feature/fast',
-      [{ path: 'skills/notes', ref: 'feature/fast' }],
-    ],
-    ['https://github.com/acme/skills', [{ path: '', ref: null }]],
-    ['https://github.com/acme/skills.git', [{ path: '', ref: null }]],
-    [
-      'https://github.com/acme/skills/tree/feature/fast/skills/notes',
-      [
-        { ref: 'feature/fast/skills/notes', path: '' },
-        { ref: 'feature/fast/skills', path: 'notes' },
-        { ref: 'feature/fast', path: 'skills/notes' },
-        { ref: 'feature', path: 'fast/skills/notes' },
-      ],
-    ],
-  ])('%s', (text, choices) => {
-    expect(parseGitHubFolder(text)).toEqual({
-      repository: 'acme/skills',
-      choices: choices.map((choice) => ({
-        repository: 'acme/skills',
-        ...choice,
-      })),
-    })
-  })
-
-  test.each([
-    'acme/skills',
-    'github:acme',
-    'github:acme/skills/../secrets',
-    'https://gitlab.com/acme/skills',
-    'http://github.com/acme/skills',
-    'https://github.com/acme/skills/blob/main/SKILL.md',
-    'https://github.com/acme/sk ills',
-  ])('refuses %s', (text) => {
-    expect(parseGitHubFolder(text)).toBeNull()
-  })
-
+describe('a folder label and its links', () => {
   test('labels a folder the way a person types it and links its commit', () => {
     const folder = {
       repository: 'acme/skills',

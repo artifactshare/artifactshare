@@ -1,69 +1,13 @@
 import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
+import type { GitHubFolder, GitHubFolderSpec } from '~/lib/github-folder'
 
-const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
+export { parseGitHubFolder, type GitHubFolder } from '~/lib/github-folder'
+
 const COMMIT = /^[0-9a-f]{40}$/u
 const BLOCK = 512
 const MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
 const MAX_FOLDER_BYTES = SKILL_UPLOAD_LIMITS.totalBytes
 const MAX_FOLDER_FILES = SKILL_UPLOAD_LIMITS.files
-
-export type GitHubFolder = {
-  repository: string
-  path: string
-  ref: string | null
-}
-
-export type GitHubFolderSpec = {
-  repository: string
-  choices: GitHubFolder[]
-}
-
-export function parseGitHubFolder(text: string): GitHubFolderSpec | null {
-  const trimmed = text.trim()
-  const short = /^github:([^@\s]+?)\/?(?:@([^\s]+))?$/u.exec(trimmed)
-  if (short) {
-    const [owner = '', repo = '', ...path] = short[1]!.split('/')
-    const repository = `${owner}/${repo}`
-    if (!REPOSITORY.test(repository) || !validPath(path)) return null
-    return {
-      repository,
-      choices: [{ repository, path: path.join('/'), ref: short[2] ?? null }],
-    }
-  }
-  let url: URL
-  try {
-    url = new URL(trimmed)
-  } catch {
-    return null
-  }
-  if (url.protocol !== 'https:' || url.hostname !== 'github.com') return null
-  const [owner = '', rawRepo = '', kind, ...rest] = url.pathname
-    .split('/')
-    .filter(Boolean)
-    .map(decodeURIComponent)
-  const repository = `${owner}/${rawRepo.replace(/\.git$/u, '')}`
-  if (!REPOSITORY.test(repository)) return null
-  if (kind === undefined)
-    return { repository, choices: [{ repository, path: '', ref: null }] }
-  if (kind !== 'tree' || rest.length === 0 || !validPath(rest)) return null
-  return {
-    repository,
-    choices: rest.map((_, index) => {
-      const split = rest.length - index
-      return {
-        repository,
-        ref: rest.slice(0, split).join('/'),
-        path: rest.slice(split).join('/'),
-      }
-    }),
-  }
-}
-
-function validPath(segments: string[]): boolean {
-  return segments.every(
-    (segment) => segment !== '' && segment !== '.' && segment !== '..',
-  )
-}
 
 export function gitHubFolderLabel(folder: GitHubFolder): string {
   const path = folder.path ? `/${folder.path}` : ''
