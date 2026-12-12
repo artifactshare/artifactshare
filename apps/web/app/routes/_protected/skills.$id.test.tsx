@@ -136,3 +136,10 @@ test('with no openable files made, says so', () => {
     'None of the files you can open were made with this skill yet.',
   )
 })
+
+test('points to the settings page for your own default and each destination', () => {
+  const html = render(DATA)
+  expect(html).toMatch(
+    /href="\/settings\/skills"[^>]*>See your default and the skill used for each destination</,
+  )
+})

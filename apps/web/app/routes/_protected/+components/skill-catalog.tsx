@@ -246,7 +246,10 @@ export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
           })}
         </ol>
         <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
-          {t('skills.chain.help')} {t('skills.chain.change')}
+          {t('skills.chain.help')}{' '}
+          <Link to="/settings/skills" className={skillLinkClassName}>
+            {t('skills.chain.change')}
+          </Link>
         </p>
       </Stack>
     </section>

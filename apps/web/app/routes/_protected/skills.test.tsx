@@ -94,6 +94,7 @@ describe('/skills', () => {
     )
     expect(html.match(/aria-current="true"/g)).toHaveLength(1)
     expect(html).toContain('href="/skills/about"')
+    expect(html).toMatch(/href="\/settings\/skills"[^>]*>Change your default</)
   })
 
   test('lists each skill with who can use it, where it is the default and the files made', () => {

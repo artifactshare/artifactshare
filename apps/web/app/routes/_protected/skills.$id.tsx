@@ -211,6 +211,12 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
                   </DefaultRow>
                 ) : null}
               </dl>
+              <Link
+                to="/settings/skills"
+                className={`${skillLinkClassName} text-xs`}
+              >
+                {t('skills.detail.defaults.settings')}
+              </Link>
             </section>
 
             {page.source ? (
