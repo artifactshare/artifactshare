@@ -1,3 +1,4 @@
+import { CLI_INVOCATION } from '@artifactshare/contract'
 import type { Locale } from '~/i18n/messages'
 import surface from './cli-reference-surface.generated.json'
 
@@ -144,8 +145,6 @@ export const CLI_REFERENCE_PUBLIC_COMMANDS = surface.commands.filter(
 
 export const CLI_OUTPUT_SCHEMA_VERSION = 2
 
-const CLI_REFERENCE_INVOCATION = 'npx --yes @artifactshare/cli'
-
 export const CLI_REFERENCE_EXAMPLES: Record<string, string> = {
   init: 'npx --yes @artifactshare/cli init --json',
   share: 'npx --yes @artifactshare/cli share ./report.html --json',
@@ -168,7 +167,7 @@ export function cliReferenceUsage(path: string, usage: string): string {
     path && usage === CLI_REFERENCE_ENTRY_POINT.usage
       ? usage.replace('artifactshare', `artifactshare ${path}`)
       : usage
-  return contextualUsage.replace(/^artifactshare\b/, CLI_REFERENCE_INVOCATION)
+  return contextualUsage.replace(/^artifactshare\b/, CLI_INVOCATION)
 }
 
 const commands: CliReferenceCommand[] = CLI_REFERENCE_PUBLIC_COMMANDS.map(

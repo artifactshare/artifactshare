@@ -1,10 +1,11 @@
 import type { CliCommand } from './types.js'
-import { CLI_DEVICE_CLIENT_ID } from '@artifactshare/contract'
+import { CLI_DEVICE_CLIENT_ID, CLI_INVOCATION } from '@artifactshare/contract'
+
+export { CLI_INVOCATION }
 
 export const SCHEMA_VERSION = 2
 export const DEFAULT_BASE_URL = 'https://artifactshare.com'
 export const DEVICE_CLIENT_ID = CLI_DEVICE_CLIENT_ID
-export const CLI_INVOCATION = 'npx --yes @artifactshare/cli'
 const AGENT_DOWNLOAD_OUTPUT = './artifact'
 export const TOKEN_ENV_VAR = 'ARTIFACTSHARE_TOKEN'
 export const TOKEN_OPTION = '--token'

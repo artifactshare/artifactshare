@@ -526,7 +526,7 @@ test.each([
           .querySelector('p code')
         expect(command).not.toBeNull()
         expect(command?.textContent).toBe(
-          `printf '%s' "$TOKEN" | artifactshare profiles import-token --profile bot`,
+          `printf '%s' "$TOKEN" | npx --yes @artifactshare/cli profiles import-token --profile bot`,
         )
         if (!command) throw new Error('Missing token import command')
         expect(getComputedStyle(command).whiteSpace).toBe('normal')

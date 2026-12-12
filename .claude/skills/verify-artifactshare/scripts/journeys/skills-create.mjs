@@ -129,7 +129,7 @@ try {
     dialog,
   )
   await dialog.getByRole('tab', { name: 'パソコンから' }).click()
-  await dialog.getByText('artifactshare skill init <name>').waitFor()
+  await dialog.getByText('npx --yes @artifactshare/cli skill init <name>').waitFor()
   await capture(run, FEATURE, '05-local-tab', page, dialog)
   await dialog.getByRole('tab', { name: 'AI に作ってもらう' }).click()
   await dialog.getByText(/添付の資料を手本に/u).waitFor()

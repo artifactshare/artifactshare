@@ -12,7 +12,7 @@ Mermaid のコードブロックを含む HTML をフォルダごと共有する
 ## 試し方
 
 1. `mermaid` のコードブロックを含む `.html` ファイルを用意します。
-2. `artifactshare share ./your-site` でフォルダを共有します。
+2. `npx --yes @artifactshare/cli share ./your-site` でフォルダを共有します。
 3. 共有リンクを開き、ブラウザ上で図が表示されることを確認します。
 
 Mermaid は閲覧時に描画するため、共有前にビルドする必要はありません。

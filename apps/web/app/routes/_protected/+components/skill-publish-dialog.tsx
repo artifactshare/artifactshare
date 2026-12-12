@@ -1,3 +1,4 @@
+import { CLI_INVOCATION } from '@artifactshare/contract'
 import {
   CheckCircleIcon,
   CircleNotchIcon,
@@ -507,8 +508,11 @@ function LocalFolderSteps() {
   const { t } = useT()
   const labels = useCopyLabels()
   const steps = [
-    ['artifactshare skill init <name>', 'skills.publish.local.init'],
-    ['artifactshare skill publish <folder>', 'skills.publish.local.publish'],
+    [`${CLI_INVOCATION} skill init <name>`, 'skills.publish.local.init'],
+    [
+      `${CLI_INVOCATION} skill publish <folder>`,
+      'skills.publish.local.publish',
+    ],
   ] as const
   return (
     <Stack gap="4">
@@ -532,6 +536,7 @@ function LocalFolderSteps() {
                 code={command}
                 name="shell"
                 compact
+                wrap
                 labels={labels}
               />
             </Stack>

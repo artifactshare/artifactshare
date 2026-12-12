@@ -8,7 +8,7 @@ notice: true
 
 You can now share PDFs and MP4 videos the same way as HTML and Markdown. Hand over a document or a screen recording as it is, and the people you share it with read or play it on the shared page. Comments work as before.
 
-On the web, choose the file and upload it. From CLI 0.23.0, share one with `artifactshare share report.pdf` and update it to the next version at the same URL with `update`.
+On the web, choose the file and upload it. From CLI 0.23.0, share one with `npx --yes @artifactshare/cli share report.pdf` and update it to the next version at the same URL with `update`.
 
 <!-- more -->
 

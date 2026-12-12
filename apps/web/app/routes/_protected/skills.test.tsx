@@ -141,7 +141,9 @@ describe('/skills', () => {
     const html = render('/skills', empty)
     expect(html).toContain('This workspace has no skills yet')
     expect(html).toContain('href="/skills/about"')
-    expect(html).toContain('artifactshare skill publish &lt;folder&gt;')
+    expect(html.replace(/<[^>]+>/gu, '')).toContain(
+      'npx --yes @artifactshare/cli skill publish &lt;folder&gt;',
+    )
     expect(html).toContain('How it differs from a design system')
     expect(html).not.toContain('Workspace default')
     for (const starter of SKILL_STARTERS)

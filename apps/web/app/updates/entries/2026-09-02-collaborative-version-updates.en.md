@@ -8,7 +8,7 @@ notice: true
 
 Collaborators can now add a new version at the same URL instead of asking the file's owner to update it. This applies to workspace members when a file is shared with its workspace or project. When the file's workspace allows uploads from external members, someone whose email address was added directly can also update it after signing in with Google or Microsoft.
 
-In the browser, add a version from the version control in the lower-right corner of the file. In the CLI, use the same `artifactshare update` command as before.
+In the browser, add a version from the version control in the lower-right corner of the file. In the CLI, use the same `npx --yes @artifactshare/cli update` command as before.
 
 <!-- more -->
 

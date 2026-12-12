@@ -12,6 +12,7 @@ import type {
   MoveShareableResult,
 } from '~/modules/organize'
 import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
+import { CLI_INVOCATION } from '@artifactshare/contract'
 import type { CliMoveAudience } from '@artifactshare/contract'
 import type {
   KeptPrivateReason,
@@ -50,7 +51,7 @@ export function wireMoveAudience(
 }
 
 function cliShareWithProject(shareableId: string) {
-  return `run: artifactshare edit ${shareableId} --visibility project`
+  return `run: ${CLI_INVOCATION} edit ${shareableId} --visibility project`
 }
 
 export function payloadFromMcpEditArgs(args: {

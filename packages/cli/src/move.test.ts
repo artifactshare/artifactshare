@@ -198,7 +198,7 @@ test('move --keep-visibility posts keep_visibility and prints the audience outco
   const audience = {
     kind: 'kept_private',
     reason: 'requested',
-    hint: 'The artifact kept its private visibility as requested. To share it with the project members, run: artifactshare edit abc123def4 --visibility project',
+    hint: 'The artifact kept its private visibility as requested. To share it with the project members, run: npx --yes @artifactshare/cli edit abc123def4 --visibility project',
   }
 
   await withServer(

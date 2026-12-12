@@ -125,7 +125,7 @@ describe('/api/cli/shareables/:id/move', () => {
         audience: {
           kind: 'kept_private',
           reason: 'workspace_project',
-          hint: 'The destination project is open to everyone in the workspace, so the artifact stayed private. To share it with the project members, run: artifactshare edit abc123def4 --visibility project',
+          hint: 'The destination project is open to everyone in the workspace, so the artifact stayed private. To share it with the project members, run: npx --yes @artifactshare/cli edit abc123def4 --visibility project',
         },
       },
     ],

@@ -1,3 +1,4 @@
+import { CLI_INVOCATION } from '@artifactshare/contract'
 import { SHAREABLE_FORMATS } from './shareable-formats'
 import { APEX_HOST } from './hosts'
 import {
@@ -15,7 +16,6 @@ import openapiSurface from './openapi.generated.json'
 
 const apex = `https://${APEX_HOST}`
 const apexUrl = (path: string) => `${apex}${path}`
-const CLI_INVOCATION = cliCommands.init.replace(/ init --json$/, '')
 const MAX_ARTIFACT_BYTES = ARTIFACT_UPLOAD_LIMITS.totalBytes
 const MAX_STATIC_SITE_FILE_BYTES = STATIC_SITE_UPLOAD_LIMITS.fileBytes
 const MAX_STATIC_SITE_FILES = STATIC_SITE_UPLOAD_LIMITS.files
