@@ -110,6 +110,50 @@ describe('/settings/general action', () => {
       )
     },
   )
+
+  test.each([
+    ['an empty name', '', 'team.workspace.name.required'],
+    ['a name of spaces only', '   ', 'team.workspace.name.required'],
+    [
+      'a name over 100 characters',
+      'x'.repeat(101),
+      'team.workspace.name.tooLong',
+    ],
+  ])(
+    'reports %s on the name field without saving',
+    async (_, workspaceName, key) => {
+      services.updateWorkspaceName.mockClear()
+      const response = await action(
+        actionArgs({
+          user: viewer,
+          request: postForm({ intent: 'update-workspace-name', workspaceName }),
+        }),
+      )
+      expect(response.init?.status).toBe(400)
+      expect(response.data).toMatchObject({
+        intent: 'update-workspace-name',
+        result: { error: { fieldErrors: { workspaceName: [key] } } },
+      })
+      expect(services.updateWorkspaceName).not.toHaveBeenCalled()
+    },
+  )
+
+  test('saves the trimmed name', async () => {
+    services.updateWorkspaceName.mockClear()
+    services.updateWorkspaceName.mockResolvedValue({ kind: 'ok' })
+    await action(
+      actionArgs({
+        user: viewer,
+        request: postForm({
+          intent: 'update-workspace-name',
+          workspaceName: '  New name  ',
+        }),
+      }),
+    )
+    expect(
+      serviceCallValues(services.updateWorkspaceName.mock.calls[0]!),
+    ).toContain('New name')
+  })
 })
 
 describe('/settings/general rendered page', () => {

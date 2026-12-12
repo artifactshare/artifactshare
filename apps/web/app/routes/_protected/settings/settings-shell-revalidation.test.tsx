@@ -370,7 +370,9 @@ test('a hydrated Settings page keeps its shell after creating a token and refres
     )
     await dom.press(
       await dom.find(() =>
-        dom.byRole(container, 'button', t('team.tokens.create')),
+        dom.byRole(container, 'button', (name) =>
+          name.startsWith(t('team.tokens.create')),
+        ),
       ),
     )
     await vi.waitFor(() =>
@@ -393,7 +395,9 @@ test('a hydrated Settings page keeps its shell after creating a token and refres
     )
     await dom.press(
       await dom.find(() =>
-        dom.byRole(container, 'button', t('team.workspace.name.save')),
+        dom.byRole(container, 'button', (name) =>
+          name.startsWith(t('team.workspace.name.save')),
+        ),
       ),
     )
     await vi.waitFor(() => expect(breadcrumb()).toBe('Renamed workspace'))

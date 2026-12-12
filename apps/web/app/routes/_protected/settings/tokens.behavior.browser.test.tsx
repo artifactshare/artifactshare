@@ -1,0 +1,260 @@
+import { parseSubmission, report } from '@conform-to/react/future'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { createMemoryRouter, data, RouterProvider } from 'react-router'
+import { afterEach, expect, test } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { TooltipProvider } from '~/components/ui/tooltip'
+import { LocaleProvider } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
+import {
+  expectCentredBeside,
+  expectReadAndStackedInOrder,
+  waitForBrowserLayout,
+} from '~/test/browser-layout'
+import { BottomTabBar } from '~/routes/_home/+components/bottom-tab-bar'
+import ApiTokensPage from './+components/ai-tools-page'
+import '~/app.css'
+
+const REQUIRED = 'トークンの名前を入力してください。'
+const TOO_LONG = 'トークン名は 100 文字以内にしてください。'
+
+let root: Root | undefined
+afterEach(async () => {
+  root?.unmount()
+  document.body.replaceChildren()
+  await page.viewport(414, 896)
+})
+
+const families = Array.from({ length: 6 }, (_, index) => ({
+  familyId: `session-${index}0000000`,
+  deviceName: `Workstation ${index}`,
+  publisherClientName: null,
+  preset: 'unrestricted' as const,
+  createdAt: '2026-01-01T00:00:00Z',
+  lastUsedAt: null,
+  expiresAt: '2099-01-01T00:00:00Z',
+}))
+
+async function mount(
+  respond: (form: FormData) => Promise<unknown>,
+  refresh: () => Promise<void> = async () => {},
+  { tabBar = false } = {},
+) {
+  const posted: FormData[] = []
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/settings/tokens',
+        element: (
+          <TooltipProvider>
+            <ApiTokensPage
+              loaderData={{
+                tokens: [],
+                cliFamilies: families,
+                createdToken: null,
+              }}
+            />
+            {tabBar ? <BottomTabBar /> : null}
+          </TooltipProvider>
+        ),
+        loader: async () => {
+          await refresh()
+          return null
+        },
+        action: async ({ request }) => {
+          const form = await request.formData()
+          posted.push(form)
+          return respond(form)
+        },
+      },
+    ],
+    { initialEntries: ['/settings/tokens'] },
+  )
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await act(async () =>
+    root?.render(
+      <LocaleProvider locale="ja">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    ),
+  )
+  return posted
+}
+
+function created(form: FormData) {
+  return data({
+    ok: true,
+    code: 'created',
+    intent: 'create',
+    name: String(form.get('name')).trim(),
+    token: 'as_browser_test_secret',
+    result: report(parseSubmission(form), { reset: true }),
+  })
+}
+
+const nameInput = () => page.getByRole('textbox', { name: '名前' })
+const createButton = () =>
+  page.getByRole('button', { name: '発行', exact: true })
+const reveal = (name: string) =>
+  page.getByRole('heading', { name: `トークンを発行しました: ${name}` })
+
+test('a blank name is checked on the page and focus goes to the name with its message', async () => {
+  const posted = await mount(async (form) => created(form))
+  await createButton().click()
+  await expect.element(nameInput()).toHaveFocus()
+  await expect.element(nameInput()).toHaveAttribute('aria-invalid', 'true')
+  await expect.element(nameInput()).toHaveAccessibleDescription(REQUIRED)
+
+  await nameInput().fill('  ')
+  await createButton().click()
+  await expect.element(nameInput()).toHaveFocus()
+  await expect.element(nameInput()).toHaveAccessibleDescription(REQUIRED)
+  expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
+  expect(posted).toHaveLength(0)
+
+  await userEvent.keyboard('Deploy')
+  await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
+  await expect.element(page.getByText(REQUIRED)).not.toBeInTheDocument()
+})
+
+test('on a phone, the message sits between the name and Create, in reading order and on screen', async () => {
+  await page.viewport(390, 844)
+  await mount(async (form) => created(form))
+  await createButton().click()
+  await expect.element(page.getByText(REQUIRED)).toBeVisible()
+  await waitForBrowserLayout()
+  expectReadAndStackedInOrder(
+    nameInput().element(),
+    page.getByText(REQUIRED).element(),
+    createButton().element(),
+  )
+})
+
+test('on a wide screen, Create stays centred beside the name and keeps its colour while the message appears under the name', async () => {
+  await page.viewport(1280, 800)
+  await mount(async (form) => created(form))
+  await waitForBrowserLayout()
+  const before = createButton().element().getBoundingClientRect()
+  const colour = getComputedStyle(createButton().element()).color
+  await createButton().click()
+  await expect.element(page.getByText(REQUIRED)).toBeVisible()
+  await userEvent.unhover(createButton())
+  await waitForBrowserLayout()
+  const create = createButton().element().getBoundingClientRect()
+  expect(create.top).toBe(before.top)
+  expectCentredBeside(nameInput().element(), createButton().element())
+  expectReadAndStackedInOrder(
+    nameInput().element(),
+    page.getByText(REQUIRED).element(),
+  )
+  expect(
+    page.getByText(REQUIRED).element().getBoundingClientRect().right,
+  ).toBeLessThanOrEqual(create.left)
+  expect(getComputedStyle(createButton().element()).color).toBe(colour)
+})
+
+test('on a short phone, a name reached by keyboard right above the bottom tab bar keeps room for its message', async () => {
+  await page.viewport(390, 667)
+  await mount(async (form) => created(form), undefined, { tabBar: true })
+  const bar = page.getByRole('navigation').element().getBoundingClientRect()
+  window.scrollBy(
+    0,
+    nameInput().element().getBoundingClientRect().bottom - bar.top,
+  )
+  createButton().element().focus({ preventScroll: true })
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await expect.element(nameInput()).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(page.getByText(REQUIRED)).toBeVisible()
+  await waitForBrowserLayout()
+  expect(
+    page.getByText(REQUIRED).element().getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(bar.top)
+})
+
+test('a name the server refuses is marked on the name field, and changing it clears the mark', async () => {
+  const posted = await mount(async (form) =>
+    data(
+      {
+        intent: 'create',
+        result: report<TKey[]>(parseSubmission(form), {
+          error: { fieldErrors: { name: ['team.tokens.nameTooLong'] } },
+        }),
+      },
+      { status: 400 },
+    ),
+  )
+  await nameInput().fill('Deploy')
+  await createButton().click()
+  await expect.element(nameInput()).toHaveFocus()
+  await expect.element(nameInput()).toHaveAttribute('aria-invalid', 'true')
+  await expect.element(nameInput()).toHaveAccessibleDescription(TOO_LONG)
+  expect(posted).toHaveLength(1)
+  expect(posted[0]?.get('intent')).toBe('create')
+  expect(posted[0]?.get('name')).toBe('Deploy')
+
+  await userEvent.keyboard('s')
+  await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
+  await expect.element(page.getByText(TOO_LONG)).not.toBeInTheDocument()
+})
+
+test('while the token is being created, the button keeps focus and names the wait, and one request goes out', async () => {
+  let release: () => void = () => {}
+  const posted = await mount(async (form) => {
+    await new Promise<void>((resolve) => (release = resolve))
+    return created(form)
+  })
+  await nameInput().fill('Deploy')
+  await createButton().click()
+  const pending = page.getByRole('button', { name: '発行しています…' })
+  await expect.element(pending).toHaveFocus()
+  await expect.element(pending).toHaveAttribute('aria-disabled', 'true')
+  await expect.element(nameInput()).toHaveAttribute('readonly')
+  await userEvent.keyboard('{Enter}')
+  pending.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  expect(posted).toHaveLength(1)
+
+  release()
+  await expect.element(reveal('Deploy')).toBeVisible()
+  expect(posted).toHaveLength(1)
+})
+
+test('on a phone, focus moves to the new token and brings it into view, with no second notice', async () => {
+  await page.viewport(390, 600)
+  let holdRefresh = false
+  let releaseRefresh: () => void = () => {}
+  await mount(
+    async (form) => created(form),
+    async () => {
+      if (holdRefresh)
+        await new Promise<void>((resolve) => (releaseRefresh = resolve))
+    },
+  )
+  holdRefresh = true
+  await nameInput().fill(' Deploy ')
+  createButton().element().scrollIntoView({ block: 'end' })
+  await userEvent.keyboard('{Enter}')
+  await expect.element(nameInput()).toHaveValue('')
+  releaseRefresh()
+  await expect.element(reveal('Deploy')).toHaveFocus()
+  expect(getComputedStyle(reveal('Deploy').element()).outlineWidth).toBe('0px')
+  await expect
+    .element(reveal('Deploy'))
+    .toHaveAccessibleDescription(
+      '今すぐコピーしてください。この画面を閉じると二度と表示できません。',
+    )
+  const copy = page.getByRole('button', { name: 'コピー' })
+  const bounds = copy.element().getBoundingClientRect()
+  expect(bounds.top).toBeGreaterThanOrEqual(0)
+  expect(bounds.bottom).toBeLessThanOrEqual(window.innerHeight)
+  await expect.element(nameInput()).toHaveValue('')
+  await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
+  await expect.element(page.getByText(REQUIRED)).not.toBeInTheDocument()
+  expect(document.querySelector('[data-settings-status]')).toBeNull()
+
+  await nameInput().fill('Nightly')
+  await expect.element(page.getByText('as_browser_test_secret')).toBeVisible()
+})

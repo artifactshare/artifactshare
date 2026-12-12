@@ -176,7 +176,7 @@ test.each(['token', 'session', 'session-noop'] as const)(
   },
 )
 
-test('create then revoke replaces the success notice and keeps the created credential', async () => {
+test('create shows the token without a generic notice, and a later revoke keeps it', async () => {
   services.createApiToken.mockResolvedValue({
     name: 'New credential',
     token: 'example-token-value',
@@ -235,10 +235,13 @@ test('create then revoke replaces the success notice and keeps the created crede
     )
     const notices = () =>
       container.querySelectorAll('[data-settings-status="ok"]')
-    await vi.waitFor(() => expect(notices()).toHaveLength(1))
-    expect(input.value).toBe('')
-    const createdNotice = notices()[0]
-    expect(container.textContent).toContain('example-token-value')
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('example-token-value'),
+    )
+    expect(notices()).toHaveLength(0)
+    expect(
+      container.querySelector<HTMLInputElement>('#token-name')!.value,
+    ).toBe('')
     // The secret is marked so capture diagnostics never copy it.
     const secret = container.querySelector('code[data-gap-audit-redact]')
     expect(secret?.textContent).toBe('example-token-value')
@@ -262,7 +265,6 @@ test('create then revoke replaces the success notice and keeps the created crede
       expect(document.querySelector('[role="alertdialog"]')).toBeNull(),
     )
     expect(notices()).toHaveLength(1)
-    expect(notices()[0]).not.toBe(createdNotice)
     expect(container.textContent).toContain('example-token-value')
   } finally {
     await act(async () => root.unmount())

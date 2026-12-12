@@ -1,25 +1,18 @@
-import { useState } from 'react'
 import { Link, useFetcher, useOutletContext } from 'react-router'
 import type { action } from '../_content/workspace-skills'
 import type { SettingsLayoutContext } from '../_layout'
-import { SettingsBanner } from './settings-banner'
+import { useSettingsFormResult } from '../+lib/settings-form-result'
+import { SavedStatus, SettingsBanner } from './settings-banner'
+import { SkillSelect } from './skill-select'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
-import { Button } from '~/components/ui/button'
-import { Field, FieldLabel } from '~/components/ui/field'
+import { SubmitButton } from '~/components/form/submit-button'
+import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '~/components/ui/select'
 import { useT } from '~/hooks/use-t'
-import type { TKey } from '~/i18n/messages'
-
-export const NO_DEFAULT_SKILL = 'none'
+import { NO_SKILL, workspaceSkillsFormSchema } from '~/lib/default-skill-form'
+import { useForm } from '~/lib/forms'
 
 export interface WorkspaceSkillsLoaderData {
   choices: Array<{ id: string; title: string; description: string }>
@@ -74,61 +67,54 @@ function SkillSettingsSection({
   )
 }
 
-function skillSettingsResultKey(result: { ok: boolean; code: string }): TKey {
-  if (result.ok) return 'settings.skills.saved'
-  if (result.code === 'forbidden') return 'settings.skills.forbidden'
-  if (result.code === 'skill-not-shared-with-workspace')
-    return 'settings.skills.notShared'
-  return 'settings.skills.failed'
-}
-
 function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
   const { t, tPlural } = useT()
   const fetcher = useFetcher<typeof action>()
   const pending = fetcher.state !== 'idle'
-  const result = pending ? undefined : fetcher.data
-  const [selected, setSelected] = useState(
-    skills.defaultSkillId ?? NO_DEFAULT_SKILL,
+  const { lastResult, outcome, formProps } = useSettingsFormResult(
+    fetcher.data,
+    pending,
   )
-  const selectedName =
-    skills.choices.find((choice) => choice.id === selected)?.title ??
-    t('settings.skills.none')
+  const { form, fields } = useForm(workspaceSkillsFormSchema, {
+    lastResult,
+    defaultValue: {
+      defaultSkillId: skills.defaultSkillId ?? NO_SKILL,
+      followSources: skills.followSources ? 'on' : 'off',
+    },
+  })
+  const field = fields.defaultSkillId
+  const error = field.errors?.[0]
   return (
-    <fetcher.Form method="post" className="flex flex-col gap-4">
-      {result ? (
-        <SettingsBanner kind={result.ok ? 'success' : 'error'}>
-          {t(skillSettingsResultKey(result))}
-        </SettingsBanner>
-      ) : null}
+    <fetcher.Form
+      method="post"
+      defaultShouldRevalidate
+      {...formProps(form.props)}
+      className="flex flex-col gap-4"
+    >
       <input type="hidden" name="intent" value="update-skill-settings" />
-      <Field className="min-w-0">
+      <Field className="min-w-0" data-invalid={error ? true : undefined}>
         <FieldLabel htmlFor="workspace-default-skill">
           {t('settings.skills.default')}
         </FieldLabel>
-        <Select
-          name="defaultSkillId"
-          value={selected}
-          onValueChange={setSelected}
-          disabled={pending}
-        >
-          <SelectTrigger
-            id="workspace-default-skill"
-            className="w-full max-w-sm"
-            aria-describedby="workspace-default-skill-help"
-          >
-            <SelectValue>{selectedName}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_DEFAULT_SKILL}>
-              {t('settings.skills.none')}
-            </SelectItem>
-            {skills.choices.map((choice) => (
-              <SelectItem key={choice.id} value={choice.id}>
-                {choice.title}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SkillSelect
+          id="workspace-default-skill"
+          name={field.name}
+          defaultValue={field.defaultValue}
+          choices={skills.choices}
+          noneLabel={t('settings.skills.none')}
+          pending={pending}
+          invalid={error !== undefined}
+          describedBy={
+            error
+              ? `${field.errorId} workspace-default-skill-help`
+              : 'workspace-default-skill-help'
+          }
+        />
+        {error ? (
+          <FieldError id={field.errorId} announce={false}>
+            {t(error)}
+          </FieldError>
+        ) : null}
         <div
           id="workspace-default-skill-help"
           className="text-muted-foreground flex flex-col gap-1 text-xs leading-5"
@@ -144,8 +130,8 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
           {t('settings.skills.follow')}
         </legend>
         <RadioGroup
-          name="followSources"
-          defaultValue={skills.followSources ? 'on' : 'off'}
+          name={fields.followSources.name}
+          defaultValue={fields.followSources.defaultValue}
           disabled={pending}
           aria-describedby="follow-sources-help"
         >
@@ -172,11 +158,25 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
           {t('settings.skills.followHelp')}
         </p>
       </fieldset>
-      <div>
-        <Button size="sm" type="submit" disabled={pending}>
-          {t('settings.skills.save')}
-        </Button>
+      <div className="gap-inline flex flex-wrap items-center">
+        <SubmitButton
+          size="sm"
+          label={t('settings.skills.save')}
+          pendingLabel={t('settings.saving')}
+          pending={pending}
+          className="max-sm:min-h-11"
+        />
+        {outcome?.ok ? <SavedStatus /> : null}
       </div>
+      {outcome && !outcome.ok ? (
+        <SettingsBanner kind="error">
+          {t(
+            outcome.code === 'forbidden'
+              ? 'settings.skills.forbidden'
+              : 'settings.skills.failed',
+          )}
+        </SettingsBanner>
+      ) : null}
     </fetcher.Form>
   )
 }

@@ -1,21 +1,15 @@
-import { CheckIcon, StackIcon, UserIcon } from '@phosphor-icons/react'
-import { useState } from 'react'
+import { StackIcon, UserIcon } from '@phosphor-icons/react'
 import { Link, useFetcher } from 'react-router'
 import type { action } from '../_content/skills'
-import { SettingsBanner } from './settings-banner'
+import { useSettingsFormResult } from '../+lib/settings-form-result'
+import { SavedStatus, SettingsBanner } from './settings-banner'
+import { SkillSelect } from './skill-select'
 import { InlineFields } from '~/components/form/inline-fields'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
-import { Button } from '~/components/ui/button'
-import { Field, FieldLabel } from '~/components/ui/field'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '~/components/ui/select'
+import { SubmitButton } from '~/components/form/submit-button'
+import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import {
   Table,
   TableBody,
@@ -26,12 +20,12 @@ import {
 } from '~/components/ui/table'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import { mySkillFormSchema, NO_SKILL } from '~/lib/default-skill-form'
+import { useForm } from '~/lib/forms'
 import type {
   SkillDefaultLevel,
   SkillRef,
 } from '~/services/skill/skill-default-chain.server'
-
-export const NO_SKILL = 'none'
 
 type Destination = {
   project: { id: string; name: string } | null
@@ -50,11 +44,6 @@ const LEVEL_LABELS: Record<SkillDefaultLevel, TKey> = {
   project: 'settings.mySkill.level.project',
   user: 'settings.mySkill.level.user',
   workspace: 'settings.mySkill.level.workspace',
-}
-
-const ERROR_KEYS: Partial<Record<string, TKey>> = {
-  'skill-not-found': 'settings.mySkill.error.notFound',
-  'skill-not-in-workspace': 'settings.mySkill.error.notInWorkspace',
 }
 
 export default function MySkillPage({
@@ -94,71 +83,76 @@ function MySkillForm({
 }: Pick<MySkillLoaderData, 'choices' | 'mine' | 'workspace'>) {
   const { t } = useT()
   const fetcher = useFetcher<typeof action>()
-  const [selected, setSelected] = useState(mine?.id ?? NO_SKILL)
   const pending = fetcher.state !== 'idle'
-  const result = pending ? undefined : fetcher.data
-  const selectedTitle =
-    selected === NO_SKILL
-      ? t('settings.mySkill.none')
-      : (choices.find((choice) => choice.id === selected)?.title ??
-        t('settings.mySkill.none'))
+  const { lastResult, outcome, formProps } = useSettingsFormResult(
+    fetcher.data,
+    pending,
+  )
+  const { form, fields } = useForm(mySkillFormSchema, {
+    lastResult,
+    defaultValue: { skillId: mine?.id ?? NO_SKILL },
+  })
+  const field = fields.skillId
+  const error = field.errors?.[0]
   return (
-    <fetcher.Form method="post" className="flex flex-col gap-2">
+    <fetcher.Form
+      method="post"
+      defaultShouldRevalidate
+      {...formProps(form.props)}
+      className="flex flex-col gap-2"
+    >
       <input type="hidden" name="intent" value="set-my-default-skill" />
-      <Field className="min-w-0">
-        <FieldLabel htmlFor="my-default-skill">
-          {t('settings.mySkill.label')}
-        </FieldLabel>
-        <InlineFields>
-          <Select
-            name="skillId"
-            value={selected}
-            onValueChange={setSelected}
-            disabled={pending}
-          >
-            <SelectTrigger
-              id="my-default-skill"
-              className="w-full max-w-sm"
-              aria-describedby="my-default-skill-help"
-            >
-              <SelectValue>{selectedTitle}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_SKILL}>
-                {t('settings.mySkill.none')}
-              </SelectItem>
-              {choices.map((choice) => (
-                <SelectItem key={choice.id} value={choice.id}>
-                  {choice.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button size="sm" type="submit" disabled={pending}>
-            {t('settings.mySkill.save')}
-          </Button>
-          {result?.ok ? (
-            <span
-              role="status"
-              className="text-success inline-flex items-center gap-1 text-sm"
-            >
-              <CheckIcon size={14} aria-hidden="true" />
-              {t('settings.mySkill.saved')}
-            </span>
-          ) : null}
-        </InlineFields>
-        <p
-          id="my-default-skill-help"
-          className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
+      <FieldLabel
+        htmlFor="my-default-skill"
+        className={error ? 'text-destructive' : undefined}
+      >
+        {t('settings.mySkill.label')}
+      </FieldLabel>
+      <InlineFields>
+        <Field
+          className="max-w-sm min-w-0"
+          data-invalid={error ? true : undefined}
         >
-          {workspace
-            ? t('settings.mySkill.noneHelp', { title: workspace.title })
-            : t('settings.mySkill.noneHelpEmpty')}
-        </p>
-      </Field>
-      {result && !result.ok ? (
+          <SkillSelect
+            id="my-default-skill"
+            name={field.name}
+            defaultValue={field.defaultValue}
+            choices={choices}
+            noneLabel={t('settings.mySkill.none')}
+            pending={pending}
+            invalid={error !== undefined}
+            describedBy={
+              error
+                ? `${field.errorId} my-default-skill-help`
+                : 'my-default-skill-help'
+            }
+          />
+          {error ? (
+            <FieldError id={field.errorId} announce={false}>
+              {t(error)}
+            </FieldError>
+          ) : null}
+          <p
+            id="my-default-skill-help"
+            className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
+          >
+            {workspace
+              ? t('settings.mySkill.noneHelp', { title: workspace.title })
+              : t('settings.mySkill.noneHelpEmpty')}
+          </p>
+        </Field>
+        <SubmitButton
+          size="sm"
+          label={t('settings.mySkill.save')}
+          pendingLabel={t('settings.saving')}
+          pending={pending}
+          className="max-sm:min-h-11"
+        />
+        {outcome?.ok ? <SavedStatus /> : null}
+      </InlineFields>
+      {outcome && !outcome.ok ? (
         <SettingsBanner kind="error">
-          {t(ERROR_KEYS[result.code] ?? 'settings.mySkill.error.failed')}
+          {t('settings.mySkill.error.failed')}
         </SettingsBanner>
       ) : null}
     </fetcher.Form>

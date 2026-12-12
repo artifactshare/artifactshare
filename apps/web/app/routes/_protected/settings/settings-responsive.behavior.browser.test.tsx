@@ -1165,19 +1165,15 @@ test.each(['ok', 'invalid'] as const)(
   'Japanese General submission reports %s at its form',
   async (code) => {
     language.locale = 'ja'
-    services.updateWorkspaceName.mockImplementation(
-      (_db, _actor, name: string) => ({
-        kind: name.trim() ? 'ok' : 'invalid',
-      }),
-    )
+    services.updateWorkspaceName.mockClear()
+    services.updateWorkspaceName.mockImplementation(() => ({ kind: 'ok' }))
     await withScreen(
       <GeneralPage loaderData={{ owner: null }} />,
       async () => {
-        // Start with an empty required field so the submission enters its own draft.
-        await page.getByRole('textbox').fill('')
-        await page
-          .elementLocator(document.querySelector('#workspace-name')!)
-          .fill(code === 'ok' ? 'Example workspace' : ' ')
+        const name = page.elementLocator(
+          document.querySelector('#workspace-name')!,
+        )
+        await name.fill(code === 'ok' ? 'Example workspace' : ' ')
         await page
           .elementLocator(
             document.querySelector(
@@ -1185,11 +1181,18 @@ test.each(['ok', 'invalid'] as const)(
             )!,
           )
           .click()
-        await expectVisibleStatus(code)
-        if (code === 'invalid')
-          expect(
-            document.querySelector('[data-settings-status="ok"]'),
-          ).toBeNull()
+        if (code === 'ok') {
+          await expect
+            .element(page.getByText('保存しました', { exact: true }))
+            .toBeVisible()
+          return
+        }
+        await expect.element(name).toHaveFocus()
+        await expect
+          .element(name)
+          .toHaveAccessibleDescription('表示名を入力してください。')
+        expect(services.updateWorkspaceName).not.toHaveBeenCalled()
+        expect(document.querySelector('[data-settings-status]')).toBeNull()
       },
       '/settings/general',
       true,

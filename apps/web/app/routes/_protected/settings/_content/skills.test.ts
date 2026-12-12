@@ -130,7 +130,9 @@ test('shows, for each destination, the skill that applies and the level that dec
       skillId: minutes.id,
     }),
   )
-  expect(saved).toMatchObject({ data: { ok: true, code: 'saved' } })
+  expect(saved).toMatchObject({
+    data: { ok: true, intent: 'set-my-default-skill', code: 'saved' },
+  })
   const after = await myPage()
   expect(after.mine?.id).toBe(minutes.id)
   expect(rows(after)).toEqual(
@@ -158,10 +160,44 @@ test('refuses a skill the member cannot open as their default', async () => {
     }),
   )
   expect(result).toMatchObject({
-    data: { ok: false, code: 'skill-not-found' },
+    data: {
+      intent: 'set-my-default-skill',
+      result: {
+        error: {
+          fieldErrors: { skillId: ['settings.skills.notFound'] },
+        },
+        targetValue: { skillId: '' },
+      },
+    },
     init: { status: 400 },
   })
   expect((await myPage()).mine).toBeNull()
+})
+
+test('asks for a skill when none is chosen, and refuses an unknown intent', async () => {
+  const minutes = await workspaceSkill('minutes')
+  await setDefaultSkill(db, member, { projectId: null, skillId: minutes.id })
+
+  expect(
+    await action(
+      post('skills', member, { intent: 'set-my-default-skill', skillId: '' }),
+    ),
+  ).toMatchObject({
+    data: {
+      intent: 'set-my-default-skill',
+      result: {
+        error: { fieldErrors: { skillId: ['settings.skills.required'] } },
+      },
+    },
+    init: { status: 400 },
+  })
+  expect(
+    await action(post('skills', member, { intent: 'other', skillId: 'none' })),
+  ).toMatchObject({
+    data: { ok: false, code: 'invalid', intent: 'other' },
+    init: { status: 400 },
+  })
+  expect((await myPage()).mine?.id).toBe(minutes.id)
 })
 
 test('both pages are not found while skills are off for the workspace', async () => {
@@ -200,13 +236,13 @@ test('only owners and admins change the workspace default, and the page says how
   expect(
     await workspaceAction(post('workspace-skills', member, fields)),
   ).toMatchObject({
-    data: { ok: false, code: 'forbidden' },
+    data: { ok: false, intent: 'update-skill-settings', code: 'forbidden' },
     init: { status: 403 },
   })
   expect(
     await workspaceAction(post('workspace-skills', admin, fields)),
   ).toMatchObject({
-    data: { ok: true, code: 'skills-saved' },
+    data: { ok: true, intent: 'update-skill-settings', code: 'skills-saved' },
   })
 
   const page = await workspaceLoader(
@@ -220,4 +256,56 @@ test('only owners and admins change the workspace default, and the page says how
     followSources: false,
     fallbackCount: 2,
   })
+})
+
+test('a workspace default the admin cannot open, or a missing one, is reported on the skill field', async () => {
+  const draft = await publishSkillFolder(owner, {
+    'SKILL.md': '---\nname: draft\ndescription: Draft.\n---\n\n# draft\n',
+  })
+  const fields = (defaultSkillId: string) => ({
+    intent: 'update-skill-settings',
+    defaultSkillId,
+    followSources: 'on',
+  })
+  expect(
+    await workspaceAction(post('workspace-skills', admin, fields(draft.id))),
+  ).toMatchObject({
+    data: {
+      intent: 'update-skill-settings',
+      result: {
+        error: {
+          fieldErrors: { defaultSkillId: ['settings.skills.notFound'] },
+        },
+        targetValue: { defaultSkillId: '', followSources: 'on' },
+      },
+    },
+    init: { status: 400 },
+  })
+  expect(
+    await workspaceAction(post('workspace-skills', admin, fields(''))),
+  ).toMatchObject({
+    data: {
+      result: {
+        error: {
+          fieldErrors: { defaultSkillId: ['settings.skills.required'] },
+        },
+      },
+    },
+    init: { status: 400 },
+  })
+  expect(
+    await workspaceAction(
+      post('workspace-skills', admin, { ...fields('none'), intent: 'other' }),
+    ),
+  ).toMatchObject({
+    data: { ok: false, code: 'invalid', intent: 'other' },
+    init: { status: 400 },
+  })
+  const page = await workspaceLoader(
+    loaderArgs({
+      user: admin,
+      url: 'https://artifactshare.test/settings/workspace-skills',
+    }),
+  )
+  expect(page).toMatchObject({ defaultSkillId: null })
 })

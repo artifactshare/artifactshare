@@ -1,8 +1,10 @@
+import { parseSubmission, report } from '@conform-to/react/future'
 import { data } from 'react-router'
-import { z } from 'zod'
 import type { Route } from './+types/general'
-import { parseForm, stringValue } from '~/lib/form'
+import { stringValue } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import { settingsFailure } from '~/lib/settings-submission'
+import { workspaceNameFormSchema } from '~/lib/workspace-name-form'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { loadWorkspaceOwner, updateWorkspaceName } from '~/modules/membership'
@@ -21,30 +23,30 @@ export async function loader({
   return { owner: await loadWorkspaceOwner(createDb(), user.workspaceId) }
 }
 
-const GeneralFormSchema = z.object({
-  intent: z.literal('update-workspace-name'),
-  workspaceName: z.string().default(''),
-})
-
 export async function action({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
-  const submission = parseForm(form, GeneralFormSchema)
-  if (!submission) {
-    return data({ ok: false, intent, code: 'invalid' }, { status: 400 })
-  }
+  if (intent !== 'update-workspace-name')
+    return settingsFailure(intent, 'invalid')
+  const submission = parseSubmission(form)
+  const { error, value } = validateForm(
+    workspaceNameFormSchema,
+    submission.payload,
+  )
+  if (!value)
+    return data(
+      { intent, result: report(submission, { error }) },
+      { status: 400 },
+    )
   const result = await updateWorkspaceName(
     createDb(),
     user,
-    submission.workspaceName,
+    value.workspaceName,
   )
   return result.kind === 'ok'
-    ? data(
-        { ok: true as const, intent: submission.intent, code: result.kind },
-        { status: 200 },
-      )
-    : settingsFailure(submission.intent, result.kind)
+    ? data({ ok: true as const, intent, code: result.kind }, { status: 200 })
+    : settingsFailure(intent, result.kind)
 }
 
 export const meta = pageTitleMeta('team.general')
