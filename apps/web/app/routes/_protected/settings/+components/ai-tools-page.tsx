@@ -1,10 +1,10 @@
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
-import { useMemo, useState } from 'react'
-import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
+import { useCallback, useState } from 'react'
 import { Link, useActionData, useFetcher } from 'react-router'
 import { InlineFields } from '~/components/form/inline-fields'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
+import { SubmitButton } from '~/components/form/submit-button'
 import { TeamMuted } from '~/components/form/team-muted'
 import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
@@ -14,6 +14,8 @@ import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { withLang } from '~/lib/connect-link'
+import { useForm } from '~/lib/forms'
+import { MAX_TOKEN_NAME_LENGTH, tokenFormSchema } from '~/lib/token-form'
 import type { ApiTokenListItem } from '~/services/api-tokens.server'
 import type { CliRefreshCredentialFamily } from '~/services/cli/cli-refresh-credentials.server'
 import { CredentialTable } from './credential-table'
@@ -22,7 +24,7 @@ import { CreatedTokenPanel } from './created-token-panel'
 import { RevokeDialog } from './revoke-dialog'
 import { CliSessionsSection } from './cli-sessions-section'
 import type { action } from '../_content/tokens'
-export const MAX_TOKEN_NAME_LENGTH = 100
+import { useSettingsFormResult } from '../+lib/settings-form-result'
 
 export interface TokensLoaderData {
   tokens: ApiTokenListItem[]
@@ -36,41 +38,10 @@ export default function ApiTokensPage({
   loaderData: TokensLoaderData
 }) {
   const [target, setTarget] = useState<ApiTokenListItem | null>(null)
-  const fetcher = useFetcher<typeof action>()
-  // A submission made before hydration arrives as the route's action data.
-  const nativeResult = useActionData<typeof action>()
-  const actionData =
-    fetcher.state === 'idle' ? (fetcher.data ?? nativeResult) : undefined
-  const [successCount, setSuccessCount] = useState(() =>
-    nativeResult?.ok && nativeResult.code === 'created' ? 1 : 0,
-  )
-  useSettingsEntryChangeIgnoringReplace(() => {
-    fetcher.reset()
-    setSuccessCount(0)
-  })
+  const [successCount, setSuccessCount] = useState(0)
+  useSettingsEntryChangeIgnoringReplace(() => setSuccessCount(0))
   const onRevoked = () => setSuccessCount((count) => count + 1)
-  const [tokenName, setTokenName] = useState('')
-  useAdjustOnChange(fetcher.data, (data) => {
-    if (data?.ok && data.code === 'created') {
-      setTokenName('')
-      setSuccessCount((count) => count + 1)
-    }
-  })
-  const createdToken = useMemo(
-    () =>
-      actionData?.ok && actionData.code === 'created'
-        ? { name: actionData.name, token: actionData.token }
-        : loaderData.createdToken,
-    [actionData, loaderData.createdToken],
-  )
   const { locale, t } = useT()
-  const isCreating = fetcher.state !== 'idle'
-  const createError =
-    actionData?.code === 'name-required'
-      ? t('team.tokens.nameRequired')
-      : actionData?.code === 'name-too-long'
-        ? t('team.tokens.nameTooLong')
-        : undefined
 
   return (
     <SettingsPage>
@@ -85,52 +56,10 @@ export default function ApiTokensPage({
         title={t('team.tokens.api.title')}
         description={t('team.tokens.body')}
       >
-        <fetcher.Form
+        <CreateTokenForm
+          shownToken={loaderData.createdToken}
           onSubmit={() => setSuccessCount(0)}
-          method="post"
-          action="/settings/tokens"
-        >
-          <input type="hidden" name="intent" value="create" />
-          <InlineFields>
-            <Field
-              className="min-w-0"
-              data-invalid={createError ? true : undefined}
-            >
-              <FieldLabel htmlFor="token-name">
-                {t('team.tokens.name')}
-              </FieldLabel>
-              <Input
-                id="token-name"
-                name="name"
-                type="text"
-                value={tokenName}
-                onChange={(event) => setTokenName(event.target.value)}
-                maxLength={MAX_TOKEN_NAME_LENGTH}
-                placeholder={t('team.tokens.namePlaceholder')}
-                disabled={isCreating}
-                aria-invalid={createError ? true : undefined}
-                aria-describedby={createError ? 'token-name-error' : undefined}
-              />
-              <FieldError id="token-name-error">{createError}</FieldError>
-            </Field>
-            <Button
-              variant="outline"
-              size="sm"
-              type="submit"
-              disabled={isCreating}
-            >
-              {t('team.tokens.create')}
-            </Button>
-          </InlineFields>
-        </fetcher.Form>
-
-        {createdToken ? (
-          <CreatedTokenPanel
-            name={createdToken.name}
-            token={createdToken.token}
-          />
-        ) : null}
-
+        />
         <CredentialTable
           empty={loaderData.tokens.length === 0}
           emptyMessage={t('team.tokens.empty')}
@@ -164,6 +93,94 @@ export default function ApiTokensPage({
       </SettingsSection>
     </SettingsPage>
   )
+}
+
+function CreateTokenForm({
+  shownToken,
+  onSubmit,
+}: {
+  shownToken: TokensLoaderData['createdToken']
+  onSubmit: () => void
+}) {
+  const { t } = useT()
+  const fetcher = useFetcher<typeof action>()
+  useSettingsEntryChangeIgnoringReplace(fetcher.reset)
+  // A submission made before hydration arrives as the route's action data.
+  const nativeResult = useActionData<typeof action>()
+  const pending = fetcher.state !== 'idle'
+  const result = fetcher.data ?? nativeResult
+  const { lastResult, formProps } = useSettingsFormResult(result, pending)
+  const { form, fields } = useForm(tokenFormSchema, { lastResult })
+  const created = !pending && result && isCreated(result) ? result : null
+  const revealed = created ?? shownToken
+  const showReveal = useCallback((heading: HTMLHeadingElement | null) => {
+    heading?.focus({ preventScroll: true })
+    heading?.parentElement?.scrollIntoView({ block: 'nearest' })
+  }, [])
+  const field = fields.name
+  const error = field.errors?.[0]
+  return (
+    <>
+      <fetcher.Form
+        method="post"
+        action="/settings/tokens"
+        {...formProps({
+          ...form.props,
+          onSubmit: (event) => {
+            onSubmit()
+            form.props.onSubmit(event)
+          },
+        })}
+      >
+        <input type="hidden" name="intent" value="create" />
+        <Field data-invalid={error ? true : undefined}>
+          <FieldLabel htmlFor="token-name">{t('team.tokens.name')}</FieldLabel>
+          <InlineFields>
+            <Input
+              id="token-name"
+              name={field.name}
+              type="text"
+              defaultValue={field.defaultValue}
+              maxLength={MAX_TOKEN_NAME_LENGTH}
+              placeholder={t('team.tokens.namePlaceholder')}
+              readOnly={pending}
+              required
+              aria-invalid={field.ariaInvalid}
+              aria-describedby={field.ariaDescribedBy}
+              className="flex-1"
+            />
+            <SubmitButton
+              variant="outline"
+              size="sm"
+              label={t('team.tokens.create')}
+              pendingLabel={t('team.tokens.creating')}
+              pending={pending}
+              className="max-sm:min-h-11"
+            />
+          </InlineFields>
+          {error ? (
+            <FieldError id={field.errorId} announce={false}>
+              {t(error)}
+            </FieldError>
+          ) : null}
+        </Field>
+      </fetcher.Form>
+      {revealed ? (
+        <CreatedTokenPanel
+          key={revealed.token}
+          name={revealed.name}
+          token={revealed.token}
+          headingRef={created ? showReveal : undefined}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function isCreated<Data extends object>(
+  data: Data,
+): data is Extract<Data, { code: 'created' }> {
+  return 'code' in data && data.code === 'created'
 }
 
 function TokenRow({

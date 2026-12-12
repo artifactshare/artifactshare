@@ -1,3 +1,4 @@
+import { parseSubmission, report } from '@conform-to/react/future'
 import { data } from 'react-router'
 import {
   confirmationResult,
@@ -5,6 +6,8 @@ import {
 } from '~/lib/settings-confirmation'
 import type { Route } from './+types/tokens'
 import { stringValue } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
+import { tokenFormSchema } from '~/lib/token-form'
 import { requireUser } from '~/middleware/context'
 import {
   createApiToken,
@@ -18,7 +21,6 @@ import {
 } from '~/services/cli/cli-refresh-credentials.server'
 import { createDb } from '~/services/db.server'
 import ApiTokensPage, {
-  MAX_TOKEN_NAME_LENGTH,
   type TokensLoaderData,
 } from '../+components/ai-tools-page'
 import { pageTitleMeta } from '~/lib/page-title'
@@ -40,41 +42,46 @@ export async function loader({
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
-  const submit = () => submitTokenForm(context, form, intent)
-  return isRevokeIntent(intent) ? runConfirmedMutation(submit) : submit()
+  if (intent === 'create') return createToken(context, form)
+  const revoke = () => revokeCredential(context, form, intent)
+  return isRevokeIntent(intent) ? runConfirmedMutation(revoke) : revoke()
 }
 
-async function submitTokenForm(
+async function createToken(
+  context: Route.ActionArgs['context'],
+  form: FormData,
+) {
+  const user = requireUser(context)
+  const submission = parseSubmission(form)
+  const { error, value } = validateForm(tokenFormSchema, submission.payload)
+  if (!value)
+    return data(
+      { intent: 'create' as const, result: report(submission, { error }) },
+      { status: 400 },
+    )
+  const created = await createApiToken(createDb(), user.id, value.name)
+  return data(
+    {
+      ok: true as const,
+      code: 'created' as const,
+      intent: 'create' as const,
+      token: created.token,
+      name: created.name,
+      result: report(submission, { reset: true }),
+    },
+    { status: 200 },
+  )
+}
+
+export type RevokeCredentialAction = typeof revokeCredential
+
+async function revokeCredential(
   context: Route.ActionArgs['context'],
   form: FormData,
   intent: string,
 ) {
   const user = requireUser(context)
   const db = createDb()
-
-  if (intent === 'create') {
-    const name = stringValue(form.get('name'))?.trim() ?? ''
-    if (!name || name.length > MAX_TOKEN_NAME_LENGTH)
-      return data(
-        {
-          ok: false as const,
-          intent,
-          code: !name ? 'name-required' : 'name-too-long',
-        },
-        { status: 400 },
-      )
-    const result = await createApiToken(db, user.id, name)
-    return data(
-      {
-        ok: true as const,
-        code: 'created' as const,
-        intent,
-        token: result.token,
-        name: result.name,
-      },
-      { status: 200 },
-    )
-  }
 
   if (!isRevokeIntent(intent))
     return data(

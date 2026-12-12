@@ -203,14 +203,16 @@ test('API token creation shows the new token or the name error in the returned p
   })
   expect(created.status).toBe(200)
   expect(created.html).toContain('as_document_token')
-  expect(created.html).toMatch(/data-settings-status="ok"/)
+  expect(created.html).toContain('Token created: Reports')
+  expect(created.html).not.toMatch(/data-settings-status/)
 
   const missing = await submit('/settings/tokens', TokensPage, tokensAction, {
     intent: 'create',
     name: '',
   })
   expect(missing.status).toBe(400)
-  expect(missing.html).toContain('aria-invalid="true"')
+  expect(missing.html).toMatch(/id="token-name"[^>]*aria-invalid="true"/)
+  expect(missing.html).toContain('Enter a name for the token.')
 })
 
 test('Billing sends a started checkout to Stripe', async () => {

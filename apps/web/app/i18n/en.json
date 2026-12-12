@@ -414,6 +414,7 @@
   "team.tokens.name": "Name",
   "team.tokens.namePlaceholder": "e.g. GitHub Actions deploy",
   "team.tokens.create": "Create token",
+  "team.tokens.creating": "Creating…",
   "team.tokens.createdTitle": "Token created: {name}",
   "team.tokens.createdWarning": "Copy this token now. You won't be able to see it again after leaving this page.",
   "team.tokens.copy": "Copy",

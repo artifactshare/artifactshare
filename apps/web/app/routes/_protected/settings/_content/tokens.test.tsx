@@ -151,9 +151,10 @@ test('loads both current-user metadata lists without stored credentials', async 
 })
 test('validates token names and returns a new one-time secret only on create', async () => {
   services.createApiToken.mockClear()
-  for (const [name, kind] of [
-    ['', 'name-required'],
-    ['x'.repeat(101), 'name-too-long'],
+  for (const [name, key] of [
+    ['', 'team.tokens.nameRequired'],
+    ['   ', 'team.tokens.nameRequired'],
+    ['x'.repeat(101), 'team.tokens.nameTooLong'],
   ])
     expect(
       await action({
@@ -164,7 +165,10 @@ test('validates token names and returns a new one-time secret only on create', a
         request: request({ intent: 'create', name: name! }),
       }),
     ).toMatchObject({
-      data: { ok: false, code: kind, intent: 'create' },
+      data: {
+        intent: 'create',
+        result: { error: { fieldErrors: { name: [key] } } },
+      },
       init: { status: 400 },
     })
   expect(services.createApiToken).not.toHaveBeenCalled()

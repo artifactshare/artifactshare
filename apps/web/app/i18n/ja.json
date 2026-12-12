@@ -414,6 +414,7 @@
   "team.tokens.name": "名前",
   "team.tokens.namePlaceholder": "例: GitHub Actions のデプロイ",
   "team.tokens.create": "発行",
+  "team.tokens.creating": "発行しています…",
   "team.tokens.createdTitle": "トークンを発行しました: {name}",
   "team.tokens.createdWarning": "今すぐコピーしてください。この画面を閉じると二度と表示できません。",
   "team.tokens.copy": "コピー",

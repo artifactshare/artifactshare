@@ -1,7 +1,7 @@
 import { useFetcher } from 'react-router'
 import { useFetcherResult } from '~/hooks/use-fetcher-result'
 import { useT } from '~/hooks/use-t'
-import type { action } from '../_content/tokens'
+import type { RevokeCredentialAction } from '../_content/tokens'
 import { ConfirmActionDialog } from './confirm-action-dialog'
 import { SettingsBanner } from './settings-banner'
 
@@ -26,7 +26,7 @@ export function RevokeDialog({
   returnFocusId: string
 }) {
   const { t } = useT()
-  const fetcher = useFetcher<typeof action>()
+  const fetcher = useFetcher<RevokeCredentialAction>()
   const result = fetcher.state === 'idle' ? fetcher.data?.code : undefined
   useFetcherResult(fetcher, ({ code }) => {
     if (code === 'revoked') onRevoked()
