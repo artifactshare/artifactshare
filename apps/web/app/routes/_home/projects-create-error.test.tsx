@@ -14,10 +14,13 @@ const loaderData = {
   sharedProjects: [],
 } as unknown as Route.ComponentProps['loaderData']
 
-test('a create error hides when the dialog closes and shows again on the next submit', async () => {
+const REFUSAL =
+  'You do not have permission to create projects in this workspace.'
+
+test('a refusal hides when the dialog closes and shows again on the next submit', async () => {
   const action = vi.fn(() => ({
     intent: 'create-project' as const,
-    errorKey: 'Enter a project name.' as const,
+    errorKey: 'project.errorCreateNotAllowed' as const,
   }))
   const router = createMemoryRouter(
     [
@@ -45,12 +48,13 @@ test('a create error hides when the dialog closes and shows again on the next su
   document.body.appendChild(container)
   const root = createRoot(container)
   const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
-  const errorShown = () =>
-    dialog()?.textContent?.includes('Enter a project name.') ?? false
+  const errorShown = () => dialog()?.textContent?.includes(REFUSAL) ?? false
   const submit = async () => {
     const form = dialog()!.querySelector('form')!
-    form.querySelector<HTMLInputElement>('#project-name')!.value = 'Draft'
-    await act(async () => form.requestSubmit())
+    form.querySelector<HTMLInputElement>('input[name="name"]')!.value = 'Draft'
+    await act(async () =>
+      form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click(),
+    )
   }
   try {
     await act(async () => root.render(<RouterProvider router={router} />))

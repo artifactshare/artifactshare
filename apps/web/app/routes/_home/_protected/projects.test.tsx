@@ -139,3 +139,88 @@ describe('projects index join action', () => {
     ).rejects.toMatchObject({ status: 404 })
   })
 })
+
+describe('projects index create action', () => {
+  function create(fields: Record<string, string>) {
+    return action(
+      actionArgs({
+        user: viewer,
+        request: new Request('https://example.com/projects', {
+          method: 'POST',
+          body: new URLSearchParams({ intent: 'create-project', ...fields }),
+        }),
+      }),
+    )
+  }
+
+  function rejected(response: unknown) {
+    const { data, init } = response as {
+      data: { intent: string; result: { error: { fieldErrors: unknown } } }
+      init: { status: number }
+    }
+    return {
+      intent: data.intent,
+      status: init.status,
+      fieldErrors: data.result.error.fieldErrors,
+    }
+  }
+
+  test('creates the project with the trimmed name and description and opens it', async () => {
+    const { db } = await fixture()
+    const response = await create({
+      name: '  Launch  ',
+      description: '  Plans  ',
+      base_visibility: 'private',
+    })
+    const row = await db
+      .selectFrom('artifact_containers')
+      .select(['id', 'name', 'description', 'base_visibility'])
+      .where('kind', '=', 'project')
+      .executeTakeFirstOrThrow()
+    expect(row).toMatchObject({
+      name: 'Launch',
+      description: 'Plans',
+      base_visibility: 'private',
+    })
+    expect(response).toBeInstanceOf(Response)
+    expect((response as Response).headers.get('Location')).toBe(
+      `/projects/${row.id}`,
+    )
+  })
+
+  test('a name of spaces only comes back on the name field and creates nothing', async () => {
+    const { db } = await fixture()
+    expect(rejected(await create({ name: '   ' }))).toEqual({
+      intent: 'create-project',
+      status: 400,
+      fieldErrors: { name: ['project.errorNameRequired'] },
+    })
+    expect(
+      await db.selectFrom('artifact_containers').selectAll().execute(),
+    ).toHaveLength(0)
+  })
+
+  test('a name another active project uses comes back on the name field', async () => {
+    const { db, project } = await fixture()
+    await project('p1', 'workspace')
+    expect(rejected(await create({ name: 'Project p1' }))).toEqual({
+      intent: 'create-project',
+      status: 409,
+      fieldErrors: { name: ['project.errorNameConflict'] },
+    })
+    expect(
+      await db.selectFrom('artifact_containers').selectAll().execute(),
+    ).toHaveLength(1)
+  })
+
+  test('a person who cannot upload is told so without a field error', async () => {
+    uploadAccess.kind = 'denied'
+    await fixture()
+    const result = await create({ name: 'Launch' })
+    uploadAccess.kind = 'allowed'
+    expect(result).toEqual({
+      intent: 'create-project',
+      errorKey: 'project.errorCreateNotAllowed',
+    })
+  })
+})

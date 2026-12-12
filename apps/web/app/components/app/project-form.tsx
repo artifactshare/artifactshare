@@ -1,0 +1,265 @@
+import type { FieldMetadata, SubmissionResult } from '@conform-to/react/future'
+import { PlusIcon } from '@phosphor-icons/react'
+import { useCallback, useState, type Ref } from 'react'
+import { Form, Link } from 'react-router'
+import { ProjectScopeField } from '~/components/app/project-scope-field'
+import {
+  UpgradeRequestPanel,
+  type UpgradeRequestView,
+} from '~/components/app/upgrade-request-panel'
+import { SubmitButton } from '~/components/form/submit-button'
+import { Alert, AlertDescription } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
+import { DialogFooter } from '~/components/ui/dialog'
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { Textarea } from '~/components/ui/textarea'
+import { useT } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
+import { useForm } from '~/lib/forms'
+import {
+  PROJECT_DESCRIPTION_MAX,
+  PROJECT_NAME_MAX,
+  projectFormSchema,
+} from '~/lib/project-form'
+import type { ProjectSummary } from '~/modules/organize'
+
+const PROJECT_LIMIT_BILLING_DESTINATION =
+  '/settings/billing?reason=project_limit'
+
+type ProjectRefusal = {
+  errorKey: TKey
+  errorVars?: Record<string, string | number>
+  upgrade_request?: UpgradeRequestView
+}
+
+export type ProjectFormActionResult =
+  | { result: SubmissionResult<TKey[]> }
+  | ProjectRefusal
+
+const MODES = {
+  create: {
+    intent: 'create-project',
+    submit: 'project.create',
+    pending: 'project.creating',
+  },
+  edit: {
+    intent: 'update-project',
+    submit: 'project.save',
+    pending: 'project.saving',
+  },
+} as const satisfies Record<
+  string,
+  { intent: string; submit: TKey; pending: TKey }
+>
+
+type Mode = (typeof MODES)[keyof typeof MODES]
+
+export function ProjectForm({
+  project,
+  actionResult,
+  saving,
+  onCancel,
+}: {
+  project?: Pick<
+    ProjectSummary,
+    'name' | 'description' | 'baseVisibility' | 'workspaceDefaultRole'
+  >
+  actionResult: ProjectFormActionResult | null
+  saving: boolean
+  onCancel: () => void
+}) {
+  const [resultBeforeOpen] = useState(actionResult)
+  const latest = actionResult === resultBeforeOpen ? null : actionResult
+  const { form, fields } = useForm(projectFormSchema, {
+    lastResult: latest && 'result' in latest ? latest.result : null,
+    defaultValue: {
+      name: project?.name ?? '',
+      description: project?.description ?? '',
+    },
+  })
+  const mode = MODES[project ? 'edit' : 'create']
+  return (
+    <Form
+      method="post"
+      {...form.props}
+      aria-busy={saving || undefined}
+      onSubmit={(event) => {
+        if (saving) event.preventDefault()
+        else form.props.onSubmit(event)
+      }}
+    >
+      <input type="hidden" name="intent" value={mode.intent} />
+      <FieldGroup>
+        <NameField field={fields.name} />
+        {project ? (
+          <DescriptionField
+            id={fields.description.id}
+            name={fields.description.name}
+            defaultValue={fields.description.defaultValue}
+          />
+        ) : (
+          <AddableDescriptionField
+            id={fields.description.id}
+            name={fields.description.name}
+          />
+        )}
+        <ProjectScopeField
+          defaultValue={project?.baseVisibility}
+          workspaceDefaultRole={project?.workspaceDefaultRole}
+        />
+        {latest && 'errorKey' in latest ? (
+          <ProjectRefusalNotice refusal={latest} />
+        ) : null}
+        <ProjectFormFooter mode={mode} saving={saving} onCancel={onCancel} />
+      </FieldGroup>
+    </Form>
+  )
+}
+
+function NameField({ field }: { field: FieldMetadata<string, TKey[]> }) {
+  const { t } = useT()
+  const error = field.errors?.[0]
+  return (
+    <Field data-invalid={error ? true : undefined}>
+      <FieldLabel htmlFor={field.id}>{t('project.name')}</FieldLabel>
+      <Input
+        id={field.id}
+        name={field.name}
+        defaultValue={field.defaultValue}
+        required
+        maxLength={PROJECT_NAME_MAX}
+        aria-invalid={field.ariaInvalid}
+        aria-describedby={field.ariaDescribedBy}
+      />
+      {error ? (
+        <FieldError id={field.errorId} announce={false}>
+          {t(error)}
+        </FieldError>
+      ) : null}
+    </Field>
+  )
+}
+
+function ProjectFormFooter({
+  mode,
+  saving,
+  onCancel,
+}: {
+  mode: Mode
+  saving: boolean
+  onCancel: () => void
+}) {
+  const { t } = useT()
+  return (
+    <DialogFooter>
+      <Button
+        type="button"
+        variant="outline"
+        aria-disabled={saving || undefined}
+        className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+        onClick={() => {
+          if (!saving) onCancel()
+        }}
+      >
+        {t('project.cancel')}
+      </Button>
+      <SubmitButton
+        label={t(mode.submit)}
+        pendingLabel={t(mode.pending)}
+        pending={saving}
+        className="max-sm:min-h-11"
+      />
+    </DialogFooter>
+  )
+}
+
+function DescriptionField({
+  id,
+  name,
+  defaultValue,
+  textareaRef,
+}: {
+  id: string
+  name: string
+  defaultValue: string
+  textareaRef?: Ref<HTMLTextAreaElement>
+}) {
+  const { t } = useT()
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{t('project.description')}</FieldLabel>
+      <Textarea
+        id={id}
+        ref={textareaRef}
+        name={name}
+        rows={4}
+        maxLength={PROJECT_DESCRIPTION_MAX}
+        defaultValue={defaultValue}
+      />
+    </Field>
+  )
+}
+
+function AddableDescriptionField({ id, name }: { id: string; name: string }) {
+  const { t } = useT()
+  const [added, setAdded] = useState(false)
+  const focusWhenAdded = useCallback(
+    (node: HTMLTextAreaElement | null) => node?.focus(),
+    [],
+  )
+  if (added)
+    return (
+      <DescriptionField
+        id={id}
+        name={name}
+        defaultValue=""
+        textareaRef={focusWhenAdded}
+      />
+    )
+  return (
+    <div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => setAdded(true)}
+      >
+        <PlusIcon aria-hidden="true" />
+        {t('project.addDescription')}
+      </Button>
+    </div>
+  )
+}
+
+function ProjectRefusalNotice({ refusal }: { refusal: ProjectRefusal }) {
+  const { t } = useT()
+  const message = t(refusal.errorKey, refusal.errorVars)
+  if (refusal.upgrade_request)
+    return (
+      <UpgradeRequestPanel
+        request={refusal.upgrade_request}
+        existingErrorLine={message}
+      />
+    )
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>
+        {message}
+        {refusal.errorKey === 'project.errorProjectLimitReached' ? (
+          <>
+            {' '}
+            <Link to={PROJECT_LIMIT_BILLING_DESTINATION} className="underline">
+              {t('project.errorProjectLimitBillingLink')}
+            </Link>
+          </>
+        ) : null}
+      </AlertDescription>
+    </Alert>
+  )
+}

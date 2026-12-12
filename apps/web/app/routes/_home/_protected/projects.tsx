@@ -1,11 +1,9 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { parseSubmission, report } from '@conform-to/react/future'
+import { useEffect, useEffectEvent, useState } from 'react'
 import {
   data,
-  Form,
-  Link,
   redirect,
   useActionData,
-  useNavigation,
   useOutletContext,
   useSearchParams,
 } from 'react-router'
@@ -14,44 +12,28 @@ import { toast } from 'sonner'
 import { z } from 'zod'
 import { PlusIcon, StackIcon } from '@phosphor-icons/react'
 import type { Route } from './+types/projects'
-import { ProjectScopeField } from '~/components/app/project-scope-field'
 import { HomeListBreadcrumb } from '~/components/app/home-list-breadcrumb'
-import {
-  UpgradeRequestPanel,
-  type UpgradeRequestView,
-} from '~/components/app/upgrade-request-panel'
-import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '~/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { Textarea } from '~/components/ui/textarea'
 import { useT } from '~/hooks/use-t'
-import { parseFormBody } from '~/lib/form'
-import type { TKey } from '~/lib/i18n'
+import type { TKey } from '~/i18n/messages'
+import { parseForm } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import { getLocale } from '~/lib/i18n.server'
+import { projectFormSchema } from '~/lib/project-form'
+import type { SessionUser } from '~/lib/user'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { buildUpgradeRequest } from '~/services/upgrade-request.server'
 import {
   listSharedProjects,
-  normalizeProjectDescription,
-  normalizeProjectName,
-  parseProjectBaseVisibility,
   type SharedProjectSummary,
   createProjectContainer,
   joinProject,
   leaveProject,
   listProjectsForIndex,
 } from '~/modules/organize'
+import { CreateProjectDialog } from '../+components/create-project-dialog'
 import type { HomeLayoutContext } from '../+components/home-main'
 import { RedesignedProjectsIndex } from '../+components/projects-redesign'
 import { AppEmptyState } from '~/components/app/app-empty-state'
@@ -64,8 +46,6 @@ import {
   AppPageHeaderTitleRow,
 } from '~/components/app/app-page-header'
 import { pageTitleMeta } from '~/lib/page-title'
-export const PROJECT_LIMIT_BILLING_DESTINATION =
-  '/settings/billing?reason=project_limit'
 
 type LoaderData = {
   sharedProjects: SharedProjectSummary[]
@@ -89,34 +69,33 @@ export async function loader({
   }
 }
 
-const ProjectsIndexFormSchema = z.discriminatedUnion('intent', [
-  z.object({
-    intent: z.enum(['join-project', 'leave-project']),
-    projectId: z.string().min(1),
-  }),
-  z.object({
-    intent: z.literal('create-project'),
-    name: z.string().optional(),
-    description: z.string().optional(),
-    base_visibility: z.string().optional(),
-  }),
-])
+const ProjectMembershipFormSchema = z.object({
+  intent: z.enum(['join-project', 'leave-project']),
+  projectId: z.string().min(1),
+})
 
 export async function action({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
-  const db = createDb()
-
-  const submission = await parseFormBody(request, ProjectsIndexFormSchema)
+  const form = await request.formData()
+  if (form.get('intent') === 'create-project')
+    return createProject(request, user, form)
+  const submission = parseForm(form, ProjectMembershipFormSchema)
   if (!submission) throw new Response('Invalid form', { status: 400 })
-  if (submission.intent !== 'create-project') {
-    const { intent, projectId } = submission
-    const result =
-      intent === 'join-project'
-        ? await joinProject(db, { containerId: projectId, user })
-        : await leaveProject(db, { containerId: projectId, user })
-    if (result === 'not-found') throw new Response('Not found', { status: 404 })
-    return { intent, result } as const
-  }
+  const db = createDb()
+  const { intent, projectId } = submission
+  const result =
+    intent === 'join-project'
+      ? await joinProject(db, { containerId: projectId, user })
+      : await leaveProject(db, { containerId: projectId, user })
+  if (result === 'not-found') throw new Response('Not found', { status: 404 })
+  return { intent, result } as const
+}
+
+async function createProject(
+  request: Request,
+  user: SessionUser,
+  form: FormData,
+) {
   const permission = await checkUploadAccess(user)
   if (permission.kind !== 'allowed') {
     return {
@@ -125,26 +104,33 @@ export async function action({ request, context }: Route.ActionArgs) {
     } as const
   }
 
-  const name = normalizeProjectName(submission.name)
-  if (!name) {
-    return {
-      intent: 'create-project',
-      errorKey: 'project.errorNameRequired',
-    } as const
-  }
-  const description = normalizeProjectDescription(submission.description)
-  const baseVisibility = parseProjectBaseVisibility(submission.base_visibility)
+  const submission = parseSubmission(form)
+  const { error, value } = validateForm(projectFormSchema, submission.payload)
+  if (!value)
+    return data(
+      {
+        intent: 'create-project',
+        result: report(submission, { error }),
+      } as const,
+      { status: 400 },
+    )
 
+  const db = createDb()
   const result = await createProjectContainer(db, user.workspaceId, user.id, {
-    name,
-    description,
-    baseVisibility,
+    name: value.name,
+    description: value.description,
+    baseVisibility: value.base_visibility,
   })
   if (result.kind === 'project-name-conflict') {
-    return {
-      intent: 'create-project',
-      errorKey: 'project.errorNameConflict',
-    } as const
+    return data(
+      {
+        intent: 'create-project',
+        result: report<TKey[]>(submission, {
+          error: { fieldErrors: { name: ['project.errorNameConflict'] } },
+        }),
+      } as const,
+      { status: 409 },
+    )
   }
   if (result.kind === 'project-limit-reached') {
     const upgradeRequest =
@@ -163,17 +149,17 @@ export async function action({ request, context }: Route.ActionArgs) {
             appBaseUrl: env.BETTER_AUTH_URL,
           })
         : null
-    const value = {
+    const refusal = {
       intent: 'create-project',
       errorKey: 'project.errorProjectLimitReached',
       errorVars: { limit: result.limit },
       ...(upgradeRequest ? { upgrade_request: upgradeRequest } : {}),
     } as const
     return upgradeRequest
-      ? data(value, {
+      ? data(refusal, {
           headers: { 'Cache-Control': 'private, no-store' },
         })
-      : value
+      : refusal
   }
   return redirect(`/projects/${result.id}`)
 }
@@ -183,7 +169,6 @@ export default function ProjectsIndex({ loaderData }: Route.ComponentProps) {
   const [createProjectOpen, setCreateProjectOpen] = useState(
     () => searchParams.get('create') === '1',
   )
-  const [createErrorVisible, setCreateErrorVisible] = useState(true)
   const actionData = useActionData<typeof action>()
   const { t } = useT()
   const announceSlackError = useEffectEvent(() => {
@@ -204,21 +189,10 @@ export default function ProjectsIndex({ loaderData }: Route.ComponentProps) {
   const workspaceName = layoutData.signedIn ? layoutData.workspaceName : '—'
   const { sharedProjects } = loaderData
   const hasShared = sharedProjects.length > 0
-  const createErrorKey =
-    actionData?.intent === 'create-project' ? actionData.errorKey : null
-  const createErrorVars =
-    actionData?.intent === 'create-project' && 'errorVars' in actionData
-      ? actionData.errorVars
-      : undefined
-  const upgradeRequest =
-    actionData?.intent === 'create-project' && 'upgrade_request' in actionData
-      ? (actionData.upgrade_request as UpgradeRequestView)
-      : null
 
   const handleCreateOpenChange = (open: boolean) => {
     setCreateProjectOpen(open)
     if (!open) {
-      setCreateErrorVisible(false)
       setSearchParams(
         (current) => {
           current.delete('create')
@@ -242,14 +216,19 @@ export default function ProjectsIndex({ loaderData }: Route.ComponentProps) {
           </AppPageHeaderDescription>
         </AppPageHeaderMain>
         <AppPageHeaderActions>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setCreateProjectOpen(true)}
+          <CreateProjectDialog
+            open={createProjectOpen}
+            onOpenChange={handleCreateOpenChange}
+            workspaceName={workspaceName}
+            actionResult={
+              actionData?.intent === 'create-project' ? actionData : null
+            }
           >
-            <PlusIcon size={14} aria-hidden="true" />
-            {t('project.create')}
-          </Button>
+            <Button type="button" size="sm">
+              <PlusIcon size={14} aria-hidden="true" />
+              {t('project.create')}
+            </Button>
+          </CreateProjectDialog>
         </AppPageHeaderActions>
       </AppPageHeader>
       {loaderData.rows.length === 0 && !hasShared ? (
@@ -264,142 +243,7 @@ export default function ProjectsIndex({ loaderData }: Route.ComponentProps) {
           sharedProjects={sharedProjects}
         />
       )}
-
-      <ProjectDialog
-        open={createProjectOpen}
-        onOpenChange={handleCreateOpenChange}
-        workspaceName={workspaceName}
-        errorKey={createErrorVisible ? createErrorKey : null}
-        errorVars={createErrorVisible ? createErrorVars : undefined}
-        upgradeRequest={createErrorVisible ? upgradeRequest : null}
-        onSubmit={() => setCreateErrorVisible(true)}
-      />
     </>
-  )
-}
-
-function ProjectDialog({
-  open,
-  onOpenChange,
-  workspaceName,
-  errorKey,
-  errorVars,
-  upgradeRequest,
-  onSubmit,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  workspaceName: string
-  errorKey: TKey | null
-  errorVars?: Record<string, string | number>
-  upgradeRequest: UpgradeRequestView | null
-  onSubmit: () => void
-}) {
-  const navigation = useNavigation()
-  const { t } = useT()
-  const saving = navigation.state !== 'idle'
-
-  const [showDescription, setShowDescription] = useState(false)
-  const descriptionRef = useRef<HTMLTextAreaElement>(null)
-
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) setShowDescription(false)
-    onOpenChange(nextOpen)
-  }
-
-  const handleAddDescription = () => {
-    setShowDescription(true)
-    requestAnimationFrame(() => descriptionRef.current?.focus())
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t('project.createTitle')}</DialogTitle>
-          <DialogDescription>
-            {t('project.createDescription', { workspaceName })}
-          </DialogDescription>
-        </DialogHeader>
-        <Form method="post" onSubmit={onSubmit}>
-          <input type="hidden" name="intent" value="create-project" />
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="project-name">
-                {t('project.name')}
-              </FieldLabel>
-              <Input id="project-name" name="name" required maxLength={120} />
-            </Field>
-
-            {showDescription ? (
-              <Field>
-                <FieldLabel htmlFor="project-description">
-                  {t('project.description')}
-                </FieldLabel>
-                <Textarea
-                  id="project-description"
-                  ref={descriptionRef}
-                  name="description"
-                  rows={4}
-                  maxLength={500}
-                />
-              </Field>
-            ) : (
-              <div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleAddDescription}
-                >
-                  <PlusIcon aria-hidden="true" />
-                  {t('project.addDescription')}
-                </Button>
-              </div>
-            )}
-
-            <ProjectScopeField />
-
-            {errorKey && upgradeRequest ? (
-              <UpgradeRequestPanel
-                request={upgradeRequest}
-                existingErrorLine={t(errorKey, errorVars)}
-              />
-            ) : errorKey ? (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  {t(errorKey, errorVars)}
-                  {errorKey === 'project.errorProjectLimitReached' ? (
-                    <>
-                      {' '}
-                      <Link
-                        to={PROJECT_LIMIT_BILLING_DESTINATION}
-                        className="underline"
-                      >
-                        {t('project.errorProjectLimitBillingLink')}
-                      </Link>
-                    </>
-                  ) : null}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => handleOpenChange(false)}
-              >
-                {t('project.cancel')}
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {t('project.create')}
-              </Button>
-            </DialogFooter>
-          </FieldGroup>
-        </Form>
-      </DialogContent>
-    </Dialog>
   )
 }
 
