@@ -254,7 +254,11 @@ function GitHubSourceForm({
       return startCheck(source)
     },
     onBlur(event) {
-      if (event.target.name === SOURCE_FIELD && sourceInput()?.value.trim())
+      if (
+        event.target.name === SOURCE_FIELD &&
+        sourceInput()?.value.trim() &&
+        !(event.relatedTarget instanceof HTMLButtonElement)
+      )
         intent.check(SOURCE_FIELD)
     },
     onInput(event) {

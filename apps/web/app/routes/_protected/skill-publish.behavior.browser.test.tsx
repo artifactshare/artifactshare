@@ -176,6 +176,19 @@ test('an empty or malformed URL sends nothing and keeps focus on the field with 
   await expect.element(dialog()).toBeVisible()
 })
 
+test('a press on Post straight from the field is not lost when leaving the field would show a message', async () => {
+  await page.viewport(390, 844)
+  const { checked, posted } = await mount()
+  await openDialog()
+
+  await urlField().fill('https://gitlab.com/acme/skills')
+  await postButton().click()
+  await expect.element(urlField()).toHaveFocus()
+  await expectFieldError('skills.publish.problem.invalidSource')
+  expect(checked).toEqual([])
+  expect(posted).toHaveLength(0)
+})
+
 test('a SKILL.md page URL is read as its folder, and GitHub is read when the field is left, not on each key', async () => {
   const { checked, posted } = await mount()
   await openDialog()
