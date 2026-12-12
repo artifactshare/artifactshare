@@ -2733,6 +2733,8 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--project",
+          "--name",
+          "--artifact",
           "--skill-version"
         ]
       }
@@ -3153,8 +3155,21 @@
             "mcp_description": [
               "Read the skill to follow before writing a document"
             ],
-            "mcp_input": ["project_id", "skill_id", "name", "version"],
-            "mcp_output": ["source", "skill", "candidates", "more_candidates"],
+            "mcp_input": [
+              "project_id",
+              "artifact_id",
+              "skill_id",
+              "name",
+              "version",
+              "none"
+            ],
+            "mcp_output": [
+              "source",
+              "skill",
+              "candidates",
+              "more_candidates",
+              "name_match"
+            ],
             "mcp_recovery": ["skill is null when there is none to follow"]
           }
         }
@@ -3182,8 +3197,21 @@
           "--allow-plaintext-token-store",
           "--insecure-localhost",
           "--project",
-          "--skill-version"
+          "--name",
+          "--artifact",
+          "--skill-version",
+          "--none"
         ]
+      },
+      "input_parity": {
+        "mcp_to_cli": {
+          "project_id": "--project",
+          "artifact_id": "--artifact",
+          "skill_id": "<positional>",
+          "name": "--name",
+          "version": "--skill-version",
+          "none": "--none"
+        }
       }
     },
     {
@@ -3264,8 +3292,22 @@
           "--insecure-localhost",
           "--skill",
           "--project",
+          "--name",
+          "--artifact",
           "--skill-version"
         ]
+      },
+      "input_parity": {
+        "mcp_to_cli": {
+          "skill_id": "--skill",
+          "path": "<positional>",
+          "version": "--skill-version"
+        },
+        "cli_only": {
+          "--project": "read_skill_file を呼ぶ前に get_skill で既定のスキルを選ぶので、MCP は skill_id だけを受け付ける",
+          "--name": "read_skill_file を呼ぶ前に get_skill で名前からスキルを選ぶので、MCP は skill_id だけを受け付ける",
+          "--artifact": "read_skill_file を呼ぶ前に get_skill で更新するファイルのスキルを選ぶので、MCP は skill_id だけを受け付ける"
+        }
       }
     },
     {

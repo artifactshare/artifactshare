@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { checkSkill, type SkillReadCandidate } from './skill-check'
+import { checkSkill, type SkillChoice, type SkillDecision } from './skill-check'
 
 const SHARED_AT = '2026-12-09T12:00:00.000Z'
 
@@ -17,32 +17,50 @@ const memo = {
   version: 1,
 }
 
+function minutesBefore(minutes: number): string {
+  return new Date(Date.parse(SHARED_AT) - minutes * 60_000).toISOString()
+}
+
 function readAt(
   id: string,
-  minutesBefore: number,
-  skill: SkillReadCandidate['skill'],
+  minutes: number,
+  skill: typeof report,
   agentProfileId: string | null = null,
-): SkillReadCandidate {
+  choice: SkillChoice = 'default',
+): SkillDecision {
   return {
+    kind: 'read',
     id,
     agentProfileId,
-    readAt: new Date(
-      Date.parse(SHARED_AT) - minutesBefore * 60_000,
-    ).toISOString(),
+    at: minutesBefore(minutes),
+    choice,
     skill,
   }
 }
 
+function declinedAt(id: string, minutes: number): SkillDecision {
+  return {
+    kind: 'declined',
+    id,
+    agentProfileId: null,
+    at: minutesBefore(minutes),
+  }
+}
+
 function check(
-  reads: SkillReadCandidate[],
+  decisions: SkillDecision[],
   expected: typeof report | null,
-  options: { agentProfileId?: string; surface?: 'cli' | 'mcp' } = {},
+  options: {
+    agentProfileId?: string
+    surface?: 'cli' | 'mcp'
+    from?: 'previous_version' | 'default'
+  } = {},
 ) {
   return checkSkill({
     sharedAt: SHARED_AT,
     agentProfileId: options.agentProfileId ?? null,
-    reads,
-    expected,
+    decisions,
+    expected: expected && { skill: expected, from: options.from ?? 'default' },
     shared: {
       surface: options.surface ?? 'cli',
       artifactId: 'docAbc12345',
@@ -143,5 +161,45 @@ describe('checkSkill', () => {
       'theirs',
     )
     expect(check(reads, report).read?.id).toBe('theirs')
+  })
+
+  test('takes a skill that was asked for as it is, without asking to rewrite', () => {
+    const result = check([readAt('r1', 10, memo, null, 'chosen')], report)
+    expect(result.read?.id).toBe('r1')
+    expect(result.check).toMatchObject({
+      status: 'chosen',
+      used: { skill_id: 'skillMemo001' },
+      expected: { skill_id: 'skillReport1' },
+    })
+    expect(result.check?.message).not.toContain('Ask the user')
+  })
+
+  test('records nothing and says nothing after the user asked for no skill', () => {
+    expect(
+      check([readAt('r1', 30, report), declinedAt('d1', 10)], report),
+    ).toEqual({ read: null, check: null })
+  })
+
+  test('a read after the instruction for no skill is followed again', () => {
+    expect(
+      check([declinedAt('d1', 30), readAt('r1', 10, report)], report).check
+        ?.status,
+    ).toBe('match')
+  })
+
+  test("names the file's previous version when the default it read is not the skill to keep", () => {
+    const result = check([readAt('r1', 10, memo)], report, {
+      from: 'previous_version',
+    })
+    expect(result.check?.status).toBe('different_skill')
+    expect(result.check?.message).toContain(
+      "the skill this file's previous version followed",
+    )
+  })
+
+  test('an instruction for no skill given in the same millisecond as a read wins', () => {
+    expect(
+      check([readAt('r1', 10, report), declinedAt('d1', 10)], report),
+    ).toEqual({ read: null, check: null })
   })
 })

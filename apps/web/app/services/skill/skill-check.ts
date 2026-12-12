@@ -9,20 +9,32 @@ type SkillVersionRef = {
   version: number
 }
 
-export type SkillReadCandidate = {
+export type SkillChoice = 'default' | 'chosen'
+
+export type SkillDecision = {
   id: string
   agentProfileId: string | null
-  readAt: string
+  at: string
+} & (
+  | { kind: 'read'; choice: SkillChoice; skill: SkillVersionRef }
+  | { kind: 'declined' }
+)
+
+type SkillRead = Extract<SkillDecision, { kind: 'read' }>
+
+export type ExpectedSkill = {
   skill: SkillVersionRef
+  from: 'previous_version' | 'default'
 }
 
 type Comparison =
   | {
       status: 'match' | 'different_skill' | 'older_version'
       used: SkillVersionRef
-      expected: SkillVersionRef
+      expected: ExpectedSkill
     }
-  | { status: 'not_read'; expected: SkillVersionRef }
+  | { status: 'chosen'; used: SkillVersionRef; expected: ExpectedSkill | null }
+  | { status: 'not_read'; expected: ExpectedSkill }
   | { status: 'no_default'; used: SkillVersionRef }
 
 type SharedVersion = {
@@ -34,41 +46,50 @@ type SharedVersion = {
 export function checkSkill(input: {
   sharedAt: string
   agentProfileId: string | null
-  reads: ReadonlyArray<SkillReadCandidate>
-  expected: SkillVersionRef | null
+  decisions: ReadonlyArray<SkillDecision>
+  expected: ExpectedSkill | null
   shared: SharedVersion
-}): { read: SkillReadCandidate | null; check: SkillCheck | null } {
-  const read = matchRead(input.reads, input.sharedAt, input.agentProfileId)
-  const comparison = compare(read?.skill ?? null, input.expected)
+}): { read: SkillRead | null; check: SkillCheck | null } {
+  const decision = latestDecision(
+    input.decisions,
+    input.sharedAt,
+    input.agentProfileId,
+  )
+  if (decision?.kind === 'declined') return { read: null, check: null }
+  const comparison = compare(decision, input.expected)
   return {
-    read,
+    read: decision,
     check: comparison && {
       status: comparison.status,
       ...('used' in comparison ? { used: wire(comparison.used) } : {}),
-      ...('expected' in comparison
-        ? { expected: wire(comparison.expected) }
+      ...('expected' in comparison && comparison.expected
+        ? { expected: wire(comparison.expected.skill) }
         : {}),
       message: message(comparison, input.shared),
     },
   }
 }
 
-function matchRead(
-  reads: ReadonlyArray<SkillReadCandidate>,
+function latestDecision(
+  decisions: ReadonlyArray<SkillDecision>,
   sharedAt: string,
   agentProfileId: string | null,
-): SkillReadCandidate | null {
+): SkillDecision | null {
   const end = Date.parse(sharedAt)
-  const recent = reads
-    .filter((read) => {
-      const at = Date.parse(read.readAt)
+  const recent = decisions
+    .filter((decision) => {
+      const at = Date.parse(decision.at)
       return at <= end && end - at <= SKILL_READ_WINDOW_MS
     })
-    .sort((a, b) => Date.parse(b.readAt) - Date.parse(a.readAt))
+    .sort(
+      (a, b) =>
+        Date.parse(b.at) - Date.parse(a.at) ||
+        Number(b.kind === 'declined') - Number(a.kind === 'declined'),
+    )
   return (
     recent.find(
-      (read) =>
-        agentProfileId !== null && read.agentProfileId === agentProfileId,
+      (decision) =>
+        agentProfileId !== null && decision.agentProfileId === agentProfileId,
     ) ??
     recent[0] ??
     null
@@ -76,19 +97,27 @@ function matchRead(
 }
 
 function compare(
-  used: SkillVersionRef | null,
-  expected: SkillVersionRef | null,
+  read: SkillRead | null,
+  expected: ExpectedSkill | null,
 ): Comparison | null {
-  if (used === null)
+  if (read === null)
     return expected === null ? null : { status: 'not_read', expected }
-  if (expected === null) return { status: 'no_default', used }
+  if (expected === null)
+    return read.choice === 'chosen'
+      ? { status: 'chosen', used: read.skill, expected }
+      : { status: 'no_default', used: read.skill }
+  if (
+    read.choice === 'chosen' &&
+    read.skill.versionId !== expected.skill.versionId
+  )
+    return { status: 'chosen', used: read.skill, expected }
   const status =
-    used.skillId !== expected.skillId
+    read.skill.skillId !== expected.skill.skillId
       ? 'different_skill'
-      : used.versionId !== expected.versionId
+      : read.skill.versionId !== expected.skill.versionId
         ? 'older_version'
         : 'match'
-  return { status, used, expected }
+  return { status, used: read.skill, expected }
 }
 
 function wire(skill: SkillVersionRef) {
@@ -98,16 +127,24 @@ function wire(skill: SkillVersionRef) {
 function message(comparison: Comparison, shared: SharedVersion): string {
   switch (comparison.status) {
     case 'match':
-      return `This version followed ${label(comparison.used)}, the destination's default skill. ${otherSkill(shared)}`
+      return `This version followed ${label(comparison.used)}, ${whose(comparison.expected)}. ${otherSkill(shared)}`
+    case 'chosen':
+      return `This version followed ${label(comparison.used)}, the skill that was asked for. ${otherSkill(shared)}`
     case 'no_default':
       return `This version followed ${label(comparison.used)}. The destination has no default skill to compare with. ${otherSkill(shared)}`
     case 'different_skill':
-      return `This version followed ${label(comparison.used)}, not the destination's default skill ${label(comparison.expected)}. Ask the user whether to rewrite it with ${comparison.expected.name}. ${redo(comparison.expected, shared)}`
+      return `This version followed ${label(comparison.used)}, but ${label(comparison.expected.skill)} is ${whose(comparison.expected)}. Ask the user whether to rewrite it with ${comparison.expected.skill.name}. ${redo(comparison.expected.skill, shared)}`
     case 'older_version':
-      return `This version followed ${label(comparison.used)}, but the destination's default skill is now at v${comparison.expected.version}. Ask the user whether to rewrite it with v${comparison.expected.version}. ${redo(comparison.expected, shared)}`
+      return `This version followed ${label(comparison.used)}, but ${whose(comparison.expected)} is now at v${comparison.expected.skill.version}. Ask the user whether to rewrite it with v${comparison.expected.skill.version}. ${redo(comparison.expected.skill, shared)}`
     case 'not_read':
-      return `No skill was read in the 2 hours before this share, but the destination's default skill is ${label(comparison.expected)}. Ask the user whether to rewrite it following that skill. ${redo(comparison.expected, shared)}`
+      return `No skill was read in the 2 hours before this share, but ${whose(comparison.expected)} is ${label(comparison.expected.skill)}. Ask the user whether to rewrite it following that skill. ${redo(comparison.expected.skill, shared)}`
   }
+}
+
+function whose(expected: ExpectedSkill): string {
+  return expected.from === 'previous_version'
+    ? "the skill this file's previous version followed"
+    : "the destination's default skill"
 }
 
 function label(skill: SkillVersionRef): string {
@@ -122,6 +159,6 @@ function redo(expected: SkillVersionRef, shared: SharedVersion): string {
 
 function otherSkill(shared: SharedVersion): string {
   return shared.surface === 'cli'
-    ? `If the user wants it rewritten with another skill, read that skill with \`skill get\` and update this file at the same URL; to rewrite it without any skill, update it with \`--without-skill\`.`
-    : `If the user wants it rewritten with another skill, read that skill with get_skill and call update_artifact (id "${shared.artifactId}"); to rewrite it without any skill, call update_artifact with without_skill true.`
+    ? `If the user wants it rewritten with another skill, read that skill with \`skill get --name\` and update this file at the same URL; to rewrite it without any skill, run \`skill get --none\` first.`
+    : `If the user wants it rewritten with another skill, read that skill with get_skill (name) and call update_artifact (id "${shared.artifactId}"); to rewrite it without any skill, call get_skill with none true first.`
 }

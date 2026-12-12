@@ -411,6 +411,7 @@ test('a CLI that does not ask for the workspace default gets the candidates inst
       {
         id: shared.id,
         name: 'house-style',
+        title: 'house-style',
         description: "Writes the weekly report from the team's notes.",
       },
     ],

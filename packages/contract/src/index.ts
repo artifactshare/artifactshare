@@ -684,6 +684,7 @@ export const SkillCheckSchema = z
   .object({
     status: z.enum([
       'match',
+      'chosen',
       'different_skill',
       'older_version',
       'not_read',
@@ -693,7 +694,7 @@ export const SkillCheckSchema = z
       'The skill version the sharer read in the 2 hours before the share.',
     ),
     expected: SkillCheckSkillSchema.optional().describe(
-      "The current version of the destination's default skill.",
+      "The current version of the skill this share should follow: the skill the file's previous version followed, else the destination's default skill.",
     ),
     message: z
       .string()
@@ -1929,10 +1930,14 @@ const SkillVersionNumberSchema = z.coerce.number().int().positive()
 
 export const SkillGetQuerySchema = z.object({
   version: SkillVersionNumberSchema.optional(),
+  choice: z.enum(['default', 'chosen']).optional(),
 })
 
 export const SkillDefaultQuerySchema = z.object({
   project_id: stringId.optional(),
+  artifact_id: ArtifactIdSchema.optional(),
+  name: z.string().min(1).max(200).optional(),
+  none: z.literal('1').optional(),
   workspace_default: z.literal('1').optional(),
 })
 
@@ -1978,6 +1983,7 @@ export type SkillGetResponse = z.infer<typeof SkillGetResponseSchema>
 export const SkillCandidateSchema = z.object({
   id: ArtifactIdSchema,
   name: stringId,
+  title: z.string().optional(),
   description: z.string(),
 })
 export type SkillCandidate = z.infer<typeof SkillCandidateSchema>
@@ -1999,11 +2005,26 @@ export type SkillSourceChangeResponse = z.infer<
   typeof SkillSourceChangeResponseSchema
 >
 
+export const SkillChoiceSourceSchema = z.enum([
+  'requested',
+  'artifact',
+  'project',
+  'user',
+  'workspace',
+])
+export type SkillChoiceSource = z.infer<typeof SkillChoiceSourceSchema>
+
 export const SkillDefaultResponseSchema = z.object({
-  source: z.enum(['project', 'user', 'workspace']).nullable(),
+  source: SkillChoiceSourceSchema.nullable(),
   skill: z.object({ id: ArtifactIdSchema, name: stringId }).nullable(),
   candidates: z.array(SkillCandidateSchema).optional(),
   more_candidates: z.boolean().optional(),
+  name_match: z
+    .enum(['none', 'many'])
+    .optional()
+    .describe(
+      'Present when a skill was asked for by name or title: none when no skill matches it, many when several do. candidates then lists the skills to ask the user about.',
+    ),
 })
 export type SkillDefaultResponse = z.infer<typeof SkillDefaultResponseSchema>
 

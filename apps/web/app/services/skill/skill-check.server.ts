@@ -11,14 +11,13 @@ import { isoMsAgo, nowIso } from '~/lib/datetime'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import type { SessionUser } from '~/lib/user'
-import { openShareable } from '~/modules/access'
 import type { DB } from '~/types/db'
 import {
   SKILL_READ_WINDOW_MS,
   checkSkill,
-  type SkillReadCandidate,
+  type SkillDecision,
 } from './skill-check'
-import { resolveDefaultSkill, type SkillReader } from './skill-read.server'
+import { skillToFollow, type SkillReader } from './skill-read.server'
 
 export function cliSkillWriter(
   user: SessionUser,
@@ -41,22 +40,28 @@ export async function recordSkillCheck(
     if (!(await isFlagOn('skills', { workspaceId: writer.user.workspaceId })))
       return null
     const sharedAt = nowIso()
-    const [projectId, reads] = await Promise.all([
-      fileProjectId(db, writer.user.id, shared.artifactId, sharedAt),
-      recentSkillReads(db, writer.user.id),
+    const [decisions, toFollow] = await Promise.all([
+      recentSkillDecisions(db, writer.user.id),
+      skillToFollow(db, writer, {
+        artifactId: shared.artifactId,
+        beforeVersionId: shared.versionId,
+      }),
     ])
-    const destination = await resolveDefaultSkill(db, writer, projectId)
     const { read, check } = checkSkill({
       sharedAt,
       agentProfileId: writer.agent?.agentProfileId ?? null,
-      reads,
+      decisions,
       expected:
-        destination.kind === 'ok'
+        toFollow.kind === 'ok'
           ? {
-              skillId: destination.skill.id,
-              name: destination.skill.name,
-              versionId: destination.skill.version.id,
-              version: destination.skill.version.number,
+              from:
+                toFollow.source === 'artifact' ? 'previous_version' : 'default',
+              skill: {
+                skillId: toFollow.skill.id,
+                name: toFollow.skill.name,
+                versionId: toFollow.skill.version.id,
+                version: toFollow.skill.version.number,
+              },
             }
           : null,
       shared: {
@@ -86,70 +91,69 @@ export async function recordSkillCheck(
   }
 }
 
-async function fileProjectId(
+async function recentSkillDecisions(
   db: Kysely<DB>,
   userId: string,
-  artifactId: string,
-  now: string,
-): Promise<string | null> {
-  const opened = await openShareable(
-    db,
-    { shareableId: artifactId, viewerUserId: userId, now },
-    (shareable) =>
-      shareable
-        .innerJoin(
-          'artifact_containers',
-          'artifact_containers.id',
-          'shareables.container_id',
-        )
-        .select(['artifact_containers.id', 'artifact_containers.kind']),
-  )
-  return opened.kind === 'open' && opened.shareable.kind === 'project'
-    ? opened.shareable.id
-    : null
-}
-
-async function recentSkillReads(
-  db: Kysely<DB>,
-  userId: string,
-): Promise<SkillReadCandidate[]> {
-  const rows = await db
-    .selectFrom('skill_reads')
-    .innerJoin('versions', 'versions.id', 'skill_reads.version_id')
-    .innerJoin(
-      'skill_versions',
-      'skill_versions.version_id',
-      'skill_reads.version_id',
-    )
-    .select([
-      'skill_reads.id',
-      'skill_reads.agent_profile_id',
-      'skill_reads.read_at',
-      'skill_reads.skill_shareable_id',
-      'skill_reads.version_id',
-      'versions.number',
-      'skill_versions.name',
-    ])
-    .where('skill_reads.user_id', '=', userId)
-    .where('skill_reads.read_at', '>=', isoMsAgo(SKILL_READ_WINDOW_MS))
-    .orderBy('skill_reads.read_at', 'desc')
-    .limit(100)
-    .execute()
-  return rows.flatMap((row) =>
-    row.number === null
-      ? []
-      : [
-          {
-            id: row.id,
-            agentProfileId: row.agent_profile_id,
-            readAt: row.read_at,
-            skill: {
-              skillId: row.skill_shareable_id,
-              name: row.name,
-              versionId: row.version_id,
-              version: row.number,
+): Promise<SkillDecision[]> {
+  const since = isoMsAgo(SKILL_READ_WINDOW_MS)
+  const [reads, declines] = await Promise.all([
+    db
+      .selectFrom('skill_reads')
+      .innerJoin('versions', 'versions.id', 'skill_reads.version_id')
+      .innerJoin(
+        'skill_versions',
+        'skill_versions.version_id',
+        'skill_reads.version_id',
+      )
+      .select([
+        'skill_reads.id',
+        'skill_reads.agent_profile_id',
+        'skill_reads.read_at',
+        'skill_reads.choice',
+        'skill_reads.skill_shareable_id',
+        'skill_reads.version_id',
+        'versions.number',
+        'skill_versions.name',
+      ])
+      .where('skill_reads.user_id', '=', userId)
+      .where('skill_reads.read_at', '>=', since)
+      .orderBy('skill_reads.read_at', 'desc')
+      .limit(100)
+      .execute(),
+    db
+      .selectFrom('skill_declines')
+      .select(['id', 'agent_profile_id', 'declined_at'])
+      .where('user_id', '=', userId)
+      .where('declined_at', '>=', since)
+      .orderBy('declined_at', 'desc')
+      .limit(100)
+      .execute(),
+  ])
+  return [
+    ...reads.flatMap((row): SkillDecision[] =>
+      row.number === null
+        ? []
+        : [
+            {
+              kind: 'read',
+              id: row.id,
+              agentProfileId: row.agent_profile_id,
+              at: row.read_at,
+              choice: row.choice,
+              skill: {
+                skillId: row.skill_shareable_id,
+                name: row.name,
+                versionId: row.version_id,
+                version: row.number,
+              },
             },
-          },
-        ],
-  )
+          ],
+    ),
+    ...declines.map((row): SkillDecision => ({
+      kind: 'declined',
+      id: row.id,
+      agentProfileId: row.agent_profile_id,
+      at: row.declined_at,
+    })),
+  ]
 }

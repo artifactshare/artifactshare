@@ -2078,6 +2078,16 @@ const skillReadArgs = {
     description:
       "Read this project's default skill, by id or exact name (default: the directory's default project)",
   },
+  name: {
+    type: 'string',
+    description:
+      'Read the skill with this name or title, as the user gave it (case and full-width letters do not matter)',
+  },
+  artifact: {
+    type: 'string',
+    description:
+      'Read the skill the latest version of this file followed, by ID or URL, when updating it',
+  },
   skillVersion: {
     type: 'string',
     toKebab: true,
@@ -2098,14 +2108,28 @@ const skillGetDefinition = define({
       description: 'Skill ID or URL (default: the default skill)',
     },
     ...skillReadArgs,
+    none: {
+      type: 'boolean',
+      description:
+        'Record that the user asked to write without any skill, and read none',
+    },
   },
   examples: `npx --yes @artifactshare/cli skill get --project <project-id> --json
 npx --yes @artifactshare/cli skill get --json
+npx --yes @artifactshare/cli skill get --name "<name or title the user gave>" --json
+npx --yes @artifactshare/cli skill get --artifact <file-id> --json
+npx --yes @artifactshare/cli skill get --none --json
 npx --yes @artifactshare/cli skill get <skill-id> --skill-version 2 --json
 
 Without a skill, the skill is the default of --project, else of the directory's
-default project, else your own default. data.source says which (project, user,
-or requested); data.skill is null when there is none: write without one.
+default project, else your own default, else the workspace's. When the user
+names a skill, pass --name with that name or title. When updating a file, pass
+--artifact with its ID: the skill its latest version followed comes first.
+When the user says to write without a skill, run --none before writing.
+data.source says where the skill came from (requested, artifact, project, user,
+or workspace); data.skill is null when there is none: write without one.
+data.name_match none or many means --name matched no skill or several: ask the
+user which of data.candidates to use.
 data.skill.skill_md is the SKILL.md to follow; data.skill.files lists each file
 with its sha256, and script: true on each script. Read a reference with skill
 file; run a script from the folder skill path gives. data.skill.scripts_approved is false

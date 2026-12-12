@@ -119,6 +119,80 @@ const MCP_OWNER_CONTRACTS = [
   'mcp_recovery',
 ]
 
+const COMMON_CLI_OPTIONS = new Set([
+  '--help',
+  '--version',
+  '--json',
+  '--base-url',
+  '--token',
+  '--profile',
+  '--allow-plaintext-token-store',
+  '--insecure-localhost',
+])
+const POSITIONAL = '<positional>'
+const INPUT_PARITY_PENDING = new Set([
+  'cap:artifacts get',
+  'cap:artifacts list',
+  'cap:comments delete',
+  'cap:comments edit',
+  'cap:comments list',
+  'cap:comments post',
+  'cap:comments reopen',
+  'cap:comments resolve',
+  'cap:delete',
+  'cap:edit',
+  'cap:projects create',
+  'cap:projects edit',
+  'cap:projects list',
+  'cap:share',
+  'cap:update',
+  'cap:append',
+  'cap:whoami',
+])
+
+export function inputParityErrors(row) {
+  const both = row.cli_commands?.length && row.mcp_tools?.length
+  const parity = row.input_parity
+  if (!both)
+    return parity
+      ? [`${row.id}: input_parity needs both a CLI command and an MCP tool`]
+      : []
+  if (!parity)
+    return INPUT_PARITY_PENDING.has(row.id)
+      ? []
+      : [
+          `${row.id}: missing input_parity between ${row.mcp_tools.join(', ')} and ${row.cli_commands.join(', ')}`,
+        ]
+  const errors = []
+  const inputs = row.surfaces?.mcp_tools?.contract_identifiers?.mcp_input ?? []
+  const options = new Set(Object.values(row.cli_options ?? {}).flat())
+  const mcpToCli = parity.mcp_to_cli ?? {}
+  for (const input of inputs)
+    if (!(input in mcpToCli))
+      errors.push(
+        `${row.id}: MCP input ${input} has no CLI counterpart in input_parity`,
+      )
+  for (const [input, option] of Object.entries(mcpToCli)) {
+    if (!inputs.includes(input))
+      errors.push(`${row.id}: input_parity names unknown MCP input ${input}`)
+    if (option !== POSITIONAL && !options.has(option))
+      errors.push(
+        `${row.id}: input_parity maps ${input} to ${option}, which the CLI does not have`,
+      )
+  }
+  const mapped = new Set(Object.values(mcpToCli))
+  for (const option of options)
+    if (
+      !COMMON_CLI_OPTIONS.has(option) &&
+      !mapped.has(option) &&
+      !parity.cli_only?.[option]?.trim()
+    )
+      errors.push(
+        `${row.id}: CLI option ${option} has no MCP counterpart; map it in input_parity.mcp_to_cli or say why in input_parity.cli_only`,
+      )
+  return errors
+}
+
 function cellIdentifiers(cell) {
   return cell?.identifiers ?? (cell?.identifier ? [cell.identifier] : [])
 }
@@ -238,6 +312,7 @@ export function validateCapabilityMatrix({
           errors.push(`${row.id}: invalid CLI contract cli_auth`)
       }
     }
+    errors.push(...inputParityErrors(row))
     for (const allowance of row.literal_allowances ?? [])
       if (!allowance.text?.trim() || !allowance.reason?.trim())
         errors.push(`${row.id}: literal allowance requires text and reason`)

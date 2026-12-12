@@ -156,7 +156,7 @@ export const CLI_README_COMMANDS = [
   ],
   [
     'skill get [skill]',
-    "Read the skill to follow before writing: with no skill, the default skill of `--project` (else the directory's default project), else your own, else the workspace's; `data.skill` is null when there is none, and `data.candidates` lists skills you can open. Works only where the workspace has skills turned on",
+    "Read the skill to follow before writing: with no skill, the default skill of `--project` (else the directory's default project), else your own, else the workspace's; `--name` reads the skill the user named by name or title, `--artifact` the skill a file you update followed, and `--none` records that the user asked for no skill. `data.skill` is null when there is none, and `data.candidates` lists skills you can open. Works only where the workspace has skills turned on",
   ],
   [
     'skill file <path>',

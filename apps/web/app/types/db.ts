@@ -156,6 +156,7 @@ export interface DB {
   user_default_skills: UserDefaultSkillsTable
   workspace_skill_settings: WorkspaceSkillSettingsTable
   skill_reads: SkillReadsTable
+  skill_declines: SkillDeclinesTable
   version_skills: VersionSkillsTable
   skill_runs: SkillRunsTable
   comment_post_windows: CommentPostWindowsTable
@@ -704,6 +705,15 @@ interface SkillReadsTable {
   surface: 'cli' | 'mcp'
   agent_profile_id: string | null
   read_at: string
+  choice: Generated<'default' | 'chosen'>
+}
+
+interface SkillDeclinesTable {
+  id: string
+  user_id: string
+  surface: 'cli' | 'mcp'
+  agent_profile_id: string | null
+  declined_at: string
 }
 
 interface VersionSkillsTable {

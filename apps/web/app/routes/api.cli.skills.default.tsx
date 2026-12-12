@@ -4,6 +4,7 @@ import {
   SkillDefaultSetRequestSchema,
   SkillDefaultSetResponseSchema,
 } from '@artifactshare/contract'
+import type { z } from 'zod'
 import {
   errorResponse,
   methodNotAllowed,
@@ -21,8 +22,10 @@ import {
   type SetDefaultSkillResult,
 } from '~/services/skill/skill-defaults.server'
 import {
-  resolveDefaultSkill,
+  chooseSkill,
   skillCandidates,
+  type SkillReader,
+  type SkillRequest,
 } from '~/services/skill/skill-read.server'
 import {
   skillReadErrorResponse,
@@ -44,39 +47,88 @@ export async function loader({ context, url }: Route.LoaderArgs) {
     )
   const query = SkillDefaultQuerySchema.safeParse({
     project_id: url.searchParams.get('project_id') ?? undefined,
+    artifact_id: url.searchParams.get('artifact_id') ?? undefined,
+    name: url.searchParams.get('name') ?? undefined,
+    none: url.searchParams.get('none') ?? undefined,
     workspace_default: url.searchParams.get('workspace_default') ?? undefined,
   })
   if (!query.success)
-    return errorResponse('invalid-query', 'Invalid project_id.', 400)
+    return errorResponse('invalid-query', 'Invalid skill query.', 400)
+  const request = skillRequest(query.data)
+  if (request === null)
+    return errorResponse(
+      'invalid-query',
+      'Pass one of project_id, artifact_id, name, or none.',
+      400,
+    )
 
   const reader = {
     user,
     surface: 'cli' as const,
     agent: cliAgentAuthority(getCliAuthority(context)),
   }
-  const body = await withDb(async (db) => {
-    const result = await resolveDefaultSkill(
-      db,
-      reader,
-      query.data.project_id ?? null,
-    )
-    if (result.kind === 'project-not-found') return null
-    // compat: CLI 0.26.1 and older reject a workspace source, so they get none.
-    if (
-      result.kind === 'ok' &&
-      (result.source !== 'workspace' || query.data.workspace_default)
-    )
-      return { source: result.source, skill: result.skill }
-    const candidates = await skillCandidates(db, reader)
-    return {
+  const chosen = await withDb((db) => chooseSkill(db, reader, request))
+  switch (chosen.kind) {
+    case 'project-not-found':
+      return refusalResponse('project-not-found')
+    case 'artifact-not-found':
+      return skillReadErrorResponse({ kind: 'not-found' })
+    case 'declined':
+      return Response.json(
+        SkillDefaultResponseSchema.parse({ source: null, skill: null }),
+      )
+    case 'ok':
+      // compat: CLI 0.26.1 and older reject a workspace source, so they get none.
+      if (chosen.source !== 'workspace' || query.data.workspace_default)
+        return Response.json(
+          SkillDefaultResponseSchema.parse({
+            source: chosen.source,
+            skill: { id: chosen.skill.id, name: chosen.skill.name },
+          }),
+        )
+      return await candidatesResponse(reader)
+    case 'no-skill':
+      return Response.json(
+        SkillDefaultResponseSchema.parse({
+          source: null,
+          skill: null,
+          candidates: chosen.candidates,
+          more_candidates: chosen.more,
+          ...(chosen.nameMatch ? { name_match: chosen.nameMatch } : {}),
+        }),
+      )
+    default:
+      return assertNever(chosen)
+  }
+}
+
+async function candidatesResponse(reader: SkillReader): Promise<Response> {
+  const { candidates, more } = await withDb((db) => skillCandidates(db, reader))
+  return Response.json(
+    SkillDefaultResponseSchema.parse({
       source: null,
       skill: null,
-      candidates: candidates.skills,
-      more_candidates: candidates.more,
-    }
-  })
-  if (body === null) return refusalResponse('project-not-found')
-  return Response.json(SkillDefaultResponseSchema.parse(body))
+      candidates,
+      more_candidates: more,
+    }),
+  )
+}
+
+function skillRequest(
+  query: z.infer<typeof SkillDefaultQuerySchema>,
+): SkillRequest | null {
+  const given = [
+    query.project_id,
+    query.artifact_id,
+    query.name,
+    query.none,
+  ].filter((value) => value !== undefined)
+  if (given.length > 1) return null
+  if (query.none) return { kind: 'none' }
+  if (query.name !== undefined) return { kind: 'name', name: query.name }
+  if (query.artifact_id !== undefined)
+    return { kind: 'artifact', artifactId: query.artifact_id }
+  return { kind: 'default', projectId: query.project_id ?? null }
 }
 
 export async function action({ request, context }: Route.ActionArgs) {

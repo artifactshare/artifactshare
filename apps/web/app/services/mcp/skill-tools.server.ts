@@ -1,20 +1,21 @@
 import {
   ArtifactIdSchema,
+  SkillChoiceSourceSchema,
   SkillGetResponseSchema,
+  type SkillChoiceSource,
   type SkillGetResponse,
 } from '@artifactshare/contract'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { assertNever } from '~/lib/assert-never'
 import {
-  getDefaultSkill,
+  chooseSkill,
   getSkill,
-  getSkillByName,
+  readChosenSkill,
   readSkillFile,
-  skillCandidates,
-  type DefaultSkillSource,
-  type SkillCandidate,
+  type ChooseSkillResult,
   type SkillReader,
+  type SkillRequest,
 } from '~/services/skill/skill-read.server'
 import {
   SKILL_NOT_APPROVED_MESSAGE,
@@ -54,7 +55,7 @@ import {
 } from './tool-support.server'
 
 export const SKILL_INSTRUCTIONS =
-  "Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill) and follow the SKILL.md it returns. Read only the reference files it needs with read_skill_file. Run the skill's scripts with run_skill_script, and share a file a script wrote by passing its output_ref to share_artifact instead of copying the content. When a script cannot run here, the result names what it needed and gives local_command to run it on the user's machine; if you cannot run commands there, follow SKILL.md's fallback for that step and tell the user the step was skipped."
+  "Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill; when updating a file, with its artifact_id) and follow the SKILL.md it returns. When the user names a skill, pass that name; when the user says to write without a skill, pass none true. Read only the reference files it needs with read_skill_file. Run the skill's scripts with run_skill_script, and share a file a script wrote by passing its output_ref to share_artifact instead of copying the content. When a script cannot run here, the result names what it needed and gives local_command to run it on the user's machine; if you cannot run commands there, follow SKILL.md's fallback for that step and tell the user the step was skipped."
 
 const SKILL_OUTPUT = z.object({
   id: z.string(),
@@ -82,17 +83,19 @@ const SKILL_OUTPUT = z.object({
 const SKILL_CANDIDATE_OUTPUT = z.object({
   id: z.string(),
   name: z.string(),
+  title: z.string(),
   description: z.string(),
 })
 
 const GET_SKILL_OUTPUT_SCHEMA = {
-  source: z.enum(['requested', 'project', 'user', 'workspace']).nullable(),
+  source: SkillChoiceSourceSchema.nullable(),
   skill: mcpOutputField(
     SKILL_OUTPUT.nullable(),
     SkillGetResponseSchema.nullable(),
   ),
   candidates: z.array(SKILL_CANDIDATE_OUTPUT).optional(),
   more_candidates: z.boolean().optional(),
+  name_match: z.enum(['none', 'many']).optional(),
 }
 
 const UPDATE_SKILL_OUTPUT_SCHEMA = {
@@ -258,7 +261,7 @@ export function registerSkillTools(
     {
       title: 'Get skill',
       description: toolDescription(
-        `Read the skill to follow before writing a document. Pass project_id for the destination project: it returns the project's default skill, else your own, else the workspace's. Omit project_id for your own default skill, else the workspace's. Pass skill_id (and optionally version) or name for a specific skill. The result has SKILL.md and the list of the skill's files; skill is null when there is none to follow, and then candidates lists skills of the workspace you can open, by name and description: when one fits the document, read it by skill_id. ${SKILL_INSTRUCTIONS}`,
+        `Read the skill to follow before writing a document. Pass project_id for the destination project: it returns the project's default skill, else your own, else the workspace's. Omit project_id for your own default skill, else the workspace's. When updating a file, pass its artifact_id instead: it returns the skill the file's latest version followed, else the defaults of the file's project. When the user names a skill, pass name; pass skill_id (and optionally version) for a skill you know by id. When the user says to write without a skill, pass none true and write without one. The result has SKILL.md and the list of the skill's files; skill is null when there is none to follow, and then candidates lists skills of the workspace you can open, by name, title, and description: when one fits the document, read it by skill_id. name_match none or many means the name matched no skill or several: ask the user which of candidates to use. ${SKILL_INSTRUCTIONS}`,
       ),
       outputSchema: GET_SKILL_OUTPUT_SCHEMA,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -268,6 +271,9 @@ export function registerSkillTools(
           .min(1)
           .optional()
           .describe('The destination project id from list_projects.'),
+        artifact_id: ArtifactIdSchema.optional().describe(
+          'The file you are updating: read the skill its latest version followed.',
+        ),
         skill_id: ArtifactIdSchema.optional().describe(
           'A specific skill to read instead of the default.',
         ),
@@ -277,9 +283,15 @@ export function registerSkillTools(
           .max(200)
           .optional()
           .describe(
-            "A specific skill to read by its name, such as the name of one of candidates. Case doesn't matter.",
+            "A specific skill to read by the name or title the user gave. Case and full-width or half-width letters don't matter.",
           ),
         version: versionInput,
+        none: z
+          .literal(true)
+          .optional()
+          .describe(
+            'The user said to write without any skill: record that and read none.',
+          ),
       },
     },
     async (args) => {
@@ -287,60 +299,40 @@ export function registerSkillTools(
       if (limited) return limited
       const skillReader = await reader()
       if (!skillReader) return unresolvedUserError()
-      if (args.name !== undefined) {
-        if (args.skill_id !== undefined || args.version !== undefined)
-          return toolError({
-            code: 'invalid-input',
-            message: 'Pass name alone, without skill_id or version.',
-            recoverable_by: 'agent',
-          })
-        const result = await getSkillByName(ctx.db, skillReader, args.name)
-        if (result.kind === 'ambiguous')
-          return toolError({
-            code: 'ambiguous-skill-name',
-            message: `${result.matches.length} skills have that name: ${result.matches.map((match) => `${match.name} (skill_id ${match.id})`).join(', ')}.`,
-            recoverable_by: 'agent',
-            hint: 'Pass the skill_id of the one you mean.',
-          })
+      const given = [
+        args.project_id,
+        args.artifact_id,
+        args.skill_id,
+        args.name,
+        args.none,
+      ].filter((value) => value !== undefined)
+      if (given.length > 1)
+        return toolError({
+          code: 'invalid-input',
+          message:
+            'Pass one of project_id, artifact_id, skill_id, name, or none.',
+          recoverable_by: 'agent',
+        })
+      if (args.version !== undefined && args.skill_id === undefined)
+        return toolError({
+          code: 'invalid-input',
+          message: 'version needs skill_id.',
+          recoverable_by: 'agent',
+          hint: 'Pass skill_id with version, or drop version for the default skill.',
+        })
+      if (args.skill_id !== undefined) {
+        const result = await getSkill(
+          ctx.db,
+          skillReader,
+          args.skill_id,
+          args.version ?? null,
+          'chosen',
+        )
         if (result.kind !== 'ok') return skillReadError(result)
         return skillResult('requested', skillGetBody(result.skill, ctx.baseUrl))
       }
-      if (args.skill_id === undefined) {
-        if (args.version !== undefined)
-          return toolError({
-            code: 'invalid-input',
-            message: 'version needs skill_id.',
-            recoverable_by: 'agent',
-            hint: 'Pass skill_id with version, or drop version for the default skill.',
-          })
-        const result = await getDefaultSkill(
-          ctx.db,
-          skillReader,
-          args.project_id ?? null,
-        )
-        if (result.kind === 'none')
-          return noSkillResult(await skillCandidates(ctx.db, skillReader))
-        if (result.kind === 'project-not-found')
-          return toolError({
-            code: 'not-found',
-            message: 'No project with that id is visible to you.',
-            recoverable_by: 'agent',
-            hint: 'Call list_projects for the project ids you can use.',
-          })
-        if (result.kind !== 'ok') return skillReadError(result)
-        return skillResult(
-          result.source,
-          skillGetBody(result.skill, ctx.baseUrl),
-        )
-      }
-      const result = await getSkill(
-        ctx.db,
-        skillReader,
-        args.skill_id,
-        args.version ?? null,
-      )
-      if (result.kind !== 'ok') return skillReadError(result)
-      return skillResult('requested', skillGetBody(result.skill, ctx.baseUrl))
+      const chosen = await chooseSkill(ctx.db, skillReader, skillRequest(args))
+      return await chosenSkillResult(ctx, skillReader, chosen)
     },
   )
 
@@ -538,8 +530,63 @@ export function registerSkillTools(
   )
 }
 
+function skillRequest(args: {
+  project_id?: string
+  artifact_id?: string
+  name?: string
+  none?: true
+}): SkillRequest {
+  if (args.none) return { kind: 'none' }
+  if (args.name !== undefined) return { kind: 'name', name: args.name }
+  if (args.artifact_id !== undefined)
+    return { kind: 'artifact', artifactId: args.artifact_id }
+  return { kind: 'default', projectId: args.project_id ?? null }
+}
+
+async function chosenSkillResult(
+  ctx: McpRequestContext,
+  skillReader: SkillReader,
+  chosen: ChooseSkillResult,
+): Promise<ToolTextResult> {
+  switch (chosen.kind) {
+    case 'ok': {
+      const read = await readChosenSkill(ctx.db, skillReader, chosen)
+      if (read.kind !== 'ok') return skillReadError(read)
+      return skillResult(chosen.source, skillGetBody(read.skill, ctx.baseUrl))
+    }
+    case 'declined':
+      return {
+        content: [
+          {
+            type: 'text',
+            text: 'Recorded that the user asked for no skill. Write without one.',
+          },
+        ],
+        structuredContent: { source: null, skill: null },
+      }
+    case 'no-skill':
+      return noSkillResult(chosen)
+    case 'project-not-found':
+      return toolError({
+        code: 'not-found',
+        message: 'No project with that id is visible to you.',
+        recoverable_by: 'agent',
+        hint: 'Call list_projects for the project ids you can use.',
+      })
+    case 'artifact-not-found':
+      return toolError({
+        code: 'not-found',
+        message: 'No file with that artifact_id is visible to you.',
+        recoverable_by: 'agent',
+        hint: 'Pass the id of the file you are updating, or project_id instead.',
+      })
+    default:
+      return assertNever(chosen)
+  }
+}
+
 function skillResult(
-  source: 'requested' | DefaultSkillSource,
+  source: SkillChoiceSource,
   skill: SkillGetResponse,
 ): ToolTextResult {
   return {
@@ -548,51 +595,61 @@ function skillResult(
   }
 }
 
-function noSkillResult(candidates: {
-  skills: SkillCandidate[]
-  more: boolean
-}): ToolTextResult {
-  const listed = candidates.skills.map(
+function noSkillResult(
+  found: Extract<ChooseSkillResult, { kind: 'no-skill' }>,
+): ToolTextResult {
+  const listed = found.candidates.map(
     (candidate) =>
-      `- ${candidate.name} (skill_id ${candidate.id}): ${candidate.description}`,
+      `- ${candidate.title} (name ${candidate.name}, skill_id ${candidate.id}): ${candidate.description}`,
   )
+  const more = found.more
+    ? ['', 'More skills exist; pass name to read one that is not listed.']
+    : []
   const text =
-    listed.length === 0
-      ? 'No skill to follow here: no default skill is set for the project, for you, or for the workspace, and the workspace has no skills you can open. Write without one.'
-      : [
-          'No default skill is set for the project, for you, or for the workspace. These skills of the workspace may fit. If one matches the document, read it with get_skill skill_id; if none does, write without one.',
+    found.nameMatch === 'many'
+      ? [
+          'Several skills have that name or title. Ask the user which one to use, then read it with get_skill skill_id.',
           '',
           ...listed,
-          ...(candidates.more
-            ? [
-                '',
-                'More skills exist; pass name to read one that is not listed.',
-              ]
-            : []),
+          ...more,
         ].join('\n')
+      : found.nameMatch === 'none'
+        ? [
+            'No skill you can open has that name or title. Ask the user which skill they meant; these are skills of the workspace.',
+            '',
+            ...listed,
+            ...more,
+          ].join('\n')
+        : listed.length === 0
+          ? 'No skill to follow here: no default skill is set for the project, for you, or for the workspace, and the workspace has no skills you can open. Write without one.'
+          : [
+              'No default skill is set for the project, for you, or for the workspace. These skills of the workspace may fit. If one matches the document, read it with get_skill skill_id; if none does, write without one.',
+              '',
+              ...listed,
+              ...more,
+            ].join('\n')
   return {
     content: [{ type: 'text', text }],
     structuredContent: {
       source: null,
       skill: null,
-      candidates: candidates.skills,
-      more_candidates: candidates.more,
+      candidates: found.candidates,
+      more_candidates: found.more,
+      ...(found.nameMatch ? { name_match: found.nameMatch } : {}),
     },
   }
 }
 
-function skillText(
-  source: 'requested' | DefaultSkillSource,
-  skill: SkillGetResponse,
-): string {
-  const origin =
-    source === 'project'
-      ? "This is the destination project's default skill."
-      : source === 'user'
-        ? 'This is your own default skill.'
-        : source === 'workspace'
-          ? "This is the workspace's default skill."
-          : 'This is the skill you asked for.'
+const SKILL_ORIGIN: Record<SkillChoiceSource, string> = {
+  requested: 'This is the skill you asked for.',
+  artifact: "This is the skill the file's latest version followed.",
+  project: "This is the destination project's default skill.",
+  user: 'This is your own default skill.',
+  workspace: "This is the workspace's default skill.",
+}
+
+function skillText(source: SkillChoiceSource, skill: SkillGetResponse): string {
+  const origin = SKILL_ORIGIN[source]
   const files = skill.files
     .filter((file) => file.path !== '/SKILL.md')
     .map((file) => {

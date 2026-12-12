@@ -15,6 +15,7 @@ import {
   SkillGetResponseSchema,
   skillFolderSha256,
   type SkillCandidate,
+  type SkillChoiceSource,
   type SkillGetResponse,
 } from '@artifactshare/contract'
 import {
@@ -61,15 +62,19 @@ type Outcome<T> = { data: T; error?: never } | { error: CliError; data?: never }
 type SkillRequest = {
   skillId: string | null
   project: string | undefined
+  artifactId: string | null
+  name: string | null
+  none: boolean
   version: number | null
 }
 
 type ChosenSkill = {
-  source: 'requested' | 'project' | 'user' | 'workspace' | null
+  source: SkillChoiceSource | null
   project_id: string | null
   skill_id: string | null
   candidates?: SkillCandidate[]
   more_candidates?: boolean
+  name_match?: 'none' | 'many'
 }
 
 const CACHE_ID = /^[A-Za-z0-9_-]+$/u
@@ -97,6 +102,7 @@ export async function runSkillGet(
         call,
         parsed.options,
         chosen.skill_id,
+        readChoice(chosen),
         request.data.version,
       )
       if (skill.error) return skill
@@ -176,6 +182,7 @@ export async function runSkillPath(
         call,
         parsed.options,
         chosen.skill_id,
+        readChoice(chosen),
         request.data.version,
       )
       if (skill.error) return skill
@@ -354,16 +361,31 @@ function skillRequest(
   if (skill && !skillId) return { error: targetResolutionError(skill, command) }
   const project =
     typeof options.project === 'string' ? options.project : undefined
-  if (skillId && project !== undefined)
+  const artifact =
+    typeof options.artifact === 'string' ? options.artifact : undefined
+  const artifactId = artifact ? resolveArtifactId(artifact) : null
+  if (artifact && !artifactId)
+    return { error: targetResolutionError(artifact, command) }
+  const name =
+    typeof options.name === 'string' && options.name.trim() !== ''
+      ? options.name.trim()
+      : null
+  const none = options.none === true
+  const given = [skillId, project, artifactId, name, none || undefined].filter(
+    (value) => value !== null && value !== undefined,
+  )
+  if (given.length > 1)
     return {
       error: validationError(
-        'Pass a skill or --project, not both.',
-        "A named skill is read as it is; --project reads that project's default skill.",
+        'Pass only one of a skill, --name, --artifact, --project, or --none.',
+        "A skill or --name reads that skill; --artifact reads the skill the file you update followed; --project reads that project's default skill; --none records that the user asked for no skill.",
       ),
     }
   const version = options.skillVersion
   if (version === undefined)
-    return { data: { skillId, project, version: null } }
+    return {
+      data: { skillId, project, artifactId, name, none, version: null },
+    }
   if (typeof version !== 'string' || !/^[1-9][0-9]*$/u.test(version))
     return {
       error: validationError(
@@ -378,7 +400,16 @@ function skillRequest(
         'Pass the skill ID together with the version number.',
       ),
     }
-  return { data: { skillId, project, version: Number(version) } }
+  return {
+    data: {
+      skillId,
+      project,
+      artifactId,
+      name,
+      none,
+      version: Number(version),
+    },
+  }
 }
 
 async function chooseSkill(
@@ -401,10 +432,13 @@ async function chooseSkill(
     if (found.error) return found
     projectId = found.data
   }
+  const query = new URLSearchParams({ workspace_default: '1' })
+  if (request.none) query.set('none', '1')
+  else if (request.name) query.set('name', request.name)
+  else if (request.artifactId) query.set('artifact_id', request.artifactId)
+  else if (projectId) query.set('project_id', projectId)
   const resolved = await apiGet(
-    projectId
-      ? `/api/cli/skills/default?workspace_default=1&project_id=${encodeURIComponent(projectId)}`
-      : '/api/cli/skills/default?workspace_default=1',
+    `/api/cli/skills/default?${query}`,
     call.token,
     options,
     call.init,
@@ -418,7 +452,8 @@ async function chooseSkill(
   return {
     data: {
       source: resolved.body.source,
-      project_id: projectId,
+      project_id:
+        request.none || request.name || request.artifactId ? null : projectId,
       skill_id: resolved.body.skill?.id ?? null,
       ...(resolved.body.candidates
         ? {
@@ -426,18 +461,30 @@ async function chooseSkill(
             more_candidates: resolved.body.more_candidates ?? false,
           }
         : {}),
+      ...(resolved.body.name_match
+        ? { name_match: resolved.body.name_match }
+        : {}),
     },
   }
+}
+
+function readChoice(chosen: ChosenSkill): 'default' | 'chosen' {
+  return chosen.source === 'requested' ? 'chosen' : 'default'
 }
 
 async function fetchSkill(
   call: AuthenticatedCall,
   options: CliOptions,
   skillId: string,
+  choice: 'default' | 'chosen',
   version: number | null,
 ): Promise<Outcome<SkillGetResponse>> {
+  const query = new URLSearchParams({
+    ...(version ? { version: String(version) } : {}),
+    choice,
+  })
   const result = await apiGet(
-    `/api/cli/skills/${encodeURIComponent(skillId)}${version ? `?version=${version}` : ''}`,
+    `/api/cli/skills/${encodeURIComponent(skillId)}?${query}`,
     call.token,
     options,
     call.init,
