@@ -1,5 +1,6 @@
 import type { SubmissionResult } from '@conform-to/react/future'
 import { useState, type FormEvent } from 'react'
+import { useSubmitLock } from '~/hooks/use-submit-lock'
 import type { TKey } from '~/i18n/messages'
 
 type Invalid = { result: SubmissionResult<TKey[]> }
@@ -22,6 +23,7 @@ export function useSettingsFormResult<Data extends Invalid | Outcome>(
   pending: boolean,
 ) {
   const [editedAfter, setEditedAfter] = useState<Data>()
+  const submitLock = useSubmitLock(pending, data)
   return {
     lastResult: data && isInvalid(data) ? data.result : null,
     outcome:
@@ -34,11 +36,7 @@ export function useSettingsFormResult<Data extends Invalid | Outcome>(
       props: Props,
     ) => ({
       ...props,
-      'aria-busy': pending || undefined,
-      onSubmit: (event: FormEvent<HTMLFormElement>) => {
-        if (pending) event.preventDefault()
-        else props.onSubmit(event)
-      },
+      ...submitLock(props.onSubmit),
       onChange: () => setEditedAfter(data),
     }),
   }

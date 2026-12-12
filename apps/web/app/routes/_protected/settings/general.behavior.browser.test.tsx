@@ -147,6 +147,35 @@ test('a name the server refuses is marked on the name field, and changing it cle
   await expect.element(page.getByText(TOO_LONG)).not.toBeInTheDocument()
 })
 
+test('after an answer comes back at once, the corrected name can be sent again', async () => {
+  let answered = 0
+  const posted = await mount(async (form) =>
+    ++answered === 1
+      ? data(
+          {
+            intent: 'update-workspace-name',
+            result: report<TKey[]>(parseSubmission(form), {
+              error: {
+                fieldErrors: { workspaceName: ['team.workspace.name.tooLong'] },
+              },
+            }),
+          },
+          { status: 400 },
+        )
+      : saved(),
+  )
+  await nameInput().fill('Sample Holdings')
+  await saveButton().click()
+  await expect.element(nameInput()).toHaveAccessibleDescription(TOO_LONG)
+  await nameInput().fill('Sample')
+  await saveButton().click()
+  await expect.element(page.getByText(SAVED)).toBeVisible()
+  expect(posted.map((form) => form.get('workspaceName'))).toEqual([
+    'Sample Holdings',
+    'Sample',
+  ])
+})
+
 test('while saving, the button keeps focus and names the wait, and one request goes out', async () => {
   let release: () => void = () => {}
   const posted = await mount(async () => {

@@ -43,15 +43,19 @@ export function generateBotEmail(
   return `bot-${local}@${BOT_EMAIL_DOMAIN}`
 }
 
-const BOT_NAME_MIN_LENGTH = 1
 const BOT_NAME_MAX_LENGTH = 30
 
 const FORBIDDEN_NAME_CHARS = /[\p{Cc}\p{Cf}]/u
 
-export function normalizeBotDisplayName(input: string): string | null {
-  const normalized = input.trim().normalize('NFC')
-  const length = [...normalized].length
-  if (length < BOT_NAME_MIN_LENGTH || length > BOT_NAME_MAX_LENGTH) return null
-  if (FORBIDDEN_NAME_CHARS.test(normalized)) return null
-  return normalized
+export type BotNameIssue = 'required' | 'too-long' | 'invalid-characters'
+
+export function parseBotDisplayName(
+  input: string,
+): { name: string } | { issue: BotNameIssue } {
+  const name = input.trim().normalize('NFC')
+  const length = [...name].length
+  if (length === 0) return { issue: 'required' }
+  if (length > BOT_NAME_MAX_LENGTH) return { issue: 'too-long' }
+  if (FORBIDDEN_NAME_CHARS.test(name)) return { issue: 'invalid-characters' }
+  return { name }
 }

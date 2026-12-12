@@ -554,7 +554,7 @@ describe('bot member lifecycle on real D1', () => {
       name: 'Deploy',
       projectId: 'proj1',
     })
-    expect(loser.kind).toBe('bot-name-invalid')
+    expect(loser.kind).toBe('bot-name-taken')
     const after = await rawDb
       .prepare("SELECT COUNT(*) AS c FROM users WHERE kind = 'bot'")
       .first<{ c: number }>()

@@ -135,7 +135,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     purpose: '汎用モーダルダイアログ (確認以外)。',
     variants: [],
     upstreamDiff:
-      'DialogContent に [&>*]:min-w-0 を追加 (折り返し不能な子が grid 列をダイアログ幅より広げないため)。',
+      'DialogContent に [&>*]:min-w-0 を追加 (折り返し不能な子が grid 列をダイアログ幅より広げないため)。DialogDescription に text-pretty を追加 (最終行に 1 語だけ残さないため)。',
   },
   {
     file: 'ui/dropdown-menu',
@@ -160,7 +160,8 @@ export const componentCatalog: ComponentCatalogEntry[] = [
       'orientation: vertical / horizontal / responsive',
       'FieldLegend variant: legend / label',
     ],
-    upstreamDiff: null,
+    upstreamDiff:
+      'data-invalid の赤は Field 全体ではなく FieldLabel / FieldTitle だけに付ける (入力した文字や選択肢の文字を赤くしないため)。',
   },
   {
     file: 'ui/input-group',
@@ -178,7 +179,8 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     purpose:
       '単一行テキスト入力 (葉コントロール)。高さ・radius は shadcn 既定。',
     variants: [],
-    upstreamDiff: null,
+    upstreamDiff:
+      'aria-busy な祖先の中で read-only のときは disabled と同じ見た目にする (送信中のフォームで入力が止まっていることを示すため)。',
   },
   {
     file: 'ui/segmented-control',
@@ -260,7 +262,8 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     name: 'Textarea',
     purpose: '複数行テキスト入力。',
     variants: [],
-    upstreamDiff: null,
+    upstreamDiff:
+      'aria-busy な祖先の中で read-only のときは disabled と同じ見た目にする (送信中のフォームで入力が止まっていることを示すため)。',
   },
   {
     file: 'ui/hover-card',

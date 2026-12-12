@@ -3,7 +3,13 @@ import {
   REFRESH_CREDENTIAL_TTL_DAYS,
 } from '@artifactshare/contract'
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
-import { useState } from 'react'
+import {
+  BaseControl,
+  useControl,
+  type FieldMetadata,
+  type FormMetadata,
+} from '@conform-to/react/future'
+import { useState, type ReactNode } from 'react'
 import { useFetcher } from 'react-router'
 import { SettingsBanner } from './settings-banner'
 import { ConfirmActionDialog } from './confirm-action-dialog'
@@ -23,7 +29,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '~/components/ui/dialog'
-import { Field, FieldLabel } from '~/components/ui/field'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '~/components/ui/field'
+import { SubmitButton } from '~/components/form/submit-button'
 import { Input } from '~/components/ui/input'
 import {
   ProjectCandidatePicker,
@@ -45,11 +58,14 @@ import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { writeClipboardText } from '~/lib/clipboard'
 import { BOT_UNUSED_NOTICE_DAYS } from '~/lib/bot-inventory'
+import { botCreateFormSchema, type BotCreateReply } from '~/lib/bot-form'
+import { useForm } from '~/lib/forms'
 import type { TKey } from '~/i18n/messages'
 import type { BotProjectRole, WorkspaceBotRow } from '~/modules/membership'
 import { BotRowMenu } from './bot-row-menu'
+import { useSettingsFormResult } from '../+lib/settings-form-result'
 
-export type BotActionResponse = {
+type BotActionResponse = {
   ok: boolean
   botUserId?: string
   email?: string
@@ -70,6 +86,7 @@ const ERROR_KEYS: Record<string, TKey> = {
   'submission-interrupted': 'settings.submissionInterrupted',
   'not-found': 'team.bots.error.not-found',
   'bot-name-invalid': 'team.bots.error.bot-name-invalid',
+  'bot-name-taken': 'team.bots.error.bot-name-taken',
   'bot-role-invalid': 'project.bots.error.bot-role-invalid',
   'bot-destination-invalid': 'team.bots.error.bot-destination-invalid',
   'bot-owner-invalid': 'team.bots.error.bot-owner-invalid',
@@ -80,6 +97,12 @@ const ERROR_KEYS: Record<string, TKey> = {
   'feature-not-available': 'team.bots.error.feature-not-available',
   forbidden: 'team.bots.error.forbidden',
 }
+
+function botErrorKey(code: string): TKey {
+  return ERROR_KEYS[code] ?? 'team.bots.error.generic'
+}
+
+const CREATE_BOT_OPENER_ID = 'bot-create-open'
 
 export function botStatus(
   bot: Pick<WorkspaceBotRow, 'botStoppedAt' | 'credentialLive'>,
@@ -104,7 +127,6 @@ export function BotSection({
     null,
   )
   useSettingsEntryChangeIgnoringReplace(() => setNotice(null))
-  const [createOpen, setCreateOpen] = useState(false)
   const [removeTarget, setRemoveTarget] = useState<{
     bot: WorkspaceBotRow
     project: BotProjectRole
@@ -134,18 +156,15 @@ export function BotSection({
         ) : null}
       </div>
       {canCreate ? (
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setNotice(null)
-              setCreateOpen(true)
-            }}
-          >
-            {t('team.bots.add')}
-          </Button>
-        </div>
+        <BotCreateEntry
+          onOpen={() => setNotice(null)}
+          onCreated={(name) =>
+            setNotice({
+              intent: 'create',
+              text: t('team.bots.add.success', { name }),
+            })
+          }
+        />
       ) : null}
       <Table>
         <TableHeader className="hidden md:table-header-group">
@@ -330,15 +349,6 @@ export function BotSection({
           onClose={() => setOwnerTarget(null)}
         />
       ) : null}
-      {canCreate ? (
-        <BotCreateDialog
-          onCreated={() =>
-            setNotice({ intent: 'create', text: t('team.status.ok') })
-          }
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-        />
-      ) : null}
 
       {cancelTarget ? (
         <BotActionDialog
@@ -502,7 +512,7 @@ export function BotStatusBadge({
   return <Badge variant="success">{t('team.bots.status.active')}</Badge>
 }
 
-export function FetcherError({
+function FetcherError({
   fetcher,
   variant = 'create',
   overrides = {},
@@ -518,8 +528,7 @@ export function FetcherError({
   const key =
     overrides[code] ??
     (variant === 'reissue' ? REISSUE_ERROR_OVERRIDES[code] : undefined) ??
-    ERROR_KEYS[code] ??
-    'team.bots.error.generic'
+    botErrorKey(code)
   return <SettingsBanner kind="error">{t(key)}</SettingsBanner>
 }
 
@@ -753,111 +762,103 @@ function BotRemoveProjectDialog({
   )
 }
 
-function BotCreateDialog({
+export function useBotCreate() {
+  const fetcher = useFetcher<BotCreateReply>()
+  const pending = fetcher.state !== 'idle'
+  return { fetcher, pending, ...useSettingsFormResult(fetcher.data, pending) }
+}
+
+export function BotCreateDialog({
+  create,
+  action,
+  form,
+  name,
+  description,
+  returnFocusId,
   onCreated,
-  open,
-  onOpenChange,
+  onClose,
+  children,
 }: {
-  onCreated: () => void
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  create: ReturnType<typeof useBotCreate>
+  action: string
+  form: FormMetadata<TKey[]>
+  name: FieldMetadata<string, TKey[]>
+  description: string
+  returnFocusId: string
+  onCreated: (name: string) => void
+  onClose: () => void
+  children: ReactNode
 }) {
   const { t } = useT()
-  const fetcher = useFetcher<BotActionResponse>()
-  const [name, setName] = useState('')
-  const [project, setProject] = useState<ProjectCandidateOption | null>(null)
-  const [dismissedToken, setDismissedToken] = useState<string | null>(null)
-  const token =
-    fetcher.state === 'idle' &&
-    fetcher.data?.token &&
-    fetcher.data.token !== dismissedToken
-      ? fetcher.data.token
-      : null
-
-  const pending = fetcher.state !== 'idle'
+  const { fetcher, pending, outcome, formProps } = create
+  const created = outcome?.ok ? outcome : null
+  const returnFocus = (event: Event) => {
+    event.preventDefault()
+    document.getElementById(returnFocusId)?.focus()
+  }
   return (
     <>
-      <Dialog open={open && !token} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-dvh overflow-y-auto">
+      <Dialog
+        open={!created}
+        onOpenChange={(open) => {
+          if (!open && !pending) onClose()
+        }}
+      >
+        <DialogContent
+          className="max-h-dvh overflow-y-auto"
+          closeDisabled={pending}
+          onCloseAutoFocus={(event) =>
+            created ? event.preventDefault() : returnFocus(event)
+          }
+        >
           <DialogHeader>
             <DialogTitle>{t('team.bots.add.title')}</DialogTitle>
-            <DialogDescription>
-              {t('team.bots.add.projectHint')}
-            </DialogDescription>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
-          <div className="flex min-w-0 flex-col gap-[var(--spacing-4)]">
-            <Field>
-              <FieldLabel htmlFor="bot-name">
-                {t('team.bots.add.nameLabel')}
-              </FieldLabel>
-              <Input
-                id="bot-name"
-                value={name}
-                maxLength={30}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            <fieldset disabled={pending} className="min-w-0">
-              <Field>
-                <FieldLabel id="bot-project-label">
-                  {t('team.bots.add.projectLabel')}
-                </FieldLabel>
-                <ProjectCandidatePicker
-                  id="bot-project"
-                  ariaLabelledBy="bot-project-label"
-                  purpose="bot-destination"
-                  value={project}
-                  onChange={setProject}
+          <fetcher.Form
+            method="post"
+            action={action}
+            {...formProps(form.props)}
+          >
+            <input type="hidden" name="intent" value="create" />
+            <FieldGroup>
+              <BotNameField field={name} readOnly={pending} />
+              {children}
+              {outcome && !outcome.ok ? (
+                <SettingsBanner kind="error">
+                  {t(botErrorKey(outcome.code))}
+                </SettingsBanner>
+              ) : null}
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-disabled={pending || undefined}
+                  className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+                  onClick={() => {
+                    if (!pending) onClose()
+                  }}
+                >
+                  {t('confirm.cancel')}
+                </Button>
+                <SubmitButton
+                  label={t('team.bots.add.submit')}
+                  pendingLabel={t('team.bots.add.creating')}
+                  pending={pending}
+                  className="max-sm:min-h-11"
                 />
-              </Field>
-            </fieldset>
-            <FetcherError fetcher={fetcher} />
-          </div>
-          <DialogFooter>
-            {(!name.trim() || !project) && (
-              <TeamMutedParagraph id="bot-create-guidance">
-                {t(
-                  !name.trim()
-                    ? 'team.bots.add.nameRequired'
-                    : 'team.bots.add.projectRequired',
-                )}
-              </TeamMutedParagraph>
-            )}
-            <Button
-              type="button"
-              aria-describedby={
-                !name.trim() || !project ? 'bot-create-guidance' : undefined
-              }
-              disabled={pending || !name.trim() || !project}
-              onClick={() =>
-                fetcher.submit(
-                  {
-                    intent: 'create',
-                    name,
-                    projectId: project?.id ?? '',
-                  },
-                  {
-                    method: 'post',
-                    action: '/settings/bots',
-                    encType: 'application/json',
-                  },
-                )
-              }
-            >
-              {t('team.bots.add.submit')}
-            </Button>
-          </DialogFooter>
+              </DialogFooter>
+            </FieldGroup>
+          </fetcher.Form>
         </DialogContent>
       </Dialog>
-      {token ? (
+      {created ? (
         <BotTokenDialog
-          onShown={onCreated}
-          token={token}
-          onClose={() => {
-            setDismissedToken(token)
-            setName('')
-            setProject(null)
-            onOpenChange(false)
+          token={created.token}
+          onClose={onClose}
+          onCloseAutoFocus={(event) => {
+            returnFocus(event)
+            onCreated(created.name)
           }}
         />
       ) : null}
@@ -865,14 +866,154 @@ function BotCreateDialog({
   )
 }
 
-export function BotTokenDialog({
+function BotNameField({
+  field,
+  readOnly,
+}: {
+  field: FieldMetadata<string, TKey[]>
+  readOnly: boolean
+}) {
+  const { t } = useT()
+  const error = field.errors?.[0]
+  return (
+    <Field data-invalid={error ? true : undefined}>
+      <FieldLabel htmlFor={field.id}>{t('team.bots.add.nameLabel')}</FieldLabel>
+      <Input
+        id={field.id}
+        name={field.name}
+        defaultValue={field.defaultValue}
+        required
+        autoComplete="off"
+        readOnly={readOnly}
+        aria-invalid={field.ariaInvalid}
+        aria-describedby={
+          error
+            ? `${field.errorId} ${field.descriptionId}`
+            : field.descriptionId
+        }
+      />
+      <FieldDescription id={field.descriptionId}>
+        {t('team.bots.add.nameHint')}
+      </FieldDescription>
+      {error ? (
+        <FieldError id={field.errorId} announce={false}>
+          {t(error)}
+        </FieldError>
+      ) : null}
+    </Field>
+  )
+}
+
+function BotCreateEntry({
+  onOpen,
+  onCreated,
+}: {
+  onOpen: () => void
+  onCreated: (name: string) => void
+}) {
+  const { t } = useT()
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="flex justify-end">
+      <Button
+        id={CREATE_BOT_OPENER_ID}
+        type="button"
+        size="sm"
+        onClick={() => {
+          onOpen()
+          setOpen(true)
+        }}
+      >
+        {t('team.bots.add')}
+      </Button>
+      {open ? (
+        <WorkspaceBotCreateDialog
+          onCreated={onCreated}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function WorkspaceBotCreateDialog({
+  onCreated,
+  onClose,
+}: {
+  onCreated: (name: string) => void
+  onClose: () => void
+}) {
+  const { t } = useT()
+  const create = useBotCreate()
+  const { form, fields } = useForm(botCreateFormSchema, {
+    lastResult: create.lastResult,
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
+  })
+  return (
+    <BotCreateDialog
+      create={create}
+      action="/settings/bots"
+      form={form}
+      name={fields.name}
+      description={t('team.bots.add.projectHint')}
+      returnFocusId={CREATE_BOT_OPENER_ID}
+      onCreated={onCreated}
+      onClose={onClose}
+    >
+      <BotProjectField field={fields.projectId} pending={create.pending} />
+    </BotCreateDialog>
+  )
+}
+
+function BotProjectField({
+  field,
+  pending,
+}: {
+  field: FieldMetadata<string, TKey[]>
+  pending: boolean
+}) {
+  const { t } = useT()
+  const [project, setProject] = useState<ProjectCandidateOption | null>(null)
+  const control = useControl<string>({
+    defaultValue: '',
+    onFocus: () => document.getElementById('bot-project')?.focus(),
+  })
+  const error = field.errors?.[0]
+  return (
+    <Field data-invalid={error ? true : undefined} className="min-w-0">
+      <BaseControl name={field.name} defaultValue="" ref={control.register} />
+      <FieldLabel id="bot-project-label">
+        {t('team.bots.add.projectLabel')}
+      </FieldLabel>
+      <ProjectCandidatePicker
+        id="bot-project"
+        ariaLabelledBy="bot-project-label"
+        ariaDescribedBy={field.ariaDescribedBy}
+        invalid={Boolean(error)}
+        disabled={pending}
+        purpose="bot-destination"
+        value={project}
+        onChange={(next) => {
+          setProject(next)
+          control.change(next?.id ?? '')
+        }}
+      />
+      {error ? (
+        <FieldError id={field.errorId} announce={false}>
+          {t(error)}
+        </FieldError>
+      ) : null}
+    </Field>
+  )
+}
+
+function BotTokenDialog({
   token,
-  onShown,
   onCloseAutoFocus,
   onClose,
 }: {
   onCloseAutoFocus?: (event: Event) => void
-  onShown?: () => void
   token: string
   onClose: () => void
 }) {
@@ -888,7 +1029,6 @@ export function BotTokenDialog({
     >
       <DialogContent
         className="max-h-dvh overflow-y-auto"
-        onOpenAutoFocus={onShown}
         onCloseAutoFocus={onCloseAutoFocus}
         showCloseButton={stored}
       >

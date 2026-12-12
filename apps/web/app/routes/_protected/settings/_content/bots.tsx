@@ -17,6 +17,9 @@ import { isFlagOn } from '~/lib/feature-flags.server'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { assertNever } from '~/lib/assert-never'
+import { botCreateFormSchema } from '~/lib/bot-form'
+import { isFormSubmission } from '~/lib/form'
+import { submitBotCreate } from '../../+lib/bot-create.server'
 import { requireSettingsAdminPage } from '../+lib/settings-admin.server'
 import BotsPage, { type BotsLoaderData } from '../+components/bots-page'
 import type { Route } from './+types/bots'
@@ -65,11 +68,6 @@ const BotRequestSchema = z.discriminatedUnion('intent', [
     ownerUserId: z.string().min(1),
   }),
   z.object({
-    intent: z.literal('create'),
-    name: z.string(),
-    projectId: z.string(),
-  }),
-  z.object({
     intent: z.enum(['stop', 'cancel', 'reissue']),
     botUserId: z.string().min(1),
   }),
@@ -89,6 +87,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
+  if (isFormSubmission(request)) return serverAction()
   const body = await botRequestBody(request.clone())
   return isConfirmation(body?.intent)
     ? confirmationResult(body.intent, serverAction)
@@ -102,10 +101,22 @@ export async function action({ request, context }: Route.ActionArgs) {
       { ok: false, code: 'method-not-allowed', intent: '' },
       { status: 405 },
     )
+  if (isFormSubmission(request))
+    return createBot(context, await request.formData())
   const body = await botRequestBody(request)
   const intent = typeof body.intent === 'string' ? body.intent : ''
   const submit = () => submitBotForm(context, body, intent)
   return isConfirmation(intent) ? runConfirmedMutation(submit) : submit()
+}
+
+function createBot(context: Route.ActionArgs['context'], form: FormData) {
+  const user = requireUser(context)
+  const actor = { id: user.id, workspaceId: user.workspaceId }
+  return submitBotCreate(form, botCreateFormSchema, async (bot) =>
+    (await isFlagOn('bot-members', { workspaceId: user.workspaceId }))
+      ? createWorkspaceBot(createDb(), actor, bot)
+      : { kind: 'feature-not-available' as const },
+  )
 }
 
 async function submitBotForm(
@@ -118,11 +129,7 @@ async function submitBotForm(
     data({ ok: false as const, code, intent }, { status })
   const db = createDb()
   const actor = { id: user.id, workspaceId: user.workspaceId }
-  const submit = async () => {
-    if (intent === 'create') {
-      if (!(await isFlagOn('bot-members', { workspaceId: user.workspaceId })))
-        return { kind: 'feature-not-available' } as const
-    }
+  const submit = () => {
     const parsed = BotRequestSchema.safeParse(body)
     if (!parsed.success) return { kind: 'invalid-body' } as const
     const request = parsed.data
@@ -134,10 +141,6 @@ async function submitBotForm(
       case 'transfer-owner': {
         const { intent: _intent, ...target } = request
         return transferBotOwnership(db, actor, target)
-      }
-      case 'create': {
-        const { intent: _intent, ...bot } = request
-        return createWorkspaceBot(db, actor, bot)
       }
       case 'stop':
         return stopWorkspaceBot(db, actor, request.botUserId)
@@ -158,8 +161,7 @@ async function submitBotForm(
     )
   }
   const code = result.kind
-  if (code === 'forbidden' || code === 'feature-not-available')
-    return fail(code, 403)
+  if (code === 'forbidden') return fail(code, 403)
   if (code === 'not-found') return fail(code, 404)
   if (
     ['bot-conflict', 'bot-stopped', 'bot-used', 'bot-limit-reached'].includes(

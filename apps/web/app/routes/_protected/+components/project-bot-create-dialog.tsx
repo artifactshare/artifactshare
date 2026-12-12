@@ -1,133 +1,91 @@
-import { useState } from 'react'
-import { useFetcher } from 'react-router'
+import type { FieldMetadata } from '@conform-to/react/future'
 import { Inline } from '~/components/layout/inline'
-import { Stack } from '~/components/layout/stack'
-import { Button } from '~/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '~/components/ui/dialog'
-import { Field, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
+import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
 import { useT } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
+import { projectBotCreateFormSchema } from '~/lib/bot-form'
+import { useForm } from '~/lib/forms'
 import {
-  BotTokenDialog,
-  FetcherError,
-  type BotActionResponse,
+  BotCreateDialog,
+  useBotCreate,
 } from '../settings/+components/bot-section'
-
-type BotRole = 'contributor' | 'viewer'
 
 export function ProjectBotCreateDialog({
   projectId,
   projectName,
+  returnFocusId,
   onCreated,
   onClose,
 }: {
   projectId: string
   projectName: string
+  returnFocusId: string
   onCreated: () => void
   onClose: () => void
 }) {
   const { t } = useT()
-  const create = useFetcher<BotActionResponse>()
-  const [name, setName] = useState('')
-  const [role, setRole] = useState<BotRole>('contributor')
-  const pending = create.state !== 'idle'
-  const token = create.state === 'idle' ? create.data?.token : undefined
-
-  if (token)
-    return (
-      <BotTokenDialog
-        token={token}
-        onClose={() => {
-          onCreated()
-          onClose()
-        }}
-      />
-    )
-
+  const create = useBotCreate()
+  const { form, fields } = useForm(projectBotCreateFormSchema, {
+    lastResult: create.lastResult,
+    defaultValue: { role: 'contributor' },
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
+  })
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose()
-      }}
+    <BotCreateDialog
+      create={create}
+      action={`/projects/${projectId}/bots`}
+      form={form}
+      name={fields.name}
+      description={t('projectShareDefaults.bot.createHint', {
+        project: projectName,
+      })}
+      returnFocusId={returnFocusId}
+      onCreated={onCreated}
+      onClose={onClose}
     >
-      <DialogContent className="max-h-dvh overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{t('team.bots.add.title')}</DialogTitle>
-          <DialogDescription>
-            {t('projectShareDefaults.bot.createHint', { project: projectName })}
-          </DialogDescription>
-        </DialogHeader>
-        <Stack gap="3" asChild>
-          <fieldset disabled={pending} className="min-w-0">
-            <Field>
-              <FieldLabel htmlFor="project-bot-name">
-                {t('team.bots.add.nameLabel')}
-              </FieldLabel>
-              <Input
-                id="project-bot-name"
-                value={name}
-                maxLength={30}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            <Field>
-              <FieldLabel id="project-bot-role-label">
-                {t('project.bots.role')}
-              </FieldLabel>
-              <RadioGroup
-                aria-labelledby="project-bot-role-label"
-                value={role}
-                onValueChange={(value) => setRole(value as BotRole)}
-              >
-                {(['contributor', 'viewer'] as const).map((option) => (
-                  <Inline gap="2" align="center" key={option} asChild>
-                    <label className="text-sm">
-                      <RadioGroupItem value={option} />
-                      {t(`projectShareDefaults.role.${option}`)}
-                    </label>
-                  </Inline>
-                ))}
-              </RadioGroup>
-            </Field>
-            <FetcherError fetcher={create} />
-          </fieldset>
-        </Stack>
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={onClose}
-          >
-            {t('visibilityDialog.cancel')}
-          </Button>
-          <Button
-            type="button"
-            disabled={pending || !name.trim()}
-            onClick={() =>
-              create.submit(
-                { intent: 'create', name, role },
-                {
-                  method: 'post',
-                  action: `/projects/${projectId}/bots`,
-                  encType: 'application/json',
-                },
-              )
-            }
-          >
-            {t('team.bots.add.submit')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <BotRoleField field={fields.role} disabled={create.pending} />
+    </BotCreateDialog>
+  )
+}
+
+function BotRoleField({
+  field,
+  disabled,
+}: {
+  field: FieldMetadata<string, TKey[]>
+  disabled: boolean
+}) {
+  const { t } = useT()
+  const error = field.errors?.[0]
+  return (
+    <Field data-invalid={error ? true : undefined}>
+      <FieldLabel id="project-bot-role-label">
+        {t('project.bots.role')}
+      </FieldLabel>
+      <RadioGroup
+        name={field.name}
+        defaultValue={field.defaultValue}
+        disabled={disabled}
+        aria-labelledby="project-bot-role-label"
+        aria-invalid={field.ariaInvalid}
+        aria-describedby={field.ariaDescribedBy}
+      >
+        {(['contributor', 'viewer'] as const).map((option) => (
+          <Inline gap="2" align="center" key={option} asChild>
+            <label className="text-sm">
+              <RadioGroupItem value={option} />
+              {t(`projectShareDefaults.role.${option}`)}
+            </label>
+          </Inline>
+        ))}
+      </RadioGroup>
+      {error ? (
+        <FieldError id={field.errorId} announce={false}>
+          {t(error)}
+        </FieldError>
+      ) : null}
+    </Field>
   )
 }

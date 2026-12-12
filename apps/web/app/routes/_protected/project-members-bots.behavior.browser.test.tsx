@@ -2,16 +2,18 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { expect, test, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
+import { projectBotCreateFormSchema } from '~/lib/bot-form'
 import { bindI18n } from '~/lib/i18n'
 import type { Locale } from '~/i18n/messages'
 import type { ProjectShareDefault } from '~/modules/organize'
-import type { WorkspaceBotRow } from '~/modules/membership'
+import type { createWorkspaceBot, WorkspaceBotRow } from '~/modules/membership'
 import {
   ProjectMembersDialog,
   type ProjectBots,
 } from './+components/project-members-dialog'
+import { submitBotCreate } from './+lib/bot-create.server'
 import '~/app.css'
 
 const BOT_EMAIL = 'bot-fcl9n2qj@bots.artifactshare.invalid'
@@ -75,6 +77,11 @@ function botRowData(overrides: Partial<WorkspaceBotRow> = {}): WorkspaceBotRow {
 
 let root: Root | undefined
 
+type CreateBot = (bot: {
+  name: string
+  role: 'contributor' | 'viewer'
+}) => Promise<Awaited<ReturnType<typeof createWorkspaceBot>>>
+
 function stubApi() {
   const saves: unknown[] = []
   vi.stubGlobal(
@@ -105,8 +112,18 @@ async function renderDialog(
   locale: Locale,
   defaults: ProjectShareDefault[] = [],
   bots: ProjectBots | null = null,
+  createBot: CreateBot = vi.fn<CreateBot>(),
 ) {
   const router = createMemoryRouter([
+    {
+      path: '/projects/:id/bots',
+      action: async ({ request }) =>
+        submitBotCreate(
+          await request.formData(),
+          projectBotCreateFormSchema,
+          createBot,
+        ),
+    },
     {
       path: '/',
       element: (
@@ -358,7 +375,7 @@ test('a manager who does not own the bot is told who to ask instead of getting a
   }
 })
 
-test('the create link opens the create form in the same dialog and shows the token once', async () => {
+test('the create link opens the create form in the same dialog with Can post chosen', async () => {
   const { t } = bindI18n('ja')
   stubApi()
   const { dispose } = await renderDialog('ja', [], {
@@ -377,11 +394,239 @@ test('the create link opens the create form in the same dialog and shows the tok
       t('projectShareDefaults.role.contributor'),
       t('projectShareDefaults.role.viewer'),
     ])
-    expect(
-      page.getByRole('button', { name: t('team.bots.add.submit') }).element(),
-    ).toBeDisabled()
+    await expect
+      .element(
+        page.getByRole('radio', {
+          name: t('projectShareDefaults.role.contributor'),
+        }),
+      )
+      .toBeChecked()
   } finally {
     await teardown(dispose)
+  }
+})
+
+async function renderCreate(locale: Locale, createBot: CreateBot) {
+  stubApi()
+  const { dispose } = await renderDialog(
+    locale,
+    [],
+    { list: [], canCreate: true },
+    createBot,
+  )
+  const { t } = bindI18n(locale)
+  const members = page.getByRole('dialog', {
+    name: t('projectShareDefaults.title'),
+  })
+  const opener = members.getByRole('button', {
+    name: t('team.bots.add'),
+    exact: true,
+  })
+  const dialog = page.getByRole('dialog', { name: t('team.bots.add.title') })
+  const name = dialog.getByRole('textbox', {
+    name: t('team.bots.add.nameLabel'),
+  })
+  const submit = dialog.getByRole('button', {
+    name: t('team.bots.add.submit'),
+    exact: true,
+  })
+  const open = async () => {
+    await opener.click()
+    await expect.element(name).toBeVisible()
+  }
+  const expectFocusBackOnOpener = async () => {
+    await expect.element(dialog).not.toBeInTheDocument()
+    await expect.element(opener).toHaveFocus()
+    await expect.element(members).toBeVisible()
+  }
+  return {
+    t,
+    dialog,
+    name,
+    submit,
+    open,
+    expectFocusBackOnOpener,
+    dispose,
+  }
+}
+
+test('a blank bot name is caught in the dialog: no request, focus on the name, and the message in Japanese', async () => {
+  const createBot = vi.fn<CreateBot>()
+  const view = await renderCreate('ja', createBot)
+  try {
+    const { t, dialog, name, submit } = view
+    await view.open()
+    const required = `${t('team.bots.add.nameRequired')} ${t('team.bots.add.nameHint')}`
+    await submit.click()
+    await expect.element(name).toHaveFocus()
+    await expect.element(name).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(name).toHaveAccessibleDescription(required)
+
+    await name.fill('   ')
+    await submit.click()
+    await expect.element(name).toHaveFocus()
+    await expect.element(name).toHaveAccessibleDescription(required)
+    expect(dialog.element().querySelectorAll('[role="alert"]')).toHaveLength(0)
+    expect(createBot).not.toHaveBeenCalled()
+
+    await name.fill('週次レポート')
+    await expect.element(name).not.toHaveAttribute('aria-invalid')
+    await expect
+      .element(name)
+      .toHaveAccessibleDescription(t('team.bots.add.nameHint'))
+  } finally {
+    await teardown(view.dispose)
+  }
+})
+
+test('Enter sends the name and role, and a name an active bot already uses is marked on the name until it changes', async () => {
+  const createBot = vi
+    .fn<CreateBot>()
+    .mockResolvedValue({ kind: 'bot-name-taken' })
+  const view = await renderCreate('en', createBot)
+  try {
+    const { t, dialog, name } = view
+    await view.open()
+    await dialog
+      .getByRole('radio', { name: t('projectShareDefaults.role.viewer') })
+      .click()
+    await name.fill('Reports')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(name).toHaveFocus()
+    await expect.element(name).toHaveAttribute('aria-invalid', 'true')
+    await expect
+      .element(name)
+      .toHaveAccessibleDescription(
+        `${t('team.bots.error.bot-name-taken')} ${t('team.bots.add.nameHint')}`,
+      )
+    expect(dialog.element().querySelectorAll('[role="alert"]')).toHaveLength(0)
+    expect(createBot).toHaveBeenCalledTimes(1)
+    expect(createBot).toHaveBeenLastCalledWith({
+      name: 'Reports',
+      role: 'viewer',
+    })
+
+    await userEvent.keyboard(' 2')
+    await expect.element(name).not.toHaveAttribute('aria-invalid')
+    await expect
+      .element(dialog.getByText(t('team.bots.error.bot-name-taken')))
+      .not.toBeInTheDocument()
+  } finally {
+    await teardown(view.dispose)
+  }
+})
+
+test('while the bot is being created the dialog holds, then the token shows once and focus returns to the create link in the members dialog', async () => {
+  let release: () => void = () => {}
+  const createBot = vi.fn<CreateBot>(
+    () =>
+      new Promise((resolve) => {
+        release = () =>
+          resolve({
+            kind: 'ok',
+            token: 'synthetic-test-token',
+            email: BOT_EMAIL,
+            botUserId: 'bot-1',
+          })
+      }),
+  )
+  const view = await renderCreate('ja', createBot)
+  try {
+    const { t, dialog, name } = view
+    await view.open()
+    await name.fill('  Release notes ')
+    await view.submit.click()
+    const pending = dialog.getByRole('button', {
+      name: t('team.bots.add.creating'),
+      exact: true,
+    })
+    await expect.element(pending).toHaveAttribute('aria-disabled', 'true')
+    await expect.element(pending).toHaveFocus()
+    expect(pending.element().closest('form')?.getAttribute('aria-busy')).toBe(
+      'true',
+    )
+    await expect.element(name).toHaveAttribute('readonly')
+    await expect
+      .element(
+        dialog.getByRole('radio', {
+          name: t('projectShareDefaults.role.viewer'),
+        }),
+      )
+      .toBeDisabled()
+    const cancel = dialog.getByRole('button', {
+      name: t('confirm.cancel'),
+      exact: true,
+    })
+    await expect.element(cancel).toHaveAttribute('aria-disabled', 'true')
+    const close = dialog.getByRole('button', { name: 'Close', exact: true })
+    await expect.element(close).toHaveAttribute('aria-disabled', 'true')
+
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard('{Escape}')
+    cancel.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    close.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await expect.element(dialog).toBeVisible()
+    expect(createBot).toHaveBeenCalledTimes(1)
+    expect(createBot).toHaveBeenLastCalledWith({
+      name: 'Release notes',
+      role: 'contributor',
+    })
+
+    release()
+    const tokenDialog = page.getByRole('dialog', {
+      name: t('team.bots.token.title'),
+    })
+    await expect
+      .element(tokenDialog.getByText('synthetic-test-token', { exact: true }))
+      .toBeVisible()
+    await expect.element(dialog).not.toBeInTheDocument()
+    await tokenDialog
+      .getByRole('checkbox', { name: t('team.bots.token.confirm') })
+      .click()
+    await tokenDialog
+      .getByRole('button', { name: t('team.bots.token.close') })
+      .first()
+      .click()
+    await expect.element(tokenDialog).not.toBeInTheDocument()
+    await view.expectFocusBackOnOpener()
+    expect(createBot).toHaveBeenCalledTimes(1)
+  } finally {
+    await teardown(view.dispose)
+  }
+})
+
+test('Escape and Cancel return focus to the create link in the members dialog, and opening again shows a clean form', async () => {
+  const createBot = vi
+    .fn<CreateBot>()
+    .mockResolvedValue({ kind: 'bot-limit-reached' })
+  const view = await renderCreate('en', createBot)
+  try {
+    const { t, dialog, name, submit } = view
+    await view.open()
+    await name.fill('Reports')
+    await submit.click()
+    const refusal = dialog.getByRole('alert')
+    await expect
+      .element(refusal)
+      .toHaveTextContent(t('team.bots.error.bot-limit-reached'))
+    await expect.element(submit).toHaveFocus()
+    await name.fill('Reports 2')
+    await expect.element(refusal).not.toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    await view.expectFocusBackOnOpener()
+
+    await view.open()
+    await expect.element(name).toHaveValue('')
+    await expect.element(name).not.toHaveAttribute('aria-invalid')
+    expect(dialog.element().querySelectorAll('[role="alert"]')).toHaveLength(0)
+
+    await dialog
+      .getByRole('button', { name: t('confirm.cancel'), exact: true })
+      .click()
+    await view.expectFocusBackOnOpener()
+  } finally {
+    await teardown(view.dispose)
   }
 })
 

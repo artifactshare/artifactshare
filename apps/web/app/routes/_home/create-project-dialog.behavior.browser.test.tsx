@@ -115,9 +115,14 @@ test('a name the server finds taken is marked on the name field, and changing it
   const posted = await mount(async (form) => nameTaken(form))
   await openDialog()
   await nameInput().fill('Roadmap')
+  const label = dialog().getByText('名前', { exact: true }).element()
+  const typedColor = getComputedStyle(nameInput().element()).color
+  expect(getComputedStyle(label).color).toBe(typedColor)
   await createButton().click()
   await expect.element(nameInput()).toHaveFocus()
   await expect.element(nameInput()).toHaveAttribute('aria-invalid', 'true')
+  expect(getComputedStyle(nameInput().element()).color).toBe(typedColor)
+  expect(getComputedStyle(label).color).not.toBe(typedColor)
   await expect.element(nameInput()).toHaveAccessibleDescription(CONFLICT)
   expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
   expect(posted).toHaveLength(1)
@@ -150,6 +155,27 @@ test('closing returns focus to the opener, and opening again shows a clean form'
   await expect.element(opener()).toHaveFocus()
 })
 
+test('two clicks on Create in the same moment send one request', async () => {
+  const held: Array<() => void> = []
+  const release = () => held.forEach((resolve) => resolve())
+  const posted = await mount(async (form) => {
+    await new Promise<void>((resolve) => held.push(resolve))
+    return nameTaken(form)
+  })
+  await openDialog()
+  await nameInput().fill('Roadmap')
+  const button = createButton().element()
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await expect
+    .element(dialog().getByRole('button', { name: '作成しています…' }))
+    .toHaveAttribute('aria-disabled', 'true')
+  await expect.poll(() => posted.length).toBeGreaterThan(0)
+  release()
+  await expect.element(nameInput()).toHaveAccessibleDescription(CONFLICT)
+  expect(posted).toHaveLength(1)
+})
+
 test('while the project is being created, the dialog stays open, the button keeps focus, and one request goes out', async () => {
   let release: () => void = () => {}
   const posted = await mount(async (form) => {
@@ -174,6 +200,7 @@ test('while the project is being created, the dialog stays open, the button keep
     .element(dialog().getByRole('button', { name: 'Close' }))
     .toHaveAttribute('aria-disabled', 'true')
   await expect.element(nameInput()).toHaveAttribute('readonly')
+  expect(getComputedStyle(nameInput().element()).opacity).toBe('0.5')
   for (const radio of dialog().getByRole('radio').elements())
     expect(radio).toBeDisabled()
 
@@ -189,5 +216,6 @@ test('while the project is being created, the dialog stays open, the button keep
   await expect.element(createButton()).not.toHaveAttribute('aria-disabled')
   await expect.element(cancel).not.toHaveAttribute('aria-disabled')
   await expect.element(nameInput()).not.toHaveAttribute('readonly')
+  expect(getComputedStyle(nameInput().element()).opacity).toBe('1')
   expect(posted).toHaveLength(1)
 })

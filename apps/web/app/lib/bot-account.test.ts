@@ -3,34 +3,44 @@ import {
   BOT_EMAIL_DOMAIN,
   generateBotEmail,
   isReservedBotEmailDomain,
-  normalizeBotDisplayName,
+  parseBotDisplayName,
 } from './bot-account'
 
-describe('normalizeBotDisplayName', () => {
+describe('parseBotDisplayName', () => {
   test('trims and NFC-normalizes', () => {
-    expect(normalizeBotDisplayName('  Deploy bot ')).toBe('Deploy bot')
+    expect(parseBotDisplayName('  Deploy bot ')).toEqual({ name: 'Deploy bot' })
     // Combining ka + dakuten normalizes to precomposed ga.
-    expect(normalizeBotDisplayName('が')).toBe('が')
+    expect(parseBotDisplayName('が')).toEqual({ name: 'が' })
   })
 
-  test('length is counted in code points after NFC (1..30)', () => {
-    expect(normalizeBotDisplayName('')).toBeNull()
-    expect(normalizeBotDisplayName('   ')).toBeNull()
-    expect(normalizeBotDisplayName('a'.repeat(30))).toBe('a'.repeat(30))
-    expect(normalizeBotDisplayName('a'.repeat(31))).toBeNull()
+  test('length is counted in code points after NFC (1..30), and an empty name is missing', () => {
+    expect(parseBotDisplayName('')).toEqual({ issue: 'required' })
+    expect(parseBotDisplayName('   ')).toEqual({ issue: 'required' })
+    expect(parseBotDisplayName('a'.repeat(30))).toEqual({
+      name: 'a'.repeat(30),
+    })
+    expect(parseBotDisplayName('a'.repeat(31))).toEqual({ issue: 'too-long' })
     // Astral characters count as one code point.
-    expect(normalizeBotDisplayName('😀'.repeat(30))).toBe('😀'.repeat(30))
+    expect(parseBotDisplayName('😀'.repeat(30))).toEqual({
+      name: '😀'.repeat(30),
+    })
   })
 
   test('rejects control (Cc) and format (Cf) characters', () => {
-    expect(normalizeBotDisplayName('badname')).toBeNull()
-    expect(normalizeBotDisplayName('bad\u200bname')).toBeNull()
-    expect(normalizeBotDisplayName('bad\u200dname')).toBeNull()
+    expect(parseBotDisplayName('badname')).toEqual({
+      issue: 'invalid-characters',
+    })
+    expect(parseBotDisplayName('bad\u200bname')).toEqual({
+      issue: 'invalid-characters',
+    })
+    expect(parseBotDisplayName('bad\u200dname')).toEqual({
+      issue: 'invalid-characters',
+    })
   })
 
   test('case-differing names stay distinct values', () => {
-    expect(normalizeBotDisplayName('Bot')).toBe('Bot')
-    expect(normalizeBotDisplayName('bot')).toBe('bot')
+    expect(parseBotDisplayName('Bot')).toEqual({ name: 'Bot' })
+    expect(parseBotDisplayName('bot')).toEqual({ name: 'bot' })
   })
 })
 

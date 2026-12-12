@@ -504,6 +504,7 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
         <ProjectBotCreateDialog
           projectId={props.projectId}
           projectName={props.projectName}
+          returnFocusId={BOT_CREATE_OPENER_ID}
           onCreated={() => void revalidator.revalidate()}
           onClose={closeFlow}
         />
@@ -534,6 +535,8 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
   )
 }
 
+const BOT_CREATE_OPENER_ID = 'project-bot-create-open'
+
 function BotNoteLinks({
   canCreate,
   saving,
@@ -549,6 +552,7 @@ function BotNoteLinks({
       {canCreate ? (
         <>
           <button
+            id={BOT_CREATE_OPENER_ID}
             type="button"
             className={botNoteLinkClassName}
             disabled={saving}
