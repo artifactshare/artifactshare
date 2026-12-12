@@ -1384,13 +1384,32 @@ describe('bots a project manager issues', () => {
 
 describe('project bots action', () => {
   async function post(body: Record<string, unknown>, flags = 'bot-members') {
+    return send(
+      new Request('https://example.test/projects/proj1/bots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      flags,
+    )
+  }
+
+  async function create(fields: Record<string, string>, flags = 'bot-members') {
+    const form = new FormData()
+    form.set('intent', 'create')
+    for (const [key, value] of Object.entries(fields)) form.set(key, value)
+    return send(
+      new Request('https://example.test/projects/proj1/bots', {
+        method: 'POST',
+        body: form,
+      }),
+      flags,
+    )
+  }
+
+  async function send(request: Request, flags: string) {
     const { env } = await import('cloudflare:workers')
     Object.assign(env, { DEV_FLAGS: flags })
-    const request = new Request('https://example.test/projects/proj1/bots', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
     const context = createRequestContext(request)
     context.set(userContext, {
       id: 'mgr',
@@ -1428,34 +1447,83 @@ describe('project bots action', () => {
   })
 
   test('a manager creates a bot and gets its token', async () => {
-    const created = await post({
+    const created = await create({ name: 'Reports', role: 'contributor' })
+    expect(created.status).toBe(200)
+    expect(created.body).toMatchObject({
+      ok: true,
       intent: 'create',
       name: 'Reports',
-      role: 'contributor',
     })
-    expect(created.status).toBe(200)
-    expect(created.body).toMatchObject({ ok: true, intent: 'create' })
     expect(String(created.body.token).startsWith(BOT_TOKEN_PREFIX)).toBe(true)
   })
 
-  test('the bot-members gate applies to managers', async () => {
+  test('a blank name or an unknown role is refused on its own field', async () => {
+    expect(await create({ name: ' ', role: 'contributor' })).toMatchObject({
+      status: 400,
+      body: {
+        intent: 'create',
+        result: {
+          error: { fieldErrors: { name: ['team.bots.add.nameRequired'] } },
+        },
+      },
+    })
+    expect(await create({ name: 'Reports', role: 'manager' })).toMatchObject({
+      status: 400,
+      body: {
+        intent: 'create',
+        result: {
+          error: {
+            fieldErrors: { role: ['project.bots.error.bot-role-invalid'] },
+          },
+        },
+      },
+    })
+    expect(await listWorkspaceBots(db, ADMIN)).toEqual([])
+  })
+
+  test('a name another active bot uses is refused on the name field', async () => {
+    await create({ name: 'Reports', role: 'contributor' })
+    expect(await create({ name: 'Reports', role: 'viewer' })).toMatchObject({
+      status: 409,
+      body: {
+        intent: 'create',
+        result: {
+          error: { fieldErrors: { name: ['team.bots.error.bot-name-taken'] } },
+        },
+      },
+    })
+  })
+
+  test('a project with no room left is a refusal for the whole form', async () => {
+    const insert = sqlite.prepare(
+      `INSERT INTO project_share_defaults (id, project_container_id, email, role, created_at, updated_at)
+       VALUES (?, 'proj1', ?, 'viewer', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    )
+    for (let i = 1; i < 50; i++) insert.run(`g${i}`, `g${i}@example.com`)
+    expect(await create({ name: 'Reports', role: 'contributor' })).toEqual({
+      status: 400,
+      body: { ok: false, code: 'bot-destination-invalid', intent: 'create' },
+    })
+  })
+
+  test('a create sent as JSON is no longer read', async () => {
     expect(
-      await post(
-        { intent: 'create', name: 'Reports', role: 'contributor' },
-        '',
-      ),
+      await post({ intent: 'create', name: 'Reports', role: 'contributor' }),
     ).toEqual({
+      status: 400,
+      body: { ok: false, code: 'invalid-body', intent: 'create' },
+    })
+  })
+
+  test('the bot-members gate applies to managers', async () => {
+    expect(await create({ name: 'Reports', role: 'contributor' }, '')).toEqual({
       status: 403,
       body: { ok: false, code: 'feature-not-available', intent: 'create' },
     })
   })
 
   test('the owner hands the bot over from the project page', async () => {
-    const created = await post({
-      intent: 'create',
-      name: 'Reports',
-      role: 'contributor',
-    })
+    const created = await create({ name: 'Reports', role: 'contributor' })
     const botUserId = String(created.body.botUserId)
     seedAdmin('mgr2', 'member')
     expect(
@@ -1477,11 +1545,7 @@ describe('project bots action', () => {
   })
 
   test('a handover to someone outside the workspace is refused', async () => {
-    const created = await post({
-      intent: 'create',
-      name: 'Reports',
-      role: 'contributor',
-    })
+    const created = await create({ name: 'Reports', role: 'contributor' })
     expect(
       await post({
         intent: 'transfer-owner',
@@ -1498,9 +1562,7 @@ describe('project bots action', () => {
     sqlite
       .prepare("UPDATE project_share_defaults SET role = 'contributor'")
       .run()
-    expect(
-      await post({ intent: 'create', name: 'Reports', role: 'contributor' }),
-    ).toEqual({
+    expect(await create({ name: 'Reports', role: 'contributor' })).toEqual({
       status: 403,
       body: { ok: false, code: 'forbidden', intent: 'create' },
     })

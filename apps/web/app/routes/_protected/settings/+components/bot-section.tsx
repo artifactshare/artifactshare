@@ -65,7 +65,7 @@ import type { BotProjectRole, WorkspaceBotRow } from '~/modules/membership'
 import { BotRowMenu } from './bot-row-menu'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
 
-export type BotActionResponse = {
+type BotActionResponse = {
   ok: boolean
   botUserId?: string
   email?: string
@@ -512,7 +512,7 @@ export function BotStatusBadge({
   return <Badge variant="success">{t('team.bots.status.active')}</Badge>
 }
 
-export function FetcherError({
+function FetcherError({
   fetcher,
   variant = 'create',
   overrides = {},
@@ -762,13 +762,13 @@ function BotRemoveProjectDialog({
   )
 }
 
-function useBotCreate() {
+export function useBotCreate() {
   const fetcher = useFetcher<BotCreateReply>()
   const pending = fetcher.state !== 'idle'
   return { fetcher, pending, ...useSettingsFormResult(fetcher.data, pending) }
 }
 
-function BotCreateDialog({
+export function BotCreateDialog({
   create,
   action,
   form,
@@ -1008,7 +1008,7 @@ function BotProjectField({
   )
 }
 
-export function BotTokenDialog({
+function BotTokenDialog({
   token,
   onCloseAutoFocus,
   onClose,

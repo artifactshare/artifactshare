@@ -2,7 +2,9 @@ import { data } from 'react-router'
 import { z } from 'zod'
 import type { Route } from './+types/projects.$id.bots'
 import { assertNever } from '~/lib/assert-never'
+import { projectBotCreateFormSchema } from '~/lib/bot-form'
 import { isFlagOn } from '~/lib/feature-flags.server'
+import { isFormSubmission } from '~/lib/form'
 import { requireUser } from '~/middleware/context'
 import {
   createWorkspaceBot,
@@ -11,13 +13,9 @@ import {
   transferBotOwnership,
 } from '~/modules/membership'
 import { createDb } from '~/services/db.server'
+import { submitBotCreate } from './+lib/bot-create.server'
 
 const ProjectBotRequestSchema = z.discriminatedUnion('intent', [
-  z.object({
-    intent: z.literal('create'),
-    name: z.string(),
-    role: z.string(),
-  }),
   z.object({
     intent: z.enum(['stop', 'reissue']),
     botUserId: z.string().min(1),
@@ -31,12 +29,14 @@ const ProjectBotRequestSchema = z.discriminatedUnion('intent', [
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context)
+  if (isFormSubmission(request))
+    return createProjectBot(user, params.id, await request.formData())
   const body: unknown = await request.json().catch(() => null)
   const intent =
     body && typeof body === 'object' && 'intent' in body
       ? String(body.intent)
       : ''
-  const result = await submit(user, params.id, body)
+  const result = await submit(user, body)
   if (result.kind === 'ok') {
     const { kind, ...payload } = result
     return data(
@@ -46,40 +46,36 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
   const code = result.kind
   const status =
-    code === 'forbidden' || code === 'feature-not-available'
+    code === 'forbidden'
       ? 403
       : code === 'not-found'
         ? 404
-        : [
-              'bot-conflict',
-              'bot-name-taken',
-              'bot-stopped',
-              'bot-limit-reached',
-            ].includes(code)
+        : ['bot-conflict', 'bot-stopped'].includes(code)
           ? 409
           : 400
   return data({ ok: false as const, code, intent }, { status })
 }
 
-async function submit(
+function createProjectBot(
   user: { id: string; workspaceId: string },
   projectId: string,
-  body: unknown,
+  form: FormData,
 ) {
+  const actor = { id: user.id, workspaceId: user.workspaceId }
+  return submitBotCreate(form, projectBotCreateFormSchema, async (bot) =>
+    (await isFlagOn('bot-members', { workspaceId: user.workspaceId }))
+      ? createWorkspaceBot(createDb(), actor, { ...bot, projectId })
+      : { kind: 'feature-not-available' as const },
+  )
+}
+
+function submit(user: { id: string; workspaceId: string }, body: unknown) {
   const parsed = ProjectBotRequestSchema.safeParse(body)
   if (!parsed.success) return { kind: 'invalid-body' } as const
   const request = parsed.data
   const db = createDb()
   const actor = { id: user.id, workspaceId: user.workspaceId }
   switch (request.intent) {
-    case 'create':
-      if (!(await isFlagOn('bot-members', { workspaceId: user.workspaceId })))
-        return { kind: 'feature-not-available' } as const
-      return createWorkspaceBot(db, actor, {
-        name: request.name,
-        projectId,
-        role: request.role,
-      })
     case 'stop':
       return stopWorkspaceBot(db, actor, request.botUserId)
     case 'reissue':
