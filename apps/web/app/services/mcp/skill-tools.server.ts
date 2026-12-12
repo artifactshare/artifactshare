@@ -115,6 +115,12 @@ const SKILL_REF_OUTPUT = z.object({
   name: z.string(),
   title: z.string(),
 })
+const SKILL_CHAIN_OUTPUT = z.object({
+  project: SKILL_REF_OUTPUT.nullable(),
+  user: SKILL_REF_OUTPUT.nullable(),
+  workspace: SKILL_REF_OUTPUT.nullable(),
+  effective: z.enum(['project', 'user', 'workspace']).nullable(),
+})
 const SKILL_ENTRY_OUTPUT = mcpOutputField(
   SKILL_REF_OUTPUT.extend({
     description: z.string(),
@@ -147,14 +153,7 @@ const SKILL_ENTRY_OUTPUT = mcpOutputField(
 
 const LIST_SKILLS_OUTPUT_SCHEMA = {
   skills: z.array(SKILL_ENTRY_OUTPUT).optional(),
-  default_chain: mcpOutputField(
-    z.object({
-      user: SKILL_REF_OUTPUT.nullable(),
-      workspace: SKILL_REF_OUTPUT.nullable(),
-      effective: z.enum(['user', 'workspace']).nullable(),
-    }),
-    SkillDefaultChainSchema,
-  ),
+  default_chain: mcpOutputField(SKILL_CHAIN_OUTPUT, SkillDefaultChainSchema),
   skill: SKILL_ENTRY_OUTPUT.optional(),
   asks: z.array(z.object({ prompt: z.string(), when: z.string() })).optional(),
   made: mcpOutputField(

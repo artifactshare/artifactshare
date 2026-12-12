@@ -209,6 +209,7 @@ test('shows where each skill is a default, only for projects the viewer can see,
 
   const before = await skillCatalog(db, viewer(member))
   expect(before.chain).toEqual({
+    project: null,
     user: null,
     workspace: { id: house.id, name: 'house-style', title: 'house-style' },
     effective: 'workspace',

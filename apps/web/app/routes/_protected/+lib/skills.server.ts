@@ -8,9 +8,9 @@ import {
   type SkillAskPlace,
   type SkillCatalog,
   type SkillCatalogEntry,
-  type SkillDefaultChain,
   type SkillMadeArtifact,
 } from '~/services/skill/skill-catalog.server'
+import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
 import {
   skillPageDetails,
   type SkillPageDetails,

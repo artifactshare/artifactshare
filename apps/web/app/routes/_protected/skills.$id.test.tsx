@@ -26,6 +26,7 @@ const DATA: SkillDetailPageData = {
     madeCount: 2,
   },
   chain: {
+    project: null,
     user: { id: 's1', name: 'proposal', title: 'Proposal' },
     workspace: null,
     effective: 'user',

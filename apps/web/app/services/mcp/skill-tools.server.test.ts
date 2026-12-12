@@ -387,7 +387,12 @@ test('list_skills lists the skills the user can open with the default their AI f
         made_count: 0,
       }),
     ],
-    default_chain: { user: null, workspace: null, effective: null },
+    default_chain: {
+      project: null,
+      user: null,
+      workspace: null,
+      effective: null,
+    },
   })
   expect(
     (await callTool('u2', 'list_skills')).structuredContent?.skills,

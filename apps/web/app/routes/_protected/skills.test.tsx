@@ -75,6 +75,7 @@ const withSkills: SkillsPageData = {
   catalog: {
     skills: SKILLS,
     chain: {
+      project: null,
       user: null,
       workspace: { id: 'house', name: 'house', title: 'House HTML' },
       effective: 'workspace',
@@ -130,7 +131,7 @@ describe('/skills', () => {
     const html = render('/skills', {
       catalog: {
         skills: [],
-        chain: { user: null, workspace: null, effective: null },
+        chain: { project: null, user: null, workspace: null, effective: null },
       },
     })
     expect(html).toContain('This workspace has no skills yet')
