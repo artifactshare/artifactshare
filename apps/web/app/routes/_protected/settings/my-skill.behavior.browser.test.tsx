@@ -11,6 +11,11 @@ import { afterEach, expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
 import { refusedSkill } from '~/lib/default-skill-form'
+import {
+  expectCentredBeside,
+  expectReadAndStackedInOrder,
+  waitForBrowserLayout,
+} from '~/test/browser-layout'
 import MySkillPage, {
   type MySkillLoaderData,
 } from './+components/my-skill-page'
@@ -18,11 +23,14 @@ import '~/app.css'
 
 const NOT_FOUND = 'このスキルは開けなくなりました。別のスキルを選んでください。'
 const SAVED = '保存しました'
+const HELP =
+  'なしにすると、ワークスペースにも既定がないため、AI はスキルを使わずに作ります。'
 
 let root: Root | undefined
-afterEach(() => {
+afterEach(async () => {
   root?.unmount()
   document.body.replaceChildren()
+  await page.viewport(414, 896)
 })
 
 function Page() {
@@ -136,6 +144,56 @@ test('a skill the server can no longer open is marked on the picker, leaves the 
   await page.getByRole('option', { name: '提案書' }).click()
   await expect.element(picker()).not.toHaveAttribute('aria-invalid')
   await expect.element(page.getByText(NOT_FOUND)).not.toBeInTheDocument()
+})
+
+test('on a phone, the message and the help sit between the picker and Save, in reading order and on screen', async () => {
+  await page.viewport(390, 844)
+  await mount(refused)
+  await choose('議事録')
+  await saveButton().click()
+  await expect.element(page.getByText(NOT_FOUND)).toBeVisible()
+  await waitForBrowserLayout()
+  expectReadAndStackedInOrder(
+    picker().element(),
+    page.getByText(NOT_FOUND).element(),
+    page.getByText(HELP).element(),
+    saveButton().element(),
+  )
+})
+
+test('on a wide screen, Save stays centred beside the picker while the message and the help sit under the picker', async () => {
+  await page.viewport(1280, 800)
+  await mount(refused)
+  await choose('議事録')
+  await waitForBrowserLayout()
+  const before = saveButton().element().getBoundingClientRect()
+  await saveButton().click()
+  await expect.element(page.getByText(NOT_FOUND)).toBeVisible()
+  await waitForBrowserLayout()
+  const save = saveButton().element().getBoundingClientRect()
+  expect(save.top).toBe(before.top)
+  expectCentredBeside(picker().element(), saveButton().element())
+  expectReadAndStackedInOrder(
+    picker().element(),
+    page.getByText(NOT_FOUND).element(),
+    page.getByText(HELP).element(),
+  )
+  expect(
+    page.getByText(HELP).element().getBoundingClientRect().right,
+  ).toBeLessThanOrEqual(save.left)
+})
+
+test('on a wide screen, the saved notice sits centred beside Save', async () => {
+  await page.viewport(1280, 800)
+  await mount(async () => saved())
+  await choose('提案書')
+  await saveButton().click()
+  await expect.element(page.getByText(SAVED, { exact: true })).toBeVisible()
+  await waitForBrowserLayout()
+  expectCentredBeside(
+    saveButton().element(),
+    page.getByText(SAVED, { exact: true }).element(),
+  )
 })
 
 test('after the choice is cleared, saving again without a choice sends nothing and keeps focus on the picker', async () => {

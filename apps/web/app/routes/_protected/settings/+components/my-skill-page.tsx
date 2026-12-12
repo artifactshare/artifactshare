@@ -102,11 +102,17 @@ function MySkillForm({
       className="flex flex-col gap-2"
     >
       <input type="hidden" name="intent" value="set-my-default-skill" />
-      <Field className="min-w-0" data-invalid={error ? true : undefined}>
-        <FieldLabel htmlFor="my-default-skill">
-          {t('settings.mySkill.label')}
-        </FieldLabel>
-        <InlineFields>
+      <FieldLabel
+        htmlFor="my-default-skill"
+        className={error ? 'text-destructive' : undefined}
+      >
+        {t('settings.mySkill.label')}
+      </FieldLabel>
+      <InlineFields>
+        <Field
+          className="max-w-sm min-w-0"
+          data-invalid={error ? true : undefined}
+        >
           <SkillSelect
             id="my-default-skill"
             name={field.name}
@@ -121,29 +127,29 @@ function MySkillForm({
                 : 'my-default-skill-help'
             }
           />
-          <SubmitButton
-            size="sm"
-            label={t('settings.mySkill.save')}
-            pendingLabel={t('settings.saving')}
-            pending={pending}
-            className="max-sm:min-h-11"
-          />
-          {outcome?.ok ? <SavedStatus /> : null}
-        </InlineFields>
-        {error ? (
-          <FieldError id={field.errorId} announce={false}>
-            {t(error)}
-          </FieldError>
-        ) : null}
-        <p
-          id="my-default-skill-help"
-          className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
-        >
-          {workspace
-            ? t('settings.mySkill.noneHelp', { title: workspace.title })
-            : t('settings.mySkill.noneHelpEmpty')}
-        </p>
-      </Field>
+          {error ? (
+            <FieldError id={field.errorId} announce={false}>
+              {t(error)}
+            </FieldError>
+          ) : null}
+          <p
+            id="my-default-skill-help"
+            className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
+          >
+            {workspace
+              ? t('settings.mySkill.noneHelp', { title: workspace.title })
+              : t('settings.mySkill.noneHelpEmpty')}
+          </p>
+        </Field>
+        <SubmitButton
+          size="sm"
+          label={t('settings.mySkill.save')}
+          pendingLabel={t('settings.saving')}
+          pending={pending}
+          className="max-sm:min-h-11"
+        />
+        {outcome?.ok ? <SavedStatus /> : null}
+      </InlineFields>
       {outcome && !outcome.ok ? (
         <SettingsBanner kind="error">
           {t('settings.mySkill.error.failed')}

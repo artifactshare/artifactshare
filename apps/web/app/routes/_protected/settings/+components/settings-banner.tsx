@@ -17,9 +17,9 @@ export function SavedStatus() {
   return (
     <span
       role="status"
-      className="text-success inline-flex items-center gap-1 text-sm"
+      className="text-success inline-flex items-baseline gap-1 text-sm"
     >
-      <CheckIcon size={14} aria-hidden="true" />
+      <CheckIcon size={14} aria-hidden="true" className="self-center" />
       {t('settings.saved')}
     </span>
   )
