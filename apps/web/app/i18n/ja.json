@@ -2221,6 +2221,7 @@
   "skills.publish.submit": "投稿",
   "skills.publish.submitting": "投稿しています…",
   "skills.publish.problem.invalidSource": "GitHub の URL として読めませんでした。https://github.com/<持ち主>/<リポジトリ>/tree/<ブランチ>/<パス> の形で入れてください。",
+  "skills.publish.problem.notSkillFile": "SKILL.md のページか、SKILL.md がある場所の URL を入れてください。",
   "skills.publish.problem.repositoryUnavailable": "リポジトリを読み込めませんでした。見られる人が限られているか、名前が変わったか、削除された可能性があります。",
   "skills.publish.problem.refNotFound": "URL のブランチ、タグ、コミットがリポジトリにありません。",
   "skills.publish.problem.folderNotFound": "URL の場所にファイルがありません。",

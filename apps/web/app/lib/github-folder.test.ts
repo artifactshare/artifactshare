@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parseGitHubFolder } from './github-folder'
+import { isGitHubFileUrl, parseGitHubFolder } from './github-folder'
 
 const FEATURE_CHOICES = [
   { ref: 'feature/fast/skills/notes', path: '' },
@@ -36,6 +36,16 @@ describe('reading a GitHub folder from what a person pastes', () => {
       'https://github.com/acme/skills.git',
       [{ path: '', ref: null }],
       'https://github.com/acme/skills',
+    ],
+    [
+      'github.com/acme/skills',
+      [{ path: '', ref: null }],
+      'https://github.com/acme/skills',
+    ],
+    [
+      ' GitHub.com/acme/skills/tree/feature/fast/skills/notes ',
+      FEATURE_CHOICES,
+      FEATURE_FOLDER,
     ],
     [FEATURE_FOLDER, FEATURE_CHOICES, FEATURE_FOLDER],
     [`${FEATURE_FOLDER}/`, FEATURE_CHOICES, FEATURE_FOLDER],
@@ -87,7 +97,28 @@ describe('reading a GitHub folder from what a person pastes', () => {
     'https://github.com/acme/skills/tree/main/%E0%A4%A',
     'https://github.com/acme/skills/wiki/Home',
     'https://github.com/acme/sk ills',
+    'github.com/acme',
+    'www.github.com/acme/skills',
   ])('refuses %s', (text) => {
     expect(parseGitHubFolder(text)).toBeNull()
+  })
+})
+
+describe('telling a GitHub file page from a folder', () => {
+  test.each([
+    'https://github.com/acme/skills/blob/main/README.md',
+    'github.com/acme/skills/blob/main/skills/notes/notes.md',
+  ])('%s is a file other than SKILL.md', (text) => {
+    expect(isGitHubFileUrl(text)).toBe(true)
+  })
+
+  test.each([
+    'https://github.com/acme/skills/blob/main/skills/notes/SKILL.md',
+    'https://github.com/acme/skills/tree/main/skills/notes',
+    'https://github.com/acme/skills/blob/main',
+    'https://gitlab.com/acme/skills/blob/main/README.md',
+    'github:acme/skills/README.md',
+  ])('%s is not', (text) => {
+    expect(isGitHubFileUrl(text)).toBe(false)
   })
 })

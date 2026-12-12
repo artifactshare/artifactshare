@@ -1,5 +1,6 @@
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u
 const SKILL_ENTRYPOINT = 'SKILL.md'
+const SCHEMELESS = /^github\.com\//iu
 
 export type GitHubFolder = {
   repository: string
@@ -26,18 +27,9 @@ export function parseGitHubFolder(text: string): GitHubFolderSpec | null {
       source: trimmed,
     }
   }
-  let url: URL
-  try {
-    url = new URL(trimmed)
-  } catch {
-    return null
-  }
-  if (url.protocol !== 'https:' || url.hostname !== 'github.com') return null
-  const segments = decodedSegments(url.pathname)
-  if (!segments) return null
-  const [owner = '', rawRepo = '', kind, ...rest] = segments
-  const repository = `${owner}/${rawRepo.replace(/\.git$/u, '')}`
-  if (!REPOSITORY.test(repository)) return null
+  const url = readGitHubUrl(trimmed)
+  if (!url) return null
+  const { repository, kind, rest } = url
   const home = `https://github.com/${repository}`
   if (kind === undefined)
     return {
@@ -59,6 +51,31 @@ export function parseGitHubFolder(text: string): GitHubFolderSpec | null {
     }),
     source: `${home}/tree/${folder.map(encodeURIComponent).join('/')}`,
   }
+}
+
+export function isGitHubFileUrl(text: string): boolean {
+  const url = readGitHubUrl(text.trim())
+  return (
+    url?.kind === 'blob' &&
+    url.rest.length > 1 &&
+    url.rest.at(-1) !== SKILL_ENTRYPOINT
+  )
+}
+
+function readGitHubUrl(text: string) {
+  let url: URL
+  try {
+    url = new URL(SCHEMELESS.test(text) ? `https://${text}` : text)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' || url.hostname !== 'github.com') return null
+  const segments = decodedSegments(url.pathname)
+  if (!segments) return null
+  const [owner = '', rawRepo = '', kind, ...rest] = segments
+  const repository = `${owner}/${rawRepo.replace(/\.git$/u, '')}`
+  if (!REPOSITORY.test(repository)) return null
+  return { repository, kind, rest }
 }
 
 function folderSegments(kind: string, rest: string[]): string[] | null {

@@ -189,6 +189,24 @@ test('a press on Post straight from the field is not lost when leaving the field
   expect(posted).toHaveLength(0)
 })
 
+test('a URL without https:// is read, and a file page other than SKILL.md says which URL to use', async () => {
+  const { checked, posted } = await mount()
+  await openDialog()
+
+  await urlField().fill('https://github.com/acme/skills/blob/main/README.md')
+  await postButton().click()
+  await expect.element(urlField()).toHaveFocus()
+  await expectFieldError('skills.publish.problem.notSkillFile')
+  expect(checked).toEqual([])
+
+  await urlField().fill('github.com/acme/skills/tree/main/skills/minutes')
+  await userEvent.tab()
+  await expect.element(found()).toBeVisible()
+  await expect.element(urlField()).not.toHaveAttribute('aria-invalid')
+  expect(checked).toEqual([FOLDER])
+  expect(posted).toHaveLength(0)
+})
+
 test('a SKILL.md page URL is read as its folder, and GitHub is read when the field is left, not on each key', async () => {
   const { checked, posted } = await mount()
   await openDialog()

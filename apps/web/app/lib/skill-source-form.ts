@@ -1,7 +1,7 @@
 import type { SubmissionResult } from '@conform-to/react/future'
 import { z } from 'zod'
 import type { TKey } from '~/i18n/messages'
-import { parseGitHubFolder } from './github-folder'
+import { isGitHubFileUrl, parseGitHubFolder } from './github-folder'
 
 export const SKILL_PUBLISH_INTENT = 'publish-skill-source'
 export const SKILL_SOURCE_MAX = 2048
@@ -51,19 +51,18 @@ export async function readSkillSourceCheck(
 
 const SOURCE_REQUIRED = 'skills.publish.github.required' satisfies TKey
 
+function sourceRefusal(input: string): TKey {
+  if (input.trim() === '') return SOURCE_REQUIRED
+  if (isGitHubFileUrl(input)) return 'skills.publish.problem.notSkillFile'
+  return SKILL_SOURCE_PROBLEM_KEYS['invalid-source']
+}
+
 export const skillSourceFormSchema = z.object({
   source: z.string({ error: SOURCE_REQUIRED }).transform((input, ctx) => {
     const folder =
       input.length > SKILL_SOURCE_MAX ? null : parseGitHubFolder(input)
     if (folder) return folder.source
-    ctx.issues.push({
-      code: 'custom',
-      input,
-      message:
-        input.trim() === ''
-          ? SOURCE_REQUIRED
-          : SKILL_SOURCE_PROBLEM_KEYS['invalid-source'],
-    })
+    ctx.issues.push({ code: 'custom', input, message: sourceRefusal(input) })
     return z.NEVER
   }),
   follow: z.enum(['follow', 'pin']).optional(),

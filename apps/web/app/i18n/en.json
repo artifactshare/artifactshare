@@ -2221,6 +2221,7 @@
   "skills.publish.submit": "Post",
   "skills.publish.submitting": "Posting…",
   "skills.publish.problem.invalidSource": "This is not a GitHub URL we can read. Enter it like https://github.com/<owner>/<repository>/tree/<branch>/<path>.",
+  "skills.publish.problem.notSkillFile": "Enter the URL of SKILL.md or of the folder that holds it.",
   "skills.publish.problem.repositoryUnavailable": "Could not read the repository. It may be private, renamed, or deleted.",
   "skills.publish.problem.refNotFound": "The repository has no branch, tag, or commit by the name in the URL.",
   "skills.publish.problem.folderNotFound": "There are no files at the path in the URL.",

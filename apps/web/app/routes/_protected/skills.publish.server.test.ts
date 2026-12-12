@@ -167,6 +167,20 @@ test('posting keeps the poster on the form, with the reason on the field it belo
   })
   expect(
     await reply(
+      publish({ source: 'https://github.com/acme/skills/blob/main/README.md' }),
+    ),
+  ).toMatchObject({
+    status: 400,
+    body: {
+      result: {
+        error: {
+          fieldErrors: { source: ['skills.publish.problem.notSkillFile'] },
+        },
+      },
+    },
+  })
+  expect(
+    await reply(
       publish({
         source: 'https://github.com/acme/skills/tree/main/skills/broken',
       }),
@@ -243,6 +257,9 @@ test('the check reads the skill in a GitHub folder without publishing it, and li
     await check(
       'https://github.com/acme/skills/blob/main/skills/minutes/SKILL.md',
     ),
+  ).toMatchObject({ ok: true, skill: { name: 'minutes' } })
+  expect(
+    await check('github.com/acme/skills/tree/main/skills/minutes'),
   ).toMatchObject({ ok: true, skill: { name: 'minutes' } })
   expect(rows('SELECT shareable_id FROM skill_sources')).toEqual([])
   expect(
