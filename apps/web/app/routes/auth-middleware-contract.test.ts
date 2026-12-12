@@ -33,6 +33,7 @@ const expectedMiddleware: Record<string, AuthMiddleware> = {
   'api.shareables.$id.retention.tsx': 'requireUserApiMiddleware',
   'api.cli.shareables.$id.edit.tsx': 'requireUserApiWithBearerMiddleware',
   'api.cli.shareables.$id.move.tsx': 'requireUserApiWithBearerMiddleware',
+  'api.cli.skills.$id.details.tsx': 'requireUserApiWithBearerMiddleware',
   'api.cli.skills.$id.files.$.tsx': 'requireUserApiWithBearerMiddleware',
   'api.cli.skills.$id.tsx': 'requireUserApiWithBearerMiddleware',
   'api.cli.skills.default.tsx': 'requireUserApiWithBearerMiddleware',

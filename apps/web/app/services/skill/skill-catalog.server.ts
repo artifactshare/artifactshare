@@ -22,12 +22,12 @@ export type SkillAudience =
   | { kind: 'workspace' }
   | { kind: 'project'; project: SkillProject | null }
   | { kind: 'people' }
-  | { kind: 'only-owner'; mine: boolean }
+  | { kind: 'only_owner'; mine: boolean }
   | { kind: 'link' }
 
 export type SkillDefaultPlace =
   | { kind: 'workspace' }
-  | { kind: 'mine' }
+  | { kind: 'user' }
   | { kind: 'project'; project: SkillProject }
 
 export type SkillCatalogEntry = SkillRef & {
@@ -43,9 +43,9 @@ export type SkillCatalogEntry = SkillRef & {
 }
 
 export type SkillDefaultChain = {
-  mine: SkillRef | null
+  user: SkillRef | null
   workspace: SkillRef | null
-  effective: 'mine' | 'workspace' | null
+  effective: 'user' | 'workspace' | null
 }
 
 export type SkillCatalog = {
@@ -150,7 +150,7 @@ async function loadCatalog(
   onlySkillId: string | null,
 ): Promise<SkillCatalog> {
   const now = nowIso()
-  const [rows, files, projectDefaults, mine, workspace, made] =
+  const [rows, files, projectDefaults, own, workspace, made] =
     await Promise.all([
       visibleSkills(db, viewer, now)
         .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
@@ -264,7 +264,7 @@ async function loadCatalog(
     if (row.number === null) return []
     const defaults: SkillDefaultPlace[] = [
       ...(workspace?.id === row.id ? [{ kind: 'workspace' as const }] : []),
-      ...(mine?.id === row.id ? [{ kind: 'mine' as const }] : []),
+      ...(own?.id === row.id ? [{ kind: 'user' as const }] : []),
       ...(projectsBySkill.get(row.id) ?? []).map((project) => ({
         kind: 'project' as const,
         project,
@@ -291,9 +291,9 @@ async function loadCatalog(
   return {
     skills,
     chain: {
-      mine,
+      user: own,
       workspace,
-      effective: mine ? 'mine' : workspace ? 'workspace' : null,
+      effective: own ? 'user' : workspace ? 'workspace' : null,
     },
   }
 }
@@ -325,7 +325,7 @@ function audienceOf(
     case 'private':
       return row.has_grants === 1
         ? { kind: 'people' }
-        : { kind: 'only-owner', mine: row.owner_user_id === viewerUserId }
+        : { kind: 'only_owner', mine: row.owner_user_id === viewerUserId }
   }
 }
 

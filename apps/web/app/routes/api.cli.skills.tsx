@@ -1,4 +1,5 @@
 import {
+  SkillListResponseSchema,
   SkillPublishFormSchema,
   SkillPublishResponseSchema,
 } from '@artifactshare/contract'
@@ -19,11 +20,14 @@ import {
 } from '~/lib/api-errors'
 import { assertNever } from '~/lib/assert-never'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
+import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
 import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
 import { ctxContext, getCliAuthority, requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
+import { skillCatalog } from '~/services/skill/skill-catalog.server'
+import { skillListBody } from '~/services/skill/skill-catalog-responses.server'
 import { publishSkill } from '~/services/skill/skill-publish.server'
 import {
   publishSkillFromSource,
@@ -61,6 +65,19 @@ function skillTooLarge() {
     'too-large',
     `A skill can be at most ${SKILL_MB} MB in all.`,
     413,
+  )
+}
+
+export async function loader({ context, url }: Route.LoaderArgs) {
+  const user = requireUser(context)
+  const disabled = await skillsDisabledResponse(user.workspaceId)
+  if (disabled) return disabled
+  const catalog = await skillCatalog(createDb(), {
+    user,
+    agent: cliAgentAuthority(getCliAuthority(context)),
+  })
+  return Response.json(
+    SkillListResponseSchema.parse(skillListBody(catalog, url.origin)),
   )
 }
 

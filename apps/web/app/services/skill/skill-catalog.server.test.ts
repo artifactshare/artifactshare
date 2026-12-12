@@ -174,7 +174,7 @@ test('lists only the skills the viewer can open, each with who can use it', asyn
   ])
   const ownDraft = forOwner.skills.find((skill) => skill.id === draft.id)
   expect(ownDraft).toMatchObject({
-    audience: { kind: 'only-owner', mine: true },
+    audience: { kind: 'only_owner', mine: true },
     mine: true,
     version: 1,
     hasScripts: false,
@@ -209,7 +209,7 @@ test('shows where each skill is a default, only for projects the viewer can see,
 
   const before = await skillCatalog(db, viewer(member))
   expect(before.chain).toEqual({
-    mine: null,
+    user: null,
     workspace: { id: house.id, name: 'house-style', title: 'house-style' },
     effective: 'workspace',
   })
@@ -225,11 +225,11 @@ test('shows where each skill is a default, only for projects the viewer can see,
 
   await setDefaultSkill(db, member, { projectId: null, skillId: notes.id })
   const after = await skillCatalog(db, viewer(member))
-  expect(after.chain.effective).toBe('mine')
-  expect(after.chain.mine?.id).toBe(notes.id)
+  expect(after.chain.effective).toBe('user')
+  expect(after.chain.user?.id).toBe(notes.id)
   expect(after.skills.find((skill) => skill.id === notes.id)?.defaults).toEqual(
     [
-      { kind: 'mine' },
+      { kind: 'user' },
       { kind: 'project', project: { id: 'p1', name: 'Reports' } },
     ],
   )
@@ -253,7 +253,7 @@ test('skips an own default the viewer can no longer open, as agents do', async (
   setVisibility(gone.id, 'private')
 
   const { chain } = await skillCatalog(db, viewer(member))
-  expect(chain).toMatchObject({ mine: null, effective: 'workspace' })
+  expect(chain).toMatchObject({ user: null, effective: 'workspace' })
 })
 
 test('counts and lists only the files made with the skill that the viewer can open', async () => {
