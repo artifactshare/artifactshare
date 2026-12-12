@@ -710,7 +710,7 @@ function ApplicationForm({
             type="submit"
             size="lg"
             aria-disabled={submitting || undefined}
-            className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11 max-sm:w-full"
           >
             <span className="grid">
               <span
