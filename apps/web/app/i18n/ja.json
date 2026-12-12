@@ -123,6 +123,8 @@
   "team.bots.stop.success": "「{name}」を停止しました。",
   "team.bots.cancel.success": "「{name}」の作成を取り消しました。",
   "team.bots.add.nameRequired": "bot 名を入力してください。",
+  "team.bots.add.nameTooLong": "bot 名は 30 文字以内にしてください。",
+  "team.bots.add.nameInvalidCharacters": "bot 名に改行、タブ、見えない文字は使えません。",
   "history.scheduledUpdate": "定期更新",
   "history.dataUpdated": "データ更新",
   "team.activity.action.artifact.publisher_adopted": "クライアントにファイルを割り当て",

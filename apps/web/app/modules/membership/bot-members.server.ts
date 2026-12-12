@@ -23,7 +23,7 @@ import { nanoid } from 'nanoid'
 import {
   BOT_TOKEN_PREFIX,
   generateBotEmail,
-  normalizeBotDisplayName,
+  parseBotDisplayName,
 } from '~/lib/bot-account'
 import { encodeBase64Url } from '~/lib/base64url'
 import { runD1Batch } from '~/lib/d1-batch.server'
@@ -301,8 +301,9 @@ export async function createWorkspaceBot(
   })} OR ${projectBotManagerSql(actor, input.projectId)})`
   if (!(await actorHolds(db, actor, authority))) return { kind: 'forbidden' }
   if (!input.projectId) return { kind: 'bot-destination-invalid' }
-  const name = normalizeBotDisplayName(input.name)
-  if (!name) return { kind: 'bot-name-invalid' }
+  const parsedName = parseBotDisplayName(input.name)
+  if ('issue' in parsedName) return { kind: 'bot-name-invalid' }
+  const { name } = parsedName
 
   const project = await db
     .selectFrom('artifact_containers')

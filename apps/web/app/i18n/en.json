@@ -123,6 +123,8 @@
   "team.bots.stop.success": "Stopped {name}.",
   "team.bots.cancel.success": "Canceled creation of {name}.",
   "team.bots.add.nameRequired": "Enter a bot name.",
+  "team.bots.add.nameTooLong": "Bot name must be 30 characters or fewer.",
+  "team.bots.add.nameInvalidCharacters": "Bot name can't include line breaks, tabs, or invisible characters.",
   "history.scheduledUpdate": "Scheduled update",
   "history.dataUpdated": "Data updated",
   "team.activity.action.artifact.publisher_adopted": "File assigned to client",
