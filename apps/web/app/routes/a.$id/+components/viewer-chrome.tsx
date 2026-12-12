@@ -957,6 +957,7 @@ function ViewerActions(props: ViewerActionsProps) {
           <TooltipTrigger asChild>
             <Button
               ref={commentsButtonRef}
+              data-viewer-comments-entry
               type="button"
               variant="ghost"
               size="sm"

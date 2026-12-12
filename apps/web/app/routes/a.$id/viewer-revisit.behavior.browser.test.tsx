@@ -148,7 +148,10 @@ function Harness({
         id="viewer-topbar"
         className="bg-background min-h-topbar-expanded flex items-center"
       >
-        <button onClick={(event) => comments.openPanel(event.currentTarget)}>
+        <button
+          data-viewer-comments-entry
+          onClick={(event) => comments.openPanel(event.currentTarget)}
+        >
           Comments
         </button>
         {navigationThreadId ? (
@@ -337,7 +340,7 @@ for (const width of [390, 1280]) {
       await vi.waitFor(() => {
         expect(document.activeElement).toBe(updateButton)
       })
-      await closeCommentsPanel('Version status: v1')
+      await closeCommentsPanel(width < 520 ? 'Comments' : 'Version status: v1')
       await userEvent.click(
         page.getByRole('button', { name: 'Comments', exact: true }),
       )
@@ -532,13 +535,13 @@ for (const width of [390, 1280]) {
   })
 }
 
-test.each(['Comments', 'Version status: v1'])(
-  'close restores focus to %s after a slow mobile sheet exit',
-  async (returnTarget) => {
+test.each(['Comments', 'the comments hint'])(
+  'close after opening from %s restores focus to Comments after a slow mobile sheet exit',
+  async (opener) => {
     await page.viewport(390, 800)
     await mount(entryFixture('artifact'))
     await (
-      returnTarget === 'Comments'
+      opener === 'Comments'
         ? page.getByRole('button', { name: 'Comments', exact: true })
         : commentsHint()
     ).click()
@@ -557,7 +560,7 @@ test.each(['Comments', 'Version status: v1'])(
     style.textContent =
       '[data-slot="sheet-content"][data-state="closed"] { animation-duration: 1.2s !important; }'
     document.body.appendChild(style)
-    await closeCommentsPanel(returnTarget)
+    await closeCommentsPanel('Comments')
   },
 )
 
