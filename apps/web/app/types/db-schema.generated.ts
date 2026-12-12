@@ -648,6 +648,26 @@ export interface SchemaColumns {
     surface: 'notnull'
     user_id: 'notnull'
   }
+  skill_early_access_requests: {
+    ai_tools: 'notnull'
+    created_at: 'notnull'
+    decided_at: 'nullable'
+    decided_by_user_id: 'nullable'
+    decline_reason: 'nullable'
+    id: 'notnull'
+    note: 'nullable'
+    requested_by_user_id: 'notnull'
+    source: 'nullable'
+    status: 'notnull'
+    updated_at: 'notnull'
+    use_cases: 'notnull'
+    workspace_id: 'notnull'
+  }
+  skill_early_access_submit_windows: {
+    admissions: 'notnull'
+    hour_start: 'notnull'
+    user_id: 'notnull'
+  }
   skill_reads: {
     agent_profile_id: 'nullable'
     choice: 'notnull'
@@ -805,6 +825,12 @@ export interface SchemaColumns {
     provider_tenant_id: 'nullable'
     source: 'notnull'
     updated_at: 'notnull'
+    workspace_id: 'notnull'
+  }
+  workspace_feature_grants: {
+    flag: 'notnull'
+    granted_at: 'notnull'
+    granted_by_user_id: 'nullable'
     workspace_id: 'notnull'
   }
   workspace_members: {

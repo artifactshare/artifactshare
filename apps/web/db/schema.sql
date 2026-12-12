@@ -973,6 +973,61 @@ CREATE INDEX skill_runs_user_id ON skill_runs(user_id);
 CREATE INDEX skill_runs_version_id_script_path ON skill_runs(version_id, script_path, started_at);
 
 -- ────────────────────────────────────────────────
+-- skill early access
+-- ────────────────────────────────────────────────
+-- One row per application. A workspace has at most one pending or approved
+-- application. workspace_feature_grants turns a workspace flag on regardless of
+-- the flag service. skill_early_access_submit_windows limits submissions to 5
+-- per user per hour.
+
+CREATE TABLE skill_early_access_requests (
+  id                   TEXT PRIMARY KEY,
+  workspace_id         TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  requested_by_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  use_cases            TEXT NOT NULL CHECK (json_valid(use_cases) AND json_type(use_cases) = 'array' AND json_array_length(use_cases) > 0),
+  ai_tools             TEXT NOT NULL CHECK (json_valid(ai_tools) AND json_type(ai_tools) = 'array' AND json_array_length(ai_tools) > 0),
+  note                 TEXT CHECK (note IS NULL OR length(note) <= 500),
+  source               TEXT CHECK (source IS NULL OR length(source) <= 64),
+  status               TEXT NOT NULL DEFAULT 'pending'
+                       CHECK (status IN ('pending', 'approved', 'declined', 'withdrawn', 'revoked')),
+  decline_reason       TEXT CHECK (decline_reason IS NULL OR length(decline_reason) <= 1000),
+  decided_by_user_id   TEXT REFERENCES users(id) ON DELETE SET NULL,
+  decided_at           TEXT,
+  created_at           TEXT NOT NULL,
+  updated_at           TEXT NOT NULL,
+  CHECK ((status = 'pending') = (decided_at IS NULL)),
+  CHECK ((status = 'declined') = (decline_reason IS NOT NULL))
+);
+CREATE UNIQUE INDEX skill_early_access_requests_one_open
+  ON skill_early_access_requests(workspace_id) WHERE status IN ('pending', 'approved');
+CREATE INDEX skill_early_access_requests_workspace_created
+  ON skill_early_access_requests(workspace_id, created_at DESC);
+CREATE INDEX skill_early_access_requests_status_created
+  ON skill_early_access_requests(status, created_at);
+CREATE INDEX skill_early_access_requests_requested_by
+  ON skill_early_access_requests(requested_by_user_id);
+CREATE INDEX skill_early_access_requests_decided_by
+  ON skill_early_access_requests(decided_by_user_id);
+CREATE INDEX skill_early_access_requests_note_decided
+  ON skill_early_access_requests(decided_at) WHERE note IS NOT NULL;
+
+CREATE TABLE workspace_feature_grants (
+  workspace_id       TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  flag               TEXT NOT NULL,
+  granted_by_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  granted_at         TEXT NOT NULL,
+  PRIMARY KEY (workspace_id, flag)
+);
+CREATE INDEX workspace_feature_grants_granted_by
+  ON workspace_feature_grants(granted_by_user_id);
+
+CREATE TABLE skill_early_access_submit_windows (
+  user_id     TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  hour_start  INTEGER NOT NULL,
+  admissions  INTEGER NOT NULL CHECK (admissions BETWEEN 1 AND 5)
+);
+
+-- ────────────────────────────────────────────────
 -- comments
 -- ────────────────────────────────────────────────
 -- comment_threads は成果物上の 1 会話。本文範囲に紐づく情報は
