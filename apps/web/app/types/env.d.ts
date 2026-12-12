@@ -50,6 +50,8 @@ declare namespace Cloudflare {
     // Slack incoming webhook for production failure alerts. Unset → alert
     // producers log locally and skip Slack, so normal traffic is not blocked.
     SLACK_ALERT_WEBHOOK_URL?: string
+    SLACK_WAITLIST_WEBHOOK_URL?: string
+    OPS_USER_IDS?: string
     // Local-dev bearer token that bypasses OAuth on the MCP endpoint
     // (non-production only), so tools can be exercised without a browser login.
     // Typed required like the other provisioned secrets but guarded at runtime,
