@@ -34,7 +34,7 @@ const userClaudeSkillPath = () =>
 const userCursorSkillPath = () =>
   join(homeDir, '.cursor', 'skills', 'artifactshare', 'SKILL.md')
 const runSkills = (args: string[]) =>
-  run(['skills', ...args, '--json'], isolation(), { cwd: workDir })
+  run(['ai-tools', ...args, '--json'], isolation(), { cwd: workDir })
 
 beforeEach(async () => {
   workDir = await mkdtemp(join(tmpdir(), 'artifactshare-cli-open-work-'))
@@ -199,7 +199,7 @@ test('open updates outdated managed user skills before reading', async () => {
   await mkdir(join(workDir, '.claude'))
   expectSuccess(
     runSkills(['install', '--tool', 'claude', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userClaudeSkillPath(), 'utf8')
   // Model a legacy single-file install, not an interrupted folder update
@@ -264,7 +264,7 @@ test('open updates outdated managed user skills before reading', async () => {
 
 test('open installs user scope skill without touching outdated project skill', async () => {
   await mkdir(join(workDir, '.claude'))
-  expectSuccess(runSkills(['install', '--tool', 'claude']), 'skills install')
+  expectSuccess(runSkills(['install', '--tool', 'claude']), 'ai-tools install')
   const installed = await readFile(claudeSkillPath(), 'utf8')
   const outdated = installed.replace(/version: \d+/, 'version: 0')
   await writeFile(claudeSkillPath(), outdated)
@@ -317,7 +317,7 @@ test('open continues without updating a broken managed user skill', async () => 
   await mkdir(join(workDir, '.claude'))
   expectSuccess(
     runSkills(['install', '--tool', 'claude', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userClaudeSkillPath(), 'utf8')
   const broken = installed.replace(/version: \d+/, 'version: x')
@@ -371,7 +371,7 @@ test('open continues without updating a broken managed cursor user skill', async
   await mkdir(join(workDir, '.cursor'))
   expectSuccess(
     runSkills(['install', '--tool', 'cursor', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userCursorSkillPath(), 'utf8')
   const broken = installed.replace(/version: \d+/, 'version: x')

@@ -190,14 +190,15 @@ describe('agentSurface', () => {
           'npx --yes @artifactshare/cli profiles import-token --profile <name> --json',
         'profiles delete':
           'npx --yes @artifactshare/cli profiles delete <name> --json',
-        'skills ensure':
-          'npx --yes @artifactshare/cli skills ensure --tool auto --json',
-        'skills install':
-          'npx --yes @artifactshare/cli skills install --tool <name> --json',
-        'skills list': 'npx --yes @artifactshare/cli skills list --json',
-        'skills update': 'npx --yes @artifactshare/cli skills update --json',
-        'skills remove':
-          'npx --yes @artifactshare/cli skills remove --tool <name> --json',
+        'ai-tools ensure':
+          'npx --yes @artifactshare/cli ai-tools ensure --tool auto --json',
+        'ai-tools install':
+          'npx --yes @artifactshare/cli ai-tools install --tool <name> --json',
+        'ai-tools list': 'npx --yes @artifactshare/cli ai-tools list --json',
+        'ai-tools update':
+          'npx --yes @artifactshare/cli ai-tools update --json',
+        'ai-tools remove':
+          'npx --yes @artifactshare/cli ai-tools remove --tool <name> --json',
       },
       auth: {
         unauthenticated_json_code: 'auth_required',

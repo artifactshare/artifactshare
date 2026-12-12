@@ -153,8 +153,8 @@ async function runSuccessfulLogin<T>(
 
 async function installSkill(args: string[]) {
   expectSuccess(
-    run(['skills', 'install', ...args, '--json'], env(), { cwd: workDir }),
-    'skills install',
+    run(['ai-tools', 'install', ...args, '--json'], env(), { cwd: workDir }),
+    'ai-tools install',
   )
 }
 
@@ -318,7 +318,7 @@ test.skipIf(rootBypassesFilePermissions)(
             'user',
             'update_recommended',
             0,
-            'npx --yes @artifactshare/cli skills update --tool codex --scope user --json',
+            'npx --yes @artifactshare/cli ai-tools update --tool codex --scope user --json',
           ],
         ],
       )
@@ -474,7 +474,7 @@ test('doctor reports cursor project and user skill targets', async () => {
 
 test('skill auto-update human output names each target and its update command', () => {
   const updateCommand =
-    'npx --yes @artifactshare/cli skills update --tool claude --scope user --json'
+    'npx --yes @artifactshare/cli ai-tools update --tool claude --scope user --json'
   const output = skillAutoUpdateHumanOutput({
     skills: {
       auto_update: {

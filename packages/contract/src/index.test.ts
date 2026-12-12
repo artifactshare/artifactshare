@@ -1487,7 +1487,7 @@ it('preserves interrupted update diagnostics in doctor target rows', async () =>
   const parsed = DoctorSkillsDataSchema.parse({
     bundled_version: 2,
     update_available: true,
-    update_command: 'artifactshare skills update --json',
+    update_command: 'artifactshare ai-tools update --json',
     targets: [
       {
         tool: 'codex',
@@ -1506,7 +1506,7 @@ it('preserves interrupted update diagnostics in doctor target rows', async () =>
         installed_version: 1,
         update_available: true,
         update_command:
-          'artifactshare skills update --tool codex --scope user --json',
+          'artifactshare ai-tools update --tool codex --scope user --json',
         interrupted_update: true,
       },
     ],

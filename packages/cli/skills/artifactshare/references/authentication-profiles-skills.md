@@ -52,34 +52,34 @@ npx --yes @artifactshare/cli profiles delete <name> --json
 ## Skills
 
 ```bash
-npx --yes @artifactshare/cli skills ensure --tool auto --json
-npx --yes @artifactshare/cli skills update --json
-npx --yes @artifactshare/cli skills list --json
+npx --yes @artifactshare/cli ai-tools ensure --tool auto --json
+npx --yes @artifactshare/cli ai-tools update --json
+npx --yes @artifactshare/cli ai-tools list --json
 ```
 
-- `open`, flag-less `init`, and `skills ensure --tool auto` detect Claude Code,
+- `open`, flag-less `init`, and `ai-tools ensure --tool auto` detect Claude Code,
   Codex, or Cursor in the working directory (also Claude at its resolved user
   root when CLAUDE_CONFIG_DIR is nonblank) and install or update this skill in user scope
   (`$CLAUDE_CONFIG_DIR/skills/` or `~/.claude/skills/` when unset, `~/.agents/skills/`, or
   `~/.cursor/skills/artifactshare/`). With no agent detected,
   user-scope Codex, Claude Code, and Cursor skills are prepared.
-  Claude Code user-scope skills go to `$CLAUDE_CONFIG_DIR/skills` when set, otherwise `~/.claude/skills`. A blank value skips automatic writes; `doctor` explains why. Mutations explicitly selecting `--tool claude --scope user` fail with `validation_failed`. With `--tool claude` and no `--scope`, `skills update` and `skills remove` process the project target and report the user target as skipped.
+  Claude Code user-scope skills go to `$CLAUDE_CONFIG_DIR/skills` when set, otherwise `~/.claude/skills`. A blank value skips automatic writes; `doctor` explains why. Mutations explicitly selecting `--tool claude --scope user` fail with `validation_failed`. With `--tool claude` and no `--scope`, `ai-tools update` and `ai-tools remove` process the project target and report the user target as skipped.
 
 - Cursor project scope is not auto-installed. Install the Cursor skill folder at `.cursor/skills/artifactshare/` explicitly
-  with `skills install --tool cursor --scope project`; managed legacy rules migrate automatically.
-- Use `skills install --tool cursor --scope user` to install or manage the
+  with `ai-tools install --tool cursor --scope project`; managed legacy rules migrate automatically.
+- Use `ai-tools install --tool cursor --scope user` to install or manage the
   Cursor user-scope skill explicitly.
-- `skills ensure --tool auto` accepts omitted `--scope` or `--scope user`;
+- `ai-tools ensure --tool auto` accepts omitted `--scope` or `--scope user`;
   `--scope project` fails with `validation_failed`. Project-scope skills are
-  opt-in via `skills install --tool <tool> --scope project`.
-- `skills update` updates installed managed skills to the bundled version. Edits to owned files require `skills update --force`; additions are preserved.
+  opt-in via `ai-tools install --tool <tool> --scope project`.
+- `ai-tools update` updates installed managed skills to the bundled version. Edits to owned files require `ai-tools update --force`; additions are preserved.
 - `--force` overwrites an unmanaged file on install.
 - Run `skills --help` for all subcommands.
 
-Skill folders and their configured ancestors may be directory symlinks. The CLI resolves the folder with realpath and handles each shared destination once, in Codex, Claude, Cursor order (project before user); the first selected alias supplies the legacy fields. JSON target rows include `aliases` (tool, scope, path, folder_path) and `resolved_folder_path`. Explicit filters include only selected aliases. User-added links outside bundled, manifest-listed, pending-intent-listed and reserved CLI paths are ignored without following them; doctor and skills list report their sorted folder-relative paths in `user_links`. For managed folders and forced installs, links at protected paths, including SKILL.md, references and CLI metadata, are refused even with force. Folders without ownership records or a managed skill or legacy rule remain unmanaged: update and remove report `skipped_unmanaged`, even with SKILL.md or references links. List and doctor report them as unmanaged without reading link referents. Replace the named link with a regular file or directory or remove it before retrying. A missing skill beneath a dangling ancestor is reported as not installed, with the broken ancestor path, and does not block other targets. Link and layout conflicts provide repair hints without a force command. Removal preserves configured links, ignored user links and their containing directory.
+Skill folders and their configured ancestors may be directory symlinks. The CLI resolves the folder with realpath and handles each shared destination once, in Codex, Claude, Cursor order (project before user); the first selected alias supplies the legacy fields. JSON target rows include `aliases` (tool, scope, path, folder_path) and `resolved_folder_path`. Explicit filters include only selected aliases. User-added links outside bundled, manifest-listed, pending-intent-listed and reserved CLI paths are ignored without following them; doctor and ai-tools list report their sorted folder-relative paths in `user_links`. For managed folders and forced installs, links at protected paths, including SKILL.md, references and CLI metadata, are refused even with force. Folders without ownership records or a managed skill or legacy rule remain unmanaged: update and remove report `skipped_unmanaged`, even with SKILL.md or references links. List and doctor report them as unmanaged without reading link referents. Replace the named link with a regular file or directory or remove it before retrying. A missing skill beneath a dangling ancestor is reported as not installed, with the broken ancestor path, and does not block other targets. Link and layout conflicts provide repair hints without a force command. Removal preserves configured links, ignored user links and their containing directory.
 
 Without tool filters, update/remove continue healthy targets after a conflict. Partial failures keep the `ok: true` stdout envelope with `data.targets`, report `action: "failed"`, `code: "skill_update_conflict"` and `hint` for the failed target, and exit with status 1. Explicit unsafe target selections retain the `ok: false` error envelope.
 
-When a newer CLI installed the managed version, list/doctor report `update_available: false` and a `hint` containing "A newer CLI installed", with no update recommendation. Unforced skills install and skills update preserve the entire target, including temporary files and legacy rules. Explicit `--force` permits a downgrade, reported with both versions in `hint`; `--dry-run --force` reports the same intent without writing. Protected links and newer pending intents still refuse force.
+When a newer CLI installed the managed version, list/doctor report `update_available: false` and a `hint` containing "A newer CLI installed", with no update recommendation. Unforced ai-tools install and ai-tools update preserve the entire target, including temporary files and legacy rules. Explicit `--force` permits a downgrade, reported with both versions in `hint`; `--dry-run --force` reports the same intent without writing. Protected links and newer pending intents still refuse force.
 
-Writes prefer a private sibling `.artifactshare-staging-<uuid>` directory. If the parent is not writable or a commit crosses filesystems, the CLI stages inside the skill folder instead and still commits files by rename. Real install, update, ensure and automatic updates clean reserved staging directories and exact UUID-shaped `.artifactshare-<uuid>.tmp` regular files only when their modification times are more than ten minutes old before checking conflicts, including no-op selections except newer installed versions skipped by skills install or skills update. Diagnostics and dry runs never clean files. Unrelated names and symlink referents are never deleted. Failed writes roll back committed paths and remove staging; interrupted processes leave debris for the next mutation.
+Writes prefer a private sibling `.artifactshare-staging-<uuid>` directory. If the parent is not writable or a commit crosses filesystems, the CLI stages inside the skill folder instead and still commits files by rename. Real install, update, ensure and automatic updates clean reserved staging directories and exact UUID-shaped `.artifactshare-<uuid>.tmp` regular files only when their modification times are more than ten minutes old before checking conflicts, including no-op selections except newer installed versions skipped by ai-tools install or ai-tools update. Diagnostics and dry runs never clean files. Unrelated names and symlink referents are never deleted. Failed writes roll back committed paths and remove staging; interrupted processes leave debris for the next mutation.

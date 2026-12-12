@@ -625,7 +625,7 @@ async function preflight(
   )
     gate(
       'force',
-      `Skill ownership conflict: ${join(root, state.kind === 'managed' ? MANIFEST : 'SKILL.md')} (${state.kind === 'managed' ? 'invalid ownership metadata' : 'user-edited file'}). Inspect the folder and use skills install --force to reinstall bundled paths.`,
+      `Skill ownership conflict: ${join(root, state.kind === 'managed' ? MANIFEST : 'SKILL.md')} (${state.kind === 'managed' ? 'invalid ownership metadata' : 'user-edited file'}). Inspect the folder and use ai-tools install --force to reinstall bundled paths.`,
     )
   const previous = recorded
   await safe(root, PENDING)
@@ -637,7 +637,7 @@ async function preflight(
     else if (expected && bytes !== null && hash(bytes) !== expected)
       gate(
         'replace-edited',
-        `Modified skill file: ${path}. Preserve your edits before removing this file, or use skills update --force to replace edited managed files.`,
+        `Modified skill file: ${path}. Preserve your edits before removing this file, or use ai-tools update --force to replace edited managed files.`,
       )
   }
   const blockers = Object.keys(previous).filter(
@@ -685,7 +685,7 @@ async function preflight(
     )
       gate(
         'force',
-        `Unowned skill file: ${path}. Use skills install --force to take over bundled paths.`,
+        `Unowned skill file: ${path}. Use ai-tools install --force to take over bundled paths.`,
       )
   }
   return { root, previous, blockers, replacedDirectories }

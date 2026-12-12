@@ -48,9 +48,9 @@ const runInit = (args: string[], env: Record<string, string> = {}) =>
 const runInitFromHome = (args: string[], env: Record<string, string> = {}) =>
   run(['init', ...args, '--json'], { ...isolation(), ...env }, { cwd: homeDir })
 const runSkills = (args: string[]) =>
-  run(['skills', ...args, '--json'], isolation(), { cwd: workDir })
+  run(['ai-tools', ...args, '--json'], isolation(), { cwd: workDir })
 const runSkillsFromHome = (args: string[]) =>
-  run(['skills', ...args, '--json'], isolation(), { cwd: homeDir })
+  run(['ai-tools', ...args, '--json'], isolation(), { cwd: homeDir })
 
 beforeEach(async () => {
   workDir = await mkdtemp(join(tmpdir(), 'artifactshare-cli-init-work-'))
@@ -161,7 +161,7 @@ test('init --dry-run plans the skill install without writing', async () => {
 test('init updates outdated managed user skills', async () => {
   expectSuccess(
     runSkills(['install', '--tool', 'codex', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userCodexSkillPath(), 'utf8')
   await writeLegacySkill(
@@ -183,7 +183,7 @@ test('init updates outdated managed user skills', async () => {
 
 test('init installs user scope skill without touching outdated project skill', async () => {
   await mkdir(join(workDir, '.codex'))
-  expectSuccess(runSkills(['install', '--tool', 'codex']), 'skills install')
+  expectSuccess(runSkills(['install', '--tool', 'codex']), 'ai-tools install')
   const installed = await readFile(codexSkillPath(), 'utf8')
   const outdated = installed.replace(/version: \d+/, 'version: 0')
   await writeLegacySkill(codexSkillPath(), outdated)
@@ -201,7 +201,7 @@ test('init updates user scope skill without touching outdated project skill when
   await mkdir(join(homeDir, '.codex'))
   expectSuccess(
     runSkillsFromHome(['install', '--tool', 'codex']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userCodexSkillPath(), 'utf8')
   const outdated = installed.replace(/version: \d+/, 'version: 0')
@@ -230,7 +230,7 @@ test('init updates user scope skill without touching outdated project skill when
 test('init --dry-run reports outdated user skills without writing', async () => {
   expectSuccess(
     runSkills(['install', '--tool', 'codex', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userCodexSkillPath(), 'utf8')
   const outdated = installed.replace(/version: \d+/, 'version: 0')
@@ -251,7 +251,7 @@ test('init --dry-run reports outdated user skills without writing', async () => 
 test('init continues without updating a broken managed user skill', async () => {
   expectSuccess(
     runSkills(['install', '--tool', 'codex', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userCodexSkillPath(), 'utf8')
   const broken = installed.replace(/version: \d+/, 'version: x')
@@ -313,7 +313,7 @@ test('init fails with skill_update_conflict for an unmanaged user skill during d
 test('init continues without updating a broken managed cursor user skill', async () => {
   expectSuccess(
     runSkills(['install', '--tool', 'cursor', '--scope', 'user']),
-    'skills install',
+    'ai-tools install',
   )
   const installed = await readFile(userCursorSkillPath(), 'utf8')
   const broken = installed.replace(/version: \d+/, 'version: x')

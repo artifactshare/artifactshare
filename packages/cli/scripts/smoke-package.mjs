@@ -149,7 +149,7 @@ try {
     process.execPath,
     [
       join(overlay, 'dist/index.js'),
-      'skills',
+      'ai-tools',
       'install',
       '--tool',
       'cursor',

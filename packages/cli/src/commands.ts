@@ -401,35 +401,35 @@ export async function initRunner(ctx: Readonly<CommandContext>): Promise<void> {
 export async function skillsInstallRunner(
   ctx: Readonly<CommandContext>,
 ): Promise<void> {
-  const parsed = parsedArgsFromContext('skills install', ctx)
+  const parsed = parsedArgsFromContext('ai-tools install', ctx)
   return await runSkillsInstall(parsed, outputMode(parsed.options))
 }
 
 export async function skillsListRunner(
   ctx: Readonly<CommandContext>,
 ): Promise<void> {
-  const parsed = parsedArgsFromContext('skills list', ctx)
+  const parsed = parsedArgsFromContext('ai-tools list', ctx)
   return await runSkillsList(parsed, outputMode(parsed.options))
 }
 
 export async function skillsUpdateRunner(
   ctx: Readonly<CommandContext>,
 ): Promise<void> {
-  const parsed = parsedArgsFromContext('skills update', ctx)
+  const parsed = parsedArgsFromContext('ai-tools update', ctx)
   return await runSkillsUpdate(parsed, outputMode(parsed.options))
 }
 
 export async function skillsEnsureRunner(
   ctx: Readonly<CommandContext>,
 ): Promise<void> {
-  const parsed = parsedArgsFromContext('skills ensure', ctx)
+  const parsed = parsedArgsFromContext('ai-tools ensure', ctx)
   return await runSkillsEnsure(parsed, outputMode(parsed.options))
 }
 
 export async function skillsRemoveRunner(
   ctx: Readonly<CommandContext>,
 ): Promise<void> {
-  const parsed = parsedArgsFromContext('skills remove', ctx)
+  const parsed = parsedArgsFromContext('ai-tools remove', ctx)
   return await runSkillsRemove(parsed, outputMode(parsed.options))
 }
 

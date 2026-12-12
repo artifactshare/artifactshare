@@ -343,10 +343,10 @@ test('doctor reports outdated managed skills with update commands', async () => 
   }
   try {
     expectSuccess(
-      run(['skills', 'install', '--tool', 'codex', '--json'], env, {
+      run(['ai-tools', 'install', '--tool', 'codex', '--json'], env, {
         cwd: workDir,
       }),
-      'skills install',
+      'ai-tools install',
     )
     const skillPath = join(
       workDir,
@@ -370,7 +370,7 @@ test('doctor reports outdated managed skills with update commands', async () => 
     assert.equal(payload.data.skills.update_available, true)
     assert.equal(
       payload.data.skills.update_command,
-      'npx --yes @artifactshare/cli skills update --json',
+      'npx --yes @artifactshare/cli ai-tools update --json',
     )
     const codexProject = payload.data.skills.targets.find(
       (target: any) => target.tool === 'codex' && target.scope === 'project',
@@ -380,7 +380,7 @@ test('doctor reports outdated managed skills with update commands', async () => 
     assert.equal(codexProject.ownership_manifest, 'absent')
     assert.equal(
       codexProject.update_command,
-      'npx --yes @artifactshare/cli skills update --tool codex --scope project --json',
+      'npx --yes @artifactshare/cli ai-tools update --tool codex --scope project --json',
     )
   } finally {
     await rm(workDir, { recursive: true, force: true })

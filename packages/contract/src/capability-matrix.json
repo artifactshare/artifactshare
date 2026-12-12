@@ -1317,7 +1317,7 @@
       "cli_commands": ["init"],
       "literal_allowances": [
         {
-          "text": "Without flags, init detects Claude Code, Codex, or Cursor in the working directory (and Claude Code at its resolved user root when CLAUDE_CONFIG_DIR is nonblank), installs or updates the bundled skill in user scope, and shows the next steps (sign in, then share). With no agent detected, it prepares user-scope Codex, Claude Code, and Cursor skills. Cursor project scope is not auto-installed; use skills install --tool cursor --scope project. Existing project-scope skills are not modified, except managed legacy Cursor rules migrate to .cursor/skills/artifactshare/. Claude user skills use CLAUDE_CONFIG_DIR when set, otherwise ~/.claude; relative values resolve against cwd without tilde expansion. Blank values skip automatic writes; set a non-empty path or unset the variable. skills list and doctor report unavailable targets.",
+          "text": "Without flags, init detects Claude Code, Codex, or Cursor in the working directory (and Claude Code at its resolved user root when CLAUDE_CONFIG_DIR is nonblank), installs or updates the bundled skill in user scope, and shows the next steps (sign in, then share). With no agent detected, it prepares user-scope Codex, Claude Code, and Cursor skills. Cursor project scope is not auto-installed; use ai-tools install --tool cursor --scope project. Existing project-scope skills are not modified, except managed legacy Cursor rules migrate to .cursor/skills/artifactshare/. Claude user skills use CLAUDE_CONFIG_DIR when set, otherwise ~/.claude; relative values resolve against cwd without tilde expansion. Blank values skip automatic writes; set a non-empty path or unset the variable. ai-tools list and doctor report unavailable targets.",
           "reason": "CLI help と README の双方で、init が検出する agent と導入動作を自己完結して案内する必要がある"
         }
       ],
@@ -2352,28 +2352,28 @@
       }
     },
     {
-      "id": "cap:skills ensure",
-      "cli_commands": ["skills ensure"],
+      "id": "cap:ai-tools ensure",
+      "cli_commands": ["ai-tools ensure"],
       "surfaces": {
         "cli_help": {
           "kind": "generated",
           "path": "packages/cli/dist/cli.js",
-          "identifier": "skills ensure"
+          "identifier": "ai-tools ensure"
         },
         "cli_readme": {
           "kind": "reference",
           "path": "packages/cli/README.md",
-          "identifier": "`skills ensure`"
+          "identifier": "`ai-tools ensure`"
         },
         "bundled_skill": {
           "kind": "reference",
           "path": "packages/cli/skills/artifactshare/SKILL.md",
-          "identifier": "skills ensure"
+          "identifier": "ai-tools ensure"
         },
         "generated_snapshot": {
           "kind": "generated",
           "path": "apps/web/app/lib/cli-reference-surface.generated.json",
-          "identifier": "skills ensure"
+          "identifier": "ai-tools ensure"
         },
         "agent_surface": {
           "kind": "out_of_scope",
@@ -2392,7 +2392,7 @@
       },
       "contracts": [],
       "cli_options": {
-        "skills ensure": [
+        "ai-tools ensure": [
           "--help",
           "--version",
           "--json",
@@ -2408,28 +2408,28 @@
       }
     },
     {
-      "id": "cap:skills install",
-      "cli_commands": ["skills install"],
+      "id": "cap:ai-tools install",
+      "cli_commands": ["ai-tools install"],
       "surfaces": {
         "cli_help": {
           "kind": "generated",
           "path": "packages/cli/dist/cli.js",
-          "identifier": "skills install"
+          "identifier": "ai-tools install"
         },
         "cli_readme": {
           "kind": "reference",
           "path": "packages/cli/README.md",
-          "identifier": "`skills install`"
+          "identifier": "`ai-tools install`"
         },
         "bundled_skill": {
           "kind": "reference",
           "path": "packages/cli/skills/artifactshare/references/authentication-profiles-skills.md",
-          "identifier": "skills install"
+          "identifier": "ai-tools install"
         },
         "generated_snapshot": {
           "kind": "generated",
           "path": "apps/web/app/lib/cli-reference-surface.generated.json",
-          "identifier": "skills install"
+          "identifier": "ai-tools install"
         },
         "agent_surface": {
           "kind": "out_of_scope",
@@ -2448,7 +2448,7 @@
       },
       "contracts": [],
       "cli_options": {
-        "skills install": [
+        "ai-tools install": [
           "--help",
           "--version",
           "--json",
@@ -2465,28 +2465,28 @@
       }
     },
     {
-      "id": "cap:skills list",
-      "cli_commands": ["skills list"],
+      "id": "cap:ai-tools list",
+      "cli_commands": ["ai-tools list"],
       "surfaces": {
         "cli_help": {
           "kind": "generated",
           "path": "packages/cli/dist/cli.js",
-          "identifier": "skills list"
+          "identifier": "ai-tools list"
         },
         "cli_readme": {
           "kind": "reference",
           "path": "packages/cli/README.md",
-          "identifier": "`skills list`"
+          "identifier": "`ai-tools list`"
         },
         "bundled_skill": {
           "kind": "reference",
           "path": "packages/cli/skills/artifactshare/references/authentication-profiles-skills.md",
-          "identifier": "skills list"
+          "identifier": "ai-tools list"
         },
         "generated_snapshot": {
           "kind": "generated",
           "path": "apps/web/app/lib/cli-reference-surface.generated.json",
-          "identifier": "skills list"
+          "identifier": "ai-tools list"
         },
         "agent_surface": {
           "kind": "out_of_scope",
@@ -2505,7 +2505,7 @@
       },
       "contracts": ["skill-folder-aliases"],
       "cli_options": {
-        "skills list": [
+        "ai-tools list": [
           "--help",
           "--version",
           "--json",
@@ -2518,18 +2518,18 @@
       }
     },
     {
-      "id": "cap:skills remove",
-      "cli_commands": ["skills remove"],
+      "id": "cap:ai-tools remove",
+      "cli_commands": ["ai-tools remove"],
       "surfaces": {
         "cli_help": {
           "kind": "generated",
           "path": "packages/cli/dist/cli.js",
-          "identifier": "skills remove"
+          "identifier": "ai-tools remove"
         },
         "cli_readme": {
           "kind": "reference",
           "path": "packages/cli/README.md",
-          "identifier": "`skills remove`"
+          "identifier": "`ai-tools remove`"
         },
         "bundled_skill": {
           "kind": "out_of_scope",
@@ -2538,7 +2538,7 @@
         "generated_snapshot": {
           "kind": "generated",
           "path": "apps/web/app/lib/cli-reference-surface.generated.json",
-          "identifier": "skills remove"
+          "identifier": "ai-tools remove"
         },
         "agent_surface": {
           "kind": "out_of_scope",
@@ -2557,7 +2557,7 @@
       },
       "contracts": [],
       "cli_options": {
-        "skills remove": [
+        "ai-tools remove": [
           "--help",
           "--version",
           "--json",
@@ -2740,28 +2740,28 @@
       }
     },
     {
-      "id": "cap:skills update",
-      "cli_commands": ["skills update"],
+      "id": "cap:ai-tools update",
+      "cli_commands": ["ai-tools update"],
       "surfaces": {
         "cli_help": {
           "kind": "generated",
           "path": "packages/cli/dist/cli.js",
-          "identifier": "skills update"
+          "identifier": "ai-tools update"
         },
         "cli_readme": {
           "kind": "reference",
           "path": "packages/cli/README.md",
-          "identifier": "`skills update`"
+          "identifier": "`ai-tools update`"
         },
         "bundled_skill": {
           "kind": "reference",
           "path": "packages/cli/skills/artifactshare/SKILL.md",
-          "identifier": "skills update"
+          "identifier": "ai-tools update"
         },
         "generated_snapshot": {
           "kind": "generated",
           "path": "apps/web/app/lib/cli-reference-surface.generated.json",
-          "identifier": "skills update"
+          "identifier": "ai-tools update"
         },
         "agent_surface": {
           "kind": "out_of_scope",
@@ -2780,7 +2780,7 @@
       },
       "contracts": [],
       "cli_options": {
-        "skills update": [
+        "ai-tools update": [
           "--help",
           "--version",
           "--json",

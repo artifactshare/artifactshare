@@ -242,7 +242,7 @@ test('unknown options fail at root, parent, nested and implicit commands', () =>
     ],
     [['preview', 'test.md', '--bogus'], 'preview start'],
     [['config', 'set', 'home_audience', 'private', '--bogus'], 'config set'],
-    [['skills', 'install', '--tool', 'codex', '--bogus'], 'skills install'],
+    [['ai-tools', 'install', '--tool', 'codex', '--bogus'], 'ai-tools install'],
     [['whoami', '--help', '--bogus'], 'whoami'],
     [['--version', '--bogus'], 'unknown'],
     [['whoami', '-x'], 'whoami'],
@@ -299,7 +299,7 @@ test('invalid inputs leave configuration and managed skills unchanged without fe
       ['whoami', '--bogus-flag', 'x'],
       ['share', 'missing.md', '--visiblity', 'private'],
       ['config', 'set', 'home_audience', 'private', '--bogus'],
-      ['skills', 'install', '--tool', 'codex', '--bogus'],
+      ['ai-tools', 'install', '--tool', 'codex', '--bogus'],
       ['share', 'missing.md', '--key', 'k', '--expected-version', '2'],
       ['update', 'abc123def4', 'missing.md', '--expectedVersion=002'],
     ]) {
