@@ -4,7 +4,7 @@ Every bot has exactly one responsible person, its owner, and that person can be 
 
 ## Sub-features
 
-- `bot-owner-shown` names the owner on the Settings bots list and on the bot's row in the project members dialog, as the person, as a former member who left, or as nobody at all.
+- `bot-owner-shown` names the owner on the Settings bots list and on the bot's row in the project members dialog, as the person or as nobody at all. Only the Settings list says that the owner has left the workspace; the members dialog row reads `Owner: <name>` either way.
 - `bot-owner-from-project` creates a bot from the project members dialog and owns it as the person who did.
 - `bot-owner-transfer` hands a bot over to another active member of the workspace, from the Settings bots list as an admin and from the members dialog as the owner.
 - `bot-owner-authority` offers the token, stop and change-owner actions to the owner and the admins only, and tells any other project manager who to ask instead of showing them a shorter menu.
@@ -21,7 +21,7 @@ Preconditions: as for `bot-project-roles` (`DEV_FLAGS=bot-members`). The journey
 
 - **Whole journey.** Run `node .claude/skills/verify-artifactshare/scripts/journeys/bot-owner.mjs`. It prints one `ok` line per step and ends with `PASS bot-owner`. The evidence is in `evidence/bot-owner/`.
 - **Make the member a project manager.** The admin creates a project, opens the members dialog, fills the recipient `combobox` with the member's address, clicks the suggestion, and sets that row's `Role` to `Can manage`.
-- **Create from the project page.** In the members dialog, the `Create a bot` button under the add field opens a `Create a new bot` dialog over the list: fill `Bot name`, pick the `Can post` radio, `Create bot`, then read `[data-testid="bot-token"]` and tick the "I stored it" checkbox to close. The list underneath keeps any unsaved changes.
+- **Create from the project page.** In the members dialog, the `Create a bot` button under the add field opens a `Create a new bot` dialog over the list: fill `Bot name`, pick the `Can post` radio, `Create bot`, then read `[data-testid="bot-token"]` and tick the `I stored the token` checkbox to close. The list underneath keeps any unsaved changes.
 - **Read the owner.** On `/settings/bots` each `[data-testid="bot-row"]` holds a `[data-testid="bot-owner"]` cell whose `data-owner-state` is `owned`, `owner-left` or `ownerless` and whose text names the person. The bot made from the project page has exactly one `[data-testid="bot-project"]`, that project with `Can post`. In the members dialog the same name is on the bot's row, as `Owner: <name>`.
 - **Compare the two rows in the members dialog.** The rows are `listitem`s; filter by the bot's name. Open each row's `Actions for <bot>` menu and read its `menuitem`s: `Reissue token`, `Change owner` and `Stop bot` for a bot the viewer owns or administers, and none at all for any other, where the menu instead holds a `[data-testid="bot-menu-note"]` naming the owner to ask.
 - **Hand it over.** The `Change owner` menu item, in Settings or in the members dialog, opens an `alertdialog` holding the shared recipient picker: a `searchbox` named `New owner`, a radio `Yourself ({name})` and one radio per match, named by the person's name with their address beside it. Confirm with `Change owner`; in Settings a `status` region then reads `Changed the owner of <bot>.` and the row's owner cell names the new owner, and in the members dialog the list reloads with the new owner on the bot's row.
