@@ -184,7 +184,7 @@ test('a refusal for permission stays a message for the whole form', async () => 
   await expect.element(picker()).not.toHaveAttribute('aria-invalid')
 })
 
-test('while saving, the button keeps focus and names the wait, the picker stays usable, and one request goes out', async () => {
+test('while saving, the button keeps focus and names the wait, and one request goes out', async () => {
   const server = held(saved)
   const posted = await mount(server.respond)
   await choose('提案書')
@@ -192,7 +192,6 @@ test('while saving, the button keeps focus and names the wait, the picker stays 
   await saveButton().click()
   await expect.element(pendingButton()).toHaveFocus()
   await expect.element(pendingButton()).toHaveAttribute('aria-disabled', 'true')
-  await expect.element(picker()).toBeEnabled()
   await userEvent.keyboard('{Enter}')
   pendingButton()
     .element()
@@ -205,6 +204,32 @@ test('while saving, the button keeps focus and names the wait, the picker stays 
   expect(posted).toHaveLength(1)
   expect(posted[0]?.get('defaultSkillId')).toBe('s2')
   expect(posted[0]?.get('followSources')).toBe('off')
+})
+
+test('while saving, the picker looks unavailable like the radios and does not open, and opens again once the save is done', async () => {
+  const server = held(saved)
+  await mount(server.respond)
+  await choose('提案書')
+  await saveButton().click()
+  await expect.element(pendingButton()).toBeVisible()
+  await expect.element(picker()).toHaveAttribute('aria-disabled', 'true')
+  await expect.element(pinRadio()).toBeDisabled()
+  expect(getComputedStyle(picker().element()).opacity).toBe(
+    getComputedStyle(pinRadio().element()).opacity,
+  )
+  await picker().click({ force: true })
+  await userEvent.keyboard('{ArrowDown}')
+  await expect.element(picker()).toHaveFocus()
+  await expect.element(picker()).toHaveAttribute('aria-expanded', 'false')
+  expect(document.querySelectorAll('[role="option"]')).toHaveLength(0)
+
+  server.release()
+  await expect.element(page.getByText(SAVED, { exact: true })).toBeVisible()
+  await expect.element(picker()).not.toHaveAttribute('aria-disabled')
+  await picker().click()
+  await expect
+    .element(page.getByRole('option', { name: '議事録' }))
+    .toBeVisible()
 })
 
 test('the saved notice goes away once the update setting changes', async () => {

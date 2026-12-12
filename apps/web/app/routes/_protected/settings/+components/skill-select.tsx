@@ -1,5 +1,5 @@
 import { BaseControl, useControl } from '@conform-to/react/future'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import {
   Select,
   SelectContent,
@@ -31,6 +31,7 @@ export function SkillSelect({
 }) {
   const { t } = useT()
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
   const control = useControl({
     defaultValue,
     onFocus: () => triggerRef.current?.focus(),
@@ -48,14 +49,17 @@ export function SkillSelect({
         ref={control.register}
       />
       <Select
+        open={open}
+        onOpenChange={(next) => setOpen(next && !pending)}
         value={control.value}
         onValueChange={pending ? undefined : control.change}
       >
         <SelectTrigger
           ref={triggerRef}
           id={id}
-          className="w-full max-w-sm"
+          className="w-full max-w-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:[--input:var(--border)]"
           aria-invalid={invalid || undefined}
+          aria-disabled={pending || undefined}
           aria-describedby={describedBy}
         >
           <SelectValue placeholder={t('settings.skills.choose')}>
