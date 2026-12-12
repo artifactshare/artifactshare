@@ -402,7 +402,7 @@ function StatusView({ status, email }: { status: StatusCard; email: string }) {
           </StatusHeader>
           <div>
             <Button asChild>
-              <Link to="/settings/general">
+              <Link to="/settings/general#skills">
                 {t('skillsEarlyAccess.approved.cta')}
               </Link>
             </Button>

@@ -231,7 +231,8 @@ describe('skills early access page', () => {
     )
     const approved = render(await load('', 'owner'))
     expect(approved).toContain('Sample Incでスキルを使えます')
-    expect(approved).toContain('スキルを見る')
+    expect(approved).toContain('スキルの設定を開く')
+    expect(approved).toContain('href="/settings/general#skills"')
   })
 
   test('the sixth submission in an hour is refused with 429', async () => {

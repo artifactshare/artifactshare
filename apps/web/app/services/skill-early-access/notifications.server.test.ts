@@ -67,7 +67,7 @@ describe('decision email', () => {
     const mail = decisionEmail(approved, ORIGIN)
     expect(mail.subject).toBe('Sample Incでスキルを使えるようになりました')
     expect(mail.text).toContain('2026年12月13日から')
-    expect(mail.text).toContain(`${ORIGIN}/settings/general`)
+    expect(mail.text).toContain(`${ORIGIN}/settings/general#skills`)
     expect(mail.text).toContain(
       'Artifact Share でスキルの先行利用を申し込んだ方にお送りしています。',
     )
