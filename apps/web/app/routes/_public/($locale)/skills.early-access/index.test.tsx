@@ -136,6 +136,14 @@ describe('skills early access page', () => {
     expect(html).toContain('Sample Incで申し込む')
     expect(html).toContain('技術文書・振り返り')
     expect(html).toContain('Claude Code')
+    expect(html).not.toMatch(/<label[^>]*for="early-access-(workspace|email)"/)
+    expect(html).toMatch(
+      /role="group"[^>]*aria-labelledby="early-access-workspace-label"/,
+    )
+    expect(html).toMatch(
+      /role="group"[^>]*aria-labelledby="early-access-email-label"/,
+    )
+    expect(html).not.toContain('aria-live')
   })
 
   test('a member is told who can apply', async () => {
@@ -164,6 +172,7 @@ describe('skills early access page', () => {
     expect(html).toContain(
       '入力を確かめてください。回答はそのまま残しています。',
     )
+    expect(html).toMatch(/data-slot="alert" role="alert"[^>]*tabindex="-1"/)
     expect(html.match(/1 つ以上選んでください。/g)).toHaveLength(2)
     expect(html).toContain('500 文字以内で書いてください。')
   })

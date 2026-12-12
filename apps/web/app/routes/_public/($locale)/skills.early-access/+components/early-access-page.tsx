@@ -31,6 +31,7 @@ import {
   FieldLabel,
   FieldLegend,
   FieldSet,
+  FieldTitle,
 } from '~/components/ui/field'
 import {
   Select,
@@ -304,6 +305,10 @@ function MemberCard({
   )
 }
 
+function focusOnMount(node: HTMLElement | null) {
+  node?.focus()
+}
+
 function Applicant({
   model,
   result,
@@ -317,7 +322,7 @@ function Applicant({
   return (
     <Stack gap="10">
       {result && navigation.state === 'idle' ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" tabIndex={-1} ref={focusOnMount}>
           <AlertDescription>{resultAlert(t, result)}</AlertDescription>
         </Alert>
       ) : null}
@@ -673,18 +678,18 @@ function ApplicationForm({
           initialNote={form.editing?.note ?? ''}
           error={errorFor('note')}
         />
-        <Field>
-          <FieldLabel htmlFor="early-access-email">
+        <Field
+          aria-labelledby="early-access-email-label"
+          aria-describedby="early-access-email-hint"
+        >
+          <FieldTitle id="early-access-email-label" className="leading-snug">
             {t('skillsEarlyAccess.resultTo')}
-          </FieldLabel>
-          <p
-            id="early-access-email"
-            className="bg-muted flex items-center gap-2 rounded-md px-2.5 py-2 text-sm"
-          >
+          </FieldTitle>
+          <p className="bg-muted flex items-center gap-2 rounded-md px-2.5 py-2 text-sm">
             <EnvelopeSimpleIcon size={16} aria-hidden="true" />
             <span className="min-w-0 break-all">{email}</span>
           </p>
-          <FieldDescription>
+          <FieldDescription id="early-access-email-hint">
             {t('skillsEarlyAccess.resultToHint')}
           </FieldDescription>
         </Field>
@@ -727,21 +732,31 @@ function WorkspaceField({
   const describedBy = error
     ? 'early-access-workspace-hint early-access-workspace-error'
     : 'early-access-workspace-hint'
+  const fixed = only && only.blocked === null ? only : undefined
+  const label = (
+    <>
+      {t('skillsEarlyAccess.workspace')}
+      <RequiredMark label={t('skillsEarlyAccess.required')} />
+    </>
+  )
   return (
-    <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor="early-access-workspace">
-        {t('skillsEarlyAccess.workspace')}
-        <RequiredMark label={t('skillsEarlyAccess.required')} />
-      </FieldLabel>
-      {only && only.blocked === null ? (
+    <Field
+      data-invalid={error ? true : undefined}
+      aria-labelledby={fixed ? 'early-access-workspace-label' : undefined}
+      aria-describedby={fixed ? describedBy : undefined}
+    >
+      {fixed ? (
+        <FieldTitle id="early-access-workspace-label" className="leading-snug">
+          {label}
+        </FieldTitle>
+      ) : (
+        <FieldLabel htmlFor="early-access-workspace">{label}</FieldLabel>
+      )}
+      {fixed ? (
         <>
-          <input type="hidden" name="workspaceId" value={only.id} />
-          <p
-            id="early-access-workspace"
-            aria-describedby={describedBy}
-            className="bg-muted rounded-md px-2.5 py-2 text-sm"
-          >
-            {optionLabel(t, only)}
+          <input type="hidden" name="workspaceId" value={fixed.id} />
+          <p className="bg-muted rounded-md px-2.5 py-2 text-sm">
+            {optionLabel(t, fixed)}
           </p>
         </>
       ) : (
@@ -818,7 +833,6 @@ function NoteField({
       />
       <p
         id="early-access-note-count"
-        aria-live="polite"
         className="text-muted-foreground text-right text-xs tabular-nums"
       >
         {t('skillsEarlyAccess.noteCount', {
@@ -882,7 +896,11 @@ function ChoiceSet<T extends string>({
           )
         })}
       </div>
-      {error ? <FieldError id={errorId}>{error}</FieldError> : null}
+      {error ? (
+        <FieldError id={errorId} className="-mt-2">
+          {error}
+        </FieldError>
+      ) : null}
     </FieldSet>
   )
 }
