@@ -408,6 +408,6 @@ test('list_skills lists the skills the user can open with the default their AI f
 
   state.devFlags = ''
   const { result } = await callMcp('u1', 'tools/list')
-  const names = (result?.tools as Array<{ name: string }>).map((t) => t.name)
-  expect(names).not.toContain('list_skills')
+  const tools = (result?.tools ?? []) as Array<{ name: string }>
+  expect(tools.map((t) => t.name)).not.toContain('list_skills')
 })

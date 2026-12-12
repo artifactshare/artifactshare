@@ -14,9 +14,9 @@ import type { DB } from '~/types/db'
 import { isSkillScript } from './skill-run-policy.server'
 import { skillEntrypointText } from './skill-read.server'
 
-export type SkillRef = { id: string; name: string; title: string }
+type SkillRef = { id: string; name: string; title: string }
 
-export type SkillProject = { id: string; name: string }
+type SkillProject = { id: string; name: string }
 
 export type SkillAudience =
   | { kind: 'workspace' }
@@ -62,9 +62,16 @@ export type SkillMadeArtifact = {
   skillVersion: number
 }
 
+export type SkillAskPlace =
+  | { kind: 'named' }
+  | { kind: 'project'; project: SkillProject }
+  | { kind: 'fallback' }
+
 export type SkillCatalogDetail = {
   skill: SkillCatalogEntry
+  versionId: string
   chain: SkillDefaultChain
+  asks: SkillAskPlace[]
   made: SkillMadeArtifact[]
   skillMd: { text: string; truncated: boolean } | null
 }
@@ -134,14 +141,45 @@ export async function skillCatalogDetail(
   viewer: SkillCatalogViewer,
   skillId: string,
 ): Promise<SkillCatalogDetail | null> {
-  const catalog = await loadCatalog(db, viewer, skillId)
+  const [catalog, current] = await Promise.all([
+    loadCatalog(db, viewer, skillId),
+    visibleSkills(db, viewer, nowIso())
+      .select('shareables.current_version_id')
+      .where('shareables.id', '=', skillId)
+      .executeTakeFirst(),
+  ])
   const skill = catalog.skills[0]
-  if (!skill) return null
+  const versionId = current?.current_version_id
+  if (!skill || !versionId) return null
   const [made, skillMd] = await Promise.all([
     madeArtifacts(db, viewer, skillId),
     skillMdPreview(db, viewer, skillId),
   ])
-  return { skill, chain: catalog.chain, made, skillMd }
+  return {
+    skill,
+    versionId,
+    chain: catalog.chain,
+    asks: askPlaces(skill, catalog.chain),
+    made,
+    skillMd,
+  }
+}
+
+function askPlaces(
+  skill: SkillCatalogEntry,
+  chain: SkillDefaultChain,
+): SkillAskPlace[] {
+  const fallback =
+    chain.effective === null ? null : (chain[chain.effective]?.id ?? null)
+  return [
+    { kind: 'named' },
+    ...skill.defaults.flatMap((place): SkillAskPlace[] =>
+      place.kind === 'project'
+        ? [{ kind: 'project', project: place.project }]
+        : [],
+    ),
+    ...(fallback === skill.id ? [{ kind: 'fallback' as const }] : []),
+  ]
 }
 
 async function loadCatalog(

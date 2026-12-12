@@ -49,34 +49,26 @@ export function skillListBody(
   }
 }
 
-export function skillAsks(detail: SkillCatalogDetail): SkillAsk[] {
-  const { skill, chain } = detail
-  const fallback =
-    chain.effective === null ? null : (chain[chain.effective]?.id ?? null)
-  return [
-    {
-      prompt: `Use the ${skill.title} skill to make <what you need> as HTML`,
-      when: 'Anywhere: naming the skill makes your AI use it even where it is not the default.',
-    },
-    ...skill.defaults.flatMap((place) =>
-      place.kind === 'project'
-        ? [
-            {
-              prompt: 'Make <what you need> as HTML',
-              when: `When you post to the project "${place.project.name}", whose default is this skill.`,
-            },
-          ]
-        : [],
-    ),
-    ...(fallback === skill.id
-      ? [
-          {
-            prompt: 'Make <what you need> as HTML',
-            when: 'When the project you post to has no default, or you post outside a project.',
-          },
-        ]
-      : []),
-  ]
+function skillAsks(detail: SkillCatalogDetail): SkillAsk[] {
+  return detail.asks.map((place): SkillAsk => {
+    switch (place.kind) {
+      case 'named':
+        return {
+          prompt: `Use the ${detail.skill.title} skill to make <what you need> as HTML`,
+          when: 'Anywhere: naming the skill makes your AI use it even where it is not the default.',
+        }
+      case 'project':
+        return {
+          prompt: 'Make <what you need> as HTML',
+          when: `When you post to the project "${place.project.name}", whose default is this skill.`,
+        }
+      case 'fallback':
+        return {
+          prompt: 'Make <what you need> as HTML',
+          when: 'When the project you post to has no default, or you post outside a project.',
+        }
+    }
+  })
 }
 
 export function skillShowBody(
