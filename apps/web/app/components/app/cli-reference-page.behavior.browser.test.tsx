@@ -1,6 +1,6 @@
 import { LocaleProvider } from '~/hooks/use-t'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { TooltipProvider } from '~/components/ui/tooltip'
@@ -38,13 +38,25 @@ async function mount(locale: 'en' | 'ja', width: number, theme: string) {
   root = createRoot(host)
   root.render(
     <LocaleProvider locale={context.locale}>
-      <MemoryRouter
-        initialEntries={[locale === 'ja' ? '/ja/guides/cli' : '/guides/cli']}
-      >
-        <TooltipProvider delayDuration={300} disableHoverableContent>
-          <CliReferencePage locale={locale} />
-        </TooltipProvider>
-      </MemoryRouter>
+      <RouterProvider
+        router={createMemoryRouter(
+          [
+            {
+              path: '*',
+              element: (
+                <TooltipProvider delayDuration={300} disableHoverableContent>
+                  <CliReferencePage locale={locale} />
+                </TooltipProvider>
+              ),
+            },
+          ],
+          {
+            initialEntries: [
+              locale === 'ja' ? '/ja/guides/cli' : '/guides/cli',
+            ],
+          },
+        )}
+      />
     </LocaleProvider>,
   )
   await vi.waitFor(() =>
