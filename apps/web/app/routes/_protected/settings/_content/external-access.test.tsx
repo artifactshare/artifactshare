@@ -109,25 +109,127 @@ test.each(['forbidden', 'invalid-policy'])(
   },
 )
 
-test('invalid preview input never invokes preview or mutation', async () => {
-  const result = await action({
+function postAction(fields: Record<string, string>) {
+  return action({
     request: new Request('https://example.test/settings/external-access', {
       method: 'POST',
-      body: new URLSearchParams({
-        intent: 'preview-external-access',
-        defaultDays: '7',
-        maxDays: 'abc',
-      }),
+      body: new URLSearchParams(fields),
     }),
     context: routeContext({ user: viewer }),
     params: {},
     url: new URL('https://example.test/settings/external-access'),
     pattern: '/settings/external-access',
   })
-  expect(result.data).toMatchObject({ ok: false, code: 'invalid-policy' })
-  expect(services.previewWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
-  expect(services.updateWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
-})
+}
+
+test.each([
+  [
+    'preview-external-access',
+    { defaultDays: '7', maxDays: 'abc' },
+    { maxDays: ['externalAccess.expiry.daysInvalid'] },
+  ],
+  [
+    'update-external-access',
+    { defaultDays: '', maxDays: '400' },
+    {
+      defaultDays: ['externalAccess.expiry.daysInvalid'],
+      maxDays: ['externalAccess.expiry.daysInvalid'],
+    },
+  ],
+  [
+    'update-external-access',
+    { defaultDays: '60', maxDays: '30' },
+    { defaultDays: ['externalAccess.expiry.defaultOverMax'] },
+  ],
+  [
+    'update-external-access',
+    { defaultUnlimited: 'true', maxDays: '30' },
+    {
+      defaultUnlimited: ['externalAccess.expiry.defaultUnlimitedNeedsNoLimit'],
+    },
+  ],
+] as const)(
+  '%s with invalid days returns field errors without invoking a service',
+  async (intent, fields, fieldErrors) => {
+    const result = await postAction({ intent, ...fields })
+    expect(result.init?.status).toBe(400)
+    expect(result.data).toMatchObject({
+      intent,
+      result: { error: { fieldErrors } },
+    })
+    expect(services.previewWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
+    expect(services.updateWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
+  },
+)
+
+test.each([
+  ['preview', 'max', { maxDays: ['externalAccess.expiry.daysInvalid'] }],
+  ['update', 'default', { defaultDays: ['externalAccess.expiry.daysInvalid'] }],
+  [
+    'update',
+    'relationship',
+    { defaultDays: ['externalAccess.expiry.defaultOverMax'] },
+  ],
+] as const)(
+  'a %s refused for the %s expiry returns the error on that field',
+  async (stage, field, fieldErrors) => {
+    const refused = { kind: 'invalid-policy', field }
+    if (stage === 'preview')
+      services.previewWorkspaceExternalAccessPolicy.mockResolvedValue(refused)
+    else services.updateWorkspaceExternalAccessPolicy.mockResolvedValue(refused)
+    const result = await postAction({
+      intent: 'update-external-access',
+      defaultDays: '7',
+      maxDays: '30',
+    })
+    expect(result.init?.status).toBe(400)
+    expect(result.data).toMatchObject({
+      intent: 'update-external-access',
+      result: { error: { fieldErrors } },
+    })
+  },
+)
+
+test.each([
+  ['ok', 200],
+  ['forbidden', 403],
+] as const)(
+  'resume link sharing turns on sharing alone and reports %s',
+  async (kind, status) => {
+    const policy = {
+      plan: 'plus',
+      linkSharingEnabled: true,
+      linkExpiryDefaultDays: 7,
+      linkExpiryMaxDays: 30,
+    }
+    services.updateWorkspaceExternalAccessPolicy.mockResolvedValue(
+      kind === 'ok' ? { kind, policy, shortenedLinkCount: 0 } : { kind },
+    )
+    const result = await postAction({
+      intent: 'resume-link-sharing',
+      defaultDays: '0',
+      maxDays: '9',
+    })
+    expect(result.init?.status).toBe(status)
+    expect(result.data).toEqual(
+      kind === 'ok'
+        ? {
+            ok: true,
+            code: 'ok',
+            intent: 'resume-link-sharing',
+            shortenedLinkCount: 0,
+            policy,
+          }
+        : { ok: false, code: kind, intent: 'resume-link-sharing' },
+    )
+    expect(services.updateWorkspaceExternalAccessPolicy).toHaveBeenCalledWith(
+      {},
+      viewer,
+      { linkSharingEnabled: true },
+    )
+    expect(services.previewWorkspaceExternalAccessPolicy).not.toHaveBeenCalled()
+  },
+)
 
 test('successful save returns the authoritative shortened count', async () => {
   services.updateWorkspaceExternalAccessPolicy.mockResolvedValue({
@@ -239,6 +341,57 @@ test('stale-page extension requires the current reduction preview before any mut
   form.set('confirmedPreviousMaximum', '180')
   expect((await submit()).data).toMatchObject({ ok: true, code: 'ok' })
   expect(services.updateWorkspaceExternalAccessPolicy).toHaveBeenCalledTimes(1)
+})
+
+test('a field error from a submit made before hydration renders the draft as unsaved', async () => {
+  const returned = await postAction({
+    intent: 'update-external-access',
+    defaultDays: '7',
+    maxDays: '0',
+    linkSharingEnabled: 'false',
+  })
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <Outlet
+            context={{ currentUserRole: 'owner', currentUserIsAdmin: true }}
+          />
+        ),
+        children: [
+          {
+            id: 'settings',
+            path: '/',
+            element: (
+              <ExternalAccessPage
+                loaderData={{
+                  policy: {
+                    plan: 'team',
+                    linkSharingEnabled: true,
+                    linkExpiryDefaultDays: 30,
+                    linkExpiryMaxDays: 90,
+                  },
+                }}
+              />
+            ),
+          },
+        ],
+      },
+    ],
+    { hydrationData: { actionData: { settings: returned.data } } },
+  )
+  try {
+    const html = renderToStaticMarkup(
+      <LocaleProvider locale={language.locale}>
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    )
+    expect(html).toContain('value="0"')
+    expect(html).toContain('aria-invalid="true"')
+    expect(html).toContain('Unsaved changes')
+  } finally {
+    router.dispose()
+  }
 })
 
 test.each([false, true])(
@@ -464,19 +617,29 @@ test.each(['en', 'ja'] as const)(
           )
           expect(ids.slice(1)).toEqual(restricted ? [guidance!.id] : [])
         }
-        const unlimitedControls =
-          linkExpiryMaxDays === null
-            ? ['defaultUnlimited', 'maxUnlimited']
-            : ['maxUnlimited']
-        for (const name of unlimitedControls) {
-          const checkbox = section.querySelector(
-            `[data-policy-control="${name}"]`,
-          )!
-          expect(checkbox.hasAttribute('disabled')).toBe(restricted)
-          expect(checkbox.getAttribute('aria-describedby')).toBe(
-            restricted ? guidance!.id : null,
-          )
-        }
+        const noLimit = section.querySelector(
+          '[data-policy-control="maxUnlimited"]',
+        )!
+        expect(noLimit.hasAttribute('disabled')).toBe(restricted)
+        expect(noLimit.getAttribute('aria-describedby')).toBe(
+          restricted ? guidance!.id : null,
+        )
+        const noExpiration = section.querySelector(
+          '[data-policy-control="defaultUnlimited"]',
+        )!
+        expect(noExpiration.hasAttribute('disabled')).toBe(
+          restricted || linkExpiryMaxDays !== null,
+        )
+        const described = (noExpiration.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .filter(Boolean)
+          .map((id) => doc.getElementById(id)?.textContent)
+        expect(described).toEqual([
+          ...(linkExpiryMaxDays === null
+            ? []
+            : [t('externalAccess.expiry.defaultUnlimitedHint')]),
+          ...(restricted ? [guidance!.textContent] : []),
+        ])
         expect(doc.querySelector('#save-external-access') !== null).toBe(
           !restricted,
         )
@@ -499,5 +662,73 @@ test.each(['en', 'ja'] as const)(
           ).toBe(restricted)
       }
     }
+  },
+)
+
+test.each(['free', 'plus', 'team'] as const)(
+  'the %s page has one heading per section and says each thing once',
+  (plan) => {
+    const router = createMemoryRouter([
+      {
+        element: (
+          <Outlet
+            context={{ currentUserRole: 'owner', currentUserIsAdmin: true }}
+          />
+        ),
+        children: [
+          {
+            path: '/',
+            element: (
+              <ExternalAccessPage
+                loaderData={{
+                  policy: {
+                    plan,
+                    linkSharingEnabled: true,
+                    linkExpiryDefaultDays: 30,
+                    linkExpiryMaxDays: null,
+                  },
+                }}
+              />
+            ),
+          },
+        ],
+      },
+    ])
+    const doc = new Window().document
+    doc.body.innerHTML = renderToStaticMarkup(
+      <LocaleProvider locale="en">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    )
+    router.dispose()
+    expect(
+      [...doc.querySelectorAll('h2, h3')].map(
+        (heading) => `${heading.tagName} ${heading.textContent}`,
+      ),
+    ).toEqual([
+      'H2 Link expiry',
+      'H3 Default expiration',
+      'H3 Maximum expiration',
+    ])
+    const text = doc.body.textContent
+    expect(text).not.toMatch(/The (Free|Plus|Team) plan|switches/)
+    expect(text.split('Link sharing').length - 1).toBe(1)
+    if (plan !== 'team')
+      expect(text).toContain('You can turn it on for each file.')
+  },
+)
+
+test.each([
+  ['en', 1, '1 existing link will be shortened to 30 days.'],
+  ['en', 2, '2 existing links will be shortened to 30 days.'],
+  ['ja', 2, '既存リンク 2 件の有効期限を 30 日に短縮します。'],
+] as const)(
+  'the %s confirmation for %s links states only what the save does',
+  (locale, count, body) => {
+    expect(
+      bindI18n(locale).tPlural('externalAccess.expiry.confirmBody', count, {
+        days: 30,
+      }),
+    ).toBe(body)
   },
 )

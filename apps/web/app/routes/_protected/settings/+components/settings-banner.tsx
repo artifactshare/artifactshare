@@ -17,6 +17,7 @@ export function SavedStatus() {
   return (
     <span
       role="status"
+      data-settings-status="ok"
       className="text-success inline-flex items-baseline gap-1 text-sm"
     >
       <CheckIcon size={14} aria-hidden="true" className="self-center" />

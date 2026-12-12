@@ -1,40 +1,74 @@
-import { useId, useState, useEffect, type ComponentProps } from 'react'
-import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
 import {
+  BaseControl,
+  isDirty,
+  useControl,
+  useFormData,
+  type FieldMetadata,
+  type Fieldset,
+} from '@conform-to/react/future'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- a No limit box enables its days field before Conform reads the form on the box's input event
+import { flushSync } from 'react-dom'
+import type { z } from 'zod'
+import {
+  useActionData,
   useFetcher,
   useLocation,
-  useActionData,
   useOutletContext,
 } from 'react-router'
 import type { action } from '../_content/external-access'
 import type { SettingsLayoutContext } from '../_layout'
+import { useSettingsFormResult } from '../+lib/settings-form-result'
 import { ConfirmActionDialog } from './confirm-action-dialog'
-import { StatusBanner, SettingsBanner, settingsNotice } from './settings-banner'
-import { Button } from '~/components/ui/button'
-import { Checkbox } from '~/components/ui/checkbox'
-import { Input } from '~/components/ui/input'
+import {
+  SavedStatus,
+  SettingsBanner,
+  StatusBanner,
+  settingsNotice,
+} from './settings-banner'
+import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { SettingsSubsection } from '~/components/form/settings-subsection'
+import { SubmitButton } from '~/components/form/submit-button'
 import { TeamMutedParagraph } from '~/components/form/team-muted'
+import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
+import { FieldError } from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
+import { useSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
-import { stringValue } from '~/lib/form'
-import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
+import type { TKey } from '~/i18n/messages'
 import type { BillingPlan } from '~/lib/billing-prices'
+import {
+  EXPIRY_DAYS_BOUNDS,
+  externalAccessFormSchema,
+  restoredExpiryDays,
+} from '~/lib/external-access-form'
+import { useForm } from '~/lib/forms'
+import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import { isPlanInTier, planTier } from '~/lib/plan-tier'
+import { cn } from '~/lib/utils'
 
 export interface ExternalAccessLoaderData {
   policy: WorkspaceLinkPolicy
 }
 
-export function parseDays(
-  value: FormDataEntryValue | null,
-): number | undefined {
-  const raw = stringValue(value)
-  if (!raw || !/^\d+$/.test(raw)) return undefined
-  const days = Number(raw)
-  return Number.isSafeInteger(days) ? days : undefined
-}
+const FORM_ID = 'external-access'
+const SAVE_ID = 'save-external-access'
+const CHECKED = 'true'
+const UPDATE_INTENT = 'update-external-access'
+const RESUME_INTENT = 'resume-link-sharing'
+const RESUME_FORM_ID = 'resume-link-sharing-form'
+
+type PolicyResult = NonNullable<
+  ReturnType<typeof useFetcher<typeof action>>['data']
+>
+type PolicyPreview = Extract<PolicyResult, { code: 'preview' }>
+type PolicyDraft = PolicyPreview['draft']
+type FormValues = Record<string, string | string[]>
+type TypedDays = { defaultDays: string; maxDays: string }
 
 export default function ExternalAccessPage({
   loaderData,
@@ -45,125 +79,377 @@ export default function ExternalAccessPage({
   return <ExternalAccessForm key={location.key} policy={loaderData.policy} />
 }
 
+function resultOf(result: PolicyResult | undefined, resume: boolean) {
+  return result && (result.intent === RESUME_INTENT) === resume
+    ? result
+    : undefined
+}
+
+function focusNode(node: HTMLElement | null) {
+  node?.focus()
+}
+
+function isPreview(result: PolicyResult | undefined): result is PolicyPreview {
+  return result !== undefined && 'code' in result && result.code === 'preview'
+}
+
+function draftOf(result: PolicyResult | undefined) {
+  return result && 'draft' in result ? result.draft : undefined
+}
+
+function nativeValuesOf(result: PolicyResult | undefined) {
+  if (result && 'result' in result)
+    return result.result.submission.payload as FormValues
+  const draft = draftOf(result)
+  return draft && submittedValues(draft)
+}
+
+function submittedValues(draft: PolicyDraft): FormValues {
+  return {
+    ...(draft.linkSharingEnabled !== undefined && {
+      linkSharingEnabled: draft.linkSharingEnabled
+        ? ['false', CHECKED]
+        : 'false',
+    }),
+    ...(draft.defaultUnlimited
+      ? { defaultUnlimited: CHECKED }
+      : { defaultDays: draft.defaultDays }),
+    ...(draft.maxUnlimited
+      ? { maxUnlimited: CHECKED }
+      : { maxDays: draft.maxDays }),
+  }
+}
+
+function policyDraft(
+  policy: WorkspaceLinkPolicy,
+  canEditSwitches: boolean,
+): PolicyDraft {
+  return {
+    ...(canEditSwitches && { linkSharingEnabled: policy.linkSharingEnabled }),
+    defaultDays: String(policy.linkExpiryDefaultDays ?? ''),
+    maxDays: String(policy.linkExpiryMaxDays ?? ''),
+    defaultUnlimited: policy.linkExpiryDefaultDays === null,
+    maxUnlimited: policy.linkExpiryMaxDays === null,
+  }
+}
+
+function shownValues(draft: PolicyDraft, typed: TypedDays): FormValues {
+  return {
+    ...submittedValues(draft),
+    defaultDays: draft.defaultDays || typed.defaultDays,
+    maxDays: draft.maxDays || typed.maxDays,
+  }
+}
+
+function confirmationForm(preview: PolicyPreview) {
+  const form = new FormData()
+  form.set('intent', UPDATE_INTENT)
+  for (const [name, value] of Object.entries(submittedValues(preview.draft)))
+    for (const item of [value].flat()) form.append(name, item)
+  if (preview.resume) form.set('resume', preview.resume)
+  form.set('confirmedPreviousMaximum', String(preview.previousMaximumDays))
+  form.set('confirmedMaximum', String(preview.maximumDays))
+  return form
+}
+
+function changedFrom(baseline: FormValues) {
+  return (values: URLSearchParams | FormValues) =>
+    isDirty(values, {
+      defaultValue: baseline,
+      skipEntry: (name) => name === 'intent',
+    }) ?? false
+}
+
+function useResumeSubmission() {
+  const fetcher = useFetcher<typeof action>()
+  const nativeResult = useActionData<typeof action>()
+  const latest = fetcher.data ?? resultOf(nativeResult, true)
+  const pending = fetcher.state !== 'idle'
+  const submitLock = useSubmitLock(pending, fetcher.data)
+  const outcome = !pending && latest && 'ok' in latest ? latest : undefined
+  return {
+    fetcher,
+    pending,
+    resumed: outcome?.ok === true,
+    failure: outcome && !outcome.ok ? outcome.code : null,
+    formProps: submitLock(() => {}),
+  }
+}
+
+type ResumeSubmission = ReturnType<typeof useResumeSubmission>
+
+function isSubmitting(fetcher: { state: string; data?: PolicyResult }) {
+  return (
+    fetcher.state === 'submitting' ||
+    (fetcher.state === 'loading' && !isPreview(fetcher.data))
+  )
+}
+
+function savedResult(outcome: PolicyResult | undefined) {
+  return outcome &&
+    'ok' in outcome &&
+    outcome.ok &&
+    outcome.code === 'ok' &&
+    'shortenedLinkCount' in outcome
+    ? outcome
+    : undefined
+}
+
+// The dialog keeps showing the last preview and failure while it closes.
+function useConfirmation(
+  data: PolicyResult | undefined,
+  nativePreview: PolicyPreview | null,
+) {
+  const [confirming, setConfirming] = useState(nativePreview)
+  const [shown, setShown] = useState(nativePreview)
+  const [closingFailure, setClosingFailure] = useState<string | null>(null)
+  useAdjustOnChange(data, (next) => {
+    if (isPreview(next)) {
+      setConfirming(next)
+      setShown(next)
+      setClosingFailure(null)
+    } else if (next && !('ok' in next && !next.ok)) setConfirming(null)
+  })
+  return {
+    confirming,
+    shown,
+    closingFailure,
+    close(failure: string | null) {
+      setClosingFailure(failure)
+      setConfirming(null)
+    },
+  }
+}
+
+function useExternalAccessSubmission() {
+  const fetcher = useFetcher<typeof action>()
+  const nativeResult = resultOf(useActionData<typeof action>(), false)
+  const pending = isSubmitting(fetcher)
+  const dialog = useConfirmation(
+    fetcher.data,
+    isPreview(nativeResult) ? nativeResult : null,
+  )
+  const { confirming } = dialog
+  const [settled, setSettled] = useState<PolicyResult>()
+  const result = useSettingsFormResult(fetcher.data ?? nativeResult, pending)
+  const outcome = result.outcome === settled ? undefined : result.outcome
+  const failure = outcome && !outcome.ok ? outcome.code : null
+  const dialogFailure = confirming && !pending ? failure : null
+  return {
+    fetcher,
+    pending,
+    confirming,
+    lastResult: result.lastResult,
+    formProps: result.formProps,
+    nativeDraft: fetcher.data ? undefined : draftOf(nativeResult),
+    nativeValues: fetcher.data ? undefined : nativeValuesOf(nativeResult),
+    saved: savedResult(outcome),
+    formFailure: confirming ? null : failure,
+    shown: dialog.shown,
+    dialogFailure: confirming ? dialogFailure : dialog.closingFailure,
+    confirm() {
+      if (confirming)
+        void fetcher.submit(confirmationForm(confirming), { method: 'post' })
+    },
+    settle() {
+      dialog.close(dialogFailure)
+      setSettled(result.outcome)
+    },
+  }
+}
+
 function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
   const shell = useOutletContext<SettingsLayoutContext>()
   const { t } = useT()
-  const submission = useExternalAccessSubmission(policy.linkExpiryMaxDays)
-  const { save, pending, previewResult, failure, formFailure } = submission
-  const [draft, setDraft] = useExternalAccessDraft(policy)
-  const saved = submission.saved
-  useAdjustOnChange(saved, (next) => {
-    if (next) setDraft(policyDraft(next.policy))
-  })
   const canEditSwitches =
     planTier(policy.plan) === 'team' && shell.currentUserIsAdmin
   const canEditExpiry = shell.currentUserIsAdmin
-  const expiryDisabled = !canEditExpiry || pending
   const canEdit = canEditSwitches || canEditExpiry
-  const shortened = saved?.shortenedLinkCount ?? 0
-  const dirty = externalAccessDraftIsDirty(draft, policy)
-  const banner = (code: typeof formFailure) =>
-    code ? (
-      <SettingsBanner kind="error">
-        {t(settingsNotice(code).message)}
-      </SettingsBanner>
-    ) : null
-  const error = banner(failure)
+  const submission = useExternalAccessSubmission()
+  const resume = useResumeSubmission()
+  const { pending, nativeDraft } = submission
+  const stored = policyDraft(policy, canEditSwitches)
+  const [typed, setTyped] = useState<TypedDays>(() => ({
+    defaultDays: nativeDraft?.defaultDays || stored.defaultDays,
+    maxDays: nativeDraft?.maxDays || stored.maxDays,
+  }))
+  const storedValues = shownValues(stored, typed)
+  const [attempt, setAttempt] = useState(0)
+  const { form, fields, intent } = useForm(externalAccessFormSchema, {
+    id: FORM_ID,
+    lastResult: submission.lastResult,
+    defaultValue: nativeDraft ? shownValues(nativeDraft, typed) : storedValues,
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
+    onInput(event) {
+      const { name, value } = event.target as HTMLInputElement
+      setAttempt(0)
+      if ((name === 'defaultDays' || name === 'maxDays') && value !== '')
+        setTyped((current) => ({ ...current, [name]: value }))
+    },
+  })
+  const dirtyFrom = changedFrom(submittedValues(stored))
+  const { nativeValues } = submission
+  const dirty = useFormData(FORM_ID, dirtyFrom, {
+    fallback: nativeValues ? dirtyFrom(nativeValues) : false,
+  })
+  const saved = submission.saved
+  const discard = () => {
+    if (pending) return
+    intent.reset({ defaultValue: storedValues })
+    submission.settle()
+    document.getElementById(SAVE_ID)?.focus()
+  }
 
   return (
     <SettingsPage>
-      <save.Form
+      <submission.fetcher.Form
         method="post"
         className="gap-section flex flex-col"
-        onChange={submission.clearPreview}
-        onSubmit={submission.submit}
+        {...submission.formProps({
+          ...form.props,
+          onSubmit(event) {
+            if (!isConformIntent(event, form.intentName))
+              setAttempt((count) => count + 1)
+            form.props.onSubmit(event)
+          },
+        })}
       >
-        <input type="hidden" name="intent" value="update-external-access" />
+        <input type="hidden" name="intent" value={UPDATE_INTENT} />
         <ExternalAccessPolicySection
           policy={policy}
-          draft={draft}
-          onChange={setDraft}
+          field={form.getField('linkSharingEnabled')}
           canEdit={canEdit}
           canEditSwitches={canEditSwitches}
           pending={pending}
-          dirty={dirty}
+          resume={resume}
           isAdmin={shell.currentUserIsAdmin}
         />
         <ExternalAccessExpiryFields
-          draft={draft}
-          onChange={setDraft}
-          disabled={expiryDisabled}
+          fields={fields}
+          disabled={!canEditExpiry}
+          pending={pending}
           guidance={
             canEditExpiry ? undefined : t('externalAccess.expiry.managerOnly')
           }
-          shortened={shortened}
+          shortened={saved?.shortenedLinkCount ?? 0}
+          attempt={attempt}
         />
-        {previewResult === null ? banner(formFailure) : null}
-        {saved && <StatusBanner status={saved.code} />}
         {canEdit ? (
-          <div className="space-y-2">
-            {dirty ? (
-              <p className="text-sm font-medium">
-                {t('externalAccess.unsaved')}
-              </p>
-            ) : null}
-            <Button
-              id="save-external-access"
-              type="submit"
-              size="sm"
-              disabled={pending}
-            >
-              {t('externalAccess.save')}
-            </Button>
-          </div>
+          <SaveRow
+            pending={pending}
+            saved={saved !== undefined}
+            dirty={dirty}
+            onDiscard={discard}
+          />
         ) : null}
-      </save.Form>
-      <ExpiryConfirmation submission={submission} error={error} />
+        {submission.formFailure ? (
+          <StatusBanner status={submission.formFailure} />
+        ) : null}
+      </submission.fetcher.Form>
+      {isPlanInTier(policy.plan, 'team') ? null : (
+        <resume.fetcher.Form
+          id={RESUME_FORM_ID}
+          method="post"
+          {...resume.formProps}
+        >
+          <input type="hidden" name="intent" value={RESUME_INTENT} />
+        </resume.fetcher.Form>
+      )}
+      <ExpiryConfirmation submission={submission} />
     </SettingsPage>
+  )
+}
+
+function SaveRow({
+  pending,
+  saved,
+  dirty,
+  onDiscard,
+}: {
+  pending: boolean
+  saved: boolean
+  dirty: boolean
+  onDiscard: () => void
+}) {
+  const { t } = useT()
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <SubmitButton
+        id={SAVE_ID}
+        size="sm"
+        label={t('externalAccess.save')}
+        pendingLabel={t('externalAccess.saving')}
+        pending={pending}
+        className="max-sm:min-h-11"
+      />
+      {saved ? (
+        <SavedStatus />
+      ) : dirty ? (
+        <>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-disabled={pending || undefined}
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+            onClick={onDiscard}
+          >
+            {t('externalAccess.discard')}
+          </Button>
+          <p className="m-0 text-sm font-medium">
+            {t('externalAccess.unsaved')}
+          </p>
+        </>
+      ) : null}
+    </div>
   )
 }
 
 function ExpiryConfirmation({
   submission,
-  error,
 }: {
   submission: ReturnType<typeof useExternalAccessSubmission>
-  error: React.ReactNode
 }) {
   const { t, tPlural } = useT()
-  const { previewResult, receivedPreview, pending } = submission
+  const { shown, dialogFailure: failure } = submission
+  const count = shown?.shortenedLinkCount ?? 0
+  const days = shown?.maximumDays ?? ''
   return (
     <ConfirmActionDialog
-      open={previewResult !== null}
-      returnFocusId={submission.returnFocusId}
-      fallbackFocusId="save-external-access"
+      open={submission.confirming !== null}
+      returnFocusId={SAVE_ID}
       awaitResult
-      destructive={(receivedPreview?.shortenedLinkCount ?? 0) > 0}
+      destructive={count > 0}
       onOpenChange={(open) => {
-        if (!open) submission.dismiss()
+        if (!open) submission.settle()
       }}
       title={t(
-        receivedPreview?.shortenedLinkCount === 0
+        count === 0
           ? 'externalAccess.expiry.confirmZeroTitle'
           : 'externalAccess.expiry.confirmTitle',
-        { days: receivedPreview?.maximumDays ?? '' },
+        { days },
       )}
       description={
-        receivedPreview?.shortenedLinkCount === 0
+        count === 0
           ? t('externalAccess.expiry.confirmZeroBody')
-          : tPlural(
-              'externalAccess.expiry.confirmBody',
-              receivedPreview?.shortenedLinkCount ?? 0,
-              {
-                days: receivedPreview?.maximumDays ?? '',
-              },
-            )
+          : tPlural('externalAccess.expiry.confirmBody', count, { days })
       }
-      action={t('externalAccess.save')}
+      action={
+        count === 0
+          ? t('externalAccess.save')
+          : tPlural('externalAccess.expiry.confirmShorten', count)
+      }
       pendingLabel={t('externalAccess.saving')}
       dismissLabel={t('externalAccess.keepEditing')}
-      pending={pending}
-      result={error}
+      pending={submission.pending}
+      result={
+        failure ? (
+          <SettingsBanner kind="error">
+            {t(settingsNotice(failure).message)}
+          </SettingsBanner>
+        ) : null
+      }
       onConfirm={submission.confirm}
     />
   )
@@ -177,54 +463,38 @@ function resumeGuidanceKey(policy: WorkspaceLinkPolicy, isAdmin: boolean) {
 
 function ExternalAccessPolicySection({
   policy,
-  draft,
-  onChange,
+  field,
   canEdit,
   canEditSwitches,
   pending,
-  dirty,
+  resume,
   isAdmin,
 }: {
   policy: WorkspaceLinkPolicy
-  draft: ExternalAccessDraft
-  onChange: (draft: ExternalAccessDraft) => void
+  field: FieldMetadata<unknown, TKey[]>
   canEdit: boolean
   canEditSwitches: boolean
   pending: boolean
-  dirty: boolean
+  resume: ResumeSubmission
   isAdmin: boolean
 }) {
   const { t } = useT()
-  const switchesDisabled = !canEditSwitches || pending
   const resumeGuidance = resumeGuidanceKey(policy, isAdmin)
   return (
     <SettingsSection
-      title={t('externalAccess.title')}
       description={t('externalAccess.body')}
       readOnlyGuidance={resumeGuidance && t(resumeGuidance)}
     >
       {canEdit ? (
-        <div className="space-y-2">
-          <TeamMutedParagraph>
-            {t('externalAccess.saveInstructions')}
-          </TeamMutedParagraph>
-          {dirty ? (
-            <p role="status" className="text-sm font-medium">
-              {t('externalAccess.unsaved')}
-            </p>
-          ) : null}
-        </div>
+        <TeamMutedParagraph>
+          {t('externalAccess.saveInstructions')}
+        </TeamMutedParagraph>
       ) : null}
       <div className="gap-field flex flex-col">
-        <div className="border-divider flex items-start justify-between gap-4 border-b pb-3">
-          <div className="min-w-0">
-            <h3 className="m-0 text-sm font-semibold">
-              {t('externalAccess.plan')}
-            </h3>
-            <TeamMutedParagraph className="m-0">
-              {t(`externalAccess.plan.${policy.plan}`)}
-            </TeamMutedParagraph>
-          </div>
+        <div className="border-divider flex items-center justify-between gap-4 border-b pb-3">
+          <span className="min-w-0 text-sm font-semibold">
+            {t('externalAccess.plan')}
+          </span>
           <span className="bg-muted shrink-0 rounded-full px-2 py-1 text-xs font-semibold whitespace-nowrap">
             {t(`externalAccess.planLabel.${policy.plan}`)}
           </span>
@@ -235,18 +505,19 @@ function ExternalAccessPolicySection({
             plan={policy.plan}
             enabled={policy.linkSharingEnabled}
             canResume={isAdmin}
-            pending={pending}
+            resume={resume}
             t={t}
           />
         ) : (
           <PolicyToggle
-            name="linkSharingEnabled"
-            checked={draft.linkSharingEnabled}
-            onChange={(checked) =>
-              onChange({ ...draft, linkSharingEnabled: checked })
+            field={field}
+            defaultChecked={
+              canEditSwitches
+                ? field.defaultOptions.includes(CHECKED)
+                : policy.linkSharingEnabled
             }
-            disabled={switchesDisabled}
-            includeHidden={canEditSwitches}
+            disabled={!canEditSwitches}
+            pending={pending}
             title={t('externalAccess.linkSharing')}
             description={toggleDescription(policy.plan, canEditSwitches, t)}
           />
@@ -256,212 +527,256 @@ function ExternalAccessPolicySection({
   )
 }
 
-function isExpiryReduction(
-  maximumDays: number | null,
-  previousMaximumDays: number | null,
-) {
-  return (
-    maximumDays !== null &&
-    (previousMaximumDays === null || maximumDays < previousMaximumDays)
-  )
-}
+type ExpiryFieldset = Fieldset<z.input<typeof externalAccessFormSchema>, TKey[]>
 
-type PolicySubmission = ReturnType<typeof useFetcher<typeof action>>
-type PolicyResult = PolicySubmission['data']
-
-function policyPreview(result: PolicyResult) {
-  return result?.ok && result.code === 'preview' ? result : null
-}
-
-function previewDraft(preview: ReturnType<typeof policyPreview>) {
-  if (!preview) return null
-  const form = new FormData()
-  for (const [key, value] of Object.entries(preview.draft))
-    form.set(key, String(value))
-  form.set('intent', 'update-external-access')
-  if (preview.resume) form.set('resume', preview.resume)
-  return form
-}
-
-function expiryPreviewRequired(form: FormData, previous: number | null) {
-  const maximum =
-    form.get('maxUnlimited') === 'true' ? null : parseDays(form.get('maxDays'))
-  return maximum !== undefined && isExpiryReduction(maximum, previous)
-}
-
-function submissionOutcome(result: PolicyResult) {
-  return {
-    saved: result?.ok && result.code === 'ok' ? result : undefined,
-    failure: result && !result.ok ? result.code : null,
-  }
-}
-
-function requiresAutomaticSave(
-  preview: ReturnType<typeof policyPreview>,
-  draft: FormData | null,
-) {
-  return Boolean(
-    draft &&
-    preview &&
-    !isExpiryReduction(preview.maximumDays, preview.previousMaximumDays),
-  )
-}
-
-function useExternalAccessSubmission(maximumDays: number | null) {
-  const nativeResult = useActionData<typeof action>()
-  const save = useFetcher<typeof action>()
-  const preview = useFetcher<typeof action>()
-  const [lastOperation, setLastOperation] = useState<{
-    kind: 'native' | 'preview' | 'save'
-    previousData: typeof save.data
-  }>({ kind: 'native', previousData: undefined })
-  const [returnFocusId, setReturnFocusId] = useState('save-external-access')
-  const initialPreview = policyPreview(nativeResult)
-  const [submittedDraft, setSubmittedDraft] = useState(() =>
-    previewDraft(initialPreview),
-  )
-  const active = lastOperation.kind === 'preview' ? preview : save
-  const [receivedPreview, setReceivedPreview] = useState(initialPreview)
-  // Redirects retain fetcher data; only a new result belongs to this submission.
-  const currentResult =
-    (active.state === 'idle' ||
-      (lastOperation.kind === 'preview' && active.state === 'loading')) &&
-    active.data !== lastOperation.previousData
-      ? active.data
-      : undefined
-  const readyPreview = policyPreview(currentResult)
-  const autoSavePending = requiresAutomaticSave(readyPreview, submittedDraft)
-  const pending =
-    save.state !== 'idle' ||
-    preview.state === 'submitting' ||
-    autoSavePending ||
-    (lastOperation.kind === 'save' && submittedDraft !== null && !currentResult)
-  useEffect(() => {
-    if (readyPreview) {
-      if (submittedDraft && autoSavePending) {
-        setLastOperation({ kind: 'save', previousData: save.data })
-        void save.submit(submittedDraft, { method: 'post' })
-      } else {
-        setReceivedPreview(readyPreview)
-      }
-    }
-  }, [readyPreview, autoSavePending, submittedDraft, save])
-  const settled = lastOperation.kind === 'native' ? nativeResult : currentResult
-  const { saved, failure } = submissionOutcome(settled)
-  const [dismissedResult, setDismissedResult] = useState<typeof settled>()
-  const formFailure = settled === dismissedResult ? undefined : failure
-  const previewResult = submittedDraft && !saved ? receivedPreview : null
-  const submit: NonNullable<ComponentProps<typeof save.Form>['onSubmit']> = (
-    event,
-  ) => {
-    event.preventDefault()
-    if (pending) return
-    const form = new FormData(event.currentTarget)
-    const submitter = event.nativeEvent.submitter
-    if (submitter instanceof HTMLButtonElement) setReturnFocusId(submitter.id)
-    if (submitter instanceof HTMLButtonElement && submitter.name)
-      form.set(submitter.name, submitter.value)
-    setReceivedPreview(null)
-    setSubmittedDraft(form)
-    if (expiryPreviewRequired(form, maximumDays)) {
-      const request = new FormData()
-      for (const [key, value] of form) request.append(key, value)
-      request.set('intent', 'preview-external-access')
-      setLastOperation({ kind: 'preview', previousData: preview.data })
-      void preview.submit(request, { method: 'post' })
-    } else {
-      setLastOperation({ kind: 'save', previousData: save.data })
-      void save.submit(form, { method: 'post' })
-    }
-  }
-  const confirm = () => {
-    if (submittedDraft && previewResult) {
-      submittedDraft.set(
-        'confirmedPreviousMaximum',
-        String(previewResult.previousMaximumDays),
-      )
-      submittedDraft.set('confirmedMaximum', String(previewResult.maximumDays))
-      setLastOperation({ kind: 'save', previousData: save.data })
-      void save.submit(submittedDraft, { method: 'post' })
-    }
-  }
-  return {
-    save,
-    pending,
-    returnFocusId,
-    previewResult,
-    receivedPreview,
-    saved,
-    failure,
-    formFailure,
-    submit,
-    confirm,
-    clearPreview: () => {
-      setSubmittedDraft(null)
-    },
-    dismiss: () => {
-      setSubmittedDraft(null)
-      setDismissedResult(settled)
-    },
-  }
-}
-
-function useExternalAccessDraft(policy: WorkspaceLinkPolicy) {
-  const actionData = useActionData<typeof action>()
-  return useState({
-    ...policyDraft(policy),
-    ...(actionData && 'draft' in actionData ? actionData.draft : {}),
+function useCheckbox(defaultChecked: boolean) {
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const control = useControl({
+    defaultChecked,
+    value: CHECKED,
+    onFocus: () => buttonRef.current?.focus(),
   })
-}
-
-function policyDraft(policy: WorkspaceLinkPolicy) {
+  const [changing, setChanging] = useState<boolean | null>(null)
   return {
-    linkSharingEnabled: policy.linkSharingEnabled,
-    defaultDays: String(policy.linkExpiryDefaultDays ?? ''),
-    maxDays: String(policy.linkExpiryMaxDays ?? ''),
-    defaultUnlimited: policy.linkExpiryDefaultDays === null,
-    maxUnlimited: policy.linkExpiryMaxDays === null,
+    control,
+    buttonRef,
+    defaultChecked,
+    checked: changing ?? control.checked ?? defaultChecked,
+    change(next: boolean) {
+      flushSync(() => setChanging(next))
+      control.change(next)
+      setChanging(null)
+    },
   }
 }
 
-type ExternalAccessDraft = {
-  linkSharingEnabled: boolean
-  defaultDays: string
-  maxDays: string
-  defaultUnlimited: boolean
-  maxUnlimited: boolean
+type PolicyBox = ReturnType<typeof useCheckbox>
+
+function PolicyCheckbox({
+  box,
+  id,
+  name,
+  disabled,
+  pending,
+  invalid,
+  describedBy,
+  onCheckedChange,
+  className,
+}: {
+  box: PolicyBox
+  id?: string
+  name: string
+  disabled: boolean
+  pending: boolean
+  invalid?: boolean
+  describedBy?: string
+  onCheckedChange?: (checked: boolean) => void
+  className?: string
+}) {
+  return (
+    <Checkbox
+      ref={box.buttonRef}
+      id={id}
+      data-policy-control={name}
+      checked={box.checked}
+      disabled={disabled}
+      aria-disabled={pending || undefined}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy || undefined}
+      onCheckedChange={(next) => {
+        if (pending) return
+        if (onCheckedChange) onCheckedChange(next === true)
+        else box.change(next === true)
+      }}
+      className={cn(
+        'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+        className,
+      )}
+    />
+  )
 }
 
-function externalAccessDraftIsDirty(
-  draft: ExternalAccessDraft,
-  policy: WorkspaceLinkPolicy,
-) {
+function BoxInput({
+  box,
+  name,
+  disabled,
+}: {
+  box: PolicyBox
+  name: string
+  disabled: boolean
+}) {
   return (
-    draft.linkSharingEnabled !== policy.linkSharingEnabled ||
-    (draft.defaultUnlimited ? null : Number(draft.defaultDays)) !==
-      policy.linkExpiryDefaultDays ||
-    (draft.maxUnlimited ? null : Number(draft.maxDays)) !==
-      policy.linkExpiryMaxDays
+    <BaseControl
+      type="checkbox"
+      name={name}
+      value={CHECKED}
+      defaultChecked={box.defaultChecked}
+      disabled={disabled}
+      ref={box.control.register}
+    />
+  )
+}
+
+function idList(...ids: Array<string | false | undefined>) {
+  return ids.filter(Boolean).join(' ') || undefined
+}
+
+function ExpiryFieldError({
+  field,
+  vars,
+}: {
+  field: { errors?: TKey[]; errorId: string } | undefined
+  vars: Record<string, string | number>
+}) {
+  const { t } = useT()
+  const error = field?.errors?.[0]
+  return error ? (
+    <FieldError id={field.errorId} announce={false} className="col-span-full">
+      {t(error, vars)}
+    </FieldError>
+  ) : null
+}
+
+type ShownError = { errors?: TKey[] } | undefined
+
+function isConformIntent(
+  event: FormEvent<HTMLFormElement>,
+  intentName: string,
+) {
+  const { submitter } = event.nativeEvent as SubmitEvent
+  return submitter?.getAttribute('name') === intentName
+}
+
+function ExpiryAnnouncement({
+  attempt,
+  shown,
+  vars,
+}: {
+  attempt: number
+  shown: Array<[label: string, field: ShownError]>
+  vars: Record<string, string | number>
+}) {
+  const { t, tPlural } = useT()
+  const messages = shown.flatMap(([label, field]) => {
+    const error = field?.errors?.[0]
+    return error
+      ? [
+          t('externalAccess.fieldError', {
+            field: label,
+            message: t(error, vars),
+          }),
+        ]
+      : []
+  })
+  const summary =
+    messages.length > 1
+      ? tPlural('externalAccess.fieldsNeedAttention', messages.length)
+      : messages[0]
+  return (
+    <p role="status" className="sr-only">
+      {attempt > 0 && summary
+        ? `${summary}${attempt % 2 === 0 ? '\u00a0' : ''}`
+        : null}
+    </p>
+  )
+}
+
+function DaysInput({
+  field,
+  labelledBy,
+  unitId,
+  guidanceId,
+  disabled,
+  pending,
+  required,
+}: {
+  field: FieldMetadata<unknown, TKey[]>
+  labelledBy: string
+  unitId: string
+  guidanceId?: string
+  disabled: boolean
+  pending: boolean
+  required: boolean
+}) {
+  const { t } = useT()
+  return (
+    <div className="gap-inline flex items-center">
+      <Input
+        id={field.id}
+        className="w-24 flex-none scroll-mb-16"
+        name={field.name}
+        type="number"
+        inputMode="numeric"
+        min={EXPIRY_DAYS_BOUNDS.min}
+        max={EXPIRY_DAYS_BOUNDS.max}
+        step={1}
+        defaultValue={field.defaultValue}
+        placeholder={required ? undefined : '—'}
+        disabled={disabled}
+        readOnly={pending}
+        required={required}
+        aria-labelledby={labelledBy}
+        aria-invalid={field.ariaInvalid}
+        aria-describedby={idList(
+          unitId,
+          field.errors && field.errorId,
+          guidanceId,
+        )}
+      />
+      <span id={unitId} className="text-muted-foreground text-sm">
+        {t('externalAccess.expiry.days')}
+      </span>
+    </div>
   )
 }
 
 function ExternalAccessExpiryFields({
-  draft,
-  onChange,
+  fields,
   disabled,
+  pending,
   guidance,
   shortened,
+  attempt,
 }: {
-  draft: ExternalAccessDraft
-  onChange: (draft: ExternalAccessDraft) => void
+  fields: ExpiryFieldset
   disabled: boolean
+  pending: boolean
   guidance?: string
   shortened: number
+  attempt: number
 }) {
   const { t, tPlural } = useT()
   const guidanceId = guidance ? 'expiry-guidance' : undefined
-  const defaultExpirationUnitId = useId()
-  const maximumExpirationUnitId = useId()
+  const defaultHeadingId = useId()
+  const maxHeadingId = useId()
+  const defaultUnitId = useId()
+  const maxUnitId = useId()
+  const hintId = useId()
+  const defaultUnlimited = useCheckbox(
+    fields.defaultUnlimited.defaultValue === CHECKED,
+  )
+  const maxUnlimited = useCheckbox(fields.maxUnlimited.defaultValue === CHECKED)
+  const typedMax = useFormData(
+    FORM_ID,
+    (values) => values.get(fields.maxDays.name) ?? '',
+    { fallback: fields.maxDays.defaultValue },
+  )
+  const vars = { ...EXPIRY_DAYS_BOUNDS, days: typedMax }
+  const noExpirationAllowed = maxUnlimited.checked
+  const restore = (field: 'defaultDays' | 'maxDays', maximum: string) => {
+    const input = document.getElementById(fields[field].id)
+    if (!(input instanceof HTMLInputElement)) return ''
+    if (input.value === '') input.value = restoredExpiryDays(field, maximum)
+    return input.value
+  }
+  const defaultError = fields.defaultDays.errors
+    ? fields.defaultDays
+    : fields.defaultUnlimited.errors
+      ? fields.defaultUnlimited
+      : undefined
+  const maxError = fields.maxDays.errors ? fields.maxDays : undefined
+  const defaultLabel = t('externalAccess.expiry.default')
+  const maxLabel = t('externalAccess.expiry.max')
   return (
     <SettingsSection
       title={t('externalAccess.expiry.title')}
@@ -470,118 +785,165 @@ function ExternalAccessExpiryFields({
       readOnlyGuidance={guidance}
     >
       <div className="gap-field flex flex-col">
-        <SettingsSubsection title={t('externalAccess.expiry.default')}>
-          <div className="max-stack:flex-col gap-inline flex items-start">
-            <div className="gap-inline flex items-center">
-              <Input
-                className="w-24 flex-none"
-                name="defaultDays"
-                type="number"
-                min={1}
-                max={365}
-                step={1}
-                value={draft.defaultDays}
-                onChange={(event) =>
-                  onChange({
-                    ...draft,
-                    defaultDays: event.currentTarget.value,
-                  })
-                }
-                disabled={disabled || draft.defaultUnlimited}
-                required={!draft.defaultUnlimited}
-                aria-label={t('externalAccess.expiry.default')}
-                aria-describedby={
-                  guidanceId
-                    ? `${defaultExpirationUnitId} ${guidanceId}`
-                    : defaultExpirationUnitId
-                }
+        <SettingsSubsection title={defaultLabel} headingId={defaultHeadingId}>
+          <ExpiryRow
+            days={
+              <DaysInput
+                field={fields.defaultDays}
+                labelledBy={defaultHeadingId}
+                unitId={defaultUnitId}
+                guidanceId={guidanceId}
+                disabled={disabled || defaultUnlimited.checked}
+                pending={pending}
+                required={!defaultUnlimited.checked}
               />
-              <span
-                id={defaultExpirationUnitId}
-                className="text-muted-foreground text-sm"
+            }
+            error={<ExpiryFieldError field={defaultError} vars={vars} />}
+            unlimited={
+              <ExpiryCheckbox
+                label={t('externalAccess.expiry.defaultUnlimited')}
+                hint={t('externalAccess.expiry.defaultUnlimitedHint')}
+                hintId={hintId}
+                hintShown={!noExpirationAllowed}
               >
-                {t('externalAccess.expiry.days')}
-              </span>
-            </div>
-            {draft.maxUnlimited ? (
-              <label className="flex items-center gap-2 pt-1.5 text-sm whitespace-nowrap">
-                <Checkbox
-                  name="defaultUnlimited"
-                  data-policy-control="defaultUnlimited"
-                  aria-describedby={guidanceId}
-                  value="true"
-                  checked={draft.defaultUnlimited}
-                  disabled={disabled}
-                  onCheckedChange={(checked) =>
-                    onChange({
-                      ...draft,
-                      defaultUnlimited: checked === true,
-                    })
-                  }
+                <PolicyCheckbox
+                  box={defaultUnlimited}
+                  name={fields.defaultUnlimited.name}
+                  disabled={disabled || !noExpirationAllowed}
+                  pending={pending}
+                  onCheckedChange={(checked) => {
+                    if (!checked) restore('defaultDays', '')
+                    defaultUnlimited.change(checked)
+                  }}
+                  invalid={fields.defaultUnlimited.ariaInvalid}
+                  describedBy={idList(
+                    !noExpirationAllowed && hintId,
+                    fields.defaultUnlimited.errors &&
+                      fields.defaultUnlimited.errorId,
+                    guidanceId,
+                  )}
                 />
-                {t('externalAccess.expiry.defaultUnlimited')}
-              </label>
-            ) : null}
-          </div>
+              </ExpiryCheckbox>
+            }
+          />
+          <BoxInput
+            box={defaultUnlimited}
+            name={fields.defaultUnlimited.name}
+            disabled={disabled || !noExpirationAllowed}
+          />
         </SettingsSubsection>
-        <SettingsSubsection title={t('externalAccess.expiry.max')}>
-          <div className="max-stack:flex-col gap-inline flex items-start">
-            <div className="gap-inline flex items-center">
-              <Input
-                className="w-24 flex-none"
-                name="maxDays"
-                type="number"
-                min={1}
-                max={365}
-                step={1}
-                value={draft.maxDays}
-                onChange={(event) =>
-                  onChange({ ...draft, maxDays: event.currentTarget.value })
-                }
-                disabled={disabled || draft.maxUnlimited}
-                required={!draft.maxUnlimited}
-                aria-label={t('externalAccess.expiry.max')}
-                aria-describedby={
-                  guidanceId
-                    ? `${maximumExpirationUnitId} ${guidanceId}`
-                    : maximumExpirationUnitId
-                }
+        <SettingsSubsection title={maxLabel} headingId={maxHeadingId}>
+          <ExpiryRow
+            days={
+              <DaysInput
+                field={fields.maxDays}
+                labelledBy={maxHeadingId}
+                unitId={maxUnitId}
+                guidanceId={guidanceId}
+                disabled={disabled || maxUnlimited.checked}
+                pending={pending}
+                required={!maxUnlimited.checked}
               />
-              <span
-                id={maximumExpirationUnitId}
-                className="text-muted-foreground text-sm"
-              >
-                {t('externalAccess.expiry.days')}
-              </span>
-            </div>
-            <label className="flex items-center gap-2 pt-1.5 text-sm whitespace-nowrap">
-              <Checkbox
-                name="maxUnlimited"
-                data-policy-control="maxUnlimited"
-                aria-describedby={guidanceId}
-                value="true"
-                checked={draft.maxUnlimited}
-                disabled={disabled}
-                onCheckedChange={(checked) => {
-                  onChange({
-                    ...draft,
-                    maxUnlimited: checked === true,
-                    defaultUnlimited:
-                      checked === true && draft.defaultUnlimited,
-                  })
-                }}
-              />
-              {t('externalAccess.expiry.unlimited')}
-            </label>
-          </div>
+            }
+            error={<ExpiryFieldError field={maxError} vars={vars} />}
+            unlimited={
+              <ExpiryCheckbox label={t('externalAccess.expiry.unlimited')}>
+                <PolicyCheckbox
+                  box={maxUnlimited}
+                  name={fields.maxUnlimited.name}
+                  disabled={disabled}
+                  pending={pending}
+                  describedBy={guidanceId}
+                  onCheckedChange={(checked) => {
+                    if (!checked) {
+                      const maximum = restore('maxDays', '')
+                      if (defaultUnlimited.checked) {
+                        restore('defaultDays', maximum)
+                        defaultUnlimited.change(false)
+                      }
+                    }
+                    maxUnlimited.change(checked)
+                  }}
+                />
+              </ExpiryCheckbox>
+            }
+          />
+          <BoxInput
+            box={maxUnlimited}
+            name={fields.maxUnlimited.name}
+            disabled={disabled}
+          />
         </SettingsSubsection>
         {shortened > 0 ? (
           <TeamMutedParagraph role="status" data-shortened-links>
             {tPlural('externalAccess.expiry.shortened', shortened)}
           </TeamMutedParagraph>
         ) : null}
+        <ExpiryAnnouncement
+          attempt={attempt}
+          shown={[
+            [defaultLabel, defaultError],
+            [maxLabel, maxError],
+          ]}
+          vars={vars}
+        />
       </div>
     </SettingsSection>
+  )
+}
+
+function ExpiryRow({
+  days,
+  error,
+  unlimited,
+}: {
+  days: ReactNode
+  error: ReactNode
+  unlimited: ReactNode
+}) {
+  return (
+    <div
+      data-expiry-row
+      className="max-stack:grid-cols-1 gap-x-inline grid grid-cols-[auto_1fr] items-start gap-y-1.5"
+    >
+      {days}
+      {error}
+      {unlimited}
+    </div>
+  )
+}
+
+function ExpiryCheckbox({
+  label,
+  hint,
+  hintId,
+  hintShown = false,
+  children,
+}: {
+  label: string
+  hint?: string
+  hintId?: string
+  hintShown?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className="max-stack:col-start-1 max-stack:row-start-auto col-start-2 row-start-1 flex flex-col gap-0.5 pt-1.5">
+      <label className="flex items-center gap-2 text-sm whitespace-nowrap">
+        {children}
+        {label}
+      </label>
+      {hint ? (
+        <p
+          id={hintId}
+          className={cn(
+            'text-muted-foreground m-0 pl-6 text-xs',
+            !hintShown && 'invisible',
+          )}
+        >
+          {hint}
+        </p>
+      ) : null}
+    </div>
   )
 }
 
@@ -589,41 +951,50 @@ function PlusPolicyStatus({
   plan,
   enabled,
   canResume,
-  pending,
+  resume,
   t,
 }: {
   plan: 'free' | 'plus'
   enabled: boolean
   canResume: boolean
-  pending: boolean
+  resume: ResumeSubmission
   t: ReturnType<typeof useT>['t']
 }) {
+  const resumed = resume.resumed && enabled
   return (
-    <div className="border-divider flex items-start justify-between gap-3 border-b pb-3 last:border-b-0 last:pb-0">
-      <span className="flex min-w-0 flex-col gap-1">
-        <strong className="text-sm">{t('externalAccess.linkSharing')}</strong>
-        <span className="text-muted-foreground text-sm">
-          {t(
-            enabled
-              ? `externalAccess.linkSharing.${plan}`
-              : `externalAccess.linkSharing.${plan}Disabled`,
-          )}
+    <>
+      <div className="border-divider flex items-start justify-between gap-3 border-b pb-3 last:border-b-0 last:pb-0">
+        <span className="flex min-w-0 flex-col gap-1">
+          <strong className="text-sm">{t('externalAccess.linkSharing')}</strong>
+          <span
+            ref={resumed ? focusNode : undefined}
+            tabIndex={resumed ? -1 : undefined}
+            className={cn(
+              'text-muted-foreground text-sm',
+              focusReturnTargetClassName,
+            )}
+          >
+            {t(
+              enabled
+                ? `externalAccess.linkSharing.${plan}`
+                : `externalAccess.linkSharing.${plan}Disabled`,
+            )}
+          </span>
         </span>
-      </span>
-      {!enabled && canResume ? (
-        <Button
-          type="submit"
-          name="resume"
-          id="resume-linkSharing"
-          value="linkSharing"
-          size="sm"
-          variant="outline"
-          disabled={pending}
-        >
-          {t('externalAccess.linkSharing.resume')}
-        </Button>
-      ) : null}
-    </div>
+        {!enabled && canResume ? (
+          <SubmitButton
+            form={RESUME_FORM_ID}
+            id="resume-linkSharing"
+            size="sm"
+            variant="outline"
+            label={t('externalAccess.linkSharing.resume')}
+            pendingLabel={t('externalAccess.linkSharing.resuming')}
+            pending={resume.pending}
+          />
+        ) : null}
+      </div>
+      {resume.failure ? <StatusBanner status={resume.failure} /> : null}
+    </>
   )
 }
 
@@ -641,38 +1012,48 @@ function toggleDescription(
 }
 
 function PolicyToggle({
-  name,
-  checked,
+  field,
+  defaultChecked,
   disabled,
-  includeHidden,
+  pending,
   title,
   description,
-  onChange,
 }: {
-  onChange: (checked: boolean) => void
-  name: string
-  checked: boolean
+  field: FieldMetadata<unknown, TKey[]>
+  defaultChecked: boolean
   disabled: boolean
-  includeHidden: boolean
+  pending: boolean
   title: string
   description: string
 }) {
+  const box = useCheckbox(defaultChecked)
+  const id = useId()
+  const descriptionId = useId()
   return (
-    <label className="border-divider flex items-start gap-3 border-b pb-3 last:border-b-0 last:pb-0">
-      {includeHidden ? <input type="hidden" name={name} value="false" /> : null}
-      <Checkbox
-        data-policy-control={name}
-        name={name}
-        value="true"
-        checked={checked}
-        onCheckedChange={(value) => onChange(value === true)}
-        disabled={disabled}
-        className="size-4 self-start"
-      />
-      <span className="flex min-w-0 flex-col gap-1">
-        <strong className="text-sm">{title}</strong>
-        <span className="text-muted-foreground text-sm">{description}</span>
-      </span>
-    </label>
+    <div className="border-divider border-b pb-3 last:border-b-0 last:pb-0">
+      {disabled ? null : (
+        <input type="hidden" name={field.name} value="false" />
+      )}
+      <BoxInput box={box} name={field.name} disabled={disabled} />
+      <div className="flex items-start gap-3">
+        <PolicyCheckbox
+          box={box}
+          id={id}
+          name={field.name}
+          disabled={disabled}
+          pending={pending}
+          describedBy={descriptionId}
+          className="size-4 self-start"
+        />
+        <span className="flex min-w-0 flex-col gap-1">
+          <label htmlFor={id} className="text-sm font-bold">
+            {title}
+          </label>
+          <span id={descriptionId} className="text-muted-foreground text-sm">
+            {description}
+          </span>
+        </span>
+      </div>
+    </div>
   )
 }

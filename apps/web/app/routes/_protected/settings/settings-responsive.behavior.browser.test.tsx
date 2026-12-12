@@ -753,7 +753,7 @@ for (const theme of ['light', 'dark'])
                   'input[type="number"]',
                 )) {
                   const unit = document.getElementById(
-                    input.getAttribute('aria-describedby')!,
+                    input.getAttribute('aria-describedby')!.split(' ')[0]!,
                   )!
                   const inputRect = input.getBoundingClientRect(),
                     unitRect = unit.getBoundingClientRect()
@@ -779,12 +779,13 @@ for (const theme of ['light', 'dark'])
                     unit.style.cssText = previousStyle
                   }
                   expect(unitIsCentered()).toBe(true)
-                  const group = input.parentElement!.parentElement!
-                  const checkbox = group.querySelector('[data-slot="checkbox"]')
-                  if (checkbox)
-                    expect(
-                      checkbox.getBoundingClientRect().top,
-                    ).toBeGreaterThanOrEqual(inputRect.bottom)
+                  const group = input.closest('[data-expiry-row]')!
+                  const checkbox = group.querySelector(
+                    '[data-slot="checkbox"]',
+                  )!
+                  expect(
+                    checkbox.getBoundingClientRect().top,
+                  ).toBeGreaterThanOrEqual(inputRect.bottom)
                 }
                 const badge = [...container.querySelectorAll('span')].find(
                   (el) =>

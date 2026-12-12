@@ -4,12 +4,15 @@ import { settingsSubheadingClassName } from './settings-text-styles'
 
 export function SettingsSubsection({
   title,
+  headingId,
   children,
 }: {
   title: string
+  headingId?: string
   children: ReactNode
 }) {
-  const id = `settings-subsection-${useId()}`
+  const fallbackId = `settings-subsection-${useId()}`
+  const id = headingId ?? fallbackId
   return (
     <Stack asChild gap="3">
       <section aria-labelledby={id}>
