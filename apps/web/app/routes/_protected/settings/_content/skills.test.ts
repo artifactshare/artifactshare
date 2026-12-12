@@ -164,7 +164,7 @@ test('refuses a skill the member cannot open as their default', async () => {
       intent: 'set-my-default-skill',
       result: {
         error: {
-          fieldErrors: { skillId: ['settings.mySkill.error.notFound'] },
+          fieldErrors: { skillId: ['settings.skills.notFound'] },
         },
         targetValue: { skillId: '' },
       },
@@ -236,13 +236,13 @@ test('only owners and admins change the workspace default, and the page says how
   expect(
     await workspaceAction(post('workspace-skills', member, fields)),
   ).toMatchObject({
-    data: { ok: false, code: 'forbidden' },
+    data: { ok: false, intent: 'update-skill-settings', code: 'forbidden' },
     init: { status: 403 },
   })
   expect(
     await workspaceAction(post('workspace-skills', admin, fields)),
   ).toMatchObject({
-    data: { ok: true, code: 'skills-saved' },
+    data: { ok: true, intent: 'update-skill-settings', code: 'skills-saved' },
   })
 
   const page = await workspaceLoader(
@@ -256,4 +256,56 @@ test('only owners and admins change the workspace default, and the page says how
     followSources: false,
     fallbackCount: 2,
   })
+})
+
+test('a workspace default the admin cannot open, or a missing one, is reported on the skill field', async () => {
+  const draft = await publishSkillFolder(owner, {
+    'SKILL.md': '---\nname: draft\ndescription: Draft.\n---\n\n# draft\n',
+  })
+  const fields = (defaultSkillId: string) => ({
+    intent: 'update-skill-settings',
+    defaultSkillId,
+    followSources: 'on',
+  })
+  expect(
+    await workspaceAction(post('workspace-skills', admin, fields(draft.id))),
+  ).toMatchObject({
+    data: {
+      intent: 'update-skill-settings',
+      result: {
+        error: {
+          fieldErrors: { defaultSkillId: ['settings.skills.notFound'] },
+        },
+        targetValue: { defaultSkillId: '', followSources: 'on' },
+      },
+    },
+    init: { status: 400 },
+  })
+  expect(
+    await workspaceAction(post('workspace-skills', admin, fields(''))),
+  ).toMatchObject({
+    data: {
+      result: {
+        error: {
+          fieldErrors: { defaultSkillId: ['settings.skills.required'] },
+        },
+      },
+    },
+    init: { status: 400 },
+  })
+  expect(
+    await workspaceAction(
+      post('workspace-skills', admin, { ...fields('none'), intent: 'other' }),
+    ),
+  ).toMatchObject({
+    data: { ok: false, code: 'invalid', intent: 'other' },
+    init: { status: 400 },
+  })
+  const page = await workspaceLoader(
+    loaderArgs({
+      user: admin,
+      url: 'https://artifactshare.test/settings/workspace-skills',
+    }),
+  )
+  expect(page).toMatchObject({ defaultSkillId: null })
 })

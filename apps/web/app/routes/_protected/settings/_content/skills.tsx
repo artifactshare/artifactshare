@@ -2,7 +2,11 @@ import { parseSubmission, report } from '@conform-to/react/future'
 import { data } from 'react-router'
 import type { Route } from './+types/skills'
 import type { TKey } from '~/i18n/messages'
-import { mySkillFormSchema, NO_SKILL } from '~/lib/default-skill-form'
+import {
+  mySkillFormSchema,
+  NO_SKILL,
+  refusedSkill,
+} from '~/lib/default-skill-form'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { stringValue } from '~/lib/form'
 import { validateForm } from '~/lib/forms'
@@ -66,7 +70,7 @@ export async function loader({
 }
 
 const FIELD_REFUSALS: Partial<Record<string, TKey>> = {
-  'skill-not-found': 'settings.mySkill.error.notFound',
+  'skill-not-found': 'settings.skills.notFound',
   'skill-not-in-workspace': 'settings.mySkill.error.notInWorkspace',
 }
 
@@ -96,13 +100,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const refusal = FIELD_REFUSALS[result.kind]
   if (!refusal) return settingsFailure(intent, result.kind)
   return data(
-    {
-      intent,
-      result: report<TKey[]>(submission, {
-        error: { fieldErrors: { skillId: [refusal] } },
-        targetValue: { ...submission.payload, skillId: '' },
-      }),
-    },
+    { intent, result: refusedSkill(submission, 'skillId', refusal) },
     { status: 400 },
   )
 }

@@ -1,4 +1,4 @@
-import { parseSubmission, report } from '@conform-to/react/future'
+import { parseSubmission } from '@conform-to/react/future'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
@@ -10,7 +10,7 @@ import {
 import { afterEach, expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
-import type { TKey } from '~/i18n/messages'
+import { refusedSkill } from '~/lib/default-skill-form'
 import MySkillPage, {
   type MySkillLoaderData,
 } from './+components/my-skill-page'
@@ -79,16 +79,14 @@ const saved = () =>
   data({ ok: true, intent: 'set-my-default-skill', code: 'saved' })
 const refused = async (form: FormData, available: Map<string, string>) => {
   available.delete(String(form.get('skillId')))
-  const submission = parseSubmission(form)
   return data(
     {
       intent: 'set-my-default-skill',
-      result: report<TKey[]>(submission, {
-        error: {
-          fieldErrors: { skillId: ['settings.mySkill.error.notFound'] },
-        },
-        targetValue: { ...submission.payload, skillId: '' },
-      }),
+      result: refusedSkill(
+        parseSubmission(form),
+        'skillId',
+        'settings.skills.notFound',
+      ),
     },
     { status: 400 },
   )

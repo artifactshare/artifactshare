@@ -1,8 +1,15 @@
+import { parseSubmission, report } from '@conform-to/react/future'
 import { data } from 'react-router'
-import { z } from 'zod'
 import type { Route } from './+types/workspace-skills'
+import type { TKey } from '~/i18n/messages'
+import {
+  NO_SKILL,
+  refusedSkill,
+  workspaceSkillsFormSchema,
+} from '~/lib/default-skill-form'
 import { isFlagOn } from '~/lib/feature-flags.server'
-import { parseForm } from '~/lib/form'
+import { stringValue } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import { pageTitleMeta } from '~/lib/page-title'
 import { settingsFailure } from '~/lib/settings-submission'
 import { requireUser } from '~/middleware/context'
@@ -14,7 +21,6 @@ import {
   workspaceSkillSettings,
 } from '~/services/skill/workspace-skill-settings.server'
 import WorkspaceSkillsPage, {
-  NO_DEFAULT_SKILL,
   type WorkspaceSkillsLoaderData,
 } from '../+components/workspace-skills-page'
 
@@ -44,32 +50,44 @@ export async function loader({
   }
 }
 
-const SkillSettingsFormSchema = z.object({
-  intent: z.literal('update-skill-settings'),
-  defaultSkillId: z.string().default(''),
-  followSources: z.enum(['on', 'off']),
-})
+const FIELD_REFUSALS: Partial<Record<string, TKey>> = {
+  'skill-not-found': 'settings.skills.notFound',
+  'skill-not-shared-with-workspace': 'settings.skills.notShared',
+}
 
 export async function action({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
   await requireSkills(user.workspaceId)
-  const skills = parseForm(await request.formData(), SkillSettingsFormSchema)
-  if (!skills)
+  const form = await request.formData()
+  const intent = stringValue(form.get('intent')) ?? ''
+  if (intent !== 'update-skill-settings')
+    return settingsFailure(intent, 'invalid')
+  const submission = parseSubmission(form)
+  const { error, value } = validateForm(
+    workspaceSkillsFormSchema,
+    submission.payload,
+  )
+  if (!value)
     return data(
-      { ok: false, intent: 'update-skill-settings', code: 'invalid' },
+      { intent, result: report(submission, { error }) },
       { status: 400 },
     )
   const result = await updateWorkspaceSkillSettings(createDb(), user, {
     defaultSkillId:
-      skills.defaultSkillId === NO_DEFAULT_SKILL ? null : skills.defaultSkillId,
-    followSources: skills.followSources === 'on',
+      value.defaultSkillId === NO_SKILL ? null : value.defaultSkillId,
+    followSources: value.followSources === 'on',
   })
-  return result.kind === 'ok'
-    ? data(
-        { ok: true as const, intent: skills.intent, code: 'skills-saved' },
-        { status: 200 },
-      )
-    : settingsFailure(skills.intent, result.kind)
+  if (result.kind === 'ok')
+    return data(
+      { ok: true as const, intent, code: 'skills-saved' as const },
+      { status: 200 },
+    )
+  const refusal = FIELD_REFUSALS[result.kind]
+  if (!refusal) return settingsFailure(intent, result.kind)
+  return data(
+    { intent, result: refusedSkill(submission, 'defaultSkillId', refusal) },
+    { status: 400 },
+  )
 }
 
 export const meta = pageTitleMeta('settings.workspaceSkills')
