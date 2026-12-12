@@ -651,7 +651,15 @@ function ApplicationForm({
     : t('skillsEarlyAccess.submit', { workspace: chosen?.name ?? '' })
   return (
     <Stack gap="6" asChild>
-      <Form method="post" {...form.props}>
+      <Form
+        method="post"
+        {...form.props}
+        aria-busy={submitting || undefined}
+        onSubmit={(event) => {
+          if (submitting) event.preventDefault()
+          else form.props.onSubmit(event)
+        }}
+      >
         <input type="hidden" name="intent" value="submit" />
         <WorkspaceField
           name={fields.workspaceId.name}
@@ -701,8 +709,8 @@ function ApplicationForm({
           <Button
             type="submit"
             size="lg"
-            disabled={submitting}
-            className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal"
+            aria-disabled={submitting || undefined}
+            className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
           >
             <span className="grid">
               <span

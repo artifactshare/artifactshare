@@ -148,8 +148,11 @@ test('moving through the form without answering shows no errors until a group is
     .not.toHaveAttribute('aria-invalid')
 })
 
-test('the chosen workspace names the button and goes out with the answers', async () => {
-  const posted = await mount(async () => new Promise(() => {}))
+test('the chosen workspace names the button and goes out once with the answers', async () => {
+  let release: () => void = () => {}
+  const posted = await mount(
+    () => new Promise((resolve) => (release = () => resolve(null))),
+  )
   await page.getByRole('combobox', { name: /ワークスペース/ }).click()
   await page.getByRole('option', { name: /Design Studio/ }).click()
   await expect
@@ -161,9 +164,16 @@ test('the chosen workspace names the button and goes out with the answers', asyn
   await page.getByRole('textbox', { name: /作りたいスキル/ }).fill('😀 ok')
   await expect.element(page.getByText('4 / 500')).toBeVisible()
   await submitButton().click()
-  await expect
-    .element(page.getByRole('button', { name: '申し込んでいます…' }))
-    .toBeDisabled()
+  const pending = page.getByRole('button', { name: '申し込んでいます…' })
+  await expect.element(pending).toHaveAttribute('aria-disabled', 'true')
+  await expect.element(pending).toHaveFocus()
+  expect(pending.element().closest('form')?.getAttribute('aria-busy')).toBe(
+    'true',
+  )
+  await userEvent.keyboard('{Enter}')
+  release()
+  await expect.element(submitButton()).toHaveFocus()
+  await expect.element(submitButton()).not.toHaveAttribute('aria-disabled')
   expect(posted).toHaveLength(1)
   const [form] = posted
   expect(form?.get('workspaceId')).toBe('ws2')
@@ -192,11 +202,11 @@ test('a refused application keeps its message while the person tries again', asy
 
   await submitButton().click()
   const pending = page.getByRole('button', { name: '申し込んでいます…' })
-  await expect.element(pending).toBeDisabled()
+  await expect.element(pending).toHaveAttribute('aria-disabled', 'true')
   await expect.element(alert).toBeVisible()
   expect(pending.element().getBoundingClientRect().width).toBe(idleWidth)
   release()
-  await expect.element(submitButton()).toBeEnabled()
+  await expect.element(submitButton()).not.toHaveAttribute('aria-disabled')
   await expect.element(alert).toHaveFocus()
 })
 
