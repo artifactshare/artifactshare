@@ -842,6 +842,55 @@ test('while the bot is being created the dialog holds, then the token shows once
   }
 })
 
+test('two clicks on Create bot in the same moment create one bot and show its token', async () => {
+  const held: Array<() => void> = []
+  const release = () => held.forEach((resolve) => resolve())
+  services.createWorkspaceBot.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        held.push(() =>
+          resolve({
+            kind: 'ok',
+            token: 'synthetic-test-token',
+            email: bot.email,
+            botUserId: bot.id,
+          }),
+        )
+      }),
+  )
+  const view = await renderCreate()
+  try {
+    const { t, dialog, name, submit } = view
+    await view.open()
+    await name.fill('Reports')
+    const button = submit.element()
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await expect
+      .element(
+        dialog.getByRole('button', {
+          name: t('team.bots.add.creating'),
+          exact: true,
+        }),
+      )
+      .toHaveAttribute('aria-disabled', 'true')
+    await vi.waitFor(() =>
+      expect(services.createWorkspaceBot).toHaveBeenCalled(),
+    )
+    release()
+    await expect
+      .element(
+        page
+          .getByRole('dialog', { name: t('team.bots.token.title') })
+          .getByText('synthetic-test-token', { exact: true }),
+      )
+      .toBeVisible()
+    expect(services.createWorkspaceBot).toHaveBeenCalledTimes(1)
+  } finally {
+    await view.cleanup()
+  }
+})
+
 test('closing returns focus to the opener, and opening again shows a clean form', async () => {
   services.createWorkspaceBot.mockResolvedValue({ kind: 'bot-limit-reached' })
   const view = await renderCreate()

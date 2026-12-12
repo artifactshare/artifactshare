@@ -150,6 +150,27 @@ test('closing returns focus to the opener, and opening again shows a clean form'
   await expect.element(opener()).toHaveFocus()
 })
 
+test('two clicks on Create in the same moment send one request', async () => {
+  const held: Array<() => void> = []
+  const release = () => held.forEach((resolve) => resolve())
+  const posted = await mount(async (form) => {
+    await new Promise<void>((resolve) => held.push(resolve))
+    return nameTaken(form)
+  })
+  await openDialog()
+  await nameInput().fill('Roadmap')
+  const button = createButton().element()
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await expect
+    .element(dialog().getByRole('button', { name: '作成しています…' }))
+    .toHaveAttribute('aria-disabled', 'true')
+  await expect.poll(() => posted.length).toBeGreaterThan(0)
+  release()
+  await expect.element(nameInput()).toHaveAccessibleDescription(CONFLICT)
+  expect(posted).toHaveLength(1)
+})
+
 test('while the project is being created, the dialog stays open, the button keeps focus, and one request goes out', async () => {
   let release: () => void = () => {}
   const posted = await mount(async (form) => {

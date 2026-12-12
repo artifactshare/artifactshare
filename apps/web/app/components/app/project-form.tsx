@@ -19,6 +19,7 @@ import {
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
+import { useSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { useForm } from '~/lib/forms'
@@ -83,17 +84,10 @@ export function ProjectForm({
       description: project?.description ?? '',
     },
   })
+  const submitLock = useSubmitLock(saving, actionResult)
   const mode = MODES[project ? 'edit' : 'create']
   return (
-    <Form
-      method="post"
-      {...form.props}
-      aria-busy={saving || undefined}
-      onSubmit={(event) => {
-        if (saving) event.preventDefault()
-        else form.props.onSubmit(event)
-      }}
-    >
+    <Form method="post" {...form.props} {...submitLock(form.props.onSubmit)}>
       <input type="hidden" name="intent" value={mode.intent} />
       <FieldGroup>
         <NameField field={fields.name} readOnly={saving} />

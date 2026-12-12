@@ -49,6 +49,7 @@ import {
 } from '~/components/ui/select'
 import { Textarea } from '~/components/ui/textarea'
 import { useCopyState } from '~/hooks/use-copy-state'
+import { useSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { withLang } from '~/lib/connect-link'
@@ -644,6 +645,7 @@ function ApplicationForm({
   const submitting =
     navigation.state !== 'idle' &&
     navigation.formData?.get('intent') === 'submit'
+  const submitLock = useSubmitLock(submitting, result)
   const chosen = model.options.find((option) => option.id === workspaceId)
   const errorText = (errors: TKey[] | undefined) =>
     errors?.[0] ? t(errors[0], { max: EARLY_ACCESS_NOTE_MAX }) : null
@@ -654,15 +656,7 @@ function ApplicationForm({
   )
   return (
     <Stack gap="6" asChild>
-      <Form
-        method="post"
-        {...form.props}
-        aria-busy={submitting || undefined}
-        onSubmit={(event) => {
-          if (submitting) event.preventDefault()
-          else form.props.onSubmit(event)
-        }}
-      >
+      <Form method="post" {...form.props} {...submitLock(form.props.onSubmit)}>
         <input type="hidden" name="intent" value="submit" />
         <WorkspaceField
           name={fields.workspaceId.name}
