@@ -110,7 +110,11 @@ function CreateTokenForm({
   const pending = fetcher.state !== 'idle'
   const result = fetcher.data ?? nativeResult
   const { lastResult, formProps } = useSettingsFormResult(result, pending)
-  const { form, fields } = useForm(tokenFormSchema, { lastResult })
+  const { form, fields } = useForm(tokenFormSchema, {
+    lastResult,
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
+  })
   const created = !pending && result && isCreated(result) ? result : null
   const revealed = created ?? shownToken
   const showReveal = useCallback((heading: HTMLHeadingElement | null) => {

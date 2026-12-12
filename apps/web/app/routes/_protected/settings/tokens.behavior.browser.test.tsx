@@ -30,7 +30,10 @@ const families = Array.from({ length: 6 }, (_, index) => ({
   expiresAt: '2099-01-01T00:00:00Z',
 }))
 
-async function mount(respond: (form: FormData) => Promise<unknown>) {
+async function mount(
+  respond: (form: FormData) => Promise<unknown>,
+  refresh: () => Promise<void> = async () => {},
+) {
   const posted: FormData[] = []
   const router = createMemoryRouter(
     [
@@ -47,6 +50,10 @@ async function mount(respond: (form: FormData) => Promise<unknown>) {
             />
           </TooltipProvider>
         ),
+        loader: async () => {
+          await refresh()
+          return null
+        },
         action: async ({ request }) => {
           const form = await request.formData()
           posted.push(form)
@@ -154,10 +161,21 @@ test('while the token is being created, the button keeps focus and names the wai
 
 test('on a phone, focus moves to the new token and brings it into view, with no second notice', async () => {
   await page.viewport(390, 600)
-  await mount(async (form) => created(form))
+  let holdRefresh = false
+  let releaseRefresh: () => void = () => {}
+  await mount(
+    async (form) => created(form),
+    async () => {
+      if (holdRefresh)
+        await new Promise<void>((resolve) => (releaseRefresh = resolve))
+    },
+  )
+  holdRefresh = true
   await nameInput().fill(' Deploy ')
   createButton().element().scrollIntoView({ block: 'end' })
   await userEvent.keyboard('{Enter}')
+  await expect.element(nameInput()).toHaveValue('')
+  releaseRefresh()
   await expect.element(reveal('Deploy')).toHaveFocus()
   await expect
     .element(reveal('Deploy'))
@@ -169,6 +187,8 @@ test('on a phone, focus moves to the new token and brings it into view, with no 
   expect(bounds.top).toBeGreaterThanOrEqual(0)
   expect(bounds.bottom).toBeLessThanOrEqual(window.innerHeight)
   await expect.element(nameInput()).toHaveValue('')
+  await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
+  await expect.element(page.getByText(REQUIRED)).not.toBeInTheDocument()
   expect(document.querySelector('[data-settings-status]')).toBeNull()
 
   await nameInput().fill('Nightly')
