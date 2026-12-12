@@ -167,6 +167,9 @@ test('the chosen workspace names the button and goes out once with the answers',
   const pending = page.getByRole('button', { name: '申し込んでいます…' })
   await expect.element(pending).toHaveAttribute('aria-disabled', 'true')
   await expect.element(pending).toHaveFocus()
+  await expect
+    .element(page.getByRole('status'))
+    .toHaveTextContent('申し込んでいます…')
   expect(pending.element().closest('form')?.getAttribute('aria-busy')).toBe(
     'true',
   )

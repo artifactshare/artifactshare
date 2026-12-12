@@ -63,6 +63,8 @@
   "skillsEarlyAccess.submit": "{workspace}で申し込む",
   "skillsEarlyAccess.update": "内容を更新する",
   "skillsEarlyAccess.submitting": "申し込んでいます…",
+  "skillsEarlyAccess.submitNoWorkspace": "申し込む",
+  "skillsEarlyAccess.updating": "更新しています…",
   "skillsEarlyAccess.cancel": "やめる",
   "skillsEarlyAccess.error.workspace": "ワークスペースを選んでください。",
   "skillsEarlyAccess.error.required": "1 つ以上選んでください。",

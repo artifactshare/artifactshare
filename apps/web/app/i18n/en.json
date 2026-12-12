@@ -63,6 +63,8 @@
   "skillsEarlyAccess.submit": "Apply for {workspace}",
   "skillsEarlyAccess.update": "Save changes",
   "skillsEarlyAccess.submitting": "Applying…",
+  "skillsEarlyAccess.submitNoWorkspace": "Apply",
+  "skillsEarlyAccess.updating": "Saving…",
   "skillsEarlyAccess.cancel": "Cancel",
   "skillsEarlyAccess.error.workspace": "Choose a workspace.",
   "skillsEarlyAccess.error.required": "Choose at least one.",

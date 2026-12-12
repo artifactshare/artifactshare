@@ -646,9 +646,11 @@ function ApplicationForm({
   const chosen = model.options.find((option) => option.id === workspaceId)
   const errorText = (errors: TKey[] | undefined) =>
     errors?.[0] ? t(errors[0], { max: EARLY_ACCESS_NOTE_MAX }) : null
-  const submitLabel = model.editing
-    ? t('skillsEarlyAccess.update')
-    : t('skillsEarlyAccess.submit', { workspace: chosen?.name ?? '' })
+  const { label: submitLabel, pendingLabel } = submitLabels(
+    t,
+    model.editing !== null,
+    chosen?.name,
+  )
   return (
     <Stack gap="6" asChild>
       <Form
@@ -706,31 +708,11 @@ function ApplicationForm({
           </FieldDescription>
         </Field>
         <Inline gap="3" align="center" wrap>
-          <Button
-            type="submit"
-            size="lg"
-            aria-disabled={submitting || undefined}
-            className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11 max-sm:w-full"
-          >
-            <span className="grid">
-              <span
-                className={cn(
-                  'col-start-1 row-start-1',
-                  submitting && 'invisible',
-                )}
-              >
-                {submitLabel}
-              </span>
-              <span
-                className={cn(
-                  'col-start-1 row-start-1',
-                  !submitting && 'invisible',
-                )}
-              >
-                {t('skillsEarlyAccess.submitting')}
-              </span>
-            </span>
-          </Button>
+          <SubmitButton
+            label={submitLabel}
+            pendingLabel={pendingLabel}
+            submitting={submitting}
+          />
           {model.editing ? (
             <Button asChild variant="ghost" size="lg">
               <Link to={model.editing.cancelHref}>
@@ -747,6 +729,64 @@ function ApplicationForm({
 function RequiredMark({ label }: { label: string }) {
   return (
     <span className="text-muted-foreground text-xs font-normal">{label}</span>
+  )
+}
+
+function submitLabels(
+  t: ReturnType<typeof useT>['t'],
+  editing: boolean,
+  workspace: string | undefined,
+) {
+  if (editing)
+    return {
+      label: t('skillsEarlyAccess.update'),
+      pendingLabel: t('skillsEarlyAccess.updating'),
+    }
+  return {
+    label: workspace
+      ? t('skillsEarlyAccess.submit', { workspace })
+      : t('skillsEarlyAccess.submitNoWorkspace'),
+    pendingLabel: t('skillsEarlyAccess.submitting'),
+  }
+}
+
+function SubmitButton({
+  label,
+  pendingLabel,
+  submitting,
+}: {
+  label: string
+  pendingLabel: string
+  submitting: boolean
+}) {
+  return (
+    <>
+      <Button
+        type="submit"
+        size="lg"
+        aria-disabled={submitting || undefined}
+        className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11 max-sm:w-full"
+      >
+        <span className="grid">
+          <span
+            className={cn('col-start-1 row-start-1', submitting && 'invisible')}
+          >
+            {label}
+          </span>
+          <span
+            className={cn(
+              'col-start-1 row-start-1',
+              !submitting && 'invisible',
+            )}
+          >
+            {pendingLabel}
+          </span>
+        </span>
+      </Button>
+      <p role="status" className="sr-only">
+        {submitting ? pendingLabel : null}
+      </p>
+    </>
   )
 }
 
