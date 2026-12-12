@@ -167,8 +167,8 @@ export const CLI_README_COMMANDS = [
     'Download a skill version into a local folder, check every file against its hash (downloading again when the folder changed), and print the folder so its scripts run on this machine',
   ],
   [
-    'skill default set <skill> / clear',
-    "Set or clear a project's default skill (`--project`; its managers or a workspace admin) or your own, or the workspace's (`--workspace`; workspace admins)",
+    'skill default show / set <skill> / clear',
+    "Show the defaults your AI looks through for a project (`--project`) or a post outside a project, and which one applies (`data.effective`); set or clear a project's default skill (`--project`; its managers or a workspace admin) or your own, or the workspace's (`--workspace`; workspace admins)",
   ],
   [
     'skill list',

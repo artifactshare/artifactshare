@@ -2095,6 +2095,19 @@ export const SkillDefaultChainSchema = z
   )
 export type SkillDefaultChain = z.infer<typeof SkillDefaultChainSchema>
 
+export const SkillDefaultChainQuerySchema = z.object({
+  project_id: stringId.optional(),
+})
+
+export const SkillDefaultChainResponseSchema = SkillDefaultChainSchema.extend({
+  destination: SkillListProjectSchema.nullable().describe(
+    'The project the chain is for, null for a post outside a project.',
+  ),
+})
+export type SkillDefaultChainResponse = z.infer<
+  typeof SkillDefaultChainResponseSchema
+>
+
 export const SkillListResponseSchema = z.object({
   skills: z.array(SkillListEntrySchema),
   default_chain: SkillDefaultChainSchema,
