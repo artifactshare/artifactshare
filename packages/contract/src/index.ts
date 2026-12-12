@@ -2028,6 +2028,103 @@ export const SkillDefaultResponseSchema = z.object({
 })
 export type SkillDefaultResponse = z.infer<typeof SkillDefaultResponseSchema>
 
+const SkillListProjectSchema = z.object({ id: stringId, name: stringId })
+
+const SkillListRefSchema = z.object({
+  id: ArtifactIdSchema,
+  name: stringId,
+  title: stringId,
+})
+
+export const SkillAudienceSchema = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('workspace') }),
+    z.object({
+      kind: z.literal('project'),
+      project: SkillListProjectSchema.nullable(),
+    }),
+    z.object({ kind: z.literal('people') }),
+    z.object({ kind: z.literal('only_owner'), mine: z.boolean() }),
+    z.object({ kind: z.literal('link') }),
+  ])
+  .describe(
+    'Who can use the skill: everyone in the workspace, the members of a project (null when you cannot see the project), specific people, only the person who published it, or anyone with the link.',
+  )
+export type SkillAudience = z.infer<typeof SkillAudienceSchema>
+
+export const SkillDefaultPlaceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('workspace') }),
+  z.object({ kind: z.literal('user') }),
+  z.object({ kind: z.literal('project'), project: SkillListProjectSchema }),
+])
+export type SkillDefaultPlace = z.infer<typeof SkillDefaultPlaceSchema>
+
+export const SkillListEntrySchema = SkillListRefSchema.extend({
+  description: z.string(),
+  url,
+  version: z.number().int().positive(),
+  updated_at: stringId,
+  audience: SkillAudienceSchema,
+  defaults: z
+    .array(SkillDefaultPlaceSchema)
+    .describe(
+      'Where the skill is the default: the workspace, your own, and the projects you can see.',
+    ),
+  made_count: z
+    .number()
+    .int()
+    .nonnegative()
+    .describe('Files made with the skill that you can open.'),
+  has_scripts: z.boolean(),
+  mine: z.boolean().describe('You published the skill.'),
+})
+export type SkillListEntry = z.infer<typeof SkillListEntrySchema>
+
+export const SkillDefaultChainSchema = z
+  .object({
+    user: SkillListRefSchema.nullable(),
+    workspace: SkillListRefSchema.nullable(),
+    effective: z.enum(['user', 'workspace']).nullable(),
+  })
+  .describe(
+    "The skill your AI reads when the destination project has no default: your own default, else the workspace's. effective names the one that applies, null when there is none.",
+  )
+export type SkillDefaultChain = z.infer<typeof SkillDefaultChainSchema>
+
+export const SkillListResponseSchema = z.object({
+  skills: z.array(SkillListEntrySchema),
+  default_chain: SkillDefaultChainSchema,
+})
+export type SkillListResponse = z.infer<typeof SkillListResponseSchema>
+
+export const SkillMadeArtifactSchema = z.object({
+  id: ArtifactIdSchema,
+  title: stringId,
+  url,
+  made_at: stringId,
+  made_by: z.string().nullable(),
+  skill_version: z.number().int().positive(),
+})
+export type SkillMadeArtifact = z.infer<typeof SkillMadeArtifactSchema>
+
+export const SkillAskSchema = z.object({
+  prompt: stringId,
+  when: stringId,
+})
+export type SkillAsk = z.infer<typeof SkillAskSchema>
+
+export const SkillShowResponseSchema = z.object({
+  skill: SkillListEntrySchema,
+  default_chain: SkillDefaultChainSchema,
+  asks: z
+    .array(SkillAskSchema)
+    .describe('Instructions to give your AI to make a file with this skill.'),
+  made: z
+    .array(SkillMadeArtifactSchema)
+    .describe('The latest files made with the skill that you can open.'),
+})
+export type SkillShowResponse = z.infer<typeof SkillShowResponseSchema>
+
 export const SkillDefaultSetRequestSchema = z.object({
   project_id: stringId.optional(),
   workspace: z.literal(true).optional(),

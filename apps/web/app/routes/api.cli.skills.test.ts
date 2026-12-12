@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import {
   ApiErrorResponseSchema,
+  SkillListResponseSchema,
   SkillPublishResponseSchema,
   skillFolderSha256,
 } from '@artifactshare/contract'
@@ -32,7 +33,7 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
-import { action } from './api.cli.skills'
+import { action, loader } from './api.cli.skills'
 
 const AT = '2026-01-01T00:00:00.000Z'
 const owner = sessionUser({ selfUploadEnabled: true, hd: 'example.com' })
@@ -313,4 +314,58 @@ test('does not replace an artifact that is not a skill', async () => {
   expect(response.status).toBe(403)
   expect(await errorCode(response)).toBe('copy-forbidden')
   expect(rows('SELECT version_id FROM skill_versions')).toEqual([])
+})
+
+function list(cliAuthority: CliAuthority | null = null) {
+  return loader({
+    request: new Request('https://artifactshare.test/api/cli/skills'),
+    url: new URL('https://artifactshare.test/api/cli/skills'),
+    context: routeContext({ user: owner, authSource: 'bearer', cliAuthority }),
+    params: {},
+  } as never)
+}
+
+test('lists the skills with who can use them, where they are defaults, and the default the AI falls back to', async () => {
+  const skill = await published(await publish(FOLDER))
+  sqliteRef
+    .current!.prepare(
+      "INSERT INTO user_default_skills (user_id, workspace_id, skill_shareable_id, set_at) VALUES ('u1', 'ws1', ?, ?)",
+    )
+    .run(skill.id, AT)
+
+  const response = await list()
+
+  expect(response.status).toBe(200)
+  const body = SkillListResponseSchema.parse(await response.json())
+  expect(body.skills).toEqual([
+    {
+      id: skill.id,
+      name: 'weekly-report',
+      title: 'weekly-report',
+      description: "Writes the weekly report from the team's notes.",
+      url: `https://artifactshare.test/a/${skill.id}`,
+      version: 1,
+      updated_at: expect.any(String),
+      audience: { kind: 'only_owner', mine: true },
+      defaults: [{ kind: 'user' }],
+      made_count: 0,
+      has_scripts: true,
+      mine: true,
+    },
+  ])
+  expect(body.default_chain).toEqual({
+    user: { id: skill.id, name: 'weekly-report', title: 'weekly-report' },
+    workspace: null,
+    effective: 'user',
+  })
+})
+
+test('lists no skills while the skills flag is off', async () => {
+  await publish(FOLDER)
+  state.devFlags = ''
+
+  const response = await list()
+
+  expect(response.status).toBe(403)
+  expect(await errorCode(response)).toBe('feature-disabled')
 })

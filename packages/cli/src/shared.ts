@@ -79,6 +79,7 @@ const TARGET_COMMAND_LABELS = {
   'skill file': 'Skill file',
   'skill path': 'Skill path',
   'skill default': 'Skill default',
+  'skill show': 'Skill show',
 } as const
 
 export function targetResolutionError(

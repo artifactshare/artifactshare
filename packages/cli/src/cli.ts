@@ -56,6 +56,8 @@ import {
   skillFileRunner,
   skillPathRunner,
   skillDefaultRunner,
+  skillListRunner,
+  skillShowRunner,
   updateRunner,
   appendRunner,
   whoamiRunner,
@@ -2250,6 +2252,53 @@ Common failures:
   project_archived              Unarchive the project first`,
 })
 
+const skillListDefinition = define({
+  name: 'list',
+  description:
+    'List the skills you can open: who can use each, where it is a default, and how many files were made with it.',
+  toKebab: true,
+  args: commonArgs,
+  examples: `npx --yes @artifactshare/cli skill list
+npx --yes @artifactshare/cli skill list --json
+
+data.skills lists each skill you can open with its audience (who can use it),
+defaults (the workspace, your own, and the projects you can see), made_count
+(files made with it that you can open), has_scripts, and mine (you published
+it). data.default_chain says which skill your AI reads when the destination
+project has no default: your own default, else the workspace's; effective names
+the one that applies. Listing does not read a skill: run skill get before
+writing.
+
+Common failures:
+  feature_disabled       Skills are not on for this workspace; ask a workspace admin`,
+})
+
+const skillShowDefinition = define({
+  name: 'show',
+  description:
+    'Describe one skill: what to tell your AI, who can use it, where it is a default, and the latest files made with it.',
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    skill: {
+      type: 'positional',
+      required: false,
+      description: 'Skill ID or URL, from skill list',
+    },
+  },
+  examples: `npx --yes @artifactshare/cli skill show <skill-id>
+npx --yes @artifactshare/cli skill show <skill-id> --json
+
+data.skill has the same fields as one entry of skill list. data.asks lists
+instructions to give your AI, with when each applies. data.made lists the
+latest files made with the skill that you can open, with the skill version
+each followed.
+
+Common failures:
+  feature_disabled       Skills are not on for this workspace; ask a workspace admin
+  target_not_found       The skill is not one this account can open; run skill list`,
+})
+
 const skillDefinition = define({
   name: 'skill',
   description:
@@ -2262,8 +2311,11 @@ const skillDefinition = define({
     file: lazyCommand(skillFileDefinition, skillFileRunner),
     path: lazyCommand(skillPathDefinition, skillPathRunner),
     default: lazyCommand(skillDefaultDefinition, skillDefaultRunner),
+    list: lazyCommand(skillListDefinition, skillListRunner),
+    show: lazyCommand(skillShowDefinition, skillShowRunner),
   },
-  examples: `npx --yes @artifactshare/cli skill get --project <project-id> --json
+  examples: `npx --yes @artifactshare/cli skill list
+npx --yes @artifactshare/cli skill get --project <project-id> --json
 npx --yes @artifactshare/cli skill publish ./weekly-report --json`,
   run: parentCommandRunner('skill'),
 })

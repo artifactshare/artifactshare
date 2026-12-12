@@ -1,0 +1,143 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { TooltipProvider } from '~/components/ui/tooltip'
+import { describe, expect, test, vi } from 'vitest'
+import type { SkillCatalogEntry } from '~/services/skill/skill-catalog.server'
+import type { SkillsPageData } from './+lib/skills.server'
+import type { Route } from './+types/skills'
+import SkillsPage from './skills'
+
+vi.mock('cloudflare:workers', () => ({ env: {} }))
+
+function entry(
+  overrides: Partial<SkillCatalogEntry> & Pick<SkillCatalogEntry, 'id'>,
+): SkillCatalogEntry {
+  return {
+    name: overrides.id,
+    title: overrides.id,
+    description: `${overrides.id} description`,
+    visibility: 'workspace',
+    version: 1,
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    hasScripts: false,
+    mine: false,
+    audience: { kind: 'workspace' },
+    defaults: [],
+    madeCount: 0,
+    ...overrides,
+  }
+}
+
+const SKILLS: SkillCatalogEntry[] = [
+  entry({
+    id: 'house',
+    title: 'House HTML',
+    defaults: [{ kind: 'workspace' }],
+    madeCount: 3,
+  }),
+  entry({
+    id: 'proposal',
+    title: 'Proposal',
+    audience: { kind: 'project', project: { id: 'p1', name: 'Sales' } },
+    defaults: [{ kind: 'project', project: { id: 'p1', name: 'Sales' } }],
+    hasScripts: true,
+    mine: true,
+  }),
+  entry({
+    id: 'glossary',
+    title: 'Glossary',
+    visibility: 'private',
+    audience: { kind: 'only_owner', mine: true },
+    mine: true,
+  }),
+]
+
+function render(url: string, data: SkillsPageData) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/skills',
+        element: (
+          <SkillsPage {...({ loaderData: data } as Route.ComponentProps)} />
+        ),
+      },
+    ],
+    { initialEntries: [url] },
+  )
+  return renderToStaticMarkup(
+    <TooltipProvider>
+      <RouterProvider router={router} />
+    </TooltipProvider>,
+  )
+}
+
+const withSkills: SkillsPageData = {
+  catalog: {
+    skills: SKILLS,
+    chain: {
+      user: null,
+      workspace: { id: 'house', name: 'house', title: 'House HTML' },
+      effective: 'workspace',
+    },
+  },
+}
+
+describe('/skills', () => {
+  test('answers which skill the AI uses and marks that default in the order', () => {
+    const html = render('/skills', withSkills)
+    expect(html).toContain(
+      'If the project you post to has no default, your AI uses “House HTML”',
+    )
+    expect(html).toMatch(
+      /aria-current="true"[^>]*>(?:(?!<\/li>).)*Workspace default(?:(?!<\/li>).)*House HTML/s,
+    )
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1)
+    expect(html).toContain('href="/skills/about"')
+  })
+
+  test('lists each skill with who can use it, where it is the default and the files made', () => {
+    const html = render('/skills', withSkills)
+    for (const skill of SKILLS) {
+      expect(html).toContain(`href="/skills/${skill.id}"`)
+    }
+    expect(html).toContain('Members of “Sales”')
+    expect(html).toContain('Default for “Sales”')
+    expect(html).toContain('Only me')
+    expect(html).toContain('Has scripts')
+    expect(html).toContain('3 files')
+    expect(html).toContain('All 3')
+    expect(html).toContain('Defaults 2')
+    expect(html).toContain('Posted by me 2')
+  })
+
+  test('the filters and the search narrow the list from the URL', () => {
+    const mine = render('/skills?show=mine', withSkills)
+    expect(mine).not.toContain('href="/skills/house"')
+    expect(mine).toContain('href="/skills/proposal"')
+    expect(mine).toMatch(/aria-current="page"[^>]*>Posted by me 2/)
+
+    const searched = render('/skills?show=mine&q=gloss', withSkills)
+    expect(searched).toContain('href="/skills/glossary"')
+    expect(searched).not.toContain('href="/skills/proposal"')
+    expect(searched).toContain('name="show" value="mine"')
+
+    expect(render('/skills?q=nothing', withSkills)).toContain(
+      'No skills match.',
+    )
+  })
+
+  test('with no skills, explains them and points to the guide and the publish command', () => {
+    const html = render('/skills', {
+      catalog: {
+        skills: [],
+        chain: { user: null, workspace: null, effective: null },
+      },
+    })
+    expect(html).toContain('This workspace has no skills yet')
+    expect(html).toContain('href="/skills/about"')
+    expect(html).toContain('Read the guide')
+    expect(html).toContain('artifactshare skill publish &lt;folder&gt;')
+    expect(html).toContain('How it differs from a design system')
+    expect(html).not.toContain('Workspace default')
+  })
+})

@@ -6,6 +6,15 @@ import { appShellShouldRevalidate } from './+lib/app-shell-revalidation'
 import { loadAppShell } from './+lib/app-shell.server'
 
 const joined = vi.hoisted(() => vi.fn())
+const flags = vi.hoisted(() => ({ dev: '' }))
+vi.mock('cloudflare:workers', () => ({
+  env: {
+    APP_ENV: 'development',
+    get DEV_FLAGS() {
+      return flags.dev
+    },
+  },
+}))
 vi.mock('~/modules/organize', () => ({
   listJoinedProjectsForDropdown: joined,
 }))
@@ -51,6 +60,15 @@ test('the header lists the joined projects it read', async () => {
       { id: 'p1', name: 'Launch', newCount: 2, workspaceName: undefined },
     ],
   })
+})
+
+test('the header lists the skills page only where skills are on', async () => {
+  joined.mockResolvedValue([])
+  flags.dev = ''
+  expect((await loadAppShell(signedIn())).skills).toBe(false)
+  flags.dev = 'skills'
+  expect((await loadAppShell(signedIn())).skills).toBe(true)
+  flags.dev = ''
 })
 
 test('a failed joined-projects read leaves the header with an empty list', async () => {

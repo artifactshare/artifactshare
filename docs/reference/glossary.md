@@ -45,6 +45,9 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 | AI ツールとつないだあとにできることのページ | AI 連携 | AI integrations | `/share-with-ai` | AI と使う、AI から使う、AI での使い方、en:Use with AI |
 | AI ツールに Artifact Share をつなぐ設定手順のページ | AI の接続手順 | Connect AI tools | `/connect` | AI ツールと接続 |
 | AI に作業をさせる言葉 | 指示 | instructions | — | AI に頼む、AI に頼んで、AI にお願い、en:ask your AI、en:ask the AI |
+| AI がファイルを作るときに従う手順書（SKILL.md と参考ファイル・雛形・スクリプトのまとまり） | スキル | skill | `artifact_kind = 'skill'`、`/skills` | — |
+| スキルを開いて使えるメンバーの範囲（スキルの共有範囲を人の側から言う語） | 使える人 | Who can use it | `SkillAudience` | — |
+| 投稿先のプロジェクト、自分、ワークスペースの順に探して AI が従うスキル | 既定のスキル | default skill | `SkillDefaultChain` | — |
 | 使い始めを促す行動ボタン | 無料で始める | Start for free | — | 今すぐ登録 |
 | 内容の該当箇所への反応 | コメント | comment | `comments` | フィードバック、注釈 |
 | 前回の閲覧境界より後に他の投稿者が書いたコメント | 新着 | New | `comments.new` | — |

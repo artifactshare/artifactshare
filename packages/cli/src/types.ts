@@ -124,6 +124,8 @@ export type CliCommand =
   | 'skill file'
   | 'skill path'
   | 'skill default'
+  | 'skill list'
+  | 'skill show'
   | 'move'
   | 'ai-tools'
   | 'ai-tools install'

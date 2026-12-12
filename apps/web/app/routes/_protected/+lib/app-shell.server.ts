@@ -1,6 +1,7 @@
 import { createContext, type RouterContextProvider } from 'react-router'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { toUserInfo } from '~/lib/user'
+import { isFlagOn } from '~/lib/feature-flags.server'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { listJoinedProjectsForDropdown } from '~/modules/organize'
@@ -53,16 +54,18 @@ export async function loadAppShell(
   context: Readonly<RouterContextProvider>,
 ): Promise<AppShellData> {
   const user = requireUser(context)
-  const [workspaceName, joined] = await Promise.all([
+  const [workspaceName, joined, skills] = await Promise.all([
     shellWorkspaceName(context),
     requestJoinedProjects(context).catch((error) => {
       logErrorDiagnostic('app-shell.joined-projects', error)
       return []
     }),
+    isFlagOn('skills', { workspaceId: user.workspaceId }),
   ])
   return {
     workspaceName,
     user: toUserInfo(user),
     joinedProjects: toJoinedProjectNav(joined),
+    skills,
   }
 }

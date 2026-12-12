@@ -3,6 +3,11 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.30.0 - 2026-12-12
+
+- See which skills there are. `skill list` lists the skills of the workspace you can open, with who can use each (`audience`), where it is a default (`defaults`: the workspace, your own, and the projects you can see), how many files you can open were made with it (`made_count`), and whether it has scripts. It ends with the skill your AI uses when the project you post to has no default (`data.default_chain`).
+- `skill show <skill>` describes one skill: the instructions to give your AI (`data.asks`), who can use it, where it is a default, and the latest files made with it that you can open (`data.made`). Update the bundled skill to version 80.
+
 ## 0.29.0 - 2026-12-12
 
 - Rename `skills` to `ai-tools`, so it no longer reads like `skill`. `ai-tools ensure`, `install`, `list`, `update`, and `remove` install the Artifact Share skill into Codex, Claude Code, and Cursor; `skill` reads, publishes, and sets defaults for your workspace's skills. `skills` still runs the same commands and is no longer listed in help. `--json` output, hints, and `update_command` now name `ai-tools`, so the envelope's `command` is `ai-tools <subcommand>` even when you type `skills`. Update the bundled skill to version 80.

@@ -369,3 +369,45 @@ test('get_skill tells the agent to ask the user about a newer commit of a pinned
   )
   expect(nothingNewer.isError).toBe(true)
 })
+
+test('list_skills lists the skills the user can open with the default their AI falls back to, only while skills are on', async () => {
+  const skill = await publishSkillFolder(owner)
+  setProjectDefault(skill.id)
+
+  const listed = await callTool('u1', 'list_skills')
+  expect(listed.isError).toBeUndefined()
+  expect(listed.structuredContent).toEqual({
+    skills: [
+      expect.objectContaining({
+        id: skill.id,
+        name: 'weekly-report',
+        audience: { kind: 'only_owner', mine: true },
+        defaults: [{ kind: 'project', project: { id: 'p1', name: 'Reports' } }],
+        has_scripts: true,
+        made_count: 0,
+      }),
+    ],
+    default_chain: { user: null, workspace: null, effective: null },
+  })
+  expect(
+    (await callTool('u2', 'list_skills')).structuredContent?.skills,
+  ).toEqual([])
+
+  const one = await callTool('u1', 'list_skills', { skill_id: skill.id })
+  expect(one.structuredContent).toMatchObject({
+    skill: { id: skill.id },
+    asks: [
+      { prompt: 'Use the weekly-report skill to make <what you need> as HTML' },
+      { prompt: 'Make <what you need> as HTML' },
+    ],
+    made: [],
+  })
+  expect(
+    (await callTool('u2', 'list_skills', { skill_id: skill.id })).isError,
+  ).toBe(true)
+
+  state.devFlags = ''
+  const { result } = await callMcp('u1', 'tools/list')
+  const tools = (result?.tools ?? []) as Array<{ name: string }>
+  expect(tools.map((t) => t.name)).not.toContain('list_skills')
+})

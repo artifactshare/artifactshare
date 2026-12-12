@@ -1,6 +1,9 @@
 import {
   ArtifactIdSchema,
   SkillChoiceSourceSchema,
+  SkillDefaultChainSchema,
+  SkillListEntrySchema,
+  SkillMadeArtifactSchema,
   SkillGetResponseSchema,
   type SkillChoiceSource,
   type SkillGetResponse,
@@ -17,6 +20,14 @@ import {
   type SkillReader,
   type SkillRequest,
 } from '~/services/skill/skill-read.server'
+import {
+  skillCatalog,
+  skillCatalogDetail,
+} from '~/services/skill/skill-catalog.server'
+import {
+  skillListBody,
+  skillShowBody,
+} from '~/services/skill/skill-catalog-responses.server'
 import {
   SKILL_NOT_APPROVED_MESSAGE,
   skillGetBody,
@@ -55,7 +66,7 @@ import {
 } from './tool-support.server'
 
 export const SKILL_INSTRUCTIONS =
-  "A skill is the instructions an AI follows when it makes a document: a SKILL.md with the workspace's rules for look, structure, and wording, plus reference files, templates, and scripts. Skills live on Artifact Share, so every AI reads the same one. Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill; when updating a file, with its artifact_id) and follow the SKILL.md it returns. When the user names a skill, pass that name; when the user says to write without a skill, pass none true. Read only the reference files it needs with read_skill_file. Run the skill's scripts with run_skill_script, and share a file a script wrote by passing its output_ref to share_artifact instead of copying the content. When a script cannot run here, the result names what it needed and gives local_command to run it on the user's machine; if you cannot run commands there, follow SKILL.md's fallback for that step and tell the user the step was skipped."
+  "A skill is the instructions an AI follows when it makes a document: a SKILL.md with the workspace's rules for look, structure, and wording, plus reference files, templates, and scripts. Skills live on Artifact Share, so every AI reads the same one. Before writing a document, call get_skill with the destination project_id (or with no project_id for your own default skill; when updating a file, with its artifact_id) and follow the SKILL.md it returns. When the user names a skill, pass that name; when the user says to write without a skill, pass none true. Read only the reference files it needs with read_skill_file. Run the skill's scripts with run_skill_script, and share a file a script wrote by passing its output_ref to share_artifact instead of copying the content. When a script cannot run here, the result names what it needed and gives local_command to run it on the user's machine; if you cannot run commands there, follow SKILL.md's fallback for that step and tell the user the step was skipped. When the user asks which skills there are or which skill their AI uses, call list_skills."
 
 const SKILL_OUTPUT = z.object({
   id: z.string(),
@@ -96,6 +107,69 @@ const GET_SKILL_OUTPUT_SCHEMA = {
   candidates: z.array(SKILL_CANDIDATE_OUTPUT).optional(),
   more_candidates: z.boolean().optional(),
   name_match: z.enum(['none', 'many']).optional(),
+}
+
+const SKILL_PROJECT_OUTPUT = z.object({ id: z.string(), name: z.string() })
+const SKILL_REF_OUTPUT = z.object({
+  id: z.string(),
+  name: z.string(),
+  title: z.string(),
+})
+const SKILL_ENTRY_OUTPUT = mcpOutputField(
+  SKILL_REF_OUTPUT.extend({
+    description: z.string(),
+    url: z.string(),
+    version: z.number(),
+    updated_at: z.string(),
+    audience: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('workspace') }),
+      z.object({
+        kind: z.literal('project'),
+        project: SKILL_PROJECT_OUTPUT.nullable(),
+      }),
+      z.object({ kind: z.literal('people') }),
+      z.object({ kind: z.literal('only_owner'), mine: z.boolean() }),
+      z.object({ kind: z.literal('link') }),
+    ]),
+    defaults: z.array(
+      z.discriminatedUnion('kind', [
+        z.object({ kind: z.literal('workspace') }),
+        z.object({ kind: z.literal('user') }),
+        z.object({ kind: z.literal('project'), project: SKILL_PROJECT_OUTPUT }),
+      ]),
+    ),
+    made_count: z.number(),
+    has_scripts: z.boolean(),
+    mine: z.boolean(),
+  }),
+  SkillListEntrySchema,
+)
+
+const LIST_SKILLS_OUTPUT_SCHEMA = {
+  skills: z.array(SKILL_ENTRY_OUTPUT).optional(),
+  default_chain: mcpOutputField(
+    z.object({
+      user: SKILL_REF_OUTPUT.nullable(),
+      workspace: SKILL_REF_OUTPUT.nullable(),
+      effective: z.enum(['user', 'workspace']).nullable(),
+    }),
+    SkillDefaultChainSchema,
+  ),
+  skill: SKILL_ENTRY_OUTPUT.optional(),
+  asks: z.array(z.object({ prompt: z.string(), when: z.string() })).optional(),
+  made: mcpOutputField(
+    z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        url: z.string(),
+        made_at: z.string(),
+        made_by: z.string().nullable(),
+        skill_version: z.number(),
+      }),
+    ),
+    z.array(SkillMadeArtifactSchema),
+  ).optional(),
 }
 
 const UPDATE_SKILL_OUTPUT_SCHEMA = {
@@ -333,6 +407,37 @@ export function registerSkillTools(
       }
       const chosen = await chooseSkill(ctx.db, skillReader, skillRequest(args))
       return await chosenSkillResult(ctx, skillReader, chosen)
+    },
+  )
+
+  server.registerTool(
+    'list_skills',
+    {
+      title: 'List skills',
+      description: toolDescription(
+        "List the skills of the workspace you can open: what each makes, who can use it (audience), where it is a default (defaults), and how many files you can open were made with it (made_count). default_chain says which skill your AI reads when the destination project has no default: your own default, else the workspace's. Pass skill_id for one skill: it adds asks, the instructions to give your AI to use it, and made, the latest files made with it. Listing does not read a skill: call get_skill before writing.",
+      ),
+      outputSchema: LIST_SKILLS_OUTPUT_SCHEMA,
+      annotations: READ_ONLY_ANNOTATIONS,
+      inputSchema: {
+        skill_id: ArtifactIdSchema.optional().describe(
+          'Describe this one skill instead of listing them all.',
+        ),
+      },
+    },
+    async (args) => {
+      const limited = await perUserLimit(ctx)
+      if (limited) return limited
+      const user = await getUser()
+      if (!user) return unresolvedUserError()
+      const viewer = { user: mcpUserAsSessionUser(user), agent: null }
+      if (args.skill_id === undefined)
+        return jsonResult(
+          skillListBody(await skillCatalog(ctx.db, viewer), ctx.baseUrl),
+        )
+      const detail = await skillCatalogDetail(ctx.db, viewer, args.skill_id)
+      if (!detail) return skillReadError({ kind: 'not-found' })
+      return jsonResult(skillShowBody(detail, ctx.baseUrl))
     },
   )
 
