@@ -498,7 +498,11 @@ function AudienceField({
 function PublishRefusal({ code }: { code: SkillPublishRefusal }) {
   const { t } = useT()
   return (
-    <Alert variant="destructive">
+    <Alert
+      ref={(node) => node?.scrollIntoView({ block: 'nearest' })}
+      variant="destructive"
+      className="scroll-mb-24"
+    >
       <WarningCircleIcon aria-hidden="true" />
       <AlertTitle className="text-pretty">{t(REFUSAL_KEYS[code])}</AlertTitle>
     </Alert>

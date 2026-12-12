@@ -247,7 +247,8 @@ test('a submit while GitHub is being read waits for the answer, then posts once'
   expect(posted[0]?.get('source')).toBe(FOLDER)
 })
 
-test('a lost connection keeps the dialog and the URL, says so, and lets the person try again', async () => {
+test('a lost connection keeps the dialog and the URL, says so in view on a phone, and lets the person try again', async () => {
+  await page.viewport(390, 844)
   let reply: Check = lostConnection
   const { checked, posted } = await mount({
     check: (source) => reply(source),
@@ -275,6 +276,11 @@ test('a lost connection keeps the dialog and the URL, says so, and lets the pers
     .toBeVisible()
   await expect.element(urlField()).toHaveValue(FOLDER)
   await expect.element(postButton()).not.toHaveAttribute('aria-disabled')
+  const footer = document.querySelector('[data-slot="dialog-footer"]')
+  const message = dialog().getByRole('alert').element()
+  expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    footer?.getBoundingClientRect().top ?? 0,
+  )
   expect(posted).toHaveLength(1)
 
   await postButton().click()
