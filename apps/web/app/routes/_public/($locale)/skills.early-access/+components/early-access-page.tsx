@@ -5,7 +5,13 @@ import {
   InfoIcon,
   type Icon,
 } from '@phosphor-icons/react'
-import { useState, type ReactNode } from 'react'
+import {
+  BaseControl,
+  useControl,
+  useFormData,
+  type SubmissionResult,
+} from '@conform-to/react/future'
+import { useRef, type ComponentProps, type ReactNode } from 'react'
 import { Form, Link, useNavigation } from 'react-router'
 import { PublicFooter } from '~/components/app/public-footer'
 import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
@@ -45,12 +51,12 @@ import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { withLang } from '~/lib/connect-link'
+import { useForm } from '~/lib/forms'
 import {
   EARLY_ACCESS_AI_TOOLS,
   EARLY_ACCESS_NOTE_MAX,
   EARLY_ACCESS_USE_CASES,
-  type EarlyAccessFieldError,
-  type EarlyAccessFormErrors,
+  earlyAccessFormSchema,
 } from '~/lib/skill-early-access'
 import { cn } from '~/lib/utils'
 import type {
@@ -61,7 +67,7 @@ import type {
 } from '../+page-model.server'
 
 export type EarlyAccessActionResult =
-  | { error: 'invalid'; errors: EarlyAccessFormErrors }
+  | { error: 'invalid'; result: SubmissionResult<TKey[]> }
   | { error: 'cooling-down' | 'rate-limited'; at: string }
   | { error: 'not-allowed' | 'already-approved' | 'failed' }
 
@@ -587,17 +593,6 @@ function optionLabel(
   })
 }
 
-function fieldErrorKey(
-  field: 'workspaceId' | 'useCases' | 'aiTools' | 'note',
-  error: EarlyAccessFieldError,
-): TKey {
-  if (error === 'invalid') return 'skillsEarlyAccess.error.invalid'
-  if (error === 'too-long') return 'skillsEarlyAccess.error.noteTooLong'
-  return field === 'workspaceId'
-    ? 'skillsEarlyAccess.error.workspace'
-    : 'skillsEarlyAccess.error.required'
-}
-
 function resultAlert(
   t: ReturnType<typeof useT>['t'],
   result: EarlyAccessActionResult,
@@ -619,7 +614,7 @@ function resultAlert(
 }
 
 function ApplicationForm({
-  form,
+  form: model,
   email,
   switchAccountHref,
   result,
@@ -631,56 +626,63 @@ function ApplicationForm({
 }) {
   const { t } = useT()
   const navigation = useNavigation()
-  const [pickedWorkspaceId, setPickedWorkspaceId] = useState<string | null>(
-    null,
+  const { form, fields } = useForm(earlyAccessFormSchema, {
+    lastResult: result?.error === 'invalid' ? result.result : null,
+    defaultValue: {
+      workspaceId: model.selectedWorkspaceId ?? '',
+      useCases: model.editing?.useCases ?? [],
+      aiTools: model.editing?.aiTools ?? [],
+      note: model.editing?.note ?? '',
+    },
+  })
+  const workspaceId = useFormData(
+    form.id,
+    (data) => data.get(fields.workspaceId.name),
+    { fallback: fields.workspaceId.defaultValue },
   )
-  const workspaceId = pickedWorkspaceId ?? form.selectedWorkspaceId
   const submitting =
     navigation.state !== 'idle' &&
     navigation.formData?.get('intent') === 'submit'
-  const errors = result?.error === 'invalid' ? result.errors : {}
-  const chosen = form.options.find((option) => option.id === workspaceId)
-  const errorFor = (field: keyof EarlyAccessFormErrors) => {
-    const error = errors[field]
-    return error
-      ? t(fieldErrorKey(field, error), { max: EARLY_ACCESS_NOTE_MAX })
-      : null
-  }
+  const chosen = model.options.find((option) => option.id === workspaceId)
+  const errorText = (errors: TKey[] | undefined) =>
+    errors?.[0] ? t(errors[0], { max: EARLY_ACCESS_NOTE_MAX }) : null
   const submitLabel = submitting
     ? t('skillsEarlyAccess.submitting')
-    : form.editing
+    : model.editing
       ? t('skillsEarlyAccess.update')
       : t('skillsEarlyAccess.submit', { workspace: chosen?.name ?? '' })
   return (
     <Stack gap="6" asChild>
-      <Form method="post" noValidate>
+      <Form method="post" {...form.props}>
         <input type="hidden" name="intent" value="submit" />
         <WorkspaceField
-          options={form.options}
-          workspaceId={workspaceId}
-          onChange={setPickedWorkspaceId}
-          error={errorFor('workspaceId')}
+          name={fields.workspaceId.name}
+          defaultValue={fields.workspaceId.defaultValue}
+          options={model.options}
+          error={errorText(fields.workspaceId.errors)}
           switchAccountHref={switchAccountHref}
         />
         <ChoiceSet
-          name="useCases"
+          name={fields.useCases.name}
+          defaultOptions={fields.useCases.defaultOptions}
           legend={t('skillsEarlyAccess.useCases')}
           values={EARLY_ACCESS_USE_CASES}
           labelKey={(value) => `skillsEarlyAccess.useCase.${value}`}
-          defaults={form.editing?.useCases ?? []}
-          error={errorFor('useCases')}
+          error={errorText(fields.useCases.errors)}
         />
         <ChoiceSet
-          name="aiTools"
+          name={fields.aiTools.name}
+          defaultOptions={fields.aiTools.defaultOptions}
           legend={t('skillsEarlyAccess.aiTools')}
           values={EARLY_ACCESS_AI_TOOLS}
           labelKey={(value) => `skillsEarlyAccess.aiTool.${value}`}
-          defaults={form.editing?.aiTools ?? []}
-          error={errorFor('aiTools')}
+          error={errorText(fields.aiTools.errors)}
         />
         <NoteField
-          initialNote={form.editing?.note ?? ''}
-          error={errorFor('note')}
+          formId={form.id}
+          name={fields.note.name}
+          defaultValue={fields.note.defaultValue}
+          error={errorText(fields.note.errors)}
         />
         <Field
           aria-labelledby="early-access-email-label"
@@ -701,9 +703,9 @@ function ApplicationForm({
           <Button type="submit" size="lg" disabled={submitting}>
             {submitLabel}
           </Button>
-          {form.editing ? (
+          {model.editing ? (
             <Button asChild variant="ghost" size="lg">
-              <Link to={form.editing.cancelHref}>
+              <Link to={model.editing.cancelHref}>
                 {t('skillsEarlyAccess.cancel')}
               </Link>
             </Button>
@@ -720,16 +722,20 @@ function RequiredMark({ label }: { label: string }) {
   )
 }
 
+function DescribedError(props: ComponentProps<typeof FieldError>) {
+  return <FieldError {...props} role={undefined} />
+}
+
 function WorkspaceField({
+  name,
+  defaultValue,
   options,
-  workspaceId,
-  onChange,
   error,
   switchAccountHref,
 }: {
+  name: string
+  defaultValue: string
   options: WorkspaceOption[]
-  workspaceId: string | null
-  onChange: (id: string) => void
   error: string | null
   switchAccountHref: string
 }) {
@@ -760,61 +766,110 @@ function WorkspaceField({
       )}
       {fixed ? (
         <>
-          <input type="hidden" name="workspaceId" value={fixed.id} />
+          <input type="hidden" name={name} value={fixed.id} />
           <p className="bg-muted rounded-md px-2.5 py-2 text-sm">
             {optionLabel(t, fixed)}
           </p>
         </>
       ) : (
-        <Select
-          name="workspaceId"
-          value={workspaceId ?? undefined}
-          onValueChange={onChange}
-        >
-          <SelectTrigger
-            id="early-access-workspace"
-            className="w-full"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={describedBy}
-          >
-            <SelectValue
-              placeholder={t('skillsEarlyAccess.workspacePlaceholder')}
-            />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((option) => (
-              <SelectItem
-                key={option.id}
-                value={option.id}
-                disabled={option.blocked !== null}
-              >
-                {optionLabel(t, option)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <WorkspaceSelect
+          name={name}
+          defaultValue={defaultValue}
+          options={options}
+          invalid={error !== null}
+          describedBy={describedBy}
+        />
       )}
       <FieldDescription id="early-access-workspace-hint">
         {t('skillsEarlyAccess.workspaceHintBefore')}
         <SwitchAccount href={switchAccountHref} />
       </FieldDescription>
       {error ? (
-        <FieldError id="early-access-workspace-error">{error}</FieldError>
+        <DescribedError id="early-access-workspace-error">
+          {error}
+        </DescribedError>
       ) : null}
     </Field>
   )
 }
 
+function WorkspaceSelect({
+  name,
+  defaultValue,
+  options,
+  invalid,
+  describedBy,
+}: {
+  name: string
+  defaultValue: string
+  options: WorkspaceOption[]
+  invalid: boolean
+  describedBy: string
+}) {
+  const { t } = useT()
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const control = useControl({
+    defaultValue,
+    onFocus: () => triggerRef.current?.focus(),
+  })
+  return (
+    <>
+      <BaseControl
+        name={name}
+        defaultValue={defaultValue}
+        ref={control.register}
+      />
+      <Select
+        value={control.value}
+        onValueChange={control.change}
+        onOpenChange={(open) => {
+          if (!open) control.blur()
+        }}
+      >
+        <SelectTrigger
+          ref={triggerRef}
+          id="early-access-workspace"
+          className="w-full"
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+        >
+          <SelectValue
+            placeholder={t('skillsEarlyAccess.workspacePlaceholder')}
+          />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem
+              key={option.id}
+              value={option.id}
+              disabled={option.blocked !== null}
+            >
+              {optionLabel(t, option)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </>
+  )
+}
+
 function NoteField({
-  initialNote,
+  formId,
+  name,
+  defaultValue,
   error,
 }: {
-  initialNote: string
+  formId: string
+  name: string
+  defaultValue: string
   error: string | null
 }) {
   const { t } = useT()
-  const [typedLength, setTypedLength] = useState<number | null>(null)
-  const length = typedLength ?? [...initialNote].length
+  const length = useFormData(
+    formId,
+    (data) => [...(data.get(name) ?? '')].length,
+    { fallback: [...defaultValue].length },
+  )
   return (
     <Field data-invalid={error ? true : undefined}>
       <FieldLabel htmlFor="early-access-note">
@@ -823,13 +878,10 @@ function NoteField({
       </FieldLabel>
       <Textarea
         id="early-access-note"
-        name="note"
+        name={name}
         rows={4}
         maxLength={EARLY_ACCESS_NOTE_MAX}
-        defaultValue={initialNote}
-        onChange={(event) =>
-          setTypedLength([...event.currentTarget.value].length)
-        }
+        defaultValue={defaultValue}
         aria-invalid={error ? true : undefined}
         aria-describedby={
           error
@@ -847,7 +899,7 @@ function NoteField({
         })}
       </p>
       {error ? (
-        <FieldError id="early-access-note-error">{error}</FieldError>
+        <DescribedError id="early-access-note-error">{error}</DescribedError>
       ) : null}
     </Field>
   )
@@ -855,42 +907,64 @@ function NoteField({
 
 function ChoiceSet<T extends string>({
   name,
+  defaultOptions,
   legend,
   values,
   labelKey,
-  defaults,
   error,
 }: {
   name: string
+  defaultOptions: string[]
   legend: string
   values: readonly T[]
   labelKey: (value: T) => TKey
-  defaults: readonly T[]
   error: string | null
 }) {
   const { t } = useT()
+  const firstRef = useRef<HTMLButtonElement>(null)
+  const control = useControl({
+    defaultValue: defaultOptions,
+    onFocus: () => firstRef.current?.focus(),
+  })
+  const chosen = new Set(control.options)
   const errorId = `early-access-${name}-error`
-  const chosen = new Set<string>(defaults)
   return (
     <FieldSet
       data-invalid={error ? true : undefined}
       aria-describedby={error ? errorId : undefined}
     >
+      <BaseControl
+        type="select"
+        multiple
+        name={name}
+        defaultValue={defaultOptions}
+        ref={control.register}
+      />
       <FieldLegend variant="label" className="flex items-baseline gap-1.5">
         {legend}
         <RequiredMark label={t('skillsEarlyAccess.requiredMany')} />
       </FieldLegend>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
-        {values.map((value) => {
+      <div
+        className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) control.blur()
+        }}
+      >
+        {values.map((value, index) => {
           const id = `early-access-${name}-${value}`
           return (
             <Field key={value} orientation="horizontal">
               <Checkbox
+                ref={index === 0 ? firstRef : undefined}
                 id={id}
-                name={name}
-                value={value}
-                defaultChecked={chosen.has(value)}
-                aria-invalid={error ? true : undefined}
+                checked={chosen.has(value)}
+                onCheckedChange={(checked) =>
+                  control.change(
+                    values.filter((option) =>
+                      option === value ? checked === true : chosen.has(option),
+                    ),
+                  )
+                }
               />
               <FieldLabel
                 htmlFor={id}
@@ -903,9 +977,9 @@ function ChoiceSet<T extends string>({
         })}
       </div>
       {error ? (
-        <FieldError id={errorId} className="-mt-2">
+        <DescribedError id={errorId} className="-mt-2">
           {error}
-        </FieldError>
+        </DescribedError>
       ) : null}
     </FieldSet>
   )

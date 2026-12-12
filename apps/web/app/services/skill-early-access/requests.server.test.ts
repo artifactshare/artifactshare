@@ -6,6 +6,7 @@ import { d1OnSqlite } from '~/test/d1-on-sqlite'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 import { isFlagOn } from '~/lib/feature-flags.server'
+import type { EarlyAccessForm } from '~/lib/skill-early-access'
 import {
   decideEarlyAccessRequest,
   listOpsRequests,
@@ -13,78 +14,14 @@ import {
   loadDecisionNotice,
   loadOpsDetail,
   opsTabCounts,
-  parseEarlyAccessForm,
   purgeDecidedNotes,
   submitEarlyAccessRequest,
   withdrawEarlyAccessRequest,
-  type EarlyAccessForm,
 } from './requests.server'
 
 const T0 = new Date('2026-12-14T01:00:00.000Z')
 const later = (ms: number) => new Date(T0.getTime() + ms)
 const DAY = 24 * 60 * 60 * 1000
-
-function formData(entries: Array<[string, string]>): FormData {
-  const form = new FormData()
-  for (const [key, value] of entries) form.append(key, value)
-  return form
-}
-
-describe('parseEarlyAccessForm', () => {
-  test('keeps known choices in catalog order and trims the note', () => {
-    expect(
-      parseEarlyAccessForm(
-        formData([
-          ['workspaceId', 'ws1'],
-          ['useCases', 'reports'],
-          ['useCases', 'tech-docs'],
-          ['aiTools', 'claude'],
-          ['note', '  hello  '],
-        ]),
-      ),
-    ).toEqual({
-      ok: true,
-      form: {
-        workspaceId: 'ws1',
-        useCases: ['tech-docs', 'reports'],
-        aiTools: ['claude'],
-        note: 'hello',
-      },
-    })
-  })
-
-  test('names every missing or unknown field', () => {
-    expect(
-      parseEarlyAccessForm(
-        formData([
-          ['useCases', 'spreadsheets'],
-          ['note', 'x'.repeat(501)],
-        ]),
-      ),
-    ).toEqual({
-      ok: false,
-      errors: {
-        workspaceId: 'required',
-        useCases: 'invalid',
-        aiTools: 'required',
-        note: 'too-long',
-      },
-    })
-  })
-
-  test('counts the note limit in characters, not UTF-16 units', () => {
-    const note = '😀'.repeat(500)
-    const parsed = parseEarlyAccessForm(
-      formData([
-        ['workspaceId', 'ws1'],
-        ['useCases', 'other'],
-        ['aiTools', 'other'],
-        ['note', note],
-      ]),
-    )
-    expect(parsed.ok).toBe(true)
-  })
-})
 
 describe('early access requests', () => {
   let sqlite: DatabaseSync
