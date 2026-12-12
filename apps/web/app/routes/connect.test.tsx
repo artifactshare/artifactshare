@@ -5,6 +5,7 @@ import { expectLocalePair } from '~/test/locale-documents'
 
 vi.mock('react-router', () => ({
   useLocation: () => ({ pathname: '/' }),
+  useRouteLoaderData: () => undefined,
   Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
     <a href={to} {...props}>
       {children}

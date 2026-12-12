@@ -1,6 +1,5 @@
-import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router'
 import { describe, expect, test, vi } from 'vitest'
+import { renderLocaleMarkup } from '~/test/locale-render'
 
 import { GettingStartedPage } from '~/components/app/getting-started-page'
 import { gettingStartedCopy } from '~/lib/getting-started-content'
@@ -68,10 +67,11 @@ describe('/start', () => {
   ] as const)(
     'uses the Web upload destination for signedIn=%s',
     (signedIn, href) => {
-      const html = renderToStaticMarkup(
-        <MemoryRouter>
-          <GettingStartedPage locale="en" signedIn={signedIn} />
-        </MemoryRouter>,
+      const html = renderLocaleMarkup(
+        <GettingStartedPage locale="en" signedIn={signedIn} />,
+        {
+          locale: 'en',
+        },
       )
 
       expect(html).toContain(`href="${href.replaceAll('&', '&amp;')}"`)
@@ -82,10 +82,11 @@ describe('/start', () => {
   )
 
   test('keeps CLI and MCP links in Japanese', () => {
-    const html = renderToStaticMarkup(
-      <MemoryRouter>
-        <GettingStartedPage locale="ja" signedIn />
-      </MemoryRouter>,
+    const html = renderLocaleMarkup(
+      <GettingStartedPage locale="ja" signedIn />,
+      {
+        locale: 'ja',
+      },
     )
 
     expect(html).toContain('href="/ja/connect#ai-agents"')

@@ -11,6 +11,7 @@ vi.mock('~/lib/clipboard', () => ({
 }))
 vi.mock('react-router', () => ({
   useLocation: () => ({ pathname: '/' }),
+  useRouteLoaderData: () => undefined,
   Link: ({
     children,
     to,

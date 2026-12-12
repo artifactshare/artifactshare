@@ -7,6 +7,7 @@ const HOME_AS_PAGE_NAME = new Set([
   'tb.homeView',
   'vw.homeLink',
   'project.home',
+  'lp.nav.home',
 ])
 
 test('Japanese uses ホーム only as a page name (docs/reference/glossary.md)', () => {

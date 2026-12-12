@@ -11,6 +11,7 @@ import surface from '~/lib/cli-reference-surface.generated.json'
 
 vi.mock('react-router', () => ({
   useLocation: () => ({ pathname: '/' }),
+  useRouteLoaderData: () => undefined,
   Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
     <a href={to} {...props}>
       {children}

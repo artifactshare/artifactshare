@@ -12,6 +12,7 @@ vi.mock('react-router', async () => {
     await vi.importActual<typeof import('react-router')>('react-router')
   return {
     ...actual,
+    useRouteLoaderData: () => undefined,
     Link: ({ children, to, ...props }: { children: ReactNode; to: string }) =>
       createElement('a', { href: to, ...props }, children),
   }
