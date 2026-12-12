@@ -37,7 +37,8 @@ const plain: VersionRow = {
   skill: null,
 }
 
-function render(versions: VersionRow[]) {
+async function render(versions: VersionRow[], width = 1024) {
+  await page.viewport(width, 768)
   const host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -51,7 +52,7 @@ function render(versions: VersionRow[]) {
 }
 
 test('the version chip names the skill title the displayed version followed and links to it', async () => {
-  render([followed, plain])
+  await render([followed, plain])
   const chip = page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' })
   await expect.element(chip).toHaveTextContent('JTCC標準デザイン')
   // The version stays at the right edge, where it sits on every page.
@@ -79,7 +80,7 @@ test('the version chip names the skill title the displayed version followed and 
 })
 
 test('a viewer who cannot use the skill is sent to its file, and told so', async () => {
-  render([{ ...followed, skill: { ...followed.skill!, opens: 'file' } }])
+  await render([{ ...followed, skill: { ...followed.skill!, opens: 'file' } }])
   await userEvent.click(
     page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' }),
   )
@@ -92,9 +93,46 @@ test('a viewer who cannot use the skill is sent to its file, and told so', async
 })
 
 test('a version made without a skill shows only the version chip', async () => {
-  render([{ ...plain, isCurrent: true, isDisplayed: true }])
+  await render([{ ...plain, isCurrent: true, isDisplayed: true }])
   await expect
     .element(page.getByRole('button', { name: 'Version status: v1' }))
     .toBeVisible()
   expect(document.querySelector('[aria-label^="Skill:"]')).toBeNull()
+})
+
+test('a phone keeps the frame clear: no skill or version chip, only a dismissible update notice', async () => {
+  await render([followed, plain], 390)
+  await expect
+    .element(page.getByRole('button', { name: 'Version status: v2' }))
+    .not.toBeInTheDocument()
+  await expect
+    .element(page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' }))
+    .not.toBeInTheDocument()
+
+  await page.viewport(1024, 768)
+  await expect
+    .element(page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' }))
+    .toBeVisible()
+})
+
+test('on a phone a newer version is announced with a notice that closes', async () => {
+  await page.viewport(390, 768)
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  root.render(
+    <MemoryRouter>
+      <LocaleProvider locale="en">
+        <VersionWidget
+          versions={[followed, plain]}
+          hasNewerVersion
+          onOpenHistory={() => {}}
+        />
+      </LocaleProvider>
+    </MemoryRouter>,
+  )
+  const notice = page.getByText('A new version is available')
+  await expect.element(notice).toBeVisible()
+  await userEvent.click(page.getByRole('button', { name: 'Dismiss notice' }))
+  await expect.element(notice).not.toBeInTheDocument()
 })

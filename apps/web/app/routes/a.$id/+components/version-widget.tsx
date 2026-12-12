@@ -6,6 +6,7 @@ import type {
 import {
   CaretRightIcon,
   ClockCounterClockwiseIcon,
+  DotsSixVerticalIcon,
   PuzzlePieceIcon,
   XIcon,
 } from '@phosphor-icons/react'
@@ -15,6 +16,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type RefObject,
 } from 'react'
 import { Link } from 'react-router'
@@ -52,6 +54,143 @@ interface VersionWidgetProps {
     requestedFilter?: 'all',
     newCommentMessages?: ReadonlyArray<NewCommentMessage>,
   ) => void
+}
+
+type FabSpot = {
+  side: 'left' | 'right'
+  edge: 'top' | 'bottom'
+  offset: number
+}
+
+const FAB_DRAG_THRESHOLD = 6
+const FAB_KEY_STEP = 48
+const fabKeySteps: Partial<Record<string, [number, number]>> = {
+  ArrowUp: [0, -FAB_KEY_STEP],
+  ArrowDown: [0, FAB_KEY_STEP],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+}
+
+function fabInset() {
+  return Number.parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue(
+      '--spacing-version-fab-bottom',
+    ),
+  )
+}
+
+function fabSpotFor(pill: DOMRect, dx: number, dy: number): FabSpot {
+  const inset = fabInset()
+  const topbarBottoms = Array.from(
+    document.querySelectorAll(
+      '#viewer-topbar, [aria-controls="viewer-topbar"]',
+    ),
+    (element) => element.getBoundingClientRect().bottom,
+  )
+  const top = Math.min(
+    Math.max(pill.top + dy, Math.max(0, ...topbarBottoms) + inset),
+    window.innerHeight - inset - pill.height,
+  )
+  const side =
+    pill.left + pill.width / 2 + dx < window.innerWidth / 2 ? 'left' : 'right'
+  return top + pill.height / 2 < window.innerHeight / 2
+    ? { side, edge: 'top', offset: top }
+    : { side, edge: 'bottom', offset: window.innerHeight - top - pill.height }
+}
+
+function useFabPlacement(
+  pillRef: RefObject<HTMLDivElement | null>,
+  hidden: boolean,
+) {
+  const [spot, setSpot] = useState<FabSpot | null>(null)
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
+  const pressRef = useRef<{
+    id: number
+    x: number
+    y: number
+    dragging: boolean
+  } | null>(null)
+  const draggedRef = useRef(false)
+  const moveBy = (dx: number, dy: number) => {
+    const pill = pillRef.current
+    if (pill) setSpot(fabSpotFor(pill.getBoundingClientRect(), dx, dy))
+  }
+  useEventListener(spot && !hidden ? 'window' : null, 'resize', () =>
+    moveBy(0, 0),
+  )
+  const pillProps = {
+    className: cn(
+      'bg-background border-border max-phone:hidden pointer-events-auto inline-flex max-w-full min-w-0 touch-none items-stretch rounded-[var(--r-md)] border select-none',
+      drag && 'cursor-grabbing *:cursor-grabbing',
+    ),
+    onPointerDown: (event) => {
+      draggedRef.current = false
+      if (event.button !== 0 || !(event.target instanceof Element)) return
+      event.target.setPointerCapture(event.pointerId)
+      pressRef.current = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        dragging: false,
+      }
+    },
+    onPointerMove: (event) => {
+      const press = pressRef.current
+      if (press?.id !== event.pointerId) return
+      const x = event.clientX - press.x
+      const y = event.clientY - press.y
+      if (!press.dragging && Math.hypot(x, y) < FAB_DRAG_THRESHOLD) return
+      press.dragging = true
+      setDrag({ x, y })
+    },
+    onPointerUp: (event) => {
+      const press = pressRef.current
+      pressRef.current = null
+      if (!press?.dragging) return
+      draggedRef.current = true
+      moveBy(
+        event.clientX - press.x - (drag?.x ?? 0),
+        event.clientY - press.y - (drag?.y ?? 0),
+      )
+      setDrag(null)
+    },
+    onPointerCancel: () => {
+      pressRef.current = null
+      setDrag(null)
+    },
+    onClickCapture: (event) => {
+      if (!draggedRef.current) return
+      draggedRef.current = false
+      event.preventDefault()
+      event.stopPropagation()
+    },
+  } satisfies ComponentProps<'div'>
+  return { spot, setSpot, drag, moveBy, pillProps }
+}
+
+function fabAsideLayout(
+  spot: FabSpot | null,
+  drag: { x: number; y: number } | null,
+) {
+  return {
+    className: cn(
+      'pointer-events-none fixed z-(--z-dropdown) flex max-w-(--width-version-panel) gap-2',
+      spot?.side === 'left' ? 'left-3 items-start' : 'right-3 items-end',
+      spot?.edge === 'top' ? 'flex-col-reverse' : 'flex-col',
+      !spot && 'bottom-version-fab-bottom',
+    ),
+    style: {
+      top: spot?.edge === 'top' ? spot.offset : undefined,
+      bottom: spot?.edge === 'bottom' ? spot.offset : undefined,
+      translate: drag ? `${drag.x}px ${drag.y}px` : undefined,
+    },
+  }
+}
+
+function commentsReturnTarget(versionChip: HTMLElement | null) {
+  return versionChip?.checkVisibility()
+    ? versionChip
+    : document.querySelector<HTMLElement>('[data-viewer-comments-entry]')
 }
 
 function usePopoverDismiss({
@@ -118,6 +257,11 @@ export function VersionWidget({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const skillTriggerRef = useRef<HTMLButtonElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const pillRef = useRef<HTMLDivElement>(null)
+  const { spot, setSpot, drag, moveBy, pillProps } = useFabPlacement(
+    pillRef,
+    hidden,
+  )
   const [openPopover, setOpenPopover] = useState<'version' | 'skill' | null>(
     null,
   )
@@ -183,12 +327,12 @@ export function VersionWidget({
     <aside
       ref={rootRef}
       hidden={hidden}
-      className="bottom-version-fab-bottom pointer-events-none fixed right-3 z-(--z-dropdown) flex max-w-(--width-version-panel) flex-col items-end gap-2"
+      {...fabAsideLayout(spot, drag)}
       aria-label={t('vw.activityStatus')}
     >
       {popoverOpen ? (
         <div
-          className="bg-background border-border pointer-events-auto flex w-[var(--width-version-panel)] origin-bottom-right flex-col gap-2 rounded-[var(--r-md)] border p-2 shadow-[var(--shadow-lg)]"
+          className={versionPopoverClass}
           id={popoverId}
           aria-labelledby={popoverTitleId}
         >
@@ -237,6 +381,13 @@ export function VersionWidget({
               t={t}
             />
           ) : null}
+          <FabMoveActions
+            spot={spot}
+            onMove={(next) => {
+              closePopover()
+              setSpot(next)
+            }}
+          />
         </div>
       ) : null}
       {skillPopoverOpen ? (
@@ -248,6 +399,7 @@ export function VersionWidget({
         />
       ) : null}
       <VersionRevisitClues
+        spot={spot}
         showVersionClue={showVersionClue}
         showCommentClue={showCommentClue}
         revisitContext={revisitContext}
@@ -258,13 +410,22 @@ export function VersionWidget({
         onComments={() => {
           setDismissedCommentsFor(revisitContext!.entryCurrentVersionId)
           onCommentsOpen?.(
-            triggerRef.current,
+            commentsReturnTarget(triggerRef.current),
             'all',
             revisitContext!.newCommentMessages,
           )
         }}
+        onDismiss={() => {
+          setDismissedVersionFor(revisitContext!.entryCurrentVersionId)
+          setDismissedCommentsFor(revisitContext!.entryCurrentVersionId)
+        }}
       />
-      <div className="bg-background border-border pointer-events-auto inline-flex max-w-full min-w-0 items-stretch rounded-[var(--r-md)] border">
+      <PhoneUpdateNotice
+        hasNewerVersion={hasNewerVersion}
+        onShowLatest={onShowLatest}
+      />
+      <div ref={pillRef} {...pillProps}>
+        <FabGrip onMove={moveBy} />
         {displayedSkill ? (
           <SkillChip
             ref={skillTriggerRef}
@@ -291,8 +452,96 @@ function skillLabelVars(skill: NonNullable<VersionRow['skill']>) {
   return { name: skill.title, version: skill.version }
 }
 
+const versionPopoverClass =
+  'bg-background border-border pointer-events-auto flex w-[var(--width-version-panel)] flex-col gap-2 rounded-[var(--r-md)] border p-2 shadow-[var(--shadow-lg)]'
+
 const versionChipSegmentClass =
-  'text-muted-foreground hover:text-foreground inline-flex min-h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--r-md)] py-0 text-sm leading-(--lh-tight) shadow-none transition-[background,color,translate,opacity] duration-[var(--duration-fast)] ease-[ease,ease,ease,ease] active:translate-y-px [&_svg]:size-3.5'
+  'text-muted-foreground hover:text-foreground pointer-coarse:min-h-touch-target inline-flex min-h-7 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--r-md)] py-0 text-sm leading-(--lh-tight) shadow-none transition-[background,color,translate,opacity] duration-[var(--duration-fast)] ease-[ease,ease,ease,ease] active:translate-y-px [&_svg]:size-3.5'
+
+function FabGrip({ onMove }: { onMove: (dx: number, dy: number) => void }) {
+  const { t } = useT()
+  return (
+    <button
+      type="button"
+      className={cn(
+        versionChipSegmentClass,
+        'cursor-grab px-0.5 active:cursor-grabbing',
+      )}
+      aria-label={t('vw.fabMove')}
+      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+      onKeyDown={(event) => {
+        const step = fabKeySteps[event.key]
+        if (!step) return
+        event.preventDefault()
+        onMove(step[0] * window.innerWidth, step[1])
+      }}
+    >
+      <DotsSixVerticalIcon weight="bold" aria-hidden="true" />
+    </button>
+  )
+}
+
+function FabMoveActions({
+  spot,
+  onMove,
+}: {
+  spot: FabSpot | null
+  onMove: (spot: FabSpot | null) => void
+}) {
+  const { t } = useT()
+  const onRight = (spot?.side ?? 'right') === 'right'
+  const actionClass = 'text-muted-foreground h-touch-target px-2 font-normal'
+  return (
+    <div className="max-phone:hidden flex flex-wrap gap-1">
+      <Button
+        type="button"
+        variant="ghost"
+        className={actionClass}
+        onClick={() =>
+          onMove(
+            onRight
+              ? { side: 'left', edge: 'bottom', offset: fabInset() }
+              : null,
+          )
+        }
+      >
+        {t(onRight ? 'vw.fabToLeft' : 'vw.fabToRight')}
+      </Button>
+      {spot?.side === 'right' ? (
+        <Button
+          type="button"
+          variant="ghost"
+          className={actionClass}
+          onClick={() => onMove(null)}
+        >
+          {t('vw.fabReset')}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+function PhoneUpdateNotice({
+  hasNewerVersion,
+  onShowLatest,
+}: Pick<VersionWidgetProps, 'hasNewerVersion' | 'onShowLatest'>) {
+  const { t } = useT()
+  const [dismissed, setDismissed] = useState(false)
+  if (!hasNewerVersion || dismissed) return null
+  return (
+    <div className="max-phone:flex hidden items-center gap-1">
+      <VersionUpdateNotice onShowLatest={onShowLatest} />
+      <IconButton
+        type="button"
+        icon={XIcon}
+        size="md"
+        className="bg-background pointer-events-auto"
+        aria-label={t('vw.dismissNotice')}
+        onClick={() => setDismissed(true)}
+      />
+    </div>
+  )
+}
 
 function VersionChip({
   ref,
@@ -361,7 +610,7 @@ function SkillChip({
       type="button"
       className={cn(
         versionChipSegmentClass,
-        'border-border min-w-0 border-r px-2 font-normal',
+        'border-border max-phone:hidden min-w-0 border-r px-2 font-normal',
         open && 'text-foreground',
       )}
       title={label}
@@ -401,11 +650,7 @@ function SkillPopover({
   const { t } = useT()
   const titleId = useId()
   return (
-    <div
-      className="bg-background border-border pointer-events-auto flex w-[var(--width-version-panel)] origin-bottom-right flex-col gap-2 rounded-[var(--r-md)] border p-2 shadow-[var(--shadow-lg)]"
-      id={id}
-      aria-labelledby={titleId}
-    >
+    <div className={versionPopoverClass} id={id} aria-labelledby={titleId}>
       <div className="flex items-center justify-between gap-2 px-0.5 pt-0 pl-2">
         <h2 id={titleId} className="m-0 text-sm font-semibold">
           {t('vw.skillTitle')}
@@ -450,7 +695,7 @@ function VersionUpdateNotice({
 }) {
   const { t } = useT()
   return (
-    <div className="min-h-version-row border-border pointer-events-auto flex items-center justify-between gap-2 rounded-[var(--r-md)] border px-2 py-1.5 text-xs">
+    <div className="bg-background min-h-version-row border-border pointer-events-auto flex items-center justify-between gap-2 rounded-[var(--r-md)] border px-2 py-1.5 text-xs">
       <span aria-hidden={announceSeparately || undefined}>
         {t('history.updateAvailable')}
       </span>
@@ -491,22 +736,31 @@ function versionRevisitClues(
 }
 
 function VersionRevisitClues({
+  spot,
   showVersionClue,
   showCommentClue,
   revisitContext,
   onVersion,
   onComments,
+  onDismiss,
 }: {
+  spot: FabSpot | null
   showVersionClue: boolean
   showCommentClue: boolean
   revisitContext: VersionWidgetProps['revisitContext']
   onVersion: () => void
   onComments: () => void
+  onDismiss: () => void
 }) {
   const { t, tPlural, locale } = useT()
   if (!showVersionClue && !showCommentClue) return null
   return (
-    <div className="pointer-events-none flex max-w-full flex-wrap justify-end gap-1.5">
+    <div
+      className={cn(
+        'pointer-events-none flex max-w-full flex-wrap gap-1.5',
+        spot?.side === 'left' ? 'justify-start' : 'justify-end',
+      )}
+    >
       {showVersionClue ? (
         <Button
           type="button"
@@ -553,6 +807,14 @@ function VersionRevisitClues({
           })}
         </Button>
       ) : null}
+      <IconButton
+        type="button"
+        icon={XIcon}
+        size="md"
+        className="bg-background pointer-events-auto"
+        aria-label={t('vw.dismissNotice')}
+        onClick={onDismiss}
+      />
     </div>
   )
 }
