@@ -125,6 +125,26 @@ describe('skills early access ops page', () => {
     })
   })
 
+  test('pending rows past three business days say so in words', async () => {
+    const today = new Date().toISOString()
+    sqlite.exec(
+      `UPDATE skill_early_access_requests SET created_at = '${today}' WHERE id = 'req1'`,
+    )
+    expect((await load('')).rows).toEqual([
+      expect.objectContaining({ id: 'req1', waited: '当日', late: false }),
+    ])
+    sqlite.exec(
+      `UPDATE skill_early_access_requests SET created_at = '2026-01-05T01:00:00.000Z' WHERE id = 'req1'`,
+    )
+    expect((await load('')).rows).toEqual([
+      expect.objectContaining({
+        id: 'req1',
+        waited: expect.stringMatching(/^\d+ 営業日・目安超過$/),
+        late: true,
+      }),
+    ])
+  })
+
   test('approving grants skills and emails the applicant', async () => {
     await expect(skillsOn()).resolves.toBe(false)
     const response = await post({ id: 'req1', move: 'approve' })

@@ -115,6 +115,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     counts,
     rows: rows.map((row) => {
       const waited = businessDaysWaiting(row.createdAt, now)
+      const late = tab === 'pending' && waited >= LATE_BUSINESS_DAYS
       return {
         id: row.id,
         workspaceName: row.workspaceName,
@@ -122,8 +123,9 @@ export async function loader({ url, context }: Route.LoaderArgs) {
         plan: planLabel(row.plan),
         memberCount: row.memberCount,
         useCases: labelUseCases('ja', row.useCases),
-        waited,
-        late: tab === 'pending' && waited >= LATE_BUSINESS_DAYS,
+        waited:
+          waited === 0 ? '当日' : `${waited} 営業日${late ? '・目安超過' : ''}`,
+        late,
         decidedAt: row.decidedAt
           ? dateTime.format(new Date(row.decidedAt))
           : null,
@@ -351,11 +353,7 @@ function RequestTable({ data }: { data: LoaderData }) {
                   row.late && 'text-warning font-medium',
                 )}
               >
-                {data.tab === 'pending'
-                  ? row.waited === 0
-                    ? '当日'
-                    : `${row.waited} 営業日`
-                  : row.decidedAt}
+                {data.tab === 'pending' ? row.waited : row.decidedAt}
               </td>
             </tr>
           )
@@ -451,6 +449,7 @@ const CONFIRM_COPY: Record<
     question: (detail: DetailView) => string
     consequence: (detail: DetailView) => string
     submit: string
+    variant: 'default' | 'outline' | 'destructive'
   }
 > = {
   approve: {
@@ -458,18 +457,21 @@ const CONFIRM_COPY: Record<
     consequence: (d) =>
       `${d.memberCount} 人が使えるようになり、${d.applicantName}さんにメールが届きます。あとから無効に戻せます。`,
     submit: '有効にしてメールを送る',
+    variant: 'default',
   },
   decline: {
     question: (d) => `${d.workspaceName}の申し込みを見送りますか？`,
     consequence: (d) =>
       `${d.applicantName}さんに、理由ともう一度申し込める日を書いたメールが届きます（${d.applicantLocale === 'ja' ? '日本語' : 'English'}）。`,
     submit: '見送ってメールを送る',
+    variant: 'outline',
   },
   revoke: {
     question: (d) => `${d.workspaceName}でスキルを無効に戻しますか？`,
     consequence: () =>
       'ワークスペースのスキルはすぐに使えなくなります。メールは送りません。',
     submit: '無効に戻す',
+    variant: 'destructive',
   },
 }
 
@@ -502,11 +504,7 @@ function Confirm({
         />
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="submit"
-          size="sm"
-          variant={move === 'approve' ? 'default' : 'destructive'}
-        >
+        <Button type="submit" size="sm" variant={copy.variant}>
           {copy.submit}
         </Button>
         <Button asChild size="sm" variant="ghost">
