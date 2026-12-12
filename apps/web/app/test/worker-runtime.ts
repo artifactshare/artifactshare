@@ -28,6 +28,15 @@ export function workerRuntimeModule() {
       }
     },
     WorkflowEntrypoint: class {},
+    WorkerEntrypoint: class {
+      ctx: ExecutionContext
+      env: Cloudflare.Env
+
+      constructor(ctx: ExecutionContext, env: Cloudflare.Env) {
+        this.ctx = ctx
+        this.env = env
+      }
+    },
   }
 }
 

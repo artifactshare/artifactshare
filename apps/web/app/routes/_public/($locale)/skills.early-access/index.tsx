@@ -154,18 +154,14 @@ export async function action({
         pendingRequestCount(db),
       ])
       if (detail)
-        await postSubmissionToSlack(
-          env.SLACK_ALERT_WEBHOOK_URL,
-          {
-            requestId: detail.id,
-            workspaceName: detail.workspaceName,
-            plan: detail.plan,
-            memberCount: detail.memberCount,
-            useCases: detail.useCases,
-            pendingCount,
-          },
-          env.BETTER_AUTH_URL || url.origin,
-        )
+        await postSubmissionToSlack(env.SLACK_ALERT_WEBHOOK_URL, {
+          requestId: detail.id,
+          workspaceName: detail.workspaceName,
+          plan: detail.plan,
+          memberCount: detail.memberCount,
+          useCases: detail.useCases,
+          pendingCount,
+        })
       return redirect(back.pathname + back.search, 303)
     }
   }

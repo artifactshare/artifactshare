@@ -31,9 +31,3 @@ DEV_FLAGS=bot-members,skills
 # Signs the operator link in link-abuse judgment alerts (pause / resume a link
 # share from Slack). Optional; when empty the notification carries no link.
 LINK_OPS_ACTION_SECRET=
-
-# Comma-separated SHA-256 hex digests of the lowercased, verified email
-# addresses that can open /ops/skills-early-access to approve or decline
-# early access applications. Empty: the page answers 404. New applications
-# are posted to SLACK_ALERT_WEBHOOK_URL.
-OPS_EMAIL_SHA256S=

@@ -2,7 +2,7 @@ import { APEX_HOST } from '~/lib/hosts'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import { t, type Locale } from '~/lib/i18n'
 import {
-  EARLY_ACCESS_OPS_PATH,
+  EARLY_ACCESS_OPS_URL,
   EARLY_ACCESS_PATH,
   type EarlyAccessUseCase,
 } from '~/lib/skill-early-access'
@@ -33,11 +33,10 @@ export type SubmissionSummary = {
   pendingCount: number
 }
 
-function submissionSlackMessage(
-  summary: SubmissionSummary,
-  origin: string,
-): { text: string } {
-  const opsUrl = new URL(EARLY_ACCESS_OPS_PATH, origin)
+function submissionSlackMessage(summary: SubmissionSummary): {
+  text: string
+} {
+  const opsUrl = new URL(EARLY_ACCESS_OPS_URL)
   opsUrl.searchParams.set('id', summary.requestId)
   return {
     text: [
@@ -52,14 +51,13 @@ function submissionSlackMessage(
 export async function postSubmissionToSlack(
   webhookUrl: string | undefined,
   summary: SubmissionSummary,
-  origin: string,
 ): Promise<void> {
   if (!webhookUrl) return
   try {
     const response = await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(submissionSlackMessage(summary, origin)),
+      body: JSON.stringify(submissionSlackMessage(summary)),
     })
     if (!response.ok)
       console.error('skill_early_access_slack_failed', {
