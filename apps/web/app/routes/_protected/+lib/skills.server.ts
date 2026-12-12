@@ -1,9 +1,20 @@
-import { redirect, type RouterContextProvider } from 'react-router'
-import { z } from 'zod'
-import { isFlagOn } from '~/lib/feature-flags.server'
-import { parseForm } from '~/lib/form'
 import {
+  parseSubmission,
+  report,
+  type FormError,
+  type Submission,
+} from '@conform-to/react/future'
+import { data, redirect, type RouterContextProvider } from 'react-router'
+import type { TKey } from '~/i18n/messages'
+import { isFlagOn } from '~/lib/feature-flags.server'
+import { validateForm } from '~/lib/forms'
+import {
+  isSkillSourceProblem,
+  SKILL_PUBLISH_INTENT,
   SKILL_SOURCE_MAX,
+  SKILL_SOURCE_PROBLEM_KEYS,
+  skillSourceFormSchema,
+  type SkillPublishRefusal,
   type SkillSourceCheck,
   type SkillSourceProblem,
 } from '~/lib/skill-source-form'
@@ -26,11 +37,10 @@ import {
 import {
   previewSkillSource,
   publishSkillFromSource,
-  sourceProblemText,
+  type PublishFromSourceResult,
 } from '~/services/skill/skill-source.server'
 import type { SkillManifestReason } from '~/services/skill/skill-manifest.server'
 import { followsSourcesByDefault } from '~/services/skill/workspace-skill-settings.server'
-import { SKILL_SOURCE_INTENTS } from './skill-source-form'
 
 export type SkillsPageData = { catalog: SkillCatalog }
 
@@ -133,123 +143,61 @@ export async function checkSkillSource(
   }
 }
 
-const SKILL_SOURCE_PROBLEMS = [
-  'invalid-source',
-  'repository-unavailable',
-  'ref-not-found',
-  'folder-not-found',
-  'folder-too-large',
-  'invalid-skill',
-  'self-upload-disabled',
-  'invalid-container',
-  'key-kind-mismatch',
-  'failed',
-] as const
-
-type SkillSourceProblemKind = (typeof SKILL_SOURCE_PROBLEMS)[number]
-
-export type SkillSourceActionData =
-  | {
-      intent: 'preview'
-      ok: true
-      source: string
-      skill: {
-        name: string
-        description: string
-        fileCount: number
-        scriptCount: number
-      }
-      followsByDefault: boolean
-      projects: { id: string; name: string }[]
-    }
-  | {
-      intent: 'preview' | 'publish'
-      ok: false
-      source: string
-      problem: SkillSourceProblemKind
-      detail: string
-    }
-
-const SkillSourceFormSchema = z.discriminatedUnion('intent', [
-  z.object({
-    intent: z.literal(SKILL_SOURCE_INTENTS.preview),
-    source: z.string().trim().min(1).max(2048),
-  }),
-  z.object({
-    intent: z.literal(SKILL_SOURCE_INTENTS.publish),
-    source: z.string().trim().min(1).max(2048),
-    follow: z.enum(['follow', 'pin']),
-    projectId: z.string().default(''),
-  }),
-])
-
-function problemOf(kind: string): SkillSourceProblemKind {
-  return (SKILL_SOURCE_PROBLEMS as readonly string[]).includes(kind)
-    ? (kind as SkillSourceProblemKind)
-    : 'failed'
+function sourceProblemOf(
+  result: Exclude<PublishFromSourceResult, { kind: 'ok' }>,
+): SkillSourceProblem | null {
+  if (result.kind === 'invalid-skill') return SKILL_MD_PROBLEMS[result.reason]
+  return isSkillSourceProblem(result.kind) ? result.kind : null
 }
 
-function problemDetail(
-  result: Parameters<typeof sourceProblemText>[0],
-): string {
-  return result.kind === 'invalid-skill'
-    ? `${result.path}: ${result.problem}`
-    : sourceProblemText(result)
+function invalid(submission: Submission, error: FormError<TKey[]> | null) {
+  return data(
+    { intent: 'publish', result: report(submission, { error }) },
+    { status: 400 },
+  )
 }
 
-export async function skillSourceAction(
+function refused(code: SkillPublishRefusal, status: number) {
+  return data({ ok: false, code, intent: 'publish' }, { status })
+}
+
+export async function publishSkillSource(
   context: Readonly<RouterContextProvider>,
   form: FormData,
-): Promise<SkillSourceActionData> {
+) {
   const user = await requireSkills(context)
-  const fields = parseForm(form, SkillSourceFormSchema)
-  if (!fields) throw new Response('Bad request', { status: 400 })
-  const db = createDb()
-  if (fields.intent === SKILL_SOURCE_INTENTS.preview) {
-    const preview = await previewSkillSource(fields.source)
-    if (preview.kind !== 'ok')
-      return {
-        intent: 'preview',
-        ok: false,
-        source: fields.source,
-        problem: problemOf(preview.kind),
-        detail: problemDetail(preview),
-      }
-    const [followsByDefault, projects] = await Promise.all([
-      followsSourcesByDefault(db, user.workspaceId),
-      listPlacementProjects(db, user.workspaceId, user),
-    ])
-    return {
-      intent: 'preview',
-      ok: true,
-      source: fields.source,
-      skill: {
-        name: preview.name,
-        description: preview.description,
-        fileCount: preview.fileCount,
-        scriptCount: preview.scriptCount,
-      },
-      followsByDefault,
-      projects: projects.map((project) => ({
-        id: project.id,
-        name: project.name,
-      })),
-    }
-  }
+  if (form.get('intent') !== SKILL_PUBLISH_INTENT)
+    throw new Response('Bad request', { status: 400 })
+  const submission = parseSubmission(form)
+  const { error, value } = validateForm(
+    skillSourceFormSchema,
+    submission.payload,
+  )
+  if (!value) return invalid(submission, error)
   const ctx = context.get(ctxContext)
-  const published = await publishSkillFromSource(db, user, {
-    source: fields.source,
-    containerId: fields.projectId === '' ? null : fields.projectId,
+  const published = await publishSkillFromSource(createDb(), user, {
+    source: value.source,
+    containerId: value.projectId === '' ? null : value.projectId,
     skillId: null,
-    follow: fields.follow === 'follow',
+    follow: value.follow === undefined ? null : value.follow === 'follow',
     waitUntil: (promise) => ctx.waitUntil(promise),
   })
   if (published.kind === 'ok') throw redirect(`/skills/${published.id}`)
-  return {
-    intent: 'publish',
-    ok: false,
-    source: fields.source,
-    problem: problemOf(published.kind),
-    detail: problemDetail(published),
-  }
+  const problem = sourceProblemOf(published)
+  if (problem)
+    return invalid(submission, {
+      formErrors: [],
+      fieldErrors: { source: [SKILL_SOURCE_PROBLEM_KEYS[problem]] },
+    })
+  if (published.kind === 'invalid-container')
+    return invalid(submission, {
+      formErrors: [],
+      fieldErrors: { projectId: ['skills.publish.problem.invalidContainer'] },
+    })
+  if (published.kind === 'self-upload-disabled')
+    return refused('self-upload-disabled', 403)
+  return refused(
+    published.kind === 'key-kind-mismatch' ? 'key-kind-mismatch' : 'failed',
+    409,
+  )
 }

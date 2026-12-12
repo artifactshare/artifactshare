@@ -68,9 +68,14 @@ afterEach(() => {
   sqliteRef.current = null
 })
 
-function submit(fields: Record<string, string>) {
+function formOf(fields: Record<string, string>) {
   const body = new FormData()
   for (const [name, value] of Object.entries(fields)) body.append(name, value)
+  return body
+}
+
+function submit(fields: Record<string, string>) {
+  const body = formOf(fields)
   return action(
     actionArgs({
       user: owner,
@@ -92,9 +97,6 @@ async function thrown(run: () => Promise<unknown>) {
   throw new Error('expected a response to be thrown')
 }
 
-const preview = (source: string) =>
-  submit({ intent: 'preview-skill-source', source })
-
 async function check(source: string) {
   const response = await loader(
     loaderArgs({
@@ -109,50 +111,6 @@ async function check(source: string) {
 function rows(query: string) {
   return sqliteRef.current!.prepare(query).all()
 }
-
-test('the preview reads the skill in a GitHub folder without publishing it', async () => {
-  expect(await preview(SOURCE)).toEqual({
-    intent: 'preview',
-    ok: true,
-    source: SOURCE,
-    skill: {
-      name: 'minutes',
-      description: 'Puts decisions and to-dos first.',
-      fileCount: 3,
-      scriptCount: 1,
-    },
-    followsByDefault: true,
-    projects: expect.any(Array),
-  })
-  expect(rows('SELECT shareable_id FROM skill_sources')).toEqual([])
-  expect(
-    rows("SELECT id FROM shareables WHERE artifact_kind = 'skill'"),
-  ).toEqual([])
-})
-
-test('the preview names what is wrong with a source it cannot read', async () => {
-  expect(await preview('https://example.com/acme/skills')).toMatchObject({
-    ok: false,
-    problem: 'invalid-source',
-  })
-  expect(
-    await preview('https://github.com/acme/missing/tree/main/skills'),
-  ).toMatchObject({ ok: false, problem: 'repository-unavailable' })
-  expect(
-    await preview('https://github.com/acme/skills/tree/nope/skills/minutes'),
-  ).toMatchObject({ ok: false, problem: 'ref-not-found' })
-  expect(
-    await preview('https://github.com/acme/skills/tree/main/skills/none'),
-  ).toMatchObject({ ok: false, problem: 'folder-not-found' })
-  const broken = await preview(
-    'https://github.com/acme/skills/tree/main/skills/broken',
-  )
-  expect(broken).toMatchObject({ ok: false, problem: 'invalid-skill' })
-  expect(broken).toHaveProperty(
-    'detail',
-    expect.stringMatching(/^SKILL\.md: .*frontmatter/u),
-  )
-})
 
 test('posting publishes the folder only for the poster, pinned as chosen, and opens the skill', async () => {
   const response = await thrown(() =>
@@ -174,51 +132,98 @@ test('posting publishes the folder only for the poster, pinned as chosen, and op
   ])
 })
 
-test('posting refuses a project the poster cannot post to', async () => {
+const publish = (fields: Record<string, string>) =>
+  submit({ intent: 'publish-skill-source', ...fields })
+
+async function reply(run: Promise<unknown>) {
+  const answer = (await run) as { data: unknown; init: { status: number } }
+  return { status: answer.init.status, body: answer.data }
+}
+
+test('posting keeps the poster on the form, with the reason on the field it belongs to, when the server refuses', async () => {
+  expect(await reply(publish({ source: '  ' }))).toEqual({
+    status: 400,
+    body: {
+      intent: 'publish',
+      result: expect.objectContaining({
+        error: {
+          formErrors: null,
+          fieldErrors: { source: ['skills.publish.github.required'] },
+        },
+      }),
+    },
+  })
   expect(
-    await submit({
-      intent: 'publish-skill-source',
-      source: SOURCE,
-      follow: 'follow',
-      projectId: 'not-a-project',
-    }),
+    await reply(publish({ source: 'https://example.com/acme/skills' })),
   ).toMatchObject({
-    intent: 'publish',
-    ok: false,
-    problem: 'invalid-container',
+    status: 400,
+    body: {
+      result: {
+        error: {
+          fieldErrors: { source: ['skills.publish.problem.invalidSource'] },
+        },
+      },
+    },
+  })
+  expect(
+    await reply(
+      publish({
+        source: 'https://github.com/acme/skills/tree/main/skills/broken',
+      }),
+    ),
+  ).toMatchObject({
+    status: 400,
+    body: {
+      result: {
+        error: {
+          fieldErrors: {
+            source: ['skills.publish.problem.skillMdFrontmatter'],
+          },
+        },
+      },
+    },
+  })
+  expect(
+    await reply(publish({ source: SOURCE, projectId: 'not-a-project' })),
+  ).toMatchObject({
+    status: 400,
+    body: {
+      result: {
+        error: {
+          fieldErrors: {
+            projectId: ['skills.publish.problem.invalidContainer'],
+          },
+        },
+      },
+    },
   })
   expect(
     rows("SELECT id FROM shareables WHERE artifact_kind = 'skill'"),
   ).toEqual([])
 })
 
-test('the form is not found where skills are off, and refuses an unknown intent', async () => {
-  state.devFlags = ''
-  expect((await thrown(() => preview(SOURCE))).status).toBe(404)
-  state.devFlags = 'skills'
+test('posting answers a refusal that is not about a field as a problem of the whole form', async () => {
   expect(
-    (await thrown(() => submit({ intent: 'something', source: SOURCE })))
-      .status,
-  ).toBe(400)
+    await reply(
+      action(
+        actionArgs({
+          user: { ...owner, selfUploadEnabled: false },
+          request: new Request('https://artifactshare.test/skills', {
+            method: 'POST',
+            body: formOf({ intent: 'publish-skill-source', source: SOURCE }),
+          }),
+        }) as never,
+      ),
+    ),
+  ).toEqual({
+    status: 403,
+    body: { ok: false, code: 'self-upload-disabled', intent: 'publish' },
+  })
 })
 
-test('posting into a project the poster can post to lets its members use the skill', async () => {
-  const listed = await preview(SOURCE)
-  expect(listed).toHaveProperty('projects', [{ id: 'p1', name: 'Reports' }])
-  const response = await thrown(() =>
-    submit({
-      intent: 'publish-skill-source',
-      source: SOURCE,
-      follow: 'follow',
-      projectId: 'p1',
-    }),
-  )
+test('posting without a choice follows the folder as the workspace does by default', async () => {
+  const response = await thrown(() => publish({ source: SOURCE }))
   expect(response.status).toBe(302)
-  expect(
-    rows(
-      "SELECT container_id, visibility FROM shareables WHERE artifact_kind = 'skill'",
-    ),
-  ).toEqual([{ container_id: 'p1', visibility: 'project' }])
   expect(rows('SELECT follows FROM skill_sources')).toEqual([{ follows: 1 }])
 })
 

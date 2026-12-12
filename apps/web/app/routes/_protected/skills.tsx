@@ -1,12 +1,6 @@
 import { PlusIcon, PuzzlePieceIcon, TerminalIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
-import {
-  Form,
-  Link,
-  useFetcher,
-  useSearchParams,
-  type ShouldRevalidateFunctionArgs,
-} from 'react-router'
+import { Form, Link, useSearchParams } from 'react-router'
 import type { Route } from './+types/skills'
 import {
   AppPageHeader,
@@ -29,6 +23,10 @@ import {
 } from '~/components/ui/table'
 import { useT } from '~/hooks/use-t'
 import { pageTitleMeta } from '~/lib/page-title'
+import {
+  confirmationResult,
+  runConfirmedMutation,
+} from '~/lib/settings-confirmation'
 import { cn } from '~/lib/utils'
 import type { SkillCatalogEntry } from '~/services/skill/skill-catalog.server'
 import {
@@ -38,20 +36,9 @@ import {
   SkillExplainer,
   SkillsAboutLink,
 } from './+components/skill-catalog'
-import {
-  SkillPublishDialog,
-  submitSkillSourcePreview,
-} from './+components/skill-publish-dialog'
-import {
-  SKILL_SOURCE_INTENTS,
-  SKILL_SOURCE_PREVIEW_FETCHER,
-} from './+lib/skill-source-form'
+import { SkillPublishDialog } from './+components/skill-publish-dialog'
 import { SKILL_STARTERS } from './+lib/skill-starters'
-import {
-  loadSkillsPage,
-  skillSourceAction,
-  type SkillSourceActionData,
-} from './+lib/skills.server'
+import { loadSkillsPage, publishSkillSource } from './+lib/skills.server'
 import {
   filterSkills,
   readSkillFilter,
@@ -64,17 +51,13 @@ export function loader({ context }: Route.LoaderArgs) {
   return loadSkillsPage(context)
 }
 
-export async function action({ request, context }: Route.ActionArgs) {
-  return skillSourceAction(context, await request.formData())
+export function clientAction({ serverAction }: Route.ClientActionArgs) {
+  return confirmationResult('publish', serverAction)
 }
 
-export function shouldRevalidate({
-  formData,
-  defaultShouldRevalidate,
-}: ShouldRevalidateFunctionArgs) {
-  return formData?.get('intent') === SKILL_SOURCE_INTENTS.preview
-    ? false
-    : defaultShouldRevalidate
+export async function action({ request, context }: Route.ActionArgs) {
+  const form = await request.formData()
+  return runConfirmedMutation(() => publishSkillSource(context, form))
 }
 
 export const meta = pageTitleMeta('skills.title')
@@ -83,6 +66,13 @@ type PublishDialogState = {
   open: boolean
   source: string
   opened: number
+  returnFocusId: string
+}
+
+const PUBLISH_OPENER_ID = 'skill-publish-open'
+
+function starterOpenerId(starterId: string) {
+  return `skill-starter-${starterId}`
 }
 
 const FILTER_LABELS = {
@@ -99,22 +89,19 @@ export default function SkillsPage({ loaderData }: Route.ComponentProps) {
   const query = params.get('q') ?? ''
   const counts = skillFilterCounts(skills)
   const shown = filterSkills(skills, filter, query)
-  const preview = useFetcher<SkillSourceActionData>({
-    key: SKILL_SOURCE_PREVIEW_FETCHER,
-  })
   const [dialog, setDialog] = useState<PublishDialogState>({
     open: false,
     source: '',
     opened: 0,
+    returnFocusId: PUBLISH_OPENER_ID,
   })
-  const openDialog = (source = '') => {
+  const openDialog = (source: string, returnFocusId: string) =>
     setDialog((current) => ({
       open: true,
       source,
       opened: current.opened + 1,
+      returnFocusId,
     }))
-    submitSkillSourcePreview(preview, source)
-  }
 
   return (
     <main className={listMainClassName}>
@@ -127,7 +114,11 @@ export default function SkillsPage({ loaderData }: Route.ComponentProps) {
           </p>
         </AppPageHeaderMain>
         <AppPageHeaderActions>
-          <Button size="sm" onClick={() => openDialog()}>
+          <Button
+            id={PUBLISH_OPENER_ID}
+            size="sm"
+            onClick={() => openDialog('', PUBLISH_OPENER_ID)}
+          >
             <PlusIcon weight="bold" aria-hidden="true" />
             {t('skills.publish.open')}
           </Button>
@@ -140,6 +131,7 @@ export default function SkillsPage({ loaderData }: Route.ComponentProps) {
         onOpenChange={(open) => setDialog((current) => ({ ...current, open }))}
         initialSource={dialog.source}
         initialTab="github"
+        returnFocusId={dialog.returnFocusId}
       />
 
       {skills.length === 0 ? (
@@ -324,7 +316,11 @@ function SkillBlocks({ skills }: { skills: SkillCatalogEntry[] }) {
   )
 }
 
-function SkillsEmpty({ onStart }: { onStart: (source: string) => void }) {
+function SkillsEmpty({
+  onStart,
+}: {
+  onStart: (source: string, returnFocusId: string) => void
+}) {
   const { t } = useT()
   return (
     <Stack gap="10">
@@ -364,13 +360,16 @@ function SkillsEmpty({ onStart }: { onStart: (source: string) => void }) {
                   </span>
                 </span>
                 <Button
+                  id={starterOpenerId(starter.id)}
                   variant="outline"
                   size="sm"
                   className="max-phone:ml-11 shrink-0"
                   aria-label={t('skills.starter.copyNamed', {
                     title: t(starter.title),
                   })}
-                  onClick={() => onStart(starter.url)}
+                  onClick={() =>
+                    onStart(starter.url, starterOpenerId(starter.id))
+                  }
                 >
                   {t('skills.starter.copy')}
                 </Button>

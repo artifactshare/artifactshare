@@ -32,9 +32,11 @@ const forms = configureForms({
   isSchema,
   isError: shape<TKey[]>(),
   getConstraints,
-  validateSchema: (schema, payload) => ({
-    error: validateForm(schema, payload).error,
-  }),
+  validateSchema: (schema, payload) => {
+    const { error, value } = validateForm(schema, payload)
+    return { error, value: value as never }
+  },
 })
 
 export const useForm: Forms['useForm'] = forms.useForm
+export const useIntent: Forms['useIntent'] = forms.useIntent
