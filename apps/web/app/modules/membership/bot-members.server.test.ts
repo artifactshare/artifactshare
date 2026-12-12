@@ -414,7 +414,7 @@ describe('createWorkspaceBot', () => {
     expect(second.kind).toBe('ok')
   })
 
-  test('duplicate active bot name reports bot-name-invalid', async () => {
+  test('duplicate active bot name reports bot-name-taken', async () => {
     seedProject('proj1')
     const first = await createWorkspaceBot(db, ADMIN, {
       name: 'Bot A',
@@ -426,7 +426,7 @@ describe('createWorkspaceBot', () => {
       name: 'Bot A',
       projectId: 'proj1',
     })
-    expect(second.kind).toBe('bot-name-invalid')
+    expect(second.kind).toBe('bot-name-taken')
   })
 
   test('paid plans allow up to ten active bots', async () => {

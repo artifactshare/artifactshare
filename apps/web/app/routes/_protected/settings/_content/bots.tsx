@@ -162,9 +162,13 @@ async function submitBotForm(
     return fail(code, 403)
   if (code === 'not-found') return fail(code, 404)
   if (
-    ['bot-conflict', 'bot-stopped', 'bot-used', 'bot-limit-reached'].includes(
-      code,
-    )
+    [
+      'bot-conflict',
+      'bot-name-taken',
+      'bot-stopped',
+      'bot-used',
+      'bot-limit-reached',
+    ].includes(code)
   )
     return fail(code, 409)
   return fail(code, 400)

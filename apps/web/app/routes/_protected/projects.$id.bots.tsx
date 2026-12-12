@@ -50,7 +50,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       ? 403
       : code === 'not-found'
         ? 404
-        : ['bot-conflict', 'bot-stopped', 'bot-limit-reached'].includes(code)
+        : [
+              'bot-conflict',
+              'bot-name-taken',
+              'bot-stopped',
+              'bot-limit-reached',
+            ].includes(code)
           ? 409
           : 400
   return data({ ok: false as const, code, intent }, { status })

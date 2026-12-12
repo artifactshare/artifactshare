@@ -62,6 +62,7 @@ export type CreateWorkspaceBotResult =
   | { kind: 'ok'; botUserId: string; email: string; token: string }
   | { kind: 'forbidden' }
   | { kind: 'bot-name-invalid' }
+  | { kind: 'bot-name-taken' }
   | { kind: 'bot-role-invalid' }
   | { kind: 'bot-destination-invalid' }
   | { kind: 'bot-limit-reached' }
@@ -695,7 +696,7 @@ async function classifyCreateFailure(
     .where('bot_stopped_at', 'is', null)
     .where('name', '=', name)
     .executeTakeFirst()
-  if (sameName) return { kind: 'bot-name-invalid' }
+  if (sameName) return { kind: 'bot-name-taken' }
   const workspace = await db
     .selectFrom('workspaces')
     .select('plan')

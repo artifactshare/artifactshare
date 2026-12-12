@@ -70,6 +70,7 @@ const ERROR_KEYS: Record<string, TKey> = {
   'submission-interrupted': 'settings.submissionInterrupted',
   'not-found': 'team.bots.error.not-found',
   'bot-name-invalid': 'team.bots.error.bot-name-invalid',
+  'bot-name-taken': 'team.bots.error.bot-name-taken',
   'bot-role-invalid': 'project.bots.error.bot-role-invalid',
   'bot-destination-invalid': 'team.bots.error.bot-destination-invalid',
   'bot-owner-invalid': 'team.bots.error.bot-owner-invalid',
