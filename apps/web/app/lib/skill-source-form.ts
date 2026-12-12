@@ -38,15 +38,21 @@ export type SkillSourceCheck =
     }
   | { ok: false; problem: SkillSourceProblem }
 
+export type SkillSourceCheckFailure = 'offline' | 'signed-out' | 'unavailable'
+
 export async function readSkillSourceCheck(
   source: string,
-): Promise<SkillSourceCheck> {
+): Promise<SkillSourceCheck | SkillSourceCheckFailure> {
   const response = await fetch(
     `/api/skills/source-check?${new URLSearchParams({ source })}`,
+  ).catch(() => null)
+  if (!response) return 'offline'
+  if (response.status === 401) return 'signed-out'
+  if (!response.ok) return 'unavailable'
+  return response.json().then(
+    (answer) => answer as SkillSourceCheck,
+    () => 'offline' as const,
   )
-  if (!response.ok)
-    throw new Error(`The source check answered ${response.status}.`)
-  return (await response.json()) as SkillSourceCheck
 }
 
 const SOURCE_REQUIRED = 'skills.publish.github.required' satisfies TKey

@@ -17,7 +17,12 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { useId, useState, type Ref } from 'react'
-import { Link, useFetcher, type FetcherWithComponents } from 'react-router'
+import {
+  Link,
+  useFetcher,
+  useLocation,
+  type FetcherWithComponents,
+} from 'react-router'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { SubmitButton } from '~/components/form/submit-button'
@@ -47,6 +52,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { useForm, useIntent } from '~/lib/forms'
+import { signInReturnHref } from '~/lib/session-expired'
 import {
   readSkillSourceCheck,
   SKILL_PUBLISH_INTENT,
@@ -55,6 +61,7 @@ import {
   type SkillPublishRefusal,
   type SkillPublishReply,
   type SkillSourceCheck,
+  type SkillSourceCheckFailure,
 } from '~/lib/skill-source-form'
 import { useSettingsFormResult } from '../settings/+lib/settings-form-result'
 import { cn } from '~/lib/utils'
@@ -79,14 +86,23 @@ const REFUSAL_KEYS = {
   'submission-interrupted': 'settings.submissionInterrupted',
 } as const satisfies Record<SkillPublishRefusal, TKey>
 
+const CHECK_FAILURE_KEYS = {
+  offline: 'settings.submissionInterrupted',
+  'signed-out': 'skills.publish.check.signedOut',
+  unavailable: 'skills.publish.check.unavailable',
+} as const satisfies Record<SkillSourceCheckFailure, TKey>
+const CHECK_FAILURE_ID = 'skill-source-check-failure'
+
 type PublishTab = 'github' | 'local' | 'ai'
 type PublishFetcher = FetcherWithComponents<SkillPublishReply>
 type FoundSource = Extract<SkillSourceCheck, { ok: true }>
 type SourceCheck = {
   source: string
-  answer: SkillSourceCheck | 'checking' | 'interrupted'
+  answer: SkillSourceCheck | SkillSourceCheckFailure | 'checking'
   fromPost: boolean
 }
+type ShownCheck = SourceCheck['answer'] | null
+type CheckFocus = 'field' | 'found' | 'failure'
 
 const footerClassName =
   'bg-muted sticky -bottom-4 flex-row flex-wrap items-center justify-between'
@@ -106,6 +122,12 @@ function checkError(answer: SkillSourceCheck) {
   return answer.ok
     ? null
     : sourceError(SKILL_SOURCE_PROBLEM_KEYS[answer.problem])
+}
+
+function checkFocus(shown: ShownCheck): CheckFocus | null {
+  if (shown === null || shown === 'checking') return null
+  if (typeof shown === 'string') return 'failure'
+  return shown.ok ? 'found' : 'field'
 }
 
 function settledAnswer(check: SourceCheck | null, source: string) {
@@ -264,7 +286,7 @@ function GitHubSourceForm({
     { fallback: initialSource },
   )
   const current = skillSourceFormSchema.shape.source.safeParse(typed).data
-  const { shown, found, waiting, focusResult } = sourceCheck.view(current)
+  const { shown, found, waiting, focus } = sourceCheck.view(current)
 
   return (
     <publish.Form
@@ -278,7 +300,7 @@ function GitHubSourceForm({
       <SourceField
         field={fields.source}
         readOnly={pending || waiting}
-        focusRef={focusResult && !found ? focusNode : undefined}
+        focusRef={focus === 'field' ? focusNode : undefined}
       />
       {typed.trim() === '' ? (
         <StarterPicker
@@ -288,7 +310,14 @@ function GitHubSourceForm({
           }}
         />
       ) : (
-        <SourceStatus shown={shown} focusResult={focusResult} />
+        <SourceStatus
+          shown={shown}
+          focus={focus}
+          onRetry={() => {
+            sourceInput()?.focus()
+            intent.check(SOURCE_FIELD)
+          }}
+        />
       )}
       {found ? (
         <PublishOptions
@@ -329,16 +358,10 @@ function useSourceCheck() {
       fromPost:
         fromPost || (current?.answer === 'checking' && current.fromPost),
     })
-    return readCheck(source).then(
-      (answer) => {
-        settle(source, answer)
-        return checkError(answer)
-      },
-      () => {
-        settle(source, 'interrupted')
-        return sourceError('settings.submissionInterrupted')
-      },
-    )
+    return readCheck(source).then((answer) => {
+      settle(source, answer)
+      return typeof answer === 'object' ? checkError(answer) : null
+    })
   }
   return {
     validate(source: string, trigger: string | undefined) {
@@ -359,7 +382,7 @@ function useSourceCheck() {
         shown,
         found: typeof shown === 'object' && shown?.ok ? shown : null,
         waiting: fromPost && shown === 'checking',
-        focusResult: fromPost && shown !== null && shown !== 'checking',
+        focus: fromPost ? checkFocus(shown) : null,
       }
     },
   }
@@ -418,10 +441,12 @@ function SourceField({
 
 function SourceStatus({
   shown,
-  focusResult,
+  focus,
+  onRetry,
 }: {
-  shown: SourceCheck['answer'] | null
-  focusResult: boolean
+  shown: ShownCheck
+  focus: CheckFocus | null
+  onRetry: () => void
 }) {
   return (
     <div aria-live="polite">
@@ -429,9 +454,67 @@ function SourceStatus({
       {typeof shown === 'object' && shown?.ok ? (
         <FoundSkill
           skill={shown.skill}
-          headingRef={focusResult ? focusNode : undefined}
+          headingRef={focus === 'found' ? focusNode : undefined}
         />
       ) : null}
+      {shown === 'offline' ||
+      shown === 'signed-out' ||
+      shown === 'unavailable' ? (
+        <CheckFailure
+          failure={shown}
+          focus={focus === 'failure'}
+          onRetry={onRetry}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function CheckFailure({
+  failure,
+  focus,
+  onRetry,
+}: {
+  failure: SkillSourceCheckFailure
+  focus: boolean
+  onRetry: () => void
+}) {
+  const { t } = useT()
+  const location = useLocation()
+  const ref = focus ? focusNode : undefined
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <p
+        id={CHECK_FAILURE_ID}
+        className="text-foreground m-0 flex min-w-0 items-start gap-2 text-sm text-pretty"
+      >
+        <WarningCircleIcon
+          aria-hidden="true"
+          className="text-warning mt-0.5 size-4 shrink-0"
+        />
+        {t(CHECK_FAILURE_KEYS[failure])}
+      </p>
+      {failure === 'signed-out' ? (
+        <Link
+          ref={ref}
+          to={signInReturnHref(location)}
+          aria-describedby={CHECK_FAILURE_ID}
+          className={cn(skillLinkClassName, 'text-sm')}
+        >
+          {t('reauth.cta')}
+        </Link>
+      ) : (
+        <Button
+          ref={ref}
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-describedby={CHECK_FAILURE_ID}
+          onClick={onRetry}
+        >
+          {t('skills.publish.check.retry')}
+        </Button>
+      )}
     </div>
   )
 }

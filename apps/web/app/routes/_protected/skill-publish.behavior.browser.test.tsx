@@ -42,7 +42,7 @@ const EMPTY: SkillsPageData = {
   },
 }
 
-type Check = (source: string) => Promise<SkillSourceCheck>
+type Check = (source: string) => Promise<SkillSourceCheck | Response>
 type Publish = (form: FormData) => Promise<unknown>
 
 let root: Root | undefined
@@ -83,7 +83,8 @@ async function mount({
     if (url.pathname !== '/api/skills/source-check') return network(input)
     const source = url.searchParams.get('source') ?? ''
     checked.push(source)
-    return Response.json(await check(source))
+    const answer = await check(source)
+    return answer instanceof Response ? answer : Response.json(answer)
   })
   const router = createMemoryRouter(
     [
@@ -137,6 +138,8 @@ const followChoice = () =>
   page.getByRole('radio', {
     name: new RegExp(`^${escaped(copy('skills.publish.follow.on'))}`),
   })
+const retryButton = () =>
+  page.getByRole('button', { name: copy('skills.publish.check.retry') })
 const cancelButton = () =>
   page.getByRole('button', { name: copy('skills.publish.cancel') })
 const found = () =>
@@ -349,11 +352,12 @@ test('a lost connection keeps the dialog and the URL, says so in view on a phone
 
   await urlField().fill(FOLDER)
   await userEvent.tab()
-  await expectFieldError('settings.submissionInterrupted')
+  await expect
+    .element(retryButton())
+    .toHaveAccessibleDescription(copy('settings.submissionInterrupted'))
 
   reply = async () => FOUND
-  await urlField().click()
-  await userEvent.tab()
+  await retryButton().click()
   await expect.element(found()).toBeVisible()
   expect(checked).toEqual([FOLDER, FOLDER])
 
@@ -377,6 +381,60 @@ test('a lost connection keeps the dialog and the URL, says so in view on a phone
   await postButton().click()
   await vi.waitFor(() => expect(posted).toHaveLength(2))
   await expect.element(dialog()).toBeVisible()
+})
+
+test('a check that could not run leaves the URL unmarked, says why, and Try again reads GitHub again', async () => {
+  let reply: Check = lostConnection
+  const { checked, posted } = await mount({ check: (source) => reply(source) })
+  await openDialog()
+
+  await urlField().fill(FOLDER)
+  await userEvent.tab()
+  await expect
+    .element(page.getByText(copy('settings.submissionInterrupted')))
+    .toBeVisible()
+  await expect.element(urlField()).not.toHaveAttribute('aria-invalid')
+
+  reply = async () => new Response('Internal error', { status: 500 })
+  await postButton().click()
+  await expect.element(retryButton()).toHaveFocus()
+  await expect
+    .element(retryButton())
+    .toHaveAccessibleDescription(copy('skills.publish.check.unavailable'))
+  await expect.element(urlField()).not.toHaveAttribute('aria-invalid')
+  expect(checked).toEqual([FOLDER, FOLDER])
+
+  reply = async () => new Response('Not found', { status: 404 })
+  await retryButton().click()
+  await expect.element(urlField()).toHaveFocus()
+  await expect
+    .element(page.getByText(copy('skills.publish.check.unavailable')))
+    .toBeVisible()
+
+  reply = async () => FOUND
+  await retryButton().click()
+  await expect.element(found()).toBeVisible()
+  expect(checked).toEqual([FOLDER, FOLDER, FOLDER, FOLDER])
+  expect(posted).toHaveLength(0)
+})
+
+test('a check refused for an ended session says so in Japanese and offers signing in again', async () => {
+  const { posted } = await mount({
+    locale: 'ja',
+    check: async () => new Response('Unauthorized', { status: 401 }),
+  })
+  await openDialog()
+
+  await urlField().fill(FOLDER)
+  await postButton().click()
+  const signIn = page.getByRole('link', { name: copy('reauth.cta') })
+  await expect.element(signIn).toHaveFocus()
+  await expect
+    .element(signIn)
+    .toHaveAccessibleDescription(copy('skills.publish.check.signedOut'))
+  await expect.element(signIn).toHaveAttribute('href', '/?next=%2Fskills')
+  await expect.element(urlField()).not.toHaveAttribute('aria-invalid')
+  expect(posted).toHaveLength(0)
 })
 
 test('while posting, a second click sends nothing and the dialog stays open', async () => {
