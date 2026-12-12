@@ -178,7 +178,8 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     purpose:
       '単一行テキスト入力 (葉コントロール)。高さ・radius は shadcn 既定。',
     variants: [],
-    upstreamDiff: null,
+    upstreamDiff:
+      'aria-busy な祖先の中で read-only のときは disabled と同じ見た目にする (送信中のフォームで入力が止まっていることを示すため)。',
   },
   {
     file: 'ui/segmented-control',
@@ -260,7 +261,8 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     name: 'Textarea',
     purpose: '複数行テキスト入力。',
     variants: [],
-    upstreamDiff: null,
+    upstreamDiff:
+      'aria-busy な祖先の中で read-only のときは disabled と同じ見た目にする (送信中のフォームで入力が止まっていることを示すため)。',
   },
   {
     file: 'ui/hover-card',

@@ -195,6 +195,7 @@ test('while the project is being created, the dialog stays open, the button keep
     .element(dialog().getByRole('button', { name: 'Close' }))
     .toHaveAttribute('aria-disabled', 'true')
   await expect.element(nameInput()).toHaveAttribute('readonly')
+  expect(getComputedStyle(nameInput().element()).opacity).toBe('0.5')
   for (const radio of dialog().getByRole('radio').elements())
     expect(radio).toBeDisabled()
 
@@ -210,5 +211,6 @@ test('while the project is being created, the dialog stays open, the button keep
   await expect.element(createButton()).not.toHaveAttribute('aria-disabled')
   await expect.element(cancel).not.toHaveAttribute('aria-disabled')
   await expect.element(nameInput()).not.toHaveAttribute('readonly')
+  expect(getComputedStyle(nameInput().element()).opacity).toBe('1')
   expect(posted).toHaveLength(1)
 })
