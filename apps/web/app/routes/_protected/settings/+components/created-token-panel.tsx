@@ -1,8 +1,10 @@
 import type { Ref } from 'react'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
+import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { useT } from '~/hooks/use-t'
 import { TeamMutedParagraph } from '~/components/form/team-muted'
 import { settingsSubheadingClassName } from '~/components/form/settings-text-styles'
+import { cn } from '~/lib/utils'
 
 export function CreatedTokenPanel({
   name,
@@ -21,7 +23,7 @@ export function CreatedTokenPanel({
         ref={headingRef}
         tabIndex={-1}
         aria-describedby="created-token-warning"
-        className={settingsSubheadingClassName}
+        className={cn(settingsSubheadingClassName, focusReturnTargetClassName)}
       >
         {t('team.tokens.createdTitle', { name })}
       </h3>

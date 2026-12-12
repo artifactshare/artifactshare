@@ -218,6 +218,7 @@ test('on a phone, focus moves to the new token and brings it into view, with no 
   await expect.element(nameInput()).toHaveValue('')
   releaseRefresh()
   await expect.element(reveal('Deploy')).toHaveFocus()
+  expect(getComputedStyle(reveal('Deploy').element()).outlineWidth).toBe('0px')
   await expect
     .element(reveal('Deploy'))
     .toHaveAccessibleDescription(
