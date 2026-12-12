@@ -31,3 +31,10 @@ DEV_FLAGS=bot-members,skills
 # Signs the operator link in link-abuse judgment alerts (pause / resume a link
 # share from Slack). Optional; when empty the notification carries no link.
 LINK_OPS_ACTION_SECRET=
+
+# Comma-separated user ids that can open /ops/skills-early-access to approve
+# or decline early access applications. Empty: the page answers 404.
+OPS_USER_IDS=
+# Slack incoming webhook that receives new early access applications.
+# Optional; when empty no notification is posted.
+SLACK_WAITLIST_WEBHOOK_URL=

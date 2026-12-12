@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** 2026-11-17
+**Last updated:** 2026-12-12
 
 Artifact Share is provided by TechTalk, Inc. The service lets signed-in users
 upload HTML and Markdown files, store them in Artifact Share infrastructure, and
@@ -37,7 +37,10 @@ share them through app-managed access controls.
 
 We use the data to authenticate users, enforce access controls, store and display
 files, show view counts and who viewed each file, operate the service, and respond to support or legal
-requests. Uploaded file bodies are stored in Cloudflare R2 and are deleted from
+requests. Answers to an early access application for skills are used only to
+review the application and to choose the first skills to prepare; the free-text
+answer becomes eligible for scheduled deletion 180 days after the application is
+approved, declined, or withdrawn. Uploaded file bodies are stored in Cloudflare R2 and are deleted from
 that storage when the owning user removes the file. Security audit identifiers
 remain after file or account deletion and become eligible for daily deletion
 after 400 days. Processing failures can delay deletion, and backup copies can

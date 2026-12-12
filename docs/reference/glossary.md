@@ -28,6 +28,8 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 | 対象物の更新単位 | バージョン | version | `versions` | — |
 | 共有のための URL | 共有リンク | share link | `shareUrl` | 共有 URL、公開リンク |
 | 共有リンクを開いた閲覧画面 | 共有ページ | shared page | viewer | ビューア、閲覧ページ |
+| AI が資料を作るときに従う社内の決まり | スキル | skill | `skills` | — |
+| 一部のワークスペースで機能を先に有効にする受付 | 先行利用 | early access | `skill_early_access_requests` | 早期アクセス、ベータ参加 |
 | バージョンを重ねる行為の言い回し | 同じ URL のまま更新する | update to the next version at the same URL | — | 差し替える、再アップロード |
 
 「ファイル」の例外は、サービス名の `Artifact Share` と、仕様上の概念を説明する場面で `artifact` を使う場合だけです。
