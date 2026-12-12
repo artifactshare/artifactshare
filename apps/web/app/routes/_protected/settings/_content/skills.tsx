@@ -1,9 +1,13 @@
+import { parseSubmission, report } from '@conform-to/react/future'
 import { data } from 'react-router'
-import { z } from 'zod'
 import type { Route } from './+types/skills'
+import type { TKey } from '~/i18n/messages'
+import { mySkillFormSchema, NO_SKILL } from '~/lib/default-skill-form'
 import { isFlagOn } from '~/lib/feature-flags.server'
-import { parseForm } from '~/lib/form'
+import { stringValue } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import { pageTitleMeta } from '~/lib/page-title'
+import { settingsFailure } from '~/lib/settings-submission'
 import { requireUser } from '~/middleware/context'
 import { listPlacementProjects } from '~/modules/organize'
 import { createDb } from '~/services/db.server'
@@ -14,7 +18,6 @@ import {
 } from '~/services/skill/skill-default-chain.server'
 import { setDefaultSkill } from '~/services/skill/skill-defaults.server'
 import MySkillPage, {
-  NO_SKILL,
   type MySkillLoaderData,
 } from '../+components/my-skill-page'
 
@@ -62,24 +65,46 @@ export async function loader({
   }
 }
 
-const MySkillFormSchema = z.object({
-  intent: z.literal('set-my-default-skill'),
-  skillId: z.string().min(1),
-})
+const FIELD_REFUSALS: Partial<Record<string, TKey>> = {
+  'skill-not-found': 'settings.mySkill.error.notFound',
+  'skill-not-in-workspace': 'settings.mySkill.error.notInWorkspace',
+}
 
 export async function action({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
   await requireSkills(user.workspaceId)
-  const form = parseForm(await request.formData(), MySkillFormSchema)
-  if (!form)
-    return data({ ok: false as const, code: 'invalid' }, { status: 400 })
+  const form = await request.formData()
+  const intent = stringValue(form.get('intent')) ?? ''
+  if (intent !== 'set-my-default-skill')
+    return settingsFailure(intent, 'invalid')
+  const submission = parseSubmission(form)
+  const { error, value } = validateForm(mySkillFormSchema, submission.payload)
+  if (!value)
+    return data(
+      { intent, result: report(submission, { error }) },
+      { status: 400 },
+    )
   const result = await setDefaultSkill(createDb(), user, {
     projectId: null,
-    skillId: form.skillId === NO_SKILL ? null : form.skillId,
+    skillId: value.skillId === NO_SKILL ? null : value.skillId,
   })
-  return result.kind === 'ok'
-    ? data({ ok: true as const, code: 'saved' }, { status: 200 })
-    : data({ ok: false as const, code: result.kind }, { status: 400 })
+  if (result.kind === 'ok')
+    return data(
+      { ok: true as const, intent, code: 'saved' as const },
+      { status: 200 },
+    )
+  const refusal = FIELD_REFUSALS[result.kind]
+  if (!refusal) return settingsFailure(intent, result.kind)
+  return data(
+    {
+      intent,
+      result: report<TKey[]>(submission, {
+        error: { fieldErrors: { skillId: [refusal] } },
+        targetValue: { ...submission.payload, skillId: '' },
+      }),
+    },
+    { status: 400 },
+  )
 }
 
 export const meta = pageTitleMeta('settings.mySkill')
