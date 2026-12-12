@@ -23,6 +23,7 @@ import type { DB } from '~/types/db'
 import {
   SKILL_ENTRYPOINT,
   parseSkillManifest,
+  type SkillManifestReason,
   type SkillVersionManifest,
 } from './skill-manifest.server'
 
@@ -47,7 +48,12 @@ export type PublishSkillResult =
       created: boolean
       changed: boolean
     }
-  | { kind: 'invalid-skill'; path: string; problem: string }
+  | {
+      kind: 'invalid-skill'
+      path: string
+      reason: SkillManifestReason
+      problem: string
+    }
   | { kind: 'self-upload-disabled' }
   | { kind: 'missing-file' }
   | { kind: 'not-a-skill' }

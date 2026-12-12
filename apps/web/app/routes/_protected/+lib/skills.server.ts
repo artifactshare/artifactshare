@@ -2,6 +2,11 @@ import { redirect, type RouterContextProvider } from 'react-router'
 import { z } from 'zod'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { parseForm } from '~/lib/form'
+import {
+  SKILL_SOURCE_MAX,
+  type SkillSourceCheck,
+  type SkillSourceProblem,
+} from '~/lib/skill-source-form'
 import { ctxContext, requireUser } from '~/middleware/context'
 import { listPlacementProjects } from '~/modules/organize'
 import { createDb } from '~/services/db.server'
@@ -23,6 +28,7 @@ import {
   publishSkillFromSource,
   sourceProblemText,
 } from '~/services/skill/skill-source.server'
+import type { SkillManifestReason } from '~/services/skill/skill-manifest.server'
 import { followsSourcesByDefault } from '~/services/skill/workspace-skill-settings.server'
 import { SKILL_SOURCE_INTENTS } from './skill-source-form'
 
@@ -80,6 +86,51 @@ export async function loadSkillsAboutPage(
 ): Promise<null> {
   await requireSkills(context)
   return null
+}
+
+const SKILL_MD_PROBLEMS = {
+  missing: 'skill-md-missing',
+  frontmatter: 'skill-md-frontmatter',
+  name: 'skill-md-name',
+  description: 'skill-md-description',
+} as const satisfies Record<SkillManifestReason, SkillSourceProblem>
+
+export async function checkSkillSource(
+  context: Readonly<RouterContextProvider>,
+  source: string,
+): Promise<SkillSourceCheck> {
+  const user = await requireSkills(context)
+  const preview =
+    source.length > SKILL_SOURCE_MAX
+      ? ({ kind: 'invalid-source' } as const)
+      : await previewSkillSource(source)
+  if (preview.kind !== 'ok')
+    return {
+      ok: false,
+      problem:
+        preview.kind === 'invalid-skill'
+          ? SKILL_MD_PROBLEMS[preview.reason]
+          : preview.kind,
+    }
+  const db = createDb()
+  const [followsByDefault, projects] = await Promise.all([
+    followsSourcesByDefault(db, user.workspaceId),
+    listPlacementProjects(db, user.workspaceId, user),
+  ])
+  return {
+    ok: true,
+    skill: {
+      name: preview.name,
+      description: preview.description,
+      fileCount: preview.fileCount,
+      scriptCount: preview.scriptCount,
+    },
+    followsByDefault,
+    projects: projects.map((project) => ({
+      id: project.id,
+      name: project.name,
+    })),
+  }
 }
 
 const SKILL_SOURCE_PROBLEMS = [

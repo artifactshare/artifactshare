@@ -20,7 +20,11 @@ import {
   resolveGitHubFolder,
   type GitHubFolder,
 } from './github-folder.server'
-import { SKILL_ENTRYPOINT, parseSkillManifest } from './skill-manifest.server'
+import {
+  SKILL_ENTRYPOINT,
+  parseSkillManifest,
+  type SkillManifestReason,
+} from './skill-manifest.server'
 import { publishSkill, type PublishSkillResult } from './skill-publish.server'
 import { followsSourcesByDefault } from './workspace-skill-settings.server'
 import { isSkillScript, SCRIPT_RUN_STATUSES } from './skill-run-policy.server'
@@ -133,7 +137,12 @@ export type SkillSourcePreview =
       url: string
     }
   | SkillSourceProblem
-  | { kind: 'invalid-skill'; path: string; problem: string }
+  | {
+      kind: 'invalid-skill'
+      path: string
+      reason: SkillManifestReason
+      problem: string
+    }
 
 export async function previewSkillSource(
   source: string,

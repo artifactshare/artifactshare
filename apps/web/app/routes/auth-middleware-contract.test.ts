@@ -64,6 +64,7 @@ const expectedMiddleware: Record<string, AuthMiddleware> = {
   'api.shareables.$id.versions.tsx': 'requireUserApiWithBearerMiddleware',
   'api.shareables.$id.viewers.tsx': 'requireUserApiMiddleware',
   'api.shareables.uploads.tsx': 'requireUserApiWithBearerMiddleware',
+  'api.skills.source-check.tsx': 'requireUserApiMiddleware',
   // Slack notify callback は cookie セッションのブラウザ遷移で戻るため
   // bearer なしの requireUserMiddleware を使う。
   'api.slack.notify.callback.tsx': 'requireUserMiddleware',

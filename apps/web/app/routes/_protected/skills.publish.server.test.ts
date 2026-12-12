@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { sessionUser } from '~/test/auth-fixtures'
 import { fakeGitHub, type FakeGitHubRepository } from '~/test/github-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
-import { actionArgs } from '~/test/route-args'
+import { actionArgs, loaderArgs } from '~/test/route-args'
 import { seedSkillWorkspaces } from '~/test/skill-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 
@@ -27,6 +27,7 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
+import { loader } from '../api.skills.source-check'
 import { action } from './skills'
 
 const COMMIT = 'a'.repeat(40)
@@ -93,6 +94,17 @@ async function thrown(run: () => Promise<unknown>) {
 
 const preview = (source: string) =>
   submit({ intent: 'preview-skill-source', source })
+
+async function check(source: string) {
+  const response = await loader(
+    loaderArgs({
+      user: owner,
+      url: `https://artifactshare.test/api/skills/source-check?${new URLSearchParams({ source })}`,
+    }) as never,
+  )
+  expect(response.headers.get('cache-control')).toBe('private, no-store')
+  return await response.json()
+}
 
 function rows(query: string) {
   return sqliteRef.current!.prepare(query).all()
@@ -208,4 +220,63 @@ test('posting into a project the poster can post to lets its members use the ski
     ),
   ).toEqual([{ container_id: 'p1', visibility: 'project' }])
   expect(rows('SELECT follows FROM skill_sources')).toEqual([{ follows: 1 }])
+})
+
+test('the check reads the skill in a GitHub folder without publishing it, and lists where it can go', async () => {
+  expect(await check(SOURCE)).toEqual({
+    ok: true,
+    skill: {
+      name: 'minutes',
+      description: 'Puts decisions and to-dos first.',
+      fileCount: 3,
+      scriptCount: 1,
+    },
+    followsByDefault: true,
+    projects: [{ id: 'p1', name: 'Reports' }],
+  })
+  expect(
+    await check(
+      'https://github.com/acme/skills/blob/main/skills/minutes/SKILL.md',
+    ),
+  ).toMatchObject({ ok: true, skill: { name: 'minutes' } })
+  expect(rows('SELECT shareable_id FROM skill_sources')).toEqual([])
+  expect(
+    rows("SELECT id FROM shareables WHERE artifact_kind = 'skill'"),
+  ).toEqual([])
+})
+
+test('the check names what is wrong with a source as a problem the page can word', async () => {
+  repository.commits[COMMIT]!.push(
+    { path: 'skills/plain/notes.md', content: '# Notes\n' },
+    {
+      path: 'skills/badname/SKILL.md',
+      content: '---\nname: Bad Name\ndescription: Notes.\n---\n',
+    },
+    {
+      path: 'skills/nodescription/SKILL.md',
+      content: '---\nname: notes\n---\n',
+    },
+  )
+  const problems = {
+    'https://example.com/acme/skills': 'invalid-source',
+    [`https://github.com/acme/skills/tree/main/${'x'.repeat(2048)}`]:
+      'invalid-source',
+    'https://github.com/acme/missing/tree/main/skills':
+      'repository-unavailable',
+    'https://github.com/acme/skills/tree/nope/skills/minutes': 'ref-not-found',
+    'https://github.com/acme/skills/tree/main/skills/none': 'folder-not-found',
+    'https://github.com/acme/skills/tree/main/skills/plain': 'skill-md-missing',
+    'https://github.com/acme/skills/tree/main/skills/broken':
+      'skill-md-frontmatter',
+    'https://github.com/acme/skills/tree/main/skills/badname': 'skill-md-name',
+    'https://github.com/acme/skills/tree/main/skills/nodescription':
+      'skill-md-description',
+  }
+  for (const [source, problem] of Object.entries(problems))
+    expect(await check(source), source).toEqual({ ok: false, problem })
+})
+
+test('the check is not found where skills are off', async () => {
+  state.devFlags = ''
+  expect((await thrown(() => check(SOURCE))).status).toBe(404)
 })
