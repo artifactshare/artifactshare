@@ -48,6 +48,8 @@ export default defineConfig({
     // Late discovery of shared React/UI chunks can reload a running test and
     // split its hook state. Keep these dependencies in the initial bundle.
     include: [
+      '@conform-to/react/future',
+      '@conform-to/zod/v4/future',
       '@mozilla/readability',
       'axe-core',
       '@phosphor-icons/react',

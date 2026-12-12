@@ -166,21 +166,46 @@ describe('skills early access page', () => {
     expect(html).not.toContain('で申し込む')
   })
 
-  test('missing answers come back as field errors and keep the page', async () => {
+  test('an invalid post comes back with field errors on the fields and the answers kept', async () => {
+    const note = 'x'.repeat(501)
     const result = await submit('owner', [
       ['intent', 'submit'],
       ['workspaceId', 'ws1'],
-      ['note', 'x'.repeat(501)],
+      ['useCases', 'minutes'],
+      ['note', note],
     ])
     expect(statusOf(result)).toBe(400)
     const body = (result as { data: Parameters<typeof render>[1] }).data
     const html = render(await load('', 'owner'), body)
-    expect(html).toContain(
-      '入力を確かめてください。回答はそのまま残しています。',
-    )
-    expect(html).toMatch(/data-slot="alert" role="alert"[^>]*tabindex="-1"/)
-    expect(html.match(/1 つ以上選んでください。/g)).toHaveLength(2)
+    expect(html).not.toContain('data-slot="alert"')
+    expect(html).not.toContain('role="alert"')
+    expect(html.match(/1 つ以上選んでください。/g)).toHaveLength(1)
+    const checkboxes = (group: string) =>
+      [...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)]
+        .map(([tag]) => tag)
+        .filter((tag) => tag.includes(`id="early-access-${group}-`))
+    expect(checkboxes('aiTools')).toHaveLength(6)
+    for (const tag of checkboxes('aiTools')) {
+      expect(tag).toContain('aria-invalid="true"')
+      expect(tag).toContain('aria-describedby="early-access-aiTools-error"')
+    }
+    expect(checkboxes('useCases')).not.toHaveLength(0)
+    for (const tag of checkboxes('useCases'))
+      expect(tag).not.toMatch(/ aria-(invalid|describedby)="/)
+    expect(html.match(/<fieldset[^>]*data-invalid="true"/g)).toHaveLength(1)
+    expect(html).not.toMatch(/<fieldset[^>]*aria-describedby/)
     expect(html).toContain('500 文字以内で書いてください。')
+    expect(html).toMatch(
+      /<textarea[^>]*aria-invalid="true"[^>]*>x+<\/textarea>/,
+    )
+    expect(html).toContain(`>${note}</textarea>`)
+    expect(html).toMatch(
+      /aria-checked="true"[^>]*id="early-access-useCases-minutes"/,
+    )
+    expect(html).toMatch(
+      /aria-checked="false"[^>]*id="early-access-useCases-tech-docs"/,
+    )
+    expect(html).toContain('<option value="minutes" selected="">')
   })
 
   test('applying shows pending, notifies Slack without email or note, and can be edited', async () => {

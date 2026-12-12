@@ -58,6 +58,8 @@
     "@better-auth/core": "1.7.25",
     "@better-auth/oauth-provider": "1.7.25",
     "@cfworker/json-schema": "4.1.6",
+    "@conform-to/react": "1.21.4",
+    "@conform-to/zod": "1.21.4",
     "@fontsource-variable/geist": "5.3.0",
     "@fontsource/line-seed-jp": "5.3.2",
     "@fontsource/zen-old-mincho": "5.3.1",

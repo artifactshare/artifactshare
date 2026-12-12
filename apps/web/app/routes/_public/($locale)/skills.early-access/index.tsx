@@ -1,3 +1,4 @@
+import { parseSubmission, report } from '@conform-to/react/future'
 import { env } from 'cloudflare:workers'
 import { data, redirect } from 'react-router'
 import { EarlyAccessPage } from './+components/early-access-page'
@@ -5,9 +6,13 @@ import { applicantPageModel } from './+page-model.server'
 import { t } from '~/lib/i18n'
 import { methodNotAllowed } from '~/lib/api-errors'
 import { withLang } from '~/lib/connect-link'
+import { validateForm } from '~/lib/forms'
 import { pageTitle } from '~/lib/page-title'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
-import { EARLY_ACCESS_PATH } from '~/lib/skill-early-access'
+import {
+  EARLY_ACCESS_PATH,
+  earlyAccessFormSchema,
+} from '~/lib/skill-early-access'
 import { getViewerTimezone } from '~/lib/viewer-timezone.server'
 import { userContext } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -16,7 +21,6 @@ import {
   loadApplicantWorkspaces,
   loadOpsDetail,
   loadWorkspaceManagers,
-  parseEarlyAccessForm,
   parseSource,
   pendingRequestCount,
   submitEarlyAccessRequest,
@@ -108,15 +112,19 @@ export async function action({
     back.searchParams.set('done', 'withdrawn')
     return redirect(back.pathname + back.search, 303)
   }
-  const parsed = parseEarlyAccessForm(form)
-  if (!parsed.ok)
+  const submission = parseSubmission(form)
+  const { error, value } = validateForm(
+    earlyAccessFormSchema,
+    submission.payload,
+  )
+  if (!value)
     return data(
-      { error: 'invalid' as const, errors: parsed.errors },
+      { error: 'invalid' as const, result: report(submission, { error }) },
       { status: 400 },
     )
   const result = await submitEarlyAccessRequest(db, {
     userId: user.id,
-    form: parsed.form,
+    form: value,
     source: parseSource(url.searchParams.get('from')),
     now,
   })

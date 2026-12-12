@@ -4,10 +4,9 @@ import type { BillingPlan } from '~/lib/billing-prices'
 import { batchRows, runD1BatchWithResults } from '~/lib/d1-batch.server'
 import {
   EARLY_ACCESS_AI_TOOLS,
-  EARLY_ACCESS_NOTE_MAX,
   EARLY_ACCESS_USE_CASES,
   type EarlyAccessAiTool,
-  type EarlyAccessFormErrors,
+  type EarlyAccessForm,
   type EarlyAccessUseCase,
 } from '~/lib/skill-early-access'
 import { activeWorkspaceAdminSql } from '~/modules/access'
@@ -37,17 +36,6 @@ const NOTE_RETENTION_MS = 180 * 24 * 60 * 60 * 1000
 const SUBMIT_LIMIT_PER_HOUR = 5
 const HOUR_MS = 60 * 60 * 1000
 const SOURCE_PATTERN = /^[a-z0-9-]{1,64}$/
-
-export type EarlyAccessForm = {
-  workspaceId: string
-  useCases: EarlyAccessUseCase[]
-  aiTools: EarlyAccessAiTool[]
-  note: string | null
-}
-
-export type EarlyAccessFormParse =
-  | { ok: true; form: EarlyAccessForm }
-  | { ok: false; errors: EarlyAccessFormErrors }
 
 type Decided = { decidedAt: string; decidedByUserId: string | null }
 
@@ -124,56 +112,6 @@ export type DecisionNotice = {
   applicantLocale: string | null
   decidedAt: string
   declineReason: string | null
-}
-
-function pickAll(form: FormData, name: string): string[] {
-  return form
-    .getAll(name)
-    .filter((value): value is string => typeof value === 'string')
-}
-
-function knownValues<T extends string>(
-  values: string[],
-  known: readonly T[],
-): T[] | null {
-  const knownSet = new Set<string>(known)
-  if (!values.every((value) => knownSet.has(value))) return null
-  const chosen = new Set(values)
-  return known.filter((value) => chosen.has(value))
-}
-
-export function parseEarlyAccessForm(form: FormData): EarlyAccessFormParse {
-  const errors: EarlyAccessFormErrors = {}
-  const workspaceId = form.get('workspaceId')
-  if (typeof workspaceId !== 'string' || workspaceId.trim() === '')
-    errors.workspaceId = 'required'
-  const useCaseValues = pickAll(form, 'useCases')
-  const useCases = knownValues(useCaseValues, EARLY_ACCESS_USE_CASES)
-  if (useCases === null) errors.useCases = 'invalid'
-  else if (useCases.length === 0) errors.useCases = 'required'
-  const aiToolValues = pickAll(form, 'aiTools')
-  const aiTools = knownValues(aiToolValues, EARLY_ACCESS_AI_TOOLS)
-  if (aiTools === null) errors.aiTools = 'invalid'
-  else if (aiTools.length === 0) errors.aiTools = 'required'
-  const rawNote = form.get('note')
-  const note = typeof rawNote === 'string' ? rawNote.trim() : ''
-  if ([...note].length > EARLY_ACCESS_NOTE_MAX) errors.note = 'too-long'
-  if (
-    Object.keys(errors).length > 0 ||
-    typeof workspaceId !== 'string' ||
-    !useCases ||
-    !aiTools
-  )
-    return { ok: false, errors }
-  return {
-    ok: true,
-    form: {
-      workspaceId: workspaceId.trim(),
-      useCases,
-      aiTools,
-      note: note === '' ? null : note,
-    },
-  }
 }
 
 export function parseSource(value: string | null): string | null {
