@@ -8,7 +8,7 @@ notice: true
 
 PDF と MP4 動画を、HTML や Markdown と同じように共有できるようにしました。資料や画面録画をそのまま渡し、受け取った人は共有ページ上で読んだり再生したりできます。コメントもこれまでどおり使えます。
 
-Web ではファイルを選んでアップロードします。CLI では 0.23.0 から `artifactshare share 資料.pdf` のように共有でき、`update` で同じ URL のまま次のバージョンへ更新できます。
+Web ではファイルを選んでアップロードします。CLI では 0.23.0 から `npx --yes @artifactshare/cli share 資料.pdf` のように共有でき、`update` で同じ URL のまま次のバージョンへ更新できます。
 
 <!-- more -->
 

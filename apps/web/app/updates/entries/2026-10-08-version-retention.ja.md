@@ -7,7 +7,7 @@ kind: new
 
 ファイルの所有者が、残すバージョンの数をファイルごとに決められるようにしました。定期的に更新するダッシュボードのようにバージョンが増え続けるファイルでも、古いバージョンを自動で消して保存容量を空けられます。
 
-CLI では `artifactshare edit <ファイル> --retain-versions 24` で最新の 24 バージョンだけを残し、`--retain-versions all` で上限を外してすべてのバージョンを残す状態へ戻せます。
+CLI では `npx --yes @artifactshare/cli edit <ファイル> --retain-versions 24` で最新の 24 バージョンだけを残し、`--retain-versions all` で上限を外してすべてのバージョンを残す状態へ戻せます。
 
 <!-- more -->
 

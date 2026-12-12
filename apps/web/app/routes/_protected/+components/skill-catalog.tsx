@@ -1,3 +1,4 @@
+import { CLI_INVOCATION } from '@artifactshare/contract'
 import {
   ArrowDownIcon,
   ArrowRightIcon,
@@ -30,7 +31,7 @@ import type {
 } from '~/services/skill/skill-catalog.server'
 import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
 
-const SKILL_PUBLISH_COMMAND = 'artifactshare skill publish <folder>'
+const SKILL_PUBLISH_COMMAND = `${CLI_INVOCATION} skill publish <folder>`
 
 export const skillLinkClassName =
   'text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
@@ -263,6 +264,7 @@ function SkillPublishCommand() {
       code={SKILL_PUBLISH_COMMAND}
       name="shell"
       compact
+      wrap
       labels={{
         copy: t('skills.copy.copy'),
         copied: t('skills.copy.copied'),

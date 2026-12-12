@@ -53,6 +53,8 @@
     "scripts/fixtures/access-lint/exemption-baseline.json",
     "scripts/fixtures/access-lint/fde8c8d.events.server.ts.txt",
     "scripts/check-cli-changelog.mjs",
+    "scripts/check-cli-invocation.mjs",
+    "scripts/check-cli-invocation.test.mjs",
     "scripts/check-cli-changelog.test.mjs",
     "scripts/check-d1-compatibility.mjs",
     "scripts/check-d1-compatibility.test.mjs",

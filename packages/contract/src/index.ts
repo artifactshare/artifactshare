@@ -9,6 +9,7 @@ export const CLI_API_CONTRACT_VERSION = 1 as const
 export const CLI_API_VERSION = CLI_API_CONTRACT_VERSION
 export const CLI_API_BASE_PATH = '/api/cli' as const
 export const CLI_DEVICE_CLIENT_ID = 'artifactshare-cli' as const
+export const CLI_INVOCATION = 'npx --yes @artifactshare/cli' as const
 
 export const ARTIFACT_KEY_MAX_LENGTH = 128 as const
 export const REFRESH_CREDENTIAL_TTL_DAYS = 180 as const

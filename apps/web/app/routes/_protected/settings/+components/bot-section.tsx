@@ -1,4 +1,7 @@
-import { REFRESH_CREDENTIAL_TTL_DAYS } from '@artifactshare/contract'
+import {
+  CLI_INVOCATION,
+  REFRESH_CREDENTIAL_TTL_DAYS,
+} from '@artifactshare/contract'
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
 import { useState } from 'react'
 import { useFetcher } from 'react-router'
@@ -920,7 +923,7 @@ export function BotTokenDialog({
           <TeamMutedParagraph>
             {t('team.bots.token.stdin')}
             <code className="block break-words">
-              {`printf '%s' "$TOKEN" | artifactshare profiles import-token --profile bot`}
+              {`printf '%s' "$TOKEN" | ${CLI_INVOCATION} profiles import-token --profile bot`}
             </code>
           </TeamMutedParagraph>
           <label className="flex items-center gap-[var(--spacing-2)] text-sm">

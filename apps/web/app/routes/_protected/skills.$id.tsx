@@ -1,3 +1,4 @@
+import { CLI_INVOCATION } from '@artifactshare/contract'
 import {
   ArrowSquareOutIcon,
   CheckIcon,
@@ -237,7 +238,7 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
                     {t('skills.detail.dev.body')}
                   </p>
                   <CopyableCodeBlock
-                    code={`artifactshare skill show ${skill.name}`}
+                    code={`${CLI_INVOCATION} skill show ${skill.name}`}
                     name="shell"
                     compact
                     wrap

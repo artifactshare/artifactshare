@@ -126,7 +126,7 @@ test('shows who can use it and the default controls of the skill panel', () => {
   expect(html).toContain('href="/projects/p1"')
   expect(html).toContain('Clear my default')
   expect(html.replace(/<[^>]+>/g, '')).toContain(
-    'artifactshare skill show proposal',
+    'npx --yes @artifactshare/cli skill show proposal',
   )
 })
 

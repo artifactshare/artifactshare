@@ -7,7 +7,7 @@ kind: new
 
 File owners can now choose how many versions each file keeps. For files that gain a version on every run, such as a dashboard updated on a schedule, older versions are deleted automatically and their storage is released.
 
-In the CLI, `artifactshare edit <file> --retain-versions 24` keeps only the latest 24 versions. `--retain-versions all` removes the limit and keeps every version again.
+In the CLI, `npx --yes @artifactshare/cli edit <file> --retain-versions 24` keeps only the latest 24 versions. `--retain-versions all` removes the limit and keeps every version again.
 
 <!-- more -->
 

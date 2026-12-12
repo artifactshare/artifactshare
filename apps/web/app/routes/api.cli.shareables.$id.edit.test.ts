@@ -752,7 +752,7 @@ describe('owner version retention API', () => {
             kind: 'kept_private',
             reason: 'requested',
             hint: expect.stringContaining(
-              'artifactshare edit abc123def4 --visibility project',
+              'npx --yes @artifactshare/cli edit abc123def4 --visibility project',
             ),
           },
         },
