@@ -455,6 +455,85 @@ describe('project detail loader', () => {
     await db.destroy()
   })
 
+  function rejected(response: unknown) {
+    const { data, init } = response as {
+      data: { intent: string; result: { error: { fieldErrors: unknown } } }
+      init: { status: number }
+    }
+    return {
+      intent: data.intent,
+      status: init.status,
+      fieldErrors: data.result.error.fieldErrors,
+    }
+  }
+
+  async function savedName(db: Db) {
+    const row = await db
+      .selectFrom('artifact_containers')
+      .select('name')
+      .where('id', '=', 'proj1')
+      .executeTakeFirstOrThrow()
+    return row.name
+  }
+
+  test('saving a name of spaces only comes back on the name field and keeps the old name', async () => {
+    const { db } = await fixture()
+    expect(rejected(await saveSettings({ name: '   ' }))).toEqual({
+      intent: 'update-project',
+      status: 400,
+      fieldErrors: { name: ['project.errorNameRequired'] },
+    })
+    await expect(savedName(db)).resolves.toBe('Project')
+    await db.destroy()
+  })
+
+  test('saving a name another active project uses comes back on the name field', async () => {
+    const { db } = await fixture()
+    await db
+      .insertInto('artifact_containers')
+      .values({
+        id: 'proj2',
+        workspace_id: 'w1',
+        kind: 'project',
+        owner_user_id: null,
+        created_by_id: 'u1',
+        name: 'Roadmap',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      })
+      .execute()
+    expect(rejected(await saveSettings({ name: ' Roadmap ' }))).toEqual({
+      intent: 'update-project',
+      status: 409,
+      fieldErrors: { name: ['project.errorNameConflict'] },
+    })
+    await expect(savedName(db)).resolves.toBe('Project')
+    await db.destroy()
+  })
+
+  test('a member who cannot edit the project is told so without a field error', async () => {
+    const { db } = await privateProject('plus')
+    await db
+      .insertInto('project_share_defaults')
+      .values({
+        id: 'contributor-grant',
+        project_container_id: 'proj1',
+        email: 'u2@example.com',
+        role: 'contributor',
+        created_by_id: 'u1',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      })
+      .execute()
+    viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
+    await expect(saveSettings({ name: 'Renamed' })).resolves.toEqual({
+      intent: 'update-project',
+      errorKey: 'project.errorEditForbidden',
+    })
+    await expect(savedName(db)).resolves.toBe('Project')
+    await db.destroy()
+  })
+
   test('returns pins, feed, ranking, and now', async () => {
     const { db } = await fixture()
     await insertShareable(db, 's1')

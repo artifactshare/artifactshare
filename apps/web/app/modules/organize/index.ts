@@ -57,7 +57,6 @@ export {
   normalizeProjectDescription,
   normalizeProjectName,
   parseProjectBaseVisibility,
-  parseProjectWorkspaceDefaultRole,
   type ProjectSummary,
   type ShareableViewer,
   type SharedProjectSummary,

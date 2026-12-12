@@ -119,12 +119,6 @@ export function parseProjectBaseVisibility(
   return value === 'private' ? 'private' : 'workspace'
 }
 
-export function parseProjectWorkspaceDefaultRole(
-  value: unknown,
-): ProjectWorkspaceDefaultRole {
-  return value === 'viewer' ? 'viewer' : 'contributor'
-}
-
 export function toProjectSummary(row: ProjectSummaryRow): ProjectSummary {
   return {
     id: row.id,
