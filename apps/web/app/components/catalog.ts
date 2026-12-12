@@ -160,7 +160,8 @@ export const componentCatalog: ComponentCatalogEntry[] = [
       'orientation: vertical / horizontal / responsive',
       'FieldLegend variant: legend / label',
     ],
-    upstreamDiff: null,
+    upstreamDiff:
+      'data-invalid の赤は Field 全体ではなく FieldLabel / FieldTitle だけに付ける (入力した文字や選択肢の文字を赤くしないため)。',
   },
   {
     file: 'ui/input-group',
