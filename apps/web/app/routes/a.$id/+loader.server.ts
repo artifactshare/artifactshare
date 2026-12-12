@@ -68,12 +68,11 @@ import {
 } from '~/services/viewer/views.server'
 import { loadViewerRevisitContext } from '~/services/viewer/viewer-revisit.server'
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
-import { isFlagOn } from '~/lib/feature-flags.server'
-import { versionSkillLabels } from '~/services/skill/skill-read.server'
+import { nowIso } from '~/lib/datetime'
 import {
-  skillPageDetails,
-  type SkillPageDetails,
-} from '~/services/skill/skill-page.server'
+  catalogSkillIds,
+  versionSkillLabels,
+} from '~/services/skill/skill-read.server'
 import type { Route } from './+types/index'
 
 export type ViewerArtifactText = ArtifactText & { truncated: boolean }
@@ -168,7 +167,7 @@ export type LoaderData =
       canonicalUrl: string
       appOrigin?: string
       linkSafety: { lowTrust: boolean } | null
-      skill?: SkillPageDetails | null
+      skillDetailsHref?: string | null
     }
   | {
       kind: 'denied-internal'
@@ -496,7 +495,7 @@ export async function loader({
     latestCommentCreatedAt,
     viewerListStats,
     bundleFiles,
-    skill,
+    skillDetailsHref,
   ] = await Promise.all([
     loadHistoryVersions(
       db,
@@ -504,7 +503,7 @@ export async function loader({
       shareable.current_version_id,
       displayedVersion.id,
       shareable.workspace_id === user.workspaceId,
-      user.id,
+      user,
     ),
     loadManagementCapabilities(db, {
       user,
@@ -539,9 +538,8 @@ export async function loader({
         })
       : null,
     isStaticSite ? loadBundlePaths(db, displayedVersion.id) : null,
-    shareable.artifact_kind === 'skill' &&
-    shareable.workspace_id === user.workspaceId
-      ? loadSkillPage(db, user, shareable.id, displayedVersion.id)
+    shareable.artifact_kind === 'skill'
+      ? loadSkillDetailsHref(db, user, shareable.id)
       : null,
   ])
   const { canReplaceFile, grants, hasDirectGrants, retentionMetadata } =
@@ -699,7 +697,7 @@ export async function loader({
       fallbackToIndex: Number(displayedVersion.fallback_to_index) === 1,
       canonicalUrl: canonicalUrlString,
       linkSafety: null,
-      skill,
+      skillDetailsHref,
     }
   }
 
@@ -907,15 +905,13 @@ async function loadBundlePaths(
   return files.map((file) => file.path)
 }
 
-async function loadSkillPage(
+async function loadSkillDetailsHref(
   db: Db,
   user: SessionUser,
   skillId: string,
-  versionId: string,
-): Promise<SkillPageDetails | null> {
-  if (!(await isFlagOn('skills', { workspaceId: user.workspaceId })))
-    return null
-  return skillPageDetails(db, user, { id: skillId, versionId })
+): Promise<string | null> {
+  const ids = await catalogSkillIds(db, user, [skillId], nowIso())
+  return ids.has(skillId) ? `/skills/${skillId}` : null
 }
 
 async function buildLinkAnonymousResponse(
@@ -1266,7 +1262,7 @@ async function loadHistoryVersions(
   currentVersionId: string | null,
   displayedVersionId: string,
   mayShowCreatorEmail: boolean,
-  viewerUserId: string,
+  viewer: SessionUser,
 ): Promise<ReadonlyArray<VersionRow>> {
   const versions = await loadHistoryVersionRows(
     db,
@@ -1277,7 +1273,7 @@ async function loadHistoryVersions(
   )
   const skills = await versionSkillLabels(
     db,
-    viewerUserId,
+    viewer,
     versions.map((version) => version.id),
   )
   return versions.map((version) => ({

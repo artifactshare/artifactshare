@@ -111,10 +111,11 @@ test('lists the files made with it, marking only those from an older version', (
   expect(html).toContain('Only files you can open are listed.')
 })
 
-test('previews SKILL.md, links to the full skill and flags scripts', () => {
+test('previews SKILL.md, links to its file page and flags scripts', () => {
   const html = render(DATA)
   expect(html).toContain('# Proposal')
-  expect(html).toContain('The rest is in the full skill.')
+  expect(html).toContain('Open SKILL.md to read the rest.')
+  expect(html).toContain('>Open SKILL.md</a>')
   expect(html).toContain('href="/a/s1"')
   expect(html).toContain('scripts/check.py')
   expect(html).toContain('Has scripts')
@@ -142,4 +143,111 @@ test('points to the settings page for your own default and each destination', ()
   expect(html).toMatch(
     /href="\/settings\/skills"[^>]*>See your default and the skill used for each destination</,
   )
+})
+
+const COMMIT = '0769e3eb068db5f4f9460b4f60bf03f25bb68d39'
+const NEXT = 'abcdef0123456789abcdef0123456789abcdef01'
+const SOURCE = {
+  label: 'github:artifactshare/skills/skills/dads@main',
+  folderUrl: 'https://github.com/artifactshare/skills/tree/main/skills/dads',
+  commit: COMMIT,
+  commitUrl: `https://github.com/artifactshare/skills/tree/${COMMIT}/skills/dads`,
+  checkedAt: '2026-01-01T00:00:00.000Z',
+  problem: null,
+  rolledBack: null,
+  follows: true,
+  newer: null,
+}
+
+function renderPage(page: Partial<SkillDetailPageData['page']>) {
+  return render({ ...DATA, page: { ...DATA.page, ...page } })
+}
+
+test('shows the GitHub folder the skill follows and the commit it is on', () => {
+  const following = renderPage({ source: SOURCE })
+
+  expect(following).toContain(`href="${SOURCE.folderUrl}"`)
+  expect(following).toContain(
+    'github:artifactshare/skills/skills/dads@main</a>',
+  )
+  expect(following).toContain(`href="${SOURCE.commitUrl}"`)
+  expect(following).toContain('Using commit 0769e3e')
+  expect(following).toContain('New commits become new versions automatically')
+  expect(render(DATA)).not.toContain('New commits become new versions')
+
+  const stuck = renderPage({
+    source: {
+      ...SOURCE,
+      problem: 'The repository has no files in that folder.',
+    },
+  })
+  expect(stuck).toContain('The last check could not bring in the new commit.')
+  expect(stuck).toContain('The repository has no files in that folder.')
+})
+
+test('says when the skill went back to the version before a commit whose scripts failed', () => {
+  const html = renderPage({
+    source: {
+      ...SOURCE,
+      rolledBack: {
+        commit: NEXT,
+        commitUrl: `https://github.com/artifactshare/skills/commit/${NEXT}`,
+      },
+    },
+  })
+
+  expect(html).toContain('Went back to the previous version')
+  expect(html).toContain(
+    'Scripts failed far more often in the version from commit abcdef0 than in the one before it.',
+  )
+  expect(html).toContain(
+    `href="https://github.com/artifactshare/skills/commit/${NEXT}"`,
+  )
+})
+
+test('a pinned skill with a newer commit offers the update to those who can change it, and tells others who can', () => {
+  const pinned = {
+    ...SOURCE,
+    follows: false,
+    newer: {
+      commit: NEXT,
+      compareUrl: `https://github.com/artifactshare/skills/compare/${COMMIT}...${NEXT}`,
+    },
+  }
+  const editor = renderPage({ canChangeSource: true, source: pinned })
+  const reader = renderPage({ source: pinned })
+
+  expect(editor).toContain('Pinned to the current version')
+  expect(editor).toContain('Newer commit abcdef0 is available')
+  expect(editor).toContain('Update to this commit')
+  expect(editor).toContain('Follow new commits')
+  expect(reader).toContain('Members who can edit this skill can update it.')
+  expect(reader).not.toContain('Update to this commit')
+})
+
+test('says when no project uses the skill as its default', () => {
+  const none = renderPage({ defaultFor: [] })
+  expect(none).toContain('No project uses this skill as its default.')
+})
+
+test('offers to make the skill my default when it is not', () => {
+  const notMine = renderPage({ myDefault: false })
+  expect(notMine).toContain('>Use as my default</button>')
+  expect(notMine).not.toContain('This is your default skill.')
+})
+
+test('shows the workspace default only for a skill shared with the workspace, and its button only to admins', () => {
+  const admin = renderPage({
+    workspaceDefault: { canChange: true, isDefault: false },
+  })
+  const member = renderPage({
+    workspaceDefault: { canChange: false, isDefault: true },
+  })
+
+  expect(renderPage({ workspaceDefault: null })).not.toContain(
+    'Workspace default',
+  )
+  expect(admin).toContain('Use for the workspace')
+  expect(member).toMatch(/This is the workspace(?:'|&#x27;)s default skill\./)
+  expect(member).not.toContain('Clear workspace default')
 })

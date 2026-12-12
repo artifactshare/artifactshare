@@ -184,8 +184,7 @@ interface ViewerChromeProps {
   commentCount?: number
   presence?: ReadonlyArray<ViewerPresence>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
-  skillOpen?: boolean
-  onSkillToggle?: (returnFocusTo: HTMLElement | null) => void
+  skillDetailsHref?: string | null
   viewerListOpen?: boolean
   onViewerListEntrySelect?: (
     from: 'meta' | 'menu',
@@ -272,8 +271,7 @@ export function ViewerChrome({
   commentCount = 0,
   presence = emptyPresence,
   onCommentsOpen,
-  skillOpen = false,
-  onSkillToggle,
+  skillDetailsHref = null,
   viewerListOpen = false,
   onViewerListEntrySelect,
   onCopyMarkdown,
@@ -407,8 +405,7 @@ export function ViewerChrome({
           presence={presence}
           canMove={canMove}
           onCommentsOpen={onCommentsOpen}
-          skillOpen={skillOpen}
-          onSkillToggle={onSkillToggle}
+          skillDetailsHref={skillDetailsHref}
           showViewerListMenuItem={showViewerListEntry}
           onViewerListEntrySelect={onViewerListEntrySelect}
           onHistoryOpenChange={onHistoryOpenChange}
@@ -840,8 +837,7 @@ interface ViewerActionsProps {
   historyLabel: string
   moreButtonRef: RefObject<HTMLButtonElement | null>
   onCommentsOpen?: (returnFocusTo?: HTMLElement | null) => void
-  skillOpen: boolean
-  onSkillToggle?: (returnFocusTo: HTMLElement | null) => void
+  skillDetailsHref: string | null
   showViewerListMenuItem: boolean
   onViewerListEntrySelect?: (
     from: 'meta' | 'menu',
@@ -882,8 +878,7 @@ function ViewerActions(props: ViewerActionsProps) {
     historyLabel,
     moreButtonRef,
     onCommentsOpen,
-    skillOpen,
-    onSkillToggle,
+    skillDetailsHref,
     showViewerListMenuItem,
     onViewerListEntrySelect,
     onHistoryOpenChange,
@@ -956,12 +951,7 @@ function ViewerActions(props: ViewerActionsProps) {
           onClick={canChangeVisibility ? onVisibilityOpen : undefined}
         />
       ) : null}
-      <SkillEntryButton
-        user={user}
-        open={skillOpen}
-        onToggle={onSkillToggle}
-        translator={translator}
-      />
+      <SkillDetailsLink href={skillDetailsHref} translator={translator} />
       {user && commentsAvailable ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1259,37 +1249,26 @@ function ViewerFilingLocation({
   )
 }
 
-function SkillEntryButton({
-  user,
-  open,
-  onToggle,
+function SkillDetailsLink({
+  href,
   translator: { t },
 }: {
-  user: UserInfo | null
-  open: boolean
-  onToggle?: (returnFocusTo: HTMLElement | null) => void
+  href: string | null
   translator: ReturnType<typeof useT>
 }) {
-  if (!user || !onToggle) return null
+  if (!href) return null
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={cn(panelEntryClassName, 'max-phone:hidden')}
-          aria-label={t('skill.panel.entry')}
-          aria-expanded={open}
-          aria-haspopup="dialog"
-          onClick={(event) => onToggle(event.currentTarget)}
-        >
-          <PuzzlePieceIcon aria-hidden="true" />
-          <span>{t('skill.panel.entry')}</span>
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{t('skill.panel.title')}</TooltipContent>
-    </Tooltip>
+    <Button
+      asChild
+      variant="ghost"
+      size="sm"
+      className={cn(panelEntryClassName, 'max-phone:hidden')}
+    >
+      <Link to={href}>
+        <PuzzlePieceIcon aria-hidden="true" />
+        <span>{t('skill.detailsLink')}</span>
+      </Link>
+    </Button>
   )
 }
 
@@ -1304,8 +1283,7 @@ function ViewerOverflowMenu({
   onVisibilityOpen,
   historyLabel,
   onHistoryOpenChange,
-  skillOpen,
-  onSkillToggle,
+  skillDetailsHref,
   showViewerListMenuItem,
   onViewerListEntrySelect,
   canMove,
@@ -1375,16 +1353,9 @@ function ViewerOverflowMenu({
             >
               {historyLabel}
             </DropdownMenuItem>
-            {onSkillToggle ? (
-              <DropdownMenuItem
-                className="phone:hidden"
-                onSelect={() => {
-                  if (skillOpen) return
-                  panelOpeningRef.current = true
-                  onSkillToggle(moreButtonRef.current)
-                }}
-              >
-                {t('skill.panel.title')}
+            {skillDetailsHref ? (
+              <DropdownMenuItem asChild className="phone:hidden">
+                <Link to={skillDetailsHref}>{t('skill.detailsLink')}</Link>
               </DropdownMenuItem>
             ) : null}
             {showViewerListMenuItem ? (
