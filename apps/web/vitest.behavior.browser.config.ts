@@ -59,6 +59,7 @@ export default defineConfig({
       'mermaid',
       'radix-ui',
       'react',
+      'react-dom',
       'react-dom/client',
       'react-dom/server',
       'react/jsx-dev-runtime',
