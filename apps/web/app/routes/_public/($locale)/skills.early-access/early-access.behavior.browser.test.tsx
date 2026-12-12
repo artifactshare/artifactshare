@@ -1,3 +1,4 @@
+import { parseSubmission, report } from '@conform-to/react/future'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import {
@@ -197,4 +198,38 @@ test('a refused application keeps its message while the person tries again', asy
   release()
   await expect.element(submitButton()).toBeEnabled()
   await expect.element(alert).toHaveFocus()
+})
+
+test('choices the server turns down are marked on their field, with no page message', async () => {
+  const posted = await mount(async (form) =>
+    data(
+      {
+        error: 'invalid',
+        result: report(parseSubmission(form), {
+          error: {
+            formErrors: [],
+            fieldErrors: { aiTools: ['skillsEarlyAccess.error.invalid'] },
+          },
+        }),
+      },
+      { status: 400 },
+    ),
+  )
+  await page.getByRole('checkbox', { name: '議事録' }).click()
+  await page.getByRole('checkbox', { name: 'Cursor' }).click()
+  await submitButton().click()
+  const first = aiTools().getByRole('checkbox').first()
+  await expect.element(first).toHaveFocus()
+  await expect
+    .element(first)
+    .toHaveAccessibleDescription(
+      '選べない項目が含まれています。選び直してください。',
+    )
+  await expect.element(first).toHaveAttribute('aria-invalid', 'true')
+  expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
+  expect(posted).toHaveLength(1)
+
+  await page.getByRole('checkbox', { name: 'Cursor' }).click()
+  await page.getByRole('checkbox', { name: 'Claude', exact: true }).click()
+  await expect.element(first).not.toHaveAttribute('aria-invalid')
 })

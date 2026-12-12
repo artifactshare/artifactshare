@@ -68,7 +68,6 @@
   "skillsEarlyAccess.error.required": "Choose at least one.",
   "skillsEarlyAccess.error.invalid": "Some choices are not available. Choose again.",
   "skillsEarlyAccess.error.noteTooLong": "Write {max} characters or fewer.",
-  "skillsEarlyAccess.alert.invalid": "Check the highlighted fields. Your answers are kept.",
   "skillsEarlyAccess.alert.failed": "We could not send your application. Your answers are kept. Try again.",
   "skillsEarlyAccess.alert.rateLimited": "You sent this form too many times. Try again after {time}.",
   "skillsEarlyAccess.alert.notAllowed": "You cannot apply for this workspace. Sign in as its owner or an admin.",

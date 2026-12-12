@@ -166,7 +166,7 @@ describe('skills early access page', () => {
     expect(html).not.toContain('で申し込む')
   })
 
-  test('an invalid post comes back with field errors and the answers kept', async () => {
+  test('an invalid post comes back with field errors on the fields and the answers kept', async () => {
     const note = 'x'.repeat(501)
     const result = await submit('owner', [
       ['intent', 'submit'],
@@ -177,11 +177,8 @@ describe('skills early access page', () => {
     expect(statusOf(result)).toBe(400)
     const body = (result as { data: Parameters<typeof render>[1] }).data
     const html = render(await load('', 'owner'), body)
-    expect(html).toContain(
-      '入力を確かめてください。回答はそのまま残しています。',
-    )
-    expect(html).toMatch(/data-slot="alert" role="alert"[^>]*tabindex="-1"/)
-    expect(html.match(/role="alert"/g)).toHaveLength(1)
+    expect(html).not.toContain('data-slot="alert"')
+    expect(html).not.toContain('role="alert"')
     expect(html.match(/1 つ以上選んでください。/g)).toHaveLength(1)
     const checkboxes = (group: string) =>
       [...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)]

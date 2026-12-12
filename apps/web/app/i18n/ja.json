@@ -68,7 +68,6 @@
   "skillsEarlyAccess.error.required": "1 つ以上選んでください。",
   "skillsEarlyAccess.error.invalid": "選べない項目が含まれています。選び直してください。",
   "skillsEarlyAccess.error.noteTooLong": "{max} 文字以内で書いてください。",
-  "skillsEarlyAccess.alert.invalid": "入力を確かめてください。回答はそのまま残しています。",
   "skillsEarlyAccess.alert.failed": "申し込めませんでした。回答はそのまま残しています。もう一度お試しください。",
   "skillsEarlyAccess.alert.rateLimited": "短い時間に何度も送信されました。{time}以降にもう一度お試しください。",
   "skillsEarlyAccess.alert.notAllowed": "このワークスペースでは申し込めません。所有者か管理者でログインしてください。",

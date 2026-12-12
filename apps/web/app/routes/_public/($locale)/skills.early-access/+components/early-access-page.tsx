@@ -327,17 +327,18 @@ function Applicant({
 }) {
   const { t } = useT()
   const several = model.statuses.length > 0 && model.form !== null
-  const focusNewResult = useCallback(
+  const refusal = result?.error === 'invalid' ? null : result
+  const focusNewRefusal = useCallback(
     (node: HTMLElement | null) => {
-      if (result) node?.focus()
+      if (refusal) node?.focus()
     },
-    [result],
+    [refusal],
   )
   return (
     <Stack gap="10">
-      {result ? (
-        <Alert variant="destructive" tabIndex={-1} ref={focusNewResult}>
-          <AlertDescription>{resultAlert(t, result)}</AlertDescription>
+      {refusal ? (
+        <Alert variant="destructive" tabIndex={-1} ref={focusNewRefusal}>
+          <AlertDescription>{resultAlert(t, refusal)}</AlertDescription>
         </Alert>
       ) : null}
       {model.statuses.length > 0 ? (
@@ -596,11 +597,9 @@ function optionLabel(
 
 function resultAlert(
   t: ReturnType<typeof useT>['t'],
-  result: EarlyAccessActionResult,
+  result: Exclude<EarlyAccessActionResult, { error: 'invalid' }>,
 ): string {
   switch (result.error) {
-    case 'invalid':
-      return t('skillsEarlyAccess.alert.invalid')
     case 'rate-limited':
       return t('skillsEarlyAccess.alert.rateLimited', { time: result.at })
     case 'cooling-down':
