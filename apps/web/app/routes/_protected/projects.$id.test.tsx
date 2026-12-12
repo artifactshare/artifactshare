@@ -1497,22 +1497,31 @@ describe("the project's default skill", () => {
     })
   }
 
-  test('a manager sees it with a way to change it, and a member sees it read-only', async () => {
+  test('the header names the skill that applies and the level that decides it; only a manager gets the change choices', async () => {
     const { db } = await projectWithDefaultSkill()
     flags.on.add('skills')
     try {
+      const managerData = await loader(loaderArgs())
       const managerView = await renderProject()
       viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
+      const memberData = await loader(loaderArgs())
       const memberView = await renderProject()
 
-      for (const html of [managerView, memberView]) {
-        expect(html).toContain('Default skill')
-        expect(html).toContain('href="/a/skill1"')
-      }
-      expect(managerView).toMatch(
-        /<button[^>]*aria-label="Change default skill"[^>]*>Change<\/button>/,
-      )
-      expect(memberView).not.toContain('>Change</button>')
+      for (const html of [managerView, memberView])
+        expect(html).toContain(
+          'aria-label="Default skill: weekly-report (this project&#x27;s default). See which default applies"',
+        )
+      expect(managerData).toMatchObject({
+        defaultSkill: {
+          chain: { project: { id: 'skill1' }, effective: 'project' },
+        },
+      })
+      expect(
+        'defaultSkill' in managerData && managerData.defaultSkill?.choices,
+      ).toEqual([expect.objectContaining({ id: 'skill1' })])
+      expect(
+        'defaultSkill' in memberData && memberData.defaultSkill?.choices,
+      ).toBeNull()
     } finally {
       await db.destroy()
     }
@@ -1524,7 +1533,7 @@ describe("the project's default skill", () => {
       const html = await renderProject()
 
       expect(html).not.toContain('Default skill')
-      expect(html).not.toContain('href="/a/skill1"')
+      expect(html).not.toContain('weekly-report')
     } finally {
       await db.destroy()
     }
