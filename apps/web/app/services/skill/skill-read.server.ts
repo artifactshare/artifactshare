@@ -672,7 +672,7 @@ export async function versionSkillLabels(
   )
 }
 
-async function catalogSkillIds(
+export async function catalogSkillIds(
   db: Kysely<DB>,
   viewer: SessionUser,
   skillIds: ReadonlyArray<string>,

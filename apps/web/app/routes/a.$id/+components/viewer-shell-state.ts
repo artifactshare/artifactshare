@@ -2,12 +2,7 @@ import { assertNever } from '~/lib/assert-never'
 
 export type ViewerListOpenedFrom = 'meta' | 'menu'
 
-export type ViewerPanel =
-  | 'comments'
-  | 'history'
-  | 'viewers'
-  | 'access-requests'
-  | 'skill'
+export type ViewerPanel = 'comments' | 'history' | 'viewers' | 'access-requests'
 
 type ViewerListCloseReason = 'user' | 'forced'
 
