@@ -950,10 +950,7 @@ function ChoiceSet<T extends string>({
   const chosen = new Set(control.options)
   const errorId = `early-access-${name}-error`
   return (
-    <FieldSet
-      data-invalid={error ? true : undefined}
-      aria-describedby={error ? errorId : undefined}
-    >
+    <FieldSet data-invalid={error ? true : undefined}>
       <BaseControl
         type="select"
         multiple
@@ -978,6 +975,8 @@ function ChoiceSet<T extends string>({
               <Checkbox
                 ref={index === 0 ? firstRef : undefined}
                 id={id}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? errorId : undefined}
                 checked={chosen.has(value)}
                 onCheckedChange={(checked) =>
                   control.change(

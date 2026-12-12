@@ -86,29 +86,31 @@ async function mount(respond: (form: FormData) => Promise<unknown>) {
 }
 
 const submitButton = () => page.getByRole('button', { name: /で申し込む$/ })
+const REQUIRED = '1 つ以上選んでください。'
+const useCases = () =>
+  page.getByRole('group', { name: /どんな資料に使いますか/ })
+const aiTools = () => page.getByRole('group', { name: /資料を作る AI/ })
 
 test('an empty application is checked in the page and focus goes to the first missing answer', async () => {
   const posted = await mount(async () => null)
   await submitButton().click()
-  await expect
-    .element(page.getByRole('checkbox', { name: '技術文書・振り返り' }))
-    .toHaveFocus()
-  await expect
-    .element(page.getByRole('group', { name: /どんな資料に使いますか/ }))
-    .toHaveAccessibleDescription('1 つ以上選んでください。')
-  await expect
-    .element(page.getByRole('group', { name: /資料を作る AI/ }))
-    .toHaveAccessibleDescription('1 つ以上選んでください。')
+  const first = page.getByRole('checkbox', { name: '技術文書・振り返り' })
+  await expect.element(first).toHaveFocus()
+  await expect.element(first).toHaveAccessibleDescription(REQUIRED)
+  for (const group of [useCases(), aiTools()])
+    for (const box of group.getByRole('checkbox').all()) {
+      await expect.element(box).toHaveAttribute('aria-invalid', 'true')
+      await expect.element(box).toHaveAccessibleDescription(REQUIRED)
+    }
   expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
   expect(posted).toHaveLength(0)
 
   await page.getByRole('checkbox', { name: '議事録' }).click()
+  await expect.element(first).not.toHaveAttribute('aria-invalid')
+  await expect.element(first).not.toHaveAccessibleDescription(REQUIRED)
   await expect
-    .element(page.getByRole('group', { name: /どんな資料に使いますか/ }))
-    .not.toHaveAccessibleDescription('1 つ以上選んでください。')
-  await expect
-    .element(page.getByRole('group', { name: /資料を作る AI/ }))
-    .toHaveAccessibleDescription('1 つ以上選んでください。')
+    .element(aiTools().getByRole('checkbox').first())
+    .toHaveAccessibleDescription(REQUIRED)
 })
 
 test('the chosen workspace names the button and goes out with the answers', async () => {

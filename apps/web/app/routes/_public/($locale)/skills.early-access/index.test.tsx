@@ -183,10 +183,20 @@ describe('skills early access page', () => {
     expect(html).toMatch(/data-slot="alert" role="alert"[^>]*tabindex="-1"/)
     expect(html.match(/role="alert"/g)).toHaveLength(1)
     expect(html.match(/1 つ以上選んでください。/g)).toHaveLength(1)
-    expect(html).toMatch(
-      /<fieldset[^>]*aria-describedby="early-access-aiTools-error"/,
-    )
-    expect(html).not.toMatch(/role="checkbox"[^>]*aria-invalid/)
+    const checkboxes = (group: string) =>
+      [...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)]
+        .map(([tag]) => tag)
+        .filter((tag) => tag.includes(`id="early-access-${group}-`))
+    expect(checkboxes('aiTools')).toHaveLength(6)
+    for (const tag of checkboxes('aiTools')) {
+      expect(tag).toContain('aria-invalid="true"')
+      expect(tag).toContain('aria-describedby="early-access-aiTools-error"')
+    }
+    expect(checkboxes('useCases')).not.toHaveLength(0)
+    for (const tag of checkboxes('useCases'))
+      expect(tag).not.toMatch(/ aria-(invalid|describedby)="/)
+    expect(html.match(/<fieldset[^>]*data-invalid="true"/g)).toHaveLength(1)
+    expect(html).not.toMatch(/<fieldset[^>]*aria-describedby/)
     expect(html).toContain('500 文字以内で書いてください。')
     expect(html).toMatch(
       /<textarea[^>]*aria-invalid="true"[^>]*>x+<\/textarea>/,
