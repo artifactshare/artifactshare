@@ -7,6 +7,8 @@ import {
   type Fieldset,
 } from '@conform-to/react/future'
 import { useId, useRef, useState, type ReactNode } from 'react'
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- a No limit box enables its days field before Conform reads the form on the box's input event
+import { flushSync } from 'react-dom'
 import type { z } from 'zod'
 import {
   useActionData,
@@ -42,6 +44,7 @@ import type { BillingPlan } from '~/lib/billing-prices'
 import {
   EXPIRY_DAYS_BOUNDS,
   externalAccessFormSchema,
+  restoredExpiryDays,
 } from '~/lib/external-access-form'
 import { useForm } from '~/lib/forms'
 import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
@@ -498,11 +501,17 @@ function useCheckbox(defaultChecked: boolean) {
     value: CHECKED,
     onFocus: () => buttonRef.current?.focus(),
   })
+  const [changing, setChanging] = useState<boolean | null>(null)
   return {
     control,
     buttonRef,
     defaultChecked,
-    checked: control.checked ?? defaultChecked,
+    checked: changing ?? control.checked ?? defaultChecked,
+    change(next: boolean) {
+      flushSync(() => setChanging(next))
+      control.change(next)
+      setChanging(null)
+    },
   }
 }
 
@@ -538,8 +547,8 @@ function PolicyCheckbox({
       aria-describedby={describedBy || undefined}
       onCheckedChange={(next) => {
         if (pending) return
-        box.control.change(next === true)
-        onCheckedChange?.(next === true)
+        if (onCheckedChange) onCheckedChange(next === true)
+        else box.change(next === true)
       }}
       className={cn(
         'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
@@ -620,6 +629,7 @@ function DaysInput({
         max={EXPIRY_DAYS_BOUNDS.max}
         step={1}
         defaultValue={field.defaultValue}
+        placeholder={required ? undefined : '—'}
         disabled={disabled}
         readOnly={pending}
         required={required}
@@ -667,6 +677,12 @@ function ExternalAccessExpiryFields({
   )
   const vars = { ...EXPIRY_DAYS_BOUNDS, days: typedMax }
   const noExpirationAllowed = maxUnlimited.checked
+  const restore = (field: 'defaultDays' | 'maxDays', maximum: string) => {
+    const input = document.getElementById(fields[field].id)
+    if (!(input instanceof HTMLInputElement)) return ''
+    if (input.value === '') input.value = restoredExpiryDays(field, maximum)
+    return input.value
+  }
   const defaultError = fields.defaultDays.errors
     ? fields.defaultDays
     : fields.defaultUnlimited.errors
@@ -705,6 +721,10 @@ function ExternalAccessExpiryFields({
                   name={fields.defaultUnlimited.name}
                   disabled={disabled || !noExpirationAllowed}
                   pending={pending}
+                  onCheckedChange={(checked) => {
+                    if (!checked) restore('defaultDays', '')
+                    defaultUnlimited.change(checked)
+                  }}
                   invalid={fields.defaultUnlimited.ariaInvalid}
                   describedBy={idList(
                     hintId,
@@ -750,8 +770,14 @@ function ExternalAccessExpiryFields({
                   pending={pending}
                   describedBy={guidanceId}
                   onCheckedChange={(checked) => {
-                    if (!checked && defaultUnlimited.checked)
-                      defaultUnlimited.control.change(false)
+                    if (!checked) {
+                      const maximum = restore('maxDays', '')
+                      if (defaultUnlimited.checked) {
+                        restore('defaultDays', maximum)
+                        defaultUnlimited.change(false)
+                      }
+                    }
+                    maxUnlimited.change(checked)
                   }}
                 />
               </ExpiryCheckbox>

@@ -4,6 +4,7 @@ import {
   expiryPolicy,
   externalAccessFormSchema,
   linkExpiryFieldError,
+  restoredExpiryDays,
 } from './external-access-form'
 import { validateForm } from './forms'
 import {
@@ -176,3 +177,21 @@ test.each([
     expect(linkExpiryFieldError(field, policy)).toEqual({ name, message })
   },
 )
+
+describe('restoredExpiryDays', () => {
+  test('a maximum turned back on starts at the longest allowed, so no default is over it', () => {
+    expect(restoredExpiryDays('maxDays', '')).toBe(String(LINK_EXPIRY_MAX_DAYS))
+  })
+
+  test.each([
+    ['', '30'],
+    ['365', '30'],
+    ['45', '30'],
+    ['10', '10'],
+    ['1', '1'],
+    ['abc', '30'],
+    ['0', '30'],
+  ])('a default turned back on under maximum %j starts at %s', (max, days) => {
+    expect(restoredExpiryDays('defaultDays', max)).toBe(days)
+  })
+})

@@ -3,6 +3,7 @@ import type { TKey } from '~/i18n/messages'
 import {
   LINK_EXPIRY_MAX_DAYS,
   LINK_EXPIRY_MIN_DAYS,
+  LINK_SHARING_PLAN_DEFAULTS,
   validateLinkExpiryPolicy,
   type LinkExpiryPolicyField,
   type LinkExpiryPolicyInput,
@@ -50,6 +51,20 @@ const maxExpiry = z.discriminatedUnion(
   ],
   unreadable,
 )
+
+export function restoredExpiryDays(
+  name: 'defaultDays' | 'maxDays',
+  maxDays: string,
+): string {
+  if (name === 'maxDays') return String(LINK_EXPIRY_MAX_DAYS)
+  const maximum = days.safeParse(maxDays)
+  return String(
+    Math.min(
+      LINK_SHARING_PLAN_DEFAULTS.team.linkExpiryDefaultDays,
+      maximum.success ? maximum.data : LINK_EXPIRY_MAX_DAYS,
+    ),
+  )
+}
 
 export type ExpiryFieldName =
   | 'defaultDays'

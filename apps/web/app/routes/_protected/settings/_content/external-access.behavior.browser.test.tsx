@@ -1091,12 +1091,14 @@ async function mountTeamPage({
   hold,
   refuse,
   tabBar = false,
+  stored = TEAM_POLICY,
 }: {
   hold?: Promise<void>
   refuse?: 'default' | 'max' | 'relationship'
   tabBar?: boolean
+  stored?: WorkspaceLinkPolicy
 } = {}) {
-  let policy = TEAM_POLICY
+  let policy = stored
   const submissions: FormData[] = []
   services.previewWorkspaceExternalAccessPolicy.mockImplementation(
     (_db, _user, patch) =>
@@ -1343,6 +1345,111 @@ test('unchecking No limit brings back the last maximum typed, after a save and a
   await screen.noLimit.click()
   await expect.element(screen.maxDays).toHaveValue(45)
 })
+
+test('after a save, unchecking No limit or No expiration restores a valid value without marking it', async () => {
+  const screen = await mountTeamPage()
+  await screen.noLimit.click()
+  expect(unsavedIndicators()).toHaveLength(1)
+  await screen.noLimit.click()
+  await expect.element(screen.maxDays).toBeEnabled()
+  expect(unsavedIndicators()).toHaveLength(0)
+  await screen.maxDays.fill('45')
+  await screen.save.click()
+  await expect.element(savedStatus()).toBeVisible()
+  await screen.noLimit.click()
+  await screen.noExpiration.click()
+  await screen.save.click()
+  await expect.element(savedStatus()).toBeVisible()
+  expect(screen.stored()).toMatchObject({
+    linkExpiryDefaultDays: null,
+    linkExpiryMaxDays: null,
+  })
+  await screen.noExpiration.click()
+  await expect.element(screen.defaultDays).toBeEnabled()
+  await expect.element(screen.defaultDays).toHaveValue(7)
+  expect(screen.defaultDays.element().getAttribute('aria-invalid')).toBeNull()
+  await screen.noLimit.click()
+  await expect.element(screen.maxDays).toBeEnabled()
+  await expect.element(screen.maxDays).toHaveValue(45)
+  for (const field of [screen.defaultDays, screen.maxDays]) {
+    expect(field.element().getAttribute('aria-invalid')).toBeNull()
+    await expect.element(field).toHaveAccessibleDescription('days')
+  }
+  expect(page.getByText(DAYS_INVALID, { exact: true }).elements()).toHaveLength(
+    0,
+  )
+  await screen.noLimit.click()
+  await screen.noExpiration.click()
+  await screen.noLimit.click()
+  await expect.element(screen.noExpiration).not.toBeChecked()
+  for (const field of [screen.defaultDays, screen.maxDays])
+    expect(field.element().getAttribute('aria-invalid')).toBeNull()
+  await screen.save.click()
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Save changes', exact: true })
+    .click()
+  await expect.element(savedStatus()).toBeVisible()
+  expect(screen.stored()).toMatchObject({
+    linkExpiryDefaultDays: 7,
+    linkExpiryMaxDays: 45,
+  })
+})
+
+test.each([
+  [null, null],
+  [7, null],
+] as const)(
+  'with default %s and No limit stored, an empty days box shows a dash and turning a limit on fills a valid value',
+  async (defaultDays, maxDays) => {
+    const screen = await mountTeamPage({
+      stored: {
+        ...TEAM_POLICY,
+        linkExpiryDefaultDays: defaultDays,
+        linkExpiryMaxDays: maxDays,
+      },
+    })
+    await expect.element(screen.maxDays).toBeDisabled()
+    await expect.element(screen.maxDays).toHaveValue(null)
+    await expect.element(screen.maxDays).toHaveAttribute('placeholder', '—')
+    if (defaultDays === null) {
+      await expect
+        .element(screen.defaultDays)
+        .toHaveAttribute('placeholder', '—')
+      await screen.noExpiration.click()
+      await expect.element(screen.defaultDays).toBeEnabled()
+      await expect.element(screen.defaultDays).toHaveValue(30)
+      await expect
+        .element(screen.defaultDays)
+        .not.toHaveAttribute('placeholder')
+      await screen.noExpiration.click()
+      await expect.element(screen.defaultDays).toBeDisabled()
+      await expect.element(screen.defaultDays).toHaveValue(30)
+    } else {
+      await expect
+        .element(screen.defaultDays)
+        .not.toHaveAttribute('placeholder')
+    }
+    await screen.noLimit.click()
+    await expect.element(screen.maxDays).toBeEnabled()
+    await expect.element(screen.maxDays).toHaveValue(365)
+    await expect.element(screen.noExpiration).not.toBeChecked()
+    await expect.element(screen.defaultDays).toHaveValue(defaultDays ?? 30)
+    const values = new FormData(screen.form())
+    expect(values.get('maxDays')).toBe('365')
+    expect(values.get('defaultDays')).toBe(String(defaultDays ?? 30))
+    await screen.save.click()
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Save changes', exact: true })
+      .click()
+    await expect.element(savedStatus()).toBeVisible()
+    expect(screen.stored()).toMatchObject({
+      linkExpiryDefaultDays: defaultDays ?? 30,
+      linkExpiryMaxDays: 365,
+    })
+  },
+)
 
 test('on a short phone, an invalid field focused above the bottom tab bar keeps room for its message', async () => {
   await page.viewport(390, 667)
