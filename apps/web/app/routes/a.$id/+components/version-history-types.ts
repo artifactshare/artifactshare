@@ -1,3 +1,5 @@
+import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
+
 export interface VersionRow {
   scheduledUpdate?: boolean
   label?: string | null
@@ -8,5 +10,5 @@ export interface VersionRow {
   isCurrent: boolean
   isDisplayed?: boolean
   createdByLabel?: string | null
-  skill?: { id: string; name: string; title: string; version: number } | null
+  skill?: VersionSkillLabel | null
 }

@@ -23,6 +23,7 @@ import { Button } from '~/components/ui/button'
 import { IconButton } from '~/components/app/icon-button'
 import { useEventListener } from '~/hooks/use-event-listener'
 import { useT } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
 import { cn } from '~/lib/utils'
 import { ReplaceVersionDropzone } from './replace-version-dropzone'
 import type { VersionRow } from './version-history-types'
@@ -375,6 +376,17 @@ function SkillChip({
   )
 }
 
+const skillPlaces = {
+  catalog: {
+    href: (id: string) => `/skills/${id}`,
+    label: 'vw.skillOpen',
+  },
+  file: { href: (id: string) => `/a/${id}`, label: 'vw.skillOpenFile' },
+} as const satisfies Record<
+  NonNullable<VersionRow['skill']>['opens'],
+  { href: (id: string) => string; label: TKey }
+>
+
 function SkillPopover({
   id,
   skill,
@@ -410,16 +422,18 @@ function SkillPopover({
       <p className="m-0 px-2 text-sm">
         {t('vw.skillFollowed', skillLabelVars(skill))}
       </p>
-      <p className="text-muted-foreground m-0 px-2 text-xs">
-        {t('vw.skillRedoHint')}
-      </p>
+      {skill.opens === 'catalog' ? (
+        <p className="text-muted-foreground m-0 px-2 text-xs">
+          {t('vw.skillRedoHint')}
+        </p>
+      ) : null}
       <Button
         asChild
         variant="ghost"
         className="text-foreground h-touch-target justify-between gap-2 px-2 text-left font-normal"
       >
-        <Link to={`/a/${skill.id}`}>
-          {t('vw.skillOpen')}
+        <Link to={skillPlaces[skill.opens].href(skill.id)}>
+          {t(skillPlaces[skill.opens].label)}
           <CaretRightIcon size={16} aria-hidden="true" />
         </Link>
       </Button>

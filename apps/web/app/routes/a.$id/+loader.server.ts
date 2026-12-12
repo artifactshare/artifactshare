@@ -504,7 +504,7 @@ export async function loader({
       shareable.current_version_id,
       displayedVersion.id,
       shareable.workspace_id === user.workspaceId,
-      user.id,
+      user,
     ),
     loadManagementCapabilities(db, {
       user,
@@ -1266,7 +1266,7 @@ async function loadHistoryVersions(
   currentVersionId: string | null,
   displayedVersionId: string,
   mayShowCreatorEmail: boolean,
-  viewerUserId: string,
+  viewer: SessionUser,
 ): Promise<ReadonlyArray<VersionRow>> {
   const versions = await loadHistoryVersionRows(
     db,
@@ -1277,7 +1277,7 @@ async function loadHistoryVersions(
   )
   const skills = await versionSkillLabels(
     db,
-    viewerUserId,
+    viewer,
     versions.map((version) => version.id),
   )
   return versions.map((version) => ({

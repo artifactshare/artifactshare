@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers'
 import { sql, type Kysely } from 'kysely'
 import { nanoid } from 'nanoid'
 import { assertNever } from '~/lib/assert-never'
+import { isFlagOn } from '~/lib/feature-flags.server'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
@@ -21,6 +22,7 @@ import type { SkillChoice } from './skill-check'
 import {
   SKILL_DEFAULT_LEVELS,
   skillDefaultChain,
+  visibleSkills as catalogSkills,
   type SkillDefaultChain,
 } from './skill-default-chain.server'
 import { SKILL_ENTRYPOINT } from './skill-manifest.server'
@@ -598,13 +600,19 @@ async function readFileBytes(file: SkillFile): Promise<FileBytesResult> {
   return { kind: 'ok', bytes }
 }
 
+export type VersionSkillLabel = {
+  id: string
+  name: string
+  title: string
+  version: number
+  opens: 'catalog' | 'file'
+}
+
 export async function versionSkillLabels(
   db: Kysely<DB>,
-  viewerUserId: string,
+  viewer: SessionUser,
   versionIds: ReadonlyArray<string>,
-): Promise<
-  Map<string, { id: string; name: string; title: string; version: number }>
-> {
+): Promise<Map<string, VersionSkillLabel>> {
   if (versionIds.length === 0) return new Map()
   const rows = await db
     .selectFrom('version_skills')
@@ -630,7 +638,7 @@ export async function versionSkillLabels(
         skillIds.map(async (skillId) => {
           const opened = await openShareable(
             db,
-            { shareableId: skillId, viewerUserId, now },
+            { shareableId: skillId, viewerUserId: viewer.id, now },
             (shareable) =>
               shareable.select(displayTitleSql('shareables').as('title')),
           )
@@ -641,6 +649,7 @@ export async function versionSkillLabels(
       )
     ).flat(),
   )
+  const catalogIds = await catalogSkillIds(db, viewer, [...titles.keys()], now)
   return new Map(
     rows.flatMap((row) =>
       row.number !== null && titles.has(row.skill_shareable_id)
@@ -652,10 +661,29 @@ export async function versionSkillLabels(
                 name: row.name,
                 title: titles.get(row.skill_shareable_id)!,
                 version: row.number,
+                opens: catalogIds.has(row.skill_shareable_id)
+                  ? 'catalog'
+                  : 'file',
               },
             ] as const,
           ]
         : [],
     ),
   )
+}
+
+async function catalogSkillIds(
+  db: Kysely<DB>,
+  viewer: SessionUser,
+  skillIds: ReadonlyArray<string>,
+  now: string,
+): Promise<Set<string>> {
+  if (skillIds.length === 0) return new Set()
+  if (!(await isFlagOn('skills', { workspaceId: viewer.workspaceId })))
+    return new Set()
+  const rows = await catalogSkills(db, { user: viewer, agent: null }, now)
+    .select('shareables.id')
+    .where('shareables.id', 'in', skillIds)
+    .execute()
+  return new Set(rows.map((row) => row.id))
 }

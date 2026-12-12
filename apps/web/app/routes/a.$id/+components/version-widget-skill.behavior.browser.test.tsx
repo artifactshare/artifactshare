@@ -25,6 +25,7 @@ const followed: VersionRow = {
     name: 'jtcc-design',
     title: 'JTCC標準デザイン',
     version: 2,
+    opens: 'catalog',
   },
 }
 const plain: VersionRow = {
@@ -65,7 +66,7 @@ test('the version chip names the skill title the displayed version followed and 
     .toBeVisible()
   await expect
     .element(page.getByRole('link', { name: 'Open skill' }))
-    .toHaveAttribute('href', '/a/skill-1')
+    .toHaveAttribute('href', '/skills/skill-1')
   await expect
     .element(page.getByRole('button', { name: 'Close' }))
     .toHaveFocus()
@@ -74,6 +75,19 @@ test('the version chip names the skill title the displayed version followed and 
   await expect.element(chip).toHaveFocus()
   await expect
     .element(page.getByText('This version followed JTCC標準デザイン v2.'))
+    .not.toBeInTheDocument()
+})
+
+test('a viewer who cannot use the skill is sent to its file, and told so', async () => {
+  render([{ ...followed, skill: { ...followed.skill!, opens: 'file' } }])
+  await userEvent.click(
+    page.getByRole('button', { name: 'Skill: JTCC標準デザイン v2' }),
+  )
+  await expect
+    .element(page.getByRole('link', { name: 'Open skill file' }))
+    .toHaveAttribute('href', '/a/skill-1')
+  await expect
+    .element(page.getByText(/redo it with another skill/))
     .not.toBeInTheDocument()
 })
 
