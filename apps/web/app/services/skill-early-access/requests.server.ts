@@ -76,6 +76,7 @@ export type ApplicantWorkspace = {
   plan: BillingPlan
   memberCount: number
   request: EarlyAccessRequest | null
+  requesterLocale: string | null
 }
 
 export type SubmitResult =
@@ -265,19 +266,25 @@ export async function loadApplicantWorkspaces(
     requestIds.length === 0
       ? []
       : await db
-          .selectFrom('skill_early_access_requests')
-          .selectAll()
-          .where('id', 'in', requestIds)
+          .selectFrom('skill_early_access_requests as r')
+          .leftJoin('users as ru', 'ru.id', 'r.requested_by_user_id')
+          .selectAll('r')
+          .select('ru.locale as requester_locale')
+          .where('r.id', 'in', requestIds)
           .execute()
-  const byId = new Map(requests.map((row) => [row.id, toRequest(row)]))
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    role: row.role,
-    plan: row.plan,
-    memberCount: Number(row.member_count),
-    request: row.request_id ? (byId.get(row.request_id) ?? null) : null,
-  }))
+  const byId = new Map(requests.map((row) => [row.id, row]))
+  return rows.map((row) => {
+    const request = row.request_id ? byId.get(row.request_id) : undefined
+    return {
+      id: row.id,
+      name: row.name,
+      role: row.role,
+      plan: row.plan,
+      memberCount: Number(row.member_count),
+      request: request ? toRequest(request) : null,
+      requesterLocale: request?.requester_locale ?? null,
+    }
+  })
 }
 
 export async function loadWorkspaceManagers(

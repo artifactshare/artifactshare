@@ -9,6 +9,7 @@ import { cn } from '~/lib/utils'
 import { userContext } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import {
+  applicantLocale,
   decisionEmail,
   planLabel,
   sendDecisionEmail,
@@ -40,11 +41,6 @@ const ROLE_LABEL = {
   owner: '所有者',
   admin: '管理者',
   member: 'メンバー',
-} as const
-
-const DECLINE_TEMPLATE = {
-  ja: 'いまは社内で AI を使って資料を作っているワークスペースから順に有効にしています。',
-  en: 'For now, we are turning skills on first for workspaces that already make documents with AI.',
 } as const
 
 function notFound() {
@@ -91,10 +87,6 @@ const dateTime = new Intl.DateTimeFormat('ja-JP', {
   hourCycle: 'h23',
 })
 
-function applicantLocale(locale: string | null): 'ja' | 'en' {
-  return locale?.toLowerCase().startsWith('ja') ? 'ja' : 'en'
-}
-
 export async function loader({ url, context }: Route.LoaderArgs) {
   if (!opsUserId(context)) throw notFound()
   const tab =
@@ -110,7 +102,10 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     id ? loadOpsDetail(db, id, now) : Promise.resolve(null),
   ])
   const declineReason = detail
-    ? DECLINE_TEMPLATE[applicantLocale(detail.applicant.locale)]
+    ? t(
+        applicantLocale(detail.applicant.locale),
+        'skillsEarlyAccess.declineTemplate',
+      )
     : ''
   return {
     tab:
@@ -308,7 +303,7 @@ function RequestTable({ data }: { data: LoaderData }) {
       </p>
     )
   return (
-    <table className="w-full self-start border-collapse tabular-nums">
+    <table className="w-full border-collapse self-start tabular-nums">
       <thead>
         <tr className="text-muted-foreground border-border border-b text-left text-xs">
           <th className="px-3 py-2.5 font-medium">ワークスペース</th>

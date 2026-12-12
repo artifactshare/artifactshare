@@ -416,15 +416,16 @@ function StatusView({ status, email }: { status: StatusCard; email: string }) {
         <StatusHeader
           icon={InfoIcon}
           tone="no"
-          title={t('skillsEarlyAccess.declined.title')}
-        >
-          {t('skillsEarlyAccess.declined.body', {
+          title={t('skillsEarlyAccess.declined.title', {
             workspace: status.workspaceName,
           })}
+        >
+          {status.reason.kind === 'template' ? (
+            t('skillsEarlyAccess.declineTemplate')
+          ) : (
+            <span lang={status.reason.lang}>{status.reason.text}</span>
+          )}
         </StatusHeader>
-        <p className="text-sm">
-          {t('skillsEarlyAccess.declined.reason', { reason: status.reason })}
-        </p>
         <p className={metaClassName}>
           {t('skillsEarlyAccess.declined.againBefore', {
             date: status.reapplyOn,
@@ -562,7 +563,9 @@ function optionLabel(
   if (blocked?.kind === 'pending')
     return t('skillsEarlyAccess.workspaceOptionPending', { name: option.name })
   if (blocked?.kind === 'approved')
-    return t('skillsEarlyAccess.workspaceOptionApproved', { name: option.name })
+    return t('skillsEarlyAccess.workspaceOptionApproved', {
+      name: option.name,
+    })
   if (blocked?.kind === 'declined')
     return t('skillsEarlyAccess.workspaceOptionDeclined', {
       name: option.name,

@@ -70,7 +70,7 @@ export async function postSubmissionToSlack(
   }
 }
 
-function emailLocale(locale: string | null): Locale {
+export function applicantLocale(locale: string | null): Locale {
   return locale?.toLowerCase().startsWith('ja') ? 'ja' : 'en'
 }
 
@@ -87,7 +87,7 @@ export function decisionEmail(
   notice: DecisionNotice,
   origin: string,
 ): { subject: string; text: string } {
-  const locale = emailLocale(notice.applicantLocale)
+  const locale = applicantLocale(notice.applicantLocale)
   const name = notice.applicantName?.trim() || notice.applicantEmail
   const workspace = notice.workspaceName.replace(/[\r\n]+/g, ' ')
   const skillsUrl = new URL('/settings/general#skills', origin).toString()

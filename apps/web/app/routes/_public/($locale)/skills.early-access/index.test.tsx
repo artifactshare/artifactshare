@@ -221,10 +221,22 @@ describe('skills early access page', () => {
       `UPDATE skill_early_access_requests SET status = 'declined', decline_reason = 'Not yet.', decided_at = '${new Date().toISOString()}'`,
     )
     const declined = render(await load('', 'owner'))
-    expect(declined).toContain('今回は見送りました')
-    expect(declined).toContain('理由: Not yet.')
+    expect(declined).toContain('Sample Incの申し込みは今回見送りました')
+    expect(declined).toContain('<span lang="ja">Not yet.</span>')
     expect(declined).toContain('support@artifactshare.com')
     expect(statusOf(await submit('owner', valid))).toBe(409)
+
+    sqlite.exec(
+      `UPDATE skill_early_access_requests SET decline_reason = 'For now, we are turning skills on first for workspaces that already make documents with AI.'`,
+    )
+    const template = await load('', 'owner')
+    expect(render(template)).toContain(
+      'いまは社内で AI を使って資料を作っているワークスペースから順に有効にしています。',
+    )
+    expect(render(template, null, 'en')).toContain(
+      'For now, we are turning skills on first for workspaces that already make documents with AI.',
+    )
+    expect(render(template, null, 'en')).not.toContain('いまは社内で')
 
     sqlite.exec(
       `UPDATE skill_early_access_requests SET status = 'approved', decline_reason = NULL`,

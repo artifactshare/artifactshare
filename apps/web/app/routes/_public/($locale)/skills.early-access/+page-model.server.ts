@@ -1,4 +1,5 @@
-import type { Locale } from '~/i18n/messages'
+import { SUPPORTED_LOCALES, type Locale } from '~/i18n/messages'
+import { t } from '~/lib/i18n'
 import type {
   EarlyAccessAiTool,
   EarlyAccessUseCase,
@@ -7,7 +8,10 @@ import {
   reapplyAt,
   type ApplicantWorkspace,
 } from '~/services/skill-early-access/requests.server'
-import { planLabel } from '~/services/skill-early-access/notifications.server'
+import {
+  applicantLocale,
+  planLabel,
+} from '~/services/skill-early-access/notifications.server'
 
 export type StatusCard =
   | {
@@ -21,9 +25,13 @@ export type StatusCard =
   | {
       kind: 'declined'
       workspaceName: string
-      reason: string
+      reason: DeclineReason
       reapplyOn: string
     }
+
+type DeclineReason =
+  | { kind: 'template' }
+  | { kind: 'written'; text: string; lang: Locale }
 
 export type WorkspaceOption = {
   id: string
@@ -82,6 +90,22 @@ function dateFormatter(
 }
 
 type Blocked = WorkspaceOption['blocked']
+
+const DECLINE_TEMPLATES = new Set<string>(
+  SUPPORTED_LOCALES.map((locale) =>
+    t(locale, 'skillsEarlyAccess.declineTemplate'),
+  ),
+)
+
+function declineReason(text: string, requesterLocale: string | null) {
+  return DECLINE_TEMPLATES.has(text.trim())
+    ? { kind: 'template' as const }
+    : {
+        kind: 'written' as const,
+        text,
+        lang: applicantLocale(requesterLocale),
+      }
+}
 
 function blockedBy(workspace: ApplicantWorkspace, nowIso: string): Blocked {
   const request = workspace.request
@@ -151,7 +175,7 @@ export function applicantPageModel(input: {
       statuses.push({
         kind: 'declined',
         workspaceName: workspace.name,
-        reason: request.declineReason,
+        reason: declineReason(request.declineReason, workspace.requesterLocale),
         reapplyOn: day.format(new Date(blocked.reapplyOn)),
       })
   }
