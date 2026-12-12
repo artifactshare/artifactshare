@@ -69,6 +69,7 @@ export async function loader({
       email: user.email,
       homeWorkspaceId: user.workspaceId,
       editRequestId: url.searchParams.get('edit'),
+      source,
       chosenWorkspaceId: url.searchParams.get('workspace'),
       pageUrl: new URL(pagePath, url.origin).toString(),
       switchAccountHref: signInHref(returnPath),

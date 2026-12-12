@@ -17,6 +17,7 @@ export type StatusCard =
   | {
       kind: 'pending'
       requestId: string
+      editHref: string
       workspaceId: string
       workspaceName: string
       submittedAt: string
@@ -50,6 +51,7 @@ export type EarlyAccessFormModel = {
   selectedWorkspaceId: string | null
   editing: {
     requestId: string
+    cancelHref: string
     useCases: EarlyAccessUseCase[]
     aiTools: EarlyAccessAiTool[]
     note: string
@@ -91,6 +93,14 @@ function dateFormatter(
 
 type Blocked = WorkspaceOption['blocked']
 
+function pageHref(source: string | null, edit?: string): string {
+  const params = new URLSearchParams()
+  if (source) params.set('from', source)
+  if (edit) params.set('edit', edit)
+  const query = params.toString()
+  return query ? `?${query}` : '.'
+}
+
 const DECLINE_TEMPLATES = new Set<string>(
   SUPPORTED_LOCALES.map((locale) =>
     t(locale, 'skillsEarlyAccess.declineTemplate'),
@@ -125,6 +135,7 @@ export function applicantPageModel(input: {
   email: string
   homeWorkspaceId: string
   editRequestId: string | null
+  source: string | null
   chosenWorkspaceId: string | null
   pageUrl: string
   switchAccountHref: string
@@ -161,6 +172,7 @@ export function applicantPageModel(input: {
       statuses.push({
         kind: 'pending',
         requestId: request.id,
+        editHref: pageHref(input.source, request.id),
         workspaceId: workspace.id,
         workspaceName: workspace.name,
         submittedAt: minute.format(new Date(request.updatedAt)),
@@ -220,6 +232,7 @@ export function applicantPageModel(input: {
             editing: editRequest
               ? {
                   requestId: editRequest.id,
+                  cancelHref: pageHref(input.source),
                   useCases: editRequest.useCases,
                   aiTools: editRequest.aiTools,
                   note: editRequest.note ?? '',

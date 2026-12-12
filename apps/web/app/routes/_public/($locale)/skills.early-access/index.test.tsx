@@ -231,6 +231,16 @@ describe('skills early access page', () => {
     })
     expect(render(editing)).toContain('内容を更新する')
 
+    const fromRelease = await load('?from=release-note', 'owner')
+    expect(render(fromRelease)).toContain(
+      `?from=release-note&amp;edit=${requestId}"`,
+    )
+    const editingFromRelease = await load(
+      `?from=release-note&edit=${requestId}`,
+      'owner',
+    )
+    expect(render(editingFromRelease)).toMatch(/href="\/?\?from=release-note"/)
+
     const updated = await submit('owner', [...valid, ['useCases', 'minutes']])
     expect(statusOf(updated)).toBe(303)
     expect(fetchMock).toHaveBeenCalledTimes(1)

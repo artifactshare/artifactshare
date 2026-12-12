@@ -387,7 +387,7 @@ function StatusView({ status, email }: { status: StatusCard; email: string }) {
           <Steps submittedAt={status.submittedAt} />
           <Inline gap="2" wrap>
             <Button asChild variant="outline" size="sm">
-              <Link to={`?edit=${encodeURIComponent(status.requestId)}`}>
+              <Link to={status.editHref}>
                 {t('skillsEarlyAccess.pending.edit')}
               </Link>
             </Button>
@@ -704,7 +704,9 @@ function ApplicationForm({
           </Button>
           {form.editing ? (
             <Button asChild variant="ghost" size="lg">
-              <Link to=".">{t('skillsEarlyAccess.cancel')}</Link>
+              <Link to={form.editing.cancelHref}>
+                {t('skillsEarlyAccess.cancel')}
+              </Link>
             </Button>
           ) : null}
         </Inline>
