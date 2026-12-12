@@ -125,7 +125,7 @@
   "team.bots.add.nameRequired": "Enter a bot name.",
   "team.bots.add.nameTooLong": "Bot name must be 30 characters or fewer.",
   "team.bots.add.nameInvalidCharacters": "Bot name can't include line breaks, tabs, or invisible characters.",
-  "team.bots.add.nameHint": "Up to 30 characters.",
+  "team.bots.add.nameHint": "Use 30 characters or fewer.",
   "team.bots.add.creating": "Creating…",
   "team.bots.add.success": "Created {name}.",
   "history.scheduledUpdate": "Scheduled update",
