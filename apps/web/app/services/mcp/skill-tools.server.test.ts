@@ -311,17 +311,23 @@ test('get_skill with no default lists the workspace skills to choose from, and r
       {
         id: skill.id,
         name: 'weekly-report',
+        title: 'weekly-report',
         description: "Writes the weekly report from the team's notes.",
       },
     ],
     more_candidates: false,
   })
   expect(none.content[0]!.text).toContain(
-    `weekly-report (skill_id ${skill.id})`,
+    `weekly-report (name weekly-report, skill_id ${skill.id})`,
   )
   expect(byName.structuredContent?.source).toBe('requested')
   expect(byName.structuredContent?.skill).toMatchObject({ id: skill.id })
-  expect(unknown.isError).toBe(true)
+  expect(unknown.structuredContent).toMatchObject({
+    skill: null,
+    name_match: 'none',
+    candidates: [{ id: skill.id }],
+  })
+  expect(unknown.content[0]!.text).toContain('Ask the user which skill')
 })
 
 test("get_skill falls back to the workspace's default skill", async () => {

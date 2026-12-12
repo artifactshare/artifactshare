@@ -34,12 +34,13 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
   const id = ArtifactIdSchema.safeParse(params.id)
   const query = SkillGetQuerySchema.safeParse({
     version: url.searchParams.get('version') ?? undefined,
+    choice: url.searchParams.get('choice') ?? undefined,
   })
   if (!id.success) return skillReadErrorResponse({ kind: 'not-found' })
   if (!query.success)
     return errorResponse(
       'invalid-query',
-      'version must be a positive version number.',
+      'version must be a positive version number, and choice default or chosen.',
       400,
     )
 
@@ -53,6 +54,8 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
       },
       id.data,
       query.data.version ?? null,
+      // compat: CLI 0.27.0 and older send no choice; their reads were checked as default reads.
+      query.data.choice ?? 'default',
     ),
   )
   if (result.kind !== 'ok') return skillReadErrorResponse(result)

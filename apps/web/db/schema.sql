@@ -864,6 +864,10 @@ CREATE INDEX skill_sources_followed_at ON skill_sources(followed_at) WHERE follo
 -- workspace, else the workspace's default in workspace_skill_settings (set by
 -- its admins, who also choose there whether GitHub skills follow by default). skill_reads logs each time an agent gets a skill; surface is
 -- cli | mcp, and agent_profile_id is a log value without a foreign key.
+-- choice is 'default' when the server resolved the skill as the default (or
+-- as the skill the file's previous version followed), 'chosen' when the agent
+-- asked for one skill. skill_declines logs the user's instruction to write
+-- without any skill, given at the same step.
 -- ────────────────────────────────────────────────
 
 CREATE TABLE project_default_skills (
@@ -899,11 +903,21 @@ CREATE TABLE skill_reads (
   version_id         TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
   surface            TEXT NOT NULL CHECK (surface IN ('cli', 'mcp')),
   agent_profile_id   TEXT,
-  read_at            TEXT NOT NULL
+  read_at            TEXT NOT NULL,
+  choice             TEXT NOT NULL DEFAULT 'default' CHECK (choice IN ('default', 'chosen'))
 );
 CREATE INDEX skill_reads_user_id_read_at ON skill_reads(user_id, read_at);
 CREATE INDEX skill_reads_skill_shareable_id ON skill_reads(skill_shareable_id);
 CREATE INDEX skill_reads_version_id ON skill_reads(version_id);
+
+CREATE TABLE skill_declines (
+  id               TEXT PRIMARY KEY,
+  user_id          TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  surface          TEXT NOT NULL CHECK (surface IN ('cli', 'mcp')),
+  agent_profile_id TEXT,
+  declined_at      TEXT NOT NULL
+);
+CREATE INDEX skill_declines_user_id_declined_at ON skill_declines(user_id, declined_at);
 
 -- ────────────────────────────────────────────────
 -- version_skills

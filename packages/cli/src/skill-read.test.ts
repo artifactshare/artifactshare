@@ -72,7 +72,7 @@ type SkillBody = Awaited<ReturnType<typeof skillBody>>
 function skillServer(
   served: Served[],
   overrides: {
-    defaultSkill?: { source: string; skill: { id: string; name: string } }
+    defaultSkill?: Record<string, unknown>
     skill?: (body: SkillBody) => SkillBody
     file?: (path: string) => { status: number; body: string } | undefined
   } = {},
@@ -184,8 +184,111 @@ test('skill get --project reads the default skill of a project found by name', a
     [
       'GET /api/cli/projects',
       'GET /api/cli/skills/default?workspace_default=1&project_id=prj1',
-      'GET /api/cli/skills/skl1234567',
+      'GET /api/cli/skills/skl1234567?choice=default',
     ],
+  )
+})
+
+test('skill get --name, --artifact, and --none ask the server to choose, and a named skill is read as chosen', async () => {
+  const cases = [
+    {
+      args: ['--name', '週報'],
+      answer: {
+        source: 'requested',
+        skill: { id: 'skl1234567', name: 'weekly-report' },
+      },
+      urls: [
+        '/api/cli/skills/default?workspace_default=1&name=%E9%80%B1%E5%A0%B1',
+        '/api/cli/skills/skl1234567?choice=chosen',
+      ],
+    },
+    {
+      args: ['--artifact', 'doc1234567'],
+      answer: {
+        source: 'artifact',
+        skill: { id: 'skl1234567', name: 'weekly-report' },
+      },
+      urls: [
+        '/api/cli/skills/default?workspace_default=1&artifact_id=doc1234567',
+        '/api/cli/skills/skl1234567?choice=default',
+      ],
+    },
+    {
+      args: ['--none'],
+      answer: { source: null, skill: null },
+      urls: ['/api/cli/skills/default?workspace_default=1&none=1'],
+    },
+  ] as const
+  for (const { args, answer, urls } of cases) {
+    const served: Served[] = []
+    await withServer(
+      skillServer(served, { defaultSkill: answer }),
+      async (baseUrl) => {
+        const result = await runAsync(
+          ['skill', 'get', ...args, '--base-url', baseUrl, '--json'],
+          env(),
+        )
+        const payload = expectSuccess(result, 'skill get')
+        assert.equal(payload.data.source, answer.source)
+        assert.equal(payload.data.project_id, null)
+      },
+    )
+    assert.deepEqual(
+      served.map((request) => request.url),
+      urls,
+    )
+  }
+})
+
+test('skill get --name passes on that the name matched several skills', async () => {
+  const served: Served[] = []
+  const candidates = [
+    {
+      id: 'skl1234567',
+      name: 'weekly-report',
+      title: 'テンプレート',
+      description: 'A.',
+    },
+    {
+      id: 'skl7654321',
+      name: 'memo',
+      title: 'テンプレート',
+      description: 'B.',
+    },
+  ]
+  await withServer(
+    skillServer(served, {
+      defaultSkill: {
+        source: null,
+        skill: null,
+        candidates,
+        more_candidates: false,
+        name_match: 'many',
+      },
+    }),
+    async (baseUrl) => {
+      const result = await runAsync(
+        [
+          'skill',
+          'get',
+          '--name',
+          'テンプレート',
+          '--base-url',
+          baseUrl,
+          '--json',
+        ],
+        env(),
+      )
+      assert.deepEqual(expectSuccess(result, 'skill get').data, {
+        source: null,
+        project_id: null,
+        skill_id: null,
+        candidates,
+        more_candidates: false,
+        name_match: 'many',
+        skill: null,
+      })
+    },
   )
 })
 
@@ -224,7 +327,11 @@ test('skill get refuses a skill with --project, and --skill-version without a sk
   for (const [args, message] of [
     [
       ['skl1234567', '--project', 'prj1'],
-      'Pass a skill or --project, not both.',
+      'Pass only one of a skill, --name, --artifact, --project, or --none.',
+    ],
+    [
+      ['--name', 'memo', '--none'],
+      'Pass only one of a skill, --name, --artifact, --project, or --none.',
     ],
     [['--skill-version', '2'], '--skill-version needs a skill.'],
     [
@@ -363,7 +470,7 @@ test('skill path fills a verified folder, reuses it, and repairs it after tamper
     assert.equal(hit.data.cache, 'hit')
     assert.deepEqual(
       served.map((request) => request.url),
-      ['/api/cli/skills/skl1234567'],
+      ['/api/cli/skills/skl1234567?choice=chosen'],
     )
 
     await writeFile(join(folder, 'scripts/count_words.py'), 'print("x")\n')
@@ -502,7 +609,7 @@ test('skill path refuses a skill whose scripts are not approved here, even when 
   )
   assert.deepEqual(
     served.map((request) => request.url),
-    ['/api/cli/skills/skl1234567'],
+    ['/api/cli/skills/skl1234567?choice=chosen'],
   )
   assert.equal(await pathExists(folder), true)
 })

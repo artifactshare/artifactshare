@@ -3,6 +3,13 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.28.0 - 2026-12-12
+
+- Read the skill the user names. `skill get --name <name>` (also `skill file` and `skill path`) finds a skill by its name or its title, ignoring case and full-width letters. A skill read this way is used as it is: the check after `share`, `update`, and `append` reports `chosen` and no longer asks to rewrite it with the destination's default. When no skill or several match, `data.skill` is null, `data.name_match` is `none` or `many`, and `data.candidates` lists the skills to ask the user about, now with each skill's `title`.
+- Keep an update on the skill its file followed. `skill get --artifact <file>` reads the skill the file's latest version followed (`source: "artifact"`), else the defaults of the file's project. The check after `update` and `append` now compares with the skill the previous version followed before the destination's default.
+- `skill get --none` records that the user asked to write without any skill, so the next share is not tied to a skill and not checked, even without `--without-skill`.
+- A skill given by ID reads as chosen by the user, so the check no longer asks to rewrite it with the default. Update the bundled skill to version 79.
+
 ## 0.27.0 - 2026-12-11
 
 - Read the workspace's default skill. `skill get`, `skill file`, and `skill path` without a skill follow the project's default, then your own, then the workspace's (`source: "workspace"`). When none is set, `skill get --json` lists skills of the workspace you can open in `data.candidates` (`id` / `name` / `description`, up to 20; `more_candidates` says whether more exist).

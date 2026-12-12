@@ -16,6 +16,7 @@ import {
   commandPathsFromHelp,
   extractCommandExamples,
   generateSurface,
+  inputParityErrors,
   parseHelp,
   validateCommandCoverage,
   validateDocumentExamples,
@@ -288,6 +289,7 @@ const validMatrix = (overrides = {}) => ({
         share: ['--json', '--token'],
       },
       mcp_tools: ['share_artifact'],
+      input_parity: { mcp_to_cli: { content: '<positional>' } },
       contracts: ['contract'],
       surfaces: {
         cli_help: { kind: 'generated', source: 'cli.js', identifier: 'share' },
@@ -1256,4 +1258,49 @@ export function register(server) {
   assert.deepEqual(mcpToolSchemaFields(source, 'other_tool', 'inputSchema'), [
     'id',
   ])
+})
+
+test('a capability on both the CLI and MCP must map every input of one to the other', () => {
+  const row = {
+    id: 'cap:skill get',
+    cli_commands: ['skill get'],
+    mcp_tools: ['get_skill'],
+    surfaces: {
+      mcp_tools: {
+        contract_identifiers: { mcp_input: ['skill_id', 'name', 'none'] },
+      },
+    },
+    cli_options: { 'skill get': ['--help', '--json', '--name', '--project'] },
+  }
+  assert.deepEqual(inputParityErrors(row), [
+    'cap:skill get: missing input_parity between get_skill and skill get',
+  ])
+  assert.deepEqual(
+    inputParityErrors({
+      ...row,
+      input_parity: {
+        mcp_to_cli: { skill_id: '<positional>', name: '--name' },
+      },
+    }),
+    [
+      'cap:skill get: MCP input none has no CLI counterpart in input_parity',
+      'cap:skill get: CLI option --project has no MCP counterpart; map it in input_parity.mcp_to_cli or say why in input_parity.cli_only',
+    ],
+  )
+  assert.deepEqual(
+    inputParityErrors({
+      ...row,
+      input_parity: {
+        mcp_to_cli: {
+          skill_id: '<positional>',
+          name: '--name',
+          none: '--none',
+        },
+        cli_only: { '--project': 'MCP passes project_id to another tool' },
+      },
+    }),
+    [
+      'cap:skill get: input_parity maps none to --none, which the CLI does not have',
+    ],
+  )
 })

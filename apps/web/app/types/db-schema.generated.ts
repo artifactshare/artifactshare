@@ -641,8 +641,16 @@ export interface SchemaColumns {
     visibility: 'notnull'
     workspace_id: 'notnull'
   }
+  skill_declines: {
+    agent_profile_id: 'nullable'
+    declined_at: 'notnull'
+    id: 'notnull'
+    surface: 'notnull'
+    user_id: 'notnull'
+  }
   skill_reads: {
     agent_profile_id: 'nullable'
+    choice: 'notnull'
     id: 'notnull'
     read_at: 'notnull'
     skill_shareable_id: 'notnull'

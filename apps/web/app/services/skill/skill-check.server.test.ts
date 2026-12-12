@@ -107,11 +107,19 @@ function versionSkills() {
 
 async function cliRead(
   skillId: string,
-  options: { version?: number; authority?: CliAuthority } = {},
+  options: {
+    version?: number
+    authority?: CliAuthority
+    choice?: 'default' | 'chosen'
+  } = {},
 ) {
+  const query = new URLSearchParams({
+    ...(options.version ? { version: String(options.version) } : {}),
+    ...(options.choice ? { choice: options.choice } : {}),
+  })
   const response = await skillGetLoader(
     loaderArgs({
-      url: `https://artifactshare.test/api/cli/skills/${skillId}${options.version ? `?version=${options.version}` : ''}`,
+      url: `https://artifactshare.test/api/cli/skills/${skillId}?${query}`,
       params: { id: skillId },
       user: owner,
       authSource: 'bearer',
@@ -267,7 +275,7 @@ describe('CLI shares', () => {
     ])
   })
 
-  test('flag another skill, then match once the default is re-read and the same URL updated', async () => {
+  test('flag another skill read as the default, then follow the skill read by id for the update at the same URL', async () => {
     const report = await publishSkillFolder(owner)
     const memo = await publishSkillFolder(owner, MEMO_FOLDER)
     setProjectDefault(report.id)
@@ -286,9 +294,9 @@ describe('CLI shares', () => {
       `update ${shared.id} <path> --expected-version ${shared.versionId}`,
     )
 
-    await cliRead(report.id)
+    await cliRead(report.id, { choice: 'chosen' })
     const updated = await cliUpdate(shared.id)
-    expect(updated.skill_check?.status).toBe('match')
+    expect(updated.skill_check?.status).toBe('chosen')
     expect(
       versionSkills().map((row) => [row.version_id, row.skill_shareable_id]),
     ).toEqual(
