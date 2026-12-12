@@ -58,7 +58,7 @@ jobs:
         # one fails, so a red run names each feature that broke.
         run: |
           failed=()
-          for journey in cli-share-view home-upload comments sharing projects viewer-notices settings-billing bot-project-roles bot-owner move-project-audience skills-discovery skills-settings; do
+          for journey in cli-share-view home-upload comments sharing projects viewer-notices settings-billing bot-project-roles bot-owner move-project-audience skills-discovery skills-settings skills-create; do
             started=$SECONDS
             if node ".claude/skills/verify-artifactshare/scripts/journeys/$journey.mjs" --run "$VERIFY_RUN"; then
               echo "journey $journey passed in $((SECONDS - started))s"
