@@ -131,6 +131,12 @@ const postButton = () =>
   page.getByRole('button', { name: copy('skills.publish.submit'), exact: true })
 const postingButton = () =>
   page.getByRole('button', { name: copy('skills.publish.submitting') })
+const checkingButton = () =>
+  page.getByRole('button', { name: copy('skills.publish.checking') })
+const followChoice = () =>
+  page.getByRole('radio', {
+    name: new RegExp(`^${escaped(copy('skills.publish.follow.on'))}`),
+  })
 const cancelButton = () =>
   page.getByRole('button', { name: copy('skills.publish.cancel') })
 const found = () =>
@@ -258,24 +264,78 @@ test('a problem GitHub reports lands on the field in Japanese, is read again on 
   expect(checked).toHaveLength(2)
 })
 
-test('a submit while GitHub is being read waits for the answer, then posts once', async () => {
+test('Post before GitHub is read shows what was found and the choices, and posts only when pressed again', async () => {
   const answer = held<SkillSourceCheck>()
   const { checked, posted } = await mount({ check: () => answer.promise })
   await openDialog()
 
   await urlField().fill(FOLDER)
   await postButton().click()
-  await postButton().click()
   await expect
-    .element(page.getByText(copy('skills.publish.github.loading')))
-    .toBeVisible()
+    .element(checkingButton())
+    .toHaveAttribute('aria-disabled', 'true')
+  await expect
+    .element(
+      dialog()
+        .getByRole('status')
+        .filter({ hasText: copy('skills.publish.checking') }),
+    )
+    .toBeInTheDocument()
+  await expect.element(urlField()).toHaveAttribute('readonly')
+  clickWithoutFocus(checkingButton())
   expect(posted).toHaveLength(0)
 
   answer.release(FOUND)
+  await expect.element(found()).toHaveFocus()
+  await expect.element(followChoice()).toBeChecked()
+  await userEvent.tab()
+  await expect.element(followChoice()).toHaveFocus()
+  expect(checked).toEqual([FOLDER])
+  expect(posted).toHaveLength(0)
+
+  await postButton().click()
   await expect.element(page.getByText('The posted skill')).toBeVisible()
   expect(checked).toEqual([FOLDER])
   expect(posted).toHaveLength(1)
   expect(posted[0]?.get('source')).toBe(FOLDER)
+  expect(posted[0]?.get('follow')).toBe('follow')
+})
+
+test('Enter while GitHub is being read waits on the same read, then shows the result without posting', async () => {
+  const answer = held<SkillSourceCheck>()
+  const { checked, posted } = await mount({ check: () => answer.promise })
+  await openDialog()
+
+  await urlField().fill(FOLDER)
+  await userEvent.tab()
+  await expect
+    .element(page.getByText(copy('skills.publish.github.loading')))
+    .toBeVisible()
+  await urlField().click()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(checkingButton()).toBeVisible()
+  expect(posted).toHaveLength(0)
+
+  answer.release(FOUND)
+  await expect.element(found()).toHaveFocus()
+  await userEvent.tab()
+  await expect.element(followChoice()).toHaveFocus()
+  expect(checked).toEqual([FOLDER])
+  expect(posted).toHaveLength(0)
+})
+
+test('Post before GitHub is read puts focus on the field when GitHub reports a problem', async () => {
+  const { checked, posted } = await mount({
+    check: async () => ({ ok: false, problem: 'folder-not-found' }),
+  })
+  await openDialog()
+
+  await urlField().fill(FOLDER)
+  await postButton().click()
+  await expect.element(urlField()).toHaveFocus()
+  await expectFieldError('skills.publish.problem.folderNotFound')
+  expect(checked).toEqual([FOLDER])
+  expect(posted).toHaveLength(0)
 })
 
 test('a lost connection keeps the dialog and the URL, says so in view on a phone, and lets the person try again', async () => {

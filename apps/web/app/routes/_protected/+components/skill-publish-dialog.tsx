@@ -16,9 +16,10 @@ import {
   SparkleIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
-import { useId, useState } from 'react'
+import { useId, useState, type Ref } from 'react'
 import { Link, useFetcher, type FetcherWithComponents } from 'react-router'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
+import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { SubmitButton } from '~/components/form/submit-button'
 import { Stack } from '~/components/layout/stack'
 import { Alert, AlertTitle } from '~/components/ui/alert'
@@ -46,7 +47,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { useForm, useIntent } from '~/lib/forms'
-import { parseGitHubFolder } from '~/lib/github-folder'
 import {
   readSkillSourceCheck,
   SKILL_PUBLISH_INTENT,
@@ -57,6 +57,7 @@ import {
   type SkillSourceCheck,
 } from '~/lib/skill-source-form'
 import { useSettingsFormResult } from '../settings/+lib/settings-form-result'
+import { cn } from '~/lib/utils'
 import { SKILL_STARTERS } from '../+lib/skill-starters'
 import { skillLinkClassName } from './skill-catalog'
 
@@ -68,6 +69,7 @@ const SOURCE_INTENTS = {
   check: defineIntent<(name: string) => void>({
     touch: ({ name, payload }) => name === payload,
   }),
+  review: defineIntent<() => void>({ touch: () => true }),
 }
 
 const REFUSAL_KEYS = {
@@ -83,6 +85,7 @@ type FoundSource = Extract<SkillSourceCheck, { ok: true }>
 type SourceCheck = {
   source: string
   answer: SkillSourceCheck | 'checking' | 'interrupted'
+  fromPost: boolean
 }
 
 const footerClassName =
@@ -109,6 +112,21 @@ function settledAnswer(check: SourceCheck | null, source: string) {
   return check?.source === source && typeof check.answer === 'object'
     ? check.answer
     : null
+}
+
+function leavesSourceForCheck(event: {
+  target: { name: string }
+  relatedTarget: EventTarget | null
+}) {
+  return (
+    event.target.name === SOURCE_FIELD &&
+    sourceInput()?.value.trim() !== '' &&
+    !(event.relatedTarget instanceof HTMLButtonElement)
+  )
+}
+
+function focusNode(node: HTMLElement | null) {
+  node?.focus()
 }
 
 function isPaste(event: { nativeEvent: Event }) {
@@ -216,14 +234,101 @@ function GitHubSourceForm({
     publish.data,
     pending,
   )
+  const sourceCheck = useSourceCheck()
+  const { form, fields, intent } = useForm(skillSourceFormSchema, {
+    id: SOURCE_FORM_ID,
+    lastResult,
+    defaultValue: { source: initialSource },
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
+    intents: SOURCE_INTENTS,
+    onValidate({ intent: trigger, error, schemaValue }) {
+      return schemaValue
+        ? sourceCheck.validate(schemaValue.source, trigger?.type)
+        : error
+    },
+    onBlur(event) {
+      if (leavesSourceForCheck(event)) intent.check(SOURCE_FIELD)
+    },
+    onInput(event) {
+      if (event.target.name !== SOURCE_FIELD) return
+      sourceCheck.edited()
+      if (!isPaste(event)) return
+      event.preventDefault()
+      intent.check(SOURCE_FIELD)
+    },
+  })
+  const typed = useFormData(
+    SOURCE_FORM_ID,
+    (data) => data.get(SOURCE_FIELD) ?? '',
+    { fallback: initialSource },
+  )
+  const current = skillSourceFormSchema.shape.source.safeParse(typed).data
+  const { shown, found, waiting, focusResult } = sourceCheck.view(current)
+
+  return (
+    <publish.Form
+      method="post"
+      action="/skills"
+      className="flex flex-col gap-5"
+      {...formProps(form.props)}
+      aria-busy={pending || waiting || undefined}
+    >
+      <input type="hidden" name="intent" value={SKILL_PUBLISH_INTENT} />
+      <SourceField
+        field={fields.source}
+        readOnly={pending || waiting}
+        focusRef={focusResult && !found ? focusNode : undefined}
+      />
+      {typed.trim() === '' ? (
+        <StarterPicker
+          onPick={(url) => {
+            intent.update({ name: SOURCE_FIELD, value: url })
+            sourceInput()?.focus()
+          }}
+        />
+      ) : (
+        <SourceStatus shown={shown} focusResult={focusResult} />
+      )}
+      {found ? (
+        <PublishOptions
+          key={current}
+          found={found}
+          follow={fields.follow}
+          projectId={fields.projectId}
+          disabled={pending}
+        />
+      ) : null}
+      {outcome ? <PublishRefusal code={outcome.code} /> : null}
+      <PublishFooter
+        busy={pending ? 'posting' : waiting ? 'checking' : null}
+        review={
+          current !== undefined && !found
+            ? { name: form.intentName, value: intent.review.serialize() }
+            : undefined
+        }
+        onCancel={onCancel}
+      />
+    </publish.Form>
+  )
+}
+
+function useSourceCheck() {
   const [check, setCheck] = useState<SourceCheck | null>(null)
   const [readCheck] = useState(() => memoize(readSkillSourceCheck))
   const settle = (source: string, answer: SourceCheck['answer']) =>
     setCheck((current) =>
-      current?.source === source ? { source, answer } : current,
+      current?.source === source ? { ...current, answer } : current,
     )
-  const startCheck = (source: string) => {
-    setCheck({ source, answer: 'checking' })
+  const start = (source: string, fromPost: boolean) => {
+    const current = check?.source === source ? check : null
+    if (current?.answer !== 'checking') readCheck.clearCache()
+    setCheck({
+      source,
+      answer: 'checking',
+      fromPost:
+        fromPost || (current?.answer === 'checking' && current.fromPost),
+    })
     return readCheck(source).then(
       (answer) => {
         settle(source, answer)
@@ -235,90 +340,39 @@ function GitHubSourceForm({
       },
     )
   }
-  const { form, fields, intent } = useForm(skillSourceFormSchema, {
-    id: SOURCE_FORM_ID,
-    lastResult,
-    defaultValue: { source: initialSource },
-    shouldValidate: 'onSubmit',
-    shouldRevalidate: 'onInput',
-    intents: SOURCE_INTENTS,
-    onValidate({ intent: trigger, error, schemaValue }) {
-      if (!schemaValue) return error
-      const { source } = schemaValue
+  return {
+    validate(source: string, trigger: string | undefined) {
+      if (trigger === 'review') return start(source, true)
       const answer = settledAnswer(check, source)
-      if (answer && (answer.ok || trigger?.type !== 'submit'))
-        return checkError(answer)
+      if (answer) return checkError(answer)
       const checking = check?.source === source && check.answer === 'checking'
-      if (trigger?.type === 'validate' && !checking) return null
-      if (answer) readCheck.clearCache()
-      return startCheck(source)
+      if (trigger === 'validate' && !checking) return null
+      return start(source, false)
     },
-    onBlur(event) {
-      if (
-        event.target.name === SOURCE_FIELD &&
-        sourceInput()?.value.trim() &&
-        !(event.relatedTarget instanceof HTMLButtonElement)
-      )
-        intent.check(SOURCE_FIELD)
+    edited() {
+      if (check?.fromPost) setCheck({ ...check, fromPost: false })
     },
-    onInput(event) {
-      if (event.target.name !== SOURCE_FIELD || !isPaste(event)) return
-      event.preventDefault()
-      intent.check(SOURCE_FIELD)
+    view(source: string | undefined) {
+      const shown = check && check.source === source ? check.answer : null
+      const fromPost = check?.fromPost === true
+      return {
+        shown,
+        found: typeof shown === 'object' && shown?.ok ? shown : null,
+        waiting: fromPost && shown === 'checking',
+        focusResult: fromPost && shown !== null && shown !== 'checking',
+      }
     },
-  })
-  const typed = useFormData(
-    SOURCE_FORM_ID,
-    (data) => data.get(SOURCE_FIELD) ?? '',
-    { fallback: initialSource },
-  )
-  const current = parseGitHubFolder(typed)?.source
-  const shown = check && check.source === current ? check.answer : null
-  const found = typeof shown === 'object' && shown?.ok ? shown : null
-
-  return (
-    <publish.Form
-      method="post"
-      action="/skills"
-      className="flex flex-col gap-5"
-      {...formProps(form.props)}
-    >
-      <input type="hidden" name="intent" value={SKILL_PUBLISH_INTENT} />
-      <SourceField field={fields.source} readOnly={pending} />
-      {typed.trim() === '' ? (
-        <StarterPicker
-          onPick={(url) => {
-            intent.update({ name: SOURCE_FIELD, value: url })
-            sourceInput()?.focus()
-          }}
-        />
-      ) : (
-        <div aria-live="polite">
-          {shown === 'checking' ? <CheckingStatus /> : null}
-          {found ? <FoundSkill skill={found.skill} /> : null}
-        </div>
-      )}
-      {found ? (
-        <PublishOptions
-          key={check?.source}
-          found={found}
-          follow={fields.follow}
-          projectId={fields.projectId}
-          disabled={pending}
-        />
-      ) : null}
-      {outcome ? <PublishRefusal code={outcome.code} /> : null}
-      <PublishFooter pending={pending} onCancel={onCancel} />
-    </publish.Form>
-  )
+  }
 }
 
 function SourceField({
   field,
   readOnly,
+  focusRef,
 }: {
   field: FieldMetadata<string, TKey[]>
   readOnly: boolean
+  focusRef: Ref<HTMLInputElement> | undefined
 }) {
   const { t } = useT()
   const error = field.errors?.[0]
@@ -328,6 +382,7 @@ function SourceField({
         {t('skills.publish.github.url')}
       </FieldLabel>
       <Input
+        ref={focusRef}
         id={field.id}
         name={field.name}
         defaultValue={field.defaultValue}
@@ -358,6 +413,26 @@ function SourceField({
         {t('skills.publish.github.help')}
       </p>
     </Field>
+  )
+}
+
+function SourceStatus({
+  shown,
+  focusResult,
+}: {
+  shown: SourceCheck['answer'] | null
+  focusResult: boolean
+}) {
+  return (
+    <div aria-live="polite">
+      {shown === 'checking' ? <CheckingStatus /> : null}
+      {typeof shown === 'object' && shown?.ok ? (
+        <FoundSkill
+          skill={shown.skill}
+          headingRef={focusResult ? focusNode : undefined}
+        />
+      ) : null}
+    </div>
   )
 }
 
@@ -514,13 +589,16 @@ function PublishRefusal({ code }: { code: SkillPublishRefusal }) {
 }
 
 function PublishFooter({
-  pending,
+  busy,
+  review,
   onCancel,
 }: {
-  pending: boolean
+  busy: 'posting' | 'checking' | null
+  review: { name: string; value: string } | undefined
   onCancel: () => void
 }) {
   const { t } = useT()
+  const posting = busy === 'posting'
   return (
     <DialogFooter className={footerClassName}>
       <Link to="/skills/about" className={`${skillLinkClassName} text-sm`}>
@@ -530,7 +608,7 @@ function PublishFooter({
         <Button
           type="button"
           variant="outline"
-          aria-disabled={pending || undefined}
+          aria-disabled={posting || undefined}
           className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
           onClick={onCancel}
         >
@@ -538,16 +616,25 @@ function PublishFooter({
         </Button>
         <SubmitButton
           label={t('skills.publish.submit')}
-          pendingLabel={t('skills.publish.submitting')}
-          pending={pending}
+          pendingLabel={t(
+            posting ? 'skills.publish.submitting' : 'skills.publish.checking',
+          )}
+          pending={busy !== null}
           className="max-sm:min-h-11"
+          {...review}
         />
       </div>
     </DialogFooter>
   )
 }
 
-function FoundSkill({ skill }: { skill: FoundSource['skill'] }) {
+function FoundSkill({
+  skill,
+  headingRef,
+}: {
+  skill: FoundSource['skill']
+  headingRef: Ref<HTMLHeadingElement> | undefined
+}) {
   const { t, tPlural } = useT()
   return (
     <section
@@ -555,8 +642,13 @@ function FoundSkill({ skill }: { skill: FoundSource['skill'] }) {
       className="border-border bg-card rounded-[var(--r-lg)] border p-4"
     >
       <h3
+        ref={headingRef}
         id="skill-source-found"
-        className="text-success m-0 mb-3 flex items-center gap-1.5 text-sm font-semibold"
+        tabIndex={-1}
+        className={cn(
+          'text-success m-0 mb-3 flex items-center gap-1.5 text-sm font-semibold',
+          focusReturnTargetClassName,
+        )}
       >
         <CheckCircleIcon aria-hidden="true" className="size-4 shrink-0" />
         {t('skills.publish.github.found')}

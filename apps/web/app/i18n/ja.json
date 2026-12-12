@@ -2219,6 +2219,7 @@
   "skills.publish.cancel": "キャンセル",
   "skills.publish.close": "閉じる",
   "skills.publish.submit": "投稿",
+  "skills.publish.checking": "確かめています…",
   "skills.publish.submitting": "投稿しています…",
   "skills.publish.problem.invalidSource": "GitHub の URL として読めませんでした。https://github.com/<持ち主>/<リポジトリ>/tree/<ブランチ>/<パス> の形で入れてください。",
   "skills.publish.problem.notSkillFile": "SKILL.md のページか、SKILL.md がある場所の URL を入れてください。",

@@ -2219,6 +2219,7 @@
   "skills.publish.cancel": "Cancel",
   "skills.publish.close": "Close",
   "skills.publish.submit": "Post",
+  "skills.publish.checking": "Checking…",
   "skills.publish.submitting": "Posting…",
   "skills.publish.problem.invalidSource": "This is not a GitHub URL we can read. Enter it like https://github.com/<owner>/<repository>/tree/<branch>/<path>.",
   "skills.publish.problem.notSkillFile": "Enter the URL of SKILL.md or of the folder that holds it.",
