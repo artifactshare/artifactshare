@@ -200,10 +200,10 @@ function SkillsTable({ skills }: { skills: SkillCatalogEntry[] }) {
     <Table className="max-wide:hidden table-fixed">
       <TableHeader>
         <TableRow>
-          <TableHead className="w-[46%]">{t('skills.col.skill')}</TableHead>
-          <TableHead className="w-[20%]">{t('skills.col.audience')}</TableHead>
-          <TableHead className="w-[22%]">{t('skills.col.defaults')}</TableHead>
-          <TableHead className="w-[12%] text-right">
+          <TableHead className="w-5/12">{t('skills.col.skill')}</TableHead>
+          <TableHead className="w-1/5">{t('skills.col.audience')}</TableHead>
+          <TableHead className="w-1/4">{t('skills.col.defaults')}</TableHead>
+          <TableHead className="w-2/15 text-right">
             {t('skills.col.made')}
           </TableHead>
         </TableRow>

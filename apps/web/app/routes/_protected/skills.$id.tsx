@@ -225,22 +225,24 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
               <summary className="text-foreground cursor-pointer text-sm font-medium">
                 {t('skills.detail.dev.title')}
               </summary>
-              <Stack gap="2" className="mt-3">
-                <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
-                  {t('skills.detail.dev.body')}
-                </p>
-                <CopyableCodeBlock
-                  code={`artifactshare skill show ${skill.name}`}
-                  name="shell"
-                  compact
-                  wrap
-                  labels={{
-                    copy: t('skills.copy.copy'),
-                    copied: t('skills.copy.copied'),
-                    failed: t('skills.copy.failed'),
-                  }}
-                />
-              </Stack>
+              <div className="mt-3">
+                <Stack gap="2">
+                  <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
+                    {t('skills.detail.dev.body')}
+                  </p>
+                  <CopyableCodeBlock
+                    code={`artifactshare skill show ${skill.name}`}
+                    name="shell"
+                    compact
+                    wrap
+                    labels={{
+                      copy: t('skills.copy.copy'),
+                      copied: t('skills.copy.copied'),
+                      failed: t('skills.copy.failed'),
+                    }}
+                  />
+                </Stack>
+              </div>
             </details>
           </aside>
         </Stack>
