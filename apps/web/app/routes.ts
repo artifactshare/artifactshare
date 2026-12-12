@@ -91,6 +91,9 @@ const APP_SHELL_PAGES = [
   'routes/_protected/projects.$id',
   'routes/_protected/projects.$id.activity',
   'routes/_protected/projects.$id.files',
+  'routes/_protected/skills',
+  'routes/_protected/skills.about',
+  'routes/_protected/skills.$id',
 ]
 
 /**

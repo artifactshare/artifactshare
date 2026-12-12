@@ -13,7 +13,7 @@ import {
   TooltipTrigger,
 } from '~/components/ui/tooltip'
 import { ProjectsDropdown } from './projects-dropdown'
-import { primaryNavItems, type JoinedProjectNav } from './primary-nav'
+import { primaryNav, type JoinedProjectNav } from './primary-nav'
 
 interface TopbarProps {
   searchResults?: boolean
@@ -21,6 +21,7 @@ interface TopbarProps {
   user: UserInfo
   joinedProjects?: JoinedProjectNav[]
   searchProject?: { id: string; name: string }
+  skills?: boolean
 }
 
 export function Topbar({
@@ -29,6 +30,7 @@ export function Topbar({
   joinedProjects,
   searchProject,
   searchResults = false,
+  skills = false,
 }: TopbarProps) {
   const { t } = useT()
   const location = useLocation()
@@ -51,7 +53,7 @@ export function Topbar({
         )}
         aria-label={t('tb.homeView')}
       >
-        {primaryNavItems.map(([to, key]) =>
+        {primaryNav(skills).map(([to, key]) =>
           to === '/projects' && joinedProjects?.length ? (
             <ProjectsDropdown key={to} joinedProjects={joinedProjects} />
           ) : (

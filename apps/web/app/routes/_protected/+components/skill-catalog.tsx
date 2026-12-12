@@ -1,0 +1,404 @@
+import {
+  ArrowDownIcon,
+  ArrowRightIcon,
+  BuildingIcon,
+  LinkIcon,
+  LockIcon,
+  StackIcon,
+  UserIcon,
+  UsersIcon,
+  type Icon as PhosphorIcon,
+} from '@phosphor-icons/react'
+import { Link } from 'react-router'
+import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
+import { Stack } from '~/components/layout/stack'
+import { Badge } from '~/components/ui/badge'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '~/components/ui/table'
+import { useT } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
+import { cn } from '~/lib/utils'
+import type {
+  SkillAudience,
+  SkillDefaultChain,
+  SkillDefaultPlace,
+} from '~/services/skill/skill-catalog.server'
+
+const SKILL_PUBLISH_COMMAND = 'artifactshare skill publish <folder>'
+
+export const skillLinkClassName =
+  'text-link underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+
+function audienceView(
+  audience: SkillAudience,
+  t: ReturnType<typeof useT>['t'],
+): { icon: PhosphorIcon; label: string } {
+  switch (audience.kind) {
+    case 'workspace':
+      return { icon: BuildingIcon, label: t('skills.audience.workspace') }
+    case 'project':
+      return {
+        icon: StackIcon,
+        label: audience.project
+          ? t('skills.audience.project', { name: audience.project.name })
+          : t('skills.audience.projectHidden'),
+      }
+    case 'people':
+      return { icon: UsersIcon, label: t('skills.audience.people') }
+    case 'only_owner':
+      return {
+        icon: LockIcon,
+        label: t(
+          audience.mine
+            ? 'skills.audience.onlyMe'
+            : 'skills.audience.onlyOwner',
+        ),
+      }
+    case 'link':
+      return { icon: LinkIcon, label: t('skills.audience.link') }
+  }
+}
+
+export function SkillAudienceLabel({ audience }: { audience: SkillAudience }) {
+  const { t } = useT()
+  const { icon: Icon, label } = audienceView(audience, t)
+  return (
+    <span className="text-foreground inline-flex min-w-0 items-start gap-1.5 text-sm">
+      <Icon
+        size={16}
+        weight="bold"
+        aria-hidden="true"
+        className="text-muted-foreground mt-0.5 shrink-0"
+      />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+    </span>
+  )
+}
+
+function defaultView(
+  place: SkillDefaultPlace,
+  t: ReturnType<typeof useT>['t'],
+): { icon: PhosphorIcon; label: string } {
+  switch (place.kind) {
+    case 'workspace':
+      return { icon: BuildingIcon, label: t('skills.default.workspace') }
+    case 'user':
+      return { icon: UserIcon, label: t('skills.default.user') }
+    case 'project':
+      return {
+        icon: StackIcon,
+        label: t('skills.default.project', { name: place.project.name }),
+      }
+  }
+}
+
+export function SkillDefaultBadges({
+  defaults,
+}: {
+  defaults: SkillDefaultPlace[]
+}) {
+  const { t } = useT()
+  if (defaults.length === 0) {
+    return (
+      <span className="text-muted-foreground text-sm">
+        {t('skills.default.none')}
+      </span>
+    )
+  }
+  return (
+    <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+      {defaults.map((place) => {
+        const { icon: Icon, label } = defaultView(place, t)
+        return (
+          <li
+            key={place.kind === 'project' ? place.project.id : place.kind}
+            className="min-w-0"
+          >
+            <Badge
+              variant={place.kind === 'user' ? 'info' : 'muted'}
+              className="h-auto max-w-full py-0.5 whitespace-normal"
+            >
+              <Icon weight="bold" aria-hidden="true" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+            </Badge>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+type ChainStep = {
+  key: 'project' | 'user' | 'workspace'
+  icon: PhosphorIcon
+  label: TKey
+  value: string
+  applies: boolean
+}
+
+export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
+  const { t } = useT()
+  const effective = chain.effective ? chain[chain.effective] : null
+  const steps: ChainStep[] = [
+    {
+      key: 'project',
+      icon: StackIcon,
+      label: 'skills.chain.project',
+      value: t('skills.chain.projectValue'),
+      applies: false,
+    },
+    {
+      key: 'user',
+      icon: UserIcon,
+      label: 'skills.chain.user',
+      value: chain.user?.title ?? t('skills.chain.none'),
+      applies: chain.effective === 'user',
+    },
+    {
+      key: 'workspace',
+      icon: BuildingIcon,
+      label: 'skills.chain.workspace',
+      value: chain.workspace?.title ?? t('skills.chain.none'),
+      applies: chain.effective === 'workspace',
+    },
+  ]
+  return (
+    <section
+      aria-labelledby="skills-chain-title"
+      className="border-border bg-card mb-6 rounded-[var(--r-lg)] border p-4"
+    >
+      <Stack gap="3">
+        <h2
+          id="skills-chain-title"
+          className="text-foreground m-0 text-sm font-semibold text-pretty"
+        >
+          {effective
+            ? t('skills.chain.headline', { title: effective.title })
+            : t('skills.chain.headlineNone')}
+        </h2>
+        <ol
+          aria-label={t('skills.chain.label')}
+          className="max-stack:flex-col max-stack:items-start m-0 flex list-none flex-wrap items-center gap-2 p-0"
+        >
+          {steps.map((step, index) => {
+            const Icon = step.icon
+            return (
+              <li
+                key={step.key}
+                className="max-stack:flex-col max-stack:items-start flex items-center gap-2"
+              >
+                {index > 0 ? (
+                  <>
+                    <ArrowRightIcon
+                      size={14}
+                      weight="bold"
+                      aria-hidden="true"
+                      className="text-faint max-stack:hidden"
+                    />
+                    <ArrowDownIcon
+                      size={14}
+                      weight="bold"
+                      aria-hidden="true"
+                      className="text-faint stack:hidden ml-3"
+                    />
+                  </>
+                ) : null}
+                <span
+                  aria-current={step.applies ? 'true' : undefined}
+                  className={cn(
+                    'inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-sm',
+                    step.key === 'project'
+                      ? 'border-border text-muted-foreground border-dashed'
+                      : 'border-border text-muted-foreground',
+                    step.applies &&
+                      'border-link bg-link-soft text-foreground font-medium',
+                  )}
+                >
+                  <Icon
+                    size={14}
+                    weight={step.applies ? 'fill' : 'bold'}
+                    aria-hidden="true"
+                    className="shrink-0"
+                  />
+                  <span className="shrink-0">{t(step.label)}</span>
+                  <strong
+                    className={cn(
+                      'min-w-0 font-semibold [overflow-wrap:anywhere]',
+                      step.applies ? 'text-link' : 'text-foreground',
+                    )}
+                  >
+                    {step.value}
+                  </strong>
+                  {step.applies ? (
+                    <span className="sr-only">
+                      {` (${t('skills.chain.applies')})`}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            )
+          })}
+        </ol>
+        <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
+          {t('skills.chain.help')} {t('skills.chain.change')}
+        </p>
+      </Stack>
+    </section>
+  )
+}
+
+function SkillPublishCommand() {
+  const { t } = useT()
+  return (
+    <CopyableCodeBlock
+      code={SKILL_PUBLISH_COMMAND}
+      name="shell"
+      compact
+      labels={{
+        copy: t('skills.copy.copy'),
+        copied: t('skills.copy.copied'),
+        failed: t('skills.copy.failed'),
+      }}
+    />
+  )
+}
+
+const COMPARE_ROWS = [
+  'skills.about.compare.decides',
+  'skills.about.compare.reader',
+  'skills.about.compare.contents',
+] as const
+
+const STEPS = [
+  ['1', 'skills.about.step1.title', 'skills.about.step1.body'],
+  ['2', 'skills.about.step2.title', 'skills.about.step2.body'],
+  ['3', 'skills.about.step3.title', 'skills.about.step3.body'],
+] as const
+
+const EXAMPLES = [
+  ['skills.about.example.minutes.title', 'skills.about.example.minutes.body'],
+  ['skills.about.example.report.title', 'skills.about.example.report.body'],
+  ['skills.about.example.glossary.title', 'skills.about.example.glossary.body'],
+] as const
+
+export function SkillExplainer({ headingLevel }: { headingLevel: 2 | 3 }) {
+  const { t } = useT()
+  const Heading = headingLevel === 2 ? 'h2' : 'h3'
+  const sectionTitle = 'text-foreground m-0 text-base font-semibold'
+  return (
+    <Stack gap="8">
+      <div className="stack:grid-cols-2 grid grid-cols-1 items-start gap-8">
+        <Stack gap="4" asChild>
+          <section aria-labelledby="skills-steps-title">
+            <Heading id="skills-steps-title" className={sectionTitle}>
+              {t('skills.about.steps.title')}
+            </Heading>
+            <ol className="m-0 flex list-none flex-col gap-4 p-0">
+              {STEPS.map(([number, title, body]) => (
+                <li key={number} className="flex items-start gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="bg-muted text-foreground grid size-7 shrink-0 place-items-center rounded-full text-sm font-medium"
+                  >
+                    {number}
+                  </span>
+                  <Stack gap="1" className="min-w-0 flex-1">
+                    <strong className="text-foreground text-sm font-semibold">
+                      {t(title)}
+                    </strong>
+                    <p className="text-muted-foreground m-0 text-sm text-pretty">
+                      {t(body)}
+                    </p>
+                    {number === '1' ? <SkillPublishCommand /> : null}
+                  </Stack>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </Stack>
+        <Stack gap="3" asChild>
+          <section aria-labelledby="skills-compare-title">
+            <Heading id="skills-compare-title" className={sectionTitle}>
+              {t('skills.about.compare.title')}
+            </Heading>
+            <div className="border-border overflow-hidden rounded-[var(--r-lg)] border">
+              <Table className="table-fixed">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-1/4">
+                      <span className="sr-only">
+                        {t('skills.about.compare.aspect')}
+                      </span>
+                    </TableHead>
+                    <TableHead className="w-1/3 whitespace-normal">
+                      {t('skills.about.compare.designSystem')}
+                    </TableHead>
+                    <TableHead className="whitespace-normal">
+                      {t('skills.about.compare.skill')}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {COMPARE_ROWS.map((row) => (
+                    <TableRow key={row}>
+                      <TableHead
+                        scope="row"
+                        className="text-muted-foreground h-auto p-2 align-top font-normal whitespace-normal"
+                      >
+                        {t(row)}
+                      </TableHead>
+                      <TableCell className="align-top whitespace-normal">
+                        {t(`${row}.designSystem`)}
+                      </TableCell>
+                      <TableCell className="align-top whitespace-normal">
+                        {t(`${row}.skill`)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </section>
+        </Stack>
+      </div>
+      <Stack gap="3" asChild>
+        <section aria-labelledby="skills-examples-title">
+          <Heading id="skills-examples-title" className={sectionTitle}>
+            {t('skills.about.examples.title')}
+          </Heading>
+          <p className="text-muted-foreground m-0 text-sm text-pretty">
+            {t('skills.about.examples.body')}
+          </p>
+          <ul className="border-divider m-0 list-none border-t p-0">
+            {EXAMPLES.map(([title, body]) => (
+              <li
+                key={title}
+                className="border-divider flex flex-col gap-0.5 border-b px-1 py-3"
+              >
+                <strong className="text-foreground text-sm font-semibold">
+                  {t(title)}
+                </strong>
+                <span className="text-muted-foreground text-sm">{t(body)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </Stack>
+    </Stack>
+  )
+}
+
+export function SkillsAboutLink() {
+  const { t } = useT()
+  return (
+    <Link to="/skills/about" className={skillLinkClassName}>
+      {t('skills.aboutLink')}
+    </Link>
+  )
+}

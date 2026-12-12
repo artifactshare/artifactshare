@@ -11,6 +11,7 @@ export type AppShellData = {
   workspaceName: string
   user: UserInfo
   joinedProjects: JoinedProjectNav[]
+  skills?: boolean
 }
 
 export type AppShellHandle = {
@@ -43,9 +44,10 @@ export function AppShell({
         user={data.user}
         joinedProjects={data.joinedProjects}
         searchProject={searchProject}
+        skills={data.skills}
       />
       {children}
-      <BottomTabBar />
+      <BottomTabBar skills={data.skills} />
     </>
   )
 }

@@ -187,6 +187,9 @@ describe('app shell ancestry', () => {
     '/projects/p1/activity',
     '/projects/p1/files',
     '/access-requests',
+    '/skills',
+    '/skills/about',
+    '/skills/s1',
   ])('%s renders under the one signed-in shell', (url) => {
     const { layouts, resolved } = resolve(routes, url)
 

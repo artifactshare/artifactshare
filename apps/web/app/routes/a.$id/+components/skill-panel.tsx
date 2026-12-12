@@ -242,7 +242,7 @@ function PanelSection({
   )
 }
 
-function SourceSection({
+export function SourceSection({
   skillId,
   source,
   canChange,
@@ -368,7 +368,7 @@ function Notice({
   )
 }
 
-type DefaultLabels = {
+export type DefaultLabels = {
   status: TKey
   notDefault: TKey
   set: TKey
@@ -377,7 +377,7 @@ type DefaultLabels = {
   clearDone: TKey
 }
 
-function DefaultRow({
+export function DefaultRow({
   label,
   children,
 }: {
@@ -392,7 +392,7 @@ function DefaultRow({
   )
 }
 
-function DefaultControl({
+export function DefaultControl({
   isDefault,
   canChange,
   save,

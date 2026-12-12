@@ -63,6 +63,25 @@ describe('Topbar navigation', () => {
     expect(files).toBeLessThan(projects)
   })
 
+  test('lists skills after projects only where skills are on, current on its pages', () => {
+    const off = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/']}>
+        <Topbar workspaceName="Workspace" user={user} />
+      </MemoryRouter>,
+    )
+    expect(off).not.toContain('href="/skills"')
+    const on = renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/skills/s1']}>
+        <Topbar workspaceName="Workspace" user={user} skills />
+      </MemoryRouter>,
+    )
+    expect(on.indexOf('href="/projects"')).toBeLessThan(
+      on.indexOf('href="/skills"'),
+    )
+    expect(on).toMatch(/aria-label="Skills"[^>]*aria-current="page"/)
+    expect(on.match(/aria-current="page"/g)).toHaveLength(1)
+  })
+
   test.each([
     ['/', 'Home'],
     ['/recent', 'Recently seen'],
