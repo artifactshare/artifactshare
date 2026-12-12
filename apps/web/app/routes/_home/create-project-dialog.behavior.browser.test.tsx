@@ -1,0 +1,193 @@
+import { parseSubmission, report } from '@conform-to/react/future'
+import { act, useState } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import {
+  createMemoryRouter,
+  data,
+  RouterProvider,
+  useActionData,
+} from 'react-router'
+import { afterEach, expect, test } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import type { ProjectFormActionResult } from '~/components/app/project-form'
+import { LocaleProvider } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
+import { CreateProjectDialog } from './+components/create-project-dialog'
+import '~/app.css'
+
+const PATH = '/projects'
+const REQUIRED = 'プロジェクト名を入力してください。'
+const CONFLICT = '同じ名前の有効なプロジェクトがすでに存在します。'
+
+function Page() {
+  const [open, setOpen] = useState(false)
+  const result = useActionData<ProjectFormActionResult>()
+  return (
+    <CreateProjectDialog
+      open={open}
+      onOpenChange={setOpen}
+      workspaceName="Sample Inc"
+      actionResult={result ?? null}
+    >
+      <button type="button">新規作成</button>
+    </CreateProjectDialog>
+  )
+}
+
+let root: Root | undefined
+afterEach(() => {
+  root?.unmount()
+  document.body.replaceChildren()
+})
+
+async function mount(respond: (form: FormData) => Promise<unknown>) {
+  const posted: FormData[] = []
+  const router = createMemoryRouter(
+    [
+      {
+        path: PATH,
+        element: <Page />,
+        action: async ({ request }) => {
+          const form = await request.formData()
+          posted.push(form)
+          return respond(form)
+        },
+      },
+    ],
+    { initialEntries: [PATH] },
+  )
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  await act(async () =>
+    root?.render(
+      <LocaleProvider locale="ja">
+        <RouterProvider router={router} />
+      </LocaleProvider>,
+    ),
+  )
+  return posted
+}
+
+function nameTaken(form: FormData) {
+  return data(
+    {
+      intent: 'create-project',
+      result: report<TKey[]>(parseSubmission(form), {
+        error: { fieldErrors: { name: ['project.errorNameConflict'] } },
+      }),
+    },
+    { status: 409 },
+  )
+}
+
+const opener = () => page.getByRole('button', { name: '新規作成' })
+const dialog = () => page.getByRole('dialog')
+const nameInput = () => dialog().getByRole('textbox', { name: '名前' })
+const createButton = () => dialog().getByRole('button', { name: '新規作成' })
+
+async function openDialog() {
+  await opener().click()
+  await expect.element(nameInput()).toBeVisible()
+}
+
+test('an empty name is checked in the dialog and focus goes to the name with its message', async () => {
+  const posted = await mount(async () => null)
+  await openDialog()
+  await createButton().click()
+  await expect.element(nameInput()).toHaveFocus()
+  await expect.element(nameInput()).toHaveAttribute('aria-invalid', 'true')
+  await expect.element(nameInput()).toHaveAccessibleDescription(REQUIRED)
+
+  await nameInput().fill('   ')
+  await createButton().click()
+  await expect.element(nameInput()).toHaveFocus()
+  await expect.element(nameInput()).toHaveAccessibleDescription(REQUIRED)
+  expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
+  expect(posted).toHaveLength(0)
+
+  await nameInput().fill('Roadmap')
+  await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
+  await expect.element(dialog().getByText(REQUIRED)).not.toBeInTheDocument()
+})
+
+test('a name the server finds taken is marked on the name field, and changing it clears the mark', async () => {
+  const posted = await mount(async (form) => nameTaken(form))
+  await openDialog()
+  await nameInput().fill('Roadmap')
+  await createButton().click()
+  await expect.element(nameInput()).toHaveFocus()
+  await expect.element(nameInput()).toHaveAttribute('aria-invalid', 'true')
+  await expect.element(nameInput()).toHaveAccessibleDescription(CONFLICT)
+  expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
+  expect(posted).toHaveLength(1)
+  expect(posted[0]?.get('intent')).toBe('create-project')
+  expect(posted[0]?.get('name')).toBe('Roadmap')
+
+  await nameInput().fill('Roadmap 2')
+  await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
+  await expect.element(dialog().getByText(CONFLICT)).not.toBeInTheDocument()
+})
+
+test('closing returns focus to the opener, and opening again shows a clean form', async () => {
+  await mount(async (form) => nameTaken(form))
+  await openDialog()
+  await nameInput().fill('Roadmap')
+  await createButton().click()
+  await expect.element(nameInput()).toHaveAccessibleDescription(CONFLICT)
+
+  await userEvent.keyboard('{Escape}')
+  await expect.element(dialog()).not.toBeInTheDocument()
+  await expect.element(opener()).toHaveFocus()
+
+  await openDialog()
+  await expect.element(nameInput()).toHaveValue('')
+  await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
+  await expect.element(dialog().getByText(CONFLICT)).not.toBeInTheDocument()
+
+  await dialog().getByRole('button', { name: 'キャンセル' }).click()
+  await expect.element(dialog()).not.toBeInTheDocument()
+  await expect.element(opener()).toHaveFocus()
+})
+
+test('while the project is being created, the dialog stays open, the button keeps focus, and one request goes out', async () => {
+  let release: () => void = () => {}
+  const posted = await mount(async (form) => {
+    await new Promise<void>((resolve) => (release = resolve))
+    return nameTaken(form)
+  })
+  await openDialog()
+  await nameInput().fill('Roadmap')
+  await createButton().click()
+  const pending = dialog().getByRole('button', { name: '作成しています…' })
+  await expect.element(pending).toHaveAttribute('aria-disabled', 'true')
+  await expect.element(pending).toHaveFocus()
+  await expect
+    .element(dialog().getByRole('status'))
+    .toHaveTextContent('作成しています…')
+  expect(pending.element().closest('form')?.getAttribute('aria-busy')).toBe(
+    'true',
+  )
+  const cancel = dialog().getByRole('button', { name: 'キャンセル' })
+  await expect.element(cancel).toHaveAttribute('aria-disabled', 'true')
+  await expect
+    .element(dialog().getByRole('button', { name: 'Close' }))
+    .toHaveAttribute('aria-disabled', 'true')
+  await expect.element(nameInput()).toHaveAttribute('readonly')
+  for (const radio of dialog().getByRole('radio').elements())
+    expect(radio).toBeDisabled()
+
+  await userEvent.keyboard('{Enter}')
+  await userEvent.keyboard('{Escape}')
+  cancel.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  await expect.element(dialog()).toBeVisible()
+  expect(posted).toHaveLength(1)
+
+  release()
+  await expect.element(nameInput()).toHaveFocus()
+  await expect.element(nameInput()).toHaveAccessibleDescription(CONFLICT)
+  await expect.element(createButton()).not.toHaveAttribute('aria-disabled')
+  await expect.element(cancel).not.toHaveAttribute('aria-disabled')
+  await expect.element(nameInput()).not.toHaveAttribute('readonly')
+  expect(posted).toHaveLength(1)
+})

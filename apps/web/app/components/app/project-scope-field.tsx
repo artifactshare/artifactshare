@@ -19,9 +19,11 @@ const optionClassName =
 export function ProjectScopeField({
   defaultValue = 'workspace',
   workspaceDefaultRole,
+  disabled = false,
 }: {
   defaultValue?: ProjectBaseVisibility
   workspaceDefaultRole?: ProjectWorkspaceDefaultRole
+  disabled?: boolean
 }) {
   const { t } = useT()
   const [scope, setScope] = useState(defaultValue)
@@ -31,6 +33,7 @@ export function ProjectScopeField({
       <RadioGroup
         name="base_visibility"
         defaultValue={defaultValue}
+        disabled={disabled}
         onValueChange={(value) =>
           setScope(value === 'private' ? 'private' : 'workspace')
         }
@@ -68,6 +71,7 @@ export function ProjectScopeField({
               name="workspace_default_role"
               value="viewer"
               defaultChecked={workspaceDefaultRole === 'viewer'}
+              disabled={disabled}
               className="mt-0.5"
             />
             <Stack gap="0.5">

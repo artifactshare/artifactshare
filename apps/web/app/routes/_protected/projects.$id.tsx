@@ -1,8 +1,19 @@
+import { parseSubmission, report } from '@conform-to/react/future'
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type Ref,
+  type RefObject,
+  type SetStateAction,
+} from 'react'
 import { cn } from '~/lib/utils'
 import {
-  Form,
+  data,
   redirect,
   useActionData,
   useFetcher,
@@ -17,7 +28,10 @@ import type { Route } from './+types/projects.$id'
 import { pageTitle } from '~/lib/page-title'
 import { ProjectScopeChip } from '~/components/app/visibility-chip'
 import { IconButton } from '~/components/app/icon-button'
-import { ProjectScopeField } from '~/components/app/project-scope-field'
+import {
+  ProjectForm,
+  type ProjectFormActionResult,
+} from '~/components/app/project-form'
 import {
   ProjectMembersDialog,
   type ProjectBots,
@@ -56,17 +70,15 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '~/components/ui/dialog'
-import { Field, FieldGroup, FieldLabel } from '~/components/ui/field'
-import { Input } from '~/components/ui/input'
-import { Textarea } from '~/components/ui/textarea'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { useT } from '~/hooks/use-t'
 import { toast } from 'sonner'
 import type { TKey, Translator } from '~/lib/i18n'
+import { validateForm } from '~/lib/forms'
+import { projectFormSchema } from '~/lib/project-form'
 import type { EditableVisibility } from '~/lib/shareable-types'
 import {
   availableVisibilitiesFor,
@@ -81,16 +93,12 @@ import {
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { isLinkSharingAllowedByPolicy } from '~/modules/sharing'
-import { parseFormBody } from '~/lib/form'
+import { parseForm } from '~/lib/form'
 import {
   canEditProjectContainer,
   countProjectVisibilityArtifacts,
   findProjectPage,
   findWorkspaceProject,
-  normalizeProjectDescription,
-  normalizeProjectName,
-  parseProjectBaseVisibility,
-  parseProjectWorkspaceDefaultRole,
   type ProjectSummary,
   type SharedProjectSummary,
   canPlaceIntoProject,
@@ -266,8 +274,8 @@ async function loadProjectActivity(
 }
 
 export const handle: AppShellHandle = {
-  searchProject: (data) => {
-    const { project } = data as LoaderData
+  searchProject: (loaderData) => {
+    const { project } = loaderData as LoaderData
     return { id: project.id, name: project.name }
   },
 }
@@ -419,13 +427,6 @@ const ProjectDetailFormSchema = z.discriminatedUnion('intent', [
   z.object({ intent: z.literal('leave-project') }),
   z.object({ intent: z.literal('pin'), shareableId: z.string().min(1) }),
   z.object({ intent: z.literal('unpin'), shareableId: z.string().min(1) }),
-  z.object({
-    intent: z.literal('update-project'),
-    name: z.string().optional(),
-    description: z.string().optional(),
-    base_visibility: z.string().optional(),
-    workspace_default_role: z.string().optional(),
-  }),
 ])
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -433,7 +434,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const projectId = params.id
   if (!projectId) throw new Response('Not found', { status: 404 })
 
-  const submission = await parseFormBody(request, ProjectDetailFormSchema)
+  const form = await request.formData()
+  if (form.get('intent') === 'update-project')
+    return updateProject(user, projectId, form)
+  const submission = parseForm(form, ProjectDetailFormSchema)
   if (!submission) throw new Response('Invalid form', { status: 400 })
   if (submission.intent === 'seen') {
     await touchProjectSeen(createDb(), {
@@ -454,19 +458,23 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     if (result === 'not-found') throw new Response('Not found', { status: 404 })
     return { intent: submission.intent, result } as const
   }
-  if (submission.intent === 'pin' || submission.intent === 'unpin') {
-    const result = await setProjectPin(createDb(), user, {
-      projectId,
-      shareableId: submission.shareableId,
-      pinned: submission.intent === 'pin',
-    })
-    if (result === 'not-found') throw new Response('Not found', { status: 404 })
-    if (result === 'forbidden') throw new Response('Forbidden', { status: 403 })
-    if (result === 'limit-reached')
-      throw new Response('Pin limit reached', { status: 400 })
-    return { intent: submission.intent, ok: true } as const
-  }
+  const result = await setProjectPin(createDb(), user, {
+    projectId,
+    shareableId: submission.shareableId,
+    pinned: submission.intent === 'pin',
+  })
+  if (result === 'not-found') throw new Response('Not found', { status: 404 })
+  if (result === 'forbidden') throw new Response('Forbidden', { status: 403 })
+  if (result === 'limit-reached')
+    throw new Response('Pin limit reached', { status: 400 })
+  return { intent: submission.intent, ok: true } as const
+}
 
+async function updateProject(
+  user: SessionUser,
+  projectId: string,
+  form: FormData,
+) {
   const db = createDb()
   const project = await findWorkspaceProject(
     db,
@@ -483,34 +491,31 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   )
   if (!canEditProject) {
     return {
-      intent: submission.intent,
+      intent: 'update-project',
       errorKey: 'project.errorEditForbidden',
     } as const
   }
 
-  const name = normalizeProjectName(submission.name)
-  if (!name) {
-    return {
-      intent: 'update-project',
-      errorKey: 'project.errorNameRequired',
-    } as const
-  }
-  const description = normalizeProjectDescription(submission.description)
-  const baseVisibility = parseProjectBaseVisibility(submission.base_visibility)
+  const submission = parseSubmission(form)
+  const { error, value } = validateForm(projectFormSchema, submission.payload)
+  if (!value)
+    return data(
+      {
+        intent: 'update-project',
+        result: report(submission, { error }),
+      } as const,
+      { status: 400 },
+    )
   const updated = await updateProjectContainer(
     db,
     user.workspaceId,
     projectId,
     {
-      name,
-      description,
-      baseVisibility,
-      ...(baseVisibility === 'workspace'
-        ? {
-            workspaceDefaultRole: parseProjectWorkspaceDefaultRole(
-              submission.workspace_default_role,
-            ),
-          }
+      name: value.name,
+      description: value.description,
+      baseVisibility: value.base_visibility,
+      ...(value.base_visibility === 'workspace'
+        ? { workspaceDefaultRole: value.workspace_default_role }
         : {}),
     },
   )
@@ -518,10 +523,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     throw new Response('Not found', { status: 404 })
   }
   if (updated.kind === 'project-name-conflict') {
-    return {
-      intent: 'update-project',
-      errorKey: 'project.errorNameConflict',
-    } as const
+    return data(
+      {
+        intent: 'update-project',
+        result: report<TKey[]>(submission, {
+          error: { fieldErrors: { name: ['project.errorNameConflict'] } },
+        }),
+      } as const,
+      { status: 409 },
+    )
   }
   return redirect(`/projects/${updated.project.id}`)
 }
@@ -582,11 +592,9 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
   const formatRelative = useRelativeTime()
   const leaveFetcher = useFetcher()
   const [openDialog, setOpenDialog] = useState<DialogKind | null>(null)
-  const [editErrorVisible, setEditErrorVisible] = useState(true)
-  const submittedEditRef = useRef(false)
-  const actionData = useActionData<typeof action>()
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const edit = useCloseEditAfterSave(setOpenDialog)
   const navigate = useNavigate()
-  const navigation = useNavigation()
   const translator = useT()
   const { t, locale } = translator
   const { project, files } = loaderData
@@ -624,28 +632,6 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
       loaderData.slackChannel,
     ],
   )
-  const editErrorKey =
-    actionData?.intent === 'update-project' ? actionData.errorKey : null
-
-  useEffect(() => {
-    const submittingEdit =
-      navigation.state !== 'idle' &&
-      navigation.formData?.get('intent') === 'update-project'
-    if (submittingEdit) {
-      submittedEditRef.current = true
-      setEditErrorVisible(true)
-      return
-    }
-    if (!submittedEditRef.current || navigation.state !== 'idle') return
-    submittedEditRef.current = false
-    if (editErrorKey) return
-    setOpenDialog((current) => (current === 'edit' ? null : current))
-  }, [editErrorKey, navigation.formData, navigation.state])
-
-  const handleEditOpenChange = (open: boolean) => {
-    setOpenDialog(open ? 'edit' : null)
-    if (!open) setEditErrorVisible(false)
-  }
   return (
     <>
       <main className={listMainClassName}>
@@ -681,6 +667,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
                           type="button"
                           variant="link"
                           className="h-auto p-0 text-left text-sm"
+                          data-opens="project-description"
                           onClick={() => setOpenDialog('edit')}
                         >
                           {t('project.addDescription')}
@@ -695,6 +682,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
                   bare
                   loaderData={loaderData}
                   leaveFetcher={leaveFetcher}
+                  menuButtonRef={menuButtonRef}
                   setOpenDialog={setOpenDialog}
                   shareDefaultsActionLabel={shareDefaultsActionLabel}
                   showShareDefaultsAction={showShareDefaultsAction}
@@ -757,10 +745,12 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
       ) : null}
       <EditProjectDialog
         open={openDialog === 'edit'}
-        onOpenChange={handleEditOpenChange}
+        onOpenChange={(open) => setOpenDialog(open ? 'edit' : null)}
+        saving={edit.saving}
+        actionResult={edit.actionResult}
+        menuButtonRef={menuButtonRef}
         project={project}
         workspaceName={loaderData.workspaceName}
-        errorKey={editErrorVisible ? editErrorKey : null}
       />
       <ProjectMembersDialog
         open={openDialog === 'shareDefaults'}
@@ -808,10 +798,30 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
   )
 }
 
+function useCloseEditAfterSave(
+  setOpenDialog: Dispatch<SetStateAction<DialogKind | null>>,
+) {
+  const actionData = useActionData<typeof action>()
+  const navigation = useNavigation()
+  const saving =
+    navigation.state !== 'idle' &&
+    navigation.formData?.get('intent') === 'update-project'
+  const actionResult =
+    actionData?.intent === 'update-project' ? actionData : null
+  const [wasSaving, setWasSaving] = useState(saving)
+  if (saving !== wasSaving) {
+    setWasSaving(saving)
+    if (!saving && !actionResult)
+      setOpenDialog((current) => (current === 'edit' ? null : current))
+  }
+  return { saving, actionResult }
+}
+
 export function MemberDetailActions({
   bare = false,
   loaderData,
   leaveFetcher,
+  menuButtonRef,
   setOpenDialog,
   shareDefaultsActionLabel,
   showShareDefaultsAction,
@@ -819,6 +829,7 @@ export function MemberDetailActions({
   bare?: boolean
   loaderData: MemberLoaderData
   leaveFetcher: ReturnType<typeof useFetcher>
+  menuButtonRef?: Ref<HTMLButtonElement>
   setOpenDialog: (dialog: DialogKind | null) => void
   shareDefaultsActionLabel: string
   showShareDefaultsAction: boolean
@@ -860,6 +871,7 @@ export function MemberDetailActions({
       <MemberProjectMenu
         loaderData={loaderData}
         leaveFetcher={leaveFetcher}
+        menuButtonRef={menuButtonRef}
         setOpenDialog={setOpenDialog}
       />
     </>
@@ -1035,79 +1047,69 @@ function SharedProjectDetail({ loaderData }: { loaderData: SharedLoaderData }) {
 function EditProjectDialog({
   open,
   onOpenChange,
+  saving,
+  actionResult,
+  menuButtonRef,
   project,
   workspaceName,
-  errorKey,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  saving: boolean
+  actionResult: ProjectFormActionResult | null
+  menuButtonRef: RefObject<HTMLButtonElement | null>
   project: ProjectSummary
   workspaceName: string
-  errorKey: TKey | null
 }) {
-  const navigation = useNavigation()
   const { t } = useT()
-  const saving = navigation.state !== 'idle'
-
+  const openerRef = useRef<Element | null>(null)
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !saving) onOpenChange(next)
+      }}
+    >
+      <DialogContent
+        className="sm:max-w-md"
+        closeDisabled={saving}
+        onOpenAutoFocus={(event) => {
+          const opener = document.activeElement
+          openerRef.current = opener
+          const description =
+            opener instanceof HTMLElement &&
+            opener.dataset.opens === 'project-description'
+              ? event.currentTarget instanceof HTMLElement
+                ? event.currentTarget.querySelector('textarea')
+                : null
+              : null
+          if (description) {
+            event.preventDefault()
+            description.focus()
+          }
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          const opener = openerRef.current
+          const target =
+            opener instanceof HTMLElement && opener.isConnected
+              ? opener
+              : menuButtonRef.current
+          target?.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('project.editTitle')}</DialogTitle>
           <DialogDescription>
             {t('project.editDescription', { workspaceName })}
           </DialogDescription>
         </DialogHeader>
-        <Form method="post">
-          <input type="hidden" name="intent" value="update-project" />
-          <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="edit-project-name">
-                {t('project.name')}
-              </FieldLabel>
-              <Input
-                id="edit-project-name"
-                name="name"
-                required
-                maxLength={120}
-                defaultValue={project.name}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="edit-project-description">
-                {t('project.description')}
-              </FieldLabel>
-              <Textarea
-                id="edit-project-description"
-                name="description"
-                rows={4}
-                maxLength={500}
-                defaultValue={project.description ?? ''}
-              />
-            </Field>
-            <ProjectScopeField
-              defaultValue={project.baseVisibility}
-              workspaceDefaultRole={project.workspaceDefaultRole}
-            />
-            {errorKey ? (
-              <Alert variant="destructive">
-                <AlertDescription>{t(errorKey)}</AlertDescription>
-              </Alert>
-            ) : null}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-              >
-                {t('project.cancel')}
-              </Button>
-              <Button type="submit" disabled={saving}>
-                {t('project.save')}
-              </Button>
-            </DialogFooter>
-          </FieldGroup>
-        </Form>
+        <ProjectForm
+          project={project}
+          actionResult={actionResult}
+          saving={saving}
+          onCancel={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   )
@@ -1116,10 +1118,12 @@ function EditProjectDialog({
 function MemberProjectMenu({
   loaderData,
   leaveFetcher,
+  menuButtonRef,
   setOpenDialog,
 }: {
   loaderData: MemberLoaderData
   leaveFetcher: ReturnType<typeof useFetcher>
+  menuButtonRef?: Ref<HTMLButtonElement>
   setOpenDialog: (dialog: DialogKind | null) => void
 }) {
   const { t } = useT()
@@ -1127,6 +1131,7 @@ function MemberProjectMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <IconButton
+          ref={menuButtonRef}
           type="button"
           icon={DotsThreeIcon}
           size="md"

@@ -177,9 +177,11 @@ function FieldError({
   className,
   children,
   errors,
+  announce = true,
   ...props
 }: React.ComponentProps<'div'> & {
   errors?: Array<{ message?: string } | undefined>
+  announce?: boolean
 }) {
   const content = (() => {
     if (children) {
@@ -214,7 +216,7 @@ function FieldError({
 
   return (
     <div
-      role="alert"
+      role={announce ? 'alert' : undefined}
       data-slot="field-error"
       className={cn('text-destructive text-sm font-normal', className)}
       {...props}

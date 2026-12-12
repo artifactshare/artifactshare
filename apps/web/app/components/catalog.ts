@@ -305,6 +305,14 @@ export const componentCatalog: ComponentCatalogEntry[] = [
       'shadcn Breadcrumb に見出しとの間隔 mb-2 を追加する薄い wrapper。',
   },
   {
+    file: 'form/submit-button',
+    name: 'SubmitButton',
+    purpose:
+      '送信ボタン。送信中は aria-disabled でフォーカスを保ったまま送信中の文言に替え、幅を変えずに読み上げる。',
+    variants: [],
+    upstreamDiff: null,
+  },
+  {
     file: 'form/page-header',
     name: 'PageHeader',
     purpose: 'ページ見出し (h1) + 説明 + 右端 actions。外側余白を持たない。',

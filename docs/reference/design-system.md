@@ -385,7 +385,7 @@ shareable の公開範囲 (`Visibility`) を表す pill 形バッジ。shadcn `B
 - 用途名 spacing は意味的な複合部品が gap として所有する。汎用 `Stack` / `Inline` の gap props は `@theme` spacing scale の有限集合だけを受け取り、用途名 spacing を公開 API に混ぜない。
 - `Stack` / `Inline` の `className` では padding、幅、surface、typography、局所的な responsive 制約だけを許す。display、軸、gap、alignment、justify、wrap、外側 margin は props が所有し、`pnpm check:design-tokens` で重複指定を検出する。
 - 余白は部品が gap で所有する。ページ (routes) 側に余白ユーティリティ・余白のインライン style を書かない (データ表示の `width` 等は可)。
-- 隠しラベルは `FieldLabel` に `sr-only` を付ける。エラーは `FieldError` (`role="alert"`) をフィールド直下に置き、`aria-describedby` / `aria-invalid` を入力へ配線する。
+- 隠しラベルは `FieldLabel` に `sr-only` を付ける。エラーは `FieldError` (`role="alert"`) をフィールド直下に置き、`aria-describedby` / `aria-invalid` を入力へ配線する。送信時にフォーカスを誤りのある入力へ移すフォーム (Conform の `useForm`) では `FieldError` に `announce={false}` を付け、読み上げは入力の `aria-describedby` に任せる。送信ボタンは `form/submit-button` の `SubmitButton` を使い、送信中も `disabled` にしない。
 - ボタンは shadcn `Button` を使う (§11.1)。
 - チェックボックスは共有 `Checkbox` を使う。境界線は light / dark とも隣接する背景に対して 3:1 以上のコントラストを保ち、disabled 時も薄くしない。disabled は破線の境界で示し、チェック済みの disabled は `bg-muted` の塗りと `text-foreground` のチェック印を使う。
 - 有効な input・select・textarea・radio の境界線（`border-input`）は light / dark とも隣接する背景に対して 3:1 以上のコントラストを保つ。
@@ -543,6 +543,7 @@ visual 検出器の負の対照は `pnpm visual:fault-injection` で実行する
 | Unreleased | v0.28 | 批評所見の処置を直す・見送るの二つとし、明確な利用者体験・UI の改善と証拠で判断する規則へ変更 |
 | Unreleased | v0.29 | アイコンを Tabler から Phosphor へ移し、Bold を既定にし、現在地とオンの状態を Fill にする規則を §11.15 に定義 |
 | Unreleased | v0.30 | §12.3 の用語集を glossary.md に一本化した |
+| Unreleased | v0.31 | §11.12 に、フォーカスを入力へ移すフォームの `FieldError announce={false}` と、送信中も無効化しない `SubmitButton` を追加 |
 
 ### Grouped Settings navigation
 
