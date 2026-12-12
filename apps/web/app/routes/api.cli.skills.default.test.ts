@@ -130,6 +130,16 @@ test('answers no skill and no candidates before any skill exists', async () => {
   })
 })
 
+test('a workspace without skills answers that there is no skill, so the agent writes as usual', async () => {
+  await workspaceSkill('house-style')
+  state.devFlags = ''
+
+  expect(await resolveDefault(owner, 'p1')).toEqual({
+    status: 200,
+    body: { source: null, skill: null },
+  })
+})
+
 test("a project's default wins over the user's own, which applies everywhere else; resolving records no read", async () => {
   const projectSkill = await workspaceSkill('project-style')
   const ownSkill = await workspaceSkill('own-style')

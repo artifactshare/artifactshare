@@ -10,6 +10,7 @@ import {
   refusalResponse,
 } from '~/lib/api-errors'
 import { assertNever } from '~/lib/assert-never'
+import { isFlagOn } from '~/lib/feature-flags.server'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
 import { requireUserApiWithBearerMiddleware } from '~/middleware/auth'
@@ -37,8 +38,10 @@ export const middleware = [requireUserApiWithBearerMiddleware]
 
 export async function loader({ context, url }: Route.LoaderArgs) {
   const user = requireUser(context)
-  const disabled = await skillsDisabledResponse(user.workspaceId)
-  if (disabled) return disabled
+  if (!(await isFlagOn('skills', { workspaceId: user.workspaceId })))
+    return Response.json(
+      SkillDefaultResponseSchema.parse({ source: null, skill: null }),
+    )
   const query = SkillDefaultQuerySchema.safeParse({
     project_id: url.searchParams.get('project_id') ?? undefined,
     workspace_default: url.searchParams.get('workspace_default') ?? undefined,
