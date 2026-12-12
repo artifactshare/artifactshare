@@ -1,24 +1,27 @@
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
 import { Link, useActionData, useFetcher, useOutletContext } from 'react-router'
 import type { action } from '../_content/general'
-import { StatusBanner } from './settings-banner'
+import { useSettingsFormResult } from '../+lib/settings-form-result'
+import { SavedStatus, StatusBanner } from './settings-banner'
 import { TeamUser } from './team-user'
 import type { SettingsLayoutContext } from '../_layout'
 import { InlineFields } from '~/components/form/inline-fields'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
-import { Button } from '~/components/ui/button'
-import { Field, FieldLabel } from '~/components/ui/field'
+import { SubmitButton } from '~/components/form/submit-button'
+import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
+import { useForm } from '~/lib/forms'
 import {
   WORKSPACE_NAME_MAX_LENGTH,
   displayName,
   type TeamMember,
   type WorkspaceMemberRole,
 } from '~/lib/team-management'
+import { workspaceNameFormSchema } from '~/lib/workspace-name-form'
 
 export interface GeneralLoaderData {
   owner: TeamMember | null
@@ -30,24 +33,11 @@ export default function GeneralPage({
   loaderData: GeneralLoaderData
 }) {
   const shell = useOutletContext<SettingsLayoutContext>()
-  const fetcher = useFetcher<typeof action>()
-  useSettingsEntryChangeIgnoringReplace(fetcher.reset)
-  // A submission made before hydration arrives as the route's action data.
-  const nativeResult = useActionData<typeof action>()
-  const result = fetcher.data ?? nativeResult
   const { t } = useT()
   const canManage = shell.currentUserIsAdmin
   return (
     <SettingsPage>
-      {fetcher.state !== 'submitting' && result?.ok && (
-        <StatusBanner status={result.code} />
-      )}
-      <WorkspaceNameSection
-        fetcher={fetcher}
-        result={result}
-        name={shell.workspace.name}
-        canManage={canManage}
-      />
+      <WorkspaceNameSection name={shell.workspace.name} canManage={canManage} />
       <SettingsSection title={t('team.members.owner')}>
         {loaderData.owner ? (
           <TeamUser
@@ -63,19 +53,30 @@ export default function GeneralPage({
 }
 
 function WorkspaceNameSection({
-  fetcher,
-  result,
   name,
   canManage,
 }: {
-  fetcher: ReturnType<typeof useFetcher<typeof action>>
-  result: ReturnType<typeof useActionData<typeof action>>
   name: string
   canManage: boolean
 }) {
   const { t } = useT()
-  const guidanceId = canManage ? undefined : 'name-guidance'
+  const fetcher = useFetcher<typeof action>()
+  useSettingsEntryChangeIgnoringReplace(fetcher.reset)
+  // A submission made before hydration arrives as the route's action data.
+  const nativeResult = useActionData<typeof action>()
   const pending = fetcher.state !== 'idle'
+  const { lastResult, outcome, formProps } = useSettingsFormResult(
+    fetcher.data ?? nativeResult,
+    pending,
+  )
+  const { form, fields } = useForm(workspaceNameFormSchema, {
+    key: name,
+    lastResult,
+    defaultValue: { workspaceName: name },
+  })
+  const field = fields.workspaceName
+  const error = field.errors?.[0]
+  const guidanceId = canManage ? undefined : 'name-guidance'
   return (
     <SettingsSection
       title={t('team.workspace.name')}
@@ -87,37 +88,46 @@ function WorkspaceNameSection({
     >
       <fetcher.Form
         method="post"
+        {...formProps(form.props)}
         className="flex flex-col gap-[var(--spacing-2)]"
       >
-        {!pending && result && !result.ok && (
-          <StatusBanner status={result.code} />
-        )}
         <input type="hidden" name="intent" value="update-workspace-name" />
-        <InlineFields>
-          <Field key={name} className="min-w-0">
-            <FieldLabel htmlFor="workspace-name" className="sr-only">
-              {t('team.workspace.name.label')}
-            </FieldLabel>
+        <Field data-invalid={error ? true : undefined}>
+          <FieldLabel htmlFor="workspace-name" className="sr-only">
+            {t('team.workspace.name.label')}
+          </FieldLabel>
+          <InlineFields>
             <Input
               id="workspace-name"
-              name="workspaceName"
+              name={field.name}
               type="text"
-              defaultValue={name}
+              defaultValue={field.defaultValue}
               maxLength={WORKSPACE_NAME_MAX_LENGTH}
-              disabled={!canManage || pending}
-              aria-describedby={guidanceId}
+              disabled={!canManage}
+              readOnly={pending}
               required
+              aria-invalid={field.ariaInvalid}
+              aria-describedby={field.ariaDescribedBy ?? guidanceId}
+              className="flex-1"
             />
-          </Field>
-          <Button
-            size="sm"
-            type="submit"
-            disabled={!canManage || pending}
-            aria-describedby={guidanceId}
-          >
-            {t('team.workspace.name.save')}
-          </Button>
-        </InlineFields>
+            <SubmitButton
+              size="sm"
+              label={t('team.workspace.name.save')}
+              pendingLabel={t('settings.saving')}
+              pending={pending}
+              disabled={!canManage}
+              aria-describedby={guidanceId}
+              className="max-sm:min-h-11"
+            />
+          </InlineFields>
+          {error ? (
+            <FieldError id={field.errorId} announce={false}>
+              {t(error)}
+            </FieldError>
+          ) : null}
+        </Field>
+        {outcome?.ok ? <SavedStatus /> : null}
+        {outcome && !outcome.ok ? <StatusBanner status={outcome.code} /> : null}
       </fetcher.Form>
     </SettingsSection>
   )

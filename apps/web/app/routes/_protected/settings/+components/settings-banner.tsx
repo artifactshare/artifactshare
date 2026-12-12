@@ -12,6 +12,19 @@ import { cn } from '~/lib/utils'
 
 export type SettingsNoticeKind = 'success' | 'warning' | 'error'
 
+export function SavedStatus() {
+  const { t } = useT()
+  return (
+    <span
+      role="status"
+      className="text-success inline-flex items-center gap-1 text-sm"
+    >
+      <CheckIcon size={14} aria-hidden="true" />
+      {t('settings.saved')}
+    </span>
+  )
+}
+
 export function SettingsBanner({
   className,
   kind,

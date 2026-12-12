@@ -1,5 +1,7 @@
 {
   "settings.submissionInterrupted": "The response was interrupted. Check your connection and try again.",
+  "settings.saving": "Saving…",
+  "settings.saved": "Saved",
   "settings.error.forbidden.title": "Access denied",
   "settings.error.forbidden.description": "Only workspace admins can view these settings.",
   "settings.error.forbidden.bots": "Only workspace admins can open the workspace-wide bot list. You can manage the bots in your own projects from that project's members.",
@@ -303,6 +305,8 @@
   "team.workspace.name.body": "Change the display name for this workspace.",
   "team.workspace.name.label": "Display name",
   "team.workspace.name.save": "Save",
+  "team.workspace.name.required": "Enter a display name.",
+  "team.workspace.name.tooLong": "Display name must be 100 characters or fewer.",
   "team.members.remove": "Remove",
   "team.members.revokeCliSessions": "Revoke CLI sessions",
   "team.members.revokeCliSessionsConfirm.title": "Revoke CLI sessions for {name}?",

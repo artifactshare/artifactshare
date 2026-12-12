@@ -130,16 +130,16 @@ const tokensAction: ActionFunction = (args) =>
 const billingAction: ActionFunction = (args) =>
   billing.action({ ...args, params: {}, pattern: '/settings/billing' })
 
-test('General shows a saved name, an invalid name and an unknown intent in the returned page', async () => {
+test('General shows a saved name, a name error and an unknown intent in the returned page', async () => {
   updateWorkspaceName.mockResolvedValueOnce({ kind: 'ok' })
   const saved = await submit('/settings/general', GeneralPage, generalAction, {
     intent: 'update-workspace-name',
     workspaceName: 'Renamed',
   })
   expect(saved.status).toBe(200)
-  expect(saved.html).toMatch(/role="status"[^>]*data-settings-status="ok"/)
+  expect(saved.html).toMatch(/<span role="status"[^>]*>.*?Saved<\/span>/s)
 
-  updateWorkspaceName.mockResolvedValueOnce({ kind: 'invalid' })
+  updateWorkspaceName.mockClear()
   const invalid = await submit(
     '/settings/general',
     GeneralPage,
@@ -147,7 +147,9 @@ test('General shows a saved name, an invalid name and an unknown intent in the r
     { intent: 'update-workspace-name', workspaceName: ' ' },
   )
   expect(invalid.status).toBe(400)
-  expect(invalid.html).toMatch(/data-settings-status="invalid"/)
+  expect(invalid.html).toMatch(/id="workspace-name"[^>]*aria-invalid="true"/)
+  expect(invalid.html).toContain('Enter a display name.')
+  expect(updateWorkspaceName).not.toHaveBeenCalled()
 
   const unknown = await submit(
     '/settings/general',

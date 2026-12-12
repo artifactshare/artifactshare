@@ -1,5 +1,7 @@
 {
   "settings.submissionInterrupted": "通信が途切れました。接続を確認して、もう一度お試しください。",
+  "settings.saving": "保存しています…",
+  "settings.saved": "保存しました",
   "settings.error.forbidden.title": "アクセスできません",
   "settings.error.forbidden.description": "この設定を表示できるのはワークスペース管理者だけです。",
   "settings.error.forbidden.bots": "ワークスペース全体の bot 一覧を開けるのはワークスペース管理者だけです。自分のプロジェクトの bot は、そのプロジェクトのメンバーから管理できます。",
@@ -303,6 +305,8 @@
   "team.workspace.name.body": "このワークスペースの表示名を変更します。",
   "team.workspace.name.label": "表示名",
   "team.workspace.name.save": "保存",
+  "team.workspace.name.required": "表示名を入力してください。",
+  "team.workspace.name.tooLong": "表示名は 100 文字以内にしてください。",
   "team.members.remove": "削除",
   "team.members.revokeCliSessions": "CLI セッションを失効",
   "team.members.revokeCliSessionsConfirm.title": "{name} の CLI セッションを失効させますか？",
