@@ -94,9 +94,10 @@ try {
   if (!(await url.inputValue()).endsWith('/skills/meeting-minutes'))
     throw new Error('the starter did not fill in its URL')
   const problem = dialog.locator('[data-slot="field-error"]')
-  const starterOutcome = dialog
-    .getByText('この URL のスキルを読み込みました')
-    .or(problem)
+  const found = dialog.getByRole('heading', {
+    name: 'この URL のスキルを読み込みました',
+  })
+  const starterOutcome = found.or(problem)
   await starterOutcome.waitFor({ timeout: 60_000 })
   await capture(run, FEATURE, '02-starter-prefilled', page, dialog)
   step('a starter opens the GitHub tab with its URL and reads it', {
@@ -105,9 +106,7 @@ try {
 
   await url.fill(SOURCE)
   await url.press('Tab')
-  await dialog
-    .getByText('この URL のスキルを読み込みました')
-    .waitFor({ timeout: 60_000 })
+  await found.waitFor({ timeout: 60_000 })
   await capture(run, FEATURE, '03-preview', page, dialog)
   step('a pasted GitHub folder shows its name, description and files')
 
