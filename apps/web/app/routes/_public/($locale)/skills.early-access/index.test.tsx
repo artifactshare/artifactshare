@@ -125,6 +125,9 @@ describe('skills early access page', () => {
     const html = render(data)
     expect(html).toContain('ログインして申し込む')
     expect(html).toContain('Free プランでも申し込めます。')
+    expect(html).toContain(
+      'スキルは、AI が資料を作るときに従う社内の決まりです。',
+    )
     expect(html).not.toContain('結果の送り先')
   })
 
@@ -136,6 +139,9 @@ describe('skills early access page', () => {
     expect(html).toContain('Sample Incで申し込む')
     expect(html).toContain('技術文書・振り返り')
     expect(html).toContain('Claude Code')
+    expect(html).toContain(
+      '有効にするワークスペースと、使い方を教えてください。',
+    )
     expect(html).not.toMatch(/<label[^>]*for="early-access-(workspace|email)"/)
     expect(html).toMatch(
       /role="group"[^>]*aria-labelledby="early-access-workspace-label"/,
@@ -199,6 +205,12 @@ describe('skills early access page', () => {
     })
     const html = render(pending)
     expect(html).toContain('確認待ちです')
+    expect(html).not.toContain(
+      'スキルは、AI が資料を作るときに従う社内の決まりです。',
+    )
+    expect(html).not.toContain(
+      '有効にするワークスペースと、使い方を教えてください。',
+    )
     expect(html).toContain('内容を直す')
     expect(html).toContain('申し込みを取り下げる…')
 

@@ -79,7 +79,14 @@ export function EarlyAccessPage({
   result: EarlyAccessActionResult | null
 }) {
   const { t } = useT()
-  const showsForm = model.kind === 'applicant' && model.form !== null
+  const lede =
+    model.kind === 'signed-out'
+      ? t('skillsEarlyAccess.lede')
+      : model.kind === 'applicant' &&
+          model.form !== null &&
+          model.statuses.length === 0
+        ? t('skillsEarlyAccess.formLede')
+        : null
   return (
     <>
       <PublicHeader />
@@ -92,11 +99,11 @@ export function EarlyAccessPage({
             <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-3xl">
               {t('skillsEarlyAccess.title')}
             </h1>
-            <p className="text-muted-foreground max-w-prose text-base">
-              {showsForm
-                ? t('skillsEarlyAccess.formLede')
-                : t('skillsEarlyAccess.lede')}
-            </p>
+            {lede ? (
+              <p className="text-muted-foreground max-w-prose text-base">
+                {lede}
+              </p>
+            ) : null}
           </Stack>
           {notice ? (
             <Alert role="status">
@@ -288,14 +295,14 @@ function MemberCard({
           {managers.length > 0 ? (
             <span className={metaClassName}>{managers.join(' ・ ')}</span>
           ) : null}
+          <span role="status" className="text-sm">
+            {state === 'copied'
+              ? t('skillsEarlyAccess.member.copied')
+              : state === 'failed'
+                ? t('skillsEarlyAccess.member.copyFailed')
+                : null}
+          </span>
         </Inline>
-        <p role="status" className="text-sm">
-          {state === 'copied'
-            ? t('skillsEarlyAccess.member.copied')
-            : state === 'failed'
-              ? t('skillsEarlyAccess.member.copyFailed')
-              : null}
-        </p>
         <p className={metaClassName}>
           {t('skillsEarlyAccess.member.switchBefore')}
           <SwitchAccount href={model.switchAccountHref} />
@@ -475,12 +482,12 @@ function Steps({ submittedAt }: { submittedAt: string }) {
     },
   ]
   return (
-    <ol className="text-sm">
+    <ol className="grid grid-cols-[1.25rem_1fr_auto] gap-x-2.5 text-sm sm:grid-cols-[1.25rem_1fr_auto_auto]">
       {steps.map((step) => (
         <li
           key={step.label}
           aria-current={step.phase === 'now' ? 'step' : undefined}
-          className="border-divider grid grid-cols-[1.25rem_1fr_auto] items-center gap-x-2.5 gap-y-0.5 border-t py-2.5 sm:grid-cols-[1.25rem_1fr_auto_auto]"
+          className="border-divider col-span-full grid grid-cols-subgrid items-center gap-y-0.5 border-t py-2.5"
         >
           <span
             aria-hidden="true"
@@ -502,11 +509,9 @@ function Steps({ submittedAt }: { submittedAt: string }) {
           >
             {t(step.state)}
           </span>
-          {step.at ? (
-            <span className="text-muted-foreground col-start-2 text-xs tabular-nums sm:col-start-auto">
-              {step.at}
-            </span>
-          ) : null}
+          <span className="text-muted-foreground col-start-2 text-xs tabular-nums empty:max-sm:hidden sm:col-start-auto">
+            {step.at}
+          </span>
         </li>
       ))}
     </ol>
