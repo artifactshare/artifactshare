@@ -12,6 +12,7 @@ import {
   expectReadAndStackedInOrder,
   waitForBrowserLayout,
 } from '~/test/browser-layout'
+import { BottomTabBar } from '~/routes/_home/+components/bottom-tab-bar'
 import ApiTokensPage from './+components/ai-tools-page'
 import '~/app.css'
 
@@ -38,6 +39,7 @@ const families = Array.from({ length: 6 }, (_, index) => ({
 async function mount(
   respond: (form: FormData) => Promise<unknown>,
   refresh: () => Promise<void> = async () => {},
+  { tabBar = false } = {},
 ) {
   const posted: FormData[] = []
   const router = createMemoryRouter(
@@ -53,6 +55,7 @@ async function mount(
                 createdToken: null,
               }}
             />
+            {tabBar ? <BottomTabBar /> : null}
           </TooltipProvider>
         ),
         loader: async () => {
@@ -151,6 +154,25 @@ test('on a wide screen, Create stays centred beside the name and keeps its colou
     page.getByText(REQUIRED).element().getBoundingClientRect().right,
   ).toBeLessThanOrEqual(create.left)
   expect(getComputedStyle(createButton().element()).color).toBe(colour)
+})
+
+test('on a short phone, a name reached by keyboard right above the bottom tab bar keeps room for its message', async () => {
+  await page.viewport(390, 667)
+  await mount(async (form) => created(form), undefined, { tabBar: true })
+  const bar = page.getByRole('navigation').element().getBoundingClientRect()
+  window.scrollBy(
+    0,
+    nameInput().element().getBoundingClientRect().bottom - bar.top,
+  )
+  createButton().element().focus({ preventScroll: true })
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}')
+  await expect.element(nameInput()).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(page.getByText(REQUIRED)).toBeVisible()
+  await waitForBrowserLayout()
+  expect(
+    page.getByText(REQUIRED).element().getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(bar.top)
 })
 
 test('a name the server refuses is marked on the name field, and changing it clears the mark', async () => {
