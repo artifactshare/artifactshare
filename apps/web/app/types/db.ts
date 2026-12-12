@@ -159,6 +159,9 @@ export interface DB {
   skill_declines: SkillDeclinesTable
   version_skills: VersionSkillsTable
   skill_runs: SkillRunsTable
+  skill_early_access_requests: SkillEarlyAccessRequestsTable
+  skill_early_access_submit_windows: SkillEarlyAccessSubmitWindowsTable
+  workspace_feature_grants: WorkspaceFeatureGrantsTable
   comment_post_windows: CommentPostWindowsTable
   comment_threads: CommentThreadsTable
   comment_messages: CommentMessagesTable
@@ -687,6 +690,35 @@ interface UserDefaultSkillsTable {
   workspace_id: string
   skill_shareable_id: string
   set_at: string
+}
+
+interface SkillEarlyAccessRequestsTable {
+  id: string
+  workspace_id: string
+  requested_by_user_id: string
+  use_cases: string
+  ai_tools: string
+  note: string | null
+  source: string | null
+  status: 'pending' | 'approved' | 'declined' | 'withdrawn' | 'revoked'
+  decline_reason: string | null
+  decided_by_user_id: string | null
+  decided_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface SkillEarlyAccessSubmitWindowsTable {
+  user_id: string
+  hour_start: number
+  admissions: number
+}
+
+interface WorkspaceFeatureGrantsTable {
+  workspace_id: string
+  flag: string
+  granted_by_user_id: string | null
+  granted_at: string
 }
 
 interface WorkspaceSkillSettingsTable {

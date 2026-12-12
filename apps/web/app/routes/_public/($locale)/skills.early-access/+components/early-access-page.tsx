@@ -1,0 +1,912 @@
+import {
+  CheckIcon,
+  ClockIcon,
+  EnvelopeSimpleIcon,
+  InfoIcon,
+  type Icon,
+} from '@phosphor-icons/react'
+import { useState, type ReactNode } from 'react'
+import { Form, Link, useNavigation } from 'react-router'
+import { PublicFooter } from '~/components/app/public-footer'
+import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
+import { Inline } from '~/components/layout/inline'
+import { Stack } from '~/components/layout/stack'
+import { Alert, AlertDescription } from '~/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '~/components/ui/alert-dialog'
+import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from '~/components/ui/field'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '~/components/ui/select'
+import { Textarea } from '~/components/ui/textarea'
+import { useCopyState } from '~/hooks/use-copy-state'
+import { useT } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
+import { withLang } from '~/lib/connect-link'
+import {
+  EARLY_ACCESS_AI_TOOLS,
+  EARLY_ACCESS_NOTE_MAX,
+  EARLY_ACCESS_USE_CASES,
+  type EarlyAccessFieldError,
+  type EarlyAccessFormErrors,
+} from '~/lib/skill-early-access'
+import { cn } from '~/lib/utils'
+import type {
+  EarlyAccessFormModel,
+  EarlyAccessPageModel,
+  StatusCard,
+  WorkspaceOption,
+} from '../+page-model.server'
+
+export type EarlyAccessActionResult =
+  | { error: 'invalid'; errors: EarlyAccessFormErrors }
+  | { error: 'cooling-down' | 'rate-limited'; at: string }
+  | { error: 'not-allowed' | 'already-approved' | 'failed' }
+
+const SUPPORT_EMAIL = 'support@artifactshare.com'
+const linkClassName = 'text-link underline underline-offset-2'
+const metaClassName = 'text-muted-foreground text-sm'
+
+export function EarlyAccessPage({
+  model,
+  notice,
+  result,
+}: {
+  model: EarlyAccessPageModel
+  notice: 'updated' | 'withdrawn' | null
+  result: EarlyAccessActionResult | null
+}) {
+  const { t } = useT()
+  const lede =
+    model.kind === 'signed-out'
+      ? t('skillsEarlyAccess.lede')
+      : model.kind === 'applicant' &&
+          model.form !== null &&
+          model.statuses.length === 0
+        ? t('skillsEarlyAccess.formLede')
+        : null
+  return (
+    <>
+      <PublicHeader />
+      <main
+        id={PUBLIC_MAIN_ID}
+        className="text-foreground mx-auto w-full max-w-2xl px-6 pt-12 pb-20 max-sm:px-4 max-sm:pt-8"
+      >
+        <Stack gap="8">
+          <Stack gap="3">
+            <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-3xl">
+              {t('skillsEarlyAccess.title')}
+            </h1>
+            {lede ? (
+              <p className="text-muted-foreground max-w-prose text-base">
+                {lede}
+              </p>
+            ) : null}
+          </Stack>
+          {notice ? (
+            <Alert role="status">
+              <AlertDescription>
+                {t(
+                  notice === 'updated'
+                    ? 'skillsEarlyAccess.alert.updated'
+                    : 'skillsEarlyAccess.alert.withdrawn',
+                )}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {model.kind === 'signed-out' ? (
+            <SignedOut signInHref={model.signInHref} />
+          ) : null}
+          {model.kind === 'member' ? <MemberCard model={model} /> : null}
+          {model.kind === 'applicant' ? (
+            <Applicant model={model} result={result} />
+          ) : null}
+        </Stack>
+      </main>
+      <PublicFooter />
+    </>
+  )
+}
+
+function Fact({
+  icon: FactIcon,
+  title,
+  children,
+  tone,
+}: {
+  icon: Icon
+  title: string
+  children: ReactNode
+  tone: 'check' | 'info'
+}) {
+  return (
+    <li className="grid grid-cols-[1.25rem_1fr] items-start gap-2.5">
+      <FactIcon
+        size={16}
+        aria-hidden="true"
+        className={cn(
+          'translate-y-1',
+          tone === 'check' ? 'text-success' : 'text-muted-foreground',
+        )}
+      />
+      <span>
+        <strong className="font-semibold">{title}</strong>{' '}
+        <span className="text-muted-foreground">{children}</span>
+      </span>
+    </li>
+  )
+}
+
+function SignedOut({ signInHref }: { signInHref: string }) {
+  const { t, locale } = useT()
+  return (
+    <Stack gap="8">
+      <Stack gap="3" asChild>
+        <ul className="text-sm">
+          <Fact
+            icon={InfoIcon}
+            tone="info"
+            title={t('skillsEarlyAccess.fact.who')}
+          >
+            {t('skillsEarlyAccess.fact.whoBody')}
+          </Fact>
+          <Fact
+            icon={CheckIcon}
+            tone="check"
+            title={t('skillsEarlyAccess.fact.free')}
+          >
+            {t('skillsEarlyAccess.fact.freeBody')}
+          </Fact>
+          <Fact
+            icon={CheckIcon}
+            tone="check"
+            title={t('skillsEarlyAccess.fact.result')}
+          >
+            {t('skillsEarlyAccess.fact.resultBody')}
+          </Fact>
+          <Fact
+            icon={InfoIcon}
+            tone="info"
+            title={t('skillsEarlyAccess.fact.connect')}
+          >
+            {t('skillsEarlyAccess.fact.connectBefore')}
+            <Link className={linkClassName} to={withLang('/connect', locale)}>
+              {t('skillsEarlyAccess.fact.connectLink')}
+            </Link>
+            {t('skillsEarlyAccess.fact.connectAfter')}
+          </Fact>
+        </ul>
+      </Stack>
+      <div>
+        <Button asChild size="lg">
+          <Link to={signInHref}>{t('skillsEarlyAccess.signIn')}</Link>
+        </Button>
+      </div>
+      <p className="border-divider text-muted-foreground border-t pt-6 text-sm">
+        {t('skillsEarlyAccess.privacyBefore')}
+        <Link className={linkClassName} to={withLang('/privacy', locale)}>
+          {t('skillsEarlyAccess.privacyLink')}
+        </Link>
+        {t('skillsEarlyAccess.privacyAfter')}
+      </p>
+    </Stack>
+  )
+}
+
+function StatusHeader({
+  icon: StatusIcon,
+  tone,
+  title,
+  children,
+}: {
+  icon: Icon
+  tone: 'wait' | 'ok' | 'info' | 'no'
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <div className="grid grid-cols-[auto_1fr] gap-3.5">
+      <span
+        aria-hidden="true"
+        className={cn(
+          'grid size-8 place-items-center rounded-full',
+          tone === 'ok' && 'bg-success-soft text-success',
+          (tone === 'wait' || tone === 'info') && 'bg-link-soft text-link',
+          tone === 'no' && 'bg-chip-muted text-muted-foreground',
+        )}
+      >
+        <StatusIcon size={16} />
+      </span>
+      <Stack gap="1">
+        <h2 className="text-base font-semibold text-balance">{title}</h2>
+        <div className="text-muted-foreground text-sm">{children}</div>
+      </Stack>
+    </div>
+  )
+}
+
+function SwitchAccount({ href }: { href: string }) {
+  const { t } = useT()
+  return (
+    <>
+      <Link className={linkClassName} to={href} reloadDocument>
+        {t('skillsEarlyAccess.switchAccount')}
+      </Link>
+      {t('skillsEarlyAccess.workspaceHintAfter')}
+    </>
+  )
+}
+
+function MemberCard({
+  model,
+}: {
+  model: Extract<EarlyAccessPageModel, { kind: 'member' }>
+}) {
+  const { t } = useT()
+  const { state, copy } = useCopyState(model.pageUrl)
+  const managers = [
+    model.owner
+      ? t('skillsEarlyAccess.member.owner', { name: model.owner })
+      : null,
+    model.admins.length > 0
+      ? t('skillsEarlyAccess.member.admins', {
+          names: model.admins.join(t('skillsEarlyAccess.listSeparator')),
+        })
+      : null,
+  ].filter((line): line is string => line !== null)
+  return (
+    <Stack gap="5" asChild>
+      <section>
+        <StatusHeader
+          icon={InfoIcon}
+          tone="info"
+          title={t('skillsEarlyAccess.member.title')}
+        >
+          {t('skillsEarlyAccess.member.body', {
+            workspace: model.workspaceName,
+          })}
+        </StatusHeader>
+        <Inline gap="3" align="center" wrap>
+          <Button type="button" variant="outline" onClick={copy}>
+            {t('skillsEarlyAccess.member.copy')}
+          </Button>
+          {managers.length > 0 ? (
+            <span className={metaClassName}>{managers.join(' ・ ')}</span>
+          ) : null}
+          <span role="status" className="text-sm">
+            {state === 'copied'
+              ? t('skillsEarlyAccess.member.copied')
+              : state === 'failed'
+                ? t('skillsEarlyAccess.member.copyFailed')
+                : null}
+          </span>
+        </Inline>
+        <p className={metaClassName}>
+          {t('skillsEarlyAccess.member.switchBefore')}
+          <SwitchAccount href={model.switchAccountHref} />
+        </p>
+      </section>
+    </Stack>
+  )
+}
+
+function focusOnMount(node: HTMLElement | null) {
+  node?.focus()
+}
+
+function Applicant({
+  model,
+  result,
+}: {
+  model: Extract<EarlyAccessPageModel, { kind: 'applicant' }>
+  result: EarlyAccessActionResult | null
+}) {
+  const { t } = useT()
+  const navigation = useNavigation()
+  const several = model.statuses.length > 0 && model.form !== null
+  return (
+    <Stack gap="10">
+      {result && navigation.state === 'idle' ? (
+        <Alert variant="destructive" tabIndex={-1} ref={focusOnMount}>
+          <AlertDescription>{resultAlert(t, result)}</AlertDescription>
+        </Alert>
+      ) : null}
+      {model.statuses.length > 0 ? (
+        <Stack gap="8" asChild>
+          <section aria-label={t('skillsEarlyAccess.statusHeading')}>
+            {model.statuses.map((status) => (
+              <StatusView
+                key={`${status.kind}:${status.workspaceName}`}
+                status={status}
+                email={model.email}
+              />
+            ))}
+          </section>
+        </Stack>
+      ) : null}
+      {model.form ? (
+        <Stack gap="6" asChild>
+          <section aria-label={t('skillsEarlyAccess.title')}>
+            {several ? (
+              <h2 className="border-divider border-t pt-8 text-lg font-semibold">
+                {t('skillsEarlyAccess.applyAnother')}
+              </h2>
+            ) : null}
+            <ApplicationForm
+              key={model.form.editing?.requestId ?? 'new'}
+              form={model.form}
+              email={model.email}
+              switchAccountHref={model.switchAccountHref}
+              result={result}
+            />
+          </section>
+        </Stack>
+      ) : null}
+    </Stack>
+  )
+}
+
+function StatusView({ status, email }: { status: StatusCard; email: string }) {
+  const { t, locale } = useT()
+  if (status.kind === 'pending')
+    return (
+      <Stack gap="4" asChild>
+        <article>
+          <StatusHeader
+            icon={ClockIcon}
+            tone="wait"
+            title={t('skillsEarlyAccess.pending.title', {
+              workspace: status.workspaceName,
+            })}
+          >
+            {t('skillsEarlyAccess.pending.body', { email })}
+          </StatusHeader>
+          <Steps submittedAt={status.submittedAt} />
+          <Inline gap="2" wrap>
+            <Button asChild variant="outline" size="sm">
+              <Link to={status.editHref}>
+                {t('skillsEarlyAccess.pending.edit')}
+              </Link>
+            </Button>
+            <WithdrawButton
+              requestId={status.requestId}
+              workspaceName={status.workspaceName}
+            />
+          </Inline>
+        </article>
+      </Stack>
+    )
+  if (status.kind === 'approved')
+    return (
+      <Stack gap="5" asChild>
+        <article>
+          <StatusHeader
+            icon={CheckIcon}
+            tone="ok"
+            title={t('skillsEarlyAccess.approved.title', {
+              workspace: status.workspaceName,
+            })}
+          >
+            {t('skillsEarlyAccess.approved.body', { date: status.decidedOn })}
+          </StatusHeader>
+          <div>
+            <Button asChild>
+              <Link to="/settings/general#skills">
+                {t('skillsEarlyAccess.approved.cta')}
+              </Link>
+            </Button>
+          </div>
+        </article>
+      </Stack>
+    )
+  return (
+    <Stack gap="4" asChild>
+      <article>
+        <StatusHeader
+          icon={InfoIcon}
+          tone="no"
+          title={t('skillsEarlyAccess.declined.title', {
+            workspace: status.workspaceName,
+          })}
+        >
+          {status.reason.kind === 'template' ? (
+            t('skillsEarlyAccess.declineTemplate')
+          ) : (
+            <span lang={status.reason.lang}>{status.reason.text}</span>
+          )}
+        </StatusHeader>
+        <p className={metaClassName}>
+          {t('skillsEarlyAccess.declined.againBefore', {
+            date: status.reapplyOn,
+          })}
+          <a
+            className={linkClassName}
+            href={`mailto:${SUPPORT_EMAIL}`}
+            lang={locale}
+          >
+            {SUPPORT_EMAIL}
+          </a>
+          {t('skillsEarlyAccess.declined.againAfter')}
+        </p>
+      </article>
+    </Stack>
+  )
+}
+
+function Steps({ submittedAt }: { submittedAt: string }) {
+  const { t } = useT()
+  const steps: Array<{
+    label: TKey
+    state: TKey
+    phase: 'done' | 'now' | 'next'
+    at?: string
+  }> = [
+    {
+      label: 'skillsEarlyAccess.step.applied',
+      state: 'skillsEarlyAccess.step.done',
+      phase: 'done',
+      at: submittedAt,
+    },
+    {
+      label: 'skillsEarlyAccess.step.review',
+      state: 'skillsEarlyAccess.step.reviewing',
+      phase: 'now',
+    },
+    {
+      label: 'skillsEarlyAccess.step.enabled',
+      state: 'skillsEarlyAccess.step.upcoming',
+      phase: 'next',
+    },
+  ]
+  return (
+    <ol className="grid grid-cols-[1.25rem_1fr_auto] gap-x-2.5 text-sm sm:grid-cols-[1.25rem_1fr_auto_auto]">
+      {steps.map((step) => (
+        <li
+          key={step.label}
+          aria-current={step.phase === 'now' ? 'step' : undefined}
+          className="border-divider col-span-full grid grid-cols-subgrid items-center gap-y-0.5 border-t py-2.5"
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'size-2.5 justify-self-center rounded-full border-2',
+              step.phase === 'done' && 'border-success bg-success',
+              step.phase === 'now' && 'border-link bg-link-soft',
+              step.phase === 'next' && 'border-border-strong',
+            )}
+          />
+          <span>{t(step.label)}</span>
+          <span
+            className={cn(
+              'text-xs',
+              step.phase === 'now'
+                ? 'text-link font-medium'
+                : 'text-muted-foreground',
+            )}
+          >
+            {t(step.state)}
+          </span>
+          <span className="text-muted-foreground col-start-2 text-xs tabular-nums empty:max-sm:hidden sm:col-start-auto">
+            {step.at}
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function WithdrawButton({
+  requestId,
+  workspaceName,
+}: {
+  requestId: string
+  workspaceName: string
+}) {
+  const { t } = useT()
+  const navigation = useNavigation()
+  const pending =
+    navigation.state !== 'idle' &&
+    navigation.formData?.get('intent') === 'withdraw'
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button type="button" variant="ghost" size="sm">
+          {t('skillsEarlyAccess.pending.withdraw')}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent size="sm">
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('skillsEarlyAccess.withdraw.title')}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('skillsEarlyAccess.withdraw.body', {
+              workspace: workspaceName,
+            })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <Form method="post">
+          <input type="hidden" name="intent" value="withdraw" />
+          <input type="hidden" name="requestId" value={requestId} />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>
+              {t('skillsEarlyAccess.withdraw.cancel')}
+            </AlertDialogCancel>
+            <Button type="submit" variant="destructive" disabled={pending}>
+              {t('skillsEarlyAccess.withdraw.confirm')}
+            </Button>
+          </AlertDialogFooter>
+        </Form>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+function optionLabel(
+  t: ReturnType<typeof useT>['t'],
+  option: WorkspaceOption,
+): string {
+  const blocked = option.blocked
+  if (blocked?.kind === 'pending')
+    return t('skillsEarlyAccess.workspaceOptionPending', { name: option.name })
+  if (blocked?.kind === 'approved')
+    return t('skillsEarlyAccess.workspaceOptionApproved', {
+      name: option.name,
+    })
+  if (blocked?.kind === 'declined')
+    return t('skillsEarlyAccess.workspaceOptionDeclined', {
+      name: option.name,
+      date: blocked.reapplyOn,
+    })
+  return t('skillsEarlyAccess.workspaceOption', {
+    name: option.name,
+    plan: option.plan,
+    count: option.memberCount,
+  })
+}
+
+function fieldErrorKey(
+  field: 'workspaceId' | 'useCases' | 'aiTools' | 'note',
+  error: EarlyAccessFieldError,
+): TKey {
+  if (error === 'invalid') return 'skillsEarlyAccess.error.invalid'
+  if (error === 'too-long') return 'skillsEarlyAccess.error.noteTooLong'
+  return field === 'workspaceId'
+    ? 'skillsEarlyAccess.error.workspace'
+    : 'skillsEarlyAccess.error.required'
+}
+
+function resultAlert(
+  t: ReturnType<typeof useT>['t'],
+  result: EarlyAccessActionResult,
+): string {
+  switch (result.error) {
+    case 'invalid':
+      return t('skillsEarlyAccess.alert.invalid')
+    case 'rate-limited':
+      return t('skillsEarlyAccess.alert.rateLimited', { time: result.at })
+    case 'cooling-down':
+      return t('skillsEarlyAccess.alert.coolingDown', { date: result.at })
+    case 'not-allowed':
+      return t('skillsEarlyAccess.alert.notAllowed')
+    case 'already-approved':
+      return t('skillsEarlyAccess.alert.alreadyApproved')
+    case 'failed':
+      return t('skillsEarlyAccess.alert.failed')
+  }
+}
+
+function ApplicationForm({
+  form,
+  email,
+  switchAccountHref,
+  result,
+}: {
+  form: EarlyAccessFormModel
+  email: string
+  switchAccountHref: string
+  result: EarlyAccessActionResult | null
+}) {
+  const { t } = useT()
+  const navigation = useNavigation()
+  const [pickedWorkspaceId, setPickedWorkspaceId] = useState<string | null>(
+    null,
+  )
+  const workspaceId = pickedWorkspaceId ?? form.selectedWorkspaceId
+  const submitting =
+    navigation.state !== 'idle' &&
+    navigation.formData?.get('intent') === 'submit'
+  const errors = result?.error === 'invalid' ? result.errors : {}
+  const chosen = form.options.find((option) => option.id === workspaceId)
+  const errorFor = (field: keyof EarlyAccessFormErrors) => {
+    const error = errors[field]
+    return error
+      ? t(fieldErrorKey(field, error), { max: EARLY_ACCESS_NOTE_MAX })
+      : null
+  }
+  const submitLabel = submitting
+    ? t('skillsEarlyAccess.submitting')
+    : form.editing
+      ? t('skillsEarlyAccess.update')
+      : t('skillsEarlyAccess.submit', { workspace: chosen?.name ?? '' })
+  return (
+    <Stack gap="6" asChild>
+      <Form method="post" noValidate>
+        <input type="hidden" name="intent" value="submit" />
+        <WorkspaceField
+          options={form.options}
+          workspaceId={workspaceId}
+          onChange={setPickedWorkspaceId}
+          error={errorFor('workspaceId')}
+          switchAccountHref={switchAccountHref}
+        />
+        <ChoiceSet
+          name="useCases"
+          legend={t('skillsEarlyAccess.useCases')}
+          values={EARLY_ACCESS_USE_CASES}
+          labelKey={(value) => `skillsEarlyAccess.useCase.${value}`}
+          defaults={form.editing?.useCases ?? []}
+          error={errorFor('useCases')}
+        />
+        <ChoiceSet
+          name="aiTools"
+          legend={t('skillsEarlyAccess.aiTools')}
+          values={EARLY_ACCESS_AI_TOOLS}
+          labelKey={(value) => `skillsEarlyAccess.aiTool.${value}`}
+          defaults={form.editing?.aiTools ?? []}
+          error={errorFor('aiTools')}
+        />
+        <NoteField
+          initialNote={form.editing?.note ?? ''}
+          error={errorFor('note')}
+        />
+        <Field
+          aria-labelledby="early-access-email-label"
+          aria-describedby="early-access-email-hint"
+        >
+          <FieldTitle id="early-access-email-label" className="leading-snug">
+            {t('skillsEarlyAccess.resultTo')}
+          </FieldTitle>
+          <p className="bg-muted flex items-center gap-2 rounded-md px-2.5 py-2 text-sm">
+            <EnvelopeSimpleIcon size={16} aria-hidden="true" />
+            <span className="min-w-0 break-all">{email}</span>
+          </p>
+          <FieldDescription id="early-access-email-hint">
+            {t('skillsEarlyAccess.resultToHint')}
+          </FieldDescription>
+        </Field>
+        <Inline gap="3" align="center" wrap>
+          <Button type="submit" size="lg" disabled={submitting}>
+            {submitLabel}
+          </Button>
+          {form.editing ? (
+            <Button asChild variant="ghost" size="lg">
+              <Link to={form.editing.cancelHref}>
+                {t('skillsEarlyAccess.cancel')}
+              </Link>
+            </Button>
+          ) : null}
+        </Inline>
+      </Form>
+    </Stack>
+  )
+}
+
+function RequiredMark({ label }: { label: string }) {
+  return (
+    <span className="text-muted-foreground text-xs font-normal">{label}</span>
+  )
+}
+
+function WorkspaceField({
+  options,
+  workspaceId,
+  onChange,
+  error,
+  switchAccountHref,
+}: {
+  options: WorkspaceOption[]
+  workspaceId: string | null
+  onChange: (id: string) => void
+  error: string | null
+  switchAccountHref: string
+}) {
+  const { t } = useT()
+  const only = options.length === 1 ? options[0] : undefined
+  const describedBy = error
+    ? 'early-access-workspace-hint early-access-workspace-error'
+    : 'early-access-workspace-hint'
+  const fixed = only && only.blocked === null ? only : undefined
+  const label = (
+    <>
+      {t('skillsEarlyAccess.workspace')}
+      <RequiredMark label={t('skillsEarlyAccess.required')} />
+    </>
+  )
+  return (
+    <Field
+      data-invalid={error ? true : undefined}
+      aria-labelledby={fixed ? 'early-access-workspace-label' : undefined}
+      aria-describedby={fixed ? describedBy : undefined}
+    >
+      {fixed ? (
+        <FieldTitle id="early-access-workspace-label" className="leading-snug">
+          {label}
+        </FieldTitle>
+      ) : (
+        <FieldLabel htmlFor="early-access-workspace">{label}</FieldLabel>
+      )}
+      {fixed ? (
+        <>
+          <input type="hidden" name="workspaceId" value={fixed.id} />
+          <p className="bg-muted rounded-md px-2.5 py-2 text-sm">
+            {optionLabel(t, fixed)}
+          </p>
+        </>
+      ) : (
+        <Select
+          name="workspaceId"
+          value={workspaceId ?? undefined}
+          onValueChange={onChange}
+        >
+          <SelectTrigger
+            id="early-access-workspace"
+            className="w-full"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
+          >
+            <SelectValue
+              placeholder={t('skillsEarlyAccess.workspacePlaceholder')}
+            />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((option) => (
+              <SelectItem
+                key={option.id}
+                value={option.id}
+                disabled={option.blocked !== null}
+              >
+                {optionLabel(t, option)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      <FieldDescription id="early-access-workspace-hint">
+        {t('skillsEarlyAccess.workspaceHintBefore')}
+        <SwitchAccount href={switchAccountHref} />
+      </FieldDescription>
+      {error ? (
+        <FieldError id="early-access-workspace-error">{error}</FieldError>
+      ) : null}
+    </Field>
+  )
+}
+
+function NoteField({
+  initialNote,
+  error,
+}: {
+  initialNote: string
+  error: string | null
+}) {
+  const { t } = useT()
+  const [typedLength, setTypedLength] = useState<number | null>(null)
+  const length = typedLength ?? [...initialNote].length
+  return (
+    <Field data-invalid={error ? true : undefined}>
+      <FieldLabel htmlFor="early-access-note">
+        {t('skillsEarlyAccess.note')}
+        <RequiredMark label={t('skillsEarlyAccess.optional')} />
+      </FieldLabel>
+      <Textarea
+        id="early-access-note"
+        name="note"
+        rows={4}
+        maxLength={EARLY_ACCESS_NOTE_MAX}
+        defaultValue={initialNote}
+        onChange={(event) =>
+          setTypedLength([...event.currentTarget.value].length)
+        }
+        aria-invalid={error ? true : undefined}
+        aria-describedby={
+          error
+            ? 'early-access-note-count early-access-note-error'
+            : 'early-access-note-count'
+        }
+      />
+      <p
+        id="early-access-note-count"
+        className="text-muted-foreground text-right text-xs tabular-nums"
+      >
+        {t('skillsEarlyAccess.noteCount', {
+          n: length,
+          max: EARLY_ACCESS_NOTE_MAX,
+        })}
+      </p>
+      {error ? (
+        <FieldError id="early-access-note-error">{error}</FieldError>
+      ) : null}
+    </Field>
+  )
+}
+
+function ChoiceSet<T extends string>({
+  name,
+  legend,
+  values,
+  labelKey,
+  defaults,
+  error,
+}: {
+  name: string
+  legend: string
+  values: readonly T[]
+  labelKey: (value: T) => TKey
+  defaults: readonly T[]
+  error: string | null
+}) {
+  const { t } = useT()
+  const errorId = `early-access-${name}-error`
+  const chosen = new Set<string>(defaults)
+  return (
+    <FieldSet
+      data-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
+    >
+      <FieldLegend variant="label" className="flex items-baseline gap-1.5">
+        {legend}
+        <RequiredMark label={t('skillsEarlyAccess.requiredMany')} />
+      </FieldLegend>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-3">
+        {values.map((value) => {
+          const id = `early-access-${name}-${value}`
+          return (
+            <Field key={value} orientation="horizontal">
+              <Checkbox
+                id={id}
+                name={name}
+                value={value}
+                defaultChecked={chosen.has(value)}
+                aria-invalid={error ? true : undefined}
+              />
+              <FieldLabel
+                htmlFor={id}
+                className="min-h-11 font-normal sm:min-h-7"
+              >
+                {t(labelKey(value))}
+              </FieldLabel>
+            </Field>
+          )
+        })}
+      </div>
+      {error ? (
+        <FieldError id={errorId} className="-mt-2">
+          {error}
+        </FieldError>
+      ) : null}
+    </FieldSet>
+  )
+}

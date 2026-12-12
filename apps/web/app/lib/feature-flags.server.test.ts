@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
 
+import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
+import { d1OnSqlite } from '~/test/d1-on-sqlite'
 import { isFlagKeyOn, isFlagOn } from './feature-flags.server'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
@@ -124,5 +126,85 @@ describe('isFlagOn', () => {
       hostname: 'artifactshare.com',
       pathname: '/home',
     })
+  })
+})
+
+describe('isFlagOn with workspace grants', () => {
+  function grantedDatabase(grants: Array<[string, string]>) {
+    const { sqlite } = createMigratedInMemoryDb()
+    const at = '2026-12-12T00:00:00.000Z'
+    for (const id of ['ws1', 'ws2'])
+      sqlite
+        .prepare(
+          `INSERT INTO workspaces (id, name, created_at) VALUES (?, ?, ?)`,
+        )
+        .run(id, id, at)
+    for (const [workspaceId, flag] of grants)
+      sqlite
+        .prepare(
+          `INSERT INTO workspace_feature_grants (workspace_id, flag, granted_at) VALUES (?, ?, ?)`,
+        )
+        .run(workspaceId, flag, at)
+    return d1OnSqlite(sqlite)
+  }
+  const flagshipOff = { getBooleanValue: vi.fn().mockResolvedValue(false) }
+
+  test('a grant turns a workspace flag on when Flagship says off', async () => {
+    const DB = grantedDatabase([['ws1', 'skills']])
+    const source = { APP_ENV: 'production', FLAGS: flagshipOff, DB }
+    await expect(
+      isFlagOn('skills', { workspaceId: 'ws1' }, source),
+    ).resolves.toBe(true)
+    await expect(
+      isFlagOn('skills', { workspaceId: 'ws2' }, source),
+    ).resolves.toBe(false)
+    await expect(
+      isFlagOn('bot-members', { workspaceId: 'ws1' }, source),
+    ).resolves.toBe(false)
+  })
+
+  test('Flagship alone still turns the flag on without a grant', async () => {
+    const DB = grantedDatabase([])
+    const getBooleanValue = vi.fn().mockResolvedValue(true)
+    await expect(
+      isFlagOn(
+        'skills',
+        { workspaceId: 'ws2' },
+        { APP_ENV: 'production', FLAGS: { getBooleanValue }, DB },
+      ),
+    ).resolves.toBe(true)
+  })
+
+  test('a host flag never reads grants', async () => {
+    const prepare = vi.fn()
+    await expect(
+      isFlagOn(
+        'maintenance',
+        { hostname: 'artifactshare.com', pathname: '/' },
+        {
+          APP_ENV: 'production',
+          FLAGS: flagshipOff,
+          DB: { prepare } as unknown as D1Database,
+        },
+      ),
+    ).resolves.toBe(false)
+    expect(prepare).not.toHaveBeenCalled()
+  })
+
+  test('a failed grant lookup reads as off', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const broken = {
+      prepare: () => {
+        throw new Error('db down')
+      },
+    } as unknown as D1Database
+    await expect(
+      isFlagOn(
+        'skills',
+        { workspaceId: 'ws1' },
+        { APP_ENV: 'production', FLAGS: flagshipOff, DB: broken },
+      ),
+    ).resolves.toBe(false)
+    error.mockRestore()
   })
 })

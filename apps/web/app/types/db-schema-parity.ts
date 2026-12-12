@@ -319,6 +319,18 @@ export type DbColumnsMatchSchema = {
   shareables: Expect<
     Same<DeclaredColumns<DB['shareables']>, SchemaColumns['shareables']>
   >
+  skill_early_access_requests: Expect<
+    Same<
+      DeclaredColumns<DB['skill_early_access_requests']>,
+      SchemaColumns['skill_early_access_requests']
+    >
+  >
+  skill_early_access_submit_windows: Expect<
+    Same<
+      DeclaredColumns<DB['skill_early_access_submit_windows']>,
+      SchemaColumns['skill_early_access_submit_windows']
+    >
+  >
   slack_notification_outbox: Expect<
     Same<
       DeclaredColumns<DB['slack_notification_outbox']>,
@@ -363,6 +375,12 @@ export type DbColumnsMatchSchema = {
     Same<
       DeclaredColumns<DB['workspace_domain_claims']>,
       SchemaColumns['workspace_domain_claims']
+    >
+  >
+  workspace_feature_grants: Expect<
+    Same<
+      DeclaredColumns<DB['workspace_feature_grants']>,
+      SchemaColumns['workspace_feature_grants']
     >
   >
   workspace_members: Expect<

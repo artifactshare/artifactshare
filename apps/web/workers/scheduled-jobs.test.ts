@@ -234,6 +234,39 @@ describe('daily reconciliation cron', () => {
     expect(rows('SELECT * FROM activities')).toEqual([])
   })
 
+  test('purges early access notes 180 days after the decision only in the daily branch', async () => {
+    for (const [id, decidedAt] of [
+      ['old', '2026-03-01T00:00:00.000Z'],
+      ['recent', '2026-08-01T00:00:00.000Z'],
+    ] as const)
+      run(
+        `INSERT INTO skill_early_access_requests
+           (id, workspace_id, requested_by_user_id, use_cases, ai_tools, note, status, decided_at, created_at, updated_at)
+         VALUES (?, 'ws1', 'u1', '["other"]', '["other"]', 'note', 'withdrawn', ?, ?, ?)`,
+        id,
+        decidedAt,
+        decidedAt,
+        decidedAt,
+      )
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runScheduled(FREQUENT_CRON, scheduledEnv(), SCHEDULED_AT)
+    expect(
+      rows('SELECT id, note FROM skill_early_access_requests ORDER BY id'),
+    ).toEqual([
+      { id: 'old', note: 'note' },
+      { id: 'recent', note: 'note' },
+    ])
+
+    await runScheduled(DAILY_CRON, scheduledEnv(), SCHEDULED_AT)
+    expect(
+      rows('SELECT id, note FROM skill_early_access_requests ORDER BY id'),
+    ).toEqual([
+      { id: 'old', note: null },
+      { id: 'recent', note: 'note' },
+    ])
+  })
+
   test('reviews the bot inventory and mails admins only in the daily branch', async () => {
     run("UPDATE workspace_members SET role = 'owner' WHERE user_id = 'u1'")
     run(

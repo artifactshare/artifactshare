@@ -186,6 +186,7 @@ function SkillSettingsSection({
   const { t } = useT()
   return (
     <SettingsSection
+      id="skills"
       title={t('settings.skills.title')}
       description={t('settings.skills.body')}
       readOnlyGuidance={canManage ? undefined : t('settings.skills.readOnly')}
