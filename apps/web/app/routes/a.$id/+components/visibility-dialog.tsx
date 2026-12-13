@@ -14,10 +14,9 @@ import {
 import { useT } from '~/hooks/use-t'
 import { MAX_GRANT_EMAILS, parseGrantEmails } from '~/lib/grant-emails'
 import {
-  addDaysToLocalDate,
-  clampLocalDateToMaximum,
-  localDateEndAsUtc,
-  maximumSelectableLocalDate,
+  defaultLinkExpiryDate as policyDefaultLinkExpiryDate,
+  linkExpiryBounds,
+  resolveLinkExpiryDate,
   toLocalDateInputValue,
 } from '~/lib/link-expiry-date'
 import {
@@ -142,10 +141,14 @@ function ScopedVisibilityDialog({
     date: initialLinkExpiryDate,
     unlimited: initialLinkExpiryUnlimited,
   })
+  const finiteLinkExpiry = resolveLinkExpiryDate(
+    state.linkExpiryDate,
+    linkExpiryMaxDays,
+  )
   const finiteLinkExpiryInvalid =
     state.selected === 'link' &&
     !state.linkExpiryUnlimited &&
-    localDateEndAsUtc(state.linkExpiryDate) === null
+    finiteLinkExpiry.kind !== 'ok'
   const hasPendingChanges = hasVisibilityDialogChanges(
     state,
     grantView,
@@ -188,9 +191,10 @@ function ScopedVisibilityDialog({
             : {}),
           ...(linkExpiryChanged
             ? {
-                link_expires_at: state.linkExpiryUnlimited
-                  ? null
-                  : localDateEndAsUtc(state.linkExpiryDate),
+                link_expires_at:
+                  state.linkExpiryUnlimited || finiteLinkExpiry.kind !== 'ok'
+                    ? null
+                    : finiteLinkExpiry.expiresAt,
               }
             : {}),
           ...(grantView.pendingAddEmails.length > 0
@@ -486,17 +490,12 @@ function linkExpiryDefaults({
 >) {
   const currentEditableVisibility = currentVisibility
   const currentLinkExpiryDate = toLocalDateInputValue(linkExpiresAt)
-  const minimumLinkExpiryDate = addDaysToLocalDate(0)
-  const maximumLinkExpiryDate =
-    linkExpiryMaxDays === null
-      ? undefined
-      : maximumSelectableLocalDate(linkExpiryMaxDays)
-  const requestedDefaultLinkExpiryDate = linkExpiryDefaultDays
-    ? addDaysToLocalDate(linkExpiryDefaultDays)
-    : null
-  const defaultLinkExpiryDate = clampLocalDateToMaximum(
-    requestedDefaultLinkExpiryDate,
-    maximumLinkExpiryDate,
+  const bounds = linkExpiryBounds(linkExpiryMaxDays)
+  const minimumLinkExpiryDate = bounds.min
+  const maximumLinkExpiryDate = bounds.max ?? undefined
+  const defaultLinkExpiryDate = policyDefaultLinkExpiryDate(
+    linkExpiryDefaultDays,
+    linkExpiryMaxDays,
   )
   const initialLinkExpiryDate = currentLinkExpiryDate ?? defaultLinkExpiryDate
   const initialLinkExpiryUnlimited =
