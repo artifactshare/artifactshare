@@ -34,6 +34,7 @@ import {
   SkillDefaultBadges,
   SkillDefaultChainBand,
   SkillExplainer,
+  SkillOwner,
   SkillsAboutLink,
 } from './+components/skill-catalog'
 import { SkillPublishDialog } from './+components/skill-publish-dialog'
@@ -228,12 +229,19 @@ function SkillName({ skill }: { skill: SkillCatalogEntry }) {
         <span className="text-muted-foreground line-clamp-2 text-sm text-pretty whitespace-normal">
           {skill.description}
         </span>
+        <SkillOwner skill={skill} />
       </Stack>
     </div>
   )
 }
 
-function MadeCount({ count }: { count: number }) {
+function SkillCount({
+  count,
+  stem,
+}: {
+  count: number
+  stem: 'skills.madeCount' | 'skills.userCount'
+}) {
   const { tPlural } = useT()
   return (
     <span
@@ -242,7 +250,7 @@ function MadeCount({ count }: { count: number }) {
         count === 0 ? 'text-muted-foreground' : 'text-foreground',
       )}
     >
-      {tPlural('skills.madeCount', count)}
+      {tPlural(stem, count)}
     </span>
   )
 }
@@ -253,10 +261,13 @@ function SkillsTable({ skills }: { skills: SkillCatalogEntry[] }) {
     <Table className="max-wide:hidden table-fixed">
       <TableHeader>
         <TableRow>
-          <TableHead className="w-5/12">{t('skills.col.skill')}</TableHead>
-          <TableHead className="w-1/5">{t('skills.col.audience')}</TableHead>
-          <TableHead className="w-1/4">{t('skills.col.defaults')}</TableHead>
-          <TableHead className="w-2/15 text-right">
+          <TableHead className="w-2/5">{t('skills.col.skill')}</TableHead>
+          <TableHead className="w-1/6">{t('skills.col.audience')}</TableHead>
+          <TableHead className="w-1/6">{t('skills.col.defaults')}</TableHead>
+          <TableHead className="w-2/15 py-2 text-right whitespace-normal">
+            {t('skills.col.users')}
+          </TableHead>
+          <TableHead className="w-2/15 py-2 text-right whitespace-normal">
             {t('skills.col.made')}
           </TableHead>
         </TableRow>
@@ -274,7 +285,13 @@ function SkillsTable({ skills }: { skills: SkillCatalogEntry[] }) {
               <SkillDefaultBadges defaults={skill.defaults} />
             </TableCell>
             <TableCell className="py-3 text-right align-top">
-              <MadeCount count={skill.madeCount} />
+              <SkillCount
+                count={skill.recentUserCount}
+                stem="skills.userCount"
+              />
+            </TableCell>
+            <TableCell className="py-3 text-right align-top">
+              <SkillCount count={skill.madeCount} stem="skills.madeCount" />
             </TableCell>
           </TableRow>
         ))}
@@ -304,10 +321,19 @@ function SkillBlocks({ skills }: { skills: SkillCatalogEntry[] }) {
               <SkillDefaultBadges defaults={skill.defaults} />
             </dd>
             <dt className="text-muted-foreground text-xs leading-5">
+              {t('skills.col.users')}
+            </dt>
+            <dd className="m-0">
+              <SkillCount
+                count={skill.recentUserCount}
+                stem="skills.userCount"
+              />
+            </dd>
+            <dt className="text-muted-foreground text-xs leading-5">
               {t('skills.col.made')}
             </dt>
             <dd className="m-0">
-              <MadeCount count={skill.madeCount} />
+              <SkillCount count={skill.madeCount} stem="skills.madeCount" />
             </dd>
           </dl>
         </li>

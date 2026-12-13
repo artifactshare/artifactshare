@@ -44,6 +44,7 @@ import {
 } from './+components/skill-settings'
 import {
   SkillAudienceLabel,
+  SkillOwner,
   skillLinkClassName,
 } from './+components/skill-catalog'
 import {
@@ -64,7 +65,7 @@ const sectionClassName = 'flex flex-col gap-3'
 const mutedTextClassName = 'text-muted-foreground m-0 text-sm text-pretty'
 
 export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
-  const { t, locale } = useT()
+  const { t, tPlural, locale } = useT()
   const formatRelative = useRelativeTime()
   const { skill, page } = loaderData
   const fullSkillUrl = `/a/${skill.id}`
@@ -92,6 +93,8 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
             {skill.description}
           </p>
           <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <SkillOwner skill={skill} />
+            <span>{tPlural('skills.detail.users', skill.recentUserCount)}</span>
             <span>
               {t('skills.detail.updated', {
                 n: String(skill.version),
