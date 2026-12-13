@@ -309,6 +309,8 @@ async function recentUserCounts(
 ): Promise<Map<string, number>> {
   const rows = await db
     .selectFrom('skill_reads')
+    .innerJoin('users as reader', 'reader.id', 'skill_reads.user_id')
+    .where('reader.kind', '=', 'human')
     .select([
       'skill_reads.skill_shareable_id',
       sql<number>`COUNT(DISTINCT skill_reads.user_id)`.as('users'),

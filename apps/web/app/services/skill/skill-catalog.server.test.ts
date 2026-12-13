@@ -306,7 +306,7 @@ function readDaysAgo(userId: string, skillId: string, days: number) {
     )
 }
 
-test('names who posted each skill and counts the people who read it in the last 30 days', async () => {
+test('names who posted each skill and counts the people, not bots, who read it in the last 30 days', async () => {
   const notes = await publishSkillFolder(owner, folder('notes'))
   setVisibility(notes.id, 'workspace')
   const quiet = await publishSkillFolder(member, folder('quiet'))
@@ -316,6 +316,11 @@ test('names who posted each skill and counts the people who read it in the last 
   await readSkill(member, notes.id)
   readDaysAgo('u3', notes.id, 29)
   readDaysAgo('u3', quiet.id, 31)
+  sqliteRef.current!.exec(`
+    INSERT INTO users (id, email, name, created_at, updated_at, workspace_id, kind)
+    VALUES ('b1', 'b1@example.test', 'Deploy', '${AT}', '${AT}', 'ws1', 'bot');
+  `)
+  readDaysAgo('b1', notes.id, 1)
 
   const forMember = await skillCatalog(db, viewer(member))
   expect(
