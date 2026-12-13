@@ -15,6 +15,10 @@ export type LinkReportReason = (typeof LINK_REPORT_REASONS)[number]
 
 export const LINK_REPORT_NOTE_MAX = 500
 
+export function linkReportNoteLength(input: string): number {
+  return characterCount(input.trim())
+}
+
 export function isLinkReportReason(value: unknown): value is LinkReportReason {
   return (
     typeof value === 'string' &&
@@ -28,11 +32,12 @@ const linkReportFields = {
   }),
   note: z
     .string()
-    .refine((note) => characterCount(note) <= LINK_REPORT_NOTE_MAX, {
-      error: 'form.tooLong' satisfies TKey,
-    })
     .optional()
-    .transform((note) => note?.trim() || null),
+    .transform((note) => note?.trim() || null)
+    .refine(
+      (note) => note === null || characterCount(note) <= LINK_REPORT_NOTE_MAX,
+      { error: 'form.tooLong' satisfies TKey },
+    ),
 }
 
 export const linkReportSchema = z.strictObject(linkReportFields)
@@ -60,5 +65,7 @@ export function linkReportError(
     return { formErrors: ['vw.linkSafety.reportForbidden'] }
   if (failure.status === 404)
     return { formErrors: ['vw.linkSafety.reportNotFound'] }
+  if (failure.status === 429)
+    return { formErrors: ['vw.linkSafety.reportRateLimited'] }
   return { formErrors: ['vw.linkSafety.reportError'] }
 }

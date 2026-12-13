@@ -137,7 +137,7 @@ test('a pasted note over the limit stays whole and is explained without a reques
   await note().fill(long)
   await expect.element(note()).toHaveValue(long)
   await expect
-    .element(dialog().getByText(`${long.length} / 500`))
+    .element(dialog().getByText(`${long.trim().length} / 500`))
     .toBeInTheDocument()
   await submit().click()
   const tooLong = en['form.tooLong'].replace('{max}', '500')
@@ -284,4 +284,35 @@ test('Cancel closes the dialog and returns focus to Report', async () => {
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(trigger()).toHaveFocus()
   expect(network.calls).toHaveLength(0)
+})
+
+test('the note is counted and checked without the spaces around it', async () => {
+  mount()
+  await openReport()
+  await chooseReason(en['vw.linkSafety.reason.other'])
+  const note500 = '📄'.repeat(500)
+  await note().fill(`  ${note500}\n`)
+  await expect
+    .element(dialog().getByText('500 / 500', { exact: true }))
+    .toBeInTheDocument()
+  await submit().click()
+  await expect.element(thanks()).toBeInTheDocument()
+  expect(network.calls).toEqual([
+    {
+      url: '/api/shareables/link1/report',
+      body: { reason: 'other', note: note500 },
+    },
+  ])
+})
+
+test('a report refused for coming too often says to wait', async () => {
+  network.respond = () => Promise.resolve(new Response('', { status: 429 }))
+  mount()
+  await openReport()
+  await chooseReason(en['vw.linkSafety.reason.other'])
+  await submit().click()
+  await expect.element(submit()).toHaveFocus()
+  expect(describedText(submit().element())).toBe(
+    en['vw.linkSafety.reportRateLimited'],
+  )
 })

@@ -83,7 +83,10 @@ describe('link report route', () => {
     ['{', 400],
     [{ reason: 'spam' }, 400],
     [{ reason: 'other', note: 'x'.repeat(LINK_REPORT_NOTE_MAX + 1) }, 400],
-    [{ reason: 'other', note: ` ${'x'.repeat(LINK_REPORT_NOTE_MAX)}` }, 400],
+    [
+      { reason: 'other', note: ` ${'x'.repeat(LINK_REPORT_NOTE_MAX + 1)} ` },
+      400,
+    ],
   ])('rejects invalid report input', async (body, status) => {
     const response = await action({
       request: request(body),
@@ -94,11 +97,11 @@ describe('link report route', () => {
     expect(recordLinkReport).not.toHaveBeenCalled()
   })
 
-  test('counts the note in characters before trimming', async () => {
+  test('counts the trimmed note in characters', async () => {
     const note = '📄'.repeat(LINK_REPORT_NOTE_MAX)
     const response = await action({
       request: request(
-        { reason: 'other', note },
+        { reason: 'other', note: `  ${note}\n` },
         undefined,
         undefined,
         '203.0.113.42',

@@ -40,9 +40,9 @@ import {
   LINK_REPORT_REASONS,
   linkReportError,
   linkReportFormSchema,
+  linkReportNoteLength,
   sendLinkReport,
 } from '~/lib/link-report'
-import { characterCount } from '~/lib/text-length'
 
 type SubmitLock = ReturnType<typeof useClientSubmitLock<'send'>>
 
@@ -178,7 +178,7 @@ function ReportForm({
   const [reasonOpen, setReasonOpen] = useState(false)
   const noteLength = useFormData(
     formId,
-    (data) => characterCount(data.get(fields.note.name) ?? ''),
+    (data) => linkReportNoteLength(data.get(fields.note.name) ?? ''),
     { fallback: 0 },
   )
   const reason = fields.reason
