@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { useFetcher, useLocation } from 'react-router'
+import { BotBadge } from '~/components/app/user-kind-badge'
 import { Field, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
@@ -20,7 +21,8 @@ interface RecipientPickerProps {
   labelKey?: TKey
   excludeUserId: string
   botUserId?: string
-  currentUser: { id: string; name: string | null; email: string }
+  skillId?: string
+  currentUser: { id: string; name: string | null; email: string } | null
   value: string
   onChange: (userId: string) => void
   disabled: boolean
@@ -31,6 +33,7 @@ export function RecipientPicker({
   labelKey = 'team.members.assetTransfer.recipient',
   excludeUserId,
   botUserId,
+  skillId,
   currentUser,
   value,
   onChange,
@@ -48,6 +51,7 @@ export function RecipientPicker({
 
   const params = new URLSearchParams({ q: trimmed, exclude: excludeUserId })
   if (botUserId) params.set('bot', botUserId)
+  if (skillId) params.set('skill', skillId)
   const href = `/settings/recipients?${params}`
   useDebouncedRequest(href, 250, () => load(href))
 
@@ -88,13 +92,7 @@ export function RecipientPicker({
         disabled={disabled}
         className="gap-[var(--spacing-2)]"
       >
-        <RecipientOption
-          id={`${idPrefix}-self`}
-          value={currentUser.id}
-          label={t('team.members.assetTransfer.self', {
-            name: displayName(currentUser),
-          })}
-        />
+        <SelfOption idPrefix={idPrefix} currentUser={currentUser} />
         {allowNone ? (
           <RecipientOption
             id={`${idPrefix}-none`}
@@ -117,6 +115,7 @@ export function RecipientPicker({
               value={recipient.id}
               label={displayName(recipient)}
               detail={recipient.name ? recipient.email : undefined}
+              bot={recipient.kind === 'bot'}
             />
           ))}
         </div>
@@ -153,24 +152,48 @@ function RecipientOption({
   value,
   label,
   detail,
+  bot = false,
 }: {
   id: string
   value: string
   label: string
   detail?: string
+  bot?: boolean
 }) {
   return (
     <div className="flex min-w-0 items-center gap-[var(--spacing-2)]">
       <RadioGroupItem id={id} value={value} />
       <Label htmlFor={id} className="min-w-0 flex-1 font-normal">
-        <span className="truncate">{label}</span>
-        {detail ? (
+        <span className="max-w-full shrink-0 truncate">{label}</span>
+        {bot ? (
+          <BotBadge />
+        ) : detail ? (
           <span className="text-muted-foreground ml-[var(--spacing-1)] truncate text-xs">
             {detail}
           </span>
         ) : null}
       </Label>
     </div>
+  )
+}
+
+function SelfOption({
+  idPrefix,
+  currentUser,
+}: {
+  idPrefix: string
+  currentUser: RecipientPickerProps['currentUser']
+}) {
+  const { t } = useT()
+  if (!currentUser) return null
+  return (
+    <RecipientOption
+      id={`${idPrefix}-self`}
+      value={currentUser.id}
+      label={t('team.members.assetTransfer.self', {
+        name: displayName(currentUser),
+      })}
+    />
   )
 }
 

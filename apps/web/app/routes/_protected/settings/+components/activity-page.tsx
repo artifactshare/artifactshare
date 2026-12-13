@@ -300,6 +300,9 @@ function subjectText(
       return [d.name, skillDefaultLevelText(event, t)]
         .filter(Boolean)
         .join(' · ')
+    case 'skill.maintainer.add':
+    case 'skill.maintainer.remove':
+      return [d.name, user].filter(Boolean).join(' · ')
     case 'skill.visibility.change':
       return [
         d.name,
