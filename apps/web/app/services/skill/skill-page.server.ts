@@ -1,5 +1,6 @@
-import type { Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely'
 import type { SkillSourceName } from '~/lib/skill-source-form'
+import { displayName } from '~/lib/team-management'
 import type { SessionUser } from '~/lib/user'
 import { nowIso } from '~/lib/datetime'
 import {
@@ -23,6 +24,7 @@ import {
   type SkillMaintainers,
 } from './skill-maintainers.server'
 import { isSkillScript } from './skill-run-policy.server'
+import { commitInUrl } from './skill-source.server'
 
 export type SkillPageSource = {
   label: string
@@ -37,6 +39,19 @@ export type SkillPageSource = {
   newer: { commit: string; compareUrl: string } | null
 }
 
+export type SkillPageVersion = {
+  id: string
+  number: number
+  current: boolean
+  publishedAt: string
+  publishedBy: string | null
+  commit: string | null
+  sameAs: number | null
+  sameAsCurrent: boolean
+}
+
+const VERSIONS_SHOWN = 10
+
 export type SkillPageDetails = {
   name: string
   description: string
@@ -48,6 +63,7 @@ export type SkillPageDetails = {
   canChangeSource: boolean
   source: SkillPageSource | null
   maintainers: SkillMaintainers | null
+  versions: { shown: SkillPageVersion[]; total: number }
 }
 
 export async function skillPageDetails(
@@ -64,6 +80,7 @@ export async function skillPageDetails(
     admin,
     writable,
     maintainers,
+    versions,
   ] = await Promise.all([
     db
       .selectFrom('versions')
@@ -73,6 +90,7 @@ export async function skillPageDetails(
         'versions.number',
         'skill_versions.name',
         'skill_versions.description',
+        'skill_versions.folder_sha256',
         'version_files.path',
       ])
       .where('versions.id', '=', skill.versionId)
@@ -138,6 +156,44 @@ export async function skillPageDetails(
     isHomeWorkspaceAdmin(db, user, user.workspaceId),
     findWritableShareable(db, user, skill.id, null, 'version'),
     skillMaintainerRows(db, skill.id).execute(),
+    db
+      .selectFrom('versions')
+      .innerJoin('skill_versions', 'skill_versions.version_id', 'versions.id')
+      .leftJoin('users as publisher', 'publisher.id', 'versions.created_by_id')
+      .select((eb) => [
+        'versions.id',
+        'versions.number',
+        'versions.created_at',
+        'versions.published_at',
+        'skill_versions.folder_sha256',
+        'skill_versions.source_url',
+        'publisher.name as publisher_name',
+        'publisher.email as publisher_email',
+        eb
+          .selectFrom('versions as earlier')
+          .innerJoin(
+            'skill_versions as earlier_skill',
+            'earlier_skill.version_id',
+            'earlier.id',
+          )
+          .select((inner) => inner.fn.min('earlier.number').as('number'))
+          .whereRef('earlier.shareable_id', '=', 'versions.shareable_id')
+          .where('earlier.status', '=', 'published')
+          .whereRef('earlier.number', '<', 'versions.number')
+          .whereRef(
+            'earlier_skill.folder_sha256',
+            '=',
+            'skill_versions.folder_sha256',
+          )
+          .as('same_as'),
+        sql<number>`count(*) over ()`.as('total'),
+      ])
+      .where('versions.shareable_id', '=', skill.id)
+      .where('versions.status', '=', 'published')
+      .where('versions.number', 'is not', null)
+      .orderBy('versions.number', 'desc')
+      .limit(VERSIONS_SHOWN)
+      .execute(),
   ])
   const first = files[0]
   if (!first || first.number === null) return null
@@ -161,6 +217,31 @@ export async function skillPageDetails(
         : null,
     canChangeSource: writable !== null,
     maintainers: shared ? skillMaintainersOf(shared, maintainers) : null,
+    versions: {
+      shown: versions.flatMap((version) =>
+        version.number === null
+          ? []
+          : [
+              {
+                id: version.id,
+                number: version.number,
+                current: version.id === skill.versionId,
+                publishedAt: version.published_at ?? version.created_at,
+                publishedBy:
+                  version.publisher_email === null
+                    ? null
+                    : displayName({
+                        name: version.publisher_name,
+                        email: version.publisher_email,
+                      }),
+                commit: commitInUrl(version.source_url),
+                sameAs: version.same_as,
+                sameAsCurrent: version.folder_sha256 === first.folder_sha256,
+              },
+            ],
+      ),
+      total: Number(versions[0]?.total ?? 0),
+    },
     source: source
       ? {
           label: gitHubFolderLabel(source),

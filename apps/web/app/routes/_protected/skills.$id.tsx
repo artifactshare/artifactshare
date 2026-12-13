@@ -55,6 +55,7 @@ import {
   useSkillUpdatedText,
 } from './+components/skill-catalog'
 import { SkillMaintainersBody } from './+components/skill-maintainers'
+import { SkillVersionsSection } from './+components/skill-versions'
 import { sourceText } from './+components/skill-publish-outcome'
 import {
   loadSkillDetailPage,
@@ -142,6 +143,12 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
             <InstructionsSection
               data={loaderData}
               fullSkillUrl={fullSkillUrl}
+            />
+            <SkillVersionsSection
+              skillId={skill.id}
+              versions={page.versions}
+              canRestore={page.canChangeSource}
+              follows={page.source?.follows ?? false}
             />
           </Stack>
           <Stack gap="8" asChild>

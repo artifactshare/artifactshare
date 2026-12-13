@@ -12,6 +12,7 @@ import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import { setDefaultSkill } from './skill-defaults.server'
 import { skillPageDetails } from './skill-page.server'
+import { restoreSkillVersion } from './skill-restore.server'
 
 const sqliteRef = vi.hoisted(() => ({ current: null as DatabaseSync | null }))
 const state = vi.hoisted(() => ({ bucket: null as R2Bucket | null }))
@@ -100,6 +101,21 @@ test('shows the version, every file marked as a script or not, and the projects 
       canManage: false,
     },
     source: null,
+    versions: {
+      shown: [
+        {
+          id: skill.version_id,
+          number: 1,
+          current: true,
+          publishedAt: expect.any(String),
+          publishedBy: 'u1',
+          commit: null,
+          sameAs: null,
+          sameAsCurrent: true,
+        },
+      ],
+      total: 1,
+    },
   })
   expect(
     (
@@ -177,4 +193,65 @@ test('a rolled-back commit links to that commit and hides the follow problem', a
       commitUrl: `https://github.com/acme/skills/commit/${rolledBack}`,
     },
   })
+})
+
+test('lists the newest versions first and marks the current one, the commit each came from, and which share files', async () => {
+  const skill = await workspaceSkill()
+  const second = await publishSkillFolder(
+    owner,
+    { ...SKILL_FOLDER, 'references/format.md': '# Format\n\nTwo headings.\n' },
+    { skill_id: skill.id },
+  )
+  const commit = 'b'.repeat(40)
+  sqliteRef
+    .current!.prepare(
+      'UPDATE skill_versions SET source_url = ? WHERE version_id = ?',
+    )
+    .run(
+      `https://github.com/acme/skills/tree/${commit}/notes`,
+      second.version_id,
+    )
+  const restored = await restoreSkillVersion(db, owner, {
+    skillId: skill.id,
+    number: 1,
+  })
+  if (restored.kind !== 'ok') throw new Error(restored.kind)
+
+  const details = await skillPageDetails(db, member, {
+    id: skill.id,
+    versionId: restored.versionId,
+  })
+
+  expect(
+    details?.versions.shown.map(({ publishedAt: _, ...version }) => version),
+  ).toEqual([
+    {
+      id: restored.versionId,
+      number: 3,
+      current: true,
+      publishedBy: 'u1',
+      commit: null,
+      sameAs: 1,
+      sameAsCurrent: true,
+    },
+    {
+      id: second.version_id,
+      number: 2,
+      current: false,
+      publishedBy: 'u1',
+      commit,
+      sameAs: null,
+      sameAsCurrent: false,
+    },
+    {
+      id: skill.version_id,
+      number: 1,
+      current: false,
+      publishedBy: 'u1',
+      commit: null,
+      sameAs: null,
+      sameAsCurrent: true,
+    },
+  ])
+  expect(details?.versions.total).toBe(3)
 })

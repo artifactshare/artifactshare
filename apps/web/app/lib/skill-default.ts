@@ -1,8 +1,11 @@
 import {
   SkillMaintainerChangeResponseSchema,
+  SkillRestoreResponseSchema,
   SkillTransferResponseSchema,
   type SkillMaintainerChangeRequest,
   type SkillPerson,
+  type SkillRestoreRequest,
+  type SkillRestoreResponse,
   type SkillSourceChangeRequest,
   type SkillTransferRequest,
 } from '@artifactshare/contract'
@@ -63,6 +66,47 @@ const TRANSFER_ERROR_KEYS: Partial<Record<string, TKey>> = {
   skill_recipient_needs_project: 'skill.transfer.error.needsProject',
   forbidden: 'skill.transfer.error.forbidden',
   'not-found': 'skill.maintainers.error.skillNotFound',
+}
+
+const RESTORE_ERROR_KEYS: Partial<Record<string, TKey>> = {
+  skill_write_forbidden: 'skills.detail.versions.error.forbidden',
+  skill_version_not_found: 'skills.detail.versions.error.notFound',
+  'self-upload-disabled': 'skills.detail.versions.error.selfUpload',
+  'not-found': 'skill.maintainers.error.skillNotFound',
+}
+
+export async function restoreSkillVersion(
+  skillId: string,
+  restore: SkillRestoreRequest,
+): Promise<
+  { ok: true; restored: SkillRestoreResponse } | { ok: false; errorKey: TKey }
+> {
+  const failed = 'skills.detail.versions.error.failed'
+  try {
+    const response = await fetch(
+      `/api/cli/skills/${encodeURIComponent(skillId)}/restore`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(restore),
+      },
+    )
+    if (!response.ok) {
+      const answer: unknown = await response.json().catch(() => null)
+      return {
+        ok: false,
+        errorKey: errorKeyFor(answer, RESTORE_ERROR_KEYS) ?? failed,
+      }
+    }
+    const parsed = SkillRestoreResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    )
+    return parsed.success
+      ? { ok: true, restored: parsed.data }
+      : { ok: false, errorKey: failed }
+  } catch {
+    return { ok: false, errorKey: failed }
+  }
 }
 
 type SkillPeopleChange =
