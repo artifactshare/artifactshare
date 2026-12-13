@@ -27,10 +27,13 @@ const visibilitySelectTriggerDescriptionClassName =
 
 const visibilitySelectItemDescriptionClassName = 'text-xs text-faint'
 
+const visibilitySelectItemReasonClassName =
+  'max-w-72 text-xs text-pretty text-warning'
+
 const visibilitySelectChevronClassName = 'ml-auto shrink-0 size-3.5 text-faint'
 
 const visibilitySelectItemClassName =
-  '!gap-[var(--spacing-2)] !px-[var(--spacing-3)] !py-[var(--spacing-2)]'
+  '!gap-[var(--spacing-2)] !px-[var(--spacing-3)] !py-[var(--spacing-2)] aria-disabled:cursor-not-allowed aria-disabled:[&>span>span:first-child]:text-muted-foreground'
 
 interface VisibilitySelectProps {
   selected: EditableVisibility
@@ -38,6 +41,7 @@ interface VisibilitySelectProps {
   label: (visibility: EditableVisibility) => string
   description: (visibility: EditableVisibility) => string
   onSelect: (value: EditableVisibility) => void
+  unavailable?: (visibility: EditableVisibility) => string | undefined
   ariaLabel?: string
   disabled?: boolean
 }
@@ -48,6 +52,7 @@ export function VisibilitySelect({
   label,
   description,
   onSelect,
+  unavailable = () => undefined,
   ariaLabel,
   disabled = false,
 }: VisibilitySelectProps) {
@@ -78,26 +83,42 @@ export function VisibilitySelect({
       <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup
           value={selected}
-          onValueChange={(v) => onSelect(v as EditableVisibility)}
+          onValueChange={(v) => {
+            const value = v as EditableVisibility
+            if (!unavailable(value)) onSelect(value)
+          }}
         >
-          {availableVisibilities.map((value) => (
-            <DropdownMenuRadioItem
-              key={value}
-              value={value}
-              className={visibilitySelectItemClassName}
-              disabled={disabled}
-            >
-              <VisibilityGlyph visibility={value} />
-              <span className={visibilitySelectCopyClassName}>
-                <span className={visibilitySelectLabelClassName}>
-                  {label(value)}
+          {availableVisibilities.map((value) => {
+            const reason = unavailable(value)
+            return (
+              <DropdownMenuRadioItem
+                key={value}
+                value={value}
+                className={visibilitySelectItemClassName}
+                disabled={disabled}
+                aria-disabled={reason ? true : undefined}
+                onSelect={(event) => {
+                  if (reason) event.preventDefault()
+                }}
+              >
+                <VisibilityGlyph visibility={value} />
+                <span className={visibilitySelectCopyClassName}>
+                  <span className={visibilitySelectLabelClassName}>
+                    {label(value)}
+                  </span>
+                  <small
+                    className={
+                      reason
+                        ? visibilitySelectItemReasonClassName
+                        : visibilitySelectItemDescriptionClassName
+                    }
+                  >
+                    {reason ?? description(value)}
+                  </small>
                 </span>
-                <small className={visibilitySelectItemDescriptionClassName}>
-                  {description(value)}
-                </small>
-              </span>
-            </DropdownMenuRadioItem>
-          ))}
+              </DropdownMenuRadioItem>
+            )
+          })}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
