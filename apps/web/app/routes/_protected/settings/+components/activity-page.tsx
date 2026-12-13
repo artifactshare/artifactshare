@@ -292,6 +292,7 @@ function subjectText(
         d.skillSource && Object.hasOwn(SKILL_SOURCE_LABELS, d.skillSource)
           ? t(SKILL_SOURCE_LABELS[d.skillSource as SkillPublishSource], {
               number: d.restoredFrom ?? '?',
+              from: d.copiedFromName ?? '?',
             })
           : d.skillSource,
       ]
@@ -334,6 +335,7 @@ const SKILL_SOURCE_LABELS: Record<SkillPublishSource, TKey> = {
   follow: 'team.activity.skill.source.follow',
   rollback: 'team.activity.skill.source.rollback',
   restore: 'team.activity.skill.source.restore',
+  copy: 'team.activity.skill.source.copy',
 }
 
 function skillDefaultLevelText(

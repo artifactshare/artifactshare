@@ -1,7 +1,9 @@
 import {
+  SkillCopyResponseSchema,
   SkillMaintainerChangeResponseSchema,
   SkillRestoreResponseSchema,
   SkillTransferResponseSchema,
+  type SkillCopyResponse,
   type SkillMaintainerChangeRequest,
   type SkillPerson,
   type SkillRestoreRequest,
@@ -107,6 +109,63 @@ export async function restoreSkillVersion(
   } catch {
     return { ok: false, errorKey: failed }
   }
+}
+
+const COPY_ERROR_KEYS: Partial<Record<string, TKey>> = {
+  skill_name_taken: 'skills.detail.copy.error.nameTaken',
+  'skill-not-in-workspace': 'skills.detail.copy.error.otherWorkspace',
+  'self-upload-disabled': 'skills.detail.copy.error.selfUpload',
+  'not-found': 'skill.maintainers.error.skillNotFound',
+}
+
+export type SkillCopyFailure = {
+  ok: false
+  errorKey: TKey
+  taken: { id: string; name: string } | null
+}
+
+export async function copySkillForMe(
+  skillId: string,
+): Promise<{ ok: true; copy: SkillCopyResponse } | SkillCopyFailure> {
+  const failed = {
+    ok: false,
+    errorKey: 'skills.detail.copy.error.failed',
+    taken: null,
+  } as const
+  try {
+    const response = await fetch(
+      `/api/cli/skills/${encodeURIComponent(skillId)}/copy`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      },
+    )
+    const answer: unknown = await response.json().catch(() => null)
+    if (!response.ok)
+      return {
+        ...failed,
+        errorKey: errorKeyFor(answer, COPY_ERROR_KEYS) ?? failed.errorKey,
+        taken: takenSkill(answer),
+      }
+    const parsed = SkillCopyResponseSchema.safeParse(answer)
+    return parsed.success ? { ok: true, copy: parsed.data } : failed
+  } catch {
+    return failed
+  }
+}
+
+function takenSkill(body: unknown): { id: string; name: string } | null {
+  const skill = (body as { error?: { details?: { skill?: unknown } } } | null)
+    ?.error?.details?.skill
+  return skill &&
+    typeof skill === 'object' &&
+    'id' in skill &&
+    typeof skill.id === 'string' &&
+    'name' in skill &&
+    typeof skill.name === 'string'
+    ? { id: skill.id, name: skill.name }
+    : null
 }
 
 type SkillPeopleChange =

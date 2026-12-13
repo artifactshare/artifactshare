@@ -123,6 +123,8 @@ const DATA: SkillDetailPageData = {
       ],
       total: 3,
     },
+    copiedFrom: null,
+    canCopy: false,
   },
   posted: null,
 }
@@ -381,7 +383,7 @@ test('a member who cannot update the skill sees who can, and how to ask', () => 
   expect(member).not.toContain('Add a maintainer')
   expect(member).not.toContain('Remove Sato as a maintainer')
   expect(text).toContain(
-    'To update it, ask the owner to add you as a maintainer.',
+    'To update it for everyone, ask the owner to add you as a maintainer. To change it only for yourself, make your own copy.',
   )
 })
 
@@ -414,4 +416,29 @@ test('with more versions than shown, points to the CLI for older ones', () => {
   expect(html).toContain(
     'Showing the newest 3 versions. To restore an older one, use skill restore in the CLI.',
   )
+})
+
+test('offers to make your own copy only when the page allows it', () => {
+  const viewer = renderPage({ canCopy: true })
+  expect(viewer).toMatch(/id="skill-copy"[^>]*>.*Make my own copy</)
+  expect(render(DATA)).not.toContain('Make my own copy')
+})
+
+test('a copy names its origin, linking to it only when the viewer can open it', () => {
+  const linked = renderPage({
+    copiedFrom: { id: 'src1', name: 'proposal-team', number: 4 },
+  })
+  expect(linked).toMatch(/Copied from <a [^>]*href="\/skills\/src1"/)
+  expect(linked.replace(/<[^>]+>/g, '')).toContain(
+    'Copied from proposal-team v4',
+  )
+
+  const plain = renderPage({
+    copiedFrom: { id: null, name: 'proposal-team', number: 4 },
+  })
+  expect(plain.replace(/<[^>]+>/g, '')).toContain(
+    'Copied from proposal-team v4',
+  )
+  expect(plain).not.toContain('href="/skills/src1"')
+  expect(render(DATA)).not.toContain('Copied from')
 })
