@@ -1,9 +1,10 @@
 import { StackIcon, UserIcon } from '@phosphor-icons/react'
 import { Link, useFetcher } from 'react-router'
-import type { action } from '../_content/skills'
+import type { clientAction } from '../_content/skills'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
 import { SavedStatus, SettingsBanner } from './settings-banner'
 import { SkillSelect } from './skill-select'
+import { FormProblem } from '~/components/form/form-problem'
 import { InlineFields } from '~/components/form/inline-fields'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
@@ -18,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table'
+import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { mySkillFormSchema, NO_SKILL } from '~/lib/default-skill-form'
@@ -82,7 +84,7 @@ function MySkillForm({
   workspace,
 }: Pick<MySkillLoaderData, 'choices' | 'mine' | 'workspace'>) {
   const { t } = useT()
-  const fetcher = useFetcher<typeof action>()
+  const fetcher = useFetcher<typeof clientAction>()
   const pending = fetcher.state !== 'idle'
   const { lastResult, outcome, formProps } = useSettingsFormResult(
     fetcher.data,
@@ -94,6 +96,8 @@ function MySkillForm({
   })
   const field = fields.skillId
   const error = field.errors?.[0]
+  const problem = useResultProblem(lastResult)
+  const formError = problem.text
   return (
     <fetcher.Form
       method="post"
@@ -142,14 +146,22 @@ function MySkillForm({
           </p>
         </Field>
         <SubmitButton
+          ref={problem.targetRef}
+          announcement={problem.announcement}
           size="sm"
           label={t('settings.mySkill.save')}
           pendingLabel={t('settings.saving')}
           pending={pending}
+          aria-describedby={formError ? form.errorId : undefined}
           className="max-sm:min-h-11"
         />
         {outcome?.ok ? <SavedStatus /> : null}
       </InlineFields>
+      {formError ? (
+        <FormProblem ref={problem.messageRef} id={form.errorId}>
+          {formError}
+        </FormProblem>
+      ) : null}
       {outcome && !outcome.ok ? (
         <SettingsBanner kind="error">
           {t('settings.mySkill.error.failed')}

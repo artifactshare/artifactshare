@@ -1,9 +1,11 @@
 import { parseSubmission, report } from '@conform-to/react/future'
 import { data } from 'react-router'
 import {
-  confirmationResult,
+  interruptedReport,
+  interruptible,
   runConfirmedMutation,
-} from '~/lib/settings-confirmation'
+} from '~/lib/interrupted-submission'
+import { interruptedOutcome } from '~/lib/settings-confirmation'
 import type { Route } from './+types/tokens'
 import { stringValue } from '~/lib/form'
 import { validateForm } from '~/lib/forms'
@@ -39,12 +41,14 @@ export async function loader({
   return { tokens, createdToken: null, cliFamilies }
 }
 
-export async function action({ request, context }: Route.ActionArgs) {
-  const form = await request.formData()
-  const intent = stringValue(form.get('intent')) ?? ''
-  if (intent === 'create') return createToken(context, form)
-  const revoke = () => revokeCredential(context, form, intent)
-  return isRevokeIntent(intent) ? runConfirmedMutation(revoke) : revoke()
+export function action({ request, context }: Route.ActionArgs) {
+  return runConfirmedMutation(async () => {
+    const form = await request.formData()
+    const intent = stringValue(form.get('intent')) ?? ''
+    return intent === 'create'
+      ? createToken(context, form)
+      : revokeCredential(context, form, intent)
+  })
 }
 
 async function createToken(
@@ -130,15 +134,19 @@ function isRevokeIntent(intent: string) {
   )
 }
 
-export async function clientAction({
-  request,
-  serverAction,
-}: Route.ClientActionArgs) {
-  const form = await request.clone().formData()
-  const intent = stringValue(form.get('intent')) ?? ''
-  return isRevokeIntent(intent)
-    ? confirmationResult(intent, serverAction)
-    : serverAction()
+export function clientAction(args: Route.ClientActionArgs) {
+  return interruptible(args, (submission, form) => {
+    const intent = stringValue(form.get('intent')) ?? ''
+    return isRevokeIntent(intent)
+      ? interruptedOutcome(intent)
+      : {
+          intent: 'create' as const,
+          result: interruptedReport(
+            submission,
+            'team.tokens.createInterrupted',
+          ),
+        }
+  })
 }
 
 export const meta = pageTitleMeta('settings.connections')

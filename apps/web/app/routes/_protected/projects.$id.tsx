@@ -78,6 +78,11 @@ import { useT } from '~/hooks/use-t'
 import { toast } from 'sonner'
 import type { TKey, Translator } from '~/lib/i18n'
 import { validateForm } from '~/lib/forms'
+import {
+  interruptedReport,
+  interruptible,
+  runConfirmedMutation,
+} from '~/lib/interrupted-submission'
 import { projectFormSchema } from '~/lib/project-form'
 import type { EditableVisibility } from '~/lib/shareable-types'
 import {
@@ -428,7 +433,25 @@ const ProjectDetailFormSchema = z.discriminatedUnion('intent', [
   z.object({ intent: z.literal('unpin'), shareableId: z.string().min(1) }),
 ])
 
-export async function action({ request, params, context }: Route.ActionArgs) {
+export function action(args: Route.ActionArgs) {
+  return runConfirmedMutation(() => respond(args))
+}
+
+export function clientAction(args: Route.ClientActionArgs) {
+  return interruptible(args, (submission, form) =>
+    form.get('intent') === 'update-project'
+      ? ({
+          intent: 'update-project',
+          result: interruptedReport(
+            submission,
+            'settings.submissionInterrupted',
+          ),
+        } as const)
+      : undefined,
+  )
+}
+
+async function respond({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context)
   const projectId = params.id
   if (!projectId) throw new Response('Not found', { status: 404 })
@@ -803,7 +826,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
 function useCloseEditAfterSave(
   setOpenDialog: Dispatch<SetStateAction<DialogKind | null>>,
 ) {
-  const actionData = useActionData<typeof action>()
+  const actionData = useActionData<typeof clientAction>()
   const navigation = useNavigation()
   const saving =
     navigation.state !== 'idle' &&

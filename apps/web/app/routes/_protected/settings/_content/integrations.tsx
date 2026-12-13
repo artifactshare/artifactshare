@@ -3,10 +3,8 @@ import { data } from 'react-router'
 import { z } from 'zod'
 import { readSlackInstallFailure } from '~/lib/slack-install-notice.server'
 import { settingsFailure } from '~/lib/settings-submission'
-import {
-  confirmationResult,
-  runConfirmedMutation,
-} from '~/lib/settings-confirmation'
+import { runConfirmedMutation } from '~/lib/interrupted-submission'
+import { confirmationResult } from '~/lib/settings-confirmation'
 import type { Route } from './+types/integrations'
 import { stringValue } from '~/lib/form'
 import { validateForm } from '~/lib/forms'

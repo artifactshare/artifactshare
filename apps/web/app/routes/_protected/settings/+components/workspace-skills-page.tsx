@@ -1,15 +1,17 @@
 import { Link, useFetcher, useOutletContext } from 'react-router'
-import type { action } from '../_content/workspace-skills'
+import type { clientAction } from '../_content/workspace-skills'
 import type { SettingsLayoutContext } from '../_layout'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
 import { SavedStatus, SettingsBanner } from './settings-banner'
 import { SkillSelect } from './skill-select'
+import { FormProblem } from '~/components/form/form-problem'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
 import { SubmitButton } from '~/components/form/submit-button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import { NO_SKILL, workspaceSkillsFormSchema } from '~/lib/default-skill-form'
 import { useForm } from '~/lib/forms'
@@ -69,7 +71,7 @@ function SkillSettingsSection({
 
 function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
   const { t, tPlural } = useT()
-  const fetcher = useFetcher<typeof action>()
+  const fetcher = useFetcher<typeof clientAction>()
   const pending = fetcher.state !== 'idle'
   const { lastResult, outcome, formProps } = useSettingsFormResult(
     fetcher.data,
@@ -84,6 +86,8 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
   })
   const field = fields.defaultSkillId
   const error = field.errors?.[0]
+  const problem = useResultProblem(lastResult)
+  const formError = problem.text
   return (
     <fetcher.Form
       method="post"
@@ -160,14 +164,22 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
       </fieldset>
       <div className="gap-inline flex flex-wrap items-center">
         <SubmitButton
+          ref={problem.targetRef}
+          announcement={problem.announcement}
           size="sm"
           label={t('settings.skills.save')}
           pendingLabel={t('settings.saving')}
           pending={pending}
+          aria-describedby={formError ? form.errorId : undefined}
           className="max-sm:min-h-11"
         />
         {outcome?.ok ? <SavedStatus /> : null}
       </div>
+      {formError ? (
+        <FormProblem ref={problem.messageRef} id={form.errorId}>
+          {formError}
+        </FormProblem>
+      ) : null}
       {outcome && !outcome.ok ? (
         <SettingsBanner kind="error">
           {t(

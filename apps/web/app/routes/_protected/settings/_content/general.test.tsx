@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { sessionUser } from '~/test/auth-fixtures'
 import { actionArgs, loaderArgs } from '~/test/route-args'
 import { serviceCallValues } from '~/test/service-call'
+import { isInterruptedRequest } from '~/lib/interrupted-submission'
 
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
@@ -13,7 +14,7 @@ const services = vi.hoisted(() => ({
 }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/modules/membership', () => services)
-import { action, loader, default as GeneralPage } from './general'
+import { action, clientAction, loader, default as GeneralPage } from './general'
 
 const viewer = sessionUser({ id: 'user', workspaceId: 'workspace' })
 
@@ -137,6 +138,53 @@ describe('/settings/general action', () => {
       expect(services.updateWorkspaceName).not.toHaveBeenCalled()
     },
   )
+
+  test('a server TypeError while saving reaches the error boundary instead of the dropped-connection message', async () => {
+    const fault = new TypeError(
+      "Cannot read properties of undefined (reading 'id')",
+    )
+    services.updateWorkspaceName.mockRejectedValueOnce(fault)
+    const args = actionArgs({
+      user: viewer,
+      request: postForm({
+        intent: 'update-workspace-name',
+        workspaceName: 'New name',
+      }),
+    })
+    const thrown = await clientAction({
+      ...args,
+      serverAction: () => action(args),
+    } as unknown as Parameters<typeof clientAction>[0]).catch(
+      (error: unknown) => error,
+    )
+    expect(thrown).not.toBeInstanceOf(TypeError)
+    expect(thrown).toMatchObject({ message: fault.message, cause: fault })
+    expect(isInterruptedRequest(thrown)).toBe(false)
+  })
+
+  test('a lost connection while saving keeps the name with the dropped-connection message', async () => {
+    const args = actionArgs({
+      user: viewer,
+      request: postForm({
+        intent: 'update-workspace-name',
+        workspaceName: 'New name',
+      }),
+    })
+    const answer = await clientAction({
+      ...args,
+      serverAction: () => Promise.reject(new TypeError('Failed to fetch')),
+    } as unknown as Parameters<typeof clientAction>[0])
+    expect(answer).toMatchObject({
+      init: { status: 409 },
+      data: {
+        intent: 'update-workspace-name',
+        result: {
+          error: { formErrors: ['settings.submissionInterrupted'] },
+          submission: { payload: { workspaceName: 'New name' } },
+        },
+      },
+    })
+  })
 
   test('saves the trimmed name', async () => {
     services.updateWorkspaceName.mockClear()

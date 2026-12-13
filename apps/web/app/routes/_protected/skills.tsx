@@ -23,10 +23,8 @@ import {
 } from '~/components/ui/table'
 import { useT } from '~/hooks/use-t'
 import { pageTitleMeta } from '~/lib/page-title'
-import {
-  confirmationResult,
-  runConfirmedMutation,
-} from '~/lib/settings-confirmation'
+import { runConfirmedMutation } from '~/lib/interrupted-submission'
+import { confirmationResult } from '~/lib/settings-confirmation'
 import { cn } from '~/lib/utils'
 import type { SkillCatalogEntry } from '~/services/skill/skill-catalog.server'
 import {

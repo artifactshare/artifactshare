@@ -12,15 +12,23 @@ import { afterEach, expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
 import { refusedSkill } from '~/lib/default-skill-form'
+import {
+  expectKeptWithProblem,
+  lostConnection,
+  throughClientAction,
+} from '~/test/interrupted-submission'
 import WorkspaceSkillsPage, {
   type WorkspaceSkillsLoaderData,
 } from './+components/workspace-skills-page'
+import { clientAction } from './_content/workspace-skills'
 import '~/app.css'
 
 const NOT_SHARED =
   '選んだスキルは共有範囲が「社内全員」ではないため、既定にできません。別のスキルを選んでください。'
 const FORBIDDEN = 'スキルの設定を変更できるのはオーナーと管理者だけです。'
 const SAVED = '保存しました'
+const INTERRUPTED =
+  '通信が途切れました。接続を確認して、もう一度お試しください。'
 
 type Respond = (
   form: FormData,
@@ -66,11 +74,11 @@ async function mount(respond: Respond) {
               followSources: true,
               fallbackCount: 2,
             }),
-            action: async ({ request }) => {
+            action: throughClientAction(clientAction, async ({ request }) => {
               const form = await request.formData()
               posted.push(form)
               return respond(form, available)
-            },
+            }),
           },
         ],
       },
@@ -93,11 +101,22 @@ async function mount(respond: Respond) {
 
 function held(respond: Respond) {
   let release: () => void = () => {}
+  let arrive: () => void = () => {}
+  const arrived = new Promise<void>((resolve) => (arrive = resolve))
   const waiting: Respond = async (form, available) => {
-    await new Promise<void>((resolve) => (release = resolve))
+    await new Promise<void>((resolve) => {
+      release = resolve
+      arrive()
+    })
     return respond(form, available)
   }
-  return { respond: waiting, release: () => release() }
+  return {
+    respond: waiting,
+    release: async () => {
+      await arrived
+      release()
+    },
+  }
 }
 
 const saved = async () =>
@@ -137,7 +156,7 @@ test('a default the server refuses is marked on the picker, leaves the list, and
   await choose('議事録')
   await saveButton().click()
   await expect.element(pendingButton()).toHaveFocus()
-  server.release()
+  await server.release()
   await expect.element(picker()).toHaveFocus()
   await expect.element(picker()).toHaveAttribute('aria-invalid', 'true')
   await expect
@@ -184,6 +203,21 @@ test('a refusal for permission stays a message for the whole form', async () => 
   await expect.element(picker()).not.toHaveAttribute('aria-invalid')
 })
 
+test('when the connection drops while saving, the chosen default and update setting stay and the problem sits by Save', async () => {
+  const posted = await mount(lostConnection)
+  await choose('提案書')
+  await pinRadio().click()
+  await saveButton().click()
+  await expectKeptWithProblem({
+    field: picker(),
+    value: '提案書',
+    submit: saveButton(),
+    message: INTERRUPTED,
+  })
+  await expect.element(pinRadio()).toBeChecked()
+  expect(posted).toHaveLength(1)
+})
+
 test('while saving, the button keeps focus and names the wait, and one request goes out', async () => {
   const server = held(saved)
   const posted = await mount(server.respond)
@@ -196,9 +230,9 @@ test('while saving, the button keeps focus and names the wait, and one request g
   pendingButton()
     .element()
     .dispatchEvent(new MouseEvent('click', { bubbles: true }))
-  expect(posted).toHaveLength(1)
+  await expect.poll(() => posted.length).toBe(1)
 
-  server.release()
+  await server.release()
   await expect.element(page.getByText(SAVED, { exact: true })).toBeVisible()
   await expect.element(saveButton()).toHaveFocus()
   expect(posted).toHaveLength(1)
@@ -223,7 +257,7 @@ test('while saving, the picker looks unavailable like the radios and does not op
   await expect.element(picker()).toHaveAttribute('aria-expanded', 'false')
   expect(document.querySelectorAll('[role="option"]')).toHaveLength(0)
 
-  server.release()
+  await server.release()
   await expect.element(page.getByText(SAVED, { exact: true })).toBeVisible()
   await expect.element(picker()).not.toHaveAttribute('aria-disabled')
   await picker().click()

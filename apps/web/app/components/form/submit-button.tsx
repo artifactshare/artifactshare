@@ -7,6 +7,7 @@ export function SubmitButton({
   label,
   pendingLabel,
   pending,
+  announcement = null,
   className,
   children,
   ...props
@@ -14,6 +15,7 @@ export function SubmitButton({
   label: string
   pendingLabel: string
   pending: boolean
+  announcement?: string | null
 }) {
   return (
     <>
@@ -31,7 +33,7 @@ export function SubmitButton({
         {children}
       </Button>
       <p role="status" className="sr-only">
-        {pending ? pendingLabel : null}
+        {pending ? pendingLabel : announcement}
       </p>
     </>
   )

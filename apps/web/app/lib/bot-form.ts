@@ -1,7 +1,8 @@
-import type { SubmissionResult } from '@conform-to/react/future'
+import type { Submission, SubmissionResult } from '@conform-to/react/future'
 import { z } from 'zod'
 import type { TKey } from '~/i18n/messages'
 import { parseBotDisplayName, type BotNameIssue } from './bot-account'
+import { interruptedReport } from './interrupted-submission'
 
 const NAME_ISSUES = {
   required: 'team.bots.add.nameRequired',
@@ -48,3 +49,10 @@ export type BotCreateReply =
       botUserId: string
       email: string
     }
+
+export function botCreateInterrupted(submission: Submission): BotCreateReply {
+  return {
+    intent: 'create',
+    result: interruptedReport(submission, 'settings.createInterrupted'),
+  }
+}

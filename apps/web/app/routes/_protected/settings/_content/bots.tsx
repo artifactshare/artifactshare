@@ -10,14 +10,15 @@ import {
 import { data } from 'react-router'
 import { z } from 'zod'
 import {
-  confirmationResult,
+  interruptible,
   runConfirmedMutation,
-} from '~/lib/settings-confirmation'
+} from '~/lib/interrupted-submission'
+import { confirmationResult } from '~/lib/settings-confirmation'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { assertNever } from '~/lib/assert-never'
-import { botCreateFormSchema } from '~/lib/bot-form'
+import { botCreateFormSchema, botCreateInterrupted } from '~/lib/bot-form'
 import { isFormSubmission } from '~/lib/form'
 import { submitBotCreate } from '../../+lib/bot-create.server'
 import { requireSettingsAdminPage } from '../+lib/settings-admin.server'
@@ -73,28 +74,23 @@ const BotRequestSchema = z.discriminatedUnion('intent', [
   }),
 ])
 
-function isConfirmation(intent: unknown) {
-  return (
-    intent === 'stop' ||
-    intent === 'cancel' ||
-    intent === 'reissue' ||
-    intent === 'remove-project' ||
-    intent === 'transfer-owner'
-  )
-}
-
-export async function clientAction({
-  request,
-  serverAction,
-}: Route.ClientActionArgs) {
-  if (isFormSubmission(request)) return serverAction()
+export async function clientAction(args: Route.ClientActionArgs) {
+  const { request, serverAction } = args
+  if (isFormSubmission(request))
+    return interruptible(args, botCreateInterrupted)
   const body = await botRequestBody(request.clone())
-  return isConfirmation(body?.intent)
-    ? confirmationResult(body.intent, serverAction)
-    : serverAction()
+  return confirmationResult(bodyIntent(body), serverAction)
 }
 
-export async function action({ request, context }: Route.ActionArgs) {
+function bodyIntent(body: Record<string, unknown>) {
+  return typeof body.intent === 'string' ? body.intent : ''
+}
+
+export function action(args: Route.ActionArgs) {
+  return runConfirmedMutation(() => respond(args))
+}
+
+async function respond({ request, context }: Route.ActionArgs) {
   requireSettingsAdminPage(context)
   if (request.method !== 'POST')
     return data(
@@ -104,9 +100,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (isFormSubmission(request))
     return createBot(context, await request.formData())
   const body = await botRequestBody(request)
-  const intent = typeof body.intent === 'string' ? body.intent : ''
-  const submit = () => submitBotForm(context, body, intent)
-  return isConfirmation(intent) ? runConfirmedMutation(submit) : submit()
+  return submitBotForm(context, body, bodyIntent(body))
 }
 
 function createBot(context: Route.ActionArgs['context'], form: FormData) {

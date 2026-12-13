@@ -12,12 +12,20 @@ import { page, userEvent } from 'vitest/browser'
 import type { ProjectFormActionResult } from '~/components/app/project-form'
 import { LocaleProvider } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import {
+  expectKeptWithProblem,
+  lostConnection,
+  throughClientAction,
+} from '~/test/interrupted-submission'
 import { CreateProjectDialog } from './+components/create-project-dialog'
+import { clientAction } from './_protected/projects'
 import '~/app.css'
 
 const PATH = '/projects'
 const REQUIRED = 'プロジェクト名を入力してください。'
 const CONFLICT = '同じ名前の有効なプロジェクトがすでに存在します。'
+const CREATE_INTERRUPTED =
+  '通信が途切れたため、プロジェクトが作成されている可能性があります。もう一度試す前に、このダイアログを閉じてプロジェクトの一覧を確かめてください。'
 
 function Page() {
   const [open, setOpen] = useState(false)
@@ -47,11 +55,11 @@ async function mount(respond: (form: FormData) => Promise<unknown>) {
       {
         path: PATH,
         element: <Page />,
-        action: async ({ request }) => {
+        action: throughClientAction(clientAction, async ({ request }) => {
           const form = await request.formData()
           posted.push(form)
           return respond(form)
-        },
+        }),
       },
     ],
     { initialEntries: [PATH] },
@@ -134,6 +142,25 @@ test('a name the server finds taken is marked on the name field, and changing it
   await expect.element(dialog().getByText(CONFLICT)).not.toBeInTheDocument()
 })
 
+test('when the connection drops while creating, the dialog keeps the name and audience and says the project may exist', async () => {
+  const posted = await mount(lostConnection)
+  await openDialog()
+  await nameInput().fill('Roadmap')
+  const audience = dialog().getByRole('radio').nth(1)
+  await audience.click()
+  await createButton().click()
+  await expectKeptWithProblem({
+    field: nameInput(),
+    value: 'Roadmap',
+    submit: createButton(),
+    message: CREATE_INTERRUPTED,
+  })
+  await expect.element(dialog()).toBeVisible()
+  await expect.element(audience).toBeChecked()
+  await expect.element(nameInput()).not.toHaveAttribute('aria-invalid')
+  expect(posted).toHaveLength(1)
+})
+
 test('closing returns focus to the opener, and opening again shows a clean form', async () => {
   await mount(async (form) => nameTaken(form))
   await openDialog()
@@ -208,7 +235,7 @@ test('while the project is being created, the dialog stays open, the button keep
   await userEvent.keyboard('{Escape}')
   cancel.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await expect.element(dialog()).toBeVisible()
-  expect(posted).toHaveLength(1)
+  await expect.poll(() => posted.length).toBe(1)
 
   release()
   await expect.element(nameInput()).toHaveFocus()

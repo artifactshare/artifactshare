@@ -359,6 +359,10 @@ export async function withdrawEarlyAccessRequest(
   input: { userId: string; requestId: string; now: Date },
 ): Promise<boolean> {
   const nowIso = input.now.toISOString()
+  const managed = activeWorkspaceAdminSql({
+    workspaceId: sql.ref('skill_early_access_requests.workspace_id'),
+    userId: input.userId,
+  })
   const row = await db
     .updateTable('skill_early_access_requests')
     .set({
@@ -369,15 +373,18 @@ export async function withdrawEarlyAccessRequest(
     })
     .where('id', '=', input.requestId)
     .where('status', 'in', sourcesOf('withdrawn'))
-    .where(
-      activeWorkspaceAdminSql({
-        workspaceId: sql.ref('skill_early_access_requests.workspace_id'),
-        userId: input.userId,
-      }),
-    )
+    .where(managed)
     .returning('id')
     .executeTakeFirst()
-  return row !== undefined
+  if (row) return true
+  const withdrawn = await db
+    .selectFrom('skill_early_access_requests')
+    .select('id')
+    .where('id', '=', input.requestId)
+    .where('status', '=', 'withdrawn')
+    .where(managed)
+    .executeTakeFirst()
+  return withdrawn !== undefined
 }
 
 export async function pendingRequestCount(db: Kysely<DB>): Promise<number> {

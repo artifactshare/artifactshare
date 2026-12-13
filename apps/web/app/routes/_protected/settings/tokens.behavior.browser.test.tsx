@@ -12,12 +12,20 @@ import {
   expectReadAndStackedInOrder,
   waitForBrowserLayout,
 } from '~/test/browser-layout'
+import {
+  expectKeptWithProblem,
+  lostConnection,
+  throughClientAction,
+} from '~/test/interrupted-submission'
 import { BottomTabBar } from '~/routes/_home/+components/bottom-tab-bar'
 import ApiTokensPage from './+components/ai-tools-page'
+import { clientAction } from './_content/tokens'
 import '~/app.css'
 
 const REQUIRED = 'トークンの名前を入力してください。'
 const TOO_LONG = 'トークン名は 100 文字以内にしてください。'
+const CREATE_INTERRUPTED =
+  '通信が途切れたため、トークンが発行されている可能性があります。もう一度試す前に、このページを別のタブで開いて一覧を確かめてください。一覧にあれば取り消してください。値はもう表示できません。'
 
 let root: Root | undefined
 afterEach(async () => {
@@ -62,11 +70,11 @@ async function mount(
           await refresh()
           return null
         },
-        action: async ({ request }) => {
+        action: throughClientAction(clientAction, async ({ request }) => {
           const form = await request.formData()
           posted.push(form)
           return respond(form)
-        },
+        }),
       },
     ],
     { initialEntries: ['/settings/tokens'] },
@@ -201,6 +209,25 @@ test('a name the server refuses is marked on the name field, and changing it cle
   await expect.element(page.getByText(TOO_LONG)).not.toBeInTheDocument()
 })
 
+test('when the connection drops while creating, the name stays, the problem says to check first, and the list is not reloaded', async () => {
+  let refreshed = 0
+  const posted = await mount(lostConnection, async () => {
+    refreshed += 1
+  })
+  await expect.element(nameInput()).toBeVisible()
+  const loadedOnOpen = refreshed
+  await nameInput().fill('Deploy')
+  await createButton().click()
+  await expectKeptWithProblem({
+    field: nameInput(),
+    value: 'Deploy',
+    submit: createButton(),
+    message: CREATE_INTERRUPTED,
+  })
+  expect(posted).toHaveLength(1)
+  expect(refreshed).toBe(loadedOnOpen)
+})
+
 test('while the token is being created, the button keeps focus and names the wait, and one request goes out', async () => {
   let release: () => void = () => {}
   const posted = await mount(async (form) => {
@@ -215,7 +242,7 @@ test('while the token is being created, the button keeps focus and names the wai
   await expect.element(nameInput()).toHaveAttribute('readonly')
   await userEvent.keyboard('{Enter}')
   pending.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
-  expect(posted).toHaveLength(1)
+  await expect.poll(() => posted.length).toBe(1)
 
   release()
   await expect.element(reveal('Deploy')).toBeVisible()

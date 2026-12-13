@@ -70,13 +70,20 @@ export function ConfirmActionDialog({
         className={contentClassName}
         onCloseAutoFocus={(event) => {
           if (!returnFocusId) return
-          const focusTarget =
-            document.getElementById(returnFocusId) ??
-            (fallbackFocusId && document.getElementById(fallbackFocusId))
-          if (focusTarget) {
-            event.preventDefault()
-            focusTarget.focus()
-          }
+          const focused = document.activeElement
+          const claimedElsewhere =
+            focused !== null &&
+            focused !== document.body &&
+            event.currentTarget instanceof Node &&
+            !event.currentTarget.contains(focused)
+          const focusTarget = claimedElsewhere
+            ? null
+            : (document.getElementById(returnFocusId) ??
+              (fallbackFocusId
+                ? document.getElementById(fallbackFocusId)
+                : null))
+          if (claimedElsewhere || focusTarget) event.preventDefault()
+          focusTarget?.focus()
           afterCloseFocus?.()
         }}
       >

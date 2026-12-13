@@ -406,18 +406,21 @@ test.each(SUPPORTED_LOCALES)(
         const linksOutsideConsent = Array.from(
           doc.querySelectorAll('a'),
         ).filter((link) => !link.closest('[data-analytics-consent-banner]'))
-        expect(linksOutsideConsent).toHaveLength(1)
+        for (const link of linksOutsideConsent)
+          expect(
+            link
+              .closest('[data-screen-capture-error]')
+              ?.getAttribute('data-screen-capture-error'),
+          ).toBe('route-error-boundary')
         expect(
-          linksOutsideConsent[0]
-            ?.closest('[data-screen-capture-error]')
-            ?.getAttribute('data-screen-capture-error'),
-        ).toBe('route-error-boundary')
-        expect(linksOutsideConsent[0]?.getAttribute('href')).toBe(
-          'https://artifactshare.com/',
-        )
-        expect(linksOutsideConsent[0]?.textContent).toBe(
-          MESSAGES[locale]['unavailable.back'],
-        )
+          linksOutsideConsent.map((link) => [
+            link.getAttribute('href'),
+            link.textContent,
+          ]),
+        ).toEqual([
+          ['/', MESSAGES[locale]['root.error.retry']],
+          ['https://artifactshare.com/', MESSAGES[locale]['unavailable.back']],
+        ])
         expect(
           Boolean(
             doc.querySelector('[data-analytics-consent-banner][role="region"]'),

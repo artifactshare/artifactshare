@@ -6,9 +6,11 @@ import {
 import { data } from 'react-router'
 import type { Route } from './+types/external-access'
 import {
-  confirmationResult,
+  interruptedReport,
+  interruptible,
   runConfirmedMutation,
-} from '~/lib/settings-confirmation'
+} from '~/lib/interrupted-submission'
+import { interruptedOutcome } from '~/lib/settings-confirmation'
 import {
   expiryPolicy,
   externalAccessFormSchema,
@@ -52,21 +54,25 @@ export async function loader({
   return { policy }
 }
 
-export async function action({ request, context }: Route.ActionArgs) {
-  const form = await request.formData()
-  const mutate = () => submitPolicy(context, form)
-  return form.has('confirmedMaximum') ? runConfirmedMutation(mutate) : mutate()
+export function action({ request, context }: Route.ActionArgs) {
+  return runConfirmedMutation(async () =>
+    submitPolicy(context, await request.formData()),
+  )
 }
 
-export async function clientAction({
-  request,
-  serverAction,
-}: Route.ClientActionArgs) {
-  const form = await request.clone().formData()
-  return form.get('intent') === 'update-external-access' &&
-    form.has('confirmedMaximum')
-    ? confirmationResult('update-external-access', serverAction)
-    : serverAction()
+export function clientAction(args: Route.ClientActionArgs) {
+  return interruptible(args, (submission, form) => {
+    const intent = stringValue(form.get('intent')) ?? ''
+    return form.has('confirmedMaximum') || intent === 'resume-link-sharing'
+      ? interruptedOutcome(intent)
+      : {
+          intent,
+          result: interruptedReport(
+            submission,
+            'settings.submissionInterrupted',
+          ),
+        }
+  })
 }
 
 async function submitPolicy(

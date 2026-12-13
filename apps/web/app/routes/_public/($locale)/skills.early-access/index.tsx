@@ -6,7 +6,13 @@ import { applicantPageModel } from './+page-model.server'
 import { t } from '~/lib/i18n'
 import { methodNotAllowed } from '~/lib/api-errors'
 import { withLang } from '~/lib/connect-link'
+import { stringValue } from '~/lib/form'
 import { validateForm } from '~/lib/forms'
+import {
+  interruptedReport,
+  interruptible,
+  runConfirmedMutation,
+} from '~/lib/interrupted-submission'
 import { pageTitle } from '~/lib/page-title'
 import { resolvePublicRouteLocale } from '~/lib/public-route-locale'
 import {
@@ -84,12 +90,31 @@ export async function loader({
   }
 }
 
-export async function action({
-  params,
-  request,
-  url,
-  context,
-}: Route.ActionArgs) {
+export function action(args: Route.ActionArgs) {
+  return runConfirmedMutation(() => respond(args))
+}
+
+export function clientAction(args: Route.ClientActionArgs) {
+  const editing = new URL(args.request.url).searchParams.has('edit')
+  return interruptible(args, (submission, form) =>
+    form.get('intent') === 'withdraw'
+      ? ({
+          error: 'withdraw-interrupted',
+          requestId: stringValue(form.get('requestId')) ?? '',
+        } as const)
+      : ({
+          error: 'interrupted',
+          result: interruptedReport(
+            submission,
+            editing
+              ? 'settings.submissionInterrupted'
+              : 'skillsEarlyAccess.alert.interrupted',
+          ),
+        } as const),
+  )
+}
+
+async function respond({ params, request, url, context }: Route.ActionArgs) {
   if (request.method !== 'POST') return methodNotAllowed()
   const locale = resolvePublicRouteLocale(params.locale)
   const user = context.get(userContext)
@@ -100,15 +125,19 @@ export async function action({
   const now = new Date()
   const back = new URL(withLang(EARLY_ACCESS_PATH, locale), url.origin)
   if (form.get('intent') === 'withdraw') {
-    const requestId = form.get('requestId')
+    const requestId = stringValue(form.get('requestId')) ?? ''
     const withdrawn =
-      typeof requestId === 'string' &&
+      requestId !== '' &&
       (await withdrawEarlyAccessRequest(db, {
         userId: user.id,
         requestId,
         now,
       }))
-    if (!withdrawn) return data({ error: 'failed' as const }, { status: 409 })
+    if (!withdrawn)
+      return data(
+        { error: 'withdraw-failed' as const, requestId },
+        { status: 409 },
+      )
     back.searchParams.set('done', 'withdrawn')
     return redirect(back.pathname + back.search, 303)
   }

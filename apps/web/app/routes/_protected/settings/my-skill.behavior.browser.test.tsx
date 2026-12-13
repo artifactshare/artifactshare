@@ -16,13 +16,21 @@ import {
   expectReadAndStackedInOrder,
   waitForBrowserLayout,
 } from '~/test/browser-layout'
+import {
+  expectKeptWithProblem,
+  lostConnection,
+  throughClientAction,
+} from '~/test/interrupted-submission'
 import MySkillPage, {
   type MySkillLoaderData,
 } from './+components/my-skill-page'
+import { clientAction } from './_content/skills'
 import '~/app.css'
 
 const NOT_FOUND = 'このスキルは開けなくなりました。別のスキルを選んでください。'
 const SAVED = '保存しました'
+const INTERRUPTED =
+  '通信が途切れました。接続を確認して、もう一度お試しください。'
 const HELP =
   'なしにすると、ワークスペースにも既定がないため、AI はスキルを使わずに作ります。'
 
@@ -60,11 +68,11 @@ async function mount(
           workspace: null,
           destinations: [],
         }),
-        action: async ({ request }) => {
+        action: throughClientAction(clientAction, async ({ request }) => {
           const form = await request.formData()
           posted.push(form)
           return respond(form, available)
-        },
+        }),
       },
     ],
     { initialEntries: ['/settings/skills'] },
@@ -103,11 +111,22 @@ type Respond = Parameters<typeof mount>[0]
 
 function held(respond: Respond) {
   let release: () => void = () => {}
+  let arrive: () => void = () => {}
+  const arrived = new Promise<void>((resolve) => (arrive = resolve))
   const waiting: Respond = async (form, available) => {
-    await new Promise<void>((resolve) => (release = resolve))
+    await new Promise<void>((resolve) => {
+      release = resolve
+      arrive()
+    })
     return respond(form, available)
   }
-  return { respond: waiting, release: () => release() }
+  return {
+    respond: waiting,
+    release: async () => {
+      await arrived
+      release()
+    },
+  }
 }
 
 const pendingButton = () =>
@@ -126,7 +145,7 @@ test('a skill the server can no longer open is marked on the picker, leaves the 
   await choose('議事録')
   await saveButton().click()
   await expect.element(pendingButton()).toHaveFocus()
-  server.release()
+  await server.release()
   await expect.element(picker()).toHaveFocus()
   await expect.element(picker()).toHaveAttribute('aria-invalid', 'true')
   await expect
@@ -210,6 +229,19 @@ test('after the choice is cleared, saving again without a choice sends nothing a
   expect(posted).toHaveLength(1)
 })
 
+test('when the connection drops while saving, the chosen skill stays and the problem sits by Save', async () => {
+  const posted = await mount(lostConnection)
+  await choose('提案書')
+  await saveButton().click()
+  await expectKeptWithProblem({
+    field: picker(),
+    value: '提案書',
+    submit: saveButton(),
+    message: INTERRUPTED,
+  })
+  expect(posted).toHaveLength(1)
+})
+
 test('while saving, the button keeps focus and names the wait, and one request goes out', async () => {
   const server = held(async () => saved())
   const posted = await mount(server.respond)
@@ -221,9 +253,9 @@ test('while saving, the button keeps focus and names the wait, and one request g
   pendingButton()
     .element()
     .dispatchEvent(new MouseEvent('click', { bubbles: true }))
-  expect(posted).toHaveLength(1)
+  await expect.poll(() => posted.length).toBe(1)
 
-  server.release()
+  await server.release()
   await expect.element(page.getByText(SAVED, { exact: true })).toBeVisible()
   await expect.element(saveButton()).toHaveFocus()
   expect(posted).toHaveLength(1)
@@ -243,7 +275,7 @@ test('while saving, the picker looks unavailable and does not open, and opens ag
   await expect.element(picker()).toHaveAttribute('aria-expanded', 'false')
   expect(document.querySelectorAll('[role="option"]')).toHaveLength(0)
 
-  server.release()
+  await server.release()
   await expect.element(page.getByText(SAVED, { exact: true })).toBeVisible()
   await expect.element(picker()).not.toHaveAttribute('aria-disabled')
   await picker().click()

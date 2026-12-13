@@ -4,10 +4,8 @@ import { z } from 'zod'
 import type { Route } from './+types/index'
 import { NO_ASSET_TRANSFER } from '../+components/recipient-picker'
 import { settingsFailure } from '~/lib/settings-submission'
-import {
-  confirmationResult,
-  runConfirmedMutation,
-} from '~/lib/settings-confirmation'
+import { runConfirmedMutation } from '~/lib/interrupted-submission'
+import { confirmationResult } from '~/lib/settings-confirmation'
 import { isMemberConfirmation } from '../+components/member-confirmation'
 import { stringValue } from '~/lib/form'
 import { validateForm } from '~/lib/forms'

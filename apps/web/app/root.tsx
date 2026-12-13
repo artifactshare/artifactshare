@@ -7,6 +7,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLocation,
   useMatches,
   useRouteLoaderData,
 } from 'react-router'
@@ -17,6 +18,7 @@ import { useEffect } from 'react'
 import './app.css'
 import { useErrorDocument } from '~/lib/error-document'
 import { BrandMark } from '~/components/app/brand-mark'
+import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
 import { Button } from '~/components/ui/button'
 import {
   Empty,
@@ -232,16 +234,22 @@ export default function App() {
   )
 }
 
+function focusOnMount(node: HTMLHeadingElement | null) {
+  node?.focus()
+}
+
 export function ErrorBoundary({
   error,
 }: Pick<Route.ErrorBoundaryProps, 'error'>) {
   const data = useRouteLoaderData<typeof loader>('root')
   const { locale, appOrigin } = useErrorDocument(data)
+  const { pathname, search } = useLocation()
   const messages = MESSAGES[locale]
   const kind =
     isRouteErrorResponse(error) && error.status === 404
       ? 'missing'
       : 'unexpected'
+  const retry = kind === 'unexpected'
   return (
     <main
       data-screen-capture-error="route-error-boundary"
@@ -256,7 +264,11 @@ export function ErrorBoundary({
         <Empty className="p-0">
           <EmptyHeader>
             <EmptyTitle>
-              <h1 className="text-foreground m-0 text-xl font-semibold">
+              <h1
+                ref={focusOnMount}
+                tabIndex={-1}
+                className={`text-foreground m-0 text-xl font-semibold ${focusReturnTargetClassName}`}
+              >
                 {messages[`root.error.${kind}.title`]}
               </h1>
             </EmptyTitle>
@@ -265,11 +277,24 @@ export function ErrorBoundary({
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
-        <Button asChild className="mt-6 max-sm:min-h-11">
-          <a href={appOrigin ? new URL('/', appOrigin).href : '/'}>
-            {messages['unavailable.back']}
-          </a>
-        </Button>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          {retry ? (
+            <Button asChild className="max-sm:min-h-11">
+              <a href={`${pathname}${search}`}>
+                {messages['root.error.retry']}
+              </a>
+            </Button>
+          ) : null}
+          <Button
+            asChild
+            variant={retry ? 'secondary' : 'default'}
+            className="max-sm:min-h-11"
+          >
+            <a href={appOrigin ? new URL('/', appOrigin).href : '/'}>
+              {messages['unavailable.back']}
+            </a>
+          </Button>
+        </div>
       </div>
     </main>
   )

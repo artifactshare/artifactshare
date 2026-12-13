@@ -3,6 +3,11 @@ import { data } from 'react-router'
 import type { Route } from './+types/general'
 import { stringValue } from '~/lib/form'
 import { validateForm } from '~/lib/forms'
+import {
+  interruptedReport,
+  interruptible,
+  runConfirmedMutation,
+} from '~/lib/interrupted-submission'
 import { settingsFailure } from '~/lib/settings-submission'
 import { workspaceNameFormSchema } from '~/lib/workspace-name-form'
 import { requireUser } from '~/middleware/context'
@@ -23,7 +28,11 @@ export async function loader({
   return { owner: await loadWorkspaceOwner(createDb(), user.workspaceId) }
 }
 
-export async function action({ request, context }: Route.ActionArgs) {
+export function action(args: Route.ActionArgs) {
+  return runConfirmedMutation(() => respond(args))
+}
+
+async function respond({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
@@ -47,6 +56,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   return result.kind === 'ok'
     ? data({ ok: true as const, intent, code: result.kind }, { status: 200 })
     : settingsFailure(intent, result.kind)
+}
+
+export function clientAction(args: Route.ClientActionArgs) {
+  return interruptible(args, (submission) => ({
+    intent: 'update-workspace-name',
+    result: interruptedReport(submission, 'settings.submissionInterrupted'),
+  }))
 }
 
 export const meta = pageTitleMeta('team.general')

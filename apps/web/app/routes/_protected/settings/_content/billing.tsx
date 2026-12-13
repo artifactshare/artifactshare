@@ -6,10 +6,8 @@ import {
 import { env } from 'cloudflare:workers'
 import { data as actionData, redirect } from 'react-router'
 import { settingsFailure } from '~/lib/settings-submission'
-import {
-  confirmationResult,
-  runConfirmedMutation,
-} from '~/lib/settings-confirmation'
+import { runConfirmedMutation } from '~/lib/interrupted-submission'
+import { confirmationResult } from '~/lib/settings-confirmation'
 import { z } from 'zod'
 import type { Route } from './+types/billing'
 import { stringValue } from '~/lib/form'

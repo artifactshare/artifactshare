@@ -4,12 +4,16 @@ import { renderLocaleMarkup } from '~/test/locale-render'
 import { ErrorBoundary } from './_layout'
 
 test.each(SUPPORTED_LOCALES)(
-  'shows a localized explanation and one recovery link in %s',
+  'shows a localized explanation and its recovery links in %s',
   (locale) => {
-    for (const [status, key] of [
-      [403, 'forbidden'],
-      [404, 'missing'],
-      [500, 'unexpected'],
+    for (const [status, key, links] of [
+      [403, 'forbidden', ['href="/settings"']],
+      [404, 'missing', ['href="/settings"']],
+      [
+        500,
+        'unexpected',
+        ['href="/settings/general?tab=name"', 'href="/settings"'],
+      ],
     ] as const) {
       const html = renderLocaleMarkup(
         <ErrorBoundary
@@ -20,14 +24,18 @@ test.each(SUPPORTED_LOCALES)(
             data: 'private',
           }}
         />,
-        { locale },
+        { locale, entries: ['/settings/general?tab=name'] },
       )
-      expect(html).toContain(MESSAGES[locale][`settings.error.${key}.title`])
+      const title = MESSAGES[locale][`settings.error.${key}.title`]
+      expect(html).toContain(`<title>${title} · Artifact Share</title>`)
       expect(html).toContain(
         MESSAGES[locale][`settings.error.${key}.description`],
       )
       expect(html).toContain(MESSAGES[locale]['settings.error.back'])
-      expect(html.match(/href="[^"]+"/g)).toEqual(['href="/settings"'])
+      expect(html.includes(MESSAGES[locale]['root.error.retry'])).toBe(
+        status === 500,
+      )
+      expect(html.match(/href="[^"]+"/g)).toEqual(links)
       expect(html).not.toContain('private')
     }
   },

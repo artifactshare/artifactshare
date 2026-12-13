@@ -16,7 +16,7 @@ import {
   useLocation,
   useOutletContext,
 } from 'react-router'
-import type { action } from '../_content/external-access'
+import type { clientAction } from '../_content/external-access'
 import type { SettingsLayoutContext } from '../_layout'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
 import { ConfirmActionDialog } from './confirm-action-dialog'
@@ -27,16 +27,19 @@ import {
   settingsNotice,
 } from './settings-banner'
 import { focusReturnTargetClassName } from '~/components/app/page-shell-styles'
+import { FormProblem } from '~/components/form/form-problem'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { SettingsSubsection } from '~/components/form/settings-subsection'
 import { SubmitButton } from '~/components/form/submit-button'
 import { TeamMutedParagraph } from '~/components/form/team-muted'
+import { Stack } from '~/components/layout/stack'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
 import { FieldError } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
+import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
@@ -65,7 +68,7 @@ const RESUME_INTENT = 'resume-link-sharing'
 const RESUME_FORM_ID = 'resume-link-sharing-form'
 
 type PolicyResult = NonNullable<
-  ReturnType<typeof useFetcher<typeof action>>['data']
+  ReturnType<typeof useFetcher<typeof clientAction>>['data']
 >
 type PolicyPreview = Extract<PolicyResult, { code: 'preview' }>
 type PolicyDraft = PolicyPreview['draft']
@@ -163,8 +166,8 @@ function changedFrom(baseline: FormValues) {
 }
 
 function useResumeSubmission() {
-  const fetcher = useFetcher<typeof action>()
-  const nativeResult = useActionData<typeof action>()
+  const fetcher = useFetcher<typeof clientAction>()
+  const nativeResult = useActionData<typeof clientAction>()
   const latest = fetcher.data ?? resultOf(nativeResult, true)
   const pending = fetcher.state !== 'idle'
   const submitLock = useSubmitLock(pending, fetcher.data)
@@ -224,8 +227,8 @@ function useConfirmation(
 }
 
 function useExternalAccessSubmission() {
-  const fetcher = useFetcher<typeof action>()
-  const nativeResult = resultOf(useActionData<typeof action>(), false)
+  const fetcher = useFetcher<typeof clientAction>()
+  const nativeResult = resultOf(useActionData<typeof clientAction>(), false)
   const pending = isSubmitting(fetcher)
   const dialog = useConfirmation(
     fetcher.data,
@@ -296,6 +299,7 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
     fallback: nativeValues ? dirtyFrom(nativeValues) : false,
   })
   const saved = submission.saved
+  const problem = useResultProblem(submission.lastResult)
   const discard = () => {
     if (pending) return
     intent.reset({ defaultValue: storedValues })
@@ -342,6 +346,12 @@ function ExternalAccessForm({ policy }: { policy: WorkspaceLinkPolicy }) {
             pending={pending}
             saved={saved !== undefined}
             dirty={dirty}
+            problem={
+              problem.text ? { id: form.errorId, text: problem.text } : null
+            }
+            submitRef={problem.targetRef}
+            messageRef={problem.messageRef}
+            announcement={problem.announcement}
             onDiscard={discard}
           />
         ) : null}
@@ -367,44 +377,62 @@ function SaveRow({
   pending,
   saved,
   dirty,
+  problem,
+  submitRef,
+  messageRef,
+  announcement,
   onDiscard,
 }: {
   pending: boolean
   saved: boolean
   dirty: boolean
+  problem: { id: string; text: string } | null
+  submitRef: (node: HTMLButtonElement | null) => void
+  messageRef: (node: HTMLElement | null) => void
+  announcement: string | null
   onDiscard: () => void
 }) {
   const { t } = useT()
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <SubmitButton
-        id={SAVE_ID}
-        size="sm"
-        label={t('externalAccess.save')}
-        pendingLabel={t('externalAccess.saving')}
-        pending={pending}
-        className="max-sm:min-h-11"
-      />
-      {saved ? (
-        <SavedStatus />
-      ) : dirty ? (
-        <>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-disabled={pending || undefined}
-            className={`${lockedClassName} max-sm:min-h-11`}
-            onClick={onDiscard}
-          >
-            {t('externalAccess.discard')}
-          </Button>
-          <p className="m-0 text-sm font-medium">
-            {t('externalAccess.unsaved')}
-          </p>
-        </>
+    <Stack gap="2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <SubmitButton
+          ref={submitRef}
+          announcement={announcement}
+          id={SAVE_ID}
+          size="sm"
+          label={t('externalAccess.save')}
+          pendingLabel={t('externalAccess.saving')}
+          pending={pending}
+          aria-describedby={problem?.id}
+          className="max-sm:min-h-11"
+        />
+        {saved ? (
+          <SavedStatus />
+        ) : dirty ? (
+          <>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-disabled={pending || undefined}
+              className={`${lockedClassName} max-sm:min-h-11`}
+              onClick={onDiscard}
+            >
+              {t('externalAccess.discard')}
+            </Button>
+            <p className="m-0 text-sm font-medium">
+              {t('externalAccess.unsaved')}
+            </p>
+          </>
+        ) : null}
+      </div>
+      {problem ? (
+        <FormProblem ref={messageRef} id={problem.id}>
+          {problem.text}
+        </FormProblem>
       ) : null}
-    </div>
+    </Stack>
   )
 }
 
