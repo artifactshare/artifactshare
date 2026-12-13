@@ -1,9 +1,11 @@
 import type { Kysely } from 'kysely'
+import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 import type { SessionUser } from '~/lib/user'
 import { isHomeWorkspaceAdmin, visibleShareables } from '~/modules/access'
 import type { DB } from '~/types/db'
+import { skillDefaultAuditQuery } from './skill-defaults.server'
 
 export type WorkspaceSkillChoice = {
   id: string
@@ -112,13 +114,28 @@ export async function updateWorkspaceSkillSettings(
     updated_by_id: user.id,
     updated_at: nowIso(),
   }
-  await db
-    .insertInto('workspace_skill_settings')
-    .values({ workspace_id: user.workspaceId, ...values })
-    .onConflict((conflict) =>
-      conflict.column('workspace_id').doUpdateSet(values),
-    )
-    .execute()
+  await runD1Batch(
+    db,
+    skillDefaultAuditQuery(db, {
+      actorId: user.id,
+      workspaceId: user.workspaceId,
+      at: values.updated_at,
+      level: 'workspace',
+      projectId: null,
+      current: db
+        .selectFrom('workspace_skill_settings')
+        .select('default_skill_shareable_id')
+        .where('workspace_id', '=', user.workspaceId)
+        .$asScalar(),
+      nextSkillId: values.default_skill_shareable_id,
+    }),
+    db
+      .insertInto('workspace_skill_settings')
+      .values({ workspace_id: user.workspaceId, ...values })
+      .onConflict((conflict) =>
+        conflict.column('workspace_id').doUpdateSet(values),
+      ),
+  )
   return { kind: 'ok', settings: { defaultSkill, followSources } }
 }
 

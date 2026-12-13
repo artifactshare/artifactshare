@@ -1,4 +1,6 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Expression, type Kysely } from 'kysely'
+import { nanoid } from 'nanoid'
+import { runD1Batch } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 import type { Visibility } from '~/lib/shareable-types'
@@ -45,53 +47,129 @@ export async function setDefaultSkill(
     return { kind: 'skill-not-shared-with-project' }
   const chosen = skill?.skill ?? null
   const at = nowIso()
-
-  if (target.projectId !== null) {
-    await (chosen === null
-      ? db
-          .deleteFrom('project_default_skills')
-          .where('project_container_id', '=', target.projectId)
-          .execute()
-      : db
-          .insertInto('project_default_skills')
-          .values({
-            project_container_id: target.projectId,
-            skill_shareable_id: chosen.id,
-            set_by_id: user.id,
-            set_at: at,
-          })
-          .onConflict((conflict) =>
-            conflict.column('project_container_id').doUpdateSet({
-              skill_shareable_id: chosen.id,
-              set_by_id: user.id,
-              set_at: at,
-            }),
-          )
-          .execute())
-  } else {
-    await (chosen === null
-      ? db
-          .deleteFrom('user_default_skills')
-          .where('user_id', '=', user.id)
-          .where('workspace_id', '=', user.workspaceId)
-          .execute()
-      : db
-          .insertInto('user_default_skills')
-          .values({
-            user_id: user.id,
-            workspace_id: user.workspaceId,
-            skill_shareable_id: chosen.id,
-            set_at: at,
-          })
-          .onConflict((conflict) =>
-            conflict.columns(['user_id', 'workspace_id']).doUpdateSet({
-              skill_shareable_id: chosen.id,
-              set_at: at,
-            }),
-          )
-          .execute())
-  }
+  const { projectId } = target
+  const slot =
+    projectId === null
+      ? {
+          current: db
+            .selectFrom('user_default_skills')
+            .select('skill_shareable_id')
+            .where('user_id', '=', user.id)
+            .where('workspace_id', '=', user.workspaceId),
+          change:
+            chosen === null
+              ? db
+                  .deleteFrom('user_default_skills')
+                  .where('user_id', '=', user.id)
+                  .where('workspace_id', '=', user.workspaceId)
+              : db
+                  .insertInto('user_default_skills')
+                  .values({
+                    user_id: user.id,
+                    workspace_id: user.workspaceId,
+                    skill_shareable_id: chosen.id,
+                    set_at: at,
+                  })
+                  .onConflict((conflict) =>
+                    conflict.columns(['user_id', 'workspace_id']).doUpdateSet({
+                      skill_shareable_id: chosen.id,
+                      set_at: at,
+                    }),
+                  ),
+        }
+      : {
+          current: db
+            .selectFrom('project_default_skills')
+            .select('skill_shareable_id')
+            .where('project_container_id', '=', projectId),
+          change:
+            chosen === null
+              ? db
+                  .deleteFrom('project_default_skills')
+                  .where('project_container_id', '=', projectId)
+              : db
+                  .insertInto('project_default_skills')
+                  .values({
+                    project_container_id: projectId,
+                    skill_shareable_id: chosen.id,
+                    set_by_id: user.id,
+                    set_at: at,
+                  })
+                  .onConflict((conflict) =>
+                    conflict.column('project_container_id').doUpdateSet({
+                      skill_shareable_id: chosen.id,
+                      set_by_id: user.id,
+                      set_at: at,
+                    }),
+                  ),
+        }
+  await runD1Batch(
+    db,
+    skillDefaultAuditQuery(db, {
+      actorId: user.id,
+      workspaceId: user.workspaceId,
+      at,
+      level: projectId === null ? 'user' : 'project',
+      projectId,
+      current: slot.current.$asScalar(),
+      nextSkillId: chosen?.id ?? null,
+    }),
+    slot.change,
+  )
   return { kind: 'ok', skill: chosen }
+}
+
+export function skillDefaultAuditQuery(
+  db: Kysely<DB>,
+  input: {
+    actorId: string
+    workspaceId: string
+    at: string
+    level: 'project' | 'user' | 'workspace'
+    projectId: string | null
+    current: Expression<string | null>
+    nextSkillId: string | null
+  },
+) {
+  return db
+    .insertInto('activities')
+    .columns([
+      'id',
+      'workspace_id',
+      'actor_user_id',
+      'type',
+      'subject_type',
+      'subject_id',
+      'payload',
+      'created_at',
+    ])
+    .expression((eb) =>
+      eb
+        .selectFrom('versions')
+        .innerJoin('skill_versions', 'skill_versions.version_id', 'versions.id')
+        .select([
+          eb.val(nanoid()).as('id'),
+          eb.val(input.workspaceId).as('workspace_id'),
+          eb.val(input.actorId).as('actor_user_id'),
+          eb
+            .val(
+              input.nextSkillId === null
+                ? 'skill.default.clear'
+                : 'skill.default.set',
+            )
+            .as('type'),
+          eb.val('shareable').as('subject_type'),
+          'versions.shareable_id as subject_id',
+          sql<string>`json_object('name', skill_versions.name, 'level', ${input.level}, 'project_id', ${input.projectId}, 'project_name', (SELECT name FROM artifact_containers WHERE id = ${input.projectId}))`.as(
+            'payload',
+          ),
+          eb.val(input.at).as('created_at'),
+        ])
+        .where('versions.shareable_id', '=', input.nextSkillId ?? input.current)
+        .where(sql<boolean>`${input.current} IS NOT ${input.nextSkillId}`)
+        .orderBy('versions.number', 'desc')
+        .limit(1),
+    )
 }
 
 export async function projectDefaultSkills(

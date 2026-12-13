@@ -265,6 +265,10 @@ type ActivityAuditType =
   | 'shareable.link.reopen'
   | 'shareable.link.resume'
   | 'shareable.link.suspend'
+  | 'skill.default.clear'
+  | 'skill.default.set'
+  | 'skill.version.publish'
+  | 'skill.visibility.change'
   | 'workspace.external_access.change'
   | 'workspace.integration.apply'
 

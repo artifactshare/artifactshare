@@ -150,6 +150,9 @@ export async function loadAuditEventsPage(
           resolutionScope: stringValue('resolution_scope'),
           decisionStatus: stringValue('decision_status'),
           stopReason: row.type === 'bot.stop' ? stringValue('reason') : null,
+          skillVersion: typeof raw?.number === 'number' ? raw.number : null,
+          skillSource: stringValue('source'),
+          defaultLevel: stringValue('level'),
         },
       }
     }),

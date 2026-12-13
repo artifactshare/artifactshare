@@ -21,6 +21,9 @@ import {
 } from '~/lib/team-management'
 import { MESSAGES, type TKey } from '~/i18n/messages'
 import { truncateCellClassName } from '~/components/form/settings-text-styles'
+import { isVisibility } from '~/lib/shareable-types'
+import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
+import type { SkillPublishSource } from '~/services/skill/skill-manifest.server'
 
 function activityPageLink(page: number): string {
   return `/settings/activity?page=${page}`
@@ -280,9 +283,58 @@ function subjectText(
       ])
     case 'access_request.rejected':
       return accessRequestDetails(event, t, [requesterText(event)])
+    case 'skill.version.publish':
+      return [
+        d.name,
+        d.skillVersion == null
+          ? null
+          : t('team.activity.skill.version', { number: d.skillVersion }),
+        d.skillSource && Object.hasOwn(SKILL_SOURCE_LABELS, d.skillSource)
+          ? t(SKILL_SOURCE_LABELS[d.skillSource as SkillPublishSource])
+          : d.skillSource,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    case 'skill.default.set':
+    case 'skill.default.clear':
+      return [d.name, skillDefaultLevelText(event, t)]
+        .filter(Boolean)
+        .join(' · ')
+    case 'skill.visibility.change':
+      return [
+        d.name,
+        isVisibility(d.from) && isVisibility(d.to)
+          ? `${t(shortVisibilityLabelKey(d.from))} → ${t(shortVisibilityLabelKey(d.to))}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
     default:
       return ''
   }
+}
+
+const SKILL_SOURCE_LABELS: Record<SkillPublishSource, TKey> = {
+  folder: 'team.activity.skill.source.folder',
+  github: 'team.activity.skill.source.github',
+  to: 'team.activity.skill.source.to',
+  follow: 'team.activity.skill.source.follow',
+  rollback: 'team.activity.skill.source.rollback',
+}
+
+function skillDefaultLevelText(
+  event: AuditEventEntry,
+  t: (key: TKey, vars?: Record<string, string | number>) => string,
+): string | null {
+  const { defaultLevel, projectName } = event.detail
+  if (defaultLevel === 'project')
+    return projectName
+      ? t('team.activity.skill.default.project', { project: projectName })
+      : null
+  if (defaultLevel === 'user') return t('team.activity.skill.default.user')
+  if (defaultLevel === 'workspace')
+    return t('team.activity.skill.default.workspace')
+  return null
 }
 
 function accessRequestDetails(

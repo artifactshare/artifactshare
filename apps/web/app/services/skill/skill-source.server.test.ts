@@ -33,6 +33,7 @@ vi.mock('cloudflare:workers', async () => {
   }
 })
 import { action } from '~/routes/api.cli.skills'
+import { loadAuditEventsPage } from '~/modules/membership'
 import { action as changeSource } from '~/routes/api.cli.skills.$id'
 import { followSkillSources, ROLLBACK_RULE } from './skill-source.server'
 
@@ -127,6 +128,18 @@ function versions(skillId: string) {
   )
 }
 
+async function publishLog() {
+  const { events } = await loadAuditEventsPage(db, 'ws1', 1)
+  return events
+    .filter((event) => event.action === 'skill.version.publish')
+    .map((event) => ({
+      version: event.detail.skillVersion,
+      source: event.detail.skillSource,
+      actor: event.actor?.id,
+    }))
+    .sort((a, b) => (a.version ?? 0) - (b.version ?? 0))
+}
+
 function pushCommit(sha: string, description: string) {
   repository.commits[sha] = commitOf(description)
   repository.head = sha
@@ -165,6 +178,9 @@ test('publishes a skill from a GitHub folder and follows it', async () => {
   ).toEqual([{ path: '/SKILL.md' }, { path: '/scripts/run.py' }])
   expect(versions(body.id)).toEqual([
     { number: 1, description: 'Takes notes.', source_url: treeUrl(FIRST) },
+  ])
+  expect(await publishLog()).toEqual([
+    { version: 1, source: 'github', actor: 'u1' },
   ])
   expect(
     rows(
@@ -218,6 +234,10 @@ test('moves a skill published from a folder onto its GitHub source without makin
     { number: 1, description: 'An old copy.', source_url: null },
     { number: 2, description: 'Takes notes.', source_url: treeUrl(FIRST) },
   ])
+  expect(await publishLog()).toEqual([
+    { version: 1, source: 'folder', actor: 'u1' },
+    { version: 2, source: 'to', actor: 'u1' },
+  ])
 })
 
 test('the hourly check publishes each new commit that changes the folder, under the follower, and nothing otherwise', async () => {
@@ -247,6 +267,10 @@ test('the hourly check publishes each new commit that changes the folder, under 
   ])
   expect(beforeAnHour).toEqual([
     { commit_sha: SECOND, checked_at: '2030-01-01T00:00:00.000Z' },
+  ])
+  expect(await publishLog()).toEqual([
+    { version: 1, source: 'github', actor: 'u1' },
+    { version: 2, source: 'follow', actor: 'u1' },
   ])
   expect(
     rows('SELECT commit_sha, checked_at, problem FROM skill_sources'),
@@ -282,6 +306,7 @@ test('a check that cannot publish the new commit keeps the skill as it was and r
   await followSkillSources(db, new Date('2030-01-01T00:00:00.000Z'))
 
   expect(versions(skill.id)).toHaveLength(1)
+  expect(await publishLog()).toHaveLength(1)
   expect(rows('SELECT commit_sha, problem FROM skill_sources')).toEqual([
     {
       commit_sha: FIRST,
@@ -490,6 +515,12 @@ test('a followed version whose scripts fail far more often than the version befo
       source_url: treeUrl(THIRD),
     },
   ])
+  expect(await publishLog()).toEqual([
+    { version: 1, source: 'github', actor: 'u1' },
+    { version: 2, source: 'follow', actor: 'u1' },
+    { version: 3, source: 'rollback', actor: 'u1' },
+    { version: 4, source: 'follow', actor: 'u1' },
+  ])
   expect(source()).toMatchObject({
     commit_sha: THIRD,
     rolled_back_commit: null,
@@ -553,6 +584,10 @@ test('a pinned skill records a newer commit instead of publishing it, and updati
   expect(
     rows('SELECT follows, commit_sha, newer_commit FROM skill_sources'),
   ).toEqual([{ follows: 0, commit_sha: SECOND, newer_commit: null }])
+  expect(await publishLog()).toEqual([
+    { version: 1, source: 'github', actor: 'u1' },
+    { version: 2, source: 'follow', actor: 'u1' },
+  ])
 })
 
 test('the workspace setting decides whether a new GitHub skill follows, publishing again keeps the choice, and the skill page switches it', async () => {

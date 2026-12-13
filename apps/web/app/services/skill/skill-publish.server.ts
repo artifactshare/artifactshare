@@ -25,6 +25,7 @@ import {
   SKILL_ENTRYPOINT,
   parseSkillManifest,
   type SkillManifestReason,
+  type SkillPublishSource,
   type SkillVersionManifest,
 } from './skill-manifest.server'
 
@@ -75,6 +76,7 @@ export async function publishSkill(
     files: ReadonlyArray<File>
     containerId: string | null
     skillId: string | null
+    source: SkillPublishSource
     sourceUrl?: string | null
     waitUntil?: (promise: Promise<unknown>) => void
     agent?: Extract<CliAuthority, { kind: 'agent' }> | null
@@ -94,7 +96,11 @@ export async function publishSkill(
   )
   const parsed = parseSkillManifest(await skillMd?.text())
   if (parsed.kind === 'invalid') return { ...parsed, kind: 'invalid-skill' }
-  const manifest = { ...parsed.manifest, sourceUrl: input.sourceUrl ?? null }
+  const manifest = {
+    ...parsed.manifest,
+    sourceUrl: input.sourceUrl ?? null,
+    source: input.source,
+  }
 
   const begun = await beginSkillSession(db, user, manifest, input)
   if (begun.kind !== 'ok') return begun
