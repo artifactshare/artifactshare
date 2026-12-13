@@ -235,10 +235,10 @@ function AppealForm({
     },
     [focusFirst],
   )
-  const say = (key: TKey) =>
-    key === LINK_APPEAL_COOLDOWN && againAt
+  const say = (key: TKey, at = againAt) =>
+    key === LINK_APPEAL_COOLDOWN && at
       ? `${t(key)} ${t('visibilityDialog.link.appealAgainWhen', {
-          when: relativeTime(againAt, locale),
+          when: relativeTime(at, locale),
         })}`
       : t(key, { max: LINK_APPEAL_MESSAGE_MAX })
   const { form, fields } = useForm(linkAppealFormSchema, {
@@ -260,14 +260,15 @@ function AppealForm({
         submission.release()
         const outcome = linkAppealOutcome(failure)
         if (outcome === 'sent') return onSent()
+        const at = linkAppealAgainAt(failure)
         flushSync(() => {
-          setAgainAt(linkAppealAgainAt(failure))
+          setAgainAt(at)
           update({ error: outcome })
         })
         const [fieldError] = outcome.fieldErrors?.message ?? []
         const [formError] = outcome.formErrors ?? []
         if (fieldError) problem.show(messageRef.current, say(fieldError))
-        else if (formError) problem.show(sendRef.current, say(formError))
+        else if (formError) problem.show(sendRef.current, say(formError, at))
       })
     },
   })

@@ -155,6 +155,7 @@ test('a request refused for the hour says the new message was not sent and when 
   ].replace('{when}', 'in 40 minutes')}`
   await expect.element(send()).toHaveFocus()
   expect(describedText(send().element())).toBe(text)
+  await expect.element(announcement(text)).toBeInTheDocument()
   await expect.element(sentLine()).not.toBeInTheDocument()
   await expect.element(message()).toHaveValue('It is our own quarterly report.')
 })
