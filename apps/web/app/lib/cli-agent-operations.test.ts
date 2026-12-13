@@ -29,6 +29,15 @@ describe('agent operation declaration', () => {
     )
   })
 
+  test('allows an agent to publish a skill, but no other scoped credential', () => {
+    expect(allowsCliOperation(agent, 'POST', '/api/cli/skills')).toBe(true)
+    for (const other of [cliAuthority.publisher(), cliAuthority.bootstrap()])
+      expect(allowsCliOperation(other, 'POST', '/api/cli/skills')).toBe(false)
+    expect(
+      allowsCliOperation(agent, 'POST', '/api/cli/skills/abc123def4'),
+    ).toBe(false)
+  })
+
   test('allows reading skills and their files but not setting defaults', () => {
     for (const path of [
       '/api/cli/skills/default',
@@ -176,7 +185,6 @@ test.each([
   ['GET', '/api/cli/resolve'],
   ['POST', '/api/cli/projects'],
   ['POST', '/api/cli/projects/project-1'],
-  ['POST', '/api/cli/skills'],
   ['PUT', '/api/cli/skills/default'],
 ])('denies every scoped credential %s %s', (method, path) => {
   for (const authority of scoped)
