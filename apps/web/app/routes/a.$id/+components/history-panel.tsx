@@ -179,6 +179,11 @@ export function HistoryPanelBody({
             key={artifactId}
             artifactId={artifactId}
             retainVersions={retainVersions ?? null}
+            versionCount={
+              versions.filter(
+                (version) => !publisherManaged || version.scheduledUpdate,
+              ).length
+            }
             publisherManaged={publisherManaged}
             extraProtectedCurrentVersion={extraProtectedCurrentVersion}
             onPendingChange={onRetentionPendingChange}

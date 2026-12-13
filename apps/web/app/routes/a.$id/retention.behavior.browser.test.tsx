@@ -73,6 +73,9 @@ function editorForm() {
 function retentionStatus() {
   return document.querySelector('[data-retention-status]')!
 }
+function savedStatus() {
+  return document.querySelector<HTMLElement>('[data-retention-saved]')!
+}
 function countInput() {
   return page.getByRole('spinbutton', { name: 'Number of versions to keep' })
 }
@@ -110,6 +113,7 @@ async function mount(
   retainVersions: number | null = null,
   expand = true,
   publisherManaged = false,
+  rows: typeof versions = versions,
 ) {
   await act(async () =>
     root.render(
@@ -119,7 +123,7 @@ async function mount(
           canChangeRetention
           retainVersions={retainVersions}
           publisherManaged={publisherManaged}
-          versions={versions}
+          versions={rows}
           canReplaceFile={false}
           active={false}
           uploading={false}
@@ -252,9 +256,13 @@ test.each([false, true])(
         .map((node) => node.textContent)
         .filter(Boolean),
     ).toEqual(['Removing versions…'])
-    expect(confirmation.querySelector('[role="status"]')?.textContent).toBe(
-      'Removing versions…',
-    )
+    expect(
+      Array.from(confirmation.querySelectorAll('[role="status"]'))
+        .map((node) => node.textContent)
+        .filter(Boolean),
+    ).toEqual(['Removing versions…'])
+    await userEvent.dblClick(confirm, { force: true })
+    expect(document.activeElement).toBe(confirm)
     await userEvent.keyboard('{Enter}')
     await userEvent.keyboard('{Escape}')
     expect(document.querySelector('[role="alertdialog"]')).toBe(confirmation)
@@ -272,7 +280,8 @@ test.each([false, true])(
       Array.from(document.querySelectorAll('[role="status"]')).filter(
         (node) => node.textContent === 'Saved',
       ),
-    ).toEqual([retentionStatus()])
+    ).toEqual([savedStatus()])
+    expect(retentionStatus().textContent).toBe('')
   },
 )
 
@@ -286,14 +295,24 @@ test('a failed confirmed save explains itself inside the confirmation and keeps 
   await vi.waitFor(() =>
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull(),
   )
-  await page.getByRole('button', { name: 'Remove versions and save' }).click()
+  const confirm = page
+    .getByRole('button', { name: 'Remove versions and save' })
+    .element() as HTMLButtonElement
+  await userEvent.click(confirm)
   const dialog = document.querySelector('[role="alertdialog"]')!
   await vi.waitFor(() =>
-    expect(dialog.querySelector('[role="alert"]')?.textContent).toBe(
-      copy('vw.retentionFailed'),
-    ),
+    expect(described(confirm)).toBe(copy('vw.retentionFailed')),
   )
-  expect(dialog.contains(document.activeElement)).toBe(true)
+  expect(
+    dialog.contains(
+      document.getElementById(confirm.getAttribute('aria-describedby')!),
+    ),
+  ).toBe(true)
+  expect(
+    dialog.querySelector('[data-retention-confirm-status]')?.textContent,
+  ).toBe(copy('vw.retentionFailed'))
+  expect(dialog.querySelector('[role="alert"]')).toBeNull()
+  expect(document.activeElement).toBe(confirm)
   expect(host.textContent).not.toContain(copy('vw.retentionFailed'))
   expect(state.revalidate).not.toHaveBeenCalled()
 })
@@ -410,12 +429,18 @@ test.each([false, true])(
     )
     expect(state.revalidate).not.toHaveBeenCalled()
     expect(
-      document.body.textContent?.match(/The history or setting changed\./g),
+      Array.from(document.querySelectorAll('p:not([role="status"])')).filter(
+        (node) => node.textContent?.includes('The history or setting changed.'),
+      ),
     ).toHaveLength(1)
     const dialog = document.querySelector('[role="alertdialog"]')!
-    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
-      'The history or setting changed.',
-    )
+    const confirm = page
+      .getByRole('button', { name: 'Remove versions and save' })
+      .element()
+    expect(described(confirm)).toBe(copy('vw.retentionChanged'))
+    expect(
+      dialog.querySelector('[data-retention-confirm-status]')?.textContent,
+    ).toBe(copy('vw.retentionChanged'))
     expect(dialog.contains(document.activeElement)).toBe(true)
   },
 )
@@ -650,7 +675,7 @@ test('failed submissions retain their edited value through refresh and retry, th
   state.revalidate.mockImplementation(() => mount(2, false))
   await submit()
   await vi.waitFor(() => expect(state.revalidate).toHaveBeenCalledOnce())
-  await vi.waitFor(() => expect(retentionStatus().textContent).toBe('Saved'))
+  await vi.waitFor(() => expect(savedStatus().textContent).toBe('Saved'))
   expect(toggle().getAttribute('aria-expanded')).toBe('false')
   expect(host.textContent).not.toContain(copy('form.offline'))
   expect(JSON.parse(fetchMock.mock.calls[1]![1].body).retain_versions).toBe(2)
@@ -707,9 +732,7 @@ test.each([
     state.revalidate.mockImplementation(() => mount(5, false))
     ;(saveButton().element() as HTMLButtonElement).focus()
     await userEvent.keyboard('{Enter}')
-    await vi.waitFor(() =>
-      expect(retentionStatus().textContent).toBe(savedLabel),
-    )
+    await vi.waitFor(() => expect(savedStatus().textContent).toBe(savedLabel))
     expect(document.activeElement).toBe(button)
     expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(
@@ -719,6 +742,7 @@ test.each([
     ).toHaveLength(1)
     await userEvent.keyboard('{Enter}')
     expect(retentionStatus().textContent).toBe('')
+    expect(savedStatus().textContent).toBe('')
     expect((input.element() as HTMLInputElement).value).toBe('5')
     expect(fetchMock).toHaveBeenCalledOnce()
   },
@@ -828,6 +852,9 @@ test('while saving, the history and editor stay open and every control is locked
     'true',
     'true',
   ])
+  expect(
+    radios.map((radio) => getComputedStyle(radio.closest('label')!).opacity),
+  ).toEqual(['0.5', '0.5'])
   expect(buttons.map((button) => button.getAttribute('aria-disabled'))).toEqual(
     ['true', 'true', 'true', 'true'],
   )
@@ -849,7 +876,7 @@ test('while saving, the history and editor stay open and every control is locked
   expect(onOpenChange).not.toHaveBeenCalled()
   expect(fetchMock).toHaveBeenCalledOnce()
   await act(async () => save.finish(Response.json({ kind: 'saved' })))
-  await vi.waitFor(() => expect(retentionStatus().textContent).toBe('Saved'))
+  await vi.waitFor(() => expect(savedStatus().textContent).toBe('Saved'))
   expect(document.activeElement).toBe(toggle())
   expect(close.hasAttribute('aria-disabled')).toBe(false)
 })
@@ -887,7 +914,7 @@ test.each(['rejects', 'throws'] as const)(
     await mount(4)
     await countInput().fill('3')
     await submit()
-    await vi.waitFor(() => expect(retentionStatus().textContent).toBe('Saved'))
+    await vi.waitFor(() => expect(savedStatus().textContent).toBe('Saved'))
     expect(toggle().getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(toggle())
     expect(host.textContent).not.toContain(copy('vw.retentionFailed'))
@@ -966,10 +993,12 @@ test.each([
             bounds.top,
             'action above clipping ancestor',
           ).toBeGreaterThanOrEqual(clip.top)
+          // scrollTop snaps to whole pixels, so an action that opening the
+          // editor scrolls to the bottom edge can end a fraction past it.
           expect(
             bounds.bottom,
             'action below clipping ancestor',
-          ).toBeLessThanOrEqual(clip.bottom)
+          ).toBeLessThanOrEqual(clip.bottom + 0.5)
         }
       }
     }
@@ -1125,3 +1154,122 @@ test.each(['en', 'ja'] as const)(
     }
   },
 )
+
+function versionRows(count: number, scheduled = (_index: number) => false) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `v${count - index}`,
+    ordinal: count - index,
+    createdAt: '2026-05-29T00:00:00.000Z',
+    sizeBytes: 10,
+    isCurrent: index === 0,
+    scheduledUpdate: scheduled(index),
+  }))
+}
+
+test.each([
+  [false, versionRows(3), 3],
+  [true, versionRows(5, (index) => index % 2 === 0), 3],
+  [false, [], 1],
+] as const)(
+  'keeping only the latest versions starts from the versions the limit counts, so saving it removes nothing (managed: %s)',
+  async (publisherManaged, rows, expected) => {
+    fetchMock.mockResolvedValueOnce(Response.json({ kind: 'saved' }))
+    await mount(null, true, publisherManaged, [...rows])
+    await limited(publisherManaged)
+    const input = page.getByRole('spinbutton').element() as HTMLInputElement
+    expect(input.value).toBe(String(expected))
+    await submit()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+      operation: 'save',
+      retain_versions: expected,
+    })
+  },
+)
+
+test.each(['toggle', 'Escape'] as const)(
+  'closing with %s keeps the draft and drops the stale server error, while Cancel discards the draft',
+  async (how) => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    await mountPanel(4, vi.fn())
+    await countInput().fill('3')
+    await submit()
+    await vi.waitFor(() =>
+      expect(described(saveButton().element())).toBe(
+        copy('vw.retentionFailed'),
+      ),
+    )
+    if (how === 'toggle') await userEvent.click(toggle())
+    else await userEvent.keyboard('{Escape}')
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(toggle())
+    await userEvent.keyboard('{Enter}')
+    expect((countInput().element() as HTMLInputElement).value).toBe('3')
+    expect(document.body.textContent).not.toContain(copy('vw.retentionFailed'))
+    expect(saveButton().element().hasAttribute('aria-describedby')).toBe(false)
+    expect(retentionStatus().textContent).toBe('')
+    await userEvent.click(cancelButton())
+    await userEvent.keyboard('{Enter}')
+    expect((countInput().element() as HTMLInputElement).value).toBe('4')
+    expect(fetchMock).toHaveBeenCalledOnce()
+  },
+)
+
+test('at phone width the editor and confirmation actions are at least 44 pixels tall', async () => {
+  await page.viewport(390, 800)
+  fetchMock.mockResolvedValueOnce(preview(2))
+  await mount(4)
+  await waitForBrowserLayout()
+  for (const button of [cancelButton(), saveButton().element()])
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+  await countInput().fill('2')
+  await submit()
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull(),
+  )
+  const dialog = document.querySelector('[role="alertdialog"]')!
+  await Promise.all(
+    dialog
+      .getAnimations({ subtree: true })
+      .map((animation) => animation.finished),
+  )
+  const buttons = Array.from(dialog.querySelectorAll('button'))
+  expect(buttons).toHaveLength(2)
+  for (const button of buttons)
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+})
+
+test('Save is the primary action once the setting changes, and Saved shows beside the summary until the editor opens again', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ kind: 'saved' }))
+  state.revalidate.mockImplementation(() => mount(3, false))
+  await mount(4)
+  expect(saveButton().element().getAttribute('data-variant')).toBe('outline')
+  await countInput().fill('3')
+  expect(saveButton().element().getAttribute('data-variant')).toBe('default')
+  await countInput().fill('4')
+  expect(saveButton().element().getAttribute('data-variant')).toBe('outline')
+  await page.getByRole('radio', { name: 'Keep all versions' }).click()
+  expect(saveButton().element().getAttribute('data-variant')).toBe('default')
+  await limited()
+  await countInput().fill('3')
+  await submit()
+  await vi.waitFor(() => expect(savedStatus().textContent).toBe('Saved'))
+  const summary = document.getElementById(
+    toggle().getAttribute('aria-describedby')!,
+  )!
+  const row = summary.parentElement!
+  expect(row.contains(savedStatus())).toBe(true)
+  const saved = savedStatus().getBoundingClientRect()
+  const rowBox = row.getBoundingClientRect()
+  expect(saved.width).toBeGreaterThan(0)
+  expect(saved.top).toBeGreaterThanOrEqual(rowBox.top)
+  expect(saved.bottom).toBeLessThanOrEqual(rowBox.bottom)
+  expect(saved.left).toBeGreaterThanOrEqual(
+    summary.getBoundingClientRect().right,
+  )
+  expect(saved.right).toBeLessThanOrEqual(toggle().getBoundingClientRect().left)
+  expect(retentionStatus().textContent).toBe('')
+  await userEvent.click(toggle())
+  expect(savedStatus().textContent).toBe('')
+  expect(toggle().getAttribute('aria-expanded')).toBe('true')
+})
