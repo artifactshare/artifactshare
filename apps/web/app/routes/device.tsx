@@ -65,6 +65,7 @@ import { cn } from '~/lib/utils'
 import type { TKey } from '~/i18n/messages'
 import type { Route } from './+types/device'
 import { pageTitleMeta } from '~/lib/page-title'
+import { describedBy } from '~/lib/described-by'
 type Decision = 'approved' | 'denied'
 
 type Problem = 'already' | 'invalid' | 'expired' | 'not_found' | 'unavailable'
@@ -569,14 +570,12 @@ function DeviceApprovalActions({
           type="button"
           aria-disabled={blocked || deciding !== null || undefined}
           className={heldButtonClassName}
-          aria-describedby={[
+          aria-describedby={describedBy(
             'device-approval-warning',
-            unrestricted ? 'device-unrestricted-disclosure' : null,
-            hasProjectConsequence ? 'agent-project-consequence' : null,
-            reason ? BLOCKER_ERROR_ID[reason.field] : null,
-          ]
-            .filter(Boolean)
-            .join(' ')}
+            unrestricted && 'device-unrestricted-disclosure',
+            hasProjectConsequence && 'agent-project-consequence',
+            reason && BLOCKER_ERROR_ID[reason.field],
+          )}
           onClick={() => {
             if (deciding) return
             if (blocked) return onHold()

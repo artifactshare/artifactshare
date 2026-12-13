@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { useFetcher, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
 import { CharacterCounter } from '~/components/form/character-counter'
+import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
 import {
   Dialog,
@@ -26,6 +27,7 @@ import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import { describedBy } from '~/lib/described-by'
 import { displayTitle, editableTitle } from '~/lib/display-title'
 import { useForm } from '~/lib/forms'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
@@ -162,6 +164,7 @@ function RenameDialog({
   const pending = submission.pending !== null
   const problem = useProblemFocus()
   const inputRef = useRef<HTMLInputElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
   const current = editableTitle(file)
   const formId = `rename-${file.id}`
   const say = (message: TKey) => t(message, { max: MAX_TITLE_OVERRIDE_LENGTH })
@@ -181,6 +184,7 @@ function RenameDialog({
       if (titleOverrideUnchanged(value.title, current)) return onClose()
       if (!submission.acquire('save')) return
       problem.clear()
+      update({ error: null })
       void saveTitleOverride(file.id, value.title).then((failure) => {
         submission.release()
         if (!failure) {
@@ -189,8 +193,10 @@ function RenameDialog({
         }
         const error = titleOverrideError(failure)
         flushSync(() => update({ error }))
-        const [message] = error.fieldErrors?.title ?? error.formErrors ?? []
-        if (message) problem.show(inputRef.current, say(message))
+        const [fieldError] = error.fieldErrors?.title ?? []
+        const [formError] = error.formErrors ?? []
+        if (fieldError) problem.show(inputRef.current, say(fieldError))
+        else if (formError) problem.show(saveRef.current, say(formError))
       })
     },
   })
@@ -201,7 +207,7 @@ function RenameDialog({
   )
   const field = fields.title
   const fieldError = field.errors?.[0]
-  const error = fieldError ?? form.errors?.[0]
+  const formError = form.errors?.[0]
   const showCount = titleCountVisible(length)
   const countId = `${field.id}-count`
   const close = () => {
@@ -247,7 +253,7 @@ function RenameDialog({
               aria-describedby={describedBy(
                 field.descriptionId,
                 showCount && countId,
-                error && field.errorId,
+                fieldError && field.errorId,
               )}
             />
             <div className="flex items-start justify-between gap-3">
@@ -263,12 +269,17 @@ function RenameDialog({
                 />
               ) : null}
             </div>
-            {error ? (
+            {fieldError ? (
               <FieldError id={field.errorId} announce={false}>
-                {say(error)}
+                {say(fieldError)}
               </FieldError>
             ) : null}
           </Field>
+          {formError ? (
+            <FormProblem id={form.errorId} className="mt-4">
+              {say(formError)}
+            </FormProblem>
+          ) : null}
           <p role="status" className="sr-only">
             {problem.announcement}
           </p>
@@ -283,9 +294,11 @@ function RenameDialog({
               {t('confirm.cancel')}
             </Button>
             <SubmitButton
+              ref={saveRef}
               label={t('titleForm.save')}
               pendingLabel={t('titleForm.saving')}
               pending={pending}
+              aria-describedby={formError ? form.errorId : undefined}
               className="max-sm:min-h-11"
             />
           </DialogFooter>
@@ -293,10 +306,6 @@ function RenameDialog({
       </DialogContent>
     </Dialog>
   )
-}
-
-function describedBy(...ids: Array<string | false | undefined>) {
-  return ids.filter(Boolean).join(' ') || undefined
 }
 
 function ListMoveDialog({

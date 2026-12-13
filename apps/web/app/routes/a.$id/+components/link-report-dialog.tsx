@@ -3,6 +3,7 @@ import { type RefObject, useRef, useState } from 'react'
 // react-doctor-disable-next-line react-doctor/no-flush-sync -- a refused report renders its reason before focus moves to Submit, so Submit is read with it
 import { flushSync } from 'react-dom'
 import { CharacterCounter } from '~/components/form/character-counter'
+import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
 import { Button } from '~/components/ui/button'
 import {
@@ -32,6 +33,7 @@ import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import { describedBy } from '~/lib/described-by'
 import { useForm } from '~/lib/forms'
 import {
   LINK_REPORT_NOTE_MAX,
@@ -158,6 +160,7 @@ function ReportForm({
       event.preventDefault()
       if (!submission.acquire('send')) return
       problem.clear()
+      update({ error: null })
       void sendLinkReport(shareableId, value).then((failure) => {
         submission.release()
         if (!failure) return onSent()
@@ -233,13 +236,11 @@ function ReportForm({
           readOnly={pending}
           placeholder={t('vw.linkSafety.notePlaceholder')}
           aria-invalid={noteError ? true : undefined}
-          aria-describedby={[
+          aria-describedby={describedBy(
             note.descriptionId,
             countId,
             noteError && note.errorId,
-          ]
-            .filter(Boolean)
-            .join(' ')}
+          )}
         />
         <div className="flex items-start justify-between gap-3">
           <FieldDescription id={note.descriptionId}>
@@ -259,9 +260,7 @@ function ReportForm({
         ) : null}
       </Field>
       {formError ? (
-        <p id={form.errorId} className="text-destructive text-sm text-pretty">
-          {say(formError)}
-        </p>
+        <FormProblem id={form.errorId}>{say(formError)}</FormProblem>
       ) : null}
       <p role="status" className="sr-only">
         {problem.announcement}

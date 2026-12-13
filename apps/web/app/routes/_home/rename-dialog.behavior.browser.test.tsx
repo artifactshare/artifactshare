@@ -171,19 +171,41 @@ test('saving holds the dialog open, read-only, and sends one request', async () 
   ])
 })
 
-test('a network failure is shown in the dialog and focus returns to the field', async () => {
+test('a network failure is shown above the buttons and describes Save, which takes focus', async () => {
   network.respond = () => Promise.reject(new TypeError('Failed to fetch'))
+  mount()
+  await openRename()
+  await titleInput().fill('Q3 revenue summary (final)')
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(dialog().getByText(en['form.offline']).first())
+    .toBeInTheDocument()
+  await expect.element(save()).toHaveFocus()
+  expect(describedText(save().element())).toBe(en['form.offline'])
+  expect(describedText(titleInput().element())).not.toContain(
+    en['form.offline'],
+  )
+  await expect.element(titleInput()).not.toHaveAttribute('aria-invalid')
+  await expect.element(titleInput()).toHaveValue('Q3 revenue summary (final)')
+})
+
+test('a retry clears the earlier problem while it is saved', async () => {
+  network.respond = () => Promise.resolve(new Response('', { status: 500 }))
   mount()
   await openRename()
   await titleInput().fill('Q3 revenue summary (final)')
   await save().click()
   await expect
-    .element(dialog().getByText(en['form.offline']))
+    .element(dialog().getByText(en['titleForm.failed']).first())
     .toBeInTheDocument()
-  await expect.element(titleInput()).toHaveFocus()
-  expect(describedText(titleInput().element())).toContain(en['form.offline'])
-  await expect.element(titleInput()).not.toHaveAttribute('aria-invalid')
-  await expect.element(titleInput()).toHaveValue('Q3 revenue summary (final)')
+  network.respond = () => new Promise(() => {})
+  await save().click()
+  await expect
+    .element(dialog().getByRole('button', { name: /^Saving…/ }))
+    .toBeInTheDocument()
+  await expect
+    .element(dialog().getByText(en['titleForm.failed']))
+    .not.toBeInTheDocument()
 })
 
 test('Escape returns focus to the row More button that opened the menu', async () => {

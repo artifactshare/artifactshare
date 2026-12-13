@@ -257,6 +257,26 @@ test.each([
   },
 )
 
+test('a retry clears the earlier problem while it is sent', async () => {
+  network.respond = () => Promise.resolve(new Response('', { status: 500 }))
+  mount()
+  await openReport()
+  await chooseReason(en['vw.linkSafety.reason.other'])
+  await submit().click()
+  await expect
+    .element(dialog().getByText(en['vw.linkSafety.reportError']).first())
+    .toBeInTheDocument()
+  network.respond = () => new Promise(() => {})
+  await submit().click()
+  await expect
+    .element(dialog().getByRole('button', { name: /^Submitting…/ }))
+    .toBeInTheDocument()
+  await expect
+    .element(dialog().getByText(en['vw.linkSafety.reportError']))
+    .not.toBeInTheDocument()
+  expect(describedText(submit().element())).toBe('')
+})
+
 test('Cancel closes the dialog and returns focus to Report', async () => {
   mount()
   await openReport()

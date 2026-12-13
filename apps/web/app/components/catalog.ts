@@ -324,6 +324,14 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     upstreamDiff: null,
   },
   {
+    file: 'form/form-problem',
+    name: 'FormProblem',
+    purpose:
+      '特定の入力欄に属さない送信の失敗 (接続できない・権限がない・混み合っている) を、送信ボタンの上に 1 段落で示す。id で送信ボタンの aria-describedby から指し、入力欄を誤りにしない。',
+    variants: [],
+    upstreamDiff: null,
+  },
+  {
     file: 'form/page-header',
     name: 'PageHeader',
     purpose: 'ページ見出し (h1) + 説明 + 右端 actions。外側余白を持たない。',
