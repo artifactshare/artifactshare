@@ -27,6 +27,7 @@ import {
   SKILL_ENTRYPOINT,
   parseSkillManifest,
   type SkillManifestReason,
+  type SkillPublishSource,
 } from './skill-manifest.server'
 import { publishSkill, type PublishSkillResult } from './skill-publish.server'
 import { followsSourcesByDefault } from './workspace-skill-settings.server'
@@ -79,7 +80,11 @@ export async function publishSkillFromSource(
     user,
     resolved.folder,
     resolved.commit,
-    { ...input, sourceUrl: gitHubTreeUrl(resolved.folder, resolved.commit) },
+    {
+      ...input,
+      source: input.skillId === null ? 'github' : 'to',
+      sourceUrl: gitHubTreeUrl(resolved.folder, resolved.commit),
+    },
     fetcher,
   )
   if (published.kind !== 'ok') return published
@@ -234,6 +239,7 @@ export async function updateSkillToNewerCommit(
     {
       containerId: null,
       skillId,
+      source: 'follow',
       sourceUrl: gitHubTreeUrl(folder, commit),
     },
     fetcher,
@@ -424,6 +430,7 @@ async function publishFollowedCommit(
       files,
       containerId: null,
       skillId: source.shareable_id,
+      source: 'follow',
       sourceUrl: gitHubTreeUrl(folderOf(source), commit),
     }),
   }))
@@ -571,6 +578,7 @@ async function rollBack(db: Kysely<DB>, source: SourceRow) {
     files: restored,
     containerId: null,
     skillId: source.shareable_id,
+    source: 'rollback',
     sourceUrl: version?.source_url ?? null,
   })
   if (published.kind !== 'ok') return
@@ -600,6 +608,7 @@ async function publishCommit(
   input: {
     containerId: string | null
     skillId: string | null
+    source: SkillPublishSource
     sourceUrl: string
     waitUntil?: (promise: Promise<unknown>) => void
   },

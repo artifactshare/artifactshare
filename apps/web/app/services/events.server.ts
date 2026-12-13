@@ -1044,30 +1044,11 @@ export function visibilityChangedEvent(
     to: Visibility | RawBuilder<Visibility>
     changedAt: string
     predicate: RawBuilder<boolean>
-    multiple?: boolean
   },
 ) {
-  const eventId = args.multiple ? null : nanoid()
-  const eventIdSql = eventId
-    ? sql`${eventId}`
-    : sql<string>`lower(substr(hex(randomblob(16)), 1, 21))`
-  const eventSubjectId = args.multiple
-    ? sql<string>`lower(substr(hex(randomblob(16)), 1, 21))`
-    : sql`${nanoid()}`
-  const source = db
+  const eventId = nanoid()
+  const changed = db
     .selectFrom('shareables')
-    .select([
-      eventIdSql.as('id'),
-      sql`workspace_id`.as('workspace_id'),
-      sql`'visibility_changed'`.as('type'),
-      sql`id`.as('shareable_id'),
-      sql`${args.actorUserId}`.as('actor_user_id'),
-      eventSubjectId.as('subject_id'),
-      sql<string>`json_object('from', visibility, 'to', ${args.to})`.as(
-        'payload',
-      ),
-      sql`${args.changedAt}`.as('created_at'),
-    ])
     .where(args.predicate)
     .where(sql<boolean>`visibility <> ${args.to}`)
   const query = db
@@ -1078,11 +1059,44 @@ export function visibilityChangedEvent(
       'type',
       'shareable_id',
       'actor_user_id',
+      'subject_type',
       'subject_id',
       'payload',
       'created_at',
     ])
-    .expression(source)
+    .expression(
+      changed
+        .select([
+          sql<string>`${eventId}`.as('id'),
+          sql<string>`workspace_id`.as('workspace_id'),
+          sql<string>`'visibility_changed'`.as('type'),
+          sql<string | null>`id`.as('shareable_id'),
+          sql<string>`${args.actorUserId}`.as('actor_user_id'),
+          sql<string | null>`NULL`.as('subject_type'),
+          sql<string>`${nanoid()}`.as('subject_id'),
+          sql<string>`json_object('from', visibility, 'to', ${args.to})`.as(
+            'payload',
+          ),
+          sql<string>`${args.changedAt}`.as('created_at'),
+        ])
+        .unionAll(
+          changed
+            .where('artifact_kind', '=', 'skill')
+            .select([
+              sql<string>`${nanoid()}`.as('id'),
+              sql<string>`workspace_id`.as('workspace_id'),
+              sql<string>`'skill.visibility.change'`.as('type'),
+              sql<string | null>`NULL`.as('shareable_id'),
+              sql<string>`${args.actorUserId}`.as('actor_user_id'),
+              sql<string | null>`'shareable'`.as('subject_type'),
+              sql<string>`id`.as('subject_id'),
+              sql<string>`json_object('name', (SELECT name FROM skill_versions WHERE version_id = shareables.current_version_id), 'from', visibility, 'to', ${args.to})`.as(
+                'payload',
+              ),
+              sql<string>`${args.changedAt}`.as('created_at'),
+            ]),
+        ),
+    )
   return { query, eventId }
 }
 
