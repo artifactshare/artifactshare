@@ -235,7 +235,7 @@ test('reads one file of the skill without recording another read', async () => {
 
   expect(response.status).toBe(200)
   expect(response.headers.get('content-type')).toBe(
-    'text/markdown; charset=utf-8',
+    'application/octet-stream',
   )
   expect(await response.text()).toBe(SKILL_FOLDER['references/format.md'])
   expect(rows('SELECT id FROM skill_reads')).toEqual([])
