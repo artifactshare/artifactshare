@@ -10,6 +10,7 @@ export {
   hasShareableOwnerAuthority,
   isBotOwnedArtifactAdmin,
   ownedShareables,
+  skillMaintainerManagerSql,
   skillWriterSql,
   writableShareableSql,
   writableShareables,
@@ -43,6 +44,7 @@ export {
   projectAccessFactsFromRow,
   isWorkspaceAccessRevoked,
   shareableVisibility,
+  userCanOpenShareableSql,
   viewerAccessAllowed,
 } from './facts'
 export { workspaceAccessRevokedSql } from './revocation'
