@@ -141,14 +141,17 @@ export async function copySkillForMe(
         body: '{}',
       },
     )
-    const answer: unknown = await response.json().catch(() => null)
-    if (!response.ok)
+    if (!response.ok) {
+      const answer: unknown = await response.json().catch(() => null)
       return {
         ...failed,
         errorKey: errorKeyFor(answer, COPY_ERROR_KEYS) ?? failed.errorKey,
         taken: takenSkill(answer),
       }
-    const parsed = SkillCopyResponseSchema.safeParse(answer)
+    }
+    const parsed = SkillCopyResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    )
     return parsed.success ? { ok: true, copy: parsed.data } : failed
   } catch {
     return failed

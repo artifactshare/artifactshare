@@ -70,7 +70,8 @@ export function SkillCopyAction({
       }
       title={t('skills.detail.copy.dialog.title', { name: title })}
       description={t('skills.detail.copy.dialog.private')}
-      action={t('skills.detail.copy.dialog.action')}
+      action={failure?.taken ? null : t('skills.detail.copy.dialog.action')}
+      dismissLabel={failure?.taken ? t('common.close') : undefined}
       pending={saving}
       pendingLabel={t('skills.detail.copy.dialog.pending')}
       result={
