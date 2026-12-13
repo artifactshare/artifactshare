@@ -61,6 +61,7 @@ import {
   skillMaintainersRunner,
   skillTransferRunner,
   skillRestoreRunner,
+  skillCopyRunner,
   skillInitRunner,
   updateRunner,
   appendRunner,
@@ -2433,6 +2434,48 @@ Common failures:
   target_not_found         The skill is not one this account can open; run skill list`,
 })
 
+const skillCopyDefinition = define({
+  name: 'copy',
+  description:
+    "Make your own copy of a skill you can open: it starts with the current version's files, only you can open it, and later versions of the original do not reach it.",
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    skill: {
+      type: 'positional',
+      required: false,
+      description: 'Skill ID or URL, from skill list',
+    },
+    project: {
+      type: 'string',
+      toKebab: true,
+      description:
+        'Put the copy in a project you can post to, by id or exact name, instead of your own space',
+    },
+  },
+  examples: `npx --yes @artifactshare/cli skill copy <skill-id> --json
+npx --yes @artifactshare/cli skill copy <skill-id> --project "Team skills" --json
+
+The copy is a new skill that you own, with the name in its SKILL.md. It goes
+in your own space, where only you can open it, unless you pass --project.
+Nothing is uploaded again: its first version reuses the stored files of the
+original's current version, so data.folder_sha256 matches it.
+data.copied_from names the original and the version copied. The copy does not
+follow GitHub and gets no later versions of the original.
+
+Change the copy, then make it your default:
+  npx --yes @artifactshare/cli skill publish ./weekly-report --to <copy-id> --json
+  npx --yes @artifactshare/cli skill default set <copy-id> --json
+
+Copying the same skill again returns the copy you already made, with
+data.created false. Agent credentials are refused with scope-denied.
+
+Common failures:
+  skill_name_taken        You already have a skill with that name there; open details.skill, or pass --project
+  target_not_found        The skill is not one this account can open; run skill list
+  skill_not_in_workspace  The skill belongs to another workspace`,
+})
+
 const skillInitDefinition = define({
   name: 'init',
   description:
@@ -2485,6 +2528,7 @@ const skillDefinition = define({
     ),
     transfer: lazyCommand(skillTransferDefinition, skillTransferRunner),
     restore: lazyCommand(skillRestoreDefinition, skillRestoreRunner),
+    copy: lazyCommand(skillCopyDefinition, skillCopyRunner),
     init: lazyCommand(skillInitDefinition, skillInitRunner),
   },
   examples: `npx --yes @artifactshare/cli skill list

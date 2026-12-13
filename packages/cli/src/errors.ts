@@ -1269,6 +1269,18 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
     },
   ],
   [
+    'skill_name_taken',
+    {
+      code: 'skill_name_taken',
+      message: 'You already have a skill with this name there.',
+      why: 'A copy keeps the name in its SKILL.md, and one place cannot hold two skills of the same name. details.skill is the skill that has the name.',
+      hint: 'Open details.skill and delete it if you no longer need it, or copy into a project with --project <id|name>.',
+      agentRecoverable: false,
+      requiresHuman: true,
+      recovery: { kind: 'ask_human' },
+    },
+  ],
+  [
     'skill_maintainer_cannot_open',
     {
       code: 'skill_maintainer_cannot_open',

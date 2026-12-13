@@ -20,6 +20,7 @@ import {
   SkillListResponseSchema,
   SkillMaintainerChangeResponseSchema,
   SkillMaintainersResponseSchema,
+  SkillCopyResponseSchema,
   SkillRestoreResponseSchema,
   SkillShowResponseSchema,
   SkillTransferResponseSchema,
@@ -221,6 +222,7 @@ const HUMAN_RENDERERS: Record<string, (data: unknown) => string> = {
   'skill maintainers': skillMaintainersHumanOutput,
   'skill transfer': skillTransferHumanOutput,
   'skill restore': skillRestoreHumanOutput,
+  'skill copy': skillCopyHumanOutput,
   'skill init': skillInitHumanOutput,
 }
 
@@ -454,6 +456,28 @@ function skillRestoreHumanOutput(data: unknown): string {
     )
   }
   return `${lines.join('\n')}\n`
+}
+
+function skillCopyHumanOutput(data: unknown): string {
+  if (!isContract(SkillCopyResponseSchema, data)) return jsonHumanOutput(data)
+  const from = `"${data.copied_from.name}" v${data.copied_from.version_number}`
+  const where =
+    data.visibility === 'private'
+      ? 'Only you can open it.'
+      : 'Members of its project can open it.'
+  const lead = data.created
+    ? `Made your own copy of ${from} as "${data.name}". ${where}`
+    : `You already copied ${from} as "${data.name}". ${where}`
+  return [
+    lead,
+    'Later versions of the original do not reach the copy.',
+    data.url,
+    '',
+    'To change it, publish a folder to it; to have your AI use it, make it your default:',
+    `  ${CLI_INVOCATION} skill publish <folder> --to ${data.id}`,
+    `  ${CLI_INVOCATION} skill default set ${data.id}`,
+    '',
+  ].join('\n')
 }
 
 function skillDefaultHumanOutput(data: unknown): string {
