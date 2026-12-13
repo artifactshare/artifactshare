@@ -18,6 +18,7 @@ import { SubmitButton } from '~/components/form/submit-button'
 import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
+import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
@@ -49,6 +50,7 @@ import { captureAuthAttempt } from '~/lib/analytics/auth-attempt.client'
 import { captureFirstTouch } from '~/lib/analytics/first-touch.client'
 import { artifactIdFromReturnPath } from '~/lib/analytics/first-touch'
 import { pageTitleMeta } from '~/lib/page-title'
+import { describedBy } from '~/lib/described-by'
 type Step =
   | { kind: 'email'; email: string }
   | { kind: 'code'; email: string; resent: number }
@@ -64,29 +66,6 @@ async function authFailure(request: () => Promise<AuthFetchResult>) {
     return (await request()).error ?? null
   } catch {
     return 'offline' as const
-  }
-}
-
-function useProblemFocus() {
-  const [said, setSaid] = useState<{ text: string; count: number } | null>(null)
-  const say = (text: string) =>
-    setSaid((current) => ({ text, count: (current?.count ?? 0) + 1 }))
-  return {
-    announcement: said
-      ? `${said.text}${said.count % 2 === 0 ? ' ' : ''}`
-      : null,
-    clear: () => setSaid(null),
-    say,
-    show(
-      target: HTMLInputElement | HTMLButtonElement | null,
-      text: string,
-      { select = false } = {},
-    ) {
-      if (!target) return
-      if (document.activeElement === target) say(text)
-      else target.focus()
-      if (select && target instanceof HTMLInputElement) target.select()
-    },
   }
 }
 
@@ -493,7 +472,7 @@ function SignInCodeForm({
             pendingLabel={t('signin.otp.verifying')}
             pending={verifying}
             aria-disabled={maintenance || locked || verifying || undefined}
-            aria-describedby={idList(
+            aria-describedby={describedBy(
               maintenance && MAINTENANCE_NOTICE_ID,
               locked && field.errorId,
             )}
@@ -509,10 +488,6 @@ function SignInCodeForm({
       </form>
     </>
   )
-}
-
-function idList(...ids: Array<string | false>) {
-  return ids.filter(Boolean).join(' ') || undefined
 }
 
 function SignInCodeField({
@@ -552,7 +527,7 @@ function SignInCodeField({
         inputMode="numeric"
         pattern="[0-9]*"
         aria-invalid={error ? true : undefined}
-        aria-describedby={idList(CODE_HINT_ID, Boolean(error) && errorId)}
+        aria-describedby={describedBy(CODE_HINT_ID, Boolean(error) && errorId)}
       />
       {error ? (
         <FieldError id={errorId} announce={false} className="text-left">

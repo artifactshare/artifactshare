@@ -1,6 +1,5 @@
 import { env } from 'cloudflare:workers'
-import { z } from 'zod'
-import { LINK_REPORT_REASONS } from '~/lib/link-report'
+import { linkReportSchema } from '~/lib/link-report'
 import { isProduction, linkViewerUrl, devAppPort } from '~/lib/hosts'
 import { isSandboxArtifactId } from '~/lib/sandbox-block-report'
 import { isSameOriginRequest } from '~/lib/same-origin-request'
@@ -12,7 +11,6 @@ import type { Route } from './+types/api.shareables.$id.report'
 import { methodNotAllowed } from '~/lib/api-errors'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'private, no-store' } as const
-const MAX_NOTE_LENGTH = 500
 const reportCooldownMs = 60_000
 const REPORT_COOLDOWN_CAPACITY = 4_096
 
@@ -89,17 +87,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return reported()
 }
 
-const ReportSchema = z.strictObject({
-  reason: z.enum(LINK_REPORT_REASONS),
-  note: z
-    .string()
-    .max(MAX_NOTE_LENGTH)
-    .optional()
-    .transform((note) => note?.trim() || null),
-})
-
 function parseReport(body: unknown) {
-  const parsed = ReportSchema.safeParse(body)
+  const parsed = linkReportSchema.safeParse(body)
   return parsed.success ? parsed.data : null
 }
 

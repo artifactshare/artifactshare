@@ -7249,6 +7249,42 @@ describe('cross-workspace owner operations', () => {
     ).resolves.toEqual([{ granted_email: 'viewer@example.com' }])
   })
 
+  test.each([
+    ['a title alone', {}],
+    [
+      'a title with a move',
+      { destination: { type: 'project', projectId: 'project-a' } },
+    ],
+    ['a title with link sharing', { visibility: 'link' }],
+  ] as const)(
+    '%s keeps the first 200 characters of a long title, counting emoji as one',
+    async (_name, edit) => {
+      await seedProjectContainer(db)
+      await db
+        .updateTable('workspaces')
+        .set({ link_sharing_enabled: 1 })
+        .where('id', '=', 'ws-a')
+        .execute()
+      const uploaded = await uploadShareable(db, OWNER, {
+        file: htmlFile('long-title.html', '<p>long</p>'),
+        visibility: 'private',
+      })
+      if (uploaded.kind !== 'ok') throw new Error('expected upload')
+      const result = await editShareableSettings(db, OWNER, uploaded.id, {
+        ...edit,
+        title: `  ${'📄'.repeat(250)}  `,
+      })
+      expect(result.kind).toBe('ok')
+      await expect(
+        db
+          .selectFrom('shareables')
+          .select('title_override')
+          .where('id', '=', uploaded.id)
+          .executeTakeFirstOrThrow(),
+      ).resolves.toEqual({ title_override: '📄'.repeat(200) })
+    },
+  )
+
   test('returns quota before grants and rolls back every mixed edit field', async () => {
     await seedProjectContainer(db)
     await db

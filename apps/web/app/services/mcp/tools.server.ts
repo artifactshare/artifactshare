@@ -48,6 +48,7 @@ import {
 import { z } from 'zod'
 import { CONNECT_AI_AGENTS_ANCHOR } from '~/lib/connect-link'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
+import { clipCodePoints } from '~/lib/text-length'
 import { APEX_HOST } from '~/lib/hosts'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import {
@@ -119,7 +120,11 @@ type Format = 'html' | 'markdown'
 const titleOverrideInput = z
   .string()
   .optional()
-  .transform((value) => value?.trim().slice(0, MAX_TITLE_OVERRIDE_LENGTH))
+  .transform((value) =>
+    value === undefined
+      ? undefined
+      : clipCodePoints(value, MAX_TITLE_OVERRIDE_LENGTH),
+  )
 
 const OUTPUT_REF_INPUT = z
   .string()

@@ -36,11 +36,9 @@ vi.mock('~/routes/a.$id/+hooks/use-remove-artifact', () => ({
 vi.mock('~/routes/a.$id/+hooks/use-edit-title', () => ({
   useEditTitle: () => ({
     isEditing: false,
-    value: '',
     start: vi.fn(),
-    cancel: vi.fn(),
-    change: vi.fn(),
-    submit: vi.fn(),
+    stop: vi.fn(),
+    save: vi.fn(),
   }),
 }))
 

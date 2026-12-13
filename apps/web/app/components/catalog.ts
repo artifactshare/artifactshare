@@ -135,7 +135,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     purpose: '汎用モーダルダイアログ (確認以外)。',
     variants: [],
     upstreamDiff:
-      'DialogContent に [&>*]:min-w-0 を追加 (折り返し不能な子が grid 列をダイアログ幅より広げないため)。DialogDescription に text-pretty を追加 (最終行に 1 語だけ残さないため)。',
+      'DialogContent に [&>*]:min-w-0 を追加 (折り返し不能な子が grid 列をダイアログ幅より広げないため)。DialogDescription に text-pretty を追加 (最終行に 1 語だけ残さないため)。閉じるボタンの名前を common.close で翻訳 (日本語の画面で読み上げが英語にならないため)。',
   },
   {
     file: 'ui/dropdown-menu',
@@ -312,6 +312,22 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     name: 'SubmitButton',
     purpose:
       '送信ボタン。送信中は aria-disabled でフォーカスを保ったまま送信中の文言に替え、幅を変えずに読み上げる。',
+    variants: [],
+    upstreamDiff: null,
+  },
+  {
+    file: 'form/character-counter',
+    name: 'CharacterCounter',
+    purpose:
+      '入力欄の文字数と上限 (n / max)。上限を超えると赤くなり、貼り付けた文を切らずに残して送信時の誤りで知らせる。',
+    variants: [],
+    upstreamDiff: null,
+  },
+  {
+    file: 'form/form-problem',
+    name: 'FormProblem',
+    purpose:
+      '特定の入力欄に属さない送信の失敗 (接続できない・権限がない・混み合っている) を、送信ボタンの上に 1 段落で示す。id で送信ボタンの aria-describedby から指し、入力欄を誤りにしない。',
     variants: [],
     upstreamDiff: null,
   },

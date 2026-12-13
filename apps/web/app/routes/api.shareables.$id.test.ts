@@ -18,6 +18,7 @@ vi.mock('~/modules/organize', () => ({
   deleteShareableAllowingProjectManager: deleteShareableMock,
 }))
 
+import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
 import { action } from './api.shareables.$id'
 
 function patchRequest(body: unknown) {
@@ -135,6 +136,20 @@ describe('/api/shareables/:id PATCH', () => {
       error: { code: 'title-too-long' },
     })
     expect(updateShareableMetadataMock).not.toHaveBeenCalled()
+  })
+
+  test('titleOverride counts characters, not UTF-16 code units', async () => {
+    updateShareableMetadataMock.mockResolvedValue({ kind: 'ok' })
+    const title = '📄'.repeat(MAX_TITLE_OVERRIDE_LENGTH)
+
+    const accepted = await action(actionArgs({ titleOverride: title }))
+    const rejected = await action(actionArgs({ titleOverride: `${title}x` }))
+
+    expect(accepted.status).toBe(200)
+    expect(rejected.status).toBe(400)
+    await expect(json(rejected)).resolves.toMatchObject({
+      error: { code: 'title-too-long' },
+    })
   })
 
   test('workspace visibility success returns id and visibility', async () => {

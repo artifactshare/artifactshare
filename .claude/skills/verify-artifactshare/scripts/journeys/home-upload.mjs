@@ -63,7 +63,10 @@ try {
     .first()
     .getByRole('heading', { name: marker })
     .waitFor({ timeout: 30_000 })
-  await page.getByRole('button', { name: `Edit title: ${marker}` }).waitFor()
+  await page
+    .getByRole('heading', { level: 1, name: marker, exact: true })
+    .getByRole('button', { name: marker, exact: true })
+    .waitFor()
   await capture(run, FEATURE, '02-viewer', page)
   step('upload opens the viewer with the content in the sandbox frame', {
     url,
@@ -86,7 +89,10 @@ try {
     .first()
     .getByRole('heading', { name: `${siteMarker} from assets` })
     .waitFor({ timeout: 30_000 })
-  await page.getByRole('button', { name: `Edit title: ${siteMarker}` }).waitFor()
+  await page
+    .getByRole('heading', { level: 1, name: siteMarker, exact: true })
+    .getByRole('button', { name: siteMarker, exact: true })
+    .waitFor()
   await capture(run, FEATURE, '04-site-viewer', page)
   step('folder upload opens the site with its assets loaded', { url: siteUrl })
 } finally {

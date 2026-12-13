@@ -21,6 +21,7 @@ vi.mock('cloudflare:workers', () => ({
 import { checkAnonymousLinkAccess } from '~/modules/access'
 import {
   appealLinkSuspension,
+  linkAppealState,
   linkSuspensionState,
   resumeLink,
   sendOwnerNotice,
@@ -210,6 +211,7 @@ describe('link suspension', () => {
       kind: 'suspended',
       reason: 'Phishing form',
       expired: false,
+      suspendedAt: '2026-09-07T01:00:00.000Z',
     })
     expect(await linkSuspensionState(db, 'linked0001')).toMatchObject({
       suspendedAt: '2026-09-07T01:00:00.000Z',
@@ -264,7 +266,38 @@ describe('link suspension', () => {
           now: '2026-09-07T02:30:00.000Z',
         },
       ),
-    ).toEqual({ kind: 'cooldown' })
+    ).toEqual({ kind: 'cooldown', againAt: '2026-09-07T03:00:00.000Z' })
+    const suspendedAt = '2026-09-07T01:00:00.000Z'
+    expect(
+      await linkAppealState(db, {
+        shareableId: 'linked0001',
+        suspendedAt,
+        now: '2026-09-07T02:00:30.000Z',
+      }),
+    ).toEqual({ sentAt: null, againAt: '2026-09-07T03:00:00.000Z' })
+    expect(
+      await linkAppealState(db, {
+        shareableId: 'linked0001',
+        suspendedAt,
+        now: '2026-09-07T02:30:00.000Z',
+      }),
+    ).toEqual({
+      sentAt: '2026-09-07T02:00:00.000Z',
+      againAt: '2026-09-07T03:00:00.000Z',
+    })
+    expect(
+      await linkAppealState(db, {
+        shareableId: 'linked0001',
+        suspendedAt,
+        now: '2026-09-07T03:00:00.000Z',
+      }),
+    ).toEqual({ sentAt: '2026-09-07T02:00:00.000Z', againAt: null })
+    expect(
+      await linkAppealState(db, {
+        shareableId: 'linked0001',
+        suspendedAt: '2026-09-07T02:00:00.001Z',
+      }),
+    ).toBeNull()
 
     expect(
       await resumeLink(db, {
@@ -334,6 +367,55 @@ describe('link suspension', () => {
       source: ops.source,
       reason: null,
       notify: true,
+    })
+  })
+
+  test('only appeals for the current pause hold back a new one, and the page and the server agree when the hour ends', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const notify = async () => 'sent' as const
+    const pause = (now: string) =>
+      suspendLink(db, {
+        ...ops,
+        shareableId: 'linked0001',
+        reason: 'Phishing form',
+        now,
+        notify,
+      })
+    const appeal = (now: string) =>
+      appealLinkSuspension(
+        db,
+        { id: 'owner' },
+        { shareableId: 'linked0001', message: 'Our own report.', now },
+      )
+    const state = (suspendedAt: string, now: string) =>
+      linkAppealState(db, { shareableId: 'linked0001', suspendedAt, now })
+
+    await pause('2026-09-07T01:00:00.000Z')
+    expect(await appeal('2026-09-07T01:30:00.000Z')).toEqual({
+      kind: 'appealed',
+    })
+    await resumeLink(db, {
+      ...ops,
+      shareableId: 'linked0001',
+      now: '2026-09-07T01:40:00.000Z',
+      notify,
+    })
+    const pausedAgainAt = '2026-09-07T01:50:00.000Z'
+    await pause(pausedAgainAt)
+    expect(await state(pausedAgainAt, '2026-09-07T02:00:00.000Z')).toBeNull()
+    expect(await appeal('2026-09-07T02:00:00.000Z')).toEqual({
+      kind: 'appealed',
+    })
+    expect(await appeal('2026-09-07T02:59:59.999Z')).toEqual({
+      kind: 'cooldown',
+      againAt: '2026-09-07T03:00:00.000Z',
+    })
+    expect(await state(pausedAgainAt, '2026-09-07T03:00:00.000Z')).toEqual({
+      sentAt: '2026-09-07T02:00:00.000Z',
+      againAt: null,
+    })
+    expect(await appeal('2026-09-07T03:00:00.000Z')).toEqual({
+      kind: 'appealed',
     })
   })
 

@@ -1,17 +1,36 @@
-import { useEffect, useState } from 'react'
+import { useFormData } from '@conform-to/react/future'
+import { useEffect, useRef, useState } from 'react'
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- a failed save renders its error before focus returns to the title field, so the field is read with it
+import { flushSync } from 'react-dom'
 import { useFetcher, useRevalidator } from 'react-router'
 import { toast } from 'sonner'
+import { CharacterCounter } from '~/components/form/character-counter'
+import { FormProblem } from '~/components/form/form-problem'
+import { SubmitButton } from '~/components/form/submit-button'
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '~/components/ui/dialog'
 import { Button } from '~/components/ui/button'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
+import { useProblemFocus } from '~/hooks/use-problem-focus'
+import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
+import { describedBy } from '~/lib/described-by'
 import { displayTitle, editableTitle } from '~/lib/display-title'
+import { useForm } from '~/lib/forms'
+import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
 import type {
   EditableVisibility,
   ProjectBaseVisibility,
@@ -22,13 +41,29 @@ import { MoveShareableDialog } from '../../a.$id/+components/move-shareable-dial
 import { RemoveConfirmDialog } from '../../a.$id/+components/remove-confirm-dialog'
 import { VisibilityDialog } from '../../a.$id/+components/visibility-dialog'
 import type { FileRowData } from '~/lib/file-row-data'
-import { saveTitleOverride } from '~/lib/title-override'
+import {
+  saveTitleOverride,
+  titleCountVisible,
+  titleLength,
+  titleOverrideError,
+  titleOverrideFormSchema,
+  titleOverrideUnchanged,
+} from '~/lib/title-override'
 
 export type FileRowAction = 'rename' | 'move' | 'visibility' | 'remove'
 
 export interface ActiveFileAction {
   action: FileRowAction
   file: FileRowData
+  opener: HTMLElement | null
+}
+
+function openerOf(focused: Element | null): HTMLElement | null {
+  const menuTrigger = focused
+    ?.closest('[role="menu"]')
+    ?.getAttribute('aria-labelledby')
+  const opener = menuTrigger ? document.getElementById(menuTrigger) : focused
+  return opener instanceof HTMLElement ? opener : null
 }
 
 export function useFileRowActions() {
@@ -36,8 +71,11 @@ export function useFileRowActions() {
   return {
     active,
     open: (action: FileRowAction, file: FileRowData) =>
-      setActive({ action, file }),
-    close: () => setActive(null),
+      setActive({ action, file, opener: openerOf(document.activeElement) }),
+    close: (target?: ActiveFileAction) =>
+      setActive((current) =>
+        target === undefined || current === target ? null : current,
+      ),
   }
 }
 
@@ -60,7 +98,7 @@ export function FileRowDialogs({
   onClose,
 }: {
   active: ActiveFileAction | null
-  onClose: () => void
+  onClose: (target: ActiveFileAction) => void
 }) {
   const [retainedVisibility, setRetainedVisibility] =
     useState<ActiveFileAction | null>(null)
@@ -76,11 +114,18 @@ export function FileRowDialogs({
           ? null
           : current,
       )
-      onClose()
+      onClose(displayed)
     }
   }
   if (action === 'rename') {
-    return <RenameDialog file={file} onOpenChange={handleOpenChange} />
+    return (
+      <RenameDialog
+        key={file.id}
+        file={file}
+        opener={displayed.opener}
+        onClose={() => onClose(displayed)}
+      />
+    )
   }
   if (action === 'move') {
     return <ListMoveDialog file={file} onOpenChange={handleOpenChange} />
@@ -106,58 +151,157 @@ export function FileRowDialogs({
 
 function RenameDialog({
   file,
-  onOpenChange,
+  opener,
+  onClose,
 }: {
   file: FileRowData
-  onOpenChange: (open: boolean) => void
+  opener: HTMLElement | null
+  onClose: () => void
 }) {
   const { t } = useT()
   const revalidator = useRevalidator()
-  const [value, setValue] = useState(() => editableTitle(file) ?? '')
-  const [submitting, setSubmitting] = useState(false)
-  const submit = async () => {
-    setSubmitting(true)
-    try {
-      if (!(await saveTitleOverride(file.id, value))) {
-        toast.error(t('toast.renameFailed'))
-        return
-      }
-      revalidator.revalidate()
-      onOpenChange(false)
-    } finally {
-      setSubmitting(false)
-    }
+  const submission = useClientSubmitLock<'save'>()
+  const pending = submission.pending !== null
+  const problem = useProblemFocus()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const current = editableTitle(file)
+  const formId = `rename-${file.id}`
+  const say = (message: TKey) => t(message, { max: MAX_TITLE_OVERRIDE_LENGTH })
+  const { form, fields } = useForm(titleOverrideFormSchema, {
+    id: formId,
+    defaultValue: { title: current ?? '' },
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
+    onInput: problem.clear,
+    onError({ error, intent }) {
+      const [message] = error.fieldErrors.title ?? []
+      if (message && intent?.type === 'submit')
+        problem.show(inputRef.current, say(message))
+    },
+    onSubmit(event, { value, update }) {
+      event.preventDefault()
+      if (titleOverrideUnchanged(value.title, file)) return onClose()
+      if (!submission.acquire('save')) return
+      problem.clear()
+      update({ error: null })
+      void saveTitleOverride(file.id, value.title).then((failure) => {
+        submission.release()
+        if (!failure) {
+          void revalidator.revalidate()
+          toast(t('titleForm.saved'))
+          return onClose()
+        }
+        const error = titleOverrideError(failure)
+        flushSync(() => update({ error }))
+        const [fieldError] = error.fieldErrors?.title ?? []
+        const [formError] = error.formErrors ?? []
+        if (fieldError) problem.show(inputRef.current, say(fieldError))
+        else if (formError) problem.show(saveRef.current, say(formError))
+      })
+    },
+  })
+  const length = useFormData(
+    formId,
+    (data) => titleLength(data.get(fields.title.name) ?? ''),
+    { fallback: titleLength(current ?? '') },
+  )
+  const field = fields.title
+  const fieldError = field.errors?.[0]
+  const formError = form.errors?.[0]
+  const showCount = titleCountVisible(length)
+  const countId = `${field.id}-count`
+  const close = () => {
+    if (!pending) onClose()
   }
   return (
-    <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent aria-modal="true" className="sm:max-w-md">
+    <Dialog open onOpenChange={(open) => (open ? undefined : close())}>
+      <DialogContent
+        aria-modal="true"
+        className="sm:max-w-md"
+        closeDisabled={pending}
+        onCloseAutoFocus={(event) => {
+          if (!opener?.isConnected) return
+          event.preventDefault()
+          opener.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('menu.rename')}</DialogTitle>
+          <DialogDescription className="wrap-anywhere">
+            {t('renameDialog.description', {
+              title: displayTitle({
+                name: file.fileName,
+                derivedTitle: file.derivedTitle,
+                titleOverride: file.titleOverride,
+              }),
+            })}
+          </DialogDescription>
         </DialogHeader>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            void submit()
-          }}
-        >
-          <Input
-            autoFocus
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            placeholder={t('vw.titleEditPlaceholder')}
-            aria-label={t('vw.editTitleInputLabel')}
-          />
+        <form {...submission.formProps(form.props)}>
+          <Field data-invalid={fieldError ? true : undefined}>
+            <FieldLabel htmlFor={field.id}>
+              {t('vw.editTitleInputLabel')}
+            </FieldLabel>
+            <Input
+              ref={inputRef}
+              id={field.id}
+              name={field.name}
+              defaultValue={field.defaultValue}
+              autoComplete="off"
+              readOnly={pending}
+              aria-invalid={fieldError ? true : undefined}
+              aria-describedby={describedBy(
+                field.descriptionId,
+                showCount && countId,
+                fieldError && field.errorId,
+              )}
+            />
+            <div className="flex items-start justify-between gap-3">
+              <FieldDescription id={field.descriptionId}>
+                {t('titleForm.hint')}
+              </FieldDescription>
+              {showCount ? (
+                <CharacterCounter
+                  id={countId}
+                  length={length}
+                  max={MAX_TITLE_OVERRIDE_LENGTH}
+                  className="shrink-0 pt-px"
+                />
+              ) : null}
+            </div>
+            {fieldError ? (
+              <FieldError id={field.errorId} announce={false}>
+                {say(fieldError)}
+              </FieldError>
+            ) : null}
+          </Field>
+          {formError ? (
+            <FormProblem id={form.errorId} className="mt-4">
+              {say(formError)}
+            </FormProblem>
+          ) : null}
+          <p role="status" className="sr-only">
+            {problem.announcement}
+          </p>
           <DialogFooter className="mt-4">
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              aria-disabled={pending || undefined}
+              className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+              onClick={close}
             >
               {t('confirm.cancel')}
             </Button>
-            <Button type="submit" disabled={submitting}>
-              {t('visibilityDialog.save')}
-            </Button>
+            <SubmitButton
+              ref={saveRef}
+              label={t('titleForm.save')}
+              pendingLabel={t('titleForm.saving')}
+              pending={pending}
+              aria-describedby={formError ? form.errorId : undefined}
+              className="max-sm:min-h-11"
+            />
           </DialogFooter>
         </form>
       </DialogContent>

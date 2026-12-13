@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { LINK_REPORT_NOTE_MAX } from '~/lib/link-report'
 import { linkDomainContext } from '~/middleware/context'
 
 const recordLinkReport = vi.hoisted(() => vi.fn())
@@ -81,7 +82,11 @@ describe('link report route', () => {
   test.each([
     ['{', 400],
     [{ reason: 'spam' }, 400],
-    [{ reason: 'other', note: 'x'.repeat(501) }, 400],
+    [{ reason: 'other', note: 'x'.repeat(LINK_REPORT_NOTE_MAX + 1) }, 400],
+    [
+      { reason: 'other', note: ` ${'x'.repeat(LINK_REPORT_NOTE_MAX + 1)} ` },
+      400,
+    ],
   ])('rejects invalid report input', async (body, status) => {
     const response = await action({
       request: request(body),
@@ -90,6 +95,26 @@ describe('link report route', () => {
     } as never)
     expect(response.status).toBe(status)
     expect(recordLinkReport).not.toHaveBeenCalled()
+  })
+
+  test('counts the trimmed note in characters', async () => {
+    const note = '📄'.repeat(LINK_REPORT_NOTE_MAX)
+    const response = await action({
+      request: request(
+        { reason: 'other', note: `  ${note}\n` },
+        undefined,
+        undefined,
+        '203.0.113.42',
+      ),
+      params: { id: 'abc123def4' },
+      context: context(),
+    } as never)
+    expect(response.status).toBe(200)
+    expect(recordLinkReport).toHaveBeenCalledWith(
+      expect.anything(),
+      'abc123def4',
+      expect.objectContaining({ note }),
+    )
   })
 
   test('returns 404 when the artifact is not currently link-shared', async () => {

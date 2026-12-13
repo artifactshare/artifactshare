@@ -50,6 +50,7 @@ import { useForm } from '~/lib/forms'
 import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import { isPlanInTier, planTier } from '~/lib/plan-tier'
 import { cn } from '~/lib/utils'
+import { describedBy } from '~/lib/described-by'
 
 export interface ExternalAccessLoaderData {
   policy: WorkspaceLinkPolicy
@@ -559,7 +560,7 @@ function PolicyCheckbox({
   disabled,
   pending,
   invalid,
-  describedBy,
+  ariaDescribedBy,
   onCheckedChange,
   className,
 }: {
@@ -569,7 +570,7 @@ function PolicyCheckbox({
   disabled: boolean
   pending: boolean
   invalid?: boolean
-  describedBy?: string
+  ariaDescribedBy?: string
   onCheckedChange?: (checked: boolean) => void
   className?: string
 }) {
@@ -582,7 +583,7 @@ function PolicyCheckbox({
       disabled={disabled}
       aria-disabled={pending || undefined}
       aria-invalid={invalid || undefined}
-      aria-describedby={describedBy || undefined}
+      aria-describedby={ariaDescribedBy || undefined}
       onCheckedChange={(next) => {
         if (pending) return
         if (onCheckedChange) onCheckedChange(next === true)
@@ -615,10 +616,6 @@ function BoxInput({
       ref={box.control.register}
     />
   )
-}
-
-function idList(...ids: Array<string | false | undefined>) {
-  return ids.filter(Boolean).join(' ') || undefined
 }
 
 function ExpiryFieldError({
@@ -717,7 +714,7 @@ function DaysInput({
         required={required}
         aria-labelledby={labelledBy}
         aria-invalid={field.ariaInvalid}
-        aria-describedby={idList(
+        aria-describedby={describedBy(
           unitId,
           field.errors && field.errorId,
           guidanceId,
@@ -816,7 +813,7 @@ function ExternalAccessExpiryFields({
                     defaultUnlimited.change(checked)
                   }}
                   invalid={fields.defaultUnlimited.ariaInvalid}
-                  describedBy={idList(
+                  ariaDescribedBy={describedBy(
                     !noExpirationAllowed && hintId,
                     fields.defaultUnlimited.errors &&
                       fields.defaultUnlimited.errorId,
@@ -853,7 +850,7 @@ function ExternalAccessExpiryFields({
                   name={fields.maxUnlimited.name}
                   disabled={disabled}
                   pending={pending}
-                  describedBy={guidanceId}
+                  ariaDescribedBy={guidanceId}
                   onCheckedChange={(checked) => {
                     if (!checked) {
                       const maximum = restore('maxDays', '')
@@ -1042,7 +1039,7 @@ function PolicyToggle({
           name={field.name}
           disabled={disabled}
           pending={pending}
-          describedBy={descriptionId}
+          ariaDescribedBy={descriptionId}
           className="size-4 self-start"
         />
         <span className="flex min-w-0 flex-col gap-1">

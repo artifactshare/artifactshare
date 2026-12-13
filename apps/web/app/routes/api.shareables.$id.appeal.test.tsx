@@ -7,11 +7,9 @@ const appealLinkSuspension = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/modules/sharing', () => ({
-  LINK_APPEAL_MESSAGE_MAX: 1000,
-  appealLinkSuspension,
-}))
+vi.mock('~/modules/sharing', () => ({ appealLinkSuspension }))
 
+import { LINK_APPEAL_MESSAGE_MAX } from '~/lib/link-appeal'
 import { action, loader } from './api.shareables.$id.appeal'
 
 function post(body: unknown) {
@@ -39,7 +37,8 @@ describe('link appeal route', () => {
     for (const body of [
       {},
       { message: '   ' },
-      { message: 'x'.repeat(1001) },
+      { message: 'x'.repeat(LINK_APPEAL_MESSAGE_MAX + 1) },
+      { message: '📄'.repeat(LINK_APPEAL_MESSAGE_MAX + 1) },
       'not json',
     ]) {
       const response = await action({
@@ -50,6 +49,21 @@ describe('link appeal route', () => {
       expect(response.status).toBe(400)
     }
     expect(appealLinkSuspension).not.toHaveBeenCalled()
+  })
+
+  test('counts the trimmed message in characters', async () => {
+    const message = '📄'.repeat(LINK_APPEAL_MESSAGE_MAX)
+    const response = await action({
+      request: post({ message: `  ${message}  ` }),
+      params,
+      context: routeContext({ user: viewer }),
+    } as never)
+    expect(response.status).toBe(200)
+    expect(appealLinkSuspension).toHaveBeenCalledWith(
+      expect.anything(),
+      viewer,
+      { shareableId: 'abc123def4', message },
+    )
   })
 
   test('records the owner appeal and maps the service outcomes', async () => {
@@ -70,7 +84,10 @@ describe('link appeal route', () => {
       ['not-suspended', 409],
       ['cooldown', 429],
     ] as const) {
-      appealLinkSuspension.mockResolvedValueOnce({ kind })
+      appealLinkSuspension.mockResolvedValueOnce({
+        kind,
+        againAt: '2026-09-07T03:00:00.000Z',
+      })
       const response = await action({
         request: post({ message: 'again' }),
         params,
@@ -78,5 +95,20 @@ describe('link appeal route', () => {
       } as never)
       expect(response.status).toBe(status)
     }
+  })
+
+  test('a request inside the hour says when the owner can ask again', async () => {
+    const againAt = new Date(Date.now() + 40 * 60 * 1000).toISOString()
+    appealLinkSuspension.mockResolvedValueOnce({ kind: 'cooldown', againAt })
+    const response = await action({
+      request: post({ message: 'again' }),
+      params,
+      context: routeContext({ user: viewer }),
+    } as never)
+    expect(response.status).toBe(429)
+    expect(Number(response.headers.get('Retry-After'))).toBeGreaterThan(2390)
+    expect(await response.json()).toMatchObject({
+      error: { code: 'appeal-cooldown', details: { againAt } },
+    })
   })
 })

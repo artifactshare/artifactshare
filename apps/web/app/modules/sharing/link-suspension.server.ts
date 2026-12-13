@@ -5,17 +5,22 @@ import type { BillingPlan } from '~/lib/billing-prices'
 import { runD1Batch, runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitle } from '~/lib/display-title'
+import {
+  LINK_APPEAL_MESSAGE_MAX,
+  type LinkAppealState,
+} from '~/lib/link-appeal'
 import { APEX_HOST, apexManageUrl } from '~/lib/hosts'
 import { constantTimeEqual, hmacSha256Base64Url } from '~/lib/hmac'
 import type { LinkOpsTokenPayload } from '~/lib/link-ops-token'
 import type { DB } from '~/types/db'
 import { isActiveShareableOwner } from '~/modules/access'
 import { planTier } from '~/lib/plan-tier'
+import { clipCodePoints } from '~/lib/text-length'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 export const LINK_SUSPENSION_REASON_MAX = 300
-export const LINK_APPEAL_MESSAGE_MAX = 1000
 const APPEAL_COOLDOWN_MS = 60 * 60 * 1000
+const APPEAL_TIME_SHOWN_AFTER_MS = 60 * 1000
 
 export type LinkSuspensionState = {
   shareableId: string
@@ -44,7 +49,8 @@ export type LinkSuspensionResult =
 
 export type LinkAppealResult =
   | { kind: 'appealed' }
-  | { kind: 'not-found' | 'forbidden' | 'not-suspended' | 'cooldown' }
+  | { kind: 'not-found' | 'forbidden' | 'not-suspended' }
+  | { kind: 'cooldown'; againAt: string }
 
 export async function linkSuspensionState(
   db: Kysely<DB>,
@@ -99,10 +105,6 @@ function ownerOf(db: Kysely<DB>, shareableId: string) {
     .select('workspaces.plan as workspace_plan')
     .where('shareables.id', '=', shareableId)
     .executeTakeFirst()
-}
-
-function clipCodePoints(value: string, max: number): string {
-  return Array.from(value.trim()).slice(0, max).join('')
 }
 
 type OwnerRow = NonNullable<Awaited<ReturnType<typeof ownerOf>>>
@@ -451,6 +453,42 @@ export async function resumeLink(
   })
 }
 
+async function latestAppealAt(
+  db: Kysely<DB>,
+  shareableId: string,
+  suspendedAt: string,
+): Promise<string | null> {
+  const latest = await db
+    .selectFrom('activities')
+    .select('created_at')
+    .where('shareable_id', '=', shareableId)
+    .where('type', '=', 'link_appealed')
+    .where('created_at', '>=', suspendedAt)
+    .orderBy('created_at', 'desc')
+    .limit(1)
+    .executeTakeFirst()
+  return latest?.created_at ?? null
+}
+
+function appealAgainAt(sentAt: string, now: string): string | null {
+  const againAt = Date.parse(sentAt) + APPEAL_COOLDOWN_MS
+  return againAt <= Date.parse(now) ? null : new Date(againAt).toISOString()
+}
+
+export async function linkAppealState(
+  db: Kysely<DB>,
+  args: { shareableId: string; suspendedAt: string; now?: string },
+): Promise<LinkAppealState | null> {
+  const sentAt = await latestAppealAt(db, args.shareableId, args.suspendedAt)
+  if (!sentAt) return null
+  const now = args.now ?? nowIso()
+  const age = Date.parse(now) - Date.parse(sentAt)
+  return {
+    sentAt: age < APPEAL_TIME_SHOWN_AFTER_MS ? null : sentAt,
+    againAt: appealAgainAt(sentAt, now),
+  }
+}
+
 export async function appealLinkSuspension(
   db: Kysely<DB>,
   user: { id: string },
@@ -502,7 +540,8 @@ export async function appealLinkSuspension(
             SELECT 1 FROM activities AS recent
             WHERE recent.shareable_id = shareables.id
               AND recent.type = 'link_appealed'
-              AND recent.created_at >= ${since}
+              AND recent.created_at >= shareables.link_suspended_at
+              AND recent.created_at > ${since}
           )`,
         ),
     )
@@ -557,7 +596,15 @@ export async function appealLinkSuspension(
     if (!classified.found) return { kind: 'not-found' }
     if (!classified.owned) return { kind: 'forbidden' }
     if (!classified.suspended) return { kind: 'not-suspended' }
-    return { kind: 'cooldown' }
+    const sentAt = await latestAppealAt(
+      db,
+      args.shareableId,
+      preflight.link_suspended_at,
+    )
+    return {
+      kind: 'cooldown',
+      againAt: appealAgainAt(sentAt ?? now, now) ?? now,
+    }
   }
   if (classified.workspace_id === null)
     throw new Error('Link appeal recorded without a workspace')

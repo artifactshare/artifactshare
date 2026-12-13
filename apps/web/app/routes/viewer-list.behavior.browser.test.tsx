@@ -29,11 +29,9 @@ vi.mock('./a.$id/+hooks/use-remove-artifact', () => ({
 vi.mock('./a.$id/+hooks/use-edit-title', () => ({
   useEditTitle: () => ({
     isEditing: false,
-    value: '',
     start: () => {},
-    change: () => {},
-    submit: () => Promise.resolve(),
-    cancel: () => {},
+    stop: () => {},
+    save: () => Promise.resolve(null),
   }),
 }))
 

@@ -30,7 +30,7 @@ import {
   uploadPlacementSql,
   projectPlacementSql,
 } from '~/modules/access'
-import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
+import { clipTitleOverride } from '~/lib/title-override'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { runD1Batch } from '~/lib/d1-batch.server'
 import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
@@ -387,10 +387,7 @@ export async function commitSharingChanges(
             : {}),
           ...(projectEdit?.title !== undefined
             ? {
-                title_override:
-                  projectEdit.title
-                    .trim()
-                    .slice(0, MAX_TITLE_OVERRIDE_LENGTH) || null,
+                title_override: clipTitleOverride(projectEdit.title),
               }
             : {}),
         })

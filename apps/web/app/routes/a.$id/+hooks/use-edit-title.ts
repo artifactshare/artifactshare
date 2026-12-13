@@ -1,50 +1,24 @@
-import { useCallback, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useRevalidator } from 'react-router'
+import type { RequestFailure } from '~/lib/json-request'
 import { saveTitleOverride } from '~/lib/title-override'
 
-export function useEditTitle(
-  shareableId: string,
-  initialValue: string | null,
-): {
+export function useEditTitle(shareableId: string): {
   isEditing: boolean
-  value: string
   start: () => void
-  cancel: () => void
-  change: (value: string) => void
-  submit: () => Promise<void>
+  stop: () => void
+  save: (title: string | null) => Promise<RequestFailure | null>
 } {
-  const [isEditing, setIsEditing] = useState(false)
-  const [value, setValue] = useState(initialValue ?? '')
-  const skipNextSubmitRef = useRef(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const revalidator = useRevalidator()
-
-  const start = useCallback(() => {
-    setValue(initialValue ?? '')
-    skipNextSubmitRef.current = false
-    setIsEditing(true)
-  }, [initialValue])
-
-  const cancel = useCallback(() => {
-    setValue(initialValue ?? '')
-    skipNextSubmitRef.current = true
-    setIsEditing(false)
-  }, [initialValue])
-
-  const change = useCallback((nextValue: string) => {
-    setValue(nextValue)
-  }, [])
-
-  const submit = useCallback(async () => {
-    if (skipNextSubmitRef.current) {
-      skipNextSubmitRef.current = false
-      return
-    }
-    if (!(await saveTitleOverride(shareableId, value)))
-      throw new Error('Failed to update title override')
-    skipNextSubmitRef.current = true
-    setIsEditing(false)
-    revalidator.revalidate()
-  }, [revalidator, shareableId, value])
-
-  return { isEditing, value, start, cancel, change, submit }
+  return {
+    isEditing: editingId === shareableId,
+    start: () => setEditingId(shareableId),
+    stop: () => setEditingId(null),
+    save: async (title) => {
+      const failure = await saveTitleOverride(shareableId, title)
+      if (!failure) await revalidator.revalidate()
+      return failure
+    },
+  }
 }

@@ -2029,10 +2029,10 @@ describe('headless publish wiring', () => {
     ])
   })
 
-  test('share_artifact trims a title and truncates it to the cap', async () => {
+  test('share_artifact trims a title and truncates it to the cap, counting emoji as one', async () => {
     const body = await callTool(db, 'share_artifact', {
       content: '<!DOCTYPE html><html><head><title>Long</title></head></html>',
-      title: `  ${'t'.repeat(MAX_TITLE_OVERRIDE_LENGTH + 50)}  `,
+      title: `  ${'t'.repeat(MAX_TITLE_OVERRIDE_LENGTH - 1)}📄📄  `,
       visibility: 'workspace',
       slack_notify: false,
     })
@@ -2043,7 +2043,7 @@ describe('headless publish wiring', () => {
     }
     expect(result.isError).toBeFalsy()
     expect(result.structuredContent?.title).toBe(
-      't'.repeat(MAX_TITLE_OVERRIDE_LENGTH),
+      `${'t'.repeat(MAX_TITLE_OVERRIDE_LENGTH - 1)}📄`,
     )
   })
 
