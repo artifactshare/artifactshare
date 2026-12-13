@@ -331,7 +331,108 @@ describe('link ops route through the request handler', () => {
     expect(body).toContain(location)
     expect(body).not.toContain('.data?')
   })
+
+  test('the page, a not-found answer and the redirect after a move all keep the token URL out of caches and other origins', async () => {
+    const t = await token()
+    const page = await handler()(
+      new Request(`${base}?token=${encodeURIComponent(t)}`),
+    )
+    const missing = await handler()(new Request(`${base}.data?token=garbage`))
+    const moved = await handler()(
+      formPost(base, t, 'https://artifactshare.com'),
+    )
+    const thrown = await load(`${base}?token=garbage`).catch(
+      (error: unknown) => error,
+    )
+
+    expect(page.status).toBe(200)
+    expect(missing.status).toBe(404)
+    expect(moved.status).toBe(303)
+    expect(thrown).toMatchObject({ status: 404 })
+    for (const response of [page, missing, moved, thrown as Response]) {
+      expect(response.headers.get('Referrer-Policy')).toBe('same-origin')
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+    }
+  })
+
+  test.each([
+    ['the page', base],
+    ['the .data URL', `${base}.data`],
+  ])(
+    'a POST to %s from the page origin moves the link, and one with Origin: null is refused with 400',
+    async (_name, url) => {
+      const t = await token()
+
+      const accepted = await handler()(
+        formPost(url, t, 'https://artifactshare.com'),
+      )
+      expect(accepted.status).toBe(url.endsWith('.data') ? 202 : 303)
+      expect(suspendLink).toHaveBeenCalledTimes(1)
+
+      const refused = await handler()(formPost(url, t, 'null'))
+      expect(refused.status).toBe(400)
+      expect(suspendLink).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  test('a form posted from the served page carries the Origin its Referrer-Policy lets a browser send, and that Origin is accepted', async () => {
+    const t = await token()
+    const pageUrl = new URL(`${base}?token=${encodeURIComponent(t)}`)
+    const page = await handler()(new Request(pageUrl))
+    const policy = page.headers.get('Referrer-Policy')
+
+    const posted = await handler()(
+      formPost(base, t, formPostOrigin(policy, pageUrl, new URL(base))),
+    )
+    expect(posted.status).toBe(303)
+    expect(suspendLink).toHaveBeenCalledTimes(1)
+
+    const underNoReferrer = formPostOrigin(
+      'no-referrer',
+      pageUrl,
+      new URL(base),
+    )
+    expect(underNoReferrer).toBe('null')
+    const refused = await handler()(formPost(base, t, underNoReferrer))
+    expect(refused.status).toBe(400)
+    expect(suspendLink).toHaveBeenCalledTimes(1)
+  })
 })
+
+function formPost(url: string, t: string, origin: string) {
+  return new Request(`${url}?token=${encodeURIComponent(t)}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/x-www-form-urlencoded',
+      origin,
+    },
+    body: new URLSearchParams({ token: t, move: 'suspend', reason: 'x' }),
+  })
+}
+
+// The Origin a browser puts on a POST that is not in "cors" mode, such as a
+// native form post (scripting off, or a click before hydration): the Fetch
+// standard's "append a request `Origin` header" switches on the page's
+// referrer policy. Chromium and WebKit send `Origin: null` under `no-referrer`.
+// The hydrated `.data` fetch is in "cors" mode and sends the page origin.
+function formPostOrigin(policy: string | null, page: URL, target: URL) {
+  switch (policy) {
+    case 'no-referrer':
+      return 'null'
+    case 'same-origin':
+      return page.origin === target.origin ? page.origin : 'null'
+    case 'no-referrer-when-downgrade':
+    case 'strict-origin':
+    case 'strict-origin-when-cross-origin':
+    case null:
+    case '':
+      return page.protocol === 'https:' && target.protocol !== 'https:'
+        ? 'null'
+        : page.origin
+    default:
+      return page.origin
+  }
+}
 
 function handler() {
   const route = (id: string, path: string, parentId?: string) => ({
@@ -354,7 +455,8 @@ function handler() {
     {
       entry: {
         module: {
-          default: () => new Response('document'),
+          default: (_request: Request, status: number, headers: Headers) =>
+            new Response('document', { status, headers }),
           handleError: () => {},
         },
       },

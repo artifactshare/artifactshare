@@ -601,6 +601,38 @@ describe('AnalyticsGtag', () => {
     expect(document.title).toBe('Synthetic private draft · Artifact Share')
   })
 
+  it('keeps the ops link token out of page_location and the same-origin page_referrer a form post leaves', async () => {
+    const page = '/ops/link/abc123def4?token=SECRET&done=suspended%3Asent'
+    window.history.replaceState({}, '', page)
+    const referrerSpy = vi
+      .spyOn(document, 'referrer', 'get')
+      .mockReturnValue(
+        `${window.location.origin}/ops/link/abc123def4?token=SECRET`,
+      )
+    const { hits } = recordHits()
+    await React.act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={[page]}>
+          <AnalyticsGtag
+            shouldLoadAnalytics
+            measurementId="G-TEST"
+            userId={null}
+          />
+        </MemoryRouter>,
+      ),
+    )
+    expect(hits).toEqual([
+      expect.objectContaining({
+        event: 'page_view',
+        page_location: `${window.location.origin}/ops/link/abc123def4`,
+        page_referrer: `${window.location.origin}/ops/link/abc123def4`,
+        page_title: 'Link review · Artifact Share',
+      }),
+    ])
+    expect(JSON.stringify(hits)).not.toContain('SECRET')
+    referrerSpy.mockRestore()
+  })
+
   it('detects the raw document title when global title pinning is absent', () => {
     document.title = 'Synthetic private draft · Artifact Share'
     const { gtag, hits } = recordHits()

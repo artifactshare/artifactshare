@@ -37,10 +37,12 @@ import {
 import type { Route } from './+types/ops.link.$id'
 import { methodNotAllowed } from '~/lib/api-errors'
 
-// The token travels in the query string: never leak it as a referrer.
+// invariant: the URL carries the token, so no referrer leaves the origin (the anonymous link is also
+// rel="noreferrer"). Not no-referrer: under it a form post sends `Origin: null`, which React Router
+// refuses with 400 (test: apps/web/app/routes/ops.link.$id.test.tsx)
 const NO_STORE = {
   'Cache-Control': 'private, no-store',
-  'Referrer-Policy': 'no-referrer',
+  'Referrer-Policy': 'same-origin',
 } as const
 
 type Move = 'suspend' | 'resume' | 'none'
