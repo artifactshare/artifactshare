@@ -135,7 +135,7 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     purpose: '汎用モーダルダイアログ (確認以外)。',
     variants: [],
     upstreamDiff:
-      'DialogContent に [&>*]:min-w-0 を追加 (折り返し不能な子が grid 列をダイアログ幅より広げないため)。DialogDescription に text-pretty を追加 (最終行に 1 語だけ残さないため)。',
+      'DialogContent に [&>*]:min-w-0 を追加 (折り返し不能な子が grid 列をダイアログ幅より広げないため)。DialogDescription に text-pretty を追加 (最終行に 1 語だけ残さないため)。閉じるボタンの名前を common.close で翻訳 (日本語の画面で読み上げが英語にならないため)。',
   },
   {
     file: 'ui/dropdown-menu',
