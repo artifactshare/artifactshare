@@ -1328,7 +1328,7 @@
   "signin.otp.changeEmail": "Change email",
   "signin.otp.invalid": "That code is incorrect or expired. Please try again.",
   "signin.otp.incomplete": "Enter the 6-digit code from your email.",
-  "signin.otp.tooManyAttempts": "Too many attempts. Send a new code.",
+  "signin.otp.tooManyAttempts": "Too many attempts. Use “Resend code” to get a new code.",
   "oa.consent.title": "Allow access",
   "oa.consent.sub": "Once connected, the app can view, share, update, and permanently delete Artifact Share files, and manage projects and comments as you, within your workspace.",
   "oa.consent.app": "App",

@@ -68,24 +68,34 @@ async function authFailure(request: () => Promise<AuthFetchResult>) {
 }
 
 function useProblemFocus() {
-  const { t } = useT()
-  const [said, setSaid] = useState<{ problem: TKey; count: number } | null>(
-    null,
-  )
+  const [said, setSaid] = useState<{ text: string; count: number } | null>(null)
+  const say = (text: string) =>
+    setSaid((current) => ({ text, count: (current?.count ?? 0) + 1 }))
   return {
     announcement: said
-      ? `${t(said.problem)}${said.count % 2 === 0 ? ' ' : ''}`
+      ? `${said.text}${said.count % 2 === 0 ? ' ' : ''}`
       : null,
     clear: () => setSaid(null),
-    show(target: HTMLInputElement | HTMLButtonElement | null, problem: TKey) {
+    say,
+    show(
+      target: HTMLInputElement | HTMLButtonElement | null,
+      text: string,
+      { select = false } = {},
+    ) {
       if (!target) return
-      if (document.activeElement === target)
-        setSaid((current) => ({ problem, count: (current?.count ?? 0) + 1 }))
+      if (document.activeElement === target) say(text)
       else target.focus()
-      if (target instanceof HTMLInputElement) target.select()
+      if (select && target instanceof HTMLInputElement) target.select()
     },
   }
 }
+
+function submitFailed(intent: { type: string } | undefined) {
+  return intent?.type === 'submit'
+}
+
+const MAINTENANCE_NOTICE_ID = 'signin-maintenance'
+const LOCKED_OUT = 'signin.otp.tooManyAttempts' satisfies TKey
 
 export default function SignIn() {
   const { t } = useT()
@@ -174,6 +184,11 @@ export default function SignIn() {
       {providerErrorMessage ? (
         <AuthAlert>{providerErrorMessage}</AuthAlert>
       ) : null}
+      {maintenance && (
+        <AuthMaintenanceNotice id={MAINTENANCE_NOTICE_ID}>
+          {t('lp.maintenanceAuth')}
+        </AuthMaintenanceNotice>
+      )}
 
       {step.kind === 'email' && (
         <>
@@ -219,16 +234,11 @@ export default function SignIn() {
           onVerified={() => {
             window.location.href = callbackURL
           }}
-          onResent={() => {
+          onResent={() =>
             flushSync(() => setStep({ ...step, resent: step.resent + 1 }))
-            codeInputRef.current?.focus()
-          }}
+          }
           onChangeEmail={() => showEmailStep(step.email)}
         />
-      )}
-
-      {maintenance && (
-        <AuthMaintenanceNotice>{t('lp.maintenanceAuth')}</AuthMaintenanceNotice>
       )}
     </AuthCard>
   )
@@ -254,12 +264,15 @@ function SignInEmailForm({
     defaultValue: { email: defaultEmail },
     shouldValidate: 'onSubmit',
     shouldRevalidate: 'onInput',
-    onError({ error }) {
+    onInput: problem.clear,
+    onError({ error, intent }) {
       const [message] = error.fieldErrors.email ?? []
-      if (message) problem.show(inputRef.current, message)
+      if (message && submitFailed(intent))
+        problem.show(inputRef.current, t(message))
     },
     onSubmit(event, { value, update }) {
       event.preventDefault()
+      if (maintenance) return problem.say(t('lp.maintenanceAuth'))
       if (!submission.acquire('send')) return
       problem.clear()
       void authFailure(() => sendSignInOtp(value.email)).then((failure) => {
@@ -312,7 +325,8 @@ function SignInEmailForm({
             label={t('signin.otp.send')}
             pendingLabel={t('signin.otp.sending')}
             pending={pending}
-            disabled={maintenance}
+            aria-disabled={maintenance || pending || undefined}
+            aria-describedby={maintenance ? MAINTENANCE_NOTICE_ID : undefined}
           >
             <LastUsedBadge method="email" />
           </SubmitButton>
@@ -359,18 +373,24 @@ function signInCopy(
 
 const CODE_HINT_ID = 'signin-code-hint'
 
+function codeHintText(
+  t: ReturnType<typeof useT>['t'],
+  email: string,
+  resent: number,
+) {
+  return t(resent === 0 ? 'signin.otp.sentTo' : 'signin.otp.resentTo', {
+    email,
+  })
+}
+
 function SignInCodeHint({ email, resent }: { email: string; resent: number }) {
   const { t } = useT()
-  const [before, after] = t(
-    resent === 0 ? 'signin.otp.sentTo' : 'signin.otp.resentTo',
-    { email: '{email}' },
-  ).split('{email}')
+  const [before, after] = codeHintText(t, '{email}', resent).split('{email}')
   return (
-    <AuthHint id={CODE_HINT_ID} role="status">
+    <AuthHint id={CODE_HINT_ID}>
       {before}
       <span className="wrap-break-word">{email}</span>
       {after}
-      {resent > 1 && resent % 2 === 0 ? ' ' : null}
     </AuthHint>
   )
 }
@@ -398,22 +418,25 @@ function SignInCodeForm({
   const resendRef = useRef<HTMLButtonElement>(null)
   const problem = useProblemFocus()
   const [resendError, setResendError] = useState<TKey | null>(null)
+  const [locked, setLocked] = useState(false)
   const { form, fields, intent } = useForm(signInCodeFormSchema, {
     id: 'signin-code-form',
     shouldValidate: 'onSubmit',
     shouldRevalidate: 'onInput',
-    onError({ error }) {
+    onInput: problem.clear,
+    onError({ error, intent: cause }) {
       const [message] = error.fieldErrors.code ?? []
-      if (!message) return
-      problem.show(
-        message === 'signin.otp.tooManyAttempts'
-          ? resendRef.current
-          : inputRef.current,
-        message,
-      )
+      if (!message || !submitFailed(cause)) return
+      if (message === LOCKED_OUT) problem.show(resendRef.current, t(message))
+      else
+        problem.show(inputRef.current, t(message), {
+          select: message === 'signin.otp.invalid',
+        })
     },
     onSubmit(event, { value, update }) {
       event.preventDefault()
+      if (maintenance) return problem.say(t('lp.maintenanceAuth'))
+      if (locked) return problem.show(resendRef.current, t(LOCKED_OUT))
       if (!submission.acquire('verify')) return
       problem.clear()
       setResendError(null)
@@ -422,114 +445,166 @@ function SignInCodeForm({
         (failure) => {
           if (!failure) return onVerified()
           submission.release()
-          flushSync(() => update({ error: verifyCodeError(failure) }))
+          const error = verifyCodeError(failure)
+          flushSync(() => {
+            if (error.fieldErrors?.code?.[0] === LOCKED_OUT) setLocked(true)
+            update({ error })
+          })
         },
       )
     },
   })
   const resend = () => {
-    if (submission.pending) return
-    intent.reset()
+    if (!submission.acquire('resend')) return
     problem.clear()
     setResendError(null)
-    if (!submission.acquire('resend')) return
     void authFailure(() => sendSignInOtp(email)).then((failure) => {
       submission.release()
       if (failure)
-        setResendError(sendCodeError(failure).formErrors?.[0] ?? null)
-      else onResent()
+        return setResendError(sendCodeError(failure).formErrors?.[0] ?? null)
+      intent.reset()
+      flushSync(() => setLocked(false))
+      onResent()
+      problem.show(inputRef.current, codeHintText(t, email, resent + 1))
     })
   }
   const field = fields.code
-  const error = field.errors?.[0]
+  const error = locked ? LOCKED_OUT : field.errors?.[0]
   const formError = form.errors?.[0] ?? resendError
-  const busy = submission.pending !== null
+  const verifying = submission.pending === 'verify'
   return (
     <>
       {formError ? <AuthAlert>{t(formError)}</AuthAlert> : null}
       <form {...submission.formProps(form.props)}>
         <AuthFormStack>
           <SignInCodeHint email={email} resent={resent} />
-          <Field data-invalid={error ? true : undefined}>
-            <FieldLabel htmlFor="signin-code" className="sr-only">
-              {t('signin.otp.placeholder')}
-            </FieldLabel>
-            <Input
-              ref={inputRef}
-              id="signin-code"
-              name={field.name}
-              type="text"
-              className="tracking-otp text-center indent-[var(--tracking-otp)] text-lg tabular-nums placeholder-shown:indent-0 placeholder-shown:tracking-normal"
-              placeholder={t('signin.otp.placeholder')}
-              onInput={(event) => {
-                const digits = signInCodeDigits(event.currentTarget.value)
-                if (digits !== event.currentTarget.value)
-                  event.currentTarget.value = digits
-              }}
-              readOnly={busy}
-              required
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              aria-invalid={field.ariaInvalid}
-              aria-describedby={
-                field.ariaDescribedBy
-                  ? `${CODE_HINT_ID} ${field.ariaDescribedBy}`
-                  : CODE_HINT_ID
-              }
-            />
-            {error ? (
-              <FieldError
-                id={field.errorId}
-                announce={false}
-                className="text-left"
-              >
-                {t(error)}
-              </FieldError>
-            ) : null}
-          </Field>
+          <SignInCodeField
+            inputRef={inputRef}
+            name={field.name}
+            errorId={field.errorId}
+            error={error}
+            readOnly={submission.pending !== null || locked}
+          />
           <p role="status" className="sr-only">
             {problem.announcement}
           </p>
           <SubmitButton
             label={t('signin.otp.verify')}
             pendingLabel={t('signin.otp.verifying')}
-            pending={submission.pending === 'verify'}
-            disabled={maintenance}
+            pending={verifying}
+            aria-disabled={maintenance || locked || verifying || undefined}
+            aria-describedby={idList(
+              maintenance && MAINTENANCE_NOTICE_ID,
+              locked && field.errorId,
+            )}
           />
-          <AuthLinksRow>
-            <Button
-              ref={resendRef}
-              type="button"
-              variant="link"
-              className={busyLinkClassName}
-              aria-disabled={busy || undefined}
-              aria-describedby={
-                error === 'signin.otp.tooManyAttempts'
-                  ? field.errorId
-                  : undefined
-              }
-              onClick={resend}
-            >
-              {submission.pending === 'resend'
-                ? t('signin.otp.sending')
-                : t('signin.otp.resend')}
-            </Button>
-            <Button
-              type="button"
-              variant="link"
-              className={busyLinkClassName}
-              aria-disabled={busy || undefined}
-              onClick={() => {
-                if (!busy) onChangeEmail()
-              }}
-            >
-              {t('signin.otp.changeEmail')}
-            </Button>
-          </AuthLinksRow>
+          <SignInCodeLinks
+            resendRef={resendRef}
+            pending={submission.pending}
+            lockedBy={locked ? field.errorId : undefined}
+            onResend={resend}
+            onChangeEmail={onChangeEmail}
+          />
         </AuthFormStack>
       </form>
     </>
+  )
+}
+
+function idList(...ids: Array<string | false>) {
+  return ids.filter(Boolean).join(' ') || undefined
+}
+
+function SignInCodeField({
+  inputRef,
+  name,
+  errorId,
+  error,
+  readOnly,
+}: {
+  inputRef: React.RefObject<HTMLInputElement | null>
+  name: string
+  errorId: string
+  error: TKey | undefined
+  readOnly: boolean
+}) {
+  const { t } = useT()
+  return (
+    <Field data-invalid={error ? true : undefined}>
+      <FieldLabel htmlFor="signin-code" className="sr-only">
+        {t('signin.otp.placeholder')}
+      </FieldLabel>
+      <Input
+        ref={inputRef}
+        id="signin-code"
+        name={name}
+        type="text"
+        className="tracking-otp text-center indent-[var(--tracking-otp)] text-lg tabular-nums placeholder-shown:indent-0 placeholder-shown:tracking-normal"
+        placeholder={t('signin.otp.placeholder')}
+        onInput={(event) => {
+          const digits = signInCodeDigits(event.currentTarget.value)
+          if (digits !== event.currentTarget.value)
+            event.currentTarget.value = digits
+        }}
+        readOnly={readOnly}
+        required
+        autoComplete="one-time-code"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={idList(CODE_HINT_ID, Boolean(error) && errorId)}
+      />
+      {error ? (
+        <FieldError id={errorId} announce={false} className="text-left">
+          {t(error)}
+        </FieldError>
+      ) : null}
+    </Field>
+  )
+}
+
+function SignInCodeLinks({
+  resendRef,
+  pending,
+  lockedBy,
+  onResend,
+  onChangeEmail,
+}: {
+  resendRef: React.RefObject<HTMLButtonElement | null>
+  pending: PendingAction | null
+  lockedBy: string | undefined
+  onResend: () => void
+  onChangeEmail: () => void
+}) {
+  const { t } = useT()
+  const busy = pending !== null
+  return (
+    <AuthLinksRow>
+      <Button
+        ref={resendRef}
+        type="button"
+        variant="link"
+        className={busyLinkClassName}
+        aria-disabled={busy || undefined}
+        aria-describedby={lockedBy}
+        onClick={onResend}
+      >
+        {pending === 'resend'
+          ? t('signin.otp.sending')
+          : t('signin.otp.resend')}
+      </Button>
+      <Button
+        type="button"
+        variant="link"
+        className={busyLinkClassName}
+        aria-disabled={busy || undefined}
+        onClick={() => {
+          if (!busy) onChangeEmail()
+        }}
+      >
+        {t('signin.otp.changeEmail')}
+      </Button>
+    </AuthLinksRow>
   )
 }
 

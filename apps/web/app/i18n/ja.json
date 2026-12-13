@@ -1328,7 +1328,7 @@
   "signin.otp.changeEmail": "メールを変更",
   "signin.otp.invalid": "コードが正しくないか、期限切れです。もう一度お試しください。",
   "signin.otp.incomplete": "メールに届いた 6 桁のコードを入力してください。",
-  "signin.otp.tooManyAttempts": "入力できる回数を超えました。コードを再送してください。",
+  "signin.otp.tooManyAttempts": "入力できる回数を超えました。「コードを再送」で新しいコードを受け取ってください。",
   "oa.consent.title": "アクセスを許可",
   "oa.consent.sub": "接続すると、アプリがあなたの権限でワークスペース内の Artifact Share ファイルを閲覧・共有・更新・完全削除し、プロジェクトやコメントも管理できるようになります。",
   "oa.consent.app": "アプリ",

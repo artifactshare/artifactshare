@@ -1,5 +1,5 @@
 import { createRoot, type Root } from 'react-dom/client'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
@@ -45,9 +45,16 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function mount() {
+function mount({ maintenance = false } = {}) {
   const router = createMemoryRouter(
-    [{ path: '/sign-in', element: <SignIn /> }],
+    [
+      {
+        id: 'root',
+        loader: () => ({ maintenance }),
+        element: <Outlet />,
+        children: [{ path: '/sign-in', element: <SignIn /> }],
+      },
+    ],
     {
       initialEntries: ['/sign-in?method=email'],
     },
@@ -139,9 +146,9 @@ test.each(['123 456', '123-456', ' 12-34 56 ', '1234567890'])(
 
 test('the sent-to hint describes the code field', async () => {
   await reachCodeStep()
-  const hint = page
-    .getByRole('status')
-    .filter({ hasText: 'We sent a code to reader@example.com.' })
+  const hint = page.getByText(
+    'We sent a code to reader@example.com. Enter it below.',
+  )
   await expect.element(hint).toHaveAttribute('id', 'signin-code-hint')
   await expect
     .element(codeInput())
@@ -248,11 +255,122 @@ test('Resend clears the code, says so, and returns to the field', async () => {
   await reachCodeStep()
   await codeInput().fill('123')
   await button(en['signin.otp.resend']).click()
-  const hint = page.getByRole('status').filter({
-    hasText: 'We sent a new code to reader@example.com.',
-  })
+  const hint = page.getByText('We sent a new code to reader@example.com.')
   await expect.element(hint).toBeVisible()
   await expect.element(codeInput()).toHaveValue('')
   await expect.element(codeInput()).toHaveFocus()
   expect(calls(SEND)).toHaveLength(2)
+})
+
+test('typing after an empty submit keeps every character', async () => {
+  mount()
+  await emailInput().click()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(emailInput()).toHaveAttribute('aria-invalid', 'true')
+  await userEvent.keyboard('me@example.com')
+  await expect.element(emailInput()).toHaveValue('me@example.com')
+  await expect.element(emailInput()).not.toHaveAttribute('aria-invalid')
+})
+
+test('typing after a short code keeps every digit', async () => {
+  await reachCodeStep()
+  await userEvent.keyboard('123{Enter}')
+  await expect.element(codeInput()).toHaveAttribute('aria-invalid', 'true')
+  await userEvent.keyboard('456')
+  await expect.element(codeInput()).toHaveValue('123456')
+  expect(calls(VERIFY)).toHaveLength(0)
+})
+
+test('fixing the email clears the spoken problem', async () => {
+  mount()
+  await emailInput().fill('not-an-email')
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(announcement(en['signin.email.invalid']))
+    .toBeInTheDocument()
+  await userEvent.keyboard('{End}x')
+  await expect
+    .element(announcement(en['signin.email.invalid']))
+    .not.toBeInTheDocument()
+})
+
+test('maintenance explains itself above the form and holds Send', async () => {
+  mount({ maintenance: true })
+  const notice = page.getByText(en['lp.maintenanceAuth'])
+  await expect.element(notice).toBeVisible()
+  const form = document.getElementById('signin-email-form')!
+  expect(
+    notice.element().compareDocumentPosition(form) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  await expect.element(sendButton()).toHaveAttribute('aria-disabled', 'true')
+  expect((sendButton().element() as HTMLButtonElement).disabled).toBe(false)
+  expect(describedText(sendButton().element())).toBe(en['lp.maintenanceAuth'])
+  await emailInput().fill('reader@example.com')
+  await userEvent.keyboard('{Enter}')
+  await userEvent.tab()
+  await expect.element(sendButton()).toHaveFocus()
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(announcement(en['lp.maintenanceAuth']))
+    .toBeInTheDocument()
+  expect(calls(SEND)).toHaveLength(0)
+})
+
+test('a locked code waits for Resend before Sign in works again', async () => {
+  respondTo(VERIFY, () =>
+    Promise.resolve(
+      Response.json(
+        { code: 'TOO_MANY_ATTEMPTS', message: 'Too many attempts' },
+        { status: 403 },
+      ),
+    ),
+  )
+  await reachCodeStep()
+  await codeInput().fill('123456')
+  await userEvent.keyboard('{Enter}')
+  const error = page.getByText(en['signin.otp.tooManyAttempts'])
+  await expect.element(error).toBeVisible()
+  expect(en['signin.otp.tooManyAttempts']).toContain(en['signin.otp.resend'])
+  await expect.element(codeInput()).toHaveAttribute('readonly')
+  const signIn = button(en['signin.otp.verify'])
+  await expect.element(signIn).toHaveAttribute('aria-disabled', 'true')
+  expect(describedText(signIn.element())).toBe(en['signin.otp.tooManyAttempts'])
+  await codeInput().click()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(button(en['signin.otp.resend'])).toHaveFocus()
+  expect(calls(VERIFY)).toHaveLength(1)
+  respondTo(VERIFY, wrongCode)
+  await button(en['signin.otp.resend']).click()
+  await expect.element(codeInput()).toHaveFocus()
+  await expect.element(codeInput()).not.toHaveAttribute('readonly')
+  await expect.element(error).not.toBeInTheDocument()
+  await expect.element(signIn).not.toHaveAttribute('aria-disabled')
+  await userEvent.keyboard('654321{Enter}')
+  await expect.poll(() => calls(VERIFY).length).toBe(2)
+})
+
+test('a resent code is read once, from the focused field', async () => {
+  await reachCodeStep()
+  await button(en['signin.otp.resend']).click()
+  const resent = 'We sent a new code to reader@example.com.'
+  await expect.element(codeInput()).toHaveFocus()
+  await expect.poll(() => describedText(codeInput().element())).toBe(resent)
+  await expect
+    .element(page.getByRole('status').filter({ hasText: resent }))
+    .not.toBeInTheDocument()
+})
+
+test('a resend while the field is focused is spoken from the status', async () => {
+  await reachCodeStep()
+  const resend = button(en['signin.otp.resend']).element() as HTMLElement
+  resend.click()
+  await expect.element(codeInput()).toHaveFocus()
+  await expect
+    .element(
+      page
+        .getByRole('status')
+        .filter({ hasText: 'We sent a new code to reader@example.com.' }),
+    )
+    .toBeInTheDocument()
 })
