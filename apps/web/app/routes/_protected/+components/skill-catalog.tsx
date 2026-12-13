@@ -22,8 +22,10 @@ import {
   TableHeader,
   TableRow,
 } from '~/components/ui/table'
+import { useRelativeTime } from '~/components/app/render-clock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import { relativeNow } from '~/lib/datetime'
 import { cn } from '~/lib/utils'
 import type {
   SkillAudience,
@@ -64,6 +66,17 @@ function audienceView(
       }
     case 'link':
       return { icon: LinkIcon, label: t('skills.audience.link') }
+  }
+}
+
+export function useSkillUpdatedText() {
+  const { t, locale } = useT()
+  const formatRelative = useRelativeTime()
+  return (version: number, updatedAt: string) => {
+    const time = formatRelative(updatedAt, locale)
+    return time === relativeNow(locale)
+      ? t('skills.detail.updatedJustNow', { n: String(version) })
+      : t('skills.detail.updated', { n: String(version), time })
   }
 }
 

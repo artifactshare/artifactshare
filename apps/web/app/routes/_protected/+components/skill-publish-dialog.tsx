@@ -15,8 +15,10 @@ import {
   LaptopIcon,
   SparkleIcon,
   WarningCircleIcon,
+  WarningIcon,
 } from '@phosphor-icons/react'
-import { useId, useState, type Ref } from 'react'
+import { useState, type ReactNode, type Ref } from 'react'
+import { flushSync } from 'react-dom'
 import {
   Link,
   useFetcher,
@@ -55,6 +57,7 @@ import { useForm, useIntent } from '~/lib/forms'
 import { signInReturnHref } from '~/lib/session-expired'
 import {
   readSkillSourceCheck,
+  SKILL_ONLY_ME_PLACE,
   SKILL_PUBLISH_INTENT,
   SKILL_SOURCE_PROBLEM_KEYS,
   skillSourceFormSchema,
@@ -65,13 +68,27 @@ import {
 } from '~/lib/skill-source-form'
 import { useSettingsFormResult } from '../settings/+lib/settings-form-result'
 import { cn } from '~/lib/utils'
+import {
+  skillPublishPlan,
+  type SkillPublishPlan,
+} from '../+lib/skill-publish-plan'
 import { SKILL_STARTERS } from '../+lib/skill-starters'
 import { skillLinkClassName } from './skill-catalog'
+import {
+  joinSentences,
+  placeLabel,
+  SKILL_OUTCOME_ID,
+  SkillPublishOutcome,
+  useSkillOutcomeText,
+} from './skill-publish-outcome'
 import { lockedClassName } from '~/lib/locked-class-name'
 
 const ONLY_ME = 'only-me'
 const SOURCE_FORM_ID = 'skill-source-form'
 const SOURCE_FIELD = 'source'
+const AUDIENCE_ID = 'skill-publish-audience'
+const OPEN_ID = 'skill-publish-open-existing'
+const HEADING_STOP = { en: '.', ja: '。' } as const
 
 const SOURCE_INTENTS = {
   check: defineIntent<(name: string) => void>({
@@ -83,6 +100,7 @@ const SOURCE_INTENTS = {
 const REFUSAL_KEYS = {
   'self-upload-disabled': 'skills.publish.problem.selfUploadDisabled',
   'key-kind-mismatch': 'skills.publish.problem.keyKindMismatch',
+  'key-target-moved': 'skills.publish.problem.keyTargetMoved',
   failed: 'skills.publish.problem.failed',
   'submission-interrupted': 'settings.submissionInterrupted',
 } as const satisfies Record<SkillPublishRefusal, TKey>
@@ -95,15 +113,23 @@ const CHECK_FAILURE_KEYS = {
 const CHECK_FAILURE_ID = 'skill-source-check-failure'
 
 type PublishTab = 'github' | 'local' | 'ai'
+type AudienceControl = ReturnType<typeof useControl<string>>
 type PublishFetcher = FetcherWithComponents<SkillPublishReply>
 type FoundSource = Extract<SkillSourceCheck, { ok: true }>
 type SourceCheck = {
   source: string
   answer: SkillSourceCheck | SkillSourceCheckFailure | 'checking'
   fromPost: boolean
+  quiet: boolean
 }
 type ShownCheck = SourceCheck['answer'] | null
 type CheckFocus = 'field' | 'found' | 'failure'
+
+const SUBMIT_LABELS = {
+  post: 'skills.publish.submit',
+  version: 'skills.publish.submitVersion',
+  source: 'skills.publish.submitSource',
+} as const satisfies Record<NonNullable<SkillPublishPlan['submit']>, TKey>
 
 const footerClassName =
   'bg-muted sticky -bottom-4 flex-row flex-wrap items-center justify-between'
@@ -193,7 +219,7 @@ export function SkillPublishDialog({
       onOpenChange={(next) => (next ? onOpenChange(true) : close())}
     >
       <DialogContent
-        className="max-h-dvh overflow-y-auto sm:max-w-xl"
+        className="max-h-dvh scroll-pb-32 overflow-y-auto sm:max-w-xl sm:scroll-pb-24"
         closeDisabled={publishing}
         onOpenAutoFocus={(event) => {
           const input = sourceInput()
@@ -262,6 +288,11 @@ function GitHubSourceForm({
   onCancel: () => void
 }) {
   const pending = publish.state !== 'idle'
+  const [place, setPlace] = useState(SKILL_ONLY_ME_PLACE)
+  const audience = useControl<string>({
+    defaultValue: place,
+    onFocus: () => document.getElementById(AUDIENCE_ID)?.focus(),
+  })
   const { lastResult, outcome, formProps } = useSettingsFormResult(
     publish.data,
     pending,
@@ -298,13 +329,39 @@ function GitHubSourceForm({
   const current = skillSourceFormSchema.shape.source.safeParse(typed).data
   const { shown, found, waiting, focus, announcement } =
     sourceCheck.view(current)
+  const { view, spoken } = useFoundView(found, place, announcement)
+  const props = formProps(form.props)
+  const choosePlace = (choice: string) => {
+    sourceCheck.placeChanged()
+    setPlace(choice)
+    audience.change(choice)
+  }
+  const goToNextStep = () =>
+    document.getElementById(view?.open ? OPEN_ID : AUDIENCE_ID)?.focus()
 
   return (
     <publish.Form
       method="post"
       action="/skills"
       className="flex flex-col gap-5"
-      {...formProps(form.props)}
+      {...props}
+      onSubmit={(event) => {
+        if (view?.plan.submit !== null) return props.onSubmit(event)
+        event.preventDefault()
+        goToNextStep()
+      }}
+      onKeyDown={(event) => {
+        if (
+          event.key !== 'Enter' ||
+          event.nativeEvent.isComposing ||
+          !(event.target instanceof HTMLInputElement) ||
+          event.target.name !== SOURCE_FIELD ||
+          view?.plan.submit !== null
+        )
+          return
+        event.preventDefault()
+        goToNextStep()
+      }}
       aria-busy={pending || waiting || undefined}
     >
       <input type="hidden" name="intent" value={SKILL_PUBLISH_INTENT} />
@@ -313,7 +370,7 @@ function GitHubSourceForm({
         readOnly={pending || waiting}
         focusRef={focus === 'field' ? focusNode : undefined}
       />
-      <CheckAnnouncement summary={announcement} />
+      <CheckAnnouncement text={spoken} />
       {typed.trim() === '' ? (
         <StarterPicker
           onPick={(url) => {
@@ -325,24 +382,35 @@ function GitHubSourceForm({
         <SourceStatus
           shown={shown}
           focus={focus}
+          view={view}
           onRetry={() => {
             sourceInput()?.focus()
             intent.check(SOURCE_FIELD)
           }}
         />
       )}
-      {found ? (
+      {view ? (
         <PublishOptions
-          key={current}
-          found={found}
+          view={view}
+          source={current}
+          place={place}
           follow={fields.follow}
           projectId={fields.projectId}
+          audience={audience}
           disabled={pending}
+          onPlaceChange={choosePlace}
+          onChoose={(choice) => {
+            choosePlace(choice)
+            document.getElementById(AUDIENCE_ID)?.focus()
+          }}
         />
       ) : null}
       {outcome ? <PublishRefusal code={outcome.code} /> : null}
       <PublishFooter
         busy={pending ? 'posting' : waiting ? 'checking' : null}
+        submit={view ? view.plan.submit : 'post'}
+        open={view?.open ?? null}
+        outcome={view !== null}
         review={
           current !== undefined && !found
             ? { name: form.intentName, value: intent.review.serialize() }
@@ -352,6 +420,55 @@ function GitHubSourceForm({
       />
     </publish.Form>
   )
+}
+
+type FoundView = {
+  found: FoundSource
+  plan: SkillPublishPlan
+  heading: string
+  open: { id: string; name: string } | null
+}
+
+function foundHeading(
+  t: ReturnType<typeof useT>['t'],
+  found: FoundSource,
+  plan: SkillPublishPlan,
+) {
+  const name = found.skill.name
+  if (plan.at?.own) return t('skills.publish.github.existing', { name })
+  if (plan.at?.moved)
+    return t('skills.publish.github.moved', {
+      name,
+      place: placeLabel(t, plan.at.moved.to),
+    })
+  return t('skills.publish.github.found')
+}
+
+function useFoundView(
+  found: FoundSource | null,
+  place: string,
+  announcement: TKey | null,
+): { view: FoundView | null; spoken: string | null } {
+  const { t, locale } = useT()
+  const outcomeText = useSkillOutcomeText()
+  if (!found)
+    return { view: null, spoken: announcement ? t(announcement) : null }
+  const plan = skillPublishPlan(found, place)
+  const heading = foundHeading(t, found, plan)
+  return {
+    view: {
+      found,
+      plan,
+      heading,
+      open: plan.openId ? { id: plan.openId, name: found.skill.name } : null,
+    },
+    spoken: announcement
+      ? joinSentences(locale, [
+          `${heading}${HEADING_STOP[locale]}`,
+          outcomeText(found, place, plan),
+        ])
+      : null,
+  }
 }
 
 function useSourceCheck() {
@@ -369,6 +486,7 @@ function useSourceCheck() {
       answer: 'checking',
       fromPost:
         fromPost || (current?.answer === 'checking' && current.fromPost),
+      quiet: false,
     })
     return readCheck(source).then((answer) => {
       settle(source, answer)
@@ -385,7 +503,12 @@ function useSourceCheck() {
       return start(source, false)
     },
     edited() {
-      if (check?.fromPost) setCheck({ ...check, fromPost: false })
+      if (check?.fromPost || check?.quiet)
+        setCheck({ ...check, fromPost: false, quiet: false })
+    },
+    placeChanged() {
+      if (check && (check.fromPost || !check.quiet))
+        setCheck({ ...check, fromPost: false, quiet: true })
     },
     view(source: string | undefined) {
       const shown = check && check.source === source ? check.answer : null
@@ -395,7 +518,7 @@ function useSourceCheck() {
         found: typeof shown === 'object' && shown?.ok ? shown : null,
         waiting: fromPost && shown === 'checking',
         focus: fromPost ? checkFocus(shown) : null,
-        announcement: fromPost ? null : checkSummary(shown),
+        announcement: fromPost || check?.quiet ? null : checkSummary(shown),
       }
     },
   }
@@ -410,7 +533,7 @@ function SourceField({
   readOnly: boolean
   focusRef: Ref<HTMLInputElement> | undefined
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
   const error = field.errors?.[0]
   return (
     <Field data-invalid={error ? true : undefined}>
@@ -446,7 +569,10 @@ function SourceField({
         id={field.descriptionId}
         className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
       >
-        {t('skills.publish.github.help')}
+        {joinSentences(locale, [
+          t('skills.publish.github.help'),
+          t('skills.publish.github.sameName'),
+        ])}
       </p>
     </Field>
   )
@@ -455,18 +581,21 @@ function SourceField({
 function SourceStatus({
   shown,
   focus,
+  view,
   onRetry,
 }: {
   shown: ShownCheck
   focus: CheckFocus | null
+  view: FoundView | null
   onRetry: () => void
 }) {
   return (
     <>
       {shown === 'checking' ? <CheckingStatus /> : null}
-      {typeof shown === 'object' && shown?.ok ? (
+      {view ? (
         <FoundSkill
-          skill={shown.skill}
+          skill={view.found.skill}
+          heading={view.heading}
           headingRef={focus === 'found' ? focusNode : undefined}
         />
       ) : null}
@@ -483,11 +612,10 @@ function SourceStatus({
   )
 }
 
-function CheckAnnouncement({ summary }: { summary: TKey | null }) {
-  const { t } = useT()
+function CheckAnnouncement({ text }: { text: string | null }) {
   return (
     <p role="status" className="sr-only">
-      {summary ? t(summary) : null}
+      {text}
     </p>
   )
 }
@@ -564,80 +692,167 @@ const FOLLOW_CHOICES = [
 ] as const
 
 function PublishOptions({
-  found,
+  view: { found, plan },
+  source,
+  place,
   follow,
   projectId,
+  audience,
   disabled,
+  onPlaceChange,
+  onChoose,
 }: {
-  found: FoundSource
+  view: FoundView
+  source: string | undefined
+  place: string
   follow: FieldMetadata<string, TKey[]>
   projectId: FieldMetadata<string, TKey[]>
+  audience: AudienceControl
+  disabled: boolean
+  onPlaceChange: (place: string) => void
+  onChoose: (place: string) => void
+}) {
+  return (
+    <>
+      <AudienceField
+        field={projectId}
+        control={audience}
+        place={place}
+        projects={found.projects}
+        disabled={disabled}
+        onChange={onPlaceChange}
+      >
+        <SkillPublishOutcome
+          found={found}
+          destination={place}
+          plan={plan}
+          onChoose={onChoose}
+        />
+      </AudienceField>
+      {plan.submit === null ? null : (
+        <FollowField
+          key={source}
+          field={follow}
+          name={found.skill.name}
+          plan={plan}
+          disabled={disabled}
+        />
+      )}
+    </>
+  )
+}
+
+function FollowField({
+  field,
+  name,
+  plan,
+  disabled,
+}: {
+  field: FieldMetadata<string, TKey[]>
+  name: string
+  plan: SkillPublishPlan
   disabled: boolean
 }) {
   const { t } = useT()
+  const [chosen, setChosen] = useState<string | null>(null)
+  const value = chosen ?? plan.followDefault
+  const current = plan.currentFollow
+  const changes = current !== null && value !== current
+  const changesId = `${field.id}-changes`
+  const label = (choice: string) =>
+    t(
+      choice === 'follow'
+        ? 'skills.publish.follow.on'
+        : 'skills.publish.follow.off',
+    )
   return (
-    <>
-      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="text-foreground mb-2 p-0 text-sm font-medium">
-          {t('skills.publish.follow.legend')}
-        </legend>
-        <RadioGroup
-          name={follow.name}
-          defaultValue={found.followsByDefault ? 'follow' : 'pin'}
-          disabled={disabled}
-          className="gap-3"
-        >
-          {FOLLOW_CHOICES.map(([value, label, help]) => (
-            <label
-              key={value}
-              className="flex cursor-pointer items-start gap-2 text-sm"
-            >
-              <RadioGroupItem value={value} className="mt-0.5" />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-foreground">{t(label)}</span>
-                <span className="text-muted-foreground text-xs leading-5 text-pretty">
-                  {t(help)}
-                </span>
-              </span>
-            </label>
-          ))}
-        </RadioGroup>
-      </fieldset>
-      <AudienceField
-        field={projectId}
-        projects={found.projects}
+    <fieldset
+      className="m-0 flex flex-col gap-2 border-0 p-0"
+      aria-describedby={changes ? changesId : undefined}
+    >
+      <legend className="text-foreground mb-2 p-0 text-sm font-medium">
+        {t('skills.publish.follow.legend')}
+      </legend>
+      <RadioGroup
+        name={field.name}
+        value={value}
+        onValueChange={(next) => {
+          flushSync(() => setChosen(next))
+          document
+            .getElementById(changesId)
+            ?.scrollIntoView({ block: 'nearest' })
+        }}
         disabled={disabled}
-      />
-    </>
+        className="gap-3"
+      >
+        {FOLLOW_CHOICES.map(([choice, choiceLabel, help]) => (
+          <label
+            key={choice}
+            className="flex cursor-pointer items-start gap-2 text-sm"
+          >
+            <RadioGroupItem value={choice} className="mt-0.5" />
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-foreground">{t(choiceLabel)}</span>
+              <span className="text-muted-foreground text-xs leading-5 text-pretty">
+                {t(help)}
+              </span>
+            </span>
+          </label>
+        ))}
+      </RadioGroup>
+      <div id={changesId} role="status" className="scroll-mb-16">
+        {current !== null && changes ? (
+          <p className="text-foreground m-0 flex items-start gap-2 text-xs leading-5 text-pretty">
+            <WarningIcon
+              aria-hidden="true"
+              className="text-warning mt-0.5 size-4 shrink-0"
+            />
+            {t('skills.publish.follow.changes', {
+              name,
+              current: label(current),
+              next: label(value),
+            })}
+          </p>
+        ) : null}
+      </div>
+    </fieldset>
   )
 }
 
 function AudienceField({
   field,
+  control,
+  place,
   projects,
   disabled,
+  onChange,
+  children,
 }: {
   field: FieldMetadata<string, TKey[]>
+  control: AudienceControl
+  place: string
   projects: FoundSource['projects']
   disabled: boolean
+  onChange: (place: string) => void
+  children: ReactNode
 }) {
   const { t } = useT()
-  const id = useId()
-  const control = useControl<string>({
-    defaultValue: '',
-    onFocus: () => document.getElementById(id)?.focus(),
-  })
+  const id = AUDIENCE_ID
   const audience = control.value || ONLY_ME
   const project = projects.find((choice) => choice.id === audience)
   const error = field.errors?.[0]
   return (
     <Field data-invalid={error ? true : undefined}>
-      <BaseControl name={field.name} defaultValue="" ref={control.register} />
+      <BaseControl
+        name={field.name}
+        defaultValue={place}
+        ref={control.register}
+      />
       <FieldLabel htmlFor={id}>{t('skills.publish.audience.label')}</FieldLabel>
       <Select
         value={audience}
         onValueChange={(value) =>
-          control.change(value === ONLY_ME ? '' : value)
+          onChange(value === ONLY_ME ? SKILL_ONLY_ME_PLACE : value)
         }
         disabled={disabled}
       >
@@ -645,11 +860,13 @@ function AudienceField({
           id={id}
           className="w-full max-w-sm"
           aria-invalid={field.ariaInvalid}
-          aria-describedby={
-            error
-              ? `${field.errorId} ${field.descriptionId}`
-              : field.descriptionId
-          }
+          aria-describedby={[
+            error ? field.errorId : null,
+            SKILL_OUTCOME_ID,
+            field.descriptionId,
+          ]
+            .filter(Boolean)
+            .join(' ')}
         >
           <SelectValue>
             {project
@@ -671,6 +888,7 @@ function AudienceField({
           {t(error)}
         </FieldError>
       ) : null}
+      {children}
       <p
         id={field.descriptionId}
         className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
@@ -699,10 +917,16 @@ function PublishRefusal({ code }: { code: SkillPublishRefusal }) {
 
 function PublishFooter({
   busy,
+  submit,
+  open,
+  outcome,
   review,
   onCancel,
 }: {
   busy: 'posting' | 'checking' | null
+  submit: SkillPublishPlan['submit']
+  open: { id: string; name: string } | null
+  outcome: boolean
   review: { name: string; value: string } | undefined
   onCancel: () => void
 }) {
@@ -723,15 +947,28 @@ function PublishFooter({
         >
           {t('skills.publish.cancel')}
         </Button>
-        <SubmitButton
-          label={t('skills.publish.submit')}
-          pendingLabel={t(
-            posting ? 'skills.publish.submitting' : 'skills.publish.checking',
-          )}
-          pending={busy !== null}
-          className="max-sm:min-h-11"
-          {...review}
-        />
+        {submit === null && open ? (
+          <Button asChild className="max-sm:min-h-11">
+            <Link
+              id={OPEN_ID}
+              to={`/skills/${open.id}`}
+              aria-describedby={outcome ? SKILL_OUTCOME_ID : undefined}
+            >
+              {t('skills.publish.openSkill', { name: open.name })}
+            </Link>
+          </Button>
+        ) : (
+          <SubmitButton
+            label={t(SUBMIT_LABELS[submit ?? 'post'])}
+            pendingLabel={t(
+              posting ? 'skills.publish.submitting' : 'skills.publish.checking',
+            )}
+            pending={busy !== null}
+            className="max-sm:min-h-11"
+            aria-describedby={outcome ? SKILL_OUTCOME_ID : undefined}
+            {...review}
+          />
+        )}
       </div>
     </DialogFooter>
   )
@@ -739,9 +976,11 @@ function PublishFooter({
 
 function FoundSkill({
   skill,
+  heading,
   headingRef,
 }: {
   skill: FoundSource['skill']
+  heading: string
   headingRef: Ref<HTMLHeadingElement> | undefined
 }) {
   const { t, tPlural } = useT()
@@ -754,13 +993,17 @@ function FoundSkill({
         ref={headingRef}
         id="skill-source-found"
         tabIndex={-1}
+        aria-describedby={SKILL_OUTCOME_ID}
         className={cn(
-          'text-success m-0 mb-3 flex items-center gap-1.5 text-sm font-semibold',
+          'text-foreground m-0 mb-3 flex items-start gap-1.5 text-sm font-semibold wrap-break-word',
           focusReturnTargetClassName,
         )}
       >
-        <CheckCircleIcon aria-hidden="true" className="size-4 shrink-0" />
-        {t('skills.publish.github.found')}
+        <CheckCircleIcon
+          aria-hidden="true"
+          className="text-success mt-0.5 size-4 shrink-0"
+        />
+        <span className="min-w-0">{heading}</span>
       </h3>
       <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt className="text-muted-foreground">

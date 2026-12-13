@@ -24,6 +24,37 @@ export function isSkillSourceProblem(kind: string): kind is SkillSourceProblem {
   return Object.hasOwn(SKILL_SOURCE_PROBLEM_KEYS, kind)
 }
 
+export const SKILL_ONLY_ME_PLACE = ''
+
+export type SkillPlace =
+  | { kind: 'only-me' }
+  | { kind: 'project'; id: string; name: string }
+  | { kind: 'elsewhere' }
+
+export type SkillSourceName = {
+  repository: string
+  path: string
+  ref: string | null
+  commit: boolean
+}
+
+export type SkillPostBlock = 'key-kind-mismatch' | 'key-target-moved'
+
+export type SkillAtPlace = {
+  own: {
+    id: string
+    version: number
+    updatedAt: string
+    sameFiles: boolean
+    source: SkillSourceName | null
+    sourceChanges: boolean
+    follows: boolean | null
+  } | null
+  moved: { id: string; to: SkillPlace } | null
+  blocked: SkillPostBlock | null
+  separate: { id: string; ownerName: string | null; mine: boolean }[]
+}
+
 export type SkillSourceCheck =
   | {
       ok: true
@@ -32,9 +63,11 @@ export type SkillSourceCheck =
         description: string
         fileCount: number
         scriptCount: number
+        source: SkillSourceName
       }
       followsByDefault: boolean
       projects: { id: string; name: string }[]
+      existing: Record<string, SkillAtPlace>
     }
   | { ok: false; problem: SkillSourceProblem }
 
@@ -77,10 +110,16 @@ export const skillSourceFormSchema = z.object({
 
 export type SkillPublishRefusal =
   | 'self-upload-disabled'
-  | 'key-kind-mismatch'
+  | SkillPostBlock
   | 'failed'
   | 'submission-interrupted'
 
 export type SkillPublishReply =
   | { intent: 'publish'; result: SubmissionResult<TKey[]> }
   | { ok: false; code: SkillPublishRefusal; intent: string }
+
+export type SkillPosted =
+  | { kind: 'created' }
+  | { kind: 'version'; number: number }
+  | { kind: 'source' }
+  | { kind: 'same' }

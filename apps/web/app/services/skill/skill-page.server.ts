@@ -1,4 +1,5 @@
 import type { Kysely } from 'kysely'
+import type { SkillSourceName } from '~/lib/skill-source-form'
 import type { SessionUser } from '~/lib/user'
 import { nowIso } from '~/lib/datetime'
 import {
@@ -13,11 +14,13 @@ import {
   gitHubCompareUrl,
   gitHubFolderLabel,
   gitHubTreeUrl,
+  skillSourceName,
 } from './github-folder.server'
 import { isSkillScript } from './skill-run-policy.server'
 
 export type SkillPageSource = {
   label: string
+  name: SkillSourceName
   folderUrl: string
   commit: string
   commitUrl: string
@@ -145,6 +148,7 @@ export async function skillPageDetails(
     source: source
       ? {
           label: gitHubFolderLabel(source),
+          name: skillSourceName(source),
           folderUrl: gitHubTreeUrl(source, source.ref ?? 'HEAD'),
           commit: source.commit_sha,
           commitUrl: gitHubTreeUrl(source, source.commit_sha),

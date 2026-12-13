@@ -1,8 +1,10 @@
+import { skillFolderSha256 } from '@artifactshare/contract'
 import { env } from 'cloudflare:workers'
 import type { Kysely, Selectable } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
+import { computeFileSha256 } from '~/lib/sha256'
 import {
   isIgnoredStaticSiteUploadPath,
   normalizeBundlePath,
@@ -18,6 +20,7 @@ import {
   gitHubTreeUrl,
   parseGitHubFolder,
   resolveGitHubFolder,
+  sameGitHubFolder,
   type GitHubFolder,
 } from './github-folder.server'
 import {
@@ -50,6 +53,7 @@ type SkillSourceView = GitHubFolder & {
 export type PublishFromSourceResult =
   | (Extract<PublishSkillResult, { kind: 'ok' }> & {
       source: SkillSourceView | null
+      switched?: boolean
     })
   | Exclude<PublishSkillResult, { kind: 'ok' }>
   | SkillSourceProblem
@@ -79,8 +83,18 @@ export async function publishSkillFromSource(
     fetcher,
   )
   if (published.kind !== 'ok') return published
+  const [current, workspaceFollows] = await Promise.all([
+    db
+      .selectFrom('skill_sources')
+      .select(['follows', 'repository', 'path', 'ref'])
+      .where('shareable_id', '=', published.id)
+      .executeTakeFirst(),
+    input.follow === null
+      ? followsSourcesByDefault(db, user.workspaceId)
+      : input.follow,
+  ])
   const follows =
-    input.follow ?? (await followsByDefault(db, user, published.id))
+    input.follow ?? (current ? current.follows === 1 : workspaceFollows)
   const now = new Date()
   const settled = {
     checked_at: now.toISOString(),
@@ -118,6 +132,7 @@ export async function publishSkillFromSource(
     .execute()
   return {
     ...published,
+    switched: !current || !sameGitHubFolder(current, resolved.folder),
     source: {
       ...resolved.folder,
       commit: resolved.commit,
@@ -135,6 +150,8 @@ export type SkillSourcePreview =
       fileCount: number
       scriptCount: number
       url: string
+      folder: GitHubFolder
+      folderSha256: string
     }
   | SkillSourceProblem
   | {
@@ -176,23 +193,16 @@ export async function previewSkillSource(
       isSkillScript(normalizeBundlePath(file.name)),
     ).length,
     url: gitHubTreeUrl(resolved.folder, resolved.commit),
+    folder: resolved.folder,
+    folderSha256: await skillFolderSha256(
+      await Promise.all(
+        files.map(async (file) => ({
+          path: normalizeBundlePath(file.name),
+          sha256: await computeFileSha256(file),
+        })),
+      ),
+    ),
   }
-}
-
-async function followsByDefault(
-  db: Kysely<DB>,
-  user: Publisher,
-  skillId: string,
-): Promise<boolean> {
-  const [current, workspaceDefault] = await Promise.all([
-    db
-      .selectFrom('skill_sources')
-      .select('follows')
-      .where('shareable_id', '=', skillId)
-      .executeTakeFirst(),
-    followsSourcesByDefault(db, user.workspaceId),
-  ])
-  return current ? current.follows === 1 : workspaceDefault
 }
 
 export type UpdateToNewerCommitResult =

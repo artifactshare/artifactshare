@@ -71,6 +71,7 @@ const DATA: SkillDetailPageData = {
     canChangeSource: false,
     source: null,
   },
+  posted: null,
 }
 
 function render(data: SkillDetailPageData) {
@@ -164,6 +165,12 @@ const COMMIT = '0769e3eb068db5f4f9460b4f60bf03f25bb68d39'
 const NEXT = 'abcdef0123456789abcdef0123456789abcdef01'
 const SOURCE = {
   label: 'github:artifactshare/skills/skills/dads@main',
+  name: {
+    repository: 'artifactshare/skills',
+    path: 'skills/dads',
+    ref: 'main',
+    commit: false,
+  },
   folderUrl: 'https://github.com/artifactshare/skills/tree/main/skills/dads',
   commit: COMMIT,
   commitUrl: `https://github.com/artifactshare/skills/tree/${COMMIT}/skills/dads`,
@@ -265,4 +272,27 @@ test('shows the workspace default only for a skill shared with the workspace, an
   expect(admin).toContain('Use for the workspace')
   expect(member).toMatch(/This is the workspace(?:'|&#x27;)s default skill\./)
   expect(member).not.toContain('Clear workspace default')
+})
+
+test('after a post from the dialog, says whether it made the skill, added a version, switched the source, or found the same files', () => {
+  expect(render(DATA)).not.toContain('role="status"')
+  const notice = (posted: SkillDetailPageData['posted']) => {
+    const html = render({
+      ...DATA,
+      posted,
+      page: { ...DATA.page, source: SOURCE },
+    })
+    expect(html).toMatch(/role="status"[^>]*tabindex="-1"/u)
+    return html
+  }
+  expect(notice({ kind: 'created' })).toContain('Posted proposal.')
+  expect(notice({ kind: 'version', number: 3 })).toContain(
+    'Posted v3 of proposal at the same URL.',
+  )
+  expect(notice({ kind: 'same' })).toContain(
+    'proposal already had these files, so no new version was added.',
+  )
+  expect(notice({ kind: 'source' })).toContain(
+    'proposal now updates from artifactshare/skills › skills/dads · main. Files unchanged, still v3.',
+  )
 })

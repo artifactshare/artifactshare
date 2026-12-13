@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Journey: a workspace with no skills starts one. The Skills page offers the
 // starters and a Post a skill button; the dialog reads a public GitHub folder
-// without publishing it, posts it for the poster alone and pinned, and opens
-// the skill's page. The other tabs give the CLI commands and the instructions
-// for an AI, and `skill init` then `skill publish` post a folder from this
-// machine.
+// without publishing it, says what posting it does (a new skill, a new version
+// of the poster's skill of that name, or nothing new), posts it for the poster
+// alone and pinned, and opens the skill's page with a note of what happened.
+// The other tabs give the CLI commands and the instructions for an AI, and
+// `skill init` then `skill publish` post a folder from this machine.
 //
 //   node .claude/skills/verify-artifactshare/scripts/journeys/skills-create.mjs [--run <id>]
 //
@@ -106,21 +107,48 @@ try {
 
   await url.fill(SOURCE)
   await url.press('Tab')
-  await found.waitFor({ timeout: 60_000 })
+  const read = found.or(
+    dialog.getByRole('heading', { name: 'dads は投稿済みです' }),
+  )
+  await read.waitFor({ timeout: 60_000 })
+  const outcome = await dialog.locator('#skill-source-outcome').innerText()
   await capture(run, FEATURE, '03-preview', page, dialog)
-  step('a pasted GitHub folder shows its name, description and files')
+  step('a pasted GitHub folder shows its name, description, files, and what posting it here does', {
+    outcome,
+  })
 
-  await dialog.getByRole('radio', { name: /今の版のまま使う/u }).click()
-  await dialog.getByRole('button', { name: '投稿', exact: true }).click()
+  const post = dialog.getByRole('button', {
+    name: /^(投稿|新しい版として投稿|更新元を切り替える)$/u,
+  })
+  const posting = (await post.count()) > 0
+  if (posting) {
+    await dialog.getByRole('radio', { name: /今の版のまま使う/u }).click()
+    await post.click()
+  } else {
+    await dialog.getByRole('link', { name: 'dads を開く', exact: true }).click()
+  }
   await page.waitForURL(/\/skills\/[a-z0-9]+$/u, { timeout: 60_000 })
   await page.getByRole('heading', { level: 1, name: 'dads' }).waitFor()
   await page.getByText('自分だけ').first().waitFor()
-  await page.getByText('今の版に固定中').waitFor()
+  let notice = null
+  if (posting) {
+    await page.getByText('今の版に固定中').waitFor()
+    notice = await page
+      .getByRole('status')
+      .filter({
+        hasText:
+          /dads (?:を投稿しました|の v\d+ を投稿しました|の更新元を|はすでに同じ内容)/u,
+      })
+      .innerText()
+  }
   const skillUrl = page.url()
   await capture(run, FEATURE, '04-posted-skill', page)
-  step('posting opens the skill, only for the poster and pinned', {
-    skillUrl,
-  })
+  step(
+    posting
+      ? 'posting opens the skill, only for the poster and pinned, and says what the post did'
+      : 'the poster already had the same files there, so the dialog opened the skill instead of posting',
+    { skillUrl, notice },
+  )
 
   await page.goto(`${run.appOrigin}/skills`)
   await actUntil(
