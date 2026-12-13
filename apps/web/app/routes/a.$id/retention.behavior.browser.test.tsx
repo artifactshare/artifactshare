@@ -6,10 +6,15 @@ import { page, userEvent } from 'vitest/browser'
 import { createMemoryRouter, RouterProvider, useLoaderData } from 'react-router'
 import { VersionWidget } from './+components/version-widget'
 import { HistoryPanel, HistoryPanelBody } from './+components/history-panel'
+import type { TKey } from '~/i18n/messages'
 import { bindI18n as bindTestI18n } from '~/lib/i18n'
 import { RetentionEditor } from './+components/retention-editor'
 import ViewerRoute from './+viewer'
-import { waitForBrowserLayout } from '~/test/browser-layout'
+import {
+  expectCentredBeside,
+  expectReadAndStackedInOrder,
+  waitForBrowserLayout,
+} from '~/test/browser-layout'
 import '~/app.css'
 
 const state = vi.hoisted(() => ({
@@ -42,20 +47,65 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   await page.viewport(1280, 800)
 })
+function copy(key: TKey) {
+  return bindTestI18n(state.locale).t(key)
+}
 function saveButton() {
   return page.getByRole('button', {
-    name: bindTestI18n(state.locale).t('vw.retentionSave'),
+    name: copy('vw.retentionSave'),
     exact: true,
   })
 }
-function changeButton(expanded = false) {
+function changeButton() {
   return page.getByRole('button', {
-    name: bindTestI18n(state.locale).t(
-      expanded ? 'common.close' : 'vw.retentionChange',
-    ),
+    name: copy('vw.retentionChangeLabel'),
     exact: true,
   })
 }
+function toggle() {
+  return document.querySelector<HTMLButtonElement>('[data-retention-change]')!
+}
+function editorForm() {
+  return document.getElementById(
+    toggle().getAttribute('aria-controls')!,
+  ) as HTMLFormElement
+}
+function retentionStatus() {
+  return document.querySelector('[data-retention-status]')!
+}
+function countInput() {
+  return page.getByRole('spinbutton', { name: 'Number of versions to keep' })
+}
+function cancelButton() {
+  return Array.from(editorForm().querySelectorAll('button')).find(
+    (button) => button.textContent === copy('confirm.cancel'),
+  )!
+}
+function described(element: Element) {
+  return (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(' ')
+}
+function pendingResponse() {
+  let finish: (value: Response) => void = () => {
+    throw new Error('request not started')
+  }
+  const promise = new Promise<Response>((resolve) => {
+    finish = resolve
+  })
+  return { promise, finish: (value: Response) => finish(value) }
+}
+const versions = [
+  {
+    id: 'v1',
+    ordinal: 1,
+    createdAt: '2026-05-29T00:00:00.000Z',
+    sizeBytes: 1024,
+    isCurrent: true,
+  },
+]
 async function mount(
   retainVersions: number | null = null,
   expand = true,
@@ -69,15 +119,7 @@ async function mount(
           canChangeRetention
           retainVersions={retainVersions}
           publisherManaged={publisherManaged}
-          versions={[
-            {
-              id: 'v1',
-              ordinal: 1,
-              createdAt: '2026-05-29T00:00:00.000Z',
-              sizeBytes: 1024,
-              isCurrent: true,
-            },
-          ]}
+          versions={versions}
           canReplaceFile={false}
           active={false}
           uploading={false}
@@ -95,6 +137,30 @@ async function mount(
   const change = changeButton().query()
   if (expand && change?.getAttribute('aria-expanded') === 'false')
     await changeButton().click()
+}
+async function mountPanel(
+  retainVersions: number | null,
+  onOpenChange: (open: boolean) => void,
+) {
+  await act(async () =>
+    root.render(
+      <LocaleProvider locale={state.locale}>
+        <HistoryPanel
+          open
+          onOpenChange={onOpenChange}
+          artifactId="abc123def4"
+          canChangeRetention
+          canReplaceFile={false}
+          replaceMode="single"
+          onSubmit={() => {}}
+          retainVersions={retainVersions}
+          versions={versions}
+        />
+      </LocaleProvider>,
+    ),
+  )
+  await waitForBrowserLayout()
+  await changeButton().click()
 }
 async function limited(publisherManaged = false) {
   await page
@@ -138,18 +204,13 @@ test('uses the server count, cancels without another request, and restores keybo
 })
 
 test.each([false, true])(
-  'confirmed saves use the exact snapshot, disable duplicate actions and refresh history (managed: %s)',
+  'confirmed saves use the exact snapshot, hold focus in the locked confirmation, then settle on the toggle (managed: %s)',
   async (publisherManaged) => {
-    let finish: (value: Response) => void = () => {
-      throw new Error('save not started')
-    }
-    fetchMock.mockResolvedValueOnce(preview(2)).mockImplementationOnce(
-      () =>
-        new Promise<Response>((resolve) => {
-          finish = resolve
-        }),
-    )
-    state.revalidate.mockImplementation(() => mount(1, true, publisherManaged))
+    const save = pendingResponse()
+    fetchMock
+      .mockResolvedValueOnce(preview(2))
+      .mockImplementationOnce(() => save.promise)
+    state.revalidate.mockImplementation(() => mount(1, false, publisherManaged))
     await mount(null, true, publisherManaged)
     await limited(publisherManaged)
     await submit()
@@ -167,49 +228,87 @@ test.each([false, true])(
         ? '2 scheduled versions will be removed. All versions people added are kept. This cannot be undone.'
         : '2 versions will be removed. This cannot be undone.',
     )
-    await page.getByRole('button', { name: 'Remove versions and save' }).click()
+    const confirm = page
+      .getByRole('button', { name: 'Remove versions and save' })
+      .element() as HTMLButtonElement
+    expect(confirm.getAttribute('data-variant')).toBe('destructive')
+    await userEvent.click(confirm)
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toEqual({
       operation: 'save',
       retain_versions: 1,
       snapshot: 'snapshot',
     })
+    const buttons = Array.from(confirmation.querySelectorAll('button'))
     expect(
-      page
-        .getByRole('button', { name: 'Remove versions and save' })
-        .element()
-        .getAttribute('data-variant'),
-    ).toBe('destructive')
-    const dialog = document.querySelector('[role="alertdialog"]')!
+      buttons.map((button) => [
+        button.disabled,
+        button.getAttribute('aria-disabled'),
+      ]),
+    ).toEqual(buttons.map(() => [false, 'true']))
+    expect(document.activeElement).toBe(confirm)
     expect(
-      Array.from(dialog.querySelectorAll('button')).every(
-        (button) => button.disabled,
-      ),
-    ).toBe(true)
-    expect(document.body.textContent?.match(/Saving…/g)).toHaveLength(1)
-    expect(dialog.querySelector('[role="status"]')?.textContent).toBe('Saving…')
-    await act(async () => finish(Response.json({ kind: 'saved' })))
+      Array.from(document.querySelectorAll('[role="status"]'))
+        .map((node) => node.textContent)
+        .filter(Boolean),
+    ).toEqual(['Removing versions…'])
+    expect(confirmation.querySelector('[role="status"]')?.textContent).toBe(
+      'Removing versions…',
+    )
+    await userEvent.keyboard('{Enter}')
+    await userEvent.keyboard('{Escape}')
+    expect(document.querySelector('[role="alertdialog"]')).toBe(confirmation)
+    expect(confirmation.contains(document.activeElement)).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await act(async () => save.finish(Response.json({ kind: 'saved' })))
     await vi.waitFor(() =>
       expect(document.querySelector('[role="alertdialog"]')).toBeNull(),
     )
     expect(state.revalidate).toHaveBeenCalledTimes(1)
-    await vi.waitFor(() =>
-      expect(document.activeElement).toBe(changeButton(true).element()),
-    )
-    expect(document.activeElement?.isConnected).toBe(true)
+    await vi.waitFor(() => expect(document.activeElement).toBe(toggle()))
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    expect(editorForm().hidden).toBe(true)
+    expect(
+      Array.from(document.querySelectorAll('[role="status"]')).filter(
+        (node) => node.textContent === 'Saved',
+      ),
+    ).toEqual([retentionStatus()])
   },
 )
 
-test('zero-removal changes save directly, clearing sends null, and failures retain the draft for retry', async () => {
+test('a failed confirmed save explains itself inside the confirmation and keeps focus there', async () => {
+  fetchMock
+    .mockResolvedValueOnce(preview(2))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+  await mount()
+  await limited()
+  await submit()
+  await vi.waitFor(() =>
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull(),
+  )
+  await page.getByRole('button', { name: 'Remove versions and save' }).click()
+  const dialog = document.querySelector('[role="alertdialog"]')!
+  await vi.waitFor(() =>
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toBe(
+      copy('vw.retentionFailed'),
+    ),
+  )
+  expect(dialog.contains(document.activeElement)).toBe(true)
+  expect(host.textContent).not.toContain(copy('vw.retentionFailed'))
+  expect(state.revalidate).not.toHaveBeenCalled()
+})
+
+test('zero-removal changes save directly, clearing sends null, and an offline failure keeps the draft beside Save', async () => {
   fetchMock
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(Response.json({ kind: 'saved' }))
   await mount(4)
   await page.getByRole('radio', { name: 'Keep all versions' }).click()
   await submit()
-  await vi.waitFor(() =>
-    expect(host.textContent).toContain('Could not save. Please try again.'),
-  )
+  const save = saveButton().element()
+  await vi.waitFor(() => expect(described(save)).toBe(copy('form.offline')))
+  expect(document.activeElement).toBe(save)
+  expect(host.textContent).not.toContain(copy('vw.retentionFailed'))
   expect(document.querySelector('[role="alertdialog"]')).toBeNull()
   await submit()
   await vi.waitFor(() => expect(state.revalidate).toHaveBeenCalledTimes(1))
@@ -219,16 +318,73 @@ test('zero-removal changes save directly, clearing sends null, and failures reta
   })
 })
 
-test.each(['', '0', '-1', '1.5', '9007199254740992'])(
-  'invalid count %s cannot save',
+test.each([
+  [401, 'vw.retentionSignedOut'],
+  [403, 'vw.retentionForbidden'],
+  [404, 'vw.retentionForbidden'],
+  [400, 'vw.retentionRejected'],
+  [415, 'vw.retentionRejected'],
+  [503, 'vw.retentionFailed'],
+] as const)(
+  'a %s reply is explained beside Save, which takes focus, and the draft stays',
+  async (status, key) => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ error: 'refused' }, { status }),
+    )
+    await mount(4)
+    await countInput().fill('3')
+    const input = countInput().element() as HTMLInputElement
+    input.focus()
+    await userEvent.keyboard('{Enter}')
+    const save = saveButton().element()
+    await vi.waitFor(() => expect(document.activeElement).toBe(save))
+    expect(described(save)).toBe(copy(key))
+    expect(retentionStatus().textContent).toBe('')
+    expect(input.value).toBe('3')
+    expect(toggle().getAttribute('aria-expanded')).toBe('true')
+    expect(fetchMock).toHaveBeenCalledOnce()
+  },
+)
+
+test('the editor reads and stacks the fields, then the problem, then the actions', async () => {
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }))
+  await mount(4)
+  await countInput().fill('3')
+  await submit()
+  const save = saveButton().element()
+  await vi.waitFor(() =>
+    expect(described(save)).toBe(copy('vw.retentionFailed')),
+  )
+  await waitForBrowserLayout()
+  expectReadAndStackedInOrder(
+    page.getByRole('radiogroup').element(),
+    countInput().element(),
+    document.getElementById(save.getAttribute('aria-describedby')!)!,
+    save,
+  )
+  expectCentredBeside(cancelButton(), save)
+  expect(cancelButton().compareDocumentPosition(save)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+})
+
+test.each(['', '0', '-1', '1.5', '1e2', '9007199254740992'])(
+  'invalid count %j is reported on Save without a request, then rechecked as it is typed',
   async (value) => {
     await mount()
     await limited()
-    await page
-      .getByRole('spinbutton', { name: 'Number of versions to keep' })
-      .fill(value)
-    await expect.element(saveButton()).toBeDisabled()
-    expect(host.textContent).toContain('Enter a whole number of at least 1.')
+    await countInput().fill(value)
+    expect(host.textContent).not.toContain(copy('vw.retentionInvalid'))
+    await submit()
+    const input = countInput().element() as HTMLInputElement
+    await vi.waitFor(() => expect(document.activeElement).toBe(input))
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(described(input)).toBe(copy('vw.retentionInvalid'))
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    expect(saveButton().element().hasAttribute('disabled')).toBe(false)
+    await countInput().fill('3')
+    expect(input.hasAttribute('aria-invalid')).toBe(false)
+    expect(host.textContent).not.toContain(copy('vw.retentionInvalid'))
     expect(fetchMock).not.toHaveBeenCalled()
   },
 )
@@ -256,10 +412,11 @@ test.each([false, true])(
     expect(
       document.body.textContent?.match(/The history or setting changed\./g),
     ).toHaveLength(1)
-    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    const dialog = document.querySelector('[role="alertdialog"]')!
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
       'The history or setting changed.',
     )
-    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
+    expect(dialog.contains(document.activeElement)).toBe(true)
   },
 )
 
@@ -316,14 +473,11 @@ test.each([
   },
 )
 
-test('edits a valid count and saves zero-removal settings without confirmation', async () => {
+test('Enter in the count field saves a zero-removal setting without confirmation', async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ kind: 'saved' }))
   await mount(2)
-  await page
-    .getByRole('spinbutton', { name: 'Number of versions to keep' })
-    .fill('5')
-  const save = saveButton().element() as HTMLButtonElement
-  save.focus()
+  await countInput().fill('5')
+  ;(countInput().element() as HTMLInputElement).focus()
   await userEvent.keyboard('{Enter}')
   await vi.waitFor(() => expect(state.revalidate).toHaveBeenCalledTimes(1))
   expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
@@ -444,7 +598,7 @@ test('untouched settings follow loader changes without replacing focused control
   expect(host.querySelector('input[type="number"]')).toBe(input)
   expect(input.value).toBe('5')
   expect(document.activeElement).toBe(input)
-  const change = changeButton(true).element() as HTMLButtonElement
+  const change = changeButton().element() as HTMLButtonElement
   change.focus()
   await mount(null)
   expect(host.querySelector('input[type="number"]')).toBeNull()
@@ -483,27 +637,24 @@ test('failed submissions retain their edited value through refresh and retry, th
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(Response.json({ kind: 'saved' }))
   await mount(3)
-  await page
-    .getByRole('spinbutton', { name: 'Number of versions to keep' })
-    .fill('2')
+  await countInput().fill('2')
   await submit()
   await vi.waitFor(() =>
-    expect(host.textContent).toContain('Could not save. Please try again.'),
+    expect(host.textContent).toContain(copy('form.offline')),
   )
   await mount(5)
   expect(
     host.querySelector<HTMLInputElement>('input[type="number"]')?.value,
   ).toBe('2')
-  expect(host.textContent).toContain('Could not save. Please try again.')
-  state.revalidate.mockImplementation(() => mount(2))
+  expect(host.textContent).toContain(copy('form.offline'))
+  state.revalidate.mockImplementation(() => mount(2, false))
   await submit()
   await vi.waitFor(() => expect(state.revalidate).toHaveBeenCalledOnce())
-  await vi.waitFor(() =>
-    expect(host.querySelector('[role="status"]')?.textContent).toBe('Saved'),
-  )
-  expect((saveButton().element() as HTMLButtonElement).disabled).toBe(true)
+  await vi.waitFor(() => expect(retentionStatus().textContent).toBe('Saved'))
+  expect(toggle().getAttribute('aria-expanded')).toBe('false')
+  expect(host.textContent).not.toContain(copy('form.offline'))
   expect(JSON.parse(fetchMock.mock.calls[1]![1].body).retain_versions).toBe(2)
-  await mount(6)
+  await mount(6, false)
   expect(
     host.querySelector<HTMLInputElement>('input[type="number"]')?.value,
   ).toBe('6')
@@ -515,28 +666,36 @@ test.each([
   ['ja', null, 'すべてのバージョンを残しています', '変更', '保存しました'],
   ['ja', 4, '最新 4 件のバージョンを残しています', '変更', '保存しました'],
 ] as const)(
-  'compact %s summary for %s expands by keyboard and announces a save once',
-  async (locale, setting, summary, changeLabel, savedLabel) => {
+  'compact %s summary for %s expands by keyboard under one name and announces a save once',
+  async (locale, setting, summary, visibleLabel, savedLabel) => {
     state.locale = locale
     await mount(setting, false)
-    const change = page.getByRole('button', { name: changeLabel, exact: true })
+    const change = changeButton()
+    const button = change.element() as HTMLButtonElement
     expect(host.textContent).toContain(summary)
-    expect(change.element().getAttribute('aria-expanded')).toBe('false')
-    expect(host.querySelector('form')!.getBoundingClientRect().height).toBe(0)
-    expect(host.querySelector('form')!.hidden).toBe(true)
-    const toggle = change.element() as HTMLButtonElement
-    toggle.focus()
+    expect(button.textContent).toBe(visibleLabel)
+    await expect.element(change).toHaveAccessibleDescription(summary)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(editorForm().getBoundingClientRect().height).toBe(0)
+    expect(editorForm().hidden).toBe(true)
+    button.focus()
     await userEvent.keyboard('{Enter}')
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(toggle.textContent).toBe(bindTestI18n(locale).t('common.close'))
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(button.textContent).toBe(visibleLabel)
     await userEvent.keyboard('{Enter}')
-    expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(toggle.textContent).toBe(changeLabel)
-    expect(host.querySelector('form')!.hidden).toBe(true)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(editorForm().hidden).toBe(true)
     await userEvent.keyboard('{Enter}')
-    expect(host.querySelector('form')!.hidden).toBe(false)
+    expect(editorForm().hidden).toBe(false)
     const save = saveButton().element() as HTMLButtonElement
-    expect(save.disabled).toBe(true)
+    expect(save.disabled).toBe(false)
+    save.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(button)
+    expect(retentionStatus().textContent).toBe('')
+    expect(fetchMock).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Enter}')
     const radioName =
       locale === 'en'
         ? 'Keep only the latest versions'
@@ -544,29 +703,23 @@ test.each([
     await page.getByRole('radio', { name: radioName }).click()
     const input = page.getByRole('spinbutton')
     await input.fill('5')
-    expect(save.disabled).toBe(false)
-    if (setting !== null) {
-      await input.fill(String(setting))
-      expect(save.disabled).toBe(true)
-      await input.fill('5')
-    }
     fetchMock.mockResolvedValueOnce(Response.json({ kind: 'saved' }))
-    state.revalidate.mockImplementation(() => mount(5))
-    save.focus()
+    state.revalidate.mockImplementation(() => mount(5, false))
+    ;(saveButton().element() as HTMLButtonElement).focus()
     await userEvent.keyboard('{Enter}')
     await vi.waitFor(() =>
-      expect(host.querySelector('[role="status"]')?.textContent).toBe(
-        savedLabel,
-      ),
+      expect(retentionStatus().textContent).toBe(savedLabel),
     )
-    expect(save.disabled).toBe(true)
+    expect(document.activeElement).toBe(button)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(
-      Array.from(host.querySelectorAll('[role="status"]')).filter(
+      Array.from(document.querySelectorAll('[role="status"]')).filter(
         (node) => node.textContent === savedLabel,
       ),
     ).toHaveLength(1)
-    await input.fill('6')
-    expect(host.querySelector('[role="status"]')?.textContent).toBe('')
+    await userEvent.keyboard('{Enter}')
+    expect(retentionStatus().textContent).toBe('')
+    expect((input.element() as HTMLInputElement).value).toBe('5')
     expect(fetchMock).toHaveBeenCalledOnce()
   },
 )
@@ -584,11 +737,11 @@ test.each([390, 1280])(
     )
     expect(row.getBoundingClientRect().bottom).toBeLessThan(600)
     expect(host.querySelector('form')!.getBoundingClientRect().height).toBe(0)
-    await page.getByRole('button', { name: 'Change', exact: true }).click()
+    await changeButton().click()
     expect(
       host.querySelector('form')!.getBoundingClientRect().height,
     ).toBeGreaterThan(0)
-    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await changeButton().click()
     expect(host.querySelector('form')!.getBoundingClientRect().height).toBe(0)
     expect(row.getBoundingClientRect().bottom).toBeLessThan(600)
   },
@@ -597,26 +750,150 @@ test.each([390, 1280])(
 test.each(['failed', 'changed'] as const)(
   'editing the count or mode clears the previous %s error',
   async (kind) => {
-    const message =
-      kind === 'failed'
-        ? 'Could not save. Please try again.'
-        : 'The history or setting changed.'
-    if (kind === 'failed') fetchMock.mockRejectedValue(new Error('offline'))
-    else fetchMock.mockImplementation(() => Promise.resolve(preview(0)))
+    const message = copy(
+      kind === 'failed' ? 'vw.retentionFailed' : 'vw.retentionChanged',
+    )
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        kind === 'failed' ? new Response(null, { status: 503 }) : preview(0),
+      ),
+    )
     await mount(4)
-    const input = page.getByRole('spinbutton', {
-      name: 'Number of versions to keep',
-    })
+    const input = countInput()
     await input.fill('3')
     await submit()
     await vi.waitFor(() => expect(host.textContent).toContain(message))
     await input.fill('2')
-    expect(host.querySelector('[role="status"]')?.textContent).toBe('')
+    expect(host.textContent).not.toContain(message)
+    expect(retentionStatus().textContent).toBe('')
+    expect(saveButton().element().hasAttribute('aria-describedby')).toBe(false)
     await submit()
     await vi.waitFor(() => expect(host.textContent).toContain(message))
     await page.getByRole('radio', { name: 'Keep all versions' }).click()
-    expect(host.querySelector('[role="status"]')?.textContent).toBe('')
+    expect(host.textContent).not.toContain(message)
+    expect(retentionStatus().textContent).toBe('')
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  },
+)
+
+test('Escape closes the open editor before the history and keeps the draft, while Cancel discards it', async () => {
+  const onOpenChange = vi.fn()
+  await mountPanel(4, onOpenChange)
+  await countInput().fill('2')
+  ;(countInput().element() as HTMLInputElement).focus()
+  await userEvent.keyboard('{Escape}')
+  expect(toggle().getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(toggle())
+  expect(onOpenChange).not.toHaveBeenCalled()
+  await userEvent.keyboard('{Enter}')
+  expect((countInput().element() as HTMLInputElement).value).toBe('2')
+  await userEvent.click(cancelButton())
+  expect(toggle().getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(toggle())
+  await userEvent.keyboard('{Enter}')
+  expect((countInput().element() as HTMLInputElement).value).toBe('4')
+  await userEvent.keyboard('{Escape}')
+  expect(toggle().getAttribute('aria-expanded')).toBe('false')
+  expect(onOpenChange).not.toHaveBeenCalled()
+  await userEvent.keyboard('{Escape}')
+  expect(onOpenChange).toHaveBeenCalledWith(false)
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test('while saving, the history and editor stay open and every control is locked without native disabling', async () => {
+  const onOpenChange = vi.fn()
+  const save = pendingResponse()
+  fetchMock.mockImplementationOnce(() => save.promise)
+  await mountPanel(4, onOpenChange)
+  await countInput().fill('3')
+  await submit()
+  const saveElement = document.querySelector<HTMLButtonElement>(
+    '[data-retention-save]',
+  )!
+  await vi.waitFor(() =>
+    expect(saveElement.getAttribute('aria-disabled')).toBe('true'),
+  )
+  const input = host.ownerDocument.querySelector<HTMLInputElement>(
+    'input[type="number"]',
+  )!
+  const radios = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[role="radio"]'),
+  )
+  const close = page
+    .getByRole('button', { name: copy('common.close'), exact: true })
+    .element() as HTMLButtonElement
+  const buttons = [saveElement, cancelButton(), toggle(), close]
+  expect(input.readOnly).toBe(true)
+  expect(radios.map((radio) => radio.getAttribute('aria-disabled'))).toEqual([
+    'true',
+    'true',
+  ])
+  expect(buttons.map((button) => button.getAttribute('aria-disabled'))).toEqual(
+    ['true', 'true', 'true', 'true'],
+  )
+  expect(
+    [...buttons, ...radios, input].filter(
+      (control) => (control as HTMLButtonElement).disabled,
+    ),
+  ).toEqual([])
+  expect(document.activeElement).toBe(saveElement)
+  await userEvent.keyboard('{Enter}')
+  await userEvent.keyboard('{Escape}')
+  for (const button of [close, cancelButton(), toggle(), radios[0]!])
+    button.click()
+  input.focus()
+  await userEvent.keyboard('9')
+  expect(input.value).toBe('3')
+  expect(radios[1]!.getAttribute('aria-checked')).toBe('true')
+  expect(toggle().getAttribute('aria-expanded')).toBe('true')
+  expect(onOpenChange).not.toHaveBeenCalled()
+  expect(fetchMock).toHaveBeenCalledOnce()
+  await act(async () => save.finish(Response.json({ kind: 'saved' })))
+  await vi.waitFor(() => expect(retentionStatus().textContent).toBe('Saved'))
+  expect(document.activeElement).toBe(toggle())
+  expect(close.hasAttribute('aria-disabled')).toBe(false)
+})
+
+test('arrow keys move the selection with focus', async () => {
+  await mount(4)
+  const all = page
+    .getByRole('radio', { name: 'Keep all versions' })
+    .element() as HTMLButtonElement
+  const latest = page
+    .getByRole('radio', { name: 'Keep only the latest versions' })
+    .element() as HTMLButtonElement
+  latest.focus()
+  await userEvent.keyboard('{ArrowUp}')
+  await vi.waitFor(() => expect(all.getAttribute('aria-checked')).toBe('true'))
+  expect(document.activeElement).toBe(all)
+  expect(host.querySelector('input[type="number"]')).toBeNull()
+  await userEvent.keyboard('{ArrowDown}')
+  await vi.waitFor(() =>
+    expect(latest.getAttribute('aria-checked')).toBe('true'),
+  )
+  expect(document.activeElement).toBe(latest)
+  expect((countInput().element() as HTMLInputElement).value).toBe('4')
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test.each(['rejects', 'throws'] as const)(
+  'a refresh that %s after a successful save still reports Saved',
+  async (failure) => {
+    fetchMock.mockResolvedValueOnce(Response.json({ kind: 'saved' }))
+    state.revalidate.mockImplementationOnce(() => {
+      if (failure === 'throws') throw new Error('loader failed')
+      return Promise.reject(new Error('loader failed'))
+    })
+    await mount(4)
+    await countInput().fill('3')
+    await submit()
+    await vi.waitFor(() => expect(retentionStatus().textContent).toBe('Saved'))
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(toggle())
+    expect(host.textContent).not.toContain(copy('vw.retentionFailed'))
+    expect(host.textContent).not.toContain(copy('form.offline'))
+    expect(state.revalidate).toHaveBeenCalledOnce()
+    expect(fetchMock).toHaveBeenCalledOnce()
   },
 )
 
@@ -657,31 +934,19 @@ test.each([
         </LocaleProvider>,
       ),
     )
-    await expect
-      .element(
-        page.getByRole('button', {
-          name: locale === 'en' ? 'Change' : '変更',
-          exact: true,
-        }),
-      )
-      .toBeVisible()
+    await expect.element(changeButton()).toBeVisible()
     expect(
       page.getByRole('link', { name: /v1/ }).element().getBoundingClientRect()
         .height,
     ).toBeGreaterThan(0)
-    await page
-      .getByRole('button', {
-        name: locale === 'en' ? 'Change' : '変更',
-        exact: true,
-      })
-      .click()
+    await changeButton().click()
     await waitForBrowserLayout()
     // Observe before any field/click helper can scroll the save action into view.
     const panel = document.querySelector('[data-slot="sheet-content"]')!
     const save = saveButton().element() as HTMLButtonElement
     expect(panel.contains(save)).toBe(true)
-    // Disabled buttons intentionally ignore pointer hits; measure every clipping
-    // ancestor before any interaction can scroll the initial action into view.
+    // Measure every clipping ancestor before any interaction can scroll the
+    // initial action into view.
     const expectUnclipped = (element: Element) => {
       const bounds = element.getBoundingClientRect()
       expect(bounds.width).toBeGreaterThan(0)
@@ -750,8 +1015,9 @@ test.each([
     const input = page.getByRole('spinbutton')
     await input.fill('1')
     await waitForBrowserLayout()
-    scroller.focus()
-    await userEvent.keyboard('{Home}')
+    ;(input.element() as HTMLInputElement).focus()
+    await userEvent.keyboard('{Tab}{Tab}')
+    expect(document.activeElement).toBe(save)
     await vi.waitFor(() => {
       expectUnclipped(save)
       const bounds = save.getBoundingClientRect()
@@ -765,13 +1031,7 @@ test.each([
       ).toBe(true)
     })
     fetchMock.mockResolvedValueOnce(preview(count))
-    await page
-      .getByRole('button', {
-        name:
-          locale === 'en' ? 'Save version setting' : 'バージョン数の設定を保存',
-        exact: true,
-      })
-      .click()
+    await userEvent.keyboard('{Enter}')
     await vi.waitFor(() =>
       expect(document.querySelector('[role="alertdialog"]')).not.toBeNull(),
     )
@@ -796,17 +1056,17 @@ test.each([
     await vi.waitFor(() => expect(document.activeElement).toBe(save))
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }))
     await userEvent.keyboard('{Enter}')
-    const status = panel.querySelector('[role="status"]')!
     await vi.waitFor(() =>
-      expect(status.textContent).toContain(
-        locale === 'en'
-          ? 'Could not save. Please try again.'
-          : bindTestI18n(locale).t('vw.retentionFailed'),
+      expect(described(save)).toBe(
+        bindTestI18n(locale).t('vw.retentionFailed'),
       ),
     )
+    expect(document.activeElement).toBe(save)
     // Feedback must be visible from Save, before scrolling to the history.
     expectUnclipped(save)
-    expectUnclipped(status)
+    expectUnclipped(
+      document.getElementById(save.getAttribute('aria-describedby')!)!,
+    )
     scroller.focus()
     await userEvent.keyboard('{End}')
     await vi.waitFor(() => {

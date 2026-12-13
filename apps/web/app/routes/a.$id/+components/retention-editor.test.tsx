@@ -108,6 +108,10 @@ test.each(['en', 'ja'] as const)(
       /role="radiogroup"[^>]*aria-describedby="[^"]+-protection"/,
     )
     expect(html).toMatch(/<input[^>]*aria-describedby="[^"]+-protection"/)
-    expect(html).toMatch(/role="radiogroup"[^>]*aria-labelledby="[^"]+-title"/)
+    expect(html).toMatch(
+      new RegExp(
+        `<fieldset[^>]*><legend[^>]*>${locale === 'en' ? 'Version retention' : '残すバージョン数の設定'}</legend>(?:(?!</fieldset>).)*role="radiogroup"`,
+      ),
+    )
   },
 )

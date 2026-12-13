@@ -1,14 +1,18 @@
-import type { RetentionResponse } from '~/routes/api.shareables.$id.retention'
-import { responseJson } from '~/lib/response-json'
-import { retentionSummary } from './retention-copy'
-import { useId, useRef, useState, type RefObject } from 'react'
+import {
+  type KeyboardEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from 'react'
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- a failed save renders its reason before focus moves to Save, so Save is read with it
+import { flushSync } from 'react-dom'
+import type { FormError } from '@conform-to/react/future'
 import { useRevalidator } from 'react-router'
-import { Button } from '~/components/ui/button'
-import { Input } from '~/components/ui/input'
-import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+import { FormProblem } from '~/components/form/form-problem'
+import { SubmitButton } from '~/components/form/submit-button'
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -16,103 +20,92 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '~/components/ui/alert-dialog'
+import { Button } from '~/components/ui/button'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '~/components/ui/field'
+import { Input } from '~/components/ui/input'
+import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
+import { useProblemFocus } from '~/hooks/use-problem-focus'
+import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
+import type { TKey } from '~/i18n/messages'
+import { describedBy } from '~/lib/described-by'
+import { useForm } from '~/lib/forms'
 import { cn } from '~/lib/utils'
+import { retentionSummary } from './retention-copy'
+import {
+  RETENTION_CHANGED,
+  type RetentionMode,
+  type RetentionPreview,
+  type RetentionReply,
+  proposedRetention,
+  retentionError,
+  retentionFormSchema,
+  saveRetention,
+} from './retention-request'
 
-type Preview = { count: number; proposed: number | null; snapshot: string }
+const lockedClassName =
+  'aria-disabled:pointer-events-none aria-disabled:opacity-50'
+
+type Problem = ReturnType<typeof useProblemFocus>
+
+type Draft = { mode: RetentionMode; count: string }
+
 export function RetentionEditor({
   artifactId,
   retainVersions,
   publisherManaged,
   extraProtectedCurrentVersion,
+  onPendingChange,
 }: {
   artifactId: string
   publisherManaged?: boolean
   extraProtectedCurrentVersion?: boolean
   retainVersions: number | null
+  onPendingChange?: (pending: boolean) => void
 }) {
   const { t } = useT()
   const id = useId()
-  const revalidator = useRevalidator()
-  const [draft, setDraft] = useState<{
-    limited: boolean
-    count: string
-  } | null>(null)
-  const limited = draft?.limited ?? retainVersions !== null
-  const count = draft?.count ?? String(retainVersions ?? 1)
+  const problem = useProblemFocus()
+  const toggleRef = useRef<HTMLButtonElement>(null)
   const [expanded, setExpanded] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const changeButton = useRef<HTMLButtonElement>(null)
-  const [pendingRequest, setPendingRequest] = useState<symbol | null>(null)
-  const pending = pendingRequest !== null
-  const busy = useRef<symbol | null>(null)
-  const saveButton = useRef<HTMLButtonElement>(null)
-  const [error, setError] = useState<'failed' | 'changed' | null>(null)
-  const [preview, setPreview] = useState<Preview | null>(null)
-  const { proposed, valid } = retentionProposal(limited, count)
-  const unchanged = proposed === retainVersions
-  function editDraft(next: { limited: boolean; count: string }) {
-    setDraft(next)
-    setSaved(false)
-    setError(null)
+  const [pending, setPending] = useState(false)
+  const [round, setRound] = useState(0)
+  const formId = `${id}-editor`
+  const summaryId = `${id}-summary`
+  const focusToggle = () => toggleRef.current?.focus()
+  const collapse = () => {
+    focusToggle()
+    setExpanded(false)
   }
-  async function save(confirmed?: Preview) {
-    if (busy.current || !valid || unchanged) return
-    const request = Symbol()
-    busy.current = request
-    setDraft({ limited, count })
-    setPendingRequest(request)
-    setError(null)
-    setSaved(false)
-    try {
-      const response = await fetch(
-        `/api/shareables/${encodeURIComponent(artifactId)}/retention`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            operation: 'save',
-            retain_versions: confirmed ? confirmed.proposed : proposed,
-            ...(confirmed ? { snapshot: confirmed.snapshot } : {}),
-          }),
-        },
-      )
-      if (response.status === 409) {
-        const result = await responseJson<RetentionResponse>(response)
-        if (busy.current !== request) return
-        if (result.kind !== 'preview') throw new Error('invalid preview')
-        if (result.count > 0) {
-          setPreview(result)
-          if (confirmed) setError('changed')
-        } else {
-          setPreview((current) =>
-            current === (confirmed ?? null) ? null : current,
-          )
-          setError('changed')
-        }
-        return
-      }
-      if (!response.ok) throw new Error('save failed')
-      const result = await responseJson<RetentionResponse>(response)
-      if (result.kind !== 'saved') throw new Error('invalid save response')
-      await revalidator.revalidate()
-      if (busy.current !== request) return
-      setDraft(null)
-      setPreview((current) =>
-        current === (confirmed ?? null) ? null : current,
-      )
-      setSaved(true)
-    } catch {
-      setError('failed')
-    } finally {
-      if (busy.current === request) busy.current = null
-      setPendingRequest((current) => (current === request ? null : current))
-    }
+  const settle = () => {
+    collapse()
+    setRound((current) => current + 1)
+  }
+  const changePending = (next: boolean) => {
+    setPending(next)
+    onPendingChange?.(next)
   }
   return (
-    <>
+    <div
+      className="flex flex-col gap-3"
+      data-retention-editor={expanded ? 'open' : undefined}
+      onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== 'Escape' || !expanded) return
+        if (!event.currentTarget.contains(event.target as Node)) return
+        event.preventDefault()
+        if (!pending) collapse()
+      }}
+    >
       <div className="flex items-center justify-between gap-2">
         <p
+          id={summaryId}
           className={cn(
             'text-muted-foreground min-w-0 text-sm',
             !publisherManaged && 'truncate',
@@ -127,105 +120,368 @@ export function RetentionEditor({
         </p>
         <Button
           data-retention-change
-          ref={changeButton}
+          ref={toggleRef}
           type="button"
           variant="ghost"
-          className="shrink-0"
+          className={cn('shrink-0', lockedClassName)}
+          aria-label={t('vw.retentionChangeLabel')}
+          aria-describedby={summaryId}
           aria-expanded={expanded}
-          aria-controls={`${id}-editor`}
-          disabled={pending}
-          onClick={() => setExpanded(!expanded)}
+          aria-controls={formId}
+          aria-disabled={pending || undefined}
+          onClick={() => {
+            if (pending) return
+            problem.clear()
+            if (expanded) return setExpanded(false)
+            flushSync(() => setExpanded(true))
+            document
+              .getElementById(formId)
+              ?.scrollIntoView({ block: 'nearest' })
+          }}
         >
-          {t(expanded ? 'common.close' : 'vw.retentionChange')}
+          {t('vw.retentionChange')}
         </Button>
       </div>
-      <form
-        id={`${id}-editor`}
+      <p role="status" className="sr-only" data-retention-status>
+        {problem.announcement}
+      </p>
+      <RetentionForm
+        key={round}
+        formId={formId}
+        artifactId={artifactId}
+        retainVersions={retainVersions}
+        publisherManaged={publisherManaged}
         hidden={!expanded}
-        className={expanded ? 'flex flex-col gap-3' : undefined}
-        aria-busy={pending}
-        onSubmit={(event) => {
-          event.preventDefault()
-          void save()
+        pending={pending}
+        problem={problem}
+        onPendingChange={changePending}
+        onCancel={settle}
+        onUnchanged={collapse}
+        onSaved={() => {
+          settle()
+          problem.say(t('vw.retentionSaved'))
         }}
-      >
-        <Button
-          data-retention-save
-          ref={saveButton}
-          type="submit"
-          variant="outline"
-          disabled={pending || !valid || unchanged}
-        >
-          {t('vw.retentionSave')}
-        </Button>
-        <div
-          role="status"
-          data-retention-saved={saved || undefined}
-          className="text-sm"
-        >
-          {!preview && retentionSaveStatus(pending, error, saved, t)}
-        </div>
-        <RetentionFields
-          id={id}
+        onFocusToggle={focusToggle}
+      />
+    </div>
+  )
+}
+
+type ReplyHandlers = {
+  update: (result: { error: Partial<FormError<TKey[]>> }) => void
+  showPreview: (preview: RetentionPreview | null) => void
+  saved: () => void
+  explain: (key: TKey) => void
+}
+
+function settleReply(
+  reply: RetentionReply,
+  confirmed: RetentionPreview | null,
+  { update, showPreview, saved, explain }: ReplyHandlers,
+) {
+  if (reply.kind === 'saved') {
+    showPreview(null)
+    return saved()
+  }
+  if (reply.kind === 'preview' && reply.count > 0) {
+    if (confirmed) update({ error: RETENTION_CHANGED })
+    return showPreview(reply)
+  }
+  const error =
+    reply.kind === 'preview' ? RETENTION_CHANGED : retentionError(reply.failure)
+  if (confirmed) {
+    if (reply.kind === 'preview') showPreview(null)
+    return update({ error })
+  }
+  flushSync(() => update({ error }))
+  const [key] = error.formErrors ?? []
+  if (key) explain(key)
+}
+
+function RetentionForm({
+  formId,
+  artifactId,
+  retainVersions,
+  publisherManaged,
+  hidden,
+  pending,
+  problem,
+  onPendingChange,
+  onCancel,
+  onUnchanged,
+  onSaved,
+  onFocusToggle,
+}: {
+  formId: string
+  artifactId: string
+  retainVersions: number | null
+  publisherManaged?: boolean
+  hidden: boolean
+  pending: boolean
+  problem: Problem
+  onPendingChange: (pending: boolean) => void
+  onCancel: () => void
+  onUnchanged: () => void
+  onSaved: () => void
+  onFocusToggle: () => void
+}) {
+  const { t } = useT()
+  const revalidator = useRevalidator()
+  const submission = useClientSubmitLock<'save'>()
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [preview, setPreview] = useState<RetentionPreview | null>(null)
+  const countRef = useRef<HTMLInputElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const confirmRef = useRef<HTMLButtonElement>(null)
+  const stored: Draft = {
+    mode: retainVersions === null ? 'all' : 'limited',
+    count: String(retainVersions ?? 1),
+  }
+  const shown = draft ?? stored
+  const { form, fields, intent } = useForm(retentionFormSchema, {
+    id: formId,
+    defaultValue: stored,
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
+    onInput: problem.clear,
+    onError({ error, intent: submitted }) {
+      const [key] = error.fieldErrors.count ?? []
+      if (key && submitted?.type === 'submit')
+        problem.show(countRef.current, t(key))
+    },
+    onSubmit(event, { value, update }) {
+      event.preventDefault()
+      const submitter = (event.nativeEvent as SubmitEvent).submitter
+      const confirmed = submitter === confirmRef.current ? preview : null
+      const proposed = proposedRetention(value)
+      if (!confirmed && proposed === retainVersions) return onUnchanged()
+      if (!submission.acquire('save')) return
+      setDraft(shown)
+      problem.clear()
+      update({ error: null })
+      onPendingChange(true)
+      void saveRetention(artifactId, proposed, confirmed).then(
+        async (reply) => {
+          if (reply.kind === 'saved')
+            await Promise.resolve()
+              .then(() => revalidator.revalidate())
+              .catch(() => {})
+          submission.release()
+          onPendingChange(false)
+          settleReply(reply, confirmed, {
+            update,
+            showPreview: setPreview,
+            saved: onSaved,
+            explain: (key) => problem.show(saveRef.current, t(key)),
+          })
+        },
+      )
+    },
+  })
+  const edit = (next: Draft) => {
+    if (pending) return
+    problem.clear()
+    flushSync(() => setDraft(next))
+    intent.validate(fields.mode.name)
+  }
+  const formError = form.errors?.[0]
+  const problemShown = formError && !preview
+  const protectionId = publisherManaged ? `${formId}-protection` : undefined
+  return (
+    <form
+      hidden={hidden}
+      className={hidden ? undefined : 'flex scroll-my-3.5 flex-col gap-3'}
+      {...submission.formProps(form.props)}
+    >
+      <input type="hidden" name={fields.mode.name} value={shown.mode} />
+      <RetentionModeFieldset
+        mode={shown.mode}
+        protectionId={protectionId}
+        pending={pending}
+        onChange={(mode) => edit({ ...shown, mode })}
+      />
+      {shown.mode === 'limited' ? (
+        <RetentionCountField
+          inputRef={countRef}
+          field={fields.count}
+          value={shown.count}
+          protectionId={protectionId}
           pending={pending}
-          publisherManaged={publisherManaged}
-          limited={limited}
-          count={count}
-          valid={valid}
-          onEdit={editDraft}
+          onChange={(count) => setDraft({ ...shown, count })}
         />
-      </form>
+      ) : null}
+      {problemShown ? (
+        <FormProblem id={form.errorId}>{t(formError)}</FormProblem>
+      ) : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          aria-disabled={pending || undefined}
+          className={lockedClassName}
+          onClick={() => {
+            if (!pending) onCancel()
+          }}
+        >
+          {t('confirm.cancel')}
+        </Button>
+        <SubmitButton
+          data-retention-save
+          ref={saveRef}
+          variant="outline"
+          label={t('vw.retentionSave')}
+          pendingLabel={t('vw.retentionSaving')}
+          pending={pending && !preview}
+          aria-describedby={problemShown ? form.errorId : undefined}
+        />
+      </div>
       <RetentionConfirmation
+        formId={formId}
         preview={preview}
         pending={pending}
-        error={error}
+        error={preview ? formError : undefined}
         publisherManaged={publisherManaged}
-        busy={busy}
-        saveButton={saveButton}
-        changeButton={changeButton}
-        onPreviewChange={setPreview}
-        onSave={save}
+        confirmRef={confirmRef}
+        onDismiss={() => {
+          if (!pending) setPreview(null)
+        }}
+        onCloseAutoFocus={() => {
+          const save = saveRef.current
+          if (save?.isConnected && save.offsetParent !== null) save.focus()
+          else onFocusToggle()
+        }}
       />
-    </>
+    </form>
+  )
+}
+
+function RetentionModeFieldset({
+  mode,
+  protectionId,
+  pending,
+  onChange,
+}: {
+  mode: RetentionMode
+  protectionId: string | undefined
+  pending: boolean
+  onChange: (mode: RetentionMode) => void
+}) {
+  const { t } = useT()
+  return (
+    <FieldSet className="gap-2 has-[>[data-slot=radio-group]]:gap-2">
+      <FieldLegend variant="label" className="mb-0">
+        {t('vw.retentionTitle')}
+      </FieldLegend>
+      {protectionId ? (
+        <FieldDescription id={protectionId}>
+          {t('vw.retentionManagedProtection')}
+        </FieldDescription>
+      ) : null}
+      <RadioGroup
+        aria-describedby={protectionId}
+        value={mode}
+        onValueChange={(next) => onChange(next as RetentionMode)}
+      >
+        <label className="flex items-center gap-2 text-sm">
+          <RadioGroupItem
+            value="all"
+            data-retention-all
+            aria-disabled={pending || undefined}
+          />
+          {t('vw.retentionAll')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <RadioGroupItem
+            value="limited"
+            data-retention-limited
+            aria-disabled={pending || undefined}
+          />
+          {t(
+            protectionId ? 'vw.retentionManagedLimited' : 'vw.retentionLimited',
+          )}
+        </label>
+      </RadioGroup>
+    </FieldSet>
+  )
+}
+
+function RetentionCountField({
+  inputRef,
+  field,
+  value,
+  protectionId,
+  pending,
+  onChange,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>
+  field: { id: string; name: string; errorId: string; errors?: TKey[] }
+  value: string
+  protectionId: string | undefined
+  pending: boolean
+  onChange: (count: string) => void
+}) {
+  const { t } = useT()
+  const error = field.errors?.[0]
+  return (
+    <Field data-invalid={error ? true : undefined}>
+      <FieldLabel htmlFor={field.id}>
+        {t(protectionId ? 'vw.retentionManagedCount' : 'vw.retentionCount')}
+      </FieldLabel>
+      <Input
+        ref={inputRef}
+        id={field.id}
+        name={field.name}
+        type="number"
+        inputMode="numeric"
+        min="1"
+        step="1"
+        readOnly={pending}
+        value={value}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy(protectionId, error && field.errorId)}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      />
+      {error ? (
+        <FieldError id={field.errorId} announce={false}>
+          {t(error)}
+        </FieldError>
+      ) : null}
+    </Field>
   )
 }
 
 function RetentionConfirmation({
+  formId,
   preview,
   pending,
   error,
   publisherManaged,
-  busy,
-  saveButton,
-  changeButton,
-  onPreviewChange,
-  onSave,
+  confirmRef,
+  onDismiss,
+  onCloseAutoFocus,
 }: {
-  preview: Preview | null
+  formId: string
+  preview: RetentionPreview | null
   pending: boolean
-  error: 'failed' | 'changed' | null
+  error: TKey | undefined
   publisherManaged?: boolean
-  busy: RefObject<symbol | null>
-  saveButton: RefObject<HTMLButtonElement | null>
-  changeButton: RefObject<HTMLButtonElement | null>
-  onPreviewChange: (preview: Preview | null) => void
-  onSave: (preview: Preview) => Promise<void>
+  confirmRef: RefObject<HTMLButtonElement | null>
+  onDismiss: () => void
+  onCloseAutoFocus: () => void
 }) {
   const { t } = useT()
+  const one = preview?.count === 1
   return (
     <AlertDialog
       open={preview !== null}
       onOpenChange={(open) => {
-        if (!open && !busy.current) onPreviewChange(null)
+        if (!open) onDismiss()
       }}
     >
       <AlertDialogContent
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          const target = saveButton.current?.disabled
-            ? changeButton.current
-            : saveButton.current
-          target?.focus()
+          onCloseAutoFocus()
         }}
       >
         <AlertDialogHeader>
@@ -239,153 +495,41 @@ function RetentionConfirmation({
           <AlertDialogDescription>
             {t(
               publisherManaged
-                ? preview?.count === 1
+                ? one
                   ? 'vw.retentionManagedConfirmOne'
                   : 'vw.retentionManagedConfirm'
-                : preview?.count === 1
+                : one
                   ? 'vw.retentionConfirmOne'
                   : 'vw.retentionConfirm',
               { count: preview?.count ?? 0 },
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <div role="status" className="text-sm">
-          {pending ? t('vw.retentionSaving') : null}
-        </div>
         {error ? (
-          <p role="alert" className="text-destructive text-sm">
-            {t(
-              error === 'changed'
-                ? 'vw.retentionChanged'
-                : 'vw.retentionFailed',
-            )}
+          <p role="alert" className="text-destructive text-sm text-pretty">
+            {t(error)}
           </p>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={pending}>
-            {t('confirm.cancel')}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={pending}
+          <AlertDialogCancel
+            aria-disabled={pending || undefined}
+            className={lockedClassName}
             onClick={(event) => {
-              event.preventDefault()
-              if (preview) void onSave(preview)
+              if (pending) event.preventDefault()
             }}
           >
-            {t('vw.retentionConfirmSave')}
-          </AlertDialogAction>
+            {t('confirm.cancel')}
+          </AlertDialogCancel>
+          <SubmitButton
+            ref={confirmRef}
+            form={formId}
+            variant="destructive"
+            label={t('vw.retentionConfirmSave')}
+            pendingLabel={t('vw.retentionRemoving')}
+            pending={pending}
+          />
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   )
-}
-
-function retentionProposal(limited: boolean, count: string) {
-  const proposed = limited ? Number(count) : null
-  const valid =
-    proposed === null ||
-    (count.trim() !== '' && Number.isSafeInteger(proposed) && proposed >= 1)
-  return { proposed, valid }
-}
-
-function RetentionFields({
-  id,
-  pending,
-  publisherManaged,
-  limited,
-  count,
-  valid,
-  onEdit,
-}: {
-  id: string
-  pending: boolean
-  publisherManaged?: boolean
-  limited: boolean
-  count: string
-  valid: boolean
-  onEdit: (draft: { limited: boolean; count: string }) => void
-}) {
-  const { t } = useT()
-  return (
-    <div className="flex flex-col gap-2">
-      <p id={`${id}-title`} className="text-sm font-medium">
-        {t('vw.retentionTitle')}
-      </p>
-      {publisherManaged ? (
-        <p id={`${id}-protection`} className="text-muted-foreground text-sm">
-          {t('vw.retentionManagedProtection')}
-        </p>
-      ) : null}
-      <RadioGroup
-        aria-labelledby={`${id}-title`}
-        aria-describedby={publisherManaged ? `${id}-protection` : undefined}
-        value={limited ? 'limited' : 'all'}
-        onValueChange={(value) =>
-          onEdit({ limited: value === 'limited', count })
-        }
-        disabled={pending}
-      >
-        <label className="flex items-center gap-2 text-sm">
-          <RadioGroupItem value="all" data-retention-all />
-          {t('vw.retentionAll')}
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <RadioGroupItem value="limited" data-retention-limited />
-          {t(
-            publisherManaged
-              ? 'vw.retentionManagedLimited'
-              : 'vw.retentionLimited',
-          )}
-        </label>
-      </RadioGroup>
-      {limited ? (
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-count`} className="text-sm">
-            {t(
-              publisherManaged
-                ? 'vw.retentionManagedCount'
-                : 'vw.retentionCount',
-            )}
-          </label>
-          <Input
-            id={`${id}-count`}
-            type="number"
-            disabled={pending}
-            min="1"
-            step="1"
-            required
-            value={count}
-            aria-invalid={!valid}
-            aria-describedby={
-              [
-                publisherManaged ? `${id}-protection` : '',
-                !valid ? `${id}-error` : '',
-              ]
-                .filter(Boolean)
-                .join(' ') || undefined
-            }
-            onChange={(event) => onEdit({ limited, count: event.target.value })}
-          />
-          {!valid ? (
-            <p id={`${id}-error`} className="text-destructive text-sm">
-              {t('vw.retentionInvalid')}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-function retentionSaveStatus(
-  pending: boolean,
-  error: 'failed' | 'changed' | null,
-  saved: boolean,
-  t: ReturnType<typeof useT>['t'],
-) {
-  if (pending) return t('vw.retentionSaving')
-  if (error)
-    return t(error === 'changed' ? 'vw.retentionChanged' : 'vw.retentionFailed')
-  return saved ? t('vw.retentionSaved') : null
 }
