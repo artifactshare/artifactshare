@@ -62,11 +62,10 @@ export function visibilityChanges({
   const finite = resolveLinkExpiryDate(state.linkExpiryDate, maxDays)
   const changes: Record<string, unknown> = {}
   if (state.selected !== savedVisibility) changes.visibility = state.selected
-  if (linkExpiryChanged)
-    changes.link_expires_at =
-      state.linkExpiryUnlimited || finite.kind !== 'ok'
-        ? null
-        : finite.expiresAt
+  if (linkExpiryChanged && state.linkExpiryUnlimited)
+    changes.link_expires_at = null
+  else if (linkExpiryChanged && finite.kind === 'ok')
+    changes.link_expires_at = finite.expiresAt
   if (pendingAddEmails.length > 0) changes.addEmails = pendingAddEmails
   if (state.grants.pendingRemoves.size > 0)
     changes.removeEmails = Array.from(state.grants.pendingRemoves)
@@ -104,18 +103,12 @@ const PROBLEM_BY_CODE: Partial<Record<string, TKey>> = {
   'bot-artifact-grant-unsupported': 'visibilityDialog.error.botGrant',
 }
 
-export function saveFailure(
-  failure: RequestFailure,
-  maxDays: number | null,
-  unlimited: boolean,
-): SaveFailure {
+export function saveFailure(failure: RequestFailure): SaveFailure {
   if (failure === 'offline') return { problem: { key: 'form.offline' } }
   if (failure.status === 401)
     return { problem: { key: 'visibilityDialog.error.signedOut' } }
   if (failure.code === 'link-expiry-invalid')
-    return unlimited
-      ? { problem: { key: 'visibilityDialog.link.expiryInvalid' } }
-      : { expiry: linkExpiryMessage(maxDays) }
+    return { expiry: 'visibilityDialog.link.expiryInvalid' }
   if (failure.code === 'too-many-grants')
     return {
       problem: {

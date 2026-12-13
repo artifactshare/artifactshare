@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +13,7 @@ import { CaretDownIcon } from '@phosphor-icons/react'
 
 const visibilitySelectTriggerClassName = cn(
   'flex w-full cursor-pointer items-center gap-[var(--spacing-2)]',
-  'border-input disabled:border-border bg-card rounded-[var(--r-md)] border',
+  'border-input aria-disabled:border-border bg-card rounded-[var(--r-md)] border aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
   'text-foreground px-[var(--spacing-3)] py-[var(--spacing-2)] text-left font-[inherit] text-sm',
   'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-none',
 )
@@ -56,14 +57,21 @@ export function VisibilitySelect({
   ariaLabel,
   disabled = false,
 }: VisibilitySelectProps) {
+  const [open, setOpen] = useState(false)
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu
+      modal={false}
+      open={open && !disabled}
+      onOpenChange={(next) => {
+        if (!next || !disabled) setOpen(next)
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <button
           type="button"
           className={visibilitySelectTriggerClassName}
           aria-label={ariaLabel}
-          disabled={disabled}
+          aria-disabled={disabled || undefined}
         >
           <VisibilityGlyph visibility={selected} />
           <span className={visibilitySelectCopyClassName}>
@@ -85,7 +93,7 @@ export function VisibilitySelect({
           value={selected}
           onValueChange={(v) => {
             const value = v as EditableVisibility
-            if (!unavailable(value)) onSelect(value)
+            if (!disabled && !unavailable(value)) onSelect(value)
           }}
         >
           {availableVisibilities.map((value) => {
@@ -95,7 +103,6 @@ export function VisibilitySelect({
                 key={value}
                 value={value}
                 className={visibilitySelectItemClassName}
-                disabled={disabled}
                 aria-disabled={reason ? true : undefined}
                 onSelect={(event) => {
                   if (reason) event.preventDefault()

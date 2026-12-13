@@ -307,8 +307,13 @@ try {
   await save.click()
   const savingStatus = await footer.getByRole('status').innerText()
   if (!savingStatus.trim()) throw new Error('no saving status while saving')
-  if (!(await audienceButton.isDisabled()))
-    throw new Error('the audience button stayed enabled while saving')
+  if (
+    (await audienceButton.getAttribute('aria-disabled')) !== 'true' ||
+    (await audienceButton.evaluate((button) => button.disabled))
+  )
+    throw new Error(
+      'the audience button is not aria-disabled, or is natively disabled, while saving',
+    )
   if (await expiry.isEditable())
     throw new Error('the expiry date stayed editable while saving')
   const saving = footer.locator('button[type="submit"]')

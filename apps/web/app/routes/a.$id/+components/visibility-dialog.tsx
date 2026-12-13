@@ -102,6 +102,8 @@ export function VisibilityDialog(props: VisibilityDialogProps) {
 
 type LinkExpiry = ReturnType<typeof linkExpiryDefaults>
 
+const SUGGESTED_EXPIRY_DAYS = 30
+
 function useSaveFeedback() {
   const focus = useProblemFocus()
   const [problem, setProblem] = useState<SaveProblem | null>(null)
@@ -139,6 +141,7 @@ function ScopedVisibilityDialog({
   const { t } = useT()
   const contentRef = useRef<HTMLDivElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
   const feedback = useSaveFeedback()
   const lookupEndpoint = `/api/shareables/${encodeURIComponent(shareableId)}/grants/lookup`
   const expiry = linkExpiryDefaults({
@@ -146,6 +149,7 @@ function ScopedVisibilityDialog({
     linkExpiresAt,
     linkExpiryMaxDays,
     linkExpiryDefaultDays,
+    linkSharingAvailable,
   })
   const [state, dispatch] = useReducer(
     visibilityDialogReducer,
@@ -176,6 +180,7 @@ function ScopedVisibilityDialog({
       grantView,
       lookupEndpoint,
       dispatch,
+      onLimit: (text) => feedback.focus.say(text),
       t,
     })
   }
@@ -191,6 +196,9 @@ function ScopedVisibilityDialog({
         ref={contentRef}
         aria-modal="true"
         closeDisabled={saving}
+        onMouseDown={(event) => {
+          if (saving) event.preventDefault()
+        }}
         onOpenAutoFocus={() => {
           const focused = document.activeElement
           openerRef.current = focused instanceof HTMLElement ? focused : null
@@ -265,13 +273,15 @@ function ScopedVisibilityDialog({
             expired={linkExpired}
             suspended={linkSuspended}
             saving={saving}
-            onRepublish={() =>
-              edit(
-                expiry.defaultDate
-                  ? { type: 'set-link-expiry-date', value: expiry.defaultDate }
-                  : { type: 'set-link-expiry-unlimited', value: true },
+            onRepublish={() => {
+              flushSync(() =>
+                edit({
+                  type: 'set-link-expiry-date',
+                  value: expiry.suggestedDate,
+                }),
               )
-            }
+              dateRef.current?.focus()
+            }}
           />
         ) : null}
         <VisibilityForm
@@ -287,6 +297,7 @@ function ScopedVisibilityDialog({
           showsLink={currentVisibility === 'link' || state.savedLinkVisible}
           feedback={feedback}
           contentRef={contentRef}
+          dateRef={dateRef}
           onOpenChange={onOpenChange}
           onSavingChange={onSavingChange}
         />
@@ -308,6 +319,7 @@ function VisibilityForm({
   showsLink,
   feedback,
   contentRef,
+  dateRef,
   onOpenChange,
   onSavingChange,
 }: {
@@ -323,6 +335,7 @@ function VisibilityForm({
   showsLink: boolean
   feedback: SaveFeedback
   contentRef: RefObject<HTMLDivElement | null>
+  dateRef: RefObject<HTMLInputElement | null>
   onOpenChange: (open: boolean) => void
   onSavingChange?: (saving: boolean) => void
 }) {
@@ -337,7 +350,8 @@ function VisibilityForm({
   }, [])
   const formId = `${useId()}-visibility`
   const problemId = `${formId}-problem`
-  const dateRef = useRef<HTMLInputElement>(null)
+  const savedToastRef = useRef<string | number | null>(null)
+  const unlimitedRef = useRef<HTMLButtonElement>(null)
   const saveRef = useRef<HTMLButtonElement>(null)
   const submission = useClientSubmitLock<'save'>()
   const linkExpiryChanged = hasLinkExpiryChanges(state, expiry.stored)
@@ -348,9 +362,9 @@ function VisibilityForm({
     linkExpiryChanged,
   )
   const range = linkExpiryRange(expiry, locale)
-  const { form, fields } = useForm(
+  const { form, fields, intent } = useForm(
     linkExpiryFormSchema({
-      checked: linkExpiryChanged && !state.linkExpiryUnlimited,
+      checked: available && linkExpiryChanged && !state.linkExpiryUnlimited,
       maxDays,
     }),
     {
@@ -359,15 +373,16 @@ function VisibilityForm({
       shouldValidate: 'onSubmit',
       shouldRevalidate: 'onInput',
       onInput: feedback.focus.clear,
-      onError({ error, intent }) {
+      onError({ error, intent: submitted }) {
         const [key] = error.fieldErrors.expiresOn ?? []
-        if (key && intent?.type === 'submit')
+        if (key && submitted?.type === 'submit')
           feedback.focus.show(dateRef.current, t(key, range))
       },
       onSubmit(event, { update }) {
         event.preventDefault()
         if (!hasPendingChanges) return onOpenChange(false)
         if (!submission.acquire('save')) return
+        if (savedToastRef.current !== null) toast.dismiss(savedToastRef.current)
         feedback.clear()
         update({ error: null })
         onSavingChange?.(true)
@@ -375,7 +390,7 @@ function VisibilityForm({
         const changes = visibilityChanges({
           state,
           savedVisibility,
-          linkExpiryChanged,
+          linkExpiryChanged: available && linkExpiryChanged,
           pendingAddEmails: grantView.pendingAddEmails,
           maxDays,
         })
@@ -406,7 +421,7 @@ function VisibilityForm({
       .catch(() => {})
     if (!mountedRef.current) return
     dispatch({ type: 'revalidation-succeeded' })
-    toast.success(t('visibilityDialog.success'))
+    savedToastRef.current = toast.success(t('visibilityDialog.success'))
     if (body.visibility !== 'link') return onOpenChange(false)
     if (!contentRef.current?.contains(document.activeElement))
       saveRef.current?.focus()
@@ -417,13 +432,19 @@ function VisibilityForm({
     update: (result: { error: Partial<FormError<TKey[]>> }) => void,
   ) => {
     dispatch({ type: 'set-saving', saving: false })
-    const reason = saveFailure(failure, maxDays, state.linkExpiryUnlimited)
+    const reason = saveFailure(failure)
     if ('expiry' in reason) {
+      void Promise.resolve()
+        .then(() => revalidator.revalidate())
+        .catch(() => {})
       const error = {
         fieldErrors: { [fields.expiresOn.name]: [reason.expiry] },
       }
       flushSync(() => update({ error }))
-      return feedback.focus.show(dateRef.current, t(reason.expiry, range))
+      const target = state.linkExpiryUnlimited
+        ? unlimitedRef.current
+        : dateRef.current
+      return feedback.focus.show(target, t(reason.expiry, range))
     }
     flushSync(() => feedback.show(reason.problem))
     feedback.focus.show(
@@ -433,10 +454,6 @@ function VisibilityForm({
   }
 
   const linkSelected = state.selected === 'link'
-  const expiryError =
-    linkSelected && !state.linkExpiryUnlimited
-      ? fields.expiresOn.errors?.[0]
-      : undefined
   const { problem } = feedback
   return (
     <>
@@ -445,6 +462,7 @@ function VisibilityForm({
           <LinkExpiryFields
             field={fields.expiresOn}
             inputRef={dateRef}
+            unlimitedRef={unlimitedRef}
             available={available}
             saving={state.grants.saving}
             date={state.linkExpiryDate}
@@ -452,19 +470,28 @@ function VisibilityForm({
             maximumDate={expiry.maximumDate ?? undefined}
             unlimited={state.linkExpiryUnlimited}
             showUnlimited={maxDays === null}
-            notice={
-              expiry.stored.unlimited && maxDays !== null
-                ? t('visibilityDialog.link.expiryNowRequired')
-                : undefined
-            }
-            hint={linkExpiryHint({ state, expiry, maxDays, locale, t })}
-            error={expiryError ? t(expiryError, range) : undefined}
+            {...linkExpiryFieldCopy({
+              state,
+              expiry,
+              maxDays,
+              locale,
+              t,
+              error: fields.expiresOn.errors?.[0],
+            })}
             onDateChange={(value) =>
               edit({ type: 'set-link-expiry-date', value })
             }
-            onUnlimitedChange={(value) =>
-              edit({ type: 'set-link-expiry-unlimited', value })
-            }
+            onUnlimitedChange={(value) => {
+              flushSync(() =>
+                edit({
+                  type: 'set-link-expiry-unlimited',
+                  value,
+                  suggestedDate: expiry.suggestedDate,
+                }),
+              )
+              if (fields.expiresOn.errors)
+                intent.validate(fields.expiresOn.name)
+            }}
           />
         ) : null}
       </form>
@@ -529,6 +556,34 @@ function AudienceNote({
   )
 }
 
+function linkExpiryFieldCopy({
+  state,
+  expiry,
+  maxDays,
+  locale,
+  t,
+  error,
+}: {
+  state: VisibilityDialogState
+  expiry: LinkExpiry
+  maxDays: number | null
+  locale: Locale
+  t: ReturnType<typeof useT>['t']
+  error: TKey | undefined
+}) {
+  return {
+    notice:
+      expiry.stored.unlimited && maxDays !== null
+        ? t('visibilityDialog.link.expiryNowRequired')
+        : undefined,
+    hint:
+      error && error !== 'visibilityDialog.link.expiryInvalid'
+        ? undefined
+        : linkExpiryHint({ state, expiry, maxDays, locale, t }),
+    error: error ? t(error, linkExpiryRange(expiry, locale)) : undefined,
+  }
+}
+
 function linkExpiryHint({
   state,
   expiry,
@@ -576,6 +631,7 @@ async function commitGrantInputChanges({
   grantView,
   lookupEndpoint,
   dispatch,
+  onLimit,
   t,
 }: {
   value: string
@@ -584,6 +640,7 @@ async function commitGrantInputChanges({
   grantView: VisibilityDialogGrantView
   lookupEndpoint: string
   dispatch: Dispatch<VisibilityDialogAction>
+  onLimit: (text: string) => void
   t: ReturnType<typeof useT>['t']
 }) {
   const emails = parseGrantEmails(value, ownerEmail)
@@ -607,13 +664,10 @@ async function commitGrantInputChanges({
     restoredGrantCount,
   )
   const limitedTargets = targets.slice(0, remainingSlots)
-  if (limitedTargets.length < targets.length) {
-    toast.error(
-      t('visibilityDialog.grants.limitReached', {
-        limit: MAX_GRANT_EMAILS,
-      }),
+  if (limitedTargets.length < targets.length)
+    onLimit(
+      t('visibilityDialog.grants.limitReached', { limit: MAX_GRANT_EMAILS }),
     )
-  }
   if (limitedTargets.length === 0) return
   dispatch({ type: 'add-pending-grants', emails: limitedTargets })
   try {
@@ -635,12 +689,14 @@ function linkExpiryDefaults({
   linkExpiresAt,
   linkExpiryMaxDays,
   linkExpiryDefaultDays,
+  linkSharingAvailable,
 }: Pick<
   VisibilityDialogProps,
   | 'currentVisibility'
   | 'linkExpiresAt'
   | 'linkExpiryMaxDays'
   | 'linkExpiryDefaultDays'
+  | 'linkSharingAvailable'
 >) {
   const currentDate = toLocalDateInputValue(linkExpiresAt)
   const bounds = linkExpiryBounds(linkExpiryMaxDays)
@@ -660,11 +716,16 @@ function linkExpiryDefaults({
     minimumDate: bounds.min,
     maximumDate: bounds.max,
     defaultDate,
+    suggestedDate:
+      defaultDate ??
+      policyDefaultLinkExpiryDate(SUGGESTED_EXPIRY_DAYS, linkExpiryMaxDays) ??
+      bounds.min,
     stored,
     start: {
       linkExpiryDate: stored.date,
       linkExpiryUnlimited: startsUnlimited,
-      linkExpiryTouched: startsUnlimited !== stored.unlimited,
+      linkExpiryTouched:
+        linkSharingAvailable && startsUnlimited !== stored.unlimited,
     },
   }
 }

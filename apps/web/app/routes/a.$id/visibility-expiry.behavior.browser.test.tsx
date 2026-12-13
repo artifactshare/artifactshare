@@ -1,6 +1,6 @@
 import { act, type ComponentProps, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { toast } from 'sonner'
+import { toast, Toaster } from 'sonner'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import {
@@ -38,6 +38,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
   vi.spyOn(toast, 'error')
   vi.spyOn(toast, 'success')
+  vi.spyOn(toast, 'dismiss')
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -47,6 +48,7 @@ afterEach(async () => {
   host.remove()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  await page.viewport(1280, 800)
 })
 
 const copy = (key: TKey, vars?: Record<string, string | number>) =>
@@ -192,12 +194,15 @@ test.each([
     await vi.waitFor(() => expect(document.activeElement).toBe(input))
     expect(input.getAttribute('aria-invalid')).toBe('true')
     expect(described(input)).toContain(message)
+    expect(described(input)).not.toContain('workspace maximum')
+    expect(document.body.textContent).not.toContain('workspace maximum')
     expect(document.querySelector('[role="alert"]')).toBeNull()
     expect(primaryButton().disabled).toBe(false)
     expect(fetchMock).not.toHaveBeenCalled()
     await expiryInput().fill(localDate(5))
     expect(input.hasAttribute('aria-invalid')).toBe(false)
     expect(document.body.textContent).not.toContain(message)
+    expect(described(input)).toContain('workspace maximum')
   },
 )
 
@@ -340,7 +345,7 @@ test.each([
   },
 )
 
-test('a link-expiry-invalid reply marks the date field', async () => {
+test('a link-expiry-invalid reply for a date we allowed names the workspace policy on the field and reloads the policy', async () => {
   fetchMock.mockResolvedValueOnce(refused(400, 'link-expiry-invalid'))
   await openDialog()
   await expiryInput().fill(localDate(12))
@@ -348,9 +353,36 @@ test('a link-expiry-invalid reply marks the date field', async () => {
   const input = expiryElement()
   await vi.waitFor(() => expect(document.activeElement).toBe(input))
   expect(input.getAttribute('aria-invalid')).toBe('true')
-  expect(described(input)).toContain(rangeMessage(30))
+  expect(described(input)).toContain(
+    copy('visibilityDialog.link.expiryInvalid'),
+  )
+  expect(described(input)).not.toContain(rangeMessage(30))
+  expect(state.revalidate).toHaveBeenCalledOnce()
   expect(primaryButton().hasAttribute('aria-describedby')).toBe(false)
   expect(toast.error).not.toHaveBeenCalled()
+})
+
+test('a link-expiry-invalid reply for No expiration marks the checkbox, and unticking it clears the error with a date', async () => {
+  fetchMock.mockResolvedValueOnce(refused(400, 'link-expiry-invalid'))
+  await openDialog({ linkExpiryMaxDays: null, linkExpiryDefaultDays: null })
+  const unlimited = page
+    .getByRole('checkbox', { name: copy('visibilityDialog.link.unlimited') })
+    .element() as HTMLButtonElement
+  await userEvent.click(unlimited)
+  await userEvent.click(primaryButton())
+  await vi.waitFor(() => expect(document.activeElement).toBe(unlimited))
+  expect(unlimited.getAttribute('aria-invalid')).toBe('true')
+  expect(described(unlimited)).toBe(copy('visibilityDialog.link.expiryInvalid'))
+  expect(primaryButton().hasAttribute('aria-describedby')).toBe(false)
+  expect(expiryElement().hasAttribute('aria-invalid')).toBe(false)
+  expect(state.revalidate).toHaveBeenCalledOnce()
+  await userEvent.click(unlimited)
+  expect(unlimited.hasAttribute('aria-invalid')).toBe(false)
+  expect(expiryElement().hasAttribute('aria-invalid')).toBe(false)
+  expect(document.body.textContent).not.toContain(
+    copy('visibilityDialog.link.expiryInvalid'),
+  )
+  expect(expiryElement().value).toBe(localDate(10))
 })
 
 test('while saving, Save keeps focus, the fields are read-only, and the dialog stays open', async () => {
@@ -373,6 +405,17 @@ test('while saving, Save keeps focus, the fields are read-only, and the dialog s
     .getByRole('button', { name: copy('visibilityDialog.cancel') })
     .element() as HTMLButtonElement
   expect(button.disabled).toBe(false)
+  expect(document.activeElement).toBe(button)
+  await userEvent.dblClick(button, { force: true })
+  expect(document.activeElement).toBe(button)
+  const trigger = page
+    .getByRole('dialog')
+    .element()
+    .querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!
+  expect(trigger.disabled).toBe(false)
+  expect(trigger.getAttribute('aria-disabled')).toBe('true')
+  await userEvent.click(trigger, { force: true })
+  expect(document.querySelector('[role="menu"]')).toBeNull()
   expect(document.activeElement).toBe(button)
   expect(expiryElement().readOnly).toBe(true)
   expect(unlimited.getAttribute('aria-disabled')).toBe('true')
@@ -512,3 +555,229 @@ test('copying the link changes the button label and announces it without moving 
   ).toBe(copyButton)
   expect(recipient.getBoundingClientRect().top).toBe(before)
 })
+
+test('with link sharing paused, a link the workspace now requires to expire has nothing to save and no date error', async () => {
+  await openDialog({ linkExpiresAt: null, linkSharingAvailable: false })
+  expect(expiryElement().disabled).toBe(true)
+  expect(primaryButton().textContent).toContain(copy('visibilityDialog.done'))
+  await userEvent.click(primaryButton())
+  await vi.waitFor(() => expect(openChange).toHaveBeenCalledWith(false))
+  expect(document.body.textContent).not.toContain(rangeMessage(30))
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test.each([
+  [7, 7],
+  [null, 30],
+] as const)(
+  'unticking No expiration fills the policy default or 30 days (default %s) with its hint, and the first Save sends it',
+  async (defaultDays, days) => {
+    fetchMock.mockResolvedValueOnce(saved(endOfLocalDay(days)))
+    await openDialog({
+      linkExpiresAt: null,
+      linkExpiryMaxDays: null,
+      linkExpiryDefaultDays: defaultDays,
+    })
+    const unlimited = page
+      .getByRole('checkbox', { name: copy('visibilityDialog.link.unlimited') })
+      .element() as HTMLButtonElement
+    expect(unlimited.getAttribute('aria-checked')).toBe('true')
+    await userEvent.click(unlimited)
+    expect(expiryElement().value).toBe(localDate(days))
+    expect(described(expiryElement())).toContain(
+      copy('visibilityDialog.link.expiresIn', { relative: `in ${days} days` }),
+    )
+    await userEvent.click(primaryButton())
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+      link_expires_at: (
+        resolveLinkExpiryDate(localDate(days), null) as { expiresAt: string }
+      ).expiresAt,
+    })
+  },
+)
+
+test.each([
+  [7, 30, 7],
+  [null, null, 30],
+] as const)(
+  'Set a new expiry on an expired link (default %s) fills a date, moves focus to it with its hint, and is only locked while saving',
+  async (defaultDays, maxDays, days) => {
+    const save = pendingResponse()
+    fetchMock.mockImplementationOnce(() => save.promise)
+    await openDialog({
+      linkExpired: true,
+      linkExpiresAt: endOfLocalDay(-2),
+      linkExpiryDefaultDays: defaultDays,
+      linkExpiryMaxDays: maxDays,
+    })
+    const republish = page
+      .getByRole('button', { name: copy('visibilityDialog.link.republish') })
+      .element() as HTMLButtonElement
+    await userEvent.click(republish)
+    expect(document.activeElement).toBe(expiryElement())
+    expect(expiryElement().value).toBe(localDate(days))
+    expect(described(expiryElement())).toContain(`in ${days} days`)
+    await userEvent.click(primaryButton())
+    await vi.waitFor(() =>
+      expect(republish.getAttribute('aria-disabled')).toBe('true'),
+    )
+    expect(republish.disabled).toBe(false)
+    await act(async () => save.finish(saved(endOfLocalDay(days))))
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledOnce())
+  },
+)
+
+test('typing more people than the limit allows explains it inline and announces it, without a toast', async () => {
+  fetchMock.mockImplementation(async (url: string) =>
+    url.includes('/grants/lookup')
+      ? Response.json({ entries: [] })
+      : new Response(null, { status: 500 }),
+  )
+  await openDialog({
+    currentVisibility: 'private',
+    grants: Array.from({ length: 49 }, (_, index) => ({
+      email: `person${index}@example.com`,
+      grantedAt: '2026-01-01T00:00:00.000Z',
+      user: null,
+    })),
+  })
+  await page
+    .getByRole('combobox', {
+      name: copy('visibilityDialog.grants.inputPlaceholder'),
+    })
+    .fill('new1@example.com new2@example.com')
+  await page
+    .getByRole('button', { name: copy('visibilityDialog.grants.addButton') })
+    .click()
+  const message = copy('visibilityDialog.grants.limitReached', { limit: 50 })
+  await vi.waitFor(() =>
+    expect(
+      Array.from(document.querySelectorAll('[role="status"]')).map((node) =>
+        node.textContent?.trim(),
+      ),
+    ).toContain(message),
+  )
+  expect(page.getByRole('dialog').element().textContent).toContain(message)
+  expect(toast.error).not.toHaveBeenCalled()
+})
+
+test('the success toast of the last save is dismissed when the next save starts', async () => {
+  const toasterHost = document.createElement('div')
+  document.body.appendChild(toasterHost)
+  const toasterRoot = createRoot(toasterHost)
+  toast.dismiss()
+  try {
+    await act(async () => toasterRoot.render(<Toaster />))
+    expect(toasterHost.querySelector('[data-sonner-toast]')).toBeNull()
+    fetchMock
+      .mockResolvedValueOnce(saved(endOfLocalDay(12)))
+      .mockResolvedValueOnce(refused(502, 'commit-failed'))
+    await openDialog()
+    await expiryInput().fill(localDate(12))
+    await userEvent.click(primaryButton())
+    await vi.waitFor(() =>
+      expect(toasterHost.textContent).toContain(
+        copy('visibilityDialog.success'),
+      ),
+    )
+    await expiryInput().fill(localDate(13))
+    await userEvent.click(primaryButton())
+    await vi.waitFor(() =>
+      expect(described(primaryButton())).toBe(
+        copy('visibilityDialog.error.storageFailed'),
+      ),
+    )
+    await vi.waitFor(() => {
+      const toasts = Array.from(
+        toasterHost.querySelectorAll('[data-sonner-toast]'),
+      ).filter((node) =>
+        node.textContent?.includes(copy('visibilityDialog.success')),
+      )
+      expect(toasts.map((node) => node.getAttribute('data-removed'))).toEqual(
+        toasts.map(() => 'true'),
+      )
+    })
+  } finally {
+    await act(async () => toasterRoot.unmount())
+    toasterHost.remove()
+  }
+})
+
+test('a quick second save still shows its own success toast', async () => {
+  const toasterHost = document.createElement('div')
+  document.body.appendChild(toasterHost)
+  const toasterRoot = createRoot(toasterHost)
+  toast.dismiss()
+  const successToasts = () =>
+    Array.from(toasterHost.querySelectorAll('[data-sonner-toast]')).filter(
+      (node) => node.textContent?.includes(copy('visibilityDialog.success')),
+    )
+  try {
+    await act(async () => toasterRoot.render(<Toaster />))
+    fetchMock
+      .mockResolvedValueOnce(saved(endOfLocalDay(12)))
+      .mockResolvedValueOnce(saved(endOfLocalDay(13)))
+    await openDialog()
+    await expiryInput().fill(localDate(12))
+    await userEvent.click(primaryButton())
+    await vi.waitFor(() => expect(successToasts()).toHaveLength(1))
+    const [first] = successToasts()
+    await expiryInput().fill(localDate(13))
+    await userEvent.click(primaryButton())
+    await vi.waitFor(() => expect(first!.isConnected).toBe(false))
+    await vi.waitFor(() =>
+      expect(
+        successToasts().filter(
+          (node) => node.getAttribute('data-removed') !== 'true',
+        ),
+      ).toHaveLength(1),
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  } finally {
+    await act(async () => toasterRoot.unmount())
+    toasterHost.remove()
+  }
+})
+
+test('at phone width the footer actions are at least 44 pixels tall', async () => {
+  await page.viewport(390, 800)
+  await openDialog()
+  await expiryInput().fill(localDate(12))
+  await Promise.all(document.getAnimations().map((motion) => motion.finished))
+  const footer = document.querySelector('[data-slot="dialog-footer"]')!
+  const buttons = Array.from(footer.querySelectorAll('button'))
+  expect(buttons).toHaveLength(2)
+  for (const button of buttons)
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+})
+
+test.each([
+  ['ja', 390, true],
+  ['en', 390, true],
+  ['ja', 1280, false],
+] as const)(
+  'the %s share link and its copy button stack at %s pixels: %s',
+  async (locale, width, stacked) => {
+    await page.viewport(width, 800)
+    await openDialog({ locale })
+    await Promise.all(document.getAnimations().map((motion) => motion.finished))
+    const t = bindI18n(locale).t
+    const url = page
+      .getByRole('textbox', { name: t('visibilityDialog.link.urlLabel') })
+      .element()
+    const button = page
+      .getByRole('button', { name: t('visibilityDialog.link.copyButton') })
+      .element()
+    const urlBox = url.getBoundingClientRect()
+    const buttonBox = button.getBoundingClientRect()
+    if (stacked) {
+      expect(buttonBox.top).toBeGreaterThanOrEqual(urlBox.bottom)
+      expect(buttonBox.width).toBe(urlBox.width)
+    } else {
+      expect(buttonBox.left).toBeGreaterThanOrEqual(urlBox.right)
+      expect(buttonBox.top).toBeLessThan(urlBox.bottom)
+    }
+    expect(url.scrollWidth).toBeLessThanOrEqual(Math.ceil(urlBox.width) + 1000)
+  },
+)

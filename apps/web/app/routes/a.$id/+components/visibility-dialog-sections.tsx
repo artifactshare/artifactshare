@@ -42,7 +42,7 @@ export function VisibilityDialogActions({
           variant="outline"
           size="sm"
           aria-disabled={saving || undefined}
-          className={lockedClassName}
+          className={cn(lockedClassName, 'max-sm:min-h-11')}
           onClick={() => {
             if (!saving) onCancel()
           }}
@@ -54,6 +54,7 @@ export function VisibilityDialogActions({
         ref={saveRef}
         form={formId}
         size="sm"
+        className="max-sm:min-h-11"
         label={t(
           hasPendingChanges ? 'visibilityDialog.save' : 'visibilityDialog.done',
         )}
@@ -100,6 +101,7 @@ export type LinkExpiryFieldMeta = { id: string; name: string; errorId: string }
 export function LinkExpiryFields({
   field,
   inputRef,
+  unlimitedRef,
   available,
   saving,
   date,
@@ -115,6 +117,7 @@ export function LinkExpiryFields({
 }: {
   field: LinkExpiryFieldMeta
   inputRef: RefObject<HTMLInputElement | null>
+  unlimitedRef: RefObject<HTMLButtonElement | null>
   available: boolean
   saving: boolean
   date: string | null
@@ -131,9 +134,11 @@ export function LinkExpiryFields({
   const { t } = useT()
   const noticeId = `${field.id}-notice`
   const hintId = `${field.id}-hint`
+  const dateError = unlimited ? undefined : error
+  const unlimitedError = unlimited ? error : undefined
   return (
     <>
-      <Field data-invalid={error ? true : undefined} className="gap-1">
+      <Field data-invalid={dateError ? true : undefined} className="gap-1">
         <FieldLabel htmlFor={field.id}>
           {t('visibilityDialog.link.expiry')}
         </FieldLabel>
@@ -152,35 +157,76 @@ export function LinkExpiryFields({
           max={maximumDate}
           readOnly={saving}
           disabled={unlimited || !available}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={dateError ? true : undefined}
           aria-describedby={describedBy(
             notice && noticeId,
             hint && hintId,
-            error && field.errorId,
+            dateError && field.errorId,
           )}
           onChange={(event) => onDateChange(event.currentTarget.value)}
         />
         {hint ? <FieldDescription id={hintId}>{hint}</FieldDescription> : null}
-        {error ? (
+        {dateError ? (
           <FieldError id={field.errorId} announce={false}>
-            {error}
+            {dateError}
           </FieldError>
         ) : null}
       </Field>
       {showUnlimited ? (
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={unlimited}
-            disabled={!available}
-            aria-disabled={saving || undefined}
-            onCheckedChange={(checked) => {
-              if (!saving) onUnlimitedChange(checked === true)
-            }}
-          />
-          {t('visibilityDialog.link.unlimited')}
-        </label>
+        <UnlimitedField
+          checkboxRef={unlimitedRef}
+          errorId={field.errorId}
+          checked={unlimited}
+          available={available}
+          saving={saving}
+          error={unlimitedError}
+          onChange={onUnlimitedChange}
+        />
       ) : null}
     </>
+  )
+}
+
+function UnlimitedField({
+  checkboxRef,
+  errorId,
+  checked,
+  available,
+  saving,
+  error,
+  onChange,
+}: {
+  checkboxRef: RefObject<HTMLButtonElement | null>
+  errorId: string
+  checked: boolean
+  available: boolean
+  saving: boolean
+  error: string | undefined
+  onChange: (value: boolean) => void
+}) {
+  const { t } = useT()
+  return (
+    <Field data-invalid={error ? true : undefined} className="gap-1">
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox
+          ref={checkboxRef}
+          checked={checked}
+          disabled={!available}
+          aria-disabled={saving || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          onCheckedChange={(next) => {
+            if (!saving) onChange(next === true)
+          }}
+        />
+        {t('visibilityDialog.link.unlimited')}
+      </label>
+      {error ? (
+        <FieldError id={errorId} announce={false}>
+          {error}
+        </FieldError>
+      ) : null}
+    </Field>
   )
 }
 
@@ -219,8 +265,11 @@ function LinkVisibilityWarnings({
               type="button"
               variant="outline"
               size="sm"
-              disabled={saving}
-              onClick={onRepublish}
+              aria-disabled={saving || undefined}
+              className={lockedClassName}
+              onClick={() => {
+                if (!saving) onRepublish()
+              }}
             >
               {t('visibilityDialog.link.republish')}
             </Button>
@@ -237,7 +286,7 @@ export function LinkCopyActions({ shareableId }: { shareableId: string }) {
   const { state, copy } = useCopyState(url)
   return (
     <div className="flex flex-col gap-2">
-      <div className="border-border bg-muted flex items-center gap-2 rounded-[var(--r-md)] border p-2">
+      <div className="border-border bg-muted flex items-center gap-2 rounded-[var(--r-md)] border p-2 max-[25rem]:flex-col max-[25rem]:items-stretch">
         <Input
           value={url}
           readOnly
