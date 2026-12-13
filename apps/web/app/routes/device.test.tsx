@@ -111,6 +111,10 @@ function held(button: Element) {
   return button.getAttribute('aria-disabled') === 'true'
 }
 
+function checked(checkbox: Element) {
+  return checkbox.getAttribute('aria-checked') === 'true'
+}
+
 describe('/device', () => {
   let deviceVerifyMock: ReturnType<typeof vi.fn>
 
@@ -158,7 +162,7 @@ describe('/device', () => {
         en['device.unrestricted_disclosure'],
       )
       expect(container.textContent).not.toContain('UntrustedSentinel')
-      expect(confirmation().checked).toBe(false)
+      expect(checked(confirmation())).toBe(false)
       expect(held(approve())).toBe(true)
       expect(approve().getAttribute('aria-describedby')).toBe(
         'device-approval-warning device-unrestricted-disclosure',
@@ -170,12 +174,12 @@ describe('/device', () => {
       await React.act(async () => confirmation().click())
       deviceParams = new URLSearchParams('user_code=ef56-gh78')
       await render()
-      expect(confirmation().checked).toBe(false)
+      expect(checked(confirmation())).toBe(false)
       expect(held(approve())).toBe(true)
       await React.act(async () => confirmation().click())
       deviceParams = new URLSearchParams('user_code=ab12-cd34')
       await render()
-      expect(confirmation().checked).toBe(false)
+      expect(checked(confirmation())).toBe(false)
       await React.act(async () => confirmation().click())
       const input = container.querySelector<HTMLInputElement>('#device-code')!
       await React.act(async () => {
@@ -217,7 +221,7 @@ describe('/device', () => {
         )
         if (initialConfirmation) {
           await React.act(async () => initialConfirmation.click())
-          expect(initialConfirmation.checked).toBe(true)
+          expect(checked(initialConfirmation)).toBe(true)
         }
         const input = container.querySelector<HTMLInputElement>('#device-code')!
         await React.act(async () => {
@@ -231,7 +235,7 @@ describe('/device', () => {
           '#device-code-confirmation',
         )!
         expect(confirmation).not.toBeNull()
-        expect(confirmation.checked).toBe(false)
+        expect(checked(confirmation)).toBe(false)
         const approve = namedButton(container, 'Approve')
         expect(held(approve)).toBe(true)
         await React.act(async () => approve.click())
@@ -272,9 +276,7 @@ describe('/device', () => {
         expect(deviceVerifyMock).toHaveBeenCalledWith('AB12CD34')
         expect(held(approve)).toBe(true)
         expect(
-          container.querySelector<HTMLInputElement>(
-            '#device-code-confirmation',
-          )!.checked,
+          checked(container.querySelector('#device-code-confirmation')!),
         ).toBe(false)
         await React.act(async () => approve.click())
         expect(auth.deviceApprove).not.toHaveBeenCalled()
@@ -285,9 +287,8 @@ describe('/device', () => {
         )
         await React.act(async () => approve.click())
         expect(auth.deviceApprove).toHaveBeenCalledWith('AB12CD34', undefined)
-        expect(container.textContent).toContain(
-          'Approved. You can return to your terminal.',
-        )
+        expect(container.textContent).toContain(en['device.result.approved'])
+        expect(container.textContent).toContain(en['device.result.body'])
         expect(container.textContent).not.toContain(
           en['device.approval_warning'],
         )
@@ -404,15 +405,10 @@ describe('/device', () => {
       )
       expect(container.textContent).toContain('Reports')
       expect(container.textContent).not.toContain('Approval code expired')
-      expect(
-        Array.from(container.querySelectorAll('p')).some(
-          (p) => p.textContent === 'Approved. You can return to your terminal.',
-        ),
-      ).toBe(false)
+      expect(container.textContent).not.toContain(en['device.result.approved'])
       expect(held(namedButton(container, 'Approve'))).toBe(true)
       expect(
-        container.querySelector<HTMLInputElement>('#device-code-confirmation')!
-          .checked,
+        checked(container.querySelector('#device-code-confirmation')!),
       ).toBe(true)
     } finally {
       await React.act(async () => root.unmount())
@@ -540,7 +536,7 @@ describe('/device', () => {
                 : 'Unable to verify this request'
         expect(container.textContent).toContain(message)
         expect(container.textContent).not.toContain(
-          'Approved. You can return to your terminal.',
+          en['device.result.approved'],
         )
         expect(container.textContent).not.toContain('Approve')
         await render('reload')
@@ -883,7 +879,10 @@ describe('/device', () => {
     expect(container.querySelector('#device-code-confirmation')).toBeNull()
     expect(container.textContent).toContain(en['device.approval_warning'])
     expect(approve.getAttribute('aria-describedby')).toBe(
-      'device-approval-warning',
+      'device-approval-warning agent-project-error',
+    )
+    expect(container.querySelector('#agent-project-error')?.textContent).toBe(
+      en['device.agent_project_unavailable'],
     )
     const deny = Array.from(container.querySelectorAll('button')).find(
       (button) => buttonLabel(button) === 'Deny',
@@ -1132,12 +1131,9 @@ describe('/device', () => {
     await React.act(async () => {})
 
     expect(container.querySelector('input')?.value).toBe('EF56-GH78')
-    expect(container.querySelectorAll('button')).toHaveLength(2)
-    expect(
-      Array.from(container.querySelectorAll('p')).map(
-        (node) => node.textContent,
-      ),
-    ).not.toContain('Approved. You can return to your terminal.')
+    expect(namedButton(container, 'Approve')).toBeDefined()
+    expect(namedButton(container, 'Deny')).toBeDefined()
+    expect(container.textContent).not.toContain(en['device.result.approved'])
     await React.act(async () => root.unmount())
   })
 
@@ -1234,7 +1230,8 @@ describe('/device', () => {
     await React.act(async () => {})
 
     expect(container.querySelector('input')?.value).toBe('EF56-GH78')
-    expect(container.querySelectorAll('button')).toHaveLength(2)
+    expect(namedButton(container, 'Approve')).toBeDefined()
+    expect(namedButton(container, 'Deny')).toBeDefined()
     expect(container.textContent).not.toContain(
       'Could not save your choice. Please try again.',
     )

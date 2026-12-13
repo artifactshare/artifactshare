@@ -25,23 +25,37 @@ export function SubmitButton({
         )}
         {...props}
       >
-        <span className="grid">
-          <span
-            className={cn('col-start-1 row-start-1', pending && 'invisible')}
-          >
-            {label}
-          </span>
-          <span
-            className={cn('col-start-1 row-start-1', !pending && 'invisible')}
-          >
-            {pendingLabel}
-          </span>
-        </span>
+        <PendingLabel
+          label={label}
+          pendingLabel={pendingLabel}
+          pending={pending}
+        />
         {children}
       </Button>
       <p role="status" className="sr-only">
         {pending ? pendingLabel : null}
       </p>
     </>
+  )
+}
+
+export function PendingLabel({
+  label,
+  pendingLabel,
+  pending,
+}: {
+  label: string
+  pendingLabel: string
+  pending: boolean
+}) {
+  return (
+    <span className="grid">
+      <span className={cn('col-start-1 row-start-1', pending && 'invisible')}>
+        {label}
+      </span>
+      <span className={cn('col-start-1 row-start-1', !pending && 'invisible')}>
+        {pendingLabel}
+      </span>
+    </span>
   )
 }

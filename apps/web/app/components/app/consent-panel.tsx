@@ -58,6 +58,16 @@ export function ConsentErrorAlert({
   )
 }
 
-export function ConsentActions({ children }: { children: ReactNode }) {
-  return <div className="mt-4 flex items-center gap-2.5">{children}</div>
+export function ConsentActions({
+  className,
+  children,
+}: {
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={cn('mt-4 flex items-center gap-2.5', className)}>
+      {children}
+    </div>
+  )
 }
