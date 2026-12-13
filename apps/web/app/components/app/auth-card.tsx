@@ -106,9 +106,14 @@ export function AuthDivider({ children }: { children: ReactNode }) {
   )
 }
 
-export function AuthHint({ children }: { children: ReactNode }) {
+export function AuthHint({
+  children,
+  ...props
+}: Pick<ComponentProps<'p'>, 'id' | 'role' | 'children'>) {
   return (
-    <p className="text-muted-foreground mb-1 text-center text-sm">{children}</p>
+    <p className="text-muted-foreground mb-1 text-center text-sm" {...props}>
+      {children}
+    </p>
   )
 }
 
@@ -116,6 +121,16 @@ export function AuthFootnote({ children }: { children: ReactNode }) {
   return <div className="mt-5">{children}</div>
 }
 
-export function AuthMaintenanceNotice({ children }: { children: ReactNode }) {
-  return <p className="text-muted-foreground mt-4 text-xs">{children}</p>
+export function AuthMaintenanceNotice({
+  id,
+  children,
+}: {
+  id?: string
+  children: ReactNode
+}) {
+  return (
+    <p id={id} className="text-muted-foreground mt-4 text-xs">
+      {children}
+    </p>
+  )
 }

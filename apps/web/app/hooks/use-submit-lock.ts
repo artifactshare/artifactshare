@@ -19,3 +19,29 @@ export function useSubmitLock(pending: boolean, result: unknown) {
     },
   })
 }
+
+export function useClientSubmitLock<Action extends string>() {
+  const held = useRef(false)
+  const [pending, setPending] = useState<Action | null>(null)
+  return {
+    pending,
+    acquire(action: Action) {
+      if (held.current) return false
+      held.current = true
+      setPending(action)
+      return true
+    },
+    release() {
+      held.current = false
+      setPending(null)
+    },
+    formProps: <Props extends { onSubmit: SubmitHandler }>(props: Props) => ({
+      ...props,
+      'aria-busy': pending !== null || undefined,
+      onSubmit: (event: FormEvent<HTMLFormElement>) => {
+        if (held.current) event.preventDefault()
+        else props.onSubmit(event)
+      },
+    }),
+  }
+}

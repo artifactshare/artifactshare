@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { Alert, AlertDescription } from '~/components/ui/alert'
+import { cn } from '~/lib/utils'
 
 export function ConsentDetailList({ children }: { children: ReactNode }) {
   return (
@@ -21,32 +22,52 @@ export function ConsentScopeList({ children }: { children: ReactNode }) {
   return <ul className="m-0 grid gap-0.5 pl-4.5">{children}</ul>
 }
 
-export function ConsentStatusText({ children }: { children: ReactNode }) {
+export function ConsentStatusText({
+  className,
+  ...props
+}: Pick<ComponentProps<'p'>, 'ref' | 'tabIndex' | 'className' | 'children'>) {
   return (
-    <p className="text-muted-foreground mt-2 mb-1 w-full max-w-90 text-left text-sm">
-      {children}
-    </p>
+    <p
+      role="status"
+      className={cn(
+        'text-muted-foreground mt-2 mb-1 w-full max-w-90 text-left text-sm',
+        className,
+      )}
+      {...props}
+    />
   )
 }
 
 export function ConsentErrorAlert({
   id,
+  className,
   children,
 }: {
   id?: string
+  className?: string
   children: ReactNode
 }) {
   return (
     <Alert
       variant="destructive"
       id={id}
-      className="mt-2 mb-1 w-full max-w-90 text-left"
+      className={cn('mt-2 mb-1 w-full max-w-90 text-left', className)}
     >
       <AlertDescription>{children}</AlertDescription>
     </Alert>
   )
 }
 
-export function ConsentActions({ children }: { children: ReactNode }) {
-  return <div className="mt-4 flex items-center gap-2.5">{children}</div>
+export function ConsentActions({
+  className,
+  children,
+}: {
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={cn('mt-4 flex items-center gap-2.5', className)}>
+      {children}
+    </div>
+  )
 }

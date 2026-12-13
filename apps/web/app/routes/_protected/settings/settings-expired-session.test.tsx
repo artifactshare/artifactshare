@@ -749,7 +749,9 @@ describe('an expired session during a confirmation', () => {
         )
         await dom.press(
           await dom.find(() =>
-            dom.byRole(screen.container, 'button', t('signin.otp.send')),
+            dom.byRole(screen.container, 'button', (name) =>
+              name.startsWith(t('signin.otp.send')),
+            ),
           ),
         )
         await dom.fill(
@@ -764,7 +766,9 @@ describe('an expired session during a confirmation', () => {
         )
         await dom.press(
           await dom.find(() =>
-            dom.byRole(screen.container, 'button', t('signin.otp.verify')),
+            dom.byRole(screen.container, 'button', (name) =>
+              name.startsWith(t('signin.otp.verify')),
+            ),
           ),
         )
         await vi.waitFor(() => expect(assign).toHaveBeenCalledTimes(1))

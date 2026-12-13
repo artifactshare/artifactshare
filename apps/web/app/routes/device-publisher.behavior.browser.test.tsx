@@ -71,7 +71,7 @@ test('first client defaults to create-new and labels the requested name', async 
     .element(
       page.getByRole('button', { name: en['device.approve'], exact: true }),
     )
-    .toBeDisabled()
+    .toHaveAttribute('aria-disabled', 'true')
   await page
     .getByRole('checkbox', { name: en['device.code_confirmation'] })
     .click()
@@ -84,7 +84,7 @@ test('first client defaults to create-new and labels the requested name', async 
     .element(
       page.getByRole('button', { name: en['device.approve'], exact: true }),
     )
-    .toBeEnabled()
+    .not.toHaveAttribute('aria-disabled')
   await expect
     .element(
       page.getByRole('radio', {
@@ -147,7 +147,7 @@ test('duplicate names require explicit continuation and an owned client selectio
     .element(
       page.getByRole('button', { name: en['device.approve'], exact: true }),
     )
-    .toBeDisabled()
+    .toHaveAttribute('aria-disabled', 'true')
   await expect
     .element(page.getByText(en['device.publisher.nameHelp']))
     .toBeVisible()
@@ -164,7 +164,7 @@ test('duplicate names require explicit continuation and an owned client selectio
     .element(
       page.getByRole('button', { name: en['device.approve'], exact: true }),
     )
-    .toBeDisabled()
+    .toHaveAttribute('aria-disabled', 'true')
   await page
     .getByRole('radio', { name: en['device.publisher.continue'], exact: true })
     .click()
@@ -172,7 +172,7 @@ test('duplicate names require explicit continuation and an owned client selectio
     .element(
       page.getByRole('button', { name: en['device.approve'], exact: true }),
     )
-    .toBeDisabled()
+    .toHaveAttribute('aria-disabled', 'true')
   await expect
     .element(page.getByText(en['device.publisher.nameHelp']))
     .toBeVisible()
@@ -186,12 +186,24 @@ test('duplicate names require explicit continuation and an owned client selectio
   await expect
     .element(page.getByText(en['device.publisher.client'], { exact: true }))
     .toHaveAttribute('id', 'publisher-client-label')
-  await clientSelect.selectOptions('client1')
+  await page
+    .getByRole('button', { name: en['device.approve'], exact: true })
+    .click({ force: true })
+  await expect.element(clientSelect).toHaveFocus()
+  const required = page.getByText(en['device.publisher.clientRequired'])
+  await expect.element(required).toBeVisible()
+  await expect
+    .element(clientSelect)
+    .toHaveAttribute('aria-describedby', required.element().id)
+  expect(transport.deviceApprove).not.toHaveBeenCalled()
+  await clientSelect.click()
+  await page.getByRole('option', { name: 'Employee dashboard' }).click()
+  await expect.element(required).not.toBeInTheDocument()
   await expect
     .element(
       page.getByRole('button', { name: en['device.approve'], exact: true }),
     )
-    .toBeEnabled()
+    .not.toHaveAttribute('aria-disabled')
   await page
     .getByRole('button', { name: en['device.approve'], exact: true })
     .click()
@@ -210,7 +222,7 @@ test('existing clients keep new-client approval deliberate even without a duplic
     .element(
       page.getByRole('button', { name: en['device.approve'], exact: true }),
     )
-    .toBeDisabled()
+    .toHaveAttribute('aria-disabled', 'true')
   await page
     .getByRole('radio', { name: en['device.publisher.new'], exact: true })
     .click()
@@ -218,7 +230,7 @@ test('existing clients keep new-client approval deliberate even without a duplic
     .element(
       page.getByRole('button', { name: en['device.approve'], exact: true }),
     )
-    .toBeEnabled()
+    .not.toHaveAttribute('aria-disabled')
 })
 
 test('denial does not require a client choice or code confirmation', async () => {
@@ -227,4 +239,64 @@ test('denial does not require a client choice or code confirmation', async () =>
     .getByRole('button', { name: en['device.deny'], exact: true })
     .click()
   expect(transport.deviceDeny).toHaveBeenCalledWith('ABCD1234')
+})
+
+test('deciding holds the client choice', async () => {
+  await render([{ id: 'client1', name: 'Employee dashboard' }])
+  await page
+    .getByRole('checkbox', { name: en['device.code_confirmation'] })
+    .click()
+  await page
+    .getByRole('radio', { name: en['device.publisher.continue'], exact: true })
+    .click()
+  const clientSelect = page.getByRole('combobox', {
+    name: en['device.publisher.client'],
+    exact: true,
+  })
+  await clientSelect.click()
+  await page.getByRole('option', { name: 'Employee dashboard' }).click()
+  transport.deviceApprove.mockReturnValue(new Promise(() => {}))
+  await page
+    .getByRole('button', { name: en['device.approve'], exact: true })
+    .click()
+  await expect
+    .element(page.getByRole('button', { name: en['device.approving'] }))
+    .toBeVisible()
+  await expect
+    .element(
+      page.getByRole('radio', {
+        name: en['device.publisher.new'],
+        exact: true,
+      }),
+    )
+    .toBeDisabled()
+  await expect.element(clientSelect).toBeDisabled()
+  await expect
+    .element(
+      page.getByRole('checkbox', { name: en['device.code_confirmation'] }),
+    )
+    .toBeDisabled()
+})
+
+test('a held approval without a client choice says what to choose', async () => {
+  await render([{ id: 'client1', name: 'Other dashboard' }])
+  await page
+    .getByRole('checkbox', { name: en['device.code_confirmation'] })
+    .click()
+  await page
+    .getByRole('button', { name: en['device.approve'], exact: true })
+    .click({ force: true })
+  const required = page.getByText(en['device.publisher.choiceRequired'])
+  await expect.element(required).toBeVisible()
+  await expect
+    .element(
+      page.getByRole('radio', {
+        name: en['device.publisher.new'],
+        exact: true,
+      }),
+    )
+    .toHaveFocus()
+  await expect
+    .element(page.getByRole('radiogroup'))
+    .toHaveAttribute('aria-describedby', required.element().id)
 })
