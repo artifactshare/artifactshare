@@ -1,3 +1,4 @@
+import axe from 'axe-core'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -79,3 +80,44 @@ for (const density of ['panel', 'popover'] as const) {
     },
   )
 }
+
+test.each(['light', 'dark'] as const)(
+  'the Current badge on the displayed row keeps text contrast (%s)',
+  async (theme) => {
+    const previousTheme = document.documentElement.dataset.theme
+    document.documentElement.dataset.theme = theme
+    try {
+      const host = document.createElement('div')
+      host.className = 'bg-background p-4'
+      host.style.width = '320px'
+      document.body.appendChild(host)
+      root = createRoot(host)
+      root.render(
+        <VersionRows
+          locale="en"
+          t={bindI18n('en').t}
+          versions={[
+            {
+              id: 'v2',
+              ordinal: 2,
+              createdAt: '2026-09-01T00:00:00Z',
+              sizeBytes: 100,
+              isCurrent: true,
+              isDisplayed: true,
+            },
+          ]}
+        />,
+      )
+      await vi.waitFor(() =>
+        expect(host.textContent).toContain(bindI18n('en').t('history.current')),
+      )
+      await waitForBrowserLayout()
+      const results = await axe.run(host, { runOnly: ['color-contrast'] })
+      expect(results.violations).toEqual([])
+    } finally {
+      if (previousTheme === undefined)
+        delete document.documentElement.dataset.theme
+      else document.documentElement.dataset.theme = previousTheme
+    }
+  },
+)
