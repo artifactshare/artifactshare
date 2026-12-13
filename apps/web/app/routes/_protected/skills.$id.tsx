@@ -168,6 +168,7 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
                     skillId={skill.id}
                     mine={skill.mine}
                     canUpdate={page.canChangeSource}
+                    followsSource={page.source !== null}
                     people={page.maintainers}
                   />
                 </section>

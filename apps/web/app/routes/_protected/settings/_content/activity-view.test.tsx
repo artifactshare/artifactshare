@@ -312,3 +312,36 @@ test.each(['en', 'ja'] as const)(
     }
   },
 )
+
+test.each(['en', 'ja'] as const)(
+  'names the skill, the previous owner, the new owner, and whether the previous owner stayed: %s',
+  (locale) => {
+    language.locale = locale
+    try {
+      const html = renderActivity({
+        events: [
+          event('skill.owner.transfer', {
+            subject: user('bot1', 'Report bot', 'bot1@bots.example'),
+            detail: {
+              name: 'minutes',
+              from: 'sato@example.com',
+              to: 'bot1@bots.example',
+              keptPrevious: true,
+            },
+          }),
+        ],
+        total: 1,
+        page: 1,
+      })
+      expect(html).toContain(
+        t(locale, 'team.activity.action.skill.owner.transfer'),
+      )
+      expect(html).not.toContain('skill.owner.transfer<')
+      expect(html).toContain(
+        `>minutes · sato@example.com → Report bot · ${t(locale, 'team.activity.skill.keptPrevious')}<`,
+      )
+    } finally {
+      language.locale = 'ja'
+    }
+  },
+)
