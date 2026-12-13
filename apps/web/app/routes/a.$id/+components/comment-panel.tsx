@@ -59,6 +59,7 @@ import { restoreViewerPanelFocus } from './viewer-dom'
 import { compareCommentThreads } from './comment-order'
 import type { NewCommentMessage } from '~/lib/viewer-revisit'
 import { NewCommentBadge } from './new-comment-badge'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 type CommentFilter = 'open' | 'all' | 'resolved'
 type TargetThreadScroll = 'center' | 'start'
@@ -555,7 +556,7 @@ function NewThreadComposer({
           aria-keyshortcuts="Meta+Enter Control+Enter"
           variant="default"
           size="sm"
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          className={lockedClassName}
           disabled={!body.trim()}
           aria-disabled={pending || undefined}
           aria-busy={pending || undefined}

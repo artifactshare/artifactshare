@@ -25,6 +25,7 @@ import {
 } from '~/lib/title-override'
 import { cn } from '~/lib/utils'
 import type { useEditTitle } from '../+hooks/use-edit-title'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 const headingClassName =
   'm-0 min-w-0 flex-1 [font:inherit] max-phone:overflow-hidden'
@@ -232,7 +233,7 @@ function TitleForm({
         size="icon-sm"
         aria-label={t('confirm.cancel')}
         aria-disabled={pending || undefined}
-        className="max-phone:size-8 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        className={`max-phone:size-8 ${lockedClassName}`}
         onMouseDown={(event) => event.preventDefault()}
         onClick={cancel}
       >

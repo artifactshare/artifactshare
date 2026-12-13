@@ -16,9 +16,7 @@ import { describedBy } from '~/lib/described-by'
 import { buildShareableUrl } from '~/lib/share-url'
 import { cn } from '~/lib/utils'
 import { dialogNoteWarnClassName } from './dialog-note-styles'
-
-const lockedClassName =
-  'aria-disabled:pointer-events-none aria-disabled:opacity-50'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 export function VisibilityDialogActions({
   formId,

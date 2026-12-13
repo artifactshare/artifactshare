@@ -51,6 +51,7 @@ import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import { isPlanInTier, planTier } from '~/lib/plan-tier'
 import { cn } from '~/lib/utils'
 import { describedBy } from '~/lib/described-by'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 export interface ExternalAccessLoaderData {
   policy: WorkspaceLinkPolicy
@@ -393,7 +394,7 @@ function SaveRow({
             size="sm"
             variant="outline"
             aria-disabled={pending || undefined}
-            className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+            className={`${lockedClassName} max-sm:min-h-11`}
             onClick={onDiscard}
           >
             {t('externalAccess.discard')}

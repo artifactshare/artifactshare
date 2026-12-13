@@ -49,6 +49,7 @@ import {
   titleOverrideFormSchema,
   titleOverrideUnchanged,
 } from '~/lib/title-override'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 export type FileRowAction = 'rename' | 'move' | 'visibility' | 'remove'
 
@@ -289,7 +290,7 @@ function RenameDialog({
               type="button"
               variant="outline"
               aria-disabled={pending || undefined}
-              className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+              className={`${lockedClassName} max-sm:min-h-11`}
               onClick={close}
             >
               {t('confirm.cancel')}

@@ -9,6 +9,7 @@ import { useDebouncedRequest } from '~/hooks/use-debounced-request'
 import { useT } from '~/hooks/use-t'
 import { PROJECT_CANDIDATE_SEARCH_THRESHOLD } from '~/lib/project-candidates'
 import { cn } from '~/lib/utils'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 export type ProjectCandidateOption = {
   id: string
@@ -437,7 +438,7 @@ function CompactProjectList({
               className={cn(
                 'border-border bg-background min-h-11 w-full rounded-lg border px-3 py-2 text-left outline-none',
                 'hover:bg-muted focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 active:translate-y-px',
-                'aria-disabled:pointer-events-none aria-disabled:opacity-50',
+                lockedClassName,
                 selected && 'border-ring bg-muted',
               )}
               onClick={() => onChange(project)}

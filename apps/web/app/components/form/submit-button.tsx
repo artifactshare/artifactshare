@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react'
 import { Button } from '~/components/ui/button'
 import { cn } from '~/lib/utils'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 export function SubmitButton({
   label,
@@ -19,10 +20,7 @@ export function SubmitButton({
       <Button
         type="submit"
         aria-disabled={pending || undefined}
-        className={cn(
-          'aria-disabled:pointer-events-none aria-disabled:opacity-50',
-          className,
-        )}
+        className={cn(lockedClassName, className)}
         {...props}
       >
         <PendingLabel

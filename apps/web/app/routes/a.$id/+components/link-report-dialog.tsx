@@ -43,6 +43,7 @@ import {
   linkReportNoteLength,
   sendLinkReport,
 } from '~/lib/link-report'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 type SubmitLock = ReturnType<typeof useClientSubmitLock<'send'>>
 
@@ -270,7 +271,7 @@ function ReportForm({
           type="button"
           variant="outline"
           aria-disabled={pending || undefined}
-          className={`aria-disabled:pointer-events-none aria-disabled:opacity-50 ${footerButtonClassName}`}
+          className={`${lockedClassName} ${footerButtonClassName}`}
           onClick={onCancel}
         >
           {t('confirm.cancel')}

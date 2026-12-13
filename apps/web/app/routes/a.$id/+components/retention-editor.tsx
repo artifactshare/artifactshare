@@ -49,9 +49,7 @@ import {
   retentionFormSchema,
   saveRetention,
 } from './retention-request'
-
-const lockedClassName =
-  'aria-disabled:pointer-events-none aria-disabled:opacity-50'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 type Problem = ReturnType<typeof useProblemFocus>
 

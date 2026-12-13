@@ -11,6 +11,7 @@ import type { VersionRow } from './version-history-types'
 import { VersionRows } from './version-rows'
 import { AppSidePanel } from '~/components/app/app-side-panel'
 import { restoreViewerPanelFocus } from './viewer-dom'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 export type { VersionRow } from './version-history-types'
 export { VersionWidget } from './version-widget'
@@ -109,7 +110,7 @@ export function HistoryPanel({
             size="md"
             aria-label={t('common.close')}
             aria-disabled={retentionPending || undefined}
-            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            className={lockedClassName}
           />
         </SheetClose>
       </SheetHeader>
