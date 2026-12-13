@@ -325,6 +325,7 @@ test.each(['en', 'ja'] as const)(
             detail: {
               name: 'minutes',
               from: 'sato@example.com',
+              fromName: 'Sato',
               to: 'bot1@bots.example',
               keptPrevious: true,
             },
@@ -338,7 +339,7 @@ test.each(['en', 'ja'] as const)(
       )
       expect(html).not.toContain('skill.owner.transfer<')
       expect(html).toContain(
-        `>minutes · sato@example.com → Report bot · ${t(locale, 'team.activity.skill.keptPrevious')}<`,
+        `>minutes · ${t(locale, 'team.activity.skill.keptPrevious')} · Sato → Report bot<`,
       )
     } finally {
       language.locale = 'ja'

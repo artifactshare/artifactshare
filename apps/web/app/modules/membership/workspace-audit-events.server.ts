@@ -115,6 +115,7 @@ export async function loadAuditEventsPage(
           name: stringValue('name'),
           email: stringValue('email'),
           from: stringValue('from'),
+          fromName: stringValue('from_name'),
           to: stringValue('to'),
           fromRole: stringValue('from_role'),
           toRole: stringValue('to_role'),

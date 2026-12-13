@@ -474,6 +474,7 @@ test('records one audit event naming the skill, both owners, and whether the pre
         name: 'notes',
         skill_id: skillId,
         from: 'owner@example.com',
+        from_name: OWNER_NAME,
         from_user_id: 'owner',
         to: 'member@example.com',
         kept_previous: true,
@@ -488,6 +489,7 @@ test('records one audit event naming the skill, both owners, and whether the pre
     detail: {
       name: 'notes',
       from: 'owner@example.com',
+      fromName: OWNER_NAME,
       to: 'member@example.com',
       keptPrevious: true,
     },

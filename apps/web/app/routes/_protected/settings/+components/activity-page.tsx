@@ -306,8 +306,8 @@ function subjectText(
     case 'skill.owner.transfer':
       return [
         d.name,
-        `${d.from ?? '—'} → ${user ?? d.to ?? '—'}`,
         d.keptPrevious ? t('team.activity.skill.keptPrevious') : null,
+        `${d.fromName ?? d.from ?? '—'} → ${user ?? d.to ?? '—'}`,
       ]
         .filter(Boolean)
         .join(' · ')

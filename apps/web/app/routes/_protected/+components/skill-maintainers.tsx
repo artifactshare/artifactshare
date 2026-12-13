@@ -334,15 +334,7 @@ function TransferOwnerDialog({
       awaitResult
       returnFocusId={TRANSFER_BUTTON_ID}
       title={t('skills.detail.maintainers.transfer')}
-      description={[
-        t('skills.detail.maintainers.transferDialog.body'),
-        followsSource
-          ? t('skills.detail.maintainers.transferDialog.following')
-          : null,
-        mine ? t('skills.detail.maintainers.transferDialog.mine') : null,
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      description={t('skills.detail.maintainers.transferDialog.body')}
       action={t('skills.detail.maintainers.transferDialog.action')}
       pending={saving}
       pendingLabel={t('skills.detail.maintainers.transferDialog.pending')}
@@ -374,6 +366,18 @@ function TransferOwnerDialog({
               })}
             </Label>
           </div>
+          {followsSource || mine ? (
+            <ul className="text-muted-foreground m-0 flex list-disc flex-col gap-[var(--spacing-1)] pl-[var(--spacing-5)] text-sm">
+              {followsSource ? (
+                <li>
+                  {t('skills.detail.maintainers.transferDialog.following')}
+                </li>
+              ) : null}
+              {mine ? (
+                <li>{t('skills.detail.maintainers.transferDialog.mine')}</li>
+              ) : null}
+            </ul>
+          ) : null}
           <ChangeError errorKey={errorKey} />
         </>
       }

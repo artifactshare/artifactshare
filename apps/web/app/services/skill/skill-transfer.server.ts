@@ -154,7 +154,7 @@ function transferQueries(
             eb.val('skill.owner.transfer').as('type'),
             eb.val('user').as('subject_type'),
             'recipient.id as subject_id',
-            sql<string>`json_object('name', ${skill.skill_name}, 'skill_id', ${skill.id}, 'from', ${from.email}, 'from_user_id', ${from.id}, 'to', recipient.email, 'kept_previous', json(${input.keepPrevious ? 'true' : 'false'}))`.as(
+            sql<string>`json_object('name', ${skill.skill_name}, 'skill_id', ${skill.id}, 'from', ${from.email}, 'from_name', ${displayName(from)}, 'from_user_id', ${from.id}, 'to', recipient.email, 'kept_previous', json(${input.keepPrevious ? 'true' : 'false'}))`.as(
               'payload',
             ),
             eb.val(at).as('created_at'),
