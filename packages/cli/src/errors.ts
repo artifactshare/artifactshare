@@ -102,11 +102,14 @@ export function mapApiError(
 ): CliError {
   const { code: apiCode, rawCode, message: apiMessage } = apiError(body)
   const skillError = apiCode ? SKILL_API_ERRORS.get(apiCode) : undefined
-  if (skillError)
+  if (skillError) {
+    const raw = isRecord(body) && isRecord(body.error) ? body.error : undefined
     return cliError({
       ...skillError,
       message: apiMessage ?? skillError.message,
+      ...(raw && isRecord(raw.details) ? { details: raw.details } : {}),
     })
+  }
   if (
     status === 409 &&
     apiCode === 'key-visibility-mismatch' &&
@@ -1197,7 +1200,32 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
       message:
         "Only the skill's owner, its maintainers, and workspace admins can change this skill.",
       why: 'You can open this skill, but you are not its owner, one of its maintainers, or an admin of its workspace. Seeing a skill does not let you change it.',
-      hint: 'Ask the owner the error message names to add you as a maintainer, or run skill publish <folder> without --to to publish your own skill.',
+      hint: 'Run skill maintainers list <skill> to see who can update it, and ask the owner to add you with skill maintainers add, or run skill publish <folder> without --to to publish your own skill.',
+      agentRecoverable: false,
+      requiresHuman: true,
+      recovery: { kind: 'ask_human' },
+    },
+  ],
+  [
+    'skill_maintainer_not_found',
+    {
+      code: 'skill_maintainer_not_found',
+      message:
+        "No active member or bot of the skill's workspace has that email or user ID.",
+      why: "Maintainers are active members or bots of the skill's workspace.",
+      hint: 'Check the email or user ID, or ask a workspace admin to invite the person first.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
+    'skill_maintainer_cannot_open',
+    {
+      code: 'skill_maintainer_cannot_open',
+      message: 'That person cannot open this skill.',
+      why: 'A maintainer must be able to open the skill.',
+      hint: 'Share the skill with them, for example with the whole workspace, then add them again.',
       agentRecoverable: false,
       requiresHuman: true,
       recovery: { kind: 'ask_human' },

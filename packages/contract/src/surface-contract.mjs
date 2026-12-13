@@ -175,6 +175,10 @@ export const CLI_README_COMMANDS = [
     "Show the defaults your AI looks through for a project (`--project`) or a post outside a project, and which one applies (`data.effective`); set or clear a project's default skill (`--project`; its managers or a workspace admin) or your own, or the workspace's (`--workspace`; workspace admins)",
   ],
   [
+    'skill maintainers list / add / remove <skill>',
+    'Show who can update a skill: its owner, its maintainers, and workspace admins; add or remove a maintainer by email or user ID (the owner or a workspace admin; the person must be able to open the skill)',
+  ],
+  [
     'skill list',
     'List the skills you can open, with who can use each, where it is a default, how many files you can open were made with it, and the skill your AI uses when the project you post to has no default (`data.default_chain`). Works only where the workspace has skills turned on',
   ],

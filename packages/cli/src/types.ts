@@ -126,6 +126,7 @@ export type CliCommand =
   | 'skill default'
   | 'skill list'
   | 'skill show'
+  | 'skill maintainers'
   | 'skill init'
   | 'move'
   | 'ai-tools'

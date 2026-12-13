@@ -18,6 +18,8 @@ import {
   ResolveResponseSchema,
   SkillDefaultChainResponseSchema,
   SkillListResponseSchema,
+  SkillMaintainerChangeResponseSchema,
+  SkillMaintainersResponseSchema,
   SkillShowResponseSchema,
   type ArtifactDeleteResponse,
   type ArtifactReadResponse,
@@ -27,6 +29,8 @@ import {
   type SkillAudience,
   type SkillDefaultChain,
   type SkillDefaultPlace,
+  type SkillMaintainersResponse,
+  type SkillPerson,
 } from '@artifactshare/contract'
 import { serviceError } from './errors.js'
 import { isContract, isRecord } from './validators.js'
@@ -212,6 +216,7 @@ const HUMAN_RENDERERS: Record<string, (data: unknown) => string> = {
   'skill list': skillListHumanOutput,
   'skill show': skillShowHumanOutput,
   'skill default': skillDefaultHumanOutput,
+  'skill maintainers': skillMaintainersHumanOutput,
   'skill init': skillInitHumanOutput,
 }
 
@@ -365,6 +370,50 @@ const CHAIN_LEVELS = [
   ['user', 'Your default'],
   ['workspace', 'Workspace default'],
 ] as const
+
+function personText(person: SkillPerson): string {
+  const name = person.name?.trim()
+  const who = name ? `${name} <${person.email}>` : person.email
+  return person.kind === 'bot' ? `${who} (bot)` : who
+}
+
+function maintainersText(data: SkillMaintainersResponse): string {
+  const lines = [
+    `Who can update "${data.skill.name}"`,
+    `  Owner: ${personText(data.owner)}`,
+    data.maintainers.length === 0
+      ? '  Maintainers: none'
+      : `  Maintainers:\n${data.maintainers.map((person) => `    ${personText(person)} (${person.id})`).join('\n')}`,
+    '  Workspace admins can also update it.',
+  ]
+  if (!data.can_manage)
+    lines.push(
+      '',
+      "Only the skill's owner and workspace admins can add or remove maintainers.",
+    )
+  return `${lines.join('\n')}\n`
+}
+
+function skillMaintainersHumanOutput(data: unknown): string {
+  const action = isRecord(data) && data.action === 'remove' ? 'remove' : 'add'
+  if (isContract(SkillMaintainerChangeResponseSchema, data)) {
+    const who = data.person ? personText(data.person) : 'That person'
+    const head =
+      action === 'add'
+        ? data.changed
+          ? `Added ${who} as a maintainer.`
+          : data.person?.id === data.owner.id
+            ? `${who} owns the skill; nothing changed.`
+            : `${who} is already a maintainer; nothing changed.`
+        : data.changed
+          ? `Removed ${who} as a maintainer.`
+          : `${who} is not a maintainer; nothing changed.`
+    return `${head}\n\n${maintainersText(data)}`
+  }
+  if (isContract(SkillMaintainersResponseSchema, data))
+    return maintainersText(data)
+  return jsonHumanOutput(data)
+}
 
 function skillDefaultHumanOutput(data: unknown): string {
   if (!isContract(SkillDefaultChainResponseSchema, data))

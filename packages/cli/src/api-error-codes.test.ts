@@ -126,6 +126,8 @@ const CLI_ERROR_CODES_BY_API_CODE = {
   'skill-has-no-source': ['service_error', 'validation_failed'],
   'skill-source-invalid': ['skill_source_invalid'],
   'skill-source-unavailable': ['skill_source_unavailable'],
+  skill_maintainer_cannot_open: ['skill_maintainer_cannot_open'],
+  skill_maintainer_not_found: ['skill_maintainer_not_found'],
   skill_write_forbidden: ['skill_write_forbidden'],
   'source-unavailable': [
     'service_error',

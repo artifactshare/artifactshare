@@ -58,6 +58,7 @@ import {
   skillDefaultRunner,
   skillListRunner,
   skillShowRunner,
+  skillMaintainersRunner,
   skillInitRunner,
   updateRunner,
   appendRunner,
@@ -2075,7 +2076,7 @@ Common failures:
   skill_source_unavailable The repository is private or missing; publish the folder from this machine
   key_kind_mismatch      Another artifact you shared uses the skill name as its --key
   target_not_found       Pass a skill ID or URL to --to
-  skill_write_forbidden  Only the skill's owner, its maintainers, and workspace admins add versions; ask the owner the message names
+  skill_write_forbidden  Only the skill's owner, its maintainers, and workspace admins add versions; run skill maintainers list <skill>, then ask the owner
   project_not_found      Run projects list --json, then retry with --project <id>`,
 })
 
@@ -2307,6 +2308,43 @@ Common failures:
   target_not_found       The skill is not one this account can open; run skill list`,
 })
 
+const skillMaintainersDefinition = define({
+  name: 'maintainers',
+  description:
+    'See who can update a skill, and add or remove its maintainers: people and bots who, besides the owner, can add versions, change its settings, and delete it.',
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    action: { type: 'positional', description: 'list, add, or remove' },
+    skill: {
+      type: 'positional',
+      required: false,
+      description: 'Skill ID or URL, from skill list',
+    },
+    person: {
+      type: 'positional',
+      required: false,
+      description: 'Email or user ID of a member or bot, for add and remove',
+    },
+  },
+  examples: `npx --yes @artifactshare/cli skill maintainers list <skill-id>
+npx --yes @artifactshare/cli skill maintainers add <skill-id> teammate@example.com --json
+npx --yes @artifactshare/cli skill maintainers remove <skill-id> teammate@example.com --json
+
+A skill is updated only by its owner, its maintainers, and the workspace's
+admins. list prints data.owner and data.maintainers; admins are not listed.
+data.can_manage says whether you may add and remove maintainers: only the
+owner and workspace admins can. add takes an active member or bot of the
+skill's workspace who can open the skill. Adding a maintainer again, or
+removing someone who is not one, changes nothing: data.changed is false.
+
+Common failures:
+  forbidden                    Only the owner and workspace admins change maintainers; ask the owner the message names
+  skill_maintainer_not_found   No active member or bot of the workspace has that email or user ID
+  skill_maintainer_cannot_open The person cannot open the skill; share it with them first
+  target_not_found             The skill is not one this account can open; run skill list`,
+})
+
 const skillInitDefinition = define({
   name: 'init',
   description:
@@ -2353,6 +2391,10 @@ const skillDefinition = define({
     default: lazyCommand(skillDefaultDefinition, skillDefaultRunner),
     list: lazyCommand(skillListDefinition, skillListRunner),
     show: lazyCommand(skillShowDefinition, skillShowRunner),
+    maintainers: lazyCommand(
+      skillMaintainersDefinition,
+      skillMaintainersRunner,
+    ),
     init: lazyCommand(skillInitDefinition, skillInitRunner),
   },
   examples: `npx --yes @artifactshare/cli skill list
