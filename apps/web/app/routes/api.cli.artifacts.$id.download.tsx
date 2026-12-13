@@ -1,3 +1,4 @@
+import { rawFileResponse } from '~/lib/raw-file-response'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import {
   ArtifactIdParamsSchema,
@@ -58,17 +59,7 @@ export async function loader({
         )
       if (!result.object.body)
         return new Response('Source unavailable', { status: 409 })
-      return new Response(result.object.body, {
-        headers: {
-          'content-type': result.file.content_type,
-          'content-length': String(result.object.size),
-          'content-disposition': 'attachment',
-          'x-content-type-options': 'nosniff',
-          'cache-control': 'private, no-store',
-          'content-security-policy':
-            "default-src 'none'; frame-ancestors 'none'; form-action 'none'",
-        },
-      })
+      return rawFileResponse(result.object.body, result.object.size)
     }
     const authority = cliAgentAuthority(resolved)
     const agentRead =

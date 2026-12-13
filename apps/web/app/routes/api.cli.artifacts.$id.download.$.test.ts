@@ -156,7 +156,9 @@ describe('/api/cli/artifacts/:id/download/*', () => {
     } as never)
 
     expect(response.status).toBe(200)
-    expect(response.headers.get('content-type')).toBe('text/javascript')
+    expect(response.headers.get('content-type')).toBe(
+      'application/octet-stream',
+    )
     expect(response.headers.get('content-length')).toBe('14')
     expectDownloadSecurityHeaders(response)
     expect(await response.text()).toBe('console.log(1)')
@@ -174,7 +176,7 @@ describe('/api/cli/artifacts/:id/download/*', () => {
     ['text/html', '<script>alert(1)</script>'],
     ['image/svg+xml', '<svg><script>alert(1)</script></svg>'],
   ])(
-    'returns active MIME %s with download security headers',
+    'returns stored %s bytes as an opaque attachment',
     async (contentType, body) => {
       getCliDownloadFileMock.mockResolvedValue({
         kind: 'ok',
@@ -190,7 +192,9 @@ describe('/api/cli/artifacts/:id/download/*', () => {
         context: routeContext({ user: viewer, cliAuthority: authority }),
         params: { id: 'site123abc', '*': 'index' },
       } as never)
-      expect(response.headers.get('content-type')).toBe(contentType)
+      expect(response.headers.get('content-type')).toBe(
+        'application/octet-stream',
+      )
       expect(response.headers.get('content-length')).toBe(String(body.length))
       expect(await response.text()).toBe(body)
       expectDownloadSecurityHeaders(response)

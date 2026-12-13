@@ -79,6 +79,9 @@ describe('/api/cli/artifacts/:id/download', () => {
       ),
     } as never)
     expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe(
+      'application/octet-stream',
+    )
     expect(response.headers.get('content-disposition')).toBe('attachment')
     expect(response.headers.get('cache-control')).toContain('no-store')
     expect(response.headers.get('x-content-type-options')).toBe('nosniff')
