@@ -1,5 +1,7 @@
+import type { FormError } from '@conform-to/react/future'
 import { z } from 'zod'
 import type { TKey } from '~/i18n/messages'
+import { sendJson, type RequestFailure } from '~/lib/json-request'
 import { characterCount } from '~/lib/text-length'
 
 export const LINK_REPORT_REASONS = [
@@ -34,3 +36,29 @@ const linkReportFields = {
 }
 
 export const linkReportSchema = z.strictObject(linkReportFields)
+
+export const linkReportFormSchema = z.object(linkReportFields)
+
+export function sendLinkReport(
+  shareableId: string,
+  { reason, note }: z.output<typeof linkReportFormSchema>,
+): Promise<RequestFailure | null> {
+  return sendJson(
+    `/api/shareables/${encodeURIComponent(shareableId)}/report`,
+    'POST',
+    { reason, note: note ?? undefined },
+  )
+}
+
+export function linkReportError(
+  failure: RequestFailure,
+): Partial<FormError<TKey[]>> {
+  if (failure === 'offline') return { formErrors: ['form.offline'] }
+  if (failure.status === 400)
+    return { formErrors: ['vw.linkSafety.reportInvalid'] }
+  if (failure.status === 403)
+    return { formErrors: ['vw.linkSafety.reportForbidden'] }
+  if (failure.status === 404)
+    return { formErrors: ['vw.linkSafety.reportNotFound'] }
+  return { formErrors: ['vw.linkSafety.reportError'] }
+}
