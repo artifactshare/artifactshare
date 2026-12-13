@@ -12,6 +12,21 @@ import {
   landingTitleClassName,
 } from '~/components/app/landing-styles'
 
+function FixtureDecisionLabel({
+  label,
+  pendingLabel,
+}: {
+  label: string
+  pendingLabel: string
+}) {
+  return (
+    <span className="grid">
+      <span className="col-start-1 row-start-1">{label}</span>
+      <span className="invisible col-start-1 row-start-1">{pendingLabel}</span>
+    </span>
+  )
+}
+
 export function FocusedDeviceFixture() {
   return (
     <LandingShell data-regression-region="main">
@@ -28,8 +43,10 @@ export function FocusedDeviceFixture() {
           <Input
             id="fixture-device-code"
             defaultValue="ABCD-1234"
-            inputMode="text"
-            autoComplete="one-time-code"
+            autoComplete="off"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
             className="h-14 text-center font-mono text-2xl"
           />
         </Field>
@@ -68,11 +85,22 @@ export function FocusedDeviceFixture() {
           </Stack>
         </div>
         <ConsentActions>
-          <Button type="button" disabled data-regression-primary="approve">
-            Approve
+          <Button
+            type="button"
+            aria-disabled
+            className="aria-disabled:opacity-50"
+            data-regression-primary="approve"
+          >
+            <FixtureDecisionLabel
+              label={en['device.approve']}
+              pendingLabel={en['device.approving']}
+            />
           </Button>
           <Button type="button" variant="outline">
-            Deny
+            <FixtureDecisionLabel
+              label={en['device.deny']}
+              pendingLabel={en['device.denying']}
+            />
           </Button>
         </ConsentActions>
       </LandingHero>
