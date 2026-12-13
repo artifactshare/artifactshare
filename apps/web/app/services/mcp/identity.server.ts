@@ -39,6 +39,14 @@ export async function loadMcpUser(
   db: Kysely<DB>,
   userId: string,
 ): Promise<McpUser | null> {
+  const user = await loadWorkspaceUser(db, userId)
+  return user?.kind === 'bot' ? null : user
+}
+
+export async function loadWorkspaceUser(
+  db: Kysely<DB>,
+  userId: string,
+): Promise<McpUser | null> {
   const row = await db
     .selectFrom('users')
     .innerJoin('workspaces', 'workspaces.id', 'users.workspace_id')
@@ -77,9 +85,14 @@ export async function loadMcpUser(
       'workspaces.self_upload_enabled as self_upload_enabled',
     ])
     .where('users.id', '=', userId)
+    .where((eb) =>
+      eb.or([
+        eb('users.kind', '=', 'human'),
+        eb('users.bot_stopped_at', 'is', null),
+      ]),
+    )
     .executeTakeFirst()
   if (!row) return null
-  if (row.kind === 'bot') return null
   return {
     kind: row.kind,
     id: row.id,

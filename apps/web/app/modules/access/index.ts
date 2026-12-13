@@ -8,6 +8,7 @@ export {
 export {
   findWritableShareable,
   hasShareableOwnerAuthority,
+  heldShareable,
   isBotOwnedArtifactAdmin,
   ownedShareables,
   skillMaintainerManagerSql,

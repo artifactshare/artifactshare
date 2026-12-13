@@ -153,6 +153,8 @@ export async function loadAuditEventsPage(
           skillVersion: typeof raw?.number === 'number' ? raw.number : null,
           skillSource: stringValue('source'),
           defaultLevel: stringValue('level'),
+          keptPrevious:
+            typeof raw?.kept_previous === 'boolean' ? raw.kept_previous : null,
         },
       }
     }),

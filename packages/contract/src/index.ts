@@ -160,6 +160,9 @@ export const ApiErrorCodeSchema = z.enum([
   'skill-source-unavailable',
   'skill_maintainer_cannot_open',
   'skill_maintainer_not_found',
+  'skill_recipient_cannot_open',
+  'skill_recipient_needs_project',
+  'skill_recipient_not_found',
   'skill_write_forbidden',
   'source-unavailable',
   'storage-failed',
@@ -2180,7 +2183,7 @@ export const SkillMaintainersResponseSchema = z
     can_manage: z
       .boolean()
       .describe(
-        'You may add and remove maintainers: you own the skill or administer its workspace.',
+        'You may add and remove maintainers and transfer the skill: you own it or administer its workspace.',
       ),
   })
   .describe(
@@ -2212,3 +2215,24 @@ export const SkillMaintainerChangeResponseSchema =
 export type SkillMaintainerChangeResponse = z.infer<
   typeof SkillMaintainerChangeResponseSchema
 >
+
+export const SkillTransferRequestSchema = z.object({
+  to: stringId.describe('Email or user ID of the new owner.'),
+  keep_previous: z
+    .boolean()
+    .optional()
+    .describe('Keep the previous owner as a maintainer. Defaults to true.'),
+})
+export type SkillTransferRequest = z.infer<typeof SkillTransferRequestSchema>
+
+export const SkillTransferResponseSchema =
+  SkillMaintainersResponseSchema.extend({
+    changed: z
+      .boolean()
+      .describe('false when the person already owns the skill.'),
+    previous_owner: SkillPersonSchema,
+    kept_previous: z
+      .boolean()
+      .describe('The previous owner is now one of the maintainers.'),
+  })
+export type SkillTransferResponse = z.infer<typeof SkillTransferResponseSchema>

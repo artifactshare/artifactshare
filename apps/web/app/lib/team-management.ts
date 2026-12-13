@@ -92,6 +92,7 @@ export interface AuditEventEntry {
     skillVersion?: number | null
     skillSource?: string | null
     defaultLevel?: string | null
+    keptPrevious?: boolean | null
   }
 }
 

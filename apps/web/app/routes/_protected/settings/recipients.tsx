@@ -10,7 +10,7 @@ import {
   viewerControlsBot,
 } from '~/modules/membership'
 import { requireWorkspaceAdmin } from '~/modules/access'
-import { searchSkillMaintainerCandidates } from '~/services/skill/skill-maintainers.server'
+import { searchSkillCandidates } from '~/services/skill/skill-maintainers.server'
 
 export const middleware = [requireUserApiMiddleware]
 
@@ -28,15 +28,18 @@ export async function loader({
   const exclude = url.searchParams.get('exclude') ?? undefined
   const botUserId = url.searchParams.get('bot')
   const skillId = url.searchParams.get('skill')
+  const skillRole =
+    url.searchParams.get('skill_role') === 'owner' ? 'owner' : 'maintainer'
 
   try {
     const db = createDb()
     if (skillId) {
-      const found = await searchSkillMaintainerCandidates(
+      const found = await searchSkillCandidates(
         db,
         user,
         skillId,
         query,
+        skillRole,
       )
       return { query, ...(found ?? { recipients: [], total: 0 }) }
     }

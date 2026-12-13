@@ -270,6 +270,7 @@ type ActivityAuditType =
   | 'skill.default.set'
   | 'skill.maintainer.add'
   | 'skill.maintainer.remove'
+  | 'skill.owner.transfer'
   | 'skill.version.publish'
   | 'skill.visibility.change'
   | 'workspace.external_access.change'

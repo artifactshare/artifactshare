@@ -1,3 +1,4 @@
+import type { SkillMaintainersResponse } from '@artifactshare/contract'
 import { sql, type Kysely, type SelectQueryBuilder } from 'kysely'
 import { nanoid } from 'nanoid'
 import { batchRows, runD1BatchWithResults } from '~/lib/d1-batch.server'
@@ -108,12 +109,7 @@ export function skillMaintainersOf(
   rows: MaintainerRow[],
 ): SkillMaintainers {
   return {
-    owner: {
-      id: skill.owner_id,
-      name: skill.owner_name,
-      email: skill.owner_email,
-      kind: skill.owner_kind,
-    },
+    owner: ownerOf(skill),
     maintainers: rows
       .filter(
         (row) =>
@@ -130,7 +126,22 @@ export function skillMaintainersOf(
   }
 }
 
-async function openSkill(db: Kysely<DB>, user: Caller, skillId: string) {
+export function skillMaintainersBody(
+  skill: { id: string; name: string },
+  list: SkillMaintainers,
+): SkillMaintainersResponse {
+  return {
+    skill,
+    owner: list.owner,
+    maintainers: list.maintainers.map(({ addedAt, ...person }) => ({
+      ...person,
+      added_at: addedAt,
+    })),
+    can_manage: list.canManage,
+  }
+}
+
+export async function openSkill(db: Kysely<DB>, user: Caller, skillId: string) {
   const opened = await openShareable(
     db,
     { shareableId: skillId, viewerUserId: user.id, now: nowIso() },
@@ -141,14 +152,53 @@ async function openSkill(db: Kysely<DB>, user: Caller, skillId: string) {
           'skill_versions.version_id',
           'shareables.current_version_id',
         )
-        .select(['shareables.id', 'skill_versions.name as skill_name']),
+        .innerJoin(
+          'artifact_containers as place',
+          'place.id',
+          'shareables.container_id',
+        )
+        .select([
+          'shareables.id',
+          'shareables.container_id',
+          'place.kind as place_kind',
+          'skill_versions.name as skill_name',
+        ]),
   )
   if (opened.kind !== 'open' || opened.shareable.artifact_kind !== 'skill')
     return null
   return opened.shareable
 }
 
-type OpenedSkill = NonNullable<Awaited<ReturnType<typeof openSkill>>>
+export type OpenedSkill = NonNullable<Awaited<ReturnType<typeof openSkill>>>
+
+export function ownerOf(skill: Governance): SkillPerson {
+  return {
+    id: skill.owner_id,
+    name: skill.owner_name,
+    email: skill.owner_email,
+    kind: skill.owner_kind,
+  }
+}
+
+export function activeWorkspacePerson(
+  db: Kysely<DB>,
+  workspaceId: string,
+  who: string,
+): Promise<SkillPerson | undefined> {
+  return db
+    .selectFrom('users')
+    .innerJoin('workspace_members', (join) =>
+      join
+        .onRef('workspace_members.user_id', '=', 'users.id')
+        .on('workspace_members.workspace_id', '=', workspaceId),
+    )
+    .select(['users.id', 'users.name', 'users.email', 'users.kind'])
+    .where('users.workspace_id', '=', workspaceId)
+    .where('workspace_members.status', '=', 'active')
+    .where('users.bot_stopped_at', 'is', null)
+    .where(personMatches(who))
+    .executeTakeFirst()
+}
 
 export async function listSkillMaintainers(
   db: Kysely<DB>,
@@ -212,19 +262,7 @@ async function addMaintainer(
   | { kind: 'unknown-person' }
   | { kind: 'cannot-open'; person: SkillPerson }
 > {
-  const person = await db
-    .selectFrom('users')
-    .innerJoin('workspace_members', (join) =>
-      join
-        .onRef('workspace_members.user_id', '=', 'users.id')
-        .on('workspace_members.workspace_id', '=', skill.workspace_id),
-    )
-    .select(['users.id', 'users.name', 'users.email', 'users.kind'])
-    .where('users.workspace_id', '=', skill.workspace_id)
-    .where('workspace_members.status', '=', 'active')
-    .where('users.bot_stopped_at', 'is', null)
-    .where(personMatches(who))
-    .executeTakeFirst()
+  const person = await activeWorkspacePerson(db, skill.workspace_id, who)
   if (!person) return { kind: 'unknown-person' }
   if (person.id === skill.owner_id)
     return { kind: 'ok', changed: false, person }
@@ -350,11 +388,12 @@ function maintainerAuditQuery(
     )
 }
 
-export async function searchSkillMaintainerCandidates(
+export async function searchSkillCandidates(
   db: Kysely<DB>,
   user: Caller,
   skillId: string,
   query: string,
+  role: 'maintainer' | 'owner',
 ): Promise<{ recipients: TeamMember[]; total: number } | null> {
   const skill = await openSkill(db, user, skillId)
   if (!skill?.can_manage) return null
@@ -366,16 +405,23 @@ export async function searchSkillMaintainerCandidates(
     .where('workspace_members.status', '=', 'active')
     .where('users.workspace_id', '=', skill.workspace_id)
     .where('users.bot_stopped_at', 'is', null)
-    .where('users.id', 'not in', [skill.owner_id, user.id])
-    .where(({ exists, not, selectFrom }) =>
-      not(
-        exists(
-          selectFrom('skill_maintainers')
-            .select('skill_maintainers.user_id')
-            .where('skill_maintainers.skill_shareable_id', '=', skill.id)
-            .whereRef('skill_maintainers.user_id', '=', 'users.id'),
+    .where('users.id', '<>', skill.owner_id)
+    .$if(role === 'maintainer', (maintainers) =>
+      maintainers
+        .where('users.id', '<>', user.id)
+        .where(({ exists, not, selectFrom }) =>
+          not(
+            exists(
+              selectFrom('skill_maintainers')
+                .select('skill_maintainers.user_id')
+                .where('skill_maintainers.skill_shareable_id', '=', skill.id)
+                .whereRef('skill_maintainers.user_id', '=', 'users.id'),
+            ),
+          ),
         ),
-      ),
+    )
+    .$if(role === 'owner' && skill.place_kind === 'inbox', (people) =>
+      people.where('users.kind', '=', 'human'),
     )
     .where(
       userCanOpenShareableSql({

@@ -90,6 +90,7 @@ const ACTIVITY_KINDS = {
     feed: false,
     retentionDays: null,
   },
+  'skill.owner.transfer': { audit: true, feed: false, retentionDays: null },
   'skill.version.publish': { audit: true, feed: false, retentionDays: null },
   'skill.visibility.change': { audit: true, feed: false, retentionDays: null },
   'workspace.external_access.change': {

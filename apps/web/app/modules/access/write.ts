@@ -298,6 +298,18 @@ export function writableShareableSql(
     ))))`
 }
 
+export function heldShareable(
+  db: Kysely<DB>,
+  held: { id: string; ownerUserId: string; containerId: string },
+) {
+  return db
+    .selectFrom('shareables')
+    .select('shareables.id')
+    .where('shareables.id', '=', held.id)
+    .where('shareables.owner_user_id', '=', held.ownerUserId)
+    .where('shareables.container_id', '=', held.containerId)
+}
+
 export function ownedShareables(db: Kysely<DB>, userId: string) {
   return db
     .selectFrom('shareables')
