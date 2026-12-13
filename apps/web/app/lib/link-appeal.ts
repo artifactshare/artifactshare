@@ -8,7 +8,7 @@ export const LINK_APPEAL_MESSAGE_MAX = 1000
 
 export type LinkAppealState = {
   sentAt: string | null
-  canSendAgain: boolean
+  againAt: string | null
 }
 
 const REQUIRED = 'visibilityDialog.link.appealRequired' satisfies TKey

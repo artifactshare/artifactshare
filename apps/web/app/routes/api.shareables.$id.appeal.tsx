@@ -44,6 +44,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         'appeal-cooldown',
         'An appeal was sent recently; wait before sending another.',
         429,
+        {
+          details: { againAt: result.againAt },
+          headers: { 'Retry-After': retryAfterSeconds(result.againAt) },
+        },
       )
     default: {
       result satisfies never
@@ -54,4 +58,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       )
     }
   }
+}
+
+function retryAfterSeconds(againAt: string): string {
+  return String(
+    Math.max(1, Math.ceil((Date.parse(againAt) - Date.now()) / 1000)),
+  )
 }

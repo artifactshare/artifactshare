@@ -75,7 +75,7 @@ export function SuspendedLinkBanner({
                   when: relativeTime(appeal.sentAt, locale),
                 })}
           </p>
-          {!sentNow && appeal?.canSendAgain ? (
+          {!sentNow && appeal && appeal.againAt === null ? (
             <Button
               type="button"
               variant="link"

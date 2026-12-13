@@ -608,7 +608,7 @@ describe('/a/:id loader', () => {
     if (ownerResult.kind !== 'ok') return
     expect(ownerResult.artifact.linkAppeal).toEqual({
       sentAt: '2026-09-08T02:00:00.000Z',
-      canSendAgain: true,
+      againAt: null,
     })
   })
 

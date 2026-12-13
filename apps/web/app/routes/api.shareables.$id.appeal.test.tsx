@@ -84,7 +84,10 @@ describe('link appeal route', () => {
       ['not-suspended', 409],
       ['cooldown', 429],
     ] as const) {
-      appealLinkSuspension.mockResolvedValueOnce({ kind })
+      appealLinkSuspension.mockResolvedValueOnce({
+        kind,
+        againAt: '2026-09-07T03:00:00.000Z',
+      })
       const response = await action({
         request: post({ message: 'again' }),
         params,
@@ -92,5 +95,20 @@ describe('link appeal route', () => {
       } as never)
       expect(response.status).toBe(status)
     }
+  })
+
+  test('a request inside the hour says when the owner can ask again', async () => {
+    const againAt = new Date(Date.now() + 40 * 60 * 1000).toISOString()
+    appealLinkSuspension.mockResolvedValueOnce({ kind: 'cooldown', againAt })
+    const response = await action({
+      request: post({ message: 'again' }),
+      params,
+      context: routeContext({ user: viewer }),
+    } as never)
+    expect(response.status).toBe(429)
+    expect(Number(response.headers.get('Retry-After'))).toBeGreaterThan(2390)
+    expect(await response.json()).toMatchObject({
+      error: { code: 'appeal-cooldown', details: { againAt } },
+    })
   })
 })

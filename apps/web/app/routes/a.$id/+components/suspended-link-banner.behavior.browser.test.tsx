@@ -197,7 +197,10 @@ test.each([
 
 test('a request already sent for this suspension shows when, instead of the form', async () => {
   const sentAt = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
-  mount({ sentAt, canSendAgain: false })
+  mount({
+    sentAt,
+    againAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  })
   await expect
     .element(
       page.getByText(
@@ -219,14 +222,17 @@ test('a request already sent for this suspension shows when, instead of the form
 })
 
 test('a request sent under a minute ago is shown without a time', async () => {
-  mount({ sentAt: null, canSendAgain: false })
+  mount({
+    sentAt: null,
+    againAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  })
   await expect.element(sentLine()).toBeInTheDocument()
   await expect.element(message()).not.toBeInTheDocument()
 })
 
 test('after the cooldown the owner can ask again', async () => {
   const sentAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-  mount({ sentAt, canSendAgain: true })
+  mount({ sentAt, againAt: null })
   await page
     .getByRole('button', { name: en['visibilityDialog.link.appealAgain'] })
     .click()
