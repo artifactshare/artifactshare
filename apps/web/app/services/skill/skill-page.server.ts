@@ -16,6 +16,12 @@ import {
   gitHubTreeUrl,
   skillSourceName,
 } from './github-folder.server'
+import {
+  selectSkillGovernance,
+  skillMaintainerRows,
+  skillMaintainersOf,
+  type SkillMaintainers,
+} from './skill-maintainers.server'
 import { isSkillScript } from './skill-run-policy.server'
 
 export type SkillPageSource = {
@@ -41,6 +47,7 @@ export type SkillPageDetails = {
   workspaceDefault: { canChange: boolean; isDefault: boolean } | null
   canChangeSource: boolean
   source: SkillPageSource | null
+  maintainers: SkillMaintainers | null
 }
 
 export async function skillPageDetails(
@@ -48,82 +55,90 @@ export async function skillPageDetails(
   user: SessionUser,
   skill: { id: string; versionId: string },
 ): Promise<SkillPageDetails | null> {
-  const [files, defaultFor, mine, source, shared, admin, writable] =
-    await Promise.all([
-      db
-        .selectFrom('versions')
-        .innerJoin('skill_versions', 'skill_versions.version_id', 'versions.id')
-        .innerJoin('version_files', 'version_files.version_id', 'versions.id')
-        .select([
-          'versions.number',
-          'skill_versions.name',
-          'skill_versions.description',
-          'version_files.path',
-        ])
-        .where('versions.id', '=', skill.versionId)
-        .where('versions.shareable_id', '=', skill.id)
-        .orderBy('version_files.path')
-        .execute(),
-      db
-        .selectFrom('project_default_skills')
-        .innerJoin(
-          'artifact_containers as project',
-          'project.id',
-          'project_default_skills.project_container_id',
-        )
-        .innerJoin('users as viewer', (join) =>
-          join.on('viewer.id', '=', user.id),
-        )
-        .select(['project.id', 'project.name'])
-        .where('project_default_skills.skill_shareable_id', '=', skill.id)
-        .where('project.kind', '=', 'project')
-        .where('project.archived_at', 'is', null)
-        .where(
-          projectActionAllowedSql('project', { row: 'viewer' }, 'project.view'),
-        )
-        .orderBy('project.name')
-        .execute(),
-      db
-        .selectFrom('user_default_skills')
-        .select('skill_shareable_id')
-        .where('user_id', '=', user.id)
-        .where('workspace_id', '=', user.workspaceId)
-        .where('skill_shareable_id', '=', skill.id)
-        .executeTakeFirst(),
-      db
-        .selectFrom('skill_sources')
-        .select([
-          'repository',
-          'path',
-          'ref',
-          'commit_sha',
-          'checked_at',
-          'problem',
-          'rolled_back_commit',
-          'follows',
-          'newer_commit',
-        ])
-        .where('shareable_id', '=', skill.id)
-        .executeTakeFirst(),
-      openShareable(
-        db,
-        { shareableId: skill.id, viewerUserId: user.id, now: nowIso() },
-        (shareable) =>
-          shareable
-            .leftJoin(
-              'workspace_skill_settings',
-              'workspace_skill_settings.workspace_id',
-              'shareables.workspace_id',
-            )
-            .select([
-              'shareables.visibility',
-              'shareables.workspace_id',
-              'workspace_skill_settings.default_skill_shareable_id',
-            ]),
-      ).then((opened) => (opened.kind === 'open' ? opened.shareable : null)),
-      isHomeWorkspaceAdmin(db, user, user.workspaceId),
-      findWritableShareable(db, user, skill.id, null, 'version'),
-    ])
+  const [
+    files,
+    defaultFor,
+    mine,
+    source,
+    shared,
+    admin,
+    writable,
+    maintainers,
+  ] = await Promise.all([
+    db
+      .selectFrom('versions')
+      .innerJoin('skill_versions', 'skill_versions.version_id', 'versions.id')
+      .innerJoin('version_files', 'version_files.version_id', 'versions.id')
+      .select([
+        'versions.number',
+        'skill_versions.name',
+        'skill_versions.description',
+        'version_files.path',
+      ])
+      .where('versions.id', '=', skill.versionId)
+      .where('versions.shareable_id', '=', skill.id)
+      .orderBy('version_files.path')
+      .execute(),
+    db
+      .selectFrom('project_default_skills')
+      .innerJoin(
+        'artifact_containers as project',
+        'project.id',
+        'project_default_skills.project_container_id',
+      )
+      .innerJoin('users as viewer', (join) =>
+        join.on('viewer.id', '=', user.id),
+      )
+      .select(['project.id', 'project.name'])
+      .where('project_default_skills.skill_shareable_id', '=', skill.id)
+      .where('project.kind', '=', 'project')
+      .where('project.archived_at', 'is', null)
+      .where(
+        projectActionAllowedSql('project', { row: 'viewer' }, 'project.view'),
+      )
+      .orderBy('project.name')
+      .execute(),
+    db
+      .selectFrom('user_default_skills')
+      .select('skill_shareable_id')
+      .where('user_id', '=', user.id)
+      .where('workspace_id', '=', user.workspaceId)
+      .where('skill_shareable_id', '=', skill.id)
+      .executeTakeFirst(),
+    db
+      .selectFrom('skill_sources')
+      .select([
+        'repository',
+        'path',
+        'ref',
+        'commit_sha',
+        'checked_at',
+        'problem',
+        'rolled_back_commit',
+        'follows',
+        'newer_commit',
+      ])
+      .where('shareable_id', '=', skill.id)
+      .executeTakeFirst(),
+    openShareable(
+      db,
+      { shareableId: skill.id, viewerUserId: user.id, now: nowIso() },
+      (shareable) =>
+        selectSkillGovernance(shareable, user)
+          .leftJoin(
+            'workspace_skill_settings',
+            'workspace_skill_settings.workspace_id',
+            'shareables.workspace_id',
+          )
+          .select([
+            'shareables.visibility',
+            'workspace_skill_settings.default_skill_shareable_id',
+          ]),
+    ).then((opened) => (opened.kind === 'open' ? opened.shareable : null)),
+    isHomeWorkspaceAdmin(db, user, user.workspaceId),
+    findWritableShareable(db, user, skill.id, null, 'version'),
+    skillMaintainerRows(db, skill.id).execute(),
+  ])
   const first = files[0]
   if (!first || first.number === null) return null
   return {
@@ -145,6 +160,7 @@ export async function skillPageDetails(
           }
         : null,
     canChangeSource: writable !== null,
+    maintainers: shared ? skillMaintainersOf(shared, maintainers) : null,
     source: source
       ? {
           label: gitHubFolderLabel(source),

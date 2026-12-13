@@ -1,4 +1,9 @@
-import type { SkillSourceChangeRequest } from '@artifactshare/contract'
+import {
+  SkillMaintainerChangeResponseSchema,
+  type SkillMaintainerChangeRequest,
+  type SkillPerson,
+  type SkillSourceChangeRequest,
+} from '@artifactshare/contract'
 import type { TKey } from '~/i18n/messages'
 
 export type SaveDefaultSkillResult =
@@ -43,6 +48,47 @@ export async function saveSkillSource(
   )
 }
 
+const MAINTAINER_ERROR_KEYS: Partial<Record<string, TKey>> = {
+  skill_maintainer_cannot_open: 'skill.maintainers.error.cannotOpen',
+  skill_maintainer_not_found: 'skill.maintainers.error.notFound',
+  forbidden: 'skill.maintainers.error.forbidden',
+  'not-found': 'skill.maintainers.error.skillNotFound',
+}
+
+export async function changeSkillMaintainer(
+  skillId: string,
+  change: SkillMaintainerChangeRequest,
+): Promise<
+  { ok: true; person: SkillPerson | null } | { ok: false; errorKey: TKey }
+> {
+  const failed = 'skill.maintainers.error.failed'
+  try {
+    const response = await fetch(
+      `/api/cli/skills/${encodeURIComponent(skillId)}/maintainers`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(change),
+      },
+    )
+    if (!response.ok) {
+      const answer: unknown = await response.json().catch(() => null)
+      return {
+        ok: false,
+        errorKey: errorKeyFor(answer, MAINTAINER_ERROR_KEYS) ?? failed,
+      }
+    }
+    const parsed = SkillMaintainerChangeResponseSchema.safeParse(
+      await response.json().catch(() => null),
+    )
+    return parsed.success
+      ? { ok: true, person: parsed.data.person }
+      : { ok: false, errorKey: failed }
+  } catch {
+    return { ok: false, errorKey: failed }
+  }
+}
+
 async function send(
   url: string,
   method: 'PUT' | 'POST',
@@ -57,7 +103,7 @@ async function send(
     })
     if (!response.ok) {
       const answer: unknown = await response.json().catch(() => null)
-      return { ok: false, errorKey: errorKeyFor(answer) ?? failed }
+      return { ok: false, errorKey: errorKeyFor(answer, ERROR_KEYS) ?? failed }
     }
     return { ok: true }
   } catch {
@@ -65,7 +111,10 @@ async function send(
   }
 }
 
-function errorKeyFor(body: unknown): TKey | undefined {
+function errorKeyFor(
+  body: unknown,
+  keys: Partial<Record<string, TKey>>,
+): TKey | undefined {
   const code =
     body &&
     typeof body === 'object' &&
@@ -75,5 +124,5 @@ function errorKeyFor(body: unknown): TKey | undefined {
     'code' in body.error
       ? String(body.error.code)
       : ''
-  return ERROR_KEYS[code]
+  return keys[code]
 }

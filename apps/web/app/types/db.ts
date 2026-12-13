@@ -269,6 +269,8 @@ type ActivityAuditType =
   | 'shareable.link.suspend'
   | 'skill.default.clear'
   | 'skill.default.set'
+  | 'skill.maintainer.add'
+  | 'skill.maintainer.remove'
   | 'skill.version.publish'
   | 'skill.visibility.change'
   | 'workspace.external_access.change'

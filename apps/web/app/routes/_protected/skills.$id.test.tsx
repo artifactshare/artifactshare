@@ -70,6 +70,24 @@ const DATA: SkillDetailPageData = {
     workspaceDefault: { canChange: false, isDefault: false },
     canChangeSource: false,
     source: null,
+    maintainers: {
+      owner: {
+        id: 'u1',
+        name: 'Tanaka',
+        email: 'tanaka@example.com',
+        kind: 'human',
+      },
+      maintainers: [
+        {
+          id: 'u2',
+          name: 'Sato',
+          email: 'sato@example.com',
+          kind: 'human',
+          addedAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+      canManage: true,
+    },
   },
   posted: null,
 }
@@ -243,7 +261,9 @@ test('a pinned skill with a newer commit offers the update to those who can chan
   expect(editor).toContain('Newer commit abcdef0 is available')
   expect(editor).toContain('Update to this commit')
   expect(editor).toContain('Follow new commits')
-  expect(reader).toContain('Members who can edit this skill can update it.')
+  expect(reader).toContain(
+    'Its owner, maintainers, and workspace admins can update it.',
+  )
   expect(reader).not.toContain('Update to this commit')
 })
 
@@ -294,5 +314,38 @@ test('after a post from the dialog, says whether it made the skill, added a vers
   )
   expect(notice({ kind: 'source' })).toContain(
     'proposal now updates from artifactshare/skills › skills/dads · main. Files unchanged, still v3.',
+  )
+})
+
+test('shows who can update the skill, and lets the owner add and remove maintainers', () => {
+  const owner = renderPage({ canChangeSource: true })
+  const text = owner.replace(/<[^>]+>/g, ' ')
+  expect(owner).toContain('Who can update it')
+  expect(text).toContain('Tanaka (you)')
+  expect(text).toContain('Sato')
+  expect(text).toContain('Workspace admins can too.')
+  expect(owner).toContain('Add a maintainer')
+  expect(owner).toContain('aria-label="Remove Sato as a maintainer"')
+  expect(text).not.toContain('ask the owner to add you')
+})
+
+test('a member who cannot update the skill sees who can, and how to ask', () => {
+  const member = render({
+    ...DATA,
+    skill: { ...DATA.skill, mine: false },
+    page: {
+      ...DATA.page,
+      canChangeSource: false,
+      maintainers: { ...DATA.page.maintainers!, canManage: false },
+    },
+  })
+  const text = member.replace(/<[^>]+>/g, ' ')
+  expect(text).toContain('Tanaka')
+  expect(text).not.toContain('Tanaka (you)')
+  expect(text).toContain('Sato')
+  expect(member).not.toContain('Add a maintainer')
+  expect(member).not.toContain('Remove Sato as a maintainer')
+  expect(text).toContain(
+    'To update it, ask the owner to add you as a maintainer.',
   )
 })

@@ -84,6 +84,12 @@ const ACTIVITY_KINDS = {
   'shareable.link.suspend': { audit: true, feed: false, retentionDays: null },
   'skill.default.clear': { audit: true, feed: false, retentionDays: null },
   'skill.default.set': { audit: true, feed: false, retentionDays: null },
+  'skill.maintainer.add': { audit: true, feed: false, retentionDays: null },
+  'skill.maintainer.remove': {
+    audit: true,
+    feed: false,
+    retentionDays: null,
+  },
   'skill.version.publish': { audit: true, feed: false, retentionDays: null },
   'skill.visibility.change': { audit: true, feed: false, retentionDays: null },
   'workspace.external_access.change': {

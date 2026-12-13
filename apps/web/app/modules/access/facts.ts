@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely, type RawBuilder } from 'kysely'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import type { ProjectShareRole, Visibility } from '~/lib/shareable-types'
 import type { DB } from '~/types/db'
@@ -283,8 +283,23 @@ export function canListSql(input: { viewerUserId: string; now: string }) {
   return openOrListSql(input, true)
 }
 
+export function userCanOpenShareableSql(input: {
+  shareableId: string
+  userId: ReturnType<typeof sql.ref>
+  now: string
+}): RawBuilder<boolean> {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM shareables
+    WHERE shareables.id = ${input.shareableId}
+      AND ${openOrListSql({ viewerUserId: input.userId, now: input.now }, false)}
+  )`
+}
+
 function openOrListSql(
-  input: { viewerUserId: string | null; now: string },
+  input: {
+    viewerUserId: string | null | ReturnType<typeof sql.ref>
+    now: string
+  },
   listing: boolean,
 ) {
   const linkHolder = listing
