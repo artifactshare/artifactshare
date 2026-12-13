@@ -158,6 +158,8 @@ export const ApiErrorCodeSchema = z.enum([
   'skill-has-no-source',
   'skill-source-invalid',
   'skill-source-unavailable',
+  'skill_maintainer_cannot_open',
+  'skill_maintainer_not_found',
   'skill_write_forbidden',
   'source-unavailable',
   'storage-failed',
@@ -2160,4 +2162,53 @@ export const SkillDefaultSetResponseSchema = z.object({
 })
 export type SkillDefaultSetResponse = z.infer<
   typeof SkillDefaultSetResponseSchema
+>
+
+export const SkillPersonSchema = z.object({
+  id: stringId,
+  name: z.string().nullable(),
+  email: z.string(),
+  kind: z.enum(['human', 'bot']),
+})
+export type SkillPerson = z.infer<typeof SkillPersonSchema>
+
+export const SkillMaintainersResponseSchema = z
+  .object({
+    skill: z.object({ id: ArtifactIdSchema, name: z.string() }),
+    owner: SkillPersonSchema,
+    maintainers: z.array(SkillPersonSchema.extend({ added_at: stringId })),
+    can_manage: z
+      .boolean()
+      .describe(
+        'You may add and remove maintainers: you own the skill or administer its workspace.',
+      ),
+  })
+  .describe(
+    "Who may update the skill: its owner, its maintainers, and the workspace's admins, who are not listed.",
+  )
+export type SkillMaintainersResponse = z.infer<
+  typeof SkillMaintainersResponseSchema
+>
+
+export const SkillMaintainerChangeRequestSchema = z.union([
+  z.object({ add: stringId }),
+  z.object({ remove: stringId }),
+])
+export type SkillMaintainerChangeRequest = z.infer<
+  typeof SkillMaintainerChangeRequestSchema
+>
+
+export const SkillMaintainerChangeResponseSchema =
+  SkillMaintainersResponseSchema.extend({
+    changed: z
+      .boolean()
+      .describe(
+        'false when the person already was, or already was not, a maintainer.',
+      ),
+    person: SkillPersonSchema.nullable().describe(
+      'The person added or removed; null when removing someone who is not a maintainer.',
+    ),
+  })
+export type SkillMaintainerChangeResponse = z.infer<
+  typeof SkillMaintainerChangeResponseSchema
 >

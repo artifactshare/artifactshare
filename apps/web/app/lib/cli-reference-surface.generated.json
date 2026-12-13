@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "package_version": "0.30.1",
+  "package_version": "0.31.0",
   "commands": [
     {
       "path": "",
@@ -919,6 +919,20 @@
     {
       "path": "skill list",
       "usage": "artifactshare skill list <OPTIONS>",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost"
+      ]
+    },
+    {
+      "path": "skill maintainers",
+      "usage": "artifactshare skill maintainers <OPTIONS> <action> [<skill>] [<person>]",
       "options": [
         "--help",
         "--version",

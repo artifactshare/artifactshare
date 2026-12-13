@@ -117,6 +117,8 @@ const roleByPath: Record<string, string> = {
     'Create a skill folder to fill in: SKILL.md with its name and description, sections for steps and rules, and references/example.md. It works offline and refuses a folder that already has files. Publish the folder with skill publish.',
   'skill list':
     'List the skills you can open, with who can use each, where it is a default, and how many files were made with it. It ends with the skill your AI uses when the project you post to has no default.',
+  'skill maintainers':
+    'Show who can update a skill, and add or remove its maintainers (the owner or a workspace admin).',
   'skill path':
     'Download a skill version into a local folder, check every file against its hash, and print the folder so its scripts run on this machine. A folder that changed is downloaded again.',
   'skill publish':
@@ -252,6 +254,8 @@ const jaRoleByPath: Record<string, string> = {
     '書き込んで使うスキルのフォルダを作ります。名前と説明を持つ SKILL.md、手順と決まりごとの節、references/example.md を書きます。通信せず、中身のあるフォルダは上書きしません。できたフォルダは skill publish で公開します。',
   'skill list':
     '開けるスキルを一覧表示します。使える人、既定になっている場所、そのスキルで作られたファイルの数を示し、投稿先のプロジェクトに既定がないときに AI が使うスキルで締めくくります。',
+  'skill maintainers':
+    'スキルを変えられる人を表示し、管理する人を追加・削除します（持ち主かワークスペース管理者が操作）。',
   'skill path':
     'スキルの版をローカルのフォルダに取り出し、すべてのファイルをハッシュで確かめてから、そのフォルダを返します。スクリプトはこのフォルダから手元で実行します。中身が変わったフォルダは取り直します。',
   'skill publish':

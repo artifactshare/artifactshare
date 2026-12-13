@@ -55,6 +55,28 @@ export function skillWriterSql(user: {
   id: string
   workspaceId: string
 }): RawBuilder<boolean> {
+  return skillAuthoritySql(user, 'write')
+}
+
+export function skillMaintainerManagerSql(user: {
+  id: string
+  workspaceId: string
+}): RawBuilder<boolean> {
+  return skillAuthoritySql(user, 'manage-maintainers')
+}
+
+function skillAuthoritySql(
+  user: { id: string; workspaceId: string },
+  action: 'write' | 'manage-maintainers',
+): RawBuilder<boolean> {
+  const maintainer =
+    action === 'write'
+      ? sql`OR EXISTS (
+          SELECT 1 FROM skill_maintainers
+          WHERE skill_maintainers.skill_shareable_id = shareables.id
+            AND skill_maintainers.user_id = ${user.id}
+        )`
+      : sql``
   return sql<boolean>`(
     NOT ${workspaceAccessRevokedSql(sql.ref('shareables.workspace_id'), user.id)}
     AND (
@@ -68,11 +90,7 @@ export function skillWriterSql(user: {
             AND skill_writer.status = 'active'
             AND (
               skill_writer.role IN ('owner', 'admin')
-              OR EXISTS (
-                SELECT 1 FROM skill_maintainers
-                WHERE skill_maintainers.skill_shareable_id = shareables.id
-                  AND skill_maintainers.user_id = ${user.id}
-              )
+              ${maintainer}
             )
         )
       )

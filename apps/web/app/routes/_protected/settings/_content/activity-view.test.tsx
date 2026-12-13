@@ -279,3 +279,36 @@ test.each([
     }
   },
 )
+
+test.each(['en', 'ja'] as const)(
+  'names the skill and the person for a maintainer change: %s',
+  (locale) => {
+    language.locale = locale
+    try {
+      const html = renderActivity({
+        events: [
+          event('skill.maintainer.add', {
+            subject: user('sato', 'Sato', 'sato@example.com'),
+            detail: { name: 'minutes' },
+          }),
+          event('skill.maintainer.remove', {
+            subject: user('sato', 'Sato', 'sato@example.com'),
+            detail: { name: 'minutes' },
+          }),
+        ],
+        total: 2,
+        page: 1,
+      })
+      for (const action of [
+        'skill.maintainer.add',
+        'skill.maintainer.remove',
+      ] as const) {
+        expect(html).toContain(t(locale, `team.activity.action.${action}`))
+        expect(html).not.toContain(`${action}<`)
+      }
+      expect(html).toContain('>minutes · Sato<')
+    } finally {
+      language.locale = 'ja'
+    }
+  },
+)

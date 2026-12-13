@@ -3,6 +3,11 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.31.0 - 2026-12-13
+
+- See and manage who can update a skill. `skill maintainers list <skill>` shows its owner, its maintainers, and that workspace admins can update it too; `--json` returns `data.owner`, `data.maintainers` (each with `added_at`), and `data.can_manage`. The owner and workspace admins can run `skill maintainers add <skill> <email or user ID>` and `skill maintainers remove <skill> <email or user ID>`. A maintainer must be an active member or bot of the skill's workspace (`skill_maintainer_not_found` otherwise) who can open the skill (`skill_maintainer_cannot_open` otherwise). Adding someone who is already a maintainer, or removing someone who is not, changes nothing and reports `data.changed: false`.
+- The hint for `skill_write_forbidden` now points to `skill maintainers list`, and skill errors now pass on the server's `details`, so `skill_write_forbidden` carries `details.owner_name` as 0.30.1 described.
+
 ## 0.30.1 - 2026-12-13
 
 - `skill publish --to` reports `skill_write_forbidden` when you can open the skill but may not add a version to it: only its owner, its maintainers, and workspace admins can. The message names the owner to ask, also in `details.owner_name`.

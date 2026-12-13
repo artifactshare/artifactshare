@@ -94,6 +94,11 @@ test('shows the version, every file marked as a script or not, and the projects 
     myDefault: false,
     workspaceDefault: { canChange: false, isDefault: false },
     canChangeSource: false,
+    maintainers: {
+      owner: expect.objectContaining({ id: owner.id, kind: 'human' }),
+      maintainers: [],
+      canManage: false,
+    },
     source: null,
   })
   expect(

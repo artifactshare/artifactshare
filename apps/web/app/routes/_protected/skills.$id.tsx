@@ -54,6 +54,7 @@ import {
   skillLinkClassName,
   useSkillUpdatedText,
 } from './+components/skill-catalog'
+import { SkillMaintainersBody } from './+components/skill-maintainers'
 import { sourceText } from './+components/skill-publish-outcome'
 import {
   loadSkillDetailPage,
@@ -144,7 +145,7 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
             />
           </Stack>
           <Stack gap="8" asChild>
-            <aside aria-label={t('skills.detail.defaults.title')}>
+            <aside>
               <section
                 aria-labelledby="skill-audience-title"
                 className={sectionClassName}
@@ -154,6 +155,23 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
                 </SideHeading>
                 <SkillAudienceLabel audience={skill.audience} />
               </section>
+
+              {page.maintainers ? (
+                <section
+                  aria-labelledby="skill-maintainers-title"
+                  className={sectionClassName}
+                >
+                  <SideHeading id="skill-maintainers-title">
+                    {t('skills.detail.maintainers.title')}
+                  </SideHeading>
+                  <SkillMaintainersBody
+                    skillId={skill.id}
+                    mine={skill.mine}
+                    canUpdate={page.canChangeSource}
+                    people={page.maintainers}
+                  />
+                </section>
+              ) : null}
 
               <section
                 aria-labelledby="skill-defaults-title"
