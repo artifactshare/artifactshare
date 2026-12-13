@@ -160,13 +160,12 @@ test('saving holds the dialog open, read-only, and sends one request', async () 
   await titleInput().click()
   await userEvent.keyboard('{Enter}')
   await userEvent.keyboard('{Escape}')
-  await dialog()
-    .getByRole('button', { name: en['confirm.cancel'] })
-    .click({ force: true })
-  await dialog()
-    .getByRole('button', { name: en['common.close'], exact: true })
-    .click({ force: true })
-  await expect.element(dialog()).toBeInTheDocument()
+  await expect.element(dialog()).toHaveAttribute('data-state', 'open')
+  for (const name of [en['confirm.cancel'], en['common.close']]) {
+    dialog().getByRole('button', { name, exact: true }).element().focus()
+    await userEvent.keyboard('{Enter}')
+    await expect.element(dialog()).toHaveAttribute('data-state', 'open')
+  }
   expect(network.calls).toEqual([
     { method: 'PATCH', body: { titleOverride: 'Q3 revenue summary (final)' } },
   ])
