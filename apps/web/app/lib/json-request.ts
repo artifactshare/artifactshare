@@ -1,7 +1,9 @@
-import { readErrorTag } from '~/lib/api-errors'
-
 export type RequestFailure =
-  | { status: number; code: string | undefined }
+  | {
+      status: number
+      code: string | undefined
+      details?: Record<string, unknown>
+    }
   | 'offline'
 
 export async function sendJson(
@@ -16,5 +18,19 @@ export async function sendJson(
   }).catch(() => null)
   if (!response) return 'offline'
   if (response.ok) return null
-  return { status: response.status, code: await readErrorTag(response) }
+  return failureOf(response.status, await response.json().catch(() => null))
+}
+
+function failureOf(status: number, body: unknown): RequestFailure {
+  const error = (body as { error?: unknown } | null)?.error
+  if (typeof error === 'string') return { status, code: error }
+  if (!error || typeof error !== 'object') return { status, code: undefined }
+  const { code, details } = error as { code?: unknown; details?: unknown }
+  return {
+    status,
+    code: typeof code === 'string' ? code : undefined,
+    ...(details && typeof details === 'object'
+      ? { details: details as Record<string, unknown> }
+      : {}),
+  }
 }

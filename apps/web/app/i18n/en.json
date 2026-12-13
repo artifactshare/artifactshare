@@ -961,6 +961,8 @@
   "visibilityDialog.link.appealSent": "You asked for a review. The operators will look into it.",
   "visibilityDialog.link.appealSentWhen": "You asked for a review {when}. The operators will look into it.",
   "visibilityDialog.link.appealAgain": "Ask again",
+  "visibilityDialog.link.appealAgainWhen": "You can ask again {when}.",
+  "visibilityDialog.link.appealCooldown": "You already asked recently. Your new message wasn't sent.",
   "visibilityDialog.link.appealError": "The request couldn't be sent. Try again later.",
   "visibilityDialog.link.appealRequired": "Write why this file is safe to share.",
   "visibilityDialog.link.appealInvalid": "Write a message of up to {max} characters.",

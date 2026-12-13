@@ -961,6 +961,8 @@
   "visibilityDialog.link.appealSent": "再確認を依頼しました。運営が確認します。",
   "visibilityDialog.link.appealSentWhen": "再確認を依頼しました（{when}）。運営が確認します。",
   "visibilityDialog.link.appealAgain": "もう一度依頼する",
+  "visibilityDialog.link.appealAgainWhen": "{when}に、もう一度依頼できます。",
+  "visibilityDialog.link.appealCooldown": "少し前に依頼しているため、今回のメッセージは送られていません。",
   "visibilityDialog.link.appealError": "依頼を送れませんでした。しばらくしてから、もう一度お試しください。",
   "visibilityDialog.link.appealRequired": "共有して問題ない理由を書いてください。",
   "visibilityDialog.link.appealInvalid": "{max} 文字以内でメッセージを書いてください。",

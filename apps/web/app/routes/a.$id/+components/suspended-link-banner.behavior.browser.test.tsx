@@ -25,7 +25,8 @@ const network = vi.hoisted(() => {
 })
 
 let root: Root | undefined
-beforeEach(() => {
+beforeEach(async () => {
+  await page.viewport(1280, 800)
   network.calls = []
   network.respond = () => Promise.resolve(Response.json({ ok: true }))
 })
@@ -34,14 +35,11 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function mount(appeal: LinkAppealState | null = null) {
-  const host = document.createElement('div')
-  document.body.appendChild(host)
-  root = createRoot(host)
-  root.render(
+function render(appeal: LinkAppealState | null, shareableId = 'file1') {
+  root!.render(
     <LocaleProvider locale="en">
       <SuspendedLinkBanner
-        shareableId="file1"
+        shareableId={shareableId}
         reason="Looks like a sign-in page"
         appeal={appeal}
       />
@@ -49,10 +47,19 @@ function mount(appeal: LinkAppealState | null = null) {
   )
 }
 
+function mount(appeal: LinkAppealState | null = null) {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  render(appeal)
+}
+
 const message = () =>
   page.getByRole('textbox', { name: en['visibilityDialog.link.appeal'] })
 const send = () => page.getByRole('button', { name: /^Send request/ })
 const sentLine = () => page.getByText(en['visibilityDialog.link.appealSent'])
+const askAgain = () =>
+  page.getByRole('button', { name: en['visibilityDialog.link.appealAgain'] })
 const announcement = (text: string) =>
   page.getByRole('status').filter({ hasText: text })
 const fail = (status: number, error: string) => () =>
@@ -131,13 +138,39 @@ test('after sending, the form gives way to a lasting line that takes focus', asy
   await expect.element(message()).not.toBeInTheDocument()
 })
 
-test('a request inside the cooldown shows the same sent line', async () => {
-  network.respond = fail(429, 'appeal-cooldown')
+test('a request refused for the hour says the new message was not sent and when to ask again', async () => {
+  const againAt = new Date(Date.now() + 40 * 60 * 1000 + 10_000).toISOString()
+  network.respond = () =>
+    Promise.resolve(
+      Response.json(
+        { error: { code: 'appeal-cooldown', details: { againAt } } },
+        { status: 429 },
+      ),
+    )
   mount()
   await message().fill('It is our own quarterly report.')
   await send().click()
-  await expect.element(sentLine()).toHaveFocus()
-  await expect.element(message()).not.toBeInTheDocument()
+  const text = `${en['visibilityDialog.link.appealCooldown']} ${en[
+    'visibilityDialog.link.appealAgainWhen'
+  ].replace('{when}', 'in 40 minutes')}`
+  await expect.element(send()).toHaveFocus()
+  expect(describedText(send().element())).toBe(text)
+  await expect.element(sentLine()).not.toBeInTheDocument()
+  await expect.element(message()).toHaveValue('It is our own quarterly report.')
+})
+
+test('a rejected message is explained under it, which keeps focus', async () => {
+  network.respond = fail(400, 'invalid-appeal')
+  mount()
+  await message().fill('It is our own quarterly report.')
+  await send().click()
+  const text = en['visibilityDialog.link.appealInvalid'].replace(
+    '{max}',
+    '1000',
+  )
+  await expect.element(message()).toHaveFocus()
+  await expect.element(message()).toHaveAttribute('aria-invalid', 'true')
+  expect(describedText(message().element())).toContain(text)
 })
 
 test.each([
@@ -145,80 +178,82 @@ test.each([
     'offline',
     () => Promise.reject(new TypeError('Failed to fetch')),
     en['form.offline'],
-    false,
   ],
   [
     '409',
     fail(409, 'not-suspended'),
     en['visibilityDialog.link.appealNotSuspended'],
-    false,
   ],
   [
     '401',
     fail(401, 'unauthorized'),
     en['visibilityDialog.link.appealSignedOut'],
-    false,
   ],
   [
     '403',
     fail(403, 'forbidden'),
     en['visibilityDialog.link.appealUnavailable'],
-    false,
   ],
-  [
-    '400',
-    fail(400, 'invalid-appeal'),
-    en['visibilityDialog.link.appealInvalid'].replace('{max}', '1000'),
-    true,
-  ],
-  [
-    '500',
-    fail(500, 'unexpected'),
-    en['visibilityDialog.link.appealError'],
-    false,
-  ],
+  ['500', fail(500, 'unexpected'), en['visibilityDialog.link.appealError']],
 ] as const)(
-  'a %s failure is explained under the message, which keeps focus',
-  async (_name, respond, text, invalid) => {
+  'a %s failure is explained above Send, which takes focus, and the message is kept',
+  async (_name, respond, text) => {
     network.respond = respond
     mount()
     await message().fill('It is our own quarterly report.')
-    await send().click()
-    await expect.element(message()).toHaveFocus()
-    expect(describedText(message().element())).toContain(text)
-    if (invalid)
-      await expect.element(message()).toHaveAttribute('aria-invalid', 'true')
-    else await expect.element(message()).not.toHaveAttribute('aria-invalid')
+    await message().click()
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    await expect.element(send()).toHaveFocus()
+    expect(describedText(send().element())).toBe(text)
+    expect(describedText(message().element())).not.toContain(text)
+    await expect.element(message()).not.toHaveAttribute('aria-invalid')
     await expect
       .element(message())
       .toHaveValue('It is our own quarterly report.')
   },
 )
 
-test('a request already sent for this suspension shows when, instead of the form', async () => {
-  const sentAt = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
-  mount({
-    sentAt,
-    againAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-  })
+test('a retry clears the earlier problem while it is sent', async () => {
+  network.respond = fail(500, 'unexpected')
+  mount()
+  await message().fill('It is our own quarterly report.')
+  await send().click()
+  const failed = en['visibilityDialog.link.appealError']
+  await expect.element(page.getByText(failed).first()).toBeInTheDocument()
+  network.respond = () => new Promise(() => {})
+  await send().click()
+  await expect
+    .element(page.getByRole('button', { name: /^Sending…/ }))
+    .toBeInTheDocument()
+  await expect.element(page.getByText(failed)).not.toBeInTheDocument()
+})
+
+test('a request already sent for this suspension shows when, and when the owner can ask again', async () => {
+  const sentAt = new Date(Date.now() - 20 * 60 * 1000).toISOString()
+  const againAt = new Date(Date.now() + 40 * 60 * 1000 + 10_000).toISOString()
+  mount({ sentAt, againAt })
   await expect
     .element(
       page.getByText(
         en['visibilityDialog.link.appealSentWhen'].replace(
           '{when}',
-          '3 hours ago',
+          '20 minutes ago',
+        ),
+      ),
+    )
+    .toBeInTheDocument()
+  await expect
+    .element(
+      page.getByText(
+        en['visibilityDialog.link.appealAgainWhen'].replace(
+          '{when}',
+          'in 40 minutes',
         ),
       ),
     )
     .toBeInTheDocument()
   await expect.element(message()).not.toBeInTheDocument()
-  await expect
-    .element(
-      page.getByRole('button', {
-        name: en['visibilityDialog.link.appealAgain'],
-      }),
-    )
-    .not.toBeInTheDocument()
+  await expect.element(askAgain()).not.toBeInTheDocument()
 })
 
 test('a request sent under a minute ago is shown without a time', async () => {
@@ -233,12 +268,74 @@ test('a request sent under a minute ago is shown without a time', async () => {
 test('after the cooldown the owner can ask again', async () => {
   const sentAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
   mount({ sentAt, againAt: null })
-  await page
-    .getByRole('button', { name: en['visibilityDialog.link.appealAgain'] })
-    .click()
+  await expect.element(askAgain()).toHaveAttribute('aria-expanded', 'false')
+  await askAgain().click()
+  await expect.element(askAgain()).toHaveAttribute('aria-expanded', 'true')
   await expect.element(message()).toHaveFocus()
+  await expect.element(message()).toBeRequired()
   await message().fill('We removed the sign-in form.')
   await send().click()
   await expect.element(sentLine()).toHaveFocus()
   expect(network.calls).toHaveLength(1)
+})
+
+test.each(['Cancel', 'Escape'])(
+  '%s puts the request away and returns focus to Ask again',
+  async (how) => {
+    const sentAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+    mount({ sentAt, againAt: null })
+    await askAgain().click()
+    await message().fill('We removed the sign-in form.')
+    if (how === 'Cancel')
+      await page.getByRole('button', { name: en['confirm.cancel'] }).click()
+    else await userEvent.keyboard('{Escape}')
+    await expect.element(message()).not.toBeInTheDocument()
+    await expect.element(askAgain()).toHaveFocus()
+    await expect.element(askAgain()).toHaveAttribute('aria-expanded', 'false')
+    expect(network.calls).toHaveLength(0)
+  },
+)
+
+test('at phone width the first request waits behind a disclosure button', async () => {
+  await page.viewport(390, 844)
+  mount()
+  const disclose = page.getByRole('button', {
+    name: en['visibilityDialog.link.appeal'],
+  })
+  await expect.element(disclose).toHaveAttribute('aria-expanded', 'false')
+  await expect.element(message()).not.toBeInTheDocument()
+  const banner = disclose.element().closest('[data-slot="suspended-banner"]')!
+  expect(banner.getBoundingClientRect().height).toBeLessThan(200)
+  await disclose.click()
+  await expect.element(disclose).toHaveAttribute('aria-expanded', 'true')
+  await expect.element(message()).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(message()).not.toBeInTheDocument()
+  await expect.element(disclose).toHaveFocus()
+})
+
+test('at desktop width the request is open, no wider than the reading width, with Send under it', async () => {
+  mount()
+  await expect.element(message()).toBeVisible()
+  await expect
+    .element(
+      page.getByRole('button', { name: en['visibilityDialog.link.appeal'] }),
+    )
+    .not.toBeInTheDocument()
+  const field = message().element().getBoundingClientRect()
+  const button = send().element().getBoundingClientRect()
+  expect(field.width).toBeLessThanOrEqual(680)
+  expect(button.top).toBeGreaterThan(field.bottom)
+  expect(Math.abs(button.left - field.left)).toBeLessThan(1)
+})
+
+test('moving to another paused file starts its request afresh', async () => {
+  mount()
+  await message().fill('It is our own quarterly report.')
+  await send().click()
+  await expect.element(sentLine()).toBeInTheDocument()
+  render(null, 'file2')
+  await expect.element(message()).toBeInTheDocument()
+  await expect.element(message()).toHaveValue('')
+  await expect.element(sentLine()).not.toBeInTheDocument()
 })

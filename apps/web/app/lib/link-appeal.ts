@@ -12,6 +12,8 @@ export type LinkAppealState = {
 }
 
 const REQUIRED = 'visibilityDialog.link.appealRequired' satisfies TKey
+export const LINK_APPEAL_COOLDOWN =
+  'visibilityDialog.link.appealCooldown' satisfies TKey
 
 export function linkAppealLength(input: string): number {
   return characterCount(input.trim())
@@ -43,7 +45,8 @@ export function linkAppealOutcome(
 ): 'sent' | Partial<FormError<TKey[]>> {
   if (failure === null) return 'sent'
   if (failure === 'offline') return { formErrors: ['form.offline'] }
-  if (failure.code === 'appeal-cooldown') return 'sent'
+  if (failure.code === 'appeal-cooldown')
+    return { formErrors: [LINK_APPEAL_COOLDOWN] }
   if (failure.code === 'invalid-appeal')
     return {
       fieldErrors: { message: ['visibilityDialog.link.appealInvalid'] },
@@ -55,4 +58,14 @@ export function linkAppealOutcome(
   if (failure.status === 403 || failure.status === 404)
     return { formErrors: ['visibilityDialog.link.appealUnavailable'] }
   return { formErrors: ['visibilityDialog.link.appealError'] }
+}
+
+export function linkAppealAgainAt(
+  failure: RequestFailure | null,
+): string | null {
+  if (failure === null || failure === 'offline') return null
+  const againAt = failure.details?.againAt
+  return typeof againAt === 'string' && !Number.isNaN(Date.parse(againAt))
+    ? againAt
+    : null
 }

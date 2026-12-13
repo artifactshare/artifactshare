@@ -1,9 +1,11 @@
 import { useFormData } from '@conform-to/react/future'
+import { CaretDownIcon } from '@phosphor-icons/react'
 import { useCallback, useRef, useState } from 'react'
-// react-doctor-disable-next-line react-doctor/no-flush-sync -- a refused request renders its reason before focus returns to the message, so the message is read with it
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- a refused request renders its reason before focus moves, so the focused control is read with it
 import { flushSync } from 'react-dom'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { CharacterCounter } from '~/components/form/character-counter'
+import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
 import { Button } from '~/components/ui/button'
 import {
@@ -17,37 +19,73 @@ import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import { describedBy } from '~/lib/described-by'
 import { useForm } from '~/lib/forms'
 import {
+  LINK_APPEAL_COOLDOWN,
   LINK_APPEAL_MESSAGE_MAX,
+  linkAppealAgainAt,
   linkAppealFormSchema,
   linkAppealLength,
   linkAppealOutcome,
   type LinkAppealState,
   sendLinkAppeal,
 } from '~/lib/link-appeal'
+import { cn } from '~/lib/utils'
 import { submitOnModEnter } from './comment-thread-parts'
+
+type BannerProps = {
+  shareableId: string
+  reason: string | null
+  appeal: LinkAppealState | null
+}
 
 function focusOnMount(node: HTMLElement | null) {
   node?.focus()
 }
 
-export function SuspendedLinkBanner({
-  shareableId,
-  reason,
-  appeal,
-}: {
-  shareableId: string
-  reason: string | null
-  appeal: LinkAppealState | null
-}) {
+export function SuspendedLinkBanner(props: BannerProps) {
+  return <Banner key={props.shareableId} {...props} />
+}
+
+function Banner({ shareableId, reason, appeal }: BannerProps) {
   const { t, locale } = useT()
   const relativeTime = useRelativeTime()
   const [sentNow, setSentNow] = useState(false)
-  const [askingAgain, setAskingAgain] = useState(false)
-  const showForm = !sentNow && (appeal === null || askingAgain)
+  const [open, setOpen] = useState(false)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const formId = `link-appeal-${shareableId}`
+  const asked = !sentNow && appeal !== null
+  const close = () => {
+    setOpen(false)
+    toggleRef.current?.focus()
+  }
+  const toggleProps = {
+    ref: toggleRef,
+    type: 'button',
+    'aria-expanded': open,
+    'aria-controls': open || !asked ? formId : undefined,
+    onClick: () => setOpen((current) => !current),
+  } as const
+  const caret = (
+    <CaretDownIcon aria-hidden className={cn(open && 'rotate-180')} />
+  )
+  const form = (
+    <AppealForm
+      shareableId={shareableId}
+      formId={formId}
+      focusFirst={open}
+      labelHiddenOnPhone={!asked}
+      onSent={() => setSentNow(true)}
+      onCancel={open ? close : undefined}
+      className={cn(!asked && !open && 'max-phone:hidden')}
+    />
+  )
   return (
-    <div className="border-warning/40 bg-warning-soft relative z-[var(--z-topbar-raised)] space-y-2 border-b px-4 py-2 text-sm">
+    <div
+      data-slot="suspended-banner"
+      className="border-warning/40 bg-warning-soft relative z-[var(--z-topbar-raised)] space-y-2 border-b px-4 py-2 text-sm"
+    >
       <p>
         {t('visibilityDialog.link.suspended')}
         {reason ? (
@@ -56,37 +94,59 @@ export function SuspendedLinkBanner({
           </span>
         ) : null}
       </p>
-      {showForm ? (
-        <AppealForm
-          shareableId={shareableId}
-          focusFirst={askingAgain}
-          onSent={() => setSentNow(true)}
-        />
+      {sentNow ? (
+        <p ref={focusOnMount} tabIndex={-1} className="outline-none">
+          {t('visibilityDialog.link.appealSent')}
+        </p>
+      ) : asked ? (
+        <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p>
+              <span>
+                {appeal.sentAt
+                  ? t('visibilityDialog.link.appealSentWhen', {
+                      when: relativeTime(appeal.sentAt, locale),
+                    })
+                  : t('visibilityDialog.link.appealSent')}
+              </span>
+              {appeal.againAt ? (
+                <>
+                  {' '}
+                  <span>
+                    {t('visibilityDialog.link.appealAgainWhen', {
+                      when: relativeTime(appeal.againAt, locale),
+                    })}
+                  </span>
+                </>
+              ) : null}
+            </p>
+            {appeal.againAt === null ? (
+              <Button
+                {...toggleProps}
+                variant="link"
+                size="sm"
+                className="h-auto p-0 max-sm:min-h-11"
+              >
+                {t('visibilityDialog.link.appealAgain')}
+                {caret}
+              </Button>
+            ) : null}
+          </div>
+          {open ? form : null}
+        </>
       ) : (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p
-            ref={sentNow ? focusOnMount : undefined}
-            tabIndex={-1}
-            className="outline-none"
+        <>
+          <Button
+            {...toggleProps}
+            variant="outline"
+            size="sm"
+            className="bg-background phone:hidden min-h-11"
           >
-            {sentNow || !appeal?.sentAt
-              ? t('visibilityDialog.link.appealSent')
-              : t('visibilityDialog.link.appealSentWhen', {
-                  when: relativeTime(appeal.sentAt, locale),
-                })}
-          </p>
-          {!sentNow && appeal && appeal.againAt === null ? (
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="h-auto p-0 max-sm:min-h-11"
-              onClick={() => setAskingAgain(true)}
-            >
-              {t('visibilityDialog.link.appealAgain')}
-            </Button>
-          ) : null}
-        </div>
+            {t('visibilityDialog.link.appeal')}
+            {caret}
+          </Button>
+          {form}
+        </>
       )}
     </div>
   )
@@ -94,18 +154,29 @@ export function SuspendedLinkBanner({
 
 function AppealForm({
   shareableId,
+  formId,
   focusFirst,
+  labelHiddenOnPhone,
   onSent,
+  onCancel,
+  className,
 }: {
   shareableId: string
+  formId: string
   focusFirst: boolean
+  labelHiddenOnPhone: boolean
   onSent: () => void
+  onCancel: (() => void) | undefined
+  className?: string
 }) {
-  const { t } = useT()
+  const { t, locale } = useT()
+  const relativeTime = useRelativeTime()
   const submission = useClientSubmitLock<'send'>()
   const pending = submission.pending !== null
   const problem = useProblemFocus()
+  const [againAt, setAgainAt] = useState<string | null>(null)
   const messageRef = useRef<HTMLTextAreaElement | null>(null)
+  const sendRef = useRef<HTMLButtonElement>(null)
   const attachMessage = useCallback(
     (node: HTMLTextAreaElement | null) => {
       messageRef.current = node
@@ -113,8 +184,12 @@ function AppealForm({
     },
     [focusFirst],
   )
-  const formId = `link-appeal-${shareableId}`
-  const say = (key: TKey) => t(key, { max: LINK_APPEAL_MESSAGE_MAX })
+  const say = (key: TKey) =>
+    key === LINK_APPEAL_COOLDOWN && againAt
+      ? `${t(key)} ${t('visibilityDialog.link.appealAgainWhen', {
+          when: relativeTime(againAt, locale),
+        })}`
+      : t(key, { max: LINK_APPEAL_MESSAGE_MAX })
   const { form, fields } = useForm(linkAppealFormSchema, {
     id: formId,
     shouldValidate: 'onSubmit',
@@ -129,13 +204,19 @@ function AppealForm({
       event.preventDefault()
       if (!submission.acquire('send')) return
       problem.clear()
+      update({ error: null })
       void sendLinkAppeal(shareableId, value.message).then((failure) => {
         submission.release()
         const outcome = linkAppealOutcome(failure)
         if (outcome === 'sent') return onSent()
-        flushSync(() => update({ error: outcome }))
-        const [key] = outcome.fieldErrors?.message ?? outcome.formErrors ?? []
-        if (key) problem.show(messageRef.current, say(key))
+        flushSync(() => {
+          setAgainAt(linkAppealAgainAt(failure))
+          update({ error: outcome })
+        })
+        const [fieldError] = outcome.fieldErrors?.message ?? []
+        const [formError] = outcome.formErrors ?? []
+        if (fieldError) problem.show(messageRef.current, say(fieldError))
+        else if (formError) problem.show(sendRef.current, say(formError))
       })
     },
   })
@@ -146,61 +227,86 @@ function AppealForm({
   )
   const field = fields.message
   const fieldError = field.errors?.[0]
-  const error = fieldError ?? form.errors?.[0]
+  const formError = form.errors?.[0]
   const countId = `${field.id}-count`
   return (
-    <form {...submission.formProps(form.props)}>
+    <form
+      className={cn('grid max-w-2xl gap-2', className)}
+      {...submission.formProps(form.props)}
+    >
       <Field data-invalid={fieldError ? true : undefined} className="gap-1.5">
-        <FieldLabel htmlFor={field.id}>
+        <FieldLabel
+          htmlFor={field.id}
+          className={cn(labelHiddenOnPhone && 'max-phone:sr-only')}
+        >
           {t('visibilityDialog.link.appeal')}
         </FieldLabel>
-        <div className="flex items-start gap-2 max-sm:flex-col max-sm:items-stretch">
-          <div className="grid min-w-0 flex-1 gap-1">
-            <Textarea
-              ref={attachMessage}
-              id={field.id}
-              name={field.name}
-              rows={2}
-              readOnly={pending}
-              className="bg-background max-h-40"
-              aria-invalid={fieldError ? true : undefined}
-              aria-describedby={[
-                field.descriptionId,
-                countId,
-                error && field.errorId,
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              onKeyDown={submitOnModEnter}
-            />
-            <div className="flex items-start justify-between gap-3">
-              <FieldDescription id={field.descriptionId}>
-                {t('visibilityDialog.link.appealHint')}
-              </FieldDescription>
-              <CharacterCounter
-                id={countId}
-                length={length}
-                max={LINK_APPEAL_MESSAGE_MAX}
-                className="shrink-0 pt-px"
-              />
-            </div>
-            {error ? (
-              <FieldError id={field.errorId} announce={false}>
-                {say(error)}
-              </FieldError>
-            ) : null}
-          </div>
-          <SubmitButton
-            label={t('visibilityDialog.link.appealSend')}
-            pendingLabel={t('visibilityDialog.link.appealSending')}
-            pending={pending}
-            variant="outline"
-            size="sm"
-            aria-keyshortcuts="Meta+Enter Control+Enter"
-            className="bg-background max-sm:min-h-11"
+        <Textarea
+          ref={attachMessage}
+          id={field.id}
+          name={field.name}
+          rows={2}
+          required
+          readOnly={pending}
+          className="bg-background max-h-40"
+          aria-invalid={fieldError ? true : undefined}
+          aria-describedby={describedBy(
+            field.descriptionId,
+            countId,
+            fieldError && field.errorId,
+          )}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return submitOnModEnter(event)
+            if (!onCancel || pending) return
+            event.preventDefault()
+            onCancel()
+          }}
+        />
+        <div className="flex items-start justify-between gap-3">
+          <FieldDescription id={field.descriptionId}>
+            {t('visibilityDialog.link.appealHint')}
+          </FieldDescription>
+          <CharacterCounter
+            id={countId}
+            length={length}
+            max={LINK_APPEAL_MESSAGE_MAX}
+            className="shrink-0 pt-px"
           />
         </div>
+        {fieldError ? (
+          <FieldError id={field.errorId} announce={false}>
+            {say(fieldError)}
+          </FieldError>
+        ) : null}
       </Field>
+      {formError ? (
+        <FormProblem id={form.errorId}>{say(formError)}</FormProblem>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <SubmitButton
+          ref={sendRef}
+          label={t('visibilityDialog.link.appealSend')}
+          pendingLabel={t('visibilityDialog.link.appealSending')}
+          pending={pending}
+          variant="outline"
+          size="sm"
+          aria-keyshortcuts="Meta+Enter Control+Enter"
+          aria-describedby={formError ? form.errorId : undefined}
+          className="bg-background max-sm:min-h-11"
+        />
+        {onCancel ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-disabled={pending || undefined}
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+            onClick={onCancel}
+          >
+            {t('confirm.cancel')}
+          </Button>
+        ) : null}
+      </div>
       <p role="status" className="sr-only">
         {problem.announcement}
       </p>
