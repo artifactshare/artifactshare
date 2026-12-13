@@ -39,7 +39,7 @@ export function useEditTitle(
       skipNextSubmitRef.current = false
       return
     }
-    if (!(await saveTitleOverride(shareableId, value)))
+    if (await saveTitleOverride(shareableId, value.trim() || null))
       throw new Error('Failed to update title override')
     skipNextSubmitRef.current = true
     setIsEditing(false)

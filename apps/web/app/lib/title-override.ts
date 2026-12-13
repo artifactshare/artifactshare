@@ -1,7 +1,15 @@
+import type { FormError } from '@conform-to/react/future'
 import { z } from 'zod'
 import type { TKey } from '~/i18n/messages'
+import { sendJson, type RequestFailure } from '~/lib/json-request'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
 import { characterCount } from '~/lib/text-length'
+
+const TOO_LONG = 'form.tooLong' satisfies TKey
+
+export function titleLength(input: string): number {
+  return characterCount(input.trim())
+}
 
 export const titleOverrideValue = z
   .string()
@@ -10,21 +18,45 @@ export const titleOverrideValue = z
   .refine(
     (value) =>
       value === null || characterCount(value) <= MAX_TITLE_OVERRIDE_LENGTH,
-    { error: 'form.tooLong' satisfies TKey },
+    { error: TOO_LONG },
   )
 
-export async function saveTitleOverride(
+export const titleOverrideFormSchema = z.object({
+  title: z
+    .string()
+    .optional()
+    .transform((value) => value ?? null)
+    .pipe(titleOverrideValue),
+})
+
+export function titleOverrideUnchanged(
+  next: string | null,
+  current: string | null,
+): boolean {
+  return next === (current?.trim() || null)
+}
+
+export function saveTitleOverride(
   shareableId: string,
-  value: string,
-): Promise<boolean> {
-  const trimmed = value.trim()
-  const response = await fetch(
+  title: string | null,
+): Promise<RequestFailure | null> {
+  return sendJson(
     `/api/shareables/${encodeURIComponent(shareableId)}`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ titleOverride: trimmed === '' ? null : trimmed }),
-    },
+    'PATCH',
+    { titleOverride: title },
   )
-  return response.ok
+}
+
+export function titleOverrideError(
+  failure: RequestFailure,
+): Partial<FormError<TKey[]>> {
+  if (failure === 'offline') return { formErrors: ['form.offline'] }
+  if (failure.code === 'title-too-long')
+    return { fieldErrors: { title: [TOO_LONG] } }
+  if (failure.code === 'invalid-title-override')
+    return { fieldErrors: { title: ['titleForm.invalid'] } }
+  if (failure.status === 401) return { formErrors: ['titleForm.signedOut'] }
+  if (failure.status === 403) return { formErrors: ['titleForm.forbidden'] }
+  if (failure.status === 404) return { formErrors: ['titleForm.notFound'] }
+  return { formErrors: ['titleForm.failed'] }
 }

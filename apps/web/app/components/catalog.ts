@@ -316,6 +316,14 @@ export const componentCatalog: ComponentCatalogEntry[] = [
     upstreamDiff: null,
   },
   {
+    file: 'form/character-counter',
+    name: 'CharacterCounter',
+    purpose:
+      '入力欄の文字数と上限 (n / max)。上限を超えると赤くなり、貼り付けた文を切らずに残して送信時の誤りで知らせる。',
+    variants: [],
+    upstreamDiff: null,
+  },
+  {
     file: 'form/page-header',
     name: 'PageHeader',
     purpose: 'ページ見出し (h1) + 説明 + 右端 actions。外側余白を持たない。',
