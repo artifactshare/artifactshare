@@ -206,26 +206,29 @@ function DeviceCodeAlert({
   const keys = deviceErrorMessageKeys(state.kind)
   if (!keys) return null
   return (
-    <Alert
-      variant="destructive"
-      id={CODE_ALERT_ID}
-      role={undefined}
-      className="mt-2 mb-1"
-    >
-      <AlertTitle>{t(keys.title)}</AlertTitle>
-      <AlertDescription>{t(keys.body)}</AlertDescription>
+    <>
+      <Alert
+        variant="destructive"
+        id={CODE_ALERT_ID}
+        role={undefined}
+        className="mt-2 mb-1"
+      >
+        <AlertTitle>{t(keys.title)}</AlertTitle>
+        <AlertDescription>{t(keys.body)}</AlertDescription>
+      </Alert>
       {state.kind === 'unavailable' ? (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          className="mt-2 justify-self-start"
+          className="mt-2 flex w-fit max-sm:min-h-11"
+          aria-describedby={CODE_ALERT_ID}
           onClick={onRetry}
         >
           {t('device.unavailable.retry')}
         </Button>
       ) : null}
-    </Alert>
+    </>
   )
 }
 
