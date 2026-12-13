@@ -15,6 +15,7 @@ import type { LinkOpsTokenPayload } from '~/lib/link-ops-token'
 import type { DB } from '~/types/db'
 import { isActiveShareableOwner } from '~/modules/access'
 import { planTier } from '~/lib/plan-tier'
+import { clipCodePoints } from '~/lib/text-length'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 export const LINK_SUSPENSION_REASON_MAX = 300
@@ -103,10 +104,6 @@ function ownerOf(db: Kysely<DB>, shareableId: string) {
     .select('workspaces.plan as workspace_plan')
     .where('shareables.id', '=', shareableId)
     .executeTakeFirst()
-}
-
-function clipCodePoints(value: string, max: number): string {
-  return Array.from(value.trim()).slice(0, max).join('')
 }
 
 type OwnerRow = NonNullable<Awaited<ReturnType<typeof ownerOf>>>

@@ -61,7 +61,7 @@ import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server
 import { getOrCreateInboxContainerId } from './projects.server'
 import { isOrgWorkspace } from '~/lib/user'
 import { MAX_GRANT_EMAILS, normalizedEmail } from '~/lib/grant-emails'
-import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
+import { clipTitleOverride } from '~/lib/title-override'
 import { lowerEmail } from '~/lib/grant-emails.server'
 
 export type UpdateShareableMetadataResult =
@@ -475,8 +475,7 @@ export async function editShareableSettings(
       if (payload.destination !== undefined)
         set.container_id = targetContainerId
       if (payload.title !== undefined)
-        set.title_override =
-          payload.title.trim().slice(0, MAX_TITLE_OVERRIDE_LENGTH) || null
+        set.title_override = clipTitleOverride(payload.title)
 
       const queries: Compilable<unknown>[] = [
         db.insertInto('link_publication_attempts').values(attemptValues),
@@ -672,8 +671,7 @@ export async function editShareableSettings(
   }
 
   if (!projectEdit && payload.title !== undefined) {
-    const titleOverride =
-      payload.title.trim().slice(0, MAX_TITLE_OVERRIDE_LENGTH) || null
+    const titleOverride = clipTitleOverride(payload.title)
     const renamed = await updateShareableMetadata(
       db,
       user,

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { TKey } from '~/i18n/messages'
 import { sendJson, type RequestFailure } from '~/lib/json-request'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
-import { characterCount } from '~/lib/text-length'
+import { characterCount, clipCodePoints } from '~/lib/text-length'
 
 const TOO_LONG = 'form.tooLong' satisfies TKey
 
@@ -13,6 +13,10 @@ export function titleLength(input: string): number {
 
 export function titleCountVisible(length: number): boolean {
   return length > MAX_TITLE_OVERRIDE_LENGTH - 40
+}
+
+export function clipTitleOverride(input: string): string | null {
+  return clipCodePoints(input, MAX_TITLE_OVERRIDE_LENGTH) || null
 }
 
 export const titleOverrideValue = z
