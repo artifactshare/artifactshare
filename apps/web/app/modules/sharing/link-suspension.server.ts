@@ -5,6 +5,7 @@ import type { BillingPlan } from '~/lib/billing-prices'
 import { runD1Batch, runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitle } from '~/lib/display-title'
+import { LINK_APPEAL_MESSAGE_MAX } from '~/lib/link-appeal'
 import { APEX_HOST, apexManageUrl } from '~/lib/hosts'
 import { constantTimeEqual, hmacSha256Base64Url } from '~/lib/hmac'
 import type { LinkOpsTokenPayload } from '~/lib/link-ops-token'
@@ -14,7 +15,6 @@ import { planTier } from '~/lib/plan-tier'
 import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 export const LINK_SUSPENSION_REASON_MAX = 300
-export const LINK_APPEAL_MESSAGE_MAX = 1000
 const APPEAL_COOLDOWN_MS = 60 * 60 * 1000
 
 export type LinkSuspensionState = {

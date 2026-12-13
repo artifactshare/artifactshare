@@ -9,6 +9,7 @@ import {
 import { isOrgWorkspace } from '~/lib/user'
 import { readJson } from '~/lib/json-body.server'
 import { EDITABLE_VISIBILITIES } from '~/lib/shareable-types'
+import { titleOverrideValue } from '~/lib/title-override'
 import { requireUserApiMiddleware } from '~/middleware/auth'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -25,12 +26,7 @@ const PatchSchema = z
   .strictObject({
     link_expires_at: z.string().nullable().optional(),
     visibility: z.enum([...EDITABLE_VISIBILITIES]).optional(),
-    titleOverride: z
-      .string()
-      .nullable()
-      .transform((value) => value?.trim() || null)
-      .refine((value) => value === null || value.length <= 200)
-      .optional(),
+    titleOverride: titleOverrideValue.optional(),
   })
   .refine((body) => Object.keys(body).length > 0)
 

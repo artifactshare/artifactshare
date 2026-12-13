@@ -7,11 +7,9 @@ const appealLinkSuspension = vi.hoisted(() => vi.fn())
 
 vi.mock('~/middleware/auth', () => ({ requireUserApiMiddleware: vi.fn() }))
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
-vi.mock('~/modules/sharing', () => ({
-  LINK_APPEAL_MESSAGE_MAX: 1000,
-  appealLinkSuspension,
-}))
+vi.mock('~/modules/sharing', () => ({ appealLinkSuspension }))
 
+import { LINK_APPEAL_MESSAGE_MAX } from '~/lib/link-appeal'
 import { action, loader } from './api.shareables.$id.appeal'
 
 function post(body: unknown) {
@@ -39,7 +37,8 @@ describe('link appeal route', () => {
     for (const body of [
       {},
       { message: '   ' },
-      { message: 'x'.repeat(1001) },
+      { message: 'x'.repeat(LINK_APPEAL_MESSAGE_MAX + 1) },
+      { message: '📄'.repeat(LINK_APPEAL_MESSAGE_MAX + 1) },
       'not json',
     ]) {
       const response = await action({
@@ -50,6 +49,21 @@ describe('link appeal route', () => {
       expect(response.status).toBe(400)
     }
     expect(appealLinkSuspension).not.toHaveBeenCalled()
+  })
+
+  test('counts the trimmed message in characters', async () => {
+    const message = '📄'.repeat(LINK_APPEAL_MESSAGE_MAX)
+    const response = await action({
+      request: post({ message: `  ${message}  ` }),
+      params,
+      context: routeContext({ user: viewer }),
+    } as never)
+    expect(response.status).toBe(200)
+    expect(appealLinkSuspension).toHaveBeenCalledWith(
+      expect.anything(),
+      viewer,
+      { shareableId: 'abc123def4', message },
+    )
   })
 
   test('records the owner appeal and maps the service outcomes', async () => {
