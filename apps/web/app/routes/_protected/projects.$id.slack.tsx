@@ -1,6 +1,7 @@
+import { parseSubmission } from '@conform-to/react/future'
 import { z } from 'zod'
 import type { Route } from './+types/projects.$id.slack'
-import { parseFormBody } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { findWorkspaceProject } from '~/modules/organize'
@@ -29,7 +30,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const id = params.id
   if (!id || !(await findWorkspaceProject(db, user.workspaceId, id, user)))
     throw new Response('Not found', { status: 404 })
-  const submission = await parseFormBody(request, SlackChannelFormSchema)
+  const submission = validateForm(
+    SlackChannelFormSchema,
+    parseSubmission(await request.formData()).payload,
+  ).value
   if (!submission) throw new Response('Unknown intent', { status: 400 })
   await clearContainerSlackChannel(db, id)
   return { intent: submission.intent, ok: true }

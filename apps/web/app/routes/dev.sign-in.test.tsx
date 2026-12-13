@@ -211,6 +211,22 @@ describe('/dev/sign-in action', () => {
     ).resolves.toEqual({ persona: 'team-owner' })
   })
 
+  test('an empty next falls back to AI tools and CLI', async () => {
+    isViteDevMock.mockReturnValueOnce(true)
+    authHandlerMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true })),
+    )
+
+    const response = await action({
+      request: new Request('https://artifactshare.test/dev/sign-in', {
+        method: 'POST',
+        body: new URLSearchParams({ persona: 'team-owner', next: '' }),
+      }),
+    } as never)
+
+    expect(response.headers.get('Location')).toBe('/settings/tokens')
+  })
+
   test('does not pass stale incoming cookies to the auth endpoint', async () => {
     isViteDevMock.mockReturnValueOnce(true)
     authHandlerMock.mockResolvedValueOnce(

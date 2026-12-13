@@ -681,7 +681,10 @@ describe('/settings/billing action', () => {
     })
   })
 
-  test('checkout falls back to jpy for JP requests without currency', async () => {
+  test.each([
+    ['without currency', {}],
+    ['with an empty currency', { currency: '' }],
+  ])('checkout falls back to jpy for JP requests %s', async (_label, extra) => {
     await seedAdmin(db, 'u-a', 'ws-a')
     viewer = sessionUser('u-a', 'ws-a')
     createCheckoutSessionMock.mockResolvedValue({
@@ -695,6 +698,7 @@ describe('/settings/billing action', () => {
           intent: 'checkout',
           plan: 'team',
           interval: 'monthly',
+          ...extra,
         },
         { country: 'JP' },
       ),

@@ -1,9 +1,10 @@
+import { parseSubmission } from '@conform-to/react/future'
 import { redirect } from 'react-router'
 import { z } from 'zod'
 import type { Route } from './+types/dev.sign-in'
 import { AuthCard, AuthFormStack } from '~/components/app/auth-card'
 import { DevSignInOption } from '~/components/app/dev-sign-in-option'
-import { parseFormBody } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import { isViteDev } from '~/lib/is-vite-dev'
 import { safeInternalNext } from '~/lib/safe-next'
 import { authHandlerWithHangDetection } from '~/services/auth/auth.server'
@@ -41,7 +42,10 @@ export function loader({ request }: Route.LoaderArgs) {
 
 export async function action({ request }: Route.ActionArgs) {
   if (!isViteDev()) throw new Response(null, { status: 404 })
-  const submission = await parseFormBody(request, DevSignInFormSchema)
+  const submission = validateForm(
+    DevSignInFormSchema,
+    parseSubmission(await request.formData()).payload,
+  ).value
   if (!submission) throw new Response('Bad request', { status: 400 })
   const safeNext = safeDevSignInTarget(submission.next)
   const headers = new Headers()

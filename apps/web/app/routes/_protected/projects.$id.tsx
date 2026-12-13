@@ -93,7 +93,6 @@ import {
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import { isLinkSharingAllowedByPolicy } from '~/modules/sharing'
-import { parseForm } from '~/lib/form'
 import {
   canEditProjectContainer,
   countProjectVisibilityArtifacts,
@@ -437,7 +436,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const form = await request.formData()
   if (form.get('intent') === 'update-project')
     return updateProject(user, projectId, form)
-  const submission = parseForm(form, ProjectDetailFormSchema)
+  const submission = validateForm(
+    ProjectDetailFormSchema,
+    parseSubmission(form).payload,
+  ).value
   if (!submission) throw new Response('Invalid form', { status: 400 })
   if (submission.intent === 'seen') {
     await touchProjectSeen(createDb(), {

@@ -1,16 +1,21 @@
-import { ArtifactUploadResponseSchema } from '@artifactshare/contract'
 import {
   useCallback,
+  useId,
   useReducer,
   useRef,
   useState,
   type ChangeEvent,
+  type ReactNode,
   type RefObject,
 } from 'react'
-import { useLocation, useNavigate, useRevalidator } from 'react-router'
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- an upload problem renders its text before focus moves to the dropzone it describes
+import { flushSync } from 'react-dom'
+import { Link, useLocation, useNavigate, useRevalidator } from 'react-router'
 import { FolderOpenIcon, StackIcon } from '@phosphor-icons/react'
 import { toast } from 'sonner'
+import { FormProblem } from '~/components/form/form-problem'
 import { Alert, AlertDescription } from '~/components/ui/alert'
+import { Button } from '~/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -19,6 +24,9 @@ import {
   DialogTitle,
 } from '~/components/ui/dialog'
 import { UserKindBadge } from '~/components/app/user-kind-badge'
+import { useAdjustOnChange } from '~/hooks/use-adjust-on-change'
+import { useProblemFocus } from '~/hooks/use-problem-focus'
+import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import {
   countProjectMembers,
@@ -30,6 +38,9 @@ import {
   UPLOAD_SHAREABLE_ERROR_I18N,
   type UploadShareableErrorCode,
 } from '~/lib/api-errors'
+import type { Translator } from '~/lib/i18n'
+import { lockedClassName } from '~/lib/locked-class-name'
+import { signInReturnHref } from '~/lib/session-expired'
 import type {
   EditableVisibility,
   ProjectBaseVisibility,
@@ -44,13 +55,18 @@ import {
   resolveUploadDialogState,
   uploadDialogReducer,
 } from './upload-artifact-dialog-state'
+import {
+  sendUpload,
+  type UploadOutcome,
+  type UploadRequest,
+} from './upload-request'
 import { UploadVisibilitySelector } from './upload-visibility-selector'
 import {
   ACCEPTED_FILE_UPLOAD_TYPES,
   ACCEPTED_SITE_UPLOAD_TYPES,
-  appendUploadFiles,
   filterUploadFiles,
-  isStaticSiteUpload,
+  UPLOAD_LIMITS_IN_MEGABYTES,
+  uploadPathsForFiles,
   validateFiles,
 } from '~/lib/upload-artifact-validation'
 import { uploadReturnTo } from '~/lib/home-upload-query'
@@ -82,16 +98,15 @@ const uploadDestinationIconClassName = 'shrink-0 text-link'
 
 const uploadDestinationNameClassName = 'min-w-0 overflow-hidden text-ellipsis'
 
-const uploadPickersClassName = 'flex justify-center gap-[var(--spacing-2)]'
+const uploadPickersClassName =
+  'flex flex-wrap justify-center gap-[var(--spacing-2)]'
 
-const uploadPickerButtonClassName = cn(
-  'inline-flex h-8 cursor-pointer items-center gap-[var(--spacing-1_5)] px-3 text-sm font-medium',
-  'border-divider bg-card text-foreground rounded-[var(--r-md)] border',
-  'hover:border-border-strong hover:bg-muted',
-  'focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-none',
-  'disabled:cursor-progress disabled:opacity-70',
-  '[&_svg]:size-4',
-)
+const uploadActionButtonClassName = 'max-sm:min-h-11'
+
+const uploadNoticeClassName = 'text-muted-foreground text-xs text-pretty'
+
+const uploadNoticeLinkClassName =
+  'text-link font-medium underline-offset-4 hover:underline'
 
 const uploadProjectDefaultsClassName =
   'flex flex-col gap-[var(--spacing-2)] rounded-[var(--r-md)] border border-divider bg-muted p-3'
@@ -116,31 +131,11 @@ const uploadProjectDefaultsNameClassName =
 
 const uploadProjectDefaultsExternalClassName = 'text-xs font-semibold text-link'
 
-async function readUploadError(res: Response) {
-  const body = (await res.json().catch(() => null)) as {
-    error?: {
-      code?: string
-      details?: { upgrade_request?: UpgradeRequestView }
-    }
-  } | null
-  return {
-    code: body?.error?.code,
-    upgradeRequest: body?.error?.details?.upgrade_request ?? null,
-  }
-}
-
 export function shouldShowSlackNotification(
   hasSlackChannel: boolean | undefined,
   visibility: EditableVisibility,
 ) {
   return Boolean(hasSlackChannel && visibility !== 'private')
-}
-
-export function appendSlackNotificationPreference(
-  form: FormData,
-  slackNotifyDisabled: boolean,
-) {
-  if (slackNotifyDisabled) form.set('slack_notify', 'false')
 }
 
 const TERMINAL_UPLOAD_ERRORS = new Set<UploadShareableErrorCode>([
@@ -189,24 +184,192 @@ type ProjectUploadShareDefault = {
   user: { name: string | null; kind: 'human' | 'bot' } | null
 }
 
+type UploadFailure = {
+  message: string
+  retry: File[] | null
+  signIn: 'session' | 'self-upload' | null
+  checkFiles: boolean
+  upgradeRequest: UpgradeRequestView | null
+}
+
+type UploadNotice = { kind: 'canceled' } | { kind: 'saved'; id: string }
+
+type InFlight = { label: string; opening: boolean }
+
+type FailedUpload = Exclude<UploadOutcome, { kind: 'uploaded' | 'aborted' }>
+
+const settledFailure = {
+  retry: null,
+  signIn: null,
+  checkFiles: false,
+  upgradeRequest: null,
+}
+
+function uploadFailure(
+  outcome: FailedUpload,
+  files: File[],
+  t: Translator['t'],
+): UploadFailure {
+  const settled = settledFailure
+  switch (outcome.kind) {
+    case 'offline':
+      return {
+        ...settled,
+        message: t('upload.error.offline'),
+        retry: files,
+      }
+    case 'signed-out':
+      return { ...settled, message: t('reauth.body'), signIn: 'session' }
+    case 'unconfirmed':
+      return {
+        ...settled,
+        message: t('upload.error.unconfirmed'),
+        checkFiles: true,
+      }
+    case 'refused': {
+      const { code } = outcome
+      const key =
+        outcome.staticSite && code === 'unsupported-type'
+          ? 'upload.error.unsupportedBundleType'
+          : isUploadShareableErrorCode(code)
+            ? UPLOAD_SHAREABLE_ERROR_I18N[code]
+            : 'upload.error.generic'
+      return {
+        message: t(key),
+        retry: isTerminalUploadError(code) ? null : files,
+        signIn: code === 'self-upload-disabled' ? 'self-upload' : null,
+        checkFiles: false,
+        upgradeRequest: outcome.upgradeRequest,
+      }
+    }
+  }
+}
+
+function singleFileName(files: File[]) {
+  const [path = ''] = uploadPathsForFiles(files)
+  return path.split('/').at(-1) ?? path
+}
+
+function uploadingLabel(files: File[], t: Translator['t']) {
+  return files.length === 1
+    ? t('upload.drop.uploadingFile', { name: singleFileName(files) })
+    : t('upload.drop.uploadingFiles', { n: files.length })
+}
+
+function openingLabel(files: File[], t: Translator['t']) {
+  return files.length === 1
+    ? t('upload.drop.opening', { name: singleFileName(files) })
+    : t('upload.drop.openingSite')
+}
+
 function useSlackNotifyOptOut(open: boolean) {
   const [disabled, setDisabled] = useState(false)
-  const [prevOpen, setPrevOpen] = useState(open)
-  if (prevOpen !== open) {
-    setPrevOpen(open)
-    setDisabled(false)
-  }
+  useAdjustOnChange(open, () => setDisabled(false))
   return [disabled, setDisabled] as const
 }
 
-function useTransientUpgradeRequest(open: boolean) {
-  const [request, setRequest] = useState<UpgradeRequestView | null>(null)
-  const [prevOpen, setPrevOpen] = useState(open)
-  if (prevOpen !== open) {
-    setPrevOpen(open)
-    setRequest(null)
+function useUploadRun(
+  open: boolean,
+  dropzoneRef: RefObject<HTMLButtonElement | null>,
+) {
+  const { t } = useT()
+  const [failure, setFailure] = useState<UploadFailure | null>(null)
+  const [notice, setNotice] = useState<UploadNotice | null>(null)
+  useAdjustOnChange(open, () => {
+    setFailure(null)
+    setNotice(null)
+  })
+  const [inFlight, setInFlight] = useState<InFlight | null>(null)
+  const submission = useClientSubmitLock<'upload'>()
+  const problem = useProblemFocus()
+  const controllerRef = useRef<AbortController | null>(null)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const revalidator = useRevalidator()
+  const uploading = submission.pending !== null
+
+  const settle = () => {
+    submission.release()
+    setInFlight(null)
   }
-  return [request, setRequest] as const
+
+  const showFailure = (next: UploadFailure, settleFirst: () => void) => {
+    flushSync(() => {
+      settleFirst()
+      setFailure(next)
+    })
+    problem.show(dropzoneRef.current, next.message)
+  }
+
+  const start = async (
+    files: File[],
+    request: UploadRequest,
+    onOpened: () => void,
+  ) => {
+    if (!submission.acquire('upload')) return
+    problem.clear()
+    setFailure(null)
+    setNotice(null)
+    setInFlight({ label: uploadingLabel(files, t), opening: false })
+    const controller = new AbortController()
+    controllerRef.current = controller
+    const outcome = await sendUpload(files, request, controller.signal)
+    controllerRef.current = null
+    if (outcome.kind === 'uploaded' && !outcome.afterCancel) {
+      setInFlight({ label: openingLabel(files, t), opening: true })
+      void revalidator.revalidate()
+      await navigate(`/a/${outcome.id}`, {
+        state: { galleryReturnTo: uploadReturnTo(location) },
+      })
+      onOpened()
+      toast.success(t('upload.toast.uploaded'))
+      return
+    }
+    if (outcome.kind !== 'refused' && outcome.kind !== 'signed-out')
+      void revalidator.revalidate()
+    if (outcome.kind === 'uploaded' || outcome.kind === 'aborted') {
+      settle()
+      setNotice(
+        outcome.kind === 'uploaded'
+          ? { kind: 'saved', id: outcome.id }
+          : { kind: 'canceled' },
+      )
+      return
+    }
+    showFailure(uploadFailure(outcome, files, t), settle)
+  }
+
+  const noticeText = !notice
+    ? null
+    : t(
+        notice.kind === 'saved'
+          ? 'upload.savedBeforeCancel'
+          : 'upload.canceled',
+      )
+
+  const abortWhenDismissed = useCallback(
+    () => () => controllerRef.current?.abort(),
+    [],
+  )
+
+  return {
+    uploading,
+    inFlight,
+    failure,
+    notice,
+    noticeText,
+    announcement: uploading
+      ? inFlight?.label
+      : (problem.announcement ?? noticeText),
+    start,
+    refuse: (message: string) =>
+      showFailure({ ...settledFailure, message }, () => setNotice(null)),
+    cancel: () => {
+      controllerRef.current?.abort()
+      dropzoneRef.current?.focus()
+    },
+    abortWhenDismissed,
+  }
 }
 
 export function UploadArtifactDialog({
@@ -220,8 +383,11 @@ export function UploadArtifactDialog({
   destination = null,
 }: UploadArtifactDialogProps) {
   const { t } = useT()
+  const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const directoryInputRef = useRef<HTMLInputElement>(null)
+  const dropzoneRef = useRef<HTMLButtonElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
   const [state, dispatch] = useReducer(
     uploadDialogReducer,
     { defaultVisibility, open },
@@ -229,7 +395,8 @@ export function UploadArtifactDialog({
   )
   const [slackNotifyDisabled, setSlackNotifyDisabled] =
     useSlackNotifyOptOut(open)
-  const [upgradeRequest, setUpgradeRequest] = useTransientUpgradeRequest(open)
+  const run = useUploadRun(open, dropzoneRef)
+  const { uploading, failure, notice } = run
   const currentState = resolveUploadDialogState(state, {
     defaultVisibility,
     open,
@@ -238,142 +405,48 @@ export function UploadArtifactDialog({
   if (currentState !== state) {
     dispatch({ type: 'props-changed', defaultVisibility, open })
   }
-  const navigate = useNavigate()
   const location = useLocation()
-  const revalidator = useRevalidator()
+  const problemId = `${id}-problem`
+  const noticeId = `${id}-notice`
 
-  const upload = useCallback(
-    async (files: File[]) => {
-      setUpgradeRequest(null)
-      const problem = validateFiles(files, t)
-      if (problem) {
-        toast.error(problem)
-        return
-      }
-      const staticSite = isStaticSiteUpload(files)
-      if (currentState.visibility === 'link' && !linkSharingAvailable) {
-        toast.error(t('upload.visibility.link.unavailable'))
-        return
-      }
-      const initialGrantEmails =
-        currentState.visibility === 'private'
-          ? resolveGrantEmailsForUpload(
-              currentState.grantEmails,
-              currentState.grantInput,
-              user,
-            )
-          : []
+  const startUpload = (files: File[]) =>
+    run.start(
+      files,
+      {
+        visibility: currentState.visibility,
+        grantEmails:
+          currentState.visibility === 'private'
+            ? resolveGrantEmailsForUpload(
+                currentState.grantEmails,
+                currentState.grantInput,
+                user,
+              )
+            : [],
+        containerId: destination?.containerId ?? null,
+        slackNotifyDisabled,
+      },
+      () => dispatch({ type: 'grants-cleared' }),
+    )
 
-      dispatch({ type: 'uploading-changed', uploading: true })
-      const toastId = toast.loading(t('upload.toast.uploading'))
-      const form = new FormData()
-      appendUploadFiles(form, files)
-      form.set('visibility', currentState.visibility)
-      for (const email of initialGrantEmails) {
-        form.append('grant_email', email)
-      }
-      if (destination) {
-        form.set('container_id', destination.containerId)
-      }
-      appendSlackNotificationPreference(form, slackNotifyDisabled)
-
-      try {
-        const query = destination
-          ? `&container_id=${encodeURIComponent(destination.containerId)}`
-          : ''
-        const uploadUrl = staticSite
-          ? `/api/shareables/uploads?artifact_kind=static_site${query}`
-          : '/api/shareables/uploads'
-        const res = await fetch(uploadUrl, {
-          method: 'POST',
-          body: form,
-        })
-        if (res.status === 401) {
-          toast.error(t('reauth.body'), { id: toastId })
-          return
-        }
-        if (!res.ok) {
-          const failure = await readUploadError(res)
-          const code = failure.code
-          const key =
-            staticSite && code === 'unsupported-type'
-              ? 'upload.error.unsupportedBundleType'
-              : isUploadShareableErrorCode(code)
-                ? UPLOAD_SHAREABLE_ERROR_I18N[code]
-                : 'upload.error.generic'
-          const action =
-            code === 'self-upload-disabled'
-              ? {
-                  label: t('upload.selfUploadDisabled.cta'),
-                  onClick: () => navigate('/sign-in'),
-                }
-              : isTerminalUploadError(code)
-                ? undefined
-                : {
-                    label: t('upload.retry'),
-                    onClick: () => void upload(files),
-                  }
-          toast.error(t(key), { id: toastId, ...(action && { action }) })
-          setUpgradeRequest(failure.upgradeRequest)
-          return
-        }
-
-        const uploaded = ArtifactUploadResponseSchema.safeParse(
-          await res.json(),
-        )
-        if (!uploaded.success) throw new Error(t('upload.error.generic'))
-        toast.success(t('upload.toast.uploaded'), { id: toastId })
-
-        onOpenChange(false)
-        dispatch({ type: 'grants-cleared' })
-        revalidator.revalidate()
-        navigate(`/a/${uploaded.data.id}`, {
-          state: { galleryReturnTo: uploadReturnTo(location) },
-        })
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Upload failed', {
-          id: toastId,
-          action: {
-            label: t('upload.retry'),
-            onClick: () => void upload(files),
-          },
-        })
-      } finally {
-        dispatch({ type: 'uploading-changed', uploading: false })
-      }
-    },
-    [
-      navigate,
-      onOpenChange,
-      revalidator,
-      currentState.grantEmails,
-      currentState.grantInput,
-      currentState.visibility,
-      destination,
-      linkSharingAvailable,
-      location,
-      t,
-      user,
-      slackNotifyDisabled,
-      setUpgradeRequest,
-    ],
-  )
-
-  const commitGrantInput = (value?: string) =>
-    dispatch({ type: 'grant-input-committed', user, value })
-
-  const handleFiles = (files: FileList | File[]) => {
-    const list = filterUploadFiles(Array.from(files))
-    if (list.length === 0) {
-      toast.error(t('upload.error.missingFile'))
-      return
-    }
-    void upload(list)
+  const handleFiles = (picked: FileList | File[]) => {
+    if (uploading) return
+    const files = filterUploadFiles(Array.from(picked))
+    const invalid =
+      files.length === 0
+        ? t('upload.error.missingFile')
+        : validateFiles(files, t)
+    if (invalid) run.refuse(invalid)
+    else void startUpload(files)
   }
 
   const handleInputChange = (event: ChangeEvent<HTMLInputElement>) => {
     if (event.currentTarget.files) handleFiles(event.currentTarget.files)
     event.currentTarget.value = ''
+  }
+
+  const retry = (files: File[]) => {
+    dropzoneRef.current?.focus()
+    void startUpload(files)
   }
 
   const setDirectoryInputRef = useCallback(
@@ -390,8 +463,31 @@ export function UploadArtifactDialog({
   )
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={uploadDialogContentClassName}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !uploading) onOpenChange(next)
+      }}
+    >
+      <DialogContent
+        ref={run.abortWhenDismissed}
+        className={uploadDialogContentClassName}
+        closeDisabled={uploading}
+        aria-busy={uploading || undefined}
+        onOpenAutoFocus={() => {
+          openerRef.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null
+        }}
+        onCloseAutoFocus={(event) => {
+          const opener = openerRef.current
+          if (!opener || !opener.isConnected || opener.offsetParent === null)
+            return
+          event.preventDefault()
+          opener.focus({ preventScroll: true })
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('upload.hero.title')}</DialogTitle>
           <DialogDescription>{t('upload.hero.subtitle')}</DialogDescription>
@@ -402,45 +498,13 @@ export function UploadArtifactDialog({
           homeDestinationLabel={homeDestinationLabel}
         />
 
-        <UploadUpgradeRequest request={upgradeRequest} />
-
-        <UploadDropzone
-          dragOver={currentState.dragOver}
-          disabled={currentState.uploading}
-          label={t('upload.drop.label')}
-          help={t('upload.drop.help')}
-          bundleHelp={t('upload.drop.bundleHelp')}
-          onOpenPicker={() => inputRef.current?.click()}
-          onDragOverChange={(dragOver) =>
-            dispatch({ type: 'drag-over-changed', dragOver })
-          }
-          onFiles={handleFiles}
-          onDropError={() => toast.error(t('upload.error.dropReadFailed'))}
-        />
-
-        <UploadFileInputs
-          inputRef={inputRef}
-          setDirectoryInputRef={setDirectoryInputRef}
-          onChange={handleInputChange}
-        />
-
-        <div className={uploadPickersClassName}>
-          <button
-            type="button"
-            className={uploadPickerButtonClassName}
-            disabled={currentState.uploading}
-            onClick={() => directoryInputRef.current?.click()}
-          >
-            <FolderOpenIcon aria-hidden="true" />
-            <span>{t('upload.pick.folder')}</span>
-          </button>
-        </div>
-
         <UploadVisibilitySelector
           label={t('upload.visibility.label')}
           visibility={currentState.visibility}
           workspaceHd={workspaceHd}
           availableVisibilities={availableVisibilities}
+          linkSharingAvailable={linkSharingAvailable}
+          disabled={uploading}
           t={t}
           onSelect={(visibility) =>
             dispatch({ type: 'visibility-selected', visibility })
@@ -452,14 +516,10 @@ export function UploadArtifactDialog({
             destination?.slackRequiresReauthorization ?? false
           }
           disabled={slackNotifyDisabled}
+          locked={uploading}
           channelName={destination?.slackChannelName ?? ''}
           onDisabledChange={setSlackNotifyDisabled}
         />
-        {currentState.visibility === 'link' && !linkSharingAvailable ? (
-          <p className="text-warning text-sm">
-            {t('upload.visibility.link.unavailable')}
-          </p>
-        ) : null}
         <UploadAudienceNote
           destination={destination}
           visibility={currentState.visibility}
@@ -468,20 +528,200 @@ export function UploadArtifactDialog({
           <UploadInitialGrants
             grantInput={currentState.grantInput}
             grantEmails={currentState.grantEmails}
-            uploading={currentState.uploading}
+            uploading={uploading}
             user={user}
             t={t}
             onGrantInputChange={(value) =>
               dispatch({ type: 'grant-input-changed', value })
             }
-            onCommitGrantInput={commitGrantInput}
+            onCommitGrantInput={(value) =>
+              dispatch({ type: 'grant-input-committed', user, value })
+            }
             onRemoveGrantEmail={(email) =>
               dispatch({ type: 'grant-email-removed', email })
             }
           />
         ) : null}
+
+        <UploadDropzone
+          ref={dropzoneRef}
+          id={`${id}-dropzone`}
+          dragOver={currentState.dragOver}
+          busy={uploading}
+          busyLabel={run.inFlight?.label ?? ''}
+          invalid={failure !== null}
+          problemId={failure ? problemId : undefined}
+          noticeId={notice ? noticeId : undefined}
+          label={t('upload.drop.label')}
+          help={t('upload.drop.help')}
+          limits={t('upload.drop.limits', UPLOAD_LIMITS_IN_MEGABYTES)}
+          onOpenPicker={() => inputRef.current?.click()}
+          onDragOverChange={(dragOver) =>
+            dispatch({ type: 'drag-over-changed', dragOver })
+          }
+          onFiles={handleFiles}
+          onDropError={() => run.refuse(t('upload.error.dropReadFailed'))}
+        />
+
+        {failure ? (
+          <UploadProblem id={problemId} failure={failure} />
+        ) : notice ? (
+          <UploadNoticeLine id={noticeId} notice={notice}>
+            {run.noticeText}
+          </UploadNoticeLine>
+        ) : null}
+
+        <UploadFileInputs
+          inputRef={inputRef}
+          setDirectoryInputRef={setDirectoryInputRef}
+          onChange={handleInputChange}
+        />
+
+        <div className={uploadPickersClassName}>
+          {failure ? (
+            <UploadProblemActions
+              id={problemId}
+              failure={failure}
+              signInHref={signInReturnHref(location)}
+              onRetry={retry}
+            />
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-disabled={uploading || undefined}
+            className={cn(lockedClassName, uploadActionButtonClassName)}
+            onClick={() => {
+              if (!uploading) directoryInputRef.current?.click()
+            }}
+          >
+            <FolderOpenIcon aria-hidden="true" />
+            {t('upload.pick.folder')}
+          </Button>
+          {uploading && !run.inFlight?.opening ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={uploadActionButtonClassName}
+              onClick={run.cancel}
+            >
+              {t('upload.cancel')}
+            </Button>
+          ) : null}
+        </div>
+        <p role="status" className="sr-only">
+          {run.announcement}
+        </p>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function UploadNoticeLine({
+  id,
+  notice,
+  children,
+}: {
+  id: string
+  notice: UploadNotice
+  children: ReactNode
+}) {
+  const { t } = useT()
+  return (
+    <p id={id} className={uploadNoticeClassName}>
+      {children}
+      {notice.kind === 'saved' ? (
+        <>
+          {' '}
+          <Link className={uploadNoticeLinkClassName} to={`/a/${notice.id}`}>
+            {t('upload.openFile')}
+          </Link>
+        </>
+      ) : null}
+    </p>
+  )
+}
+
+function UploadProblem({
+  id,
+  failure,
+}: {
+  id: string
+  failure: UploadFailure
+}) {
+  return failure.upgradeRequest ? (
+    <UpgradeRequestPanel
+      request={failure.upgradeRequest}
+      existingErrorLine={failure.message}
+      errorLineId={id}
+      announce={false}
+    />
+  ) : (
+    <FormProblem id={id}>{failure.message}</FormProblem>
+  )
+}
+
+function UploadProblemActions({
+  id,
+  failure,
+  signInHref,
+  onRetry,
+}: {
+  id: string
+  failure: UploadFailure
+  signInHref: string
+  onRetry: (files: File[]) => void
+}) {
+  const { t } = useT()
+  const { retry, signIn, checkFiles } = failure
+  return (
+    <>
+      {retry ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={uploadActionButtonClassName}
+          aria-describedby={id}
+          onClick={() => onRetry(retry)}
+        >
+          {t('upload.retry')}
+        </Button>
+      ) : null}
+      {signIn ? (
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className={uploadActionButtonClassName}
+        >
+          <Link
+            to={signIn === 'session' ? signInHref : '/sign-in'}
+            aria-describedby={id}
+          >
+            {t(
+              signIn === 'session'
+                ? 'reauth.cta'
+                : 'upload.selfUploadDisabled.cta',
+            )}
+          </Link>
+        </Button>
+      ) : null}
+      {checkFiles ? (
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className={uploadActionButtonClassName}
+        >
+          <Link to="/files" aria-describedby={id}>
+            {t('home.myFiles')}
+          </Link>
+        </Button>
+      ) : null}
+    </>
   )
 }
 
@@ -489,20 +729,23 @@ function UploadSlackNotification({
   visible,
   requiresReauthorization,
   disabled,
+  locked,
   channelName,
   onDisabledChange,
 }: {
   visible: boolean
   requiresReauthorization: boolean
   disabled: boolean
+  locked: boolean
   channelName: string
   onDisabledChange: (disabled: boolean) => void
 }) {
   const { t } = useT()
+  const id = useId()
   if (!visible) return null
   if (requiresReauthorization) {
     return (
-      <Alert variant="destructive">
+      <Alert>
         <AlertDescription>
           {t('project.slack.reauthorizationWarning')}
         </AlertDescription>
@@ -510,11 +753,26 @@ function UploadSlackNotification({
     )
   }
   return (
-    <SlackNotificationPreference
-      disabled={disabled}
-      channelName={channelName}
-      onDisabledChange={onDisabledChange}
-    />
+    <Field orientation="horizontal" data-disabled={locked || undefined}>
+      <Checkbox
+        id={`${id}-slack`}
+        aria-describedby={`${id}-slack-description`}
+        checked={disabled}
+        aria-disabled={locked || undefined}
+        className={lockedClassName}
+        onCheckedChange={(checked) => {
+          if (!locked) onDisabledChange(checked === true)
+        }}
+      />
+      <FieldContent>
+        <FieldLabel htmlFor={`${id}-slack`}>
+          {t('upload.slackNotify.optOut')}
+        </FieldLabel>
+        <FieldDescription id={`${id}-slack-description`}>
+          {t('upload.slackNotify.description', { channel: channelName })}
+        </FieldDescription>
+      </FieldContent>
+    </Field>
   )
 }
 
@@ -548,52 +806,6 @@ function UploadFileInputs({
         onChange={onChange}
       />
     </>
-  )
-}
-
-function UploadUpgradeRequest({
-  request,
-}: {
-  request: UpgradeRequestView | null
-}) {
-  const { t } = useT()
-  return request ? (
-    <UpgradeRequestPanel
-      request={request}
-      existingErrorLine={t('upload.error.quotaExceeded')}
-    />
-  ) : null
-}
-
-function SlackNotificationPreference({
-  disabled,
-  channelName,
-  onDisabledChange,
-}: {
-  disabled: boolean
-  channelName: string
-  onDisabledChange: (disabled: boolean) => void
-}) {
-  const { t } = useT()
-
-  return (
-    <Field orientation="horizontal">
-      <FieldLabel>
-        <Checkbox
-          aria-label={t('upload.slackNotify.optOut')}
-          checked={disabled}
-          onCheckedChange={(checked) => onDisabledChange(checked === true)}
-        />
-        <FieldContent>
-          <span className="text-sm font-medium">
-            {t('upload.slackNotify.optOut')}
-          </span>
-          <FieldDescription>
-            {t('upload.slackNotify.description', { channel: channelName })}
-          </FieldDescription>
-        </FieldContent>
-      </FieldLabel>
-    </Field>
   )
 }
 

@@ -22,9 +22,13 @@ export type UpgradeRequestView = {
 export function UpgradeRequestPanel({
   request,
   existingErrorLine,
+  errorLineId,
+  announce = true,
 }: {
   request: UpgradeRequestView
   existingErrorLine: string
+  errorLineId?: string
+  announce?: boolean
 }) {
   const { t } = useT()
   const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle')
@@ -38,13 +42,13 @@ export function UpgradeRequestPanel({
     }
   }
   return (
-    <Alert>
+    <Alert role={announce ? 'alert' : undefined}>
       <AlertTitle>
         {request.current_plan === 'free' ? 'Free' : 'Plus'} →{' '}
         {request.recommended_plan === 'plus' ? 'Plus' : 'Team'}
       </AlertTitle>
       <AlertDescription className="space-y-3">
-        <p>{existingErrorLine}</p>
+        <p id={errorLineId}>{existingErrorLine}</p>
         {request.kind === 'contact' ? (
           <>
             <p>
