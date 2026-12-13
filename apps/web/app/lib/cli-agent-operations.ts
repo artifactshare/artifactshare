@@ -23,6 +23,7 @@ const AGENT_RULES: Rule[] = [
   { method: 'POST', pattern: /^\/api\/cli\/artifacts\/[^/]+\/append$/ },
   { method: 'GET', pattern: /^\/api\/cli\/projects$/ },
   { method: 'GET', pattern: /^\/api\/cli\/skills\/[^/]+(?:\/files\/.+)?$/ },
+  { method: 'POST', pattern: /^\/api\/cli\/skills$/ },
   { method: 'POST', pattern: /^\/api\/shareables\/uploads$/ },
   { method: 'POST', pattern: /^\/api\/shareables\/[^/]+\/versions$/ },
 ]
