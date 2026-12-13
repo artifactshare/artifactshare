@@ -106,9 +106,14 @@ export function AuthDivider({ children }: { children: ReactNode }) {
   )
 }
 
-export function AuthHint({ children }: { children: ReactNode }) {
+export function AuthHint({
+  children,
+  ...props
+}: Pick<ComponentProps<'p'>, 'id' | 'role' | 'children'>) {
   return (
-    <p className="text-muted-foreground mb-1 text-center text-sm">{children}</p>
+    <p className="text-muted-foreground mb-1 text-center text-sm" {...props}>
+      {children}
+    </p>
   )
 }
 

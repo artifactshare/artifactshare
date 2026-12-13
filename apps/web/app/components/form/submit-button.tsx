@@ -7,8 +7,9 @@ export function SubmitButton({
   pendingLabel,
   pending,
   className,
+  children,
   ...props
-}: Omit<ComponentProps<typeof Button>, 'type' | 'children'> & {
+}: Omit<ComponentProps<typeof Button>, 'type'> & {
   label: string
   pendingLabel: string
   pending: boolean
@@ -36,6 +37,7 @@ export function SubmitButton({
             {pendingLabel}
           </span>
         </span>
+        {children}
       </Button>
       <p role="status" className="sr-only">
         {pending ? pendingLabel : null}
