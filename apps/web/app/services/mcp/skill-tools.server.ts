@@ -32,6 +32,7 @@ import {
 import {
   SKILL_NOT_APPROVED_MESSAGE,
   skillGetBody,
+  skillWriteForbiddenMessage,
 } from '~/services/skill/skill-responses.server'
 import {
   SCRIPT_EXTENSIONS,
@@ -502,6 +503,13 @@ export function registerSkillTools(
         })
       if (result.kind === 'not-found' || result.kind === 'not-a-skill')
         return skillReadError({ kind: 'not-found' })
+      if (result.kind === 'skill-write-forbidden')
+        return toolError({
+          code: 'skill_write_forbidden',
+          message: skillWriteForbiddenMessage(result),
+          recoverable_by: 'human',
+          hint: 'Tell the user who owns the skill, and follow the current version.',
+        })
       return toolError({
         code: 'skill-update-failed',
         message: sourceProblemText(result),

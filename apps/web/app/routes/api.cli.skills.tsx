@@ -35,7 +35,10 @@ import {
   stopFollowingSource,
   type PublishFromSourceResult,
 } from '~/services/skill/skill-source.server'
-import { skillsDisabledResponse } from '~/services/skill/skill-responses.server'
+import {
+  skillsDisabledResponse,
+  skillWriteForbiddenResponse,
+} from '~/services/skill/skill-responses.server'
 import {
   staticSiteBundleResponse,
   staticSiteParseErrorResponse,
@@ -233,6 +236,8 @@ function skillPublishResponse(
       )
     case 'not-found':
       return refusalResponse('artifact-not-found')
+    case 'skill-write-forbidden':
+      return skillWriteForbiddenResponse(result)
     case 'key-target-moved':
       return errorResponse(
         'key-target-moved',

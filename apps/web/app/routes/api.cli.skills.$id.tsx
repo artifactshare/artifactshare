@@ -22,6 +22,7 @@ import {
   skillGetBody,
   skillReadErrorResponse,
   skillsDisabledResponse,
+  skillWriteForbiddenResponse,
 } from '~/services/skill/skill-responses.server'
 import type { Route } from './+types/api.cli.skills.$id'
 
@@ -91,6 +92,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     if (result === 'not-found')
       return skillReadErrorResponse({ kind: 'not-found' })
     if (result === 'no-source') return noSourceResponse()
+    if (result !== 'ok') return skillWriteForbiddenResponse(result)
     return Response.json(
       SkillSourceChangeResponseSchema.parse({ follows: change.follows }),
     )
@@ -121,6 +123,8 @@ function updateResponse(result: UpdateToNewerCommitResult): Response {
     return Response.json(SkillSourceChangeResponseSchema.parse({}))
   if (result.kind === 'not-found' || result.kind === 'not-a-skill')
     return skillReadErrorResponse({ kind: 'not-found' })
+  if (result.kind === 'skill-write-forbidden')
+    return skillWriteForbiddenResponse(result)
   return errorResponse(
     'skill-source-unavailable',
     sourceProblemText(result),

@@ -1,8 +1,13 @@
 import { skillFolderSha256 } from '@artifactshare/contract'
-import type { Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely'
 import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { nowIso } from '~/lib/datetime'
-import { openShareable, shareableVisibility } from '~/modules/access'
+import { displayName } from '~/lib/team-management'
+import {
+  openShareable,
+  shareableVisibility,
+  skillWriterSql,
+} from '~/modules/access'
 import type { Visibility } from '~/lib/shareable-types'
 import {
   isIgnoredStaticSiteUploadPath,
@@ -38,6 +43,45 @@ type SkillPublisher = {
   selfUploadEnabled?: boolean
 }
 
+export type SkillWriteForbidden = {
+  kind: 'skill-write-forbidden'
+  ownerName: string
+}
+
+export async function refuseSkillWrite(
+  db: Kysely<DB>,
+  user: { id: string; workspaceId: string },
+  skillId: string,
+): Promise<SkillWriteForbidden | { kind: 'not-found' }> {
+  const opened = await openShareable(
+    db,
+    { shareableId: skillId, viewerUserId: user.id, now: nowIso() },
+    (shareable) =>
+      shareable
+        .innerJoin(
+          'users as skill_owner',
+          'skill_owner.id',
+          'shareables.owner_user_id',
+        )
+        .select([
+          'shareables.artifact_kind',
+          'skill_owner.name',
+          'skill_owner.email',
+          sql<number>`${skillWriterSql(user)}`.as('writer'),
+        ]),
+  )
+  if (
+    opened.kind !== 'open' ||
+    opened.shareable.artifact_kind !== 'skill' ||
+    opened.shareable.writer
+  )
+    return { kind: 'not-found' }
+  return {
+    kind: 'skill-write-forbidden',
+    ownerName: displayName(opened.shareable),
+  }
+}
+
 export type PublishSkillResult =
   | {
       kind: 'ok'
@@ -61,6 +105,7 @@ export type PublishSkillResult =
   | { kind: 'not-a-skill' }
   | { kind: 'key-target-moved' }
   | { kind: 'key-kind-mismatch' }
+  | SkillWriteForbidden
   | Exclude<StaticSiteBundleUploadSessionResult, { kind: 'ok' }>
   | Exclude<
       StaticSiteBundleVersionUploadSessionResult,
@@ -235,6 +280,8 @@ async function beginSkillSession(
       versionOptions,
     )
     if (begun.kind === 'copy-forbidden') return { kind: 'not-a-skill' } as const
+    if (begun.kind === 'not-found')
+      return await refuseSkillWrite(db, user, skillId)
     if (begun.kind !== 'ok') return begun
     return { kind: 'ok', target: 'version', session: begun.session } as const
   }

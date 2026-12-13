@@ -858,6 +858,25 @@ CREATE INDEX skill_sources_next_check_at ON skill_sources(next_check_at);
 CREATE INDEX skill_sources_followed_at ON skill_sources(followed_at) WHERE followed_at IS NOT NULL;
 
 -- ────────────────────────────────────────────────
+-- skill_maintainers
+-- The people and bots, besides its owner, who may change a skill. A skill is
+-- changed (a new version, its settings, its deletion) only by its owner
+-- (shareables.owner_user_id), a row here, or an admin of its workspace; its
+-- visibility and project roles never grant that. The owner is not stored
+-- here. added_by_user_id is who added the row, NULL once that account is gone.
+-- ────────────────────────────────────────────────
+
+CREATE TABLE skill_maintainers (
+  skill_shareable_id TEXT NOT NULL REFERENCES shareables(id) ON DELETE CASCADE,
+  user_id            TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  added_by_user_id   TEXT REFERENCES users(id) ON DELETE SET NULL,
+  added_at           TEXT NOT NULL,
+  PRIMARY KEY (skill_shareable_id, user_id)
+);
+CREATE INDEX skill_maintainers_user_id ON skill_maintainers(user_id);
+CREATE INDEX skill_maintainers_added_by_user_id ON skill_maintainers(added_by_user_id);
+
+-- ────────────────────────────────────────────────
 -- project_default_skills / user_default_skills / skill_reads
 -- The skill an agent reads before writing: the destination project's
 -- default (set by its managers), else the user's own default for the

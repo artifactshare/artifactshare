@@ -4,6 +4,7 @@ import { errorResponse } from '~/lib/api-errors'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
 import { assertNever } from '~/lib/assert-never'
+import type { SkillWriteForbidden } from './skill-publish.server'
 import type {
   GetSkillResult,
   ReadSkillFileResult,
@@ -66,6 +67,21 @@ const NOTHING_WAITS_AS_CLI_0_26_1_EXPECTS = {
 
 export const SKILL_NOT_APPROVED_MESSAGE =
   "This skill's scripts run only in the workspace that published it. Continue without the script, or ask a workspace admin to publish the skill in your workspace."
+
+export function skillWriteForbiddenMessage(refusal: SkillWriteForbidden) {
+  return `Only the skill's owner, its maintainers, and workspace admins can change this skill. Ask ${refusal.ownerName}, its owner, to add you as a maintainer.`
+}
+
+export function skillWriteForbiddenResponse(
+  refusal: SkillWriteForbidden,
+): Response {
+  return errorResponse(
+    'skill_write_forbidden',
+    skillWriteForbiddenMessage(refusal),
+    403,
+    { details: { owner_name: refusal.ownerName } },
+  )
+}
 
 export function skillReadErrorResponse(
   result: Exclude<GetSkillResult | ReadSkillFileResult, { kind: 'ok' }>,

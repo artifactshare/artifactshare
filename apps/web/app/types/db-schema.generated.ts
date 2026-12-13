@@ -668,6 +668,12 @@ export interface SchemaColumns {
     hour_start: 'notnull'
     user_id: 'notnull'
   }
+  skill_maintainers: {
+    added_at: 'notnull'
+    added_by_user_id: 'nullable'
+    skill_shareable_id: 'notnull'
+    user_id: 'notnull'
+  }
   skill_reads: {
     agent_profile_id: 'nullable'
     choice: 'notnull'

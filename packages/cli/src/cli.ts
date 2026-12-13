@@ -2075,6 +2075,7 @@ Common failures:
   skill_source_unavailable The repository is private or missing; publish the folder from this machine
   key_kind_mismatch      Another artifact you shared uses the skill name as its --key
   target_not_found       Pass a skill ID or URL to --to
+  skill_write_forbidden  Only the skill's owner, its maintainers, and workspace admins add versions; ask the owner the message names
   project_not_found      Run projects list --json, then retry with --project <id>`,
 })
 

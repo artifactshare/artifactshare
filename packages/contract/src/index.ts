@@ -158,6 +158,7 @@ export const ApiErrorCodeSchema = z.enum([
   'skill-has-no-source',
   'skill-source-invalid',
   'skill-source-unavailable',
+  'skill_write_forbidden',
   'source-unavailable',
   'storage-failed',
   'suggestions-unavailable',

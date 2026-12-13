@@ -121,7 +121,14 @@ export async function updateShareableMetadata(
   if (!allowsHumanCliMutation(authority, true)) return { kind: 'not-found' }
   const shareable = await db
     .selectFrom('shareables')
-    .select(['workspace_id', 'visibility', 'link_expires_at', 'owner_user_id'])
+    .select([
+      'id',
+      'artifact_kind',
+      'workspace_id',
+      'visibility',
+      'link_expires_at',
+      'owner_user_id',
+    ])
     .where('id', '=', shareableId)
     .executeTakeFirst()
   if (!shareable) return { kind: 'not-found' }
@@ -132,6 +139,8 @@ export async function updateShareableMetadata(
     patch.linkExpiresAt === undefined &&
     (await findWritableShareable(db, user, shareableId, null)) !== null
   if (!ownerAuthorized && !collaborativeRename) return { kind: 'not-found' }
+  const guardedByWriteRule =
+    !ownerAuthorized || shareable.artifact_kind === 'skill'
   const changesLinkSettings =
     patch.visibility !== undefined || patch.linkExpiresAt !== undefined
   const now = nowIso()
@@ -168,7 +177,7 @@ export async function updateShareableMetadata(
     const visibilityPredicate = visibilityChangePredicate(
       sql<boolean>`id = ${shareableId}`,
       sql<boolean>`owner_user_id = ${shareable.owner_user_id}`,
-      ...(!ownerAuthorized ? [writableShareableSql(user, null)] : []),
+      ...(guardedByWriteRule ? [writableShareableSql(user, null)] : []),
     )
     const visibilityEvent = visibilityChangedEvent(db, {
       actorUserId: user.id,
@@ -232,7 +241,7 @@ export async function updateShareableMetadata(
       .set(set)
       .where('id', '=', shareableId)
       .where('owner_user_id', '=', shareable.owner_user_id)
-      .$if(!ownerAuthorized, (q) => q.where(writableShareableSql(user, null)))
+      .$if(guardedByWriteRule, (q) => q.where(writableShareableSql(user, null)))
       .executeTakeFirst()
     if (Number(result.numUpdatedRows) === 0) return { kind: 'not-found' }
   }

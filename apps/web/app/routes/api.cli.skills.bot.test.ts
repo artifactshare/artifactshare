@@ -226,6 +226,26 @@ describe('a bot publishes a skill', () => {
     expect(versionCount(theirs.id)).toEqual({ n: 1 })
   })
 
+  test("a version of a person's skill in its project only once it maintains that skill", async () => {
+    const theirs = await published(
+      await publish({ container_id: 'joined' }, asOwner()),
+    )
+    const refused = await publish({ skill_id: theirs.id }, asBot(), SKILL_V2)
+    sqliteRef
+      .current!.prepare(
+        'INSERT INTO skill_maintainers (skill_shareable_id, user_id, added_by_user_id, added_at) VALUES (?, ?, ?, ?)',
+      )
+      .run(theirs.id, bot.id, owner.id, AT)
+    const allowed = await published(
+      await publish({ skill_id: theirs.id }, asBot(), SKILL_V2),
+    )
+
+    expect(refused.status).toBe(403)
+    expect(await errorCode(refused)).toBe('skill_write_forbidden')
+    expect(allowed).toMatchObject({ id: theirs.id, version_number: 2 })
+    expect(versionCount(theirs.id)).toEqual({ n: 2 })
+  })
+
   test('not after the bot is stopped', async () => {
     expect(await stopWorkspaceBot(db, owner, bot.id)).toMatchObject({
       kind: 'ok',

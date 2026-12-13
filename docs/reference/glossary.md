@@ -47,6 +47,7 @@ Artifact Share を一言で表す文です。共有ページの製品紹介（`v
 | AI に作業をさせる言葉 | 指示 | instructions | — | AI に頼む、AI に頼んで、AI にお願い、en:ask your AI、en:ask the AI |
 | AI がファイルを作るときに従う手順書（SKILL.md と参考ファイル・雛形・スクリプトのまとまり） | スキル | skill | `artifact_kind = 'skill'`、`/skills` | — |
 | スキルを開いて使えるメンバーの範囲（スキルの共有範囲を人の側から言う語） | 使える人 | Who can use it | `SkillAudience` | — |
+| スキルの持ち主のほかに、そのスキルに版を足し、設定を変え、削除できる人と bot（ワークスペース管理者は別に変えられる） | 管理する人 | maintainer | `skill_maintainers` | メンテナー、保守担当 |
 | 投稿先のプロジェクト、自分、ワークスペースの順に探して AI が従うスキル | 既定のスキル | default skill | `SkillDefaultChain` | — |
 | 使い始めを促す行動ボタン | 無料で始める | Start for free | — | 今すぐ登録 |
 | 内容の該当箇所への反応 | コメント | comment | `comments` | フィードバック、注釈 |

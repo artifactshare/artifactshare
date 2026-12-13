@@ -51,11 +51,54 @@ export async function isBotOwnedArtifactAdmin(
   return Boolean(admin)
 }
 
+export function skillWriterSql(user: {
+  id: string
+  workspaceId: string
+}): RawBuilder<boolean> {
+  return sql<boolean>`(
+    NOT ${workspaceAccessRevokedSql(sql.ref('shareables.workspace_id'), user.id)}
+    AND (
+      shareables.owner_user_id = ${user.id}
+      OR (
+        shareables.workspace_id = ${user.workspaceId}
+        AND EXISTS (
+          SELECT 1 FROM workspace_members skill_writer
+          WHERE skill_writer.workspace_id = shareables.workspace_id
+            AND skill_writer.user_id = ${user.id}
+            AND skill_writer.status = 'active'
+            AND (
+              skill_writer.role IN ('owner', 'admin')
+              OR EXISTS (
+                SELECT 1 FROM skill_maintainers
+                WHERE skill_maintainers.skill_shareable_id = shareables.id
+                  AND skill_maintainers.user_id = ${user.id}
+              )
+            )
+        )
+      )
+    )
+  )`
+}
+
 export async function hasShareableOwnerAuthority(
   db: Kysely<DB>,
   user: { id: string; workspaceId: string },
-  shareable: { owner_user_id: string; workspace_id: string },
+  shareable: {
+    id: string
+    artifact_kind: string
+    owner_user_id: string
+    workspace_id: string
+  },
 ): Promise<boolean> {
+  if (shareable.artifact_kind === 'skill')
+    return Boolean(
+      await db
+        .selectFrom('shareables')
+        .select('shareables.id')
+        .where('shareables.id', '=', shareable.id)
+        .where(skillWriterSql(user))
+        .executeTakeFirst(),
+    )
   return (
     (await isActiveShareableOwner(db, shareable, user.id)) ||
     (await isBotOwnedArtifactAdmin(db, user, shareable.owner_user_id))
@@ -84,6 +127,9 @@ async function lookupWritableShareable(
       'c.archived_at as container_archived_at',
     ])
     .where('shareables.id', '=', shareableId)
+    .where(
+      sql<boolean>`(shareables.artifact_kind <> 'skill' OR ${skillWriterSql(user)})`,
+    )
     .$if(authority?.kind === 'agent', (q) =>
       q.where(writableShareableSql(user, authority, access)),
     )
@@ -112,6 +158,7 @@ async function lookupWritableShareable(
     }
     return shareable
   }
+  if (shareable.artifact_kind === 'skill') return shareable
   if (await isActiveShareableOwner(db, shareable, user.id)) {
     return shareable
   }
@@ -186,13 +233,16 @@ export function writableShareableSql(
   if (writeAuthority) {
     return sql<boolean>`shareables.workspace_id = ${writeAuthority.workspaceId}
       AND shareables.visibility IN ('workspace', 'project')
-      AND ${uploadPlacementSql(user, sql.ref('shareables.container_id'), authority)}`
+      AND ${uploadPlacementSql(user, sql.ref('shareables.container_id'), authority)}
+      AND (shareables.artifact_kind <> 'skill' OR ${skillWriterSql(user)})`
   }
   const workspaceAccessRevoked = workspaceAccessRevokedSql(
     sql.ref('shareables.workspace_id'),
     user.id,
   )
   return sql<boolean>`
+    ((shareables.artifact_kind = 'skill' AND ${skillWriterSql(user)})
+    OR (shareables.artifact_kind <> 'skill' AND
     ((shareables.owner_user_id = ${user.id}
       AND NOT ${workspaceAccessRevoked})
     OR (
@@ -227,7 +277,7 @@ export function writableShareableSql(
           )
         )
       )
-    ))`
+    ))))`
 }
 
 export function ownedShareables(db: Kysely<DB>, userId: string) {

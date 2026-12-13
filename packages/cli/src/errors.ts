@@ -1191,6 +1191,19 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
     },
   ],
   [
+    'skill_write_forbidden',
+    {
+      code: 'skill_write_forbidden',
+      message:
+        "Only the skill's owner, its maintainers, and workspace admins can change this skill.",
+      why: 'You can open this skill, but you are not its owner, one of its maintainers, or an admin of its workspace. Seeing a skill does not let you change it.',
+      hint: 'Ask the owner the error message names to add you as a maintainer, or run skill publish <folder> without --to to publish your own skill.',
+      agentRecoverable: false,
+      requiresHuman: true,
+      recovery: { kind: 'ask_human' },
+    },
+  ],
+  [
     'skill-not-approved',
     {
       code: 'skill_not_approved',
