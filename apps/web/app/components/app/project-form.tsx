@@ -20,6 +20,7 @@ import {
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
+import { useCreateRequestKey } from '~/hooks/use-create-request-key'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
@@ -89,12 +90,16 @@ export function ProjectForm({
     },
   })
   const submitLock = useSubmitLock(saving, actionResult)
+  const requestKey = useCreateRequestKey()
   const mode = MODES[project ? 'edit' : 'create']
   const problem = useResultProblem(lastResult)
   const formError = problem.text
   return (
     <Form method="post" {...form.props} {...submitLock(form.props.onSubmit)}>
       <input type="hidden" name="intent" value={mode.intent} />
+      {!project && requestKey ? (
+        <input type="hidden" name="idempotencyKey" value={requestKey} />
+      ) : null}
       <FieldGroup>
         <NameField field={fields.name} readOnly={saving} />
         {project ? (

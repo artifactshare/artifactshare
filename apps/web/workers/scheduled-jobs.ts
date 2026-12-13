@@ -8,6 +8,7 @@ import {
 } from '../app/services/billing/billing.server'
 import { runBotInventory } from '../app/modules/membership'
 import { cleanupExpiredCliRotationReplays } from '../app/services/cli/cli-refresh-credentials.server'
+import { cleanupExpiredCreateRequests } from '../app/services/create-requests.server'
 import { APEX_HOST } from '../app/lib/hosts'
 import { createDb } from '../app/services/db.server'
 import {
@@ -70,6 +71,10 @@ const EVERY_CRON_CLEANUPS: ReadonlyArray<{
   {
     failure: 'link_publication_cleanup_failed',
     run: ({ db, at }) => cleanupExpiredLinkPublications(db, at.toISOString()),
+  },
+  {
+    failure: 'create_request_cleanup_failed',
+    run: ({ db, at }) => cleanupExpiredCreateRequests(db, at.toISOString()),
   },
 ]
 

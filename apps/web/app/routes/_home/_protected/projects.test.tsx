@@ -188,6 +188,32 @@ describe('projects index create action', () => {
     )
   })
 
+  test('a retry with the same form key opens the first project and leaves a one-time notice for it', async () => {
+    const { db } = await fixture()
+    const key = '4f9a7c2e-1b3d-4e5f-8a6b-7c8d9e0f1a2b'
+    const first = (await create({
+      name: 'Launch',
+      idempotencyKey: key,
+    })) as Response
+    const retry = (await create({
+      name: 'Launch plans',
+      idempotencyKey: key,
+    })) as Response
+    const rows = await db
+      .selectFrom('artifact_containers')
+      .select(['id', 'name'])
+      .where('kind', '=', 'project')
+      .execute()
+
+    expect(rows).toEqual([{ id: expect.any(String), name: 'Launch' }])
+    expect(first.headers.get('Location')).toBe(`/projects/${rows[0]?.id}`)
+    expect(first.headers.get('Set-Cookie')).toBeNull()
+    expect(retry.headers.get('Location')).toBe(`/projects/${rows[0]?.id}`)
+    expect(retry.headers.get('Set-Cookie')).toMatch(
+      /^project-replayed=.*Path=\/projects/u,
+    )
+  })
+
   test('a name of spaces only comes back on the name field and creates nothing', async () => {
     const { db } = await fixture()
     expect(rejected(await create({ name: '   ' }))).toEqual({

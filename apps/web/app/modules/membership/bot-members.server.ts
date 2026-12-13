@@ -27,6 +27,11 @@ import {
 } from '~/lib/bot-account'
 import { encodeBase64Url } from '~/lib/base64url'
 import { runD1Batch } from '~/lib/d1-batch.server'
+import {
+  createdResourceId,
+  createRequestFor,
+  createRequestQueries,
+} from '~/services/create-requests.server'
 import { nowIso } from '~/lib/datetime'
 import { isPaidPlan, PAID_TIERS } from '~/lib/plan-tier'
 import { planInTierSql } from '~/lib/plan-tier-sql.server'
@@ -60,6 +65,13 @@ export type WorkspaceBotRow = {
 
 export type CreateWorkspaceBotResult =
   | { kind: 'ok'; botUserId: string; email: string; token: string }
+  | {
+      kind: 'already-created'
+      botUserId: string
+      name: string
+      email: string
+      projects: Pick<BotProjectRole, 'name' | 'role'>[]
+    }
   | { kind: 'forbidden' }
   | { kind: 'bot-name-invalid' }
   | { kind: 'bot-name-taken' }
@@ -288,7 +300,12 @@ export async function listProjectBots(
 export async function createWorkspaceBot(
   db: Kysely<DB>,
   actor: Actor,
-  input: { name: string; projectId: string; role?: string },
+  input: {
+    name: string
+    projectId: string
+    role?: string
+    idempotencyKey?: string
+  },
 ): Promise<CreateWorkspaceBotResult> {
   const role = input.role ?? 'contributor'
   if (role !== 'contributor' && role !== 'viewer')
@@ -300,6 +317,13 @@ export async function createWorkspaceBot(
     userId: actor.id,
   })} OR ${projectBotManagerSql(actor, input.projectId)})`
   if (!(await actorHolds(db, actor, authority))) return { kind: 'forbidden' }
+  const request = await createRequestFor(actor.id, 'bot', input.idempotencyKey)
+  const earlierBot = async () => {
+    const id = request && (await createdResourceId(db, request))
+    return { id, bot: id && (await liveBot(db, actor.workspaceId, id)) }
+  }
+  const earlier = await earlierBot()
+  if (earlier.bot) return earlier.bot
   if (!input.projectId) return { kind: 'bot-destination-invalid' }
   const parsedName = parseBotDisplayName(input.name)
   if ('issue' in parsedName) return { kind: 'bot-name-invalid' }
@@ -629,8 +653,17 @@ export async function createWorkspaceBot(
       grantInsert,
       ownerInsert,
       auditInsert,
+      ...(request
+        ? createRequestQueries(db, request, {
+            resourceId: botUserId,
+            replacing: earlier.id,
+            now,
+          })
+        : []),
     )
   } catch (error) {
+    const replayed = await earlierBot()
+    if (replayed.bot) return replayed.bot
     logErrorDiagnostic('bot.create', error)
     return await classifyCreateFailure(db, actor.workspaceId, name)
   }
@@ -641,6 +674,8 @@ export async function createWorkspaceBot(
     .where('id', '=', botUserId)
     .executeTakeFirst()
   if (!created) {
+    const replayed = await earlierBot()
+    if (replayed.bot) return replayed.bot
     if (!(await actorHolds(db, actor, authority))) return { kind: 'forbidden' }
     const destination = await db
       .selectFrom('artifact_containers')
@@ -682,6 +717,28 @@ export async function createWorkspaceBot(
   }
 
   return { kind: 'ok', botUserId, email, token }
+}
+
+async function liveBot(db: Kysely<DB>, workspaceId: string, botUserId: string) {
+  const row = await db
+    .selectFrom('users')
+    .select(['id', 'name', 'email'])
+    .where('id', '=', botUserId)
+    .where('workspace_id', '=', workspaceId)
+    .where('kind', '=', 'bot')
+    .where('bot_stopped_at', 'is', null)
+    .executeTakeFirst()
+  if (!row) return null
+  const projects = await listBotProjectRoles(db, workspaceId, row.email)
+  return {
+    kind: 'already-created' as const,
+    botUserId: row.id,
+    name: row.name ?? '',
+    email: row.email,
+    projects: projects
+      .filter((project) => !project.archived)
+      .map(({ name, role }) => ({ name, role })),
+  }
 }
 
 async function classifyCreateFailure(

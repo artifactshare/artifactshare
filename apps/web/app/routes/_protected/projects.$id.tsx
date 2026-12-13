@@ -41,6 +41,10 @@ import {
   memberCountLabel,
 } from './+components/project-member-count'
 import { ProjectSlackDialog } from './+components/project-slack-dialog'
+import {
+  ProjectReplayedNotice,
+  useReplayedNotice,
+} from './+components/project-replayed-notice'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { isHomeWorkspaceAdmin } from '~/modules/access'
 import { skillDefaultChain } from '~/services/skill/skill-default-chain.server'
@@ -51,6 +55,7 @@ import {
   type ProjectDefaultSkill,
 } from './+components/project-default-skill'
 import { listProjectBots } from '~/modules/membership'
+import { readProjectReplayed } from '~/lib/project-replay-notice.server'
 import { getContainerSlackChannel } from '~/services/slack/slack-notifications.server'
 import {
   ArchiveProjectDialog,
@@ -175,6 +180,7 @@ const projectVisibilityClassName = 'text-xs py-1 px-2 leading-tight'
 
 type MemberLoaderData = {
   access: 'member'
+  replayed: boolean
   project: ProjectSummary
   user: UserInfo
   workspaceId: string
@@ -284,14 +290,22 @@ export const handle: AppShellHandle = {
   },
 }
 
-export async function loader({
-  params,
-  context,
-  request,
-}: Route.LoaderArgs): Promise<LoaderData> {
-  const user = requireUser(context)
-  const projectId = params.id
+export async function loader(args: Route.LoaderArgs) {
+  const projectId = args.params.id
   if (!projectId) throw new Response('Not found', { status: 404 })
+  const notice = await readProjectReplayed(args.request, projectId)
+  return data(
+    await loadProjectPage(args, projectId, notice !== null),
+    notice ? { headers: { 'Set-Cookie': notice.clearCookie } } : {},
+  )
+}
+
+async function loadProjectPage(
+  { context, request }: Route.LoaderArgs,
+  projectId: string,
+  replayed: boolean,
+): Promise<LoaderData> {
+  const user = requireUser(context)
 
   const db = createDb()
   const timeZone = getViewerTimezone(request)
@@ -336,6 +350,7 @@ export async function loader({
 
   return {
     access: 'member',
+    replayed,
     canUpload,
     project,
     user: toUserInfo(user),
@@ -623,6 +638,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
   const translator = useT()
   const { t, locale } = translator
   const { project, files } = loaderData
+  const replayed = useReplayedNotice(project.id, loaderData.replayed)
   const shareDefaults = loaderData.shareDefaults
   const showShareDefaultsAction =
     shareDefaults.length > 0 || loaderData.canEditProject
@@ -724,6 +740,7 @@ function MemberProjectDetail({ loaderData }: { loaderData: MemberLoaderData }) {
             onDefaultSkillChange={() => setOpenDialog('defaultSkill')}
           />
         </section>
+        {replayed ? <ProjectReplayedNotice name={project.name} /> : null}
         {loaderData.slackChannel?.requiresReauthorization &&
         !project.archivedAt ? (
           <Alert variant="destructive">

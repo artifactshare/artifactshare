@@ -1025,6 +1025,35 @@ describe('creating a bot from the Settings form', () => {
     )
   })
 
+  test('a retry with the same form key names the bot it made and shows no token', async () => {
+    const key = '4f9a7c2e-1b3d-4e5f-8a6b-7c8d9e0f1a2b'
+    const first = await submit({
+      name: 'Reports',
+      projectId: 'proj1',
+      idempotencyKey: key,
+    })
+    const retry = await submit({
+      name: 'Reports',
+      projectId: 'proj1',
+      idempotencyKey: key,
+    })
+    expect(retry).toEqual({
+      status: 200,
+      body: {
+        ok: true,
+        code: 'already-created',
+        intent: 'create',
+        botUserId: first.body.botUserId,
+        name: 'Reports',
+        email: first.body.email,
+        projects: [{ name: expect.any(String), role: 'contributor' }],
+      },
+    })
+    expect((await listWorkspaceBots(db, ADMIN)).map((bot) => bot.name)).toEqual(
+      ['Reports'],
+    )
+  })
+
   test('a name an active bot already uses is refused on the name field', async () => {
     sqlite.prepare(`UPDATE workspaces SET plan = 'team' WHERE id = 'ws1'`).run()
     await submit({ name: 'Reports', projectId: 'proj1' })

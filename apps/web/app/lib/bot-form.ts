@@ -2,7 +2,9 @@ import type { Submission, SubmissionResult } from '@conform-to/react/future'
 import { z } from 'zod'
 import type { TKey } from '~/i18n/messages'
 import { parseBotDisplayName, type BotNameIssue } from './bot-account'
+import { createRequestKeySchema } from './create-request-key'
 import { interruptedReport } from './interrupted-submission'
+import type { ProjectShareRole } from './shareable-types'
 
 const NAME_ISSUES = {
   required: 'team.bots.add.nameRequired',
@@ -28,6 +30,7 @@ export const botCreateFormSchema = z.object({
   projectId: z.string({
     error: 'team.bots.add.projectRequired' satisfies TKey,
   }),
+  idempotencyKey: createRequestKeySchema,
 })
 
 export const projectBotCreateFormSchema = z.object({
@@ -35,6 +38,7 @@ export const projectBotCreateFormSchema = z.object({
   role: z.enum(['contributor', 'viewer'], {
     error: 'project.bots.error.bot-role-invalid' satisfies TKey,
   }),
+  idempotencyKey: createRequestKeySchema,
 })
 
 export type BotCreateReply =
@@ -48,6 +52,15 @@ export type BotCreateReply =
       token: string
       botUserId: string
       email: string
+    }
+  | {
+      ok: true
+      code: 'already-created'
+      intent: 'create'
+      name: string
+      botUserId: string
+      email: string
+      projects: { name: string; role: ProjectShareRole }[]
     }
 
 export function botCreateInterrupted(submission: Submission): BotCreateReply {

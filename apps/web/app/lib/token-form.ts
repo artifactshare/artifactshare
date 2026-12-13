@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { TKey } from '~/i18n/messages'
+import { createRequestKeySchema } from './create-request-key'
 
 export const MAX_TOKEN_NAME_LENGTH = 100
 
@@ -13,4 +14,5 @@ export const tokenFormSchema = z.object({
     .max(MAX_TOKEN_NAME_LENGTH, {
       error: 'team.tokens.nameTooLong' satisfies TKey,
     }),
+  idempotencyKey: createRequestKeySchema,
 })

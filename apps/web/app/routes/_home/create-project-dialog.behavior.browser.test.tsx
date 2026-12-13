@@ -4,8 +4,12 @@ import { createRoot, type Root } from 'react-dom/client'
 import {
   createMemoryRouter,
   data,
+  Link,
+  redirect,
   RouterProvider,
   useActionData,
+  useFetcher,
+  useLoaderData,
 } from 'react-router'
 import { afterEach, expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -17,6 +21,10 @@ import {
   lostConnection,
   throughClientAction,
 } from '~/test/interrupted-submission'
+import {
+  ProjectReplayedNotice,
+  useReplayedNotice,
+} from '../_protected/+components/project-replayed-notice'
 import { CreateProjectDialog } from './+components/create-project-dialog'
 import { clientAction } from './_protected/projects'
 import '~/app.css'
@@ -25,7 +33,9 @@ const PATH = '/projects'
 const REQUIRED = 'プロジェクト名を入力してください。'
 const CONFLICT = '同じ名前の有効なプロジェクトがすでに存在します。'
 const CREATE_INTERRUPTED =
-  '通信が途切れたため、プロジェクトが作成されている可能性があります。もう一度試す前に、このダイアログを閉じてプロジェクトの一覧を確かめてください。'
+  '通信が途切れたため、プロジェクトが作成されている可能性があります。もう一度試しても、二重には作成されません。'
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 function Page() {
   const [open, setOpen] = useState(false)
@@ -42,10 +52,34 @@ function Page() {
   )
 }
 
+const REPLAYED =
+  '「Project p1」は最初の操作で作成済みだったので、それを開きました。'
+let replayedFor: string | null = null
+let projectLoads = 0
+
+function ProjectPage() {
+  const { id, replayed } = useLoaderData<{ id: string; replayed: boolean }>()
+  const shown = useReplayedNotice(id, replayed)
+  const seen = useFetcher()
+  return (
+    <main>
+      <h1>{`Project ${id}`}</h1>
+      {shown ? <ProjectReplayedNotice name={`Project ${id}`} /> : null}
+      <seen.Form method="post">
+        <button type="submit">既読にする</button>
+      </seen.Form>
+      <Link to={`${PATH}/p2`}>別のプロジェクト</Link>
+      <Link to={`${PATH}/p1`}>戻る</Link>
+    </main>
+  )
+}
+
 let root: Root | undefined
 afterEach(() => {
   root?.unmount()
   document.body.replaceChildren()
+  replayedFor = null
+  projectLoads = 0
 })
 
 async function mount(respond: (form: FormData) => Promise<unknown>) {
@@ -60,6 +94,17 @@ async function mount(respond: (form: FormData) => Promise<unknown>) {
           posted.push(form)
           return respond(form)
         }),
+      },
+      {
+        path: `${PATH}/:id`,
+        element: <ProjectPage />,
+        loader: ({ params }) => {
+          projectLoads += 1
+          const replayed = replayedFor === params.id
+          if (replayed) replayedFor = null
+          return { id: params.id, replayed }
+        },
+        action: () => null,
       },
     ],
     { initialEntries: [PATH] },
@@ -245,4 +290,89 @@ test('while the project is being created, the dialog stays open, the button keep
   await expect.element(nameInput()).not.toHaveAttribute('readonly')
   expect(getComputedStyle(nameInput().element()).opacity).toBe('1')
   expect(posted).toHaveLength(1)
+})
+
+test('a create whose answer was lost goes, on the retry, to the project the first try made', async () => {
+  const made = new Set<string>()
+  const posted = await mount(async (form) => {
+    const key = String(form.get('idempotencyKey'))
+    if (made.has(key)) {
+      replayedFor = 'p1'
+      return redirect(`${PATH}/p1`)
+    }
+    made.add(key)
+    return lostConnection()
+  })
+  await openDialog()
+  await nameInput().fill('Roadmap')
+  await createButton().click()
+  await expectKeptWithProblem({
+    field: nameInput(),
+    value: 'Roadmap',
+    submit: createButton(),
+    message: CREATE_INTERRUPTED,
+  })
+
+  await createButton().click()
+  await expect
+    .element(page.getByRole('heading', { name: 'Project p1' }))
+    .toBeVisible()
+  expect(posted).toHaveLength(2)
+  expect(posted[0]?.get('idempotencyKey')).toMatch(UUID)
+  expect(posted[1]?.get('idempotencyKey')).toBe(
+    posted[0]?.get('idempotencyKey'),
+  )
+
+  const notice = page.getByRole('status').filter({ hasText: REPLAYED })
+  await expect.element(notice).toHaveFocus()
+  await expect.element(notice).toHaveTextContent(REPLAYED)
+
+  const loads = projectLoads
+  await page.getByRole('button', { name: '既読にする' }).click()
+  await expect.poll(() => projectLoads).toBe(loads + 1)
+  await expect.element(notice).toBeVisible()
+
+  await page.getByRole('link', { name: '別のプロジェクト' }).click()
+  await expect
+    .element(page.getByRole('heading', { name: 'Project p2' }))
+    .toBeVisible()
+  await expect.element(page.getByText(REPLAYED)).not.toBeInTheDocument()
+  await page.getByRole('link', { name: '戻る' }).click()
+  await expect
+    .element(page.getByRole('heading', { name: 'Project p1' }))
+    .toBeVisible()
+  await expect.element(page.getByText(REPLAYED)).not.toBeInTheDocument()
+})
+
+test('a create that goes through opens the project with no notice', async () => {
+  await mount(async () => redirect(`${PATH}/p1`))
+  await openDialog()
+  await nameInput().fill('Roadmap')
+  await createButton().click()
+  await expect
+    .element(page.getByRole('heading', { name: 'Project p1' }))
+    .toBeVisible()
+  await expect.element(page.getByText(REPLAYED)).not.toBeInTheDocument()
+})
+
+test('each opening of the dialog sends its own key', async () => {
+  const posted = await mount(async (form) => nameTaken(form))
+  await openDialog()
+  await nameInput().fill('Roadmap')
+  await createButton().click()
+  await expect.element(nameInput()).toHaveAccessibleDescription(CONFLICT)
+  await createButton().click()
+  await expect.poll(() => posted.length).toBe(2)
+  await userEvent.keyboard('{Escape}')
+  await expect.element(dialog()).not.toBeInTheDocument()
+
+  await openDialog()
+  await nameInput().fill('Roadmap 2')
+  await createButton().click()
+  await expect.poll(() => posted.length).toBe(3)
+  const keys = posted.map((form) => form.get('idempotencyKey'))
+  expect(keys[0]).toMatch(UUID)
+  expect(keys[1]).toBe(keys[0])
+  expect(keys[2]).toMatch(UUID)
+  expect(keys[2]).not.toBe(keys[0])
 })

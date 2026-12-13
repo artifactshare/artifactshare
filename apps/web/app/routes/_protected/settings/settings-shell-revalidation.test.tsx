@@ -98,14 +98,14 @@ vi.mock('~/modules/membership', () => ({
 }))
 vi.mock('~/services/api-tokens.server', () => ({
   listApiTokens: async () => store.tokens,
-  createApiToken: async (_db: unknown, _user: string, name: string) => {
+  createApiTokenOnce: async (_db: unknown, _user: string, name: string) => {
     store.tokens.push({
       id: `token-${store.tokens.length}`,
       name,
       createdAt: '2026-05-26T00:00:00.000Z',
       lastUsedAt: null,
     })
-    return { token: 'as_test_created', name }
+    return { kind: 'created', token: 'as_test_created', name }
   },
   revokeApiToken: vi.fn(),
 }))

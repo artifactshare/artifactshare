@@ -9,7 +9,10 @@ import type { createWorkspaceBot } from '~/modules/membership'
 type CreateWorkspaceBotResult = Awaited<ReturnType<typeof createWorkspaceBot>>
 
 type Refusal =
-  | Exclude<CreateWorkspaceBotResult, { kind: 'ok' }>['kind']
+  | Exclude<
+      CreateWorkspaceBotResult,
+      { kind: 'ok' | 'already-created' }
+    >['kind']
   | 'feature-not-available'
 
 const REFUSAL_STATUS: Record<Refusal, number> = {
@@ -60,6 +63,10 @@ export async function submitBotCreate<Bot extends { name: string }>(
       { ok: true, code: kind, intent: 'create', name: value.name, ...created },
       200,
     )
+  }
+  if (result.kind === 'already-created') {
+    const { kind, ...existing } = result
+    return reply({ ok: true, code: kind, intent: 'create', ...existing }, 200)
   }
   const status = REFUSAL_STATUS[result.kind]
   const field = FIELD_REFUSALS[result.kind]

@@ -9,6 +9,7 @@ import { useForm } from '~/lib/forms'
 import {
   BotCreateDialog,
   useBotCreate,
+  type ExistingBot,
 } from '../settings/+components/bot-section'
 
 export function ProjectBotCreateDialog({
@@ -16,12 +17,14 @@ export function ProjectBotCreateDialog({
   projectName,
   returnFocusId,
   onCreated,
+  onReissue,
   onClose,
 }: {
   projectId: string
   projectName: string
   returnFocusId: string
   onCreated: () => void
+  onReissue: (bot: ExistingBot) => void
   onClose: () => void
 }) {
   const { t } = useT()
@@ -43,6 +46,7 @@ export function ProjectBotCreateDialog({
       })}
       returnFocusId={returnFocusId}
       onCreated={onCreated}
+      onReissue={onReissue}
       onClose={onClose}
     >
       <BotRoleField field={fields.role} disabled={create.pending} />

@@ -35,11 +35,13 @@ import {
 } from '~/services/cli/cli-refresh-credentials.server'
 import {
   createApiToken,
+  createApiTokenOnce,
   findUserByApiToken,
 } from '../services/api-tokens.server'
 import { createDb } from '../services/db.server'
 import { applyD1MigrationsWithBaselineColumns } from '../test/d1-baseline-columns'
 import {
+  createProjectContainer,
   saveProjectShareDefaults,
   editShareableSettings,
   deleteShareable,
@@ -1239,6 +1241,147 @@ describe('moving a private file into a members-only project on D1', () => {
       } finally {
         await db.destroy()
       }
+    },
+  )
+})
+
+describe('one create per form key on D1', { concurrent: false }, () => {
+  const key = '6f1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d'
+
+  async function count(sql: string, ...params: string[]) {
+    const row = await database
+      .prepare(sql)
+      .bind(...params)
+      .first<{ n: number }>()
+    return row?.n
+  }
+
+  it('a token request that loses the race to its own key rolls back and answers with the winner', async () => {
+    const prefix = 'create-key-token'
+    await seedProject(prefix)
+    const owner = `${prefix}-owner`
+    let winner: Awaited<ReturnType<typeof createApiTokenOnce>> | undefined
+    const raced = createDb(
+      beforeFirstBatch(database, async () => {
+        winner = await createApiTokenOnce(createDb(database), owner, 'CI', key)
+      }),
+    )
+
+    const loser = await createApiTokenOnce(raced, owner, 'CI', key)
+
+    expect(winner?.kind).toBe('created')
+    expect(loser).toEqual({
+      kind: 'already-created',
+      id: winner?.kind === 'created' ? winner.id : null,
+      name: 'CI',
+    })
+    expect(
+      await count(
+        'SELECT count(*) AS n FROM api_tokens WHERE user_id = ?',
+        owner,
+      ),
+    ).toBe(1)
+    expect(
+      await count(
+        'SELECT count(*) AS n FROM create_requests WHERE user_id = ?',
+        owner,
+      ),
+    ).toBe(1)
+  })
+
+  it('a project request that loses the race to its own key leaves no project or membership behind', async () => {
+    const prefix = 'create-key-project'
+    await seedProject(prefix)
+    const workspace = `${prefix}-ws`
+    const owner = `${prefix}-owner`
+    const input = {
+      name: 'Launch notes',
+      description: null,
+      baseVisibility: 'workspace' as const,
+      idempotencyKey: key,
+    }
+    let winner: Awaited<ReturnType<typeof createProjectContainer>> | undefined
+    const raced = createDb(
+      beforeFirstBatch(database, async () => {
+        winner = await createProjectContainer(
+          createDb(database),
+          workspace,
+          owner,
+          input,
+        )
+      }),
+    )
+
+    const loser = await createProjectContainer(raced, workspace, owner, input)
+
+    expect(winner?.kind).toBe('ok')
+    expect(loser).toEqual({
+      kind: 'already-created',
+      id: winner?.kind === 'ok' ? winner.id : null,
+    })
+    expect(
+      await count(
+        "SELECT count(*) AS n FROM artifact_containers WHERE workspace_id = ? AND name = 'Launch notes'",
+        workspace,
+      ),
+    ).toBe(1)
+    expect(
+      await count(
+        `SELECT count(*) AS n FROM project_members
+         JOIN artifact_containers ON artifact_containers.id = container_id
+         WHERE user_id = ? AND name = 'Launch notes'`,
+        owner,
+      ),
+    ).toBe(1)
+  })
+
+  it.each([
+    { plan: 'team', idempotencyKey: undefined },
+    { plan: 'free', idempotencyKey: '7a2d3c9f-4e5b-4a6c-8d7e-9f0a1b2c3d4e' },
+  ])(
+    'a project whose creator membership fails leaves no project or key behind ($plan, key: $idempotencyKey)',
+    async ({ plan, idempotencyKey }) => {
+      const prefix = `create-key-rollback-${plan}`
+      await seedProject(prefix)
+      const workspace = `${prefix}-ws`
+      const owner = `${prefix}-owner`
+      await database
+        .prepare('UPDATE workspaces SET plan = ? WHERE id = ?')
+        .bind(plan, workspace)
+        .run()
+      const trigger = `fail_membership_${plan}`
+      await database
+        .prepare(
+          `CREATE TRIGGER ${trigger} BEFORE INSERT ON project_members
+           WHEN NEW.user_id = '${owner}'
+           BEGIN SELECT RAISE(ABORT, 'membership refused'); END`,
+        )
+        .run()
+      try {
+        await expect(
+          createProjectContainer(createDb(database), workspace, owner, {
+            name: 'Rollback notes',
+            description: null,
+            baseVisibility: 'workspace',
+            idempotencyKey,
+          }),
+        ).rejects.toThrow(/membership refused/u)
+      } finally {
+        await database.prepare(`DROP TRIGGER ${trigger}`).run()
+      }
+
+      expect(
+        await count(
+          "SELECT count(*) AS n FROM artifact_containers WHERE workspace_id = ? AND name = 'Rollback notes'",
+          workspace,
+        ),
+      ).toBe(0)
+      expect(
+        await count(
+          'SELECT count(*) AS n FROM create_requests WHERE user_id = ?',
+          owner,
+        ),
+      ).toBe(0)
     },
   )
 })

@@ -87,7 +87,11 @@ let root: Root | undefined
 type CreateBot = (bot: {
   name: string
   role: 'contributor' | 'viewer'
+  idempotencyKey?: string
 }) => Promise<Awaited<ReturnType<typeof createWorkspaceBot>>>
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 function stubApi() {
   const saves: unknown[] = []
@@ -458,13 +462,18 @@ test('the create link opens the create form in the same dialog with Can post cho
   }
 })
 
-async function renderCreate(locale: Locale, createBot: CreateBot) {
+async function renderCreate(
+  locale: Locale,
+  createBot: CreateBot,
+  confirm?: (body: unknown) => Promise<unknown>,
+) {
   stubApi()
   const { dispose } = await renderDialog(
     locale,
     [],
     { list: [], canCreate: true },
     createBot,
+    confirm,
   )
   const { t } = bindI18n(locale)
   const members = page.getByRole('dialog', {
@@ -556,6 +565,7 @@ test('Enter sends the name and role, and a name an active bot already uses is ma
     expect(createBot).toHaveBeenLastCalledWith({
       name: 'Reports',
       role: 'viewer',
+      idempotencyKey: expect.stringMatching(UUID),
     })
 
     await userEvent.keyboard(' 2')
@@ -588,6 +598,121 @@ test('when the connection drops while creating, the dialog keeps the name and ro
     await expect.element(viewer).toBeChecked()
     await expect.element(dialog).toBeVisible()
     await expect.element(name).not.toHaveAttribute('aria-invalid')
+  } finally {
+    await teardown(view.dispose)
+  }
+})
+
+test.each(['en', 'ja'] as const)(
+  'a create whose answer was lost says on the retry that the bot exists, shows no token, and reissues one (%s)',
+  async (locale) => {
+    const made = new Set<string>()
+    let answered = 0
+    const createBot = vi.fn<CreateBot>(async ({ name, idempotencyKey }) => {
+      const key = String(idempotencyKey)
+      const replay = made.has(key)
+      made.add(key)
+      answered += 1
+      if (answered === 1) return lostConnection()
+      return replay
+        ? {
+            kind: 'already-created',
+            botUserId: 'bot-1',
+            name,
+            email: BOT_EMAIL,
+            projects: [{ name: 'Launch notes', role: 'viewer' }],
+          }
+        : {
+            kind: 'ok',
+            token: 'synthetic-lost-token',
+            email: BOT_EMAIL,
+            botUserId: 'bot-1',
+          }
+    })
+    const asked: unknown[] = []
+    const view = await renderCreate(locale, createBot, async (body) => {
+      asked.push(body)
+      return {
+        ok: true,
+        code: 'ok',
+        intent: 'reissue',
+        token: 'synthetic-reissued-token',
+      }
+    })
+    try {
+      const { t, dialog, name, submit } = view
+      await view.open()
+      await name.fill(BOT_NAME)
+      await submit.click()
+      await expectKeptWithProblem({
+        field: name,
+        value: BOT_NAME,
+        submit,
+        message: t('settings.createInterrupted'),
+      })
+
+      await submit.click()
+      const existing = page.getByRole('dialog', {
+        name: t('team.bots.add.existing.title', { name: BOT_NAME }),
+      })
+      await expect.element(existing).toHaveAccessibleDescription(
+        t('team.bots.add.existing.bodyIn', {
+          projects: t('team.bots.add.existing.project', {
+            project: 'Launch notes',
+            role: t('projectShareDefaults.role.viewer'),
+          }),
+        }),
+      )
+      await expect.element(dialog).not.toBeInTheDocument()
+      expect(document.body.textContent).not.toContain('synthetic-lost-token')
+      const keys = createBot.mock.calls.map(([bot]) => bot.idempotencyKey)
+      expect(keys).toEqual([expect.stringMatching(UUID), keys[0]])
+
+      await existing
+        .getByRole('button', { name: t('team.bots.reissue'), exact: true })
+        .click()
+      const confirmation = page.getByRole('alertdialog')
+      await expect.element(existing).not.toBeInTheDocument()
+      await confirmation
+        .getByRole('button', {
+          name: t('team.bots.reissueConfirm.action'),
+          exact: true,
+        })
+        .click()
+      await expect
+        .element(page.getByTestId('bot-token'))
+        .toHaveTextContent('synthetic-reissued-token')
+      expect(asked).toEqual([{ intent: 'reissue', botUserId: 'bot-1' }])
+    } finally {
+      await teardown(view.dispose)
+    }
+  },
+)
+
+test('closing the note that the bot exists returns focus to the create link in the members dialog', async () => {
+  const createBot = vi.fn<CreateBot>().mockResolvedValue({
+    kind: 'already-created',
+    botUserId: 'bot-1',
+    name: BOT_NAME,
+    email: BOT_EMAIL,
+    projects: [],
+  })
+  const view = await renderCreate('ja', createBot)
+  try {
+    const { t, name, submit } = view
+    await view.open()
+    await name.fill(BOT_NAME)
+    await submit.click()
+    const existing = page.getByRole('dialog', {
+      name: t('team.bots.add.existing.title', { name: BOT_NAME }),
+    })
+    await expect.element(existing).toBeVisible()
+    await existing
+      .getByRole('button', { name: t('common.close'), exact: true })
+      .first()
+      .click()
+    await expect.element(existing).not.toBeInTheDocument()
+    await view.expectFocusBackOnOpener()
   } finally {
     await teardown(view.dispose)
   }
@@ -650,6 +775,7 @@ test('while the bot is being created the dialog holds, then the token shows once
     expect(createBot).toHaveBeenLastCalledWith({
       name: 'Release notes',
       role: 'contributor',
+      idempotencyKey: expect.stringMatching(UUID),
     })
 
     release()

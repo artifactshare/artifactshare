@@ -86,6 +86,21 @@ function seedRevokedRotationReplay() {
   )
 }
 
+function seedCreateRequests() {
+  for (const [id, expiresAt] of [
+    ['spent', '2026-09-05T00:00:00.000Z'],
+    ['live', '2026-09-07T00:00:00.000Z'],
+  ] as const)
+    run(
+      `INSERT INTO create_requests
+         (id, user_id, kind, key_hash, resource_id, created_at, expires_at)
+       VALUES (?, 'u1', 'token', ?, 'token1', '2026-09-04T00:00:00.000Z', ?)`,
+      id,
+      id.padEnd(64, '0'),
+      expiresAt,
+    )
+}
+
 function seedExpiredOutboxEntry() {
   run(
     `INSERT INTO artifact_containers
@@ -168,10 +183,11 @@ describe('scheduledJobForCron', () => {
 
 describe('every-cron cleanups', () => {
   test.each([FREQUENT_CRON, DAILY_CRON])(
-    'the %s cron clears revoked rotation replays and stale link publications',
+    'the %s cron clears revoked rotation replays, stale link publications and spent create keys',
     async (cron) => {
       seedRevokedRotationReplay()
       seedExpiredLinkPublication()
+      seedCreateRequests()
 
       await runScheduled(cron, scheduledEnv(), SCHEDULED_AT)
 
@@ -179,6 +195,7 @@ describe('every-cron cleanups', () => {
         rows('SELECT rotation_request_hash FROM cli_refresh_credentials'),
       ).toEqual([{ rotation_request_hash: null }])
       expect(rows('SELECT * FROM link_publications')).toEqual([])
+      expect(rows('SELECT id FROM create_requests')).toEqual([{ id: 'live' }])
     },
   )
 
@@ -192,6 +209,11 @@ describe('every-cron cleanups', () => {
       'link_publications',
       'link_publication_cleanup_failed',
       'SELECT rotation_request_hash FROM cli_refresh_credentials WHERE rotation_request_hash IS NOT NULL',
+    ],
+    [
+      'create_requests',
+      'create_request_cleanup_failed',
+      'SELECT * FROM link_publications',
     ],
   ])(
     'a failing %s cleanup is reported without its message and lets the rest of the cron run',

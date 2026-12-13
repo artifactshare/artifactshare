@@ -123,6 +123,12 @@ export type DbColumnsMatchSchema = {
       SchemaColumns['container_slack_channels']
     >
   >
+  create_requests: Expect<
+    Same<
+      DeclaredColumns<DB['create_requests']>,
+      SchemaColumns['create_requests']
+    >
+  >
   deviceCode: Expect<
     Same<DeclaredColumns<DB['deviceCode']>, SchemaColumns['deviceCode']>
   >

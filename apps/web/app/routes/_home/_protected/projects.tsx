@@ -24,6 +24,7 @@ import {
   runConfirmedMutation,
 } from '~/lib/interrupted-submission'
 import { projectFormSchema } from '~/lib/project-form'
+import { openReplayedProject } from '~/lib/project-replay-notice.server'
 import type { SessionUser } from '~/lib/user'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import { requireUser } from '~/middleware/context'
@@ -142,6 +143,7 @@ async function createProject(
     name: value.name,
     description: value.description,
     baseVisibility: value.base_visibility,
+    idempotencyKey: value.idempotencyKey,
   })
   if (result.kind === 'project-name-conflict') {
     return data(
@@ -183,6 +185,8 @@ async function createProject(
         })
       : refusal
   }
+  if (result.kind === 'already-created')
+    return await openReplayedProject(result.id)
   return redirect(`/projects/${result.id}`)
 }
 

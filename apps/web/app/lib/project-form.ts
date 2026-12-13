@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { TKey } from '~/i18n/messages'
+import { createRequestKeySchema } from './create-request-key'
 
 export const PROJECT_NAME_MAX = 120
 export const PROJECT_DESCRIPTION_MAX = 500
@@ -21,4 +22,5 @@ export const projectFormSchema = z.object({
   workspace_default_role: z
     .enum(['viewer', 'contributor'])
     .catch('contributor'),
+  idempotencyKey: createRequestKeySchema,
 })

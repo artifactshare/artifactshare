@@ -1410,6 +1410,25 @@ BEGIN
   SELECT RAISE(ABORT, 'api tokens are not available to bot users');
 END;
 
+-- ────────────────────────────────────────────────
+-- create_requests (one create per form key)
+-- ────────────────────────────────────────────────
+-- A web form's create (project, API token, bot) carries a key picked when the
+-- form opens. The row is written in the create's batch, so a retry with the
+-- same key fails as a whole and finds resource_id instead of creating again.
+-- key_hash is the SHA-256 hex of the key. Rows expire after a day.
+CREATE TABLE create_requests (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('project', 'token', 'bot')),
+  key_hash    TEXT NOT NULL CHECK (length(key_hash) = 64),
+  resource_id TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  expires_at  TEXT NOT NULL,
+  UNIQUE (user_id, kind, key_hash)
+);
+CREATE INDEX create_requests_expires_at ON create_requests(expires_at);
+
 CREATE TRIGGER access_requests_audit_created
 AFTER INSERT ON access_requests
 WHEN NEW.status = 'pending'
