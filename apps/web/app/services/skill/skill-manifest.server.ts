@@ -11,7 +11,17 @@ type SkillManifest = {
   description: string
 }
 
-export type SkillVersionManifest = SkillManifest & { sourceUrl: string | null }
+export type SkillPublishSource =
+  | 'folder'
+  | 'github'
+  | 'to'
+  | 'follow'
+  | 'rollback'
+
+export type SkillVersionManifest = SkillManifest & {
+  sourceUrl: string | null
+  source: SkillPublishSource
+}
 
 export type SkillManifestReason =
   | 'missing'

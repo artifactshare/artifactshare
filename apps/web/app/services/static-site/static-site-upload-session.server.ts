@@ -1660,6 +1660,35 @@ export class StaticSiteBundleUploadSession<
             ])
             .where('versions.id', '=', this.versionId),
         ),
+      this.db
+        .insertInto('activities')
+        .columns([
+          'id',
+          'workspace_id',
+          'actor_user_id',
+          'type',
+          'subject_type',
+          'subject_id',
+          'payload',
+          'created_at',
+        ])
+        .expression((eb) =>
+          eb
+            .selectFrom('versions')
+            .select([
+              eb.val(nanoid()).as('id'),
+              eb.val(this.accounting.workspaceId).as('workspace_id'),
+              eb.val(this.user.id).as('actor_user_id'),
+              eb.val('skill.version.publish').as('type'),
+              eb.val('shareable').as('subject_type'),
+              'versions.shareable_id as subject_id',
+              sql<string>`json_object('name', ${skill.name}, 'number', versions.number, 'source', ${skill.source}, 'source_url', ${skill.sourceUrl})`.as(
+                'payload',
+              ),
+              eb.val(this.now).as('created_at'),
+            ])
+            .where('versions.id', '=', this.versionId),
+        ),
     ]
   }
 

@@ -154,7 +154,12 @@ export async function action({ request, context }: Route.ActionArgs) {
       }),
       false,
     )
-  const result = await publishSkill(db, user, { ...target, files, agent })
+  const result = await publishSkill(db, user, {
+    ...target,
+    files,
+    agent,
+    source: target.skillId === null ? 'folder' : 'to',
+  })
   const stoppedFollowing =
     result.kind === 'ok' && result.changed
       ? await stopFollowingSource(db, result.id)
