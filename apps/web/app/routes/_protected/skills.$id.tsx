@@ -54,6 +54,7 @@ import {
   skillLinkClassName,
   useSkillUpdatedText,
 } from './+components/skill-catalog'
+import { SkillCopyAction, SkillOrigin } from './+components/skill-copy'
 import { SkillMaintainersBody } from './+components/skill-maintainers'
 import { SkillVersionsSection } from './+components/skill-versions'
 import { sourceText } from './+components/skill-publish-outcome'
@@ -109,6 +110,7 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
             {skill.name !== skill.title ? (
               <code className="font-mono">{skill.name}</code>
             ) : null}
+            {page.copiedFrom ? <SkillOrigin origin={page.copiedFrom} /> : null}
             {skill.hasScripts ? (
               <Badge variant="muted">
                 <TerminalIcon weight="bold" aria-hidden="true" />
@@ -118,6 +120,14 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
           </p>
         </AppPageHeaderMain>
         <AppPageHeaderActions>
+          {page.canCopy ? (
+            <SkillCopyAction
+              skillId={skill.id}
+              title={skill.title}
+              name={skill.name}
+              version={skill.version}
+            />
+          ) : null}
           <Button asChild variant="outline" size="sm">
             <Link to={fullSkillUrl}>
               <FileTextIcon weight="bold" aria-hidden="true" />

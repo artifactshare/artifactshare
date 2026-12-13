@@ -66,6 +66,7 @@ export const SUBCOMMANDS: Record<string, readonly string[]> = {
     'default',
     'transfer',
     'restore',
+    'copy',
     'init',
   ],
   config: ['get', 'set', 'unset'],

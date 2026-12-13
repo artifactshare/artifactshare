@@ -13,13 +13,21 @@ type SkillManifest = {
 
 export type SkillUploadSource = 'folder' | 'github' | 'to' | 'follow'
 export type SkillRestoreSource = 'restore' | 'rollback'
-export type SkillPublishSource = SkillUploadSource | SkillRestoreSource
+export type SkillPublishSource = SkillUploadSource | SkillRestoreSource | 'copy'
+
+export type SkillCopyOrigin = {
+  shareableId: string
+  versionId: string
+  name: string
+  number: number
+}
 
 export type SkillVersionManifest = SkillManifest & {
   sourceUrl: string | null
 } & (
     | { source: SkillUploadSource }
     | { source: SkillRestoreSource; restoredFrom: number }
+    | { source: 'copy'; copiedFrom: SkillCopyOrigin }
   )
 
 export type SkillManifestReason =

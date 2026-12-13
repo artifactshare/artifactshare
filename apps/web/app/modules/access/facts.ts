@@ -284,8 +284,8 @@ export function canListSql(input: { viewerUserId: string; now: string }) {
 }
 
 export function userCanOpenShareableSql(input: {
-  shareableId: string
-  userId: ReturnType<typeof sql.ref>
+  shareableId: string | ReturnType<typeof sql.ref>
+  userId: string | ReturnType<typeof sql.ref>
   now: string
 }): RawBuilder<boolean> {
   return sql<boolean>`EXISTS (

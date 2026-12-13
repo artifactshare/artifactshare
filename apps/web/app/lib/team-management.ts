@@ -94,6 +94,7 @@ export interface AuditEventEntry {
     defaultLevel?: string | null
     keptPrevious?: boolean | null
     restoredFrom?: number | null
+    copiedFromName?: string | null
     fromName?: string | null
   }
 }

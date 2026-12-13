@@ -8,6 +8,7 @@ import {
   isHomeWorkspaceAdmin,
   openShareable,
   projectActionAllowedSql,
+  userCanOpenShareableSql,
 } from '~/modules/access'
 import type { DB } from '~/types/db'
 import {
@@ -52,6 +53,12 @@ export type SkillPageVersion = {
 
 const VERSIONS_SHOWN = 10
 
+export type SkillPageOrigin = {
+  id: string | null
+  name: string
+  number: number
+}
+
 export type SkillPageDetails = {
   name: string
   description: string
@@ -64,6 +71,8 @@ export type SkillPageDetails = {
   source: SkillPageSource | null
   maintainers: SkillMaintainers | null
   versions: { shown: SkillPageVersion[]; total: number }
+  copiedFrom: SkillPageOrigin | null
+  canCopy: boolean
 }
 
 export async function skillPageDetails(
@@ -148,9 +157,28 @@ export async function skillPageDetails(
             'workspace_skill_settings.workspace_id',
             'shareables.workspace_id',
           )
+          .leftJoin(
+            'artifact_containers as place',
+            'place.id',
+            'shareables.container_id',
+          )
+          .leftJoin(
+            'skill_copies',
+            'skill_copies.shareable_id',
+            'shareables.id',
+          )
           .select([
             'shareables.visibility',
             'workspace_skill_settings.default_skill_shareable_id',
+            'place.kind as place_kind',
+            'skill_copies.source_shareable_id',
+            'skill_copies.source_name',
+            'skill_copies.source_number',
+            sql<number>`${userCanOpenShareableSql({
+              shareableId: sql.ref('skill_copies.source_shareable_id'),
+              userId: user.id,
+              now: nowIso(),
+            })}`.as('source_open'),
           ]),
     ).then((opened) => (opened.kind === 'open' ? opened.shareable : null)),
     isHomeWorkspaceAdmin(db, user, user.workspaceId),
@@ -217,6 +245,17 @@ export async function skillPageDetails(
         : null,
     canChangeSource: writable !== null,
     maintainers: shared ? skillMaintainersOf(shared, maintainers) : null,
+    copiedFrom:
+      shared?.source_name == null || shared.source_number == null
+        ? null
+        : {
+            id: shared.source_open ? shared.source_shareable_id : null,
+            name: shared.source_name,
+            number: shared.source_number,
+          },
+    canCopy:
+      shared !== null &&
+      !(shared.owner_id === user.id && shared.place_kind === 'inbox'),
     versions: {
       shown: versions.flatMap((version) =>
         version.number === null

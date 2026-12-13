@@ -127,6 +127,8 @@ const roleByPath: Record<string, string> = {
     'Describe one skill: the instructions to give your AI, who can use it, where it is a default, and the latest files made with it that you can open.',
   'skill restore':
     'Put an earlier version of a skill back as a new version (its owner, maintainers, or a workspace admin). Nothing is uploaded again, and every AI that uses the skill reads it from its next request. A skill that follows GitHub is pinned to the restored version.',
+  'skill copy':
+    "Make your own copy of a skill you can open. It starts with the current version's files, nothing is uploaded again, only you can open it (or a project's members, with --project), and later versions of the original do not reach it.",
   'skill transfer':
     "Hand a skill to another member or bot of its workspace (the owner or a workspace admin). The previous owner stays a maintainer unless --no-keep; the skill's defaults, versions, and GitHub following stay.",
   'ai-tools':
@@ -268,6 +270,8 @@ const jaRoleByPath: Record<string, string> = {
     'スキルを 1 つ説明します。AI への指示の例、使える人、既定になっている場所、そのスキルで作られた開けるファイルの最新数件を示します。',
   'skill restore':
     'スキルの前の版を、新しい版として戻します（持ち主、管理する人、ワークスペース管理者が操作）。ファイルは送り直さず、スキルを使うすべての AI が次に読むときからその中身を使います。GitHub から更新しているスキルは、戻した版に固定します。',
+  'skill copy':
+    '開けるスキルを複製して、自分用のスキルにします。今の版のファイルから始まり、ファイルは送り直しません。開けるのは自分だけで（--project を付けるとそのプロジェクトのメンバーも）、元のスキルにあとから足された版は届きません。',
   'skill transfer':
     'スキルの持ち主を、同じワークスペースのメンバーか bot に渡します（持ち主かワークスペース管理者が操作）。前の持ち主は --no-keep を付けない限り管理する人に残り、既定、版、GitHub からの更新はそのまま続きます。',
   'ai-tools':

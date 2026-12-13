@@ -130,6 +130,7 @@ export type CliCommand =
   | 'skill maintainers'
   | 'skill transfer'
   | 'skill restore'
+  | 'skill copy'
   | 'skill init'
   | 'move'
   | 'ai-tools'

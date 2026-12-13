@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "package_version": "0.33.0",
+  "package_version": "0.34.0",
   "commands": [
     {
       "path": "",
@@ -855,6 +855,21 @@
         "--profile",
         "--allow-plaintext-token-store",
         "--insecure-localhost"
+      ]
+    },
+    {
+      "path": "skill copy",
+      "usage": "artifactshare skill copy <OPTIONS> [<skill>]",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--project"
       ]
     },
     {

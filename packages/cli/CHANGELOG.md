@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.34.0 - 2026-12-13
+
+- Make your own copy of a skill you can open with `skill copy <skill>`. The copy is a new skill you own, with the name in its SKILL.md, and starts with the files of the original's current version; nothing is uploaded again, so `data.folder_sha256` matches. It goes in your own space, where only you can open it, or in a project you can post to with `--project <id|name>`. `data.copied_from` names the original and the version copied. The copy does not follow GitHub, and later versions of the original do not reach it. Copying the same skill again returns the copy you already made (`data.created: false`). When you already have a different skill with that name there, the command fails with `skill_name_taken` and `details.skill`. Agent credentials are refused with `scope-denied`.
+
 ## 0.33.0 - 2026-12-13
 
 - Put an earlier version of a skill back with `skill restore <skill> --skill-version <n>`. Its files become a new version at the same URL, so version numbers keep going up and no version is deleted; nothing is uploaded again. Every AI that uses the skill reads it from its next `skill get`. Restoring the files the current version already has changes nothing (`data.changed: false`). A skill that follows a GitHub folder is pinned to the restored version so the next commit does not replace it (`data.stopped_following: true`); follow again from the skill page or with `skill publish github:<repository>/<path> --to <skill> --follow`. Only the skill's owner, its maintainers, and workspace admins can restore it. New error code: `skill_version_not_found`.

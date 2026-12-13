@@ -29,6 +29,7 @@ import type { DB } from '~/types/db'
 import {
   SKILL_ENTRYPOINT,
   parseSkillManifest,
+  type SkillCopyOrigin,
   type SkillManifestReason,
   type SkillRestoreSource,
   type SkillUploadSource,
@@ -202,6 +203,47 @@ export async function republishSkillVersion(
   })
   if (begun.kind !== 'ok') return begun
   return await commitSkill(db, user, begun, from.name, from.folderSha256)
+}
+
+export async function publishSkillCopy(
+  db: Kysely<DB>,
+  user: SkillPublisher,
+  input: {
+    containerId: string | null
+    from: SkillCopyOrigin & { description: string; folderSha256: string }
+  },
+) {
+  if (checkUploadAccess(user).kind !== 'allowed')
+    return { kind: 'self-upload-disabled' as const }
+  const { from } = input
+  const begun = await beginStaticSiteBundleUploadSession(
+    db,
+    user,
+    input.containerId,
+    from.name,
+    {
+      skill: {
+        name: from.name,
+        description: from.description,
+        sourceUrl: null,
+        source: 'copy',
+        copiedFrom: {
+          shareableId: from.shareableId,
+          versionId: from.versionId,
+          name: from.name,
+          number: from.number,
+        },
+      },
+    },
+  )
+  if (begun.kind !== 'ok') return begun
+  return await commitSkill(
+    db,
+    user,
+    { kind: 'ok', target: 'create', session: begun.session },
+    from.name,
+    from.folderSha256,
+  )
 }
 
 type SkillSession =

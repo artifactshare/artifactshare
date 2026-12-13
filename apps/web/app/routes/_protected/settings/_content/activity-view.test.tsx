@@ -224,6 +224,7 @@ test.each([
     lines: [
       'minutes · v3 · From GitHub',
       'minutes · v4 · Restored v1',
+      'my-minutes · v1 · Copied from “minutes”',
       'minutes · Default for “Reports”',
       'minutes · Workspace default',
       'minutes · Specific → Company',
@@ -234,6 +235,7 @@ test.each([
     lines: [
       'minutes · v3 · GitHub から',
       'minutes · v4 · v1 に戻した',
+      'my-minutes · v1 · 「minutes」から複製',
       'minutes · 「Reports」の既定',
       'minutes · ワークスペースの既定',
       'minutes · 個別共有 → 社内全員',
@@ -257,6 +259,14 @@ test.each([
               restoredFrom: 1,
             },
           }),
+          event('skill.version.publish', {
+            detail: {
+              name: 'my-minutes',
+              skillVersion: 1,
+              skillSource: 'copy',
+              copiedFromName: 'minutes',
+            },
+          }),
           event('skill.default.set', {
             detail: {
               name: 'minutes',
@@ -271,7 +281,7 @@ test.each([
             detail: { name: 'minutes', from: 'private', to: 'workspace' },
           }),
         ],
-        total: 5,
+        total: 6,
         page: 1,
       })
       for (const action of [

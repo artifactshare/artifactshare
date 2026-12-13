@@ -877,6 +877,27 @@ CREATE INDEX skill_maintainers_user_id ON skill_maintainers(user_id);
 CREATE INDEX skill_maintainers_added_by_user_id ON skill_maintainers(added_by_user_id);
 
 -- ────────────────────────────────────────────────
+-- skill_copies
+-- Where a skill made with "make my own copy" came from. One row per copy
+-- (shareable_id). source_shareable_id is the skill it was copied from and
+-- source_version_id the version whose files it took, each NULL once that skill
+-- or version is deleted. source_name and source_number keep the name and
+-- version number the copy was made from, so the copy can still say where it
+-- came from after the original is gone. A copy does not follow the original.
+-- ────────────────────────────────────────────────
+
+CREATE TABLE skill_copies (
+  shareable_id        TEXT PRIMARY KEY REFERENCES shareables(id) ON DELETE CASCADE,
+  source_shareable_id TEXT REFERENCES shareables(id) ON DELETE SET NULL,
+  source_version_id   TEXT REFERENCES versions(id) ON DELETE SET NULL,
+  source_name         TEXT NOT NULL CHECK (length(source_name) BETWEEN 1 AND 64),
+  source_number       INTEGER NOT NULL CHECK (source_number >= 1),
+  copied_at           TEXT NOT NULL
+);
+CREATE INDEX skill_copies_source_shareable_id ON skill_copies(source_shareable_id);
+CREATE INDEX skill_copies_source_version_id ON skill_copies(source_version_id);
+
+-- ────────────────────────────────────────────────
 -- project_default_skills / user_default_skills / skill_reads
 -- The skill an agent reads before writing: the destination project's
 -- default (set by its managers), else the user's own default for the

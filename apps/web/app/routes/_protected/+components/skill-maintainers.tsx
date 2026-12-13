@@ -121,10 +121,10 @@ export function SkillMaintainersBody({
           ) : null}
         </DefaultRow>
       </dl>
-      <p className={helpClassName}>
-        {t('skills.detail.maintainers.help')}
-        {canUpdate ? null : ` ${t('skills.detail.maintainers.ask')}`}
-      </p>
+      <p className={helpClassName}>{t('skills.detail.maintainers.help')}</p>
+      {canUpdate ? null : (
+        <p className={helpClassName}>{t('skills.detail.maintainers.ask')}</p>
+      )}
       {dialog.kind === 'add' ? (
         <AddMaintainerDialog skillId={skillId} onClose={close} />
       ) : null}
