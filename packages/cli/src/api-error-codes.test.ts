@@ -128,6 +128,9 @@ const CLI_ERROR_CODES_BY_API_CODE = {
   'skill-source-unavailable': ['skill_source_unavailable'],
   skill_maintainer_cannot_open: ['skill_maintainer_cannot_open'],
   skill_maintainer_not_found: ['skill_maintainer_not_found'],
+  skill_recipient_cannot_open: ['skill_recipient_cannot_open'],
+  skill_recipient_needs_project: ['skill_recipient_needs_project'],
+  skill_recipient_not_found: ['skill_recipient_not_found'],
   skill_write_forbidden: ['skill_write_forbidden'],
   'source-unavailable': [
     'service_error',

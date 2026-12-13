@@ -50,6 +50,7 @@ import { runShare } from './command-runners/share.js'
 import { runSkillPublish } from './command-runners/skill-publish.js'
 import { runSkillList, runSkillShow } from './command-runners/skill-catalog.js'
 import { runSkillMaintainers } from './command-runners/skill-maintainers.js'
+import { runSkillTransfer } from './command-runners/skill-transfer.js'
 import { runSkillInit } from './command-runners/skill-init.js'
 import {
   runSkillDefault,
@@ -420,6 +421,15 @@ export async function skillMaintainersRunner(
   const parsed = parsedArgsFromContext('skill maintainers', ctx)
   return await runWithSkillAutoUpdate(parsed, () =>
     runSkillMaintainers(parsed, outputMode(parsed.options)),
+  )
+}
+
+export async function skillTransferRunner(
+  ctx: Readonly<CommandContext>,
+): Promise<void> {
+  const parsed = parsedArgsFromContext('skill transfer', ctx)
+  return await runWithSkillAutoUpdate(parsed, () =>
+    runSkillTransfer(parsed, outputMode(parsed.options)),
   )
 }
 

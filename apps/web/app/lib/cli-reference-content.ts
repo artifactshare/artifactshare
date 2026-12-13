@@ -125,6 +125,8 @@ const roleByPath: Record<string, string> = {
     'Publish a folder that holds a SKILL.md as a skill. Publishing the same skill name again adds a version at the same URL. Works only where the workspace has skills turned on.',
   'skill show':
     'Describe one skill: the instructions to give your AI, who can use it, where it is a default, and the latest files made with it that you can open.',
+  'skill transfer':
+    "Hand a skill to another member or bot of its workspace (the owner or a workspace admin). The previous owner stays a maintainer unless --no-keep; the skill's defaults, versions, and GitHub following stay.",
   'ai-tools':
     "Install the Artifact Share skill into AI tools (Codex, Claude Code, Cursor). For your workspace's skills, use skill. The old name skills still works.",
   'ai-tools ensure': 'Ensure the skill is installed for a detected tool.',
@@ -262,6 +264,8 @@ const jaRoleByPath: Record<string, string> = {
     'SKILL.md を含むフォルダをスキルとして公開します。同じ名前で再度公開すると、同じ URL に新しいバージョンを追加します。スキルを有効にしたワークスペースだけで使えます。',
   'skill show':
     'スキルを 1 つ説明します。AI への指示の例、使える人、既定になっている場所、そのスキルで作られた開けるファイルの最新数件を示します。',
+  'skill transfer':
+    'スキルの持ち主を、同じワークスペースのメンバーか bot に渡します（持ち主かワークスペース管理者が操作）。前の持ち主は --no-keep を付けない限り管理する人に残り、既定、版、GitHub からの更新はそのまま続きます。',
   'ai-tools':
     'Codex、Claude Code、Cursor に Artifact Share のスキルを入れます。ワークスペースのスキルは skill で扱います。旧名の skills も使えます。',
   'ai-tools ensure':

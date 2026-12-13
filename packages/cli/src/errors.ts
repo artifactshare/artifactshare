@@ -1220,6 +1220,43 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
     },
   ],
   [
+    'skill_recipient_not_found',
+    {
+      code: 'skill_recipient_not_found',
+      message:
+        "No active member or running bot of the skill's workspace has that email or user ID.",
+      why: "A skill's owner is an active member or a running bot of the skill's workspace.",
+      hint: 'Check the email or user ID, or ask a workspace admin to invite the person first.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
+    'skill_recipient_cannot_open',
+    {
+      code: 'skill_recipient_cannot_open',
+      message: 'That person cannot open this skill.',
+      why: 'The new owner must be able to open the skill.',
+      hint: 'Share the skill with them, for example with the whole workspace, then transfer it again.',
+      agentRecoverable: false,
+      requiresHuman: true,
+      recovery: { kind: 'ask_human' },
+    },
+  ],
+  [
+    'skill_recipient_needs_project',
+    {
+      code: 'skill_recipient_needs_project',
+      message: 'A bot owns skills only in projects.',
+      why: 'The skill is kept only for its owner, and a bot has no space of its own to keep it in.',
+      hint: 'Move the skill into a project, or transfer it to a person.',
+      agentRecoverable: false,
+      requiresHuman: true,
+      recovery: { kind: 'ask_human' },
+    },
+  ],
+  [
     'skill_maintainer_cannot_open',
     {
       code: 'skill_maintainer_cannot_open',

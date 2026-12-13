@@ -21,6 +21,7 @@ import {
   SkillMaintainerChangeResponseSchema,
   SkillMaintainersResponseSchema,
   SkillShowResponseSchema,
+  SkillTransferResponseSchema,
   type ArtifactDeleteResponse,
   type ArtifactReadResponse,
   type ArtifactsListResponse,
@@ -217,6 +218,7 @@ const HUMAN_RENDERERS: Record<string, (data: unknown) => string> = {
   'skill show': skillShowHumanOutput,
   'skill default': skillDefaultHumanOutput,
   'skill maintainers': skillMaintainersHumanOutput,
+  'skill transfer': skillTransferHumanOutput,
   'skill init': skillInitHumanOutput,
 }
 
@@ -413,6 +415,19 @@ function skillMaintainersHumanOutput(data: unknown): string {
   if (isContract(SkillMaintainersResponseSchema, data))
     return maintainersText(data)
   return jsonHumanOutput(data)
+}
+
+function skillTransferHumanOutput(data: unknown): string {
+  if (!isContract(SkillTransferResponseSchema, data))
+    return jsonHumanOutput(data)
+  const owner = personText(data.owner)
+  if (!data.changed)
+    return `${owner} already owns the skill; nothing changed.\n\n${maintainersText(data)}`
+  const previous = personText(data.previous_owner)
+  const kept = data.kept_previous
+    ? `${previous} stays as a maintainer.`
+    : `${previous} is no longer a maintainer.`
+  return `${owner} now owns "${data.skill.name}". ${kept}\nIts defaults, versions, sharing, and GitHub following stay as they were.\n\n${maintainersText(data)}`
 }
 
 function skillDefaultHumanOutput(data: unknown): string {
