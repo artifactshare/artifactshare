@@ -1,6 +1,6 @@
 import { useFormData } from '@conform-to/react/future'
 import { XIcon } from '@phosphor-icons/react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { CharacterCounter } from '~/components/form/character-counter'
 import { FormProblem } from '~/components/form/form-problem'
@@ -134,7 +134,7 @@ function TitleForm({
   const pending = submission.pending !== null
   const formRef = useRef<HTMLFormElement>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const [failedValue, setFailedValue] = useState<string | null>(null)
+  const failedValue = useRef<string | null>(null)
   const current = editableTitle(stored)
   const attachInput = useCallback((node: HTMLInputElement | null) => {
     inputRef.current = node
@@ -172,10 +172,8 @@ function TitleForm({
           return leave()
         }
         const error = titleOverrideError(failure)
-        flushSync(() => {
-          setFailedValue(typeof typed === 'string' ? typed : '')
-          update({ error })
-        })
+        failedValue.current = typeof typed === 'string' ? typed : ''
+        flushSync(() => update({ error }))
         const [key] = error.fieldErrors?.title ?? error.formErrors ?? []
         if (key) say(message(key))
       })
@@ -201,7 +199,7 @@ function TitleForm({
       onBlur={(event) => {
         formProps.onBlur(event)
         if (event.currentTarget.contains(event.relatedTarget)) return
-        if (inputRef.current?.value === failedValue) return
+        if (inputRef.current?.value === failedValue.current) return
         event.currentTarget.requestSubmit()
       }}
     >

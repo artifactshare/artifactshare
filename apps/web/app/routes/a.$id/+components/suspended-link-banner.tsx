@@ -49,38 +49,9 @@ export function SuspendedLinkBanner(props: BannerProps) {
 }
 
 function Banner({ shareableId, reason, appeal }: BannerProps) {
-  const { t, locale } = useT()
-  const relativeTime = useRelativeTime()
+  const { t } = useT()
   const [sentNow, setSentNow] = useState(false)
-  const [open, setOpen] = useState(false)
-  const toggleRef = useRef<HTMLButtonElement>(null)
-  const formId = `link-appeal-${shareableId}`
-  const asked = !sentNow && appeal !== null
-  const close = () => {
-    setOpen(false)
-    toggleRef.current?.focus()
-  }
-  const toggleProps = {
-    ref: toggleRef,
-    type: 'button',
-    'aria-expanded': open,
-    'aria-controls': open || !asked ? formId : undefined,
-    onClick: () => setOpen((current) => !current),
-  } as const
-  const caret = (
-    <CaretDownIcon aria-hidden className={cn(open && 'rotate-180')} />
-  )
-  const form = (
-    <AppealForm
-      shareableId={shareableId}
-      formId={formId}
-      focusFirst={open}
-      labelHiddenOnPhone={!asked}
-      onSent={() => setSentNow(true)}
-      onCancel={open ? close : undefined}
-      className={cn(!asked && !open && 'max-phone:hidden')}
-    />
-  )
+  const onSent = () => setSentNow(true)
   return (
     <div
       data-slot="suspended-banner"
@@ -98,57 +69,137 @@ function Banner({ shareableId, reason, appeal }: BannerProps) {
         <p ref={focusOnMount} tabIndex={-1} className="outline-none">
           {t('visibilityDialog.link.appealSent')}
         </p>
-      ) : asked ? (
-        <>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p>
-              <span>
-                {appeal.sentAt
-                  ? t('visibilityDialog.link.appealSentWhen', {
-                      when: relativeTime(appeal.sentAt, locale),
-                    })
-                  : t('visibilityDialog.link.appealSent')}
-              </span>
-              {appeal.againAt ? (
-                <>
-                  {' '}
-                  <span>
-                    {t('visibilityDialog.link.appealAgainWhen', {
-                      when: relativeTime(appeal.againAt, locale),
-                    })}
-                  </span>
-                </>
-              ) : null}
-            </p>
-            {appeal.againAt === null ? (
-              <Button
-                {...toggleProps}
-                variant="link"
-                size="sm"
-                className="h-auto p-0 max-sm:min-h-11"
-              >
-                {t('visibilityDialog.link.appealAgain')}
-                {caret}
-              </Button>
-            ) : null}
-          </div>
-          {open ? form : null}
-        </>
+      ) : appeal ? (
+        <AskedBefore
+          shareableId={shareableId}
+          appeal={appeal}
+          onSent={onSent}
+        />
       ) : (
-        <>
-          <Button
-            {...toggleProps}
-            variant="outline"
-            size="sm"
-            className="bg-background phone:hidden min-h-11"
-          >
-            {t('visibilityDialog.link.appeal')}
-            {caret}
-          </Button>
-          {form}
-        </>
+        <FirstRequest shareableId={shareableId} onSent={onSent} />
       )}
     </div>
+  )
+}
+
+function useDisclosure() {
+  const [open, setOpen] = useState(false)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  return {
+    open,
+    toggleRef,
+    toggle: () => setOpen((current) => !current),
+    close: () => {
+      setOpen(false)
+      toggleRef.current?.focus()
+    },
+  }
+}
+
+function Caret({ open }: { open: boolean }) {
+  return <CaretDownIcon aria-hidden className={cn(open && 'rotate-180')} />
+}
+
+function AskedBefore({
+  shareableId,
+  appeal,
+  onSent,
+}: {
+  shareableId: string
+  appeal: LinkAppealState
+  onSent: () => void
+}) {
+  const { t, locale } = useT()
+  const relativeTime = useRelativeTime()
+  const disclosure = useDisclosure()
+  const formId = `link-appeal-${shareableId}`
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p>
+          <span>
+            {appeal.sentAt
+              ? t('visibilityDialog.link.appealSentWhen', {
+                  when: relativeTime(appeal.sentAt, locale),
+                })
+              : t('visibilityDialog.link.appealSent')}
+          </span>
+          {appeal.againAt ? (
+            <>
+              {' '}
+              <span>
+                {t('visibilityDialog.link.appealAgainWhen', {
+                  when: relativeTime(appeal.againAt, locale),
+                })}
+              </span>
+            </>
+          ) : null}
+        </p>
+        {appeal.againAt === null ? (
+          <Button
+            ref={disclosure.toggleRef}
+            type="button"
+            variant="link"
+            size="sm"
+            aria-expanded={disclosure.open}
+            aria-controls={disclosure.open ? formId : undefined}
+            className="h-auto p-0 max-sm:min-h-11"
+            onClick={disclosure.toggle}
+          >
+            {t('visibilityDialog.link.appealAgain')}
+            <Caret open={disclosure.open} />
+          </Button>
+        ) : null}
+      </div>
+      {disclosure.open ? (
+        <AppealForm
+          shareableId={shareableId}
+          formId={formId}
+          focusFirst
+          labelHiddenOnPhone={false}
+          onSent={onSent}
+          onCancel={disclosure.close}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function FirstRequest({
+  shareableId,
+  onSent,
+}: {
+  shareableId: string
+  onSent: () => void
+}) {
+  const { t } = useT()
+  const disclosure = useDisclosure()
+  const formId = `link-appeal-${shareableId}`
+  return (
+    <>
+      <Button
+        ref={disclosure.toggleRef}
+        type="button"
+        variant="outline"
+        size="sm"
+        aria-expanded={disclosure.open}
+        aria-controls={formId}
+        className="bg-background phone:hidden min-h-11"
+        onClick={disclosure.toggle}
+      >
+        {t('visibilityDialog.link.appeal')}
+        <Caret open={disclosure.open} />
+      </Button>
+      <AppealForm
+        shareableId={shareableId}
+        formId={formId}
+        focusFirst={disclosure.open}
+        labelHiddenOnPhone
+        onSent={onSent}
+        onCancel={disclosure.open ? disclosure.close : undefined}
+        className={cn(!disclosure.open && 'max-phone:hidden')}
+      />
+    </>
   )
 }
 
