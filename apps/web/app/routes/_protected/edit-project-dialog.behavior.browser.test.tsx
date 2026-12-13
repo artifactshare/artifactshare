@@ -29,6 +29,7 @@ const INTERRUPTED =
 function memberPage(description: string | null) {
   return {
     access: 'member',
+    replayed: false,
     project: {
       id: 'proj1',
       name: 'Weekly report',

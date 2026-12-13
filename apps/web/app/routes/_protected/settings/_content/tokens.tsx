@@ -12,7 +12,7 @@ import { validateForm } from '~/lib/forms'
 import { tokenFormSchema } from '~/lib/token-form'
 import { requireUser } from '~/middleware/context'
 import {
-  createApiToken,
+  createApiTokenOnce,
   listApiTokens,
   revokeApiToken,
 } from '~/services/api-tokens.server'
@@ -63,7 +63,24 @@ async function createToken(
       { intent: 'create' as const, result: report(submission, { error }) },
       { status: 400 },
     )
-  const created = await createApiToken(createDb(), user.id, value.name)
+  const created = await createApiTokenOnce(
+    createDb(),
+    user.id,
+    value.name,
+    value.idempotencyKey,
+  )
+  if (created.kind === 'already-created')
+    return data(
+      {
+        ok: true as const,
+        code: 'already-created' as const,
+        intent: 'create' as const,
+        id: created.id,
+        name: created.name,
+        result: report(submission),
+      },
+      { status: 200 },
+    )
   return data(
     {
       ok: true as const,

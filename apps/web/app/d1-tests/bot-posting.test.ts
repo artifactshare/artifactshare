@@ -1196,3 +1196,81 @@ test.each(['archive-secondary', 'revoke-secondary-role'] as const)(
     await db.destroy()
   },
 )
+
+test('a bot create that loses the race to its own form key leaves no bot rows behind and answers with the winner', async () => {
+  const { createWorkspaceBot } = await import('~/modules/membership')
+  const prefix = 'create-key-bot'
+  await seedProject(prefix)
+  const actor = {
+    id: `${prefix}-owner`,
+    workspaceId: `${prefix}-ws`,
+    email: `${prefix}@example.com`,
+    emailVerified: true,
+  }
+  await database
+    .prepare(
+      "INSERT INTO workspace_members (workspace_id,user_id,role,status,created_at,updated_at) VALUES (?,?,'owner','active',?,?)",
+    )
+    .bind(actor.workspaceId, actor.id, at, at)
+    .run()
+  const projectId = `${prefix}-project`
+  const key = '6f1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d'
+  const count = async (query: string, ...params: string[]) =>
+    (
+      await database
+        .prepare(query)
+        .bind(...params)
+        .first<{ n: number }>()
+    )?.n
+  let winner: Awaited<ReturnType<typeof createWorkspaceBot>> | undefined
+  const raced = createDb(
+    beforeFirstBatch(database, async () => {
+      winner = await createWorkspaceBot(createDb(database), actor, {
+        name: 'Reports',
+        projectId,
+        idempotencyKey: key,
+      })
+    }),
+  )
+
+  const loser = await createWorkspaceBot(raced, actor, {
+    name: 'Digest',
+    projectId,
+    idempotencyKey: key,
+  })
+
+  if (winner?.kind !== 'ok') throw new Error(`winner: ${winner?.kind}`)
+  expect(loser).toEqual({
+    kind: 'already-created',
+    botUserId: winner.botUserId,
+    name: 'Reports',
+    email: winner.email,
+    projects: [{ name: prefix, role: 'contributor' }],
+  })
+  expect(
+    await count(
+      "SELECT count(*) AS n FROM users WHERE workspace_id = ? AND kind = 'bot'",
+      actor.workspaceId,
+    ),
+  ).toBe(1)
+  expect(
+    await count(
+      `SELECT count(*) AS n FROM cli_family_authorities
+       JOIN users ON users.id = cli_family_authorities.user_id
+       WHERE users.workspace_id = ?`,
+      actor.workspaceId,
+    ),
+  ).toBe(1)
+  expect(
+    await count(
+      'SELECT count(*) AS n FROM project_share_defaults WHERE project_container_id = ?',
+      projectId,
+    ),
+  ).toBe(1)
+  expect(
+    await count(
+      "SELECT count(*) AS n FROM create_requests WHERE user_id = ? AND kind = 'bot'",
+      actor.id,
+    ),
+  ).toBe(1)
+})

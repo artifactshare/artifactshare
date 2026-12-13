@@ -180,6 +180,7 @@ export interface DB {
   first_post_analytics: FirstPostAnalyticsTable
   artifact_keys: ArtifactKeysTable
   api_tokens: ApiTokensTable
+  create_requests: CreateRequestsTable
 }
 
 interface AnonymousViewSignalsTable {
@@ -973,6 +974,16 @@ interface ApiTokensTable {
   created_at: string
   last_used_at: string | null
   revoked_at: string | null
+}
+
+interface CreateRequestsTable {
+  id: string
+  user_id: string
+  kind: 'project' | 'token' | 'bot'
+  key_hash: string
+  resource_id: string
+  created_at: string
+  expires_at: string
 }
 
 interface JwksTable {

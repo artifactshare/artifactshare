@@ -14,6 +14,7 @@ import {
   BotChangeOwnerDialog,
   BotStatusBadge,
   botStatus,
+  type ExistingBot,
 } from '../settings/+components/bot-section'
 import {
   BotRowMenu,
@@ -365,7 +366,8 @@ function useProjectMembersEditor({
 
 type BotFlow =
   | { kind: 'create' }
-  | { kind: 'reissue' | 'stop' | 'transfer-owner'; bot: WorkspaceBotRow }
+  | { kind: 'reissue' | 'stop'; bot: ExistingBot }
+  | { kind: 'transfer-owner'; bot: WorkspaceBotRow }
 
 export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
   const { open, onOpenChange, canEdit, artifactCount, bots } = props
@@ -506,6 +508,7 @@ export function ProjectMembersDialog(props: ProjectMembersDialogProps) {
           projectName={props.projectName}
           returnFocusId={BOT_CREATE_OPENER_ID}
           onCreated={() => void revalidator.revalidate()}
+          onReissue={(bot) => setBotFlow({ kind: 'reissue', bot })}
           onClose={closeFlow}
         />
       ) : null}

@@ -66,6 +66,7 @@ import { versionBadgeLabel } from '~/lib/version-badge'
 import { ProjectRedesignBody } from './+components/project-redesign-body'
 import { MemberDetailActions } from './projects.$id'
 import { createWorkspaceBot } from '~/modules/membership'
+import { openReplayedProject } from '~/lib/project-replay-notice.server'
 
 type Db = Kysely<DB>
 
@@ -255,7 +256,7 @@ describe('project detail loader', () => {
           updated_at: '2026-01-01',
         })
         .execute()
-      const data = await loader(loaderArgs())
+      const data = (await loader(loaderArgs())).data
       if (data.access !== 'member') throw new Error('expected member access')
       expect(data.canUpload).toBe(
         ['creator', 'contributor', 'free-admin', 'plus-admin'].includes(actor),
@@ -286,7 +287,7 @@ describe('project detail loader', () => {
         updated_at: '2026-01-01T00:00:00Z',
       })
       .execute()
-    expect((await loader(loaderArgs())).access).toBe('member')
+    expect((await loader(loaderArgs())).data.access).toBe('member')
     await db.destroy()
   })
 
@@ -306,7 +307,7 @@ describe('project detail loader', () => {
       expect(saved.status).toBe(200)
 
       viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
-      const data = await loader(loaderArgs())
+      const data = (await loader(loaderArgs())).data
       if (data.access !== 'member') throw new Error('expected member access')
       expect(data.canUpload).toBe(true)
       await db.destroy()
@@ -331,7 +332,7 @@ describe('project detail loader', () => {
         .execute()
       viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
 
-      const data = await loader(loaderArgs())
+      const data = (await loader(loaderArgs())).data
       if (data.access !== 'member') throw new Error('expected member access')
       expect(data.canEditProject).toBe(true)
       const saved = await saveAudience({
@@ -370,7 +371,7 @@ describe('project detail loader', () => {
       { name: 'Reports', projectId: 'proj1', role: 'contributor' },
     )
     expect(created.kind).toBe('ok')
-    let data = await loader(loaderArgs())
+    let data = (await loader(loaderArgs())).data
     if (data.access !== 'member') throw new Error('expected member access')
     expect(data.projectBots).toMatchObject({
       canCreate: false,
@@ -381,7 +382,7 @@ describe('project detail loader', () => {
       .set({ role: 'contributor' })
       .where('id', '=', 'manager-grant')
       .execute()
-    data = await loader(loaderArgs())
+    data = (await loader(loaderArgs())).data
     if (data.access !== 'member') throw new Error('expected member access')
     expect(data.projectBots).toBeNull()
     await db.destroy()
@@ -407,7 +408,7 @@ describe('project detail loader', () => {
   async function memberCanUpload() {
     const creator = viewer
     viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
-    const data = await loader(loaderArgs())
+    const data = (await loader(loaderArgs())).data
     viewer = creator
     if (data.access !== 'member') throw new Error('expected member access')
     return data.canUpload
@@ -421,7 +422,7 @@ describe('project detail loader', () => {
       base_visibility: 'workspace',
       workspace_default_role: 'viewer',
     })
-    const data = await loader(loaderArgs())
+    const data = (await loader(loaderArgs())).data
     if (data.access !== 'member') throw new Error('expected member access')
     expect(data.project).toMatchObject({
       baseVisibility: 'workspace',
@@ -534,10 +535,62 @@ describe('project detail loader', () => {
     await db.destroy()
   })
 
+  test('after a retry opened the project the first try made, says so once and clears the notice', async () => {
+    const { db } = await fixture()
+    const opened = await openReplayedProject('proj1')
+    const cookie = opened.headers.get('Set-Cookie')?.split(';')[0] ?? ''
+    expect(opened.headers.get('Location')).toBe('/projects/proj1')
+    expect(cookie).toMatch(/^project-replayed=/u)
+    const load = async (id: string, sentCookie: string | null) => {
+      const response = await loader(
+        routeLoaderArgs({
+          user: viewer,
+          params: { id },
+          request: new Request(`https://example.com/projects/${id}`, {
+            headers: sentCookie ? { Cookie: sentCookie } : {},
+          }),
+        }),
+      )
+      const page = response.data
+      if (page.access !== 'member') throw new Error('expected member access')
+      return {
+        replayed: page.replayed,
+        cleared: new Headers(response.init?.headers).get('Set-Cookie'),
+      }
+    }
+
+    expect(await load('proj1', cookie)).toEqual({
+      replayed: true,
+      cleared: expect.stringMatching(/^project-replayed=;.*Max-Age=0/u),
+    })
+    expect(await load('proj1', null)).toEqual({
+      replayed: false,
+      cleared: null,
+    })
+    await db
+      .insertInto('artifact_containers')
+      .values({
+        id: 'proj2',
+        workspace_id: 'w1',
+        kind: 'project',
+        owner_user_id: null,
+        created_by_id: 'u1',
+        name: 'Other',
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      })
+      .execute()
+    expect(await load('proj2', cookie)).toEqual({
+      replayed: false,
+      cleared: null,
+    })
+    await db.destroy()
+  })
+
   test('returns pins, feed, ranking, and now', async () => {
     const { db } = await fixture()
     await insertShareable(db, 's1')
-    const data = await loader(loaderArgs())
+    const data = (await loader(loaderArgs())).data
     expect(data.projectActivity.pins).toEqual([])
     expect(Array.isArray(data.projectActivity.feed)).toBe(true)
     expect(data.projectActivity.ranking).toEqual([])
@@ -562,7 +615,7 @@ describe('project detail loader', () => {
         updated_at: '2026-07-01T00:00:00Z',
       })
       .execute()
-    const data = await loader(loaderArgs())
+    const data = (await loader(loaderArgs())).data
     expect(data.access).toBe('member')
     if (data.access !== 'member') throw new Error('expected member data')
     expect(data.slackChannel?.channelName).toBe('general')
@@ -586,7 +639,7 @@ describe('project detail loader', () => {
         })
         .execute()
     }
-    const data = await loader(loaderArgs())
+    const data = (await loader(loaderArgs())).data
     expect(data.projectActivity.pins.map((p) => p.shareableId)).toEqual([
       's-vis',
     ])
@@ -688,7 +741,7 @@ describe('shared project pins visibility', () => {
       workspaceId: 'w2',
       email: 'guest@partner.example.com',
     }
-    const data = await loader(loaderArgs())
+    const data = (await loader(loaderArgs())).data
     expect(data.access).toBe('shared')
     expect(data.projectActivity.pins.map((p) => p.shareableId)).toEqual([
       's-project',
@@ -765,7 +818,7 @@ describe('a person from another workspace in the project audience', () => {
     'opens the project and its files as a %s',
     async (role) => {
       const { db } = await sharedProject(role)
-      const data = await loader(loaderArgs())
+      const data = (await loader(loaderArgs())).data
       expect(data.access).toBe('shared')
       expect(data.files.map((file) => file.id)).toEqual(['s-project'])
       await db.destroy()
@@ -789,7 +842,7 @@ describe('a person from another workspace in the project audience', () => {
         })
         .execute()
 
-      const data = await loader(loaderArgs())
+      const data = (await loader(loaderArgs())).data
 
       expect(data.access).toBe('shared')
       expect(data).not.toMatchObject({ canPost: true })
@@ -1358,7 +1411,7 @@ test.each(['member', 'shared'] as const)(
           .where('id', '=', 'scheduled')
           .execute()
       }
-      const markup = (data: Awaited<ReturnType<typeof loader>>) =>
+      const markup = (data: Awaited<ReturnType<typeof loader>>['data']) =>
         renderJa(
           createElement(ProjectRedesignBody, {
             projectId: 'proj1',
@@ -1374,7 +1427,7 @@ test.each(['member', 'shared'] as const)(
           }),
         )
       await publish(1, true)
-      const first = await loader(loaderArgs())
+      const first = (await loader(loaderArgs())).data
       expect(first.access).toBe(access)
       expect(first.files.map((file) => file.id)).toEqual(['other', 'scheduled'])
       expect(first.files.find((file) => file.id === 'scheduled')).toMatchObject(
@@ -1396,7 +1449,7 @@ test.each(['member', 'shared'] as const)(
       expect(markup(first)).toContain('データ更新')
       const refreshAt = '2026-07-29T01:00:00Z'
       await publish(2, true, refreshAt)
-      const refreshed = await loader(loaderArgs())
+      const refreshed = (await loader(loaderArgs())).data
       expect(refreshed.projectActivity.pins[0]).toMatchObject({
         latestVersionNumber: 0,
         latestPublishedAt: null,
@@ -1419,7 +1472,7 @@ test.each(['member', 'shared'] as const)(
         vi.useRealTimers()
       }
       await publish(3, false)
-      const humanOnly = await loader(loaderArgs())
+      const humanOnly = (await loader(loaderArgs())).data
       expect(humanOnly.projectActivity.pins[0]?.dataUpdatedAt).toBeNull()
       expect(markup(humanOnly)).not.toContain('データ更新')
       vi.useFakeTimers({ toFake: ['Date'] })
@@ -1430,7 +1483,7 @@ test.each(['member', 'shared'] as const)(
         vi.useRealTimers()
       }
       await publish(4, true)
-      const mixed = await loader(loaderArgs())
+      const mixed = (await loader(loaderArgs())).data
       expect(mixed.files.map((file) => file.id)).toEqual(['scheduled', 'other'])
       expect(mixed.files[0]).toMatchObject({
         versionCount: 4,
@@ -1456,7 +1509,7 @@ test.each(['member', 'shared'] as const)(
         .deleteFrom('versions')
         .where('id', 'in', ['version1', 'version3'])
         .execute()
-      const pruned = await loader(loaderArgs())
+      const pruned = (await loader(loaderArgs())).data
       expect(pruned.projectActivity.pins).toHaveLength(1)
       expect(pruned.projectActivity.pins[0]).toMatchObject({
         latestVersionNumber: 0,
@@ -1487,7 +1540,7 @@ vi.mock('../_home/+components/topbar', () => ({
 test('the actual project route supplies its current id and name to header search', async () => {
   const { db } = await fixture()
   try {
-    const data = await loader(loaderArgs())
+    const data = (await loader(loaderArgs())).data
     const html = renderUnderAppShell(<ProjectDetail loaderData={data} />, {
       handle,
       loaderData: data,
@@ -1569,7 +1622,7 @@ describe("the project's default skill", () => {
   }
 
   async function renderProject() {
-    const data = await loader(loaderArgs())
+    const data = (await loader(loaderArgs())).data
     return renderUnderAppShell(<ProjectDetail loaderData={data} />, {
       handle,
       loaderData: data,
@@ -1580,10 +1633,10 @@ describe("the project's default skill", () => {
     const { db } = await projectWithDefaultSkill()
     flags.on.add('skills')
     try {
-      const managerData = await loader(loaderArgs())
+      const managerData = (await loader(loaderArgs())).data
       const managerView = await renderProject()
       viewer = { ...viewer, id: 'u2', email: 'u2@example.com' }
-      const memberData = await loader(loaderArgs())
+      const memberData = (await loader(loaderArgs())).data
       const memberView = await renderProject()
 
       for (const html of [managerView, memberView])

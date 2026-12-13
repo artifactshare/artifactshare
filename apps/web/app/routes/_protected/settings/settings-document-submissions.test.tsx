@@ -20,9 +20,9 @@ const viewer = sessionUser({
   email: 'owner@example.test',
   name: 'Owner',
 })
-const { updateWorkspaceName, createApiToken, stripe } = vi.hoisted(() => ({
+const { updateWorkspaceName, createApiTokenOnce, stripe } = vi.hoisted(() => ({
   updateWorkspaceName: vi.fn(),
-  createApiToken: vi.fn(),
+  createApiTokenOnce: vi.fn(),
   stripe: { configured: false, createCheckoutSession: vi.fn() },
 }))
 vi.mock('~/services/billing/billing.server', async (original) => ({
@@ -70,7 +70,7 @@ vi.mock('~/modules/access', async (original) => ({
 }))
 vi.mock('~/services/api-tokens.server', async (original) => ({
   ...(await original<typeof import('~/services/api-tokens.server')>()),
-  createApiToken,
+  createApiTokenOnce,
 }))
 
 const workspaceFixture = createMigratedInMemoryDb()
@@ -162,7 +162,8 @@ test('General shows a saved name, a name error and an unknown intent in the retu
 })
 
 test('a native token POST renders Settings with one fresh shell and its result', async () => {
-  createApiToken.mockResolvedValueOnce({
+  createApiTokenOnce.mockResolvedValueOnce({
+    kind: 'created',
     token: 'as_document_token',
     name: 'Reports',
   })
@@ -193,7 +194,8 @@ test('a native token POST renders Settings with one fresh shell and its result',
 })
 
 test('API token creation shows the new token or the name error in the returned page', async () => {
-  createApiToken.mockResolvedValueOnce({
+  createApiTokenOnce.mockResolvedValueOnce({
+    kind: 'created',
     token: 'as_document_token',
     name: 'Reports',
   })

@@ -9,7 +9,7 @@ import {
   type FieldMetadata,
   type FormMetadata,
 } from '@conform-to/react/future'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useFetcher } from 'react-router'
 import { SettingsBanner } from './settings-banner'
 import { ConfirmActionDialog } from './confirm-action-dialog'
@@ -54,6 +54,7 @@ import {
 } from '~/components/ui/table'
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
+import { useCreateRequestKey } from '~/hooks/use-create-request-key'
 import { useFetcherResult } from '~/hooks/use-fetcher-result'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
@@ -62,7 +63,8 @@ import { writeClipboardText } from '~/lib/clipboard'
 import { BOT_UNUSED_NOTICE_DAYS } from '~/lib/bot-inventory'
 import { botCreateFormSchema, type BotCreateReply } from '~/lib/bot-form'
 import { useForm } from '~/lib/forms'
-import type { TKey } from '~/i18n/messages'
+import type { Locale, TKey } from '~/i18n/messages'
+import type { ProjectShareRole } from '~/lib/shareable-types'
 import type { BotProjectRole, WorkspaceBotRow } from '~/modules/membership'
 import { BotRowMenu } from './bot-row-menu'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
@@ -136,9 +138,7 @@ export function BotSection({
   } | null>(null)
   const [stopTarget, setStopTarget] = useState<WorkspaceBotRow | null>(null)
   const [cancelTarget, setCancelTarget] = useState<WorkspaceBotRow | null>(null)
-  const [reissueTarget, setReissueTarget] = useState<WorkspaceBotRow | null>(
-    null,
-  )
+  const [reissueTarget, setReissueTarget] = useState<ExistingBot | null>(null)
   const [ownerTarget, setOwnerTarget] = useState<WorkspaceBotRow | null>(null)
 
   return (
@@ -167,6 +167,7 @@ export function BotSection({
               text: t('team.bots.add.success', { name }),
             })
           }
+          onReissue={setReissueTarget}
         />
       ) : null}
       <Table>
@@ -420,7 +421,7 @@ export function BotActionDialog({
   onSuccess,
   onClose,
 }: {
-  bot: WorkspaceBotRow
+  bot: ExistingBot
   onSuccess?: () => void
   intent: 'stop' | 'cancel' | 'reissue' | 'remove-project'
   vars?: Record<string, string>
@@ -771,6 +772,8 @@ export function useBotCreate() {
   return { fetcher, pending, ...useSettingsFormResult(fetcher.data, pending) }
 }
 
+export type ExistingBot = Pick<WorkspaceBotRow, 'id' | 'name' | 'email'>
+
 export function BotCreateDialog({
   create,
   action,
@@ -779,6 +782,7 @@ export function BotCreateDialog({
   description,
   returnFocusId,
   onCreated,
+  onReissue,
   onClose,
   children,
 }: {
@@ -789,12 +793,16 @@ export function BotCreateDialog({
   description: string
   returnFocusId: string
   onCreated: (name: string) => void
+  onReissue: (bot: ExistingBot) => void
   onClose: () => void
   children: ReactNode
 }) {
   const { t } = useT()
   const { fetcher, pending, outcome, formProps } = create
-  const created = outcome?.ok ? outcome : null
+  const created = outcome?.ok && outcome.code === 'ok' ? outcome : null
+  const existing =
+    outcome?.ok && outcome.code === 'already-created' ? outcome : null
+  const requestKey = useCreateRequestKey()
   const problem = useResultProblem(create.lastResult)
   const formError = problem.text
   const returnFocus = (event: Event) => {
@@ -804,7 +812,7 @@ export function BotCreateDialog({
   return (
     <>
       <Dialog
-        open={!created}
+        open={!created && !existing}
         onOpenChange={(open) => {
           if (!open && !pending) onClose()
         }}
@@ -813,7 +821,7 @@ export function BotCreateDialog({
           className="max-h-dvh overflow-y-auto"
           closeDisabled={pending}
           onCloseAutoFocus={(event) =>
-            created ? event.preventDefault() : returnFocus(event)
+            created || existing ? event.preventDefault() : returnFocus(event)
           }
         >
           <DialogHeader>
@@ -826,6 +834,9 @@ export function BotCreateDialog({
             {...formProps(form.props)}
           >
             <input type="hidden" name="intent" value="create" />
+            {requestKey ? (
+              <input type="hidden" name="idempotencyKey" value={requestKey} />
+            ) : null}
             <FieldGroup>
               <BotNameField field={name} readOnly={pending} />
               {children}
@@ -875,7 +886,99 @@ export function BotCreateDialog({
           }}
         />
       ) : null}
+      {existing ? (
+        <BotExistingDialog
+          name={existing.name}
+          projects={existing.projects}
+          onClose={onClose}
+          onCloseAutoFocus={returnFocus}
+          onReissue={() =>
+            onReissue({
+              id: existing.botUserId,
+              name: existing.name,
+              email: existing.email,
+            })
+          }
+        />
+      ) : null}
     </>
+  )
+}
+
+const PROJECT_LISTS = {
+  en: new Intl.ListFormat('en'),
+  ja: new Intl.ListFormat('ja'),
+} satisfies Record<Locale, Intl.ListFormat>
+
+function BotExistingDialog({
+  name,
+  projects,
+  onClose,
+  onCloseAutoFocus,
+  onReissue,
+}: {
+  name: string
+  projects: { name: string; role: ProjectShareRole }[]
+  onClose: () => void
+  onCloseAutoFocus: (event: Event) => void
+  onReissue: () => void
+}) {
+  const { t, locale } = useT()
+  const roleLabel = useRoleLabel()
+  const handedOff = useRef(false)
+  const where = PROJECT_LISTS[locale].format(
+    projects.map((project) =>
+      t('team.bots.add.existing.project', {
+        project: project.name,
+        role: roleLabel(project.role),
+      }),
+    ),
+  )
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
+      <DialogContent
+        className="max-h-dvh overflow-y-auto"
+        onCloseAutoFocus={(event) =>
+          handedOff.current ? event.preventDefault() : onCloseAutoFocus(event)
+        }
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {t('team.bots.add.existing.title', { name })}
+          </DialogTitle>
+          <DialogDescription>
+            {projects.length > 0
+              ? t('team.bots.add.existing.bodyIn', { projects: where })
+              : t('team.bots.add.existing.body')}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            className="max-sm:min-h-11"
+            onClick={onClose}
+          >
+            {t('common.close')}
+          </Button>
+          <Button
+            type="button"
+            className="max-sm:min-h-11"
+            onClick={() => {
+              handedOff.current = true
+              onReissue()
+            }}
+          >
+            {t('team.bots.reissue')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -920,9 +1023,11 @@ function BotNameField({
 function BotCreateEntry({
   onOpen,
   onCreated,
+  onReissue,
 }: {
   onOpen: () => void
   onCreated: (name: string) => void
+  onReissue: (bot: ExistingBot) => void
 }) {
   const { t } = useT()
   const [open, setOpen] = useState(false)
@@ -942,6 +1047,10 @@ function BotCreateEntry({
       {open ? (
         <WorkspaceBotCreateDialog
           onCreated={onCreated}
+          onReissue={(bot) => {
+            setOpen(false)
+            onReissue(bot)
+          }}
           onClose={() => setOpen(false)}
         />
       ) : null}
@@ -951,9 +1060,11 @@ function BotCreateEntry({
 
 function WorkspaceBotCreateDialog({
   onCreated,
+  onReissue,
   onClose,
 }: {
   onCreated: (name: string) => void
+  onReissue: (bot: ExistingBot) => void
   onClose: () => void
 }) {
   const { t } = useT()
@@ -972,6 +1083,7 @@ function WorkspaceBotCreateDialog({
       description={t('team.bots.add.projectHint')}
       returnFocusId={CREATE_BOT_OPENER_ID}
       onCreated={onCreated}
+      onReissue={onReissue}
       onClose={onClose}
     >
       <BotProjectField field={fields.projectId} pending={create.pending} />

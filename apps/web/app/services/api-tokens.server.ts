@@ -4,6 +4,13 @@ import { isoMsAgo, nowIso } from '~/lib/datetime'
 import { computeTextSha256Hex } from '~/lib/sha256'
 import type { DB } from '~/types/db'
 import { nanoid } from 'nanoid'
+import { runD1Batch } from '~/lib/d1-batch.server'
+import {
+  createdResourceId,
+  createRequestFor,
+  createRequestQueries,
+  type CreateRequest,
+} from '~/services/create-requests.server'
 
 const TOKEN_PREFIX = 'ast_'
 const TOKEN_RANDOM_BYTES = 32
@@ -37,19 +44,58 @@ function hashApiToken(token: string): Promise<string> {
   return computeTextSha256Hex(token)
 }
 
-export async function createApiToken(
+export type CreateApiTokenOutcome =
+  | ({ kind: 'created' } & CreateApiTokenResult)
+  | { kind: 'already-created'; id: string; name: string }
+
+export function createApiToken(
   db: Kysely<DB>,
   userId: string,
   name: string,
+): Promise<CreateApiTokenResult> {
+  return insertApiToken(db, userId, name, null)
+}
+
+export async function createApiTokenOnce(
+  db: Kysely<DB>,
+  userId: string,
+  name: string,
+  idempotencyKey: string | undefined,
+): Promise<CreateApiTokenOutcome> {
+  const request = await createRequestFor(userId, 'token', idempotencyKey)
+  const earlier = request && (await createdResourceId(db, request))
+  const replay = earlier && (await liveApiToken(db, userId, earlier))
+  if (replay) return replay
+  try {
+    const created = await insertApiToken(
+      db,
+      userId,
+      name,
+      request && { request, replacing: earlier },
+    )
+    return { kind: 'created', ...created }
+  } catch (error) {
+    const replayed = request && (await createdResourceId(db, request))
+    const token = replayed && (await liveApiToken(db, userId, replayed))
+    if (token) return token
+    throw error
+  }
+}
+
+async function insertApiToken(
+  db: Kysely<DB>,
+  userId: string,
+  name: string,
+  once: { request: CreateRequest; replacing: string | null } | null,
 ): Promise<CreateApiTokenResult> {
   const token = generateApiToken()
   const tokenHash = await hashApiToken(token)
   const id = nanoid()
   const createdAt = nowIso()
 
-  await db
-    .insertInto('api_tokens')
-    .values({
+  await runD1Batch(
+    db,
+    db.insertInto('api_tokens').values({
       id,
       user_id: userId,
       name,
@@ -57,10 +103,28 @@ export async function createApiToken(
       created_at: createdAt,
       last_used_at: null,
       revoked_at: null,
-    })
-    .execute()
+    }),
+    ...(once
+      ? createRequestQueries(db, once.request, {
+          resourceId: id,
+          replacing: once.replacing,
+          now: createdAt,
+        })
+      : []),
+  )
 
   return { id, name, createdAt, token }
+}
+
+async function liveApiToken(db: Kysely<DB>, userId: string, tokenId: string) {
+  const row = await db
+    .selectFrom('api_tokens')
+    .select(['id', 'name'])
+    .where('id', '=', tokenId)
+    .where('user_id', '=', userId)
+    .where('revoked_at', 'is', null)
+    .executeTakeFirst()
+  return row ? { kind: 'already-created' as const, ...row } : null
 }
 
 export async function listApiTokens(

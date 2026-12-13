@@ -249,6 +249,15 @@ export interface SchemaColumns {
     user_id: 'notnull'
     workspace_id: 'notnull'
   }
+  create_requests: {
+    created_at: 'notnull'
+    expires_at: 'notnull'
+    id: 'notnull'
+    key_hash: 'notnull'
+    kind: 'notnull'
+    resource_id: 'notnull'
+    user_id: 'notnull'
+  }
   deviceCode: {
     approvalNonce: 'nullable'
     clientId: 'nullable'

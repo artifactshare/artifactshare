@@ -11,6 +11,7 @@ import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { TableCell, TableRow } from '~/components/ui/table'
+import { useCreateRequestKey } from '~/hooks/use-create-request-key'
 import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import type { Locale } from '~/i18n/messages'
@@ -21,8 +22,8 @@ import { MAX_TOKEN_NAME_LENGTH, tokenFormSchema } from '~/lib/token-form'
 import type { ApiTokenListItem } from '~/services/api-tokens.server'
 import type { CliRefreshCredentialFamily } from '~/services/cli/cli-refresh-credentials.server'
 import { CredentialTable } from './credential-table'
-import { StatusBanner } from './settings-banner'
-import { CreatedTokenPanel } from './created-token-panel'
+import { SettingsBanner, StatusBanner } from './settings-banner'
+import { CreatedTokenPanel, ExistingTokenPanel } from './created-token-panel'
 import { RevokeDialog } from './revoke-dialog'
 import { CliSessionsSection } from './cli-sessions-section'
 import type { clientAction } from '../_content/tokens'
@@ -39,19 +40,26 @@ export default function ApiTokensPage({
 }: {
   loaderData: TokensLoaderData
 }) {
-  const [target, setTarget] = useState<ApiTokenListItem | null>(null)
-  const [successCount, setSuccessCount] = useState(0)
-  useSettingsEntryChangeIgnoringReplace(() => setSuccessCount(0))
-  const onRevoked = () => setSuccessCount((count) => count + 1)
+  const [target, setTarget] = useState<RevokeTokenTarget | null>(null)
+  const [success, setSuccess] = useState(NO_SUCCESS)
+  useSettingsEntryChangeIgnoringReplace(() => setSuccess(NO_SUCCESS))
+  const onRevoked = (restart: string | null = null) =>
+    setSuccess(({ count }) => ({ count: count + 1, restart }))
   const { locale, t } = useT()
 
   return (
     <SettingsPage>
-      {successCount > 0 && <StatusBanner key={successCount} status="ok" />}
+      {success.count === 0 ? null : success.restart === null ? (
+        <StatusBanner key={success.count} status="ok" />
+      ) : (
+        <SettingsBanner key={success.count} kind="success">
+          {t('team.tokens.revokedRestart', { name: success.restart })}
+        </SettingsBanner>
+      )}
       <SettingsSection description={t('settings.connections.body')} />
       <CliSessionsSection
         cliFamilies={loaderData.cliFamilies}
-        onRevoked={onRevoked}
+        onRevoked={() => onRevoked()}
       />
       <SettingsSection
         headingId="api-tokens-heading"
@@ -60,7 +68,9 @@ export default function ApiTokensPage({
       >
         <CreateTokenForm
           shownToken={loaderData.createdToken}
-          onSubmit={() => setSuccessCount(0)}
+          tokens={loaderData.tokens}
+          onSubmit={() => setSuccess(NO_SUCCESS)}
+          onRevoke={setTarget}
         />
         <CredentialTable
           empty={loaderData.tokens.length === 0}
@@ -71,16 +81,23 @@ export default function ApiTokensPage({
               key={token.id}
               token={token}
               locale={locale}
-              onRevoke={() => setTarget(token)}
+              onRevoke={() =>
+                setTarget({ ...token, returnFocusId: `revoke-${token.id}` })
+              }
             />
           ))}
         </CredentialTable>
         {target && (
           <RevokeDialog
-            onRevoked={onRevoked}
+            onRevoked={() => {
+              target.restart?.()
+              onRevoked(target.restart ? target.name : null)
+            }}
             target={{ intent: 'revoke', tokenId: target.id, name: target.name }}
-            fallbackFocusId="api-tokens-heading"
-            returnFocusId={`revoke-${target.id}`}
+            fallbackFocusId={
+              target.restart ? TOKEN_NAME_ID : 'api-tokens-heading'
+            }
+            returnFocusId={target.returnFocusId}
             onClose={() => setTarget(null)}
           />
         )}
@@ -97,12 +114,24 @@ export default function ApiTokensPage({
   )
 }
 
+const NO_SUCCESS = { count: 0, restart: null as string | null }
+const TOKEN_NAME_ID = 'token-name'
+
+type RevokeTokenTarget = Pick<ApiTokenListItem, 'id' | 'name'> & {
+  returnFocusId: string
+  restart?: () => void
+}
+
 function CreateTokenForm({
   shownToken,
+  tokens,
   onSubmit,
+  onRevoke,
 }: {
   shownToken: TokensLoaderData['createdToken']
+  tokens: ApiTokenListItem[]
   onSubmit: () => void
+  onRevoke: (target: RevokeTokenTarget) => void
 }) {
   const { t } = useT()
   const fetcher = useFetcher<typeof clientAction>()
@@ -112,12 +141,13 @@ function CreateTokenForm({
   const pending = fetcher.state !== 'idle'
   const result = fetcher.data ?? nativeResult
   const { lastResult, formProps } = useSettingsFormResult(result, pending)
-  const { form, fields } = useForm(tokenFormSchema, {
+  const { form, fields, intent } = useForm(tokenFormSchema, {
     lastResult,
     shouldValidate: 'onSubmit',
     shouldRevalidate: 'onInput',
   })
-  const created = !pending && result && isCreated(result) ? result : null
+  const requestKey = useCreateRequestKey(landedToken(result))
+  const { created, existing } = settledOutcome(result, pending, tokens)
   const revealed = created ?? shownToken
   const showReveal = useCallback((heading: HTMLHeadingElement | null) => {
     heading?.focus({ preventScroll: true })
@@ -142,8 +172,11 @@ function CreateTokenForm({
         className="flex flex-col gap-2"
       >
         <input type="hidden" name="intent" value="create" />
+        {requestKey ? (
+          <input type="hidden" name="idempotencyKey" value={requestKey} />
+        ) : null}
         <FieldLabel
-          htmlFor="token-name"
+          htmlFor={TOKEN_NAME_ID}
           className={error ? 'text-destructive' : undefined}
         >
           {t('team.tokens.name')}
@@ -154,7 +187,7 @@ function CreateTokenForm({
             data-invalid={error ? true : undefined}
           >
             <Input
-              id="token-name"
+              id={TOKEN_NAME_ID}
               name={field.name}
               type="text"
               defaultValue={field.defaultValue}
@@ -197,14 +230,63 @@ function CreateTokenForm({
           headingRef={created ? showReveal : undefined}
         />
       ) : null}
+      {existing ? (
+        <ExistingTokenPanel
+          key={existing.id}
+          name={existing.name}
+          revokeId={existingRevokeId(existing.id)}
+          headingRef={showReveal}
+          onRevoke={() =>
+            onRevoke({
+              id: existing.id,
+              name: existing.name,
+              returnFocusId: existingRevokeId(existing.id),
+              restart: () => {
+                const input = document.getElementById(TOKEN_NAME_ID)
+                if (input instanceof HTMLInputElement && !input.value.trim())
+                  intent.update({ name: field.name, value: existing.name })
+              },
+            })
+          }
+        />
+      ) : null}
     </>
   )
+}
+
+const existingRevokeId = (id: string) => `revoke-existing-${id}`
+
+function landedToken<Data extends object>(result: Data | undefined) {
+  return result && (isCreated(result) || isExisting(result)) ? result : null
+}
+
+function settledOutcome<Data extends object>(
+  result: Data | undefined,
+  pending: boolean,
+  tokens: ApiTokenListItem[],
+) {
+  const settled = pending ? undefined : result
+  return {
+    created: settled && isCreated(settled) ? settled : null,
+    existing:
+      settled &&
+      isExisting(settled) &&
+      tokens.some((token) => token.id === settled.id)
+        ? settled
+        : null,
+  }
 }
 
 function isCreated<Data extends object>(
   data: Data,
 ): data is Extract<Data, { code: 'created' }> {
   return 'code' in data && data.code === 'created'
+}
+
+function isExisting(
+  data: object,
+): data is { code: 'already-created'; id: string; name: string } {
+  return 'code' in data && data.code === 'already-created'
 }
 
 function TokenRow({

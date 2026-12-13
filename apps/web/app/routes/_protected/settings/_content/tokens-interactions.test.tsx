@@ -10,7 +10,7 @@ import { TooltipProvider } from '~/components/ui/tooltip'
 import { bindI18n } from '~/lib/i18n'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 const services = vi.hoisted(() => ({
-  createApiToken: vi.fn(),
+  createApiTokenOnce: vi.fn(),
   revokeApiToken: vi.fn(),
   revokeCliRefreshCredentialFamily: vi.fn(),
 }))
@@ -177,7 +177,8 @@ test.each(['token', 'session', 'session-noop'] as const)(
 )
 
 test('create shows the token without a generic notice, and a later revoke keeps it', async () => {
-  services.createApiToken.mockResolvedValue({
+  services.createApiTokenOnce.mockResolvedValue({
+    kind: 'created',
     name: 'New credential',
     token: 'example-token-value',
   })

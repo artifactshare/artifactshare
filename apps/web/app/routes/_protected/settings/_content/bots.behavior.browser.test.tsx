@@ -32,6 +32,8 @@ vi.mock('~/lib/feature-flags.server', () => ({
 }))
 
 const viewer = sessionUser({ id: 'admin', workspaceId: 'workspace' })
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 function submitBot({
   request,
@@ -307,7 +309,12 @@ test('creation picks one project and recovers from candidate failure and empty c
       .click()
     await vi.waitFor(() =>
       expect(saved).toEqual([
-        { intent: 'create', name: 'Reports', projectId: 'b' },
+        {
+          intent: 'create',
+          name: 'Reports',
+          projectId: 'b',
+          idempotencyKey: expect.stringMatching(UUID),
+        },
       ]),
     )
     await expect
@@ -766,7 +773,11 @@ test('Enter sends the name, and a name an active bot already uses is marked on t
     expect(services.createWorkspaceBot).toHaveBeenLastCalledWith(
       {},
       { id: viewer.id, workspaceId: viewer.workspaceId },
-      { name: 'Reports', projectId: 'reports' },
+      {
+        name: 'Reports',
+        projectId: 'reports',
+        idempotencyKey: expect.stringMatching(UUID),
+      },
     )
 
     await userEvent.keyboard(' 2')
@@ -797,6 +808,143 @@ test('when the connection drops while creating, the dialog keeps the name and pr
     await expect
       .element(dialog.getByRole('button', { name: /Reports/ }))
       .toHaveAttribute('aria-pressed', 'true')
+  } finally {
+    await view.cleanup()
+  }
+})
+
+test.each(['en', 'ja'] as const)(
+  'a create whose answer was lost says on the retry that the bot exists, shows no token, and reissues one (%s)',
+  async (locale) => {
+    const made = new Set<string>()
+    services.createWorkspaceBot.mockImplementation(
+      async (_db, _actor, input: { idempotencyKey?: string }) => {
+        const key = String(input.idempotencyKey)
+        if (made.has(key))
+          return {
+            kind: 'already-created',
+            botUserId: bot.id,
+            name: 'Weekly reports',
+            email: bot.email,
+            projects: [
+              { name: 'Launch notes', role: 'viewer' },
+              { name: 'Reports', role: 'contributor' },
+            ],
+          }
+        made.add(key)
+        return {
+          kind: 'ok',
+          token: 'synthetic-lost-token',
+          email: bot.email,
+          botUserId: bot.id,
+        }
+      },
+    )
+    services.reissueWorkspaceBotCredential.mockResolvedValue({
+      kind: 'ok',
+      token: 'synthetic-reissued-token',
+    })
+    let answered = 0
+    const view = await renderCreate({
+      locale,
+      serverAction: async (args) => {
+        const answer = await submitBot(args)
+        answered += 1
+        return answered === 1 ? lostConnection() : answer
+      },
+    })
+    try {
+      const { t, name, submit } = view
+      await view.open()
+      await name.fill('Weekly reports')
+      await submit.click()
+      await expectKeptWithProblem({
+        field: name,
+        value: 'Weekly reports',
+        submit,
+        message: t('settings.createInterrupted'),
+      })
+
+      await submit.click()
+      const existing = page.getByRole('dialog', {
+        name: t('team.bots.add.existing.title', { name: 'Weekly reports' }),
+      })
+      await expect.element(existing).toBeVisible()
+      const where = (project: string, role: 'viewer' | 'contributor') =>
+        t('team.bots.add.existing.project', {
+          project,
+          role: t(`projectShareDefaults.role.${role}`),
+        })
+      await expect.element(existing).toHaveAccessibleDescription(
+        t('team.bots.add.existing.bodyIn', {
+          projects: new Intl.ListFormat(locale).format([
+            where('Launch notes', 'viewer'),
+            where('Reports', 'contributor'),
+          ]),
+        }),
+      )
+      await expect.element(view.dialog).not.toBeInTheDocument()
+      expect(document.body.textContent).not.toContain('synthetic-lost-token')
+      const keys = services.createWorkspaceBot.mock.calls.map(
+        ([, , input]) => (input as { idempotencyKey?: string }).idempotencyKey,
+      )
+      expect(keys).toHaveLength(2)
+      expect(keys[0]).toMatch(UUID)
+      expect(keys[1]).toBe(keys[0])
+
+      await existing
+        .getByRole('button', { name: t('team.bots.reissue'), exact: true })
+        .click()
+      const confirm = page.getByRole('alertdialog')
+      await expect.element(confirm).toBeVisible()
+      await expect.element(existing).not.toBeInTheDocument()
+      await confirm
+        .getByRole('button', {
+          name: t('team.bots.reissueConfirm.action'),
+          exact: true,
+        })
+        .click()
+      await expect
+        .element(page.getByTestId('bot-token'))
+        .toHaveTextContent('synthetic-reissued-token')
+      expect(services.reissueWorkspaceBotCredential).toHaveBeenCalledWith(
+        {},
+        { id: viewer.id, workspaceId: viewer.workspaceId },
+        bot.id,
+      )
+    } finally {
+      await view.cleanup()
+    }
+  },
+)
+
+test('closing the note that the bot exists returns focus to the opener', async () => {
+  services.createWorkspaceBot.mockResolvedValue({
+    kind: 'already-created',
+    botUserId: bot.id,
+    name: 'Weekly reports',
+    email: bot.email,
+    projects: [],
+  })
+  const view = await renderCreate()
+  try {
+    const { t, name, submit, opener } = view
+    await view.open()
+    await name.fill('Weekly reports')
+    await submit.click()
+    const existing = page.getByRole('dialog', {
+      name: t('team.bots.add.existing.title', { name: 'Weekly reports' }),
+    })
+    await expect.element(existing).toBeVisible()
+    await expect
+      .element(existing)
+      .toHaveAccessibleDescription(t('team.bots.add.existing.body'))
+    await existing
+      .getByRole('button', { name: t('common.close'), exact: true })
+      .first()
+      .click()
+    await expect.element(existing).not.toBeInTheDocument()
+    await expect.element(opener).toHaveFocus()
   } finally {
     await view.cleanup()
   }
@@ -977,7 +1125,11 @@ test('while the bot is being created, the projects read as unavailable, keep key
     expect(services.createWorkspaceBot).toHaveBeenLastCalledWith(
       {},
       { id: viewer.id, workspaceId: viewer.workspaceId },
-      { name: 'Reports', projectId: 'other' },
+      {
+        name: 'Reports',
+        projectId: 'other',
+        idempotencyKey: expect.stringMatching(UUID),
+      },
     )
   } finally {
     await view.cleanup()
@@ -1053,7 +1205,11 @@ test('with no project chosen, or one the server refuses, the project picker carr
     expect(services.createWorkspaceBot).toHaveBeenLastCalledWith(
       {},
       { id: viewer.id, workspaceId: viewer.workspaceId },
-      { name: 'Reports', projectId: 'other' },
+      {
+        name: 'Reports',
+        projectId: 'other',
+        idempotencyKey: expect.stringMatching(UUID),
+      },
     )
   } finally {
     await view.cleanup()

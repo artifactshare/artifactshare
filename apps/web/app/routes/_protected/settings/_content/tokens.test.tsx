@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 vi.mock('cloudflare:workers', () => ({ env: {} }))
 
 const services = vi.hoisted(() => ({
-  createApiToken: vi.fn(),
+  createApiTokenOnce: vi.fn(),
   listApiTokens: vi.fn(),
   revokeApiToken: vi.fn(),
   listCliRefreshCredentialFamilies: vi.fn(),
@@ -20,7 +20,7 @@ const services = vi.hoisted(() => ({
 
 vi.mock('~/services/db.server', () => ({ createDb: () => ({}) }))
 vi.mock('~/services/api-tokens.server', () => ({
-  createApiToken: services.createApiToken,
+  createApiTokenOnce: services.createApiTokenOnce,
   listApiTokens: services.listApiTokens,
   revokeApiToken: services.revokeApiToken,
 }))
@@ -150,7 +150,7 @@ test('loads both current-user metadata lists without stored credentials', async 
   )
 })
 test('validates token names and returns a new one-time secret only on create', async () => {
-  services.createApiToken.mockClear()
+  services.createApiTokenOnce.mockClear()
   for (const [name, key] of [
     ['', 'team.tokens.nameRequired'],
     ['   ', 'team.tokens.nameRequired'],
@@ -171,8 +171,9 @@ test('validates token names and returns a new one-time secret only on create', a
       },
       init: { status: 400 },
     })
-  expect(services.createApiToken).not.toHaveBeenCalled()
-  services.createApiToken.mockResolvedValue({
+  expect(services.createApiTokenOnce).not.toHaveBeenCalled()
+  services.createApiTokenOnce.mockResolvedValue({
+    kind: 'created',
     name: 'Automation',
     token: 'as_test_one_time',
   })
@@ -194,10 +195,67 @@ test('validates token names and returns a new one-time secret only on create', a
     },
     init: { status: 200 },
   })
-  expect(services.createApiToken).toHaveBeenCalledWith(
+  expect(services.createApiTokenOnce).toHaveBeenCalledWith(
     {},
     'current-user',
     'Automation',
+    undefined,
+  )
+})
+
+test('a create the form already sent answers with the token it made and no secret', async () => {
+  const key = '4f9a7c2e-1b3d-4e5f-8a6b-7c8d9e0f1a2b'
+  services.createApiTokenOnce.mockResolvedValue({
+    kind: 'already-created',
+    id: 'token-a',
+    name: 'Automation',
+  })
+  const reply = await action({
+    context: routeContext({ user: viewer }),
+    params: {},
+    url: new URL('https://example.test/settings/tokens'),
+    pattern: '/settings/tokens',
+    request: request({
+      intent: 'create',
+      name: 'Automation',
+      idempotencyKey: key,
+    }),
+  })
+  expect(reply).toMatchObject({
+    data: {
+      ok: true,
+      intent: 'create',
+      code: 'already-created',
+      id: 'token-a',
+      name: 'Automation',
+    },
+    init: { status: 200 },
+  })
+  expect(JSON.stringify(reply)).not.toContain('token":')
+  expect(reply.data).not.toMatchObject({ result: { reset: true } })
+  expect(services.createApiTokenOnce).toHaveBeenLastCalledWith(
+    {},
+    'current-user',
+    'Automation',
+    key,
+  )
+
+  await action({
+    context: routeContext({ user: viewer }),
+    params: {},
+    url: new URL('https://example.test/settings/tokens'),
+    pattern: '/settings/tokens',
+    request: request({
+      intent: 'create',
+      name: 'Automation',
+      idempotencyKey: 'not-a-key',
+    }),
+  })
+  expect(services.createApiTokenOnce).toHaveBeenLastCalledWith(
+    {},
+    'current-user',
+    'Automation',
+    undefined,
   )
 })
 

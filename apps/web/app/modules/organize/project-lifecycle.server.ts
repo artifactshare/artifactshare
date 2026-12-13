@@ -21,10 +21,21 @@ import {
   listProjectAudienceEmails,
 } from './project-share-defaults.server'
 import { scheduleWorkspaceSearch } from '~/services/search-index/schedule.server'
-import { projectActionAllowedSql, type ProjectAction } from '~/modules/access'
+import {
+  createdResourceId,
+  createRequestFor,
+  createRequestQueries,
+} from '~/services/create-requests.server'
+import { runD1Batch } from '~/lib/d1-batch.server'
+import {
+  projectAccessAllowedSql,
+  projectActionAllowedSql,
+  type ProjectAction,
+} from '~/modules/access'
 
 export type CreateProjectContainerResult =
   | { kind: 'ok'; id: string }
+  | { kind: 'already-created'; id: string }
   | { kind: 'project-name-conflict' }
   | {
       kind: 'project-limit-reached'
@@ -41,8 +52,25 @@ export async function createProjectContainer(
     name: string
     description: string | null
     baseVisibility: ProjectBaseVisibility
+    idempotencyKey?: string
   },
 ): Promise<CreateProjectContainerResult> {
+  const request = await createRequestFor(
+    createdById,
+    'project',
+    input.idempotencyKey,
+  )
+  const earlierProject = async () => {
+    const id = request && (await createdResourceId(db, request))
+    const live =
+      id && (await activeProjectExists(db, workspaceId, id, createdById))
+    return {
+      id,
+      replay: live ? ({ kind: 'already-created', id } as const) : null,
+    }
+  }
+  const earlier = await earlierProject()
+  if (earlier.replay) return earlier.replay
   const workspace = await db
     .selectFrom('workspaces')
     .select('plan')
@@ -52,83 +80,35 @@ export async function createProjectContainer(
   const now = nowIso()
   const id = nanoid()
 
-  if (limit !== null) {
-    let result
-    try {
-      result = await sql`
-        INSERT INTO artifact_containers (
-        id,
-        workspace_id,
-        kind,
-        owner_user_id,
-        created_by_id,
-        name,
-        description,
-        base_visibility,
-        archived_at,
-        created_at,
-        updated_at
-      )
-      SELECT
-        ${id},
-        ${workspaceId},
-        'project',
-        NULL,
-        ${createdById},
-        ${input.name},
-        ${input.description},
-        ${input.baseVisibility},
-        NULL,
-        ${now},
-        ${now}
-      WHERE (
-        SELECT COUNT(*)
-        FROM artifact_containers
-        WHERE workspace_id = ${workspaceId}
-          AND kind = 'project'
-          AND archived_at IS NULL
-      ) < ${limit}
-      `.execute(db)
-    } catch (error) {
-      if (
-        isSqliteConstraintError(error) &&
-        (await activeProjectNameExists(db, workspaceId, input.name))
-      ) {
-        return { kind: 'project-name-conflict' }
-      }
-      throw error
-    }
-    if (Number(result.numAffectedRows ?? 0n) === 0) {
-      return {
-        kind: 'project-limit-reached',
-        limit,
-        billingWorkspaceId: workspaceId,
-        observedPlan:
-          planTier(workspace?.plan) === 'individual' ? 'plus' : 'free',
-      }
-    }
-    await insertCreatorMembershipOrRollback(db, id, createdById, now)
-    return { kind: 'ok', id }
-  }
-
   try {
-    await db
-      .insertInto('artifact_containers')
-      .values({
-        id,
-        workspace_id: workspaceId,
-        kind: 'project',
-        owner_user_id: null,
-        created_by_id: createdById,
-        name: input.name,
-        description: input.description,
-        base_visibility: input.baseVisibility,
-        archived_at: null,
-        created_at: now,
-        updated_at: now,
-      })
-      .execute()
+    await runD1Batch(
+      db,
+      projectInsert(db, { id, workspaceId, createdById, input, now, limit }),
+      db
+        .insertInto('project_members')
+        .columns(['container_id', 'user_id', 'joined_at', 'last_seen_at'])
+        .expression((eb) =>
+          eb
+            .selectFrom('artifact_containers')
+            .where('id', '=', id)
+            .select([
+              eb.val(id).as('container_id'),
+              eb.val(createdById).as('user_id'),
+              eb.val(now).as('joined_at'),
+              eb.val(now).as('last_seen_at'),
+            ]),
+        ),
+      ...(request
+        ? createRequestQueries(db, request, {
+            resourceId: id,
+            replacing: earlier.id,
+            now,
+          })
+        : []),
+    )
   } catch (error) {
+    const replayed = await earlierProject()
+    if (replayed.replay) return replayed.replay
     if (
       isSqliteConstraintError(error) &&
       (await activeProjectNameExists(db, workspaceId, input.name))
@@ -137,36 +117,122 @@ export async function createProjectContainer(
     }
     throw error
   }
-  await insertCreatorMembershipOrRollback(db, id, createdById, now)
+  if (limit !== null && !(await activeProjectExists(db, workspaceId, id))) {
+    const replayed = await earlierProject()
+    if (replayed.replay) return replayed.replay
+    return {
+      kind: 'project-limit-reached',
+      limit,
+      billingWorkspaceId: workspaceId,
+      observedPlan:
+        planTier(workspace?.plan) === 'individual' ? 'plus' : 'free',
+    }
+  }
   return { kind: 'ok', id }
 }
 
-// 作成 = 自動参加。D1 は transaction 非対応のため、参加行の INSERT に失敗したら
-// 直前に作った container を削除して整合を保つ (補償)。
-async function insertCreatorMembershipOrRollback(
+function projectInsert(
   db: Kysely<DB>,
-  containerId: string,
-  createdById: string,
-  now: string,
+  {
+    id,
+    workspaceId,
+    createdById,
+    input,
+    now,
+    limit,
+  }: {
+    id: string
+    workspaceId: string
+    createdById: string
+    input: {
+      name: string
+      description: string | null
+      baseVisibility: ProjectBaseVisibility
+    }
+    now: string
+    limit: number | null
+  },
 ) {
-  try {
-    await db
-      .insertInto('project_members')
-      .values({
-        container_id: containerId,
-        user_id: createdById,
-        joined_at: now,
-        last_seen_at: now,
-      })
-      .execute()
-  } catch (error) {
-    await db
-      .deleteFrom('artifact_containers')
-      .where('id', '=', containerId)
-      .execute()
-      .catch(() => {})
-    throw error
-  }
+  const insert = db.insertInto('artifact_containers')
+  if (limit === null)
+    return insert.values({
+      id,
+      workspace_id: workspaceId,
+      kind: 'project',
+      owner_user_id: null,
+      created_by_id: createdById,
+      name: input.name,
+      description: input.description,
+      base_visibility: input.baseVisibility,
+      archived_at: null,
+      created_at: now,
+      updated_at: now,
+    })
+  const activeProjects = db
+    .selectFrom('artifact_containers')
+    .select(sql<number>`count(*)`.as('c'))
+    .where('workspace_id', '=', workspaceId)
+    .where('kind', '=', 'project')
+    .where('archived_at', 'is', null)
+  return insert
+    .columns([
+      'id',
+      'workspace_id',
+      'kind',
+      'owner_user_id',
+      'created_by_id',
+      'name',
+      'description',
+      'base_visibility',
+      'archived_at',
+      'created_at',
+      'updated_at',
+    ])
+    .expression((eb) =>
+      eb
+        .selectFrom('workspaces')
+        .where('workspaces.id', '=', workspaceId)
+        .where(activeProjects, '<', limit)
+        .select([
+          eb.val(id).as('id'),
+          eb.val(workspaceId).as('workspace_id'),
+          eb.val('project' as const).as('kind'),
+          eb.val(null).as('owner_user_id'),
+          eb.val(createdById).as('created_by_id'),
+          eb.val(input.name).as('name'),
+          eb.val(input.description).as('description'),
+          eb.val(input.baseVisibility).as('base_visibility'),
+          eb.val(null).as('archived_at'),
+          eb.val(now).as('created_at'),
+          eb.val(now).as('updated_at'),
+        ]),
+    )
+}
+
+async function activeProjectExists(
+  db: Kysely<DB>,
+  workspaceId: string,
+  projectId: string,
+  openedBy?: string,
+) {
+  const row = await db
+    .selectFrom('artifact_containers as c')
+    .select('c.id')
+    .where('c.id', '=', projectId)
+    .where('c.workspace_id', '=', workspaceId)
+    .where('c.kind', '=', 'project')
+    .where('c.archived_at', 'is', null)
+    .$if(openedBy !== undefined, (qb) =>
+      qb.where(
+        sql<boolean>`EXISTS (
+          SELECT 1 FROM users access_viewer
+          WHERE access_viewer.id = ${openedBy}
+            AND ${projectAccessAllowedSql('c', 'access_viewer')}
+        )`,
+      ),
+    )
+    .executeTakeFirst()
+  return row !== undefined
 }
 
 export async function updateProjectContainer(
