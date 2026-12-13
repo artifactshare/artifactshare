@@ -189,6 +189,7 @@ function RenameDialog({
         submission.release()
         if (!failure) {
           void revalidator.revalidate()
+          toast(t('titleForm.saved'))
           return onClose()
         }
         const error = titleOverrideError(failure)

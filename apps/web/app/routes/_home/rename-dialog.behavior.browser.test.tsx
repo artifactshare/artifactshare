@@ -2,6 +2,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
+import { Toaster } from '~/components/ui/sonner'
 import { LocaleProvider } from '~/hooks/use-t'
 import en from '~/i18n/en.json'
 import type { FileRowData } from '~/lib/file-row-data'
@@ -58,6 +59,7 @@ function Harness() {
         onAction={(action) => actions.open(action, file)}
       />
       <FileRowDialogs active={actions.active} onClose={actions.close} />
+      <Toaster />
     </>
   )
 }
@@ -216,15 +218,30 @@ test('Escape returns focus to the row More button that opened the menu', async (
   await expect.element(more()).toHaveFocus()
 })
 
-test('after a save the dialog closes and focus goes back to More', async () => {
+test('after a save the dialog closes, focus goes back to More, and the save is announced', async () => {
   mount()
   await openRenameWithKeyboard()
   await titleInput().fill('Q3 revenue summary (final)')
   await userEvent.keyboard('{Enter}')
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(more()).toHaveFocus()
+  await expect
+    .element(page.getByText(en['titleForm.saved']))
+    .toBeInTheDocument()
   expect(network.calls).toHaveLength(1)
 })
+
+test.each(['', '   '])(
+  'clearing a title the file never overrode (%j) closes without a request',
+  async (typed) => {
+    mount()
+    await openRename()
+    await titleInput().fill(typed)
+    await userEvent.keyboard('{Enter}')
+    await expect.element(dialog()).not.toBeInTheDocument()
+    expect(network.calls).toHaveLength(0)
+  },
+)
 
 test('saving the unchanged title closes without a request', async () => {
   mount()
