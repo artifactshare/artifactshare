@@ -3,14 +3,51 @@ import { RadioGroup as RadioGroupPrimitive } from 'radix-ui'
 
 import { cn } from '~/lib/utils'
 
+const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+
 function RadioGroup({
   className,
+  onKeyDown,
+  onKeyUp,
+  onFocus,
+  onBlur,
   ...props
 }: React.ComponentProps<typeof RadioGroupPrimitive.Root>) {
+  const arrowed = React.useRef(false)
+  const keyHeld = React.useRef(false)
   return (
     <RadioGroupPrimitive.Root
       data-slot="radio-group"
       className={cn('grid w-full gap-2', className)}
+      onKeyDown={(event) => {
+        onKeyDown?.(event)
+        arrowed.current = ARROW_KEYS.has(event.key)
+        if (arrowed.current) keyHeld.current = true
+      }}
+      onKeyUp={(event) => {
+        onKeyUp?.(event)
+        keyHeld.current = false
+      }}
+      onFocus={(event) => {
+        onFocus?.(event)
+        // quirk(radix): an arrow key moves focus on a timer and Radix checks the radio only if the key is still down then, so check it here only when the key was already released.
+        if (!arrowed.current) return
+        arrowed.current = false
+        if (keyHeld.current) return
+        const radio = event.target
+        if (
+          radio instanceof HTMLButtonElement &&
+          radio.getAttribute('aria-checked') === 'false'
+        )
+          radio.click()
+      }}
+      onBlur={(event) => {
+        onBlur?.(event)
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          arrowed.current = false
+          keyHeld.current = false
+        }
+      }}
       {...props}
     />
   )

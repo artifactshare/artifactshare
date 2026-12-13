@@ -51,15 +51,13 @@ import { captureFirstTouch } from '~/lib/analytics/first-touch.client'
 import { artifactIdFromReturnPath } from '~/lib/analytics/first-touch'
 import { pageTitleMeta } from '~/lib/page-title'
 import { describedBy } from '~/lib/described-by'
+import { lockedClassName } from '~/lib/locked-class-name'
 type Step =
   | { kind: 'email'; email: string }
   | { kind: 'code'; email: string; resent: number }
 
 type PendingAction = 'send' | 'verify' | 'resend'
 type Submission = ReturnType<typeof useClientSubmitLock<PendingAction>>
-
-const busyLinkClassName =
-  'aria-disabled:pointer-events-none aria-disabled:opacity-50'
 
 async function authFailure(request: () => Promise<AuthFetchResult>) {
   try {
@@ -191,7 +189,7 @@ export default function SignIn() {
               ref={toggleRef}
               type="button"
               variant="link"
-              className={cn('min-h-11 text-sm', busyLinkClassName)}
+              className={cn('min-h-11 text-sm', lockedClassName)}
               aria-disabled={sending || undefined}
               onClick={toggleEmail}
             >
@@ -559,7 +557,7 @@ function SignInCodeLinks({
         ref={resendRef}
         type="button"
         variant="link"
-        className={busyLinkClassName}
+        className={lockedClassName}
         aria-disabled={busy || undefined}
         aria-describedby={lockedBy}
         onClick={onResend}
@@ -571,7 +569,7 @@ function SignInCodeLinks({
       <Button
         type="button"
         variant="link"
-        className={busyLinkClassName}
+        className={lockedClassName}
         aria-disabled={busy || undefined}
         onClick={() => {
           if (!busy) onChangeEmail()

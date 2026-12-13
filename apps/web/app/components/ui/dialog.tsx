@@ -7,6 +7,7 @@ import { cn } from '~/lib/utils'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
 import { XIcon } from '@phosphor-icons/react'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 function Dialog({
   ...props
@@ -77,7 +78,7 @@ function DialogContent({
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-2 right-2 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+              className={`absolute top-2 right-2 ${lockedClassName}`}
               size="icon-sm"
               aria-disabled={closeDisabled || undefined}
             >

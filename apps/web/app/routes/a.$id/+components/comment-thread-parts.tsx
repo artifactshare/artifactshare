@@ -23,6 +23,7 @@ import { MAX_COMMENT_BODY_LENGTH, quoteCommentText } from '~/lib/comments'
 import { cn } from '~/lib/utils'
 import type { CommentThreadView } from '~/lib/comments'
 import { DotsThreeIcon, TrashIcon } from '@phosphor-icons/react'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 type ThreadStatus = CommentThreadView['status']
 
@@ -271,7 +272,7 @@ export function CommentReplyComposer({
           aria-keyshortcuts="Meta+Enter Control+Enter"
           variant="default"
           size="sm"
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          className={lockedClassName}
           disabled={!value.trim() || disabled}
           aria-disabled={pending || undefined}
           aria-busy={pending || undefined}

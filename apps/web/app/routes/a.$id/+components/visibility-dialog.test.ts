@@ -15,6 +15,7 @@ import {
   visibilityDialogReducer,
 } from './visibility-dialog-state'
 import { VisibilityGrantsSection } from './visibility-grants-section'
+import { visibilityChanges } from './visibility-save-request'
 
 describe('VisibilityGrantsSection', () => {
   test('does not render the disabled notification email checkbox', () => {
@@ -177,6 +178,34 @@ describe('visibilityDialogReducer', () => {
       value: 'private',
     })
     expect(hasLinkExpiryChanges(state, initial)).toBe(false)
+  })
+
+  test('a link the workspace now requires to expire opens with the default date as a change', () => {
+    const stored = { date: null, unlimited: true }
+    const start = {
+      linkExpiryDate: '2026-12-20',
+      linkExpiryUnlimited: false,
+      linkExpiryTouched: true,
+    }
+    const created = createVisibilityDialogState('link', true, start)
+    let reopened = visibilityDialogReducer(
+      createVisibilityDialogState('link', true),
+      { type: 'sync-open', open: false, currentVisibility: 'link' },
+    )
+    reopened = visibilityDialogReducer(reopened, {
+      type: 'sync-open',
+      open: true,
+      currentVisibility: 'link',
+      ...start,
+    })
+
+    for (const state of [created, reopened]) {
+      expect(state.linkExpiryTouched).toBe(true)
+      expect(hasLinkExpiryChanges(state, stored)).toBe(true)
+    }
+    expect(
+      hasLinkExpiryChanges(createVisibilityDialogState('link', true), stored),
+    ).toBe(false)
   })
 
   test('resets unsaved dialog changes when the dialog is opened again', () => {
@@ -361,5 +390,57 @@ describe('visibilityDialogReducer', () => {
     expect(state.linkExpiryDate).toBe('2026-08-20')
     expect(state.linkExpiryTouched).toBe(true)
     expect(state.grants.saving).toBe(true)
+  })
+})
+
+describe('link expiry edits', () => {
+  test('unticking No expiration with no date fills the suggested date, and keeps a date already chosen', () => {
+    let state = createVisibilityDialogState('link', true, {
+      linkExpiryDate: null,
+      linkExpiryUnlimited: true,
+    })
+    state = visibilityDialogReducer(state, {
+      type: 'set-link-expiry-unlimited',
+      value: false,
+      suggestedDate: '2026-09-12',
+    })
+    expect(state.linkExpiryDate).toBe('2026-09-12')
+    expect(state.linkExpiryUnlimited).toBe(false)
+    state = visibilityDialogReducer(state, {
+      type: 'set-link-expiry-date',
+      value: '2026-09-20',
+    })
+    for (const value of [true, false])
+      state = visibilityDialogReducer(state, {
+        type: 'set-link-expiry-unlimited',
+        value,
+        suggestedDate: '2026-09-12',
+      })
+    expect(state.linkExpiryDate).toBe('2026-09-20')
+  })
+
+  test('a date that no longer resolves is left out of the save instead of becoming no expiration', () => {
+    const state = createVisibilityDialogState('link', true, {
+      linkExpiryDate: '2000-01-01',
+      linkExpiryUnlimited: false,
+      linkExpiryTouched: true,
+    })
+    const changes = visibilityChanges({
+      state,
+      savedVisibility: 'link',
+      linkExpiryChanged: true,
+      pendingAddEmails: [],
+      maxDays: null,
+    })
+    expect(changes).toEqual({})
+    expect(
+      visibilityChanges({
+        state: { ...state, linkExpiryUnlimited: true },
+        savedVisibility: 'link',
+        linkExpiryChanged: true,
+        pendingAddEmails: [],
+        maxDays: null,
+      }),
+    ).toEqual({ link_expires_at: null })
   })
 })

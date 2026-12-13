@@ -16,6 +16,7 @@ import {
 } from './inline-comment-popover-utils'
 import { ChatTextIcon, XIcon } from '@phosphor-icons/react'
 import { Textarea } from '~/components/ui/textarea'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 export function TextSelectionCommentPopover({
   shareableId,
@@ -124,7 +125,7 @@ export function TextSelectionCommentPopover({
             aria-keyshortcuts="Meta+Enter Control+Enter"
             variant="default"
             size="sm"
-            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            className={lockedClassName}
             disabled={!body.trim()}
             aria-disabled={pending || undefined}
             aria-busy={pending || undefined}

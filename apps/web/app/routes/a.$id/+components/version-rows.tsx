@@ -54,7 +54,7 @@ export function VersionRows({
               <div className="flex items-center gap-1.5 text-sm">
                 <strong>v{version.ordinal}</strong>
                 {version.isCurrent ? (
-                  <span className="bg-link-soft text-link rounded-full px-1.5 py-px text-xs">
+                  <span className="bg-link-soft text-link-hover rounded-full px-1.5 py-px text-xs">
                     {t('history.current')}
                   </span>
                 ) : null}

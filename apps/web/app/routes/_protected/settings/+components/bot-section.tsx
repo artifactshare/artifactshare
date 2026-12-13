@@ -64,6 +64,7 @@ import type { TKey } from '~/i18n/messages'
 import type { BotProjectRole, WorkspaceBotRow } from '~/modules/membership'
 import { BotRowMenu } from './bot-row-menu'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 type BotActionResponse = {
   ok: boolean
@@ -834,7 +835,7 @@ export function BotCreateDialog({
                   type="button"
                   variant="outline"
                   aria-disabled={pending || undefined}
-                  className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+                  className={`${lockedClassName} max-sm:min-h-11`}
                   onClick={() => {
                     if (!pending) onClose()
                   }}

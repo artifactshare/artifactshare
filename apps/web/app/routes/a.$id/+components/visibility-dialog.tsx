@@ -1,9 +1,23 @@
-import { responseJson } from '~/lib/response-json'
-import type { SaveResponse } from '~/routes/api.shareables.$id.save'
-import type { GrantLookupResponse } from '~/routes/api.shareables.$id.grants.lookup'
-import { type Dispatch, useLayoutEffect, useReducer, useRef } from 'react'
+import type { FormError } from '@conform-to/react/future'
+import {
+  type Dispatch,
+  type RefObject,
+  useId,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- a failed save renders its reason before focus moves to the field or Save, so it is read with it
+import { flushSync } from 'react-dom'
 import { useRevalidator } from 'react-router'
 import { toast } from 'sonner'
+import {
+  countRestoredEntries,
+  remainingGrantSlotsAfterRestore,
+} from '~/components/app/grant-editor-state'
+import { VisibilitySelect } from '~/components/app/visibility-select'
+import { FormProblem } from '~/components/form/form-problem'
 import {
   Dialog,
   DialogContent,
@@ -11,30 +25,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from '~/components/ui/dialog'
+import { useProblemFocus } from '~/hooks/use-problem-focus'
+import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
+import type { Locale, TKey } from '~/i18n/messages'
+import { useForm } from '~/lib/forms'
 import { MAX_GRANT_EMAILS, parseGrantEmails } from '~/lib/grant-emails'
+import type { RequestFailure } from '~/lib/json-request'
 import {
-  addDaysToLocalDate,
-  clampLocalDateToMaximum,
-  localDateEndAsUtc,
-  maximumSelectableLocalDate,
+  defaultLinkExpiryDate as policyDefaultLinkExpiryDate,
+  formatLocalDate,
+  linkExpiryBounds,
+  localDaysUntil,
+  resolveLinkExpiryDate,
   toLocalDateInputValue,
 } from '~/lib/link-expiry-date'
+import { responseJson } from '~/lib/response-json'
 import {
   type EditableVisibility,
   type ProjectBaseVisibility,
   type Visibility,
 } from '~/lib/shareable-types'
 import type { GrantEntry } from '~/modules/sharing'
-import { VisibilitySelect } from '~/components/app/visibility-select'
-import {
-  type VisibilityDialogOwner,
-  VisibilityGrantsSection,
-} from './visibility-grants-section'
-import {
-  countRestoredEntries,
-  remainingGrantSlotsAfterRestore,
-} from '~/components/app/grant-editor-state'
+import type { GrantLookupResponse } from '~/routes/api.shareables.$id.grants.lookup'
+import type { SaveResponse } from '~/routes/api.shareables.$id.save'
 import {
   type VisibilityDialogAction,
   type VisibilityDialogGrantView,
@@ -46,9 +60,22 @@ import {
   visibilityDialogReducer,
 } from './visibility-dialog-state'
 import {
-  LinkVisibilitySection,
+  LinkCopyActions,
+  LinkExpiryFields,
+  LinkVisibilityNotes,
   VisibilityDialogActions,
 } from './visibility-dialog-sections'
+import {
+  type VisibilityDialogOwner,
+  VisibilityGrantsSection,
+} from './visibility-grants-section'
+import {
+  linkExpiryFormSchema,
+  type SaveProblem,
+  saveFailure,
+  saveVisibility,
+  visibilityChanges,
+} from './visibility-save-request'
 
 interface VisibilityDialogProps {
   open: boolean
@@ -73,6 +100,26 @@ export function VisibilityDialog(props: VisibilityDialogProps) {
   return <ScopedVisibilityDialog key={props.shareableId} {...props} />
 }
 
+type LinkExpiry = ReturnType<typeof linkExpiryDefaults>
+
+const SUGGESTED_EXPIRY_DAYS = 30
+
+function useSaveFeedback() {
+  const focus = useProblemFocus()
+  const [problem, setProblem] = useState<SaveProblem | null>(null)
+  return {
+    problem,
+    focus,
+    clear() {
+      setProblem(null)
+      focus.clear()
+    },
+    show: setProblem,
+  }
+}
+
+type SaveFeedback = ReturnType<typeof useSaveFeedback>
+
 function ScopedVisibilityDialog({
   open,
   onOpenChange,
@@ -92,44 +139,28 @@ function ScopedVisibilityDialog({
   linkSuspended = false,
 }: VisibilityDialogProps) {
   const { t } = useT()
-  const revalidator = useRevalidator()
-  const mountedRef = useRef(false)
-  useLayoutEffect(() => {
-    mountedRef.current = true
-    return () => {
-      mountedRef.current = false
-    }
-  }, [])
-  const saveEndpoint = `/api/shareables/${encodeURIComponent(shareableId)}/save`
+  const contentRef = useRef<HTMLDivElement>(null)
+  const openerRef = useRef<HTMLElement | null>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
+  const feedback = useSaveFeedback()
   const lookupEndpoint = `/api/shareables/${encodeURIComponent(shareableId)}/grants/lookup`
-  const {
-    currentEditableVisibility,
-    minimumLinkExpiryDate,
-    maximumLinkExpiryDate,
-    defaultLinkExpiryDate,
-    initialLinkExpiryDate,
-    initialLinkExpiryUnlimited,
-  } = linkExpiryDefaults({
+  const expiry = linkExpiryDefaults({
     currentVisibility,
     linkExpiresAt,
     linkExpiryMaxDays,
     linkExpiryDefaultDays,
+    linkSharingAvailable,
   })
   const [state, dispatch] = useReducer(
     visibilityDialogReducer,
-    createVisibilityDialogState(currentEditableVisibility, open, {
-      linkExpiryDate: initialLinkExpiryDate,
-      linkExpiryUnlimited: initialLinkExpiryUnlimited,
-    }),
+    createVisibilityDialogState(currentVisibility, open, expiry.start),
   )
   if (state.prevOpen !== open) {
-    dispatch({
-      type: 'sync-open',
-      open,
-      currentVisibility: currentEditableVisibility,
-      linkExpiryDate: initialLinkExpiryDate,
-      linkExpiryUnlimited: initialLinkExpiryUnlimited,
-    })
+    dispatch({ type: 'sync-open', open, currentVisibility, ...expiry.start })
+  }
+  const edit = (action: VisibilityDialogAction) => {
+    feedback.clear()
+    dispatch(action)
   }
 
   const grantView = getVisibilityDialogGrantView(
@@ -137,127 +168,48 @@ function ScopedVisibilityDialog({
     initialGrants,
     owner.email,
   )
-  const savedVisibility = state.savedLinkVisible ? 'link' : currentVisibility
-  const linkExpiryChanged = hasLinkExpiryChanges(state, {
-    date: initialLinkExpiryDate,
-    unlimited: initialLinkExpiryUnlimited,
-  })
-  const finiteLinkExpiryInvalid =
-    state.selected === 'link' &&
-    !state.linkExpiryUnlimited &&
-    localDateEndAsUtc(state.linkExpiryDate) === null
-  const hasPendingChanges = hasVisibilityDialogChanges(
-    state,
-    grantView,
-    savedVisibility,
-    linkExpiryChanged,
-  )
-  const showsGrants = ['private', 'workspace', 'project'].includes(
-    state.selected,
-  )
+  const saving = state.grants.saving
+  const linkSelected = state.selected === 'link'
 
-  const commitGrantInput = (value = state.grants.input) =>
-    commitGrantInputChanges({
+  const commitGrantInput = (value = state.grants.input) => {
+    feedback.clear()
+    return commitGrantInputChanges({
       value,
       ownerEmail: owner.email,
       state,
       grantView,
       lookupEndpoint,
       dispatch,
+      onLimit: (text) => feedback.focus.say(text),
       t,
     })
-
-  const removeGrant = (email: string) => {
-    if (state.grants.pendingAdds.some((entry) => entry.email === email)) {
-      dispatch({ type: 'remove-pending-grant', email })
-      return
-    }
-    dispatch({ type: 'toggle-grant-removal', email })
   }
-
-  const save = async () => {
-    onSavingChange?.(true)
-    dispatch({ type: 'set-saving', saving: true })
-    try {
-      const res = await fetch(saveEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...(state.selected !== savedVisibility
-            ? { visibility: state.selected }
-            : {}),
-          ...(linkExpiryChanged
-            ? {
-                link_expires_at: state.linkExpiryUnlimited
-                  ? null
-                  : localDateEndAsUtc(state.linkExpiryDate),
-              }
-            : {}),
-          ...(grantView.pendingAddEmails.length > 0
-            ? { addEmails: grantView.pendingAddEmails }
-            : {}),
-          ...(state.grants.pendingRemoves.size > 0
-            ? { removeEmails: Array.from(state.grants.pendingRemoves) }
-            : {}),
-        }),
-      })
-      if (res.status === 401) {
-        if (mountedRef.current) toast.error(t('reauth.body'))
-        return
-      }
-      if (!res.ok) {
-        const message = await readSaveError(res, t)
-        if (mountedRef.current) toast.error(message)
-        return
-      }
-
-      const body = await responseJson<SaveResponse>(res)
-      const committedLinkExpiryDate = toLocalDateInputValue(
-        body.link_expires_at,
-      )
-      if (mountedRef.current) {
-        dispatch({
-          type: 'save-succeeded',
-          visibility: body.visibility,
-          linkExpiryDate: committedLinkExpiryDate ?? defaultLinkExpiryDate,
-          linkExpiryUnlimited: body.link_expires_at === null,
-        })
-      }
-      await revalidator.revalidate()
-      if (!mountedRef.current) return
-      dispatch({ type: 'revalidation-succeeded' })
-      toast.success(t('visibilityDialog.success'))
-      if (body.visibility !== 'link') onOpenChange(false)
-    } catch (err) {
-      if (mountedRef.current) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : t('visibilityDialog.error.storageFailed'),
-        )
-      }
-    } finally {
-      onSavingChange?.(false)
-      if (mountedRef.current) dispatch({ type: 'set-saving', saving: false })
-    }
-  }
-
-  const handleSave = () => {
-    if (!hasPendingChanges) {
-      onOpenChange(false)
-      return
-    }
-    if (finiteLinkExpiryInvalid) return
-    void save()
-  }
-
-  const primaryLabelKey = hasPendingChanges
-    ? 'visibilityDialog.save'
-    : 'visibilityDialog.close'
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent aria-modal="true">
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next || !saving) onOpenChange(next)
+      }}
+    >
+      <DialogContent
+        ref={contentRef}
+        aria-modal="true"
+        closeDisabled={saving}
+        onMouseDown={(event) => {
+          if (saving) event.preventDefault()
+        }}
+        onOpenAutoFocus={() => {
+          const focused = document.activeElement
+          openerRef.current = focused instanceof HTMLElement ? focused : null
+        }}
+        onCloseAutoFocus={(event) => {
+          const opener = openerRef.current
+          if (!opener?.isConnected) return
+          event.preventDefault()
+          opener.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t('visibilityDialog.title')}</DialogTitle>
           <DialogDescription className="sr-only">
@@ -272,94 +224,403 @@ function ScopedVisibilityDialog({
           description={(v) =>
             t(`upload.visibility.${v}.sub`, { hd: workspaceHd ?? '—' })
           }
-          disabled={state.grants.saving}
-          onSelect={(value) => dispatch({ type: 'select', value })}
+          unavailable={(v) =>
+            v === 'link' && !linkSharingAvailable
+              ? t('visibilityDialog.link.unavailable')
+              : undefined
+          }
+          disabled={saving}
+          onSelect={(value) => edit({ type: 'select', value })}
         />
-        {showsGrants ? (
+        {['private', 'workspace', 'project'].includes(state.selected) ? (
           <VisibilityGrantsSection
             shareableId={shareableId}
             selected={state.selected}
             workspaceHd={workspaceHd}
             owner={owner}
             grantInput={state.grants.input}
-            saving={state.grants.saving}
+            saving={saving}
             grantLimitReached={grantView.limitReached}
             activeGrantCount={grantView.activeCount}
             visibleGrants={grantView.visibleEntries}
             pendingAddEmails={grantView.pendingAddEmails}
             pendingRemoves={state.grants.pendingRemoves}
             onGrantInputChange={(value) =>
-              dispatch({ type: 'set-grant-input', value })
+              edit({ type: 'set-grant-input', value })
             }
             onCommitGrantInput={(value) => void commitGrantInput(value)}
-            onRemoveGrant={removeGrant}
+            onRemoveGrant={(email) =>
+              edit({
+                type: state.grants.pendingAdds.some(
+                  (entry) => entry.email === email,
+                )
+                  ? 'remove-pending-grant'
+                  : 'toggle-grant-removal',
+                email,
+              })
+            }
           />
         ) : null}
-        {state.selected === 'workspace' && workspaceHd ? (
-          <p className="text-muted-foreground">
-            {t('visibilityDialog.grants.note.workspace', {
-              hd: workspaceHd,
-              count: grantView.activeCount,
-            })}
-          </p>
-        ) : null}
-        {state.selected === 'project' ? (
-          <p className="text-muted-foreground">
-            {t(
-              projectBaseVisibility === 'workspace'
-                ? 'visibilityDialog.grants.note.projectWorkspace'
-                : 'visibilityDialog.grants.note.projectPrivate',
-            )}
-          </p>
-        ) : null}
-        {state.selected === 'link' ? (
-          <LinkVisibilitySection
-            shareableId={shareableId}
+        <AudienceNote
+          selected={state.selected}
+          workspaceHd={workspaceHd}
+          projectBaseVisibility={projectBaseVisibility}
+          grantCount={grantView.activeCount}
+        />
+        {linkSelected ? (
+          <LinkVisibilityNotes
             available={linkSharingAvailable}
             expired={linkExpired}
             suspended={linkSuspended}
-            saving={state.grants.saving}
-            expiryDate={state.linkExpiryDate}
-            expiryInvalid={finiteLinkExpiryInvalid}
-            minimumDate={minimumLinkExpiryDate}
-            maximumDate={maximumLinkExpiryDate}
-            unlimited={state.linkExpiryUnlimited}
-            showUnlimited={linkExpiryMaxDays === null}
-            onExpiryDateChange={(value) =>
-              dispatch({ type: 'set-link-expiry-date', value })
-            }
-            onUnlimitedChange={(value) =>
-              dispatch({ type: 'set-link-expiry-unlimited', value })
-            }
+            saving={saving}
             onRepublish={() => {
-              if (defaultLinkExpiryDate) {
-                dispatch({
+              flushSync(() =>
+                edit({
                   type: 'set-link-expiry-date',
-                  value: defaultLinkExpiryDate,
-                })
-              } else {
-                dispatch({ type: 'set-link-expiry-unlimited', value: true })
-              }
+                  value: expiry.suggestedDate,
+                }),
+              )
+              dateRef.current?.focus()
             }}
-            showActions={currentVisibility === 'link' || state.savedLinkVisible}
           />
         ) : null}
-
-        <VisibilityDialogActions
-          hasPendingChanges={hasPendingChanges}
-          saving={state.grants.saving}
-          saveDisabled={
-            state.selected === 'link' &&
-            (!linkSharingAvailable || finiteLinkExpiryInvalid)
-          }
-          onCancel={() => onOpenChange(false)}
-          onSave={handleSave}
-          cancelLabel={t('visibilityDialog.cancel')}
-          primaryLabel={t(primaryLabelKey)}
-          savingLabel={t('visibilityDialog.saving')}
+        <VisibilityForm
+          shareableId={shareableId}
+          state={state}
+          dispatch={dispatch}
+          edit={edit}
+          grantView={grantView}
+          savedVisibility={state.savedLinkVisible ? 'link' : currentVisibility}
+          expiry={expiry}
+          maxDays={linkExpiryMaxDays}
+          available={linkSharingAvailable}
+          showsLink={currentVisibility === 'link' || state.savedLinkVisible}
+          feedback={feedback}
+          contentRef={contentRef}
+          dateRef={dateRef}
+          onOpenChange={onOpenChange}
+          onSavingChange={onSavingChange}
         />
       </DialogContent>
     </Dialog>
+  )
+}
+
+function VisibilityForm({
+  shareableId,
+  state,
+  dispatch,
+  edit,
+  grantView,
+  savedVisibility,
+  expiry,
+  maxDays,
+  available,
+  showsLink,
+  feedback,
+  contentRef,
+  dateRef,
+  onOpenChange,
+  onSavingChange,
+}: {
+  shareableId: string
+  state: VisibilityDialogState
+  dispatch: Dispatch<VisibilityDialogAction>
+  edit: Dispatch<VisibilityDialogAction>
+  grantView: VisibilityDialogGrantView
+  savedVisibility: Visibility
+  expiry: LinkExpiry
+  maxDays: number | null
+  available: boolean
+  showsLink: boolean
+  feedback: SaveFeedback
+  contentRef: RefObject<HTMLDivElement | null>
+  dateRef: RefObject<HTMLInputElement | null>
+  onOpenChange: (open: boolean) => void
+  onSavingChange?: (saving: boolean) => void
+}) {
+  const { t, locale } = useT()
+  const revalidator = useRevalidator()
+  const mountedRef = useRef(false)
+  useLayoutEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+  const formId = `${useId()}-visibility`
+  const problemId = `${formId}-problem`
+  const savedToastRef = useRef<string | number | null>(null)
+  const unlimitedRef = useRef<HTMLButtonElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const submission = useClientSubmitLock<'save'>()
+  const linkExpiryChanged = hasLinkExpiryChanges(state, expiry.stored)
+  const hasPendingChanges = hasVisibilityDialogChanges(
+    state,
+    grantView,
+    savedVisibility,
+    linkExpiryChanged,
+  )
+  const range = linkExpiryRange(expiry, locale)
+  const { form, fields, intent } = useForm(
+    linkExpiryFormSchema({
+      checked: available && linkExpiryChanged && !state.linkExpiryUnlimited,
+      maxDays,
+    }),
+    {
+      id: formId,
+      defaultValue: { expiresOn: expiry.start.linkExpiryDate ?? '' },
+      shouldValidate: 'onSubmit',
+      shouldRevalidate: 'onInput',
+      onInput: feedback.focus.clear,
+      onError({ error, intent: submitted }) {
+        const [key] = error.fieldErrors.expiresOn ?? []
+        if (key && submitted?.type === 'submit')
+          feedback.focus.show(dateRef.current, t(key, range))
+      },
+      onSubmit(event, { update }) {
+        event.preventDefault()
+        if (!hasPendingChanges) return onOpenChange(false)
+        if (!submission.acquire('save')) return
+        if (savedToastRef.current !== null) toast.dismiss(savedToastRef.current)
+        feedback.clear()
+        update({ error: null })
+        onSavingChange?.(true)
+        dispatch({ type: 'set-saving', saving: true })
+        const changes = visibilityChanges({
+          state,
+          savedVisibility,
+          linkExpiryChanged: available && linkExpiryChanged,
+          pendingAddEmails: grantView.pendingAddEmails,
+          maxDays,
+        })
+        void saveVisibility(shareableId, changes).then(async (reply) => {
+          if (reply.kind === 'saved') await settleSaved(reply.body)
+          else if (mountedRef.current) explain(reply.failure, update)
+          submission.release()
+          onSavingChange?.(false)
+          if (mountedRef.current)
+            dispatch({ type: 'set-saving', saving: false })
+        })
+      },
+    },
+  )
+
+  const settleSaved = async (body: SaveResponse) => {
+    if (mountedRef.current) {
+      dispatch({
+        type: 'save-succeeded',
+        visibility: body.visibility,
+        linkExpiryDate:
+          toLocalDateInputValue(body.link_expires_at) ?? expiry.defaultDate,
+        linkExpiryUnlimited: body.link_expires_at === null,
+      })
+    }
+    await Promise.resolve()
+      .then(() => revalidator.revalidate())
+      .catch(() => {})
+    if (!mountedRef.current) return
+    dispatch({ type: 'revalidation-succeeded' })
+    savedToastRef.current = toast.success(t('visibilityDialog.success'))
+    if (body.visibility !== 'link') return onOpenChange(false)
+    if (!contentRef.current?.contains(document.activeElement))
+      saveRef.current?.focus()
+  }
+
+  const explain = (
+    failure: RequestFailure,
+    update: (result: { error: Partial<FormError<TKey[]>> }) => void,
+  ) => {
+    dispatch({ type: 'set-saving', saving: false })
+    const reason = saveFailure(failure)
+    if ('expiry' in reason) {
+      void Promise.resolve()
+        .then(() => revalidator.revalidate())
+        .catch(() => {})
+      const error = {
+        fieldErrors: { [fields.expiresOn.name]: [reason.expiry] },
+      }
+      flushSync(() => update({ error }))
+      const target = state.linkExpiryUnlimited
+        ? unlimitedRef.current
+        : dateRef.current
+      return feedback.focus.show(target, t(reason.expiry, range))
+    }
+    flushSync(() => feedback.show(reason.problem))
+    feedback.focus.show(
+      saveRef.current,
+      t(reason.problem.key, reason.problem.vars),
+    )
+  }
+
+  const linkSelected = state.selected === 'link'
+  const { problem } = feedback
+  return (
+    <>
+      <form className="contents" {...submission.formProps(form.props)}>
+        {linkSelected ? (
+          <LinkExpiryFields
+            field={fields.expiresOn}
+            inputRef={dateRef}
+            unlimitedRef={unlimitedRef}
+            available={available}
+            saving={state.grants.saving}
+            date={state.linkExpiryDate}
+            minimumDate={expiry.minimumDate}
+            maximumDate={expiry.maximumDate ?? undefined}
+            unlimited={state.linkExpiryUnlimited}
+            showUnlimited={maxDays === null}
+            {...linkExpiryFieldCopy({
+              state,
+              expiry,
+              maxDays,
+              locale,
+              t,
+              error: fields.expiresOn.errors?.[0],
+            })}
+            onDateChange={(value) =>
+              edit({ type: 'set-link-expiry-date', value })
+            }
+            onUnlimitedChange={(value) => {
+              flushSync(() =>
+                edit({
+                  type: 'set-link-expiry-unlimited',
+                  value,
+                  suggestedDate: expiry.suggestedDate,
+                }),
+              )
+              if (fields.expiresOn.errors)
+                intent.validate(fields.expiresOn.name)
+            }}
+          />
+        ) : null}
+      </form>
+      {linkSelected && showsLink ? (
+        <LinkCopyActions shareableId={shareableId} />
+      ) : null}
+      {problem ? (
+        <FormProblem id={problemId}>{t(problem.key, problem.vars)}</FormProblem>
+      ) : null}
+      <p role="status" className="sr-only">
+        {feedback.focus.announcement}
+      </p>
+      <VisibilityDialogActions
+        formId={formId}
+        saveRef={saveRef}
+        hasPendingChanges={hasPendingChanges}
+        saving={state.grants.saving}
+        problemId={problem ? problemId : undefined}
+        onCancel={() => onOpenChange(false)}
+      />
+    </>
+  )
+}
+
+function linkExpiryRange(expiry: LinkExpiry, locale: Locale) {
+  return {
+    min: formatLocalDate(expiry.minimumDate, locale),
+    max: expiry.maximumDate ? formatLocalDate(expiry.maximumDate, locale) : '',
+  }
+}
+
+function AudienceNote({
+  selected,
+  workspaceHd,
+  projectBaseVisibility,
+  grantCount,
+}: {
+  selected: EditableVisibility
+  workspaceHd: string | null
+  projectBaseVisibility: ProjectBaseVisibility | null
+  grantCount: number
+}) {
+  const { t } = useT()
+  if (selected === 'workspace' && workspaceHd)
+    return (
+      <p className="text-muted-foreground">
+        {t('visibilityDialog.grants.note.workspace', {
+          hd: workspaceHd,
+          count: grantCount,
+        })}
+      </p>
+    )
+  if (selected !== 'project') return null
+  return (
+    <p className="text-muted-foreground">
+      {t(
+        projectBaseVisibility === 'workspace'
+          ? 'visibilityDialog.grants.note.projectWorkspace'
+          : 'visibilityDialog.grants.note.projectPrivate',
+      )}
+    </p>
+  )
+}
+
+function linkExpiryFieldCopy({
+  state,
+  expiry,
+  maxDays,
+  locale,
+  t,
+  error,
+}: {
+  state: VisibilityDialogState
+  expiry: LinkExpiry
+  maxDays: number | null
+  locale: Locale
+  t: ReturnType<typeof useT>['t']
+  error: TKey | undefined
+}) {
+  return {
+    notice:
+      expiry.stored.unlimited && maxDays !== null
+        ? t('visibilityDialog.link.expiryNowRequired')
+        : undefined,
+    hint:
+      error && error !== 'visibilityDialog.link.expiryInvalid'
+        ? undefined
+        : linkExpiryHint({ state, expiry, maxDays, locale, t }),
+    error: error ? t(error, linkExpiryRange(expiry, locale)) : undefined,
+  }
+}
+
+function linkExpiryHint({
+  state,
+  expiry,
+  maxDays,
+  locale,
+  t,
+}: {
+  state: VisibilityDialogState
+  expiry: LinkExpiry
+  maxDays: number | null
+  locale: Locale
+  t: ReturnType<typeof useT>['t']
+}): string | undefined {
+  if (state.linkExpiryUnlimited) return undefined
+  const date = state.linkExpiryDate
+  const days =
+    date && resolveLinkExpiryDate(date, maxDays).kind === 'ok'
+      ? localDaysUntil(date)
+      : null
+  const relative =
+    days !== null
+      ? t('visibilityDialog.link.expiresIn', {
+          relative: new Intl.RelativeTimeFormat(locale, {
+            numeric: 'auto',
+          }).format(days, 'day'),
+        })
+      : null
+  const maximum =
+    expiry.maximumDate && maxDays !== null
+      ? t('visibilityDialog.link.expiryMax', {
+          date: formatLocalDate(expiry.maximumDate, locale),
+          days: maxDays,
+        })
+      : null
+  return (
+    [relative, maximum].filter(Boolean).join(locale === 'ja' ? '' : ' ') ||
+    undefined
   )
 }
 
@@ -370,6 +631,7 @@ async function commitGrantInputChanges({
   grantView,
   lookupEndpoint,
   dispatch,
+  onLimit,
   t,
 }: {
   value: string
@@ -378,6 +640,7 @@ async function commitGrantInputChanges({
   grantView: VisibilityDialogGrantView
   lookupEndpoint: string
   dispatch: Dispatch<VisibilityDialogAction>
+  onLimit: (text: string) => void
   t: ReturnType<typeof useT>['t']
 }) {
   const emails = parseGrantEmails(value, ownerEmail)
@@ -401,13 +664,10 @@ async function commitGrantInputChanges({
     restoredGrantCount,
   )
   const limitedTargets = targets.slice(0, remainingSlots)
-  if (limitedTargets.length < targets.length) {
-    toast.error(
-      t('visibilityDialog.grants.limitReached', {
-        limit: MAX_GRANT_EMAILS,
-      }),
+  if (limitedTargets.length < targets.length)
+    onLimit(
+      t('visibilityDialog.grants.limitReached', { limit: MAX_GRANT_EMAILS }),
     )
-  }
   if (limitedTargets.length === 0) return
   dispatch({ type: 'add-pending-grants', emails: limitedTargets })
   try {
@@ -424,91 +684,48 @@ async function commitGrantInputChanges({
   }
 }
 
-async function readSaveError(
-  res: Response,
-  t: ReturnType<typeof useT>['t'],
-): Promise<string> {
-  try {
-    const body = (await res.json()) as {
-      error?:
-        | {
-            code?: string
-            message?: string
-            details?: { limit?: number; retryAfterSeconds?: number }
-          }
-        | string
-    }
-    if (typeof body.error === 'string') return body.error
-    const fallback =
-      body.error?.message ?? t('visibilityDialog.error.storageFailed')
-    const code = body.error?.code
-    if (code === undefined) return fallback
-    switch (code) {
-      case 'commit-failed':
-        return t('visibilityDialog.error.storageFailed')
-      case 'workspace-unavailable':
-        return t('visibilityDialog.error.workspaceUnavailable')
-      case 'too-many-grants':
-        return t('visibilityDialog.grants.limitReached', {
-          limit: MAX_GRANT_EMAILS,
-        })
-      case 'link-sharing-disabled':
-        return t('visibilityDialog.link.unavailable')
-      case 'link-publish-rate-limited':
-        return t('visibilityDialog.link.rateLimited', {
-          limit: body.error?.details?.limit ?? 0,
-          hours: Math.max(
-            1,
-            Math.ceil((body.error?.details?.retryAfterSeconds ?? 0) / 3600),
-          ),
-        })
-      case 'link-expiry-invalid':
-        return t('visibilityDialog.link.expiryInvalid')
-      default:
-        return fallback
-    }
-  } catch {
-    return t('visibilityDialog.error.storageFailed')
-  }
-}
-
 function linkExpiryDefaults({
   currentVisibility,
   linkExpiresAt,
   linkExpiryMaxDays,
   linkExpiryDefaultDays,
+  linkSharingAvailable,
 }: Pick<
   VisibilityDialogProps,
   | 'currentVisibility'
   | 'linkExpiresAt'
   | 'linkExpiryMaxDays'
   | 'linkExpiryDefaultDays'
+  | 'linkSharingAvailable'
 >) {
-  const currentEditableVisibility = currentVisibility
-  const currentLinkExpiryDate = toLocalDateInputValue(linkExpiresAt)
-  const minimumLinkExpiryDate = addDaysToLocalDate(0)
-  const maximumLinkExpiryDate =
-    linkExpiryMaxDays === null
-      ? undefined
-      : maximumSelectableLocalDate(linkExpiryMaxDays)
-  const requestedDefaultLinkExpiryDate = linkExpiryDefaultDays
-    ? addDaysToLocalDate(linkExpiryDefaultDays)
-    : null
-  const defaultLinkExpiryDate = clampLocalDateToMaximum(
-    requestedDefaultLinkExpiryDate,
-    maximumLinkExpiryDate,
+  const currentDate = toLocalDateInputValue(linkExpiresAt)
+  const bounds = linkExpiryBounds(linkExpiryMaxDays)
+  const defaultDate = policyDefaultLinkExpiryDate(
+    linkExpiryDefaultDays,
+    linkExpiryMaxDays,
   )
-  const initialLinkExpiryDate = currentLinkExpiryDate ?? defaultLinkExpiryDate
-  const initialLinkExpiryUnlimited =
-    currentEditableVisibility === 'link'
-      ? currentLinkExpiryDate === null
-      : linkExpiryDefaultDays === null
+  const stored = {
+    date: currentDate ?? defaultDate,
+    unlimited:
+      currentVisibility === 'link'
+        ? currentDate === null
+        : linkExpiryDefaultDays === null,
+  }
+  const startsUnlimited = stored.unlimited && linkExpiryMaxDays === null
   return {
-    currentEditableVisibility,
-    minimumLinkExpiryDate,
-    maximumLinkExpiryDate,
-    defaultLinkExpiryDate,
-    initialLinkExpiryDate,
-    initialLinkExpiryUnlimited,
+    minimumDate: bounds.min,
+    maximumDate: bounds.max,
+    defaultDate,
+    suggestedDate:
+      defaultDate ??
+      policyDefaultLinkExpiryDate(SUGGESTED_EXPIRY_DAYS, linkExpiryMaxDays) ??
+      bounds.min,
+    stored,
+    start: {
+      linkExpiryDate: stored.date,
+      linkExpiryUnlimited: startsUnlimited,
+      linkExpiryTouched:
+        linkSharingAvailable && startsUnlimited !== stored.unlimited,
+    },
   }
 }

@@ -33,6 +33,7 @@ import {
 } from '~/lib/link-appeal'
 import { cn } from '~/lib/utils'
 import { submitOnModEnter } from './comment-thread-parts'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 type BannerProps = {
   shareableId: string
@@ -352,7 +353,7 @@ function AppealForm({
             variant="ghost"
             size="sm"
             aria-disabled={pending || undefined}
-            className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+            className={`${lockedClassName} max-sm:min-h-11`}
             onClick={onCancel}
           >
             {t('confirm.cancel')}

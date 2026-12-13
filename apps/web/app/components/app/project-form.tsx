@@ -29,6 +29,7 @@ import {
   projectFormSchema,
 } from '~/lib/project-form'
 import type { ProjectSummary } from '~/modules/organize'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 const PROJECT_LIMIT_BILLING_DESTINATION =
   '/settings/billing?reason=project_limit'
@@ -166,7 +167,7 @@ function ProjectFormFooter({
         type="button"
         variant="outline"
         aria-disabled={saving || undefined}
-        className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+        className={`${lockedClassName} max-sm:min-h-11`}
         onClick={() => {
           if (!saving) onCancel()
         }}

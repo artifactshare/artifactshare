@@ -26,10 +26,15 @@ export type VisibilityDialogAction =
       currentVisibility: EditableVisibility
       linkExpiryDate?: string | null
       linkExpiryUnlimited?: boolean
+      linkExpiryTouched?: boolean
     }
   | { type: 'select'; value: EditableVisibility }
   | { type: 'set-link-expiry-date'; value: string }
-  | { type: 'set-link-expiry-unlimited'; value: boolean }
+  | {
+      type: 'set-link-expiry-unlimited'
+      value: boolean
+      suggestedDate?: string | null
+    }
   | { type: 'set-grant-input'; value: string }
   | { type: 'clear-grant-input' }
   | { type: 'restore-grants'; emails: ReadonlyArray<string> }
@@ -57,13 +62,14 @@ export function createVisibilityDialogState(
   options: {
     linkExpiryDate?: string | null
     linkExpiryUnlimited?: boolean
+    linkExpiryTouched?: boolean
   } = {},
 ): VisibilityDialogState {
   return {
     selected: currentVisibility,
     linkExpiryDate: options.linkExpiryDate ?? null,
     linkExpiryUnlimited: options.linkExpiryUnlimited ?? false,
-    linkExpiryTouched: false,
+    linkExpiryTouched: options.linkExpiryTouched ?? false,
     savedLinkVisible: false,
     grants: createGrantEditorState(open),
     prevOpen: open,
@@ -99,6 +105,7 @@ export function visibilityDialogReducer(
         ...createVisibilityDialogState(action.currentVisibility, action.open, {
           linkExpiryDate: action.linkExpiryDate,
           linkExpiryUnlimited: action.linkExpiryUnlimited,
+          linkExpiryTouched: action.linkExpiryTouched,
         }),
         grants: {
           ...createGrantEditorState(action.open),
@@ -117,6 +124,9 @@ export function visibilityDialogReducer(
     case 'set-link-expiry-unlimited':
       return {
         ...state,
+        linkExpiryDate: action.value
+          ? state.linkExpiryDate
+          : (state.linkExpiryDate ?? action.suggestedDate ?? null),
         linkExpiryUnlimited: action.value,
         linkExpiryTouched: true,
       }

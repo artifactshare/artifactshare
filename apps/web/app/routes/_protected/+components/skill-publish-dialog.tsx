@@ -67,6 +67,7 @@ import { useSettingsFormResult } from '../settings/+lib/settings-form-result'
 import { cn } from '~/lib/utils'
 import { SKILL_STARTERS } from '../+lib/skill-starters'
 import { skillLinkClassName } from './skill-catalog'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 const ONLY_ME = 'only-me'
 const SOURCE_FORM_ID = 'skill-source-form'
@@ -717,7 +718,7 @@ function PublishFooter({
           type="button"
           variant="outline"
           aria-disabled={posting || undefined}
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-50 max-sm:min-h-11"
+          className={`${lockedClassName} max-sm:min-h-11`}
           onClick={onCancel}
         >
           {t('skills.publish.cancel')}

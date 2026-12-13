@@ -11,6 +11,7 @@ import type { VersionRow } from './version-history-types'
 import { VersionRows } from './version-rows'
 import { AppSidePanel } from '~/components/app/app-side-panel'
 import { restoreViewerPanelFocus } from './viewer-dom'
+import { lockedClassName } from '~/lib/locked-class-name'
 
 export type { VersionRow } from './version-history-types'
 export { VersionWidget } from './version-widget'
@@ -55,6 +56,7 @@ export function HistoryPanel({
   const { locale, t } = useT()
   const inputRef = useRef<HTMLInputElement>(null)
   const [localDropActive, setLocalDropActive] = useState(false)
+  const [retentionPending, setRetentionPending] = useState(false)
   const active = dropActive || localDropActive
 
   const submitFiles = (files: FileList | File[] | null) => {
@@ -73,7 +75,17 @@ export function HistoryPanel({
   return (
     <AppSidePanel
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (next || !retentionPending) onOpenChange(next)
+      }}
+      onEscapeKeyDown={(event) => {
+        const target = event.target instanceof Element ? event.target : null
+        if (
+          retentionPending ||
+          target?.closest('[data-retention-editor="open"]')
+        )
+          event.preventDefault()
+      }}
       onCloseAutoFocus={(event) => {
         event.preventDefault()
         restoreViewerPanelFocus({
@@ -97,6 +109,8 @@ export function HistoryPanel({
             icon={XIcon}
             size="md"
             aria-label={t('common.close')}
+            aria-disabled={retentionPending || undefined}
+            className={lockedClassName}
           />
         </SheetClose>
       </SheetHeader>
@@ -116,6 +130,7 @@ export function HistoryPanel({
         submitFiles={submitFiles}
         locale={locale}
         t={t}
+        onRetentionPendingChange={setRetentionPending}
       />
     </AppSidePanel>
   )
@@ -137,6 +152,7 @@ export function HistoryPanelBody({
   submitFiles,
   locale,
   t,
+  onRetentionPendingChange,
 }: {
   artifactId?: string
   canChangeRetention?: boolean
@@ -153,6 +169,7 @@ export function HistoryPanelBody({
   submitFiles: (files: FileList | File[] | null) => void
   locale: Locale
   t: ReturnType<typeof useT>['t']
+  onRetentionPendingChange?: (pending: boolean) => void
 }) {
   return (
     <>
@@ -162,8 +179,14 @@ export function HistoryPanelBody({
             key={artifactId}
             artifactId={artifactId}
             retainVersions={retainVersions ?? null}
+            versionCount={
+              versions.filter(
+                (version) => !publisherManaged || version.scheduledUpdate,
+              ).length
+            }
             publisherManaged={publisherManaged}
             extraProtectedCurrentVersion={extraProtectedCurrentVersion}
+            onPendingChange={onRetentionPendingChange}
           />
         ) : null}
         <VersionRows versions={versions} locale={locale} t={t} />
