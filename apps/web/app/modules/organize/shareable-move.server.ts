@@ -142,6 +142,7 @@ export async function moveShareableContainer(
     .selectFrom('shareables')
     .select([
       'id',
+      'artifact_kind',
       'owner_user_id',
       'workspace_id',
       'container_id',
@@ -336,6 +337,7 @@ export async function listMoveDestinations(
     .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
     .select([
       'shareables.id',
+      'shareables.artifact_kind',
       'shareables.owner_user_id',
       'shareables.workspace_id',
       'shareables.name',

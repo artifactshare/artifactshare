@@ -29,7 +29,12 @@ import {
   type SkillManifestReason,
   type SkillPublishSource,
 } from './skill-manifest.server'
-import { publishSkill, type PublishSkillResult } from './skill-publish.server'
+import {
+  publishSkill,
+  refuseSkillWrite,
+  type PublishSkillResult,
+  type SkillWriteForbidden,
+} from './skill-publish.server'
 import { followsSourcesByDefault } from './workspace-skill-settings.server'
 import { isSkillScript, SCRIPT_RUN_STATUSES } from './skill-run-policy.server'
 
@@ -264,7 +269,7 @@ export async function setSourceFollows(
   user: Publisher,
   skillId: string,
   follows: boolean,
-): Promise<'ok' | 'not-found' | 'no-source'> {
+): Promise<'ok' | 'not-found' | 'no-source' | SkillWriteForbidden> {
   const writable = await findWritableShareable(
     db,
     user,
@@ -272,7 +277,11 @@ export async function setSourceFollows(
     null,
     'version',
   )
-  if (!writable || writable.artifact_kind !== 'skill') return 'not-found'
+  if (!writable) {
+    const refused = await refuseSkillWrite(db, user, skillId)
+    return refused.kind === 'not-found' ? 'not-found' : refused
+  }
+  if (writable.artifact_kind !== 'skill') return 'not-found'
   const updated = await db
     .updateTable('skill_sources')
     .set({
@@ -632,6 +641,7 @@ const SOURCE_PROBLEMS: Record<SkillSourceProblem['kind'], string> = {
 
 const FOLLOWER_LOST_ACCESS: ReadonlySet<string> = new Set([
   'not-found',
+  'skill-write-forbidden',
   'not-a-skill',
   'self-upload-disabled',
   'workspace-access-revoked',

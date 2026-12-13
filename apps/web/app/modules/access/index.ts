@@ -10,6 +10,7 @@ export {
   hasShareableOwnerAuthority,
   isBotOwnedArtifactAdmin,
   ownedShareables,
+  skillWriterSql,
   writableShareableSql,
   writableShareables,
 } from './write'

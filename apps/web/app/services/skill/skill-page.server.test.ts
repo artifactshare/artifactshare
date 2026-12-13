@@ -93,7 +93,7 @@ test('shows the version, every file marked as a script or not, and the projects 
     defaultFor: [{ id: 'p1', name: 'Reports' }],
     myDefault: false,
     workspaceDefault: { canChange: false, isDefault: false },
-    canChangeSource: true,
+    canChangeSource: false,
     source: null,
   })
   expect(

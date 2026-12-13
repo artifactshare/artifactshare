@@ -7,6 +7,7 @@ import {
   isPublisherArtifact,
   publisherArtifactSql,
   hasShareableOwnerAuthority,
+  skillWriterSql,
   activeWorkspaceAdminSql,
   canActOnUnarchivedProject,
   unarchivedProjectActionSql,
@@ -96,6 +97,7 @@ async function deleteShareableWithAuthority(
     .leftJoin('artifact_containers as c', 'c.id', 'shareables.container_id')
     .select([
       'shareables.id as id',
+      'shareables.artifact_kind as artifact_kind',
       'shareables.workspace_id as workspace_id',
       'shareables.owner_user_id as owner_user_id',
       'shareables.container_id as container_id',
@@ -116,6 +118,7 @@ async function deleteShareableWithAuthority(
   if (
     !authorized &&
     allowManagerDelete &&
+    shareable.artifact_kind !== 'skill' &&
     shareable.container_kind === 'project' &&
     shareable.container_id !== null
   ) {
@@ -161,6 +164,7 @@ async function deleteShareableWithAuthority(
     ownerUserId: shareable.owner_user_id,
     workspaceId: shareable.workspace_id,
     containerId: shareable.container_id,
+    skill: shareable.artifact_kind === 'skill',
     allowManagerDelete,
     publisherAuthority,
   })
@@ -267,12 +271,20 @@ function shareableDeleteAuthoritySql(
     ownerUserId: string
     workspaceId: string
     containerId: string | null
+    skill: boolean
     allowManagerDelete: boolean
     publisherAuthority?: PublisherAuthority
   },
 ): RawBuilder<boolean> {
   if (target.publisherAuthority)
     return sql<boolean>`shareables.id = ${target.shareableId} AND shareables.container_id IS ${target.containerId} AND ${publisherArtifactSql(user.id, target.publisherAuthority)}`
+  if (target.skill)
+    return sql<boolean>`shareables.id = ${target.shareableId}
+      AND shareables.owner_user_id = ${target.ownerUserId}
+      AND shareables.workspace_id = ${target.workspaceId}
+      AND shareables.container_id IS ${target.containerId}
+      AND shareables.artifact_kind = 'skill'
+      AND ${skillWriterSql(user)}`
   const managerEmail = user.emailVerified
     ? normalizedEmail(user.email ?? '')
     : null

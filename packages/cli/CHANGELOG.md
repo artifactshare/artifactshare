@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.30.1 - 2026-12-13
+
+- `skill publish --to` reports `skill_write_forbidden` when you can open the skill but may not add a version to it: only its owner, its maintainers, and workspace admins can. The message names the owner to ask, also in `details.owner_name`.
+
 ## 0.30.0 - 2026-12-12
 
 - See which skills there are. `skill list` lists the skills of the workspace you can open, with who can use each (`audience`), where it is a default (`defaults`: the workspace, your own, and the projects you can see), how many files you can open were made with it (`made_count`), and whether it has scripts. It ends with the skill your AI uses when the project you post to has no default (`data.default_chain`).

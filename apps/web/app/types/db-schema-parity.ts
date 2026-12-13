@@ -331,6 +331,12 @@ export type DbColumnsMatchSchema = {
       SchemaColumns['skill_early_access_submit_windows']
     >
   >
+  skill_maintainers: Expect<
+    Same<
+      DeclaredColumns<DB['skill_maintainers']>,
+      SchemaColumns['skill_maintainers']
+    >
+  >
   slack_notification_outbox: Expect<
     Same<
       DeclaredColumns<DB['slack_notification_outbox']>,
