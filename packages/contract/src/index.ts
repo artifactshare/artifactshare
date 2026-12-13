@@ -163,6 +163,7 @@ export const ApiErrorCodeSchema = z.enum([
   'skill_recipient_cannot_open',
   'skill_recipient_needs_project',
   'skill_recipient_not_found',
+  'skill_version_not_found',
   'skill_write_forbidden',
   'source-unavailable',
   'storage-failed',
@@ -2236,3 +2237,42 @@ export const SkillTransferResponseSchema =
       .describe('The previous owner is now one of the maintainers.'),
   })
 export type SkillTransferResponse = z.infer<typeof SkillTransferResponseSchema>
+
+export const SkillRestoreRequestSchema = z.object({
+  version: z
+    .number()
+    .int()
+    .positive()
+    .describe('Number of the version whose files to put back.'),
+})
+export type SkillRestoreRequest = z.infer<typeof SkillRestoreRequestSchema>
+
+export const SkillRestoreResponseSchema = z.object({
+  id: stringId,
+  name: stringId,
+  url,
+  version_id: stringId,
+  version_number: z
+    .number()
+    .int()
+    .positive()
+    .describe(
+      'The new version that holds the restored files, or the current version when nothing changed.',
+    ),
+  folder_sha256: stringId,
+  restored_from: z.number().int().positive(),
+  changed: z
+    .boolean()
+    .describe(
+      'false when the current version already has these files: no version was added.',
+    ),
+  source: SkillSourceSchema.nullable().describe(
+    'The GitHub folder the skill updates from, null when it has none.',
+  ),
+  stopped_following: z
+    .boolean()
+    .describe(
+      'The skill followed GitHub and is now pinned, so its next commit does not replace the restored files.',
+    ),
+})
+export type SkillRestoreResponse = z.infer<typeof SkillRestoreResponseSchema>

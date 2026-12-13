@@ -1257,6 +1257,18 @@ const SKILL_API_ERRORS = new Map<string, CliErrorArgs>([
     },
   ],
   [
+    'skill_version_not_found',
+    {
+      code: 'skill_version_not_found',
+      message: 'This skill has no version with that number.',
+      why: 'The number is higher than the newest version, or version retention removed that version.',
+      hint: 'Run skill get <skill> --json to see the current version number, then pass a number that still exists.',
+      agentRecoverable: true,
+      requiresHuman: false,
+      recovery: { kind: 'change_input' },
+    },
+  ],
+  [
     'skill_maintainer_cannot_open',
     {
       code: 'skill_maintainer_cannot_open',

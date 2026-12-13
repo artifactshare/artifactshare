@@ -82,6 +82,7 @@ const TARGET_COMMAND_LABELS = {
   'skill show': 'Skill show',
   'skill maintainers': 'Skill maintainers',
   'skill transfer': 'Skill transfer',
+  'skill restore': 'Skill restore',
 } as const
 
 export function targetResolutionError(

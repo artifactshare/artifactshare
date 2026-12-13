@@ -88,6 +88,41 @@ const DATA: SkillDetailPageData = {
       ],
       canManage: true,
     },
+    versions: {
+      shown: [
+        {
+          id: 'ver3',
+          number: 3,
+          current: true,
+          publishedAt: '2026-12-03T00:00:00.000Z',
+          publishedBy: 'Tanaka',
+          commit: null,
+          sameAs: 1,
+          sameAsCurrent: true,
+        },
+        {
+          id: 'ver2',
+          number: 2,
+          current: false,
+          publishedAt: '2026-12-02T00:00:00.000Z',
+          publishedBy: 'Sato',
+          commit: 'abcdef0123456789abcdef0123456789abcdef01',
+          sameAs: null,
+          sameAsCurrent: false,
+        },
+        {
+          id: 'ver1',
+          number: 1,
+          current: false,
+          publishedAt: '2026-12-01T00:00:00.000Z',
+          publishedBy: 'Tanaka',
+          commit: null,
+          sameAs: null,
+          sameAsCurrent: true,
+        },
+      ],
+      total: 3,
+    },
   },
   posted: null,
 }
@@ -347,5 +382,36 @@ test('a member who cannot update the skill sees who can, and how to ask', () => 
   expect(member).not.toContain('Remove Sato as a maintainer')
   expect(text).toContain(
     'To update it, ask the owner to add you as a maintainer.',
+  )
+})
+
+test('lists the versions newest first, each opening its own files, and says which ones share files', () => {
+  const html = render(DATA)
+  const text = html.replace(/<[^>]+>/g, ' ')
+  expect(html).toContain('>Versions<')
+  const links = [...html.matchAll(/href="\/a\/s1\?version=(ver\d)"/g)].map(
+    (match) => match[1],
+  )
+  expect(links).toEqual(['ver3', 'ver2', 'ver1'])
+  expect(text).toContain('Current')
+  expect(text).toContain('Same files as v1')
+  expect(text).toContain('Commit abcdef0')
+  expect(text).toContain('Same files as the current version')
+  expect(text).not.toContain('Showing the newest')
+})
+
+test('offers to restore only to those who can update the skill, and only versions whose files differ from the current one', () => {
+  const editor = renderPage({ canChangeSource: true })
+  const restoreLabels = [
+    ...editor.matchAll(/aria-label="Restore this version \(v(\d)\)"/g),
+  ].map((match) => match[1])
+  expect(restoreLabels).toEqual(['2'])
+  expect(render(DATA)).not.toContain('Restore this version')
+})
+
+test('with more versions than shown, points to the CLI for older ones', () => {
+  const html = renderPage({ versions: { ...DATA.page.versions, total: 14 } })
+  expect(html).toContain(
+    'Showing the newest 3 versions. To restore an older one, use skill restore in the CLI.',
   )
 })

@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "package_version": "0.32.0",
+  "package_version": "0.33.0",
   "commands": [
     {
       "path": "",
@@ -978,6 +978,21 @@
         "--to",
         "--follow",
         "--pin"
+      ]
+    },
+    {
+      "path": "skill restore",
+      "usage": "artifactshare skill restore <OPTIONS> [<skill>]",
+      "options": [
+        "--help",
+        "--version",
+        "--json",
+        "--base-url",
+        "--token",
+        "--profile",
+        "--allow-plaintext-token-store",
+        "--insecure-localhost",
+        "--skill-version"
       ]
     },
     {

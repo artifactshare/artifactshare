@@ -2819,6 +2819,60 @@
       }
     },
     {
+      "id": "cap:skill restore",
+      "cli_commands": ["skill restore"],
+      "mcp_tools": [],
+      "surfaces": {
+        "cli_help": {
+          "kind": "generated",
+          "path": "packages/cli/dist/cli.js",
+          "identifier": "skill restore"
+        },
+        "cli_readme": {
+          "kind": "reference",
+          "path": "packages/cli/README.md",
+          "identifier": "`skill restore`"
+        },
+        "bundled_skill": {
+          "kind": "out_of_scope",
+          "reason": "前の版に戻すのは、スキルを変えられる人が決めることなので、同梱スキルでは教えない"
+        },
+        "generated_snapshot": {
+          "kind": "generated",
+          "path": "apps/web/app/lib/cli-reference-surface.generated.json",
+          "identifier": "skill restore"
+        },
+        "agent_surface": {
+          "kind": "out_of_scope",
+          "reason": "agent_surface はこの能力の掲載面ではない"
+        },
+        "mcp_tools": {
+          "kind": "out_of_scope",
+          "reason": "前の版に戻すのは、スキルを使う全員に効くので人が決める。MCP には出さない"
+        }
+      },
+      "owners": {
+        "cli_command": ["cli_help"],
+        "cli_option": ["cli_help"],
+        "cli_json": ["cli_help"],
+        "cli_auth": ["cli_help"]
+      },
+      "contracts": [],
+      "cli_options": {
+        "skill restore": [
+          "--help",
+          "--version",
+          "--json",
+          "--base-url",
+          "--token",
+          "--profile",
+          "--allow-plaintext-token-store",
+          "--insecure-localhost",
+          "--skill-version"
+        ]
+      }
+    },
+    {
       "id": "cap:skill list",
       "cli_commands": ["skill list", "skill show"],
       "mcp_tools": ["list_skills"],

@@ -223,6 +223,7 @@ test.each([
     locale: 'en',
     lines: [
       'minutes · v3 · From GitHub',
+      'minutes · v4 · Restored v1',
       'minutes · Default for “Reports”',
       'minutes · Workspace default',
       'minutes · Specific → Company',
@@ -232,6 +233,7 @@ test.each([
     locale: 'ja',
     lines: [
       'minutes · v3 · GitHub から',
+      'minutes · v4 · v1 に戻した',
       'minutes · 「Reports」の既定',
       'minutes · ワークスペースの既定',
       'minutes · 個別共有 → 社内全員',
@@ -247,6 +249,14 @@ test.each([
           event('skill.version.publish', {
             detail: { name: 'minutes', skillVersion: 3, skillSource: 'github' },
           }),
+          event('skill.version.publish', {
+            detail: {
+              name: 'minutes',
+              skillVersion: 4,
+              skillSource: 'restore',
+              restoredFrom: 1,
+            },
+          }),
           event('skill.default.set', {
             detail: {
               name: 'minutes',
@@ -261,7 +271,7 @@ test.each([
             detail: { name: 'minutes', from: 'private', to: 'workspace' },
           }),
         ],
-        total: 4,
+        total: 5,
         page: 1,
       })
       for (const action of [

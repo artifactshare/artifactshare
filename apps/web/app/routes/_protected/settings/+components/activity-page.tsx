@@ -290,7 +290,9 @@ function subjectText(
           ? null
           : t('team.activity.skill.version', { number: d.skillVersion }),
         d.skillSource && Object.hasOwn(SKILL_SOURCE_LABELS, d.skillSource)
-          ? t(SKILL_SOURCE_LABELS[d.skillSource as SkillPublishSource])
+          ? t(SKILL_SOURCE_LABELS[d.skillSource as SkillPublishSource], {
+              number: d.restoredFrom ?? '?',
+            })
           : d.skillSource,
       ]
         .filter(Boolean)
@@ -331,6 +333,7 @@ const SKILL_SOURCE_LABELS: Record<SkillPublishSource, TKey> = {
   to: 'team.activity.skill.source.to',
   follow: 'team.activity.skill.source.follow',
   rollback: 'team.activity.skill.source.rollback',
+  restore: 'team.activity.skill.source.restore',
 }
 
 function skillDefaultLevelText(

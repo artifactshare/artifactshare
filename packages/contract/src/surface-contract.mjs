@@ -183,6 +183,10 @@ export const CLI_README_COMMANDS = [
     "Hand a skill to another member or bot of its workspace who can open it (the owner or a workspace admin). The previous owner stays a maintainer unless `--no-keep`; the skill's defaults, versions, sharing, and GitHub following stay",
   ],
   [
+    'skill restore <skill> --skill-version <n>',
+    'Put an earlier version of a skill back as a new version (its owner, maintainers, or a workspace admin). Every AI that uses the skill reads it from its next request; a skill that follows GitHub is pinned to it (`data.stopped_following`)',
+  ],
+  [
     'skill list',
     'List the skills you can open, with who can use each, where it is a default, how many files you can open were made with it, and the skill your AI uses when the project you post to has no default (`data.default_chain`). Works only where the workspace has skills turned on',
   ],

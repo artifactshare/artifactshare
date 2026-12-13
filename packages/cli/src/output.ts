@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION } from './constants.js'
+import { CLI_INVOCATION, SCHEMA_VERSION } from './constants.js'
 import type {
   OpenData,
   CliError,
@@ -20,6 +20,7 @@ import {
   SkillListResponseSchema,
   SkillMaintainerChangeResponseSchema,
   SkillMaintainersResponseSchema,
+  SkillRestoreResponseSchema,
   SkillShowResponseSchema,
   SkillTransferResponseSchema,
   type ArtifactDeleteResponse,
@@ -219,6 +220,7 @@ const HUMAN_RENDERERS: Record<string, (data: unknown) => string> = {
   'skill default': skillDefaultHumanOutput,
   'skill maintainers': skillMaintainersHumanOutput,
   'skill transfer': skillTransferHumanOutput,
+  'skill restore': skillRestoreHumanOutput,
   'skill init': skillInitHumanOutput,
 }
 
@@ -428,6 +430,30 @@ function skillTransferHumanOutput(data: unknown): string {
     ? `${previous} stays as a maintainer.`
     : `${previous} is no longer a maintainer.`
   return `${owner} now owns "${data.skill.name}". ${kept}\nIts defaults, versions, sharing, and GitHub following stay as they were.\n\n${maintainersText(data)}`
+}
+
+function skillRestoreHumanOutput(data: unknown): string {
+  if (!isContract(SkillRestoreResponseSchema, data))
+    return jsonHumanOutput(data)
+  const from = `v${data.restored_from}`
+  const now = `v${data.version_number}`
+  if (!data.changed)
+    return `"${data.name}" already has the files of ${from} as ${now}; nothing changed.\n${data.url}\n`
+  const lines = [
+    `Restored ${from} of "${data.name}" as ${now}.`,
+    `Every AI that uses the skill reads ${now} from its next request.`,
+    data.url,
+  ]
+  if (data.stopped_following && data.source) {
+    const ref = data.source.ref ? `@${data.source.ref}` : ''
+    lines.push(
+      '',
+      `It no longer follows GitHub, so the next commit does not replace ${now}.`,
+      'To follow new commits again, choose "Follow new commits" on the skill page, or run:',
+      `  ${CLI_INVOCATION} skill publish github:${data.source.repository}/${data.source.path}${ref} --to ${data.id} --follow`,
+    )
+  }
+  return `${lines.join('\n')}\n`
 }
 
 function skillDefaultHumanOutput(data: unknown): string {
