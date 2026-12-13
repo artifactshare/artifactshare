@@ -1,104 +1,86 @@
-import { useId } from 'react'
+import type { RefObject } from 'react'
+import { SubmitButton } from '~/components/form/submit-button'
 import { Button } from '~/components/ui/button'
+import { Checkbox } from '~/components/ui/checkbox'
 import { DialogFooter } from '~/components/ui/dialog'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
+import { describedBy } from '~/lib/described-by'
 import { buildShareableUrl } from '~/lib/share-url'
+import { cn } from '~/lib/utils'
 import { dialogNoteWarnClassName } from './dialog-note-styles'
-import { Checkbox } from '~/components/ui/checkbox'
+
+const lockedClassName =
+  'aria-disabled:pointer-events-none aria-disabled:opacity-50'
 
 export function VisibilityDialogActions({
+  formId,
+  saveRef,
   hasPendingChanges,
   saving,
-  saveDisabled,
+  problemId,
   onCancel,
-  onSave,
-  cancelLabel,
-  primaryLabel,
-  savingLabel,
 }: {
+  formId: string
+  saveRef: RefObject<HTMLButtonElement | null>
   hasPendingChanges: boolean
   saving: boolean
-  saveDisabled: boolean
+  problemId: string | undefined
   onCancel: () => void
-  onSave: () => void
-  cancelLabel: string
-  primaryLabel: string
-  savingLabel: string
 }) {
+  const { t } = useT()
   return (
     <DialogFooter className="sm:items-center">
-      <p
-        className={
-          saving
-            ? 'text-muted-foreground order-1 text-sm sm:order-none sm:mr-auto'
-            : 'sr-only'
-        }
-        role="status"
-        aria-live="polite"
-      >
-        {saving ? savingLabel : ''}
-      </p>
       {hasPendingChanges ? (
         <Button
           type="button"
           variant="outline"
           size="sm"
-          onClick={onCancel}
-          disabled={saving}
+          aria-disabled={saving || undefined}
+          className={lockedClassName}
+          onClick={() => {
+            if (!saving) onCancel()
+          }}
         >
-          {cancelLabel}
+          {t('visibilityDialog.cancel')}
         </Button>
       ) : null}
-      <Button
-        type="button"
+      <SubmitButton
+        ref={saveRef}
+        form={formId}
         size="sm"
-        onClick={onSave}
-        disabled={saving || (hasPendingChanges && saveDisabled)}
-      >
-        {primaryLabel}
-      </Button>
+        label={t(
+          hasPendingChanges ? 'visibilityDialog.save' : 'visibilityDialog.done',
+        )}
+        pendingLabel={t('visibilityDialog.saving')}
+        pending={saving}
+        aria-describedby={problemId}
+      />
     </DialogFooter>
   )
 }
 
-export function LinkVisibilitySection({
-  shareableId,
+export function LinkVisibilityNotes({
   available,
   expired,
-  suspended = false,
+  suspended,
   saving,
-  expiryDate,
-  expiryInvalid,
-  minimumDate,
-  maximumDate,
-  unlimited,
-  showUnlimited,
-  onExpiryDateChange,
-  onUnlimitedChange,
   onRepublish,
-  showActions,
 }: {
-  shareableId: string
   available: boolean
   expired: boolean
-  suspended?: boolean
+  suspended: boolean
   saving: boolean
-  expiryDate: string | null
-  expiryInvalid: boolean
-  minimumDate: string
-  maximumDate?: string
-  unlimited: boolean
-  showUnlimited: boolean
-  onExpiryDateChange: (value: string) => void
-  onUnlimitedChange: (value: boolean) => void
   onRepublish: () => void
-  showActions: boolean
 }) {
   const { t } = useT()
-  const expiryInputId = useId()
-  const expiryDescriptionId = useId()
   return (
     <>
       <p className={dialogNoteWarnClassName}>
@@ -111,47 +93,95 @@ export function LinkVisibilitySection({
         saving={saving}
         onRepublish={onRepublish}
       />
-      <div className="flex flex-col gap-1 text-sm">
-        <label htmlFor={expiryInputId} className="font-medium">
+    </>
+  )
+}
+
+export type LinkExpiryFieldMeta = { id: string; name: string; errorId: string }
+
+export function LinkExpiryFields({
+  field,
+  inputRef,
+  available,
+  saving,
+  date,
+  minimumDate,
+  maximumDate,
+  unlimited,
+  showUnlimited,
+  notice,
+  hint,
+  error,
+  onDateChange,
+  onUnlimitedChange,
+}: {
+  field: LinkExpiryFieldMeta
+  inputRef: RefObject<HTMLInputElement | null>
+  available: boolean
+  saving: boolean
+  date: string | null
+  minimumDate: string
+  maximumDate: string | undefined
+  unlimited: boolean
+  showUnlimited: boolean
+  notice: string | undefined
+  hint: string | undefined
+  error: string | undefined
+  onDateChange: (value: string) => void
+  onUnlimitedChange: (value: boolean) => void
+}) {
+  const { t } = useT()
+  const noticeId = `${field.id}-notice`
+  const hintId = `${field.id}-hint`
+  return (
+    <>
+      <Field data-invalid={error ? true : undefined} className="gap-1">
+        <FieldLabel htmlFor={field.id}>
           {t('visibilityDialog.link.expiry')}
-        </label>
+        </FieldLabel>
+        {notice ? (
+          <p id={noticeId} className="text-warning text-sm text-pretty">
+            {notice}
+          </p>
+        ) : null}
         <Input
-          id={expiryInputId}
+          ref={inputRef}
+          id={field.id}
+          name={field.name}
           type="date"
-          value={unlimited ? '' : (expiryDate ?? '')}
+          value={unlimited ? '' : (date ?? '')}
           min={minimumDate}
           max={maximumDate}
-          disabled={saving || unlimited || !available}
-          aria-invalid={expiryInvalid || undefined}
-          aria-describedby={expiryDescriptionId}
-          onChange={(event) => onExpiryDateChange(event.currentTarget.value)}
+          readOnly={saving}
+          disabled={unlimited || !available}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(
+            notice && noticeId,
+            hint && hintId,
+            error && field.errorId,
+          )}
+          onChange={(event) => onDateChange(event.currentTarget.value)}
         />
-        <span
-          id={expiryDescriptionId}
-          className={expiryInvalid ? 'text-warning text-sm' : 'sr-only'}
-          role="status"
-          aria-live="polite"
-        >
-          {expiryInvalid
-            ? t(
-                showUnlimited
-                  ? 'visibilityDialog.link.expiryRequiredOrUnlimited'
-                  : 'visibilityDialog.link.expiryRequired',
-              )
-            : ''}
-        </span>
-      </div>
+        {hint ? <FieldDescription id={hintId}>{hint}</FieldDescription> : null}
+        {error ? (
+          <FieldError id={field.errorId} announce={false}>
+            {error}
+          </FieldError>
+        ) : null}
+      </Field>
       {showUnlimited ? (
         <label className="flex items-center gap-2 text-sm">
           <Checkbox
             checked={unlimited}
-            disabled={saving || !available}
-            onCheckedChange={(checked) => onUnlimitedChange(checked === true)}
+            disabled={!available}
+            aria-disabled={saving || undefined}
+            onCheckedChange={(checked) => {
+              if (!saving) onUnlimitedChange(checked === true)
+            }}
           />
           {t('visibilityDialog.link.unlimited')}
         </label>
       ) : null}
-      {showActions ? <LinkCopyActions shareableId={shareableId} /> : null}
     </>
   )
 }
@@ -203,7 +233,7 @@ function LinkVisibilityWarnings({
   )
 }
 
-function LinkCopyActions({ shareableId }: { shareableId: string }) {
+export function LinkCopyActions({ shareableId }: { shareableId: string }) {
   const { t } = useT()
   const url = buildShareableUrl(shareableId, 'link')
   const { state, copy } = useCopyState(url)
@@ -219,27 +249,35 @@ function LinkCopyActions({ shareableId }: { shareableId: string }) {
           onClick={(event) => event.currentTarget.select()}
         />
         <Button type="button" size="sm" onClick={copy}>
-          {t('visibilityDialog.link.copyButton')}
+          <span className="grid">
+            {(
+              [
+                ['idle', 'visibilityDialog.link.copyButton'],
+                ['copied', 'visibilityDialog.link.copied'],
+                ['failed', 'visibilityDialog.link.copyFailedButton'],
+              ] as const
+            ).map(([shown, key]) => (
+              <span
+                key={shown}
+                aria-hidden={shown === state ? undefined : true}
+                className={cn(
+                  'col-start-1 row-start-1',
+                  shown !== state && 'invisible',
+                )}
+              >
+                {t(key)}
+              </span>
+            ))}
+          </span>
         </Button>
       </div>
-      <span
-        className={
-          state === 'idle'
-            ? 'min-h-10 text-sm'
-            : state === 'failed'
-              ? 'text-warning min-h-10 text-sm'
-              : 'text-muted-foreground min-h-10 text-sm'
-        }
-        role="status"
-        aria-live="polite"
-        data-copy-status
-      >
+      <p role="status" className="sr-only" data-copy-status>
         {state === 'idle'
           ? ''
           : state === 'copied'
             ? t('visibilityDialog.link.copied')
             : t('visibilityDialog.link.copyFailed')}
-      </span>
+      </p>
       <Button variant="outline" size="sm" asChild>
         <a target="_blank" rel="noopener noreferrer" href={url}>
           {t('visibilityDialog.link.openAsRecipient')}

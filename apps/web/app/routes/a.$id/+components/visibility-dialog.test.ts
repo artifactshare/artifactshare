@@ -179,6 +179,34 @@ describe('visibilityDialogReducer', () => {
     expect(hasLinkExpiryChanges(state, initial)).toBe(false)
   })
 
+  test('a link the workspace now requires to expire opens with the default date as a change', () => {
+    const stored = { date: null, unlimited: true }
+    const start = {
+      linkExpiryDate: '2026-12-20',
+      linkExpiryUnlimited: false,
+      linkExpiryTouched: true,
+    }
+    const created = createVisibilityDialogState('link', true, start)
+    let reopened = visibilityDialogReducer(
+      createVisibilityDialogState('link', true),
+      { type: 'sync-open', open: false, currentVisibility: 'link' },
+    )
+    reopened = visibilityDialogReducer(reopened, {
+      type: 'sync-open',
+      open: true,
+      currentVisibility: 'link',
+      ...start,
+    })
+
+    for (const state of [created, reopened]) {
+      expect(state.linkExpiryTouched).toBe(true)
+      expect(hasLinkExpiryChanges(state, stored)).toBe(true)
+    }
+    expect(
+      hasLinkExpiryChanges(createVisibilityDialogState('link', true), stored),
+    ).toBe(false)
+  })
+
   test('resets unsaved dialog changes when the dialog is opened again', () => {
     let state = createVisibilityDialogState('private', false)
     state = visibilityDialogReducer(state, {

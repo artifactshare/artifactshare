@@ -50,7 +50,7 @@ const contentHeading = (page) =>
   page.frameLocator('iframe').first().getByRole('heading', { name: title })
 const startsWith = (text) =>
   new RegExp(`^${text.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&')}`, 'u')
-const closeLabel = uiText('en', 'visibilityDialog.close')
+const closeLabel = uiText('en', 'visibilityDialog.done')
 const cancelLabel = uiText('en', 'visibilityDialog.cancel')
 // The viewer's chip for a private file nobody else has been added to yet.
 const onlyMeButton = `${uiText('en', 'table.visibilityOnlyMe')} · ${uiText(
@@ -256,20 +256,41 @@ try {
   if ((await expiry.inputValue()) !== defaultExpiry)
     throw new Error('the reopened dialog did not restore the default expiry')
   await expiry.fill('')
-  if (!(await save.isDisabled()))
-    throw new Error('Save stayed enabled with an empty expiry date')
+  const savesBeforeEmpty = saves.length
+  await save.click()
+  await owner.page.waitForFunction(
+    (field) => document.activeElement === field,
+    await expiry.elementHandle(),
+  )
+  if (saves.length !== savesBeforeEmpty)
+    throw new Error(`Save with an empty expiry date posted ${saves.at(-1)}`)
   if ((await expiry.getAttribute('aria-invalid')) !== 'true')
     throw new Error('the empty expiry date is not marked invalid')
-  const describedBy = await expiry.getAttribute('aria-describedby')
-  const requiredMessage = await owner.page.locator(`#${describedBy}`).innerText()
-  if (!requiredMessage.trim())
-    throw new Error('the invalid expiry date has no message')
+  const requiredMessage = await expiry.evaluate((field) =>
+    (field.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .filter(Boolean)
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' '),
+  )
+  // The message names the allowed dates, so match the copy around them.
+  const [rangePrefix] = uiText('en', 'visibilityDialog.link.expiryRange', {
+    min: '|',
+  }).split('|')
+  const [, fromSuffix] = uiText('en', 'visibilityDialog.link.expiryFrom', {
+    min: '|',
+  }).split('|')
+  if (
+    !requiredMessage.includes(rangePrefix) &&
+    !requiredMessage.includes(fromSuffix)
+  )
+    throw new Error(`the invalid expiry date is described as ${requiredMessage}`)
   await capture(run, FEATURE, '14-dialog-expiry-required', owner.page, shareDialog)
   await expiry.fill(defaultExpiry)
-  if (await save.isDisabled()) throw new Error('Save stayed disabled with a valid date')
+  if (await save.isDisabled()) throw new Error('Save is disabled with a valid date')
   if (await expiry.getAttribute('aria-invalid'))
     throw new Error('the expiry date stayed invalid after a valid date')
-  step('an empty expiry date blocks Save until a date is set again', {
+  step('Save with an empty expiry date posts nothing and explains the field', {
     requiredMessage,
   })
 
@@ -286,9 +307,16 @@ try {
   await save.click()
   const savingStatus = await footer.getByRole('status').innerText()
   if (!savingStatus.trim()) throw new Error('no saving status while saving')
-  for (const locked of [audienceButton, expiry, save])
-    if (!(await locked.isDisabled()))
-      throw new Error('a control stayed editable while saving')
+  if (!(await audienceButton.isDisabled()))
+    throw new Error('the audience button stayed enabled while saving')
+  if (await expiry.isEditable())
+    throw new Error('the expiry date stayed editable while saving')
+  const saving = footer.locator('button[type="submit"]')
+  if (
+    (await saving.getAttribute('aria-disabled')) !== 'true' ||
+    (await saving.evaluate((button) => button.disabled))
+  )
+    throw new Error('Save is not aria-disabled, or is natively disabled, while saving')
   await capture(run, FEATURE, '15-dialog-saving', owner.page, shareDialog)
   step('the dialog locks its controls and announces the save in progress', {
     savingStatus,
