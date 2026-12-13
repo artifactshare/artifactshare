@@ -286,7 +286,7 @@ export function LinkCopyActions({ shareableId }: { shareableId: string }) {
   const { state, copy } = useCopyState(url)
   return (
     <div className="flex flex-col gap-2">
-      <div className="border-border bg-muted flex items-center gap-2 rounded-[var(--r-md)] border p-2 max-[25rem]:flex-col max-[25rem]:items-stretch">
+      <div className="border-border bg-muted max-phone:flex-col max-phone:items-stretch flex items-center gap-2 rounded-[var(--r-md)] border p-2">
         <Input
           value={url}
           readOnly
