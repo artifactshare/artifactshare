@@ -37,6 +37,7 @@ import {
   formatLocalDate,
   linkExpiryBounds,
   localDaysUntil,
+  resolveLinkExpiryDate,
   toLocalDateInputValue,
 } from '~/lib/link-expiry-date'
 import { responseJson } from '~/lib/response-json'
@@ -542,11 +543,13 @@ function linkExpiryHint({
   t: ReturnType<typeof useT>['t']
 }): string | undefined {
   if (state.linkExpiryUnlimited) return undefined
-  const days = state.linkExpiryDate
-    ? localDaysUntil(state.linkExpiryDate)
-    : null
+  const date = state.linkExpiryDate
+  const days =
+    date && resolveLinkExpiryDate(date, maxDays).kind === 'ok'
+      ? localDaysUntil(date)
+      : null
   const relative =
-    days !== null && days >= 0
+    days !== null
       ? t('visibilityDialog.link.expiresIn', {
           relative: new Intl.RelativeTimeFormat(locale, {
             numeric: 'auto',
@@ -560,7 +563,10 @@ function linkExpiryHint({
           days: maxDays,
         })
       : null
-  return [relative, maximum].filter(Boolean).join(' ') || undefined
+  return (
+    [relative, maximum].filter(Boolean).join(locale === 'ja' ? '' : ' ') ||
+    undefined
+  )
 }
 
 async function commitGrantInputChanges({

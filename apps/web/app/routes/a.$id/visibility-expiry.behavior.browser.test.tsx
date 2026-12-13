@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu'
 import { LocaleProvider } from '~/hooks/use-t'
-import type { TKey } from '~/i18n/messages'
+import type { Locale, TKey } from '~/i18n/messages'
 import { bindI18n } from '~/lib/i18n'
 import {
   formatLocalDate,
@@ -79,10 +79,12 @@ function rangeMessage(maxDays: number) {
 
 type Props = ComponentProps<typeof VisibilityDialog>
 
-function Harness(overrides: Partial<Props>) {
+type HarnessProps = Partial<Props> & { locale?: Locale }
+
+function Harness({ locale = 'en', ...overrides }: HarnessProps) {
   const [open, setOpen] = useState(false)
   return (
-    <LocaleProvider locale="en">
+    <LocaleProvider locale={locale}>
       <button type="button" onClick={() => setOpen(true)}>
         Open sharing
       </button>
@@ -126,7 +128,7 @@ function Harness(overrides: Partial<Props>) {
   )
 }
 
-async function openDialog(overrides: Partial<Props> = {}) {
+async function openDialog(overrides: HarnessProps = {}) {
   await act(async () => root.render(<Harness {...overrides} />))
   await page.getByRole('button', { name: 'Open sharing' }).click()
   await expect.element(page.getByRole('dialog')).toBeVisible()
@@ -241,6 +243,27 @@ test('the hint gives the relative expiry and the latest date the workspace allow
   expect(described(expiryElement())).toContain('Expires tomorrow.')
   expect(expiryElement().max).toBe(max)
   expect(expiryElement().min).toBe(localDate(0))
+  await expiryInput().fill(localDate(45))
+  expect(described(expiryElement())).not.toContain('Expires')
+})
+
+test('the Japanese hint runs its two sentences together without a space', async () => {
+  await openDialog({ locale: 'ja' })
+  const input = page.getByLabelText(
+    bindI18n('ja').t('visibilityDialog.link.expiry'),
+    {
+      exact: true,
+    },
+  )
+  await input.fill(localDate(10))
+  const { max } = linkExpiryBounds(30)
+  const ja = bindI18n('ja')
+  expect(described(input.element())).toBe(
+    `${ja.t('visibilityDialog.link.expiresIn', { relative: '10 日後' })}${ja.t(
+      'visibilityDialog.link.expiryMax',
+      { date: formatLocalDate(max!, 'ja'), days: 30 },
+    )}`,
+  )
 })
 
 test('an offline save explains itself beside Save, toasts nothing, and clears on the next edit', async () => {
