@@ -333,6 +333,10 @@ export function groupByDayKey<T>(
   return groups
 }
 
+export function relativeNow(locale: Locale): string {
+  return RTF[locale].format(0, 'second')
+}
+
 export function formatRelative(
   iso: string,
   locale: Locale,

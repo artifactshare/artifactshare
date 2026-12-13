@@ -9,11 +9,16 @@ import type { TKey } from '~/i18n/messages'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { validateForm } from '~/lib/forms'
 import {
+  readSkillPostedCookie,
+  skillPostedCookie,
+} from '~/lib/skill-posted-notice.server'
+import {
   isSkillSourceProblem,
   SKILL_PUBLISH_INTENT,
   SKILL_SOURCE_MAX,
   SKILL_SOURCE_PROBLEM_KEYS,
   skillSourceFormSchema,
+  type SkillPosted,
   type SkillPublishRefusal,
   type SkillSourceCheck,
   type SkillSourceProblem,
@@ -30,6 +35,8 @@ import {
   type SkillMadeArtifact,
 } from '~/services/skill/skill-catalog.server'
 import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
+import { skillsAtPlaces } from '~/services/skill/skill-existing.server'
+import { skillSourceName } from '~/services/skill/github-folder.server'
 import {
   skillPageDetails,
   type SkillPageDetails,
@@ -51,6 +58,7 @@ export type SkillDetailPageData = {
   made: SkillMadeArtifact[]
   skillMd: { text: string; truncated: boolean } | null
   page: SkillPageDetails
+  posted: SkillPosted | null
 }
 
 async function requireSkills(context: Readonly<RouterContextProvider>) {
@@ -67,10 +75,21 @@ export async function loadSkillsPage(
   return { catalog: await skillCatalog(createDb(), { user, agent: null }) }
 }
 
+function postedHere(
+  skill: SkillCatalogEntry,
+  posted: SkillPosted | null,
+): SkillPosted | null {
+  if (!posted || !skill.mine) return null
+  return posted.kind !== 'version' || posted.number === skill.version
+    ? posted
+    : null
+}
+
 export async function loadSkillDetailPage(
   context: Readonly<RouterContextProvider>,
   skillId: string | undefined,
-): Promise<SkillDetailPageData> {
+  request: Request,
+) {
   if (!skillId) throw new Response('Not found', { status: 404 })
   const user = await requireSkills(context)
   const db = createDb()
@@ -81,14 +100,19 @@ export async function loadSkillDetailPage(
     versionId: detail.versionId,
   })
   if (!page) throw new Response('Not found', { status: 404 })
-  return {
-    skill: detail.skill,
-    chain: detail.chain,
-    asks: detail.asks,
-    made: detail.made,
-    skillMd: detail.skillMd,
-    page,
-  }
+  const notice = await readSkillPostedCookie(request, skillId)
+  return data<SkillDetailPageData>(
+    {
+      skill: detail.skill,
+      chain: detail.chain,
+      asks: detail.asks,
+      made: detail.made,
+      skillMd: detail.skillMd,
+      page,
+      posted: postedHere(detail.skill, notice?.posted ?? null),
+    },
+    notice ? { headers: { 'Set-Cookie': notice.clearCookie } } : {},
+  )
 }
 
 export async function loadSkillsAboutPage(
@@ -123,10 +147,14 @@ export async function checkSkillSource(
           : preview.kind,
     }
   const db = createDb()
-  const [followsByDefault, projects] = await Promise.all([
+  const [followsByDefault, placements] = await Promise.all([
     followsSourcesByDefault(db, user.workspaceId),
     listPlacementProjects(db, user.workspaceId, user),
   ])
+  const projects = placements.map((project) => ({
+    id: project.id,
+    name: project.name,
+  }))
   return {
     ok: true,
     skill: {
@@ -134,12 +162,16 @@ export async function checkSkillSource(
       description: preview.description,
       fileCount: preview.fileCount,
       scriptCount: preview.scriptCount,
+      source: skillSourceName(preview.folder),
     },
     followsByDefault,
-    projects: projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-    })),
+    projects,
+    existing: await skillsAtPlaces(db, user, {
+      name: preview.name,
+      folder: preview.folder,
+      folderSha256: preview.folderSha256,
+      projects,
+    }),
   }
 }
 
@@ -182,7 +214,12 @@ export async function publishSkillSource(
     follow: value.follow === undefined ? null : value.follow === 'follow',
     waitUntil: (promise) => ctx.waitUntil(promise),
   })
-  if (published.kind === 'ok') throw redirect(`/skills/${published.id}`)
+  if (published.kind === 'ok')
+    throw redirect(`/skills/${published.id}`, {
+      headers: {
+        'Set-Cookie': await skillPostedCookie(published.id, published),
+      },
+    })
   const problem = sourceProblemOf(published)
   if (problem)
     return invalid(submission, {
@@ -197,7 +234,10 @@ export async function publishSkillSource(
   if (published.kind === 'self-upload-disabled')
     return refused('self-upload-disabled', 403)
   return refused(
-    published.kind === 'key-kind-mismatch' ? 'key-kind-mismatch' : 'failed',
+    published.kind === 'key-kind-mismatch' ||
+      published.kind === 'key-target-moved'
+      ? published.kind
+      : 'failed',
     409,
   )
 }

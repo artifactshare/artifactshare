@@ -1,5 +1,6 @@
 import { SKILL_UPLOAD_LIMITS } from '~/lib/product-contracts'
 import type { GitHubFolder, GitHubFolderSpec } from '~/lib/github-folder'
+import type { SkillSourceName } from '~/lib/skill-source-form'
 
 export { parseGitHubFolder, type GitHubFolder } from '~/lib/github-folder'
 
@@ -12,6 +13,25 @@ const MAX_FOLDER_FILES = SKILL_UPLOAD_LIMITS.files
 export function gitHubFolderLabel(folder: GitHubFolder): string {
   const path = folder.path ? `/${folder.path}` : ''
   return `github:${folder.repository}${path}${folder.ref ? `@${folder.ref}` : ''}`
+}
+
+export function skillSourceName(folder: GitHubFolder): SkillSourceName {
+  const { ref } = folder
+  const commit = ref !== null && COMMIT.test(ref)
+  return {
+    repository: folder.repository,
+    path: folder.path,
+    ref: commit ? ref.slice(0, 7) : ref,
+    commit,
+  }
+}
+
+export function sameGitHubFolder(a: GitHubFolder, b: GitHubFolder): boolean {
+  return (
+    a.repository.toLowerCase() === b.repository.toLowerCase() &&
+    a.path === b.path &&
+    a.ref === b.ref
+  )
 }
 
 export function gitHubTreeUrl(folder: GitHubFolder, commit: string): string {

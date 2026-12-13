@@ -75,8 +75,8 @@ async function status(read: () => Promise<unknown>) {
 }
 
 const list = (user = member) => listLoader(loaderArgs({ user }) as never)
-const detail = (id: string, user = member) =>
-  detailLoader(loaderArgs({ user, params: { id } }) as never)
+const detail = async (id: string, user = member) =>
+  (await detailLoader(loaderArgs({ user, params: { id } }) as never)).data
 const about = (user = member) => aboutLoader(loaderArgs({ user }) as never)
 
 test('every skills page is not found where skills are off', async () => {

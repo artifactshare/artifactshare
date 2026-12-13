@@ -24,16 +24,23 @@ const BLOB_URL =
   'https://github.com/acme/skills/blob/main/skills/minutes/SKILL.md'
 const FOLDER = 'https://github.com/acme/skills/tree/main/skills/minutes'
 const STARTER = 'https://github.com/artifactshare/skills/tree/main/skills'
-const FOUND: SkillSourceCheck = {
+const FOUND: Extract<SkillSourceCheck, { ok: true }> = {
   ok: true,
   skill: {
     name: 'meeting-minutes',
     description: 'Turns a meeting into minutes.',
     fileCount: 3,
     scriptCount: 0,
+    source: {
+      repository: 'acme/skills',
+      path: 'skills/minutes',
+      ref: 'main',
+      commit: false,
+    },
   },
   followsByDefault: true,
   projects: [],
+  existing: {},
 }
 const EMPTY: SkillsPageData = {
   catalog: {
@@ -138,6 +145,8 @@ const followChoice = () =>
   page.getByRole('radio', {
     name: new RegExp(`^${escaped(copy('skills.publish.follow.on'))}`),
   })
+const audienceField = () =>
+  page.getByRole('combobox', { name: copy('skills.publish.audience.label') })
 const retryButton = () =>
   page.getByRole('button', { name: copy('skills.publish.check.retry') })
 const cancelButton = () =>
@@ -305,7 +314,7 @@ test('Post before GitHub is read shows what was found and the choices, and posts
   await expect.element(found()).toHaveFocus()
   await expect.element(followChoice()).toBeChecked()
   await userEvent.tab()
-  await expect.element(followChoice()).toHaveFocus()
+  await expect.element(audienceField()).toHaveFocus()
   expect(checked).toEqual([FOLDER])
   expect(posted).toHaveLength(0)
 
@@ -335,7 +344,7 @@ test('Enter while GitHub is being read waits on the same read, then shows the re
   answer.release(FOUND)
   await expect.element(found()).toHaveFocus()
   await userEvent.tab()
-  await expect.element(followChoice()).toHaveFocus()
+  await expect.element(audienceField()).toHaveFocus()
   expect(checked).toEqual([FOLDER])
   expect(posted).toHaveLength(0)
 })
@@ -538,4 +547,481 @@ test('closing returns focus to the button that opened the dialog, even when the 
   await cancelButton().click()
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(starter).toHaveFocus()
+})
+
+const DOCS = { id: 'p1', name: 'Docs team' }
+const OLD_SOURCE = {
+  repository: 'acme/old',
+  path: 'minutes',
+  ref: null,
+  commit: false,
+}
+const MINE = {
+  id: 's1',
+  version: 3,
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  sameFiles: false,
+  source: FOUND.skill.source,
+  sourceChanges: false,
+  follows: false,
+}
+const NOTHING = { own: null, moved: null, blocked: null, separate: [] }
+type Existing = typeof FOUND.existing
+
+function foundWith(
+  existing: Existing,
+  skill: Partial<typeof FOUND.skill> = {},
+): SkillSourceCheck {
+  return {
+    ...FOUND,
+    skill: { ...FOUND.skill, ...skill },
+    projects: [DOCS],
+    existing,
+  }
+}
+
+const NAME = 'meeting-minutes'
+const alreadyPosted = () =>
+  page.getByRole('heading', {
+    name: copy('skills.publish.github.existing', { name: NAME }),
+  })
+const newVersionButton = () =>
+  page.getByRole('button', {
+    name: copy('skills.publish.submitVersion'),
+    exact: true,
+  })
+const openSkill = () =>
+  page.getByRole('link', {
+    name: copy('skills.publish.openSkill', { name: NAME }),
+    exact: true,
+  })
+const keepChoice = () =>
+  page.getByRole('radio', {
+    name: new RegExp(`^${escaped(copy('skills.publish.follow.off'))}`),
+  })
+const projectChoice = () => copy('skills.audience.project', { name: DOCS.name })
+
+async function checkFolder(source = FOLDER) {
+  await openDialog()
+  await urlField().fill(source)
+  await userEvent.tab()
+}
+
+async function chooseAudience(name: string) {
+  await audienceField().click()
+  await page.getByRole('option', { name, exact: true }).click()
+}
+
+function timesSaid(text: string) {
+  const live = [
+    ...document.querySelectorAll('[role="status"], [role="alert"]'),
+  ].filter((region) => region.textContent?.includes(text)).length
+  const focused = document.activeElement
+  const described = (focused?.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .some((id) => document.getElementById(id)?.textContent?.includes(text))
+  return live + (described ? 1 : 0)
+}
+
+test('a name already posted there says the post adds the next version to that skill, keeps its follow setting, and names the button for it', async () => {
+  const { posted } = await mount({
+    check: async () => foundWith({ '': { ...NOTHING, own: MINE } }),
+  })
+  await checkFolder()
+
+  const update = copy('skills.publish.outcome.update', {
+    name: NAME,
+    n: '3',
+    next: '4',
+  })
+  await expect.element(alreadyPosted()).toBeVisible()
+  await expect.element(page.getByText(update, { exact: true })).toBeVisible()
+  await expect.element(openSkill()).toHaveAttribute('href', '/skills/s1')
+  await expect.element(postButton()).not.toBeInTheDocument()
+  await expect
+    .element(newVersionButton())
+    .toHaveAccessibleDescription(/v4 is added at the same URL/u)
+  await expect
+    .element(audienceField())
+    .toHaveAccessibleDescription(/v4 is added at the same URL/u)
+  await expect.element(keepChoice()).toBeChecked()
+  await expect
+    .element(
+      dialog()
+        .getByRole('status')
+        .filter({ hasText: /already posted\. Updates your.*v4 is added/u }),
+    )
+    .toBeInTheDocument()
+  expect(timesSaid(update)).toBe(1)
+
+  const changes = copy('skills.publish.follow.changes', {
+    name: NAME,
+    current: copy('skills.publish.follow.off'),
+    next: copy('skills.publish.follow.on'),
+  })
+  await expect.element(page.getByText(changes)).not.toBeInTheDocument()
+  await page.viewport(1280, 860)
+  await followChoice().click()
+  const warning = dialog().getByRole('status').filter({ hasText: changes })
+  await expect.element(warning).toBeVisible()
+  const footer = document.querySelector('[data-slot="dialog-footer"]')
+  expect(warning.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    footer?.getBoundingClientRect().top ?? 0,
+  )
+  await expect
+    .element(
+      page.getByRole('group', { name: copy('skills.publish.follow.legend') }),
+    )
+    .toHaveAccessibleDescription(changes)
+  await newVersionButton().click()
+  await expect.element(page.getByText('The posted skill')).toBeVisible()
+  expect(posted).toHaveLength(1)
+  expect(posted[0]?.get('follow')).toBe('follow')
+  expect(posted[0]?.get('projectId')).toBe('')
+})
+
+test('the same files as the current version offer to open the skill instead of posting, and Enter in the URL goes to that link, on a phone in Japanese', async () => {
+  await page.viewport(390, 844)
+  const { posted } = await mount({
+    locale: 'ja',
+    check: async () =>
+      foundWith({ '': { ...NOTHING, own: { ...MINE, sameFiles: true } } }),
+  })
+  await checkFolder()
+
+  await expect.element(alreadyPosted()).toBeVisible()
+  await expect
+    .element(page.getByText(copy('skills.publish.outcome.same', { n: '3' })))
+    .toBeVisible()
+  await expect
+    .element(page.getByText(copy('skills.publish.outcome.followOnPage')))
+    .toBeVisible()
+  await expect.element(openSkill()).toHaveAttribute('href', '/skills/s1')
+  await expect
+    .element(dialog().getByRole('button', { name: /投稿/u }))
+    .not.toBeInTheDocument()
+  await expect.element(followChoice()).not.toBeInTheDocument()
+  const spoken = [
+    ...dialog().getByRole('status').elements(),
+    document.getElementById(
+      urlField().element().getAttribute('aria-describedby') ?? '',
+    ),
+  ].map((node) => node?.textContent ?? '')
+  expect(spoken.join('')).toContain('。')
+  expect(spoken.filter((text) => /。 /u.test(text))).toEqual([])
+
+  await urlField().click()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(openSkill()).toHaveFocus()
+  await expect.element(dialog()).toBeVisible()
+  expect(posted).toHaveLength(0)
+})
+
+test('a different GitHub folder for the same skill names the old and the new source in words, and the same files only switch the source', async () => {
+  const FROM_COMPUTER = `${FOLDER}-copy`
+  await mount({
+    check: async (source) =>
+      foundWith({
+        '':
+          source === FOLDER
+            ? {
+                ...NOTHING,
+                own: { ...MINE, sourceChanges: true, source: OLD_SOURCE },
+              }
+            : {
+                ...NOTHING,
+                own: {
+                  ...MINE,
+                  sameFiles: true,
+                  sourceChanges: true,
+                  source: null,
+                  follows: null,
+                },
+              },
+      }),
+  })
+  await checkFolder()
+  const switches = copy('skills.publish.outcome.sourceSwitch', {
+    old: 'acme/old › minutes',
+    new: 'acme/skills › skills/minutes · main',
+  })
+  await expect.element(page.getByText(switches)).toBeVisible()
+  await expect.element(newVersionButton()).toBeVisible()
+  await expect.element(keepChoice()).toBeChecked()
+
+  await urlField().fill(FROM_COMPUTER)
+  await userEvent.tab()
+  await expect
+    .element(
+      page.getByText(
+        copy('skills.publish.outcome.sourceAdd', {
+          new: 'acme/skills › skills/minutes · main',
+        }),
+      ),
+    )
+    .toBeVisible()
+  await expect.element(page.getByText(switches)).not.toBeInTheDocument()
+  await expect
+    .element(
+      page.getByRole('button', {
+        name: copy('skills.publish.submitSource'),
+        exact: true,
+      }),
+    )
+    .toBeVisible()
+  await expect.element(followChoice()).toBeChecked()
+})
+
+test('a URL at one commit names the commit and starts on staying at this version', async () => {
+  await mount({
+    check: async () =>
+      foundWith(
+        {
+          '': {
+            ...NOTHING,
+            own: { ...MINE, follows: true, sourceChanges: true },
+          },
+        },
+        {
+          source: {
+            repository: 'acme/skills',
+            path: 'skills/minutes',
+            ref: '66f709e',
+            commit: true,
+          },
+        },
+      ),
+  })
+  await checkFolder(
+    `https://github.com/acme/skills/tree/${'6'.repeat(40)}/skills/minutes`,
+  )
+  await expect
+    .element(
+      page.getByText(
+        copy('skills.publish.outcome.sourceSwitch', {
+          old: 'acme/skills › skills/minutes · main',
+          new: 'acme/skills › skills/minutes · commit 66f709e',
+        }),
+      ),
+    )
+    .toBeVisible()
+  await expect.element(keepChoice()).toBeChecked()
+  await expect
+    .element(
+      page.getByText(
+        copy('skills.publish.follow.changes', {
+          name: NAME,
+          current: copy('skills.publish.follow.on'),
+          next: copy('skills.publish.follow.off'),
+        }),
+      ),
+    )
+    .toBeVisible()
+})
+
+test('choosing who can use it tells what posting does there right under the choice, says it once, and links another member’s skill of the same name', async () => {
+  const { posted } = await mount({
+    check: async () =>
+      foundWith({
+        p1: {
+          ...NOTHING,
+          separate: [{ id: 's9', ownerName: 'Sato', mine: false }],
+        },
+      }),
+  })
+  await checkFolder()
+  const create = copy('skills.publish.outcome.create')
+  await expect.element(page.getByText(create)).toBeVisible()
+  await expect.element(found()).toBeVisible()
+  expect(timesSaid(create)).toBe(1)
+
+  await chooseAudience(projectChoice())
+  const separate = copy('skills.publish.outcome.separate', {
+    place: copy('skills.publish.place.project', { name: DOCS.name }),
+    owner: 'Sato',
+    name: NAME,
+  })
+  await expect.element(page.getByText(separate)).toBeVisible()
+  await expect.element(audienceField()).toHaveFocus()
+  await expect
+    .element(audienceField())
+    .toHaveAccessibleDescription(new RegExp(escaped(separate)))
+  expect(timesSaid(separate)).toBe(1)
+  const link = page.getByRole('link', {
+    name: copy('skills.publish.separate.link', { owner: 'Sato', name: NAME }),
+  })
+  await expect.element(link).toHaveAttribute('href', '/skills/s9')
+  const select = audienceField().element().getBoundingClientRect()
+  const said = document
+    .getElementById('skill-source-outcome')!
+    .getBoundingClientRect()
+  expect(said.top - select.bottom).toBeGreaterThanOrEqual(0)
+  expect(said.top - select.bottom).toBeLessThan(24)
+  await userEvent.tab()
+  await expect.element(link).toHaveFocus()
+
+  await chooseAudience(copy('skills.audience.onlyMe'))
+  await expect.element(page.getByText(separate)).not.toBeInTheDocument()
+  await chooseAudience(projectChoice())
+  await postButton().click()
+  await expect.element(page.getByText('The posted skill')).toBeVisible()
+  expect(posted[0]?.get('projectId')).toBe('p1')
+})
+
+test('editing the URL after choosing who can use it keeps that choice', async () => {
+  const { posted } = await mount({ check: async () => foundWith({}) })
+  await checkFolder()
+  await chooseAudience(projectChoice())
+  await urlField().fill(`${FOLDER}-copy`)
+  await userEvent.tab()
+  await expect.element(found()).toBeVisible()
+  await expect.element(audienceField()).toHaveTextContent(projectChoice())
+  await postButton().click()
+  await expect.element(page.getByText('The posted skill')).toBeVisible()
+  expect(posted[0]?.get('projectId')).toBe('p1')
+})
+
+test('many skills of the same name there are linked three at a time with a count of the rest', async () => {
+  await mount({
+    check: async () =>
+      foundWith({
+        '': {
+          ...NOTHING,
+          separate: ['s5', 's6', 's7', 's8', 's9'].map((id) => ({
+            id,
+            ownerName: null,
+            mine: true,
+          })),
+        },
+      }),
+  })
+  await checkFolder()
+  await expect
+    .element(
+      page.getByText(
+        copy('skills.publish.outcome.separateMany', {
+          place: copy('skills.publish.place.onlyMe'),
+          name: NAME,
+        }),
+      ),
+    )
+    .toBeVisible()
+  expect(
+    dialog()
+      .getByRole('link', {
+        name: copy('skills.publish.separate.linkMine', { name: NAME }),
+      })
+      .elements(),
+  ).toHaveLength(3)
+  await expect
+    .element(page.getByText(copy('skills.publish.separate.more', { n: '2' })))
+    .toBeVisible()
+})
+
+test('a skill moved away from where it would go says where it is now, offers that place, and posts nothing here', async () => {
+  const { posted } = await mount({
+    check: async () =>
+      foundWith({
+        '': {
+          ...NOTHING,
+          moved: {
+            id: 's1',
+            to: { kind: 'project', id: DOCS.id, name: DOCS.name },
+          },
+        },
+        p1: {
+          ...NOTHING,
+          own: { ...MINE, id: 's2', version: 1, follows: true },
+          separate: [{ id: 's1', ownerName: 'Me', mine: true }],
+        },
+      }),
+  })
+  await checkFolder()
+  const docs = copy('skills.publish.place.project', { name: DOCS.name })
+  await expect
+    .element(
+      page.getByRole('heading', {
+        name: copy('skills.publish.github.moved', { name: NAME, place: docs }),
+      }),
+    )
+    .toBeVisible()
+  await expect.element(alreadyPosted()).not.toBeInTheDocument()
+  await expect
+    .element(
+      page.getByText(
+        copy('skills.publish.outcome.moved', {
+          from: copy('skills.publish.place.onlyMe'),
+        }),
+      ),
+    )
+    .toBeVisible()
+  await expect.element(openSkill()).toHaveAttribute('href', '/skills/s1')
+  await expect.element(postButton()).not.toBeInTheDocument()
+
+  const choose = page.getByRole('button', {
+    name: copy('skills.publish.choosePlace', { place: docs }),
+  })
+  await choose.click()
+  await expect.element(audienceField()).toHaveFocus()
+  await expect.element(audienceField()).toHaveTextContent(projectChoice())
+  const also = copy('skills.publish.outcome.alsoSeparateMine', {
+    place: docs,
+    name: NAME,
+  })
+  await expect.element(page.getByText(also)).toBeVisible()
+  expect(timesSaid(also)).toBe(1)
+  await expect.element(alreadyPosted()).toBeVisible()
+  await expect.element(followChoice()).toBeChecked()
+  await newVersionButton().click()
+  await expect.element(page.getByText('The posted skill')).toBeVisible()
+  expect(posted).toHaveLength(1)
+  expect(posted[0]?.get('projectId')).toBe('p1')
+})
+
+test('a place where posting would be refused says why before posting, and Post moves to the choice instead of sending', async () => {
+  const { posted } = await mount({
+    check: async () =>
+      foundWith({ '': { ...NOTHING, blocked: 'key-kind-mismatch' } }),
+  })
+  await checkFolder()
+  const why = copy('skills.publish.problem.keyKindMismatch')
+  await expect.element(found()).toBeVisible()
+  await expect.element(page.getByText(why)).toBeVisible()
+  await expect
+    .element(page.getByText(copy('skills.publish.outcome.create')))
+    .not.toBeInTheDocument()
+  await expect.element(followChoice()).not.toBeInTheDocument()
+  await postButton().click()
+  await expect.element(audienceField()).toHaveFocus()
+  await expect
+    .element(audienceField())
+    .toHaveAccessibleDescription(new RegExp(escaped(why)))
+  expect(posted).toHaveLength(0)
+
+  await chooseAudience(projectChoice())
+  await expect.element(page.getByText(why)).not.toBeInTheDocument()
+  await postButton().click()
+  await expect.element(page.getByText('The posted skill')).toBeVisible()
+  expect(posted[0]?.get('projectId')).toBe('p1')
+})
+
+test('a post refused because the skill was moved meanwhile says so instead of a general failure', async () => {
+  await mount({
+    publish: async () =>
+      data(
+        { ok: false, code: 'key-target-moved', intent: 'publish' },
+        { status: 409 },
+      ),
+  })
+  await checkFolder()
+  await expect.element(found()).toBeVisible()
+  await postButton().click()
+  await expect
+    .element(
+      dialog()
+        .getByRole('alert')
+        .getByText(copy('skills.publish.problem.keyTargetMoved')),
+    )
+    .toBeVisible()
 })
