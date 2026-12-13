@@ -1,7 +1,9 @@
 import { useFormData } from '@conform-to/react/future'
-import { useCallback, useRef } from 'react'
+import { XIcon } from '@phosphor-icons/react'
+import { useCallback, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { CharacterCounter } from '~/components/form/character-counter'
+import { FormProblem } from '~/components/form/form-problem'
 import { Button } from '~/components/ui/button'
 import { FieldError } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
@@ -9,9 +11,12 @@ import { useProblemFocus } from '~/hooks/use-problem-focus'
 import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import { describedBy } from '~/lib/described-by'
+import { editableTitle } from '~/lib/display-title'
 import { useForm } from '~/lib/forms'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
 import {
+  type StoredTitle,
   titleCountVisible,
   titleLength,
   titleOverrideError,
@@ -28,9 +33,11 @@ const nameClassName =
 const editableNameClassName =
   'h-auto min-h-0 justify-start rounded-[var(--r-sm)] p-0 px-1 py-px -m-px text-left text-sm leading-(--lh-snug) font-medium whitespace-normal text-inherit hover:bg-accent focus-visible:border-transparent [&_svg]:hidden'
 const titleFormClassName =
-  'flex w-[var(--width-viewer-title-input)] min-w-title-input-min flex-col gap-0.5 max-phone:w-full max-phone:min-w-0 max-phone:flex-1'
+  'relative mt-0.5 flex w-[var(--width-viewer-title-input)] min-w-title-input-min items-center gap-1 max-phone:w-full max-phone:min-w-0 max-phone:flex-1'
 const titleInputClassName =
-  'bg-background h-7 rounded-[var(--r-sm)] px-2 max-phone:h-8'
+  'bg-background h-7 min-w-0 flex-1 rounded-[var(--r-sm)] px-2 max-phone:h-8'
+const titleNoteClassName =
+  'bg-background pointer-events-none absolute inset-x-0 top-full z-10 flex items-start justify-between gap-2 pt-0.5 text-xs'
 
 const HEADING_ID = 'viewer-heading'
 const EDIT_HINT_ID = 'viewer-title-edit-hint'
@@ -41,12 +48,12 @@ type EditTitle = ReturnType<typeof useEditTitle>
 export function ViewerTitle({
   canEditTitle,
   editTitle,
-  current,
+  stored,
   title,
 }: {
   canEditTitle: boolean
   editTitle: EditTitle
-  current: string | null
+  stored: StoredTitle
   title: string
 }) {
   const { t } = useT()
@@ -74,7 +81,7 @@ export function ViewerTitle({
             {title}
           </h1>
           <TitleForm
-            current={current}
+            stored={stored}
             save={editTitle.save}
             say={problem.say}
             clear={problem.clear}
@@ -110,13 +117,13 @@ export function ViewerTitle({
 }
 
 function TitleForm({
-  current,
+  stored,
   save,
   say,
   clear,
   onDone,
 }: {
-  current: string | null
+  stored: StoredTitle
   save: EditTitle['save']
   say: (text: string) => void
   clear: () => void
@@ -126,12 +133,21 @@ function TitleForm({
   const submission = useClientSubmitLock<'save'>()
   const pending = submission.pending !== null
   const formRef = useRef<HTMLFormElement>(null)
-  const focusOnMount = useCallback((node: HTMLInputElement | null) => {
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const [failedValue, setFailedValue] = useState<string | null>(null)
+  const current = editableTitle(stored)
+  const attachInput = useCallback((node: HTMLInputElement | null) => {
+    inputRef.current = node
     node?.focus()
     node?.select()
   }, [])
   const message = (key: TKey) => t(key, { max: MAX_TITLE_OVERRIDE_LENGTH })
   const leave = () => onDone(formRef.current)
+  const cancel = () => {
+    if (pending) return
+    clear()
+    leave()
+  }
   const { form, fields } = useForm(titleOverrideFormSchema, {
     id: FORM_ID,
     defaultValue: { title: current ?? '' },
@@ -142,11 +158,13 @@ function TitleForm({
       const [key] = error.fieldErrors.title ?? []
       if (key && intent?.type === 'submit') say(message(key))
     },
-    onSubmit(event, { value, update }) {
+    onSubmit(event, { formData, value, update }) {
       event.preventDefault()
-      if (titleOverrideUnchanged(value.title, current)) return leave()
+      if (titleOverrideUnchanged(value.title, stored)) return leave()
       if (!submission.acquire('save')) return
       clear()
+      update({ error: null })
+      const typed = formData.get(fields.title.name)
       void save(value.title).then((failure) => {
         submission.release()
         if (!failure) {
@@ -154,7 +172,10 @@ function TitleForm({
           return leave()
         }
         const error = titleOverrideError(failure)
-        flushSync(() => update({ error }))
+        flushSync(() => {
+          setFailedValue(typeof typed === 'string' ? typed : '')
+          update({ error })
+        })
         const [key] = error.fieldErrors?.title ?? error.formErrors ?? []
         if (key) say(message(key))
       })
@@ -167,18 +188,25 @@ function TitleForm({
   )
   const field = fields.title
   const fieldError = field.errors?.[0]
-  const error = fieldError ?? form.errors?.[0]
+  const formError = form.errors?.[0]
   const showCount = titleCountVisible(length)
   const countId = `${field.id}-count`
   const hintId = `${field.id}-hint`
+  const formProps = submission.formProps(form.props)
   return (
     <form
       ref={formRef}
       className={titleFormClassName}
-      {...submission.formProps(form.props)}
+      {...formProps}
+      onBlur={(event) => {
+        formProps.onBlur(event)
+        if (event.currentTarget.contains(event.relatedTarget)) return
+        if (inputRef.current?.value === failedValue) return
+        event.currentTarget.requestSubmit()
+      }}
     >
       <Input
-        ref={focusOnMount}
+        ref={attachInput}
         id={field.id}
         name={field.name}
         defaultValue={field.defaultValue}
@@ -187,50 +215,65 @@ function TitleForm({
         enterKeyHint="done"
         readOnly={pending}
         aria-label={t('vw.editTitleInputLabel')}
-        placeholder={t('titleForm.hint')}
         aria-invalid={fieldError ? true : undefined}
         aria-describedby={describedBy(
           hintId,
           showCount && countId,
-          error && field.errorId,
+          fieldError && field.errorId,
+          formError && form.errorId,
         )}
-        onBlur={(event) => event.currentTarget.form?.requestSubmit()}
         onKeyDown={(event) => {
           if (event.key !== 'Escape') return
           event.preventDefault()
-          if (pending) return
-          clear()
-          leave()
+          cancel()
         }}
       />
-      <span id={hintId} hidden>
-        {t('titleForm.hint')}
-      </span>
-      {error || showCount ? (
-        <div className="flex items-start justify-between gap-2">
-          {error ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t('confirm.cancel')}
+        aria-disabled={pending || undefined}
+        className="max-phone:size-8 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={cancel}
+      >
+        <XIcon />
+      </Button>
+      <div className={titleNoteClassName}>
+        <div className="min-w-0">
+          {fieldError ? (
             <FieldError
               id={field.errorId}
               announce={false}
               className="text-xs text-pretty"
             >
-              {message(error)}
+              {message(fieldError)}
             </FieldError>
+          ) : formError ? (
+            <FormProblem id={form.errorId} className="text-xs">
+              {message(formError)}
+            </FormProblem>
+          ) : pending ? (
+            <p className="text-muted-foreground">{t('titleForm.saving')}</p>
           ) : null}
-          {showCount ? (
-            <CharacterCounter
-              id={countId}
-              length={length}
-              max={MAX_TITLE_OVERRIDE_LENGTH}
-              className="ml-auto shrink-0"
-            />
-          ) : null}
+          <p
+            id={hintId}
+            className="text-muted-foreground text-pretty"
+            hidden={Boolean(fieldError || formError || pending)}
+          >
+            {t('titleForm.hint')}
+          </p>
         </div>
-      ) : null}
+        {showCount ? (
+          <CharacterCounter
+            id={countId}
+            length={length}
+            max={MAX_TITLE_OVERRIDE_LENGTH}
+            className="shrink-0"
+          />
+        ) : null}
+      </div>
     </form>
   )
-}
-
-function describedBy(...ids: Array<string | false | undefined>) {
-  return ids.filter(Boolean).join(' ') || undefined
 }

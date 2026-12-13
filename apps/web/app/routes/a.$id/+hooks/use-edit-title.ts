@@ -9,15 +9,15 @@ export function useEditTitle(shareableId: string): {
   stop: () => void
   save: (title: string | null) => Promise<RequestFailure | null>
 } {
-  const [isEditing, setIsEditing] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const revalidator = useRevalidator()
   return {
-    isEditing,
-    start: () => setIsEditing(true),
-    stop: () => setIsEditing(false),
+    isEditing: editingId === shareableId,
+    start: () => setEditingId(shareableId),
+    stop: () => setEditingId(null),
     save: async (title) => {
       const failure = await saveTitleOverride(shareableId, title)
-      if (!failure) void revalidator.revalidate()
+      if (!failure) await revalidator.revalidate()
       return failure
     },
   }

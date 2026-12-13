@@ -181,7 +181,7 @@ function RenameDialog({
     },
     onSubmit(event, { value, update }) {
       event.preventDefault()
-      if (titleOverrideUnchanged(value.title, current)) return onClose()
+      if (titleOverrideUnchanged(value.title, file)) return onClose()
       if (!submission.acquire('save')) return
       problem.clear()
       update({ error: null })

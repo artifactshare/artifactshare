@@ -11,10 +11,11 @@ import '~/app.css'
 
 const network = vi.hoisted(() => {
   const state = {
-    title: 'Q3 revenue summary',
+    titleOverride: null as string | null,
     calls: [] as Array<{ method: string; body: Record<string, unknown> }>,
     respond: (): Promise<Response> =>
       Promise.resolve(Response.json({ id: 'file1' })),
+    reload: (): Promise<void> => Promise.resolve(),
   }
   globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
@@ -22,34 +23,38 @@ const network = vi.hoisted(() => {
     const body = JSON.parse(String(init?.body ?? '{}'))
     state.calls.push({ method, body })
     const response = await state.respond()
-    if (response.ok) state.title = body.titleOverride ?? 'q3.html'
+    if (response.ok) state.titleOverride = body.titleOverride
     return response
   }) as typeof fetch
   return state
 })
 
 let root: Root | undefined
+let router: ReturnType<typeof createMemoryRouter> | undefined
 beforeEach(() => {
-  network.title = 'Q3 revenue summary'
+  network.titleOverride = null
   network.calls = []
   network.respond = () => Promise.resolve(Response.json({ id: 'file1' }))
+  network.reload = () => Promise.resolve()
 })
 afterEach(() => {
   root?.unmount()
   document.body.replaceChildren()
 })
 
+type Stored = { id: string; titleOverride: string | null; derivedTitle: string }
+
 function Harness() {
-  const { title } = useLoaderData<{ title: string }>()
-  const editTitle = useEditTitle('file1')
+  const stored = useLoaderData<Stored>()
+  const editTitle = useEditTitle(stored.id)
   return (
     <>
       <div className="flex items-center">
         <ViewerTitle
           canEditTitle
           editTitle={editTitle}
-          current={title}
-          title={title}
+          stored={stored}
+          title={stored.titleOverride ?? stored.derivedTitle}
         />
       </div>
       <button type="button">Comments</button>
@@ -58,12 +63,20 @@ function Harness() {
 }
 
 function mount() {
-  const router = createMemoryRouter(
+  router = createMemoryRouter(
     [
       {
-        path: '/a/file1',
+        path: '/a/:id',
         element: <Harness />,
-        loader: () => ({ title: network.title }),
+        loader: async ({ params }) => {
+          await network.reload()
+          return {
+            id: params.id,
+            titleOverride: params.id === 'file1' ? network.titleOverride : null,
+            derivedTitle:
+              params.id === 'file1' ? 'Q3 revenue summary' : 'Q4 plan',
+          }
+        },
       },
     ],
     { initialEntries: ['/a/file1'] },
@@ -83,6 +96,8 @@ const titleButton = (name = 'Q3 revenue summary') =>
   page.getByRole('button', { name, exact: true })
 const titleInput = () =>
   page.getByRole('textbox', { name: en['vw.editTitleInputLabel'] })
+const comments = () => page.getByRole('button', { name: 'Comments' })
+const cancel = () => page.getByRole('button', { name: en['confirm.cancel'] })
 const announcement = (text: string) =>
   page.getByRole('status').filter({ hasText: text })
 
@@ -225,4 +240,115 @@ test('a refusal from the server is explained in the field', async () => {
     en['titleForm.forbidden'],
   )
   await expect.element(titleInput()).toHaveFocus()
+})
+
+test('a retry clears the earlier problem while it is saved', async () => {
+  network.respond = () => Promise.resolve(new Response('', { status: 500 }))
+  mount()
+  await startEditing()
+  await titleInput().fill('Q3 revenue summary (final)')
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(page.getByText(en['titleForm.failed']).first())
+    .toBeInTheDocument()
+  network.respond = () => new Promise(() => {})
+  await userEvent.keyboard('{Enter}')
+  await expect.element(titleInput()).toHaveAttribute('readonly')
+  await expect
+    .element(page.getByText(en['titleForm.failed']))
+    .not.toBeInTheDocument()
+})
+
+test('the hint is shown under the field while editing, and an error takes its place without growing the form', async () => {
+  network.respond = () =>
+    Promise.resolve(Response.json({ error: 'not-found' }, { status: 404 }))
+  mount()
+  await startEditing()
+  await expect.element(page.getByText(en['titleForm.hint'])).toBeVisible()
+  const form = titleInput().element().closest('form')!
+  const before = form.getBoundingClientRect().height
+  await titleInput().fill('Q3 revenue summary (final)')
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(page.getByText(en['titleForm.notFound']).first())
+    .toBeVisible()
+  expect(form.getBoundingClientRect().height).toBe(before)
+})
+
+test('while saving, the row under the field says so', async () => {
+  network.respond = () => new Promise(() => {})
+  mount()
+  await startEditing()
+  await titleInput().fill('Q3 revenue summary (final)')
+  await userEvent.keyboard('{Enter}')
+  await expect.element(page.getByText(en['titleForm.saving'])).toBeVisible()
+})
+
+test('after a failed save, leaving the field does not send the same title again', async () => {
+  network.respond = () => Promise.resolve(new Response('', { status: 500 }))
+  mount()
+  await startEditing()
+  await titleInput().fill('Q3 revenue summary (final)')
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(page.getByText(en['titleForm.failed']).first())
+    .toBeInTheDocument()
+  await comments().click()
+  await titleInput().click()
+  await comments().click()
+  await expect.element(titleInput()).toBeInTheDocument()
+  expect(network.calls).toHaveLength(1)
+  await titleInput().fill('Q3 revenue summary (v2)')
+  await comments().click()
+  await vi.waitFor(() => expect(network.calls).toHaveLength(2))
+})
+
+test('a visible Cancel button discards the edit without a request', async () => {
+  mount()
+  await startEditing()
+  await titleInput().fill('Something else')
+  await cancel().click()
+  await expect.element(titleInput()).not.toBeInTheDocument()
+  await expect.element(titleButton()).toHaveFocus()
+  expect(network.calls).toHaveLength(0)
+})
+
+test.each(['', '   '])(
+  'clearing a title the file never overrode (%j) sends nothing',
+  async (typed) => {
+    mount()
+    await startEditing()
+    await titleInput().fill(typed)
+    await userEvent.keyboard('{Enter}')
+    await expect.element(titleInput()).not.toBeInTheDocument()
+    expect(network.calls).toHaveLength(0)
+  },
+)
+
+test('the saved title is announced once the page shows it', async () => {
+  let release = () => {}
+  mount()
+  await startEditing()
+  await titleInput().fill('Q3 revenue summary (final)')
+  network.reload = () =>
+    new Promise((resolve) => {
+      release = resolve
+    })
+  await userEvent.keyboard('{Enter}')
+  await vi.waitFor(() => expect(network.calls).toHaveLength(1))
+  await expect.element(titleInput()).toHaveAttribute('readonly')
+  await expect
+    .element(announcement(en['titleForm.saved']))
+    .not.toBeInTheDocument()
+  release()
+  await expect.element(announcement(en['titleForm.saved'])).toBeInTheDocument()
+  await expect.element(titleButton('Q3 revenue summary (final)')).toHaveFocus()
+})
+
+test('moving to another file leaves the title editor behind', async () => {
+  mount()
+  await startEditing()
+  await router!.navigate('/a/file2')
+  await expect.element(titleButton('Q4 plan')).toBeInTheDocument()
+  await expect.element(titleInput()).not.toBeInTheDocument()
 })

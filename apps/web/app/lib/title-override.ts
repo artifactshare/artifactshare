@@ -37,11 +37,18 @@ export const titleOverrideFormSchema = z.object({
     .pipe(titleOverrideValue),
 })
 
+export type StoredTitle = {
+  titleOverride: string | null
+  derivedTitle: string | null
+}
+
 export function titleOverrideUnchanged(
   next: string | null,
-  current: string | null,
+  stored: StoredTitle,
 ): boolean {
-  return next === (current?.trim() || null)
+  const override = stored.titleOverride?.trim() || null
+  if (next === override) return true
+  return override === null && next === (stored.derivedTitle?.trim() || null)
 }
 
 export function saveTitleOverride(

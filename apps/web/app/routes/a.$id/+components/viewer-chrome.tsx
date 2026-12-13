@@ -55,7 +55,7 @@ import { MoveShareableDialog } from './move-shareable-dialog'
 import { RemoveConfirmDialog } from './remove-confirm-dialog'
 import { VisibilityChip } from '~/components/app/visibility-chip'
 import { VisibilityDialog } from './visibility-dialog'
-import { displayTitle, editableTitle } from '~/lib/display-title'
+import { displayTitle } from '~/lib/display-title'
 import {
   availableVisibilitiesFor,
   isVisibility,
@@ -346,11 +346,12 @@ export function ViewerChrome({
             <ViewerTitle
               canEditTitle={canEditTitle}
               editTitle={editTitle}
-              current={editableTitle(artifact)}
+              stored={artifact}
               title={title}
             />
           </div>
           <ViewerMeta
+            hidden={editTitle.isEditing}
             linkOrigin={linkOrigin}
             artifact={artifact}
             canMove={canMove}
@@ -504,6 +505,7 @@ function ViewerChromeCollapseToggle({
 }
 
 function ViewerMeta({
+  hidden,
   artifact,
   linkOrigin,
   canMove,
@@ -519,6 +521,7 @@ function ViewerMeta({
   onMoveOpen,
   t,
 }: {
+  hidden: boolean
   artifact: ViewerChromeProps['artifact']
   linkOrigin: ViewerChromeProps['linkOrigin']
   canMove: boolean
@@ -535,7 +538,7 @@ function ViewerMeta({
   t: ReturnType<typeof useT>['t']
 }) {
   return (
-    <span className={metaClassName}>
+    <span className={cn(metaClassName, hidden && 'invisible')}>
       {viewerListEntryText !== null ? (
         <button
           ref={viewerListEntryRef}
