@@ -1,5 +1,4 @@
 import { skillFolderSha256 } from '@artifactshare/contract'
-import { env } from 'cloudflare:workers'
 import type { Kysely, Selectable } from 'kysely'
 import { nowIso } from '~/lib/datetime'
 import { isFlagOn } from '~/lib/feature-flags.server'
@@ -11,7 +10,6 @@ import {
 } from '~/lib/static-site-bundle-paths'
 import { findWritableShareable, openShareable } from '~/modules/access'
 import { loadWorkspaceUser } from '~/services/mcp/identity.server'
-import { getArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 import {
   commitOf,
@@ -27,11 +25,12 @@ import {
   SKILL_ENTRYPOINT,
   parseSkillManifest,
   type SkillManifestReason,
-  type SkillPublishSource,
+  type SkillUploadSource,
 } from './skill-manifest.server'
 import {
   publishSkill,
   refuseSkillWrite,
+  republishSkillVersion,
   type PublishSkillResult,
   type SkillWriteForbidden,
 } from './skill-publish.server'
@@ -559,53 +558,62 @@ async function rollBack(db: Kysely<DB>, source: SourceRow) {
   const follower = await followerOf(db, source)
   const previous = source.previous_version_id
   if (!follower || !previous) return
-  const [files, version] = await Promise.all([
-    db
-      .selectFrom('version_files')
-      .select(['path', 'r2_key', 'sha256'])
-      .where('version_id', '=', previous)
-      .execute(),
-    db
-      .selectFrom('skill_versions')
-      .innerJoin('versions', 'versions.id', 'skill_versions.version_id')
-      .select(['versions.number', 'skill_versions.source_url'])
-      .where('skill_versions.version_id', '=', previous)
-      .executeTakeFirst(),
-  ])
-  const restored: File[] = []
-  for (const file of files) {
-    const object = await getArtifact(env.BUCKET, file.r2_key)
-    if (!object?.body) return
-    restored.push(
-      new File(
-        [await new Response(object.body).arrayBuffer()],
-        file.path.slice(1),
-      ),
-    )
-  }
-  const published = await publishSkill(db, follower, {
-    files: restored,
-    containerId: null,
+  const version = await db
+    .selectFrom('skill_versions')
+    .innerJoin('versions', 'versions.id', 'skill_versions.version_id')
+    .select([
+      'versions.id as versionId',
+      'versions.number',
+      'skill_versions.name',
+      'skill_versions.description',
+      'skill_versions.folder_sha256 as folderSha256',
+      'skill_versions.source_url as sourceUrl',
+    ])
+    .where('skill_versions.version_id', '=', previous)
+    .where('versions.number', 'is not', null)
+    .$narrowType<{ number: number }>()
+    .executeTakeFirst()
+  if (!version) return
+  const published = await republishSkillVersion(db, follower, {
     skillId: source.shareable_id,
+    from: version,
     source: 'rollback',
-    sourceUrl: version?.source_url ?? null,
   })
   if (published.kind !== 'ok') return
   await db
     .updateTable('skill_sources')
     .set({
       rolled_back_commit: source.commit_sha,
-      commit_sha: commitInUrl(version?.source_url) ?? source.commit_sha,
+      commit_sha: commitInUrl(version.sourceUrl) ?? source.commit_sha,
       followed_version_id: null,
       previous_version_id: null,
       followed_at: null,
-      problem: `Scripts of the version from commit ${source.commit_sha.slice(0, 7)} failed in most runs, far more often than version ${version?.number ?? 'before it'}, so that version's files were published again. Following resumes with the next commit.`,
+      problem: `Scripts of the version from commit ${source.commit_sha.slice(0, 7)} failed in most runs, far more often than version ${version.number}, so that version's files were published again. Following resumes with the next commit.`,
     })
     .where('shareable_id', '=', source.shareable_id)
     .execute()
 }
 
-function commitInUrl(url: string | null | undefined): string | null {
+export async function pinSourceAt(
+  db: Kysely<DB>,
+  skillId: string,
+  commit: string,
+): Promise<void> {
+  await db
+    .updateTable('skill_sources')
+    .set({
+      follows: 0,
+      commit_sha: commit,
+      rolled_back_commit: null,
+      newer_commit: null,
+      problem: null,
+      next_check_at: nowIso(),
+    })
+    .where('shareable_id', '=', skillId)
+    .execute()
+}
+
+export function commitInUrl(url: string | null): string | null {
   return /\/tree\/([0-9a-f]{40})(?:\/|$)/u.exec(url ?? '')?.[1] ?? null
 }
 
@@ -617,7 +625,7 @@ async function publishCommit(
   input: {
     containerId: string | null
     skillId: string | null
-    source: SkillPublishSource
+    source: SkillUploadSource
     sourceUrl: string
     waitUntil?: (promise: Promise<unknown>) => void
   },

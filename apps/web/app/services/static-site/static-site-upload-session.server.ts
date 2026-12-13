@@ -118,6 +118,7 @@ type NewUploadAccounting = {
 
 type BackgroundTaskOptions = {
   baseVersionId?: string
+  restoreVersionId?: string
   skill?: SkillVersionManifest
   deletePaths?: string[]
   label?: string
@@ -458,11 +459,17 @@ export async function beginStaticSiteBundleVersionUploadSession(
     return { kind: 'workspace-access-revoked' }
   }
 
-  const baseVersionId = options?.baseVersionId ?? null
+  const restoring = options?.restoreVersionId !== undefined
+  const baseVersionId =
+    options?.baseVersionId ?? options?.restoreVersionId ?? null
   const deletePaths = new Set<string>()
   if (baseVersionId !== null && !baseVersionId.trim())
     return { kind: 'validation-failed' }
   if (
+    (restoring &&
+      (options.baseVersionId !== undefined ||
+        options.deletePaths !== undefined ||
+        options.expectedCurrentVersionId !== undefined)) ||
     (options?.deletePaths && !baseVersionId) ||
     (baseVersionId &&
       options?.expectedCurrentVersionId !== undefined &&
@@ -490,7 +497,10 @@ export async function beginStaticSiteBundleVersionUploadSession(
       .where('status', '=', 'published')
       .where('artifact_kind', '=', 'static_site')
       .executeTakeFirst()
-    if (baseVersionId !== shareable.current_version_id || !base) {
+    if (
+      !base ||
+      (!restoring && baseVersionId !== shareable.current_version_id)
+    ) {
       return {
         kind: 'version-conflict',
         currentVersionId: shareable.current_version_id,
@@ -544,12 +554,13 @@ export async function beginStaticSiteBundleVersionUploadSession(
         deletePaths,
         label: options?.label ?? null,
         touchArtifactKeyId,
-        expectedCurrentVersionId:
-          baseVersionId ??
-          options?.expectedCurrentVersionId ??
-          (agentAuthority !== null || shareable.owner_user_id !== user.id
-            ? shareable.current_version_id
-            : null),
+        expectedCurrentVersionId: restoring
+          ? shareable.current_version_id
+          : (baseVersionId ??
+            options?.expectedCurrentVersionId ??
+            (agentAuthority !== null || shareable.owner_user_id !== user.id
+              ? shareable.current_version_id
+              : null)),
         preserveArtifactIdentity: publisher !== null,
         authority: options?.authority ?? null,
         agentProfileId: options?.agentProfileId ?? null,
@@ -1126,7 +1137,7 @@ export class StaticSiteBundleUploadSession<
 
     if (
       versionTarget.baseVersionId &&
-      writable.current_version_id !== versionTarget.baseVersionId
+      writable.current_version_id !== versionTarget.expectedCurrentVersionId
     ) {
       await this.abortUploadedFiles()
       return {
@@ -1333,7 +1344,7 @@ export class StaticSiteBundleUploadSession<
                   .where(
                     'current_version_id',
                     '=',
-                    versionTarget.baseVersionId ?? '',
+                    versionTarget.expectedCurrentVersionId ?? '',
                   )
                   .where(
                     writableShareableSql(
@@ -1682,9 +1693,10 @@ export class StaticSiteBundleUploadSession<
               eb.val('skill.version.publish').as('type'),
               eb.val('shareable').as('subject_type'),
               'versions.shareable_id as subject_id',
-              sql<string>`json_object('name', ${skill.name}, 'number', versions.number, 'source', ${skill.source}, 'source_url', ${skill.sourceUrl})`.as(
-                'payload',
-              ),
+              ('restoredFrom' in skill
+                ? sql<string>`json_object('name', ${skill.name}, 'number', versions.number, 'source', ${skill.source}, 'source_url', ${skill.sourceUrl}, 'restored_from', ${skill.restoredFrom})`
+                : sql<string>`json_object('name', ${skill.name}, 'number', versions.number, 'source', ${skill.source}, 'source_url', ${skill.sourceUrl})`
+              ).as('payload'),
               eb.val(this.now).as('created_at'),
             ])
             .where('versions.id', '=', this.versionId),

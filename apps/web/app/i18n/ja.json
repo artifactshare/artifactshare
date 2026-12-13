@@ -405,6 +405,7 @@
   "team.activity.skill.source.to": "指定したスキルへ",
   "team.activity.skill.source.follow": "GitHub の新しいコミット",
   "team.activity.skill.source.rollback": "自動で前の版に戻した",
+  "team.activity.skill.source.restore": "v{number} に戻した",
   "team.activity.skill.default.project": "「{project}」の既定",
   "team.activity.skill.default.user": "個人の既定",
   "team.activity.skill.default.workspace": "ワークスペースの既定",

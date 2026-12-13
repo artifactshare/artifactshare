@@ -405,6 +405,7 @@
   "team.activity.skill.source.to": "To a chosen skill",
   "team.activity.skill.source.follow": "New commit on GitHub",
   "team.activity.skill.source.rollback": "Rolled back automatically",
+  "team.activity.skill.source.restore": "Restored v{number}",
   "team.activity.skill.default.project": "Default for “{project}”",
   "team.activity.skill.default.user": "Personal default",
   "team.activity.skill.default.workspace": "Workspace default",

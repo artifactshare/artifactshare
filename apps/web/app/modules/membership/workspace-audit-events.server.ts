@@ -156,6 +156,8 @@ export async function loadAuditEventsPage(
           defaultLevel: stringValue('level'),
           keptPrevious:
             typeof raw?.kept_previous === 'boolean' ? raw.kept_previous : null,
+          restoredFrom:
+            typeof raw?.restored_from === 'number' ? raw.restored_from : null,
         },
       }
     }),

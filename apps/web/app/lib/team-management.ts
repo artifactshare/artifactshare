@@ -93,6 +93,7 @@ export interface AuditEventEntry {
     skillSource?: string | null
     defaultLevel?: string | null
     keptPrevious?: boolean | null
+    restoredFrom?: number | null
     fromName?: string | null
   }
 }

@@ -30,7 +30,8 @@ import {
   SKILL_ENTRYPOINT,
   parseSkillManifest,
   type SkillManifestReason,
-  type SkillPublishSource,
+  type SkillRestoreSource,
+  type SkillUploadSource,
   type SkillVersionManifest,
 } from './skill-manifest.server'
 
@@ -121,7 +122,7 @@ export async function publishSkill(
     files: ReadonlyArray<File>
     containerId: string | null
     skillId: string | null
-    source: SkillPublishSource
+    source: SkillUploadSource
     sourceUrl?: string | null
     waitUntil?: (promise: Promise<unknown>) => void
     agent?: Extract<CliAuthority, { kind: 'agent' }> | null
@@ -157,9 +158,76 @@ export async function publishSkill(
       return added
     }
   }
+  return await commitSkill(
+    db,
+    user,
+    begun,
+    manifest.name,
+    await skillFolderSha256(begun.session.files),
+  )
+}
 
+export type RestorableSkillVersion = {
+  versionId: string
+  number: number
+  name: string
+  description: string
+  folderSha256: string
+  sourceUrl: string | null
+}
+
+export async function republishSkillVersion(
+  db: Kysely<DB>,
+  user: SkillPublisher,
+  input: {
+    skillId: string
+    from: RestorableSkillVersion
+    source: SkillRestoreSource
+    waitUntil?: (promise: Promise<unknown>) => void
+  },
+) {
+  if (checkUploadAccess(user).kind !== 'allowed')
+    return { kind: 'self-upload-disabled' as const }
+  const { from } = input
+  const begun = await beginSkillVersion(db, user, input.skillId, null, {
+    skill: {
+      name: from.name,
+      description: from.description,
+      sourceUrl: from.sourceUrl,
+      source: input.source,
+      restoredFrom: from.number,
+    },
+    restoreVersionId: from.versionId,
+    ...(input.waitUntil ? { waitUntil: input.waitUntil } : {}),
+  })
+  if (begun.kind !== 'ok') return begun
+  return await commitSkill(db, user, begun, from.name, from.folderSha256)
+}
+
+type SkillSession =
+  | { kind: 'ok'; target: 'create'; session: StaticSiteBundleCreateSession }
+  | { kind: 'ok'; target: 'version'; session: StaticSiteBundleVersionSession }
+
+async function commitSkill(
+  db: Kysely<DB>,
+  user: SkillPublisher,
+  begun: SkillSession,
+  name: string,
+  folderSha256: string,
+): Promise<
+  | Extract<PublishSkillResult, { kind: 'ok' }>
+  | Exclude<
+      UploadStaticSiteBundleResult | UpdateStaticSiteBundleResult,
+      { kind: 'ok' }
+    >
+> {
   if (begun.target === 'version') {
-    const unchanged = await unchangedSkill(db, user, begun.session)
+    const unchanged = await unchangedSkill(
+      db,
+      user,
+      begun.session.shareableId,
+      folderSha256,
+    )
     if (unchanged) {
       await begun.session.abort()
       return unchanged
@@ -189,7 +257,7 @@ export async function publishSkill(
     id: committed.id,
     versionId: committed.versionId,
     number,
-    name: manifest.name,
+    name,
     folderSha256: begun.session.skillFolderSha256!,
     visibility:
       'visibility' in committed
@@ -203,11 +271,12 @@ export async function publishSkill(
 async function unchangedSkill(
   db: Kysely<DB>,
   user: SkillPublisher,
-  session: StaticSiteBundleVersionSession,
+  shareableId: string,
+  folderSha256: string,
 ): Promise<Extract<PublishSkillResult, { kind: 'ok' }> | null> {
   const opened = await openShareable(
     db,
-    { shareableId: session.shareableId, viewerUserId: user.id, now: nowIso() },
+    { shareableId, viewerUserId: user.id, now: nowIso() },
     (shareable) =>
       shareable.select([
         'shareables.current_version_id',
@@ -232,12 +301,12 @@ async function unchangedSkill(
   if (
     !current ||
     opened.kind !== 'open' ||
-    current.folder_sha256 !== (await skillFolderSha256(session.files))
+    current.folder_sha256 !== folderSha256
   )
     return null
   return {
     kind: 'ok',
-    id: session.shareableId,
+    id: shareableId,
     versionId: currentVersionId,
     number: current.number,
     name: current.name,
@@ -258,33 +327,16 @@ async function beginSkillSession(
     waitUntil?: (promise: Promise<unknown>) => void
     agent?: Extract<CliAuthority, { kind: 'agent' }> | null
   },
-): Promise<
-  | { kind: 'ok'; target: 'create'; session: StaticSiteBundleCreateSession }
-  | { kind: 'ok'; target: 'version'; session: StaticSiteBundleVersionSession }
-  | Exclude<PublishSkillResult, { kind: 'ok' }>
-> {
+): Promise<SkillSession | Exclude<PublishSkillResult, { kind: 'ok' }>> {
   const scope = input.agent
     ? { authority: input.agent, agentProfileId: input.agent.agentProfileId }
     : {}
-  const versionOptions = {
-    skill,
-    ...scope,
-    ...(input.waitUntil ? { waitUntil: input.waitUntil } : {}),
-  }
-  const beginVersion = async (skillId: string, keyId: string | null) => {
-    const begun = await beginStaticSiteBundleVersionUploadSession(
-      db,
-      user,
-      skillId,
-      keyId,
-      versionOptions,
-    )
-    if (begun.kind === 'copy-forbidden') return { kind: 'not-a-skill' } as const
-    if (begun.kind === 'not-found')
-      return await refuseSkillWrite(db, user, skillId)
-    if (begun.kind !== 'ok') return begun
-    return { kind: 'ok', target: 'version', session: begun.session } as const
-  }
+  const beginVersion = (skillId: string, keyId: string | null) =>
+    beginSkillVersion(db, user, skillId, keyId, {
+      skill,
+      ...scope,
+      ...(input.waitUntil ? { waitUntil: input.waitUntil } : {}),
+    })
 
   if (input.skillId !== null) return await beginVersion(input.skillId, null)
 
@@ -308,4 +360,27 @@ async function beginSkillSession(
   )
   if (begun.kind !== 'ok') return begun
   return { kind: 'ok', target: 'create', session: begun.session } as const
+}
+
+async function beginSkillVersion(
+  db: Kysely<DB>,
+  user: SkillPublisher,
+  skillId: string,
+  keyId: string | null,
+  options: NonNullable<
+    Parameters<typeof beginStaticSiteBundleVersionUploadSession>[4]
+  >,
+) {
+  const begun = await beginStaticSiteBundleVersionUploadSession(
+    db,
+    user,
+    skillId,
+    keyId,
+    options,
+  )
+  if (begun.kind === 'copy-forbidden') return { kind: 'not-a-skill' } as const
+  if (begun.kind === 'not-found')
+    return await refuseSkillWrite(db, user, skillId)
+  if (begun.kind !== 'ok') return begun
+  return { kind: 'ok', target: 'version', session: begun.session } as const
 }
