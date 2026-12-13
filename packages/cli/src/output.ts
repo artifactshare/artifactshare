@@ -466,8 +466,8 @@ function skillCopyHumanOutput(data: unknown): string {
       ? 'Only you can open it.'
       : 'Members of its project can open it.'
   const lead = data.created
-    ? `Made your own copy of ${from} as "${data.name}". ${where}`
-    : `You already copied ${from} as "${data.name}". ${where}`
+    ? `Made your own copy of ${from}. ${where}`
+    : `You already copied ${from}. ${where}`
   return [
     lead,
     'Later versions of the original do not reach the copy.',

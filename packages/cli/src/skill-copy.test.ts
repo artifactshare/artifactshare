@@ -144,7 +144,7 @@ test('skill copy for people says who can open the copy, that the original does n
   const [made, again] = write.mock.calls.map((call) => String(call[0]))
   expect(made).toBe(
     [
-      'Made your own copy of "weekly-report" v4 as "weekly-report". Only you can open it.',
+      'Made your own copy of "weekly-report" v4. Only you can open it.',
       'Later versions of the original do not reach the copy.',
       'https://artifactshare.test/a/cpy1234567',
       '',
@@ -155,6 +155,6 @@ test('skill copy for people says who can open the copy, that the original does n
     ].join('\n'),
   )
   expect(again).toMatch(
-    /^You already copied "weekly-report" v4 as "weekly-report"\./u,
+    /^You already copied "weekly-report" v4\. Only you can open it\./u,
   )
 })
