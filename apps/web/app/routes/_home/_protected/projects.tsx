@@ -16,7 +16,6 @@ import { HomeListBreadcrumb } from '~/components/app/home-list-breadcrumb'
 import { Button } from '~/components/ui/button'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
-import { parseForm } from '~/lib/form'
 import { validateForm } from '~/lib/forms'
 import { getLocale } from '~/lib/i18n.server'
 import { projectFormSchema } from '~/lib/project-form'
@@ -79,7 +78,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
   if (form.get('intent') === 'create-project')
     return createProject(request, user, form)
-  const submission = parseForm(form, ProjectMembershipFormSchema)
+  const submission = validateForm(
+    ProjectMembershipFormSchema,
+    parseSubmission(form).payload,
+  ).value
   if (!submission) throw new Response('Invalid form', { status: 400 })
   const db = createDb()
   const { intent, projectId } = submission

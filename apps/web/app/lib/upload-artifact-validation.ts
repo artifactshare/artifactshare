@@ -11,6 +11,12 @@ import { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 export { STATIC_SITE_UPLOAD_LIMITS } from '~/lib/product-contracts'
 const MAX_UPLOAD_BYTES = STATIC_SITE_UPLOAD_LIMITS.totalBytes
 const MAX_STATIC_SITE_FILE_BYTES = STATIC_SITE_UPLOAD_LIMITS.fileBytes
+const MEGABYTE = 1024 * 1024
+export const UPLOAD_LIMITS_IN_MEGABYTES = {
+  total: MAX_UPLOAD_BYTES / MEGABYTE,
+  file: MAX_STATIC_SITE_FILE_BYTES / MEGABYTE,
+  files: STATIC_SITE_UPLOAD_LIMITS.files,
+}
 const TEXT_EXTENSIONS = [...HTML_FILE_EXTENSIONS, ...MD_FILE_EXTENSIONS]
 const ALLOWED_EXTENSIONS = [
   ...TEXT_EXTENSIONS,
@@ -99,10 +105,23 @@ export function validateFiles(
     }
   }
   if (totalSize > MAX_UPLOAD_BYTES) return t('upload.error.tooLarge')
+  if (!staticSite && entries.length > 0 && totalSize === 0)
+    return t('upload.error.emptyFile')
   if (staticSite && !paths.some((path) => /^index\.(html|md)$/i.test(path))) {
-    return t('upload.error.missingEntrypoint')
+    return t(
+      isLooseFileDrop(files.map(rawUploadPath))
+        ? 'upload.error.looseFiles'
+        : 'upload.error.missingEntrypoint',
+    )
   }
   return null
+}
+
+function isLooseFileDrop(paths: ReadonlyArray<string>): boolean {
+  return (
+    paths.length > 1 &&
+    paths.every((path) => !path.includes('/') && !/^index\./i.test(path))
+  )
 }
 
 export function isStaticSiteUpload(files: ReadonlyArray<File>): boolean {

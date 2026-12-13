@@ -1,7 +1,8 @@
+import { parseSubmission } from '@conform-to/react/future'
 import { data } from 'react-router'
 import { z } from 'zod'
 import { analyticsConsentCookieHeader } from '~/lib/analytics-consent.server'
-import { parseFormBody } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import type { Route } from './+types/set-analytics-consent'
 
 const AnalyticsConsentFormSchema = z.object({
@@ -18,7 +19,10 @@ export async function action({ request }: Route.ActionArgs) {
       return data(null, { status: 403 })
   }
 
-  const submission = await parseFormBody(request, AnalyticsConsentFormSchema)
+  const submission = validateForm(
+    AnalyticsConsentFormSchema,
+    parseSubmission(await request.formData()).payload,
+  ).value
   if (!submission) return data(null, { status: 400 })
 
   return data(

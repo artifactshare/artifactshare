@@ -1,3 +1,4 @@
+import { parseSubmission } from '@conform-to/react/future'
 import {
   loadUsage,
   sharedOverageProjection,
@@ -11,7 +12,8 @@ import {
 } from '~/lib/settings-confirmation'
 import { z } from 'zod'
 import type { Route } from './+types/billing'
-import { parseForm, stringValue } from '~/lib/form'
+import { stringValue } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import { getLocale } from '~/lib/i18n.server'
 import { requireUser } from '~/middleware/context'
 import {
@@ -150,10 +152,7 @@ const BillingFormSchema = z.discriminatedUnion('intent', [
   z.object({
     intent: z.literal('checkout'),
     ...PlanSelectionFields,
-    currency: z
-      .enum(['jpy', 'usd', ''])
-      .optional()
-      .transform((value) => value || undefined),
+    currency: z.enum(['jpy', 'usd']).optional(),
   }),
   z.object({ intent: z.literal('change-plan'), ...PlanSelectionFields }),
   z.object({ intent: z.literal('portal') }),
@@ -164,7 +163,10 @@ type BillingSubmission = z.infer<typeof BillingFormSchema>
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
-  const submission = parseForm(form, BillingFormSchema)
+  const submission = validateForm(
+    BillingFormSchema,
+    parseSubmission(form).payload,
+  ).value
   const submit = () => submitBilling(request, context, intent, submission)
   return intent === 'change-plan' ? runConfirmedMutation(submit) : submit()
 }
@@ -183,7 +185,7 @@ async function submitBilling(
   request: Request,
   context: Route.ActionArgs['context'],
   intent: string,
-  submission: BillingSubmission | null,
+  submission: BillingSubmission | undefined,
 ) {
   const user = requireUser(context)
   const db = createDb()

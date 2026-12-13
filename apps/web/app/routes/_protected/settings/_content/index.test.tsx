@@ -109,12 +109,13 @@ import { action } from './index'
 import TeamMembersPage from './index'
 import BotsPage from './bots'
 import { MemberConfirmation } from '../+components/member-confirmation'
+import { NO_ASSET_TRANSFER } from '../+components/recipient-picker'
 import type { TeamContributor } from '~/lib/team-management'
 import type { WorkspaceBotRow } from '~/modules/membership'
 
 const viewer = sessionUser({ id: 'owner', workspaceId: 'workspace' })
 
-function postForm(fields: Record<string, string>) {
+function postForm(fields: Record<string, string> | [string, string][]) {
   const form = new URLSearchParams(fields)
   return new Request('https://artifactshare.com/settings', {
     method: 'POST',
@@ -286,6 +287,45 @@ describe('/settings role actions', () => {
       data: { ok: false, code: 'invalid', intent: 'grant-admin' },
       init: { status: 400 },
     })
+  })
+  test('a repeated recipient is invalid and removes no one', async () => {
+    services.removeWorkspaceMember.mockClear()
+    services.transferRemovedMemberAssets.mockClear()
+    const response = await action(
+      actionArgs({
+        request: postForm([
+          ['intent', 'remove-member'],
+          ['userId', 'target'],
+          ['recipientUserId', 'owner'],
+          ['recipientUserId', 'admin'],
+        ]),
+        user: viewer,
+      }),
+    )
+    expect(response).toMatchObject({
+      data: { ok: false, code: 'invalid', intent: 'remove-member' },
+      init: { status: 400 },
+    })
+    expect(services.removeWorkspaceMember).not.toHaveBeenCalled()
+    expect(services.transferRemovedMemberAssets).not.toHaveBeenCalled()
+  })
+  test('choosing no recipient removes the member without a transfer', async () => {
+    services.removeWorkspaceMember.mockResolvedValueOnce({ kind: 'ok' })
+    services.transferRemovedMemberAssets.mockClear()
+    const response = await action(
+      actionArgs({
+        request: postForm({
+          intent: 'remove-member',
+          userId: 'target',
+          recipientUserId: NO_ASSET_TRANSFER,
+        }),
+        user: viewer,
+      }),
+    )
+    expect(response).toMatchObject({
+      data: { ok: true, code: 'removed', intent: 'remove-member' },
+    })
+    expect(services.transferRemovedMemberAssets).not.toHaveBeenCalled()
   })
   test.each([
     ['grant-admin', 'grantWorkspaceAdmin'],

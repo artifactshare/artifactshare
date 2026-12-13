@@ -1,3 +1,4 @@
+import { parseSubmission } from '@conform-to/react/future'
 import { data as actionData } from 'react-router'
 import { z } from 'zod'
 import type { Route } from './+types/index'
@@ -8,7 +9,8 @@ import {
   runConfirmedMutation,
 } from '~/lib/settings-confirmation'
 import { isMemberConfirmation } from '../+components/member-confirmation'
-import { parseForm, stringValue } from '~/lib/form'
+import { stringValue } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import type { TeamMutationResult } from '~/lib/team-management'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
@@ -69,7 +71,9 @@ const MembersFormSchema = z.discriminatedUnion('intent', [
   z.object({
     intent: z.literal('remove-member'),
     userId: MemberIdSchema,
-    recipientUserId: AssetRecipientIdSchema.optional().catch(undefined),
+    recipientUserId: MemberIdSchema.optional().transform((id) =>
+      id === NO_ASSET_TRANSFER ? undefined : id,
+    ),
   }),
   z.object({
     intent: z.literal('transfer-removed-assets'),
@@ -81,7 +85,10 @@ const MembersFormSchema = z.discriminatedUnion('intent', [
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
-  const submission = parseForm(form, MembersFormSchema)
+  const submission = validateForm(
+    MembersFormSchema,
+    parseSubmission(form).payload,
+  ).value
   return runConfirmedMutation(async () => {
     const user = requireUser(context)
     if (!submission) return settingsFailure(intent, 'invalid')

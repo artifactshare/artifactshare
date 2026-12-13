@@ -20,9 +20,9 @@ import {
 import { UploadInitialGrants } from './upload-initial-grants'
 import {
   UploadArtifactDialog,
-  appendSlackNotificationPreference,
   shouldShowSlackNotification,
 } from './upload-artifact-dialog'
+import { appendSlackNotificationPreference } from './upload-request'
 
 vi.mock('react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router')>()),
@@ -298,7 +298,7 @@ describe('UploadArtifactDialog upload validation', () => {
     ).toBeNull()
   })
 
-  test('accepts static site files from drag and drop but rejects missing entrypoints', () => {
+  test('asks for one file when loose files without an entry are dropped, but names the entry for a folder', () => {
     expect(
       validateFiles(
         [
@@ -309,7 +309,29 @@ describe('UploadArtifactDialog upload validation', () => {
         ],
         t,
       ),
+    ).toBe('upload.error.looseFiles')
+    expect(
+      validateFiles(
+        [
+          fileWithRelativePath('style.css', 'site/style.css'),
+          fileWithRelativePath('app.js', 'site/app.js'),
+        ],
+        t,
+      ),
     ).toBe('upload.error.missingEntrypoint')
+  })
+
+  test('refuses an empty single file, but not an empty asset inside a site', () => {
+    expect(validateFiles([new File([], 'notes.md')], t)).toBe(
+      'upload.error.emptyFile',
+    )
+    expect(validateFiles([new File(['# hi'], 'notes.md')], t)).toBeNull()
+    expect(
+      validateFiles(
+        [new File(['<p>hi</p>'], 'index.html'), new File([], 'empty.css')],
+        t,
+      ),
+    ).toBeNull()
   })
 
   test('maps oversized bundles to the upload size error', () => {

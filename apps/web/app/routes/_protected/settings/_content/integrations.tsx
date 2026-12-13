@@ -1,3 +1,4 @@
+import { parseSubmission } from '@conform-to/react/future'
 import { data } from 'react-router'
 import { z } from 'zod'
 import { readSlackInstallFailure } from '~/lib/slack-install-notice.server'
@@ -7,7 +8,8 @@ import {
   runConfirmedMutation,
 } from '~/lib/settings-confirmation'
 import type { Route } from './+types/integrations'
-import { parseForm, stringValue } from '~/lib/form'
+import { stringValue } from '~/lib/form'
+import { validateForm } from '~/lib/forms'
 import { requireUser } from '~/middleware/context'
 import { createDb } from '~/services/db.server'
 import {
@@ -42,7 +44,10 @@ const IntegrationsFormSchema = z.object({
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData()
   const intent = stringValue(form.get('intent')) ?? ''
-  const submission = parseForm(form, IntegrationsFormSchema)
+  const submission = validateForm(
+    IntegrationsFormSchema,
+    parseSubmission(form).payload,
+  ).value
   const submit = async () => {
     const user = requireUser(context)
     if (!submission) return settingsFailure(intent, 'invalid')

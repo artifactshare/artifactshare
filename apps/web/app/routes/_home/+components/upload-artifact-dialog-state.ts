@@ -8,7 +8,6 @@ export interface UploadDialogState {
   visibility: EditableVisibility
   grantInput: string
   grantEmails: string[]
-  uploading: boolean
   defaultVisibility: EditableVisibility
   open: boolean
 }
@@ -24,7 +23,6 @@ export type UploadDialogAction =
   | { type: 'grant-input-changed'; value: string }
   | { type: 'grant-input-committed'; user: UserInfo; value?: string }
   | { type: 'grant-email-removed'; email: string }
-  | { type: 'uploading-changed'; uploading: boolean }
   | { type: 'grants-cleared' }
 
 export function createUploadDialogState({
@@ -39,7 +37,6 @@ export function createUploadDialogState({
     visibility: defaultVisibility,
     grantInput: '',
     grantEmails: [],
-    uploading: false,
     defaultVisibility,
     open,
   }
@@ -82,8 +79,6 @@ export function uploadDialogReducer(
         ...state,
         grantEmails: state.grantEmails.filter((item) => item !== action.email),
       }
-    case 'uploading-changed':
-      return { ...state, uploading: action.uploading }
     case 'grants-cleared':
       return {
         ...state,

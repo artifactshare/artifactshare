@@ -36,11 +36,11 @@ export async function signLinkOpsToken(
   return `${encoded}.${signature}`
 }
 
-export async function verifyLinkOpsToken(
+export async function readLinkOpsToken(
   token: string,
   secret: string,
   now = Date.now(),
-): Promise<LinkOpsTokenPayload | null> {
+): Promise<{ payload: LinkOpsTokenPayload; expired: boolean } | null> {
   const [encoded, signature] = token.split('.')
   if (!encoded || !signature) return null
   const expected = await hmacSha256Base64Url(secret, encoded)
@@ -66,13 +66,15 @@ export async function verifyLinkOpsToken(
     !Number.isSafeInteger(payload.exp)
   )
     return null
-  if (payload.exp <= Math.floor(now / 1000)) return null
   return {
-    purpose: 'link-ops',
-    shareableId: payload.shareableId,
-    credentialId: payload.credentialId,
-    source: { kind: payload.source.kind, id: payload.source.id },
-    exp: payload.exp,
+    payload: {
+      purpose: 'link-ops',
+      shareableId: payload.shareableId,
+      credentialId: payload.credentialId,
+      source: { kind: payload.source.kind, id: payload.source.id },
+      exp: payload.exp,
+    },
+    expired: payload.exp <= Math.floor(now / 1000),
   }
 }
 

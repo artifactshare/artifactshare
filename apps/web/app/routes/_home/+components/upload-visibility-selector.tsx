@@ -7,6 +7,8 @@ interface UploadVisibilitySelectorProps {
   visibility: EditableVisibility
   workspaceHd: string | null
   availableVisibilities: ReadonlyArray<EditableVisibility>
+  linkSharingAvailable: boolean
+  disabled: boolean
   t: Translator['t']
   onSelect: (visibility: EditableVisibility) => void
 }
@@ -16,6 +18,8 @@ export function UploadVisibilitySelector({
   visibility,
   workspaceHd,
   availableVisibilities,
+  linkSharingAvailable,
+  disabled,
   t,
   onSelect,
 }: UploadVisibilitySelectorProps) {
@@ -27,6 +31,12 @@ export function UploadVisibilitySelector({
       description={(v) =>
         t(`upload.visibility.${v}.sub`, { hd: workspaceHd ?? '—' })
       }
+      unavailable={(v) =>
+        v === 'link' && !linkSharingAvailable
+          ? t('upload.visibility.link.unavailable')
+          : undefined
+      }
+      disabled={disabled}
       onSelect={onSelect}
       ariaLabel={label}
     />
