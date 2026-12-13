@@ -89,6 +89,9 @@ export interface AuditEventEntry {
     resolutionScope?: string | null
     decisionStatus?: string | null
     stopReason?: string | null
+    skillVersion?: number | null
+    skillSource?: string | null
+    defaultLevel?: string | null
   }
 }
 

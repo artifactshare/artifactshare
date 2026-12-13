@@ -217,3 +217,65 @@ test.each([
     expect(html).toContain(`>${t('ja', 'team.tokens.cli.session')}<`)
   },
 )
+
+test.each([
+  {
+    locale: 'en',
+    lines: [
+      'minutes · v3 · From GitHub',
+      'minutes · Default for “Reports”',
+      'minutes · Workspace default',
+      'minutes · Specific → Company',
+    ],
+  },
+  {
+    locale: 'ja',
+    lines: [
+      'minutes · v3 · GitHub から',
+      'minutes · 「Reports」の既定',
+      'minutes · ワークスペースの既定',
+      'minutes · 個別共有 → 社内全員',
+    ],
+  },
+] as const)(
+  'names each skill change in words: $locale',
+  ({ locale, lines }) => {
+    language.locale = locale
+    try {
+      const html = renderActivity({
+        events: [
+          event('skill.version.publish', {
+            detail: { name: 'minutes', skillVersion: 3, skillSource: 'github' },
+          }),
+          event('skill.default.set', {
+            detail: {
+              name: 'minutes',
+              defaultLevel: 'project',
+              projectName: 'Reports',
+            },
+          }),
+          event('skill.default.clear', {
+            detail: { name: 'minutes', defaultLevel: 'workspace' },
+          }),
+          event('skill.visibility.change', {
+            detail: { name: 'minutes', from: 'private', to: 'workspace' },
+          }),
+        ],
+        total: 4,
+        page: 1,
+      })
+      for (const action of [
+        'skill.version.publish',
+        'skill.default.set',
+        'skill.default.clear',
+        'skill.visibility.change',
+      ] as const) {
+        expect(html).toContain(t(locale, `team.activity.action.${action}`))
+        expect(html).not.toContain(`${action}<`)
+      }
+      for (const line of lines) expect(html).toContain(`>${line}<`)
+    } finally {
+      language.locale = 'ja'
+    }
+  },
+)
