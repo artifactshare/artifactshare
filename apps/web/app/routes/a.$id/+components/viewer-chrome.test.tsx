@@ -133,11 +133,9 @@ vi.mock('../+hooks/use-remove-artifact', () => ({
 vi.mock('../+hooks/use-edit-title', () => ({
   useEditTitle: () => ({
     isEditing: false,
-    value: 'Demo',
     start: vi.fn(),
-    change: vi.fn(),
-    submit: vi.fn(),
-    cancel: vi.fn(),
+    stop: vi.fn(),
+    save: vi.fn(),
   }),
 }))
 
@@ -318,7 +316,7 @@ describe('ViewerChrome', () => {
     expect(copyButton).toContain('focus-visible:ring-3')
   })
 
-  test('renders the editable title as the page heading and a named button', () => {
+  test('names the page heading with the title and describes its button as the editor', () => {
     const html = renderChrome({
       artifact,
       user: {
@@ -331,8 +329,16 @@ describe('ViewerChrome', () => {
       renderType: 'html',
     })
 
-    expect(html).toContain('<h1 id="viewer-heading"')
-    expect(html).toContain('aria-label="Edit title: Demo"')
+    const page = new DOMParser().parseFromString(html, 'text/html')
+    const heading = page.querySelector('h1#viewer-heading')
+    const button = heading?.querySelector('button')
+    expect(heading?.textContent).toBe('Demo')
+    expect(button?.textContent).toBe('Demo')
+    expect(button?.hasAttribute('aria-label')).toBe(false)
+    const hint = page.getElementById(
+      button?.getAttribute('aria-describedby') ?? '',
+    )
+    expect(hint?.textContent).toBe('Edit title')
     expect(html).toContain('7 views')
     expect(html).not.toContain('role="button"')
   })

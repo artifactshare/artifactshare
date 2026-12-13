@@ -11,6 +11,10 @@ export function titleLength(input: string): number {
   return characterCount(input.trim())
 }
 
+export function titleCountVisible(length: number): boolean {
+  return length > MAX_TITLE_OVERRIDE_LENGTH - 40
+}
+
 export const titleOverrideValue = z
   .string()
   .nullable()

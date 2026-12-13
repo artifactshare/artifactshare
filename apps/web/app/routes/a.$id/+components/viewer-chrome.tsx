@@ -11,7 +11,7 @@ import {
   PuzzlePieceIcon,
   StackIcon,
 } from '@phosphor-icons/react'
-import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { useT } from '~/hooks/use-t'
@@ -66,6 +66,7 @@ import { useRelativeTime } from '~/components/app/render-clock'
 import type { GrantEntry } from '~/modules/sharing'
 import { viewerReturnTo } from '~/lib/viewer-return'
 import { useEditTitle } from '../+hooks/use-edit-title'
+import { ViewerTitle } from './viewer-title'
 import { buildShareableUrl } from '~/lib/share-url'
 import { useSharingRecoverySignal } from '~/hooks/use-sharing-recovery-signal'
 import { AnonymousViewerSignInControl } from './anonymous-viewer-sign-in'
@@ -106,15 +107,9 @@ const collapsedTopbarClassName =
   'invisible h-0 min-h-0 overflow-hidden border-b-transparent py-0 opacity-0 -translate-y-1.5'
 const titleClassName =
   'flex min-w-0 flex-auto flex-col gap-0.5 max-w-[var(--max-width-viewer-title)] max-nav:max-w-none max-nav:flex-1 max-phone:col-start-2 max-phone:row-span-2 max-phone:self-center max-phone:gap-px'
+const titleBlockClassName = (editing: boolean) =>
+  cn(titleClassName, editing && 'max-phone:col-span-2')
 const titleRowClassName = 'flex min-w-0 items-center gap-1.5'
-const headingClassName =
-  'm-0 min-w-0 flex-1 [font:inherit] max-phone:overflow-hidden'
-const nameClassName =
-  'line-clamp-2 overflow-hidden text-sm leading-(--lh-snug) font-medium break-all max-phone:block max-phone:w-full max-phone:max-w-full max-phone:truncate max-phone:break-normal'
-const editableNameClassName =
-  'h-auto min-h-0 justify-start rounded-[var(--r-sm)] p-0 px-1 py-px -m-px text-left text-sm leading-(--lh-snug) font-medium whitespace-normal text-inherit hover:bg-accent focus-visible:border-transparent [&_svg]:hidden'
-const titleInputClassName =
-  'h-7 w-[var(--width-viewer-title-input)] min-w-title-input-min rounded-[var(--r-sm)] border border-input bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 max-phone:w-full max-phone:min-w-0'
 const metaClassName =
   'inline-flex min-w-0 items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-muted-foreground max-phone:max-w-full max-phone:gap-1'
 const projectClassName =
@@ -320,24 +315,10 @@ export function ViewerChrome({
     artifact.canReplaceFile ? 'vw.versionHistory' : 'vw.versionHistoryReadonly',
   )
   const title = displayTitle(artifact)
-  const editTitle = useEditTitle(artifact.id, editableTitle(artifact))
-  const titleInputRef = useRef<HTMLInputElement | null>(null)
-  const titleButtonRef = useRef<HTMLButtonElement | null>(null)
+  const editTitle = useEditTitle(artifact.id)
   const moreButtonRef = useRef<HTMLButtonElement | null>(null)
   const viewerListEntryRef = useRef<HTMLButtonElement | null>(null)
   const commentsButtonRef = useRef<HTMLButtonElement | null>(null)
-  const previousEditingRef = useRef(editTitle.isEditing)
-
-  useLayoutEffect(() => {
-    const wasEditing = previousEditingRef.current
-    previousEditingRef.current = editTitle.isEditing
-    if (editTitle.isEditing) {
-      titleInputRef.current?.focus()
-      titleInputRef.current?.select()
-      return
-    }
-    if (wasEditing) titleButtonRef.current?.focus()
-  }, [editTitle.isEditing])
 
   return (
     <>
@@ -354,14 +335,16 @@ export function ViewerChrome({
           appOrigin={appOrigin}
           className="max-phone:row-span-2 max-phone:self-center"
         />
-        <div data-gap-audit-exempt className={titleClassName}>
+        <div
+          data-gap-audit-exempt
+          className={titleBlockClassName(editTitle.isEditing)}
+        >
           <div className={titleRowClassName}>
             <FileTypeIcon kind={artifact.artifactKind} size="sm" />
             <ViewerTitle
               canEditTitle={canEditTitle}
               editTitle={editTitle}
-              titleInputRef={titleInputRef}
-              titleButtonRef={titleButtonRef}
+              current={editableTitle(artifact)}
               title={title}
             />
           </div>
@@ -391,6 +374,7 @@ export function ViewerChrome({
         <div className="max-viewer:hidden flex-1" />
         <ViewerActions
           bodyHref={bodyHref}
+          hiddenOnPhone={editTitle.isEditing}
           appOrigin={appOrigin}
           analyticsMode={analyticsMode}
           artifactId={artifact.id}
@@ -820,6 +804,7 @@ function ViewerVisibilityDialog({
 
 interface ViewerActionsProps {
   bodyHref?: string
+  hiddenOnPhone: boolean
   appOrigin?: string
   analyticsMode: 'enabled' | 'disabled'
   artifactId: string
@@ -865,6 +850,7 @@ interface ViewerActionsProps {
 function ViewerActions(props: ViewerActionsProps) {
   const {
     bodyHref,
+    hiddenOnPhone,
     visibility: { current: currentVisibility, hasDirectGrants, linkSuspended },
     appOrigin,
     analyticsMode,
@@ -904,7 +890,7 @@ function ViewerActions(props: ViewerActionsProps) {
   )
 
   return (
-    <div className={actionsClassName}>
+    <div className={cn(actionsClassName, hiddenOnPhone && 'max-phone:hidden')}>
       {presence.length > 0 ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1077,70 +1063,6 @@ function viewerChromeCapabilities(
     canEditTitle,
     canMove,
   }
-}
-
-function ViewerTitle({
-  canEditTitle,
-  editTitle,
-  titleInputRef,
-  titleButtonRef,
-  title,
-}: {
-  canEditTitle: boolean
-  editTitle: ReturnType<typeof useEditTitle>
-  titleInputRef: RefObject<HTMLInputElement | null>
-  titleButtonRef: RefObject<HTMLButtonElement | null>
-  title: string
-}) {
-  const { t } = useT()
-  return canEditTitle ? (
-    editTitle.isEditing ? (
-      <h1 id="viewer-heading" className={headingClassName}>
-        <input
-          ref={titleInputRef}
-          className={titleInputClassName}
-          type="text"
-          value={editTitle.value}
-          maxLength={200}
-          aria-label={t('vw.editTitleInputLabel')}
-          placeholder={t('vw.titleEditPlaceholder')}
-          onChange={(event) => editTitle.change(event.currentTarget.value)}
-          onBlur={() => {
-            void editTitle.submit()
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              void editTitle.submit()
-            } else if (event.key === 'Escape') {
-              event.preventDefault()
-              editTitle.cancel()
-            }
-          }}
-        />
-      </h1>
-    ) : (
-      <h1 id="viewer-heading" className={headingClassName}>
-        <Button
-          ref={titleButtonRef}
-          type="button"
-          variant="ghost"
-          className={cn(nameClassName, editableNameClassName)}
-          title={title}
-          aria-label={t('vw.editTitleLabel', { title })}
-          onClick={editTitle.start}
-        >
-          {title}
-        </Button>
-      </h1>
-    )
-  ) : (
-    <h1 id="viewer-heading" className={headingClassName}>
-      <span className={nameClassName} title={title}>
-        {title}
-      </span>
-    </h1>
-  )
 }
 
 function ViewerLinkBanners({

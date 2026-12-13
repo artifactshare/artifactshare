@@ -41,6 +41,7 @@ import { VisibilityDialog } from '../../a.$id/+components/visibility-dialog'
 import type { FileRowData } from '~/lib/file-row-data'
 import {
   saveTitleOverride,
+  titleCountVisible,
   titleLength,
   titleOverrideError,
   titleOverrideFormSchema,
@@ -146,8 +147,6 @@ export function FileRowDialogs({
   return <ListRemoveDialog file={file} onOpenChange={handleOpenChange} />
 }
 
-const RENAME_FIELD_LIMIT_NEAR = MAX_TITLE_OVERRIDE_LENGTH - 40
-
 function RenameDialog({
   file,
   opener,
@@ -203,7 +202,7 @@ function RenameDialog({
   const field = fields.title
   const fieldError = field.errors?.[0]
   const error = fieldError ?? form.errors?.[0]
-  const showCount = length > RENAME_FIELD_LIMIT_NEAR
+  const showCount = titleCountVisible(length)
   const countId = `${field.id}-count`
   const close = () => {
     if (!pending) onClose()
