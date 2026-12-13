@@ -286,6 +286,59 @@ test('counts and lists only the files made with the skill that the viewer can op
   ).toBe(1)
 })
 
+function readDaysAgo(userId: string, skillId: string, days: number) {
+  const sqlite = sqliteRef.current!
+  const { version } = sqlite
+    .prepare(
+      'SELECT current_version_id AS version FROM shareables WHERE id = ?',
+    )
+    .get(skillId) as { version: string }
+  sqlite
+    .prepare(
+      "INSERT INTO skill_reads (id, user_id, skill_shareable_id, version_id, surface, read_at) VALUES (?, ?, ?, ?, 'cli', ?)",
+    )
+    .run(
+      `read-${userId}-${skillId}-${days}`,
+      userId,
+      skillId,
+      version,
+      new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString(),
+    )
+}
+
+test('names who posted each skill and counts the people who read it in the last 30 days', async () => {
+  const notes = await publishSkillFolder(owner, folder('notes'))
+  setVisibility(notes.id, 'workspace')
+  const quiet = await publishSkillFolder(member, folder('quiet'))
+  setVisibility(quiet.id, 'workspace')
+  await readSkill(owner, notes.id)
+  await readSkill(owner, notes.id)
+  await readSkill(member, notes.id)
+  readDaysAgo('u3', notes.id, 29)
+  readDaysAgo('u3', quiet.id, 31)
+
+  const forMember = await skillCatalog(db, viewer(member))
+  expect(
+    forMember.skills.map(({ name, ownerName, mine, recentUserCount }) => ({
+      name,
+      ownerName,
+      mine,
+      recentUserCount,
+    })),
+  ).toEqual([
+    { name: 'notes', ownerName: 'u1', mine: false, recentUserCount: 3 },
+    { name: 'quiet', ownerName: 'u2', mine: true, recentUserCount: 0 },
+  ])
+
+  readDaysAgo('u1', quiet.id, 1)
+  const detail = await skillCatalogDetail(db, viewer(owner), quiet.id)
+  expect(detail?.skill).toMatchObject({
+    ownerName: 'u2',
+    mine: false,
+    recentUserCount: 1,
+  })
+})
+
 test('gives the SKILL.md body without its frontmatter, and nothing for a skill the viewer cannot open', async () => {
   const draft = await publishSkillFolder(owner, folder('draft'))
   const detail = await skillCatalogDetail(db, viewer(owner), draft.id)

@@ -21,9 +21,11 @@ const DATA: SkillDetailPageData = {
     updatedAt: '2026-12-01T00:00:00.000Z',
     hasScripts: true,
     mine: true,
+    ownerName: 'Tanaka',
     audience: { kind: 'project', project: SALES },
     defaults: [{ kind: 'user' }, { kind: 'project', project: SALES }],
     madeCount: 2,
+    recentUserCount: 4,
   },
   chain: {
     project: null,

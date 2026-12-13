@@ -23,9 +23,11 @@ function entry(
     updatedAt: '2026-12-01T00:00:00.000Z',
     hasScripts: false,
     mine: false,
+    ownerName: 'Sato',
     audience: { kind: 'workspace' },
     defaults: [],
     madeCount: 0,
+    recentUserCount: 0,
     ...overrides,
   }
 }
