@@ -22,6 +22,7 @@ import { isPrefetchRequest } from '~/lib/prefetch-request.server'
 import {
   anonymousLinkLowTrust,
   getRequesterAccessRequestStatus,
+  linkAppealState,
   listGrants,
   type GrantEntry,
   logLinkAbuseSignalFailure,
@@ -32,6 +33,7 @@ import {
   type ArtifactText,
 } from '~/services/artifact/artifact-text.server'
 import { linkViewerHistoryUrl } from '~/lib/link-viewer-history'
+import type { LinkAppealState } from '~/lib/link-appeal'
 import { signSandboxUrl } from '~/lib/sandbox-token'
 import { normalizeWorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import {
@@ -126,6 +128,7 @@ interface ArtifactSummary {
   linkSuspended: boolean
   linkSuspendedReason: string | null
   canAppealLinkSuspension: boolean
+  linkAppeal: LinkAppealState | null
   linkSharingAvailable: boolean
   linkExpiryDefaultDays: number | null
   linkExpiryMaxDays: number | null
@@ -587,6 +590,14 @@ export async function loader({
     ? Number(viewerListStats?.viewerCount ?? 0)
     : 0
   const canMove = isOwner || commentAccess.isWorkspaceAdmin
+  const linkAppeal =
+    isOwner && linkAccess?.kind === 'suspended'
+      ? await linkAppealState(db, {
+          shareableId: shareable.id,
+          suspendedAt: linkAccess.suspendedAt,
+          now: accessNow,
+        })
+      : null
   const ownerName = shareable.owner_name
   const ownerKind = shareable.owner_kind
   const ownerInitial = getOwnerInitial(ownerName, shareable.owner_email)
@@ -630,6 +641,7 @@ export async function loader({
     linkSuspendedReason:
       isOwner && linkAccess?.kind === 'suspended' ? linkAccess.reason : null,
     canAppealLinkSuspension: isOwner,
+    linkAppeal,
     linkSharingAvailable: linkPolicy.linkSharingEnabled,
     linkExpiryDefaultDays: linkPolicy.linkExpiryDefaultDays,
     linkExpiryMaxDays: linkPolicy.linkExpiryMaxDays,
@@ -1036,6 +1048,7 @@ async function buildLinkAnonymousResponse(
     linkSuspended: false,
     linkSuspendedReason: null,
     canAppealLinkSuspension: false,
+    linkAppeal: null,
     linkSharingAvailable: false,
     linkExpiryDefaultDays: null,
     linkExpiryMaxDays: null,

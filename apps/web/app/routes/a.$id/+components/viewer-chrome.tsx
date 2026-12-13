@@ -16,9 +16,11 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { useT } from '~/hooks/use-t'
 import { copyShareUrl } from '~/lib/clipboard'
+import type { LinkAppealState } from '~/lib/link-appeal'
 import { isOrgWorkspace, type UserInfo } from '~/lib/user'
 import { shortVisibilityLabelKey } from '~/lib/visibility-labels'
 import { LinkOriginInfo } from './link-origin-info'
+import { SuspendedLinkBanner } from './suspended-link-banner'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -70,7 +72,6 @@ import { ViewerTitle } from './viewer-title'
 import { buildShareableUrl } from '~/lib/share-url'
 import { useSharingRecoverySignal } from '~/hooks/use-sharing-recovery-signal'
 import { AnonymousViewerSignInControl } from './anonymous-viewer-sign-in'
-import { Textarea } from '~/components/ui/textarea'
 
 interface ViewerPresence {
   id: string
@@ -160,6 +161,7 @@ interface ViewerChromeProps {
     linkSuspended?: boolean
     linkSuspendedReason?: string | null
     canAppealLinkSuspension?: boolean
+    linkAppeal?: LinkAppealState | null
     linkSharingAvailable?: boolean
     linkExpiryDefaultDays?: number | null
     linkExpiryMaxDays?: number | null
@@ -678,75 +680,6 @@ function ExpiredLinkBanner({
   )
 }
 
-function SuspendedLinkBanner({
-  shareableId,
-  reason,
-}: {
-  shareableId: string
-  reason: string | null
-}) {
-  const { t } = useT()
-  const [message, setMessage] = useState('')
-  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
-
-  const appeal = async () => {
-    setState('sending')
-    try {
-      const response = await fetch(
-        `/api/shareables/${encodeURIComponent(shareableId)}/appeal`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message }),
-        },
-      )
-      if (!response.ok) {
-        toast.error(t('visibilityDialog.link.appealError'))
-        setState('idle')
-        return
-      }
-      toast.success(t('visibilityDialog.link.appealSent'))
-      setState('sent')
-    } catch {
-      toast.error(t('visibilityDialog.link.appealError'))
-      setState('idle')
-    }
-  }
-
-  return (
-    <div className="border-warning/40 bg-warning-soft relative z-[var(--z-topbar-raised)] space-y-2 border-b px-3 py-2 text-sm">
-      <p>
-        {t('visibilityDialog.link.suspended')}
-        {reason ? (
-          <> {t('visibilityDialog.link.suspendedReason', { reason })}</>
-        ) : null}
-      </p>
-      {state !== 'sent' ? (
-        <div className="flex items-end gap-2">
-          <Textarea
-            aria-label={t('visibilityDialog.link.appeal')}
-            placeholder={t('visibilityDialog.link.appealPlaceholder')}
-            value={message}
-            maxLength={1000}
-            rows={2}
-            onChange={(event) => setMessage(event.target.value)}
-            className="bg-background"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={state === 'sending' || message.trim().length === 0}
-            onClick={() => void appeal()}
-          >
-            {t('visibilityDialog.link.appealSend')}
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 function ViewerVisibilityDialog({
   artifact,
   open,
@@ -1080,6 +1013,7 @@ function ViewerLinkBanners({
         <SuspendedLinkBanner
           shareableId={artifact.id}
           reason={artifact.linkSuspendedReason ?? null}
+          appeal={artifact.linkAppeal ?? null}
         />
       ) : null}
       {user && artifact.linkExpired && !artifact.linkSuspended ? (

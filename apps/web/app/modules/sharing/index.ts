@@ -36,6 +36,7 @@ export {
 } from './link-sharing.server'
 export {
   appealLinkSuspension,
+  linkAppealState,
   LINK_SUSPENSION_REASON_MAX,
   linkSuspensionState,
   type LinkSuspensionState,

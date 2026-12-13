@@ -16,7 +16,12 @@ export type LinkAccessResult =
   | { kind: 'not-found' }
   | { kind: 'disabled' }
   | { kind: 'expired' }
-  | { kind: 'suspended'; reason: string | null; expired: boolean }
+  | {
+      kind: 'suspended'
+      reason: string | null
+      expired: boolean
+      suspendedAt: string
+    }
 
 export async function checkAnonymousLinkAccess(
   db: Kysely<DB>,
@@ -52,6 +57,7 @@ export async function checkAnonymousLinkAccess(
       kind: 'suspended',
       reason: row.link_suspended_reason ?? null,
       expired,
+      suspendedAt: row.link_suspended_at,
     }
   if (expired) return { kind: 'expired' }
   return { kind: 'allowed', policy, linkExpiresAt }

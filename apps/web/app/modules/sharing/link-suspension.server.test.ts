@@ -21,6 +21,7 @@ vi.mock('cloudflare:workers', () => ({
 import { checkAnonymousLinkAccess } from '~/modules/access'
 import {
   appealLinkSuspension,
+  linkAppealState,
   linkSuspensionState,
   resumeLink,
   sendOwnerNotice,
@@ -210,6 +211,7 @@ describe('link suspension', () => {
       kind: 'suspended',
       reason: 'Phishing form',
       expired: false,
+      suspendedAt: '2026-09-07T01:00:00.000Z',
     })
     expect(await linkSuspensionState(db, 'linked0001')).toMatchObject({
       suspendedAt: '2026-09-07T01:00:00.000Z',
@@ -265,6 +267,34 @@ describe('link suspension', () => {
         },
       ),
     ).toEqual({ kind: 'cooldown' })
+    const suspendedAt = '2026-09-07T01:00:00.000Z'
+    expect(
+      await linkAppealState(db, {
+        shareableId: 'linked0001',
+        suspendedAt,
+        now: '2026-09-07T02:00:30.000Z',
+      }),
+    ).toEqual({ sentAt: null, canSendAgain: false })
+    expect(
+      await linkAppealState(db, {
+        shareableId: 'linked0001',
+        suspendedAt,
+        now: '2026-09-07T02:30:00.000Z',
+      }),
+    ).toEqual({ sentAt: '2026-09-07T02:00:00.000Z', canSendAgain: false })
+    expect(
+      await linkAppealState(db, {
+        shareableId: 'linked0001',
+        suspendedAt,
+        now: '2026-09-07T03:00:00.000Z',
+      }),
+    ).toEqual({ sentAt: '2026-09-07T02:00:00.000Z', canSendAgain: true })
+    expect(
+      await linkAppealState(db, {
+        shareableId: 'linked0001',
+        suspendedAt: '2026-09-07T02:00:00.001Z',
+      }),
+    ).toBeNull()
 
     expect(
       await resumeLink(db, {

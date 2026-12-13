@@ -5,7 +5,10 @@ import type { BillingPlan } from '~/lib/billing-prices'
 import { runD1Batch, runD1BatchWithResults } from '~/lib/d1-batch.server'
 import { nowIso } from '~/lib/datetime'
 import { displayTitle } from '~/lib/display-title'
-import { LINK_APPEAL_MESSAGE_MAX } from '~/lib/link-appeal'
+import {
+  LINK_APPEAL_MESSAGE_MAX,
+  type LinkAppealState,
+} from '~/lib/link-appeal'
 import { APEX_HOST, apexManageUrl } from '~/lib/hosts'
 import { constantTimeEqual, hmacSha256Base64Url } from '~/lib/hmac'
 import type { LinkOpsTokenPayload } from '~/lib/link-ops-token'
@@ -16,6 +19,7 @@ import { warnWorkerLog } from '~/lib/worker-log-contract'
 
 export const LINK_SUSPENSION_REASON_MAX = 300
 const APPEAL_COOLDOWN_MS = 60 * 60 * 1000
+const APPEAL_TIME_SHOWN_AFTER_MS = 60 * 1000
 
 export type LinkSuspensionState = {
   shareableId: string
@@ -449,6 +453,27 @@ export async function resumeLink(
     now: args.now ?? nowIso(),
     notify: args.notify ?? sendOwnerNotice,
   })
+}
+
+export async function linkAppealState(
+  db: Kysely<DB>,
+  args: { shareableId: string; suspendedAt: string; now?: string },
+): Promise<LinkAppealState | null> {
+  const latest = await db
+    .selectFrom('activities')
+    .select('created_at')
+    .where('shareable_id', '=', args.shareableId)
+    .where('type', '=', 'link_appealed')
+    .where('created_at', '>=', args.suspendedAt)
+    .orderBy('created_at', 'desc')
+    .limit(1)
+    .executeTakeFirst()
+  if (!latest) return null
+  const age = Date.parse(args.now ?? nowIso()) - Date.parse(latest.created_at)
+  return {
+    sentAt: age < APPEAL_TIME_SHOWN_AFTER_MS ? null : latest.created_at,
+    canSendAgain: age >= APPEAL_COOLDOWN_MS,
+  }
 }
 
 export async function appealLinkSuspension(

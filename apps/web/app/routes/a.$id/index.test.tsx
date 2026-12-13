@@ -569,9 +569,46 @@ describe('/a/:id loader', () => {
       linkSuspended: true,
       linkSuspendedReason: 'private operator reason',
       canAppealLinkSuspension: true,
+      linkAppeal: null,
       linkSharingAvailable: true,
       linkExpiryDefaultDays: 30,
       linkExpiryMaxDays: null,
+    })
+  })
+
+  test('tells the owner about a review they already asked for during this suspension', async () => {
+    const { sqlite } = seedViewerWorld()
+    sqlite.exec(
+      `UPDATE shareables SET visibility = 'link',
+         link_suspended_at = '2026-09-08T00:00:00.000Z'
+         WHERE id = '${ARTIFACT}'`,
+    )
+    const appeal = sqlite.prepare(
+      `INSERT INTO activities (
+        id, workspace_id, type, shareable_id, actor_user_id, subject_id,
+        payload, created_at
+      ) VALUES (?, 'ws1', 'link_appealed', ?, 'u1', ?, '{"message":"m"}', ?)`,
+    )
+    appeal.run(
+      'appeal-before',
+      ARTIFACT,
+      'subject-before',
+      '2026-09-07T00:00:00.000Z',
+    )
+    appeal.run(
+      'appeal-during',
+      ARTIFACT,
+      'subject-during',
+      '2026-09-08T02:00:00.000Z',
+    )
+
+    const ownerResult = await openViewer(viewerSession().context)
+
+    expect(ownerResult.kind).toBe('ok')
+    if (ownerResult.kind !== 'ok') return
+    expect(ownerResult.artifact.linkAppeal).toEqual({
+      sentAt: '2026-09-08T02:00:00.000Z',
+      canSendAgain: true,
     })
   })
 
