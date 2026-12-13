@@ -129,6 +129,7 @@ export type CliCommand =
   | 'skill show'
   | 'skill maintainers'
   | 'skill transfer'
+  | 'skill restore'
   | 'skill init'
   | 'move'
   | 'ai-tools'

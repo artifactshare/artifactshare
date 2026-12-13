@@ -58,7 +58,16 @@ export const SUBCOMMANDS: Record<string, readonly string[]> = {
   profiles: ['list', 'use', 'import-token', 'delete'],
   projects: ['list', 'create', 'edit'],
   'ai-tools': ['install', 'list', 'update', 'remove', 'ensure'],
-  skill: ['publish', 'get', 'file', 'path', 'default', 'transfer', 'init'],
+  skill: [
+    'publish',
+    'get',
+    'file',
+    'path',
+    'default',
+    'transfer',
+    'restore',
+    'init',
+  ],
   config: ['get', 'set', 'unset'],
   preview: ['start', 'next', 'done', 'reply', 'history', 'stop'],
 }

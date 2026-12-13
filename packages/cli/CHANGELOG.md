@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.33.0 - 2026-12-13
+
+- Put an earlier version of a skill back with `skill restore <skill> --skill-version <n>`. Its files become a new version at the same URL, so version numbers keep going up and no version is deleted; nothing is uploaded again. Every AI that uses the skill reads it from its next `skill get`. Restoring the files the current version already has changes nothing (`data.changed: false`). A skill that follows a GitHub folder is pinned to the restored version so the next commit does not replace it (`data.stopped_following: true`); follow again from the skill page or with `skill publish github:<repository>/<path> --to <skill> --follow`. Only the skill's owner, its maintainers, and workspace admins can restore it. New error code: `skill_version_not_found`.
+
 ## 0.32.0 - 2026-12-13
 
 - Hand a skill to another member or bot of its workspace with `skill transfer <skill> --to <email or user ID>`. Only the owner and workspace admins can, and the new owner must be able to open the skill. The previous owner stays a maintainer unless you pass `--no-keep`. The skill's defaults, versions, and sharing stay, a skill that follows a GitHub folder keeps following it under the new owner, and the new owner's `skill publish` of the same name adds a version to it. `--json` returns what `skill maintainers list` returns, plus `data.changed`, `data.previous_owner`, and `data.kept_previous`. New error codes: `skill_recipient_not_found`, `skill_recipient_cannot_open`, and `skill_recipient_needs_project` (a bot cannot own a skill kept only for its owner).

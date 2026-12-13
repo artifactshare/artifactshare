@@ -60,6 +60,7 @@ import {
   skillShowRunner,
   skillMaintainersRunner,
   skillTransferRunner,
+  skillRestoreRunner,
   skillInitRunner,
   updateRunner,
   appendRunner,
@@ -2390,6 +2391,48 @@ Common failures:
   target_not_found              The skill is not one this account can open; run skill list`,
 })
 
+const skillRestoreDefinition = define({
+  name: 'restore',
+  description:
+    'Put an earlier version of a skill back: its files become a new version, and every AI that uses the skill reads them from its next request.',
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    skill: {
+      type: 'positional',
+      required: false,
+      description: 'Skill ID or URL, from skill list',
+    },
+    skillVersion: {
+      type: 'string',
+      toKebab: true,
+      description: 'Version number to put back, as the skill page lists it',
+    },
+  },
+  examples: `npx --yes @artifactshare/cli skill restore <skill-id> --skill-version 1 --json
+
+The files of that version are posted again as a new version at the same URL,
+so version numbers keep going up and no version is deleted. Nothing is
+uploaded again: the new version reuses the stored files. Every AI that uses
+the skill reads data.version_number from its next skill get. When the current
+version already has those files, nothing changes: data.changed is false.
+data.restored_from is the version you put back.
+
+A skill that follows a GitHub folder is pinned to the restored version, so the
+next commit does not replace it: data.stopped_following is true and
+data.source.follows is false. To follow new commits again, choose "Follow new
+commits" on the skill page, or publish the folder again:
+  npx --yes @artifactshare/cli skill publish github:<repository>/<path> --to <skill-id> --follow --json
+
+Only the skill's owner, its maintainers, and workspace admins can restore it,
+signed in as themselves: agent credentials are refused with scope-denied.
+
+Common failures:
+  skill_write_forbidden    Only the owner, maintainers, and workspace admins restore a skill; run skill maintainers list <skill>, then ask the owner
+  skill_version_not_found  No version has that number, or version retention removed it; run skill get <skill> --json
+  target_not_found         The skill is not one this account can open; run skill list`,
+})
+
 const skillInitDefinition = define({
   name: 'init',
   description:
@@ -2441,6 +2484,7 @@ const skillDefinition = define({
       skillMaintainersRunner,
     ),
     transfer: lazyCommand(skillTransferDefinition, skillTransferRunner),
+    restore: lazyCommand(skillRestoreDefinition, skillRestoreRunner),
     init: lazyCommand(skillInitDefinition, skillInitRunner),
   },
   examples: `npx --yes @artifactshare/cli skill list
