@@ -558,7 +558,10 @@ test('while the bot is being created the dialog holds, then the token shows once
       exact: true,
     })
     await expect.element(cancel).toHaveAttribute('aria-disabled', 'true')
-    const close = dialog.getByRole('button', { name: 'Close', exact: true })
+    const close = dialog.getByRole('button', {
+      name: t('common.close'),
+      exact: true,
+    })
     await expect.element(close).toHaveAttribute('aria-disabled', 'true')
 
     await userEvent.keyboard('{Enter}')

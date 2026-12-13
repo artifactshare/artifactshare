@@ -197,7 +197,7 @@ test('while the project is being created, the dialog stays open, the button keep
   const cancel = dialog().getByRole('button', { name: 'キャンセル' })
   await expect.element(cancel).toHaveAttribute('aria-disabled', 'true')
   await expect
-    .element(dialog().getByRole('button', { name: 'Close' }))
+    .element(dialog().getByRole('button', { name: '閉じる' }))
     .toHaveAttribute('aria-disabled', 'true')
   await expect.element(nameInput()).toHaveAttribute('readonly')
   expect(getComputedStyle(nameInput().element()).opacity).toBe('0.5')
