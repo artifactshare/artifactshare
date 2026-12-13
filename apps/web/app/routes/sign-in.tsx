@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useRouteLoaderData, useSearchParams } from 'react-router'
 import {
   AuthAlert,
@@ -13,11 +14,27 @@ import {
 } from '~/components/app/auth-card'
 import { LastUsedBadge } from '~/components/app/last-used-badge'
 import { SignInOptions } from '~/components/app/sign-in-options'
+import { SubmitButton } from '~/components/form/submit-button'
 import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
+import { useClientSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
-import { sendSignInOtp, signInWithOtp } from '~/lib/auth-client'
+import type { TKey } from '~/i18n/messages'
+import {
+  sendSignInOtp,
+  signInWithOtp,
+  type AuthFetchResult,
+} from '~/lib/auth-client'
+import { useForm } from '~/lib/forms'
+import {
+  sendCodeError,
+  signInCodeDigits,
+  signInCodeFormSchema,
+  signInEmailFormSchema,
+  verifyCodeError,
+} from '~/lib/sign-in-form'
+import { cn } from '~/lib/utils'
 import { oauthAuthorizePath } from '~/lib/mcp-metadata'
 import { safeInternalNext } from '~/lib/safe-next'
 import {
@@ -32,57 +49,46 @@ import { captureAuthAttempt } from '~/lib/analytics/auth-attempt.client'
 import { captureFirstTouch } from '~/lib/analytics/first-touch.client'
 import { artifactIdFromReturnPath } from '~/lib/analytics/first-touch'
 import { pageTitleMeta } from '~/lib/page-title'
-type Step = 'email' | 'code'
+type Step =
+  | { kind: 'email'; email: string }
+  | { kind: 'code'; email: string; resent: number }
 
-type FormState = {
-  step: Step
-  email: string
-  code: string
-  error: string | null
-  submitting: boolean
+type PendingAction = 'send' | 'verify' | 'resend'
+type Submission = ReturnType<typeof useClientSubmitLock<PendingAction>>
+
+const busyLinkClassName =
+  'aria-disabled:pointer-events-none aria-disabled:opacity-50'
+
+async function authFailure(request: () => Promise<AuthFetchResult>) {
+  try {
+    return (await request()).error ?? null
+  } catch {
+    return 'offline' as const
+  }
 }
 
-type FormAction =
-  | { type: 'setEmail'; email: string }
-  | { type: 'setCode'; code: string }
-  | { type: 'submitStart' }
-  | { type: 'resendStart' }
-  | { type: 'submitFailed'; error: string }
-  | { type: 'codeSent' }
-  | { type: 'resendDone' }
-  | { type: 'changeEmail' }
-
-const INITIAL_STATE: FormState = {
-  step: 'email',
-  email: '',
-  code: '',
-  error: null,
-  submitting: false,
-}
-
-function formReducer(state: FormState, action: FormAction): FormState {
-  switch (action.type) {
-    case 'setEmail':
-      return { ...state, email: action.email }
-    case 'setCode':
-      return { ...state, code: action.code }
-    case 'submitStart':
-      return { ...state, submitting: true, error: null }
-    case 'resendStart':
-      return { ...state, submitting: true, error: null, code: '' }
-    case 'submitFailed':
-      return { ...state, submitting: false, error: action.error }
-    case 'codeSent':
-      return { ...state, submitting: false, step: 'code', error: null }
-    case 'resendDone':
-      return { ...state, submitting: false }
-    case 'changeEmail':
-      return { ...state, step: 'email', code: '', error: null }
+function useProblemFocus() {
+  const { t } = useT()
+  const [said, setSaid] = useState<{ problem: TKey; count: number } | null>(
+    null,
+  )
+  return {
+    announcement: said
+      ? `${t(said.problem)}${said.count % 2 === 0 ? ' ' : ''}`
+      : null,
+    clear: () => setSaid(null),
+    show(target: HTMLInputElement | HTMLButtonElement | null, problem: TKey) {
+      if (!target) return
+      if (document.activeElement === target)
+        setSaid((current) => ({ problem, count: (current?.count ?? 0) + 1 }))
+      else target.focus()
+      if (target instanceof HTMLInputElement) target.select()
+    },
   }
 }
 
 export default function SignIn() {
-  const { t, locale } = useT()
+  const { t } = useT()
   const [params] = useSearchParams()
   const rootData = useRouteLoaderData('root') as
     | {
@@ -94,13 +100,11 @@ export default function SignIn() {
 
   const isOAuth = params.has('client_id') && params.has('sig')
 
-  const [state, dispatch] = useReducer(formReducer, INITIAL_STATE)
-  const { step, email, code, error: formError, submitting } = state
-
+  const [step, setStep] = useState<Step>({ kind: 'email', email: '' })
+  const submission = useClientSubmitLock<PendingAction>()
+  const emailInputRef = useRef<HTMLInputElement>(null)
   const codeInputRef = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (step === 'code') codeInputRef.current?.focus()
-  }, [step])
+  const toggleRef = useRef<HTMLButtonElement>(null)
 
   const callbackURL = isOAuth
     ? `${oauthAuthorizePath}?${params.toString()}`
@@ -120,58 +124,26 @@ export default function SignIn() {
   const intent = signInIntent(params)
   const method = signInMethod(params, providerError)
   const [emailOpen, setEmailOpen] = useState(method === 'email')
-  const emailInputRef = useRef<HTMLInputElement>(null)
-  const toggleRef = useRef<HTMLButtonElement>(null)
-  const handleSendCode = async (e: FormEvent) => {
-    e.preventDefault()
-    dispatch({ type: 'submitStart' })
-    try {
-      const result = await sendSignInOtp(email)
-      if (result.error) {
-        dispatch({ type: 'submitFailed', error: t('signin.error.generic') })
-      } else {
-        captureAuthAttempt({
-          method: 'email',
-          callbackURL,
-          shouldLoadAnalytics:
-            rootData?.analyticsConsent?.shouldLoadAnalytics ?? false,
-        })
-        dispatch({ type: 'codeSent' })
-      }
-    } catch {
-      dispatch({ type: 'submitFailed', error: t('signin.error.generic') })
-    }
-  }
+  const sending = submission.pending === 'send'
 
-  const handleVerifyCode = async (e: FormEvent) => {
-    e.preventDefault()
-    dispatch({ type: 'submitStart' })
-    try {
-      const name = email.split('@')[0] ?? email
-      const result = await signInWithOtp(email, code.trim(), name)
-      if (result.error) {
-        dispatch({ type: 'submitFailed', error: t('signin.otp.invalid') })
-      } else {
-        // The OTP endpoint returns JSON (no redirect), so navigate ourselves.
-        window.location.href = callbackURL
-      }
-    } catch {
-      dispatch({ type: 'submitFailed', error: t('signin.error.generic') })
-    }
+  const showCodeStep = (email: string) => {
+    captureAuthAttempt({ method: 'email', callbackURL, shouldLoadAnalytics })
+    flushSync(() => setStep({ kind: 'code', email, resent: 0 }))
+    codeInputRef.current?.focus()
   }
-
-  const handleResend = async () => {
-    dispatch({ type: 'resendStart' })
-    try {
-      const result = await sendSignInOtp(email)
-      if (result.error) {
-        dispatch({ type: 'submitFailed', error: t('signin.error.generic') })
-      } else {
-        dispatch({ type: 'resendDone' })
-      }
-    } catch {
-      dispatch({ type: 'submitFailed', error: t('signin.error.generic') })
-    }
+  const showEmailStep = (email: string) => {
+    flushSync(() => setStep({ kind: 'email', email }))
+    emailInputRef.current?.focus()
+  }
+  const toggleEmail = () => {
+    if (sending) return
+    if (!emailOpen)
+      trackEvent(ANALYTICS_EVENTS.signUpStart, {
+        [ANALYTICS_PARAMS.method]: 'email',
+      })
+    flushSync(() => setEmailOpen(!emailOpen))
+    if (emailOpen) toggleRef.current?.focus()
+    else emailInputRef.current?.focus()
   }
 
   const { title, sub, providerErrorMessage } = signInCopy(
@@ -203,38 +175,17 @@ export default function SignIn() {
         <AuthAlert>{providerErrorMessage}</AuthAlert>
       ) : null}
 
-      {step === 'email' && (
+      {step.kind === 'email' && (
         <>
-          {formError ? <AuthAlert>{formError}</AuthAlert> : null}
-          {emailOpen && (
-            <form onSubmit={handleSendCode} noValidate>
-              <AuthFormStack>
-                <Field>
-                  <FieldLabel htmlFor="signin-email" className="sr-only">
-                    {t('signin.email.placeholder')}
-                  </FieldLabel>
-                  <Input
-                    ref={emailInputRef}
-                    id="signin-email"
-                    type="email"
-                    placeholder={t('signin.email.placeholder')}
-                    value={email}
-                    onChange={(e) =>
-                      dispatch({ type: 'setEmail', email: e.target.value })
-                    }
-                    required
-                    autoComplete="email"
-                  />
-                </Field>
-                <Button type="submit" disabled={maintenance || submitting}>
-                  {t('signin.otp.send')}
-                  <LastUsedBadge method="email" />
-                </Button>
-              </AuthFormStack>
-            </form>
-          )}
-
-          {!emailOpen && (
+          {emailOpen ? (
+            <SignInEmailForm
+              defaultEmail={step.email}
+              maintenance={maintenance}
+              submission={submission}
+              inputRef={emailInputRef}
+              onSent={showCodeStep}
+            />
+          ) : (
             <>
               <AuthProviders>{providers}</AuthProviders>
               <AuthDivider>{t('signin.or')}</AuthDivider>
@@ -246,19 +197,9 @@ export default function SignIn() {
               ref={toggleRef}
               type="button"
               variant="link"
-              className="min-h-11 text-sm"
-              onClick={() => {
-                if (emailOpen) {
-                  setEmailOpen(false)
-                  requestAnimationFrame(() => toggleRef.current?.focus())
-                } else {
-                  trackEvent(ANALYTICS_EVENTS.signUpStart, {
-                    [ANALYTICS_PARAMS.method]: 'email',
-                  })
-                  setEmailOpen(true)
-                  requestAnimationFrame(() => emailInputRef.current?.focus())
-                }
-              }}
+              className={cn('min-h-11 text-sm', busyLinkClassName)}
+              aria-disabled={sending || undefined}
+              onClick={toggleEmail}
             >
               {emailOpen
                 ? t('signin.email.collapse')
@@ -268,17 +209,21 @@ export default function SignIn() {
         </>
       )}
 
-      {step === 'code' && (
+      {step.kind === 'code' && (
         <SignInCodeForm
-          state={state}
+          email={step.email}
+          resent={step.resent}
           maintenance={maintenance}
+          submission={submission}
           inputRef={codeInputRef}
-          onSubmit={handleVerifyCode}
-          onResend={handleResend}
-          onCodeChange={(nextCode) =>
-            dispatch({ type: 'setCode', code: nextCode })
-          }
-          onChangeEmail={() => dispatch({ type: 'changeEmail' })}
+          onVerified={() => {
+            window.location.href = callbackURL
+          }}
+          onResent={() => {
+            flushSync(() => setStep({ ...step, resent: step.resent + 1 }))
+            codeInputRef.current?.focus()
+          }}
+          onChangeEmail={() => showEmailStep(step.email)}
         />
       )}
 
@@ -286,6 +231,94 @@ export default function SignIn() {
         <AuthMaintenanceNotice>{t('lp.maintenanceAuth')}</AuthMaintenanceNotice>
       )}
     </AuthCard>
+  )
+}
+
+function SignInEmailForm({
+  defaultEmail,
+  maintenance,
+  submission,
+  inputRef,
+  onSent,
+}: {
+  defaultEmail: string
+  maintenance: boolean
+  submission: Submission
+  inputRef: React.RefObject<HTMLInputElement | null>
+  onSent: (email: string) => void
+}) {
+  const { t } = useT()
+  const problem = useProblemFocus()
+  const { form, fields } = useForm(signInEmailFormSchema, {
+    id: 'signin-email-form',
+    defaultValue: { email: defaultEmail },
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
+    onError({ error }) {
+      const [message] = error.fieldErrors.email ?? []
+      if (message) problem.show(inputRef.current, message)
+    },
+    onSubmit(event, { value, update }) {
+      event.preventDefault()
+      if (!submission.acquire('send')) return
+      problem.clear()
+      void authFailure(() => sendSignInOtp(value.email)).then((failure) => {
+        submission.release()
+        if (failure) flushSync(() => update({ error: sendCodeError(failure) }))
+        else onSent(value.email)
+      })
+    },
+  })
+  const field = fields.email
+  const error = field.errors?.[0]
+  const formError = form.errors?.[0]
+  const pending = submission.pending === 'send'
+  return (
+    <>
+      {formError ? <AuthAlert>{t(formError)}</AuthAlert> : null}
+      <form {...submission.formProps(form.props)}>
+        <AuthFormStack>
+          <Field data-invalid={error ? true : undefined}>
+            <FieldLabel htmlFor="signin-email" className="sr-only">
+              {t('signin.email.placeholder')}
+            </FieldLabel>
+            <Input
+              ref={inputRef}
+              id="signin-email"
+              name={field.name}
+              type="email"
+              placeholder={t('signin.email.placeholder')}
+              defaultValue={field.defaultValue}
+              readOnly={pending}
+              required
+              autoComplete="email"
+              aria-invalid={field.ariaInvalid}
+              aria-describedby={field.ariaDescribedBy}
+            />
+            {error ? (
+              <FieldError
+                id={field.errorId}
+                announce={false}
+                className="text-left"
+              >
+                {t(error)}
+              </FieldError>
+            ) : null}
+          </Field>
+          <p role="status" className="sr-only">
+            {problem.announcement}
+          </p>
+          <SubmitButton
+            label={t('signin.otp.send')}
+            pendingLabel={t('signin.otp.sending')}
+            pending={pending}
+            disabled={maintenance}
+          >
+            <LastUsedBadge method="email" />
+          </SubmitButton>
+        </AuthFormStack>
+      </form>
+    </>
   )
 }
 
@@ -324,73 +357,179 @@ function signInCopy(
   return { title, sub, providerErrorMessage }
 }
 
+const CODE_HINT_ID = 'signin-code-hint'
+
+function SignInCodeHint({ email, resent }: { email: string; resent: number }) {
+  const { t } = useT()
+  const [before, after] = t(
+    resent === 0 ? 'signin.otp.sentTo' : 'signin.otp.resentTo',
+    { email: '{email}' },
+  ).split('{email}')
+  return (
+    <AuthHint id={CODE_HINT_ID} role="status">
+      {before}
+      <span className="wrap-break-word">{email}</span>
+      {after}
+      {resent > 1 && resent % 2 === 0 ? ' ' : null}
+    </AuthHint>
+  )
+}
+
 function SignInCodeForm({
-  state,
+  email,
+  resent,
   maintenance,
+  submission,
   inputRef,
-  onSubmit,
-  onResend,
-  onCodeChange,
+  onVerified,
+  onResent,
   onChangeEmail,
 }: {
-  state: FormState
+  email: string
+  resent: number
   maintenance: boolean
+  submission: Submission
   inputRef: React.RefObject<HTMLInputElement | null>
-  onSubmit: (event: FormEvent) => Promise<void>
-  onResend: () => Promise<void>
-  onCodeChange: (code: string) => void
+  onVerified: () => void
+  onResent: () => void
   onChangeEmail: () => void
 }) {
   const { t } = useT()
-  const { email, code, error: formError, submitting } = state
+  const resendRef = useRef<HTMLButtonElement>(null)
+  const problem = useProblemFocus()
+  const [resendError, setResendError] = useState<TKey | null>(null)
+  const { form, fields, intent } = useForm(signInCodeFormSchema, {
+    id: 'signin-code-form',
+    shouldValidate: 'onSubmit',
+    shouldRevalidate: 'onInput',
+    onError({ error }) {
+      const [message] = error.fieldErrors.code ?? []
+      if (!message) return
+      problem.show(
+        message === 'signin.otp.tooManyAttempts'
+          ? resendRef.current
+          : inputRef.current,
+        message,
+      )
+    },
+    onSubmit(event, { value, update }) {
+      event.preventDefault()
+      if (!submission.acquire('verify')) return
+      problem.clear()
+      setResendError(null)
+      const name = email.split('@')[0] ?? email
+      void authFailure(() => signInWithOtp(email, value.code, name)).then(
+        (failure) => {
+          if (!failure) return onVerified()
+          submission.release()
+          flushSync(() => update({ error: verifyCodeError(failure) }))
+        },
+      )
+    },
+  })
+  const resend = () => {
+    if (submission.pending) return
+    intent.reset()
+    problem.clear()
+    setResendError(null)
+    if (!submission.acquire('resend')) return
+    void authFailure(() => sendSignInOtp(email)).then((failure) => {
+      submission.release()
+      if (failure)
+        setResendError(sendCodeError(failure).formErrors?.[0] ?? null)
+      else onResent()
+    })
+  }
+  const field = fields.code
+  const error = field.errors?.[0]
+  const formError = form.errors?.[0] ?? resendError
+  const busy = submission.pending !== null
   return (
-    <form onSubmit={onSubmit} noValidate>
-      <AuthFormStack>
-        <AuthHint>{t('signin.otp.sentTo', { email })}</AuthHint>
-        <Field data-invalid={formError ? true : undefined}>
-          <FieldLabel htmlFor="signin-code" className="sr-only">
-            {t('signin.otp.placeholder')}
-          </FieldLabel>
-          <Input
-            ref={inputRef}
-            id="signin-code"
-            type="text"
-            className="tracking-otp text-center indent-[var(--tracking-otp)] text-lg tabular-nums"
-            placeholder={t('signin.otp.placeholder')}
-            value={code}
-            onChange={(e) =>
-              onCodeChange(e.target.value.replace(/\D/g, '').slice(0, 6))
-            }
-            required
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            maxLength={6}
-            aria-invalid={formError ? true : undefined}
-            aria-describedby={formError ? 'signin-code-error' : undefined}
+    <>
+      {formError ? <AuthAlert>{t(formError)}</AuthAlert> : null}
+      <form {...submission.formProps(form.props)}>
+        <AuthFormStack>
+          <SignInCodeHint email={email} resent={resent} />
+          <Field data-invalid={error ? true : undefined}>
+            <FieldLabel htmlFor="signin-code" className="sr-only">
+              {t('signin.otp.placeholder')}
+            </FieldLabel>
+            <Input
+              ref={inputRef}
+              id="signin-code"
+              name={field.name}
+              type="text"
+              className="tracking-otp text-center indent-[var(--tracking-otp)] text-lg tabular-nums placeholder-shown:indent-0 placeholder-shown:tracking-normal"
+              placeholder={t('signin.otp.placeholder')}
+              onInput={(event) => {
+                const digits = signInCodeDigits(event.currentTarget.value)
+                if (digits !== event.currentTarget.value)
+                  event.currentTarget.value = digits
+              }}
+              readOnly={busy}
+              required
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              aria-invalid={field.ariaInvalid}
+              aria-describedby={
+                field.ariaDescribedBy
+                  ? `${CODE_HINT_ID} ${field.ariaDescribedBy}`
+                  : CODE_HINT_ID
+              }
+            />
+            {error ? (
+              <FieldError
+                id={field.errorId}
+                announce={false}
+                className="text-left"
+              >
+                {t(error)}
+              </FieldError>
+            ) : null}
+          </Field>
+          <p role="status" className="sr-only">
+            {problem.announcement}
+          </p>
+          <SubmitButton
+            label={t('signin.otp.verify')}
+            pendingLabel={t('signin.otp.verifying')}
+            pending={submission.pending === 'verify'}
+            disabled={maintenance}
           />
-          <FieldError id="signin-code-error">{formError}</FieldError>
-        </Field>
-        <Button
-          type="submit"
-          disabled={maintenance || submitting || code.length < 6}
-        >
-          {t('signin.otp.verify')}
-        </Button>
-        <AuthLinksRow>
-          <Button
-            type="button"
-            variant="link"
-            onClick={onResend}
-            disabled={submitting}
-          >
-            {t('signin.otp.resend')}
-          </Button>
-          <Button type="button" variant="link" onClick={onChangeEmail}>
-            {t('signin.otp.changeEmail')}
-          </Button>
-        </AuthLinksRow>
-      </AuthFormStack>
-    </form>
+          <AuthLinksRow>
+            <Button
+              ref={resendRef}
+              type="button"
+              variant="link"
+              className={busyLinkClassName}
+              aria-disabled={busy || undefined}
+              aria-describedby={
+                error === 'signin.otp.tooManyAttempts'
+                  ? field.errorId
+                  : undefined
+              }
+              onClick={resend}
+            >
+              {submission.pending === 'resend'
+                ? t('signin.otp.sending')
+                : t('signin.otp.resend')}
+            </Button>
+            <Button
+              type="button"
+              variant="link"
+              className={busyLinkClassName}
+              aria-disabled={busy || undefined}
+              onClick={() => {
+                if (!busy) onChangeEmail()
+              }}
+            >
+              {t('signin.otp.changeEmail')}
+            </Button>
+          </AuthLinksRow>
+        </AuthFormStack>
+      </form>
+    </>
   )
 }
 

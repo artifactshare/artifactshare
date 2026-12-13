@@ -128,6 +128,15 @@ describe('/sign-in', () => {
     expect(mocks.signInOptionsProps).toHaveLength(0)
   })
 
+  test('renders the email step as a Conform form without an initial error', () => {
+    mocks.params = new URLSearchParams('method=email')
+    const html = renderToStaticMarkup(<SignIn />)
+    expect(html).toContain('<form id="signin-email-form"')
+    expect(html).toMatch(/<input id="signin-email"[^>]*name="email"/)
+    expect(html).not.toContain('aria-invalid')
+    expect(html).not.toContain('readOnly')
+  })
+
   test('keeps the existing OAuth error callback behavior', () => {
     mocks.params = new URLSearchParams('client_id=client&sig=signature')
     renderToStaticMarkup(<SignIn />)
