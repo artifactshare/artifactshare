@@ -3,7 +3,6 @@ import {
   SkillMaintainerChangeRequestSchema,
   SkillMaintainerChangeResponseSchema,
   SkillMaintainersResponseSchema,
-  type SkillMaintainersResponse,
 } from '@artifactshare/contract'
 import { errorResponse, methodNotAllowed } from '~/lib/api-errors'
 import { cliScopeDeniedResponse } from '~/lib/cli-agent-operations'
@@ -13,7 +12,7 @@ import { withDb } from '~/services/db.server'
 import {
   changeSkillMaintainers,
   listSkillMaintainers,
-  type SkillMaintainers,
+  skillMaintainersBody,
 } from '~/services/skill/skill-maintainers.server'
 import {
   skillReadErrorResponse,
@@ -23,21 +22,6 @@ import { displayName } from '~/lib/team-management'
 import type { Route } from './+types/api.cli.skills.$id.maintainers'
 
 export const middleware = [requireUserApiWithBearerMiddleware]
-
-function body(
-  skill: { id: string; name: string },
-  list: SkillMaintainers,
-): SkillMaintainersResponse {
-  return {
-    skill,
-    owner: list.owner,
-    maintainers: list.maintainers.map(({ addedAt, ...person }) => ({
-      ...person,
-      added_at: addedAt,
-    })),
-    can_manage: list.canManage,
-  }
-}
 
 async function guard(context: Route.LoaderArgs['context']) {
   const user = requireUser(context)
@@ -59,7 +43,9 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   )
   if (!found) return skillReadErrorResponse({ kind: 'not-found' })
   return Response.json(
-    SkillMaintainersResponseSchema.parse(body(found.skill, found.maintainers)),
+    SkillMaintainersResponseSchema.parse(
+      skillMaintainersBody(found.skill, found.maintainers),
+    ),
   )
 }
 
@@ -85,7 +71,7 @@ export async function action({ request, context, params }: Route.ActionArgs) {
     case 'ok':
       return Response.json(
         SkillMaintainerChangeResponseSchema.parse({
-          ...body(result.skill, result.maintainers),
+          ...skillMaintainersBody(result.skill, result.maintainers),
           changed: result.changed,
           person: result.person,
         }),

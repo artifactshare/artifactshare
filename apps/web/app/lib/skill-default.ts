@@ -1,8 +1,10 @@
 import {
   SkillMaintainerChangeResponseSchema,
+  SkillTransferResponseSchema,
   type SkillMaintainerChangeRequest,
   type SkillPerson,
   type SkillSourceChangeRequest,
+  type SkillTransferRequest,
 } from '@artifactshare/contract'
 import type { TKey } from '~/i18n/messages'
 
@@ -55,35 +57,69 @@ const MAINTAINER_ERROR_KEYS: Partial<Record<string, TKey>> = {
   'not-found': 'skill.maintainers.error.skillNotFound',
 }
 
+const TRANSFER_ERROR_KEYS: Partial<Record<string, TKey>> = {
+  skill_recipient_cannot_open: 'skill.transfer.error.cannotOpen',
+  skill_recipient_not_found: 'skill.transfer.error.notFound',
+  skill_recipient_needs_project: 'skill.transfer.error.needsProject',
+  forbidden: 'skill.transfer.error.forbidden',
+  'not-found': 'skill.maintainers.error.skillNotFound',
+}
+
+type SkillPeopleChange =
+  | { ok: true; person: SkillPerson | null }
+  | { ok: false; errorKey: TKey }
+
 export async function changeSkillMaintainer(
   skillId: string,
   change: SkillMaintainerChangeRequest,
-): Promise<
-  { ok: true; person: SkillPerson | null } | { ok: false; errorKey: TKey }
-> {
+): Promise<SkillPeopleChange> {
+  return await postSkillPeople(
+    `/api/cli/skills/${encodeURIComponent(skillId)}/maintainers`,
+    change,
+    MAINTAINER_ERROR_KEYS,
+    (body) => {
+      const parsed = SkillMaintainerChangeResponseSchema.safeParse(body)
+      return parsed.success ? parsed.data.person : undefined
+    },
+  )
+}
+
+export async function transferSkillOwner(
+  skillId: string,
+  transfer: SkillTransferRequest,
+): Promise<SkillPeopleChange> {
+  return await postSkillPeople(
+    `/api/cli/skills/${encodeURIComponent(skillId)}/owner`,
+    transfer,
+    TRANSFER_ERROR_KEYS,
+    (body) => {
+      const parsed = SkillTransferResponseSchema.safeParse(body)
+      return parsed.success ? parsed.data.owner : undefined
+    },
+  )
+}
+
+async function postSkillPeople(
+  url: string,
+  body: unknown,
+  errorKeys: Partial<Record<string, TKey>>,
+  personOf: (body: unknown) => SkillPerson | null | undefined,
+): Promise<SkillPeopleChange> {
   const failed = 'skill.maintainers.error.failed'
   try {
-    const response = await fetch(
-      `/api/cli/skills/${encodeURIComponent(skillId)}/maintainers`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(change),
-      },
-    )
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
     if (!response.ok) {
       const answer: unknown = await response.json().catch(() => null)
-      return {
-        ok: false,
-        errorKey: errorKeyFor(answer, MAINTAINER_ERROR_KEYS) ?? failed,
-      }
+      return { ok: false, errorKey: errorKeyFor(answer, errorKeys) ?? failed }
     }
-    const parsed = SkillMaintainerChangeResponseSchema.safeParse(
-      await response.json().catch(() => null),
-    )
-    return parsed.success
-      ? { ok: true, person: parsed.data.person }
-      : { ok: false, errorKey: failed }
+    const person = personOf(await response.json().catch(() => null))
+    return person === undefined
+      ? { ok: false, errorKey: failed }
+      : { ok: true, person }
   } catch {
     return { ok: false, errorKey: failed }
   }

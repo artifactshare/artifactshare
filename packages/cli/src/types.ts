@@ -65,6 +65,7 @@ export type CliOptions = {
   visibility?: string
   [key: string]: boolean | string | string[] | undefined
   noOpen?: boolean
+  noKeep?: boolean
   session?: string
   stdin?: boolean
   thread?: string
@@ -127,6 +128,7 @@ export type CliCommand =
   | 'skill list'
   | 'skill show'
   | 'skill maintainers'
+  | 'skill transfer'
   | 'skill init'
   | 'move'
   | 'ai-tools'

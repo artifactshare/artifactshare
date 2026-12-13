@@ -59,6 +59,7 @@ import {
   skillListRunner,
   skillShowRunner,
   skillMaintainersRunner,
+  skillTransferRunner,
   skillInitRunner,
   updateRunner,
   appendRunner,
@@ -2345,6 +2346,50 @@ Common failures:
   target_not_found             The skill is not one this account can open; run skill list`,
 })
 
+const skillTransferDefinition = define({
+  name: 'transfer',
+  description:
+    'Hand a skill to another member or bot of its workspace. Its defaults, versions, sharing, and GitHub following stay; the new owner keeps following.',
+  toKebab: true,
+  args: {
+    ...commonArgs,
+    skill: {
+      type: 'positional',
+      required: false,
+      description: 'Skill ID or URL, from skill list',
+    },
+    to: {
+      type: 'string',
+      toKebab: true,
+      description: 'Email or user ID of the member or bot who will own it',
+    },
+    noKeep: {
+      type: 'boolean',
+      toKebab: true,
+      description:
+        'Do not keep the previous owner as a maintainer (they are kept by default)',
+    },
+  },
+  examples: `npx --yes @artifactshare/cli skill transfer <skill-id> --to teammate@example.com --json
+npx --yes @artifactshare/cli skill transfer <skill-id> --to <bot-user-id> --no-keep --json
+
+Only the skill's owner and workspace admins can transfer it. The new owner is
+an active member or bot of the skill's workspace who can open it. The previous
+owner stays as a maintainer unless you pass --no-keep. Defaults that point to
+the skill, its versions, and its sharing do not change, and a skill that follows
+a GitHub folder keeps following it under the new owner. A skill kept only for
+its owner moves to the new owner's own space; a bot owns skills only in
+projects. Transferring to the current owner changes nothing: data.changed is
+false. data.previous_owner and data.kept_previous say what happened.
+
+Common failures:
+  forbidden                     Only the owner and workspace admins transfer a skill; ask the owner the message names
+  skill_recipient_not_found     No active member or bot of the workspace has that email or user ID
+  skill_recipient_cannot_open   The person cannot open the skill; share it with them first
+  skill_recipient_needs_project A bot cannot own a skill kept only for its owner; move the skill to a project first
+  target_not_found              The skill is not one this account can open; run skill list`,
+})
+
 const skillInitDefinition = define({
   name: 'init',
   description:
@@ -2395,6 +2440,7 @@ const skillDefinition = define({
       skillMaintainersDefinition,
       skillMaintainersRunner,
     ),
+    transfer: lazyCommand(skillTransferDefinition, skillTransferRunner),
     init: lazyCommand(skillInitDefinition, skillInitRunner),
   },
   examples: `npx --yes @artifactshare/cli skill list

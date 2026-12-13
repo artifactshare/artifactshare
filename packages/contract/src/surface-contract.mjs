@@ -179,6 +179,10 @@ export const CLI_README_COMMANDS = [
     'Show who can update a skill: its owner, its maintainers, and workspace admins; add or remove a maintainer by email or user ID (the owner or a workspace admin; the person must be able to open the skill)',
   ],
   [
+    'skill transfer <skill> --to <email or user ID>',
+    "Hand a skill to another member or bot of its workspace who can open it (the owner or a workspace admin). The previous owner stays a maintainer unless `--no-keep`; the skill's defaults, versions, sharing, and GitHub following stay",
+  ],
+  [
     'skill list',
     'List the skills you can open, with who can use each, where it is a default, how many files you can open were made with it, and the skill your AI uses when the project you post to has no default (`data.default_chain`). Works only where the workspace has skills turned on',
   ],

@@ -3,6 +3,10 @@
 All notable changes to `@artifactshare/cli` are documented here.
 For user-facing announcements, see https://artifactshare.com/updates?product=cli.
 
+## 0.32.0 - 2026-12-13
+
+- Hand a skill to another member or bot of its workspace with `skill transfer <skill> --to <email or user ID>`. Only the owner and workspace admins can, and the new owner must be able to open the skill. The previous owner stays a maintainer unless you pass `--no-keep`. The skill's defaults, versions, and sharing stay, a skill that follows a GitHub folder keeps following it under the new owner, and the new owner's `skill publish` of the same name adds a version to it. `--json` returns what `skill maintainers list` returns, plus `data.changed`, `data.previous_owner`, and `data.kept_previous`. New error codes: `skill_recipient_not_found`, `skill_recipient_cannot_open`, and `skill_recipient_needs_project` (a bot cannot own a skill kept only for its owner).
+
 ## 0.31.0 - 2026-12-13
 
 - See and manage who can update a skill. `skill maintainers list <skill>` shows its owner, its maintainers, and that workspace admins can update it too; `--json` returns `data.owner`, `data.maintainers` (each with `added_at`), and `data.can_manage`. The owner and workspace admins can run `skill maintainers add <skill> <email or user ID>` and `skill maintainers remove <skill> <email or user ID>`. A maintainer must be an active member or bot of the skill's workspace (`skill_maintainer_not_found` otherwise) who can open the skill (`skill_maintainer_cannot_open` otherwise). Adding someone who is already a maintainer, or removing someone who is not, changes nothing and reports `data.changed: false`.

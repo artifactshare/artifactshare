@@ -10,7 +10,7 @@ import {
   normalizeBundlePath,
 } from '~/lib/static-site-bundle-paths'
 import { findWritableShareable, openShareable } from '~/modules/access'
-import { loadMcpUser } from '~/services/mcp/identity.server'
+import { loadWorkspaceUser } from '~/services/mcp/identity.server'
 import { getArtifact } from '~/services/storage.server'
 import type { DB } from '~/types/db'
 import {
@@ -367,7 +367,7 @@ async function followOne(
   if (!follower)
     return {
       problem:
-        'The person who set up following no longer has an account here. Publish the skill from its source again to follow it under your name.',
+        'The person who follows this source no longer has an account here, or the bot that follows it is stopped. Publish the skill from its source again to follow it under your name.',
       failed: true,
     }
   if (!(await isFlagOn('skills', { workspaceId: follower.workspaceId })))
@@ -414,7 +414,7 @@ async function followOne(
 async function followerOf(db: Kysely<DB>, source: SourceRow) {
   return source.follower_id === null
     ? null
-    : await loadMcpUser(db, source.follower_id)
+    : await loadWorkspaceUser(db, source.follower_id)
 }
 
 function folderOf(source: SourceRow): GitHubFolder {

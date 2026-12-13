@@ -115,6 +115,7 @@ export async function loadAuditEventsPage(
           name: stringValue('name'),
           email: stringValue('email'),
           from: stringValue('from'),
+          fromName: stringValue('from_name'),
           to: stringValue('to'),
           fromRole: stringValue('from_role'),
           toRole: stringValue('to_role'),
@@ -153,6 +154,8 @@ export async function loadAuditEventsPage(
           skillVersion: typeof raw?.number === 'number' ? raw.number : null,
           skillSource: stringValue('source'),
           defaultLevel: stringValue('level'),
+          keptPrevious:
+            typeof raw?.kept_previous === 'boolean' ? raw.kept_previous : null,
         },
       }
     }),

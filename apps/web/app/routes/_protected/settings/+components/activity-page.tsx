@@ -303,6 +303,14 @@ function subjectText(
     case 'skill.maintainer.add':
     case 'skill.maintainer.remove':
       return [d.name, user].filter(Boolean).join(' · ')
+    case 'skill.owner.transfer':
+      return [
+        d.name,
+        d.keptPrevious ? t('team.activity.skill.keptPrevious') : null,
+        `${d.fromName ?? d.from ?? '—'} → ${user ?? d.to ?? '—'}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')
     case 'skill.visibility.change':
       return [
         d.name,
