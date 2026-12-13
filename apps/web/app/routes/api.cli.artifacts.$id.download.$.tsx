@@ -1,3 +1,4 @@
+import { rawFileResponse } from '~/lib/raw-file-response'
 import { cliAgentAuthority } from '~/lib/cli-authority-policy'
 import { DownloadFileParamsSchema } from '@artifactshare/contract'
 import {
@@ -51,17 +52,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
         )
       }
       recordBotRead(db, context, 'artifact.read', { type: 'shareable', id })
-      return new Response(result.object.body, {
-        headers: {
-          'content-type': result.file.content_type,
-          'content-length': String(result.object.size),
-          'content-disposition': 'attachment',
-          'x-content-type-options': 'nosniff',
-          'cache-control': 'private, no-store',
-          'content-security-policy':
-            "default-src 'none'; frame-ancestors 'none'; form-action 'none'",
-        },
-      })
+      return rawFileResponse(result.object.body, result.object.size)
     }
     return cliArtifactErrorResponse(
       result,

@@ -1,3 +1,4 @@
+import { rawFileResponse } from '~/lib/raw-file-response'
 import {
   SkillFileParamsSchema,
   SkillGetQuerySchema,
@@ -46,15 +47,5 @@ export async function loader({ context, params, url }: Route.LoaderArgs) {
     ),
   )
   if (result.kind !== 'ok') return skillReadErrorResponse(result)
-  return new Response(result.bytes, {
-    headers: {
-      'content-type': result.file.mimeType,
-      'content-length': String(result.file.size),
-      'content-disposition': 'attachment',
-      'x-content-type-options': 'nosniff',
-      'cache-control': 'private, no-store',
-      'content-security-policy':
-        "default-src 'none'; frame-ancestors 'none'; form-action 'none'",
-    },
-  })
+  return rawFileResponse(result.bytes, result.file.size)
 }
