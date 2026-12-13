@@ -1,5 +1,5 @@
 const DAY_MS = 24 * 60 * 60 * 1000
-const CLOCK_MARGIN_MS = 60 * 1000
+const SERVER_CLOCK_ALLOWANCE_MS = 10 * 60 * 1000
 
 function localDateParts(date: Date): string {
   const year = String(date.getFullYear()).padStart(4, '0')
@@ -34,12 +34,12 @@ function localDay(value: string) {
   const { year, month, day } = parts
   return {
     start: new Date(year, month - 1, day).getTime(),
-    end: new Date(year, month - 1, day, 23, 59, 59, 999).getTime(),
+    end: new Date(year, month - 1, day + 1).getTime() - 1,
   }
 }
 
-function cutoffOf(maxDays: number, now: number): number {
-  return now + maxDays * DAY_MS
+function latestAllowedOf(maxDays: number, now: number): number {
+  return now + maxDays * DAY_MS - SERVER_CLOCK_ALLOWANCE_MS
 }
 
 export function toLocalDateInputValue(value: string | null): string | null {
@@ -56,7 +56,7 @@ export function linkExpiryBounds(
 ): LinkExpiryBounds {
   return {
     min: localDateOf(now),
-    max: maxDays === null ? null : localDateOf(cutoffOf(maxDays, now)),
+    max: maxDays === null ? null : localDateOf(latestAllowedOf(maxDays, now)),
   }
 }
 
@@ -86,9 +86,8 @@ export function resolveLinkExpiryDate(
   if (day.end <= now) return { kind: 'invalid', reason: 'past' }
   if (maxDays === null)
     return { kind: 'ok', expiresAt: new Date(day.end).toISOString() }
-  const cutoff = cutoffOf(maxDays, now)
-  if (value > localDateOf(cutoff)) return { kind: 'invalid', reason: 'max' }
-  const latest = Math.max(day.start, cutoff - CLOCK_MARGIN_MS)
+  const latest = latestAllowedOf(maxDays, now)
+  if (value > localDateOf(latest)) return { kind: 'invalid', reason: 'max' }
   return {
     kind: 'ok',
     expiresAt: new Date(Math.min(day.end, latest)).toISOString(),

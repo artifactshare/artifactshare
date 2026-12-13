@@ -81,6 +81,34 @@ describe('link expiry date conversion', () => {
     })
   })
 
+  test('leaves ten minutes for a fast client clock on the last day', () => {
+    const now = new Date(2026, 6, 20, 12).getTime()
+    const last = resolveLinkExpiryDate(linkExpiryBounds(90, now).max!, 90, now)
+    const sent = last.kind === 'ok' ? Date.parse(last.expiresAt) : 0
+    const serverNow = (skew: number) => new Date(now - skew).toISOString()
+    for (const skew of [0, 61_000, 9 * 60_000])
+      expect(
+        resolveLinkExpiry(
+          policy(90, 90),
+          new Date(sent).toISOString(),
+          serverNow(skew),
+        ).kind,
+        `client ${skew} ms fast`,
+      ).toBe('ok')
+  })
+
+  test('ends the maximum the day before when the cutoff falls just after midnight', () => {
+    const justAfter = new Date(2026, 6, 20, 0, 5).getTime() - 90 * DAY_MS
+    const afterAllowance = new Date(2026, 6, 20, 0, 15).getTime() - 90 * DAY_MS
+    expect(linkExpiryBounds(90, justAfter).max).toBe('2026-07-19')
+    expect(linkExpiryBounds(90, afterAllowance).max).toBe('2026-07-20')
+    expect(defaultLinkExpiryDate(90, 90, justAfter)).toBe('2026-07-19')
+    expect(resolveLinkExpiryDate('2026-07-20', 90, justAfter)).toEqual({
+      kind: 'invalid',
+      reason: 'max',
+    })
+  })
+
   test('counts calendar days to the chosen date', () => {
     const now = new Date(2026, 2, 7, 23, 30).getTime()
     expect(localDaysUntil('2026-03-07', now)).toBe(0)
@@ -167,12 +195,22 @@ function policy(
   }
 }
 
-describe.each(['Asia/Tokyo', 'America/Los_Angeles', 'UTC'])(
+const CLOCK_ALLOWANCE_MS = 10 * 60 * 1000
+
+function nextDate(date: string): string {
+  const next = new Date(`${date}T00:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next.toISOString().slice(0, 10)
+}
+
+describe.each(['Asia/Tokyo', 'America/Los_Angeles', 'America/Santiago', 'UTC'])(
   'link expiry picker in %s',
   (timeZone) => {
     const instants = [
       '2026-03-07T07:59:30.000Z',
       '2026-03-08T09:30:00.000Z',
+      '2026-04-05T03:30:00.000Z',
+      '2026-09-06T04:30:00.000Z',
       '2026-10-31T15:00:30.000Z',
       '2026-11-01T08:10:00.000Z',
       '2026-12-13T14:59:59.000Z',
@@ -248,6 +286,26 @@ describe.each(['Asia/Tokyo', 'America/Los_Angeles', 'UTC'])(
       })
     })
 
+    test('a client clock up to ten minutes fast still sends dates the server accepts', () => {
+      results.forEach((result, index) => {
+        const { maxDays, defaultDays, now } = cases[index]!
+        for (const skew of [61_000, 5 * 60_000, CLOCK_ALLOWANCE_MS - 1000]) {
+          const serverNow = new Date(now - skew).toISOString()
+          for (const { date, choice } of result.choices) {
+            if (choice.kind !== 'ok') continue
+            expect(
+              resolveLinkExpiry(
+                policy(maxDays, defaultDays),
+                choice.expiresAt,
+                serverNow,
+              ).kind,
+              `${date} sent as ${choice.expiresAt}, server at ${serverNow}`,
+            ).toBe('ok')
+          }
+        }
+      })
+    })
+
     test('the server default and shortened expiries display as valid choices', () => {
       results.forEach((result, index) => {
         const { maxDays, defaultDays, nowIso, stored } = cases[index]!
@@ -256,11 +314,24 @@ describe.each(['Asia/Tokyo', 'America/Los_Angeles', 'UTC'])(
           undefined,
           nowIso,
         )
-        if (serverDefault.kind === 'ok' && serverDefault.linkExpiresAt)
+        const serverDefaultDate =
+          serverDefault.kind === 'ok' && serverDefault.linkExpiresAt
+            ? result.storedDates[stored.length - 1]!
+            : null
+        const allowanceCrossesMidnight =
+          serverDefaultDate !== null &&
+          result.max !== null &&
+          serverDefaultDate > result.max
+        if (serverDefaultDate !== null)
           expect(result.defaultDate, nowIso).toBe(
-            result.storedDates[stored.length - 1],
+            allowanceCrossesMidnight ? result.max : serverDefaultDate,
           )
-        for (const date of [...result.storedDates, result.defaultDate]) {
+        if (allowanceCrossesMidnight)
+          expect(nextDate(result.max!), nowIso).toBe(serverDefaultDate)
+        const shortened = serverDefaultDate
+          ? result.storedDates.slice(0, -1)
+          : result.storedDates
+        for (const date of [...shortened, result.defaultDate]) {
           if (date === null) continue
           expect(date >= result.min, `${date} at ${nowIso}`).toBe(true)
           if (result.max !== null)
