@@ -1,4 +1,5 @@
 import { sql, type Kysely } from 'kysely'
+import { daysBefore } from '~/lib/bot-inventory'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 import type { Visibility } from '~/lib/shareable-types'
@@ -37,9 +38,11 @@ export type SkillCatalogEntry = SkillRef & {
   updatedAt: string
   hasScripts: boolean
   mine: boolean
+  ownerName: string | null
   audience: SkillAudience
   defaults: SkillDefaultPlace[]
   madeCount: number
+  recentUserCount: number
 }
 
 export type SkillCatalog = {
@@ -74,6 +77,7 @@ const MADE_SHOWN = 6
 const MADE_SCAN = 60
 const PREVIEW_LINES = 24
 const PREVIEW_CHARS = 2400
+const RECENT_USER_DAYS = 30
 
 export async function skillCatalog(
   db: Kysely<DB>,
@@ -134,12 +138,13 @@ async function loadCatalog(
   onlySkillId: string | null,
 ): Promise<SkillCatalog> {
   const now = nowIso()
-  const [rows, files, defaultsByProject, made] = await Promise.all([
+  const [rows, files, defaultsByProject, made, readers] = await Promise.all([
     visibleSkills(db, viewer, now)
       .innerJoin('versions', 'versions.id', 'shareables.current_version_id')
       .innerJoin('users as viewer', (join) =>
         join.on('viewer.id', '=', viewer.user.id),
       )
+      .innerJoin('users as owner', 'owner.id', 'shareables.owner_user_id')
       .leftJoin('artifact_containers as project', (join) =>
         join
           .onRef('project.id', '=', 'shareables.container_id')
@@ -152,6 +157,7 @@ async function loadCatalog(
         'skill_versions.description',
         'shareables.visibility',
         'shareables.owner_user_id',
+        'owner.name as owner_name',
         'shareables.updated_at',
         'versions.number',
         'versions.published_at',
@@ -183,6 +189,7 @@ async function loadCatalog(
       .execute(),
     skillDefaultsByProject(db, viewer),
     madeCounts(db, viewer, now, onlySkillId),
+    recentUserCounts(db, now, onlySkillId),
   ])
 
   const scripts = new Set(
@@ -217,9 +224,11 @@ async function loadCatalog(
         updatedAt: row.published_at ?? row.updated_at,
         hasScripts: scripts.has(row.id),
         mine: row.owner_user_id === viewer.user.id,
+        ownerName: row.owner_name,
         audience: audienceOf(row, viewer.user.id),
         defaults,
         madeCount: made.get(row.id) ?? 0,
+        recentUserCount: readers.get(row.id) ?? 0,
       },
     ]
   })
@@ -291,6 +300,32 @@ async function madeCounts(
     .groupBy('version_skills.skill_shareable_id')
     .execute()
   return new Map(rows.map((row) => [row.skill_shareable_id, Number(row.made)]))
+}
+
+async function recentUserCounts(
+  db: Kysely<DB>,
+  now: string,
+  onlySkillId: string | null,
+): Promise<Map<string, number>> {
+  const rows = await db
+    .selectFrom('skill_reads')
+    .innerJoin('users as reader', 'reader.id', 'skill_reads.user_id')
+    .where('reader.kind', '=', 'human')
+    .select([
+      'skill_reads.skill_shareable_id',
+      sql<number>`COUNT(DISTINCT skill_reads.user_id)`.as('users'),
+    ])
+    .where(
+      'skill_reads.read_at',
+      '>=',
+      daysBefore(new Date(now), RECENT_USER_DAYS),
+    )
+    .$if(onlySkillId !== null, (query) =>
+      query.where('skill_reads.skill_shareable_id', '=', onlySkillId!),
+    )
+    .groupBy('skill_reads.skill_shareable_id')
+    .execute()
+  return new Map(rows.map((row) => [row.skill_shareable_id, Number(row.users)]))
 }
 
 async function madeArtifacts(

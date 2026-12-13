@@ -27,6 +27,7 @@ import type { TKey } from '~/i18n/messages'
 import { cn } from '~/lib/utils'
 import type {
   SkillAudience,
+  SkillCatalogEntry,
   SkillDefaultPlace,
 } from '~/services/skill/skill-catalog.server'
 import type { SkillDefaultChain } from '~/services/skill/skill-default-chain.server'
@@ -64,6 +65,22 @@ function audienceView(
     case 'link':
       return { icon: LinkIcon, label: t('skills.audience.link') }
   }
+}
+
+export function SkillOwner({
+  skill,
+}: {
+  skill: Pick<SkillCatalogEntry, 'mine' | 'ownerName'>
+}) {
+  const { t } = useT()
+  if (!skill.mine && !skill.ownerName) return null
+  return (
+    <span className="text-muted-foreground text-xs">
+      {skill.mine
+        ? t('skills.postedByMe')
+        : t('skills.postedBy', { name: skill.ownerName ?? '' })}
+    </span>
+  )
 }
 
 export function SkillAudienceLabel({ audience }: { audience: SkillAudience }) {

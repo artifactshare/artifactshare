@@ -23,9 +23,11 @@ function entry(
     updatedAt: '2026-12-01T00:00:00.000Z',
     hasScripts: false,
     mine: false,
+    ownerName: 'Sato',
     audience: { kind: 'workspace' },
     defaults: [],
     madeCount: 0,
+    recentUserCount: 0,
     ...overrides,
   }
 }
@@ -36,6 +38,7 @@ const SKILLS: SkillCatalogEntry[] = [
     title: 'House HTML',
     defaults: [{ kind: 'workspace' }],
     madeCount: 3,
+    recentUserCount: 4,
   }),
   entry({
     id: 'proposal',
@@ -119,6 +122,24 @@ describe('/skills', () => {
     expect(html).toContain('All 3')
     expect(html).toContain('Defaults 2')
     expect(html).toContain('Posted by me 2')
+  })
+
+  test('shows who posted each skill and how many people used it in the last 30 days', () => {
+    const html = render('/skills', withSkills)
+    const text = html.replace(/<[^>]+>/gu, ' ')
+    expect(html).toContain(en['skills.col.users'])
+    expect(html).toContain('4 people')
+    expect(html).toContain('0 people')
+    expect(text.match(/By Sato/g)).toHaveLength(2)
+    expect(text.match(/By you/g)).toHaveLength(4)
+
+    const unnamed = render('/skills', {
+      catalog: {
+        ...withSkills.catalog,
+        skills: [entry({ id: 'orphan', ownerName: null })],
+      },
+    })
+    expect(unnamed.replace(/<[^>]+>/gu, ' ')).not.toMatch(/\bBy\b/)
   })
 
   test('the filters and the search narrow the list from the URL', () => {

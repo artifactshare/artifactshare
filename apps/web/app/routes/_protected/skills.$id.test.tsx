@@ -21,9 +21,11 @@ const DATA: SkillDetailPageData = {
     updatedAt: '2026-12-01T00:00:00.000Z',
     hasScripts: true,
     mine: true,
+    ownerName: 'Tanaka',
     audience: { kind: 'project', project: SALES },
     defaults: [{ kind: 'user' }, { kind: 'project', project: SALES }],
     madeCount: 2,
+    recentUserCount: 4,
   },
   chain: {
     project: null,
@@ -100,6 +102,19 @@ test('shows how to tell the AI, one line for each place the skill applies', () =
     'When the project you post to has no default, or you post outside a project',
   )
   expect(html.match(/Copy instruction/g)).toHaveLength(3)
+})
+
+test('says who posted the skill and how many people used it in the last 30 days', () => {
+  const html = render(DATA)
+  expect(html).toContain('By you')
+  expect(html).toContain('Used by 4 people in the last 30 days')
+  const other = render({
+    ...DATA,
+    skill: { ...DATA.skill, mine: false, recentUserCount: 1 },
+  })
+  expect(other).toContain('By Tanaka')
+  expect(other).not.toContain('By you')
+  expect(other).toContain('Used by 1 person in the last 30 days')
 })
 
 test('lists the files made with it, marking only those from an older version', () => {
