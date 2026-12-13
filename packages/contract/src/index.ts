@@ -160,6 +160,7 @@ export const ApiErrorCodeSchema = z.enum([
   'skill-source-unavailable',
   'skill_maintainer_cannot_open',
   'skill_maintainer_not_found',
+  'skill_name_taken',
   'skill_recipient_cannot_open',
   'skill_recipient_needs_project',
   'skill_recipient_not_found',
@@ -2276,3 +2277,37 @@ export const SkillRestoreResponseSchema = z.object({
     ),
 })
 export type SkillRestoreResponse = z.infer<typeof SkillRestoreResponseSchema>
+
+export const SkillCopyRequestSchema = z.object({
+  project_id: stringId
+    .optional()
+    .describe(
+      'Project to put the copy in. Without it, the copy goes to your own space, where only you can open it.',
+    ),
+})
+export type SkillCopyRequest = z.infer<typeof SkillCopyRequestSchema>
+
+export const SkillCopyResponseSchema = z.object({
+  id: stringId,
+  name: stringId,
+  url,
+  visibility: VisibilitySchema,
+  version_id: stringId,
+  version_number: z.number().int().positive(),
+  folder_sha256: stringId,
+  created: z
+    .boolean()
+    .describe(
+      'false when you already had a copy of this skill there: that copy is returned and nothing is made.',
+    ),
+  copied_from: z
+    .object({
+      id: stringId,
+      name: stringId,
+      version_number: z.number().int().positive(),
+    })
+    .describe(
+      'The skill and version the copy was made from. The copy does not receive its later versions.',
+    ),
+})
+export type SkillCopyResponse = z.infer<typeof SkillCopyResponseSchema>

@@ -153,6 +153,7 @@ export interface DB {
   skill_versions: SkillVersionsTable
   skill_sources: SkillSourcesTable
   skill_maintainers: SkillMaintainersTable
+  skill_copies: SkillCopiesTable
   project_default_skills: ProjectDefaultSkillsTable
   user_default_skills: UserDefaultSkillsTable
   workspace_skill_settings: WorkspaceSkillSettingsTable
@@ -692,6 +693,15 @@ interface SkillMaintainersTable {
   user_id: string
   added_by_user_id: string | null
   added_at: string
+}
+
+interface SkillCopiesTable {
+  shareable_id: string
+  source_shareable_id: string | null
+  source_version_id: string | null
+  source_name: string
+  source_number: number
+  copied_at: string
 }
 
 interface ProjectDefaultSkillsTable {

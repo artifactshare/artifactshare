@@ -650,6 +650,14 @@ export interface SchemaColumns {
     visibility: 'notnull'
     workspace_id: 'notnull'
   }
+  skill_copies: {
+    copied_at: 'notnull'
+    shareable_id: 'notnull'
+    source_name: 'notnull'
+    source_number: 'notnull'
+    source_shareable_id: 'nullable'
+    source_version_id: 'nullable'
+  }
   skill_declines: {
     agent_profile_id: 'nullable'
     declined_at: 'notnull'

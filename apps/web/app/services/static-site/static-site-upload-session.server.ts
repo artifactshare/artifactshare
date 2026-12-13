@@ -376,6 +376,12 @@ export async function beginStaticSiteBundleUploadSession(
 
   const generated = await generateUniqueShareableId(db)
   if (generated.kind !== 'ok') return generated
+  const copiedFiles =
+    options?.skill?.source === 'copy'
+      ? (await versionFiles(db, options.skill.copiedFrom.versionId)).map(
+          (file) => ({ ...file, id: nanoid(16) }),
+        )
+      : []
   return {
     kind: 'ok',
     session: new StaticSiteBundleUploadSession<CreateTarget>(
@@ -394,6 +400,7 @@ export async function beginStaticSiteBundleUploadSession(
         destination,
         stableKey,
         agentProfileId: options?.agentProfileId ?? null,
+        copiedFiles,
         ...(options?.skill ? { skill: options.skill } : {}),
       },
       accounting,
@@ -506,21 +513,7 @@ export async function beginStaticSiteBundleVersionUploadSession(
         currentVersionId: shareable.current_version_id,
       }
     }
-    baseFiles = (
-      await db
-        .selectFrom('version_files')
-        .selectAll()
-        .where('version_id', '=', baseVersionId)
-        .execute()
-    ).map((file) => ({
-      id: file.id,
-      path: file.path,
-      r2Key: file.r2_key,
-      mimeType: file.mime_type,
-      sizeBytes: file.size_bytes,
-      sha256: file.sha256,
-      derivedTitle: null,
-    }))
+    baseFiles = await versionFiles(db, baseVersionId)
   }
 
   const workspaceRow = await db
@@ -573,6 +566,27 @@ export async function beginStaticSiteBundleVersionUploadSession(
   }
 }
 
+async function versionFiles(
+  db: Kysely<DB>,
+  versionId: string,
+): Promise<UploadedStaticSiteFile[]> {
+  return (
+    await db
+      .selectFrom('version_files')
+      .selectAll()
+      .where('version_id', '=', versionId)
+      .execute()
+  ).map((file) => ({
+    id: file.id,
+    path: file.path,
+    r2Key: file.r2_key,
+    mimeType: file.mime_type,
+    sizeBytes: file.size_bytes,
+    sha256: file.sha256,
+    derivedTitle: null,
+  }))
+}
+
 type UploadedStaticSiteFile = {
   id: string
   path: string
@@ -603,6 +617,7 @@ type CreateTarget = {
   destination: UploadDestination
   stableKey: string | null
   agentProfileId: string | null
+  copiedFiles: UploadedStaticSiteFile[]
   skill?: SkillVersionManifest
 }
 
@@ -662,6 +677,7 @@ export class StaticSiteBundleUploadSession<
       shareableId,
       this.versionId,
     )
+    if (target.kind === 'create') this.files.push(...target.copiedFiles)
   }
 
   get fileCount(): number {
@@ -981,7 +997,10 @@ export class StaticSiteBundleUploadSession<
         status: 'published',
         entrypoint_path: entrypointFile.path,
         r2_key: entrypointFile.r2Key,
-        size_bytes: this.#totalSizeBytes,
+        size_bytes: this.files.reduce(
+          (total, file) => total + file.sizeBytes,
+          0,
+        ),
         sha256,
         fallback_to_index:
           staticSiteEntrypointKind(entrypointFile.path) === 'html' ? 1 : 0,
@@ -1693,14 +1712,23 @@ export class StaticSiteBundleUploadSession<
               eb.val('skill.version.publish').as('type'),
               eb.val('shareable').as('subject_type'),
               'versions.shareable_id as subject_id',
-              ('restoredFrom' in skill
-                ? sql<string>`json_object('name', ${skill.name}, 'number', versions.number, 'source', ${skill.source}, 'source_url', ${skill.sourceUrl}, 'restored_from', ${skill.restoredFrom})`
-                : sql<string>`json_object('name', ${skill.name}, 'number', versions.number, 'source', ${skill.source}, 'source_url', ${skill.sourceUrl})`
-              ).as('payload'),
+              skillPublishPayload(skill).as('payload'),
               eb.val(this.now).as('created_at'),
             ])
             .where('versions.id', '=', this.versionId),
         ),
+      ...(skill.source === 'copy'
+        ? [
+            this.db.insertInto('skill_copies').values({
+              shareable_id: this.shareableId,
+              source_shareable_id: skill.copiedFrom.shareableId,
+              source_version_id: skill.copiedFrom.versionId,
+              source_name: skill.copiedFrom.name,
+              source_number: sql<number>`(SELECT number FROM versions WHERE id = ${skill.copiedFrom.versionId} AND status = 'published')`,
+              copied_at: this.now,
+            }),
+          ]
+        : []),
     ]
   }
 
@@ -1727,6 +1755,22 @@ export class StaticSiteBundleUploadSession<
       scan_flags: null,
       created_at: this.now,
     }))
+  }
+}
+
+function skillPublishPayload(skill: SkillVersionManifest) {
+  const common = sql`'name', ${skill.name}, 'number', versions.number, 'source', ${skill.source}, 'source_url', ${skill.sourceUrl}`
+  switch (skill.source) {
+    case 'restore':
+    case 'rollback':
+      return sql<string>`json_object(${common}, 'restored_from', ${skill.restoredFrom})`
+    case 'copy':
+      return sql<string>`json_object(${common}, 'copied_from', ${skill.copiedFrom.shareableId}, 'copied_from_name', ${skill.copiedFrom.name}, 'copied_from_number', ${skill.copiedFrom.number})`
+    case 'folder':
+    case 'follow':
+    case 'github':
+    case 'to':
+      return sql<string>`json_object(${common})`
   }
 }
 
