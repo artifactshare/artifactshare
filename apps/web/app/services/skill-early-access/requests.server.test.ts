@@ -276,17 +276,50 @@ describe('early access requests', () => {
   test('an owner or admin withdraws a pending request; a member cannot', async () => {
     const created = await submit('owner')
     if (created.kind !== 'created') throw new Error(created.kind)
-    const withdraw = (userId: string) =>
+    const withdraw = (userId: string, at = 1000) =>
       withdrawEarlyAccessRequest(db, {
         userId,
         requestId: created.requestId,
-        now: later(1000),
+        now: later(at),
       })
     await expect(withdraw('member')).resolves.toBe(false)
     await expect(withdraw('admin')).resolves.toBe(true)
-    await expect(withdraw('admin')).resolves.toBe(false)
     expect(rows()[0]?.status).toBe('withdrawn')
     expect((await submit('owner', {}, later(2000))).kind).toBe('created')
+  })
+
+  test('withdrawing again, as after a dropped response, reports the request withdrawn and keeps who withdrew it and when', async () => {
+    const created = await submit('owner')
+    if (created.kind !== 'created') throw new Error(created.kind)
+    const withdraw = (userId: string, at: number) =>
+      withdrawEarlyAccessRequest(db, {
+        userId,
+        requestId: created.requestId,
+        now: later(at),
+      })
+    await expect(withdraw('admin', 1000)).resolves.toBe(true)
+    const first = rows()[0]
+    await expect(withdraw('owner', 5000)).resolves.toBe(true)
+    await expect(withdraw('member', 6000)).resolves.toBe(false)
+    expect(rows()[0]).toEqual(first)
+  })
+
+  test('a request whose review has finished cannot be withdrawn', async () => {
+    const created = await submit('owner')
+    if (created.kind !== 'created') throw new Error(created.kind)
+    await decideEarlyAccessRequest(db, {
+      requestId: created.requestId,
+      decision: 'approved',
+      opsUserId: 'ops',
+      now: later(DAY),
+    })
+    await expect(
+      withdrawEarlyAccessRequest(db, {
+        userId: 'owner',
+        requestId: created.requestId,
+        now: later(2 * DAY),
+      }),
+    ).resolves.toBe(false)
   })
 
   test('applicant workspaces carry the role and the open request', async () => {

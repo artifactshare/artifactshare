@@ -11,13 +11,20 @@ import { afterEach, expect, test } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
-import ProjectDetail from './projects.$id'
+import {
+  expectKeptWithProblem,
+  lostConnection,
+  throughClientAction,
+} from '~/test/interrupted-submission'
+import ProjectDetail, { clientAction } from './projects.$id'
 import type { Route } from './+types/projects.$id'
 import '~/app.css'
 
 const PATH = '/projects/proj1'
 const CONFLICT = '同じ名前の有効なプロジェクトがすでに存在します。'
 const REQUIRED = 'プロジェクト名を入力してください。'
+const INTERRUPTED =
+  '通信が途切れました。接続を確認して、もう一度お試しください。'
 
 function memberPage(description: string | null) {
   return {
@@ -86,12 +93,12 @@ async function mount(
       {
         path: '/projects/:id',
         element: <ProjectDetail loaderData={memberPage(description)} />,
-        action: async ({ request }) => {
+        action: throughClientAction(clientAction, async ({ request }) => {
           const form = await request.formData()
           if (form.get('intent') !== 'update-project') return null
           saves.push(form)
           return respond(form)
-        },
+        }),
       },
     ],
     { initialEntries: [PATH] },
@@ -161,6 +168,33 @@ test('a name the server finds taken stays on the name field and the dialog stays
   await expect.element(dialog().getByText(CONFLICT)).not.toBeInTheDocument()
 })
 
+test('when the connection drops while saving, the dialog keeps both edits, and Save works again', async () => {
+  let answered = 0
+  const saves = await mount(async () =>
+    ++answered === 1 ? lostConnection() : redirect(PATH),
+  )
+  await openFromMenu()
+  const description = dialog().getByRole('textbox', { name: '説明' })
+  await nameInput().fill('Weekly notes')
+  await description.fill('Plans for the quarter')
+  await saveButton().click()
+  await expectKeptWithProblem({
+    field: nameInput(),
+    value: 'Weekly notes',
+    submit: saveButton(),
+    message: INTERRUPTED,
+  })
+  await expect.element(description).toHaveValue('Plans for the quarter')
+  await expect.element(dialog()).toBeVisible()
+
+  await saveButton().click()
+  await expect.element(dialog()).not.toBeInTheDocument()
+  expect(saves.map((form) => form.get('name'))).toEqual([
+    'Weekly notes',
+    'Weekly notes',
+  ])
+})
+
 test('while saving the dialog cannot be closed; after the save it closes and focus goes to the project menu', async () => {
   let release: () => void = () => {}
   const saves = await mount(async () => {
@@ -190,7 +224,7 @@ test('while saving the dialog cannot be closed; after the save it closes and foc
   await userEvent.keyboard('{Escape}')
   cancel.element().dispatchEvent(new MouseEvent('click', { bubbles: true }))
   await expect.element(dialog()).toBeVisible()
-  expect(saves).toHaveLength(1)
+  await expect.poll(() => saves.length).toBe(1)
 
   release()
   await expect.element(dialog()).not.toBeInTheDocument()

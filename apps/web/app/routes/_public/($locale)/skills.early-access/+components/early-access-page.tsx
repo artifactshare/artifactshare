@@ -11,7 +11,7 @@ import {
   useFormData,
   type SubmissionResult,
 } from '@conform-to/react/future'
-import { useCallback, useRef, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { Form, Link, useNavigation } from 'react-router'
 import { PublicFooter } from '~/components/app/public-footer'
 import { PUBLIC_MAIN_ID, PublicHeader } from '~/components/app/public-header'
@@ -30,6 +30,7 @@ import {
 } from '~/components/ui/alert-dialog'
 import { Button } from '~/components/ui/button'
 import { Checkbox } from '~/components/ui/checkbox'
+import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
 import {
   Field,
@@ -49,6 +50,7 @@ import {
 } from '~/components/ui/select'
 import { Textarea } from '~/components/ui/textarea'
 import { useCopyState } from '~/hooks/use-copy-state'
+import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
@@ -69,9 +71,21 @@ import type {
 } from '../+page-model.server'
 
 export type EarlyAccessActionResult =
-  | { error: 'invalid'; result: SubmissionResult<TKey[]> }
+  | { error: 'invalid' | 'interrupted'; result: SubmissionResult<TKey[]> }
   | { error: 'cooling-down' | 'rate-limited'; at: string }
   | { error: 'not-allowed' | 'already-approved' | 'failed' }
+  | { error: 'withdraw-failed' | 'withdraw-interrupted'; requestId: string }
+
+type WithdrawRefusal = Extract<EarlyAccessActionResult, { requestId: string }>
+
+type EarlyAccessRefusal = Exclude<
+  EarlyAccessActionResult,
+  { result: SubmissionResult<TKey[]> } | WithdrawRefusal
+>
+
+function formResult(result: EarlyAccessActionResult | null) {
+  return result && 'result' in result ? result.result : null
+}
 
 const SUPPORT_EMAIL = 'support@artifactshare.com'
 const linkClassName = 'text-link underline underline-offset-2'
@@ -329,7 +343,9 @@ function Applicant({
 }) {
   const { t } = useT()
   const several = model.statuses.length > 0 && model.form !== null
-  const refusal = result?.error === 'invalid' ? null : result
+  const refusal: EarlyAccessRefusal | null =
+    result && !('result' in result) && !('requestId' in result) ? result : null
+  const withdrawal = result && 'requestId' in result ? result : null
   const focusNewRefusal = useCallback(
     (node: HTMLElement | null) => {
       if (refusal) node?.focus()
@@ -351,6 +367,7 @@ function Applicant({
                 key={`${status.kind}:${status.workspaceName}`}
                 status={status}
                 email={model.email}
+                withdrawal={withdrawal}
               />
             ))}
           </section>
@@ -378,7 +395,15 @@ function Applicant({
   )
 }
 
-function StatusView({ status, email }: { status: StatusCard; email: string }) {
+function StatusView({
+  status,
+  email,
+  withdrawal,
+}: {
+  status: StatusCard
+  email: string
+  withdrawal: WithdrawRefusal | null
+}) {
   const { t, locale } = useT()
   if (status.kind === 'pending')
     return (
@@ -403,6 +428,7 @@ function StatusView({ status, email }: { status: StatusCard; email: string }) {
             <WithdrawButton
               requestId={status.requestId}
               workspaceName={status.workspaceName}
+              result={withdrawal}
             />
           </Inline>
         </article>
@@ -530,17 +556,26 @@ function Steps({ submittedAt }: { submittedAt: string }) {
 function WithdrawButton({
   requestId,
   workspaceName,
+  result,
 }: {
   requestId: string
   workspaceName: string
+  result: WithdrawRefusal | null
 }) {
   const { t } = useT()
   const navigation = useNavigation()
   const pending =
     navigation.state !== 'idle' &&
     navigation.formData?.get('intent') === 'withdraw'
+  const [seenOnOpen, setSeenOnOpen] = useState<WithdrawRefusal | null>(null)
+  const problem =
+    result !== seenOnOpen && result?.requestId === requestId ? result : null
   return (
-    <AlertDialog>
+    <AlertDialog
+      onOpenChange={(open) => {
+        if (open) setSeenOnOpen(result)
+      }}
+    >
       <AlertDialogTrigger asChild>
         <Button type="button" variant="ghost" size="sm">
           {t('skillsEarlyAccess.pending.withdraw')}
@@ -557,6 +592,7 @@ function WithdrawButton({
             })}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {problem ? <WithdrawProblem problem={problem} /> : null}
         <Form method="post">
           <input type="hidden" name="intent" value="withdraw" />
           <input type="hidden" name="requestId" value={requestId} />
@@ -571,6 +607,27 @@ function WithdrawButton({
         </Form>
       </AlertDialogContent>
     </AlertDialog>
+  )
+}
+
+function WithdrawProblem({ problem }: { problem: WithdrawRefusal }) {
+  const { t } = useT()
+  const focusOnArrival = useCallback(
+    (node: HTMLElement | null) => {
+      if (problem) node?.focus()
+    },
+    [problem],
+  )
+  return (
+    <Alert variant="destructive" tabIndex={-1} ref={focusOnArrival}>
+      <AlertDescription>
+        {t(
+          problem.error === 'withdraw-interrupted'
+            ? 'skillsEarlyAccess.alert.withdrawInterrupted'
+            : 'skillsEarlyAccess.alert.withdrawFailed',
+        )}
+      </AlertDescription>
+    </Alert>
   )
 }
 
@@ -599,7 +656,7 @@ function optionLabel(
 
 function resultAlert(
   t: ReturnType<typeof useT>['t'],
-  result: Exclude<EarlyAccessActionResult, { error: 'invalid' }>,
+  result: EarlyAccessRefusal,
 ): string {
   switch (result.error) {
     case 'rate-limited':
@@ -628,8 +685,9 @@ function ApplicationForm({
 }) {
   const { t } = useT()
   const navigation = useNavigation()
+  const lastResult = formResult(result)
   const { form, fields } = useForm(earlyAccessFormSchema, {
-    lastResult: result?.error === 'invalid' ? result.result : null,
+    lastResult,
     defaultValue: {
       workspaceId: model.selectedWorkspaceId ?? '',
       useCases: model.editing?.useCases ?? [],
@@ -654,6 +712,8 @@ function ApplicationForm({
     model.editing !== null,
     chosen?.name,
   )
+  const problem = useResultProblem(lastResult)
+  const formError = problem.text
   return (
     <Stack gap="6" asChild>
       <Form method="post" {...form.props} {...submitLock(form.props.onSubmit)}>
@@ -702,11 +762,19 @@ function ApplicationForm({
             {t('skillsEarlyAccess.resultToHint')}
           </FieldDescription>
         </Field>
+        {formError ? (
+          <FormProblem ref={problem.messageRef} id={form.errorId}>
+            {formError}
+          </FormProblem>
+        ) : null}
         <Inline gap="3" align="center" wrap>
           <SubmitButton
+            ref={problem.targetRef}
+            announcement={problem.announcement}
             label={submitLabel}
             pendingLabel={pendingLabel}
             pending={submitting}
+            aria-describedby={formError ? form.errorId : undefined}
             size="lg"
             className="h-auto min-h-9 max-w-full py-1.5 whitespace-normal max-sm:min-h-11 max-sm:w-full"
           />

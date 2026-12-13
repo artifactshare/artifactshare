@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers'
 import type { Route } from './+types/billing-preview'
-import { isInterruptedRequest } from '~/lib/settings-confirmation'
+import { isInterruptedRequest } from '~/lib/interrupted-submission'
 import {
   readConfirmationResource,
   type SessionExpired,

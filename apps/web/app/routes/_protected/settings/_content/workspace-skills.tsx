@@ -10,6 +10,11 @@ import {
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { stringValue } from '~/lib/form'
 import { validateForm } from '~/lib/forms'
+import {
+  interruptedReport,
+  interruptible,
+  runConfirmedMutation,
+} from '~/lib/interrupted-submission'
 import { pageTitleMeta } from '~/lib/page-title'
 import { settingsFailure } from '~/lib/settings-submission'
 import { requireUser } from '~/middleware/context'
@@ -55,7 +60,11 @@ const FIELD_REFUSALS: Partial<Record<string, TKey>> = {
   'skill-not-shared-with-workspace': 'settings.skills.notShared',
 }
 
-export async function action({ request, context }: Route.ActionArgs) {
+export function action(args: Route.ActionArgs) {
+  return runConfirmedMutation(() => respond(args))
+}
+
+async function respond({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
   await requireSkills(user.workspaceId)
   const form = await request.formData()
@@ -88,6 +97,13 @@ export async function action({ request, context }: Route.ActionArgs) {
     { intent, result: refusedSkill(submission, 'defaultSkillId', refusal) },
     { status: 400 },
   )
+}
+
+export function clientAction(args: Route.ClientActionArgs) {
+  return interruptible(args, (submission) => ({
+    intent: 'update-skill-settings',
+    result: interruptedReport(submission, 'settings.submissionInterrupted'),
+  }))
 }
 
 export const meta = pageTitleMeta('settings.workspaceSkills')

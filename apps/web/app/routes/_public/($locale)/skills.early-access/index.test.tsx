@@ -324,11 +324,20 @@ describe('skills early access page', () => {
       ['requestId', id],
     ])
     expect(statusOf(response)).toBe(409)
+    expect((response as { data: unknown }).data).toEqual({
+      error: 'withdraw-failed',
+      requestId: id,
+    })
     const withdrawn = await submit('admin', [
       ['intent', 'withdraw'],
       ['requestId', id],
     ])
     expect(statusOf(withdrawn)).toBe(303)
+    const again = await submit('admin', [
+      ['intent', 'withdraw'],
+      ['requestId', id],
+    ])
+    expect(statusOf(again)).toBe(303)
     const page = await load('?done=withdrawn', 'owner')
     const html = render(page)
     expect(html).toContain('申し込みを取り下げました。')

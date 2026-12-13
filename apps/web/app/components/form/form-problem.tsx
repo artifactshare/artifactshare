@@ -1,19 +1,25 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { cn } from '~/lib/utils'
 
 export function FormProblem({
   id,
   children,
   className,
+  ref,
 }: {
   id: string
   children: ReactNode
   className?: string
+  ref?: Ref<HTMLParagraphElement>
 }) {
   return (
     <p
+      ref={ref}
       id={id}
-      className={cn('text-destructive text-sm text-pretty', className)}
+      className={cn(
+        'text-destructive scroll-mb-4 text-sm text-pretty',
+        className,
+      )}
     >
       {children}
     </p>

@@ -18,6 +18,11 @@ import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { validateForm } from '~/lib/forms'
 import { getLocale } from '~/lib/i18n.server'
+import {
+  interruptedReport,
+  interruptible,
+  runConfirmedMutation,
+} from '~/lib/interrupted-submission'
 import { projectFormSchema } from '~/lib/project-form'
 import type { SessionUser } from '~/lib/user'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
@@ -73,7 +78,22 @@ const ProjectMembershipFormSchema = z.object({
   projectId: z.string().min(1),
 })
 
-export async function action({ request, context }: Route.ActionArgs) {
+export function action(args: Route.ActionArgs) {
+  return runConfirmedMutation(() => respond(args))
+}
+
+export function clientAction(args: Route.ClientActionArgs) {
+  return interruptible(args, (submission, form) =>
+    form.get('intent') === 'create-project'
+      ? ({
+          intent: 'create-project',
+          result: interruptedReport(submission, 'project.createInterrupted'),
+        } as const)
+      : undefined,
+  )
+}
+
+async function respond({ request, context }: Route.ActionArgs) {
   const user = requireUser(context)
   const form = await request.formData()
   if (form.get('intent') === 'create-project')
@@ -171,7 +191,7 @@ export default function ProjectsIndex({ loaderData }: Route.ComponentProps) {
   const [createProjectOpen, setCreateProjectOpen] = useState(
     () => searchParams.get('create') === '1',
   )
-  const actionData = useActionData<typeof action>()
+  const actionData = useActionData<typeof clientAction>()
   const { t } = useT()
   const announceSlackError = useEffectEvent(() => {
     toast.error(t('project.slack.error'))

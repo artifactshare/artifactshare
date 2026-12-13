@@ -1,10 +1,11 @@
 import { useSettingsEntryChangeIgnoringReplace } from '~/hooks/use-settings-entry-change-ignoring-replace'
 import { Link, useActionData, useFetcher, useOutletContext } from 'react-router'
-import type { action } from '../_content/general'
+import type { clientAction } from '../_content/general'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
 import { SavedStatus, StatusBanner } from './settings-banner'
 import { TeamUser } from './team-user'
 import type { SettingsLayoutContext } from '../_layout'
+import { FormProblem } from '~/components/form/form-problem'
 import { InlineFields } from '~/components/form/inline-fields'
 import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
@@ -12,8 +13,10 @@ import { inlineLinkClassName } from '~/components/form/settings-text-styles'
 import { SubmitButton } from '~/components/form/submit-button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
+import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import { withLang } from '~/lib/connect-link'
+import { describedBy } from '~/lib/described-by'
 import { useForm } from '~/lib/forms'
 import {
   WORKSPACE_NAME_MAX_LENGTH,
@@ -60,10 +63,10 @@ function WorkspaceNameSection({
   canManage: boolean
 }) {
   const { t } = useT()
-  const fetcher = useFetcher<typeof action>()
+  const fetcher = useFetcher<typeof clientAction>()
   useSettingsEntryChangeIgnoringReplace(fetcher.reset)
   // A submission made before hydration arrives as the route's action data.
-  const nativeResult = useActionData<typeof action>()
+  const nativeResult = useActionData<typeof clientAction>()
   const pending = fetcher.state !== 'idle'
   const { lastResult, outcome, formProps } = useSettingsFormResult(
     fetcher.data ?? nativeResult,
@@ -78,6 +81,8 @@ function WorkspaceNameSection({
   })
   const field = fields.workspaceName
   const error = field.errors?.[0]
+  const problem = useResultProblem(lastResult)
+  const formError = problem.text
   const guidanceId = canManage ? undefined : 'name-guidance'
   return (
     <SettingsSection
@@ -121,15 +126,25 @@ function WorkspaceNameSection({
             ) : null}
           </Field>
           <SubmitButton
+            ref={problem.targetRef}
+            announcement={problem.announcement}
             size="sm"
             label={t('team.workspace.name.save')}
             pendingLabel={t('settings.saving')}
             pending={pending}
             disabled={!canManage}
-            aria-describedby={guidanceId}
+            aria-describedby={describedBy(
+              guidanceId,
+              formError && form.errorId,
+            )}
             className="max-sm:min-h-11"
           />
         </InlineFields>
+        {formError ? (
+          <FormProblem ref={problem.messageRef} id={form.errorId}>
+            {formError}
+          </FormProblem>
+        ) : null}
         {outcome?.ok ? <SavedStatus /> : null}
         {outcome && !outcome.ok ? <StatusBanner status={outcome.code} /> : null}
       </fetcher.Form>

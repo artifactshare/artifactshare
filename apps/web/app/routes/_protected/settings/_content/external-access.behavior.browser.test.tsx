@@ -15,7 +15,15 @@ import { bindI18n } from '~/lib/i18n'
 import { waitForBrowserLayout } from '~/test/browser-layout'
 import type { WorkspaceLinkPolicy } from '~/lib/link-sharing-policy'
 import { BottomTabBar } from '~/routes/_home/+components/bottom-tab-bar'
-import ExternalAccessPage, { action as policyAction } from './external-access'
+import {
+  expectKeptWithProblem,
+  lostConnection,
+  throughClientAction,
+} from '~/test/interrupted-submission'
+import ExternalAccessPage, {
+  action as policyAction,
+  clientAction,
+} from './external-access'
 import '~/app.css'
 
 const viewer = sessionUser({ id: 'owner' })
@@ -1088,11 +1096,13 @@ async function mountTeamPage({
   refuse,
   tabBar = false,
   stored = TEAM_POLICY,
+  offline = false,
 }: {
   hold?: Promise<void>
   refuse?: 'default' | 'max' | 'relationship'
   tabBar?: boolean
   stored?: WorkspaceLinkPolicy
+  offline?: boolean
 } = {}) {
   let policy = stored
   const submissions: FormData[] = []
@@ -1129,17 +1139,21 @@ async function mountTeamPage({
             path: '/settings/external-access',
             Component: Page,
             loader: () => policy,
-            action: async ({ request, params }) => {
-              submissions.push(await request.clone().formData())
-              await hold
-              return policyAction({
-                request,
-                params,
-                context: routeContext({ user: viewer }),
-                url: new URL(request.url),
-                pattern: '/settings/external-access',
-              })
-            },
+            action: throughClientAction(
+              clientAction,
+              async ({ request, params }) => {
+                submissions.push(await request.clone().formData())
+                await hold
+                if (offline) return lostConnection()
+                return policyAction({
+                  request,
+                  params,
+                  context: routeContext({ user: viewer }),
+                  url: new URL(request.url),
+                  pattern: '/settings/external-access',
+                })
+              },
+            ),
           },
         ],
       },
@@ -1288,6 +1302,52 @@ test('one unsaved indicator follows the values, a save keeps focus on Save, and 
   expect(unsavedIndicators()).toHaveLength(0)
   await expect.element(screen.discard).not.toBeInTheDocument()
   expect(screen.submissions).toHaveLength(1)
+})
+
+test('when the connection drops while saving, the edits stay unsaved and the problem sits below Save', async () => {
+  const screen = await mountTeamPage({ offline: true })
+  await screen.defaultDays.fill('12')
+  await screen.linkSharing.click()
+  await screen.save.click()
+  await expectKeptWithProblem({
+    field: screen.defaultDays,
+    value: 12,
+    submit: screen.save,
+    message: 'Connection lost. Check your connection and try again.',
+  })
+  await expect.element(screen.linkSharing).not.toBeChecked()
+  await expect.element(screen.defaultDays).not.toHaveAttribute('aria-invalid')
+  expect(unsavedIndicators()).toHaveLength(1)
+  expect(screen.submissions).toHaveLength(1)
+  expect(screen.stored()).toEqual(TEAM_POLICY)
+})
+
+test('when the connection drops while resuming link sharing, the page says so and Resume stays', async () => {
+  const stopped: WorkspaceLinkPolicy = {
+    plan: 'plus',
+    linkSharingEnabled: false,
+    linkExpiryDefaultDays: 7,
+    linkExpiryMaxDays: 30,
+  }
+  const screen = await mountTeamPage({ offline: true, stored: stopped })
+  const resume = page.getByRole('button', {
+    name: 'Resume link sharing',
+    exact: true,
+  })
+  await resume.click()
+  await expect
+    .element(
+      page.getByText('Connection lost. Check your connection and try again.', {
+        exact: true,
+      }),
+    )
+    .toBeVisible()
+  await expect.element(resume).not.toHaveAttribute('aria-disabled')
+  expect(screen.submissions.map((form) => form.get('intent'))).toEqual([
+    'resume-link-sharing',
+  ])
+  expect(screen.stored()).toEqual(stopped)
+  expect(document.querySelector('[data-screen-capture-error]')).toBeNull()
 })
 
 test('while a save is in flight the fields are read-only and a second Enter posts nothing', async () => {
@@ -1648,6 +1708,40 @@ test('on a short phone, an invalid field focused above the bottom tab bar keeps 
     bar.top,
   )
   expect(screen.submissions).toHaveLength(0)
+})
+
+test('on a short phone, a dropped save with Save right above the bottom tab bar brings its message into view', async () => {
+  await page.viewport(390, 667)
+  onTestFinished(() => page.viewport(414, 896))
+  const screen = await mountTeamPage({ tabBar: true, offline: true })
+  // The Settings shell below the page leaves room to scroll past Save.
+  const below = document.body.appendChild(document.createElement('div'))
+  below.style.height = '200px'
+  onTestFinished(() => {
+    below.remove()
+  })
+  await screen.defaultDays.fill('12')
+  const bar = page.getByRole('navigation').element().getBoundingClientRect()
+  window.scrollBy(
+    0,
+    screen.save.element().getBoundingClientRect().bottom - bar.top,
+  )
+  screen.save.element().focus({ preventScroll: true })
+  await userEvent.keyboard('{Enter}')
+  await expect
+    .element(screen.save)
+    .toHaveAccessibleDescription(
+      'Connection lost. Check your connection and try again.',
+    )
+  await expect.element(screen.save).toHaveFocus()
+  await waitForBrowserLayout()
+  const message = document.getElementById(
+    screen.save.element().getAttribute('aria-describedby')!,
+  )!
+  expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(bar.top)
+  expect(
+    screen.save.element().getBoundingClientRect().top,
+  ).toBeGreaterThanOrEqual(0)
 })
 
 test.each([1280, 390])(

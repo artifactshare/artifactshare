@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { LocaleProvider } from '~/hooks/use-t'
 import { projectBotCreateFormSchema } from '~/lib/bot-form'
+import { isFormSubmission } from '~/lib/form'
 import { bindI18n } from '~/lib/i18n'
 import type { Locale } from '~/i18n/messages'
 import type { ProjectShareDefault } from '~/modules/organize'
@@ -14,6 +15,12 @@ import {
   type ProjectBots,
 } from './+components/project-members-dialog'
 import { submitBotCreate } from './+lib/bot-create.server'
+import { clientAction } from './projects.$id.bots'
+import {
+  expectKeptWithProblem,
+  lostConnection,
+  throughClientAction,
+} from '~/test/interrupted-submission'
 import '~/app.css'
 
 const BOT_EMAIL = 'bot-fcl9n2qj@bots.artifactshare.invalid'
@@ -113,16 +120,20 @@ async function renderDialog(
   defaults: ProjectShareDefault[] = [],
   bots: ProjectBots | null = null,
   createBot: CreateBot = vi.fn<CreateBot>(),
+  confirm: (body: unknown) => Promise<unknown> = lostConnection,
 ) {
   const router = createMemoryRouter([
     {
       path: '/projects/:id/bots',
-      action: async ({ request }) =>
-        submitBotCreate(
-          await request.formData(),
-          projectBotCreateFormSchema,
-          createBot,
-        ),
+      action: throughClientAction(clientAction, async ({ request }) =>
+        isFormSubmission(request)
+          ? submitBotCreate(
+              await request.formData(),
+              projectBotCreateFormSchema,
+              createBot,
+            )
+          : confirm(await request.json()),
+      ),
     },
     {
       path: '/',
@@ -347,6 +358,47 @@ test('the owner reaches reissue, change owner and stop from the row menu', async
   }
 })
 
+test('when the connection drops while stopping a bot, the confirmation stays open and says so', async () => {
+  const { t } = bindI18n('ja')
+  stubApi()
+  const asked: unknown[] = []
+  const { dispose } = await renderDialog(
+    'ja',
+    [BOT_GRANT],
+    { list: [botRowData()], canCreate: true },
+    vi.fn<CreateBot>(),
+    (body) => {
+      asked.push(body)
+      return lostConnection()
+    },
+  )
+  try {
+    await vi.waitFor(() => expect(botRow()).toBeDefined())
+    await page
+      .getByRole('button', { name: t('team.bots.menu', { name: BOT_NAME }) })
+      .click()
+    await page.getByRole('menuitem', { name: t('team.bots.stop') }).click()
+    const confirmation = page.getByRole('alertdialog')
+    await confirmation
+      .getByRole('button', { name: t('team.bots.stopConfirm.action') })
+      .click()
+    await expect
+      .element(confirmation.getByText(t('settings.submissionInterrupted')))
+      .toBeVisible()
+    await expect
+      .element(
+        confirmation.getByRole('button', {
+          name: t('team.bots.stopConfirm.action'),
+        }),
+      )
+      .not.toHaveAttribute('aria-disabled')
+    expect(asked).toEqual([{ intent: 'stop', botUserId: 'bot-1' }])
+    expect(document.querySelector('[data-screen-capture-error]')).toBeNull()
+  } finally {
+    await teardown(dispose)
+  }
+})
+
 test('a manager who does not own the bot is told who to ask instead of getting a short menu', async () => {
   const { t } = bindI18n('ja')
   stubApi()
@@ -511,6 +563,31 @@ test('Enter sends the name and role, and a name an active bot already uses is ma
     await expect
       .element(dialog.getByText(t('team.bots.error.bot-name-taken')))
       .not.toBeInTheDocument()
+  } finally {
+    await teardown(view.dispose)
+  }
+})
+
+test('when the connection drops while creating, the dialog keeps the name and role and says the bot may exist', async () => {
+  const view = await renderCreate('ja', lostConnection)
+  try {
+    const { t, dialog, name, submit } = view
+    await view.open()
+    const viewer = dialog.getByRole('radio', {
+      name: t('projectShareDefaults.role.viewer'),
+    })
+    await viewer.click()
+    await name.fill('リリースノート')
+    await submit.click()
+    await expectKeptWithProblem({
+      field: name,
+      value: 'リリースノート',
+      submit,
+      message: t('settings.createInterrupted'),
+    })
+    await expect.element(viewer).toBeChecked()
+    await expect.element(dialog).toBeVisible()
+    await expect.element(name).not.toHaveAttribute('aria-invalid')
   } finally {
     await teardown(view.dispose)
   }

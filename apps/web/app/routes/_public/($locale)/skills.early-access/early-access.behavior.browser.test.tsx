@@ -15,6 +15,12 @@ import {
   type EarlyAccessActionResult,
 } from './+components/early-access-page'
 import type { EarlyAccessPageModel } from './+page-model.server'
+import { clientAction } from './index'
+import {
+  expectKeptWithProblem,
+  lostConnection,
+  throughClientAction,
+} from '~/test/interrupted-submission'
 import '~/app.css'
 
 const PATH = '/ja/skills/early-access'
@@ -67,11 +73,11 @@ async function mount(
       {
         path: PATH,
         element: <Page shown={shown} />,
-        action: async ({ request }) => {
+        action: throughClientAction(clientAction, async ({ request }) => {
           const form = await request.formData()
           posted.push(form)
           return respond(form)
-        },
+        }),
       },
     ],
     { initialEntries: [PATH] },
@@ -174,6 +180,7 @@ test('the chosen workspace names the button and goes out once with the answers',
     'true',
   )
   await userEvent.keyboard('{Enter}')
+  await expect.poll(() => posted.length).toBe(1)
   release()
   await expect.element(submitButton()).toHaveFocus()
   await expect.element(submitButton()).not.toHaveAttribute('aria-disabled')
@@ -186,6 +193,81 @@ test('the chosen workspace names the button and goes out once with the answers',
   ])
   expect(form?.getAll('aiTools')).toEqual(['cursor'])
   expect(form?.get('note')).toBe('😀 ok')
+})
+
+test('when the connection drops while applying, the answers stay and the problem says the application may have been sent', async () => {
+  const posted = await mount(lostConnection)
+  const minutes = page.getByRole('checkbox', { name: '議事録' })
+  await minutes.click()
+  await page.getByRole('checkbox', { name: 'Claude', exact: true }).click()
+  const note = page.getByRole('textbox', { name: /作りたいスキル/ })
+  await note.fill('週次の議事録')
+  await submitButton().click()
+  await expectKeptWithProblem({
+    field: note,
+    value: '週次の議事録',
+    submit: submitButton(),
+    message:
+      '通信が途切れたため、申し込みが届いている可能性があります。もう一度送信する前に、このページを別のタブで開いて確かめてください。',
+  })
+  await expect.element(minutes).toBeChecked()
+  expect(document.querySelectorAll('[aria-invalid]')).toHaveLength(0)
+  expect(document.querySelectorAll('[role="alert"]')).toHaveLength(0)
+  expect(posted).toHaveLength(1)
+})
+
+test('when the connection drops while withdrawing, the dialog says it may be withdrawn, and a retry the server turns down says so in its own words', async () => {
+  let answered = 0
+  const posted = await mount(
+    async () =>
+      ++answered === 1
+        ? lostConnection()
+        : data(
+            { error: 'withdraw-failed', requestId: 'request-1' },
+            { status: 409 },
+          ),
+    {
+      ...model,
+      statuses: [
+        {
+          kind: 'pending',
+          requestId: 'request-1',
+          editHref: `${PATH}?edit=request-1`,
+          workspaceId: 'ws1',
+          workspaceName: 'Sample Inc',
+          submittedAt: '12/13 10:00',
+        },
+      ],
+      form: null,
+    },
+  )
+  const dialog = page.getByRole('alertdialog')
+  const confirm = dialog.getByRole('button', {
+    name: '取り下げる',
+    exact: true,
+  })
+  await page.getByRole('button', { name: '申し込みを取り下げる…' }).click()
+  await confirm.click()
+  const alert = dialog.getByRole('alert')
+  await expect
+    .element(alert)
+    .toHaveTextContent(
+      '通信が途切れたため、申し込みが取り下げられている可能性があります。確実に取り下げるには、もう一度取り下げてください。',
+    )
+  await expect.element(alert).toHaveFocus()
+
+  await confirm.click()
+  await expect
+    .element(alert)
+    .toHaveTextContent(
+      '申し込みを取り下げられませんでした。審査が終わっている可能性があります。',
+    )
+  await expect.element(alert).toHaveFocus()
+  expect(document.body.textContent).not.toContain('申し込めませんでした')
+  expect(posted.map((form) => form.get('intent'))).toEqual([
+    'withdraw',
+    'withdraw',
+  ])
 })
 
 test('a refused application keeps its message while the person tries again', async () => {
@@ -208,6 +290,7 @@ test('a refused application keeps its message while the person tries again', asy
   await expect.element(pending).toHaveAttribute('aria-disabled', 'true')
   await expect.element(alert).toBeVisible()
   expect(pending.element().getBoundingClientRect().width).toBe(idleWidth)
+  await expect.poll(() => posted.length).toBe(2)
   release()
   await expect.element(submitButton()).not.toHaveAttribute('aria-disabled')
   await expect.element(alert).toHaveFocus()

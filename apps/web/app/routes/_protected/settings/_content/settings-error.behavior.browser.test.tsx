@@ -221,6 +221,18 @@ test.each(['loader', 'action', 'preview'])(
       }
       const back = page.getByRole('link', { name: 'Back to settings' })
       await expect.element(back).toBeVisible()
+      await expect
+        .element(page.getByRole('heading', { name: 'Settings unavailable' }))
+        .toHaveFocus()
+      expect(document.title).toBe('Settings unavailable · Artifact Share')
+      const retry = page.getByRole('link', { name: 'Try again' })
+      await expect
+        .element(retry)
+        .toHaveAttribute('href', router.state.location.pathname)
+      expect(
+        retry.element().compareDocumentPosition(back.element()) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
       expect(
         container.querySelector(
           '[data-screen-capture-error="settings-error-boundary"]',

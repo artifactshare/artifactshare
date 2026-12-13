@@ -2,9 +2,17 @@ import { data } from 'react-router'
 import { z } from 'zod'
 import type { Route } from './+types/projects.$id.bots'
 import { assertNever } from '~/lib/assert-never'
-import { projectBotCreateFormSchema } from '~/lib/bot-form'
+import {
+  botCreateInterrupted,
+  projectBotCreateFormSchema,
+} from '~/lib/bot-form'
 import { isFlagOn } from '~/lib/feature-flags.server'
 import { isFormSubmission } from '~/lib/form'
+import {
+  interruptible,
+  runConfirmedMutation,
+} from '~/lib/interrupted-submission'
+import { confirmationResult } from '~/lib/settings-confirmation'
 import { requireUser } from '~/middleware/context'
 import {
   createWorkspaceBot,
@@ -27,15 +35,33 @@ const ProjectBotRequestSchema = z.discriminatedUnion('intent', [
   }),
 ])
 
-export async function action({ request, params, context }: Route.ActionArgs) {
+export function action(args: Route.ActionArgs) {
+  return runConfirmedMutation(() => respond(args))
+}
+
+export async function clientAction(args: Route.ClientActionArgs) {
+  const { request, serverAction } = args
+  if (isFormSubmission(request))
+    return interruptible(args, botCreateInterrupted)
+  const body: unknown = await request
+    .clone()
+    .json()
+    .catch(() => null)
+  return confirmationResult(bodyIntent(body), serverAction)
+}
+
+function bodyIntent(body: unknown) {
+  return body && typeof body === 'object' && 'intent' in body
+    ? String(body.intent)
+    : ''
+}
+
+async function respond({ request, params, context }: Route.ActionArgs) {
   const user = requireUser(context)
   if (isFormSubmission(request))
     return createProjectBot(user, params.id, await request.formData())
   const body: unknown = await request.json().catch(() => null)
-  const intent =
-    body && typeof body === 'object' && 'intent' in body
-      ? String(body.intent)
-      : ''
+  const intent = bodyIntent(body)
   const result = await submit(user, body)
   if (result.kind === 'ok') {
     const { kind, ...payload } = result

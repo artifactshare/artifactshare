@@ -10,9 +10,14 @@ import { page, userEvent } from 'vitest/browser'
 import { bindI18n } from '~/lib/i18n'
 import { BotSection } from '../+components/bot-section'
 import '~/app.css'
-import { action as botAction } from './bots'
+import { action as botAction, clientAction } from './bots'
 import { settingsAdminGate } from '../+lib/settings-admin.server'
 import { reproHoldAt } from '~/test/repro-hold'
+import {
+  expectKeptWithProblem,
+  lostConnection,
+  throughClientAction,
+} from '~/test/interrupted-submission'
 const services = vi.hoisted(() => ({
   removeBotProjectRole: vi.fn(),
   createWorkspaceBot: vi.fn(),
@@ -632,7 +637,12 @@ const reportsProject = {
 async function renderCreate({
   locale = 'en',
   preferred = true,
-}: { locale?: 'en' | 'ja'; preferred?: boolean } = {}) {
+  serverAction = submitBot,
+}: {
+  locale?: 'en' | 'ja'
+  preferred?: boolean
+  serverAction?: typeof submitBot
+} = {}) {
   language.locale = locale
   services.createWorkspaceBot.mockClear()
   const projects = preferred
@@ -650,7 +660,7 @@ async function renderCreate({
       {
         path: '/settings/bots',
         element: <BotSection bots={[]} canCreate currentUser={VIEWER} />,
-        action: submitBot,
+        action: throughClientAction(clientAction, serverAction),
       },
     ],
     { initialEntries: ['/settings/bots'] },
@@ -764,6 +774,29 @@ test('Enter sends the name, and a name an active bot already uses is marked on t
     await expect
       .element(dialog.getByText(t('team.bots.error.bot-name-taken')))
       .not.toBeInTheDocument()
+  } finally {
+    await view.cleanup()
+  }
+})
+
+test('when the connection drops while creating, the dialog keeps the name and project and says the bot may exist', async () => {
+  const view = await renderCreate({ serverAction: lostConnection })
+  try {
+    const { t, dialog, name, submit } = view
+    await view.open()
+    await name.fill('Weekly reports')
+    await submit.click()
+    await expectKeptWithProblem({
+      field: name,
+      value: 'Weekly reports',
+      submit,
+      message: t('settings.createInterrupted'),
+    })
+    await expect.element(dialog).toBeVisible()
+    await expect.element(name).not.toHaveAttribute('aria-invalid')
+    await expect
+      .element(dialog.getByRole('button', { name: /Reports/ }))
+      .toHaveAttribute('aria-pressed', 'true')
   } finally {
     await view.cleanup()
   }

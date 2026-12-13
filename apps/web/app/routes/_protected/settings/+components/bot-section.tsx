@@ -36,6 +36,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from '~/components/ui/field'
+import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
 import { Input } from '~/components/ui/input'
 import {
@@ -54,6 +55,7 @@ import {
 import { Inline } from '~/components/layout/inline'
 import { Stack } from '~/components/layout/stack'
 import { useFetcherResult } from '~/hooks/use-fetcher-result'
+import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import { writeClipboardText } from '~/lib/clipboard'
@@ -793,6 +795,8 @@ export function BotCreateDialog({
   const { t } = useT()
   const { fetcher, pending, outcome, formProps } = create
   const created = outcome?.ok ? outcome : null
+  const problem = useResultProblem(create.lastResult)
+  const formError = problem.text
   const returnFocus = (event: Event) => {
     event.preventDefault()
     document.getElementById(returnFocusId)?.focus()
@@ -830,6 +834,11 @@ export function BotCreateDialog({
                   {t(botErrorKey(outcome.code))}
                 </SettingsBanner>
               ) : null}
+              {formError ? (
+                <FormProblem ref={problem.messageRef} id={form.errorId}>
+                  {formError}
+                </FormProblem>
+              ) : null}
               <DialogFooter>
                 <Button
                   type="button"
@@ -843,9 +852,12 @@ export function BotCreateDialog({
                   {t('confirm.cancel')}
                 </Button>
                 <SubmitButton
+                  ref={problem.targetRef}
+                  announcement={problem.announcement}
                   label={t('team.bots.add.submit')}
                   pendingLabel={t('team.bots.add.creating')}
                   pending={pending}
+                  aria-describedby={formError ? form.errorId : undefined}
                   className="max-sm:min-h-11"
                 />
               </DialogFooter>

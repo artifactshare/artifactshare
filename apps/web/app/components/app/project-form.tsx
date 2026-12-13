@@ -7,6 +7,7 @@ import {
   UpgradeRequestPanel,
   type UpgradeRequestView,
 } from '~/components/app/upgrade-request-panel'
+import { FormProblem } from '~/components/form/form-problem'
 import { SubmitButton } from '~/components/form/submit-button'
 import { Alert, AlertDescription } from '~/components/ui/alert'
 import { Button } from '~/components/ui/button'
@@ -19,6 +20,7 @@ import {
 } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Textarea } from '~/components/ui/textarea'
+import { useResultProblem } from '~/hooks/use-problem-focus'
 import { useSubmitLock } from '~/hooks/use-submit-lock'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
@@ -78,8 +80,9 @@ export function ProjectForm({
 }) {
   const [resultBeforeOpen] = useState(actionResult)
   const latest = actionResult === resultBeforeOpen ? null : actionResult
+  const lastResult = latest && 'result' in latest ? latest.result : null
   const { form, fields } = useForm(projectFormSchema, {
-    lastResult: latest && 'result' in latest ? latest.result : null,
+    lastResult,
     defaultValue: {
       name: project?.name ?? '',
       description: project?.description ?? '',
@@ -87,6 +90,8 @@ export function ProjectForm({
   })
   const submitLock = useSubmitLock(saving, actionResult)
   const mode = MODES[project ? 'edit' : 'create']
+  const problem = useResultProblem(lastResult)
+  const formError = problem.text
   return (
     <Form method="post" {...form.props} {...submitLock(form.props.onSubmit)}>
       <input type="hidden" name="intent" value={mode.intent} />
@@ -114,7 +119,19 @@ export function ProjectForm({
         {latest && 'errorKey' in latest ? (
           <ProjectRefusalNotice refusal={latest} />
         ) : null}
-        <ProjectFormFooter mode={mode} saving={saving} onCancel={onCancel} />
+        {formError ? (
+          <FormProblem ref={problem.messageRef} id={form.errorId}>
+            {formError}
+          </FormProblem>
+        ) : null}
+        <ProjectFormFooter
+          mode={mode}
+          saving={saving}
+          problemId={formError ? form.errorId : undefined}
+          submitRef={problem.targetRef}
+          announcement={problem.announcement}
+          onCancel={onCancel}
+        />
       </FieldGroup>
     </Form>
   )
@@ -154,10 +171,16 @@ function NameField({
 function ProjectFormFooter({
   mode,
   saving,
+  problemId,
+  submitRef,
+  announcement,
   onCancel,
 }: {
   mode: Mode
   saving: boolean
+  problemId: string | undefined
+  submitRef: (node: HTMLButtonElement | null) => void
+  announcement: string | null
   onCancel: () => void
 }) {
   const { t } = useT()
@@ -175,9 +198,12 @@ function ProjectFormFooter({
         {t('project.cancel')}
       </Button>
       <SubmitButton
+        ref={submitRef}
+        announcement={announcement}
         label={t(mode.submit)}
         pendingLabel={t(mode.pending)}
         pending={saving}
+        aria-describedby={problemId}
         className="max-sm:min-h-11"
       />
     </DialogFooter>

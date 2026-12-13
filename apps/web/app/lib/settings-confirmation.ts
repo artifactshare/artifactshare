@@ -1,43 +1,22 @@
+import type { MiddlewareFunction } from 'react-router'
 import {
-  data,
-  isRouteErrorResponse,
-  type MiddlewareFunction,
-} from 'react-router'
+  runConfirmedMutation,
+  settleInterrupted,
+} from '~/lib/interrupted-submission'
 
-export function isInterruptedRequest(error: unknown) {
-  return isRouteErrorResponse(error)
-    ? [502, 503, 504].includes(error.status)
-    : error instanceof TypeError ||
-        (error instanceof Error &&
-          error.message === 'Unable to decode turbo-stream response' &&
-          'cause' in error)
+export function interruptedOutcome(intent: string) {
+  return {
+    ok: false as const,
+    code: 'submission-interrupted' as const,
+    intent,
+  }
 }
 
-export async function confirmationResult<T>(
+export function confirmationResult<T>(
   intent: string,
   submit: () => Promise<T>,
 ) {
-  try {
-    return await submit()
-  } catch (error) {
-    if (!isInterruptedRequest(error)) throw error
-    return data(
-      { ok: false as const, code: 'submission-interrupted' as const, intent },
-      { status: 409 },
-    )
-  }
-}
-
-// Single Fetch reconstructs a development exception by name in the browser.
-// Keep server TypeErrors distinguishable from a rejected browser fetch.
-export async function runConfirmedMutation<T>(mutate: () => Promise<T> | T) {
-  try {
-    return await mutate()
-  } catch (error) {
-    if (error instanceof TypeError)
-      throw new Error(error.message, { cause: error })
-    throw error
-  }
+  return settleInterrupted(submit, () => interruptedOutcome(intent))
 }
 
 export type ServerMiddleware<T> = (
