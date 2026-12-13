@@ -86,7 +86,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   const disabled = await skillsDisabledResponse(user.workspaceId)
   if (disabled) return disabled
   const authority = getCliAuthority(context)
-  if (authority !== null && authority.kind !== 'unrestricted')
+  const agent = cliAgentAuthority(authority)
+  if (authority !== null && authority.kind !== 'unrestricted' && !agent)
     return cliScopeDeniedResponse()
 
   let form: FormData
@@ -125,6 +126,14 @@ export async function action({ request, context }: Route.ActionArgs) {
       400,
     )
 
+  if (
+    agent &&
+    (fields.data.source !== undefined ||
+      (fields.data.container_id === undefined &&
+        fields.data.skill_id === undefined))
+  )
+    return cliScopeDeniedResponse()
+
   const db = createDb()
   const ctx = context.get(ctxContext)
   const target = {
@@ -145,7 +154,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       }),
       false,
     )
-  const result = await publishSkill(db, user, { ...target, files })
+  const result = await publishSkill(db, user, { ...target, files, agent })
   const stoppedFollowing =
     result.kind === 'ok' && result.changed
       ? await stopFollowingSource(db, result.id)

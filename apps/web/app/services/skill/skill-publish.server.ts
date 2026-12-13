@@ -1,5 +1,6 @@
 import { skillFolderSha256 } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
+import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { nowIso } from '~/lib/datetime'
 import { openShareable, shareableVisibility } from '~/modules/access'
 import type { Visibility } from '~/lib/shareable-types'
@@ -76,6 +77,7 @@ export async function publishSkill(
     skillId: string | null
     sourceUrl?: string | null
     waitUntil?: (promise: Promise<unknown>) => void
+    agent?: Extract<CliAuthority, { kind: 'agent' }> | null
   },
 ): Promise<PublishSkillResult> {
   if (checkUploadAccess(user).kind !== 'allowed')
@@ -203,14 +205,19 @@ async function beginSkillSession(
     containerId: string | null
     skillId: string | null
     waitUntil?: (promise: Promise<unknown>) => void
+    agent?: Extract<CliAuthority, { kind: 'agent' }> | null
   },
 ): Promise<
   | { kind: 'ok'; target: 'create'; session: StaticSiteBundleCreateSession }
   | { kind: 'ok'; target: 'version'; session: StaticSiteBundleVersionSession }
   | Exclude<PublishSkillResult, { kind: 'ok' }>
 > {
+  const scope = input.agent
+    ? { authority: input.agent, agentProfileId: input.agent.agentProfileId }
+    : {}
   const versionOptions = {
     skill,
+    ...scope,
     ...(input.waitUntil ? { waitUntil: input.waitUntil } : {}),
   }
   const beginVersion = async (skillId: string, keyId: string | null) => {
@@ -244,7 +251,7 @@ async function beginSkillSession(
     user,
     input.containerId,
     skill.name,
-    { skill },
+    { skill, ...scope },
   )
   if (begun.kind !== 'ok') return begun
   return { kind: 'ok', target: 'create', session: begun.session } as const

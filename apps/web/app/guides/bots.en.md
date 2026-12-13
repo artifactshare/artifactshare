@@ -50,6 +50,8 @@ A bot posts and reads files in place of a person. It joins a project's member li
 
 Whether a bot can post follows from its role in that project alone. There is no separate list of places it may post to.
 
+Publishing a skill counts as posting. A bot publishes a skill only into a project where it holds Can post (`skill publish --project`), and adds new versions to the skills there (`--to`). A skill a bot publishes is owned by the bot.
+
 So to let a bot that already works in one project read another, **a person with Can manage in that other project adds the bot to its member list**. Nothing changes on the bot itself.
 
 ## Add a bot to a project
