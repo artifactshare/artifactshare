@@ -310,12 +310,16 @@ function SkillBlocks({ skills }: { skills: SkillCatalogEntry[] }) {
             <dd className="m-0 min-w-0">
               <SkillAudienceLabel audience={skill.audience} />
             </dd>
-            <dt className="text-muted-foreground text-xs leading-5">
-              {t('skills.col.defaults')}
-            </dt>
-            <dd className="m-0 min-w-0">
-              <SkillDefaultBadges defaults={skill.defaults} />
-            </dd>
+            {skill.defaults.length > 0 ? (
+              <>
+                <dt className="text-muted-foreground text-xs leading-5">
+                  {t('skills.col.defaults')}
+                </dt>
+                <dd className="m-0 min-w-0">
+                  <SkillDefaultBadges defaults={skill.defaults} />
+                </dd>
+              </>
+            ) : null}
             <dt className="text-muted-foreground text-xs leading-5">
               {t('skills.col.users')}
             </dt>

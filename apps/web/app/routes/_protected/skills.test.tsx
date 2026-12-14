@@ -155,6 +155,12 @@ describe('/skills', () => {
       render('/skills', { catalog: data }).replace(/<[^>]+>/gu, ' ')
     const skills = [entry({ id: 'plain', defaults: [] })]
     expect(text({ chain, skills })).not.toMatch(/\bNone\b/)
+    const blocks = (defaults: SkillCatalogEntry['defaults']) =>
+      render('/skills', {
+        catalog: { chain, skills: [entry({ id: 'plain', defaults })] },
+      }).match(/<dl[^>]*>.*?<\/dl>/su)?.[0] ?? ''
+    expect(blocks([])).not.toContain('>Default<')
+    expect(blocks([{ kind: 'workspace' }])).toContain('>Default<')
     expect(text({ chain: { ...chain, user: null }, skills })).toMatch(
       /\bNone\b/,
     )
