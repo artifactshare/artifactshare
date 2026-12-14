@@ -142,7 +142,7 @@ const pendingButton = () =>
   page.getByRole('button', { name: '保存しています…' })
 const pinRadio = () =>
   page.getByRole('radio', {
-    name: '取り込まずに今の版に固定し、更新するかは AI が会話の中で確かめる',
+    name: '今の版に固定',
   })
 
 async function choose(title: string) {
