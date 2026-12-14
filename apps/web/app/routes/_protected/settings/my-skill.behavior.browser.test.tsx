@@ -144,7 +144,13 @@ async function choose(title: string) {
 test('an official skill is offered under its own heading and saved by its official value', async () => {
   const posted = await mount(
     async () => saved(),
-    [{ value: 'official:carbon', title: 'skills.starter.carbon.title' }],
+    [
+      {
+        value: 'official:carbon',
+        title: 'skills.starter.carbon.title',
+        added: false,
+      },
+    ],
   )
   await picker().click()
   await expect
