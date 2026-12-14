@@ -35,7 +35,7 @@ vi.mock('cloudflare:workers', async () => {
 import { loadAuditEventsPage } from '~/modules/membership'
 import { deleteShareable } from '~/modules/organize'
 import { action as copyAction } from '~/routes/api.cli.skills.$id.copy'
-import { mcpSkillsEnabled } from '~/services/mcp/identity.server'
+import { mcpSkillsFlags } from '~/services/mcp/identity.server'
 import { createMcpServer } from '~/services/mcp/server.server'
 import { setDefaultSkill } from './skill-defaults.server'
 import { skillPageDetails } from './skill-page.server'
@@ -233,7 +233,7 @@ async function pageOrigin(user: SessionUser, skillId: string) {
 async function getSkillAsAnAi(userId: string) {
   const server = createMcpServer({
     identity: { userId, clientId: null, scopes: [], mode: 'dev' },
-    skillsEnabled: await mcpSkillsEnabled(db, userId),
+    ...(await mcpSkillsFlags(db, userId)),
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
     baseUrl: 'https://artifactshare.test',

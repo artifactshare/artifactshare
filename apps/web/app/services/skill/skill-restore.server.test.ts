@@ -35,7 +35,7 @@ vi.mock('cloudflare:workers', async () => {
 import { loadAuditEventsPage } from '~/modules/membership'
 import { action as changeSource } from '~/routes/api.cli.skills.$id'
 import { action as restoreAction } from '~/routes/api.cli.skills.$id.restore'
-import { mcpSkillsEnabled } from '~/services/mcp/identity.server'
+import { mcpSkillsFlags } from '~/services/mcp/identity.server'
 import { createMcpServer } from '~/services/mcp/server.server'
 import { followSkillSources } from './skill-source.server'
 
@@ -200,7 +200,7 @@ async function restoreLog() {
 async function getSkillAsAnAi(userId: string) {
   const server = createMcpServer({
     identity: { userId, clientId: null, scopes: [], mode: 'dev' },
-    skillsEnabled: await mcpSkillsEnabled(db, userId),
+    ...(await mcpSkillsFlags(db, userId)),
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
     baseUrl: 'https://artifactshare.test',

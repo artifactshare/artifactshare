@@ -395,6 +395,62 @@ export async function readSkillFile(
   return read.kind === 'ok' ? { kind: 'ok', file, bytes: read.bytes } : read
 }
 
+export type SkillManifest = {
+  id: string
+  name: string
+  description: string
+  files: Array<{ path: string; sha256: string; size: number }>
+}
+
+export async function readableSkillManifests(
+  db: Kysely<DB>,
+  reader: Pick<SkillReader, 'user' | 'agent'>,
+  skillId: string | null,
+): Promise<SkillManifest[]> {
+  const visible = catalogSkills(db, reader, nowIso())
+  const rows = await (
+    skillId === null ? visible : visible.where('shareables.id', '=', skillId)
+  )
+    .innerJoin(
+      'version_files',
+      'version_files.version_id',
+      'shareables.current_version_id',
+    )
+    .select([
+      'shareables.id',
+      'shareables.workspace_id',
+      'skill_versions.name',
+      'skill_versions.description',
+      'version_files.path',
+      'version_files.sha256',
+      'version_files.size_bytes',
+    ])
+    .orderBy('shareables.id')
+    .orderBy('version_files.path')
+    .execute()
+  const manifests = new Map<string, SkillManifest>()
+  for (const row of rows) {
+    if (
+      isSkillScript(row.path) &&
+      !scriptsApproved(row.workspace_id, reader.user)
+    )
+      continue
+    const manifest = manifests.get(row.id) ?? {
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      files: [],
+    }
+    manifest.files.push({
+      path: row.path,
+      sha256: row.sha256,
+      size: row.size_bytes,
+    })
+    manifests.set(row.id, manifest)
+  }
+  return [...manifests.values()]
+}
+
 export async function skillEntrypointText(
   db: Kysely<DB>,
   reader: Pick<SkillReader, 'user' | 'agent'>,

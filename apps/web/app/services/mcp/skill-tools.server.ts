@@ -56,6 +56,7 @@ import {
   type McpUser,
 } from './identity.server'
 import { registerSkillDefaultTool } from './skill-default-tools.server'
+import { attachSkillsExtension } from './skills-extension.server'
 import {
   READ_ONLY_ANNOTATIONS,
   WRITE_ANNOTATIONS,
@@ -340,6 +341,7 @@ export function registerSkillTools(
       ? { user: mcpUserAsSessionUser(user), surface: 'mcp', agent: null }
       : null
   }
+  if (ctx.skillsExtensionEnabled) attachSkillsExtension(server, ctx, reader)
 
   server.registerTool(
     'get_skill',

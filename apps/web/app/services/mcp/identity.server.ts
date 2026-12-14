@@ -19,6 +19,7 @@ export interface RateLimiter {
 export interface McpRequestContext {
   identity: McpIdentity
   skillsEnabled: boolean
+  skillsExtensionEnabled: boolean
   db: Kysely<DB>
   executionContext: ExecutionContext
   baseUrl: string
@@ -111,18 +112,27 @@ export async function loadWorkspaceUser(
   }
 }
 
-export async function mcpSkillsEnabled(
+export type McpSkillsFlags = {
+  skillsEnabled: boolean
+  skillsExtensionEnabled: boolean
+}
+
+export async function mcpSkillsFlags(
   db: Kysely<DB>,
   userId: string,
-): Promise<boolean> {
+): Promise<McpSkillsFlags> {
   const user = await db
     .selectFrom('users')
     .select('workspace_id')
     .where('id', '=', userId)
     .executeTakeFirst()
-  return user
-    ? await isFlagOn('skills', { workspaceId: user.workspace_id })
-    : false
+  if (!user) return { skillsEnabled: false, skillsExtensionEnabled: false }
+  const workspace = { workspaceId: user.workspace_id }
+  const [skillsEnabled, extensionFlag] = await Promise.all([
+    isFlagOn('skills', workspace),
+    isFlagOn('mcp-skills-extension', workspace),
+  ])
+  return { skillsEnabled, skillsExtensionEnabled: skillsEnabled && extensionFlag }
 }
 
 export function mcpUserAsSessionUser(user: McpUser): SessionUser {
