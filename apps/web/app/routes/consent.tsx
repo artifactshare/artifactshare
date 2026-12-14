@@ -30,9 +30,7 @@ const SCOPE_LABEL: Record<string, TKey> = {
 const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect
 
-export default function Consent() {
-  const { t } = useT()
-  const [params] = useSearchParams()
+function useConsentRequest(params: URLSearchParams) {
   const clientId = params.get('client_id') ?? ''
   const requestedScopesParam = params.get('scope') ?? ''
   const requestedScopes = useMemo(
@@ -40,12 +38,13 @@ export default function Consent() {
     [requestedScopesParam],
   )
   const requestKey = canonicalQueryIdentity(params)
+  const expiresAtMs = expiresAtMsOf(params)
   const activeRequestKey = useRef(requestKey)
   const [state, dispatch] = useReducer(consentReducer, {
     key: requestKey,
     info: clientId ? { kind: 'loading' } : { kind: 'unavailable' },
     busy: false,
-    failed: false,
+    failure: null,
   })
   const clientInfo =
     state.key === requestKey
@@ -87,13 +86,13 @@ export default function Consent() {
     }
   }, [clientId, requestKey, requestedScopes])
 
+  const expired = state.key === requestKey && state.failure === 'expired'
   const available = clientInfo.kind === 'ready'
 
   const decide = async (accept: boolean) => {
-    if (state.busy || (accept && !available)) return
+    if (state.busy || expired || (accept && !available)) return
     const decisionRequestKey = requestKey
     dispatch({ type: 'busy-changed', key: decisionRequestKey, busy: true })
-    dispatch({ type: 'failed-changed', key: decisionRequestKey, failed: false })
     try {
       const res = await oauthConsent(accept)
       const url = redirectUrlOf(res)
@@ -105,16 +104,34 @@ export default function Consent() {
       // fall through to the error state below
     }
     dispatch({
-      type: 'busy-changed',
+      type: 'failed',
       key: decisionRequestKey,
-      busy: false,
-    })
-    dispatch({
-      type: 'failed-changed',
-      key: decisionRequestKey,
-      failed: true,
+      failure: hasExpired(expiresAtMs) ? 'expired' : 'retryable',
     })
   }
+
+  return {
+    clientInfo,
+    state,
+    expired,
+    available,
+    retryableFailure: state.failure === 'retryable' && state.key === requestKey,
+    decide,
+  }
+}
+
+export default function Consent() {
+  const { t } = useT()
+  const [params] = useSearchParams()
+  const { clientInfo, state, expired, available, retryableFailure, decide } =
+    useConsentRequest(params)
+
+  if (expired)
+    return (
+      <ExpiredConsent
+        app={clientInfo.kind === 'ready' ? clientInfo.name : null}
+      />
+    )
 
   return (
     <LandingShell>
@@ -123,20 +140,8 @@ export default function Consent() {
         <h1 className={landingTitleClassName}>{t('oa.consent.title')}</h1>
         <p className={landingSubClassName}>{t('oa.consent.sub')}</p>
 
-        {available ? (
-          <ConsentDetailList>
-            <ConsentDetailTerm>{t('oa.consent.app')}</ConsentDetailTerm>
-            <ConsentDetailValue>{clientInfo.name}</ConsentDetailValue>
-            <ConsentDetailTerm>{t('oa.consent.scopes')}</ConsentDetailTerm>
-            <ConsentDetailValue>
-              <ConsentScopeList>
-                {clientInfo.scopes.map((scope) => {
-                  const label = SCOPE_LABEL[scope]
-                  return <li key={scope}>{label ? t(label) : scope}</li>
-                })}
-              </ConsentScopeList>
-            </ConsentDetailValue>
-          </ConsentDetailList>
+        {clientInfo.kind === 'ready' ? (
+          <ClientDetails name={clientInfo.name} scopes={clientInfo.scopes} />
         ) : null}
 
         {clientInfo.kind === 'loading' ? (
@@ -161,7 +166,7 @@ export default function Consent() {
           </>
         ) : null}
 
-        {state.failed ? (
+        {retryableFailure ? (
           <ConsentErrorAlert>{t('oa.consent.error')}</ConsentErrorAlert>
         ) : null}
 
@@ -189,18 +194,58 @@ export default function Consent() {
   )
 }
 
+function ClientDetails({ name, scopes }: { name: string; scopes: string[] }) {
+  const { t } = useT()
+  return (
+    <ConsentDetailList>
+      <ConsentDetailTerm>{t('oa.consent.app')}</ConsentDetailTerm>
+      <ConsentDetailValue>{name}</ConsentDetailValue>
+      <ConsentDetailTerm>{t('oa.consent.scopes')}</ConsentDetailTerm>
+      <ConsentDetailValue>
+        <ConsentScopeList>
+          {scopes.map((scope) => {
+            const label = SCOPE_LABEL[scope]
+            return <li key={scope}>{label ? t(label) : scope}</li>
+          })}
+        </ConsentScopeList>
+      </ConsentDetailValue>
+    </ConsentDetailList>
+  )
+}
+
+function ExpiredConsent({ app }: { app: string | null }) {
+  const { t } = useT()
+  return (
+    <LandingShell>
+      <LandingHero>
+        <FocusedFlowBrand />
+        <h1 className={landingTitleClassName}>
+          {t('oa.consent.expired.title')}
+        </h1>
+        <p role="alert" className={landingSubClassName}>
+          {t('oa.consent.expired.body', {
+            app: app ?? t('oa.consent.expired.thisApp'),
+          })}
+        </p>
+      </LandingHero>
+    </LandingShell>
+  )
+}
+
 type ConsentState = {
   key: string
   info: ConsentInfoState
   busy: boolean
-  failed: boolean
+  failure: ConsentFailure | null
 }
+
+type ConsentFailure = 'retryable' | 'expired'
 
 type ConsentAction =
   | { type: 'request-changed'; key: string; info: ConsentInfoState }
   | { type: 'client-info'; key: string; info: ConsentInfoState }
   | { type: 'busy-changed'; key: string; busy: boolean }
-  | { type: 'failed-changed'; key: string; failed: boolean }
+  | { type: 'failed'; key: string; failure: ConsentFailure }
 
 function consentReducer(
   state: ConsentState,
@@ -208,14 +253,16 @@ function consentReducer(
 ): ConsentState {
   switch (action.type) {
     case 'request-changed':
-      return { key: action.key, info: action.info, busy: false, failed: false }
+      return { key: action.key, info: action.info, busy: false, failure: null }
     case 'client-info':
       return state.key === action.key ? { ...state, info: action.info } : state
     case 'busy-changed':
-      return state.key === action.key ? { ...state, busy: action.busy } : state
-    case 'failed-changed':
       return state.key === action.key
-        ? { ...state, failed: action.failed }
+        ? { ...state, busy: action.busy, failure: null }
+        : state
+    case 'failed':
+      return state.key === action.key && state.failure !== 'expired'
+        ? { ...state, busy: false, failure: action.failure }
         : state
   }
 }
@@ -273,6 +320,15 @@ function redirectUrlOf(res: unknown): string | null {
     if (typeof value === 'string' && value.length > 0) return value
   }
   return null
+}
+
+function expiresAtMsOf(params: URLSearchParams): number | null {
+  const exp = Number(params.get('exp'))
+  return Number.isFinite(exp) && exp > 0 ? exp * 1000 : null
+}
+
+function hasExpired(expiresAtMs: number | null): boolean {
+  return expiresAtMs !== null && Date.now() >= expiresAtMs
 }
 
 function canonicalQueryIdentity(params: URLSearchParams): string {

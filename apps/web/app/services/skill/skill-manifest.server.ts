@@ -57,26 +57,9 @@ export function parseSkillManifest(
     }) as const
   if (skillMd === undefined)
     return invalid('missing', 'the folder has no SKILL.md at its top level')
-  const block = FRONTMATTER.exec(skillMd)?.[1]
-  if (block === undefined)
-    return invalid(
-      'frontmatter',
-      'it must start with YAML frontmatter between --- lines',
-    )
-  let frontmatter: unknown
-  try {
-    frontmatter = parse(block)
-  } catch (error) {
-    return invalid(
-      'frontmatter',
-      `its frontmatter is not valid YAML: ${(error as Error).message.split('\n')[0]}`,
-    )
-  }
-  if (!isMapping(frontmatter))
-    return invalid(
-      'frontmatter',
-      'its frontmatter must be a mapping of keys to values',
-    )
+  const parsed = parseFrontmatter(skillMd)
+  if (parsed.kind === 'invalid') return invalid('frontmatter', parsed.problem)
+  const { frontmatter } = parsed
 
   const { name, description } = frontmatter
   if (typeof name !== 'string' || name.trim() === '')
@@ -95,6 +78,34 @@ export function parseSkillManifest(
     )
 
   return { kind: 'ok', manifest: { name, description } }
+}
+
+type FrontmatterResult =
+  | { kind: 'ok'; frontmatter: Record<string, unknown> }
+  | { kind: 'invalid'; problem: string }
+
+export function parseFrontmatter(skillMd: string): FrontmatterResult {
+  const block = FRONTMATTER.exec(skillMd)?.[1]
+  if (block === undefined)
+    return {
+      kind: 'invalid',
+      problem: 'it must start with YAML frontmatter between --- lines',
+    }
+  let frontmatter: unknown
+  try {
+    frontmatter = parse(block)
+  } catch (error) {
+    return {
+      kind: 'invalid',
+      problem: `its frontmatter is not valid YAML: ${(error as Error).message.split('\n')[0]}`,
+    }
+  }
+  return isMapping(frontmatter)
+    ? { kind: 'ok', frontmatter }
+    : {
+        kind: 'invalid',
+        problem: 'its frontmatter must be a mapping of keys to values',
+      }
 }
 
 function isMapping(value: unknown): value is Record<string, unknown> {

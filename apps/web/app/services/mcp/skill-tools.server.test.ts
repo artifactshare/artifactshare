@@ -638,3 +638,32 @@ test('the skills extension withholds scripts from another workspace and skills t
   expect(closed.error).toBeDefined()
   expect(closedGet.error).toBeDefined()
 })
+
+test('the skills extension lists the SKILL.md frontmatter verbatim, so clients can check it against the file', async () => {
+  const skillMd = `---
+name: weekly-report
+description: Writes the weekly report from the team's notes.
+license: MIT
+metadata:
+  author: artifactshare
+  version: "1.1.0"
+---
+
+# Weekly report
+`
+  const skill = await publishSkillFolder(owner, { 'SKILL.md': skillMd })
+  state.devFlags = 'skills,mcp-skills-extension'
+
+  const got = await callMcp('u1', 'skills/get', {
+    uri: `skill://${skill.id}/weekly-report/SKILL.md`,
+  })
+
+  expect(got.result?.skill).toMatchObject({
+    frontmatter: {
+      name: 'weekly-report',
+      description: "Writes the weekly report from the team's notes.",
+      license: 'MIT',
+      metadata: { author: 'artifactshare', version: '1.1.0' },
+    },
+  })
+})
