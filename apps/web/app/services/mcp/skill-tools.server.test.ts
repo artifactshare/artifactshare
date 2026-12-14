@@ -617,7 +617,9 @@ test('the skills extension withholds scripts from another workspace and skills t
     uri: `${root}/scripts/count_words.py`,
   })
   sqliteRef
-    .current!.prepare("UPDATE shareables SET visibility = 'private' WHERE id = ?")
+    .current!.prepare(
+      "UPDATE shareables SET visibility = 'private' WHERE id = ?",
+    )
     .run(skill.id)
   const closed = await callMcp('x1', 'resources/read', {
     uri: `${root}/references/format.md`,

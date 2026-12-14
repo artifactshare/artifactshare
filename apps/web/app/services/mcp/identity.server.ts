@@ -132,7 +132,10 @@ export async function mcpSkillsFlags(
     isFlagOn('skills', workspace),
     isFlagOn('mcp-skills-extension', workspace),
   ])
-  return { skillsEnabled, skillsExtensionEnabled: skillsEnabled && extensionFlag }
+  return {
+    skillsEnabled,
+    skillsExtensionEnabled: skillsEnabled && extensionFlag,
+  }
 }
 
 export function mcpUserAsSessionUser(user: McpUser): SessionUser {
