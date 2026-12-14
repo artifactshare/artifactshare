@@ -12,21 +12,21 @@ const STARTERS_REPOSITORY =
 
 export const SKILL_STARTERS: readonly SkillStarter[] = [
   {
-    id: 'standard-doc',
-    url: `${STARTERS_REPOSITORY}/standard-doc`,
-    title: 'skills.starter.standardDoc.title',
-    description: 'skills.starter.standardDoc.body',
+    id: 'carbon',
+    url: `${STARTERS_REPOSITORY}/carbon`,
+    title: 'skills.starter.carbon.title',
+    description: 'skills.starter.carbon.body',
   },
   {
-    id: 'meeting-minutes',
-    url: `${STARTERS_REPOSITORY}/meeting-minutes`,
-    title: 'skills.starter.minutes.title',
-    description: 'skills.starter.minutes.body',
+    id: 'fluent',
+    url: `${STARTERS_REPOSITORY}/fluent`,
+    title: 'skills.starter.fluent.title',
+    description: 'skills.starter.fluent.body',
   },
   {
-    id: 'monthly-report',
-    url: `${STARTERS_REPOSITORY}/monthly-report`,
-    title: 'skills.starter.monthly.title',
-    description: 'skills.starter.monthly.body',
+    id: 'dads',
+    url: `${STARTERS_REPOSITORY}/dads`,
+    title: 'skills.starter.dads.title',
+    description: 'skills.starter.dads.body',
   },
 ]

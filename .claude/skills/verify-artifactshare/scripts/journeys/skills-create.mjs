@@ -79,7 +79,7 @@ try {
     await actUntil(
       page,
       () =>
-        page.getByRole('button', { name: '「議事録」をコピーして投稿' }).click(),
+        page.getByRole('button', { name: '「Carbon Design System」をコピーして投稿' }).click(),
       dialog,
     )
   } else {
@@ -88,11 +88,11 @@ try {
       () => page.getByRole('button', { name: 'スキルを投稿' }).click(),
       dialog,
     )
-    await dialog.getByRole('button', { name: '議事録', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Carbon Design System', exact: true }).click()
     step('the workspace already has skills: the dialog offers the starters')
   }
   const url = dialog.getByLabel('GitHub のスキルの URL')
-  if (!(await url.inputValue()).endsWith('/skills/meeting-minutes'))
+  if (!(await url.inputValue()).endsWith('/skills/carbon'))
     throw new Error('the starter did not fill in its URL')
   const problem = dialog.locator('[data-slot="field-error"]')
   const found = dialog.getByRole('heading', {
