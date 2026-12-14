@@ -53,7 +53,7 @@ import { action as appendAction } from '~/routes/api.cli.artifacts.$id.append'
 import { action as updateAction } from '~/routes/api.shareables.$id.versions'
 import { action as uploadAction } from '~/routes/api.shareables.uploads'
 import { loader as skillGetLoader } from '~/routes/api.cli.skills.$id'
-import { mcpSkillsEnabled } from '~/services/mcp/identity.server'
+import { mcpSkillsFlags } from '~/services/mcp/identity.server'
 import { createMcpServer } from '~/services/mcp/server.server'
 import { versionSkillLabels } from './skill-read.server'
 
@@ -218,7 +218,7 @@ async function cliAppend(artifactId: string) {
 async function callTool(name: string, args: Record<string, unknown>) {
   const server = createMcpServer({
     identity: { userId: owner.id, clientId: null, scopes: [], mode: 'dev' },
-    skillsEnabled: await mcpSkillsEnabled(db, owner.id),
+    ...(await mcpSkillsFlags(db, owner.id)),
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
     baseUrl: 'https://artifactshare.test',

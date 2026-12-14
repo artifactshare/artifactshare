@@ -221,6 +221,7 @@ async function callMcp(
         mode: 'oauth',
       },
       skillsEnabled: false,
+      skillsExtensionEnabled: false,
       db,
       executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
       baseUrl: 'https://artifactshare.com',

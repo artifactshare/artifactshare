@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { SkillGetResponseSchema } from '@artifactshare/contract'
 import type { Kysely } from 'kysely'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { computeTextSha256Hex } from '~/lib/sha256'
 import { sessionUser } from '~/test/auth-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
 import {
@@ -33,7 +34,7 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
-import { mcpSkillsEnabled } from './identity.server'
+import { mcpSkillsFlags } from './identity.server'
 import { createMcpServer } from './server.server'
 
 const owner = sessionUser({ hd: 'example.com', selfUploadEnabled: true })
@@ -60,7 +61,7 @@ async function callMcp(
 ) {
   const server = createMcpServer({
     identity: { userId, clientId: null, scopes: [], mode: 'dev' },
-    skillsEnabled: await mcpSkillsEnabled(db, userId),
+    ...(await mcpSkillsFlags(db, userId)),
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
     baseUrl: 'https://artifactshare.test',
@@ -536,4 +537,104 @@ test('list_skills lists the skills the user can open with the default their AI f
   const { result } = await callMcp('u1', 'tools/list')
   const tools = (result?.tools ?? []) as Array<{ name: string }>
   expect(tools.map((t) => t.name)).not.toContain('list_skills')
+})
+
+test('serves the skills a user can open over the MCP skills extension, only while its flag is on', async () => {
+  const skill = await workspaceSkill()
+  const root = `skill://${skill.id}/weekly-report`
+  const initialize = {
+    protocolVersion: '2025-11-25',
+    capabilities: {},
+    clientInfo: { name: 'test', version: '1' },
+  }
+  state.devFlags = 'skills,mcp-skills-extension'
+
+  const init = await callMcp('u2', 'initialize', initialize)
+  const listed = await callMcp('u2', 'skills/list')
+  const got = await callMcp('u2', 'skills/get', { uri: `${root}/SKILL.md` })
+  const skillMd = await callMcp('u2', 'resources/read', {
+    uri: `${root}/SKILL.md`,
+  })
+  const reference = await callMcp('u2', 'resources/read', {
+    uri: `${root}/references/format.md`,
+  })
+  state.devFlags = 'skills'
+  const offInit = await callMcp('u2', 'initialize', initialize)
+  const offList = await callMcp('u2', 'skills/list')
+
+  expect(init.result?.capabilities).toMatchObject({
+    extensions: { 'io.modelcontextprotocol/skills': {} },
+  })
+  expect(listed.result?.skills).toEqual([
+    {
+      uri: `${root}/SKILL.md`,
+      frontmatter: {
+        name: 'weekly-report',
+        description: "Writes the weekly report from the team's notes.",
+      },
+      resources: expect.arrayContaining([
+        {
+          uri: `${root}/SKILL.md`,
+          digest: `sha256:${await computeTextSha256Hex(SKILL_FOLDER['SKILL.md'])}`,
+          size: SKILL_FOLDER['SKILL.md'].length,
+        },
+        expect.objectContaining({ uri: `${root}/scripts/count_words.py` }),
+      ]),
+    },
+  ])
+  expect(got.result?.skill).toEqual(
+    (listed.result?.skills as unknown[] | undefined)?.[0],
+  )
+  expect(skillMd.result?.contents).toEqual([
+    {
+      uri: `${root}/SKILL.md`,
+      mimeType: 'text/markdown',
+      text: SKILL_FOLDER['SKILL.md'],
+    },
+  ])
+  expect(reference.result?.contents).toEqual([
+    expect.objectContaining({ text: SKILL_FOLDER['references/format.md'] }),
+  ])
+  expect(rows('SELECT user_id, surface, choice FROM skill_reads')).toEqual([
+    { user_id: 'u2', surface: 'mcp', choice: 'chosen' },
+  ])
+  expect(offInit.result?.capabilities).not.toHaveProperty('extensions')
+  expect(offList.error).toMatchObject({ code: -32601 })
+})
+
+test('the skills extension withholds scripts from another workspace and skills the user cannot open', async () => {
+  const skill = await linkSkill()
+  const root = `skill://${skill.id}/weekly-report`
+  state.devFlags = 'skills,mcp-skills-extension'
+
+  const reference = await callMcp('x1', 'resources/read', {
+    uri: `${root}/references/format.md`,
+  })
+  const script = await callMcp('x1', 'resources/read', {
+    uri: `${root}/scripts/count_words.py`,
+  })
+  const ownScript = await callMcp('u1', 'resources/read', {
+    uri: `${root}/scripts/count_words.py`,
+  })
+  sqliteRef
+    .current!.prepare(
+      "UPDATE shareables SET visibility = 'private' WHERE id = ?",
+    )
+    .run(skill.id)
+  const closed = await callMcp('x1', 'resources/read', {
+    uri: `${root}/references/format.md`,
+  })
+  const closedGet = await callMcp('x1', 'skills/get', {
+    uri: `${root}/SKILL.md`,
+  })
+
+  expect(reference.result?.contents).toEqual([
+    expect.objectContaining({ text: SKILL_FOLDER['references/format.md'] }),
+  ])
+  expect(script.error).toBeDefined()
+  expect(ownScript.result?.contents).toEqual([
+    expect.objectContaining({ text: SKILL_FOLDER['scripts/count_words.py'] }),
+  ])
+  expect(closed.error).toBeDefined()
+  expect(closedGet.error).toBeDefined()
 })

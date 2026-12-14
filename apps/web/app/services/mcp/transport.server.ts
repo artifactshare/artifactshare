@@ -5,7 +5,7 @@ import { isProduction } from '~/lib/hosts'
 import { mcpResourceUrl } from '~/lib/mcp-metadata'
 import { getLocalJwksWithHangDetection } from '~/services/auth/auth.server'
 import { withDb } from '~/services/db.server'
-import { mcpSkillsEnabled, type McpIdentity } from './identity.server'
+import { mcpSkillsFlags, type McpIdentity } from './identity.server'
 import { serveMcpRequest } from './server.server'
 
 const REQUIRED_PRODUCT_SCOPE = 'artifactshare:access'
@@ -34,7 +34,7 @@ function runMcp(
     }
     return await serveMcpRequest(request, {
       identity,
-      skillsEnabled: await mcpSkillsEnabled(db, identity.userId),
+      ...(await mcpSkillsFlags(db, identity.userId)),
       db,
       executionContext,
       baseUrl: env.BETTER_AUTH_URL,

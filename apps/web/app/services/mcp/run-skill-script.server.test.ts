@@ -43,7 +43,7 @@ vi.mock('cloudflare:workers', async () => {
     },
   }
 })
-import { mcpSkillsEnabled } from './identity.server'
+import { mcpSkillsFlags } from './identity.server'
 import { createMcpServer } from './server.server'
 
 const RUN_ID = '0f8fad5b-d9cb-469f-a165-70867728950e'
@@ -124,7 +124,7 @@ async function callMcp(
 ) {
   const server = createMcpServer({
     identity: { userId, clientId: null, scopes: [], mode: 'dev' },
-    skillsEnabled: await mcpSkillsEnabled(db, userId),
+    ...(await mcpSkillsFlags(db, userId)),
     db,
     executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
     baseUrl: 'https://artifactshare.test',
