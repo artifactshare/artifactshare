@@ -162,14 +162,18 @@ test('shows how to tell the AI, one line for each place the skill applies', () =
 
 test('says who posted the skill and how many people used it in the last 30 days', () => {
   const html = render(DATA)
-  expect(html).toContain('By you')
+  const meta = (page: string) =>
+    page.match(
+      /<p class="text-muted-foreground mt-2[^"]*">(.*?)<\/p>/su,
+    )?.[1] ?? ''
+  expect(meta(html)).toMatch(/>You</)
   expect(html).toContain('Used by 4 people in the last 30 days')
   const other = render({
     ...DATA,
     skill: { ...DATA.skill, mine: false, recentUserCount: 1 },
   })
-  expect(other).toContain('By Tanaka')
-  expect(other).not.toContain('By you')
+  expect(meta(other)).toMatch(/>Tanaka</)
+  expect(meta(other)).not.toMatch(/>You</)
   expect(other).toContain('Used by 1 person in the last 30 days')
 })
 
@@ -194,7 +198,7 @@ test('previews SKILL.md, links to its file page and flags scripts', () => {
 
 test('shows who can use it and the default controls of the skill panel', () => {
   const html = render(DATA)
-  expect(html).toContain('Members of “Sales”')
+  expect(html).toContain('Members of Sales')
   expect(html).toContain('href="/projects/p1"')
   expect(html).toContain('Clear my default')
   expect(html.replace(/<[^>]+>/g, '')).toContain(

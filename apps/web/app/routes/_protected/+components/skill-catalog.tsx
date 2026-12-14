@@ -135,13 +135,7 @@ export function SkillDefaultBadges({
   defaults: SkillDefaultPlace[]
 }) {
   const { t } = useT()
-  if (defaults.length === 0) {
-    return (
-      <span className="text-muted-foreground text-sm">
-        {t('skills.default.none')}
-      </span>
-    )
-  }
+  if (defaults.length === 0) return null
   return (
     <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
       {defaults.map((place) => {
@@ -175,7 +169,6 @@ type ChainStep = {
 
 export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
   const { t } = useT()
-  const effective = chain.effective ? chain[chain.effective] : null
   const steps: ChainStep[] = [
     {
       key: 'project',
@@ -200,90 +193,74 @@ export function SkillDefaultChainBand({ chain }: { chain: SkillDefaultChain }) {
     },
   ]
   return (
-    <section
-      aria-labelledby="skills-chain-title"
-      className="border-border bg-card mb-6 rounded-[var(--r-lg)] border p-4"
-    >
-      <Stack gap="3">
-        <h2
-          id="skills-chain-title"
-          className="text-foreground m-0 text-sm font-semibold text-pretty"
-        >
-          {effective
-            ? t('skills.chain.headline', { title: effective.title })
-            : t('skills.chain.headlineNone')}
-        </h2>
-        <ol
-          aria-label={t('skills.chain.label')}
-          className="max-stack:flex-col max-stack:items-start m-0 flex list-none flex-wrap items-center gap-2 p-0"
-        >
-          {steps.map((step, index) => {
-            const Icon = step.icon
-            return (
-              <li
-                key={step.key}
-                className="max-stack:flex-col max-stack:items-start flex items-center gap-2"
+    <div className="border-border bg-card mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--r-lg)] border px-4 py-3">
+      <ol
+        aria-label={t('skills.chain.label')}
+        className="max-stack:flex-col max-stack:items-start m-0 flex list-none flex-wrap items-center gap-2 p-0"
+      >
+        {steps.map((step, index) => {
+          const Icon = step.icon
+          return (
+            <li
+              key={step.key}
+              className="max-stack:flex-col max-stack:items-start flex items-center gap-2"
+            >
+              {index > 0 ? (
+                <>
+                  <ArrowRightIcon
+                    size={14}
+                    weight="bold"
+                    aria-hidden="true"
+                    className="text-faint max-stack:hidden"
+                  />
+                  <ArrowDownIcon
+                    size={14}
+                    weight="bold"
+                    aria-hidden="true"
+                    className="text-faint stack:hidden ml-3"
+                  />
+                </>
+              ) : null}
+              <span
+                aria-current={step.applies ? 'true' : undefined}
+                className={cn(
+                  'inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-sm',
+                  step.key === 'project'
+                    ? 'border-border text-muted-foreground border-dashed'
+                    : 'border-border text-muted-foreground',
+                  step.applies &&
+                    'border-link bg-link-soft text-foreground font-medium',
+                )}
               >
-                {index > 0 ? (
-                  <>
-                    <ArrowRightIcon
-                      size={14}
-                      weight="bold"
-                      aria-hidden="true"
-                      className="text-faint max-stack:hidden"
-                    />
-                    <ArrowDownIcon
-                      size={14}
-                      weight="bold"
-                      aria-hidden="true"
-                      className="text-faint stack:hidden ml-3"
-                    />
-                  </>
-                ) : null}
-                <span
-                  aria-current={step.applies ? 'true' : undefined}
+                <Icon
+                  size={14}
+                  weight={step.applies ? 'fill' : 'bold'}
+                  aria-hidden="true"
+                  className="shrink-0"
+                />
+                <span className="shrink-0">{t(step.label)}</span>
+                <strong
                   className={cn(
-                    'inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-sm',
-                    step.key === 'project'
-                      ? 'border-border text-muted-foreground border-dashed'
-                      : 'border-border text-muted-foreground',
-                    step.applies &&
-                      'border-link bg-link-soft text-foreground font-medium',
+                    'min-w-0 font-semibold [overflow-wrap:anywhere]',
+                    step.applies ? 'text-link' : 'text-foreground',
                   )}
                 >
-                  <Icon
-                    size={14}
-                    weight={step.applies ? 'fill' : 'bold'}
-                    aria-hidden="true"
-                    className="shrink-0"
-                  />
-                  <span className="shrink-0">{t(step.label)}</span>
-                  <strong
-                    className={cn(
-                      'min-w-0 font-semibold [overflow-wrap:anywhere]',
-                      step.applies ? 'text-link' : 'text-foreground',
-                    )}
-                  >
-                    {step.value}
-                  </strong>
-                  {step.applies ? (
-                    <span className="sr-only">
-                      {` (${t('skills.chain.applies')})`}
-                    </span>
-                  ) : null}
-                </span>
-              </li>
-            )
-          })}
-        </ol>
-        <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
-          {t('skills.chain.help')}{' '}
-          <Link to="/settings/skills" className={skillLinkClassName}>
-            {t('skills.chain.change')}
-          </Link>
-        </p>
-      </Stack>
-    </section>
+                  {step.value}
+                </strong>
+                {step.applies ? (
+                  <span className="sr-only">
+                    {` (${t('skills.chain.applies')})`}
+                  </span>
+                ) : null}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+      <Link to="/settings/skills" className={`${skillLinkClassName} text-sm`}>
+        {t('skills.chain.change')}
+      </Link>
+    </div>
   )
 }
 
@@ -322,24 +299,17 @@ const EXAMPLES = [
   ['skills.about.example.glossary.title', 'skills.about.example.glossary.body'],
 ] as const
 
-export function SkillExplainer({
-  headingLevel,
-  examples = true,
-}: {
-  headingLevel: 2 | 3
-  examples?: boolean
-}) {
+export function SkillExplainer() {
   const { t } = useT()
-  const Heading = headingLevel === 2 ? 'h2' : 'h3'
   const sectionTitle = 'text-foreground m-0 text-base font-semibold'
   return (
     <Stack gap="8">
       <div className="stack:grid-cols-2 grid grid-cols-1 items-start gap-8">
         <Stack gap="4" asChild>
           <section aria-labelledby="skills-steps-title">
-            <Heading id="skills-steps-title" className={sectionTitle}>
+            <h2 id="skills-steps-title" className={sectionTitle}>
               {t('skills.about.steps.title')}
-            </Heading>
+            </h2>
             <ol className="m-0 flex list-none flex-col gap-4 p-0">
               {STEPS.map(([number, title, body]) => (
                 <li key={number} className="flex items-start gap-3">
@@ -365,9 +335,9 @@ export function SkillExplainer({
         </Stack>
         <Stack gap="3" asChild>
           <section aria-labelledby="skills-compare-title">
-            <Heading id="skills-compare-title" className={sectionTitle}>
+            <h2 id="skills-compare-title" className={sectionTitle}>
               {t('skills.about.compare.title')}
-            </Heading>
+            </h2>
             <div className="border-border overflow-hidden rounded-[var(--r-lg)] border">
               <Table className="table-fixed">
                 <TableHeader>
@@ -408,33 +378,29 @@ export function SkillExplainer({
           </section>
         </Stack>
       </div>
-      {examples ? (
-        <Stack gap="3" asChild>
-          <section aria-labelledby="skills-examples-title">
-            <Heading id="skills-examples-title" className={sectionTitle}>
-              {t('skills.about.examples.title')}
-            </Heading>
-            <p className="text-muted-foreground m-0 text-sm text-pretty">
-              {t('skills.about.examples.body')}
-            </p>
-            <ul className="border-divider m-0 list-none border-t p-0">
-              {EXAMPLES.map(([title, body]) => (
-                <li
-                  key={title}
-                  className="border-divider flex flex-col gap-0.5 border-b px-1 py-3"
-                >
-                  <strong className="text-foreground text-sm font-semibold">
-                    {t(title)}
-                  </strong>
-                  <span className="text-muted-foreground text-sm">
-                    {t(body)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </Stack>
-      ) : null}
+      <Stack gap="3" asChild>
+        <section aria-labelledby="skills-examples-title">
+          <h2 id="skills-examples-title" className={sectionTitle}>
+            {t('skills.about.examples.title')}
+          </h2>
+          <p className="text-muted-foreground m-0 text-sm text-pretty">
+            {t('skills.about.examples.body')}
+          </p>
+          <ul className="border-divider m-0 list-none border-t p-0">
+            {EXAMPLES.map(([title, body]) => (
+              <li
+                key={title}
+                className="border-divider flex flex-col gap-0.5 border-b px-1 py-3"
+              >
+                <strong className="text-foreground text-sm font-semibold">
+                  {t(title)}
+                </strong>
+                <span className="text-muted-foreground text-sm">{t(body)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </Stack>
     </Stack>
   )
 }

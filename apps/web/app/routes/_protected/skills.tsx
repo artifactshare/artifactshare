@@ -31,7 +31,6 @@ import {
   SkillAudienceLabel,
   SkillDefaultBadges,
   SkillDefaultChainBand,
-  SkillExplainer,
   SkillOwner,
   SkillsAboutLink,
 } from './+components/skill-catalog'
@@ -108,8 +107,7 @@ export default function SkillsPage({ loaderData }: Route.ComponentProps) {
         <AppPageHeaderMain>
           <AppPageHeaderTitle>{t('skills.title')}</AppPageHeaderTitle>
           <p className="text-muted-foreground mt-1 max-w-(--spacing-guide-shell-prose-max) text-sm text-pretty">
-            {t(skills.length === 0 ? 'skills.empty.body' : 'skills.definition')}{' '}
-            <SkillsAboutLink />
+            {t('skills.definition')} <SkillsAboutLink />
           </p>
         </AppPageHeaderMain>
         <AppPageHeaderActions>
@@ -347,62 +345,54 @@ function SkillsEmpty({
 }) {
   const { t } = useT()
   return (
-    <Stack gap="10">
-      <Stack gap="4" asChild>
-        <section aria-labelledby="skills-starters-title">
-          <Stack gap="1">
-            <h2
-              id="skills-starters-title"
-              className="text-foreground m-0 text-base font-semibold"
+    <Stack gap="4" asChild>
+      <section aria-labelledby="skills-starters-title">
+        <h2
+          id="skills-starters-title"
+          className="text-foreground m-0 text-base font-semibold"
+        >
+          {t('skills.empty.title')}
+        </h2>
+        <ul className="border-divider m-0 list-none border-t p-0">
+          {SKILL_STARTERS.map((starter) => (
+            <li
+              key={starter.id}
+              className="border-divider max-phone:flex-col max-phone:items-start flex items-center justify-between gap-3 border-b py-3"
             >
-              {t('skills.empty.title')}
-            </h2>
-            <p className="text-muted-foreground m-0 text-sm text-pretty">
-              {t('skills.starter.body')}
-            </p>
-          </Stack>
-          <ul className="border-divider m-0 list-none border-t p-0">
-            {SKILL_STARTERS.map((starter) => (
-              <li
-                key={starter.id}
-                className="border-divider max-phone:flex-col max-phone:items-start flex items-center justify-between gap-3 border-b py-3"
-              >
-                <span className="flex min-w-0 items-start gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-[var(--r-md)]"
-                  >
-                    <PuzzlePieceIcon size={16} weight="bold" />
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <strong className="text-foreground text-sm font-semibold">
-                      {t(starter.title)}
-                    </strong>
-                    <span className="text-muted-foreground text-sm text-pretty">
-                      {t(starter.description)}
-                    </span>
+              <span className="flex min-w-0 items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-[var(--r-md)]"
+                >
+                  <PuzzlePieceIcon size={16} weight="bold" />
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <strong className="text-foreground text-sm font-semibold">
+                    {t(starter.title)}
+                  </strong>
+                  <span className="text-muted-foreground text-sm text-pretty">
+                    {t(starter.description)}
                   </span>
                 </span>
-                <Button
-                  id={starterOpenerId(starter.id)}
-                  variant="outline"
-                  size="sm"
-                  className="max-phone:ml-11 shrink-0"
-                  aria-label={t('skills.starter.copyNamed', {
-                    title: t(starter.title),
-                  })}
-                  onClick={() =>
-                    onStart(starter.url, starterOpenerId(starter.id))
-                  }
-                >
-                  {t('skills.starter.copy')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </Stack>
-      <SkillExplainer headingLevel={2} examples={false} />
+              </span>
+              <Button
+                id={starterOpenerId(starter.id)}
+                variant="outline"
+                size="sm"
+                className="max-phone:ml-11 shrink-0"
+                aria-label={t('skills.starter.copyNamed', {
+                  title: t(starter.title),
+                })}
+                onClick={() =>
+                  onStart(starter.url, starterOpenerId(starter.id))
+                }
+              >
+                {t('skills.starter.copy')}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </section>
     </Stack>
   )
 }
