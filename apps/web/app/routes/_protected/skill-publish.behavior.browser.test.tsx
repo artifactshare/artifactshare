@@ -1048,3 +1048,38 @@ test('a post refused because the skill was moved meanwhile says so instead of a 
     )
     .toBeVisible()
 })
+
+test('a long description shows the part an AI tool may cut it to, and says to open with what the skill makes', async () => {
+  const lead = 'Writes the weekly sales report from the CRM export, with one '
+  const description = `${lead}chart per region and the numbers that moved most since last week.`
+  await mount({
+    check: async () => ({ ...FOUND, skill: { ...FOUND.skill, description } }),
+  })
+  await openDialog()
+
+  await urlField().fill(FOLDER)
+  await postButton().click()
+
+  await expect.element(found()).toHaveFocus()
+  await expect
+    .element(dialog().getByText(lead.slice(0, 60), { exact: true }))
+    .toBeVisible()
+  await expect
+    .element(dialog().getByText(copy('skills.publish.github.descriptionLead')))
+    .toBeVisible()
+})
+
+test('a short description shows no hint about cut descriptions', async () => {
+  await mount({ check: async () => FOUND })
+  await openDialog()
+
+  await urlField().fill(FOLDER)
+  await postButton().click()
+
+  await expect.element(found()).toHaveFocus()
+  expect(
+    document.body.textContent?.includes(
+      copy('skills.publish.github.descriptionLead'),
+    ),
+  ).toBe(false)
+})
