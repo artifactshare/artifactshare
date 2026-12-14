@@ -258,6 +258,24 @@ test('a SKILL.md page URL is read as its folder, and GitHub is read when the fie
   expect(posted[0]?.get('follow')).toBe('follow')
 })
 
+test('clicking a button after typing the URL does not read GitHub, but tabbing onto one does', async () => {
+  const { checked } = await mount()
+  const cancel = () =>
+    dialog().getByRole('button', { name: copy('skills.publish.cancel') })
+  await openDialog()
+  await urlField().fill(FOLDER)
+  await cancel().click()
+  await expect.element(dialog()).not.toBeInTheDocument()
+  expect(checked).toEqual([])
+
+  await openDialog()
+  await urlField().fill(FOLDER)
+  await userEvent.tab()
+  await expect.element(cancel()).toHaveFocus()
+  await expect.element(found()).toBeVisible()
+  expect(checked).toEqual([FOLDER])
+})
+
 test('a problem GitHub reports lands on the field in Japanese, is read again on submit, and clears on edit', async () => {
   const { checked, posted } = await mount({
     locale: 'ja',
@@ -632,7 +650,6 @@ test('a name already posted there says the post adds the next version to that sk
 
   const update = copy('skills.publish.outcome.update', {
     name: NAME,
-    n: '3',
     next: '4',
   })
   await expect.element(alreadyPosted()).toBeVisible()
@@ -641,16 +658,18 @@ test('a name already posted there says the post adds the next version to that sk
   await expect.element(postButton()).not.toBeInTheDocument()
   await expect
     .element(newVersionButton())
-    .toHaveAccessibleDescription(/v4 is added at the same URL/u)
+    .toHaveAccessibleDescription(new RegExp(escaped(update)))
   await expect
     .element(audienceField())
-    .toHaveAccessibleDescription(/v4 is added at the same URL/u)
+    .toHaveAccessibleDescription(new RegExp(escaped(update)))
   await expect.element(keepChoice()).toBeChecked()
   await expect
     .element(
       dialog()
         .getByRole('status')
-        .filter({ hasText: /already posted\. Updates your.*v4 is added/u }),
+        .filter({
+          hasText: new RegExp(`already posted\\. ${escaped(update)}`, 'u'),
+        }),
     )
     .toBeInTheDocument()
   expect(timesSaid(update)).toBe(1)
@@ -694,9 +713,9 @@ test('the same files as the current version offer to open the skill instead of p
   await expect
     .element(page.getByText(copy('skills.publish.outcome.same', { n: '3' })))
     .toBeVisible()
-  await expect
-    .element(page.getByText(copy('skills.publish.outcome.followOnPage')))
-    .toBeVisible()
+  expect(document.getElementById('skill-source-outcome')?.textContent).toBe(
+    copy('skills.publish.outcome.same', { n: '3' }),
+  )
   await expect.element(openSkill()).toHaveAttribute('href', '/skills/s1')
   await expect
     .element(dialog().getByRole('button', { name: /投稿/u }))
@@ -831,10 +850,16 @@ test('choosing who can use it tells what posting does there right under the choi
       }),
   })
   await checkFolder()
-  const create = copy('skills.publish.outcome.create')
-  await expect.element(page.getByText(create)).toBeVisible()
   await expect.element(found()).toBeVisible()
-  expect(timesSaid(create)).toBe(1)
+  expect(document.getElementById('skill-source-outcome')?.textContent).toBe('')
+  await expect
+    .element(dialog().getByRole('link', { name: copy('skills.publish.howTo') }))
+    .toHaveAttribute('href', '/skills/about')
+  expect(
+    dialog()
+      .getByRole('link', { name: copy('skills.aboutLink') })
+      .elements(),
+  ).toHaveLength(0)
 
   await chooseAudience(projectChoice())
   const separate = copy('skills.publish.outcome.separate', {
@@ -988,9 +1013,7 @@ test('a place where posting would be refused says why before posting, and Post m
   const why = copy('skills.publish.problem.keyKindMismatch')
   await expect.element(found()).toBeVisible()
   await expect.element(page.getByText(why)).toBeVisible()
-  await expect
-    .element(page.getByText(copy('skills.publish.outcome.create')))
-    .not.toBeInTheDocument()
+  expect(document.getElementById('skill-source-outcome')?.textContent).toBe(why)
   await expect.element(followChoice()).not.toBeInTheDocument()
   await postButton().click()
   await expect.element(audienceField()).toHaveFocus()

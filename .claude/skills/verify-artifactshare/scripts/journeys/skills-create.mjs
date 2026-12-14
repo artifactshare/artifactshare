@@ -122,7 +122,7 @@ try {
   })
   const posting = (await post.count()) > 0
   if (posting) {
-    await dialog.getByRole('radio', { name: /今の版のまま使う/u }).click()
+    await dialog.getByRole('radio', { name: /今の版に固定/u }).click()
     await post.click()
   } else {
     await dialog.getByRole('link', { name: 'dads を開く', exact: true }).click()
