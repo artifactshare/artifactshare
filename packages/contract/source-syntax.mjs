@@ -130,6 +130,9 @@ export function mcpToolSchemaFields(source, toolName, key) {
   if (!property) return []
   const value = unwrap(property.value)
   if (value.type === 'Identifier') return schemaFieldNames(source, value.name)
+  const wrapped = value.type === 'CallExpression' && unwrap(value.arguments[0])
+  if (wrapped?.type === 'Identifier')
+    return schemaFieldNames(source, wrapped.name)
   const object = objectOf(value)
   return object ? object.properties.map(propertyName).filter(Boolean) : []
 }
