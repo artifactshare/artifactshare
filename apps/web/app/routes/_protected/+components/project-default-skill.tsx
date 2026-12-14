@@ -25,7 +25,6 @@ import {
   Sheet,
   SheetClose,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -263,12 +262,6 @@ const APPLIES_AS: Record<ChainLevel, TKey> = {
   workspace: 'project.skillChain.appliesWorkspace',
 }
 
-const SHADOWED_BY: Record<ChainLevel, TKey> = {
-  project: 'project.skillChain.shadowedByProject',
-  user: 'project.skillChain.shadowedByUser',
-  workspace: 'project.skillChain.shadowedByUser',
-}
-
 export function ProjectSkillChain({
   skill,
   onChangeProject,
@@ -314,7 +307,11 @@ export function ProjectSkillChain({
     return (
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>{trigger}</SheetTrigger>
-        <SheetContent side="bottom" className="gap-0 rounded-t-xl">
+        <SheetContent
+          side="bottom"
+          className="gap-0 rounded-t-xl"
+          aria-describedby={undefined}
+        >
           <SheetHeader>
             <SheetTitle>{t('project.skillChain.title')}</SheetTitle>
             <SheetClose asChild>
@@ -323,9 +320,6 @@ export function ProjectSkillChain({
               </Button>
             </SheetClose>
           </SheetHeader>
-          <SheetDescription className="px-4 pt-3 text-xs">
-            {t('project.skillChain.body')}
-          </SheetDescription>
           <div className="overflow-y-auto px-4 pb-6">{body}</div>
         </SheetContent>
       </Sheet>
@@ -339,17 +333,12 @@ export function ProjectSkillChain({
         aria-labelledby="project-skill-chain-title"
         className="w-96 max-w-(--radix-popover-content-available-width) p-4"
       >
-        <Stack gap="1">
-          <h2
-            id="project-skill-chain-title"
-            className="text-foreground m-0 text-sm font-semibold"
-          >
-            {t('project.skillChain.title')}
-          </h2>
-          <p className="text-muted-foreground m-0 text-xs leading-5">
-            {t('project.skillChain.body')}
-          </p>
-        </Stack>
+        <h2
+          id="project-skill-chain-title"
+          className="text-foreground m-0 text-sm font-semibold"
+        >
+          {t('project.skillChain.title')}
+        </h2>
         {body}
       </PopoverContent>
     </Popover>
@@ -366,10 +355,6 @@ function ChainSteps({
   const { t } = useT()
   const { chain } = skill
   const usedIndex = chain.effective ? LEVELS.indexOf(chain.effective) : -1
-  const note = (index: number): string => {
-    if (index === usedIndex) return t('project.skillChain.used')
-    return t(SHADOWED_BY[LEVELS[usedIndex] ?? 'project'])
-  }
   const action = (level: ChainLevel) => {
     if (level === 'project')
       return onChangeProject ? (
@@ -430,49 +415,37 @@ function ChainSteps({
                     'mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold',
                     used
                       ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-divider text-muted-foreground',
+                      : 'border-divider text-faint',
                   )}
                 >
                   {index + 1}
                 </span>
                 <Stack gap="0.5" className="min-w-0 flex-1">
-                  <span className="text-muted-foreground text-xs">
+                  <span
+                    className={cn(
+                      'text-xs',
+                      used ? 'text-muted-foreground' : 'text-faint',
+                    )}
+                  >
                     {t(LEVEL_TITLE[level])}
                   </span>
                   <span
                     className={cn(
                       'text-sm [overflow-wrap:anywhere]',
-                      used
-                        ? 'text-foreground font-semibold'
-                        : 'text-muted-foreground',
+                      used ? 'text-foreground font-semibold' : 'text-faint',
                     )}
                   >
                     {ref?.title ?? t('project.skillChain.unset')}
                   </span>
-                  {ref ? (
-                    <span
-                      className={cn(
-                        'text-xs',
-                        used
-                          ? 'text-link font-medium'
-                          : 'text-muted-foreground',
-                      )}
-                    >
-                      {note(index)}
-                    </span>
-                  ) : null}
                 </Stack>
                 <div className="shrink-0">{action(level)}</div>
               </li>
             )
           })}
         </ol>
-        <p className="text-muted-foreground m-0 text-xs leading-5">
-          {t('project.skillChain.byName')}{' '}
-          <Link to="/skills" className={chainLinkClassName}>
-            {t('project.skillChain.catalog')}
-          </Link>
-        </p>
+        <Link to="/skills" className={cn(chainLinkClassName, 'self-start')}>
+          {t('project.skillChain.catalog')}
+        </Link>
       </Stack>
     </div>
   )

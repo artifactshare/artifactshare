@@ -1629,7 +1629,7 @@ describe("the project's default skill", () => {
     })
   }
 
-  test('the header names the skill that applies and the level that decides it; only a manager gets the change choices', async () => {
+  test('the header names the skill that applies; only a manager gets the change choices', async () => {
     const { db } = await projectWithDefaultSkill()
     flags.on.add('skills')
     try {
@@ -1641,7 +1641,7 @@ describe("the project's default skill", () => {
 
       for (const html of [managerView, memberView])
         expect(html).toContain(
-          'aria-label="Default skill: weekly-report (this project&#x27;s default). See which default applies"',
+          'aria-label="Default skill: weekly-report. See which default applies"',
         )
       expect(managerData).toMatchObject({
         defaultSkill: {
