@@ -165,7 +165,29 @@ function mountChain(skill: ProjectDefaultSkill, onChangeProject = () => {}) {
   root.render(<RouterProvider router={router} />)
 }
 
-test('a manager sees the project default applied, why the others are not, and can change it', async () => {
+function textAlpha(element: Element) {
+  const color = getComputedStyle(element).color
+  const parts = color.match(/[\d.]+/gu) ?? []
+  return parts.length === 4 ? Number(parts[3]) : 1
+}
+
+async function expectUsedStep(index: number) {
+  const steps = page.getByRole('listitem')
+  await expect.element(steps.nth(index)).toHaveAttribute('aria-current', 'step')
+  const used = steps.nth(index).element()
+  for (const [other, row] of steps.elements().entries()) {
+    if (other === index) continue
+    expect(row.getAttribute('aria-current')).toBeNull()
+    const [usedLabel, usedTitle] = used.querySelectorAll(
+      'span:not([aria-hidden])',
+    )
+    const [label, title] = row.querySelectorAll('span:not([aria-hidden])')
+    expect(textAlpha(title!)).toBeLessThan(textAlpha(usedTitle!))
+    expect(textAlpha(label!)).toBeLessThan(textAlpha(usedLabel!))
+  }
+}
+
+test('a manager sees the project default applied, the others dimmed, and can change it', async () => {
   const changed = vi.fn()
   mountChain(
     {
@@ -182,23 +204,13 @@ test('a manager sees the project default applied, why the others are not, and ca
   )
   await page
     .getByRole('button', {
-      name: /Default skill: Proposal \(this project's default\)/,
+      name: /^Default skill: Proposal\. /,
     })
     .click()
-  const steps = page.getByRole('listitem')
   await expect
-    .element(steps.nth(0).getByText('This skill is used'))
+    .element(page.getByRole('heading', { name: 'Skill used in this project' }))
     .toBeVisible()
-  await expect
-    .element(
-      steps.nth(1).getByText('Not used, because the project has a default'),
-    )
-    .toBeVisible()
-  await expect
-    .element(
-      steps.nth(2).getByText('Not used, because the project has a default'),
-    )
-    .toBeVisible()
+  await expectUsedStep(0)
   await expect.element(page.getByText('Admins can change this')).toBeVisible()
   await expect
     .element(page.getByRole('link', { name: 'Skills' }))
@@ -208,7 +220,7 @@ test('a manager sees the project default applied, why the others are not, and ca
   expect(changed).toHaveBeenCalledOnce()
 })
 
-test('a member sees their own default applied, and that only admins change the project default', async () => {
+test('a member sees their own default applied, the others dimmed, and that only admins change the project default', async () => {
   mountChain({
     chain: {
       project: null,
@@ -220,16 +232,11 @@ test('a member sees their own default applied, and that only admins change the p
     canChangeWorkspace: false,
   })
   await page
-    .getByRole('button', { name: /Default skill: Minutes \(your default\)/ })
+    .getByRole('button', { name: /^Default skill: Minutes · your default\./ })
     .click()
   const steps = page.getByRole('listitem')
-  await expect.element(steps.nth(0).getByText('Not set')).toBeVisible()
-  await expect
-    .element(steps.nth(1).getByText('This skill is used'))
-    .toBeVisible()
-  await expect
-    .element(steps.nth(2).getByText('Not used, because you have a default'))
-    .toBeVisible()
+  await expect.element(steps.nth(0).getByText('None')).toBeVisible()
+  await expectUsedStep(1)
   expect(
     page.getByRole('button', { name: 'Change default skill' }).elements(),
   ).toHaveLength(0)
@@ -251,7 +258,7 @@ test('a workspace admin can reach the workspace default from the chain', async (
   })
   await page
     .getByRole('button', {
-      name: /Default skill: House HTML \(workspace default\)/,
+      name: /^Default skill: House HTML · workspace default\./,
     })
     .click()
   await expect

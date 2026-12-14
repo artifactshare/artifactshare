@@ -33,7 +33,7 @@ type Own = NonNullable<SkillAtPlace['own']>
 type Line = { key: string; text: string; warning: boolean }
 
 export function joinSentences(locale: Locale, sentences: string[]) {
-  return sentences.join(SENTENCE_GAP[locale])
+  return sentences.filter(Boolean).join(SENTENCE_GAP[locale])
 }
 
 export function placeLabel(t: Translator['t'], place: SkillPlace) {
@@ -85,7 +85,6 @@ function ownLines(t: Translator['t'], found: Found, own: Own): Line[] {
         warning: false,
         text: t('skills.publish.outcome.update', {
           name: found.skill.name,
-          n: String(own.version),
           next: String(own.version + 1),
         }),
       },
@@ -96,16 +95,7 @@ function ownLines(t: Translator['t'], found: Found, own: Own): Line[] {
     warning: false,
     text: t('skills.publish.outcome.same', { n: String(own.version) }),
   }
-  return own.sourceChanges
-    ? [same, ...source]
-    : [
-        same,
-        {
-          key: 'follow',
-          warning: false,
-          text: t('skills.publish.outcome.followOnPage'),
-        },
-      ]
+  return [same, ...source]
 }
 
 function separateLine(
@@ -163,9 +153,7 @@ function mainLines(
     return [
       { key: 'blocked', warning: true, text: t(BLOCK_KEYS[plan.blocked]) },
     ]
-  return [
-    { key: 'create', warning: false, text: t('skills.publish.outcome.create') },
-  ]
+  return []
 }
 
 function skillOutcomeLines(

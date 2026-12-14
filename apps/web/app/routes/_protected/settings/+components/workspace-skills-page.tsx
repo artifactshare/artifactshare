@@ -49,14 +49,10 @@ function SkillSettingsSection({
   const { t } = useT()
   return (
     <SettingsSection
-      title={t('settings.workspaceSkills')}
       description={
-        <>
-          {t('settings.skills.body')}{' '}
-          <Link to="/settings/skills" className={inlineLinkClassName}>
-            {t('settings.skills.mineLink')}
-          </Link>
-        </>
+        <Link to="/settings/skills" className={inlineLinkClassName}>
+          {t('settings.skills.mineLink')}
+        </Link>
       }
       readOnlyGuidance={canManage ? undefined : t('settings.skills.readOnly')}
     >
@@ -137,7 +133,6 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
           name={fields.followSources.name}
           defaultValue={fields.followSources.defaultValue}
           disabled={pending}
-          aria-describedby="follow-sources-help"
         >
           {(['on', 'off'] as const).map((value) => (
             <label
@@ -155,12 +150,6 @@ function SkillSettingsForm({ skills }: { skills: WorkspaceSkillsLoaderData }) {
             </label>
           ))}
         </RadioGroup>
-        <p
-          id="follow-sources-help"
-          className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
-        >
-          {t('settings.skills.followHelp')}
-        </p>
       </fieldset>
       <div className="gap-inline flex flex-wrap items-center">
         <SubmitButton

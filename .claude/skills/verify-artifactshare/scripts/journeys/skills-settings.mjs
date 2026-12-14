@@ -124,7 +124,7 @@ async function after() {
     await page.goto(`${run.appOrigin}/projects/${ids.projectId}`)
     await page.waitForLoadState('networkidle')
     const trigger = page.getByRole('button', { name: /既定のスキル/u }).first()
-    await actUntil(page, () => trigger.click(), page.getByText('このプロジェクトに投稿するときのスキル'))
+    await actUntil(page, () => trigger.click(), page.getByText('このプロジェクトで使われるスキル'))
     out.push((await capture(run, FEATURE, `after-project-popover-member-${label}`, page)).png)
     await page.context().close()
   }
@@ -140,7 +140,7 @@ async function after() {
     await page.goto(`${run.appOrigin}/projects/${ids.projectId}`)
     await page.waitForLoadState('networkidle')
     const trigger = page.getByRole('button', { name: /既定のスキル/u }).first()
-    await actUntil(page, () => trigger.click(), page.getByText('このプロジェクトに投稿するときのスキル'))
+    await actUntil(page, () => trigger.click(), page.getByText('このプロジェクトで使われるスキル'))
     out.push((await capture(run, FEATURE, `after-project-popover-owner-${label}`, page)).png)
     if (label === 'desktop-light') {
       await page.getByRole('button', { name: '変更' }).first().click()

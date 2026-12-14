@@ -96,11 +96,8 @@ const empty: SkillsPageData = {
 }
 
 describe('/skills', () => {
-  test('answers which skill the AI uses and marks that default in the order', () => {
+  test('marks the default the AI uses in the order, next to the link to change yours', () => {
     const html = render('/skills', withSkills)
-    expect(html).toContain(
-      'If the project you post to has no default, your AI uses “House HTML”',
-    )
     expect(html).toMatch(
       /aria-current="true"[^>]*>(?:(?!<\/li>).)*Workspace default(?:(?!<\/li>).)*House HTML/s,
     )
@@ -114,8 +111,8 @@ describe('/skills', () => {
     for (const skill of SKILLS) {
       expect(html).toContain(`href="/skills/${skill.id}"`)
     }
-    expect(html).toContain('Members of “Sales”')
-    expect(html).toContain('Default for “Sales”')
+    expect(html).toContain('Members of Sales')
+    expect(html).toContain('Default for Sales')
     expect(html).toContain('Only me')
     expect(html).toContain('Has scripts')
     expect(html).toContain('3 files')
@@ -130,16 +127,43 @@ describe('/skills', () => {
     expect(html).toContain(en['skills.col.users'])
     expect(html).toContain('4 people')
     expect(html).toContain('0 people')
-    expect(text.match(/By Sato/g)).toHaveLength(2)
-    expect(text.match(/By you/g)).toHaveLength(4)
+    expect(text.match(/\bSato\b/g)).toHaveLength(2)
+    expect(text.match(/\bYou\b/g)).toHaveLength(4)
 
-    const unnamed = render('/skills', {
-      catalog: {
-        ...withSkills.catalog,
-        skills: [entry({ id: 'orphan', ownerName: null })],
-      },
-    })
-    expect(unnamed.replace(/<[^>]+>/gu, ' ')).not.toMatch(/\bBy\b/)
+    const owner = (ownerName: string | null) =>
+      render('/skills', {
+        catalog: {
+          ...withSkills.catalog,
+          skills: [entry({ id: 'orphan', ownerName })],
+        },
+      })
+    const emptyOwnerLine =
+      /<span class="text-muted-foreground text-xs"><\/span>/
+    expect(owner('Sato')).toContain('>Sato</span>')
+    expect(owner(null)).not.toMatch(emptyOwnerLine)
+    expect(owner(null)).not.toContain('>Sato</span>')
+  })
+
+  test('leaves the default cell empty for a skill that is not a default anywhere', () => {
+    const chain = {
+      project: null,
+      user: { id: 'mine', name: 'mine', title: 'Mine' },
+      workspace: { id: 'house', name: 'house', title: 'House HTML' },
+      effective: 'user' as const,
+    }
+    const text = (data: SkillsPageData['catalog']) =>
+      render('/skills', { catalog: data }).replace(/<[^>]+>/gu, ' ')
+    const skills = [entry({ id: 'plain', defaults: [] })]
+    expect(text({ chain, skills })).not.toMatch(/\bNone\b/)
+    const blocks = (defaults: SkillCatalogEntry['defaults']) =>
+      render('/skills', {
+        catalog: { chain, skills: [entry({ id: 'plain', defaults })] },
+      }).match(/<dl[^>]*>.*?<\/dl>/su)?.[0] ?? ''
+    expect(blocks([])).not.toContain('>Default<')
+    expect(blocks([{ kind: 'workspace' }])).toContain('>Default<')
+    expect(text({ chain: { ...chain, user: null }, skills })).toMatch(
+      /\bNone\b/,
+    )
   })
 
   test('the filters and the search narrow the list from the URL', () => {
@@ -158,14 +182,14 @@ describe('/skills', () => {
     )
   })
 
-  test('with no skills, offers the starters, explains skills and points to the guide and the publish command', () => {
+  test('with no skills, says what a skill is, offers the starters and leaves the explainer to the guide', () => {
     const html = render('/skills', empty)
+    expect(html).toContain(en['skills.definition'])
     expect(html).toContain('This workspace has no skills yet')
     expect(html).toContain('href="/skills/about"')
-    expect(html.replace(/<[^>]+>/gu, '')).toContain(
-      'npx --yes @artifactshare/cli skill publish &lt;folder&gt;',
-    )
-    expect(html).toContain('How it differs from a design system')
+    expect(html).not.toContain('skill publish')
+    expect(html).not.toContain(en['skills.about.compare.title'])
+    expect(html).not.toContain(en['skills.about.steps.title'])
     expect(html).not.toContain('Workspace default')
     for (const starter of SKILL_STARTERS)
       expect(html).toContain(`aria-label="Copy and post ${en[starter.title]}"`)

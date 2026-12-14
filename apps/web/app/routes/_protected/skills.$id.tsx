@@ -6,7 +6,7 @@ import {
   FileTextIcon,
   TerminalIcon,
 } from '@phosphor-icons/react'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Route } from './+types/skills.$id'
 import {
@@ -50,7 +50,6 @@ import {
 } from './+components/skill-settings'
 import {
   SkillAudienceLabel,
-  SkillOwner,
   skillLinkClassName,
   useSkillUpdatedText,
 } from './+components/skill-catalog'
@@ -80,6 +79,18 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
   const updatedText = useSkillUpdatedText()
   const { skill, page } = loaderData
   const fullSkillUrl = `/a/${skill.id}`
+  const metaItems = (
+    [
+      ['owner', skill.mine ? t('skills.postedByMe') : skill.ownerName],
+      ['updated', updatedText(skill.version, skill.updatedAt)],
+      ['users', tPlural('skills.detail.users', skill.recentUserCount)],
+      [
+        'origin',
+        page.copiedFrom ? <SkillOrigin origin={page.copiedFrom} /> : null,
+      ],
+      ['scripts', skill.hasScripts ? t('skills.scripts') : null],
+    ] satisfies [string, ReactNode][]
+  ).filter(([, item]) => item)
 
   return (
     <main className={listMainClassName}>
@@ -103,20 +114,13 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
           <p className="text-muted-foreground mt-1 max-w-(--spacing-guide-shell-prose-max) text-sm text-pretty">
             {skill.description}
           </p>
-          <p className="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <SkillOwner skill={skill} />
-            <span>{tPlural('skills.detail.users', skill.recentUserCount)}</span>
-            <span>{updatedText(skill.version, skill.updatedAt)}</span>
-            {skill.name !== skill.title ? (
-              <code className="font-mono">{skill.name}</code>
-            ) : null}
-            {page.copiedFrom ? <SkillOrigin origin={page.copiedFrom} /> : null}
-            {skill.hasScripts ? (
-              <Badge variant="muted">
-                <TerminalIcon weight="bold" aria-hidden="true" />
-                {t('skills.scripts')}
-              </Badge>
-            ) : null}
+          <p className="text-muted-foreground mt-2 text-xs text-pretty">
+            {metaItems.map(([key, item], index) => (
+              <Fragment key={key}>
+                {index > 0 ? ' · ' : null}
+                {item}
+              </Fragment>
+            ))}
           </p>
         </AppPageHeaderMain>
         <AppPageHeaderActions>
@@ -184,7 +188,6 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
                   <SkillMaintainersBody
                     skillId={skill.id}
                     mine={skill.mine}
-                    canUpdate={page.canChangeSource}
                     followsSource={page.source !== null}
                     people={page.maintainers}
                   />
@@ -198,9 +201,6 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
                 <SideHeading id="skill-defaults-title">
                   {t('skills.detail.defaults.title')}
                 </SideHeading>
-                <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
-                  {t('skill.panel.defaultsHelp')}
-                </p>
                 <dl className="m-0 flex flex-col gap-3">
                   <DefaultRow label={t('skill.panel.defaultFor')}>
                     {page.defaultFor.length > 0 ? (
@@ -266,12 +266,6 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
                     </DefaultRow>
                   ) : null}
                 </dl>
-                <Link
-                  to="/settings/skills"
-                  className={`${skillLinkClassName} text-xs`}
-                >
-                  {t('skills.detail.defaults.settings')}
-                </Link>
               </section>
 
               {page.source ? (
@@ -288,6 +282,11 @@ export default function SkillDetailPage({ loaderData }: Route.ComponentProps) {
                 </summary>
                 <div className="mt-3">
                   <Stack gap="2">
+                    {skill.name !== skill.title ? (
+                      <code className="text-foreground font-mono text-xs">
+                        {skill.name}
+                      </code>
+                    ) : null}
                     <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
                       {t('skills.detail.dev.body')}
                     </p>
@@ -366,12 +365,12 @@ function askText(
   place: SkillAskPlace,
   skill: SkillCatalogEntry,
   t: ReturnType<typeof useT>['t'],
-): { prompt: string; when: string } {
+): { prompt: string; when: string | null } {
   switch (place.kind) {
     case 'named':
       return {
         prompt: t('skills.detail.ask.named.prompt', { title: skill.title }),
-        when: t('skills.detail.ask.named.when'),
+        when: null,
       }
     case 'project':
       return {
@@ -398,16 +397,11 @@ function AsksSection({
   const { t } = useT()
   return (
     <section aria-labelledby="skill-asks-title" className={sectionClassName}>
-      <div className="flex flex-col gap-1">
-        <AppSectionHeader
-          titleId="skill-asks-title"
-          title={t('skills.detail.asks.title')}
-          className="mb-0"
-        />
-        <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
-          {t('skills.detail.asks.help')}
-        </p>
-      </div>
+      <AppSectionHeader
+        titleId="skill-asks-title"
+        title={t('skills.detail.asks.title')}
+        className="mb-0"
+      />
       <ul className="border-border m-0 list-none rounded-[var(--r-lg)] border p-0">
         {asks.map((place) => {
           const text = askText(place, skill, t)
@@ -424,7 +418,7 @@ function AsksSection({
   )
 }
 
-function AskRow({ prompt, when }: { prompt: string; when: string }) {
+function AskRow({ prompt, when }: { prompt: string; when: string | null }) {
   const { t } = useT()
   const { state, copy } = useCopyState(prompt)
   const label =
@@ -439,9 +433,11 @@ function AskRow({ prompt, when }: { prompt: string; when: string }) {
         <q className="text-foreground text-sm font-medium [overflow-wrap:anywhere]">
           {prompt}
         </q>
-        <span className="text-muted-foreground text-xs leading-5 text-pretty">
-          {when}
-        </span>
+        {when ? (
+          <span className="text-muted-foreground text-xs leading-5 text-pretty">
+            {when}
+          </span>
+        ) : null}
       </Stack>
       <Button
         type="button"
@@ -514,9 +510,6 @@ function MadeSection({ data }: { data: SkillDetailPageData }) {
           ))}
         </ul>
       )}
-      <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
-        {t('skills.detail.made.help')}
-      </p>
     </section>
   )
 }
@@ -530,7 +523,6 @@ function InstructionsSection({
 }) {
   const { t } = useT()
   const { skillMd, page } = data
-  const hasScripts = page.files.some((file) => file.script)
   return (
     <section aria-labelledby="skill-md-title" className={sectionClassName}>
       <AppSectionHeader
@@ -579,11 +571,6 @@ function InstructionsSection({
           </li>
         ))}
       </ul>
-      {hasScripts ? (
-        <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
-          {t('skill.panel.scriptHelp')}
-        </p>
-      ) : null}
     </section>
   )
 }

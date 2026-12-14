@@ -153,24 +153,61 @@ function render(data: SkillDetailPageData) {
 test('shows how to tell the AI, one line for each place the skill applies', () => {
   const html = render(DATA)
   expect(html).toContain('Use the Proposal skill to make … as HTML')
-  expect(html).toContain('When you post to “Sales”, this alone uses this skill')
+  expect(html).toContain('In Sales, it is used without naming the skill')
   expect(html).toContain(
-    'When the project you post to has no default, or you post outside a project',
+    'Where the project has no default, it is used without naming the skill',
   )
   expect(html.match(/Copy instruction/g)).toHaveLength(3)
+  const row = (start: string) =>
+    html.match(
+      new RegExp(`<li[^>]*>(?:(?!</li>).)*${start}(?:(?!</li>).)*</li>`, 'su'),
+    )?.[0] ?? ''
+  expect(row('Use the Proposal skill')).not.toContain('text-muted-foreground')
+  expect(row('In Sales')).toContain('text-muted-foreground')
 })
 
-test('says who posted the skill and how many people used it in the last 30 days', () => {
-  const html = render(DATA)
-  expect(html).toContain('By you')
-  expect(html).toContain('Used by 4 people in the last 30 days')
+const meta = (page: string) =>
+  (
+    page.match(
+      /<p class="text-muted-foreground mt-2[^"]*">(.*?)<\/p>/su,
+    )?.[1] ?? ''
+  ).replace(/<[^>]+>/gu, '')
+
+test('says in one line who posted it, its version, how many used it in the last 30 days, and that it has scripts', () => {
+  expect(meta(render(DATA))).toMatch(
+    /^You · v3 · updated .+ · Used by 4 people in the last 30 days · Has scripts$/u,
+  )
   const other = render({
     ...DATA,
-    skill: { ...DATA.skill, mine: false, recentUserCount: 1 },
+    skill: {
+      ...DATA.skill,
+      mine: false,
+      recentUserCount: 1,
+      hasScripts: false,
+    },
   })
-  expect(other).toContain('By Tanaka')
-  expect(other).not.toContain('By you')
-  expect(other).toContain('Used by 1 person in the last 30 days')
+  expect(meta(other)).toMatch(
+    /^Tanaka · v3 · updated .+ · Used by 1 person in the last 30 days$/u,
+  )
+  const orphan = render({
+    ...DATA,
+    skill: { ...DATA.skill, mine: false, ownerName: null },
+  })
+  expect(meta(orphan)).toMatch(/^v3 · /u)
+})
+
+test('keeps the skill name for developers, out of the header', () => {
+  const html = render(DATA)
+  expect(meta(html)).not.toContain('proposal')
+  const details = html.slice(html.indexOf('<details'))
+  expect(details).toMatch(/<code[^>]*>proposal<\/code>/u)
+  const sameName = render({
+    ...DATA,
+    skill: { ...DATA.skill, title: 'proposal' },
+  })
+  expect(sameName.slice(sameName.indexOf('<details'))).not.toMatch(
+    /<code[^>]*>proposal<\/code>/u,
+  )
 })
 
 test('lists the files made with it, marking only those from an older version', () => {
@@ -179,7 +216,6 @@ test('lists the files made with it, marking only those from an older version', (
   expect(html).toContain('href="/a/a2"')
   expect(html).toContain('Made with v2')
   expect(html).not.toContain('Made with v3')
-  expect(html).toContain('Only files you can open are listed.')
 })
 
 test('previews SKILL.md, links to its file page and flags scripts', () => {
@@ -194,7 +230,7 @@ test('previews SKILL.md, links to its file page and flags scripts', () => {
 
 test('shows who can use it and the default controls of the skill panel', () => {
   const html = render(DATA)
-  expect(html).toContain('Members of “Sales”')
+  expect(html).toContain('Members of Sales')
   expect(html).toContain('href="/projects/p1"')
   expect(html).toContain('Clear my default')
   expect(html.replace(/<[^>]+>/g, '')).toContain(
@@ -209,11 +245,8 @@ test('with no openable files made, says so', () => {
   )
 })
 
-test('points to the settings page for your own default and each destination', () => {
-  const html = render(DATA)
-  expect(html).toMatch(
-    /href="\/settings\/skills"[^>]*>See your default and the skill used for each destination</,
-  )
+test('leaves the settings page to the skills list and the settings menu', () => {
+  expect(render(DATA)).not.toContain('href="/settings/skills"')
 })
 
 const COMMIT = '0769e3eb068db5f4f9460b4f60bf03f25bb68d39'
@@ -249,8 +282,8 @@ test('shows the GitHub folder the skill follows and the commit it is on', () => 
   )
   expect(following).toContain(`href="${SOURCE.commitUrl}"`)
   expect(following).toContain('Using commit 0769e3e')
-  expect(following).toContain('New commits become new versions automatically')
-  expect(render(DATA)).not.toContain('New commits become new versions')
+  expect(following).toContain('Updating automatically')
+  expect(render(DATA)).not.toContain('Updating automatically')
 
   const stuck = renderPage({
     source: {
@@ -297,7 +330,7 @@ test('a pinned skill with a newer commit offers the update to those who can chan
   expect(editor).toContain('Pinned to the current version')
   expect(editor).toContain('Newer commit abcdef0 is available')
   expect(editor).toContain('Update to this commit')
-  expect(editor).toContain('Follow new commits')
+  expect(editor).toContain('>Update automatically</button>')
   expect(reader).toContain(
     'Its owner, maintainers, and workspace admins can update it.',
   )
@@ -305,8 +338,10 @@ test('a pinned skill with a newer commit offers the update to those who can chan
 })
 
 test('says when no project uses the skill as its default', () => {
-  const none = renderPage({ defaultFor: [] })
-  expect(none).toContain('No project uses this skill as its default.')
+  const rows = (html: string) =>
+    html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+  expect(rows(renderPage({ defaultFor: [] }))).toContain('Projects None')
+  expect(rows(render(DATA))).toContain('Projects Sales')
 })
 
 test('offers to make the skill my default when it is not', () => {
@@ -358,15 +393,15 @@ test('shows who can update the skill, and lets the owner add and remove maintain
   const owner = renderPage({ canChangeSource: true })
   const text = owner.replace(/<[^>]+>/g, ' ')
   expect(owner).toContain('Who can update it')
-  expect(text).toContain('Tanaka (you)')
+  expect(text.replace(/\s+/g, ' ')).toContain('Owner You')
+  expect(text.replace(/\s+/g, ' ')).not.toContain('Owner Tanaka')
   expect(text).toContain('Sato')
-  expect(text).toContain('Workspace admins can too.')
   expect(owner).toContain('Add a maintainer')
   expect(owner).toContain('aria-label="Remove Sato as a maintainer"')
   expect(text).not.toContain('ask the owner to add you')
 })
 
-test('a member who cannot update the skill sees who can, and how to ask', () => {
+test('a member who cannot update the skill sees who can', () => {
   const member = render({
     ...DATA,
     skill: { ...DATA.skill, mine: false },
@@ -377,14 +412,10 @@ test('a member who cannot update the skill sees who can, and how to ask', () => 
     },
   })
   const text = member.replace(/<[^>]+>/g, ' ')
-  expect(text).toContain('Tanaka')
-  expect(text).not.toContain('Tanaka (you)')
+  expect(text.replace(/\s+/g, ' ')).toContain('Owner Tanaka')
   expect(text).toContain('Sato')
   expect(member).not.toContain('Add a maintainer')
   expect(member).not.toContain('Remove Sato as a maintainer')
-  expect(text).toContain(
-    'To update it for everyone, ask the owner to add you as a maintainer. To change it only for yourself, make your own copy.',
-  )
 })
 
 test('lists the versions newest first, each opening its own files, and says which ones share files', () => {
@@ -405,10 +436,12 @@ test('lists the versions newest first, each opening its own files, and says whic
 test('offers to restore only to those who can update the skill, and only versions whose files differ from the current one', () => {
   const editor = renderPage({ canChangeSource: true })
   const restoreLabels = [
-    ...editor.matchAll(/aria-label="Restore this version \(v(\d)\)"/g),
+    ...editor.matchAll(
+      /<button[^>]*>(?:(?!<\/button>).)*Restore v(\d)<\/button>/gsu,
+    ),
   ].map((match) => match[1])
   expect(restoreLabels).toEqual(['2'])
-  expect(render(DATA)).not.toContain('Restore this version')
+  expect(render(DATA)).not.toMatch(/Restore v\d/u)
 })
 
 test('with more versions than shown, points to the CLI for older ones', () => {

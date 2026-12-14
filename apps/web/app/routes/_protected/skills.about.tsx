@@ -50,7 +50,7 @@ export default function SkillsAboutPage() {
           </p>
         </AppPageHeaderMain>
       </AppPageHeader>
-      <SkillExplainer headingLevel={2} />
+      <SkillExplainer />
     </main>
   )
 }

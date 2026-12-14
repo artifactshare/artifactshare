@@ -132,7 +132,7 @@ const SUBMIT_LABELS = {
 } as const satisfies Record<NonNullable<SkillPublishPlan['submit']>, TKey>
 
 const footerClassName =
-  'bg-muted sticky -bottom-4 flex-row flex-wrap items-center justify-between'
+  'bg-muted sticky -bottom-4 flex-row flex-wrap items-center justify-end'
 
 function sourceInput() {
   const input = document.forms
@@ -179,7 +179,10 @@ function leavesSourceForCheck(event: {
   return (
     event.target.name === SOURCE_FIELD &&
     sourceInput()?.value.trim() !== '' &&
-    !(event.relatedTarget instanceof HTMLButtonElement)
+    !(
+      event.relatedTarget instanceof HTMLButtonElement &&
+      event.relatedTarget.matches(':active')
+    )
   )
 }
 
@@ -236,7 +239,6 @@ export function SkillPublishDialog({
         <DialogHeader>
           <DialogTitle>{t('skills.publish.title')}</DialogTitle>
           <DialogDescription>
-            {t('skills.publish.lead')}{' '}
             <Link to="/skills/about">{t('skills.publish.howTo')}</Link>
           </DialogDescription>
         </DialogHeader>
@@ -533,7 +535,7 @@ function SourceField({
   readOnly: boolean
   focusRef: Ref<HTMLInputElement> | undefined
 }) {
-  const { t, locale } = useT()
+  const { t } = useT()
   const error = field.errors?.[0]
   return (
     <Field data-invalid={error ? true : undefined}>
@@ -553,11 +555,7 @@ function SourceField({
         readOnly={readOnly}
         placeholder="https://github.com/owner/repo/tree/main/skills/name"
         aria-invalid={field.ariaInvalid}
-        aria-describedby={
-          error
-            ? `${field.errorId} ${field.descriptionId}`
-            : field.descriptionId
-        }
+        aria-describedby={error ? field.errorId : undefined}
         className="font-mono text-xs"
       />
       {error ? (
@@ -565,15 +563,6 @@ function SourceField({
           {t(error)}
         </FieldError>
       ) : null}
-      <p
-        id={field.descriptionId}
-        className="text-muted-foreground m-0 text-xs leading-5 text-pretty"
-      >
-        {joinSentences(locale, [
-          t('skills.publish.github.help'),
-          t('skills.publish.github.sameName'),
-        ])}
-      </p>
     </Field>
   )
 }
@@ -687,8 +676,8 @@ function CheckingStatus() {
 }
 
 const FOLLOW_CHOICES = [
-  ['follow', 'skills.publish.follow.on', 'skills.publish.follow.onHelp'],
-  ['pin', 'skills.publish.follow.off', 'skills.publish.follow.offHelp'],
+  ['follow', 'skills.publish.follow.on'],
+  ['pin', 'skills.publish.follow.off'],
 ] as const
 
 function PublishOptions({
@@ -785,18 +774,13 @@ function FollowField({
         disabled={disabled}
         className="gap-3"
       >
-        {FOLLOW_CHOICES.map(([choice, choiceLabel, help]) => (
+        {FOLLOW_CHOICES.map(([choice, choiceLabel]) => (
           <label
             key={choice}
-            className="flex cursor-pointer items-start gap-2 text-sm"
+            className="text-foreground flex cursor-pointer items-center gap-2 text-sm"
           >
-            <RadioGroupItem value={choice} className="mt-0.5" />
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-foreground">{t(choiceLabel)}</span>
-              <span className="text-muted-foreground text-xs leading-5 text-pretty">
-                {t(help)}
-              </span>
-            </span>
+            <RadioGroupItem value={choice} />
+            {t(choiceLabel)}
           </label>
         ))}
       </RadioGroup>
@@ -934,9 +918,6 @@ function PublishFooter({
   const posting = busy === 'posting'
   return (
     <DialogFooter className={footerClassName}>
-      <Link to="/skills/about" className={`${skillLinkClassName} text-sm`}>
-        {t('skills.aboutLink')}
-      </Link>
       <div className="flex gap-2">
         <Button
           type="button"
@@ -1084,9 +1065,6 @@ function LocalFolderSteps() {
   ] as const
   return (
     <Stack gap="4">
-      <p className="text-muted-foreground m-0 text-sm text-pretty">
-        {t('skills.publish.local.lead')}
-      </p>
       <ol className="m-0 flex list-none flex-col gap-4 p-0">
         {steps.map(([command, help], index) => (
           <li key={command} className="flex items-start gap-3">
@@ -1153,9 +1131,6 @@ function CloseFooter() {
   const { t } = useT()
   return (
     <DialogFooter className={footerClassName}>
-      <Link to="/skills/about" className={`${skillLinkClassName} text-sm`}>
-        {t('skills.aboutLink')}
-      </Link>
       <DialogClose asChild>
         <Button type="button" variant="outline" className="max-sm:min-h-11">
           {t('skills.publish.close')}

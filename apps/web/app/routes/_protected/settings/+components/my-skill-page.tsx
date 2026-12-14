@@ -57,14 +57,10 @@ export default function MySkillPage({
   return (
     <SettingsPage>
       <SettingsSection
-        title={t('settings.mySkill.title')}
         description={
-          <>
-            {t('settings.mySkill.body')}{' '}
-            <Link to="/skills" className={inlineLinkClassName}>
-              {t('settings.mySkill.catalog')}
-            </Link>
-          </>
+          <Link to="/skills" className={inlineLinkClassName}>
+            {t('settings.mySkill.catalog')}
+          </Link>
         }
       >
         <MySkillForm
@@ -181,7 +177,6 @@ function DestinationsSection({
     <SettingsSection
       headingId="skill-destinations-title"
       title={t('settings.mySkill.destinations.title')}
-      description={t('settings.mySkill.destinations.body')}
     >
       <Table aria-labelledby="skill-destinations-title">
         <TableHeader>
