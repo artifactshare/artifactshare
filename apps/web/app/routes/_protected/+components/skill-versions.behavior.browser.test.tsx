@@ -121,7 +121,7 @@ afterEach(() => {
 test('the confirmation says every AI reads the restored content next, then the list shows it as the new current version', async () => {
   mount({ follows: false })
 
-  await page.getByRole('button', { name: 'Restore this version (v1)' }).click()
+  await page.getByRole('button', { name: 'Restore v1' }).click()
   const dialog = page.getByRole('alertdialog')
   await expect.element(dialog.getByText('Restore v1?')).toBeVisible()
   await expect
@@ -148,24 +148,24 @@ test('the confirmation says every AI reads the restored content next, then the l
   expect(server.requests).toEqual([{ version: 1 }])
   await expect.element(page.getByRole('link', { name: 'v3' })).toHaveFocus()
   await expect
-    .element(page.getByRole('button', { name: 'Restore this version (v2)' }))
+    .element(page.getByRole('button', { name: 'Restore v2' }))
     .toBeVisible()
   await expect
-    .element(page.getByRole('button', { name: 'Restore this version (v1)' }))
+    .element(page.getByRole('button', { name: 'Restore v1' }))
     .not.toBeInTheDocument()
 })
 
 test('for a skill that follows GitHub, the confirmation says following stops and how to resume', async () => {
   mount({ follows: true })
 
-  await page.getByRole('button', { name: 'Restore this version (v1)' }).click()
+  await page.getByRole('button', { name: 'Restore v1' }).click()
 
   await expect
     .element(
       page
         .getByRole('alertdialog')
         .getByText(
-          'New commits from GitHub stop coming in, and the skill stays on this version. To resume, choose “Follow new commits” under Source.',
+          'New commits from GitHub stop coming in, and the skill stays on this version. To resume, choose “Update automatically” under Source.',
         ),
     )
     .toBeVisible()
@@ -175,7 +175,7 @@ test('a refused restore keeps the dialog open and says who can restore', async (
   mount({ follows: false })
   server.refuse = true
 
-  await page.getByRole('button', { name: 'Restore this version (v1)' }).click()
+  await page.getByRole('button', { name: 'Restore v1' }).click()
   const dialog = page.getByRole('alertdialog')
   await dialog.getByRole('button', { name: 'Restore v1' }).click()
 

@@ -47,15 +47,12 @@ export function SkillVersionsSection({
       aria-labelledby="skill-versions-title"
       className="flex flex-col gap-3"
     >
-      <div className="flex flex-col gap-1">
-        <AppSectionHeader
-          titleId="skill-versions-title"
-          title={t('skills.detail.versions.title')}
-          count={String(versions.total)}
-          className="mb-0"
-        />
-        <p className={helpClassName}>{t('skills.detail.versions.help')}</p>
-      </div>
+      <AppSectionHeader
+        titleId="skill-versions-title"
+        title={t('skills.detail.versions.title')}
+        count={String(versions.total)}
+        className="mb-0"
+      />
       <ul className="border-divider m-0 list-none border-t p-0">
         {versions.shown.map((version) => (
           <li
@@ -105,13 +102,12 @@ export function SkillVersionsSection({
                 variant="outline"
                 size="sm"
                 className="shrink-0"
-                aria-label={t('skills.detail.versions.restoreLabel', {
-                  n: String(version.number),
-                })}
                 onClick={() => setRestoring(version)}
               >
                 <ArrowCounterClockwiseIcon weight="bold" aria-hidden="true" />
-                {t('skills.detail.versions.restore')}
+                {t('skills.detail.versions.restoreLabel', {
+                  n: String(version.number),
+                })}
               </Button>
             ) : null}
           </li>

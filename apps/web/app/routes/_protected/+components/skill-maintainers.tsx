@@ -27,18 +27,15 @@ type OpenDialog =
 
 const ADD_BUTTON_ID = 'skill-maintainers-add'
 const TRANSFER_BUTTON_ID = 'skill-maintainers-transfer'
-const helpClassName = 'text-muted-foreground m-0 text-xs leading-5 text-pretty'
 
 export function SkillMaintainersBody({
   skillId,
   mine,
-  canUpdate,
   followsSource,
   people,
 }: {
   skillId: string
   mine: boolean
-  canUpdate: boolean
   followsSource: boolean
   people: SkillMaintainers
 }) {
@@ -54,9 +51,7 @@ export function SkillMaintainersBody({
               person={people.owner}
               label={
                 mine
-                  ? t('skills.detail.maintainers.you', {
-                      name: displayName(people.owner),
-                    })
+                  ? t('skills.detail.maintainers.you')
                   : displayName(people.owner)
               }
             />
@@ -121,10 +116,6 @@ export function SkillMaintainersBody({
           ) : null}
         </DefaultRow>
       </dl>
-      <p className={helpClassName}>{t('skills.detail.maintainers.help')}</p>
-      {canUpdate ? null : (
-        <p className={helpClassName}>{t('skills.detail.maintainers.ask')}</p>
-      )}
       {dialog.kind === 'add' ? (
         <AddMaintainerDialog skillId={skillId} onClose={close} />
       ) : null}

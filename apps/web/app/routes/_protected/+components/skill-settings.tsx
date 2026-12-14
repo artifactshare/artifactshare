@@ -16,7 +16,6 @@ import {
 } from '~/lib/skill-default'
 import type { SkillPageSource } from '~/services/skill/skill-page.server'
 
-const bodyTextClassName = 'text-muted-foreground text-sm text-pretty'
 const linkClassName =
   'text-link text-sm underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
@@ -317,13 +316,6 @@ function SourceMode({
           </Button>
         ) : null}
       </Inline>
-      <p className={bodyTextClassName}>
-        {t(
-          source.follows
-            ? 'skill.panel.followingHelp'
-            : 'skill.panel.pinnedHelp',
-        )}
-      </p>
       {source.newer ? (
         <Notice
           tone="info"
