@@ -3,7 +3,10 @@ import { useRef, useState } from 'react'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '~/components/ui/select'
@@ -15,6 +18,7 @@ export function SkillSelect({
   name,
   defaultValue,
   choices,
+  officials = [],
   noneLabel,
   pending,
   invalid,
@@ -24,6 +28,7 @@ export function SkillSelect({
   name: string
   defaultValue: string
   choices: Array<{ id: string; title: string }>
+  officials?: Array<{ id: string; title: string }>
   noneLabel: string
   pending: boolean
   invalid: boolean
@@ -39,8 +44,9 @@ export function SkillSelect({
   const title =
     control.value === NO_SKILL
       ? noneLabel
-      : (choices.find((choice) => choice.id === control.value)?.title ??
-        noneLabel)
+      : ([...officials, ...choices].find(
+          (choice) => choice.id === control.value,
+        )?.title ?? noneLabel)
   return (
     <>
       <BaseControl
@@ -73,6 +79,17 @@ export function SkillSelect({
               {choice.title}
             </SelectItem>
           ))}
+          {officials.length > 0 ? <SelectSeparator /> : null}
+          {officials.length > 0 ? (
+            <SelectGroup>
+              <SelectLabel>{t('settings.skills.officials')}</SelectLabel>
+              {officials.map((official) => (
+                <SelectItem key={official.id} value={official.id}>
+                  {official.title}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ) : null}
         </SelectContent>
       </Select>
     </>

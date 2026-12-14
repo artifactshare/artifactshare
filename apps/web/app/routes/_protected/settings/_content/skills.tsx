@@ -17,7 +17,7 @@ import {
 } from '~/lib/interrupted-submission'
 import { pageTitleMeta } from '~/lib/page-title'
 import { settingsFailure } from '~/lib/settings-submission'
-import { requireUser } from '~/middleware/context'
+import { ctxContext, requireUser } from '~/middleware/context'
 import { listPlacementProjects } from '~/modules/organize'
 import { createDb } from '~/services/db.server'
 import {
@@ -26,6 +26,15 @@ import {
   skillDefaultsByProject,
 } from '~/services/skill/skill-default-chain.server'
 import { setDefaultSkill } from '~/services/skill/skill-defaults.server'
+import { publishSkillFromSource } from '~/services/skill/skill-source.server'
+import type { SessionUser } from '~/lib/user'
+import {
+  isCopyOf,
+  officialSkillValue,
+  SKILL_STARTERS,
+  starterOfValue,
+  type SkillStarter,
+} from '../../+lib/skill-starters'
 import MySkillPage, {
   type MySkillLoaderData,
 } from '../+components/my-skill-page'
@@ -61,9 +70,24 @@ export async function loader({
       level: chain.effective,
     }
   }
+  const mine = defaults.base.user
+  const officials = SKILL_STARTERS.map((starter) => ({
+    starter,
+    copy: choices.find((choice) => isCopyOf(choice, starter)),
+  })).filter(({ copy }) => copy || user.selfUploadEnabled === true)
+  const selected = officials.find(({ copy }) => copy && copy.id === mine?.id)
   return {
-    choices,
-    mine: defaults.base.user,
+    choices: choices
+      .filter((choice) => !officials.some(({ copy }) => copy === choice))
+      .map(({ id, name, title }) => ({ id, name, title })),
+    officials: officials.map(({ starter, copy }) => ({
+      value: officialSkillValue(starter),
+      title: starter.title,
+      added: copy !== undefined,
+    })),
+    selected: selected
+      ? officialSkillValue(selected.starter)
+      : (mine?.id ?? NO_SKILL),
     workspace: defaults.base.workspace,
     destinations: [
       ...projects.map((project) =>
@@ -77,6 +101,8 @@ export async function loader({
 const FIELD_REFUSALS: Partial<Record<string, TKey>> = {
   'skill-not-found': 'settings.skills.notFound',
   'skill-not-in-workspace': 'settings.mySkill.error.notInWorkspace',
+  'self-upload-disabled': 'settings.mySkill.error.officialNotAllowed',
+  'official-failed': 'settings.mySkill.error.officialFailed',
 }
 
 export function action(args: Route.ActionArgs) {
@@ -97,10 +123,20 @@ async function respond({ request, context }: Route.ActionArgs) {
       { intent, result: report(submission, { error }) },
       { status: 400 },
     )
-  const result = await setDefaultSkill(createDb(), user, {
-    projectId: null,
-    skillId: value.skillId === NO_SKILL ? null : value.skillId,
-  })
+  const db = createDb()
+  const starter = starterOfValue(value.skillId)
+  const chosen = starter
+    ? await officialSkill(db, user, starter, (promise) =>
+        context.get(ctxContext).waitUntil(promise),
+      )
+    : {
+        kind: 'ok' as const,
+        id: value.skillId === NO_SKILL ? null : value.skillId,
+      }
+  const result =
+    chosen.kind === 'ok'
+      ? await setDefaultSkill(db, user, { projectId: null, skillId: chosen.id })
+      : chosen
   if (result.kind === 'ok')
     return data(
       { ok: true as const, intent, code: 'saved' as const },
@@ -112,6 +148,29 @@ async function respond({ request, context }: Route.ActionArgs) {
     { intent, result: refusedSkill(submission, 'skillId', refusal) },
     { status: 400 },
   )
+}
+
+async function officialSkill(
+  db: ReturnType<typeof createDb>,
+  user: SessionUser,
+  starter: SkillStarter,
+  waitUntil: (promise: Promise<unknown>) => void,
+) {
+  const copy = (await openableSkills(db, { user, agent: null })).find(
+    (choice) => isCopyOf(choice, starter),
+  )
+  if (copy) return { kind: 'ok' as const, id: copy.id }
+  if (user.selfUploadEnabled !== true)
+    return { kind: 'self-upload-disabled' as const }
+  const published = await publishSkillFromSource(db, user, {
+    source: starter.url,
+    containerId: null,
+    skillId: null,
+    follow: null,
+    waitUntil,
+  })
+  if (published.kind === 'ok') return { kind: 'ok' as const, id: published.id }
+  return { kind: 'official-failed' as const }
 }
 
 export function clientAction(args: Route.ClientActionArgs) {
