@@ -553,15 +553,15 @@ test('closing returns focus to the button that opened the dialog, even when the 
 
   const starter = page.getByRole('button', {
     name: copy('skills.starter.copyNamed', {
-      title: copy('skills.starter.minutes.title'),
+      title: copy('skills.starter.carbon.title'),
     }),
   })
   clickWithoutFocus(starter)
   await expect.element(dialog()).toBeVisible()
   await expect.element(urlField()).toHaveFocus()
-  await expect.element(urlField()).toHaveValue(`${STARTER}/meeting-minutes`)
+  await expect.element(urlField()).toHaveValue(`${STARTER}/carbon`)
   await expect.element(found()).toBeVisible()
-  expect(checked).toEqual([`${STARTER}/meeting-minutes`])
+  expect(checked).toEqual([`${STARTER}/carbon`])
   await cancelButton().click()
   await expect.element(dialog()).not.toBeInTheDocument()
   await expect.element(starter).toHaveFocus()
