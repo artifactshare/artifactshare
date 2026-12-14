@@ -23,19 +23,11 @@ vi.mock('cloudflare:workers', () => ({
   },
 }))
 vi.mock('~/services/mcp/server.server', () => ({
-  createMcpServer: () => ({ connect: async () => {} }),
+  serveMcpRequest: async () => {
+    handled()
+    return new Response('ok')
+  },
 }))
-vi.mock(
-  '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js',
-  () => ({
-    WebStandardStreamableHTTPServerTransport: class {
-      handleRequest() {
-        handled()
-        return new Response('ok')
-      }
-    },
-  }),
-)
 import { createAuth } from '~/services/auth/auth.server'
 import {
   createApiToken,

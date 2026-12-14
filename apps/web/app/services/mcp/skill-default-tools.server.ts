@@ -1,5 +1,5 @@
 import { ArtifactIdSchema } from '@artifactshare/contract'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { assertNever } from '~/lib/assert-never'
 import type { SessionUser } from '~/lib/user'
@@ -50,9 +50,9 @@ export function registerSkillDefaultTool(
       description: toolDescription(
         "Change a default skill. Call it only when the user asks to change a default; to use another skill once, pass its name to get_skill instead. target project sets the default of project_id (its managers and workspace admins only), mine sets your own default, used where the destination project has none, and workspace sets the workspace's default, used by members without their own (workspace admins only). skill_id null clears the default.",
       ),
-      outputSchema: SET_DEFAULT_SKILL_OUTPUT_SCHEMA,
+      outputSchema: z.object(SET_DEFAULT_SKILL_OUTPUT_SCHEMA),
       annotations: WRITE_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         target: z
           .enum(['project', 'mine', 'workspace'])
           .describe('Whose default to change.'),
@@ -64,7 +64,7 @@ export function registerSkillDefaultTool(
         skill_id: ArtifactIdSchema.nullable().describe(
           'The skill id from list_skills, or null to clear the default.',
         ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)

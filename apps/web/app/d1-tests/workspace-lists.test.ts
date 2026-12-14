@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import type { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { ResourceTemplate } from '@modelcontextprotocol/server'
 import { createTestHarness } from 'wrangler'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 

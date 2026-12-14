@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers'
 import { artifactIdFromResourceUri } from './artifact-resource.server'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { McpServer } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Kysely } from 'kysely'
@@ -103,13 +103,12 @@ import {
 import { createProjectContainer } from '~/modules/organize'
 import type { ProjectBaseVisibility } from '~/lib/shareable-types'
 import type { CommentThreadView } from '~/lib/comments'
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import {
   loadMcpUser,
   mcpUserAsSessionUser,
   type RateLimiter,
 } from './identity.server'
-import { createMcpServer } from './server.server'
+import { serveMcpRequest } from './server.server'
 import {
   buildArtifactFile,
   capSource,
@@ -174,6 +173,12 @@ async function createTestProject(
   return result.id
 }
 
+const MODERN_META = {
+  'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+  'io.modelcontextprotocol/clientInfo': { name: 'test', version: '0' },
+  'io.modelcontextprotocol/clientCapabilities': {},
+}
+
 async function callMcp(
   db: Kysely<DB>,
   method: string,
@@ -182,45 +187,50 @@ async function callMcp(
     perUser: RateLimiter | null
     perWorkspace: RateLimiter | null
   } = { perUser: null, perWorkspace: null },
+  era: 'legacy' | 'modern' = 'legacy',
 ): Promise<{ result?: Record<string, unknown>; error?: unknown }> {
-  const server = createMcpServer({
-    identity: {
-      userId: 'owner-1',
-      clientId: 'client-1',
-      scopes: ['openid'],
-      mode: 'oauth',
-    },
-    skillsEnabled: false,
-    db,
-    executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
-    baseUrl: 'https://artifactshare.com',
-    rateLimiters,
-  })
-  const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: undefined,
-    enableJsonResponse: true,
-  })
-  await server.connect(transport)
-  const response = await transport.handleRequest(
+  const modern = era === 'modern'
+  const response = await serveMcpRequest(
     new Request('https://artifactshare.com/mcp', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
+        ...(modern
+          ? {
+              'mcp-protocol-version': '2026-07-28',
+              'mcp-method': method,
+              ...(typeof params.name === 'string'
+                ? { 'mcp-name': params.name }
+                : {}),
+            }
+          : {}),
       },
       body: JSON.stringify({
         jsonrpc: '2.0',
         id: 1,
         method,
-        params,
+        params: modern ? { ...params, _meta: MODERN_META } : params,
       }),
     }),
+    {
+      identity: {
+        userId: 'owner-1',
+        clientId: 'client-1',
+        scopes: ['openid'],
+        mode: 'oauth',
+      },
+      skillsEnabled: false,
+      db,
+      executionContext: { waitUntil: vi.fn() } as unknown as ExecutionContext,
+      baseUrl: 'https://artifactshare.com',
+      rateLimiters,
+    },
   )
-  const body = (await response.json()) as {
+  return (await response.json()) as {
     result?: Record<string, unknown>
     error?: unknown
   }
-  return body
 }
 
 // Drive a single stateless JSON-RPC call through the real MCP server + transport
@@ -888,10 +898,10 @@ describe('headless publish wiring', () => {
     try {
       await callMcp(db, 'tools/list')
       const calls = register.mock.calls as unknown as Array<
-        [string, { outputSchema: Record<string, z.ZodType> }]
+        [string, { outputSchema: z.ZodObject<Record<string, z.ZodType>> }]
       >
       const fields = (name: string) =>
-        calls.find(([tool]) => tool === name)![1].outputSchema
+        calls.find(([tool]) => tool === name)![1].outputSchema.shape
       const offset = fields('get_artifact').next_offset!
       for (const value of [null, 0, 12])
         expect(offset.safeParse(value).success).toBe(true)
@@ -1631,7 +1641,7 @@ describe('headless publish wiring', () => {
     expect(hidden.error).toEqual(missing.error)
     expect(hidden.error).toEqual({
       code: -32602,
-      message: 'MCP error -32602: Artifact resource is not available.',
+      message: 'Artifact resource is not available.',
     })
     expect(storageMock.getArtifact).not.toHaveBeenCalled()
   })
@@ -1665,7 +1675,7 @@ describe('headless publish wiring', () => {
 
       expect(body.error).toEqual({
         code: -32602,
-        message: 'MCP error -32602: Artifact resource type is not supported.',
+        message: 'Artifact resource type is not supported.',
       })
       expect(storageMock.getArtifact).not.toHaveBeenCalled()
     },
@@ -1694,8 +1704,7 @@ describe('headless publish wiring', () => {
     expect(body.result).toBeUndefined()
     expect(body.error).toEqual({
       code: -32602,
-      message:
-        'MCP error -32602: Artifact resource exceeds the supported size.',
+      message: 'Artifact resource exceeds the supported size.',
     })
   })
 
@@ -1714,7 +1723,7 @@ describe('headless publish wiring', () => {
     expect(limiter.limit).toHaveBeenCalledWith({ key: 'mcp:user:owner-1' })
     expect(body.error).toEqual({
       code: -32001,
-      message: 'MCP error -32001: Artifact resource read is rate limited.',
+      message: 'Artifact resource read is rate limited.',
     })
   })
 
@@ -1736,7 +1745,7 @@ describe('headless publish wiring', () => {
 
     expect(body.error).toEqual({
       code: -32603,
-      message: 'MCP error -32603: Artifact resource content is unavailable.',
+      message: 'Artifact resource content is unavailable.',
     })
   })
 
@@ -1957,6 +1966,34 @@ describe('headless publish wiring', () => {
     expect(probe).toHaveLength(2)
     const all = await listOwnedShareables(db, user)
     expect(all).toHaveLength(3)
+  })
+
+  test('a 2026-07-28 client discovers the server and gets the same tool result as a 2025 client', async () => {
+    const discover = await callMcp(
+      db,
+      'server/discover',
+      {},
+      undefined,
+      'modern',
+    )
+    expect(discover.error).toBeUndefined()
+    expect(discover.result).toMatchObject({
+      supportedVersions: expect.arrayContaining(['2026-07-28']),
+      capabilities: { tools: {}, resources: {} },
+    })
+
+    const legacy = await callTool(db, 'whoami')
+    const modern = await callMcp(
+      db,
+      'tools/call',
+      { name: 'whoami', arguments: {} },
+      undefined,
+      'modern',
+    )
+    expect(modern.error).toBeUndefined()
+    expect(modern.result?.structuredContent).toEqual(
+      legacy.result?.structuredContent,
+    )
   })
 
   test('whoami runs through the SDK and its structuredContent passes the outputSchema', async () => {

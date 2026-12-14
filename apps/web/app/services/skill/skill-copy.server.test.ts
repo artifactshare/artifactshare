@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import {
   ApiErrorResponseSchema,
   SkillCopyResponseSchema,

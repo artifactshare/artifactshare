@@ -6,7 +6,7 @@ vi.mock('~/lib/hosts', async (importOriginal) => ({
   shareableUrl: (origin: string, id: string) => `${origin}/a/${id}`,
 }))
 
-import type { ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { ResourceTemplate } from '@modelcontextprotocol/server'
 import { sql, type Kysely } from 'kysely'
 import type { SessionUser } from '~/lib/user'
 import {

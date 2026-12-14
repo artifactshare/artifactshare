@@ -1,4 +1,3 @@
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { verifyOAuthJwt, verifyOAuthBinding } from './oauth-verification.server'
 import { env } from 'cloudflare:workers'
 import { methodNotAllowed } from '~/lib/api-errors'
@@ -7,7 +6,7 @@ import { mcpResourceUrl } from '~/lib/mcp-metadata'
 import { getLocalJwksWithHangDetection } from '~/services/auth/auth.server'
 import { withDb } from '~/services/db.server'
 import { mcpSkillsEnabled, type McpIdentity } from './identity.server'
-import { createMcpServer } from './server.server'
+import { serveMcpRequest } from './server.server'
 
 const REQUIRED_PRODUCT_SCOPE = 'artifactshare:access'
 
@@ -33,7 +32,7 @@ function runMcp(
         return new Response('Service unavailable', { status: 503 })
       }
     }
-    const server = createMcpServer({
+    return await serveMcpRequest(request, {
       identity,
       skillsEnabled: await mcpSkillsEnabled(db, identity.userId),
       db,
@@ -44,14 +43,6 @@ function runMcp(
         perWorkspace: env.MCP_RATELIMIT_WORKSPACE,
       },
     })
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: undefined, // stateless: no session persistence on Workers
-      enableJsonResponse: true,
-    })
-    await server.connect(transport)
-    // JSON-response mode buffers the full body, so awaiting here means every
-    // tool handler has run (and finished its D1 reads) before we close `db`.
-    return await transport.handleRequest(request)
   })
 }
 

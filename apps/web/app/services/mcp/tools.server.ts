@@ -26,7 +26,7 @@ import {
 } from './tool-support.server'
 
 import { workspaceSearchIndexes } from '../search-index/indexes.server'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import {
   ArtifactAppendRequestSchema,
   ArtifactDeleteResponseSchema,
@@ -140,9 +140,11 @@ function contentInput(ctx: McpRequestContext, description: string) {
 }
 
 function outputRefInput(ctx: McpRequestContext): {
-  output_ref?: typeof OUTPUT_REF_INPUT
+  output_ref: typeof OUTPUT_REF_INPUT
 } {
-  return ctx.skillsEnabled ? { output_ref: OUTPUT_REF_INPUT } : {}
+  return (ctx.skillsEnabled ? { output_ref: OUTPUT_REF_INPUT } : {}) as {
+    output_ref: typeof OUTPUT_REF_INPUT
+  }
 }
 
 const WITHOUT_SKILL_INPUT = z
@@ -153,9 +155,11 @@ const WITHOUT_SKILL_INPUT = z
   )
 
 function withoutSkillInput(ctx: McpRequestContext): {
-  without_skill?: typeof WITHOUT_SKILL_INPUT
+  without_skill: typeof WITHOUT_SKILL_INPUT
 } {
-  return ctx.skillsEnabled ? { without_skill: WITHOUT_SKILL_INPUT } : {}
+  return (ctx.skillsEnabled ? { without_skill: WITHOUT_SKILL_INPUT } : {}) as {
+    without_skill: typeof WITHOUT_SKILL_INPUT
+  }
 }
 
 const IDEMPOTENCY_WINDOW_MS = 10 * 60_000
@@ -400,7 +404,7 @@ export function registerArtifactTools(
       description: toolDescription(
         'Return the connected workspace, plan, remaining storage, and whether publishing is allowed. Call this right after connecting to ground the conversation.',
       ),
-      outputSchema: WHOAMI_OUTPUT_SCHEMA,
+      outputSchema: z.object(WHOAMI_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
     },
     async () => {
@@ -451,9 +455,9 @@ export function registerArtifactTools(
       description: toolDescription(
         `Share one HTML or Markdown document from the content input and return its stable Artifact Share link. Images must be embedded as base64 data URIs.${ctx.skillsEnabled ? ' To share a file run_skill_script wrote, pass its output_ref instead of content.' : ''} The visibility input controls who can view the artifact, and project_id files it under an existing project.`,
       ),
-      outputSchema: ARTIFACT_OUTPUT_SCHEMA,
+      outputSchema: z.object(ARTIFACT_OUTPUT_SCHEMA),
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         content: contentInput(
           ctx,
           'The full HTML or Markdown source to share. Do not pass a local file path; MCP cannot read the user’s filesystem.',
@@ -502,7 +506,7 @@ export function registerArtifactTools(
           .describe(
             'When Slack notifications are configured for the destination project, notify the channel by default; pass false only when the user explicitly does not want a notification.',
           ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -654,9 +658,9 @@ export function registerArtifactTools(
       description: toolDescription(
         `Replace an existing artifact with a new HTML or Markdown version while keeping the same share link. The content input must contain the complete new source${ctx.skillsEnabled ? '; to use a file run_skill_script wrote, pass its output_ref instead' : ''}. Use an artifact id returned by share_artifact or list_artifacts.`,
       ),
-      outputSchema: UPDATE_OUTPUT_SCHEMA,
+      outputSchema: z.object(UPDATE_OUTPUT_SCHEMA),
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from share_artifact or list_artifacts.',
         ),
@@ -670,7 +674,7 @@ export function registerArtifactTools(
           .enum(['html', 'markdown'])
           .optional()
           .describe('Content format. Inferred from the content when omitted.'),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -761,16 +765,16 @@ export function registerArtifactTools(
       description: toolDescription(
         'Append content exactly as provided to an existing single-file artifact and create a version at the same share link. Version retention may prune older versions. No newline or separator is inserted. Markdown content is added at the end; HTML content is inserted immediately before a closing body tag, or at the end when no closing body tag exists. Static sites are not supported. After a transport error, read the artifact with get_artifact before retrying because the append may already have succeeded.',
       ),
-      outputSchema: UPDATE_OUTPUT_SCHEMA,
+      outputSchema: z.object(UPDATE_OUTPUT_SCHEMA),
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from share_artifact or list_artifacts.',
         ),
         content: ArtifactAppendRequestSchema.shape.content.describe(
           'Non-empty content to insert without adding a separator. Markdown places it at the end of the current source. HTML places it immediately before an ASCII case-insensitive </body> closing tag, or at the end when that tag is absent.',
         ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -860,9 +864,9 @@ export function registerArtifactTools(
       description: toolDescription(
         'Use q for full-text search including body text; query matches titles only. Combining query with q, owners or periods returns validation_failed. Search returns grouped representatives, excerpts, group sizes and bounded group totals (eq exact, gte lower bound). Repeat filters with cursor. Rephrase the query and search again before concluding that nothing exists. Without search inputs, list artifacts (id, title, link, visibility, project, updated time), newest first. Without project_id, list only artifacts you own. With project_id, list artifacts visible to you under that project, including owner_email. Filter with project_id (a project id from list_projects, or "" for the unfiled inbox) and/or query (a title search). If has_more is true, pass next_cursor as cursor to retrieve the next page.',
       ),
-      outputSchema: LIST_OUTPUT_SCHEMA,
+      outputSchema: z.object(LIST_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         q: ArtifactsListQuerySchema.shape.q.describe(
           'Full-text body and title search; empty string browses discoverable files. Do not combine with query.',
         ),
@@ -898,7 +902,7 @@ export function registerArtifactTools(
         cursor: ArtifactsListQuerySchema.shape.cursor.describe(
           'Cursor returned as next_cursor for the previous page.',
         ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -988,9 +992,9 @@ export function registerArtifactTools(
       description: toolDescription(
         'Read back the Markdown or HTML source of an artifact you can view — your own, or one shared with you in your workspace. The response returns the source in content and the version actually read in version_id. Pass version_id to read an earlier published single-file version, including a comment anchor.version_id. Repeat that version_id on continuation calls. Pass include to also return the version history ("versions") of your own artifacts in the same call. To read comment threads, call list_comments. If you do not know the id, call list_artifacts first. If the response sets truncated:true, the source is larger than one read returns: call get_artifact again with offset set to the returned next_offset and concatenate the content parts, until truncated is false. Multi-file sites cannot be read this way.',
       ),
-      outputSchema: GET_ARTIFACT_OUTPUT_SCHEMA,
+      outputSchema: z.object(GET_ARTIFACT_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from list_artifacts or share_artifact.',
         ),
@@ -1006,7 +1010,7 @@ export function registerArtifactTools(
           .describe(
             'Extra data to return alongside the source: "versions" for the version history (your own artifacts only). Omit for source only.',
           ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -1052,7 +1056,7 @@ export function registerArtifactTools(
       description: toolDescription(
         'Show a compact card for an artifact you can view — your own, or one shared with you in your workspace — with an action to open the full artifact in Artifact Share. Use it when the user wants to inspect or open a shared artifact. If you do not know the id, call list_artifacts first.',
       ),
-      outputSchema: PREVIEW_OUTPUT_SCHEMA,
+      outputSchema: z.object(PREVIEW_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
       // Link the tool to its UI widget. ChatGPT reads the "openai/outputTemplate"
       // alias; Claude and the MCP Apps standard read "_meta.ui.resourceUri".
@@ -1063,11 +1067,11 @@ export function registerArtifactTools(
         'openai/toolInvocation/invoking': 'Opening preview…',
         'openai/toolInvocation/invoked': 'Preview ready.',
       },
-      inputSchema: {
+      inputSchema: z.object({
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from list_artifacts or share_artifact.',
         ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -1125,9 +1129,9 @@ export function registerArtifactTools(
       description: toolDescription(
         'Change an artifact\'s settings in one call: rename it, change who can view it, set or clear a link expiry, add or remove specific viewers, and file it under a project or back to the unfiled inbox. Pass only the fields you want to change; omitted fields are left as-is. The share link and version history stay the same — use update_artifact instead to replace the content. visibility "workspace" = everyone in the company, "project" = members of the artifact\'s project, "private" = only the people you share with, and "link" = anyone with the URL. For an existing link, omitted link_expires_at preserves its current expiry; null requests unlimited expiry when allowed. To change the location, set project_id to a project id (from list_projects), or to "" (empty string) to return it to the unfiled inbox; omit project_id to leave the location unchanged. Moving a "private" artifact into a project that only its members can view, with no members outside your organization, also shares it with those members (visibility becomes "project"); pass visibility "private" in the same call to keep it private. Any other move never widens who can view it. After a move into a project, audience reports whether the visibility changed and, when it stayed private, how to share it with the project.',
       ),
-      outputSchema: EDIT_OUTPUT_SCHEMA,
+      outputSchema: z.object(EDIT_OUTPUT_SCHEMA),
       annotations: PUBLIC_IDEMPOTENT_DESTRUCTIVE_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from list_artifacts or share_artifact.',
         ),
@@ -1159,7 +1163,7 @@ export function registerArtifactTools(
           .describe(
             'Move the artifact: a project id (from list_projects) files it under that project; "" (empty string) returns it to the unfiled inbox. Omit to leave its location unchanged.',
           ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -1206,13 +1210,13 @@ export function registerArtifactTools(
       description: toolDescription(
         'Permanently delete an artifact you published, including its entire version history. This cannot be undone and the share link stops working. Only the owner can delete it. To stop sharing without deleting, use edit_artifact to set visibility to "private" instead.',
       ),
-      outputSchema: DELETE_OUTPUT_SCHEMA,
+      outputSchema: z.object(DELETE_OUTPUT_SCHEMA),
       annotations: PUBLIC_DESTRUCTIVE_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         id: ArtifactIdParamsSchema.shape.id.describe(
           'The artifact id from list_artifacts or share_artifact.',
         ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)

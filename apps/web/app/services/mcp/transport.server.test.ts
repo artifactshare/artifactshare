@@ -16,10 +16,7 @@ const mocks = vi.hoisted(() => ({
   } as Record<string, unknown>,
   verifyJwsAccessToken: vi.fn(),
   getLocalJwksWithHangDetection: vi.fn(),
-  createMcpServer: vi.fn(),
-  serverConnect: vi.fn(),
-  transportConstructor: vi.fn(),
-  transportHandleRequest: vi.fn(),
+  serveMcpRequest: vi.fn(),
 }))
 
 vi.mock('cloudflare:workers', async () => {
@@ -61,23 +58,8 @@ vi.mock('~/services/auth/auth.server', () => ({
 }))
 
 vi.mock('./server.server', () => ({
-  createMcpServer: mocks.createMcpServer,
+  serveMcpRequest: mocks.serveMcpRequest,
 }))
-
-vi.mock(
-  '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js',
-  () => ({
-    WebStandardStreamableHTTPServerTransport: class {
-      constructor(options: unknown) {
-        mocks.transportConstructor(options)
-      }
-
-      handleRequest(request: Request) {
-        return mocks.transportHandleRequest(request)
-      }
-    },
-  }),
-)
 
 import { handleMcpRequest } from './transport.server'
 
@@ -166,19 +148,14 @@ beforeEach(() => {
 
   mocks.verifyJwsAccessToken.mockReset()
   mocks.getLocalJwksWithHangDetection.mockReset()
-  mocks.createMcpServer.mockReset()
-  mocks.serverConnect.mockReset()
-  mocks.transportConstructor.mockReset()
-  mocks.transportHandleRequest.mockReset()
+  mocks.serveMcpRequest.mockReset()
 
   mocks.verifyJwsAccessToken.mockResolvedValue({
     sub: 'verified-user',
     azp: 'client-1',
     scope: 'openid profile',
   })
-  mocks.serverConnect.mockResolvedValue(undefined)
-  mocks.createMcpServer.mockReturnValue({ connect: mocks.serverConnect })
-  mocks.transportHandleRequest.mockResolvedValue(
+  mocks.serveMcpRequest.mockResolvedValue(
     new Response('handled', { status: 200 }),
   )
 })
@@ -247,9 +224,7 @@ describe('handleMcpRequest product scope enforcement', () => {
       'Bearer error="insufficient_scope", scope="artifactshare:access", resource_metadata="https://artifactshare.test/.well-known/oauth-protected-resource/mcp"',
     )
     expect(d1.statements).toEqual([])
-    expect(mocks.createMcpServer).not.toHaveBeenCalled()
-    expect(mocks.transportConstructor).not.toHaveBeenCalled()
-    expect(mocks.transportHandleRequest).not.toHaveBeenCalled()
+    expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
   })
 
   test('allows an exact product scope and preserves complete identity and scopes', async () => {
@@ -264,7 +239,8 @@ describe('handleMcpRequest product scope enforcement', () => {
 
     expect(response.status).toBe(200)
     await expect(response.text()).resolves.toBe('handled')
-    expect(mocks.createMcpServer).toHaveBeenCalledWith(
+    expect(mocks.serveMcpRequest).toHaveBeenCalledWith(
+      expect.any(Request),
       expect.objectContaining({
         identity: {
           userId: ' verified-user ',
@@ -303,7 +279,7 @@ describe('handleMcpRequest product scope enforcement', () => {
 
       expect(response.status).toBe(403)
       expect(d1.statements).toEqual([])
-      expect(mocks.createMcpServer).not.toHaveBeenCalled()
+      expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
     },
   )
 
@@ -318,7 +294,7 @@ describe('handleMcpRequest product scope enforcement', () => {
       expect(
         (await handleMcpRequest(mcpRequest(), executionContext)).status,
       ).toBe(401)
-      expect(mocks.createMcpServer).not.toHaveBeenCalled()
+      expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
       expect(destroyCalls).toBe(1)
     },
   )
@@ -335,7 +311,7 @@ describe('handleMcpRequest product scope enforcement', () => {
       expect(
         (await handleMcpRequest(mcpRequest(), executionContext)).status,
       ).toBe(401)
-      expect(mocks.createMcpServer).not.toHaveBeenCalled()
+      expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
       expect(destroyCalls).toBe(1)
     },
   )
@@ -356,7 +332,7 @@ describe('handleMcpRequest product scope enforcement', () => {
       expect(response.headers.has('WWW-Authenticate')).toBe(
         scenario !== 'failure',
       )
-      expect(mocks.createMcpServer).not.toHaveBeenCalled()
+      expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
       expect(destroyCalls).toBe(1)
     },
   )
@@ -372,8 +348,8 @@ describe('handleMcpRequest product scope enforcement', () => {
     expect(
       (await handleMcpRequest(mcpRequest(), executionContext)).status,
     ).toBe(200)
-    expect(mocks.createMcpServer).toHaveBeenCalledOnce()
-    expect(mocks.createMcpServer.mock.calls[0]?.[0].db).toBeInstanceOf(Kysely)
+    expect(mocks.serveMcpRequest).toHaveBeenCalledOnce()
+    expect(mocks.serveMcpRequest.mock.calls[0]?.[1].db).toBeInstanceOf(Kysely)
     expect(destroyCalls).toBe(1)
   })
 
@@ -410,7 +386,7 @@ describe('handleMcpRequest product scope enforcement', () => {
         statement.includes('from "sessions"'),
       ),
     ).toEqual(['select "user_id" from "sessions" where "id" = ?'])
-    expect(mocks.createMcpServer).toHaveBeenCalledTimes(status === 200 ? 1 : 0)
+    expect(mocks.serveMcpRequest).toHaveBeenCalledTimes(status === 200 ? 1 : 0)
     expect(destroyCalls).toBe(1)
   })
 
@@ -440,7 +416,7 @@ describe('handleMcpRequest product scope enforcement', () => {
     expect(
       (await handleMcpRequest(mcpRequest(), executionContext)).status,
     ).toBe(401)
-    expect(mocks.createMcpServer).not.toHaveBeenCalled()
+    expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
   })
 
   test('fails closed when the session lookup fails', async () => {
@@ -455,7 +431,7 @@ describe('handleMcpRequest product scope enforcement', () => {
     expect(
       (await handleMcpRequest(mcpRequest(), executionContext)).status,
     ).toBe(503)
-    expect(mocks.createMcpServer).not.toHaveBeenCalled()
+    expect(mocks.serveMcpRequest).not.toHaveBeenCalled()
     expect(destroyCalls).toBe(1)
   })
 
@@ -505,7 +481,8 @@ describe('handleMcpRequest product scope enforcement', () => {
 
     expect(response.status).toBe(200)
     expect(mocks.verifyJwsAccessToken).not.toHaveBeenCalled()
-    expect(mocks.createMcpServer).toHaveBeenCalledWith(
+    expect(mocks.serveMcpRequest).toHaveBeenCalledWith(
+      expect.any(Request),
       expect.objectContaining({
         identity: {
           userId: 'dev-user',
