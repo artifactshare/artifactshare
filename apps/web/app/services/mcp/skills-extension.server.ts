@@ -52,7 +52,7 @@ function hexDigest(base64UrlSha256: string): string {
 function skillEntryOf(manifest: SkillManifest): Skill {
   return {
     uri: skillFileUri(manifest, SKILL_ENTRYPOINT),
-    frontmatter: { name: manifest.name, description: manifest.description },
+    frontmatter: manifest.frontmatter as Skill['frontmatter'],
     resources: manifest.files.map((file) => ({
       uri: skillFileUri(manifest, file.path),
       digest: hexDigest(file.sha256),

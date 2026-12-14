@@ -25,7 +25,7 @@ import {
   visibleSkills as catalogSkills,
   type SkillDefaultChain,
 } from './skill-default-chain.server'
-import { SKILL_ENTRYPOINT } from './skill-manifest.server'
+import { SKILL_ENTRYPOINT, parseFrontmatter } from './skill-manifest.server'
 import { isSkillScript } from './skill-run-policy.server'
 
 export type SkillReader = {
@@ -398,8 +398,12 @@ export async function readSkillFile(
 export type SkillManifest = {
   id: string
   name: string
-  description: string
+  frontmatter: Record<string, unknown>
   files: Array<{ path: string; sha256: string; size: number }>
+}
+
+type ManifestDraft = Omit<SkillManifest, 'frontmatter'> & {
+  entrypoint: SkillFile | null
 }
 
 export async function readableSkillManifests(
@@ -420,35 +424,53 @@ export async function readableSkillManifests(
       'shareables.id',
       'shareables.workspace_id',
       'skill_versions.name',
-      'skill_versions.description',
       'version_files.path',
       'version_files.sha256',
       'version_files.size_bytes',
+      'version_files.mime_type',
+      'version_files.r2_key',
     ])
     .orderBy('shareables.id')
     .orderBy('version_files.path')
     .execute()
-  const manifests = new Map<string, SkillManifest>()
+  const drafts = new Map<string, ManifestDraft>()
   for (const row of rows) {
-    if (
-      isSkillScript(row.path) &&
-      !scriptsApproved(row.workspace_id, reader.user)
-    )
-      continue
-    const manifest = manifests.get(row.id) ?? {
+    const script = isSkillScript(row.path)
+    if (script && !scriptsApproved(row.workspace_id, reader.user)) continue
+    const draft = drafts.get(row.id) ?? {
       id: row.id,
       name: row.name,
-      description: row.description,
       files: [],
+      entrypoint: null,
     }
-    manifest.files.push({
+    draft.files.push({
       path: row.path,
       sha256: row.sha256,
       size: row.size_bytes,
     })
-    manifests.set(row.id, manifest)
+    if (row.path === SKILL_ENTRYPOINT)
+      draft.entrypoint = {
+        path: row.path,
+        sha256: row.sha256,
+        size: row.size_bytes,
+        mimeType: row.mime_type,
+        r2Key: row.r2_key,
+        script,
+      }
+    drafts.set(row.id, draft)
   }
-  return [...manifests.values()]
+  const manifests = await Promise.all(
+    [...drafts.values()].map(async ({ entrypoint, ...draft }) => {
+      if (!entrypoint) return null
+      const read = await readFileBytes(entrypoint)
+      if (read.kind !== 'ok') return null
+      const parsed = parseFrontmatter(new TextDecoder().decode(read.bytes))
+      return parsed.kind === 'ok'
+        ? { ...draft, frontmatter: parsed.frontmatter }
+        : null
+    }),
+  )
+  return manifests.filter((manifest) => manifest !== null)
 }
 
 export async function skillEntrypointText(
