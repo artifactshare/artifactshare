@@ -314,4 +314,64 @@ describe('/consent', () => {
     )
     await React.act(async () => root.unmount())
   })
+
+  test('pressing Allow on an expired request says so, names the app to restart from, and drops the buttons that cannot work', async () => {
+    const exp = Math.floor(Date.now() / 1000) - 1
+    consentParams = new URLSearchParams(
+      `client_id=client&scope=openid&exp=${exp}`,
+    )
+    oauthClientInfoMock.mockResolvedValue({
+      data: { client_name: 'opencode' },
+    })
+    oauthConsentMock.mockResolvedValue({
+      error: { status: 400, message: 'invalid_signature' },
+    })
+    const container = document.createElement('div')
+    const root = createRoot(container)
+
+    await React.act(async () => root.render(<Consent />))
+    const before = container.querySelectorAll('button').length
+    await React.act(async () => container.querySelector('button')!.click())
+
+    expect(before).toBe(2)
+    expect(container.textContent).toContain(
+      'This connection request has expired',
+    )
+    expect(container.textContent).toContain(
+      'start the connection again from opencode',
+    )
+    expect(container.querySelector('h1')?.textContent).toBe(
+      'This connection request has expired',
+    )
+    expect(container.textContent).not.toContain('Requested access')
+    expect(container.querySelectorAll('button')).toHaveLength(0)
+    await React.act(async () => root.unmount())
+  })
+
+  test('a decision that fails after the request expired shows the expired state, not try again', async () => {
+    const exp = Math.floor(Date.now() / 1000) + 60
+    consentParams = new URLSearchParams(
+      `client_id=client&scope=openid&exp=${exp}`,
+    )
+    oauthClientInfoMock.mockResolvedValue({
+      data: { client_name: 'opencode' },
+    })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    oauthConsentMock.mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 61_000)
+      return { error: { status: 400, message: 'invalid_signature' } }
+    })
+    const container = document.createElement('div')
+    const root = createRoot(container)
+
+    await React.act(async () => root.render(<Consent />))
+    await React.act(async () => container.querySelector('button')!.click())
+
+    expect(container.textContent).toContain(
+      'This connection request has expired',
+    )
+    expect(container.textContent).not.toContain('Please try again')
+    await React.act(async () => root.unmount())
+    vi.useRealTimers()
+  })
 })

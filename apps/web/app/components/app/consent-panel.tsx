@@ -15,7 +15,7 @@ export function ConsentDetailTerm({ children }: { children: ReactNode }) {
 }
 
 export function ConsentDetailValue({ children }: { children: ReactNode }) {
-  return <dd className="text-foreground break-all">{children}</dd>
+  return <dd className="text-foreground wrap-break-word">{children}</dd>
 }
 
 export function ConsentScopeList({ children }: { children: ReactNode }) {
