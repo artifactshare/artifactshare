@@ -996,8 +996,15 @@ function FoundSkill({
         <dt className="text-muted-foreground">
           {t('skills.publish.github.description')}
         </dt>
-        <dd className="text-foreground m-0 line-clamp-3 min-w-0 text-pretty [overflow-wrap:anywhere]">
-          {skill.description}
+        <dd className="m-0 flex min-w-0 flex-col gap-1.5">
+          <p className="m-0 line-clamp-6 text-pretty [overflow-wrap:anywhere]">
+            <DescriptionLead description={skill.description} />
+          </p>
+          {charactersOf(skill.description).length > DESCRIPTION_LEAD_CHARS ? (
+            <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
+              {t('skills.publish.github.descriptionLead')}
+            </p>
+          ) : null}
         </dd>
         <dt className="text-muted-foreground">
           {t('skills.publish.github.contents')}
@@ -1010,6 +1017,26 @@ function FoundSkill({
         </dd>
       </dl>
     </section>
+  )
+}
+
+const DESCRIPTION_LEAD_CHARS = 60
+
+function charactersOf(text: string): string[] {
+  return Array.from(text)
+}
+
+function DescriptionLead({ description }: { description: string }) {
+  const characters = charactersOf(description)
+  return (
+    <>
+      <mark className="bg-muted text-foreground rounded-[var(--r-sm)] box-decoration-clone">
+        {characters.slice(0, DESCRIPTION_LEAD_CHARS).join('')}
+      </mark>
+      <span className="text-muted-foreground">
+        {characters.slice(DESCRIPTION_LEAD_CHARS).join('')}
+      </span>
+    </>
   )
 }
 
