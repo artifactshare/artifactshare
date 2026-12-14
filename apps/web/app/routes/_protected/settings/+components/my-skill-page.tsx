@@ -37,7 +37,8 @@ type Destination = {
 
 export interface MySkillLoaderData {
   choices: SkillRef[]
-  mine: SkillRef | null
+  officials: Array<{ value: string; title: TKey; added: boolean }>
+  selected: string
   workspace: SkillRef | null
   destinations: Destination[]
 }
@@ -65,7 +66,8 @@ export default function MySkillPage({
       >
         <MySkillForm
           choices={loaderData.choices}
-          mine={loaderData.mine}
+          officials={loaderData.officials}
+          selected={loaderData.selected}
           workspace={loaderData.workspace}
         />
       </SettingsSection>
@@ -76,9 +78,13 @@ export default function MySkillPage({
 
 function MySkillForm({
   choices,
-  mine,
+  officials,
+  selected,
   workspace,
-}: Pick<MySkillLoaderData, 'choices' | 'mine' | 'workspace'>) {
+}: Pick<
+  MySkillLoaderData,
+  'choices' | 'officials' | 'selected' | 'workspace'
+>) {
   const { t } = useT()
   const fetcher = useFetcher<typeof clientAction>()
   const pending = fetcher.state !== 'idle'
@@ -88,7 +94,7 @@ function MySkillForm({
   )
   const { form, fields } = useForm(mySkillFormSchema, {
     lastResult,
-    defaultValue: { skillId: mine?.id ?? NO_SKILL },
+    defaultValue: { skillId: selected },
   })
   const field = fields.skillId
   const error = field.errors?.[0]
@@ -118,6 +124,10 @@ function MySkillForm({
             name={field.name}
             defaultValue={field.defaultValue}
             choices={choices}
+            officials={officials.map((official) => ({
+              id: official.value,
+              title: t(official.title),
+            }))}
             noneLabel={t('settings.mySkill.none')}
             pending={pending}
             invalid={error !== undefined}
@@ -139,6 +149,11 @@ function MySkillForm({
             {workspace
               ? t('settings.mySkill.noneHelp', { title: workspace.title })
               : t('settings.mySkill.noneHelpEmpty')}
+            {officials.some((official) => !official.added) ? (
+              <span className="block">
+                {t('settings.mySkill.officialHelp')}
+              </span>
+            ) : null}
           </p>
         </Field>
         <SubmitButton

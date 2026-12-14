@@ -4,6 +4,7 @@ import { sessionUser } from '~/test/auth-fixtures'
 import { r2OnMemory } from '~/test/r2-on-memory'
 import { actionArgs, loaderArgs } from '~/test/route-args'
 import { publishSkillFolder, seedSkillWorkspaces } from '~/test/skill-fixtures'
+import { fakeGitHub } from '~/test/github-fixtures'
 import { createMigratedInMemoryDb } from '~/test/sqlite-fixture'
 import type { DB } from '~/types/db'
 import type { Kysely } from 'kysely'
@@ -64,6 +65,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllGlobals()
   sqliteRef.current?.close()
   sqliteRef.current = null
 })
@@ -104,7 +106,7 @@ test('shows, for each destination, the skill that applies and the level that dec
   await setDefaultSkill(db, owner, { projectId: 'p1', skillId: proposal.id })
 
   const before = await myPage()
-  expect(before.mine).toBeNull()
+  expect(before.selected).toBe('none')
   expect(before.workspace?.title).toBe('社内標準')
   expect(before.choices.map((choice) => choice.title).sort()).toEqual(
     ['提案書', '社内標準', '議事録'].sort(),
@@ -134,7 +136,7 @@ test('shows, for each destination, the skill that applies and the level that dec
     data: { ok: true, intent: 'set-my-default-skill', code: 'saved' },
   })
   const after = await myPage()
-  expect(after.mine?.id).toBe(minutes.id)
+  expect(after.selected).toBe(minutes.id)
   expect(rows(after)).toEqual(
     expect.arrayContaining([
       ['Reports', '提案書', 'project'],
@@ -146,7 +148,96 @@ test('shows, for each destination, the skill that applies and the level that dec
   await action(
     post('skills', member, { intent: 'set-my-default-skill', skillId: 'none' }),
   )
-  expect((await myPage()).mine).toBeNull()
+  expect((await myPage()).selected).toBe('none')
+})
+
+test('makes an official skill the default, adding it to the workspace only once', async () => {
+  const commit = 'c'.repeat(40)
+  const gitHub = fakeGitHub({
+    'artifactshare/skills': {
+      head: commit,
+      refs: { 'refs/heads/main': commit },
+      commits: {
+        [commit]: [
+          {
+            path: 'skills/carbon/SKILL.md',
+            content:
+              '---\nname: carbon\ndescription: Carbon look.\n---\n\n# Carbon\n',
+          },
+        ],
+      },
+    },
+  })
+  vi.stubGlobal('fetch', gitHub.fetcher)
+  const choose = () =>
+    action(
+      post('skills', member, {
+        intent: 'set-my-default-skill',
+        skillId: 'official:carbon',
+      }),
+    )
+
+  const before = await myPage()
+  expect(before.officials.map((official) => official.value)).toEqual([
+    'official:carbon',
+    'official:fluent',
+    'official:dads',
+  ])
+  expect(before.choices).toEqual([])
+
+  expect(await choose()).toMatchObject({ data: { ok: true, code: 'saved' } })
+  const after = await myPage()
+  expect(after.selected).toBe('official:carbon')
+  expect(after.officials.map((official) => official.added)).toEqual([
+    true,
+    false,
+    false,
+  ])
+  expect(after.choices).toEqual([])
+  expect(after.destinations.at(-1)?.level).toBe('user')
+  const fetches = gitHub.requests.length
+
+  await choose()
+  expect(gitHub.requests).toHaveLength(fetches)
+  expect(
+    sqliteRef
+      .current!.prepare(
+        "SELECT count(*) AS n FROM shareables WHERE artifact_kind = 'skill'",
+      )
+      .get(),
+  ).toEqual({ n: 1 })
+})
+
+test('offers official skills only to members who can add skills', async () => {
+  const blocked = sessionUser({
+    id: 'u2',
+    email: 'u2@example.test',
+    hd: 'example.com',
+    selfUploadEnabled: false,
+  })
+  vi.stubGlobal('fetch', () => {
+    throw new Error('no fetch expected')
+  })
+  expect((await myPage(blocked)).officials).toEqual([])
+  expect(
+    await action(
+      post('skills', blocked, {
+        intent: 'set-my-default-skill',
+        skillId: 'official:dads',
+      }),
+    ),
+  ).toMatchObject({
+    data: {
+      result: {
+        error: {
+          fieldErrors: {
+            skillId: ['settings.mySkill.error.officialNotAllowed'],
+          },
+        },
+      },
+    },
+    init: { status: 400 },
+  })
 })
 
 test('refuses a skill the member cannot open as their default', async () => {
@@ -171,7 +262,7 @@ test('refuses a skill the member cannot open as their default', async () => {
     },
     init: { status: 400 },
   })
-  expect((await myPage()).mine).toBeNull()
+  expect((await myPage()).selected).toBe('none')
 })
 
 test('asks for a skill when none is chosen, and refuses an unknown intent', async () => {
@@ -197,7 +288,7 @@ test('asks for a skill when none is chosen, and refuses an unknown intent', asyn
     data: { ok: false, code: 'invalid', intent: 'other' },
     init: { status: 400 },
   })
-  expect((await myPage()).mine?.id).toBe(minutes.id)
+  expect((await myPage()).selected).toBe(minutes.id)
 })
 
 test('both pages are not found while skills are off for the workspace', async () => {
@@ -220,7 +311,7 @@ test('both pages are not found while skills are off for the workspace', async ()
     ),
   ).rejects.toMatchObject({ status: 404 })
   state.devFlags = 'skills'
-  await expect(myPage()).resolves.toMatchObject({ mine: null })
+  await expect(myPage()).resolves.toMatchObject({ selected: 'none' })
 })
 
 test('only owners and admins change the workspace default, and the page says how many members it reaches', async () => {

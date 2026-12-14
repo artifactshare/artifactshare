@@ -47,6 +47,7 @@ function Page() {
 
 async function mount(
   respond: (form: FormData, available: Map<string, string>) => Promise<unknown>,
+  officials: MySkillLoaderData['officials'] = [],
 ) {
   const posted: FormData[] = []
   const available = new Map([
@@ -64,7 +65,8 @@ async function mount(
             name: id,
             title,
           })),
-          mine: null,
+          officials,
+          selected: 'none',
           workspace: null,
           destinations: [],
         }),
@@ -138,6 +140,28 @@ async function choose(title: string) {
   await picker().click()
   await page.getByRole('option', { name: title }).click()
 }
+
+test('an official skill is offered under its own heading and saved by its official value', async () => {
+  const posted = await mount(
+    async () => saved(),
+    [
+      {
+        value: 'official:carbon',
+        title: 'skills.starter.carbon.title',
+        added: false,
+      },
+    ],
+  )
+  await picker().click()
+  await expect
+    .element(page.getByRole('group', { name: '公式スキル' }))
+    .toBeVisible()
+  await page.getByRole('option', { name: 'Carbon Design System' }).click()
+  await saveButton().click()
+  await expect.element(picker()).toHaveTextContent('Carbon Design System')
+  await expect.poll(() => posted.length).toBe(1)
+  expect(posted[0]?.get('skillId')).toBe('official:carbon')
+})
 
 test('a skill the server can no longer open is marked on the picker, leaves the list, and choosing another clears the mark', async () => {
   const server = held(refused)
