@@ -8,7 +8,7 @@ import {
   type SkillChoiceSource,
   type SkillGetResponse,
 } from '@artifactshare/contract'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { assertNever } from '~/lib/assert-never'
 import {
@@ -348,9 +348,9 @@ export function registerSkillTools(
       description: toolDescription(
         `Read the skill to follow before writing a document. Pass project_id for the destination project: it returns the project's default skill, else your own, else the workspace's. Omit project_id for your own default skill, else the workspace's. When updating a file, pass its artifact_id instead: it returns the skill the file's latest version followed, else the defaults of the file's project. When the user names a skill, pass name; pass skill_id (and optionally version) for a skill you know by id. When the user says to write without a skill, pass none true and write without one. The result has SKILL.md and the list of the skill's files; skill is null when there is none to follow, and then candidates lists skills of the workspace you can open, by name, title, and description: when one fits the document, read it by skill_id. name_match none or many means the name matched no skill or several: ask the user which of candidates to use. ${SKILL_INSTRUCTIONS}`,
       ),
-      outputSchema: GET_SKILL_OUTPUT_SCHEMA,
+      outputSchema: z.object(GET_SKILL_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         project_id: z
           .string()
           .min(1)
@@ -377,7 +377,7 @@ export function registerSkillTools(
           .describe(
             'The user said to write without any skill: record that and read none.',
           ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -428,13 +428,13 @@ export function registerSkillTools(
       description: toolDescription(
         "List the skills of the workspace you can open: what each makes, who can use it (audience), where it is a default (defaults), and how many files you can open were made with it (made_count). default_chain says which skill your AI reads when the destination project has no default: your own default, else the workspace's. Pass skill_id for one skill: it adds asks, the instructions to give your AI to use it, and made, the latest files made with it. Listing does not read a skill: call get_skill before writing.",
       ),
-      outputSchema: LIST_SKILLS_OUTPUT_SCHEMA,
+      outputSchema: z.object(LIST_SKILLS_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         skill_id: ArtifactIdSchema.optional().describe(
           'Describe this one skill instead of listing them all.',
         ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -459,11 +459,11 @@ export function registerSkillTools(
       description: toolDescription(
         "Update a skill pinned to its GitHub source to the source's newer commit, which get_skill names. Call it only after the user agrees. The skill stays pinned: later commits wait for the user again.",
       ),
-      outputSchema: UPDATE_SKILL_OUTPUT_SCHEMA,
+      outputSchema: z.object(UPDATE_SKILL_OUTPUT_SCHEMA),
       annotations: WRITE_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         skill_id: ArtifactIdSchema.describe('The skill id from get_skill.'),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -528,16 +528,16 @@ export function registerSkillTools(
       description: toolDescription(
         "Read one file of a skill, by a path from get_skill's files. Read only the references SKILL.md asks for. A script of a skill from another workspace is refused with skill-not-approved: continue without it.",
       ),
-      outputSchema: READ_SKILL_FILE_OUTPUT_SCHEMA,
+      outputSchema: z.object(READ_SKILL_FILE_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         skill_id: ArtifactIdSchema.describe('The skill id from get_skill.'),
         path: z
           .string()
           .min(1)
           .describe('The file path, such as references/style.md.'),
         version: versionInput,
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -580,9 +580,9 @@ export function registerSkillTools(
       description: toolDescription(
         `Run one of a skill's scripts on the server, in a sandbox with no network access, and return its exit code, stdout, stderr, and the files it wrote. Any script of the skill can run here first. inputs maps file names to their text, written into the working directory before the script starts; args are its command-line arguments. Each output file has an output_ref: to share one, pass output_ref to share_artifact or update_artifact instead of copying its content. ok is true when the script ran to the end; check exit_code. When it could not run here, ok is false with a code and a message that says what to do: when the script needed the network, a package, a command, or a file the sandbox does not have, the result names it (network_hosts, missing_package, missing_command, missing_file) and gives local_command to run the script on the user's machine. The sandbox has ${SANDBOX}. Limits per run: ${RUN_SECONDS} seconds, ${BASIC_GB} GB of memory, ${OUTPUT_MB} MB of output in up to ${OUTPUT_FILES} files.`,
       ),
-      outputSchema: RUN_SKILL_SCRIPT_OUTPUT_SCHEMA,
+      outputSchema: z.object(RUN_SKILL_SCRIPT_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         skill_id: ArtifactIdSchema.describe('The skill id from get_skill.'),
         script: z
           .string()
@@ -602,7 +602,7 @@ export function registerSkillTools(
             'Files to place in the working directory before the script starts, as name to text, such as {"draft.md": "..."}.',
           ),
         version: versionInput,
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)

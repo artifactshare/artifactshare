@@ -1,12 +1,13 @@
 import { logErrorDiagnostic } from '~/lib/error-diagnostics.server'
 import {
+  ProtocolError,
+  ProtocolErrorCode,
   ResourceTemplate,
   type McpServer,
   type RegisteredResourceTemplate,
-} from '@modelcontextprotocol/sdk/server/mcp.js'
+} from '@modelcontextprotocol/server'
 import { sql } from 'kysely'
 import { env } from 'cloudflare:workers'
-import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { displayTitle } from '~/lib/display-title'
 import { lowerEmail } from '~/lib/grant-emails.server'
 import { grantMatchEmail } from '~/services/access.server'
@@ -51,6 +52,8 @@ function artifactResourceTemplate(appOrigin: string): string {
   return `${appOrigin.replace(/\/$/, '')}/a/{id}`
 }
 
+const RATE_LIMITED_WIRE_CODE = -32001
+
 async function enforcePerUserLimit(ctx: McpRequestContext): Promise<void> {
   const limiter = ctx.rateLimiters.perUser
   if (!limiter) return
@@ -67,8 +70,8 @@ async function enforcePerUserLimit(ctx: McpRequestContext): Promise<void> {
   }
 
   if (!success) {
-    throw new McpError(
-      ErrorCode.RequestTimeout,
+    throw new ProtocolError(
+      RATE_LIMITED_WIRE_CODE,
       'Artifact resource read is rate limited.',
     )
   }
@@ -88,8 +91,8 @@ export function registerArtifactResource(
 
         const user = await loadMcpUser(ctx.db, ctx.identity.userId)
         if (!user) {
-          throw new McpError(
-            ErrorCode.InternalError,
+          throw new ProtocolError(
+            ProtocolErrorCode.InternalError,
             'Artifact resource user is unavailable.',
           )
         }
@@ -299,16 +302,16 @@ export function registerArtifactResource(
 
       const id = artifactIdFromResourceUri(uri)
       if (id === null) {
-        throw new McpError(
-          ErrorCode.InvalidParams,
+        throw new ProtocolError(
+          ProtocolErrorCode.InvalidParams,
           ARTIFACT_RESOURCE_UNAVAILABLE,
         )
       }
 
       const user = await loadMcpUser(ctx.db, ctx.identity.userId)
       if (!user) {
-        throw new McpError(
-          ErrorCode.InternalError,
+        throw new ProtocolError(
+          ProtocolErrorCode.InternalError,
           'Artifact resource user is unavailable.',
         )
       }
@@ -325,8 +328,8 @@ export function registerArtifactResource(
       switch (result.kind) {
         case 'ok':
           if (result.data.truncated) {
-            throw new McpError(
-              ErrorCode.InvalidParams,
+            throw new ProtocolError(
+              ProtocolErrorCode.InvalidParams,
               ARTIFACT_RESOURCE_TOO_LARGE,
             )
           }
@@ -344,18 +347,18 @@ export function registerArtifactResource(
           }
         case 'version-removed':
         case 'not-found':
-          throw new McpError(
-            ErrorCode.InvalidParams,
+          throw new ProtocolError(
+            ProtocolErrorCode.InvalidParams,
             ARTIFACT_RESOURCE_UNAVAILABLE,
           )
         case 'unsupported-kind':
-          throw new McpError(
-            ErrorCode.InvalidParams,
+          throw new ProtocolError(
+            ProtocolErrorCode.InvalidParams,
             ARTIFACT_RESOURCE_UNSUPPORTED,
           )
         case 'source-unavailable':
-          throw new McpError(
-            ErrorCode.InternalError,
+          throw new ProtocolError(
+            ProtocolErrorCode.InternalError,
             ARTIFACT_RESOURCE_SOURCE_UNAVAILABLE,
           )
         default: {

@@ -161,7 +161,7 @@
             "name": "get_artifact"
           },
           "scoped_identifiers": [
-            "outputSchema: GET_ARTIFACT_OUTPUT_SCHEMA",
+            "outputSchema: z.object(GET_ARTIFACT_OUTPUT_SCHEMA)",
             "Read back the Markdown or HTML source",
             "Pass include to also return the version history",
             "To read comment threads, call list_comments",

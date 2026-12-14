@@ -64,7 +64,7 @@
     "@fontsource/line-seed-jp": "5.3.2",
     "@fontsource/zen-old-mincho": "5.3.1",
     "@js-temporal/polyfill": "0.5.1",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/server": "2.5.0",
     "@mozilla/readability": "0.6.0",
     "@phosphor-icons/react": "2.1.10",
     "@remix-run/form-data-parser": "1.1.1",

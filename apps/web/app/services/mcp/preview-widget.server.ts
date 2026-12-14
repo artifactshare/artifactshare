@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import { computeTextSha256Hex } from '~/lib/sha256'
 
 export const ARTIFACT_PREVIEW_TEMPLATE_URI = 'ui://artifact-preview.html'

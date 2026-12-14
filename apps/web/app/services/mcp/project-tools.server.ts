@@ -22,7 +22,7 @@ import {
   toolError,
 } from './tool-support.server'
 import { z } from 'zod'
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/server'
 import type { McpRequestContext, McpUser } from './identity.server'
 import {
   listPlacementProjects,
@@ -96,7 +96,7 @@ export function registerProjectTools(
       description: toolDescription(
         'List the active projects in your workspace that you can post into, each with its id, name, and sharing scope. Private destinations require creator access, active team-plan owner/admin access, or a verified contributor/manager grant. Free/plus admin status, viewer access and artifact-only grants do not authorize placement. Sharing scope is "workspace" (everyone in your workspace can view the project\'s artifacts) or "private" (only the project audience can). Projects group related artifacts; the unfiled inbox is not a project and is not listed. Where the workspace has skills on, each project also carries default_skill: the skill to read with get_skill before writing into it, or null.',
       ),
-      outputSchema: LIST_PROJECTS_OUTPUT_SCHEMA,
+      outputSchema: z.object(LIST_PROJECTS_OUTPUT_SCHEMA),
       annotations: READ_ONLY_ANNOTATIONS,
     },
     async () => {
@@ -138,9 +138,9 @@ export function registerProjectTools(
       description: toolDescription(
         'Create a project in your workspace to group related artifacts, and get its id back. Use the id with share_artifact or edit_artifact to file artifacts under it. base_visibility sets the sharing scope for the project\'s artifacts: "workspace" = everyone in the company can view them, "private" = only the project audience (set audience with edit_project). Defaults to "workspace".',
       ),
-      outputSchema: CREATE_PROJECT_OUTPUT_SCHEMA,
+      outputSchema: z.object(CREATE_PROJECT_OUTPUT_SCHEMA),
       annotations: WRITE_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         name: ProjectCreateRequestSchema.shape.name.describe(
           'Project name (up to 120 characters).',
         ),
@@ -156,7 +156,7 @@ export function registerProjectTools(
           .describe(
             'Sharing scope for the project\'s artifacts. Defaults to "workspace".',
           ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)
@@ -204,9 +204,9 @@ export function registerProjectTools(
       description: toolDescription(
         "Change a project's settings in one call: rename it, edit its description, change its sharing scope, choose whether people in the workspace can post to a workspace-scope project, add or remove people from its audience, and archive or unarchive it. Pass only the fields you want to change; omitted fields are left as-is. The audience (add_emails / remove_emails) is who can view the project's private-scoped artifacts, including people outside the workspace. Set archived to true to hide the project from the active list, or false to bring it back. Only the project's creator, an audience member with the manager role (shown as Can manage), or a workspace admin can edit it. Editing a project's name, description, scope, or audience requires it to be active — pass archived: false in the same call to unarchive and edit it together.",
       ),
-      outputSchema: EDIT_PROJECT_OUTPUT_SCHEMA,
+      outputSchema: z.object(EDIT_PROJECT_OUTPUT_SCHEMA),
       annotations: PUBLIC_IDEMPOTENT_DESTRUCTIVE_ANNOTATIONS,
-      inputSchema: {
+      inputSchema: z.object({
         id: ProjectIdParamsSchema.shape.id.describe(
           'The project id from list_projects or create_project.',
         ),
@@ -240,7 +240,7 @@ export function registerProjectTools(
         archived: ProjectEditRequestSchema.shape.archived.describe(
           'Set to true to archive (hide from the active list), false to unarchive. Omit to leave the archive state unchanged.',
         ),
-      },
+      }),
     },
     async (args) => {
       const limited = await perUserLimit(ctx)

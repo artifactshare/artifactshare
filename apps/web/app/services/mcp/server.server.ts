@@ -1,6 +1,10 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { ListResourcesRequestSchema } from '@modelcontextprotocol/sdk/types.js'
-import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/cfworker'
+import { CfWorkerJsonSchemaValidator } from '@modelcontextprotocol/server/validators/cf-worker'
+import {
+  McpServer,
+  WebStandardStreamableHTTPServerTransport,
+  createMcpHandler,
+  isLegacyRequest,
+} from '@modelcontextprotocol/server'
 import { mcpResourceUrl } from '~/lib/mcp-metadata'
 import type { McpRequestContext } from './identity.server'
 import { registerArtifactResource } from './artifact-resource.server'
@@ -45,9 +49,29 @@ export function createMcpServer(ctx: McpRequestContext): McpServer {
   // The SDK includes every static resource in resources/list. Keep the
   // ui:// preview readable for MCP Apps, but expose only user-selectable
   // artifacts through resource discovery.
-  server.server.setRequestHandler(
-    ListResourcesRequestSchema,
-    (_request, extra) => listArtifacts(extra),
+  server.server.setRequestHandler('resources/list', (_request, request) =>
+    listArtifacts(request),
   )
   return server
+}
+
+export async function serveMcpRequest(
+  request: Request,
+  ctx: McpRequestContext,
+): Promise<Response> {
+  if (await isLegacyRequest(request)) {
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    })
+    await createMcpServer(ctx).connect(transport)
+    return await transport.handleRequest(request)
+  }
+  const response = await createMcpHandler(() => createMcpServer(ctx), {
+    legacy: 'reject',
+    responseMode: 'json',
+  }).fetch(request)
+  if (response.headers.get('content-type')?.startsWith('text/event-stream'))
+    return response
+  return new Response(await response.arrayBuffer(), response)
 }
