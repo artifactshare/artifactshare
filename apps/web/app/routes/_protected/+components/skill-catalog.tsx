@@ -1,6 +1,8 @@
 import { CLI_INVOCATION } from '@artifactshare/contract'
 import {
   ArrowDownIcon,
+  CheckIcon,
+  CopyIcon,
   ArrowRightIcon,
   BuildingIcon,
   LinkIcon,
@@ -14,6 +16,7 @@ import { Link } from 'react-router'
 import { CopyableCodeBlock } from '~/components/app/copyable-code-block'
 import { Stack } from '~/components/layout/stack'
 import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
 import {
   Table,
   TableBody,
@@ -23,6 +26,7 @@ import {
   TableRow,
 } from '~/components/ui/table'
 import { useRelativeTime } from '~/components/app/render-clock'
+import { useCopyState } from '~/hooks/use-copy-state'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
 import { relativeNow } from '~/lib/datetime'
@@ -411,5 +415,59 @@ export function SkillsAboutLink() {
     <Link to="/skills/about" className={skillLinkClassName}>
       {t('skills.aboutLink')}
     </Link>
+  )
+}
+
+export function AskRow({
+  prompt,
+  when,
+}: {
+  prompt: string
+  when: string | null
+}) {
+  const { t } = useT()
+  const { state, copy } = useCopyState(prompt)
+  const label =
+    state === 'copied'
+      ? t('skills.copy.copied')
+      : state === 'failed'
+        ? t('skills.copy.failed')
+        : t('skills.detail.ask.copy')
+  return (
+    <li className="border-divider flex items-start justify-between gap-3 border-b px-4 py-3 last:border-b-0">
+      <Stack gap="1" className="min-w-0">
+        <q className="text-foreground text-sm font-medium [overflow-wrap:anywhere]">
+          {prompt}
+        </q>
+        {when ? (
+          <span className="text-muted-foreground text-xs leading-5 text-pretty">
+            {when}
+          </span>
+        ) : null}
+      </Stack>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={copy}
+        className="shrink-0"
+      >
+        {state === 'copied' ? (
+          <CheckIcon
+            weight="bold"
+            aria-hidden="true"
+            className="text-success"
+          />
+        ) : (
+          <CopyIcon weight="bold" aria-hidden="true" />
+        )}
+        <span className="max-phone:sr-only">{label}</span>
+      </Button>
+      {state !== 'idle' ? (
+        <span className="sr-only" role="status" aria-live="polite">
+          {label}
+        </span>
+      ) : null}
+    </li>
   )
 }
