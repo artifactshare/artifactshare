@@ -28,6 +28,7 @@ function entry(
     defaults: [],
     madeCount: 0,
     recentUserCount: 0,
+    official: null,
     ...overrides,
   }
 }

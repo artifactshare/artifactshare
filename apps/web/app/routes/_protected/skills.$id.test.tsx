@@ -26,6 +26,7 @@ const DATA: SkillDetailPageData = {
     defaults: [{ kind: 'user' }, { kind: 'project', project: SALES }],
     madeCount: 2,
     recentUserCount: 4,
+    official: null,
   },
   chain: {
     project: null,

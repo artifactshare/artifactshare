@@ -20,20 +20,20 @@ import { settingsFailure } from '~/lib/settings-submission'
 import { ctxContext, requireUser } from '~/middleware/context'
 import { listPlacementProjects } from '~/modules/organize'
 import { createDb } from '~/services/db.server'
+import { skillCatalog } from '~/services/skill/skill-catalog.server'
 import {
   chainOf,
-  openableSkills,
   skillDefaultsByProject,
 } from '~/services/skill/skill-default-chain.server'
 import { setDefaultSkill } from '~/services/skill/skill-defaults.server'
-import { publishSkillFromSource } from '~/services/skill/skill-source.server'
-import type { SessionUser } from '~/lib/user'
 import {
-  isCopyOf,
+  chooseOfficialSkill,
+  officialSkillsOf,
+} from '~/services/skill/skill-official.server'
+import {
   officialSkillValue,
-  SKILL_STARTERS,
+  skillStarter,
   starterOfValue,
-  type SkillStarter,
 } from '~/lib/skill-starters'
 import { SKILL_SHOWCASE_URLS } from '../../+lib/skill-starters'
 import MySkillPage, {
@@ -54,8 +54,8 @@ export async function loader({
   await requireSkills(user.workspaceId)
   const db = createDb()
   const viewer = { user, agent: null }
-  const [choices, defaults, projects] = await Promise.all([
-    openableSkills(db, viewer),
+  const [catalog, defaults, projects] = await Promise.all([
+    skillCatalog(db, viewer),
     skillDefaultsByProject(db, viewer),
     listPlacementProjects(db, user.workspaceId, user),
   ])
@@ -71,27 +71,28 @@ export async function loader({
       level: chain.effective,
     }
   }
-  const mine = defaults.base.user
-  const officials = SKILL_STARTERS.map((starter) => ({
-    starter,
-    copy: choices.find((choice) => isCopyOf(choice, starter)),
-  })).filter(({ copy }) => copy || user.selfUploadEnabled === true)
-  const selected = officials.find(({ copy }) => copy && copy.id === mine?.id)
+  const { officials, others } = officialSkillsOf(catalog)
+  const selected = officials.find((official) => official.myDefault)
   return {
-    choices: choices
-      .filter((choice) => !officials.some(({ copy }) => copy === choice))
-      .map(({ id, name, title }) => ({ id, name, title })),
-    officials: officials.map(({ starter, copy }) => ({
-      value: officialSkillValue(starter),
-      title: starter.title,
-      description: starter.description,
-      preview: starter.preview,
-      sample: SKILL_SHOWCASE_URLS[starter.id],
-      added: copy !== undefined,
-    })),
+    choices: others.map(({ id, name, title }) => ({ id, name, title })),
+    officials: officials
+      .filter(
+        ({ instance }) => instance !== null || user.selfUploadEnabled === true,
+      )
+      .map(({ starter: id, instance }) => {
+        const starter = skillStarter(id)
+        return {
+          value: officialSkillValue(starter),
+          title: starter.title,
+          description: starter.description,
+          preview: starter.preview,
+          sample: SKILL_SHOWCASE_URLS[id],
+          added: instance !== null,
+        }
+      }),
     selected: selected
-      ? officialSkillValue(selected.starter)
-      : (mine?.id ?? NO_SKILL),
+      ? officialSkillValue(skillStarter(selected.starter))
+      : (defaults.base.user?.id ?? NO_SKILL),
     workspace: defaults.base.workspace,
     destinations: [
       ...projects.map((project) =>
@@ -129,18 +130,14 @@ async function respond({ request, context }: Route.ActionArgs) {
     )
   const db = createDb()
   const starter = starterOfValue(value.skillId)
-  const chosen = starter
-    ? await officialSkill(db, user, starter, (promise) =>
+  const result = starter
+    ? await chooseOfficialSkill(db, user, starter, (promise) =>
         context.get(ctxContext).waitUntil(promise),
       )
-    : {
-        kind: 'ok' as const,
-        id: value.skillId === NO_SKILL ? null : value.skillId,
-      }
-  const result =
-    chosen.kind === 'ok'
-      ? await setDefaultSkill(db, user, { projectId: null, skillId: chosen.id })
-      : chosen
+    : await setDefaultSkill(db, user, {
+        projectId: null,
+        skillId: value.skillId === NO_SKILL ? null : value.skillId,
+      })
   if (result.kind === 'ok')
     return data(
       { ok: true as const, intent, code: 'saved' as const },
@@ -152,29 +149,6 @@ async function respond({ request, context }: Route.ActionArgs) {
     { intent, result: refusedSkill(submission, 'skillId', refusal) },
     { status: 400 },
   )
-}
-
-async function officialSkill(
-  db: ReturnType<typeof createDb>,
-  user: SessionUser,
-  starter: SkillStarter,
-  waitUntil: (promise: Promise<unknown>) => void,
-) {
-  const copy = (await openableSkills(db, { user, agent: null })).find(
-    (choice) => isCopyOf(choice, starter),
-  )
-  if (copy) return { kind: 'ok' as const, id: copy.id }
-  if (user.selfUploadEnabled !== true)
-    return { kind: 'self-upload-disabled' as const }
-  const published = await publishSkillFromSource(db, user, {
-    source: starter.url,
-    containerId: null,
-    skillId: null,
-    follow: null,
-    waitUntil,
-  })
-  if (published.kind === 'ok') return { kind: 'ok' as const, id: published.id }
-  return { kind: 'official-failed' as const }
 }
 
 export function clientAction(args: Route.ClientActionArgs) {

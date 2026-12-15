@@ -227,26 +227,3 @@ async function skillRef(
     .executeTakeFirst()
   return row ?? null
 }
-
-export type OpenableSkill = SkillRef & {
-  sourceRepository: string | null
-  sourcePath: string | null
-}
-
-export async function openableSkills(
-  db: Kysely<DB>,
-  viewer: SkillCatalogViewer,
-): Promise<OpenableSkill[]> {
-  return await visibleSkills(db, viewer, nowIso())
-    .leftJoin('skill_sources', 'skill_sources.shareable_id', 'shareables.id')
-    .select([
-      'shareables.id',
-      'skill_versions.name',
-      displayTitleSql('shareables').as('title'),
-      'skill_sources.repository as sourceRepository',
-      'skill_sources.path as sourcePath',
-    ])
-    .orderBy('skill_versions.name')
-    .orderBy('shareables.id')
-    .execute()
-}
