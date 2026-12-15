@@ -72,7 +72,7 @@ import {
   skillPublishPlan,
   type SkillPublishPlan,
 } from '../+lib/skill-publish-plan'
-import { SKILL_STARTERS } from '../+lib/skill-starters'
+import { SKILL_STARTERS } from '~/lib/skill-starters'
 import { skillLinkClassName } from './skill-catalog'
 import {
   joinSentences,
