@@ -20,7 +20,6 @@ export async function verifyValidatedSha({
   endpoint.search = new URLSearchParams({
     event: 'merge_group',
     head_sha: sha,
-    status: 'completed',
     per_page: '100',
   }).toString()
   const response = await fetchImpl(endpoint, {
