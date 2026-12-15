@@ -27,7 +27,7 @@ import { IconButton } from '~/components/app/icon-button'
 import { useEventListener } from '~/hooks/use-event-listener'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
-import { skillStarter } from '~/lib/skill-starters'
+import { SKILL_USE_PATH, skillStarter } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
 import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
 import {
@@ -43,6 +43,7 @@ interface VersionWidgetProps {
   versions: ReadonlyArray<VersionRow>
   skill?: VersionSkillLabel | null
   artifactId?: string
+  appOrigin?: string
   retention?: {
     limit: number | null
     editable: boolean
@@ -249,6 +250,7 @@ export function VersionWidget({
   versions,
   skill = null,
   artifactId,
+  appOrigin,
   canViewHistory = true,
   retention,
   canReplaceFile = false,
@@ -407,6 +409,7 @@ export function VersionWidget({
           id={skillPopoverId}
           skill={skill}
           artifactId={artifactId}
+          appOrigin={appOrigin}
           closeButtonRef={closeButtonRef}
           onClose={closePopover}
         />
@@ -667,12 +670,14 @@ function SkillPopover({
   id,
   skill,
   artifactId,
+  appOrigin,
   closeButtonRef,
   onClose,
 }: {
   id: string
   skill: VersionSkillLabel
   artifactId: string | undefined
+  appOrigin: string | undefined
   closeButtonRef: RefObject<HTMLButtonElement | null>
   onClose: () => void
 }) {
@@ -698,7 +703,11 @@ function SkillPopover({
         />
       </div>
       {skill.kind === 'official' ? (
-        <OfficialSkillRows skill={skill} artifactId={artifactId} />
+        <OfficialSkillRows
+          skill={skill}
+          artifactId={artifactId}
+          appOrigin={appOrigin}
+        />
       ) : (
         <>
           <p className="m-0 px-2 text-sm">
@@ -727,9 +736,11 @@ function SkillPopover({
 function OfficialSkillRows({
   skill,
   artifactId,
+  appOrigin,
 }: {
   skill: Extract<VersionSkillLabel, { kind: 'official' }>
   artifactId: string | undefined
+  appOrigin: string | undefined
 }) {
   const { t } = useT()
   const starter = skillStarter(skill.starter)
@@ -753,10 +764,14 @@ function OfficialSkillRows({
         </Button>
       )}
       <Button asChild variant="ghost" className={skillRowClass}>
-        <Link to={skill.useHref}>
+        <a
+          href={
+            appOrigin ? new URL(SKILL_USE_PATH, appOrigin).href : SKILL_USE_PATH
+          }
+        >
           {t('vw.skillOfficialUse')}
           <CaretRightIcon size={16} aria-hidden="true" />
-        </Link>
+        </a>
       </Button>
     </>
   )

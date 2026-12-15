@@ -1343,7 +1343,6 @@ describe('/a/:id loader', () => {
     expect(anonymous.displayedVersionSkill).toEqual({
       kind: 'official',
       starter: 'carbon',
-      useHref: '/skills/early-access',
     })
     expect(anonymous.versions).toEqual([])
     expect((await skillFor(outsider)).displayedVersionSkill).toMatchObject({

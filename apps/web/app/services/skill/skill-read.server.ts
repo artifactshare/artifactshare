@@ -680,11 +680,7 @@ async function readFileBytes(file: SkillFile): Promise<FileBytesResult> {
 }
 
 export type VersionSkillLabel =
-  | {
-      kind: 'official'
-      starter: SkillStarterId
-      useHref: '/settings/skills' | '/skills/early-access'
-    }
+  | { kind: 'official'; starter: SkillStarterId }
   | { kind: 'catalog' | 'file'; id: string; title: string; version: number }
 
 export async function versionSkillLabels(
@@ -713,16 +709,10 @@ export async function versionSkillLabels(
     const starter = officialStarterOf(row.source_url)
     return starter ? [{ versionId: row.version_id, starter: starter.id }] : []
   })
-  const useHref =
-    officials.length > 0 &&
-    viewer !== null &&
-    (await isFlagOn('skills', { workspaceId: viewer.workspaceId }))
-      ? '/settings/skills'
-      : '/skills/early-access'
   const labels = new Map<string, VersionSkillLabel>(
     officials.map(({ versionId, starter }) => [
       versionId,
-      { kind: 'official', starter, useHref },
+      { kind: 'official', starter },
     ]),
   )
   if (viewer === null) return labels

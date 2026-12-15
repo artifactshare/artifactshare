@@ -24,7 +24,6 @@ const catalogSkill: VersionSkillLabel = {
 const officialSkill: VersionSkillLabel = {
   kind: 'official',
   starter: 'carbon',
-  useHref: '/skills/early-access',
 }
 const followed: VersionRow = {
   id: 'v2',
@@ -51,11 +50,13 @@ async function render(
     skill = versions.find((version) => version.isDisplayed)?.skill ?? null,
     canViewHistory = true,
     artifactId = 'doc0000001',
+    appOrigin = 'https://artifactshare.com',
   }: {
     width?: number
     skill?: VersionSkillLabel | null
     canViewHistory?: boolean
     artifactId?: string
+    appOrigin?: string
   } = {},
 ) {
   await page.viewport(width, 768)
@@ -69,6 +70,7 @@ async function render(
           versions={versions}
           skill={skill}
           artifactId={artifactId}
+          appOrigin={appOrigin}
           canViewHistory={canViewHistory}
           onOpenHistory={() => {}}
         />
@@ -174,7 +176,7 @@ test('an official skill is named as official and offers its examples and a way t
   await expect.element(examples).toHaveAttribute('target', '_blank')
   await expect
     .element(page.getByRole('link', { name: 'Use this skill' }))
-    .toHaveAttribute('href', '/skills/early-access')
+    .toHaveAttribute('href', 'https://artifactshare.com/skills/use')
   await expect
     .element(page.getByText(/redo it with another skill/))
     .not.toBeInTheDocument()

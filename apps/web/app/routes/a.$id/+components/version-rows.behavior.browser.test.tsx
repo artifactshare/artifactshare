@@ -140,7 +140,6 @@ test('a version that followed an official skill names it as official in plain te
           skill: {
             kind: 'official',
             starter: 'dads',
-            useHref: '/settings/skills',
           },
         },
       ]}
