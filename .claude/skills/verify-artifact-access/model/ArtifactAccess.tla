@@ -18,6 +18,7 @@
 (*   ProjectActivity    visibleShareables, scope project                  *)
 (*   Search             visibleShareables, scope discoverable (search)    *)
 (*   Recent             visibleShareableSql, scope viewed (recents)       *)
+(*   SkillMadeList      visibleShareables, scope everywhere (skill made)  *)
 (* Projects: roles.ts projectRoleReaches (the project role ladder),        *)
 (*   projectAccessAllowed, findWorkspaceProject,                          *)
 (*   findSharedProjectForViewer, listSharedProjects, suggestProjects,     *)
@@ -239,6 +240,13 @@ Recent ==
        \/ /\ vis \in {"private", "link"} \/ ~ArchivedContainer
           /\ vis # "link" \/ AnonymousLinkAllowed
 
+(* skill-catalog.server.ts madeVersions, behind madeArtifacts (the files a
+   skill made, on the skill page and in the CLI skill details) and
+   madeCounts: visibleShareables with scope everywhere (canListSql in any
+   workspace) through skill-default-chain.server.ts visibleTo, joined to the
+   version_skills rows of the skill. The agent rule only narrows it. *)
+SkillMadeList == CanListSql
+
 -----------------------------------------------------------------------------
 (* Lists of projects. *)
 
@@ -283,11 +291,13 @@ ActivityFeedOpens == ActivityFeed => Open
 ProjectActivityOpens == ProjectActivity => Open
 SearchOpens == Search => Open
 RecentOpens == Recent => Open
+SkillMadeListOpens == SkillMadeList => Open
 
 (* A list shows a link file outside the viewer's workspace only to its owner
    or a grantee: holding the link is not being sent it. *)
 ListedLinkNeedsGrant ==
-    ((ProjectPageFiles \/ ProjectFileCount \/ ProjectActivity \/ ActivityFeed)
+    ((ProjectPageFiles \/ ProjectFileCount \/ ProjectActivity \/ ActivityFeed
+        \/ SkillMadeList)
         /\ vis = "link" /\ ~sameWs)
         => owner \/ (verified /\ shareGrant)
 
@@ -348,7 +358,8 @@ Facts == <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
            expiry, linkSharing>>
 
 (* Start from any valid set of facts. A project's creator joins it when it is
-   created (project-lifecycle.server.ts insertCreatorMembershipOrRollback). *)
+   created: project-lifecycle.server.ts createProjectContainer inserts the
+   project and the creator's project_members row in one D1 batch. *)
 Init ==
     /\ vis \in Visibilities /\ owner \in BOOLEAN /\ sameWs \in BOOLEAN
     /\ kind \in {"inbox", "project"} /\ baseVis \in {"workspace", "private"}
@@ -390,6 +401,16 @@ ChangeAudience == kind = "project" /\ projectGrant' = ~projectGrant
     /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
                    verified, shareGrant, suspended, expiry,
                    linkSharing, joined, recency>>
+(* Handing the artifact to another person, which moves the viewer in or out
+   of shareables.owner_user_id: skill-transfer.server.ts transferSkill (a
+   skill, to an active member who can open it; an inbox skill moves to the
+   recipient's inbox, still an inbox) and team-management.server.ts
+   transferRemovedMemberAssets (a removed member's files). The model lets
+   every owner change happen, which the code narrows. *)
+TransferOwnership == owner' = ~owner
+    /\ UNCHANGED <<vis, sameWs, kind, baseVis, creator, archived, member,
+                   verified, shareGrant, projectGrant, suspended, expiry,
+                   linkSharing, joined, recency>>
 ChangeArtifactGrant == shareGrant' = ~shareGrant
     /\ UNCHANGED <<vis, owner, sameWs, kind, baseVis, creator, archived, member,
                    verified, projectGrant, suspended, expiry,
@@ -418,7 +439,7 @@ ViewArtifact == Open /\ ~recency /\ recency' = TRUE
 Next ==
     \/ ChangeVisibility \/ SuspendOrResumeLink \/ ChangeExpiry \/ ToggleLinkSharing
     \/ ChangeBaseVisibility \/ ArchiveOrRestoreProject \/ ChangeAudience
-    \/ ChangeArtifactGrant \/ ChangeMembership
+    \/ TransferOwnership \/ ChangeArtifactGrant \/ ChangeMembership
     \/ ChangeEmailVerification \/ JoinProject \/ LeaveProject \/ ViewArtifact
 
 Spec == Init /\ [][Next]_vars
