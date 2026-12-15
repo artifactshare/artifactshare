@@ -8,7 +8,6 @@ import type { CliAuthority } from '~/lib/cli-authority-policy'
 import { nowIso } from '~/lib/datetime'
 import { displayTitleSql } from '~/lib/display-title-sql.server'
 import { computeFileSha256 } from '~/lib/sha256'
-import type { Visibility } from '~/lib/shareable-types'
 import { normalizeBundlePath } from '~/lib/static-site-bundle-paths'
 import {
   officialStarterOf,
@@ -55,7 +54,6 @@ type SkillFile = {
 export type SkillRead = {
   id: string
   scriptsApproved: boolean
-  visibility: Visibility
   name: string
   description: string
   version: {
@@ -584,7 +582,6 @@ async function loadSkill(
     (shareable) =>
       shareable.select([
         'shareables.workspace_id',
-        'shareables.visibility',
         'shareables.artifact_kind',
         'shareables.current_version_id',
       ]),
@@ -640,7 +637,6 @@ async function loadSkill(
       opened.shareable.workspace_id,
       reader.user,
     ),
-    visibility: opened.shareable.visibility,
     name: first.name,
     description: first.description,
     version: {

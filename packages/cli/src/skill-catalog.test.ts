@@ -18,7 +18,7 @@ const ENTRY = {
   name: 'weekly-report',
   title: 'Weekly report',
   description: 'Writes the weekly report.',
-  url: 'https://artifactshare.test/a/skl1234567',
+  url: 'https://artifactshare.test/skills/skl1234567',
   version: 3,
   updated_at: '2026-12-01T00:00:00.000Z',
   audience: { kind: 'project', project: { id: 'prj1', name: 'Reports' } },
@@ -133,7 +133,7 @@ test('skill show reads one skill by ID or URL and refuses anything else', async 
       [
         'skill',
         'show',
-        'https://artifactshare.test/a/skl1234567',
+        'https://artifactshare.test/skills/skl1234567',
         '--base-url',
         baseUrl,
         '--json',

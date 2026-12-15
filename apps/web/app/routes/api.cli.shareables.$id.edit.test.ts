@@ -146,6 +146,37 @@ describe('/api/cli/shareables/:id/edit', () => {
     expect(body.destination).toEqual({ type: 'home', project_id: null })
   })
 
+  test('points to the skill page when the edited shareable is a skill', async () => {
+    editShareableSettingsMock.mockResolvedValue({
+      kind: 'ok',
+      shareable: {
+        id: 'skl1234567',
+        title: 'weekly-report',
+        visibility: 'workspace',
+        updatedAt: '2026-06-18T00:00:00Z',
+        projectId: null,
+        artifactKind: 'skill',
+      },
+    })
+
+    const response = await action({
+      context: routeContext({ user: viewer, cliAuthority: authority }),
+      url: new URL(
+        'https://artifactshare.test/api/cli/shareables/skl1234567/edit',
+      ),
+      params: { id: 'skl1234567' },
+      request: new Request(
+        'https://artifactshare.test/api/cli/shareables/skl1234567/edit',
+        { method: 'POST', body: JSON.stringify({ visibility: 'workspace' }) },
+      ),
+    } as never)
+
+    expect(response.status).toBe(200)
+    expect(((await response.json()) as { artifact: unknown }).artifact).toEqual(
+      { id: 'skl1234567', url: 'https://artifactshare.test/skills/skl1234567' },
+    )
+  })
+
   test('returns not-found without leaking inaccessible shareables', async () => {
     editShareableSettingsMock.mockResolvedValue({ kind: 'not-found' })
 

@@ -40,7 +40,11 @@ import {
 } from '../errors.js'
 import { DownloadManifestError, downloadRelativePath } from '../files.js'
 import { writeFailure, writeSuccess } from '../output.js'
-import { resolveArtifactId, targetResolutionError } from '../shared.js'
+import {
+  resolveArtifactId,
+  resolveSkillId,
+  targetResolutionError,
+} from '../shared.js'
 import { configHome } from '../token-store.js'
 import type {
   CliError,
@@ -252,7 +256,7 @@ export async function runSkillDefault(
       ),
       mode,
     )
-  const skillId = skill === undefined ? null : resolveArtifactId(skill)
+  const skillId = skill === undefined ? null : resolveSkillId(skill)
   if (skill !== undefined && !skillId)
     return writeFailure(command, targetResolutionError(skill, command), mode)
   const project =
@@ -359,7 +363,7 @@ function skillRequest(
   skill: string | undefined,
   options: CliOptions,
 ): Outcome<SkillRequest> {
-  const skillId = skill ? resolveArtifactId(skill) : null
+  const skillId = skill ? resolveSkillId(skill) : null
   if (skill && !skillId) return { error: targetResolutionError(skill, command) }
   const project =
     typeof options.project === 'string' ? options.project : undefined
@@ -367,7 +371,7 @@ function skillRequest(
     typeof options.artifact === 'string' ? options.artifact : undefined
   const artifactId = artifact ? resolveArtifactId(artifact) : null
   if (artifact && !artifactId)
-    return { error: targetResolutionError(artifact, command) }
+    return { error: targetResolutionError(artifact, command, 'artifact') }
   const name =
     typeof options.name === 'string' && options.name.trim() !== ''
       ? options.name.trim()

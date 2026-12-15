@@ -53,7 +53,7 @@ async function skillBody() {
     id: 'skl1234567',
     name: 'weekly-report',
     description: 'Writes the weekly report.',
-    url: 'https://artifactshare.test/a/skl1234567',
+    url: 'https://artifactshare.test/skills/skl1234567',
     version: {
       id: 'ver_2',
       number: 2,
@@ -451,7 +451,7 @@ test('skill path fills a verified folder, reuses it, and repairs it after tamper
       skill: {
         id: 'skl1234567',
         name: 'weekly-report',
-        url: 'https://artifactshare.test/a/skl1234567',
+        url: 'https://artifactshare.test/skills/skl1234567',
       },
       version: (await skillBody()).version,
       path: folder,

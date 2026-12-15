@@ -1921,10 +1921,14 @@ export const SkillSourceSchema = z.object({
 export type SkillSource = z.infer<typeof SkillSourceSchema>
 export type SkillPublishForm = z.infer<typeof SkillPublishFormSchema>
 
+const skillPageUrl = url.describe(
+  'The skill page in the skills menu, https://<app>/skills/<id>. A skill never opens as a file.',
+)
+
 export const SkillPublishResponseSchema = z.object({
   id: stringId,
   name: stringId,
-  url,
+  url: skillPageUrl,
   version_id: stringId,
   version_number: z.number().int().positive(),
   folder_sha256: stringId,
@@ -1967,7 +1971,7 @@ export const SkillGetResponseSchema = z.object({
   id: ArtifactIdSchema,
   name: stringId,
   description: stringId,
-  url,
+  url: skillPageUrl,
   version: z.object({
     id: stringId,
     number: z.number().int().positive(),
@@ -2070,7 +2074,7 @@ export type SkillDefaultPlace = z.infer<typeof SkillDefaultPlaceSchema>
 
 export const SkillListEntrySchema = SkillListRefSchema.extend({
   description: z.string(),
-  url,
+  url: skillPageUrl,
   version: z.number().int().positive(),
   updated_at: stringId,
   audience: SkillAudienceSchema,
@@ -2269,7 +2273,7 @@ export type SkillRestoreRequest = z.infer<typeof SkillRestoreRequestSchema>
 export const SkillRestoreResponseSchema = z.object({
   id: stringId,
   name: stringId,
-  url,
+  url: skillPageUrl,
   version_id: stringId,
   version_number: z
     .number()
@@ -2308,7 +2312,7 @@ export type SkillCopyRequest = z.infer<typeof SkillCopyRequestSchema>
 export const SkillCopyResponseSchema = z.object({
   id: stringId,
   name: stringId,
-  url,
+  url: skillPageUrl,
   visibility: VisibilitySchema,
   version_id: stringId,
   version_number: z.number().int().positive(),

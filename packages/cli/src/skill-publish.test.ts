@@ -18,7 +18,7 @@ let folder: string
 const PUBLISHED = {
   id: 'skl1234567',
   name: 'weekly-report',
-  url: 'https://artifactshare.test/a/skl1234567',
+  url: 'https://artifactshare.test/skills/skl1234567',
   version_id: 'ver1',
   version_number: 2,
   folder_sha256: 'Ms5OiCRjTdYZj3vncQxT81dHFZO9nghWhoEphXvBBc8',
@@ -68,7 +68,7 @@ test('skill publish uploads the folder and reports the version and folder hash',
       assert.deepEqual(payload.data, {
         artifact: {
           id: 'skl1234567',
-          url: 'https://artifactshare.test/a/skl1234567',
+          url: 'https://artifactshare.test/skills/skl1234567',
           kind: 'skill',
           name: 'weekly-report',
         },
@@ -115,7 +115,7 @@ test('skill publish sends a GitHub folder as the source, without reading the dis
           'publish',
           'https://github.com/artifactshare/skills/tree/main/skills/dads',
           '--to',
-          'https://artifactshare.test/a/skl1234567',
+          'https://artifactshare.test/skills/skl1234567',
           '--base-url',
           baseUrl,
           '--json',

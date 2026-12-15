@@ -86,7 +86,7 @@ function mount({ follows }: { follows: boolean }) {
       return Response.json({
         id: 's1',
         name: 'proposal',
-        url: 'https://artifactshare.test/a/s1',
+        url: 'https://artifactshare.test/skills/s1',
         version_id: 'ver3',
         version_number: 3,
         folder_sha256: 'a'.repeat(64),

@@ -2,7 +2,7 @@ import { SkillTransferResponseSchema } from '@artifactshare/contract'
 import { apiPost } from '../api.js'
 import { serviceError, validationError } from '../errors.js'
 import { writeFailure, writeSuccess } from '../output.js'
-import { resolveArtifactId, targetResolutionError } from '../shared.js'
+import { resolveSkillId, targetResolutionError } from '../shared.js'
 import type { OutputMode, ParsedArgs } from '../types.js'
 import { isContract } from '../validators.js'
 import { withAuthenticatedClient } from './authenticated-client.js'
@@ -39,7 +39,7 @@ export async function runSkillTransfer(
       ),
       mode,
     )
-  const skillId = resolveArtifactId(target)
+  const skillId = resolveSkillId(target)
   if (!skillId)
     return writeFailure(command, targetResolutionError(target, command), mode)
   const client = await withAuthenticatedClient({

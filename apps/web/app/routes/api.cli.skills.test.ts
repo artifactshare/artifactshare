@@ -138,7 +138,7 @@ test('publishes a folder as a skill', async () => {
     visibility: 'private',
     created: true,
   })
-  expect(body.url).toContain(`/a/${body.id}`)
+  expect(body.url).toBe(`https://artifactshare.test/skills/${body.id}`)
   expect(
     rows('SELECT name, artifact_kind FROM shareables WHERE id = ?', body.id),
   ).toEqual([{ name: 'weekly-report', artifact_kind: 'skill' }])
@@ -343,7 +343,7 @@ test('lists the skills with who can use them, where they are defaults, and the d
       name: 'weekly-report',
       title: 'weekly-report',
       description: "Writes the weekly report from the team's notes.",
-      url: `https://artifactshare.test/a/${skill.id}`,
+      url: `https://artifactshare.test/skills/${skill.id}`,
       version: 1,
       updated_at: expect.any(String),
       audience: { kind: 'only_owner', mine: true },

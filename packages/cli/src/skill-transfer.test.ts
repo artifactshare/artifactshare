@@ -127,7 +127,7 @@ test('skill transfer keeps the previous owner unless --no-keep says not to', asy
       expectSuccess(
         await run(
           baseUrl,
-          'https://artifactshare.test/a/skl1234567',
+          'https://artifactshare.test/skills/skl1234567',
           '--to',
           'bot1',
           '--no-keep',

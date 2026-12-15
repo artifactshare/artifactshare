@@ -191,6 +191,7 @@ test("get_skill returns the destination project's default as text and structured
   expect(body).toMatchObject({
     id: skill.id,
     name: 'weekly-report',
+    url: `https://artifactshare.test/skills/${skill.id}`,
     skill_md: SKILL_FOLDER['SKILL.md'],
     scripts_approved: true,
     version: { number: 1, folder_sha256: skill.folder_sha256 },

@@ -17,7 +17,7 @@ const COMMIT = 'a'.repeat(40)
 const RESTORED = {
   id: 'skl1234567',
   name: 'weekly-report',
-  url: 'https://artifactshare.test/a/skl1234567',
+  url: 'https://artifactshare.test/skills/skl1234567',
   version_id: 'ver3',
   version_number: 3,
   folder_sha256: 'b'.repeat(64),
@@ -106,7 +106,7 @@ test('skill restore sends the version number and returns the new version', async
     expectSuccess(
       await run(
         baseUrl,
-        'https://artifactshare.test/a/skl1234567',
+        'https://artifactshare.test/skills/skl1234567/files/SKILL.md',
         '--skill-version',
         '1',
       ),
@@ -168,7 +168,7 @@ test('skill restore for people says which version is back, that every AI reads i
     [
       'Restored v1 of "weekly-report" as v3.',
       'Every AI that uses the skill reads v3 from its next request.',
-      'https://artifactshare.test/a/skl1234567',
+      'https://artifactshare.test/skills/skl1234567',
       '',
     ].join('\n'),
   )

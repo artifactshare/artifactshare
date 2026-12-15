@@ -1,8 +1,7 @@
 import type { SkillGetResponse } from '@artifactshare/contract'
-import { env } from 'cloudflare:workers'
 import { errorResponse } from '~/lib/api-errors'
 import { isFlagOn } from '~/lib/feature-flags.server'
-import { devAppPort, isProduction, shareableUrl } from '~/lib/hosts'
+import { skillPageUrl } from '~/lib/hosts'
 import { assertNever } from '~/lib/assert-never'
 import type { OfficialSkillRefusal } from './skill-official.server'
 import type { SkillWriteForbidden } from './skill-publish.server'
@@ -31,13 +30,7 @@ export function skillGetBody(
     id: skill.id,
     name: skill.name,
     description: skill.description,
-    url: shareableUrl(
-      new URL(baseUrl).origin,
-      skill.id,
-      skill.visibility,
-      isProduction(env),
-      devAppPort(env),
-    ),
+    url: skillPageUrl(baseUrl, skill.id),
     version: {
       id: skill.version.id,
       number: skill.version.number,

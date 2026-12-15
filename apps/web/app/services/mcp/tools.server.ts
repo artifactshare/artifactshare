@@ -49,7 +49,7 @@ import { z } from 'zod'
 import { CONNECT_AI_AGENTS_ANCHOR } from '~/lib/connect-link'
 import { MAX_TITLE_OVERRIDE_LENGTH } from '~/lib/product-contracts'
 import { clipCodePoints } from '~/lib/text-length'
-import { APEX_HOST } from '~/lib/hosts'
+import { APEX_HOST, skillPageUrl } from '~/lib/hosts'
 import { checkUploadAccess } from '~/services/upload/upload-access.server'
 import {
   visibilityForNewArtifact,
@@ -1185,7 +1185,10 @@ export function registerArtifactTools(
       const state = edited.shareable
       return jsonResult({
         id: args.id,
-        share_url: shareUrl(ctx.baseUrl, args.id, state.visibility),
+        share_url:
+          state.artifactKind === 'skill'
+            ? skillPageUrl(ctx.baseUrl, args.id)
+            : shareUrl(ctx.baseUrl, args.id, state.visibility),
         title: state.title,
         visibility: state.visibility,
         link_expires_at: state.linkExpiresAt,

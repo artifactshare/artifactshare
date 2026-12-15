@@ -11,7 +11,12 @@ import type {
   MoveDestination,
   MoveShareableResult,
 } from '~/modules/organize'
-import { isProduction, shareableUrl, devAppPort } from '~/lib/hosts'
+import {
+  isProduction,
+  shareableUrl,
+  devAppPort,
+  skillPageUrl,
+} from '~/lib/hosts'
 import { CLI_INVOCATION } from '@artifactshare/contract'
 import type { CliMoveAudience } from '@artifactshare/contract'
 import type {
@@ -89,13 +94,16 @@ export function cliEditSuccessBody(
   return {
     artifact: {
       id: shareable.id,
-      url: shareableUrl(
-        requestUrl,
-        shareable.id,
-        shareable.visibility,
-        isProduction(env),
-        devAppPort(env),
-      ),
+      url:
+        shareable.artifactKind === 'skill'
+          ? skillPageUrl(requestUrl, shareable.id)
+          : shareableUrl(
+              requestUrl,
+              shareable.id,
+              shareable.visibility,
+              isProduction(env),
+              devAppPort(env),
+            ),
     },
     title: shareable.title,
     destination: shareable.projectId

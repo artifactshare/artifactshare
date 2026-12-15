@@ -4,7 +4,7 @@ description: Share, publish, upload, host, update, open, or read back existing f
 ---
 
 <!-- artifactshare-skill
-version: 81
+version: 82
 managed: true
 -->
 
@@ -93,6 +93,8 @@ usual.
 - When the user asks which skills there are or which one their AI uses, run
   `skill list --json`; `data.default_chain` names the skill used when the
   project has no default. `skill show <skill> --json` describes one skill.
+  A skill's `url` is its page in the skills menu (`/skills/<id>`): give the
+  user that URL. A skill is not a file, so do not `open` or `download` it.
 - When the user wants to make a new skill, run `skill init <name>` to create a
   folder with a `SKILL.md` to fill in, then `skill publish <folder> --json`.
 
