@@ -83,6 +83,9 @@ export async function loader({
     officials: officials.map(({ starter, copy }) => ({
       value: officialSkillValue(starter),
       title: starter.title,
+      description: starter.description,
+      preview: starter.preview,
+      sample: starter.sample,
       added: copy !== undefined,
     })),
     selected: selected

@@ -7,6 +7,8 @@ export type SkillStarter = {
   repository: string
   path: string
   url: string
+  preview: string
+  sample: string
   title: TKey
   description: TKey
 }
@@ -20,6 +22,8 @@ function designSystemSkill(id: SkillStarterId): SkillStarter {
     repository: REPOSITORY,
     path,
     url: `https://github.com/${REPOSITORY}/tree/main/${path}`,
+    preview: `/skills/official/${id}.webp`,
+    sample: `/skills/official/${id}-sample.webp`,
     title: `skills.starter.${id}.title`,
     description: `skills.starter.${id}.body`,
   }
