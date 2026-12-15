@@ -1,4 +1,4 @@
-import { StackIcon, UserIcon } from '@phosphor-icons/react'
+import { CheckIcon, StackIcon, UserIcon } from '@phosphor-icons/react'
 import { Link, useFetcher } from 'react-router'
 import type { clientAction } from '../_content/skills'
 import { useSettingsFormResult } from '../+lib/settings-form-result'
@@ -10,6 +10,7 @@ import { SettingsPage } from '~/components/form/settings-page'
 import { SettingsSection } from '~/components/form/settings-section'
 import { inlineLinkClassName } from '~/components/form/settings-text-styles'
 import { SubmitButton } from '~/components/form/submit-button'
+import { Button } from '~/components/ui/button'
 import { Field, FieldError, FieldLabel } from '~/components/ui/field'
 import {
   Table,
@@ -35,9 +36,18 @@ type Destination = {
   level: SkillDefaultLevel | null
 }
 
+type OfficialSkill = {
+  value: string
+  title: TKey
+  description: TKey
+  preview: string
+  sample: string
+  added: boolean
+}
+
 export interface MySkillLoaderData {
   choices: SkillRef[]
-  officials: Array<{ value: string; title: TKey; added: boolean }>
+  officials: OfficialSkill[]
   selected: string
   workspace: SkillRef | null
   destinations: Destination[]
@@ -92,7 +102,7 @@ function MySkillForm({
     fetcher.data,
     pending,
   )
-  const { form, fields } = useForm(mySkillFormSchema, {
+  const { form, fields, intent } = useForm(mySkillFormSchema, {
     lastResult,
     defaultValue: { skillId: selected },
   })
@@ -149,11 +159,6 @@ function MySkillForm({
             {workspace
               ? t('settings.mySkill.noneHelp', { title: workspace.title })
               : t('settings.mySkill.noneHelpEmpty')}
-            {officials.some((official) => !official.added) ? (
-              <span className="block">
-                {t('settings.mySkill.officialHelp')}
-              </span>
-            ) : null}
           </p>
         </Field>
         <SubmitButton
@@ -178,7 +183,115 @@ function MySkillForm({
           {t('settings.mySkill.error.failed')}
         </SettingsBanner>
       ) : null}
+      {officials.length > 0 ? (
+        <OfficialSkills
+          officials={officials}
+          current={selected}
+          disabled={pending}
+          onChoose={(value) => {
+            intent.update({ name: field.name, value })
+            void fetcher.submit(
+              { intent: 'set-my-default-skill', [field.name]: value },
+              { method: 'post' },
+            )
+          }}
+        />
+      ) : null}
     </fetcher.Form>
+  )
+}
+
+function OfficialSkills({
+  officials,
+  current,
+  disabled,
+  onChoose,
+}: {
+  officials: OfficialSkill[]
+  current: string
+  disabled: boolean
+  onChoose: (value: string) => void
+}) {
+  const { t } = useT()
+  return (
+    <section aria-labelledby="official-skills-title" className="mt-6">
+      <h3 id="official-skills-title" className="m-0 text-sm font-semibold">
+        {t('settings.skills.officials')}
+      </h3>
+      <p className="text-muted-foreground m-0 mt-1 text-xs leading-5 text-pretty">
+        {officials.some((official) => !official.added)
+          ? t('settings.mySkill.officialHelp')
+          : t('settings.mySkill.officialHelpAdded')}
+      </p>
+      <ul className="m-0 mt-3 grid list-none gap-3 p-0 sm:grid-cols-3">
+        {officials.map((official) => {
+          const title = t(official.title)
+          return (
+            <li
+              key={official.value}
+              className="border-border bg-card flex min-w-0 flex-col overflow-hidden rounded-lg border"
+            >
+              <a
+                href={official.sample}
+                target="_blank"
+                rel="noopener"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="border-border bg-muted block border-b"
+              >
+                <img
+                  src={official.preview}
+                  alt=""
+                  width={720}
+                  height={450}
+                  loading="lazy"
+                  className="block h-auto w-full"
+                />
+              </a>
+              <div className="flex flex-1 flex-col gap-1 p-3">
+                <strong className="text-sm font-semibold">{title}</strong>
+                <p className="text-muted-foreground m-0 text-xs leading-5 text-pretty">
+                  {t(official.description)}
+                </p>
+                <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2">
+                  {official.value === current ? (
+                    <span className="text-muted-foreground inline-flex min-h-7 items-center gap-1 text-xs font-medium max-sm:min-h-11">
+                      <CheckIcon size={14} weight="bold" aria-hidden="true" />
+                      {t('settings.mySkill.officialCurrent')}
+                    </span>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-disabled={disabled || undefined}
+                      aria-label={t('settings.mySkill.officialChooseNamed', {
+                        title,
+                      })}
+                      className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-sm:min-h-11"
+                      onClick={
+                        disabled ? undefined : () => onChoose(official.value)
+                      }
+                    >
+                      {t('settings.mySkill.officialChoose')}
+                    </Button>
+                  )}
+                  <a
+                    href={official.sample}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label={t('settings.mySkill.officialSample', { title })}
+                    className={`${inlineLinkClassName} text-xs`}
+                  >
+                    {t('settings.mySkill.officialSampleLink')}
+                  </a>
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }
 

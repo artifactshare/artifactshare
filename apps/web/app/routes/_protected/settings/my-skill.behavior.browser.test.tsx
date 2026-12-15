@@ -148,6 +148,9 @@ test('an official skill is offered under its own heading and saved by its offici
       {
         value: 'official:carbon',
         title: 'skills.starter.carbon.title',
+        description: 'skills.starter.carbon.body',
+        preview: '/skills/official/carbon.webp',
+        sample: '/skills/official/carbon-sample.webp',
         added: false,
       },
     ],
@@ -161,6 +164,36 @@ test('an official skill is offered under its own heading and saved by its offici
   await expect.element(picker()).toHaveTextContent('Carbon Design System')
   await expect.poll(() => posted.length).toBe(1)
   expect(posted[0]?.get('skillId')).toBe('official:carbon')
+})
+
+test('an official skill card shows its example and makes the skill the default in one press', async () => {
+  const posted = await mount(
+    async () => saved(),
+    [
+      {
+        value: 'official:carbon',
+        title: 'skills.starter.carbon.title',
+        description: 'skills.starter.carbon.body',
+        preview: '/skills/official/carbon.webp',
+        sample: '/skills/official/carbon-sample.webp',
+        added: false,
+      },
+    ],
+  )
+  const cards = page.getByRole('region', { name: '公式スキル' })
+  await expect
+    .element(
+      cards.getByRole('link', {
+        name: '「Carbon Design System」の作例を新しいタブで開く',
+      }),
+    )
+    .toHaveAttribute('href', '/skills/official/carbon-sample.webp')
+  await cards
+    .getByRole('button', { name: '「Carbon Design System」を既定にする' })
+    .click()
+  await expect.poll(() => posted.length).toBe(1)
+  expect(posted[0]?.get('skillId')).toBe('official:carbon')
+  await expect.element(picker()).toHaveTextContent('Carbon Design System')
 })
 
 test('a skill the server can no longer open is marked on the picker, leaves the list, and choosing another clears the mark', async () => {
