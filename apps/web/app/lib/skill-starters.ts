@@ -9,6 +9,7 @@ export type SkillStarter = {
   url: string
   preview: string
   title: TKey
+  short: TKey
   description: TKey
 }
 
@@ -23,6 +24,7 @@ function designSystemSkill(id: SkillStarterId): SkillStarter {
     url: `https://github.com/${REPOSITORY}/tree/main/${path}`,
     preview: `/skills/official/${id}.webp`,
     title: `skills.starter.${id}.title`,
+    short: `skills.starter.${id}.short`,
     description: `skills.starter.${id}.body`,
   }
 }
@@ -32,6 +34,10 @@ export const SKILL_STARTERS: readonly SkillStarter[] = [
   designSystemSkill('fluent'),
   designSystemSkill('dads'),
 ]
+
+export function skillStarter(id: SkillStarterId): SkillStarter {
+  return SKILL_STARTERS.find((starter) => starter.id === id)!
+}
 
 const OFFICIAL_VALUE = 'official:'
 
@@ -52,5 +58,20 @@ export function isCopyOf(
   return (
     skill.sourceRepository?.toLowerCase() === starter.repository &&
     skill.sourcePath === starter.path
+  )
+}
+
+const IMPORTED_TREE =
+  /^https:\/\/github\.com\/([^/]+\/[^/]+)\/tree\/[0-9a-f]{40}\/(.+)$/u
+
+export function officialStarterOf(
+  sourceUrl: string | null,
+): SkillStarter | undefined {
+  const match = IMPORTED_TREE.exec(sourceUrl ?? '')
+  if (!match) return undefined
+  const [, repository, path] = match
+  return SKILL_STARTERS.find(
+    (starter) =>
+      starter.repository === repository!.toLowerCase() && starter.path === path,
   )
 }

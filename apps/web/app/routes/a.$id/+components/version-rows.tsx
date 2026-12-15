@@ -3,8 +3,46 @@ import { useT } from '~/hooks/use-t'
 import { useRelativeTime } from '~/components/app/render-clock'
 import type { Locale } from '~/i18n/messages'
 import { formatBytes } from '~/lib/format'
+import { skillStarter } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
+import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
 import type { VersionRow } from './version-history-types'
+
+type T = ReturnType<typeof useT>['t']
+
+export function skillText(skill: VersionSkillLabel, t: T) {
+  if (skill.kind === 'official') {
+    const starter = skillStarter(skill.starter)
+    const short = t(starter.short)
+    return {
+      name: t('vw.skillOfficialName', { name: short }),
+      chipLabel: t('vw.skillOfficialChip', { name: short }),
+      followed: t('history.skillOfficial', { name: t(starter.title) }),
+    }
+  }
+  const vars = { name: skill.title, version: skill.version }
+  return {
+    name: skill.title,
+    chipLabel: t('vw.skillChip', vars),
+    followed: t('history.skill', vars),
+  }
+}
+
+function VersionSkill({ skill, t }: { skill: VersionSkillLabel; t: T }) {
+  const text = skillText(skill, t)
+  return (
+    <span
+      className="inline-flex min-w-0 items-center gap-0.5"
+      title={text.followed}
+    >
+      <PuzzlePieceIcon size={12} aria-hidden="true" className="shrink-0" />
+      <span className="sr-only">{text.followed}</span>
+      <span aria-hidden="true" className="min-w-0 truncate">
+        {text.name}
+      </span>
+    </span>
+  )
+}
 
 export function VersionRows({
   versions,
@@ -14,7 +52,7 @@ export function VersionRows({
 }: {
   versions: ReadonlyArray<VersionRow>
   locale: Locale
-  t: ReturnType<typeof useT>['t']
+  t: T
   density?: 'panel' | 'popover'
 }) {
   const formatRelative = useRelativeTime()
@@ -85,28 +123,7 @@ export function VersionRows({
                 {version.skill ? (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span
-                      className="inline-flex min-w-0 items-center gap-0.5"
-                      title={t('history.skill', {
-                        name: version.skill.title,
-                        version: version.skill.version,
-                      })}
-                    >
-                      <PuzzlePieceIcon
-                        size={12}
-                        aria-hidden="true"
-                        className="shrink-0"
-                      />
-                      <span className="sr-only">
-                        {t('history.skill', {
-                          name: version.skill.title,
-                          version: version.skill.version,
-                        })}
-                      </span>
-                      <span aria-hidden="true" className="min-w-0 truncate">
-                        {version.skill.title}
-                      </span>
-                    </span>
+                    <VersionSkill skill={version.skill} t={t} />
                   </>
                 ) : null}
               </div>

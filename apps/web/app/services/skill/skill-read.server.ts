@@ -10,6 +10,7 @@ import { displayTitleSql } from '~/lib/display-title-sql.server'
 import { computeFileSha256 } from '~/lib/sha256'
 import type { Visibility } from '~/lib/shareable-types'
 import { normalizeBundlePath } from '~/lib/static-site-bundle-paths'
+import { officialStarterOf, type SkillStarterId } from '~/lib/skill-starters'
 import type { SessionUser } from '~/lib/user'
 import {
   authorizeAgentArtifactRead,
@@ -678,17 +679,17 @@ async function readFileBytes(file: SkillFile): Promise<FileBytesResult> {
   return { kind: 'ok', bytes }
 }
 
-export type VersionSkillLabel = {
-  id: string
-  name: string
-  title: string
-  version: number
-  opens: 'catalog' | 'file'
-}
+export type VersionSkillLabel =
+  | {
+      kind: 'official'
+      starter: SkillStarterId
+      useHref: '/settings/skills' | '/skills/early-access'
+    }
+  | { kind: 'catalog' | 'file'; id: string; title: string; version: number }
 
 export async function versionSkillLabels(
   db: Kysely<DB>,
-  viewer: SessionUser,
+  viewer: SessionUser | null,
   versionIds: ReadonlyArray<string>,
 ): Promise<Map<string, VersionSkillLabel>> {
   if (versionIds.length === 0) return new Map()
@@ -703,12 +704,30 @@ export async function versionSkillLabels(
     .select([
       'version_skills.version_id',
       'version_skills.skill_shareable_id',
-      'skill_versions.name',
+      'skill_versions.source_url',
       'versions.number',
     ])
     .where('version_skills.version_id', 'in', [...versionIds])
     .execute()
-  const skillIds = [...new Set(rows.map((row) => row.skill_shareable_id))]
+  const officials = rows.flatMap((row) => {
+    const starter = officialStarterOf(row.source_url)
+    return starter ? [{ versionId: row.version_id, starter: starter.id }] : []
+  })
+  const useHref =
+    officials.length > 0 &&
+    viewer !== null &&
+    (await isFlagOn('skills', { workspaceId: viewer.workspaceId }))
+      ? '/settings/skills'
+      : '/skills/early-access'
+  const labels = new Map<string, VersionSkillLabel>(
+    officials.map(({ versionId, starter }) => [
+      versionId,
+      { kind: 'official', starter, useHref },
+    ]),
+  )
+  if (viewer === null) return labels
+  const others = rows.filter((row) => !labels.has(row.version_id))
+  const skillIds = [...new Set(others.map((row) => row.skill_shareable_id))]
   const now = nowIso()
   const titles = new Map(
     (
@@ -728,26 +747,17 @@ export async function versionSkillLabels(
     ).flat(),
   )
   const catalogIds = await catalogSkillIds(db, viewer, [...titles.keys()], now)
-  return new Map(
-    rows.flatMap((row) =>
-      row.number !== null && titles.has(row.skill_shareable_id)
-        ? [
-            [
-              row.version_id,
-              {
-                id: row.skill_shareable_id,
-                name: row.name,
-                title: titles.get(row.skill_shareable_id)!,
-                version: row.number,
-                opens: catalogIds.has(row.skill_shareable_id)
-                  ? 'catalog'
-                  : 'file',
-              },
-            ] as const,
-          ]
-        : [],
-    ),
-  )
+  for (const row of others) {
+    const title = titles.get(row.skill_shareable_id)
+    if (row.number === null || title === undefined) continue
+    labels.set(row.version_id, {
+      kind: catalogIds.has(row.skill_shareable_id) ? 'catalog' : 'file',
+      id: row.skill_shareable_id,
+      title,
+      version: row.number,
+    })
+  }
+  return labels
 }
 
 export async function catalogSkillIds(

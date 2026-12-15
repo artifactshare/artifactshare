@@ -4,6 +4,7 @@ import type {
   ViewerRevisitContext,
 } from '~/lib/viewer-revisit'
 import {
+  ArrowSquareOutIcon,
   CaretRightIcon,
   ClockCounterClockwiseIcon,
   DotsSixVerticalIcon,
@@ -26,14 +27,18 @@ import { IconButton } from '~/components/app/icon-button'
 import { useEventListener } from '~/hooks/use-event-listener'
 import { useT } from '~/hooks/use-t'
 import type { TKey } from '~/i18n/messages'
+import { skillStarter } from '~/lib/skill-starters'
 import { cn } from '~/lib/utils'
+import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
+import { SKILL_SHOWCASE_URLS } from '~/routes/_protected/+lib/skill-starters'
 import { ReplaceVersionDropzone } from './replace-version-dropzone'
 import type { VersionRow } from './version-history-types'
-import { VersionRows } from './version-rows'
+import { skillText, VersionRows } from './version-rows'
 
 interface VersionWidgetProps {
   hidden?: boolean
   versions: ReadonlyArray<VersionRow>
+  skill?: VersionSkillLabel | null
   retention?: {
     limit: number | null
     editable: boolean
@@ -101,6 +106,7 @@ function fabSpotFor(pill: DOMRect, dx: number, dy: number): FabSpot {
 function useFabPlacement(
   pillRef: RefObject<HTMLDivElement | null>,
   hidden: boolean,
+  shownOnPhone: boolean,
 ) {
   const [spot, setSpot] = useState<FabSpot | null>(null)
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
@@ -120,7 +126,8 @@ function useFabPlacement(
   )
   const pillProps = {
     className: cn(
-      'bg-background border-border max-phone:hidden pointer-events-auto inline-flex max-w-full min-w-0 touch-none items-stretch rounded-[var(--r-md)] border select-none',
+      'bg-background border-border pointer-events-auto inline-flex max-w-full min-w-0 touch-none items-stretch rounded-[var(--r-md)] border select-none',
+      !shownOnPhone && 'max-phone:hidden',
       drag && 'cursor-grabbing *:cursor-grabbing',
     ),
     onPointerDown: (event) => {
@@ -236,6 +243,7 @@ function usePopoverDismiss({
 export function VersionWidget({
   hidden = false,
   versions,
+  skill = null,
   canViewHistory = true,
   retention,
   canReplaceFile = false,
@@ -261,6 +269,7 @@ export function VersionWidget({
   const { spot, setSpot, drag, moveBy, pillProps } = useFabPlacement(
     pillRef,
     hidden,
+    skill !== null,
   )
   const [openPopover, setOpenPopover] = useState<'version' | 'skill' | null>(
     null,
@@ -280,7 +289,6 @@ export function VersionWidget({
   const displayedVersion =
     versions.find((version) => version.isDisplayed) ?? currentVersion
   const currentLabel = displayedVersion ? `v${displayedVersion.ordinal}` : 'v-'
-  const displayedSkill = displayedVersion?.skill ?? null
   const { showVersionClue, showCommentClue } = versionRevisitClues(
     revisitContext,
     dismissedVersionFor,
@@ -290,8 +298,7 @@ export function VersionWidget({
     Boolean(onCommentsOpen),
   )
   const popoverOpen = openPopover === 'version' && !hidden
-  const skillPopoverOpen =
-    openPopover === 'skill' && !hidden && displayedSkill !== null
+  const skillPopoverOpen = openPopover === 'skill' && !hidden && skill !== null
 
   const submitFiles = (files: FileList | File[] | null) => {
     const list = Array.from(files ?? [])
@@ -314,7 +321,7 @@ export function VersionWidget({
 
   usePopoverDismiss({ open, hidden, rootRef, closePopover, dismissPopover })
 
-  if (!canViewHistory)
+  if (!canViewHistory && skill === null)
     return (
       <VersionActivityOnly
         hidden={hidden}
@@ -393,7 +400,7 @@ export function VersionWidget({
       {skillPopoverOpen ? (
         <SkillPopover
           id={skillPopoverId}
-          skill={displayedSkill}
+          skill={skill}
           closeButtonRef={closeButtonRef}
           onClose={closePopover}
         />
@@ -420,16 +427,22 @@ export function VersionWidget({
           setDismissedCommentsFor(revisitContext!.entryCurrentVersionId)
         }}
       />
+      <SignedOutUpdateNotice
+        shown={!canViewHistory}
+        hasNewerVersion={hasNewerVersion}
+        onShowLatest={onShowLatest}
+      />
       <PhoneUpdateNotice
         hasNewerVersion={hasNewerVersion}
         onShowLatest={onShowLatest}
       />
       <div ref={pillRef} {...pillProps}>
         <FabGrip onMove={moveBy} />
-        {displayedSkill ? (
+        {skill ? (
           <SkillChip
             ref={skillTriggerRef}
-            skill={displayedSkill}
+            skill={skill}
+            alone={!canViewHistory}
             open={skillPopoverOpen}
             popoverId={skillPopoverId}
             onToggle={() => togglePopover('skill')}
@@ -437,6 +450,7 @@ export function VersionWidget({
         ) : null}
         <VersionChip
           ref={triggerRef}
+          shown={canViewHistory}
           label={currentLabel}
           open={popoverOpen}
           popoverId={popoverId}
@@ -446,10 +460,6 @@ export function VersionWidget({
       </div>
     </aside>
   )
-}
-
-function skillLabelVars(skill: NonNullable<VersionRow['skill']>) {
-  return { name: skill.title, version: skill.version }
 }
 
 const versionPopoverClass =
@@ -465,7 +475,7 @@ function FabGrip({ onMove }: { onMove: (dx: number, dy: number) => void }) {
       type="button"
       className={cn(
         versionChipSegmentClass,
-        'cursor-grab px-0.5 active:cursor-grabbing',
+        'max-phone:hidden cursor-grab px-0.5 active:cursor-grabbing',
       )}
       aria-label={t('vw.fabMove')}
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
@@ -545,6 +555,7 @@ function PhoneUpdateNotice({
 
 function VersionChip({
   ref,
+  shown,
   label,
   open,
   popoverId,
@@ -552,6 +563,7 @@ function VersionChip({
   onToggle,
 }: {
   ref: RefObject<HTMLButtonElement | null>
+  shown: boolean
   label: string
   open: boolean
   popoverId: string
@@ -559,13 +571,14 @@ function VersionChip({
   onToggle: () => void
 }) {
   const { t } = useT()
+  if (!shown) return null
   return (
     <button
       ref={ref}
       type="button"
       className={cn(
         versionChipSegmentClass,
-        'pr-version-toggle-pad-end shrink-0 pl-2 font-semibold',
+        'pr-version-toggle-pad-end max-phone:hidden shrink-0 pl-2 font-semibold',
         open && 'text-foreground',
       )}
       aria-controls={open ? popoverId : undefined}
@@ -592,35 +605,40 @@ function VersionChip({
 function SkillChip({
   ref,
   skill,
+  alone,
   open,
   popoverId,
   onToggle,
 }: {
   ref: RefObject<HTMLButtonElement | null>
-  skill: NonNullable<VersionRow['skill']>
+  skill: VersionSkillLabel
+  alone: boolean
   open: boolean
   popoverId: string
   onToggle: () => void
 }) {
   const { t } = useT()
-  const label = t('vw.skillChip', skillLabelVars(skill))
+  const text = skillText(skill, t)
   return (
     <button
       ref={ref}
       type="button"
       className={cn(
         versionChipSegmentClass,
-        'border-border max-phone:hidden min-w-0 border-r px-2 font-normal',
+        'border-border min-w-0 px-2 font-normal',
+        !alone && 'phone:border-r',
         open && 'text-foreground',
       )}
-      title={label}
-      aria-label={label}
+      title={text.chipLabel}
+      aria-label={text.chipLabel}
       aria-controls={open ? popoverId : undefined}
       aria-expanded={open}
       onClick={onToggle}
     >
       <PuzzlePieceIcon aria-hidden="true" className="shrink-0" />
-      <span className="max-w-skill-chip-name truncate">{skill.title}</span>
+      <span className="max-w-skill-chip-name max-phone:hidden truncate">
+        {text.name}
+      </span>
     </button>
   )
 }
@@ -632,9 +650,12 @@ const skillPlaces = {
   },
   file: { href: (id: string) => `/a/${id}`, label: 'vw.skillOpenFile' },
 } as const satisfies Record<
-  NonNullable<VersionRow['skill']>['opens'],
+  Exclude<VersionSkillLabel['kind'], 'official'>,
   { href: (id: string) => string; label: TKey }
 >
+
+const skillRowClass =
+  'text-foreground h-touch-target justify-between gap-2 px-2 text-left font-normal'
 
 function SkillPopover({
   id,
@@ -643,7 +664,7 @@ function SkillPopover({
   onClose,
 }: {
   id: string
-  skill: NonNullable<VersionRow['skill']>
+  skill: VersionSkillLabel
   closeButtonRef: RefObject<HTMLButtonElement | null>
   onClose: () => void
 }) {
@@ -653,7 +674,11 @@ function SkillPopover({
     <div className={versionPopoverClass} id={id} aria-labelledby={titleId}>
       <div className="flex items-center justify-between gap-2 px-0.5 pt-0 pl-2">
         <h2 id={titleId} className="m-0 text-sm font-semibold">
-          {t('vw.skillTitle')}
+          {t(
+            skill.kind === 'official'
+              ? 'vw.skillOfficialTitle'
+              : 'vw.skillTitle',
+          )}
         </h2>
         <IconButton
           ref={closeButtonRef}
@@ -664,25 +689,88 @@ function SkillPopover({
           onClick={onClose}
         />
       </div>
+      {skill.kind === 'official' ? (
+        <OfficialSkillRows skill={skill} />
+      ) : (
+        <>
+          <p className="m-0 px-2 text-sm">
+            {t('vw.skillFollowed', {
+              name: skill.title,
+              version: skill.version,
+            })}
+          </p>
+          {skill.kind === 'catalog' ? (
+            <p className="text-muted-foreground m-0 px-2 text-xs">
+              {t('vw.skillRedoHint')}
+            </p>
+          ) : null}
+          <Button asChild variant="ghost" className={skillRowClass}>
+            <Link to={skillPlaces[skill.kind].href(skill.id)}>
+              {t(skillPlaces[skill.kind].label)}
+              <CaretRightIcon size={16} aria-hidden="true" />
+            </Link>
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}
+
+function OfficialSkillRows({
+  skill,
+}: {
+  skill: Extract<VersionSkillLabel, { kind: 'official' }>
+}) {
+  const { t } = useT()
+  const starter = skillStarter(skill.starter)
+  return (
+    <>
       <p className="m-0 px-2 text-sm">
-        {t('vw.skillFollowed', skillLabelVars(skill))}
+        {t('vw.skillOfficialFollowed', { name: t(starter.title) })}
       </p>
-      {skill.opens === 'catalog' ? (
-        <p className="text-muted-foreground m-0 px-2 text-xs">
-          {t('vw.skillRedoHint')}
-        </p>
-      ) : null}
-      <Button
-        asChild
-        variant="ghost"
-        className="text-foreground h-touch-target justify-between gap-2 px-2 text-left font-normal"
-      >
-        <Link to={skillPlaces[skill.opens].href(skill.id)}>
-          {t(skillPlaces[skill.opens].label)}
+      <Button asChild variant="ghost" className={skillRowClass}>
+        <a
+          href={SKILL_SHOWCASE_URLS[starter.id]}
+          target="_blank"
+          rel="noopener"
+        >
+          <span>
+            {t('vw.skillOfficialSample')}
+            <span className="sr-only">{t('vw.skillOfficialSampleNewTab')}</span>
+          </span>
+          <ArrowSquareOutIcon size={16} aria-hidden="true" />
+        </a>
+      </Button>
+      <Button asChild variant="ghost" className={skillRowClass}>
+        <Link to={skill.useHref}>
+          {t('vw.skillOfficialUse')}
           <CaretRightIcon size={16} aria-hidden="true" />
         </Link>
       </Button>
-    </div>
+    </>
+  )
+}
+
+function SignedOutUpdateNotice({
+  shown,
+  hasNewerVersion,
+  onShowLatest,
+}: Pick<VersionWidgetProps, 'hasNewerVersion' | 'onShowLatest'> & {
+  shown: boolean
+}) {
+  const { t } = useT()
+  if (!shown) return null
+  return (
+    <>
+      <div className="sr-only" role="status">
+        {hasNewerVersion ? t('history.updateAvailable') : null}
+      </div>
+      {hasNewerVersion ? (
+        <div className="max-phone:hidden">
+          <VersionUpdateNotice onShowLatest={onShowLatest} announceSeparately />
+        </div>
+      ) : null}
+    </>
   )
 }
 

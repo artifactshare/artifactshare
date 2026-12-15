@@ -121,3 +121,39 @@ test.each(['light', 'dark'] as const)(
     }
   },
 )
+
+test('a version that followed an official skill names it as official in plain text inside its row link', async () => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  root = createRoot(host)
+  root.render(
+    <VersionRows
+      locale="ja"
+      t={bindI18n('ja').t}
+      versions={[
+        {
+          id: 'v1',
+          ordinal: 1,
+          createdAt: '2026-09-01T00:00:00Z',
+          sizeBytes: 100,
+          isCurrent: true,
+          skill: {
+            kind: 'official',
+            starter: 'dads',
+            useHref: '/settings/skills',
+          },
+        },
+      ]}
+    />,
+  )
+  await expect
+    .element(
+      page.getByRole('link', {
+        name: /公式スキル デジタル庁デザインシステム に沿って作成/,
+      }),
+    )
+    .toHaveAttribute('href', '?')
+  expect(host.textContent).toContain('公式 · デジタル庁')
+  expect(host.querySelectorAll('a')).toHaveLength(1)
+  expect(host.querySelectorAll('a a')).toHaveLength(0)
+})

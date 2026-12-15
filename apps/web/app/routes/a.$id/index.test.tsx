@@ -1297,6 +1297,69 @@ describe('/a/:id loader', () => {
     },
   )
 
+  test('names the official skill a version followed to every viewer and hides a skill the viewer cannot open', async () => {
+    const { sqlite } = seedViewerWorld()
+    seedArtifact(sqlite, {
+      id: 'link123abc',
+      visibility: 'link',
+      currentVersionId: 'lv1',
+    })
+    seedVersion(sqlite, {
+      id: 'lv1',
+      shareableId: 'link123abc',
+      r2Key: 'artifacts/link123abc/v1/index.html',
+    })
+    seedArtifact(sqlite, {
+      id: 'skill1',
+      name: 'carbon',
+      artifactKind: 'skill',
+      currentVersionId: 'sv1',
+    })
+    seedVersion(sqlite, { id: 'sv1', shareableId: 'skill1' })
+    sqlite.exec(`
+      INSERT INTO skill_versions (version_id, name, description, folder_sha256, source_url)
+        VALUES ('sv1', 'carbon', 'Carbon', '${SHA}',
+          'https://github.com/artifactshare/skills/tree/${'b'.repeat(40)}/skills/carbon');
+      INSERT INTO version_skills (version_id, skill_shareable_id, skill_version_id, source)
+        VALUES ('lv1', 'skill1', 'sv1', 'read');
+    `)
+    recordViewAndNotifyViewCountMock.mockResolvedValue({ counted: true })
+    const outsider = sessionUser({
+      id: 'u9',
+      email: 'guest@outside.example',
+      workspaceId: 'ws2',
+      locale: 'en',
+    })
+    const skillFor = async (user: SessionUser | null) => {
+      const result = await openViewer(
+        viewerSession(user, user ? undefined : 'link123abc').context,
+        'link123abc',
+      )
+      if (result.kind !== 'ok') throw new Error(result.kind)
+      return result.artifact
+    }
+
+    const anonymous = await skillFor(null)
+    expect(anonymous.displayedVersionSkill).toEqual({
+      kind: 'official',
+      starter: 'carbon',
+      useHref: '/skills/early-access',
+    })
+    expect(anonymous.versions).toEqual([])
+    expect((await skillFor(outsider)).displayedVersionSkill).toMatchObject({
+      kind: 'official',
+      starter: 'carbon',
+    })
+
+    sqlite.exec(`UPDATE skill_versions SET source_url = NULL`)
+    expect((await skillFor(null)).displayedVersionSkill).toBeNull()
+    expect((await skillFor(outsider)).displayedVersionSkill).toBeNull()
+    expect((await skillFor(owner)).displayedVersionSkill).toMatchObject({
+      kind: 'file',
+      title: 'carbon',
+    })
+  })
+
   async function openMarkdownLink(
     viewer: 'anonymous' | 'owner',
     plan: 'plus' | 'free',

@@ -1,6 +1,7 @@
 import { CommentPageSessionContext } from './use-comment-page'
 import { DELIVERY_UNAVAILABLE_PATH } from '~/lib/hosts'
 import type { ViewerRevisitContext } from '~/lib/viewer-revisit'
+import type { VersionSkillLabel } from '~/services/skill/skill-read.server'
 import { toast } from 'sonner'
 import {
   useCallback,
@@ -88,6 +89,7 @@ export type ViewerShellArtifact = {
   publisherManaged?: boolean
   extraProtectedCurrentVersion?: boolean
   versions?: ReadonlyArray<VersionRow>
+  displayedVersionSkill?: VersionSkillLabel | null
   comments?: ReadonlyArray<CommentThreadView>
   revisitContext?: ViewerRevisitContext | null
   text?: ViewerArtifactText | null
@@ -725,6 +727,7 @@ function ViewerShellView(controller: ViewerShellController) {
         canViewHistory={canViewHistory}
         hidden={state.chromeCollapsed}
         versions={artifact.versions ?? []}
+        skill={artifact.displayedVersionSkill}
         canReplaceFile={canReplaceFile}
         onSubmit={canReplaceFile ? submitReplaceVersion : undefined}
         replaceMode={replaceMode}

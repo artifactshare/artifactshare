@@ -430,11 +430,10 @@ describe('CLI shares', () => {
       [
         shared.versionId,
         {
+          kind: 'catalog',
           id: report.id,
-          name: 'weekly-report',
           title: 'weekly-report',
           version: 1,
-          opens: 'catalog',
         },
       ],
     ])
@@ -449,7 +448,7 @@ describe('CLI shares', () => {
     const opens = async (viewer: SessionUser) =>
       (await versionSkillLabels(db, viewer, [shared.versionId])).get(
         shared.versionId,
-      )?.opens
+      )?.kind
 
     expect(await opens(owner)).toBe('catalog')
 
@@ -464,6 +463,61 @@ describe('CLI shares', () => {
 
     state.devFlags = ''
     expect(await opens(owner)).toBe('file')
+  })
+
+  test('a version that followed an unedited official skill copy is labelled official for every viewer', async () => {
+    const report = await publishSkillFolder(owner)
+    setProjectDefault(report.id)
+    await cliRead(report.id)
+    const shared = await cliShare({ projectId: 'p1' })
+    const commit = 'a'.repeat(40)
+    const setSourceUrl = (url: string | null) =>
+      sqliteRef
+        .current!.prepare(
+          `UPDATE skill_versions SET source_url = ? WHERE version_id IN (SELECT skill_version_id FROM version_skills WHERE version_id = ?)`,
+        )
+        .run(url, shared.versionId)
+    const label = async (viewer: SessionUser | null) =>
+      (await versionSkillLabels(db, viewer, [shared.versionId])).get(
+        shared.versionId,
+      )
+    const stranger = sessionUser({ id: 'x1', workspaceId: 'ws2' })
+
+    setSourceUrl(
+      `https://github.com/ArtifactShare/Skills/tree/${commit}/skills/carbon`,
+    )
+    expect(await label(owner)).toEqual({
+      kind: 'official',
+      starter: 'carbon',
+      useHref: '/settings/skills',
+    })
+    expect(await label(stranger)).toEqual({
+      kind: 'official',
+      starter: 'carbon',
+      useHref: '/settings/skills',
+    })
+    expect(await label(null)).toEqual({
+      kind: 'official',
+      starter: 'carbon',
+      useHref: '/skills/early-access',
+    })
+    state.devFlags = ''
+    expect((await label(stranger))?.kind).toBe('official')
+    expect(await label(stranger)).toMatchObject({
+      useHref: '/skills/early-access',
+    })
+    state.devFlags = 'skills'
+
+    setSourceUrl(
+      `https://github.com/someone/skills/tree/${commit}/skills/carbon`,
+    )
+    expect(await label(stranger)).toBeUndefined()
+    expect(await label(null)).toBeUndefined()
+
+    setSourceUrl(null)
+    expect((await label(owner))?.kind).toBe('catalog')
+    expect(await label(stranger)).toBeUndefined()
+    expect(await label(null)).toBeUndefined()
   })
 
   test('leave a share the user asked for without any skill unrecorded', async () => {
