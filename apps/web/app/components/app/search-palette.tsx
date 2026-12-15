@@ -109,8 +109,8 @@ export function SearchPalette({
     <div
       className={
         resultsPage
-          ? 'nav:max-w-xl min-w-0 flex-1'
-          : 'max-nav:ml-auto max-nav:shrink-0 nav:max-w-xl nav:min-w-0 nav:flex-1'
+          ? 'nav:max-w-xl nav:min-w-40 min-w-0 flex-1'
+          : 'max-nav:ml-auto max-nav:shrink-0 nav:max-w-xl nav:min-w-40 nav:flex-1'
       }
     >
       {mobile ? (

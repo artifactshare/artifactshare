@@ -21,6 +21,8 @@ interface NavigationLinkProps extends Omit<
   icon?: PhosphorIcon
   label: string
   className?: string
+  iconClassName?: string
+  labelClassName?: string
   'aria-label'?: string
 }
 
@@ -31,6 +33,8 @@ export function NavigationLink({
   icon: Icon,
   label,
   className,
+  iconClassName,
+  labelClassName = 'max-nav:hidden',
   'aria-label': ariaLabel,
   ref,
   ...linkProps
@@ -55,10 +59,11 @@ export function NavigationLink({
               <Icon
                 size={16}
                 weight={isActive ? 'fill' : undefined}
+                className={iconClassName}
                 aria-hidden="true"
               />
             ) : null}
-            <span className="max-nav:hidden">{label}</span>
+            <span className={labelClassName}>{label}</span>
           </>
         )}
       </NavLink>
