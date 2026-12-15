@@ -31,11 +31,13 @@ const LISTED_COVERS = [
   'apps/web/app/services/search/search-palette.server.ts',
   'apps/web/app/services/mcp/artifact-resource.server.ts',
   'apps/web/app/routes/_home/_protected/files.tsx',
+  'apps/web/app/services/skill/skill-transfer.server.ts',
+  'apps/web/app/modules/membership/team-management.server.ts',
 ]
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..')
 const ACCESS_DECISIONS =
-  /^(visibleShareables|viewedShareables|canListSql|canOpenSql|viewerAccessAllowed|projectAccessAllowedSql|projectAccessAllowed|projectActionAllowedSql|projectRoleRankSql|projectActionReaches|workspaceAccessRevokedSql|anonymousLinkAllowedSql|activeLinkExpiry)$/
+  /^(visibleShareables|viewedShareables|canListSql|canOpenSql|userCanOpenShareableSql|viewerAccessAllowed|projectAccessAllowedSql|projectAccessAllowed|projectActionAllowedSql|projectRoleRankSql|projectActionReaches|workspaceAccessRevokedSql|anonymousLinkAllowedSql|activeLinkExpiry)$/
 const ACCESS_IMPORT =
   /import\s*\{([^}]*)\}\s*from\s*'(?:~\/modules\/access|(?:\.\.\/)+modules\/access)(?:\/[^']*)?'/g
 
@@ -231,6 +233,20 @@ MUTATIONS.push(
     replace:
       'SharedProjectFound == kind = "project" /\\ ~archived /\\ verified /\\ projectGrant',
     breaks: 'RevokedFindsNoProject',
+  },
+  {
+    name: 'skill-made-list-without-can-list',
+    code: 'skill-catalog.server.ts madeVersions joins version_skills to shareables without visibleTo',
+    find: 'SkillMadeList == CanListSql',
+    replace: 'SkillMadeList == TRUE',
+    breaks: 'SkillMadeListOpens',
+  },
+  {
+    name: 'skill-made-list-lists-every-link',
+    code: 'skill-catalog.server.ts madeVersions filters with canOpenSql, so every live link file made with the skill is listed, from any workspace',
+    find: 'SkillMadeList == CanListSql',
+    replace: 'SkillMadeList == CanOpenSql',
+    breaks: 'ListedLinkNeedsGrant',
   },
   {
     name: 'recent-without-can-open',

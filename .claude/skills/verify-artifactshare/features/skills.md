@@ -9,6 +9,7 @@ Workspace members post skills (a folder with a SKILL.md) from a public GitHub fo
 - `skill-post`: the `Post a skill` dialog reads a GitHub folder without publishing it, then posts it for the poster alone. Its other tabs give the CLI commands and a prompt for an AI. The CLI posts with `skill init` and `skill publish`.
 - `skill-defaults`: Settings › My default skill (`/settings/skills`), Settings › Workspace skills (`/settings/workspace-skills`), the project header popover, and `skill default show|set|clear`.
 - `skill-cli-read`: `skill list`, `skill show`, and `skill get`.
+- `skill-official`: Settings › My default skill lists the official skills (Carbon, Fluent 2, Digital Agency) as cards, and a version made with an unmodified copy of one shows an official chip in the viewer to everyone who can see the file.
 
 ## How to get to it (user POV)
 
@@ -35,6 +36,7 @@ The journeys run in a `ja-JP` context, so they assert the Japanese strings. The 
 - **Other tabs.** The tab `From your computer` [パソコンから] shows `npx --yes @artifactshare/cli skill init <name>`. The tab `Have AI write it` [AI に作ってもらう] shows a prompt starting 添付の資料を手本に.
 - **CLI post.** `skill init <name> --json` returns `data.path`, whose SKILL.md starts with `name: <name>`. `skill publish <path> --json` returns `data.artifact.id`, and `skill list --json` lists both skills under `data.skills[].name`.
 - **My default.** On `/settings/skills`, the combobox `My default skill` [自分の既定のスキル] › an option › `Save` [保存] shows `Saved` [保存しました]. The heading `Skill used for each destination` [投稿先ごとに使われるスキル] is on the page.
+- **Official skills.** On `/settings/skills`, the heading `Official skills` [公式スキル] lists one card per official skill, each with the link `Open the <title> example in a new tab` [「<title>」の作例を新しいタブで開く] and the button `Make <title> your default` [「<title>」を既定にする] (`<title>` is e.g. `Carbon Design System`). Pressing it adds a copy to the member's files (the local Worker reads it from GitHub), saves it as their default, and the card then shows `Your current default` [いまの既定] in place of the button. `skill default show --json` reports `effective` `user` with the copy's id. After `skill get <id>` and a `share`, a signed-out visitor of the link file sees the button `Skill: Official · Carbon` [スキル: 公式 · Carbon] next to the version chip. Not in a journey yet; proven by hand on 2026-12-15 as `Plus owner`.
 - **Workspace default.** `/settings/workspace-skills` shows `Workspace default skill` [ワークスペースの既定のスキル] to the owner and the member, and `/settings/general` no longer shows it.
 - **Project popover.** The header button matching `Default skill` [既定のスキル] opens `Skill used in this project` [このプロジェクトで使われるスキル]. A manager also gets `Change default skill` [既定のスキルを変更], which opens a dialog.
 - **CLI reads.** `skill list --json` returns `skills` and `default_chain.effective`. `skill show <id> --json` returns `asks`. As the member, `skill default show --project <id> --json` reports `effective` `project`, and without `--project` it reports `user`.
